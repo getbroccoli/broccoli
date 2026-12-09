@@ -6,8 +6,10 @@ import {
   type BrowserAdmission,
   type BrowserRequest,
   childAnswerHeaders,
+  isSignedIn,
   policyHeaders,
 } from "../domain";
+import type { BrowserReview } from "./browserReview";
 import { listenOnSlotSocket } from "./slotFiles";
 import { MAX_BROWSER_CONNECTIONS } from "../http";
 import { listenOnSlot } from "../helpers";
@@ -18,7 +20,7 @@ export interface ChildIngress {
    * Starts admitting browsers to the run; until then, and after `close`, a connection closes
    * without a byte.
    */
-  open(run: BrowserAdmission): void;
+  open(run: BrowserAdmission, reviews?: BrowserReview): void;
   /** Stops forwarding and destroys every open connection. */
   close(): void;
   /** Stops listening. */
@@ -42,10 +44,10 @@ export async function startChildIngress({
 } & (
   { socketPath: string; port?: never } | { socketPath?: never; port: number }
 )): Promise<ChildIngress> {
-  let admitted: BrowserAdmission | undefined;
+  let admitted: { run: BrowserAdmission; reviews?: BrowserReview } | undefined;
   const connections = new Set<Socket>();
   const server = createServer((browser, answer) => {
-    if (admitted) admit(admitted, browser, answer, childPort);
+    if (admitted) admit(admitted.run, browser, answer, childPort, admitted.reviews);
     else answer.destroy();
   });
   server.on("connection", (socket: Socket) => {
@@ -70,8 +72,8 @@ export async function startChildIngress({
   }
 
   return {
-    open: (run) => {
-      admitted = run;
+    open: (run, reviews) => {
+      admitted = { run, reviews };
     },
     close: closeAll,
     stop: () =>
@@ -101,6 +103,7 @@ function admit(
   browser: IncomingMessage,
   answer: ServerResponse,
   childPort: number,
+  reviews?: BrowserReview,
 ): void {
   const target = browser.url ?? "";
   // Only origin-form targets pass: Express also routes `http://host/path`, past the path check.
@@ -114,7 +117,8 @@ function admit(
     refuse(run, browser, answer, decision.status, [["Content-Length", "0"]]);
     return;
   }
-  forward(run, asked, decision.cookie, browser, answer, childPort);
+  if (reviews?.route(browser, answer)) return;
+  forward(run, asked, decision.cookie, browser, answer, childPort, reviews);
 }
 
 /** The parent's own answer, with the policy; the unread request body is drained. */
@@ -137,6 +141,7 @@ function forward(
   browser: IncomingMessage,
   answer: ServerResponse,
   childPort: number,
+  reviews?: BrowserReview,
 ): void {
   const toChild = request(
     {
@@ -153,10 +158,11 @@ function forward(
       );
       // The child is untrusted: an answer Node refuses to pass on closes only this connection.
       try {
-        answer.writeHead(
-          status,
-          childAnswerHeaders(run, { request: asked, status, headers }).flat(),
-        );
+        const forwarded = childAnswerHeaders(run, { request: asked, status, headers });
+        if (reviews && isSignedIn(asked, status)) {
+          forwarded.push(["Set-Cookie", reviews.ordinarySignIn(browser.headers.cookie ?? "")]);
+        }
+        answer.writeHead(status, forwarded.flat());
         fromChild.pipe(answer);
       } catch {
         fromChild.destroy();

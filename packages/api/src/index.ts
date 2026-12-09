@@ -9,7 +9,7 @@ export {
   transactor,
 } from "./core/db";
 export { createEventBus } from "./core/events";
-export { createJobRunner } from "./core/jobs";
+export { acquireJobOwner, createJobRunner } from "./core/jobs";
 export { createSecretBox, ensureSecret } from "./core/secrets";
 export { createFileStorageService } from "./core/files";
 export { createLogger } from "./core/logger";
@@ -17,18 +17,22 @@ export { startServer } from "./core/server";
 export { createModules, type OptionalModule, type OptionalModuleDependencies } from "./modules";
 export {
   createModulePackageLoader,
+  loadLiveBuildPackages,
   loadSandboxPackages,
+  loadStoredBuildPackages,
   modulePackageCatalog,
   ModulePackageRefused,
 } from "./modules/modulePackages";
 export {
   configuredCandidateAdmission,
+  LiveBuildStartupError,
   loadPackagedReleaseIdentity,
   createSandboxService,
   importMapHash,
   ManagedCleanupFailed,
   managedSlotsConfiguration,
   MANAGED_RUNS_FOLDER,
+  readPrepareSeed,
   readRunnerHealth,
   removeSandboxUidResidue,
   SANDBOX_SLOT_FOLDER,
@@ -42,3 +46,4 @@ export {
 } from "./core/sandboxes";
 export { prepareSandbox } from "./prepareSandbox";
 export { applySandboxPackageMigrations, proveSandboxMigrations } from "./sandboxMigrations";
+export { createLiveSettingsExporter } from "./sandboxSeed";

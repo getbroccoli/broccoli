@@ -2,7 +2,12 @@ import { ApplicationError, invalidInput } from "@broccoli/sdk";
 import { mutationPayload } from "@broccoli/sdk/graphql";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
-import { perRequest, type Resolvers, type ResolversTypes } from "../../../core/graphql";
+import {
+  graphqlBrowserSession,
+  perRequest,
+  type Resolvers,
+  type ResolversTypes,
+} from "../../../core/graphql";
 import {
   isPeopleSlot,
   requireSandboxCaller,
@@ -132,10 +137,16 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
           return { sandboxId: id };
         }, REFUSALS),
       openSandbox: (_parent, { id }, context) =>
-        mutationPayload<ResolversTypes["OpenSandboxPayload"]>(
-          () => service().openTicket(context.getActor(), { sandboxId: id }, context.publicOrigin),
-          REFUSALS,
-        ),
+        mutationPayload<ResolversTypes["OpenSandboxPayload"]>(() => {
+          const browser = graphqlBrowserSession(context);
+          return browser?.sessionId
+            ? service().reviews.open(context.getActor(), {
+                ...browser,
+                sandboxId: id,
+                publicOrigin: context.publicOrigin,
+              })
+            : service().openTicket(context.getActor(), { sandboxId: id }, context.publicOrigin);
+        }, REFUSALS),
     },
   };
 }
@@ -149,6 +160,7 @@ function notSetUp(ctx: SecurityContext, release: string, origin: string) {
       slot,
       url: slotOrigin(origin, slot),
       readout: "SLOT_NOT_SET_UP" as const,
+      sharedSite: false,
     })),
     items: [],
     packages: [],

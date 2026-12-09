@@ -1,4 +1,9 @@
-import { MAX_INPUT_LENGTHS, pageInputsOf, stateValueAt } from "@broccoli/web-sdk/pages";
+import {
+  MAX_INPUT_LENGTHS,
+  MAX_MARKDOWN_LENGTH,
+  pageInputsOf,
+  stateValueAt,
+} from "@broccoli/web-sdk/pages";
 
 import type { CheckedPageStep, CheckedValue } from "./pageSteps";
 import type { ScreenRunsDependencies } from "./screenRuns";
@@ -10,15 +15,16 @@ export interface PageState {
   steps: Record<string, { values: StepValues }>;
 }
 
-/** A step's values by name: record ids, null when empty. */
+/** A step's values by name: record ids or a form's Markdown text, null when empty. */
 export type StepValues = Record<string, string | null>;
 
 /**
- * The step's values read from the page state, each a record id in its stored form or null when
- * empty; or the first value that is not an id of its record type. A form's value the state lacks,
- * as a form not yet loaded would, is left out, so it never clears what a record holds: a result
- * that saves refuses it. A form input's value is its text, refused unless it fits its kind's length
- * and, when required, holds more than blanks; an input the step does not return is checked the same.
+ * The step's values read from the page state, each a record id in its stored form, a form's
+ * Markdown text as sent, or null when empty; or the first value that is not an id of its record
+ * type or Markdown text within its length. A form's value the state lacks, as a form not yet
+ * loaded would, is left out, so it never clears what a record holds: a result that saves refuses
+ * it. A form input's value is its text, refused unless it fits its kind's length and, when
+ * required, holds more than blanks; an input the step does not return is checked the same.
  */
 export function valuesOf(
   step: CheckedPageStep,
@@ -30,7 +36,7 @@ export function valuesOf(
   | { refused: { outcome: "value_refused" | "value_missing" | "value_unfit"; value: string } } {
   // Entries, not assignments, so a value named `__proto__` stays an own property.
   const values: [string, string | null][] = [];
-  for (const [name, { path, recordType, form, input }] of Object.entries(step.values)) {
+  for (const [name, { path, recordType, form, markdown, input }] of Object.entries(step.values)) {
     const value = stateValueAt(state, path);
     if (input) {
       const text = inputText(value, input);
@@ -41,6 +47,17 @@ export function valuesOf(
     // A form holds each of its fields once loaded; a list's empty selection is none.
     if (value === undefined && form) {
       if (saving) return { refused: { outcome: "value_missing", value: name } };
+      continue;
+    }
+    if (markdown) {
+      if (value === undefined || value === null || value === "") {
+        values.push([name, null]);
+        continue;
+      }
+      if (typeof value !== "string" || value.length > MAX_MARKDOWN_LENGTH) {
+        return { refused: { outcome: "value_unfit", value: name } };
+      }
+      values.push([name, value]);
       continue;
     }
     if (value === undefined || value === null) {

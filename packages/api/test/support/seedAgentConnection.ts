@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Orm } from "@broccoli/sdk/db";
+import { generateId } from "better-auth";
 
 import { oauthClient, oauthConsent, user } from "../../src/core/auth";
 
@@ -13,10 +14,12 @@ export async function seedAgentConnection(
     userId,
     clientName = "Claude Code",
     connectedAt = new Date(),
-  }: { userId: string; clientName?: string | null; connectedAt?: Date },
+    scopes = ["broccoli:read", "offline_access"],
+  }: { userId: string; clientName?: string | null; connectedAt?: Date; scopes?: string[] },
 ): Promise<{ clientId: string; connectionId: string }> {
   const clientId = randomUUID();
-  const connectionId = randomUUID();
+  // better-auth's own consent id: 32 letters and digits, not a uuid.
+  const connectionId = generateId();
   await orm
     .insert(user)
     .values({ id: userId, name: "User", email: `${userId}@example.com` })
@@ -31,7 +34,7 @@ export async function seedAgentConnection(
     id: connectionId,
     clientId,
     userId,
-    scopes: ["broccoli:read", "offline_access"],
+    scopes,
     createdAt: connectedAt,
     updatedAt: connectedAt,
   });

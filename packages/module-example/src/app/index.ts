@@ -1,9 +1,15 @@
-export { itemRecordType } from "./itemRecordType";
+export { ITEM_RECORD_TYPE, itemRecordType } from "./itemRecordType";
+export { itemProblemEmail } from "./itemProblemEmail";
 export { assetRecordType } from "./assetRecordType";
 export { exampleReset } from "./exampleReset";
-export { boardPage, itemsProcess, itemPage, reassignPage } from "./items";
+export { exampleDemo } from "./exampleDemo";
+export { boardPage, itemsProcess, itemPage, notesPage, reassignPage } from "./items";
 export { itemActions } from "./itemActions";
 export { reviewPage, reviewProcess, itemUpdated } from "./review";
 export { setItemStatus } from "./setItemStatus";
+export { updateItem } from "./updateItem";
 export { requestActions } from "./requestActions";
 export { requestPage, requestProcess } from "./request";
+export { assetActions } from "./assetActions";
+export { assetPages } from "./assetPages";
+export { checklistPage, checklistProcess } from "./checklist";

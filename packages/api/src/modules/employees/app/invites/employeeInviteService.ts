@@ -22,6 +22,7 @@ import type { HistoryLine } from "@broccoli/sdk/records";
 import {
   isCustomProfileKey,
   permissionProfileRepository,
+  readGiveableProfiles,
   readProfileDefinitions,
 } from "../../../../core/security";
 import { employeeRepository, inviteRepository } from "../../db";
@@ -152,8 +153,12 @@ export function createEmployeeInviteService({
     send: async (ctx, input, linkOrigin) => {
       ctx.requireOwnIdentity();
       ctx.require("MANAGE_WORKSPACE");
-      const definitions = await readProfileDefinitions(orm, profiles);
-      const { employeeIds, profiles: given, note } = parseInviteInput(input, definitions);
+      // Giving profiles is giving permissions, which managing the workspace alone does not imply.
+      if (input.profiles) {
+        ctx.require("MANAGE_PERMISSIONS");
+      }
+      const giveable = await readGiveableProfiles(orm, profiles);
+      const { employeeIds, profiles: given, note } = parseInviteInput(input, giveable);
       // A demo's owner is provisional; an account they invited would outlive the demo.
       if ((await instances.readInstance(orm)).demoExpiresAt) {
         throw new ApplicationError("CONFLICT", "Invites start once the demo ends.");
@@ -163,7 +168,7 @@ export function createEmployeeInviteService({
         createInvites(ctx, tx, newInvite, {
           employeeIds,
           profiles: given,
-          loaded: Object.keys(definitions),
+          giveable,
           note,
           invitedByUserId: ctx.user?.userId ?? null,
           delivery,
@@ -171,7 +176,14 @@ export function createEmployeeInviteService({
         }),
       );
       logger.info(
-        { employeeIds: sent.map(({ employee }) => employee.id), delivery },
+        {
+          employeeIds: sent.map(({ employee }) => employee.id),
+          delivery,
+          permissionProfiles: given,
+          profilesChanged: sent.filter(({ historyLine }) =>
+            historyLine.changes.some(({ field }) => field === "permissionProfiles"),
+          ).length,
+        },
         "Invites created",
       );
       return sent;
@@ -184,11 +196,11 @@ export function createEmployeeInviteService({
       if (employeeIds.length === 0) {
         return [];
       }
-      const definitions = await readProfileDefinitions(tx, profiles);
+      const giveable = await readGiveableProfiles(tx, profiles);
       return createInvites(ctx, tx, newInvite, {
         employeeIds,
         profiles: [],
-        loaded: Object.keys(definitions),
+        giveable,
         note: trimmedNote,
         invitedByUserId,
         // In `tx`: setup holds its locks here, so another connection could wait on them.

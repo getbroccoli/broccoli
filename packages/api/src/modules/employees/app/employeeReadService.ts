@@ -39,6 +39,8 @@ export interface EmployeeListArgs extends ListArgs<EmployeeOrderField> {
     search?: string | null;
     /** The department whose people to list; an id that is no uuid lists nobody. */
     departmentId?: string | null;
+    /** The permission profile whose holders to list; a key nobody holds lists nobody. */
+    permissionProfile?: string | null;
     fields?: readonly CustomFieldFilterInput[] | null;
   } | null;
 }
@@ -101,6 +103,12 @@ export function createEmployeeReadService({
       const search = parseSearch(filter?.search);
       const askedDepartmentId = filter?.departmentId ?? null;
       const departmentId = askedDepartmentId === null ? undefined : parseUuid(askedDepartmentId);
+      const askedPermissionProfile = filter?.permissionProfile;
+      if (askedPermissionProfile != null) {
+        ctx.requireOwnIdentity();
+        ctx.require("MANAGE_PERMISSIONS");
+      }
+      const permissionProfile = askedPermissionProfile ?? undefined;
       const custom = await customQuery(filter?.fields ?? [], listArgs.orderBy?.customFieldId, {
         sorted: listArgs.orderBy?.field === "CUSTOM_FIELD",
         readable: async () =>
@@ -109,7 +117,15 @@ export function createEmployeeReadService({
       return paginate(listArgs, {
         order: DEFAULT_ORDER,
         keysetValues: employeeSortValues(custom.sortField),
-        fetch: (query) => employees.findPage({ ...query, search, scope, departmentId, ...custom }),
+        fetch: (query) =>
+          employees.findPage({
+            ...query,
+            search,
+            scope,
+            departmentId,
+            permissionProfile,
+            ...custom,
+          }),
       });
     },
     async readEmployees(ctx, employeeIds) {

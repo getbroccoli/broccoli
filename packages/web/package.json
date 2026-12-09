@@ -42,7 +42,6 @@
     "@base-ui/react": "1.8.0",
     "@broccoli/module-time-off": "workspace:*",
     "@broccoli/web-sdk": "workspace:*",
-    "@dagrejs/dagre": "3.1.4",
     "@fontsource-variable/hanken-grotesk": "5.3.0",
     "@json-render/react": "0.23.0",
     "@phosphor-icons/react": "2.1.10",

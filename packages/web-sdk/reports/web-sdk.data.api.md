@@ -9,6 +9,7 @@ import { ApolloClient } from '@apollo/client';
 import { DocumentNode } from 'graphql';
 import { DocumentNode as DocumentNode_2 } from '@apollo/client';
 import { ErrorLike } from '@apollo/client';
+import { MutationFetchPolicy } from '@apollo/client';
 import { MutationUpdaterFunction } from '@apollo/client';
 import { OperationVariables } from '@apollo/client';
 import { TypedDocumentNode } from '@apollo/client';
@@ -53,6 +54,7 @@ export function useCache(): ApolloCache;
 export function usePayloadMutation<Data, Variables extends OperationVariables>(document: TypedDocumentNode<Data, Variables>, options?: {
     update?: MutationUpdaterFunction<Data, Variables, ApolloCache>;
     refetch?: RefetchQuery[];
+    fetchPolicy?: MutationFetchPolicy;
 }): readonly [(...input: RunOptions<Variables>) => Promise<PayloadOf<Data>>, {
     readonly loading: boolean;
     readonly payloadError: PayloadErrorOf<Data> | null;

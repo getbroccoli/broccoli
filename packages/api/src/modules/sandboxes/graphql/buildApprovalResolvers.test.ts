@@ -16,8 +16,11 @@ it("returns false for a pending approval without consulting the release service"
     releaseRequestedAt: new Date("2026-01-02T10:00:00Z"),
     phase: "RELEASE_REQUESTED",
     failure: null,
+    failedMigration: null,
     activationOrder: null,
     releasedAt: null,
+    historyCutoff: null,
+    revert: null,
   };
   const { ApprovedSandboxBuild } = buildApprovalResolvers(undefined);
 

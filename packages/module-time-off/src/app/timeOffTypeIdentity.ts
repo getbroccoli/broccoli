@@ -29,7 +29,7 @@ export async function createType(
   ctx: SecurityContext,
   input: TimeOffTypeIdentityInput,
 ): Promise<TimeOffType> {
-  ctx.require("MANAGE_WORKSPACE");
+  ctx.require("timeOff.MANAGE_SETTINGS");
   const identity = parseTimeOffTypeIdentity(input, null);
   const type = await refuseTakenName(() =>
     transact((tx) => timeOffPolicyRepository(tx).insertType(identity)),
@@ -57,7 +57,7 @@ export async function changeType(
   ctx: SecurityContext,
   input: TimeOffTypeIdentityInput & { id: string },
 ): Promise<TimeOffType> {
-  ctx.require("MANAGE_WORKSPACE");
+  ctx.require("timeOff.MANAGE_SETTINGS");
   const id = parseUuid(input.id);
   if (!id) {
     throw typeNotFound();
@@ -102,7 +102,7 @@ export async function deleteType(
   ctx: SecurityContext,
   input: { id: string },
 ): Promise<void> {
-  ctx.require("MANAGE_WORKSPACE");
+  ctx.require("timeOff.MANAGE_SETTINGS");
   const id = parseUuid(input.id);
   if (!id) {
     throw typeNotFound();

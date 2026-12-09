@@ -51,14 +51,18 @@ export type Subject = string;
  */
 export type RecordScope = "none" | "all" | readonly Subject[];
 
-/** Things done outside any record. */
+/** Things done outside any record; modules add theirs, keyed `<module id>.<NAME>`. */
 export const OPERATIONS = [
   "MANAGE_WORKSPACE",
   "MANAGE_PERMISSIONS",
   "RESET_WORKSPACE",
   "DEVELOP_MODULES",
+  "MANAGE_MODULE_OPTIONS",
+  "employees.MANAGE_TERMS",
 ] as const;
-export type Operation = (typeof OPERATIONS)[number];
+
+/** A core operation, or a module's, keyed `<module id>.<NAME>`; a misspelt core name still fails to compile. */
+export type Operation = (typeof OPERATIONS)[number] | `${string}.${string}`;
 
 /** A list of actions on one object within one scope. */
 export interface Grant {
@@ -99,12 +103,24 @@ export interface ModuleProfile {
   grants: readonly Grant[];
 }
 
+/** An operation a module declares, keyed `<module id>.<NAME>`; Admin and Owner hold every one. */
+export interface ModuleOperation {
+  /** `<module id>.<NAME>`, `NAME` in capitals; stored for whoever holds it, so it never changes. */
+  key: string;
+  /** What admins see in the editor, such as "Time off settings". */
+  label: string;
+  /** What the operation allows, shown under its label. */
+  description: string;
+}
+
 /** What a module's manifest declares about permissions. */
 export interface ModulePermissions {
   /** Grants it adds to built-in profiles, by profile, each keyed `<module id>.<name>`. */
   grants?: Partial<Record<BuiltInProfile, readonly Grant[]>>;
   /** The profiles it declares, which admins give beside Admin. */
   profiles?: readonly ModuleProfile[];
+  /** The operations it declares, which Admin and Owner hold, each keyed `<module id>.<NAME>`. */
+  operations?: readonly ModuleOperation[];
 }
 
 export interface ProfileDefinition {
@@ -162,7 +178,12 @@ const ADMIN: ProfileDefinition = {
       fields: "*",
     },
   ],
-  operations: ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS"],
+  operations: [
+    "MANAGE_WORKSPACE",
+    "MANAGE_PERMISSIONS",
+    "MANAGE_MODULE_OPTIONS",
+    "employees.MANAGE_TERMS",
+  ],
 };
 
 /**

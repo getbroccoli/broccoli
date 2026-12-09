@@ -13,6 +13,8 @@ export async function getJson({
   port,
   path,
   bearer,
+  headers,
+  timeoutMs,
   maxBytes,
   payload,
   signal,
@@ -24,6 +26,9 @@ export async function getJson({
   port?: number;
   path: string;
   bearer: string;
+  headers?: Record<string, string>;
+  /** A caller that already bounded this request with `signal` leaves it out. */
+  timeoutMs?: number;
   maxBytes: number;
   payload?: string;
   signal: AbortSignal;
@@ -33,26 +38,63 @@ export async function getJson({
   try {
     signal.throwIfAborted();
     const { status, body } = await requestBody(
-      {
-        ...(socket
-          ? { createConnection: () => socket }
-          : socketPath
-            ? { socketPath }
-            : { host: "127.0.0.1", port }),
-        method: payload === undefined ? "GET" : "POST",
+      sentOptions({
+        socket,
+        socketPath,
+        port,
         path,
-        headers: {
-          authorization: `Bearer ${bearer}`,
-          ...(payload === undefined ? {} : { "content-type": "application/json" }),
-        },
+        bearer,
+        headers,
+        timeoutMs,
+        payload,
         signal,
-      },
+      }),
       { maxBytes, payload },
     );
     return { status, body: JSON.parse(body.toString("utf8")) as unknown };
   } finally {
     socket?.destroy();
   }
+}
+
+/** The request to send, bounded by `timeoutMs` when the caller gave one. */
+function sentOptions({
+  socket,
+  socketPath,
+  port,
+  path,
+  bearer,
+  headers,
+  timeoutMs,
+  payload,
+  signal,
+}: {
+  socket?: TLSSocket;
+  socketPath?: string;
+  port?: number;
+  path: string;
+  bearer: string;
+  headers?: Record<string, string>;
+  timeoutMs?: number;
+  payload?: string;
+  signal: AbortSignal;
+}): RequestOptions {
+  return {
+    ...(socket
+      ? { createConnection: () => socket }
+      : socketPath
+        ? { socketPath }
+        : { host: "127.0.0.1", port }),
+    method: payload === undefined ? "GET" : "POST",
+    path,
+    headers: {
+      ...headers,
+      authorization: `Bearer ${bearer}`,
+      ...(payload === undefined ? {} : { "content-type": "application/json" }),
+    },
+    signal:
+      timeoutMs === undefined ? signal : AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
+  };
 }
 
 /** One HTTP request with a bounded response, without following a redirect. */

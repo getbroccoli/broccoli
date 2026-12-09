@@ -29,6 +29,9 @@ test("returns the signed-in owner as the current user", async ({ env }) => {
         operations: [
           "MANAGE_WORKSPACE",
           "MANAGE_PERMISSIONS",
+          "MANAGE_MODULE_OPTIONS",
+          "employees.MANAGE_TERMS",
+          "timeOff.MANAGE_SETTINGS",
           "RESET_WORKSPACE",
           "DEVELOP_MODULES",
         ],
@@ -90,7 +93,13 @@ test("returns an admin's profiles and workspace operation", async ({ env }) => {
         email: user.email,
         isOwner: false,
         permissionProfiles: ["EMPLOYEE", "ADMIN"],
-        operations: ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS"],
+        operations: [
+          "MANAGE_WORKSPACE",
+          "MANAGE_PERMISSIONS",
+          "MANAGE_MODULE_OPTIONS",
+          "employees.MANAGE_TERMS",
+          "timeOff.MANAGE_SETTINGS",
+        ],
       },
     },
   });

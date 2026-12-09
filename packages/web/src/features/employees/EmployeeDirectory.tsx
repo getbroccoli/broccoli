@@ -2,7 +2,7 @@ import { useQuery } from "@apollo/client/react";
 import { UserCircle, WarningCircle } from "@phosphor-icons/react";
 import { useNavigate, useRouteContext, useRouterState, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import { BulkBar, Button, DataTable, TableState } from "@broccoli/web-sdk/ui";
+import { Button, DataTable, TableState } from "@broccoli/web-sdk/ui";
 
 import {
   EmployeesDocument,
@@ -32,7 +32,7 @@ import { ChangeTermsDialog } from "./ChangeTermsDialog";
 import { NoDepartmentEmployees } from "./NoDepartmentEmployees";
 import { NoMatchingEmployees } from "./NoMatchingEmployees";
 import { OrgChart } from "./OrgChart";
-import { SetManagersButton } from "./SetManagersButton";
+import { PeopleBulkBar } from "./PeopleBulkBar";
 import { useCustomFieldPeople } from "./useCustomFieldPeople";
 
 /**
@@ -44,6 +44,7 @@ export function EmployeeDirectory() {
   const isAdmin = me.operations.includes("MANAGE_WORKSPACE");
   // Nobody signs in as the sample company's people, and nobody invites while acting as someone.
   const canInvite = isAdmin && !demoExpiresAt && !me.actingAs;
+  const canGivePermissions = me.operations.includes("MANAGE_PERMISSIONS") && !me.actingAs;
   const [inviting, setInviting] = useState(false);
   const [changingTerms, setChangingTerms] = useState(false);
   // The chart belongs to the history entry it was opened on, so any navigation, including Back to
@@ -130,25 +131,13 @@ export function EmployeeDirectory() {
         ]}
         selection={employeeSelection(isAdmin, selectable, select, !data)}
         bulkBar={
-          <BulkBar
-            count={selectable.length}
-            actions={
-              <>
-                <Button size="sm" variant="outline" onClick={() => setChangingTerms(true)}>
-                  {t("changeTerms.bulk.button")}
-                </Button>
-                <SetManagersButton
-                  employeeIds={selectable.map(({ id }) => id)}
-                  onSet={() => select(new Set())}
-                />
-                {canInvite && (
-                  <Button size="sm" onClick={() => setInviting(true)}>
-                    {t("invites.bulk.invite")}
-                  </Button>
-                )}
-              </>
-            }
-            onClear={() => select(new Set())}
+          <PeopleBulkBar
+            employeeIds={selectable.map(({ id }) => id)}
+            canInvite={canInvite}
+            canGivePermissions={canGivePermissions}
+            onChangeTerms={() => setChangingTerms(true)}
+            onInvite={() => setInviting(true)}
+            onDone={() => select(new Set())}
           />
         }
         rows={rows}

@@ -14,11 +14,19 @@ import {
   DropdownMenuTrigger,
 } from "@broccoli/web-sdk/ui";
 
+import { ModuleOptionsSettingsDocument } from "@/__generated__/graphql";
 import { ExitDemoDialog, useDemoPresent } from "@/features/demo";
 import { t } from "@/i18n";
 
 import { CompanyLogo } from "./CompanyLogo";
 import { useMenuFinalFocus } from "./useMenuFinalFocus";
+
+/** The operations, besides workspace settings and module options, that open a Settings page of their own. */
+const SETTINGS_OPERATIONS = [
+  "MANAGE_PERMISSIONS",
+  "employees.MANAGE_TERMS",
+  "timeOff.MANAGE_SETTINGS",
+];
 
 /** The workspace menu: the company's name and logo, and the actions on the whole workspace. */
 export function WorkspaceMenu() {
@@ -30,7 +38,14 @@ export function WorkspaceMenu() {
   const [exitingDemo, setExitingDemo] = useState(false);
   const name = company?.name ?? t("workspace.name");
   const logo = <CompanyLogo url={company?.logoUrl} />;
-  const canManage = me.operations.includes("MANAGE_WORKSPACE");
+  const managesWorkspace = me.operations.includes("MANAGE_WORKSPACE");
+  // Without workspace settings, Settings opens on the module settings and module options the person changes.
+  const changesModuleOptions = !!useQuery(ModuleOptionsSettingsDocument, { skip: managesWorkspace })
+    .data?.moduleOptions.length;
+  const opensSettingsPage = SETTINGS_OPERATIONS.some((operation) =>
+    me.operations.includes(operation),
+  );
+  const canManage = managesWorkspace || changesModuleOptions || opensSettingsPage;
   const canReset = me.operations.includes("RESET_WORKSPACE");
 
   return (

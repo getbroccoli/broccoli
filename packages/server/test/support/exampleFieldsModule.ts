@@ -40,6 +40,16 @@ export const EXAMPLE_SALARY: CustomFieldDeclaration = {
   sensitive: true,
 };
 
+/** A sensitive field no module grant names, so only a profile naming it reaches it. */
+export const EXAMPLE_NATIONAL_INSURANCE: CustomFieldDeclaration = {
+  id: "example.nationalInsuranceNumber",
+  on: "Employee",
+  type: "text",
+  label: "National Insurance number",
+  position: 80,
+  sensitive: true,
+};
+
 export const EXAMPLE_GRANTS: ModuleGrant[] = [
   {
     profile: "ADMIN",

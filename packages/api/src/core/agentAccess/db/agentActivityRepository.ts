@@ -6,6 +6,7 @@ import { oauthClient } from "../../auth";
 import type { KeysetRow } from "@broccoli/sdk/db";
 import type { AgentActivityOutcome } from "../domain";
 import { agentActivity } from "./agentActivityTable";
+import { agentTokens } from "./agentTokensTable";
 
 /** People's agent activity: one line per tool call of their agent. */
 export interface AgentActivityRepository {
@@ -28,10 +29,14 @@ export interface StoredAgentActivity {
   outcome: AgentActivityOutcome;
   /** How many records the call returned, for tools that count; null otherwise. */
   resultCount: number | null;
+  /** The token the call used; null for an OAuth connection. */
+  agentTokenId: string | null;
+  /** The token's name, which stays after a revoke; null for an OAuth connection. */
+  tokenName: string | null;
   calledAt: Date;
 }
 
-export type NewAgentActivity = Omit<StoredAgentActivity, "id" | "clientName">;
+export type NewAgentActivity = Omit<StoredAgentActivity, "id" | "clientName" | "tokenName">;
 
 /** A line's sort values in a cursor: its id. */
 export type AgentActivitySortValues = [string];
@@ -56,10 +61,13 @@ export function agentActivityRepository(db: Orm | Tx): AgentActivityRepository {
           tool: agentActivity.tool,
           outcome: agentActivity.outcome,
           resultCount: agentActivity.resultCount,
+          agentTokenId: agentActivity.agentTokenId,
+          tokenName: agentTokens.name,
           calledAt: agentActivity.calledAt,
         })
         .from(agentActivity)
         .leftJoin(oauthClient, eq(oauthClient.clientId, agentActivity.clientId))
+        .leftJoin(agentTokens, eq(agentTokens.id, agentActivity.agentTokenId))
         .where(
           and(
             eq(agentActivity.userId, userId),

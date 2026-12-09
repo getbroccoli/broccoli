@@ -1,6 +1,7 @@
 // Public values.
-export { childMailReadout } from "./childMailReadout";
+export { childReadout } from "./childReadout";
 export { SEND_TIMEOUT_MS, unixSocketControlTransport } from "./controlTransport";
+export { liveSandboxReviewRouter, type LiveSandboxReviewContext } from "./liveSandboxReviewRouter";
 export {
   liveSessionControlTransport,
   runnerSessionControlTransport,
@@ -17,4 +18,4 @@ export { bearerOf, sameSecret, startSlotControl } from "./slotControl";
 export { MAX_BROWSER_CONNECTIONS, type SlotIngress, startSlotIngress } from "./slotIngress";
 
 // Public types.
-export type { ControlRequest, ControlTransport } from "./controlTransport";
+export type { ControlRequest, ControlSender, ControlTransport } from "./controlTransport";

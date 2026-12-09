@@ -28,6 +28,11 @@ exampleTest(
             label: "Coordinator",
             description: "Coordinates all items.",
           },
+          {
+            id: "acme.example.ASSET_MANAGER",
+            label: "Asset manager",
+            description: "Adds and renames assets.",
+          },
         ],
       },
     });
@@ -75,7 +80,11 @@ exampleTest(
           {
             recordType: "acme.example.Asset",
             titleField: "name",
-            fields: [{ name: "name", label: "Name" }],
+            fields: [
+              { name: "name", label: "Name" },
+              { name: "pointsDone", label: "Points done" },
+              { name: "pointsTotal", label: "Points" },
+            ],
           },
         ]) as unknown,
         records: { edges: [{ node: { id: ownItem } }, { node: { id: otherItem } }] },

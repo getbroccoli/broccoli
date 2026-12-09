@@ -6,8 +6,8 @@ import { createBetterAuth, type DeploymentServer, fixedAuth } from "../auth";
 import type { SandboxDeployment } from "../env";
 import { sandboxSignInPlugin, type SandboxSignInOptions } from "./betterAuth";
 import { capturedMailRepository } from "./db";
-import { childMailReadout } from "./http";
-import { sandboxCookiePrefix } from "./domain";
+import { childReadout } from "./http";
+import { type ReviewPeoplePage, type ReviewPeopleQuery, sandboxCookiePrefix } from "./domain";
 
 export interface SandboxServerOptions {
   deployment: SandboxDeployment;
@@ -22,6 +22,7 @@ export interface SandboxServerOptions {
   plugins: BetterAuthPlugin[];
   clock: () => Date;
   findSampleUserId: SandboxSignInOptions["findSampleUserId"];
+  sandboxPeople?: (query: ReviewPeopleQuery) => Promise<ReviewPeoplePage>;
 }
 
 /**
@@ -37,31 +38,43 @@ export function sandboxServer({
   plugins,
   clock,
   findSampleUserId,
+  sandboxPeople,
   ...options
 }: SandboxServerOptions): DeploymentServer {
-  return {
-    auth: fixedAuth(
-      createBetterAuth({
-        ...options,
-        publicUrl,
-        passwordSignIn: false,
-        cookiePrefix: sandboxCookiePrefix(slot, runId, publicUrl !== undefined),
-        strictHostCookies: publicUrl !== undefined,
-        plugins: [
-          sandboxSignInPlugin({
-            transact,
-            run: { sandboxId, runId },
-            sandboxKey,
-            clock,
-            findSampleUserId,
-          }),
-          ...plugins,
-        ],
+  const auth = createBetterAuth({
+    ...options,
+    publicUrl,
+    passwordSignIn: false,
+    cookiePrefix: sandboxCookiePrefix(slot, runId, publicUrl !== undefined),
+    strictHostCookies: publicUrl !== undefined,
+    plugins: [
+      sandboxSignInPlugin({
+        transact,
+        run: { sandboxId, runId },
+        sandboxKey,
+        clock,
+        findSampleUserId,
       }),
-    ),
-    router: childMailReadout({
+      ...plugins,
+    ],
+  });
+  return {
+    auth: fixedAuth(auth),
+    router: childReadout({
       token: readoutToken,
+      runId,
+      logger: options.logger,
       listMail: (query) => capturedMailRepository(transact).listForRun(runId, query),
+      listPeople: sandboxPeople,
+      currentUser: async (cookie) => {
+        const signedIn = await auth.api.getSession({
+          headers: new Headers({ cookie }),
+          query: { disableCookieCache: true, disableRefresh: true },
+        });
+        return signedIn?.user.id ?? null;
+      },
+      reviewSignIn: (body, headers) =>
+        auth.api.sandboxReviewSignIn({ body, headers, asResponse: true }),
     }),
     publicOrigin: (request) =>
       Promise.resolve(

@@ -51,5 +51,5 @@ it("refuses a RecordForm with inputs and no record type", () => {
 const state = { $bindState: "/request" };
 
 function parseForm(props: unknown, type = "InputForm") {
-  return parsePageSpec({ root: "form", elements: { form: { type, props } } });
+  return parsePageSpec({ root: "form", elements: { form: { type, props } } }, { kind: "process" });
 }

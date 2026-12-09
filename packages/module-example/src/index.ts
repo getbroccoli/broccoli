@@ -1,24 +1,40 @@
+import type { Logger } from "@broccoli/sdk";
 import type { Employees } from "@broccoli/sdk/employees";
-import { defineModule, type ModuleDependencies } from "@broccoli/sdk/module";
+import {
+  defineModule,
+  type ModuleDependencies,
+  type ModuleOptionDeclarations,
+  type ModuleOptionsContribution,
+} from "@broccoli/sdk/module";
 import type { Records } from "@broccoli/sdk/records";
 import type { ModulePermissions } from "@broccoli/sdk/security";
 
+import { attachFileAgentTools } from "./agent/attachFileTools";
 import {
   boardPage,
+  ITEM_RECORD_TYPE,
   itemsProcess,
   exampleReset,
+  exampleDemo,
   itemActions,
   itemPage,
   itemUpdated,
+  notesPage,
   reviewPage,
   reviewProcess,
   itemRecordType,
+  itemProblemEmail,
   reassignPage,
   requestActions,
   requestPage,
   requestProcess,
   setItemStatus,
+  updateItem,
   assetRecordType,
+  assetActions,
+  assetPages,
+  checklistPage,
+  checklistProcess,
 } from "./app";
 // eslint-disable-next-line boundaries/no-unknown-dependencies -- the package's own manifest, outside its source folders.
 import manifest from "../broccoli-module.json" with { type: "json" };
@@ -28,36 +44,72 @@ import { exampleMigrations } from "./migrations";
 export { itemRecordType, assetRecordType } from "./app";
 export { exampleMigrations } from "./migrations";
 
+/** What the module takes from Broccoli; the API always gives a logger, tests may leave it out. */
+type ExampleDependencies = Pick<ModuleDependencies, "orm"> & {
+  employees: Employees;
+  records: Records;
+  logger?: Logger;
+};
+
 export const exampleModule = defineModule({
   id: manifest.id,
   version: manifest.version,
   sdkRange: manifest.sdk,
   dependsOn: manifest.dependsOn,
-  create: ({
-    orm,
-    employees,
-    records,
-  }: Pick<ModuleDependencies, "orm"> & { employees: Employees; records: Records }) => ({
+  create: ({ orm, employees, records, logger }: ExampleDependencies) => ({
     name: manifest.id,
     recordTypes: {
       "acme.example.Asset": assetRecordType(orm),
-      "acme.example.Item": itemRecordType(orm),
+      [ITEM_RECORD_TYPE]: itemRecordType(orm),
     },
     permissions: EXAMPLE_PERMISSIONS,
-    parts: { reset: exampleReset(records) },
-    processes: [itemsProcess, reviewProcess, requestProcess],
+    options: EXAMPLE_OPTIONS,
+    parts: {
+      demo: exampleDemo,
+      reset: exampleReset(records),
+      agentTools: attachFileAgentTools(records),
+    },
+    processes: [itemsProcess, reviewProcess, requestProcess, checklistProcess],
     processActions: {
-      ...itemActions(employees, records),
+      ...itemActions(employees, records, logger),
       "acme.example.setItemStatus": setItemStatus(records),
       ...requestActions(records),
     },
     triggeringEvents: { "acme.example.item_updated": itemUpdated },
-    pages: [boardPage, itemPage, reassignPage, reviewPage, requestPage],
+    pages: [boardPage, itemPage, reassignPage, notesPage, reviewPage, requestPage, checklistPage],
+    appPages: assetPages,
+    pageActions: { ...assetActions, ...updateItem(employees, records) },
+    emailTemplates: { "acme.example.item_problem": itemProblemEmail(orm, employees) },
   }),
 });
 
 /** The package's server entry: the module and its migrations, as a server composes them. */
 export default { definition: exampleModule, migrations: exampleMigrations };
+
+const EXAMPLE_OPTION_DECLARATIONS = {
+  keyPrefix: {
+    kind: "text",
+    label: "Key prefix",
+    description: "2 to 5 capital letters.",
+    pattern: "[A-Z]{2,5}",
+    maxLength: 5,
+    default: "ISS",
+  },
+  startNumber: { kind: "integer", label: "Start number", min: 1, default: 1 },
+} as const satisfies ModuleOptionDeclarations;
+
+/** Settings › Example; the start number never goes lower, so a refusal needs no data. */
+const EXAMPLE_OPTIONS: ModuleOptionsContribution<typeof EXAMPLE_OPTION_DECLARATIONS> = {
+  label: "Example",
+  declared: EXAMPLE_OPTION_DECLARATIONS,
+  changedBy: ["acme.example.COORDINATOR"],
+  refuseChange: (_tx, { previous, next }) =>
+    Promise.resolve(
+      next.startNumber < previous.startNumber
+        ? `The start number can't go lower than ${previous.startNumber}.`
+        : null,
+    ),
+};
 
 const EXAMPLE_PERMISSIONS: ModulePermissions = {
   grants: {
@@ -92,6 +144,19 @@ const EXAMPLE_PERMISSIONS: ModulePermissions = {
           key: "acme.example.asset.read.all",
           object: "acme.example.asset",
           actions: ["read"],
+          scope: "all",
+        },
+      ],
+    },
+    {
+      key: "acme.example.ASSET_MANAGER",
+      label: "Asset manager",
+      description: "Adds and renames assets.",
+      grants: [
+        {
+          key: "acme.example.asset.manage.all",
+          object: "acme.example.asset",
+          actions: ["read", "update", "create"],
           scope: "all",
         },
       ],

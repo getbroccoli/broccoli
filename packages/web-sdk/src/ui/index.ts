@@ -20,7 +20,9 @@ export {
   type DataTableColumn,
   type DataTablePager,
   type DataTableSort,
+  TablePager,
   TableSearchField,
+  TableSkeleton,
   TableState,
 } from "./dataTable";
 export { DatePicker } from "./date-picker";

@@ -29,6 +29,7 @@
     "src/routes": [
       "src/__generated__",
       "src/features/ai",
+      "src/features/appPages",
       "src/features/auth",
       "src/features/employees",
       "src/features/imports",
@@ -55,8 +56,9 @@
       "src/lib/modules",
       "src/lib/useSessionChange"
     ],
-    "src/features/actingAs": ["src/apollo", "src/i18n", "src/lib/postJson"],
-    "src/features/sandbox": ["src/i18n"],
+    "src/features/actingAs": ["src/i18n", "src/lib/postJson", "src/lib/useIdentityChange"],
+    "src/features/sandbox": ["src/__generated__", "src/i18n", "src/lib/useIdentityChange"],
+    "src/lib/useIdentityChange": ["src/apollo"],
     "src/features/auth": [
       "src/__generated__",
       "src/features/setup",
@@ -152,11 +154,13 @@
     "src/features/settings": [
       "src/__generated__",
       "src/apollo",
+      "src/features/actingAs",
       "src/features/demo",
       "src/features/employees",
       "src/features/records",
       "src/features/termsDisplay",
       "src/i18n",
+      "src/lib/listPage",
       "src/lib/modules",
       "src/lib/useCopyToClipboard",
       "src/lib/useSessionChange"
@@ -186,9 +190,16 @@
     "src/lib/tenure": ["src/i18n"],
     "src/lib/useFragmentToken": [],
     "src/lib/modules": [],
+    "src/features/appPages": [
+      "src/__generated__",
+      "src/apollo",
+      "src/features/processes",
+      "src/i18n"
+    ],
     "src/features/processes": [
       "src/__generated__",
       "src/features/employees",
+      "src/features/records",
       "src/i18n",
       "src/lib/postJson",
       "src/shell"

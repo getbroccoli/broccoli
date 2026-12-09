@@ -36,7 +36,12 @@ export function controlSiteOf(
   if (!site) return {};
   if ("runUrl" in site)
     return {
-      runHosts: { runUrl: site.runUrl, liveUrl: live.publicUrl!, sites: PUBLIC_SUFFIX_SITES },
+      runHosts: {
+        runUrl: site.runUrl,
+        liveUrl: live.publicUrl!,
+        sites: PUBLIC_SUFFIX_SITES,
+        sharedSite: site.sharedSite === true,
+      },
     };
   return {
     fixedOrigin: async () => {

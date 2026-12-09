@@ -59,18 +59,6 @@ type UnavailableError implements Error {
   message: String!
 }
 
-"Something done outside any record."
-enum Operation {
-  "Company, Slack, AI, imports, demo data and invites."
-  MANAGE_WORKSPACE
-  "Permission profiles: editing them and giving them."
-  MANAGE_PERMISSIONS
-  "Reset setup and Exit demo."
-  RESET_WORKSPACE
-  "Start and open sandboxes to build modules."
-  DEVELOP_MODULES
-}
-
 "A module this build runs."
 type EnabledModule {
   "The module's name in the API, such as `employees` or `timeOff`."

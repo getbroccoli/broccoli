@@ -35,6 +35,8 @@ export interface AgentCall {
   outcome: AgentActivityOutcome;
   /** How many records the call returned, for tools that count; null otherwise. */
   resultCount: number | null;
+  /** The token the call used; null for an OAuth connection. */
+  agentTokenId: string | null;
 }
 
 export function createAgentActivityService({

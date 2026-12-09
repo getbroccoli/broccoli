@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { agentActivityLabel } from "./agentActivityLabel";
+import { agentActivityAgent, agentActivityLabel } from "./agentActivityLabel";
 
 it.each([
   ["show_approval", "Showed you an approval"],
@@ -14,4 +14,20 @@ it("shows how many tasks the agent listed", () => {
   expect(agentActivityLabel({ tool: "list_my_tasks", resultCount: 3 })).toBe(
     "Listed your tasks · 3 found",
   );
+});
+
+it("names the person and the token for a token's call", () => {
+  expect(agentActivityAgent({ clientName: null, tokenName: "Factory" }, "Sam")).toBe(
+    "Sam via Factory",
+  );
+});
+
+it("names the connected agent for its call", () => {
+  expect(agentActivityAgent({ clientName: "Claude Code", tokenName: null }, "Sam")).toBe(
+    "Claude Code",
+  );
+});
+
+it("names an agent that gave no name as your agent", () => {
+  expect(agentActivityAgent({ clientName: null, tokenName: null }, "Sam")).toBe("Your agent");
 });

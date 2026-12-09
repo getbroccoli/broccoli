@@ -108,5 +108,18 @@ async function readableValues<V extends { stepKey: string; values: StepValues }>
   for (const { index, name, recordType, id } of selections) {
     if (!readable.get(recordType)!.has(id)) cleared[index]!.values[name] = null;
   }
-  return cleared;
+  return cleared.map((entry) => ({
+    ...entry,
+    values: withoutMarkdown(bindings, entry.stepKey, entry.values),
+  }));
+}
+
+/** A viewer never gets a Markdown form field's text back: only the action step it feeds reads it. */
+function withoutMarkdown(bindings: ValueBindings, stepKey: string, values: StepValues): StepValues {
+  const bound = Object.hasOwn(bindings, stepKey) ? bindings[stepKey]! : {};
+  return Object.fromEntries(
+    Object.entries(values).filter(
+      ([name]) => !(Object.hasOwn(bound, name) && bound[name]!.markdown),
+    ),
+  );
 }

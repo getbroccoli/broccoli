@@ -38,6 +38,18 @@ export const reviewProcess: EventProcessDeclaration = {
         params: { itemId: { $run: "subject" }, status: "done" },
       },
     },
+    {
+      key: "email_coordinator",
+      kind: "action",
+      after: [{ step: "review", when: { result: "problem" } }],
+      action: {
+        name: "notifications.notify",
+        params: {
+          recipient: { kind: "record_employee", field: "coordinator" },
+          emailTemplateKey: "acme.example.item_problem",
+        },
+      },
+    },
   ],
 };
 

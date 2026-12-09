@@ -54,4 +54,6 @@ A manual check of the time off types list in Settings, adding a type, changing a
 ## Access
 
 - [ ] Signed in as an employee who is not an admin, `/settings/time-off` redirects to People.
+- [ ] Signed in as a person holding a custom profile with only Time off settings allowed, created and given as [Permissions](permissions.md#allowed) shows: the workspace menu has Settings and it opens Time off; the settings menu lists only Time off, and `/settings/terms`, `/settings/email` and `/settings/locations` redirect to it.
+- [ ] Adding "Volunteering" as that person works as under Add a type, and the new type lists for everyone, Settings › Employment terms included.
 - [ ] The demo workspace: adding and changing a type works as above.

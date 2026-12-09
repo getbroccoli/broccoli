@@ -24,25 +24,29 @@ test("an owner acting as someone else cannot start a people sandbox", async ({ l
   const acting = PrincipalSecurityContext.user(live.owner.user!, emptyEmployeeDirectory, {
     actor: ADMIN.user,
   });
-  await expect(live.service.start(acting, people)).rejects.toMatchObject({
+  await expect(
+    live.service.start(acting, { ...people, startingData: "LIVE_SETTINGS_WITH_DEMO_PEOPLE" }),
+  ).rejects.toMatchObject({
     code: "FORBIDDEN",
     message: "Stop acting as someone else to do this.",
   });
 });
 
 test("an admin cannot start a people sandbox", async ({ live }) => {
-  await expect(live.service.start(ADMIN, people)).rejects.toMatchObject({
+  await expect(
+    live.service.start(ADMIN, { ...people, startingData: "LIVE_SETTINGS_WITH_DEMO_PEOPLE" }),
+  ).rejects.toMatchObject({
     code: "FORBIDDEN",
     message: "Only the owner can develop modules.",
   });
 });
 
-test("a people sandbox requires demo starting data", async ({ live }) => {
+test("a people sandbox refuses a full snapshot", async ({ live }) => {
   await expect(
     live.service.start(live.owner, { ...people, startingData: "FULL_SNAPSHOT" }),
   ).rejects.toMatchObject({
     code: "UNAVAILABLE",
-    message: "Only demo data is available as starting data.",
+    message: "Only demo data or live settings with demo people are available as starting data.",
   });
 });
 

@@ -11,7 +11,7 @@ A manual check that the test-only example module builds into one package file, a
 ## Inspect the archive
 
 - [ ] `tar -tzf packages/module-example/dist/broccoli-module.tgz` lists only `broccoli-module.json`, `server/`, `web/` and `drizzle/` at the root, with no wrapper folder.
-- [ ] `tar -xzOf packages/module-example/dist/broccoli-module.tgz broccoli-module.json` shows id `acme.example`, version `0.1.0`, `sdk` `^0.1.0`, `webSdk` `^0.1.4`, an empty `dependsOn`, and the entries `server/index.mjs` and `web/index.js`.
+- [ ] `tar -xzOf packages/module-example/dist/broccoli-module.tgz broccoli-module.json` shows id `acme.example`, version `0.1.0`, `sdk` `^0.1.1`, `webSdk` `^0.1.7`, an empty `dependsOn`, and the entries `server/index.mjs` and `web/index.js`.
 - [ ] `server/index.mjs` is JavaScript that imports `@broccoli/sdk/…` and `zod` by name, and `web/index.js` and its chunk `web/ExamplePage-<hash>.js` are JavaScript that import only `react/jsx-runtime`, `@apollo/client` and `@broccoli/web-sdk/…` by name, instead of containing them.
 - [ ] `tar -xzOf packages/module-example/dist/broccoli-module.tgz web/styles.css` holds `.acmeexample\:decoration-wavy`, every other class selector starts with `.acmeexample\:`, and there is no `:root`, `html` or `body` rule; a `*` rule appears only inside `@layer properties` and sets only `--tw-…` properties.
 - [ ] Under `drizzle/` the archive holds only `meta/_journal.json` and one `.sql` file per journal entry, none missing.
@@ -33,6 +33,9 @@ On a built server or the Compose image, with the SDK versions from `packages/sdk
 
 - [ ] `curl -i <address>/api/module-guide`, without signing in, answers 200 with `text/markdown`, `Cache-Control: no-store`, and a guide that names `@broccoli/sdk <SDK version>` and `@broccoli/web-sdk <web SDK version>` and holds no `{{`.
 - [ ] A connected agent, even one with read access only, gets the same text from its `sandbox_module_guide` tool, and its instructions name that tool.
+- [ ] The guide has a "Demo data" section: a package's demo part runs once per sandbox database at its first start and again after a reset, not on an update, and shows `fill(ctx, tx, people)` writing the module's own rows through `ormOf(tx)`.
+- [ ] "Migrations" says migrations only add: a new table or nullable column, with no drop or rename until a later release, fixed forward with a new migration.
+- [ ] "Processes that email people" names `record_employee` and `record_employees`, their `employeeFields` and `employeeListFields` reads through `readEmployees` and `readEmployeeLists`, the 200-person limit and self-exclusion.
 - [ ] Following the guide in a checkout without `packages/module-example`, and without its dev dependency in `packages/server/package.json`, builds Parking into a package that passes the guide's own checks, its `pnpm install --frozen-lockfile` passes after the guide's install, and run as in "Run a package on the stock image" with `packages/module-parking/dist/broccoli-module.tgz`, `acme.parking 0.1.0` and its digest, the **Parking** menu entry opens `/parking`, where `getComputedStyle(document.querySelector("h1")).textDecorationStyle` is `dotted`. Stop it with Ctrl-C before running the example module, which reuses the name `package-qa-run`.
 
 ## Run a package on the stock image

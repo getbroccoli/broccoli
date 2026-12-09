@@ -8,11 +8,12 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 
 import { sandboxRepository } from "../db";
 import {
-  isOwnSite,
   type MigrationClaim,
   type MigrationReceipt,
   type ReportedMigrations,
   runHostOrigin,
+  runSiteAllowed,
+  type RunSites,
   type SandboxBuild,
   type SandboxRunFailure,
   type SandboxRunState,
@@ -86,7 +87,10 @@ export interface ClaimedRun {
   migrationWitnessExpiresAt?: number;
   /** The run's configured origin; null serves it on the slot port. */
   origin: string | null;
-  /** True only when `origin` is a site of its own. */
+  /**
+   * True only when `origin` is the run's own host that the claim approved: a site of its own, or a
+   * host on the agent slot's shared site.
+   */
   ownSite: boolean;
   /** The packages of `build`, in its order, which the runner fetches by digest. */
   packages: { moduleId: string; version: string; digest: string }[];
@@ -98,8 +102,11 @@ export type RunPackageRead =
   | { outcome: "NOT_IN_RUN_BUILD" }
   | { outcome: "NO_LIVE_RUN" };
 
-/** The slot's run hosts: `runUrl` is `https://*.<parent>`, each run's host a site apart from live's. */
-export interface RunHosts {
+/**
+ * The slot's run hosts: `runUrl` is `https://*.<parent>`, each run's host a site apart from live's,
+ * and its own unless `sharedSite`.
+ */
+export interface RunHosts extends RunSites {
   runUrl: string;
   liveUrl: string;
   sites: SitePolicy;
@@ -165,7 +172,7 @@ export function createSlotControlService({
       }
       const { run, sandbox, witness } = claimed;
       const origin = runHosts ? runHostOrigin(runHosts.runUrl, run.id) : (managedOrigin ?? null);
-      if (runHosts && origin !== null && !isOwnSite(origin, runHosts.liveUrl, runHosts.sites)) {
+      if (runHosts && origin !== null && !runSiteAllowed(origin, runHosts)) {
         logger.warn(
           { runId: run.id, failure: "START_FAILED" },
           "Sandbox run host isn't a site of its own",

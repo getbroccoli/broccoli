@@ -73,7 +73,7 @@ export function createTermsPublishService({
   const workingPatterns = createWorkingPatternService({ transact, logger, today });
   return {
     async readPublishSuggestions(ctx, input) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("employees.MANAGE_TERMS");
       const from = parseDateField("from", input.from);
       return transact(async (tx) => {
         for (const part of termsParts) await part.lockForReads(tx);
@@ -94,7 +94,7 @@ export function createTermsPublishService({
     },
 
     async publishTerms(ctx, input) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("employees.MANAGE_TERMS");
       const from = parseChangeDate(input.startDate, today());
       const owners = parseOwners(input.owners);
       const result = await transact(async (tx) => {
@@ -136,7 +136,7 @@ export function createTermsPublishService({
     },
 
     async readTermsWithUnpublishedParts(ctx, termsIds) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("employees.MANAGE_TERMS");
       const termsWithDrafts = new Set<string>();
       for (const part of termsParts) {
         for (const id of await part.readUnpublishedTermsIds(orm, termsIds)) termsWithDrafts.add(id);

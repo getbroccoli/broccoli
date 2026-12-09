@@ -16,6 +16,16 @@ import { sandboxRuns } from "../db";
 const people = { ...demoSandbox, name: "People demo", slot: "PEOPLE" } as const;
 const liveOrigin = () => Promise.resolve("https://hr.example.com");
 
+test.for(["PEOPLE", "AGENT"] as const)(
+  "stores live settings with demo people for a new %s sandbox",
+  async (slot, { live }) => {
+    const caller = slot === "PEOPLE" ? live.owner : live.agent;
+    const startingData = "LIVE_SETTINGS_WITH_DEMO_PEOPLE";
+    const { sandboxId } = await live.service.start(caller, { ...demoSandbox, startingData, slot });
+    expect(await live.service.read(caller, sandboxId)).toMatchObject({ slot, startingData });
+  },
+);
+
 test("the owner sees every stored sandbox newest first with only its public fields", async ({
   live,
 }) => {
@@ -71,8 +81,18 @@ test("the owner sees every stored sandbox newest first with only its public fiel
   expect(await service.overview(live.owner, liveOrigin)).toEqual({
     release: live.dependencies.release,
     slots: [
-      { slot: "AGENT", url: "https://hr.example.com:8082", readout: "SLOT_FREE" },
-      { slot: "PEOPLE", url: "https://hr.example.com:8081", readout: "SLOT_BUSY" },
+      {
+        slot: "AGENT",
+        url: "https://hr.example.com:8082",
+        readout: "SLOT_FREE",
+        sharedSite: false,
+      },
+      {
+        slot: "PEOPLE",
+        url: "https://hr.example.com:8081",
+        readout: "SLOT_BUSY",
+        sharedSite: false,
+      },
     ],
     items: [secondSummary, firstSummary],
     packages: [],
@@ -173,6 +193,17 @@ test("overview advertises each configured run URL pattern", async ({ live }) => 
   expect((await service.overview(live.owner, liveOrigin)).slots).toMatchObject([
     { slot: "AGENT", url: slotSites.AGENT.runUrl },
     { slot: "PEOPLE", url: slotSites.PEOPLE.runUrl },
+  ]);
+});
+
+test("overview says which slots' runs share one site", async ({ live }) => {
+  const service = createSandboxService({
+    ...live.dependencies,
+    slotSites: { AGENT: { runUrl: "https://*.agent-sbx.example", sharedSite: true } },
+  });
+  expect((await service.overview(live.owner, liveOrigin)).slots).toMatchObject([
+    { slot: "AGENT", sharedSite: true },
+    { slot: "PEOPLE", sharedSite: false },
   ]);
 });
 

@@ -4,5 +4,6 @@ export const codegenMappers = {
   SandboxMutations: "Record<PropertyKey, never>",
   ApprovedSandboxBuild: "./core/sandboxes#ModuleBuild",
   SandboxBuildContents: "./core/sandboxes#SandboxBuild",
+  SandboxReleaseRevertPreview: "./core/sandboxes#ReleaseRevertPreview",
   SandboxesOverview: "./modules/sandboxes/graphql/resolvers#SandboxesOverviewParent",
 };

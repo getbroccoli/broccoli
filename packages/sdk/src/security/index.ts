@@ -15,6 +15,7 @@ export type {
   BuiltInProfile,
   Grant,
   ModuleGrant,
+  ModuleOperation,
   ModulePermissions,
   ModuleProfile,
   Operation,

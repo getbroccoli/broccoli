@@ -9,9 +9,8 @@ type Props = {
   hint?: string;
   profiles: readonly PermissionProfile[];
   objects: PermissionSettingsQuery["permissionProfiles"]["objects"];
+  operations: PermissionSettingsQuery["permissionProfiles"]["operations"];
   empty: string;
-  /** Whether a row opens the profile's editor. */
-  openable: boolean;
   /** Reloads the list after a refused action. */
   onRefresh: () => void;
 };
@@ -22,8 +21,8 @@ export function ProfileGroup({
   hint,
   profiles,
   objects,
+  operations,
   empty,
-  openable,
   onRefresh,
 }: Props) {
   return (
@@ -59,7 +58,7 @@ export function ProfileGroup({
                   key={profile.key}
                   profile={profile}
                   objects={objects}
-                  openable={openable}
+                  operations={operations}
                   onRefresh={onRefresh}
                 />
               ))}

@@ -2,9 +2,16 @@ import { ApplicationError } from "@broccoli/sdk";
 import type { Orm, Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
+import type { StoredSandbox } from "../db";
 import type { SandboxBuild, SandboxSlot } from "../domain";
-import type { CandidateAdmission, ModulePackageCatalog } from "../ports";
-import { liveBuildOf, type BuildBaseline, type LiveImage, matchesBaseline } from "./buildBaseline";
+import type { CandidateAdmission, CatalogPackage, ModulePackageCatalog } from "../ports";
+import {
+  type BuildBaseline,
+  effectiveLiveBuildOf,
+  keepsActiveModules,
+  type LiveImage,
+  matchesBaseline,
+} from "./buildBaseline";
 
 /** A module package of a build, as live stored it. */
 export interface BuildPackageEntry {
@@ -27,8 +34,8 @@ export interface SandboxBuilds {
   ): Promise<SelectedBuild>;
   /** Reuses the stored packages and retains their baseline only if it still matches live. */
   stored(
-    slot: SandboxSlot,
-    build: SandboxBuild,
+    db: Orm | Tx,
+    sandbox: Pick<StoredSandbox, "slot" | "build">,
     tested: BuildBaseline | undefined,
   ): Promise<SelectedBuild>;
   /** The packages of these digests in their order, named from live's stored rows. */
@@ -60,7 +67,6 @@ export function createSandboxBuilds({
   packages: ModulePackageCatalog;
 } & LiveImage): SandboxBuilds {
   const image = { release, releaseIdentity };
-  const live = liveBuildOf(image);
   const builds: SandboxBuilds = {
     async resolve(tx, ctx, slot, packageIds) {
       const ids = [...new Set(packageIds)];
@@ -77,7 +83,10 @@ export function createSandboxBuilds({
       if (new Set(modules).size !== modules.length) {
         throw new ApplicationError("INVALID_INPUT", "A build runs one version of each module.");
       }
-      const sorted = usable.sort((a, b) =>
+      const live = await effectiveLiveBuildOf(tx, image);
+      const selected = await inheritedPackages(tx, packages, live.build.packages);
+      for (const candidate of usable) selected.set(candidate.module, candidate);
+      const sorted = [...selected.values()].sort((a, b) =>
         a.module < b.module ? -1 : a.module > b.module ? 1 : 0,
       );
       if (sorted.length > 0) await admission.requireAdmitted(slot);
@@ -87,10 +96,13 @@ export function createSandboxBuilds({
       };
     },
 
-    async stored(slot, build, tested) {
+    async stored(db, { slot, build }, tested) {
       if (build.packages.length > 0) await admission.requireAdmitted(slot);
+      const live = await effectiveLiveBuildOf(db, image);
       const baseline =
-        tested && matchesBaseline(tested, live.baseline)
+        tested &&
+        matchesBaseline(tested, live.baseline) &&
+        (await keepsActivePackages(db, packages, build.packages, live.build.packages))
           ? live.baseline
           : {
               baseReleasedBuildId: null,
@@ -113,4 +125,36 @@ export function createSandboxBuilds({
     },
   };
   return builds;
+}
+
+async function inheritedPackages(
+  db: Orm | Tx,
+  packages: ModulePackageCatalog,
+  active: readonly string[],
+): Promise<Map<string, CatalogPackage>> {
+  const rows = new Map((await packages.findByDigests(db, active)).map((row) => [row.digest, row]));
+  const selected = new Map<string, CatalogPackage>();
+  for (const digest of active) {
+    const row = rows.get(digest);
+    if (!row || selected.has(row.module)) {
+      throw new ApplicationError("UNAVAILABLE", "Live’s module packages are incomplete.");
+    }
+    selected.set(row.module, row);
+  }
+  return selected;
+}
+
+async function keepsActivePackages(
+  db: Orm | Tx,
+  packages: ModulePackageCatalog,
+  selected: readonly string[],
+  active: readonly string[],
+) {
+  if (active.length === 0) return true;
+  const rows = await packages.findByDigests(db, [...selected, ...active]);
+  return keepsActiveModules(
+    new Map(rows.map(({ digest, module }) => [digest, module])),
+    selected,
+    active,
+  );
 }

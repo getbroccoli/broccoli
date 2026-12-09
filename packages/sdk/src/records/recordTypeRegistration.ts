@@ -22,6 +22,11 @@ interface RecordTypeBasics {
   /** The change fields in its history whose values are ids of another record type, by field. */
   references?: Partial<Record<string, RecordType>>;
   /**
+   * True when people may attach files to its records, each read and changed by the record's
+   * rights; a type with them off refuses every attachment path as a type nobody registered.
+   */
+  attachments?: boolean;
+  /**
    * The change fields in each record's history whose values the caller may not read, such as a
    * sensitive custom field's, by record id; `subjects` holds the ones the caller already read.
    */
@@ -88,6 +93,17 @@ export interface RecordProcessCapabilities {
     id: string,
     fields?: readonly string[],
   ): Promise<Record<string, string | null> | null>;
+  /** The person-list fields a notify step may name, such as a project's "members"; none when absent. */
+  employeeListFields?: readonly string[];
+  /**
+   * The record's person-list fields as they are now, by field, each an array of employee ids, empty
+   * when nobody; null when the record is gone. Given `fields`, it may leave out the others.
+   */
+  readEmployeeLists?(
+    tx: Tx,
+    id: string,
+    fields?: readonly string[],
+  ): Promise<Record<string, readonly string[]> | null>;
 }
 
 interface ScopedReading {
@@ -163,8 +179,13 @@ export interface FieldDescription {
   sortable?: boolean;
 }
 
-/** How a field's value is stored and shown: a person holds an employee id, a link a record id. */
-export type FieldKind = "text" | "number" | "date" | "boolean" | "choice" | "person" | "link";
+/**
+ * How a field's value is stored and shown: a person holds an employee id, people hold several (an
+ * array of distinct employee ids, empty when nobody), a link a record id, and Markdown is text
+ * screens show formatted.
+ */
+export type FieldKind =
+  "text" | "number" | "date" | "boolean" | "choice" | "person" | "people" | "link" | "markdown";
 
 /** What `RecordPort.list` takes, checked by core against the port's fields before the call. */
 export interface RecordListArgs extends PageArgs {
@@ -196,7 +217,8 @@ export interface RecordOrder {
 
 /**
  * A record as screens see it, each value in its kind's stored form: a string, a number, a
- * `YYYY-MM-DD` date, a boolean, a choice's option id, an employee id or a record id; null when empty.
+ * `YYYY-MM-DD` date, a boolean, a choice's option id, an employee id or a record id, a `people`
+ * value an array of employee ids, empty when nobody; null when empty.
  */
 export interface PortRecord {
   id: string;

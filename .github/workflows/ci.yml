@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# Pull requests reuse turbo results; main reruns every task, so a file turbo does
+# not hash cannot keep a stale pass past the merge.
+env:
+  TURBO_FORCE: ${{ github.event_name == 'push' }}
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -28,6 +33,13 @@ jobs:
         with:
           standalone: true
           cache: true
+      # Turbo skips tasks whose inputs match an earlier run of this job. GitHub
+      # scopes the cache by branch, so main never reads a pull request's entries.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-${{ github.job }}-${{ github.sha }}
+          restore-keys: turbo-${{ github.job }}-
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm build
@@ -62,6 +74,18 @@ jobs:
         with:
           standalone: true
           cache: true
+      # Turbo reuses code generation and builds from an earlier run of this job; the
+      # Postgres tests always run. GitHub scopes the cache by branch, so main never
+      # reads a pull request's entries.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-${{ github.job }}-${{ github.sha }}
+          restore-keys: turbo-${{ github.job }}-
       - run: pnpm install --frozen-lockfile
+      # Release backup and recovery tests run the image's pinned PostgreSQL 18 client tools.
+      - run: |
+          sh packages/api/image/fetchPostgresTools.sh "$(dpkg --print-architecture)" /tmp/postgres-tools
+          apt-get install -y --no-install-recommends /tmp/postgres-tools/*.deb
       - run: pnpm test:integration
       - run: pnpm test:e2e

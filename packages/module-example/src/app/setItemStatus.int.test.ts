@@ -79,6 +79,36 @@ test("setting the same status leaves history and events empty", async ({ orm, se
   expect(example.events).toEqual([]);
 });
 
+test("a connected agent sets the status, attributed to its person, above the person's own change", async ({
+  orm,
+  seed,
+}) => {
+  const example = await itemStatusAction(orm, seed);
+  const itemId = await seedItem(orm, { reference: "I-1", assigneeId: example.assigneeId });
+  const agent = signedIn(orm, {
+    employeeId: example.assigneeId,
+    grants: example.grants,
+    agentConnection: { id: "connection", scopes: ["broccoli:write"] },
+  });
+  await example.setStatus(itemId, "active");
+  await example.setStatus(itemId, "done", agent);
+  const id = example.author.user!.userId;
+  expect(await example.history(itemId)).toMatchObject([
+    {
+      node: {
+        author: { kind: "CONNECTED_AGENT", id },
+        changes: [{ field: "status", newValue: "done" }],
+      },
+    },
+    {
+      node: {
+        author: { kind: "SIGNED_IN_USER", id },
+        changes: [{ field: "status", newValue: "active" }],
+      },
+    },
+  ]);
+});
+
 const cause = { kind: "PROCESS_RUN_STEP", ref: "00000000-0000-4000-8000-000000000002/2" } as const;
 async function itemStatusAction(orm: Orm, seed: TestSeed) {
   const module = exampleModule.create({
@@ -87,10 +117,8 @@ async function itemStatusAction(orm: Orm, seed: TestSeed) {
     records: recordsHandle(orm),
   });
   const assigneeId = (await seed.employee()).id;
-  const author = signedIn(orm, {
-    employeeId: assigneeId,
-    grants: module.permissions.grants!.EMPLOYEE!,
-  });
+  const grants = module.permissions.grants!.EMPLOYEE!;
+  const author = signedIn(orm, { employeeId: assigneeId, grants });
   const events: unknown[] = [];
   const bus = createEventBus(createLogger("silent"));
   bus.subscribe({
@@ -103,6 +131,7 @@ async function itemStatusAction(orm: Orm, seed: TestSeed) {
   const records = recordsHandle(orm, module.recordTypes);
   return {
     assigneeId,
+    grants,
     author,
     coordinatorGrants: module.permissions.profiles!.find(
       ({ key }) => key === "acme.example.COORDINATOR",

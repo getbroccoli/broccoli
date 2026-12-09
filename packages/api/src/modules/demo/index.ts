@@ -6,9 +6,14 @@ import { createResolvers } from "./graphql";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
-export { createDemoFillService, createDemoService } from "./app";
-export { demoPeople } from "./domain";
-export type { DemoPart } from "./app";
+export {
+  createDemoFillService,
+  createDemoService,
+  createPackageDemoFill,
+  prepareDemoPeople,
+} from "./app";
+export { DEMO_OWNER_NAME, demoPeople } from "./domain";
+export type { DemoPart, PackageDemoFillService } from "./app";
 
 /** The sample company an owner can start with instead of importing their people; and exiting it. */
 export function demoModule(

@@ -1,5 +1,3 @@
-import { eq } from "drizzle-orm";
-
 import {
   actingAs,
   ADMIN,
@@ -9,16 +7,12 @@ import {
   signedIn,
   test,
 } from "#test/support";
-import { permissionProfiles } from "../../../core/security";
 
 test("counts people for every built-in, module and custom profile", async ({ orm, seed }) => {
   await seed.owner();
   const hr = await seed.permissionProfile();
   const inactive = await seed.permissionProfile({ label: "Former HR" });
-  await orm
-    .update(permissionProfiles)
-    .set({ active: false })
-    .where(eq(permissionProfiles.key, inactive.key));
+  await permissionProfileService(orm).setProfileActive(ADMIN, { ...inactive, active: false });
   const ana = await seed.user({
     email: "ana@example.com",
     permissionProfiles: ["ADMIN", "example.DISPATCHER", hr.key, inactive.key],

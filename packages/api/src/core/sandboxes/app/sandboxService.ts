@@ -21,8 +21,10 @@ import {
 import type {
   CandidateAdmission,
   ModulePackageCatalog,
+  LiveSettingsSeed,
   PrepareLauncher,
   SandboxDatabases,
+  SlotReadouts,
 } from "../ports";
 import { createSandboxAccess } from "./sandboxAccess";
 import {
@@ -39,6 +41,7 @@ import {
 } from "./sandboxBuilds";
 import { createSandboxPreparation } from "./sandboxPreparation";
 import { createRunEnding } from "./sandboxRunEnding";
+import { createSandboxReviewService, type SandboxReviewService } from "./sandboxReviewService";
 import { createSandboxStarts, type SandboxStarts } from "./sandboxStarts";
 import { createSandboxTickets } from "./sandboxTickets";
 import { createSandboxUpkeep, type SandboxUpkeep } from "./sandboxUpkeep";
@@ -76,8 +79,11 @@ export interface SandboxPackage extends BuildPackageEntry {
  * stop and remove them. Each use case checks its caller's authority over the sandbox itself.
  */
 export interface SandboxService extends SandboxStarts, SandboxUpkeep, SandboxOverview {
+  reviews: SandboxReviewService;
   /** The slots this installation serves. */
   composedSlots: readonly SandboxSlot[];
+  /** Whether a build may add module packages here, which managed instances refuse. */
+  acceptsPackageUploads: boolean;
   /** The packages the caller may build with, newest first. */
   listPackages(ctx: SecurityContext): Promise<SandboxPackage[]>;
   /** Ends the live run, keeping the database; without one it does nothing. */
@@ -152,6 +158,7 @@ interface SandboxServiceDependencies {
   prepareLauncher: PrepareLauncher;
   slotSites?: SlotSites;
   managedOrigin?: () => Promise<string | null>;
+  exportLiveSettings?: () => Promise<LiveSettingsSeed>;
   /** The slots this installation serves and their runners' last contact; tests leave it out for both slots. */
   runners?: SlotRunners;
   /** The most a sandbox database may hold; tests pass a small one. */
@@ -159,6 +166,8 @@ interface SandboxServiceDependencies {
   /** Asked before any build with module packages starts. */
   admission: CandidateAdmission;
   packages: ModulePackageCatalog;
+  /** The runners' readout transports, for a review's bounded people list. */
+  readouts?: SlotReadouts;
   /** A smaller handoff budget for small test fixtures. */
   migrationPlanSizeLimit?: number;
   /** Now; tests pass their own. */
@@ -172,7 +181,6 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
   const clock = dependencies.clock ?? (() => new Date());
   const sizeLimit = dependencies.sizeLimit ?? SANDBOX_DATABASE_SIZE_LIMIT;
   const ending = createRunEnding({ transact, jobs, logger, clock });
-  const preparation = createSandboxPreparation({ ...dependencies, clock, ending, sizeLimit });
   const access = createSandboxAccess(orm);
   const builds = createSandboxBuilds(dependencies);
   const occupation = createSlotOccupation({ orm, transact, ending, access });
@@ -197,6 +205,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     composedSlots: runners.composed,
     listPackages,
   };
+  const preparation = createSandboxPreparation(live);
 
   return {
     ...createSandboxStarts(live),
@@ -204,6 +213,8 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     ...createSandboxUpkeep(live),
     ...createSandboxOverview(live),
     composedSlots: runners.composed,
+    acceptsPackageUploads: admission.packageUploads !== false,
+    reviews: createSandboxReviewService({ ...dependencies, slotSites, clock }),
     listPackages,
 
     async stop(ctx, { sandboxId }) {

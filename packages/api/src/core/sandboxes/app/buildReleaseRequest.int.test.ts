@@ -20,7 +20,7 @@ const { releaseIdentity: image, packages } = build;
 const historical = { ...build, releaseIdentity: "sha256:" + "2".repeat(64) };
 const expandedBuild = { ...build, packages: [...packages, "sha256:" + "c".repeat(64)] };
 const now = new Date("2026-12-07T12:00:00Z");
-const available = { refusal: () => Promise.resolve(null) };
+const available = { refusal: () => Promise.resolve(null), readBackup: () => Promise.resolve(null) };
 const stale = {
   code: "CONFLICT",
   message: "Live’s build has changed. Run and approve the build again.",
@@ -131,7 +131,7 @@ test.for(["RELEASE_REQUESTED", "RELEASE_ACTIVATED", "RELEASED", "RELEASE_FAILED"
     const approvals = createBuildApprovals({
       ...buildApprovalDependencies(orm, transact),
       releaseIdentity: image,
-      releaseCapability: { refusal },
+      releaseCapability: { transact, refusal, readBackup: () => Promise.resolve(null) },
     });
 
     await expect(approvals.releaseBuild(OWNER, { approvedBuildId: approval.id })).resolves.toEqual({
@@ -262,6 +262,8 @@ test("preserves a refusal replaced during preflight", async ({ orm, transact }) 
     ...buildApprovalDependencies(orm, transact),
     releaseIdentity: image,
     releaseCapability: {
+      transact,
+      readBackup: () => Promise.resolve(null),
       refusal: () => {
         entered.resolve();
         return resume.promise;
@@ -292,7 +294,7 @@ function releaseService(orm: Orm, transact: Transact) {
   return createBuildApprovals({
     ...buildApprovalDependencies(orm, transact),
     releaseIdentity: image,
-    releaseCapability: available,
+    releaseCapability: { ...available, transact },
     clock: () => now,
   });
 }

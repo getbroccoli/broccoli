@@ -13,7 +13,8 @@
       "src/modules",
       "src/modules/modulePackages",
       "src/prepareSandbox",
-      "src/sandboxMigrations"
+      "src/sandboxMigrations",
+      "src/sandboxSeed"
     ],
     "src/configureDevelopmentMail": [
       "src/core/db",
@@ -35,10 +36,13 @@
       "src/core/events",
       "src/core/instance",
       "src/core/jobs",
+      "src/core/sandboxes",
       "src/core/secrets",
       "src/modules",
       "src/modules/demo",
-      "src/modules/employees"
+      "src/modules/employees",
+      "src/modules/imports",
+      "src/sandboxSeed"
     ],
     "src/sandboxMigrations": [
       "src/core/db",
@@ -46,19 +50,25 @@
       "src/modules/modulePackages",
       "src/modules/optionalModule"
     ],
+    "src/sandboxSeed": ["src/core/db", "src/core/sandboxes", "src/modules/employees"],
     "src/modules": [
+      "src/core/agentAccess",
+      "src/core/appPages",
       "src/core/approvals",
       "src/core/customFields",
       "src/core/db",
       "src/core/env",
+      "src/core/files",
       "src/core/graphql",
       "src/core/instance",
       "src/core/jobs",
       "src/core/moduleManifest",
+      "src/core/moduleOptions",
       "src/core/notifications",
       "src/core/records",
       "src/core/processes",
       "src/core/sandboxes",
+      "src/core/secrets",
       "src/core/security",
       "src/core/tasks",
       "src/modules/*",
@@ -70,6 +80,7 @@
       "src/core/auth",
       "src/core/db",
       "src/core/files",
+      "src/core/files/tickets",
       "src/core/modulePackageWeb",
       "src/core/sandboxes",
       "src/modules/optionalModule"
@@ -115,6 +126,7 @@
       "src/modules/modulePackages"
     ],
     "src/modules/permissions": [
+      "src/core/customFields",
       "src/core/graphql",
       "src/core/instance",
       "src/core/moduleManifest",
@@ -135,14 +147,17 @@
       "src/core/db",
       "src/core/graphql",
       "src/core/jobs",
-      "src/core/readiness"
+      "src/core/readiness",
+      "src/core/sandboxes"
     ],
     "src/core/moduleManifest": [
       "src/core/agentAccess",
       "src/core/db",
+      "src/core/env",
       "src/core/graphql",
       "src/core/instance",
       "src/core/records",
+      "src/core/sandboxes",
       "src/core/security"
     ],
     "src/core/graphql": ["src/core/logger", "src/core/security", "src/resolvers.gen"],
@@ -181,11 +196,22 @@
       "src/core/db",
       "src/core/env",
       "src/core/instance",
-      "src/core/sandboxSites"
+      "src/core/records",
+      "src/core/sandboxSites",
+      "src/core/security"
     ],
     "src/core/sandboxSites": [],
-    "src/core/files": [],
-    "src/core/records": ["src/core/auth", "src/core/graphql", "src/core/pagination", "src/utils"],
+    "src/core/files": ["src/core/files/tickets"],
+    "src/core/files/tickets": [],
+    "src/core/records": [
+      "src/core/agentAccess",
+      "src/core/auth",
+      "src/core/files",
+      "src/core/graphql",
+      "src/core/pagination",
+      "src/core/security",
+      "src/utils"
+    ],
     "src/core/jobs": ["src/core/logger", "src/core/sandboxes"],
     "src/core/db": ["src/core/events", "src/core/logger"],
     "src/core/events": ["src/core/logger"],
@@ -199,6 +225,8 @@
     "src/core/secrets": [],
     "test/support": [
       "src/core/*",
+      "src/core/agentAccess/db",
+      "src/core/agentAccess/domain",
       "src/core/instance/app",
       "src/core/instance/db",
       "src/core/instance/domain",
@@ -211,9 +239,14 @@
       "src/modules/imports/domain",
       "src/core/processes/db",
       "src/core/processes/domain",
+      "src/core/sandboxes/adapters",
+      "src/core/sandboxes/app",
+      "src/core/sandboxes/db",
+      "src/core/sandboxes/domain",
       "src/modules/slack/db",
       "src/core/tasks/db",
       "src/core/tasks/domain",
+      "src/sandboxSeed",
       "src/utils"
     ],
     "src/core/tasks": [
@@ -224,13 +257,21 @@
       "src/core/pagination",
       "src/core/records"
     ],
+    "src/core/appPages": [
+      "src/core/graphql",
+      "src/core/moduleManifest",
+      "src/core/processes",
+      "src/core/records",
+      "src/utils"
+    ],
     "src/core/approvals": ["src/core/moduleManifest", "src/core/processes"],
     "src/core/notifications": [
       "src/integrations/mail",
       "src/core/instance",
       "src/core/moduleManifest",
       "src/core/processes",
-      "src/core/records"
+      "src/core/records",
+      "src/utils"
     ],
     "src/core/processes": [
       "src/core/files",
@@ -241,6 +282,7 @@
       "src/core/tasks"
     ],
     "src/core/customFields": ["src/core/graphql", "src/core/records", "src/core/security"],
+    "src/core/moduleOptions": ["src/core/graphql", "src/core/moduleManifest", "src/core/records"],
     "src/core/modulePackageWeb": ["src/core/moduleManifest"],
     "src/core/webApp": ["src/core/moduleManifest", "src/core/modulePackageWeb"]
   },
@@ -260,6 +302,7 @@
   "testsMayImport": {
     "*": ["test/support"],
     "src/core/db": ["src/core/instance"],
-    "src/core/managedSignIn": ["src/core/events"]
+    "src/core/managedSignIn": ["src/core/events"],
+    "src/core/notifications": ["src/modules/employees"]
   }
 }

@@ -6,15 +6,22 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { onTestFinished } from "vitest";
+import { createLiveSettingsExporter, selfHostedSlots } from "@broccoli/api";
+import { timeOffSandboxSeed } from "@broccoli/module-time-off";
 import {
+  configuredCandidateAdmission,
   createProcessPrepareLauncher,
   createSandboxService,
   demoSandbox,
+  sandboxAgentTest,
   sandboxTest,
   startTestBroccoliServer,
   SYSTEM,
+  TEST_OWNER,
   waitForStartup,
+  type Browser,
   type SandboxLive,
+  type TestBroccoliServerOptions,
 } from "@broccoli/api/testing";
 
 export const sandboxCommand = sourceCommand("main");
@@ -24,6 +31,42 @@ export const preparedSandboxTest = sandboxTest.extend<{
 }>({
   prepared: async ({ live }, use) => {
     await use(await prepare(live));
+  },
+});
+
+/** The run URL the in-process PEOPLE slot serves in these tests; nothing reaches the wildcard. */
+export const peopleSlotRunUrl = "https://*.pages.dev";
+
+/** Settings' signed-in owner behind a server that serves the PEOPLE slot in-process. */
+export const sandboxSettingsTest = sandboxAgentTest.extend<{ browser: Browser }>({
+  browser: async ({ env, live }, use) => {
+    const admission = configuredCandidateAdmission({
+      mode: "self_hosted",
+      publicUrl: "https://live.test",
+      peopleSandboxRunUrl: peopleSlotRunUrl,
+    });
+    const composition = selfHostedSlots({
+      slots: [],
+      release: live.dependencies.release,
+      admission,
+      packages: live.dependencies.packages,
+      prepareCommand: [process.execPath, "-e", "process.exit(0)"],
+    });
+    await env.restart({
+      sandboxSlots: {
+        readouts: composition.readouts,
+        sandboxes: (core) =>
+          createSandboxService({
+            ...live.dependencies,
+            transact: core.transact,
+            admission,
+            slotSites: { PEOPLE: { runUrl: peopleSlotRunUrl } },
+          }),
+        // The fixture runs preparation explicitly on the test database.
+        slots: (core) => ({ ...composition.slots(core), jobs: {} }),
+      },
+    });
+    await use((await env.signIn(TEST_OWNER)).browser);
   },
 });
 
@@ -41,6 +84,7 @@ export async function sandboxHost(
     clock?: () => Date;
     resendApiUrl?: string;
     publicUrl?: string;
+    modules?: TestBroccoliServerOptions["modules"];
   } = {},
 ) {
   const slot = options.slot ?? "AGENT";
@@ -64,6 +108,7 @@ export async function sandboxHost(
       publicUrl: options.publicUrl,
     },
     resendApiUrl: options.resendApiUrl,
+    modules: options.modules,
   });
   onTestFinished(() => server.stop());
   assert.equal((await waitForStartup(server)).status, "ready");
@@ -88,13 +133,19 @@ export async function sandboxGraphql(url: string, query: string, cookie?: string
   return response.json();
 }
 
-export async function prepare(live: SandboxLive, slot: "AGENT" | "PEOPLE" = "AGENT") {
+export async function prepare(
+  live: SandboxLive,
+  slot: "AGENT" | "PEOPLE" = "AGENT",
+  startingData: "DEMO_DATA" | "LIVE_SETTINGS_WITH_DEMO_PEOPLE" = "DEMO_DATA",
+) {
   const ids = await live.service.start(slot === "AGENT" ? live.agent : live.owner, {
     ...demoSandbox,
     slot,
+    startingData,
   });
   const service = createSandboxService({
     ...live.dependencies,
+    exportLiveSettings: createLiveSettingsExporter(live.dependencies.orm, timeOffSandboxSeed),
     prepareLauncher: createProcessPrepareLauncher({ command: sandboxPrepareCommand }),
   });
   await service.prepareRun(SYSTEM, ids.runId);
@@ -104,6 +155,14 @@ export async function prepare(live: SandboxLive, slot: "AGENT" | "PEOPLE" = "AGE
   assert.equal(run.state, "RELEASING");
   return ids;
 }
+/** Claims the next Agent run, which must be `runId`, and returns its database URL. */
+export async function claimedDatabase(live: SandboxLive, runId: string) {
+  const claim = await live.control.claim(SYSTEM, "AGENT");
+  assert.equal(claim?.id, runId);
+  const secrets = await live.control.readRunSecrets(SYSTEM, claim.credential);
+  return secrets!.databaseUrl;
+}
+
 function sourceCommand(entry: string) {
   return [
     process.execPath,

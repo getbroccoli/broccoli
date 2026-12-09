@@ -1,6 +1,8 @@
 import type { CodegenConfig } from "@graphql-codegen/cli";
 
+import { codegenMappers as appPageMappers } from "./src/core/appPages/codegen";
 import { codegenMappers as customFieldMappers } from "./src/core/customFields/codegen";
+import { codegenMappers as moduleOptionMappers } from "./src/core/moduleOptions/codegen";
 import { codegenMappers as recordMappers } from "./src/core/records/codegen";
 import { codegenMappers as companyMappers } from "./src/modules/company/codegen";
 import { codegenMappers as demoMappers } from "./src/modules/demo/codegen";
@@ -32,6 +34,7 @@ const config: CodegenConfig = {
   generates: {
     // The API's own modules' mappers meet only in this one generated file.
     "src/resolvers.gen.ts": resolverTypes(["src/**/*.graphql"], {
+      ...appPageMappers,
       ...companyMappers,
       ...customFieldMappers,
       ...demoMappers,
@@ -39,6 +42,7 @@ const config: CodegenConfig = {
       ...externalAgentMappers,
       ...importMappers,
       ...mcpAgentMappers,
+      ...moduleOptionMappers,
       ...permissionMappers,
       ...processMappers,
       ...sandboxMappers,

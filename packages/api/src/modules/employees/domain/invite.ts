@@ -1,11 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { invalidInput } from "@broccoli/sdk";
-import {
-  parseGivenProfiles,
-  type PermissionProfile,
-  type ProfileDefinitions,
-} from "@broccoli/sdk/security";
+import type { PermissionProfile } from "@broccoli/sdk/security";
 
+import { type GiveableProfiles, parseGiveableProfiles } from "../../../core/security";
 import { parseEmployeeIds } from "./employee";
 
 /** How long an invite link works. */
@@ -99,6 +96,11 @@ export function isOpen(invite: Invite): boolean {
   return !invite.acceptedAt && !invite.cancelledAt && !invite.replacedAt;
 }
 
+/** Whether the invite went to this address, which is the one the person would sign in with. */
+export function inviteReaches(invite: { email: string } | undefined, email: string): boolean {
+  return invite !== undefined && email.toLowerCase() === invite.email;
+}
+
 /**
  * Whether the person can join with this open invite: it has not expired, they can still be
  * invited, and their email is still the one it was sent to, which their account gets.
@@ -112,9 +114,7 @@ export function canAccept(
   },
 ): boolean {
   return (
-    !isExpired(invite) &&
-    canBeInvited(invitee) &&
-    invitee.employee.email.toLowerCase() === invite.email
+    !isExpired(invite) && canBeInvited(invitee) && inviteReaches(invite, invitee.employee.email)
   );
 }
 
@@ -150,7 +150,7 @@ export function signInStatus(
 
 /**
  * The input of a send as the service uses it: canonical ids, each once, the profiles to give, each
- * one of `definitions`, and the note.
+ * one an admin may give, and the note.
  */
 export function parseInviteInput(
   {
@@ -162,12 +162,12 @@ export function parseInviteInput(
     profiles?: readonly PermissionProfile[] | null;
     note?: string | null;
   },
-  definitions: ProfileDefinitions,
+  giveable: GiveableProfiles,
 ) {
   const ids = parseEmployeeIds(employeeIds);
   return {
     employeeIds: ids,
-    profiles: profiles ? parseGivenProfiles(profiles, definitions) : null,
+    profiles: profiles ? parseGiveableProfiles(profiles, giveable) : null,
     note: parseInviteNote(note),
   };
 }

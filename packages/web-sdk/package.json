@@ -1,6 +1,6 @@
 {
   "name": "@broccoli/web-sdk",
-  "version": "0.1.4",
+  "version": "0.1.7",
   "private": true,
   "type": "module",
   "description": "The contract Broccoli modules build their screens on: shared UI, helpers and the parts each extension point accepts.",
@@ -34,6 +34,11 @@
       "development": "./src/i18n/index.ts",
       "types": "./dist/i18n/index.d.ts",
       "default": "./dist/i18n/index.js"
+    },
+    "./markdown": {
+      "development": "./src/markdown/index.ts",
+      "types": "./dist/markdown/index.d.ts",
+      "default": "./dist/markdown/index.js"
     },
     "./module": {
       "development": "./src/module/index.ts",
@@ -101,7 +106,16 @@
     "api:update": "node node_modules/@broccoli/config/apiReports.js --local"
   },
   "dependencies": {
-    "@json-render/core": "0.23.0"
+    "@json-render/core": "0.23.0",
+    "@milkdown/core": "7.24.0",
+    "@milkdown/plugin-clipboard": "7.24.0",
+    "@milkdown/plugin-history": "7.24.0",
+    "@milkdown/plugin-listener": "7.24.0",
+    "@milkdown/preset-commonmark": "7.24.0",
+    "@milkdown/preset-gfm": "7.24.0",
+    "@milkdown/utils": "7.24.0",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1"
   },
   "peerDependencies": {
     "@apollo/client": "^4.3.3",
@@ -138,6 +152,7 @@
     "eslint": "10.12.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "graphql": "16.14.2",
+    "happy-dom": "21.0.4",
     "lucide-react": "1.52.0",
     "react": "19.3.0",
     "react-day-picker": "10.0.1",

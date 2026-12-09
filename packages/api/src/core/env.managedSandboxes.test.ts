@@ -78,3 +78,15 @@ it.each(["0Gi", "04Gi", "-1Gi", "1.5Gi", "4GB", "4096Mi", "4"])(
     ).toThrow("MANAGED_SANDBOX_VOLUME_SIZE");
   },
 );
+
+it("reads the canonical managed slot origins and volume in bytes", () => {
+  const env = loadEnv({ ...MANAGED, ...managedSlotUrls, MANAGED_SANDBOX_VOLUME_SIZE: "12Gi" });
+  expect(env.deployment).toHaveProperty("sandboxes", {
+    origins: {
+      AGENT: "https://agent.example.com",
+      PEOPLE: "https://people.example.com:8443",
+      SECOND_PEOPLE: "https://second.example.com",
+    },
+    volumeBytes: 12 * 1024 ** 3,
+  });
+});

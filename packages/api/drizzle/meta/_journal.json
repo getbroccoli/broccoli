@@ -365,6 +365,27 @@
       "when": 1796676532227,
       "tag": "0051_permission_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796727780875,
+      "tag": "0052_module_options",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796736262132,
+      "tag": "0053_record_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796765524505,
+      "tag": "0054_agent_tokens",
+      "breakpoints": true
     }
   ]
 }

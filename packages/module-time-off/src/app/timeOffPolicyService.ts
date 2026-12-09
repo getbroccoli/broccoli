@@ -87,7 +87,7 @@ export function createTimeOffPolicyService({
   };
   return {
     async saveTimeOffPolicy(ctx, input) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("timeOff.MANAGE_SETTINGS");
       const rules = parseRules(input.rules);
       const saved = await transact((tx) =>
         saveTermsDraft(
@@ -111,7 +111,7 @@ export function createTimeOffPolicyService({
     },
 
     async discardTimeOffPolicy(ctx, input) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("timeOff.MANAGE_SETTINGS");
       const versionId = parseUuid(input.versionId);
       const discarded = await transact(async (tx) => {
         const repository = timeOffPolicyRepository(tx);
@@ -137,7 +137,7 @@ export function createTimeOffPolicyService({
     saveTimeOffStop: (ctx, input) => saveTimeOffStop(stops, ctx, input),
 
     async cancelPolicyChange(ctx, input) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("timeOff.MANAGE_SETTINGS");
       const assignmentId = parseUuid(input.assignmentId);
       const { removed, ensured } = await transact(async (tx) => {
         const repository = timeOffPolicyRepository(tx);

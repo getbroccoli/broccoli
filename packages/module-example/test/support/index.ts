@@ -1,17 +1,30 @@
 export {
+  actingAs,
+  agentConnectionService,
+  agentTokenService,
+  checkAppPages,
   checkManualProcesses,
+  connectDatabase,
+  createAppPageService,
   createBeforeCommitBus,
   createEventBus,
   createLogger,
   createManualProcessService,
+  createNotificationPeopleAdapter,
   createPeopleAdapter,
   createRecordHistoryReaderService,
+  createRecordPortService,
   employeeRecordType,
   employeesHandle,
   expect,
   lockWait,
+  moduleEmailTemplates,
+  notificationFlow,
+  recordAttachmentService,
+  recordHistory,
   recordsHandle,
   signedIn,
+  storedFileIds,
   SYSTEM,
   taskService,
   test,
@@ -21,5 +34,9 @@ export {
 } from "@broccoli/api/testing";
 export { buildExampleVersion } from "./buildExampleVersion";
 export { buildExamplePackage } from "./buildExamplePackage";
+export { exampleProcessActions } from "./exampleProcessActions";
 export { seedItem, seedAsset } from "./seedExample";
+export { assetPages } from "./assetPages";
 export { exampleModule, itemRecordType, assetRecordType } from "../../src";
+
+export { attachmentItems, ITEM_TYPE, PDF } from "./attachmentItems";

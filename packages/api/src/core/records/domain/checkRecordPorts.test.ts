@@ -176,6 +176,56 @@ it.for([
   );
 });
 
+it.for([
+  { kind: "markdown", flag: "sortable" },
+  { kind: "markdown", flag: "filterable" },
+  { kind: "people", flag: "sortable" },
+  { kind: "people", flag: "filterable" },
+] as const)("refuses a $flag $kind field", ({ kind, flag }) => {
+  const module = fleet({
+    [job]: jobWith({ name: "notes", label: "Notes", kind, [flag]: true }),
+  });
+
+  expect(() => checkRecordPorts([module])).toThrow(
+    new Error(
+      `Module acme.fleet: record type acme.fleet.Job field notes is ${flag}, which a Markdown or people field cannot be.`,
+    ),
+  );
+});
+
+it("accepts a people field", () => {
+  const members = { name: "members", label: "Members", kind: "people" } as const;
+
+  expect(() => checkRecordPorts([fleet({ [job]: jobWith(members) })])).not.toThrow();
+});
+
+it("refuses options on a people field", () => {
+  const members = {
+    name: "members",
+    label: "Members",
+    kind: "people",
+    options: [{ id: "all", label: "All" }],
+  } as const;
+
+  expect(() => checkRecordPorts([fleet({ [job]: jobWith(members) })])).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job field members has options, which only a choice field has.",
+    ),
+  );
+});
+
+it("refuses a link target on a people field", () => {
+  const members = { name: "members", label: "Members", kind: "people", to: truck } as const;
+
+  expect(() =>
+    checkRecordPorts([fleet({ [job]: jobWith(members), [truck]: truckRegistration })]),
+  ).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job field members has to, which only a link field has.",
+    ),
+  );
+});
+
 it("accepts an own-reading port naming its permission object", () => {
   const registration = { ...ownReading, port: { ...jobPort, object: jobObject } };
 
@@ -253,3 +303,24 @@ function linkedJob(to?: string) {
 function fleet(recordTypes: Record<string, RecordTypeRegistration>, dependsOn: string[] = []) {
   return { id: "acme.fleet", dependsOn, recordTypes };
 }
+
+it.for([
+  {
+    location: "port",
+    registration: jobWith({ name: "attachments", kind: "text", label: "Attachments" }),
+  },
+  {
+    location: "editable fields",
+    registration: {
+      ...scoped,
+      permissions: { ...scoped.permissions, editableFields: ["attachments"] },
+    },
+  },
+])("refuses a reserved attachments field in the $location", ({ registration }) => {
+  const enabled = { ...registration, attachments: true };
+  expect(() => checkRecordPorts([fleet({ [job]: enabled })])).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job turns attachments on and names a field attachments.",
+    ),
+  );
+});

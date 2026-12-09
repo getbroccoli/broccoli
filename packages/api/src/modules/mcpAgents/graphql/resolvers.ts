@@ -1,15 +1,20 @@
 import { mutationPayload, toEnum } from "@broccoli/sdk/graphql";
 
-import type {
-  AgentActivityService,
-  AgentConnectionService,
-  StoredEndedAgentConnection,
+import {
+  AGENT_TOKEN_DEFAULT_DAYS,
+  AGENT_TOKEN_MAX_DAYS,
+  type AgentActivityService,
+  type AgentConnectionService,
+  type AgentTokenService,
+  type StoredAgentToken,
+  type StoredEndedAgentConnection,
 } from "../../../core/agentAccess";
 import type { Resolvers, ResolversTypes } from "../../../core/graphql";
 
 export function createResolvers(
   connections: AgentConnectionService,
   activity: AgentActivityService,
+  tokens: AgentTokenService,
 ): Resolvers {
   return {
     Query: {
@@ -27,6 +32,18 @@ export function createResolvers(
         connections.readMyAgentConnection(context.getActor()),
       myLastEndedAgentConnection: async (_parent, _args, context) =>
         toGraphql(await connections.readMyLastEndedConnection(context.getActor())),
+      myAgentTokens: async (_parent, args, context) => {
+        const page = await tokens.listMyTokens(context.getActor(), args);
+        return {
+          ...page,
+          edges: page.edges.map(({ cursor, node }) => ({ cursor, node: agentTokenOf(node) })),
+        };
+      },
+      agentTokenOptions: () => ({
+        areas: [...tokens.areas],
+        defaultDays: AGENT_TOKEN_DEFAULT_DAYS,
+        maxDays: AGENT_TOKEN_MAX_DAYS,
+      }),
     },
     Mutation: {
       mcpAgents: () => ({}),
@@ -36,8 +53,25 @@ export function createResolvers(
         mutationPayload<ResolversTypes["AgentConnectionMutationPayload"]>(async () => ({
           endedAgentConnection: toGraphql(await connections.disconnectMyAgent(context.getActor())),
         })),
+      createAgentToken: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["CreateAgentTokenPayload"]>(async () => {
+          const { token, secret } = await tokens.createToken(context.getActor(), input);
+          return { agentToken: agentTokenOf(token), secret };
+        }, ["INVALID_INPUT"]),
+      revokeAgentToken: (_parent, { id }, context) =>
+        mutationPayload<ResolversTypes["RevokeAgentTokenPayload"]>(
+          async () => ({
+            agentToken: agentTokenOf(await tokens.revokeToken(context.getActor(), { id })),
+          }),
+          ["NOT_FOUND"],
+        ),
     },
   };
+}
+
+/** A stored token as the API shows it, with whether its expiry has passed. */
+function agentTokenOf(token: StoredAgentToken) {
+  return { ...token, expired: token.expiresAt <= new Date() };
 }
 
 function toGraphql(ended: StoredEndedAgentConnection | null) {

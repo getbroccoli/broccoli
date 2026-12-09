@@ -135,13 +135,31 @@ it("refuses two steps following the same action", () => {
   );
 });
 
-it("refuses a form field that is not a person", () => {
-  expect(() => check(dispatch.steps, [board(), job({ details: form("reference") })])).toThrow(
-    new Error(
-      "Module acme.fleet: page job element details shows field reference in a form, which is not a person field.",
-    ),
+it("accepts a form's Markdown field as text for the action after Save", () => {
+  const edit = { ...jobStep, results: ["back", "save"], values: { notes: "/form/description" } };
+  const [process] = check(
+    [{ ...boardStep, after: [...boardStep.after, "save"] }, edit, saveStep],
+    [board(), job({ details: form("description") })],
   );
+  const step = process!.steps[1]!;
+  expect("values" in step && step.values.notes).toEqual({
+    path: "/form/description",
+    recordType: null,
+    form: true,
+    markdown: true,
+  });
 });
+
+it.each(["reference", "stops", "truck", "members"])(
+  "refuses process form field %s that is neither a person nor Markdown",
+  (field) => {
+    expect(() => check(dispatch.steps, [board(), job({ details: form(field) })])).toThrow(
+      new Error(
+        `Module acme.fleet: page job element details shows field ${field} in a form, which is neither a person nor a Markdown field.`,
+      ),
+    );
+  },
+);
 
 it("refuses a form field the record port does not describe", () => {
   expect(() => check(dispatch.steps, [board(), job({ details: form("unknown") })])).toThrow(

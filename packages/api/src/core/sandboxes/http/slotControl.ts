@@ -4,11 +4,13 @@ import { z } from "zod";
 import type { Logger } from "@broccoli/sdk";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 
-import type { SlotControlService } from "../app";
+import type { SandboxReviewService, SlotControlService } from "../app";
 import {
   migrationReceipt,
   RELEASE_IDENTITY,
   reportedMigrations,
+  reviewExchangeSchema,
+  reviewHandle,
   SANDBOX_RUN_FAILURES,
   SandboxRunnerImageMismatch,
   type SandboxSlot,
@@ -37,6 +39,8 @@ class NotFound extends Error {}
 interface SlotControlOptions {
   transport: Pick<ControlTransport, "serve">;
   control: SlotControlService;
+  /** Live's review decisions, served as control routes; tests leave it out. */
+  reviews?: SandboxReviewService;
   /** The slot whose runs a claim here takes. */
   slot: SandboxSlot;
   readSlotCredential: () => Promise<string | null>;
@@ -52,6 +56,7 @@ interface SlotControlOptions {
 export async function startSlotControl({
   transport,
   control,
+  reviews,
   slot,
   readSlotCredential,
   onContact,
@@ -64,6 +69,7 @@ export async function startSlotControl({
   };
 
   const routes: Record<string, (request: IncomingMessage, body: Buffer) => Promise<unknown>> = {
+    ...(reviews ? reviewRoutes(reviews, slot) : {}),
     "POST /v1/claim": async (request, body) => {
       const expected = await readSlotCredential();
       const given = bearerOf(request);
@@ -118,6 +124,44 @@ export async function startSlotControl({
         },
       );
   });
+}
+
+function reviewRoutes(reviews: SandboxReviewService, slot: SandboxSlot) {
+  const system = PrincipalSecurityContext.system();
+  const parsedReview = <T>(schema: z.ZodType<T>, body: Buffer): T => {
+    const parsed = schema.safeParse(parseJson(body));
+    if (!parsed.success) throw new BadRequest();
+    return parsed.data;
+  };
+  return {
+    "POST /v1/run/review/check": async (request: IncomingMessage, body: Buffer) => {
+      const credential = runCredential(request);
+      const { reviewId } = parsedReview(z.strictObject({ reviewId: reviewHandle }), body);
+      if (!(await reviews.check(system, { slot, credential, reviewId }))) throw new Unauthorized();
+      return {};
+    },
+    "POST /v1/run/review/exchange": async (request: IncomingMessage, body: Buffer) => {
+      const credential = runCredential(request);
+      const exchange = parsedReview(reviewExchangeSchema, body);
+      const reply = await reviews.exchange(system, { slot, credential, ...exchange });
+      if (!reply) throw new Unauthorized();
+      return reply;
+    },
+    "POST /v1/run/review/complete": async (request: IncomingMessage, body: Buffer) => {
+      const credential = runCredential(request);
+      const completion = parsedReview(
+        z.strictObject({
+          operationId: reviewHandle,
+          disposition: z.enum(["ABANDONED", "RECEIPT"]).optional(),
+        }),
+        body,
+      );
+      if (!(await reviews.complete(system, { slot, credential, ...completion }))) {
+        throw new Unauthorized();
+      }
+      return {};
+    },
+  };
 }
 
 /** The run's package bytes; a digest outside its build is unknown, and an ended run is refused. */

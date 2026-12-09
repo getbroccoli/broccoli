@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { createLiveSettingsExporter, prepareSandbox } from "@broccoli/api";
 import { sql } from "drizzle-orm";
 
 import {
@@ -10,6 +12,9 @@ import {
   expect,
   optionalModules,
   registerAgentClient,
+  sandboxRows,
+  tempSandboxFolder,
+  testSandboxDatabases,
   saveTermsWeek,
   test,
   TestEnv,
@@ -51,6 +56,45 @@ withoutTimeOff(
     );
 
     expect(await response.json()).toEqual({ data: { employee: { canCreate: "NOT_ALLOWED" } } });
+  },
+);
+
+withoutTimeOff(
+  "prepares terms and sample people when the release omits Time off",
+  async ({ env }) => {
+    const logger = createLogger("silent");
+    const source = connectDatabase(env.db.url, logger);
+    const owner = await env.seed.owner({});
+    const termsId = await env.seed.terms("Terms without Time off");
+    const databases = testSandboxDatabases(env.db.url);
+    const id = randomUUID();
+    await databases.create(id, "demo-password");
+    const url = databases.roleUrl(id, "demo-password");
+    try {
+      await expectNoTimeOffTable(env);
+      const seed = await createLiveSettingsExporter(source.orm)();
+      expect(seed).not.toHaveProperty("timeOff");
+      await prepareSandbox({
+        seed,
+        databaseUrl: url,
+        dataDir: await tempSandboxFolder(),
+        ownerUserId: owner.user!.userId,
+        modules: optionalModules({ timeOff: false }),
+        release: "1.0",
+        logger,
+      });
+      expect(await sandboxRows(url, "select name from terms where id=$1", [termsId])).toEqual([
+        { name: "Terms without Time off" },
+      ]);
+      expect(
+        await sandboxRows(url, "select count(*)::int as n from employees where is_demo"),
+      ).toEqual([{ n: 40 }]);
+      expect(
+        await sandboxRows(url, "select to_regclass('public.time_off_types') as types"),
+      ).toEqual([{ types: null }]);
+    } finally {
+      await source.close();
+    }
   },
 );
 

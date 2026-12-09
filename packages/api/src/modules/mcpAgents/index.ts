@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { readSdl } from "@broccoli/sdk/graphql";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
-import type { AgentToolPart } from "@broccoli/sdk/agents";
 
 import {
+  type AgentTokenService,
   createAgentActivityService,
   createAgentConnectionService,
   deleteOldAgentActivityJob,
@@ -11,12 +11,13 @@ import {
 import { createFileStorageService } from "../../core/files";
 import type { SandboxReadoutService, SandboxService } from "../../core/sandboxes";
 import { ensureSecret } from "../../core/secrets";
+import type { ModuleOptionsService } from "../../core/moduleOptions";
 import type { TaskService } from "../../core/tasks";
 import { employeeDirectory } from "../employees";
 import { createModulePackageService } from "../modulePackages";
 import { createMcpAgentToolService, createSandboxReviewService } from "./app";
 import { createResolvers } from "./graphql";
-import { mcpAgentRouter } from "./mcp";
+import { mcpAgentRouter, type ModuleToolPart } from "./mcp";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
@@ -28,23 +29,28 @@ export { createMcpAgentToolService } from "./app";
  */
 export function mcpAgentsModule(
   dependencies: Pick<ModuleDependencies, "orm" | "transact" | "logger" | "dataDir"> & {
-    /** The tools of the modules the build runs. */
-    toolParts: readonly AgentToolPart[];
+    /** The tools of the modules the build runs, each with its module id. */
+    toolParts: readonly ModuleToolPart[];
+    /** The caller's tokens, for their list, options, creation and revocation. */
+    agentTokens: AgentTokenService;
     tasks: Pick<TaskService, "listMyTasks" | "issueDecisionToken" | "markDone" | "createTask">;
+    moduleOptions: Pick<ModuleOptionsService, "list" | "update">;
     /** Live's sandboxes, where it has an agent slot; without them no sandbox tool is offered. */
     sandboxes?: SandboxService;
-    packageUploads: boolean;
     sandboxReadouts?: SandboxReadoutService;
+    /** The demo owner's name, which the sample tools refuse to sign in as. */
+    demoOwnerName: string;
   },
 ): BuiltInModuleManifest {
-  const { logger, sandboxes } = dependencies;
+  const { logger, sandboxes, demoOwnerName } = dependencies;
   const tools = createMcpAgentToolService(dependencies);
   const activity = createAgentActivityService(dependencies);
   const connections = createAgentConnectionService(dependencies);
   const sandboxTools = sandboxes && {
     sandboxes,
     readouts: dependencies.sandboxReadouts,
-    packages: dependencies.packageUploads
+    demoOwnerName,
+    packages: sandboxes.acceptsPackageUploads
       ? createModulePackageService({
           ...dependencies,
           files: createFileStorageService(),
@@ -61,7 +67,7 @@ export function mcpAgentsModule(
   return {
     name: "mcpAgents",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
-    resolvers: createResolvers(connections, activity),
+    resolvers: createResolvers(connections, activity, dependencies.agentTokens),
     router: (_resolveSecurity, publicOrigin, resolveAgentSecurity) =>
       mcpAgentRouter(publicOrigin, resolveAgentSecurity, {
         tools,

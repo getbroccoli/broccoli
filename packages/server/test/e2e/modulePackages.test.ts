@@ -57,13 +57,13 @@ test("runs a module package from the file store next to time off", async () => {
   await env.restart({ modulePackages: [examplePackage(fileId)] });
 
   const sam = await signInEmployee(env, "Sam");
-  const response = await sam.browser.graphql(
-    "{ enabledModules { id } recordTypes { recordType } }",
-  );
+  const query = "{ enabledModules { id } recordTypes { recordType } appMenu { path } }";
+  const response = await sam.browser.graphql(query);
   expect(await response.json()).toMatchObject({
     data: {
       enabledModules: expect.arrayContaining([{ id: "timeOff" }]) as unknown,
       recordTypes: expect.arrayContaining([{ recordType: "acme.example.Item" }]) as unknown,
+      appMenu: [{ path: "/assets" }],
     },
   });
   const result = await orm.execute(
@@ -346,7 +346,7 @@ test("refuses an incompatible Example web SDK range and removes its staging", as
   await expect(restart).rejects.toBeInstanceOf(ModulePackageRefused);
   await expect(restart).rejects.toMatchObject({
     reason: "WEB_SDK_RANGE_UNMET",
-    message: `Module package acme.example 0.1.0 (${digest}) was refused: its web SDK range doesn't include this server's web SDK 0.1.4.`,
+    message: `Module package acme.example 0.1.0 (${digest}) was refused: its web SDK range doesn't include this server's web SDK 0.1.7.`,
   });
   expect(loadFolders(env.dataDir)).toEqual([]);
 }, 60_000);

@@ -27,13 +27,23 @@ const recordListFilterSchema = z
   })
   .strict();
 
-/** A text the page holds, or one it reads from its state or from the item a repeat shows. */
-const dynamicTextSchema = z.union([
-  z.string(),
-  z.object({ $state: z.string() }).strict(),
-  z.object({ $item: z.string() }).strict(),
-  z.object({ $index: z.literal(true) }).strict(),
-]);
+/** A page state path to read. */
+const stateReadSchema = z.object({ $state: z.string() }).strict();
+
+/** A page state path to read and write. */
+const stateBindingSchema = z.object({ $bindState: z.string() }).strict();
+
+/** A text the page holds, written as `text`, or one it reads from its state or from the item a repeat shows. */
+function dynamicText(text: z.ZodString) {
+  return z.union([
+    text,
+    stateReadSchema,
+    z.object({ $item: z.string() }).strict(),
+    z.object({ $index: z.literal(true) }).strict(),
+  ]);
+}
+
+const dynamicTextSchema = dynamicText(z.string());
 
 /** Field names of a record type, each once, as the record port reads at most. */
 const fieldNamesSchema = z
@@ -55,10 +65,14 @@ const recordFieldSchema = z.object({ ...recordSchema, field: z.string().min(1) }
  */
 export const PAGE_CATALOG = {
   Page: {
-    props: z.object({ title: z.string().min(1) }).strict(),
+    props: z
+      .object({ title: dynamicText(z.string().min(1)), subtitle: dynamicTextSchema.optional() })
+      .strict(),
     takesChildren: true,
+    slots: { actions: ["Button"], side: null },
     events: [],
-    description: "The page's frame: its title as the heading, then its children.",
+    description:
+      "The page's frame: its title as the heading, an optional subtitle under it, then its children. Slot `actions` holds Buttons right of the title, wrapping below it on a phone. Slot `side` holds a side column beside the children from wide screens up, and above them on narrow ones.",
   },
   Section: {
     props: z.object({ title: z.string().min(1).optional() }).strict(),
@@ -78,13 +92,33 @@ export const PAGE_CATALOG = {
         recordType: z.string().min(1),
         columns: fieldNamesSchema,
         filter: z.array(recordListFilterSchema).max(MAX_LIST_FILTERS).optional(),
-        selection: z.object({ $bindState: z.string() }).strict().optional(),
+        order: z
+          .object({ field: z.string().min(1), direction: z.enum(["ASC", "DESC"]) })
+          .strict()
+          .optional(),
+        fold: z
+          .object({ title: z.string().min(1) })
+          .strict()
+          .optional(),
+        checkField: z.string().min(1).optional(),
+        checkState: stateBindingSchema.optional(),
+        selection: stateBindingSchema.optional(),
+        selectionField: z.string().min(1).optional(),
       })
       .strict(),
     takesChildren: false,
-    events: ["select"],
+    events: ["select", "check"],
     description:
-      "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id to `selection` when it has one, then runs `on.select`'s action when bound.",
+      "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values.",
+  },
+  Progress: {
+    props: z
+      .object({ ...recordSchema, done: z.string().min(1), total: z.string().min(1) })
+      .strict(),
+    takesChildren: false,
+    events: [],
+    description:
+      "One record's number field `done` as a share of its number field `total`: a bar under the label of `done`, with `done` of `total` as text. An empty or negative value counts as 0.",
   },
   RecordDetail: {
     props: z.object({ ...recordSchema, fields: fieldNamesSchema }).strict(),
@@ -104,19 +138,26 @@ export const PAGE_CATALOG = {
     events: [],
     description: "A record's choice field as a status badge.",
   },
+  Markdown: {
+    props: recordFieldSchema,
+    takesChildren: false,
+    events: [],
+    description:
+      "One record's Markdown `field` as formatted text, as the viewer may read it; nothing while it loads, when it is empty or when the viewer cannot read it.",
+  },
   RecordForm: {
     props: z
       .object({
         recordType: z.string().min(1),
         recordId: dynamicTextSchema.optional(),
         fields: fieldNamesSchema,
-        state: z.object({ $bindState: z.string() }).strict(),
+        state: stateBindingSchema,
       })
       .strict(),
     takesChildren: false,
-    events: [],
+    events: ["change"],
     description:
-      "Inputs for a record type's person `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; it saves nothing, a step's action does.",
+      "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form a boolean, choice, number, people or link field too; it saves nothing, a step's action does. With `change` bound to `call`, each change saves at once; such a form holds exactly one field.",
   },
   InputForm: {
     props: inputFormPropsSchema,
@@ -138,24 +179,80 @@ export const PAGE_CATALOG = {
         label: z.string().min(1),
         variant: z.enum(["primary", "secondary"]).optional(),
         requires: z
-          .object({ ...recordSchema, access: z.literal("update") })
-          .strict()
+          .discriminatedUnion("access", [
+            z.object({ ...recordSchema, access: z.literal("update") }).strict(),
+            z.object({ recordType: z.string().min(1), access: z.literal("create") }).strict(),
+          ])
           .optional(),
       })
       .strict(),
     takesChildren: false,
     events: ["press"],
     description:
-      "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result; without one it does nothing. With `requires`, it shows only to a viewer who may update that record.",
+      'A button that runs its `on.press` binding\'s action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: "update"` with `recordId`) or add a record of that type (`access: "create"`).',
+  },
+  Dialog: {
+    props: z
+      .object({
+        title: dynamicText(z.string().min(1)),
+        open: stateBindingSchema,
+        form: stateBindingSchema.optional(),
+      })
+      .strict(),
+    takesChildren: true,
+    slots: { actions: ["Button"] },
+    events: [],
+    description:
+      "A form over the page, on a page with an address: its children, then Cancel and the Buttons of slot `actions`. A Button opens it with `setState` true on `open`'s state path. Closing it puts `form`'s state back as it was when it opened, and a successful `call` from it closes it.",
+  },
+  Attachments: {
+    props: z.object({ ...recordSchema }).strict(),
+    takesChildren: false,
+    events: [],
+    description:
+      "A record's attachments as the viewer may see them: each opens as a download, and Add file and Delete show only to a viewer who may update the record. Its record type turns attachments on.",
+  },
+  History: {
+    props: z.object({ ...recordSchema }).strict(),
+    takesChildren: false,
+    events: [],
+    description:
+      "One record's history, newest first: who changed what and when. Shows nothing to a viewer who may not read the record.",
   },
 } as const;
 
+/** A page with an address: its path pattern, such as `/assets/:asset`, and a value per `:name`. */
+function navigateSchema(value: z.ZodType) {
+  return z
+    .object({ page: z.string().min(1), params: z.record(z.string(), value).optional() })
+    .strict();
+}
+
+/** A literal address part, or one read from the page's state. */
+const addressValueSchema = z.union([z.string(), z.number(), stateReadSchema]);
+
 /**
- * What an event may do: give the page step a result with one of its codes, or change the page's
- * own state. Nothing else writes.
+ * What an event may do: give the page step a result with one of its codes, call the module's page
+ * action or open another page of the module on a page with an address, or change the page's own
+ * state. Nothing else writes.
  */
 export const PAGE_ACTIONS = {
   result: z.object({ code: z.string().min(1) }).strict(),
+  call: z
+    .object({
+      name: z.string().min(1),
+      values: z.record(z.string(), z.unknown()),
+      then: z
+        .object({
+          navigate: navigateSchema(
+            z.union([addressValueSchema, z.object({ $result: z.string().min(1) }).strict()]),
+          ),
+        })
+        .strict()
+        .optional(),
+    })
+    .strict(),
+  navigate: navigateSchema(addressValueSchema),
   setState: z.object({ statePath: z.string(), value: z.unknown() }).strict(),
   pushState: z
     .object({ statePath: z.string(), value: z.unknown(), clearStatePath: z.string().optional() })
@@ -183,6 +280,18 @@ export type PagePropsOf<Component extends PageComponent> = z.infer<
 
 /** The name of an action a page's event may run. */
 export type PageActionName = keyof typeof PAGE_ACTIONS;
+
+/** Which page a spec is: a process's page step, or a page with its own address in the main layout. */
+export type PageKind = "process" | "app";
+
+/** The components only a page with an address offers. */
+export const APP_COMPONENTS: readonly PageComponent[] = ["Dialog"];
+
+/** The actions only one kind of page offers; the state actions every page offers. */
+export const KIND_ACTIONS: Record<PageKind, readonly PageActionName[]> = {
+  process: ["result"],
+  app: ["call", "navigate"],
+};
 
 /** One condition of a `RecordList`. */
 export type RecordListFilter = z.infer<typeof recordListFilterSchema>;

@@ -9,6 +9,7 @@
     "src/format": ["src/copy"],
     "src/graphql": ["src/__generated__"],
     "src/i18n": ["src/copy"],
+    "src/markdown": ["src/copy", "src/ui"],
     "src/module": [
       "src/agents",
       "src/people",
@@ -19,7 +20,7 @@
     ],
     "src/pages": [],
     "src/people": ["src/graphql", "src/ui"],
-    "src/records": [],
+    "src/records": ["src/__generated__", "src/copy", "src/data", "src/format", "src/ui"],
     "src/router": [],
     "src/setup": [
       "src/__generated__",

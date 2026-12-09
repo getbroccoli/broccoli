@@ -1,8 +1,11 @@
 export {
   describeGrants,
+  describeOperations,
   hiddenStoredGrants,
-  mergeGridGrants,
+  hiddenStoredOperations,
+  parseOperations,
   sameGrants,
+  sameOperations,
   type ProfileGrant,
 } from "./profileGrants";
 export { assertProfileLabelAvailable, definedLabel, nextCopyLabel } from "./profileLabels";

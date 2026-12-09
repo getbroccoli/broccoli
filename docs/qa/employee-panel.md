@@ -57,9 +57,16 @@ Create a custom profile "HR" in Settings first, as [Permissions](permissions.md)
 
 - [ ] The Access section shows Permissions: "Employee" for someone who joined, or "Employee, HR" once they hold one.
 - [ ] As the owner on Ana's panel, opening it shows Employee checked and disabled with its tooltip "Everyone who works here has this", then Admin, then each custom profile with its description.
+- [ ] Give Admin to a person, then deactivate Admin as [Permissions](permissions.md) "Deactivating" describes: their panel keeps Admin ticked, so unticking and saving removes it, while someone who doesn't hold it has no Admin in the menu.
 - [ ] Ticking HR and saving shows "Employee, HR" in the field and adds "changed permissions Employee → Employee, HR" to History; unticking it and saving removes it.
 - [ ] Signed in as an employee without `MANAGE_PERMISSIONS`, the field is text with no menu, not even on their reports' panels.
+- [ ] As Ana, who holds the field-limited HR from [Permissions](permissions.md) "Fields", Carl's Job title, Location and the National Insurance number in Custom fields are editable, while Department, Start date and Work email are read-only.
+- [ ] Ana still edits Carl's first and last name through Employee's built-in grant on everyone below her, even though HR names no name field: expected while Employee's All reports grant stays as code.
 - [ ] The owner's own Permissions cannot be edited.
+- [ ] As the owner, Ana's Access section shows "Test Ana's permissions" under Permissions, which opens Settings → Permissions → Test permissions with Ana picked.
+- [ ] On the owner's own panel the link shows too, as "Test <owner's first name>'s permissions", though Permissions cannot be edited.
+- [ ] As the owner, Ben, who hasn't joined, shows the Access section with only "Test Ben's permissions", with no Permissions field.
+- [ ] As Ana, the link is absent, on every panel.
 - [ ] At phone width the menu fits on screen and the edit bar wraps.
 
 ## Leaving with unsaved changes

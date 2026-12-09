@@ -93,3 +93,12 @@ export function forgetModuleParts(cache: ApolloCache, employeeId: string): void 
 export function forgetEmployeeLists(cache: ApolloCache): void {
   cache.evict({ id: "ROOT_QUERY", fieldName: "employees" });
 }
+
+/** Drops cached people lists and holder counts after profiles are given or removed. */
+export function forgetProfileAssignments(cache: ApolloCache, profileKeys: readonly string[]): void {
+  forgetEmployeeLists(cache);
+  for (const key of profileKeys) {
+    const id = cache.identify({ __typename: "PermissionProfile", id: key });
+    if (id) cache.evict({ id, fieldName: "peopleCount" });
+  }
+}

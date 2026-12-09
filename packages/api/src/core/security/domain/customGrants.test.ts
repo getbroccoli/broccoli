@@ -2,9 +2,15 @@ import { expect, it } from "vitest";
 
 import { parseCustomGrants, type PermissionCatalog } from "./customGrants";
 
-const catalog = {
-  employee: { actions: ["create", "read", "update"] },
-} as PermissionCatalog;
+const NI = "example.nationalInsuranceNumber";
+
+const catalog: PermissionCatalog = {
+  employee: {
+    actions: ["create", "read", "update"],
+    fields: ["firstName", "email", "jobTitle", "locationId", "managerId"],
+    sensitiveFields: [NI],
+  },
+};
 
 it("parses a known object, action and scope into a grant without a key", () => {
   expect(
@@ -15,7 +21,11 @@ it("parses a known object, action and scope into a grant without a key", () => {
 it("accepts delete without fields", () => {
   const grant = { object: "employee", actions: ["delete"], scope: "all" };
 
-  expect(parseCustomGrants([grant], { employee: { actions: ["delete"] } })).toEqual([grant]);
+  expect(
+    parseCustomGrants([grant], {
+      employee: { actions: ["delete"], fields: [], sensitiveFields: [] },
+    }),
+  ).toEqual([grant]);
 });
 
 it('accepts fields "*" for a write action', () => {
@@ -110,12 +120,66 @@ it.each(["self", "direct_reports", "all_reports", "managers"])(
   },
 );
 
+it("accepts a named list among the object's editable fields", () => {
+  const grant = {
+    object: "employee",
+    actions: ["update"],
+    scope: "all_reports",
+    fields: ["jobTitle", "locationId"],
+  };
+
+  expect(parseCustomGrants([grant], catalog)).toEqual([grant]);
+});
+
+it("accepts an empty field list for a row that edits only sensitive fields", () => {
+  const grant = {
+    object: "employee",
+    actions: ["read", "update"],
+    scope: "all_reports",
+    fields: [],
+    sensitiveFields: [NI],
+  };
+
+  expect(parseCustomGrants([grant], catalog)).toEqual([grant]);
+});
+
+it("accepts managerId on all reports", () => {
+  const grant = {
+    object: "employee",
+    actions: ["update"],
+    scope: "all_reports",
+    fields: ["managerId"],
+  };
+
+  expect(parseCustomGrants([grant], catalog)).toEqual([grant]);
+});
+
 it.each([
-  { name: "a named", fields: ["firstName"] },
-  { name: "an empty", fields: [] },
-])("refuses $name field list", ({ fields }) => {
+  { name: "an unknown field", fields: ["nope"] },
+  { name: "a sensitive field", fields: [NI] },
+  { name: "a field twice", fields: ["jobTitle", "jobTitle"] },
+])("refuses $name in fields", ({ fields }) => {
   expect(() =>
     parseCustomGrants([{ object: "employee", actions: ["update"], scope: "all", fields }], catalog),
+  ).toThrowError(
+    expect.objectContaining({
+      code: "INVALID_INPUT",
+      fieldErrors: [{ field: "grants.0.fields", code: "invalid" }],
+    }),
+  );
+});
+
+it.each([
+  { field: "managerId", scope: "self" },
+  { field: "email", scope: "self" },
+  { field: "managerId", scope: "managers" },
+  { field: "email", scope: "managers" },
+])("refuses $field in a named list on $scope", ({ field, scope }) => {
+  expect(() =>
+    parseCustomGrants(
+      [{ object: "employee", actions: ["update"], scope, fields: ["jobTitle", field] }],
+      catalog,
+    ),
   ).toThrowError(
     expect.objectContaining({
       code: "INVALID_INPUT",
@@ -124,10 +188,83 @@ it.each([
   );
 });
 
-it("refuses a grant naming sensitive fields", () => {
+it("refuses a named list on a grant that creates", () => {
   expect(() =>
     parseCustomGrants(
-      [{ object: "employee", actions: ["read"], scope: "all", sensitiveFields: ["salary"] }],
+      [{ object: "employee", actions: ["create"], scope: "all", fields: ["jobTitle"] }],
+      catalog,
+    ),
+  ).toThrowError(
+    expect.objectContaining({
+      code: "INVALID_INPUT",
+      fieldErrors: [{ field: "grants.0.fields", code: "not_allowed" }],
+    }),
+  );
+});
+
+it("accepts a sensitive field the object has on a grant that reads", () => {
+  const grant = {
+    object: "employee",
+    actions: ["read"],
+    scope: "all_reports",
+    sensitiveFields: [NI],
+  };
+
+  expect(parseCustomGrants([grant], catalog)).toEqual([grant]);
+});
+
+it.each([
+  { name: "an unknown field", sensitiveFields: ["example.gone"] },
+  { name: "an ordinary field", sensitiveFields: ["jobTitle"] },
+  { name: "a sensitive field twice", sensitiveFields: [NI, NI] },
+])("refuses $name in sensitiveFields", ({ sensitiveFields }) => {
+  expect(() =>
+    parseCustomGrants(
+      [{ object: "employee", actions: ["read"], scope: "all", sensitiveFields }],
+      catalog,
+    ),
+  ).toThrowError(
+    expect.objectContaining({
+      code: "INVALID_INPUT",
+      fieldErrors: [{ field: "grants.0.sensitiveFields", code: "invalid" }],
+    }),
+  );
+});
+
+it("refuses sensitive fields on a grant that updates them without reading them", () => {
+  expect(() =>
+    parseCustomGrants(
+      [
+        {
+          object: "employee",
+          actions: ["update"],
+          scope: "all_reports",
+          fields: ["jobTitle"],
+          sensitiveFields: [NI],
+        },
+      ],
+      catalog,
+    ),
+  ).toThrowError(
+    expect.objectContaining({
+      code: "INVALID_INPUT",
+      fieldErrors: [{ field: "grants.0.sensitiveFields", code: "not_allowed" }],
+    }),
+  );
+});
+
+it("refuses sensitive fields on a grant that neither reads nor updates", () => {
+  expect(() =>
+    parseCustomGrants(
+      [
+        {
+          object: "employee",
+          actions: ["create"],
+          scope: "all",
+          fields: "*",
+          sensitiveFields: [NI],
+        },
+      ],
       catalog,
     ),
   ).toThrowError(

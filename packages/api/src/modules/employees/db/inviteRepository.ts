@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
 import type { Employee } from "@broccoli/sdk/employees";
+import type { PermissionProfile } from "@broccoli/sdk/security";
 
 import { user } from "../../../core/auth";
 import type { Invite } from "../domain";
@@ -16,6 +17,11 @@ export type NewInvite = Omit<
 export interface InviteRepository {
   /** Replaces the employee's open invite, if any, with a new one. */
   replace(invite: NewInvite, now: Date): Promise<Invite>;
+  /** Replaces the profiles an employee's open invite gives in place, keeping its link; null when none is open. */
+  updateOpenProfiles(
+    employeeId: string,
+    profiles: readonly PermissionProfile[],
+  ): Promise<Invite | null>;
   /** The open invites of these employees, expired ones included. */
   findOpen(employeeIds: readonly string[]): Promise<Invite[]>;
   /** The open invite whose token has this hash; null when there is none. */
@@ -58,6 +64,15 @@ export function inviteRepository(db: Orm | Tx): InviteRepository {
         .where(and(eq(invites.employeeId, newInvite.employeeId), open));
       const [invite] = await orm().insert(invites).values(newInvite).returning();
       return invite!;
+    },
+
+    updateOpenProfiles: async (employeeId, profiles) => {
+      const [invite] = await orm()
+        .update(invites)
+        .set({ profiles: [...profiles] })
+        .where(and(eq(invites.employeeId, employeeId), open))
+        .returning();
+      return invite ?? null;
     },
 
     findOpen: (employeeIds) =>

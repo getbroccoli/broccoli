@@ -1,0 +1,50 @@
+"A page a module shows in the main layout at its own address."
+type AppPage {
+  "The address, also its cache key."
+  id: ID!
+  moduleId: String!
+  "The checked page spec the browser renders."
+  specJson: JSON!
+  "The page's state: me, the viewer's employee id, and route, each address param's text or record."
+  stateJson: JSON!
+}
+
+"A menu entry that opens an app page."
+type AppMenuEntry {
+  "The page's path, also its cache key."
+  id: ID!
+  label: String!
+  position: Int!
+  path: String!
+}
+
+extend type Query {
+  "The app page at this address, of a module that runs; null when none matches or its record can't be read."
+  appPage(path: String!): AppPage
+  "Menu entries of app pages, in menu order."
+  appMenu: [AppMenuEntry!]!
+}
+
+extend type Mutation {
+  appPages: AppPagesMutations!
+}
+
+type AppPagesMutations {
+  "Runs a page action as the caller, in one transaction."
+  call(input: AppPageCallInput!): AppPageCallPayload!
+}
+
+input AppPageCallInput {
+  "The page action's name, such as acme.example.renameAsset."
+  action: String!
+  "The values its schema takes, at most 64 KB."
+  valuesJson: JSON!
+}
+
+type AppPageCallPayload {
+  "What the action returned; null when it returned nothing or refused."
+  resultJson: JSON
+  error: AppPageCallError
+}
+
+union AppPageCallError = NotFoundError | ConflictError | InvalidInputError

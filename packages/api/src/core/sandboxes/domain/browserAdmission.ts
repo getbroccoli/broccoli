@@ -7,6 +7,7 @@ import {
   setsRunCookie,
 } from "./sandboxCookies";
 import type { SandboxSlot } from "../../sandboxSites";
+import { REVIEW_BOOTSTRAP_PATH } from "./sandboxReview";
 
 /** What the runner parent knows of its one run, fixed for the runner's life. */
 export interface BrowserAdmission {
@@ -14,7 +15,10 @@ export interface BrowserAdmission {
   runId: string;
   /** The configured HTTPS origin; null serves it on the slot port, for trusted demos only. */
   origin: string | null;
-  /** True only when `origin` is a site of its own, so other sites are kept out. */
+  /**
+   * True only when `origin` is the run's own host that the claim approved, so other hosts and sites
+   * are kept out.
+   */
   ownSite: boolean;
   /** The web shell's import map hash, which the policy allows as the only inline script. */
   importMapHash: string;
@@ -30,6 +34,18 @@ export interface BrowserRequest {
 /** The parent's answer of its own, or the request forwarded with only the run's cookies. */
 export type AdmissionDecision =
   { kind: "REFUSED"; status: 403 | 404 | 421 } | { kind: "FORWARDED"; cookie: string | undefined };
+
+/** HTTP slot origins may lack Fetch Metadata. A custom header still requires a same-origin fetch. */
+export function admitsReviewRequest(
+  run: BrowserAdmission,
+  headers: BrowserRequest["headers"],
+): boolean {
+  const site = headers["sec-fetch-site"];
+  return (
+    site === "same-origin" ||
+    (run.origin === null && site === undefined && headers["x-sandbox-review"] === "1")
+  );
+}
 
 /**
  * The parent's one decision on each browser request to a slot. Headers can only refuse: what a run
@@ -156,10 +172,14 @@ function runCookiePrefix(run: BrowserAdmission): string {
 }
 
 function isSignInNavigation(method: string, path: string, mode: string | undefined): boolean {
-  return method === "GET" && path === SIGN_IN_PATH && mode === "navigate";
+  return (
+    method === "GET" &&
+    (path === SIGN_IN_PATH || path === REVIEW_BOOTSTRAP_PATH) &&
+    mode === "navigate"
+  );
 }
 
-function isSignedIn(request: BrowserRequest, status: number): boolean {
+export function isSignedIn(request: BrowserRequest, status: number): boolean {
   return (
     request.method === "POST" &&
     request.path.split("?", 1)[0] === SIGN_IN_ENDPOINT &&

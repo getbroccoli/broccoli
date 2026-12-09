@@ -49,6 +49,9 @@ export function SandboxSettings() {
             {t("sandboxes.title")}
           </h2>
           <p className="text-sm text-muted-foreground">{t("sandboxes.description")}</p>
+          {overview?.slots.some(({ sharedSite }) => sharedSite) && (
+            <p className="text-sm text-muted-foreground">{t("sandboxes.sharedSiteNote")}</p>
+          )}
           {liveRelease && (
             <p className="mt-1 text-sm">
               <BoldPart

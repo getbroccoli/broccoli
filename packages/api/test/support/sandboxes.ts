@@ -8,6 +8,7 @@ import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/se
 import { ApplicationError } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
 
+import { createLiveSettingsExporter } from "../../src/sandboxSeed";
 import { modulePackageCatalog, modulePackages } from "../../src/modules/modulePackages";
 import { PUBLIC_SUFFIX_SITES } from "../../src/core/sandboxSites";
 import { createJobRunner } from "../../src/core/jobs";
@@ -166,6 +167,7 @@ async function sandboxLive(orm: Orm, databaseUrl: string, owner: SecurityContext
     secretBox: TEST_SECRET_BOX,
     logger,
     release: "1.0",
+    exportLiveSettings: createLiveSettingsExporter(orm),
     prepareLauncher: createProcessPrepareLauncher({
       command: [process.execPath, "-e", "process.exit(0)"],
     }),
@@ -209,6 +211,7 @@ export async function nextSandboxRun(orm: Orm, runId: string) {
 export async function storedCandidate(
   live: SandboxLive,
   candidate = migrationPackage("acme.example"),
+  viaAgentConnection = live.agent.agentConnection!.id,
 ) {
   const { orm } = live.dependencies;
   const { version, bytes: content, digest, moduleId } = candidate;
@@ -225,7 +228,7 @@ export async function storedCandidate(
     version,
     manifest: { sdk: "^0.1.0", webSdk: "^0.1.4", dependsOn: [] },
     submittedBy: live.owner.user!.userId,
-    viaAgentConnection: live.agent.agentConnection!.id,
+    viaAgentConnection,
     submittedAt: new Date("2026-01-01T00:00:00Z"),
   });
   return { id, digest };
@@ -270,7 +273,7 @@ export async function claimFreshPackageRun(
   const control = createSlotControlService({
     ...deps,
     clock: options.clock,
-    runHosts: { liveUrl, runUrl, sites: PUBLIC_SUFFIX_SITES },
+    runHosts: { liveUrl, runUrl, sites: PUBLIC_SUFFIX_SITES, sharedSite: false },
   });
   const claim = await control.claim(SYSTEM, "AGENT", releaseIdentity);
   if (!claim?.migrationWitness) throw new Error("Missing first-claim migration witness");

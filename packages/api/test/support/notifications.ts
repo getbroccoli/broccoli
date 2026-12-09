@@ -2,6 +2,7 @@ import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Orm } from "@broccoli/sdk/db";
 import type { JobQueue, Jobs } from "@broccoli/sdk/jobs";
 import type { RecordTypeRegistry } from "@broccoli/sdk/records";
+import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
 
 import { createLogger } from "../../src/core/logger";
 import { createNotifications } from "../../src/core/notifications";
@@ -20,6 +21,7 @@ export function notificationFlow(
     mail = fakeMail(),
     mailSettings: settings = {},
     jobs: suppliedJobs,
+    emailTemplates,
     recordTypes = { employee: employeeRecordType(orm), task: taskRecordType(orm) },
   }: {
     today: () => CalendarDate;
@@ -27,6 +29,7 @@ export function notificationFlow(
     mailSettings?: Omit<NonNullable<Parameters<typeof mailSettings>[1]>, "mail">;
     jobs?: JobQueue;
     recordTypes?: RecordTypeRegistry;
+    emailTemplates?: Parameters<typeof createNotifications>[0]["emailTemplates"];
   },
 ) {
   const queued: QueuedNotificationJob[] = [];
@@ -41,12 +44,13 @@ export function notificationFlow(
   };
   const logger = createLogger("silent");
   const mailChoice = mailSettings(orm, { ...settings, mail });
-  const people = createNotificationPeopleAdapter({ orm });
+  const people = createNotificationPeopleAdapter({ orm, profiles: PERMISSION_PROFILES });
   const notifications = createNotifications({
     jobs,
     logger,
     recordTypes,
-    emailTemplates: taskEmailTemplates({ orm, readEmployeeNames: people.readEmployeeNames }),
+    emailTemplates:
+      emailTemplates ?? taskEmailTemplates({ orm, readEmployeeNames: people.readEmployeeNames }),
     people,
     readMailer: () => mailChoice.readMailer(SYSTEM),
     readCompanyName: async () => (await companyService(orm).readStoredCompany(SYSTEM)).name ?? "",

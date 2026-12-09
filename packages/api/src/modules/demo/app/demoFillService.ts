@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { type CalendarDate, todayInUtc } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
+import type { Employee, Employees } from "@broccoli/sdk/employees";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 
 import { parseRasterImage, type RasterImage } from "../../../utils";
@@ -15,7 +16,11 @@ export type DemoFill = (tx: Tx) => Promise<void>;
 
 /** A module's part of the demo company, written once its people exist. */
 export interface DemoPart {
-  fill: (ctx: SecurityContext, tx: Tx) => Promise<void>;
+  /**
+   * Fills it in the caller's transaction, as the system; a package's part also runs once per sandbox
+   * database on server start, with the same people.
+   */
+  fill: (ctx: SecurityContext, tx: Tx, people: readonly Employee[]) => Promise<void>;
 }
 
 /** The demo company's people, with each module's part, prepared for a demo start. */
@@ -31,37 +36,47 @@ export interface DemoFillService {
 export function createDemoFillService({
   demoParts,
   tasks,
+  employees,
 }: {
   /** The parts of the modules the build runs. */
   demoParts: readonly DemoPart[];
   tasks: Pick<TaskService, "createTask">;
+  employees: Employees;
 }): DemoFillService {
   return {
     async prepareDemoFill(today = todayInUtc()) {
-      const people = demoPeople(today);
-      const avatars = await readAvatars(people.map(({ key }) => key));
-      // Broccoli fills the sample company; the caller's own access was checked before.
+      const fillPeople = await prepareDemoPeople(today);
       const ctx = PrincipalSecurityContext.system();
       return async (tx) => {
-        const idsByEmail = await employeeSetup.createDemoEmployees(
-          ctx,
-          tx,
-          people.map(({ employee, managerEmail, locationName, isOwner }, index) => ({
-            employee,
-            avatar: avatars[index]!,
-            managerEmail,
-            locationName,
-            isOwner,
-          })),
-          { kind: "ADDED_WITH_DEMO" },
-        );
+        const idsByEmail = await fillPeople(tx);
         if (idsByEmail) {
-          for (const { fill } of demoParts) await fill(ctx, tx);
+          const demoEmployees = await employees.trusted(tx).read([...idsByEmail.values()]);
+          for (const { fill } of demoParts) await fill(ctx, tx, [...demoEmployees.values()]);
           await addDemoTasks(ctx, tx, tasks, demoTasks(today), idsByEmail);
         }
       };
     },
   };
+}
+
+/** Reads the bundled avatars and returns the sample roster's usual setup, including managers. */
+export async function prepareDemoPeople(today = todayInUtc()) {
+  const people = demoPeople(today);
+  const avatars = await readAvatars(people.map(({ key }) => key));
+  const ctx = PrincipalSecurityContext.system();
+  return (tx: Tx) =>
+    employeeSetup.createDemoEmployees(
+      ctx,
+      tx,
+      people.map(({ employee, managerEmail, locationName, isOwner }, index) => ({
+        employee,
+        avatar: avatars[index]!,
+        managerEmail,
+        locationName,
+        isOwner,
+      })),
+      { kind: "ADDED_WITH_DEMO" },
+    );
 }
 
 async function addDemoTasks(

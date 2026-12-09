@@ -136,7 +136,9 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
       await browser.graphql(
         `query($id: ID!) { sandboxes {
         activeRelease { id }
-        releaseAttempt(approvedBuildId: $id) { id phase refusal approval { id } }
+        releaseAttempt(approvedBuildId: $id) {
+          id phase refusal failure failedMigration { moduleId migrations } approval { id }
+        }
       } }`,
         { id },
       )
@@ -184,20 +186,28 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
   });
   // Stage startup's persisted outcomes on the real approval retained after sandbox deletion.
   const activatedReleaseId = randomUUID();
-  for (const [phase, failure, refusal, activationOrder] of [
-    ["RELEASE_REFUSED", "BACKUP_SPACE", "BACKUP_SPACE", null],
-    ["RELEASE_REFUSED", "LIVE_BUILD_CHANGED", "LIVE_BUILD_CHANGED", null],
-    ["RELEASE_REFUSED", "unrecognised startup detail", null, null],
-    ["RELEASE_ACTIVATED", null, null, 1n],
-    ["RELEASE_FAILED", "BACKUP_SPACE", null, 1n],
+  const failedMigration = {
+    moduleId: "example",
+    journal: "__example_migrations",
+    migrations: ["0002_requests_unique"],
+    sqlState: "23505",
+  };
+  for (const [phase, failure, refusal, activationOrder, stored] of [
+    ["RELEASE_REFUSED", "BACKUP_SPACE", "BACKUP_SPACE", null, null],
+    ["RELEASE_REFUSED", "LIVE_BUILD_CHANGED", "LIVE_BUILD_CHANGED", null, null],
+    ["RELEASE_REFUSED", "unrecognised startup detail", null, null, null],
+    ["RELEASE_ACTIVATED", null, null, 1n, null],
+    ["RELEASE_FAILED", "BACKUP_SPACE", null, 1n, null],
+    ["RELEASE_FAILED", "MIGRATION_FAILED", null, 1n, failedMigration],
   ] as const) {
     const releaseId = activationOrder === null ? randomUUID() : activatedReleaseId;
     await orm.execute(sql`
       update module_builds set release_id = ${releaseId}, phase = ${phase}, failure = ${failure},
         release_requested_by = approved_by, release_requested_at = approved_at,
-        activation_order = ${activationOrder}
+        activation_order = ${activationOrder}, failed_migration = ${stored && JSON.stringify(stored)}
       where id = ${approved.id}
     `);
+    const recordedFailure = failure === "MIGRATION_FAILED" ? failure : null;
 
     expect(await status(approved.id)).toEqual({
       data: {
@@ -207,6 +217,8 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
             id: releaseId,
             phase,
             refusal,
+            failure: recordedFailure,
+            failedMigration: stored && { moduleId: stored.moduleId, migrations: stored.migrations },
             approval: { id: approved.id },
           },
         },
@@ -246,7 +258,8 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
     data: { sandboxes: { releaseAttempt: null } },
   });
   await orm.execute(sql`
-    update module_builds set phase = 'RELEASED', failure = null, released_at = approved_at
+    update module_builds set phase = 'RELEASED', failure = null, failed_migration = null,
+      released_at = approved_at
     where id = ${approved.id}
   `);
   expect(await liveBuilds()).toEqual({

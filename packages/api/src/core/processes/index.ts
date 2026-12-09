@@ -16,7 +16,14 @@ import { createResolvers } from "./graphql";
 export { createManualProcessService, createProcessService, PROCESS_STEP_TO_DO } from "./app";
 export { publicProcessRouter } from "./http";
 export {
+  actionProblem,
+  canonicalIdOf,
   checkManualProcesses,
+  checkPageSpec,
+  menuProblem,
+  reachedRegistrations,
+  UNREACHED,
+  withToday,
   FROM_EVENT,
   type IsWorkingDay,
   MAX_SEARCH_DAYS,
@@ -33,7 +40,13 @@ export type {
 import type { TaskService } from "../tasks";
 import type { BuiltInModuleManifest } from "../moduleManifest";
 export type { PeoplePort, RunSubject, WorkingCalendarsPort } from "./ports";
-export type { TriggeringEventRegistration, TriggeringEvents } from "./domain";
+export type {
+  CanonicalId,
+  PageModule,
+  PortOf,
+  TriggeringEventRegistration,
+  TriggeringEvents,
+} from "./domain";
 
 /**
  * Processes that give people tasks when something happens to a record, and their runs; and the

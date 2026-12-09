@@ -1,7 +1,9 @@
 export { expect } from "vitest";
 export { checkManualProcesses, createManualProcessService } from "../../src/core/processes";
+export { checkAppPages, createAppPageService } from "../../src/core/appPages";
 export {
   createEmployeeSetupService,
+  createNotificationPeopleAdapter,
   createPeopleAdapter,
   employeeDirectory,
 } from "../../src/modules/employees";
@@ -36,6 +38,7 @@ export {
 } from "./manualProcessFixtures";
 export { taskRecordType } from "../../src/core/tasks";
 export { employeeRecordType, termsRecordType } from "../../src/modules/employees";
+export { acquireJobOwner, createJobRunner } from "../../src/core/jobs";
 export {
   jobAdmissionState,
   observeJobAdmissions,
@@ -44,11 +47,12 @@ export {
   seedReleaseAttempt,
 } from "./jobAdmission";
 export { seedEmploymentEnd } from "./seedEmploymentEnd";
-export { createRecordHistoryReaderService } from "../../src/core/records";
+export { createRecordHistoryReaderService, createRecordPortService } from "../../src/core/records";
 export { NO_SETUP_INVITES, type SetupChoices } from "../../src/core/instance";
 export { user } from "../../src/core/auth";
 export {
   ADMIN,
+  assembledContexts,
   emptyEmployeeDirectory,
   EMPLOYEE,
   OWNER,
@@ -56,6 +60,7 @@ export {
   SETUP_HOLDER,
   SYSTEM,
 } from "./testSecurityContext";
+export { type DeclaringModule, registerTestModule, registeredProfiles } from "./testProfiles";
 export { approveReviewedImport } from "./approveReviewedImport";
 export { createExternalAgentCode, exchangeExternalAgentCode } from "./createExternalAgentCode";
 export { createBrowser, type Browser } from "./browser";
@@ -70,7 +75,8 @@ export {
   registerAgentClient,
 } from "./agentClient";
 export { agentConnectionService } from "./agentConnectionService";
-export { agentActivityService } from "./agentActivityService";
+export { agentActivityOf, agentActivityService } from "./agentActivityService";
+export { agentTokenService } from "./agentTokenService";
 export { mcpAgentToolService } from "./mcpAgentToolService";
 export { startDisconnectingProxy, type DisconnectingProxy } from "./disconnectingProxy";
 export { employeesHandle } from "./employeesHandle";
@@ -114,7 +120,7 @@ export {
 } from "./testDatabases";
 export { TEST_OWNER, TestEnv, type SignedInOwner, type TestEnvOptions } from "./testEnv";
 export { TestSeed } from "./testSeed";
-export { TEST_SECRET_BOX } from "./testSecretBox";
+export { createSecretBox, TEST_SECRET_BOX } from "./testSecretBox";
 export { storedFileIds } from "./storedFileIds";
 export {
   companyService,
@@ -172,6 +178,7 @@ export { assignedPageProcess } from "./assignedPageProcess";
 export { createStep, saveStep, screenRunPerson, screenRunProcess } from "./screenRunActions";
 export { publicProcessFixture, requestValues } from "./publicProcessFixture";
 export { EXAMPLE_PROFILES } from "./exampleProfiles";
+export { EXAMPLE_OPTIONS, moduleOptionsService } from "./moduleOptionsService";
 export { EXAMPLE_PAYLOAD } from "./exampleEvent";
 export {
   fetchReadiness,
@@ -207,8 +214,8 @@ export { actingAs, signedIn } from "./signedIn";
 export { bankHolidayService } from "./bankHolidayService";
 export { workingPatternService } from "./workingPatternService";
 
-export { createJobRunner } from "../../src/core/jobs";
 export { notificationFlow } from "./notifications";
+export { moduleEmailTemplates } from "../../src/core/notifications";
 export { fakeMail } from "./fakeMail";
 export { startFakeResend } from "./fakeResend";
 export { startFakeMailRelay } from "./fakeMailRelay";
@@ -216,6 +223,7 @@ export { startFakeMailRelay } from "./fakeMailRelay";
 export { startMailTestEnv, SAVE_MAIL_SETTINGS, RESEND_CHOICE } from "./mailTestEnv";
 
 export { createGraphqlContext } from "./graphqlContext";
+export { demoPeople } from "../../src/modules/demo";
 export { demoFillService } from "./demoFillService";
 export { deleteAllEmployees } from "./deleteAllEmployees";
 export { perRequest } from "../../src/core/graphql";
@@ -238,12 +246,13 @@ export {
 export { hostileText, storedTextSnapshot } from "./hostileText";
 export { storedTextProbe, type StoredTextProbe } from "./storedTextProbe";
 export { seedPagingBoundary } from "./pagingBoundary";
-export { createBeforeCommitBus, transactor } from "../../src/core/db";
+export { connectDatabase, createBeforeCommitBus, transactor } from "../../src/core/db";
 export { createEventBus } from "../../src/core/events";
 export { createLogger } from "../../src/core/logger";
-export { connectDatabase } from "../../src/core/db";
 export { startServer, type RunningServer } from "../../src/core/server";
-export { assembleProfiles } from "../../src/core/security";
+export { declaredOperations } from "../../src/core/security";
+export { assembleProfiles, readProfileDefinitions } from "../../src/core/security";
+export { EMPLOYEE_GRID, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT } from "./builtInProfiles";
 export {
   claimFreshPackageRun,
   readyManagedPackageRun,
@@ -280,11 +289,19 @@ export {
 } from "../../src/core/sandboxes";
 export { migrationPackage } from "./migrationPackage";
 export { buildApproval, buildApprovalDependencies, testedBuild } from "./buildApproval";
-export { sandboxRows } from "./sandboxRows";
+export { availableReleaseCapability, confirmedBuild } from "./sandboxBuildApproval";
+export { seedBuildApproval, seedRequestedRelease, testLiveImage } from "./sandboxBuildApproval";
+export { holdTableLock, liveState, PG_RESTORE, snapshot, tableExists } from "./liveDatabaseState";
+export {
+  addFailedStartResidue,
+  liveWithRequestedRelease,
+  RESTORE_FAILED_MIGRATION,
+} from "./releaseRestoreFixture";
+export { sandboxRows, sandboxRunState, sandboxStateSnapshot } from "./sandboxRows";
+export { storeExamplePackage } from "./examplePackage";
 export { createMailSettingsService } from "../../src/core/instance";
 export { createCaptureMailer } from "../../src/integrations/mail";
 export type { SandboxLive } from "./sandboxes";
-export { createSecretBox } from "../../src/core/secrets";
 
 export {
   createModulePackageService,
@@ -292,3 +309,4 @@ export {
   prepareClaimedPackageMigrations,
   UploadLinkRefused,
 } from "../../src/modules/modulePackages";
+export { recordAttachmentService } from "./recordAttachmentService";

@@ -79,6 +79,22 @@ it("reads the optional self-hosted agent slot folder", () => {
   ).toMatchObject({ agentSlotFolder: "/slots/agent" });
 });
 
+it.each([undefined, "", "  "])("leaves supervised releases unset for %j", (value) => {
+  const env = loadEnv({ ...DATABASE, SELF_HOSTED_RELEASES: value });
+  expect(env.deployment).not.toHaveProperty("supervisedReleases");
+});
+
+it("selects supervised releases when SELF_HOSTED_RELEASES is 1", () => {
+  const env = loadEnv({ ...DATABASE, SELF_HOSTED_RELEASES: "1" });
+  expect(env.deployment).toMatchObject({ mode: "self_hosted", supervisedReleases: true });
+});
+
+it.each(["0", "true", " 1 "])("refuses SELF_HOSTED_RELEASES set to %j", (value) => {
+  expect(() => loadEnv({ ...DATABASE, SELF_HOSTED_RELEASES: value })).toThrow(
+    "SELF_HOSTED_RELEASES",
+  );
+});
+
 it("refuses the self-hosted agent slot folder when managed", () => {
   const read = () => loadEnv({ ...MANAGED, SELF_HOSTED_AGENT_SLOT_FOLDER: "/slots/agent" });
   expect(read).toThrow("SELF_HOSTED_AGENT_SLOT_FOLDER");
@@ -164,18 +180,6 @@ it("reads the mail relay URL when managed", () => {
   });
 
   expect(env.deployment).toMatchObject({ mailRelayUrl: "https://relay.example.com/mail" });
-});
-
-it("reads the canonical managed slot origins and volume in bytes", () => {
-  const env = loadEnv({ ...MANAGED, ...managedSlotUrls, MANAGED_SANDBOX_VOLUME_SIZE: "12Gi" });
-  expect(env.deployment).toHaveProperty("sandboxes", {
-    origins: {
-      AGENT: "https://agent.example.com",
-      PEOPLE: "https://people.example.com:8443",
-      SECOND_PEOPLE: "https://second.example.com",
-    },
-    volumeBytes: 12 * 1024 ** 3,
-  });
 });
 
 it("refuses the self-hosted public URL when managed", () => {
@@ -284,8 +288,10 @@ it("reads the people slot folder", () => {
 });
 
 it.each([
+  ["SELF_HOSTED_RELEASES", "1"],
   ["SELF_HOSTED_PEOPLE_SLOT_FOLDER", "/slots/people"],
   ["SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL", "https://*.pages.dev"],
+  ["SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE", "1"],
 ])("reserves %s for self-hosted mode", (variable, value) => {
   for (const env of [MANAGED, sandboxEnv]) {
     const read = () => loadEnv({ ...env, [variable]: value });

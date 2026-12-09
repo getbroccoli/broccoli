@@ -2809,6 +2809,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "failed_migration": {
+          "name": "failed_migration",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "activation_order": {
           "name": "activation_order",
           "type": "bigint",
@@ -2818,6 +2824,18 @@
         "released_at": {
           "name": "released_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "history_cutoff": {
+          "name": "history_cutoff",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revert": {
+          "name": "revert",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         }
@@ -2855,7 +2873,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"module_builds\".\"phase\" in ('RELEASE_REQUESTED', 'RELEASE_ACTIVATED')",
+          "where": "\"module_builds\".\"phase\" in ('RELEASE_REQUESTED', 'RELEASE_ACTIVATED')\n          or (\"module_builds\".\"phase\" = 'RELEASED' and \"module_builds\".\"revert\" is not null\n            and \"module_builds\".\"revert\"->>'refusal' is null and \"module_builds\".\"revert\"->>'revertedAt' is null)",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -3132,7 +3150,7 @@
         },
         "sandbox_runs_end_reason_known": {
           "name": "sandbox_runs_end_reason_known",
-          "value": "\"sandbox_runs\".\"end_reason\" in ('STOPPED_BY_PERSON', 'IDLE', 'RESET', 'SLOT_TAKEN', 'FAILED')"
+          "value": "\"sandbox_runs\".\"end_reason\" in ('STOPPED_BY_PERSON', 'IDLE', 'RESET', 'SLOT_TAKEN', 'FAILED', 'LIVE_REVERTED')"
         },
         "sandbox_runs_ended_together": {
           "name": "sandbox_runs_ended_together",

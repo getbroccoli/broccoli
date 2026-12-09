@@ -154,6 +154,10 @@ const jobRegistration = {
       { name: "truck", label: "Truck", kind: "link", to: "acme.fleet.Truck", filterable: true },
       { name: "driver", label: "Driver", kind: "person", filterable: true },
       { name: "notes", label: "Notes", kind: "text" },
+      { name: "description", label: "Description", kind: "markdown" },
+      { name: "stops", label: "Stops", kind: "number" },
+      { name: "loaded", label: "Loaded", kind: "boolean" },
+      { name: "members", label: "Members", kind: "people" },
     ],
     list: () => {
       throw new Error("Unexpected list");

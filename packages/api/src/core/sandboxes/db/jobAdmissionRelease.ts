@@ -4,21 +4,21 @@ import { z } from "zod";
 import { RELEASE_IDENTITY } from "../domain";
 
 const identifier = z.uuid().transform((id) => id.toLowerCase());
-const releaseIdentity = z.strictObject({
+export const jobAdmissionRelease = z.strictObject({
   releaseId: identifier,
   approvedBuildId: identifier,
   activationOrder: z.bigint().positive(),
   buildDigest: z.string().regex(RELEASE_IDENTITY),
 });
 
-export type JobAdmissionRelease = z.infer<typeof releaseIdentity>;
+export type JobAdmissionRelease = z.infer<typeof jobAdmissionRelease>;
 
 /** Reconciles only the selected activation, in the same transaction as its schedules. */
 export async function reconcileReleaseForJobAdmission(
   tx: Db,
   selection?: JobAdmissionRelease,
 ): Promise<"register schedules" | "keep schedules"> {
-  const expected = selection && releaseIdentity.parse(selection);
+  const expected = selection && jobAdmissionRelease.parse(selection);
   await lockReleasesOnWriter(tx);
   const { rows } = await tx.executeSql(readRelease);
   const state = releaseState.parse(rows[0]);
@@ -54,11 +54,13 @@ export async function lockReleasesOnWriter(tx: Db): Promise<void> {
   );
 }
 
-const savedRelease = releaseIdentity.extend({
+export const storedJobAdmissionRelease = jobAdmissionRelease.extend({
   activationOrder: z
     .string()
     .regex(/^[1-9][0-9]{0,18}$/)
     .transform(BigInt),
+});
+const savedRelease = storedJobAdmissionRelease.extend({
   phase: z.string(),
   released: z.boolean(),
 });
@@ -90,7 +92,7 @@ const confirmRelease = `
     and phase='RELEASE_ACTIVATED' and released_at is null
   returning id`;
 
-function sameRelease(left: JobAdmissionRelease, right: JobAdmissionRelease) {
+export function sameRelease(left: JobAdmissionRelease, right: JobAdmissionRelease) {
   return (
     left.approvedBuildId === right.approvedBuildId &&
     left.releaseId === right.releaseId &&

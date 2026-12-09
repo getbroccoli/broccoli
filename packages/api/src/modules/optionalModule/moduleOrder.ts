@@ -26,6 +26,7 @@ const otherHandles = {
   jobs: true,
   decisions: true,
   perRequest: true,
+  options: true,
   readSdl: true,
 } satisfies Record<
   | keyof ModuleDependencies

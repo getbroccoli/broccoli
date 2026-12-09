@@ -1,4 +1,9 @@
-import type { FieldDescription, RecordPort, RecordTypeRegistry } from "@broccoli/sdk/records";
+import type {
+  FieldDescription,
+  RecordPort,
+  RecordTypeRegistration,
+  RecordTypeRegistry,
+} from "@broccoli/sdk/records";
 import { isNamespacedBy } from "../../../utils";
 import { portReferences } from "./withPortReferences";
 
@@ -22,6 +27,12 @@ export function checkRecordPorts(modules: readonly PortModule[]): void {
   }
   for (const module of modules) {
     for (const [recordType, registration] of Object.entries(module.recordTypes ?? {})) {
+      // A history line of an attachment changes the field `attachments`; no record may name one too.
+      if (registration?.attachments === true && namesAttachmentsField(registration)) {
+        throw new Error(
+          `Module ${module.id}: record type ${recordType} turns attachments on and names a field attachments.`,
+        );
+      }
       if (!registration?.port) continue;
       const refuse = (reason: string) =>
         new Error(`Module ${module.id}: record type ${recordType} ${reason}.`);
@@ -56,6 +67,13 @@ export function checkRecordPorts(modules: readonly PortModule[]): void {
   }
 }
 
+function namesAttachmentsField(registration: RecordTypeRegistration): boolean {
+  if (registration.port?.fields.some(({ name }) => name === "attachments")) return true;
+  return (
+    "permissions" in registration && registration.permissions.editableFields.includes("attachments")
+  );
+}
+
 function checkPort(
   port: RecordPort,
   refuse: (reason: string) => Error,
@@ -86,6 +104,13 @@ function invalidField(
   }
   if (field.sortable && (field.kind === "person" || field.kind === "link")) {
     return "is sortable, which a person or link field cannot be";
+  }
+  if (
+    (field.kind === "markdown" || field.kind === "people") &&
+    (field.sortable || field.filterable)
+  ) {
+    const flag = field.sortable ? "sortable" : "filterable";
+    return `is ${flag}, which a Markdown or people field cannot be`;
   }
   if (field.kind === "link" && !reaches(field.to)) {
     return "must link to a record type with a port of this module or one it depends on";

@@ -25,6 +25,7 @@ import { KeyFacts } from "./KeyFacts";
 import { RemoveEmployeeDialog } from "./RemoveEmployeeDialog";
 import { useEmployeeDraft } from "./useEmployeeDraft";
 import { personOverviewParts } from "./moduleParts";
+import { termsTabAccess } from "./termsTabAccess";
 
 type Props = {
   employee: EmployeePanel_EmployeeFragment;
@@ -62,7 +63,10 @@ export function EmployeeRecord({ employee, onClose }: Props) {
   const navigate = useNavigate({ from: "/people/$employeeId" });
   const { me } = useRouteContext({ from: "/_authenticated" });
   const { operations } = me;
+  const termsTab = termsTabAccess(operations);
   const editable = new Set(employee.access.editableFields);
+  // Testing the owner or someone who hasn't joined is allowed; acting as someone is not.
+  const canTest = operations.includes("MANAGE_PERMISSIONS") && !me.actingAs;
   const canEdit = (key: string) =>
     key === "permissionProfiles"
       ? operations.includes("MANAGE_PERMISSIONS") &&
@@ -149,7 +153,7 @@ export function EmployeeRecord({ employee, onClose }: Props) {
             <Overview key={index} employee={employee} />
           ))}
 
-          <EmployeeDetails employee={employee} draft={draft} canEdit={canEdit} />
+          <EmployeeDetails employee={employee} draft={draft} canEdit={canEdit} canTest={canTest} />
         </TabsPanel>
         {employee.employmentTerms && (
           <TabsPanel value="terms" className="subtle-scrollbar flex-1 overflow-y-auto px-6 py-6">
@@ -157,10 +161,10 @@ export function EmployeeRecord({ employee, onClose }: Props) {
               employeeId={employee.id}
               firstName={employee.firstName}
               viewerIsPerson={me.employee?.id === employee.id}
-              linksToSettings={operations.includes("MANAGE_WORKSPACE")}
-              change={operations.includes("MANAGE_WORKSPACE") ? termsChange : null}
-              weekEdit={operations.includes("MANAGE_WORKSPACE") ? weekEdit : null}
-              partEdits={operations.includes("MANAGE_WORKSPACE") ? partEdits : null}
+              linksToSettings={termsTab.linksToSettings}
+              change={termsTab.change ? termsChange : null}
+              weekEdit={termsTab.weekEdit ? weekEdit : null}
+              partEdits={termsTab.partEdits ? partEdits : null}
             />
           </TabsPanel>
         )}

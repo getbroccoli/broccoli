@@ -2,7 +2,7 @@ import { useQuery } from "@apollo/client/react";
 
 import { RecordListPeopleDocument, type RecordListPeopleQuery } from "@/__generated__/graphql";
 
-import type { ListField } from "./FieldValue";
+import type { ListField } from "./listField";
 
 /** What a list shows for the ids it holds: people's names, and the ids each link column holds. */
 export interface LinkedLabels {
@@ -21,7 +21,11 @@ export function useLinkedLabels(
   const idsOf = (field: ListField) => [
     ...new Set(rows?.flatMap((row) => row.values[field.name] ?? []).map(String)),
   ];
-  const personIds = [...new Set(fields.filter((field) => field.kind === "PERSON").flatMap(idsOf))];
+  const personIds = [
+    ...new Set(
+      fields.filter((field) => field.kind === "PERSON" || field.kind === "PEOPLE").flatMap(idsOf),
+    ),
+  ];
   const people = useQuery(RecordListPeopleDocument, {
     variables: { ids: personIds },
     skip: personIds.length === 0,

@@ -143,7 +143,7 @@ export function createTimeOffService({
   const ensureAllowances: TimeOffService["ensureAllowances"] = (_ctx, tx, input) =>
     ensureAllowancesOf(engine, tx, input);
   const lockPolicies: TimeOffService["lockPolicies"] = async (ctx, tx) => {
-    ctx.requireSetupAccess("MANAGE_WORKSPACE");
+    ctx.requireSetupAccess("employees.MANAGE_TERMS");
     await timeOffPolicyRepository(tx).lockPolicies();
   };
   return {

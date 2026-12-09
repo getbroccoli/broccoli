@@ -1,10 +1,10 @@
 import { getByPath, setByPath } from "@json-render/core";
 
 import { type InputKind, MAX_INPUT_LENGTHS } from "./inputForm";
-import type { PageSpec } from "./parsePageSpec";
+import type { PageElement, PageSpec } from "./parsePageSpec";
 
-/** The state paths the server fills for each visit: the run's subject, the viewer, and the steps' values. */
-const SERVER_FILLED_ROOTS = ["/run", "/me", "/steps"];
+/** The state paths the server fills: the run's subject, the viewer, the steps' values, and the address's parts. */
+const SERVER_FILLED_ROOTS = ["/run", "/me", "/steps", "/route"];
 
 /** The value at a page state path, as the page's own state reads it; undefined when absent. */
 export function stateValueAt(state: unknown, path: string): unknown {
@@ -14,6 +14,11 @@ export function stateValueAt(state: unknown, path: string): unknown {
 /** Whether a state path is one the server fills, or lies under one, so the page may not write it. */
 export function isServerFilledPath(path: string): boolean {
   return SERVER_FILLED_ROOTS.some((root) => path === root || path.startsWith(`${root}/`));
+}
+
+/** The keys of an element's children, then of the elements in its slots. */
+export function childKeysOf({ children, slots }: PageElement): string[] {
+  return [...children, ...Object.values(slots ?? {}).flat()];
 }
 
 /** An input a page shows: the state path it writes, its kind, and whether a condition may hide it. */
@@ -41,7 +46,7 @@ export function pageInputsOf({ root, elements }: PageSpec): PageInput[] {
       (element.visible !== undefined && element.visible !== true) ||
       element.repeat !== undefined;
     hiddenByKey.set(key, (hiddenByKey.get(key) ?? false) || mayBeHidden);
-    for (const child of element.children) walk(child, mayBeHidden);
+    for (const child of childKeysOf(element)) walk(child, mayBeHidden);
   };
   walk(root, false);
   return [...hiddenByKey].flatMap(([key, mayBeHidden]) => {

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The package reader tests import and run Example's archive builder, which Turborepo would not hash otherwise.
+    "lint": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/module-example/test/support/**"]
+    },
+    "typecheck": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/module-example/test/support/**"]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/pnpm-lock.yaml",
+        "$TURBO_ROOT$/packages/module-example/**",
+        "!$TURBO_ROOT$/packages/module-example/node_modules/**",
+        "!$TURBO_ROOT$/packages/module-example/dist/**"
+      ]
+    }
+  }
+}

@@ -13,6 +13,8 @@ A manual check of inviting people from People, by email and by copied link, and 
      -d '{"query":"mutation { employees { invite(input: { employeeIds: [\"<employee id>\"], delivery: COPIED_BY_OWNER }) { invites { link } error { __typename } } } }"}'
    ```
 
+4. Add a custom profile HR in Settings › Permissions with Everyone › View on People.
+
 ## People
 
 - [ ] After a setup where the owner chose their own person on "Who uses Broccoli", that person shows Workspace owner; see [Who uses Broccoli](who-uses-broccoli.md).
@@ -23,11 +25,14 @@ A manual check of inviting people from People, by email and by copied link, and 
 
 - [ ] An unlinked person with the workspace owner's email shows "Workspace owner" in the Sign-in column and Work email card, with no invite action. Their employee record remains unlinked. Callers without permission to manage invites still see no sign-in status.
 
+- [ ] Invite opens "Invite 2 people"; its Permissions lists Employee (checked, fixed), Admin and HR with its description.
+
 ## Copied links ("No email" in Settings)
 
 - [ ] Save "No email" in Settings before checking copied links; a fresh `pnpm dev` instance already sends through Mailpit.
-- [ ] Invite opens "Invite 2 people", lists both under "Gets an invite", and offers Permissions: Employee (checked, fixed) and Admin. There is no note.
+- [ ] Invite opens "Invite 2 people", lists both under "Gets an invite", and offers Permissions: Employee (checked, fixed), Admin and HR with its description. There is no note.
 - [ ] "Create 2 invite links" shows "2 invite links", one line with the date the links stop working and that they show only now, Copy link per person, "Copy all as a list" and Done. "Copy all as a list" copies "Name: link" lines.
+- [ ] Ticking HR before "Create 2 invite links" gives HR with both invites.
 - [ ] The Sign-in column shows "Pending · expires in 7 days" for both.
 - [ ] Inviting a pending person again shows "gets a new link; the old one stops working"; afterwards the old link shows "This invite link no longer works".
 
@@ -50,8 +55,12 @@ A manual check of inviting people from People, by email and by copied link, and 
 
 - [ ] In the second browser, the link opens "Hi Avery, … Acme Corp" with the email read-only, a password field and "Join Acme Corp"; the address bar drops the `#…`.
 - [ ] A 7-character password shows "Use at least 8 characters." and the link still works.
-- [ ] Joining lands on the person's own panel; the navigation shows People and Your profile, no Settings, and People has no checkboxes or Sign-in column. Their own first and last name are editable, nothing else.
+- [ ] Joining lands on the person's own panel; the navigation shows People and Your profile, no Settings, and People has no checkboxes, Sign-in column or Invite, so she cannot put a profile on one; while the owner acts as her, it is hidden too. Their own first and last name are editable, nothing else.
 - [ ] Signing out and in again at `/login` with the new password works.
+- [ ] Avery holds HR from her invite: her Permissions reads Employee, HR, and HR's Who has it lists her with "Given by you on <today>".
+- [ ] Before Blake joins, change his Work email on his panel and Resend without ticking a profile: his History shows the invite's Permissions dropping to Employee, and his old link stops working.
+- [ ] Blake joins from the new link for the new address: his Permissions reads Employee, and HR's Who has it does not list him.
+- [ ] At phone width the join page fits the screen, with its password field and buttons reachable, and joining works.
 - [ ] The same link again, a cancelled one, a replaced one and `/invite#nonsense` all show "This invite link no longer works" with "Already joined? Sign in".
 - [ ] An expired link shows the same; to expire one, run `update employee_invites set expires_at = now() - interval '1 minute' where accepted_at is null;` in the dev database.
 - [ ] On a managed workspace, `/login` shows "Joined by invite?" and the email and password form under the accounts button; an invited person signs in there.

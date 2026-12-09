@@ -176,6 +176,7 @@ function approvalPages() {
   };
   const current = {
     sandboxes: {
+      activeRelease: null,
       liveBuild: { ...build, packages: [] },
       releaseRefusal: null,
       releaseAttempt: null,
@@ -193,10 +194,14 @@ function approvalPages() {
     requestedAt: approval.approvedAt,
     releasedAt: null,
     refusal: null,
+    failure: null,
+    failedMigration: null,
+    revert: null,
     approval: older,
   };
   const page = {
     sandboxes: {
+      activeRelease: null,
       liveBuild: build,
       releaseRefusal: "This installation cannot release builds.",
       releaseAttempt: pending,
@@ -268,6 +273,7 @@ function loadedCache(
   }));
   const sandboxes = {
     __typename: "SandboxesOverview",
+    activeRelease: null,
     liveBuild: build,
     releaseRefusal: null,
     releaseAttempt: null,

@@ -5,7 +5,15 @@ import type { BankHolidays } from "@broccoli/sdk/bankHolidays";
 import type { Tx } from "@broccoli/sdk/db";
 import type { Employees, TermsPartPort } from "@broccoli/sdk/employees";
 import type { PerRequest } from "@broccoli/sdk/graphql";
-import type { ModuleDefinition, ModuleDependencies, ModuleManifest } from "@broccoli/sdk/module";
+import type {
+  AppPageDeclaration,
+  ModuleDefinition,
+  ModuleDependencies,
+  ModuleManifest,
+  ModuleOptionsReader,
+  PageActionRegistration,
+} from "@broccoli/sdk/module";
+import type { NotificationEmailTemplate } from "@broccoli/sdk/notifications";
 import type {
   ProcessDeclaration,
   TriggeringEventRegistration,
@@ -39,6 +47,8 @@ export type OptionalModuleDependencies = ModuleDependencies & {
   records: Records;
   decisions: Decisions;
   perRequest: PerRequest;
+  /** Its own options, which admins change in Settings. */
+  options: ModuleOptionsReader;
   /** Reads an SDL file next to the module's code, such as its GraphQL schema. */
   readSdl: (moduleUrl: string, path: string) => string;
 };
@@ -58,6 +68,13 @@ export interface OptionalModuleContribution extends ModuleManifest {
   processActions?: ProcessActionRegistrations;
   /** Its events that may start a process, by type. */
   triggeringEvents?: Readonly<Record<string, TriggeringEventRegistration>>;
+  /** The pages it shows in the main layout at their own addresses. */
+  appPages?: readonly AppPageDeclaration[];
+  /** The actions its app pages' buttons call, by name, each starting with its module id. */
+  pageActions?: Readonly<Record<string, PageActionRegistration<unknown>>>;
+  /** The emails its notify steps may send, by key, each starting with its module id. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each key has its own values.
+  emailTemplates?: Readonly<Record<string, NotificationEmailTemplate<any>>>;
 }
 
 export interface ModuleParts {

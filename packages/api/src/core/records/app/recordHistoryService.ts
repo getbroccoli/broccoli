@@ -14,7 +14,9 @@ import { paginate } from "@broccoli/sdk/db";
 import {
   HISTORY_SORT_VALUES,
   type HistoryFieldFilter,
+  type NewestListAdditionQuery,
   type RecordHistoryRepository,
+  type RecordTypeChanges,
   recordHistoryRepository,
 } from "../db";
 
@@ -39,6 +41,14 @@ export interface RecordHistoryService {
     recordIds: readonly string[],
     args: PageArgs,
   ) => Promise<Map<string, Connection<HistoryLine>>>;
+  /**
+   * Each of these records' newest line that added `value` to the ", "-joined list in `field`, whose
+   * old value did not list it, by record id, in one query; records without one are left out.
+   */
+  readNewestListAdditions: (
+    db: Orm | Tx,
+    query: NewestListAdditionQuery,
+  ) => Promise<Map<string, HistoryLine>>;
   /** Whether a line of the record type gives the field a value, old or new, or has a reason it guards, in `db` or `tx`. */
   holdsValue: (db: Orm | Tx, recordType: RecordType, field: string) => Promise<boolean>;
   /**
@@ -46,7 +56,19 @@ export interface RecordHistoryService {
    * Only a deliberate reset calls it, such as leaving the demo, never an ordinary removal.
    */
   purge: (tx: Tx, recordType: RecordType) => Promise<number>;
+  /** The newest history line's id, or zero when history is empty; it marks the confirmed changes. */
+  readWatermark: (db: Orm | Tx) => Promise<bigint>;
+  /**
+   * The watermark and each record type's changes since a cutoff, read together so they match.
+   * Without a cutoff the changes are unknown.
+   */
+  readChangesSince: (
+    db: Orm | Tx,
+    cutoff: bigint | null,
+  ) => Promise<{ watermark: bigint; changes: RecordTypeChanges[] | null }>;
 }
+
+export type { RecordTypeChanges };
 
 const NEWEST_FIRST = {
   order: { field: "NEWEST", direction: "DESC" },
@@ -137,8 +159,12 @@ export function createRecordHistoryService(): RecordHistoryService {
       );
       return new Map(pages);
     },
+    readNewestListAdditions: (db, query) =>
+      recordHistoryRepository(db).findNewestListAdditions(query),
     holdsValue: (db, recordType, field) =>
       recordHistoryRepository(db).holdsValue(recordType, field),
     purge: (tx, recordType) => recordHistoryRepository(tx).deleteRecordType(recordType),
+    readWatermark: (db) => recordHistoryRepository(db).readWatermark(),
+    readChangesSince: (db, cutoff) => recordHistoryRepository(db).readChangesSince(cutoff),
   };
 }

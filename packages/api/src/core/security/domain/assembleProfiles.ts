@@ -3,6 +3,7 @@ import {
   type BuiltInProfile,
   type Grant,
   type ModuleProfile,
+  type Operation,
   PERMISSION_PROFILES,
   type PermissionObject,
   type PermissionProfile,
@@ -13,17 +14,9 @@ import {
 } from "@broccoli/sdk/security";
 
 import { isNamespacedBy } from "../../../utils";
+import { declaredOperations, type GrantingModule, invalidShape, keyOf } from "./declaredOperations";
 
-/** A module of the build and what its manifest declares about permissions, unchecked. */
-export interface GrantingModule {
-  id: string;
-  /** Its root grants, each naming the built-in profile it joins. */
-  grants?: unknown;
-  /** Its `permissions`: grants by built-in profile, and its own profiles. */
-  permissions?: unknown;
-  /** The permission objects of its record types; the ones named `<module id>.<name>` are its own. */
-  objects?: readonly string[];
-}
+export { declaredOperations };
 
 /** A custom field as a grant may name it: its module, the permission object of its records, and whether it is sensitive. */
 export interface GrantableField {
@@ -36,13 +29,15 @@ export interface GrantableField {
 
 /**
  * The built-in profiles with every module's grants added, then the modules' own profiles: `ADMIN`
- * gets every action on `all` on each module's own objects, and `OWNER` holds the assembled Admin's
- * grants as well as its own. Throws, naming the module and the grant, a grant of the wrong shape,
- * for an unknown profile, keyed outside its module or twice, naming a field that is not the
- * module's own ordinary (`fields`) or sensitive (`sensitiveFields`) field on the grant's object,
- * updating sensitive fields without reading them, or reaching further than the profile's built-in
- * grants do; and, naming the profile, a module profile that is malformed, keyed outside its module
- * or twice, holds operations or grants on anything but the module's own objects.
+ * gets every action on `all` on each module's own objects and every declared operation, and `OWNER`
+ * holds the assembled Admin's grants and operations as well as its own. Throws, naming the module
+ * and the grant, a grant of the wrong shape, for an unknown profile, keyed outside its module or
+ * twice, naming a field that is not the module's own ordinary (`fields`) or sensitive
+ * (`sensitiveFields`) field on the grant's object, updating sensitive fields without reading them,
+ * or reaching further than the profile's built-in grants do; and, naming the module and the key, an
+ * operation keyed outside its module, declared twice, or without a label or description; and,
+ * naming the profile, a module profile that is malformed, keyed outside its module or twice, holds
+ * operations or grants on anything but the module's own objects.
  */
 export function assembleProfiles(
   modules: readonly GrantingModule[],
@@ -66,17 +61,39 @@ export function assembleProfiles(
       moduleProfiles[key] = { builtIn: false, label, description, grants, operations: [] };
     }
   }
-  const withAdded = (profile: BuiltInProfile, grants: readonly Grant[]) => ({
+  const adminOperations = [
+    ...PERMISSION_PROFILES.ADMIN.operations,
+    ...declaredOperations(modules).map(({ key }) => key),
+  ];
+  const withAdded = (
+    profile: BuiltInProfile,
+    grants: readonly Grant[],
+    operations: readonly Operation[],
+  ) => ({
     ...PERMISSION_PROFILES[profile],
     grants: [...grants, ...added[profile]],
+    operations,
   });
-  const admin = withAdded("ADMIN", PERMISSION_PROFILES.ADMIN.grants);
+  const admin = withAdded("ADMIN", PERMISSION_PROFILES.ADMIN.grants, adminOperations);
   return {
-    EMPLOYEE: withAdded("EMPLOYEE", PERMISSION_PROFILES.EMPLOYEE.grants),
+    EMPLOYEE: withAdded(
+      "EMPLOYEE",
+      PERMISSION_PROFILES.EMPLOYEE.grants,
+      PERMISSION_PROFILES.EMPLOYEE.operations,
+    ),
     ADMIN: admin,
-    OWNER: withAdded("OWNER", admin.grants),
+    OWNER: withAdded("OWNER", admin.grants, ownerOperations(adminOperations)),
     ...moduleProfiles,
   };
+}
+
+/** The owner's operations: the admin's, plus those only code gives the owner. */
+function ownerOperations(admin: readonly Operation[]): Operation[] {
+  const adminCode = PERMISSION_PROFILES.ADMIN.operations;
+  return [
+    ...admin,
+    ...PERMISSION_PROFILES.OWNER.operations.filter((operation) => !adminCode.includes(operation)),
+  ];
 }
 
 /** Every action on `all` on each of the module's own objects, once each. */
@@ -196,18 +213,6 @@ function parseDeclarations(module: GrantingModule): {
       return parsed.data as ModuleProfile;
     }),
   };
-}
-
-/** A declared item's key for errors, or its position when it has none. */
-function keyOf(declared: unknown, index: number): string {
-  const key = (declared as { key?: unknown } | null)?.key;
-  return typeof key === "string" ? key : `#${index + 1}`;
-}
-
-/** Names the first property that does not parse, or `whole` when the item itself does not. */
-function invalidShape(named: string, error: z.ZodError, whole: string): Error {
-  const property = error.issues[0]!.path.join(".") || whole;
-  return new Error(`${named} has an invalid ${property}.`);
 }
 
 /** Refuses a module profile keyed outside its module or twice, or granting on anything but the module's own objects. */

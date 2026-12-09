@@ -1,0 +1,68 @@
+# QA: app pages
+
+A manual check that a module's app pages open at their own addresses in the main layout, that a menu entry opens them, that their buttons write only what the viewer may write, and that a phone shows them whole.
+
+## Setup
+
+1. Follow steps 1 and 2 in [module records](module-records.md#setup) to set up the owner and load the example. Add two new employees, Ben Abbott and Samuel Abbott, and invite both, selecting Coordinator in Ben's invite dialog. Accept each invitation in its own private browser profile and stay signed in there for their checks. The owner holds every module grant, so needs no Asset manager profile.
+2. Run the seed SQL from step 3 of [module records](module-records.md#setup) once, with Ben Abbott's and Samuel Abbott's employee IDs.
+
+## As the owner, who may do what an asset manager may
+
+- [ ] The app menu shows Assets after the manual processes' entries; it opens `/assets` in the main layout, with the menu on screen.
+- [ ] The page's heading is "Assets" with "What we look after." under it, and "New asset" right of the title.
+- [ ] The table lists the assets by name; picking Asset 1 opens `/assets/Asset%201`, titled "Asset 1", with its items in the main column and Details in the side column.
+- [ ] Picking an item row opens `/items/<reference>`, titled with the reference, showing its date, status and assignee.
+- [ ] "New asset" opens a dialog over the page, titled "New asset", with the name field focused and Cancel then Save at the bottom right.
+- [ ] Entering `Truck-12` and Save closes the dialog and says "Saved."; the address stays `/assets` and Truck-12 is in the list. "New asset" has focus again.
+- [ ] "New asset" again shows an empty field. Typing a name, then Cancel, adds nothing; the same with Escape and with ×. Each time, reopening shows an empty field.
+- [ ] Saving `Truck-12` again shows "An asset with this name already exists." inside the dialog only, not under the page header; the dialog stays open with the name; Cancel closes it and the message is gone.
+- [ ] Saving an empty name shows "The input is invalid." inside the dialog and changes nothing.
+- [ ] While Save is on its way, Save and Cancel are disabled and Escape leaves the dialog open.
+- [ ] Typing `/assets/new` opens the page that adds an asset; entering `Truck-13` and Save opens `/assets/Truck-13`, titled "Truck-13".
+- [ ] Renaming Truck-12 to `Truck-14` opens `/assets/Truck-14`, titled "Truck-14"; `/assets/Truck-12` now shows not found.
+- [ ] Pressing Save twice quickly saves once.
+- [ ] Typing `/items/<reference>` of an item in the address bar opens it directly, as does reloading any app page; reloading `/assets`, which the server answers at `/assets/`, still shows Assets.
+- [ ] An address of no asset, such as `/assets/Nothing`, and an unknown address, such as `/nothing-here`, show not found.
+- [ ] Back and forward move between the app pages, with the heading focused after each move.
+
+## As Ben, a coordinator
+
+- [ ] Assets is in the menu; `/assets` shows no "New asset".
+- [ ] On an asset's page, Save shows "You can't change assets." and the name is unchanged after a reload.
+
+## As Samuel, an employee
+
+- [ ] `/assets/Asset%201` shows not found, the same as `/assets/Nothing`: he can't read assets.
+- [ ] `/items/<reference>` of an item he can read opens it.
+
+## History
+
+Run Reassign on one of Ben's items as Ben, then open `/items/<reference>`.
+
+- [ ] As the owner, a "History" block shows Ben's reassign naming him, with its time.
+- [ ] As Ben, the same block shows the reassign as "You", with its time.
+- [ ] After a change by that person's agent, the next reload shows its line above the person's, worded "ben@… through their agent" for the owner and "You, through your agent" for Ben. Without an agent tool for items, insert one `connected_agent` line with SQL and mark the step simulated.
+- [ ] As Samuel, `/items/<reference>` of an item he may not read shows not found and no history.
+
+## At a phone width (390 px)
+
+- [ ] The menu strip has Assets.
+- [ ] On `/assets`, "New asset" sits right of the title, or below it when the title leaves no room.
+- [ ] On `/assets`, the "New asset" dialog fits the width with a margin on each side; Save and Cancel are full width and reachable, and the name field stays in view at 844 px tall.
+- [ ] On an asset's page, Details shows above the items.
+- [ ] History lines on `/items/<reference>` wrap with no sideways scroll, for the owner and for Ben; Samuel's refusal has no History block.
+- [ ] Nothing scrolls sideways.
+
+## Saving on change
+
+On the same stack, seed the asset with eight items C-1 to C-8 as [a checklist](manual-processes.md#a-checklist-as-ben) seeds it. Check at 1440 and 390 px.
+
+- [ ] As Ben at `/assets/<asset>`: each row starts with a checkbox, then Reference, Points, Status and Assignee. Ticking C-4 disables the page briefly, says "Saved.", and the box stays ticked after the page reads again; the click does not open the item.
+- [ ] At `/items/C-5`: changing Points to 3 and pressing Enter says "Saved."; Escape on an edit puts the value back. Picking Samuel as Assignee says "Saved.". Setting Status to Active says "Saved.".
+- [ ] At `/items/C-5`, Members shows none. Adding Samuel, then the owner, says "Saved." each time and each row shows an avatar and the name; Samuel is gone from the Add search once added. Removing Samuel says "Saved.".
+- [ ] At `/items/C-5`, opening Asset and typing part of another asset's name lists it; picking it says "Saved." and the button shows its name. Picking "None" says "Saved.".
+- [ ] Reloading keeps every value, the members and the asset too. The `/assets/<asset>` list shows C-5 under the asset it now belongs to. `recordHistory` for C-4 and C-5 from the [browser's GraphQL console request](module-records.md#setup) shows the lines with Ben as their author, the member additions, the removal and the asset among them.
+- [ ] Tab reaches the row's checkbox, Add, each member's remove button and the asset picker; Space ticks the box, Enter picks, Escape closes without a change. Each control has its field's label for a screen reader.
+- [ ] As Samuel at `/items/<his item>`: the values, members and asset show, every control is disabled, with no Add and no remove button and the asset picker stays shut, and the network panel shows no mutation.
+- [ ] At 390 px: list rows read as the checklist's rows, with a 44 px checkbox; the item page's side column shows first with its fields; member rows and buttons are at least 44 px, the picker's popover stays inside the viewport, and nothing scrolls sideways.

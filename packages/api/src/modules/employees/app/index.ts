@@ -5,6 +5,7 @@ export {
 export {
   createEmployeePermissionService,
   type EmployeePermissionService,
+  type PermissionTest,
 } from "./employeePermissionService";
 export {
   createEmployeeReadService,
@@ -63,3 +64,4 @@ export {
   type EmployeeInviteService,
   type InviteDetails,
 } from "./invites/employeeInviteService";
+export { createSandboxPeopleService } from "./sandboxPeopleService";

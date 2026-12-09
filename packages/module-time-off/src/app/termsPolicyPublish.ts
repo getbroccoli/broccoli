@@ -39,7 +39,7 @@ export async function copyTermsPolicies(
     today,
   }: { fromTermsId: string; toTermsId: string; today: () => CalendarDate },
 ): Promise<void> {
-  ctx.require("MANAGE_WORKSPACE");
+  ctx.require("employees.MANAGE_TERMS");
   const repository = timeOffPolicyRepository(tx);
   // Held as every policy writer holds it, so no version changes between the reads below.
   await repository.lockPolicies();

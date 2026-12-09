@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button } from "@broccoli/web-sdk/ui";
 
-import type { SandboxSlot } from "@/__generated__/graphql";
+import type { SandboxSlot, StartingData } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { ConfirmSandboxDialog } from "./ConfirmSandboxDialog";
@@ -9,7 +9,7 @@ import { sandboxActions, type SandboxState } from "./sandboxText";
 import type { useSandboxChanges } from "./useSandboxChanges";
 
 type Props = {
-  sandbox: { id: string; name: string; slot: SandboxSlot };
+  sandbox: { id: string; name: string; slot: SandboxSlot; startingData: StartingData };
   state: SandboxState;
   changes: ReturnType<typeof useSandboxChanges>;
   onDeleted: () => void;
@@ -62,7 +62,11 @@ export function SandboxActions({ sandbox, state, changes, onDeleted }: Props) {
         open={confirming === "reset"}
         onOpenChange={(open) => setConfirming(open ? "reset" : null)}
         title={t("sandboxes.resetDialog.title", { name })}
-        description={t("sandboxes.resetDialog.description")}
+        description={t(
+          sandbox.startingData === "LIVE_SETTINGS_WITH_DEMO_PEOPLE"
+            ? "sandboxes.resetDialog.liveSettingsDescription"
+            : "sandboxes.resetDialog.description",
+        )}
         confirmLabel={t("sandboxes.reset")}
         pending={changes.changing}
         error={changes.error}

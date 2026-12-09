@@ -1,11 +1,15 @@
 export {
-  ADMIN,
   createProcessPrepareLauncher,
   claimFreshPackageRun,
+  confirmedBuild,
+  seedBuildApproval,
+  seedRequestedRelease,
+  testLiveImage,
   readyManagedPackageRun,
   createSandboxService,
   nextSandboxRun,
   createSecretBox,
+  demoPeople,
   demoSandbox,
   readRunnerHealth,
   sandboxes,
@@ -67,7 +71,6 @@ export {
   managedTicketClaims,
   NO_SETUP_INVITES,
   notificationFlow,
-  OWNER,
   owners,
   PNG,
   postInit,
@@ -170,6 +173,7 @@ export { optionalModules } from "../../src/modules";
 export {
   EXAMPLE_FIELDS,
   EXAMPLE_GRANTS,
+  EXAMPLE_NATIONAL_INSURANCE,
   EXAMPLE_SALARY,
   SALARY_READ_SELF,
   exampleFieldsModule,
@@ -206,19 +210,35 @@ export {
   streamUpload,
 } from "./modulePackageFiles";
 export {
+  claimedDatabase,
   prepare as prepareSandbox,
   preparedSandboxTest,
   sandboxPrepareCommand,
   sandboxHost,
+  sandboxSettingsTest,
   sandboxSignIn,
+  peopleSlotRunUrl,
   sandboxGraphql,
   tempSandboxFolder,
 } from "./sandboxHost";
 export { sandboxControlSocket } from "./sandboxControlSocket";
-export { demoPerson, freePort, runnerSlot, waitForRun } from "./runnerSlot";
+export { demoPerson, freePort, readyAgentTest, runnerSlot, waitForRun } from "./runnerSlot";
 export {
   dedicatedSandboxService,
   sandboxExampleArchive,
   storeSandboxExample,
 } from "./sandboxExample";
 export { holdStartupTable } from "./startupTableLock";
+export {
+  answer,
+  notificationJobs,
+  readItem,
+  readRun,
+  reassign,
+  reviewForSam,
+  reviewTask,
+  taskPage,
+  taskStatus,
+} from "./assignedItemReview";
+export { seedLiveSettings } from "./liveSettingsFixture";
+export { ADMIN, OWNER } from "./securityContexts";

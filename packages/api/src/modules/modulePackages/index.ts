@@ -2,7 +2,9 @@
 export {
   createModulePackageLoader,
   createModulePackageService,
+  loadLiveBuildPackages,
   loadSandboxPackages,
+  loadStoredBuildPackages,
   MODULE_PACKAGES_PATH,
   modulePackageCatalog,
   PACKAGE_TOO_LARGE,

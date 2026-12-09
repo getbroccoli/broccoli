@@ -1,5 +1,5 @@
-// Prepares a new sandbox database; live runs it as a process of its own with exactly
-// DATABASE_URL (the sandbox role's), DATA_DIR (a temporary folder) and PREPARE_OWNER_USER_ID.
+// The trusted prepare child receives the sandbox role, a temporary folder, and the owner ID.
+// The release's starting data comes from a bounded stdin message.
 import { readFileSync } from "node:fs";
 
 import {
@@ -8,10 +8,11 @@ import {
   MigrationFailed,
   migrationExitCode,
   prepareSandbox,
+  readPrepareSeed,
 } from "@broccoli/api";
 
 import { ENABLED_MODULES } from "./enabledModules";
-import { optionalModules } from "./modules";
+import { builtInTimeOffSeed, optionalModules } from "./modules";
 
 const { DATABASE_URL, DATA_DIR, PREPARE_OWNER_USER_ID } = process.env;
 if (process.argv[2] === "--declared-migrations") {
@@ -37,16 +38,26 @@ if (process.argv[2] === "--declared-migrations") {
   process.stderr.write("DATABASE_URL, DATA_DIR and PREPARE_OWNER_USER_ID are required\n");
   process.exit(2);
 }
-const logger = createLogger("info");
-await prepareSandbox({
-  databaseUrl: DATABASE_URL,
-  dataDir: DATA_DIR,
-  ownerUserId: PREPARE_OWNER_USER_ID,
-  release: (
-    JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
-      version: string;
-    }
-  ).version,
-  modules: optionalModules(ENABLED_MODULES),
-  logger,
-});
+
+try {
+  const seed = await readPrepareSeed(process.stdin);
+  await prepareSandbox({
+    databaseUrl: DATABASE_URL,
+    dataDir: DATA_DIR,
+    ownerUserId: PREPARE_OWNER_USER_ID,
+    release: (
+      JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
+        version: string;
+      }
+    ).version,
+    modules: optionalModules(ENABLED_MODULES),
+    seed,
+    timeOffSeed: builtInTimeOffSeed(ENABLED_MODULES),
+    logger: createLogger("silent"),
+  });
+} catch (error) {
+  const code = error instanceof Error && "code" in error ? error.code : undefined;
+  const outcome = code === "SEED_TOO_LARGE" || code === "INVALID_SEED" ? code : "PREPARE_FAILED";
+  process.stderr.write(`${outcome}\n`);
+  process.exitCode = 1;
+}

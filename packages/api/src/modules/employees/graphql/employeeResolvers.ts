@@ -24,6 +24,9 @@ export function employeeResolvers(
     canActAs: (employee, _args, context) => loaders(context).actable.load(employee.id),
     permissionProfiles: (employee, _args, context) =>
       loaders(context).permissionProfiles.load(employee.id),
+    permissionProfileGiven: (employee, { profile }, context) =>
+      loaders(context).profileGiven.load({ profile, employeeId: employee.id }),
+    permissionTest: (employee, _args, context) => loaders(context).permissionTest.load(employee.id),
     canCreate: async (employee, { recordType }, context) =>
       PERMITS[await loaders(context).createMode.load({ recordType, employeeId: employee.id })],
     signInStatus: async (employee, _args, context) => {

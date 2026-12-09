@@ -17,14 +17,20 @@ import {
   type SlotSites,
   type StartingData,
 } from "../domain";
-import type { ModulePackageCatalog } from "../ports";
+import type { LiveSettingsSeed, ModulePackageCatalog } from "../ports";
 import type { SandboxAccess } from "./sandboxAccess";
 import type { SandboxBuilds, SelectedBuild } from "./sandboxBuilds";
 import { requireReusableSandbox } from "./sandboxMigrationWitness";
+import {
+  requireResetStart,
+  requireSettingsExporter,
+  requireStart,
+  requireStartingDataBuild,
+  requireUsableSlot,
+} from "./sandboxStartRules";
 import type { RunEnding } from "./sandboxRunEnding";
 import { randomSecret, sealSandboxSecrets } from "./sandboxSecrets";
 import type { SlotOccupation } from "./slotOccupation";
-import { requireStart, requireUsableSlot } from "./requireStart";
 
 /** A run a lifecycle call inserted. */
 export interface StartedRun {
@@ -76,6 +82,7 @@ interface StartsDependencies {
   composedSlots: readonly SandboxSlot[];
   slotSites: SlotSites;
   managedOrigin?: () => Promise<string | null>;
+  exportLiveSettings?: () => Promise<LiveSettingsSeed>;
 }
 
 export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
@@ -83,10 +90,13 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
   return {
     async start(ctx, { name, slot, startingData, packageIds, replaceRunId }) {
       const { userId, agentConnectionId } = requireStart(ctx, { slot, startingData });
+      requireStartingDataBuild(startingData, packageIds);
+      requireSettingsExporter(live, startingData);
       const sandboxName = parseSandboxName(name);
       await requireUsableSlot(live, slot);
       const { run } = await occupation.occupy(ctx, { slot, replaceRunId }, async (tx) => {
         const selected = await builds.resolve(tx, ctx, slot, packageIds);
+        requireStartingDataBuild(startingData, selected.build.packages);
         const rows = newSandbox(
           { name: sandboxName, slot, startingData, selected, userId, agentConnectionId },
           {
@@ -107,6 +117,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
     async startStored(ctx, { sandboxId, packageIds, replaceRunId }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESTART");
       await requireUsableSlot(live, sandbox.slot);
+      requireStartingDataBuild(sandbox.startingData, packageIds ?? sandbox.build.packages);
       const slot = { slot: sandbox.slot, replaceRunId, restarting: sandboxId };
       const run = await occupation.occupy(ctx, slot, async (tx, previous) => {
         // The build as it is under the lock, so a concurrent update is never undone.
@@ -115,7 +126,9 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         if (!locked) throw notFound();
         const selected = packageIds
           ? await builds.resolve(tx, ctx, locked.slot, packageIds)
-          : await builds.stored(locked.slot, locked.build, previous);
+          : await builds.stored(tx, locked, previous);
+        requireStartingDataBuild(locked.startingData, selected.build.packages);
+        if (!locked.preparedAt) requireSettingsExporter(live, locked.startingData);
         const next = newRun(locked, selected, starterOf(ctx, locked), clock());
         await startRunIn(live, tx, next);
         return next;
@@ -136,7 +149,10 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         requireReusableSandbox(locked, current ?? (await runs.findCurrentRuns([sandboxId]))[0]);
         if (!current) throw notRunning();
         const selected = await builds.resolve(tx, ctx, sandbox.slot, packageIds);
+        requireStartingDataBuild(sandbox.startingData, selected.build.packages);
         const run = newRun(sandbox, selected, starterOf(ctx, sandbox), clock());
+        requireStartingDataBuild(locked.startingData, selected.build.packages);
+        if (!locked.preparedAt) requireSettingsExporter(live, locked.startingData);
         const slotTaken = await ending.endIn(tx, { runId: current.id, reason: "SLOT_TAKEN" });
         await startRunIn(live, tx, run);
         return { ended: slotTaken, run };
@@ -147,12 +163,11 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
 
     async reset(ctx, { sandboxId }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESET");
-      const { slot } = sandbox;
-      await requireUsableSlot(live, slot);
+      await requireUsableSlot(live, sandbox.slot);
       const [tested] = await sandboxRepository(orm).findCurrentRuns([sandboxId]);
       let snapshot = {
         runFacts: resetRunFacts(sandbox, tested),
-        selected: await builds.stored(slot, sandbox.build, tested),
+        selected: await builds.stored(orm, sandbox, tested),
       };
       const changed = () =>
         new ApplicationError("CONFLICT", "The sandbox changed. Review it before resetting.");
@@ -161,15 +176,16 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         const inspection = await live.packages.inspectFreshBuild(orm, snapshot.selected.build, {
           migrationPlanSizeLimit: live.migrationPlanSizeLimit,
         });
-        const result = await occupation.inserting(slot, () =>
+        const result = await occupation.inserting(sandbox.slot, () =>
           transact(async (tx) => {
             const runs = sandboxRepository(tx);
             const sandbox = await runs.lock(sandboxId);
             if (!sandbox) throw notFound();
+            requireResetStart(live, sandbox);
             const [tested] = await runs.findCurrentRuns([sandboxId]);
             const current = tested?.endedAt === null ? tested : null;
             requireSandboxAction(ctx, await access.ownershipOf(tx, sandbox, current), "RESET");
-            const selected = await builds.stored(sandbox.slot, sandbox.build, tested);
+            const selected = await builds.stored(tx, sandbox, tested);
             const differentBuild =
               buildDigest(selected.build) !== buildDigest(snapshot.selected.build);
             const runFacts = resetRunFacts(sandbox, tested);

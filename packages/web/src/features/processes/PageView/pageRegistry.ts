@@ -1,9 +1,14 @@
 import type { ComponentRegistry } from "@json-render/react";
 
+import { AttachmentsPart } from "./AttachmentsPart";
 import { ButtonPart } from "./ButtonPart";
+import { DialogPart } from "./DialogPart";
 import { FieldPart } from "./FieldPart";
+import { HistoryPart } from "./HistoryPart";
 import { InputFormPart } from "./InputFormPart";
+import { MarkdownPart } from "./MarkdownPart";
 import { PagePart } from "./PagePart";
+import { ProgressPart } from "./ProgressPart";
 import { RecordDetailPart } from "./RecordDetailPart";
 import { RecordFormPart } from "./RecordFormPart";
 import { RecordListPart } from "./RecordListPart";
@@ -18,11 +23,16 @@ export const PAGE_REGISTRY: ComponentRegistry = {
   Section: SectionPart,
   Text: TextPart,
   RecordList: RecordListPart,
+  Progress: ProgressPart,
   RecordDetail: RecordDetailPart,
   Field: FieldPart,
   Status: StatusPart,
+  Markdown: MarkdownPart,
   RecordForm: RecordFormPart,
   InputForm: InputFormPart,
   TaskList: TaskListPart,
   Button: ButtonPart,
+  Dialog: DialogPart,
+  Attachments: AttachmentsPart,
+  History: HistoryPart,
 };

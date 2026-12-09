@@ -1,6 +1,13 @@
 import { assert, expect, it } from "vitest";
 
-import { layoutOrgChart, type OrgChartPosition, ROOT_ROW_SIZE } from "./orgChartLayout";
+import {
+  CARD_HEIGHT,
+  CARD_WIDTH,
+  layoutBounds,
+  layoutOrgChart,
+  type OrgChartPosition,
+  ROOT_ROW_SIZE,
+} from "./orgChartLayout";
 
 it("places a manager above their reports", () => {
   const ids = ["manager", "report-a", "report-b"];
@@ -121,6 +128,63 @@ it("returns the same layout for the same input", () => {
   const second = layoutOrgChart(ids, childIds);
 
   expect(second).toEqual(first);
+});
+
+it("centres a manager over their first and last shown report", () => {
+  const ids = ["manager", "ada", "ben", "ben-1", "ben-2", "ben-3", "cal"];
+  const childIds = new Map([
+    ["manager", ["ada", "ben", "cal", "hidden"]],
+    ["ben", ["ben-1", "ben-2", "ben-3"]],
+  ]);
+
+  const { positions } = layoutOrgChart(ids, childIds);
+
+  const manager = positions.get("manager");
+  const first = positions.get("ada");
+  const last = positions.get("cal");
+  assert(manager && first && last);
+  expect(manager.x).toBe((first.x + last.x) / 2);
+});
+
+it("keeps every card apart in an uneven tree with several root teams", () => {
+  const ids = ["root-a", "ada", "ada-1", "ada-2", "ada-3", "ben", "root-b", "cal", "cal-1", "zoe"];
+  const childIds = new Map([
+    ["root-a", ["ada", "ben"]],
+    ["ada", ["ada-1", "ada-2", "ada-3"]],
+    ["root-b", ["cal"]],
+    ["cal", ["cal-1"]],
+  ]);
+
+  const { positions } = layoutOrgChart(ids, childIds);
+
+  for (const [index, id] of ids.entries()) {
+    for (const otherId of ids.slice(index + 1)) {
+      const card = positions.get(id);
+      const other = positions.get(otherId);
+      assert(card && other);
+      const apart =
+        Math.abs(card.x - other.x) >= CARD_WIDTH || Math.abs(card.y - other.y) >= CARD_HEIGHT;
+      expect(apart, `${id} should not overlap ${otherId}`).toBe(true);
+    }
+  }
+});
+
+it("gives the rectangle around every card", () => {
+  const positions = new Map([
+    ["ada", { x: -100, y: 0 }],
+    ["ben", { x: 300, y: 200 }],
+  ]);
+
+  expect(layoutBounds(positions)).toEqual({
+    x: -100,
+    y: 0,
+    width: 400 + CARD_WIDTH,
+    height: 200 + CARD_HEIGHT,
+  });
+});
+
+it("gives an empty rectangle when there are no cards", () => {
+  expect(layoutBounds(new Map())).toEqual({ x: 0, y: 0, width: 0, height: 0 });
 });
 
 /** Expects the ids in rows of ROOT_ROW_SIZE, left to right then top to bottom, in their order. */

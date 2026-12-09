@@ -1,28 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { assert, vi } from "vitest";
-import type { Orm } from "@broccoli/sdk/db";
 import {
   actingAs,
   ADMIN,
-  buildApproval,
+  confirmedBuild,
   EMPLOYEE,
   expect,
   type SandboxLive,
   sandboxTest as test,
-  OWNER,
+  seedBuildApproval,
   SETUP_HOLDER,
   signedIn,
   SYSTEM,
-  testedBuild,
+  testLiveImage,
 } from "#test/support";
-import { type ModuleBuild, moduleBuildsRepository } from "../db";
+import { moduleBuildsRepository } from "../db";
 import { buildDigest } from "../domain";
 import { createBuildApprovals } from "./buildApprovals";
 
-const testLiveImage = {
-  release: testedBuild.release,
-  releaseIdentity: testedBuild.releaseIdentity,
-};
 const digest = "sha256:" + "a".repeat(64);
 const next = "sha256:" + "b".repeat(64);
 const unavailable = "This installation cannot release builds.";
@@ -99,7 +94,11 @@ test("reads live provenance and exact recovery status without checking release c
   const approvals = createBuildApprovals({
     ...live.dependencies,
     ...testLiveImage,
-    releaseCapability: { refusal },
+    releaseCapability: {
+      refusal,
+      transact: live.dependencies.transact,
+      readBackup: () => Promise.resolve(null),
+    },
   });
   await expect(
     approvals.releaseReadback(live.owner, { eligibility: false }),
@@ -137,7 +136,11 @@ test("shows the request committed during overview preflight and disables another
   };
   const writer = createBuildApprovals({
     ...deps,
-    releaseCapability: { refusal: () => Promise.resolve(null) },
+    releaseCapability: {
+      refusal: () => Promise.resolve(null),
+      transact: deps.transact,
+      readBackup: () => Promise.resolve(null),
+    },
   });
   expect((await writer.releaseReadback(live.owner)).canRequest(other)).toBe(true);
   const entered = Promise.withResolvers<void>();
@@ -145,6 +148,8 @@ test("shows the request committed during overview preflight and disables another
   const reader = createBuildApprovals({
     ...deps,
     releaseCapability: {
+      transact: deps.transact,
+      readBackup: () => Promise.resolve(null),
       refusal: () => {
         entered.resolve();
         return resume.promise;
@@ -222,7 +227,11 @@ test.for(["available", "pending", "recovery"])(
     const approvals = createBuildApprovals({
       ...live.dependencies,
       ...testLiveImage,
-      releaseCapability: { refusal: () => Promise.resolve(null) },
+      releaseCapability: {
+        refusal: () => Promise.resolve(null),
+        readBackup: () => Promise.resolve(null),
+        transact: live.dependencies.transact,
+      },
     });
     const rows = moduleBuildsRepository(orm);
     const before = await rows.approvals(20);
@@ -251,29 +260,5 @@ function attempt(live: SandboxLive, day: string) {
     releaseId: randomUUID(),
     releaseRequestedBy: live.owner.user!.userId,
     releaseRequestedAt: new Date(day + "T10:00:00Z"),
-  };
-}
-
-function seedBuildApproval(
-  orm: Orm,
-  packages: readonly string[],
-  fields: Partial<ModuleBuild> = {},
-) {
-  const build = fields.build ?? { ...testLiveImage, packages };
-  return moduleBuildsRepository(orm).approve({
-    ...buildApproval(build),
-    approvedAt: new Date("2026-01-01T10:00:00Z"),
-    ...fields,
-  });
-}
-
-function confirmedBuild() {
-  return {
-    phase: "RELEASED" as const,
-    releaseId: randomUUID(),
-    activationOrder: 1n,
-    releaseRequestedAt: new Date("2026-01-02T10:00:00Z"),
-    releaseRequestedBy: OWNER.user!.userId,
-    releasedAt: new Date("2026-01-02T10:01:00Z"),
   };
 }

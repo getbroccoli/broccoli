@@ -4,9 +4,25 @@ export {
   type RecordHistoryReaderService,
   type VisibleHistoryLine,
 } from "./recordHistoryReaderService";
-export { createRecordHistoryService, type RecordChanged } from "./recordHistoryService";
+export {
+  createRecordHistoryService,
+  type RecordChanged,
+  type RecordTypeChanges,
+} from "./recordHistoryService";
+export {
+  AttachmentLinkRefused,
+  createRecordAttachmentLinkService,
+  type RecordAttachmentLinkDependencies,
+  type RecordAttachmentLinkService,
+} from "./recordAttachmentLinkService";
+export {
+  type AttachmentDownload,
+  createRecordAttachmentService,
+  type RecordAttachmentService,
+  type RecordAttachmentServiceDependencies,
+} from "./recordAttachmentService";
 export { createRecordCloneService, type RecordCloneService } from "./recordCloneService";
-export { createRecordsHandle } from "./recordsHandle";
+export { createRecordsHandle, type RecordAttachmentHandleDependencies } from "./recordsHandle";
 export { createWriteModeService, type WriteModeService } from "./writeModeService";
 export {
   createRecordPortService,

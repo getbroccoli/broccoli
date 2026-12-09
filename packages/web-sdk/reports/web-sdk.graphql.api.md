@@ -21,17 +21,6 @@ type InputMaybe<T> = Maybe<T>;
 type Maybe<T> = T | null;
 
 // @public
-export type Operation =
-/** Start and open sandboxes to build modules. */
-'DEVELOP_MODULES' |
-/** Permission profiles: editing them and giving them. */
-'MANAGE_PERMISSIONS' |
-/** Company, Slack, AI, imports, demo data and invites. */
-'MANAGE_WORKSPACE' |
-/** Reset setup and Exit demo. */
-'RESET_WORKSPACE';
-
-// @public
 export type RuleSource =
 /** The terms the person is on. */
 'FROM_THEIR_TERMS' |

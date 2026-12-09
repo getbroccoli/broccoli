@@ -1,7 +1,19 @@
 export {
   HISTORY_SORT_VALUES,
   type HistoryFieldFilter,
+  type NewestListAdditionQuery,
+  type RecordTypeChanges,
   recordHistoryRepository,
   type RecordHistoryRepository,
 } from "./recordHistoryRepository";
+export {
+  ATTACHMENT_SORT_VALUES,
+  type AttachmentSortValues,
+  type NewRecordAttachment,
+  recordAttachmentRepository,
+  type RecordAttachmentPageQuery,
+  type RecordAttachmentRepository,
+  type StoredRecordAttachment,
+} from "./recordAttachmentRepository";
+export { recordAttachments } from "./recordAttachmentsTable";
 export { findUserEmails } from "./findUserEmails";

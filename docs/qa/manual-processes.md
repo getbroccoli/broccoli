@@ -1,6 +1,6 @@
 # QA: manual processes
 
-A manual check that a person opens a module's manual process from the app menu or its link and sees its first page in the frame its layout asks for, that opening and leaving it stores nothing, and that saving a reassigned item stores the run and changes the item with the person as author, using the example module's full-screen Items process on the composed app.
+A manual check that a person opens a module's manual process from the app menu or its link and sees its first page in the frame its layout asks for, that opening and leaving it stores nothing, and that saving a reassigned item stores the run and changes the item with the person as author, using the example module's full-screen Items process on the composed app. The Item page also shows the item's [attachments](record-attachments.md).
 
 ## Setup
 
@@ -25,12 +25,12 @@ A manual check that a person opens a module's manual process from the app menu o
 - [ ] After reloading `/apps/acme.example/items`, not acting as anyone, the first Tab reaches "Back to Broccoli" and further Tabs never reach a menu item.
 - [ ] A screen reader's landmarks list a banner and the main content, and no navigation.
 - [ ] "Back to Broccoli" opens Today with the menu; the browser's back and forward buttons move between Today and the board, each in its own frame, with no flash of the other.
-- [ ] At a phone width (390 px), the header fits on one line, the table scrolls sideways with Asset pinned, and nothing else overflows the page.
+- [ ] At a phone width (390 px), the header fits on one line, the board reads as rows (Asset, then Assignee and Status below it), and nothing scrolls sideways.
 - [ ] Opening another page and coming back shows the board again; the counts noted in setup are unchanged.
 
 ## Moving between pages, as Ben
 
-- [ ] On the board, clicking I-1's row shows the "Item" page: its Reference (I-1), a Planned status badge, then Asset 1, Assignee Samuel with his photo or initials, and today's Date, then Reassign and Back; the heading has focus.
+- [ ] On the board, clicking I-1's row shows the "Item" page: its Reference (I-1), a Planned status badge, then Asset 1, Assignee Samuel with his photo or initials, and today's Date, then an empty Notes section, Edit notes, Reassign and Back; the heading has focus.
 - [ ] Back returns to "Items today" with focus on the heading; picking I-2 now shows I-2's page, never I-1's.
 - [ ] With the keyboard only: Tab reaches the first cell of each row as a button ("Choose I-1" to a screen reader); Enter opens its page; Tab reaches Back; Enter returns to the board.
 - [ ] At 390 px, the item's fields stack label over value, Back spans the page's width, and nothing overflows.
@@ -42,7 +42,7 @@ A manual check that a person opens a module's manual process from the app menu o
 
 - [ ] Items is in his menu; the board lists only I-1, his, with an empty Asset cell (employees without the asset grant cannot read assets); never Ben's I-2 or I-4.
 - [ ] `/apps/acme.example/items/<I-1 id>` opens the board; the same with I-2's id, a made-up uuid or `x` shows Page not found.
-- [ ] Picking I-1 shows its page with an empty Asset (employees without the asset grant cannot read assets), and no Reassign.
+- [ ] Picking I-1 shows its page with an empty Asset (employees without the asset grant cannot read assets), an empty Notes section and no Edit notes, and no Reassign.
 - [ ] `/apps/acme.example/nope` and `/apps/acme.garage/items` show Page not found.
 
 ## Reassigning an item, as Ben
@@ -56,6 +56,68 @@ A manual check that a person opens a module's manual process from the app menu o
 - [ ] Leaving the board then makes the board's run CANCELLED, its visits kept; the review's run stays IN_PROGRESS.
 - [ ] Slow the record read to see the input's loading placeholder with Save hidden. Use browser request interception to fail only the next GraphQL `PageRecord` query, letting Reassign open the form. It shows "The record could not load." and Try again. Remove the interception and retry. The input loads with Save hidden, Back works and an explicit choice of a person or None reveals Save.
 - [ ] At 390 px, the Assignee input, Save and Back span the page's width, and the search list fits the screen.
+
+## Notes in Markdown, as Ben
+
+I-1's notes hold agent-written Markdown. Run the checks at 1280×800 and 390×844.
+
+Seed I-1's notes with the text of `packages/web-sdk/src/markdown/markdownEditor.fixture.md` in the Compose database, and keep a copy to diff against:
+
+````sql
+update example_items set notes = $md$## Goal
+
+Ship **bold**, *italic*, `code` and [a link](https://example.com) this week.
+
+### Steps
+
+1. Draft the plan
+   - Ask the team
+   - Write it down
+2. Review it
+
+- [x] Pick the editor
+- [ ] Ship the notes
+
+| Left | Centre | Right |
+| :--- | :----: | ----: |
+| a    |    b   |     c |
+
+```ts
+const answer = 42;
+```
+
+![Screenshot](attachment:00000000-0000-4000-8000-000000000001)
+
+~~strike~~ and <https://auto.link>
+
+Line one<br>line two
+$md$ where reference = 'I-1';
+````
+
+- [ ] As Ben, open Items and pick I-1: under **Notes**, "Goal" as a heading, bold text, a table with borders, two disabled checkboxes with one ticked, a code block, and "Screenshot" as plain text for the image; `Line one<br>line two` shows the tag as text. The link opens `https://example.com` in a new tab; the app tab stays.
+- [ ] **Edit notes** shows I-1's reference and the notes editor with its toolbar, showing the notes formatted (heading, bold, table, checkboxes, code block, "Screenshot" as a chip for the image, `<br>` as text), not raw Markdown; no Save yet, and the network list has no new image request. **Back**, then **Edit notes** again, type a letter and undo it: Save appears; **Back**: `valuesJson.notes` is byte-identical to the copy.
+- [ ] **Edit notes**: change one table cell's text (Tab moves between cells), tick the open task, and add lines at the end using each toolbar button once: bold, italic, a heading, a bullet item, a numbered item, a checklist item, a link to `https://example.org` through the link form, and inline code. **Save**: the item page shows all of it formatted; opening Items afresh keeps it; `records(recordType: "acme.example.Item") { edges { node { valuesJson } } }` returns Markdown, not HTML, and the diff against the copy shows only that table row (padded again if a column's width changed), `[x]` and the new lines. That read is what an agent reading the record gets.
+- [ ] **Edit notes**, select all and delete, **Back**: the old notes stay. Edit again, empty it, **Save**: the Notes section shows nothing and `valuesJson.notes` is null.
+- [ ] Seed I-1's notes with `update example_items set notes = repeat('>', 5000) where reference = 'I-1'`: the item page shows the text as it is, escaped, and **Edit notes** shows the same with "This text is too complex to edit here." instead of an editor, so the text cannot be saved over.
+
+Then seed this hostile sample, which only agent-written text can carry, since the editor writes no raw Markdown syntax:
+
+```sql
+update example_items set notes = $md$<img src=x onerror=alert(1)>
+
+<script>alert(1)</script>
+
+[click](javascript:alert(1)) and [data](data:text/html,<b>x</b>)
+
+![pixel](https://example.com/pixel.png)$md$ where reference = 'I-1';
+```
+
+- [ ] On the item page: no dialog; the tags show as literal text; "click" and "data" are plain text without links; "pixel" is a link to the address and the network list has no request to `example.com`.
+- [ ] **Edit notes**: no dialog; the tags show as text; the editor root holds no `img[src]`, `script` or `iframe` (the editor adds an empty separator `img` without `src`); the `javascript:` and `data:` links have no `href`; "pixel" is a chip; no request to `example.com`.
+- [ ] Paste, as a synthetic `paste` event with `text/html` (agent-browser cannot use the system clipboard; report it as simulated), `<p>Hi <b>bold</b> <a href="javascript:alert(1)">click</a></p><script>alert(1)</script><img src="https://example.com/p.png" alt="p"><iframe src="https://example.com"></iframe>`. The editor shows the hostile text, then "Hi **bold** click", with "bold" bold and the unsafe link as plain text; no link, image or iframe. **Save**: the saved text has `Hi **bold** click` and none of the pasted tags; no request to `example.com`.
+- [ ] As Samuel in a private window: I-1's page shows the notes formatted; no **Edit notes**. Giving `editNotes` and `save` through the screen run API (the network panel's request, edited) is refused and the notes are unchanged. Saving notes as Ben starts no Review item task.
+- [ ] At 390×844: the table and code block scroll inside their boxes, on the item page and in the editor, and the page does not scroll sideways; the toolbar wraps onto two rows with all eight buttons visible and tappable; the link form fits the width and its Apply works by touch; the editor fills the width; Save and Back are reachable.
+- [ ] Keyboard: Tab reaches Edit notes, then on the notes page the eight toolbar buttons, the editor, Save once a change reveals it, and Back in order; the editor's screen reader name is "Notes" (role textbox, multi-line) and each button reads its name and pressed state; Ctrl/Cmd+B bolds; Tab inside a plain paragraph leaves the editor; Escape closes the link form and returns focus to the editor.
 
 ## A review task
 
@@ -72,6 +134,24 @@ Changing an item's assignee gives them a Review item task. Use the assignee's br
 - [ ] With two windows, Samuel on I-2's Review item page (reassign it to him again) and Ben on the Reassign page: Ben saves Ben as assignee, then Samuel presses Finished: Samuel sees "This page is no longer yours to answer. It may have been answered or given to someone else.", and I-2's status is unchanged.
 - [ ] As Ben, reassign the Active item I-2 to Samuel. As Samuel, press Problem on its review page. The task is DONE, I-2 stays Active and the run is FINISHED.
 - [ ] At 390 px, the Review item page fits the screen and its buttons span the page's width.
+
+## A problem emails the coordinator
+
+The example module's review process emails the item's coordinator when its assignee reports a problem. On the `package-qa` stack from [Setup](#setup), run these checks at 1280×800.
+
+- [ ] Start Mailpit on the stack's network for this check only: `docker run -d --rm --name package-qa-mailpit --network package-qa_default -p 127.0.0.1::8025 axllent/mailpit:v1.31.4`. This is the image `pnpm dev` already uses; nothing is added to any Compose file.
+- [ ] As the owner, in Settings › Email, save `smtp://package-qa-mailpit:1025` as [Email settings](email-settings.md) shows.
+- [ ] Set I-2's coordinator to Ben Abbott, then its reference to `<img src=x onerror=alert(1)>`, in the Compose database:
+
+  ```sh
+  docker compose -p package-qa exec postgres psql -U broccoli -d broccoli -c "update example_items set coordinator_id = '<Ben id>' where reference = 'I-2'"
+  docker compose -p package-qa exec postgres psql -U broccoli -d broccoli -c "update example_items set reference = '<img src=x onerror=alert(1)>' where reference = 'I-2'"
+  ```
+
+- [ ] As Ben, reassign I-2 to Samuel (give it to Ben and back if it is already his) so a new Review item task starts. As Samuel, press Problem on it, at desktop.
+- [ ] Mailpit (`docker port package-qa-mailpit 8025`) has one email to Ben in Broccoli's layout: the company line, the paragraph, "Open the item", the written-out link and the footer.
+- [ ] The subject and body show the reference as text. Mailpit's HTML source has `&lt;img` and no `<img src=x`, and the button href starts with the stack's own address.
+- [ ] Afterwards, `docker stop package-qa-mailpit`.
 
 ## With navigation
 
@@ -100,11 +180,24 @@ The example module's request form is public at `/f/acme.example/request`. Use a 
 - [ ] At 390 px, the inputs and Send span the page's width and nothing overflows.
 - [ ] On the published `package-qa-run` address, check that the link's document has `Content-Security-Policy: frame-ancestors https://acme.example`, any other `/f/…` path has `frame-ancestors 'none'`, and `/apps/acme.example/items` has none from this feature. A page on another origin framing the link (`<iframe src="http://localhost:<port>/f/acme.example/request">`) shows the browser's refusal. On a controlled local page served at `https://acme.example`, the same frame loads. This policy comes from the built server; Vite's development page has no frame policy.
 
+## A checklist, as Ben
+
+Seed one more asset in the Compose database: `insert into example_assets (name) values ('Asset 2') returning id;`, then eight items on it: C-1 and C-2 done with 1 point each, C-3 done with no points, C-4 and C-5 planned with 8, C-6 active with 5, C-7 planned with 5, C-8 active with 2; assignees alternating Ben and Samuel; dates spread over the last week, C-8 without one (`insert into example_items (reference, asset_id, assignee_id, date, status, points) values …`). Seed an asset without items: `insert into example_assets (name) values ('Empty asset') returning id;`. Open `/apps/acme.example/checklist/<Asset 2 id>` as Ben, at 1440 px and at 390 px.
+
+- [ ] The page "Checklist" shows "Points done", a bar about 7 % full and "2 of 30". A screen reader announces a progress bar at 2 of 30.
+- [ ] "Items" lists C-4 to C-8 with Reference, Points and Assignee, each row starting with an unticked checkbox; assignees show photo or initials and name.
+- [ ] Below, a "Done · 3" button, folded. Pressing it shows C-1 to C-3 with ticked checkboxes; pressing again folds them. Clicking a checkbox changes nothing and sends no mutation; Tab reaches the fold button, Enter opens it.
+- [ ] "Latest items" lists all eight newest date first, the undated item last.
+- [ ] At 390 px, every list reads as rows; Items and Done show a checkbox, the reference, then "Points 8", "Assignee" and the person, wrapping; Latest items shows the reference, then Date and Status. Nothing scrolls sideways (`document.documentElement.scrollWidth` is 390), rows are at least 44 px high, the fold button spans the width, and the bar and "2 of 30" fit. The Items board reads as rows too, and picking a row still opens the item.
+- [ ] At 1440 px, the Items board is the same table as before: Asset, Assignee and Status, a row pick, the pager.
+- [ ] As Samuel, `/apps/acme.example/checklist/<Asset 2 id>` shows Page not found; his Items board shows only his items, as rows at 390 px.
+- [ ] `/apps/acme.example/checklist/<Empty asset id>` shows "0 of 0", an empty bar, "No items to show." and no Done button.
+
 ## Without the example module
 
 - [ ] After starting the ordinary server again, the menu has no Items, and `/apps/acme.example/items` and `/f/acme.example/request` show Page not found.
 
 ## Afterwards
 
-- [ ] The counts from setup changed only by the reassignments and reviews above, their runs, tasks, the new tasks' notices and history lines, and by the public service request: its run and its history line, and no task.
+- [ ] The counts from setup changed only by the reassignments and reviews above, their runs, tasks, the new tasks' notices and history lines, by the notes saves, their runs and step progress, with no history line or task, and by the public service request: its run and its history line, and no task.
 - [ ] The API's log shows "Screen run started", "Screen run result given" and "Screen run closed" lines with ids, step keys, visit numbers and result codes only, "Screen run change stored" with the action steps' keys, "Stored screen run ended" with `cancelled_because_person_left`, "Screen run refused" with `outcome` and, for a known process, its module and process ids, "Event process run checked" with the event, record and its `outcome`, and "Task page result given" and "Task page result refused" with task, run and visit ids, never the text of the link or a person's name. Public requests log only process ids and visitor ids: "Public process request rate limited" with `count`, "Public result refused as spam", never a form's values or a token.

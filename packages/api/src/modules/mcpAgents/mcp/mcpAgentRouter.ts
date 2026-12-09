@@ -3,7 +3,6 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 import type { Logger } from "@broccoli/sdk";
-import type { AgentToolPart } from "@broccoli/sdk/agents";
 
 import {
   type AgentActivityService,
@@ -11,12 +10,28 @@ import {
   type AgentSecurityResolver,
 } from "../../../core/agentAccess";
 import type { McpAgentToolService } from "../app";
-import { type AgentCaller, MCP_AGENT_TOOLS, registerMcpAgentTools } from "./mcpAgentTools";
+import {
+  type CalledTool,
+  refuseAgentCall,
+  refuseForScope,
+  refuseOutsideArea,
+  unreached,
+} from "./mcpAgentRefusal";
+import {
+  type AgentCaller,
+  agentTokenIdOf,
+  MCP_AGENT_TOOLS,
+  type ModuleToolPart,
+  reaches,
+  registerMcpAgentTools,
+} from "./mcpAgentTools";
+import type { AgentToolDefinition } from "./mcpAgentToolDefinitions";
 import { modulePackageUploadHandlers } from "./modulePackageUpload";
 import {
   SANDBOX_INSTRUCTION,
   SANDBOX_RUN_TOOLS,
   SANDBOX_TOOLS,
+  SANDBOX_TOOL_AREA,
   SANDBOX_UPLOAD_TOOLS,
 } from "./sandboxToolDefinitions";
 import type { SandboxTools } from "./sandboxTools";
@@ -53,7 +68,7 @@ export function mcpAgentRouter(
     sandboxes,
   }: {
     tools: McpAgentToolService;
-    toolParts: readonly AgentToolPart[];
+    toolParts: readonly ModuleToolPart[];
     activity: AgentActivityService;
     logger: Logger;
     /** The sandbox tools when live has an agent slot. */
@@ -61,7 +76,6 @@ export function mcpAgentRouter(
   },
 ): express.Router {
   const offered = offeredTools(toolParts, sandboxes);
-  const instructions = instructionsOf(toolParts, sandboxes?.packages !== undefined);
   const perPerson = rateLimit({
     windowMs: 60_000,
     limit: CALLS_PER_PERSON_PER_MINUTE,
@@ -89,7 +103,7 @@ export function mcpAgentRouter(
       refuseBatches,
       asAgent(publicOrigin, resolveAgentSecurity, { offered, activity, logger }),
       perPerson,
-      answerWithTools({ tools, toolParts, sandboxes, offered, instructions, activity, logger }),
+      answerWithTools({ tools, toolParts, sandboxes, offered, activity, logger }),
     )
     .get("/module-guide", (_request, response) => {
       response.set("Cache-Control", "no-store").type("text/markdown").send(MODULE_GUIDE);
@@ -107,61 +121,72 @@ const onlyPost: express.RequestHandler = (request, response, next) => {
   next();
 };
 
+/** What a call answers with: the tools, where sandbox tools come from, and where calls are recorded. */
+interface ToolAnswer {
+  tools: McpAgentToolService;
+  toolParts: readonly ModuleToolPart[];
+  sandboxes: SandboxTools | undefined;
+  offered: OfferedTools;
+  activity: AgentActivityService;
+  logger: Logger;
+}
+
 /**
  * Answers the call with a fresh MCP server holding the tools, acting as the call's person. A tool
  * call the server refused before the tool ran, such as for invalid input, is recorded as refused.
  */
-function answerWithTools({
+function answerWithTools(answer: ToolAnswer): express.RequestHandler {
+  return (request, response) => answerCall({ request, response, ...answer });
+}
+
+async function answerCall({
+  request,
+  response,
   offered,
-  instructions,
   activity,
   ...registered
-}: {
-  tools: McpAgentToolService;
-  toolParts: readonly AgentToolPart[];
-  sandboxes: SandboxTools | undefined;
-  offered: OfferedTools;
-  instructions: string;
-  activity: AgentActivityService;
-  logger: Logger;
-}): express.RequestHandler {
-  return async (request, response) => {
-    const caller = agentOf(response);
-    let recorded = false;
-    const recording: AgentActivityService = {
-      ...activity,
-      recordCall: (ctx, call) => {
-        recorded = true;
-        return activity.recordCall(ctx, call);
-      },
-    };
-    const server = new McpServer({ name: "broccoli", version: "1" }, { instructions });
-    registerMcpAgentTools(server, caller, { ...registered, activity: recording });
-    const transport = new StreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
-      enableJsonResponse: true,
-    });
-    const tool = toolCalledBy(request.body, offered);
-    const send = transport.send.bind(transport);
-    // Before the answer leaves, so the person's page never reads ahead of the line.
-    transport.send = async (message, options) => {
-      if (tool && !recorded) {
-        await recording.recordCall(caller.ctx, {
-          clientId: caller.clientId,
-          tool: tool.name,
-          outcome: "refused_by_broccoli",
-          resultCount: null,
-        });
-      }
-      return send(message, options);
-    };
-    response.on("close", () => {
-      void transport.close();
-      void server.close();
-    });
-    await server.connect(transport);
-    await transport.handleRequest(request, response, request.body);
+}: ToolAnswer & { request: express.Request; response: express.Response }): Promise<void> {
+  const caller = agentOf(response);
+  const instructions = instructionsOf(
+    registered.toolParts,
+    registered.sandboxes?.packages !== undefined,
+    caller.reach,
+  );
+  let recorded = false;
+  const recording: AgentActivityService = {
+    ...activity,
+    recordCall: (ctx, call) => {
+      recorded = true;
+      return activity.recordCall(ctx, call);
+    },
   };
+  const server = new McpServer({ name: "broccoli", version: "1" }, { instructions });
+  registerMcpAgentTools(server, caller, { ...registered, activity: recording });
+  const transport = new StreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    enableJsonResponse: true,
+  });
+  const tool = toolCalledBy(request.body, offered);
+  const send = transport.send.bind(transport);
+  // Before the answer leaves, so the person's page never reads ahead of the line.
+  transport.send = async (message, options) => {
+    if (tool && !recorded) {
+      await recording.recordCall(caller.ctx, {
+        clientId: caller.clientId,
+        tool: tool.name,
+        outcome: "refused_by_broccoli",
+        resultCount: null,
+        agentTokenId: agentTokenIdOf(caller),
+      });
+    }
+    return send(message, options);
+  };
+  response.on("close", () => {
+    void transport.close();
+    void server.close();
+  });
+  await server.connect(transport);
+  await transport.handleRequest(request, response, request.body);
 }
 
 /**
@@ -225,25 +250,29 @@ function asAgent(
     if ("refusal" in agent) {
       logger.warn({ reason: agent.refusal }, "MCP call refused");
       const error = agent.refusal === "NO_TOKEN" ? "" : 'error="invalid_token", ';
-      refuse(response, 401, `Bearer ${error}${metadata}`);
+      refuseAgentCall(response, 401, `Bearer ${error}${metadata}`);
       return;
     }
     const tool = toolCalledBy(request.body, offered);
     const { security: ctx, clientId } = agent;
+    const refusal = {
+      ctx,
+      clientId,
+      agentTokenId: agentTokenIdOf({ ctx, clientId }),
+      metadata,
+      activity,
+      logger,
+      response,
+    };
     if (tool && !agent.scopes.has(tool.scope)) {
-      logger.warn({ reason: "INSUFFICIENT_SCOPE", userId: ctx.user?.userId }, "MCP call refused");
-      await activity.recordCall(ctx, {
-        clientId,
-        tool: tool.name,
-        outcome: "refused_by_broccoli",
-        resultCount: null,
-      });
-      // Asking for write alone would drop read from the tokens the agent gets next.
-      const scope = tool.scope === "broccoli:write" ? "broccoli:read broccoli:write" : tool.scope;
-      refuse(response, 403, `Bearer error="insufficient_scope", scope="${scope}", ${metadata}`);
+      await refuseForScope({ tool, ...refusal });
       return;
     }
-    (response.locals as AgentLocals).agent = { ctx, clientId, origin };
+    if (tool && unreached(agent.reach, tool)) {
+      await refuseOutsideArea({ tool, ...refusal });
+      return;
+    }
+    (response.locals as AgentLocals).agent = { ctx, clientId, reach: agent.reach, origin };
     next();
   };
 }
@@ -261,48 +290,50 @@ function agentOf(response: express.Response): AgentCaller {
  * The offered tool a request calls, with the scope it needs; null for a request that runs none,
  * such as a tools list or an unknown tool.
  */
-function toolCalledBy(
-  body: unknown,
-  offered: OfferedTools,
-): { name: string; scope: string } | null {
+function toolCalledBy(body: unknown, offered: OfferedTools): CalledTool | null {
   const { method, params } = (body ?? {}) as { method?: unknown; params?: { name?: unknown } };
   const name = params?.name;
   if (method !== "tools/call" || typeof name !== "string" || !Object.hasOwn(offered, name)) {
     return null;
   }
-  return { name, scope: offered[name]!.scope };
+  const { scope, area } = offered[name]!;
+  return { name, scope, area };
 }
 
-type OfferedTools = typeof MCP_AGENT_TOOLS;
+type OfferedTools = Record<string, AgentToolDefinition>;
 
-/** The tools this build offers agents, with their scopes: the built-in ones, the sandbox ones and its modules'. */
-function offeredTools(toolParts: readonly AgentToolPart[], sandboxes?: SandboxTools): OfferedTools {
-  const offered = {
+/** The tools this build offers agents, with their scopes and areas: the built-in ones, the sandbox ones and its modules'. */
+function offeredTools(
+  toolParts: readonly ModuleToolPart[],
+  sandboxes?: SandboxTools,
+): OfferedTools {
+  const offered: OfferedTools = {
     ...MCP_AGENT_TOOLS,
     ...(sandboxes ? SANDBOX_TOOLS : {}),
     ...(sandboxes?.packages ? SANDBOX_UPLOAD_TOOLS : {}),
     ...(sandboxes?.readouts ? SANDBOX_RUN_TOOLS : {}),
   };
-  for (const [name, scope] of toolParts.flatMap(({ scopes }) => Object.entries(scopes))) {
-    // A second declaration would override a tool's scope while another handler answers.
-    if (Object.hasOwn(offered, name)) throw new Error(`The agent tool ${name} is offered twice`);
-    offered[name] = scope;
+  for (const { module, part } of toolParts) {
+    for (const [name, { scope }] of Object.entries(part.scopes)) {
+      // A second declaration would override a tool's scope while another handler answers.
+      if (Object.hasOwn(offered, name)) throw new Error(`The agent tool ${name} is offered twice`);
+      offered[name] = { scope, area: module };
+    }
   }
   return offered;
 }
 
-/** What the agent reads when it connects: Broccoli's lines, then each module's. */
-function instructionsOf(toolParts: readonly AgentToolPart[], withPackageUpload: boolean): string {
+/** What the agent reads when it connects: Broccoli's lines, then the lines of the modules it reaches. */
+function instructionsOf(
+  toolParts: readonly ModuleToolPart[],
+  withPackageUpload: boolean,
+  reach: ReadonlySet<string> | null,
+): string {
   return [
     ...INSTRUCTIONS,
-    ...(withPackageUpload ? [SANDBOX_INSTRUCTION] : []),
-    ...toolParts.flatMap(({ instruction }) => instruction ?? []),
+    ...(withPackageUpload && reaches(SANDBOX_TOOL_AREA, reach) ? [SANDBOX_INSTRUCTION] : []),
+    ...toolParts.flatMap(({ module, part }) =>
+      reach === null || reach.has(module) ? (part.instruction ?? []) : [],
+    ),
   ].join(" ");
-}
-
-function refuse(response: express.Response, status: 401 | 403, challenge: string): void {
-  response
-    .status(status)
-    .set("WWW-Authenticate", challenge)
-    .json({ jsonrpc: "2.0", error: { code: -32001, message: "Unauthorized" }, id: null });
 }

@@ -9,9 +9,38 @@ export {
   SANDBOX_RUN_STATES,
   SANDBOX_SLOT_READOUTS,
   STARTING_DATA,
+  SUPPORTED_STARTING_DATA,
+  supportsSandboxPackages,
+  supportsStartingData,
 } from "./sandboxValues";
 export { RUNNER_CONTACT_WITHIN_MS, slotReadout } from "./slotReadout";
 export { packagedReleaseIdentity, RELEASE_IDENTITY } from "./releaseIdentity";
+export {
+  backupIdentity,
+  completedBackup,
+  completedUndo,
+  sameBackupIdentity,
+  type ReleaseBackupRow,
+  releaseBackupRetention,
+  type BackupIdentity,
+  type CompletedBackup,
+  type CompletedUndo,
+  type VerifiedReleaseBackup,
+} from "./releaseBackup";
+export {
+  failedMigration,
+  type FailedMigration,
+  RELEASE_FAILURES,
+  type RecordedReleaseFailure,
+  releaseFailureOf,
+  type ReleaseFailure,
+} from "./releaseFailure";
+export {
+  isPendingRevert,
+  releaseRevert,
+  type ReleaseRevert,
+  type ReleaseRevertRefusal,
+} from "./releaseRevert";
 export {
   requireSandboxAction,
   requireSandboxCaller,
@@ -22,9 +51,11 @@ export { guidanceOf, PACKAGE_BUDGET_GUIDANCE, reportedMigrations } from "./runMi
 export { SandboxSlotBusy } from "./sandboxSlotBusy";
 export {
   admitRequest,
+  admitsReviewRequest,
   childAnswerHeaders,
   contentSecurityPolicy,
   importMapHash,
+  isSignedIn,
   policyHeaders,
 } from "./browserAdmission";
 export { earlierRunCookieExpiries, sandboxCookiePrefix } from "./sandboxCookies";
@@ -51,6 +82,7 @@ export {
   readLogQuery,
   readMailCursor,
   readMailQuery,
+  runnerLogPageSchema,
   sandboxLogLevel,
   sandboxLogModule,
   sandboxMailCursor,
@@ -71,6 +103,7 @@ export {
   buildDigest,
   configuredSlotUrl,
   runOrigin,
+  runsShareOneSite,
   sandboxDatabaseName,
   SLOT_NAMES,
   slotLabel,
@@ -80,11 +113,11 @@ export type { SlotSite, SlotSites } from "./sandboxNames";
 export { budgetedSandboxRoom } from "./sandboxVolume";
 // The slots and their run sites, shared with the environment.
 export {
-  isOwnSite,
   isPeopleSlot,
   PUBLIC_SUFFIX_SITES,
   readRunUrl,
   runHostOrigin,
+  runSiteAllowed,
   runUrlsOverlap,
   SANDBOX_SLOTS,
   SELF_HOSTED_SANDBOX_SLOTS,
@@ -106,6 +139,7 @@ export type {
   SandboxRunState,
   SandboxSlotReadout,
   StartingData,
+  SupportedStartingData,
 } from "./sandboxValues";
 export type {
   CapturedMail,
@@ -118,7 +152,7 @@ export type {
 } from "./sandboxReadout";
 export type { SandboxTicket } from "./sandboxTicket";
 export type { AdmissionDecision, BrowserAdmission, BrowserRequest } from "./browserAdmission";
-export type { SandboxSlot, SitePolicy } from "../../sandboxSites";
+export type { RunSites, SandboxSlot, SitePolicy } from "../../sandboxSites";
 export type { SandboxAction, SandboxOwnership } from "./sandboxAuthority";
 export type { PackageBudgetRefusal, ReportedMigrations, RunMigrations } from "./runMigrations";
 export {
@@ -127,3 +161,28 @@ export {
   MIGRATION_WITNESS_TTL_MS,
 } from "./migrationWitness";
 export type { MigrationClaim, MigrationReceipt, MigrationWitness } from "./migrationWitness";
+export {
+  MAX_REVIEW_BODY_BYTES,
+  MAX_REVIEW_SIGN_IN_BODY_BYTES,
+  parseReviewPeopleParams,
+  REFUSAL_LOG_INTERVAL_MS,
+  REVIEW_BOOTSTRAP_PATH,
+  REVIEW_CALL_TIMEOUT_MS,
+  REVIEW_DEADLINE_MS,
+  REVIEW_PEOPLE_LIMIT,
+  REVIEW_PEOPLE_PATH,
+  REVIEW_PERSON_LABEL_MAX_LENGTH,
+  REVIEW_PERSON_NAME_MAX_LENGTH,
+  REVIEW_SIGN_IN_PATH,
+  reviewExchangeReply,
+  reviewExchangeSchema,
+  reviewHandle,
+  reviewPeoplePage,
+  reviewPeopleParams,
+  reviewSignInBody,
+  reviewTarget,
+  type ReviewChoice,
+  type ReviewExchangeReply,
+  type ReviewPeoplePage,
+  type ReviewPeopleQuery,
+} from "./sandboxReview";

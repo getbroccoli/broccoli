@@ -12,6 +12,9 @@ import { exampleItems, type Item, ITEM_STATUSES, itemRepository } from "../db";
 /** Items' permission object; an item's subject is its assignee. */
 const ITEM = "acme.example.item";
 
+/** The record type the example module registers its items under. */
+export const ITEM_RECORD_TYPE = "acme.example.Item";
+
 export function itemRecordType(orm: Orm): RecordTypeRegistration {
   const items = itemRepository(orm);
   return {
@@ -23,7 +26,8 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
       new Map(
         (await items.findByIds(ids)).map(({ id, assigneeId }) => [id, assigneeId ?? "public"]),
       ),
-    permissions: { object: ITEM, editableFields: ["assignee"] },
+    permissions: { object: ITEM, editableFields: ["assignee", "notes"] },
+    attachments: true,
     port: {
       label: "Item",
       labelPlural: "Items",
@@ -44,6 +48,7 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
             coordinator: exampleItems.coordinatorId,
             date: exampleItems.date,
             status: exampleItems.status,
+            notes: exampleItems.notes,
           },
           toRecord: itemRecord,
         }),
@@ -60,10 +65,10 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
             assigneeId,
           ]),
         ),
-      employeeFields: ["assignee"],
+      employeeFields: ["assignee", "coordinator"],
       readEmployees: async (tx, id) => {
         const [item] = await itemRepository(tx).findByIds(itemIds([id]));
-        return item ? { assignee: item.assigneeId } : null;
+        return item ? { assignee: item.assigneeId, coordinator: item.coordinatorId } : null;
       },
     },
   };
@@ -84,6 +89,10 @@ const ITEM_FIELDS: FieldDescription[] = [
   { name: "coordinator", label: "Coordinator", kind: "person", filterable: true },
   { name: "date", label: "Date", kind: "date", filterable: true, sortable: true },
   { name: "status", label: "Status", kind: "choice", options: STATUS_OPTIONS, filterable: true },
+  { name: "notes", label: "Notes", kind: "markdown" },
+  { name: "points", label: "Points", kind: "number" },
+  { name: "done", label: "Done", kind: "boolean" },
+  { name: "members", label: "Members", kind: "people" },
 ];
 
 function itemRecord(item: Item): PortRecord {
@@ -97,6 +106,10 @@ function itemRecord(item: Item): PortRecord {
       coordinator: item.coordinatorId,
       date: item.date,
       status: item.status,
+      notes: item.notes,
+      points: item.points,
+      done: item.status === "done",
+      members: item.memberIds,
     },
   };
 }

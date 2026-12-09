@@ -13,7 +13,7 @@ it("returns the fleet board with empty children on its record list", () => {
     },
   };
 
-  expect(parsePageSpec({ root: "board", elements: { board: page, list } })).toEqual({
+  expect(parsePage({ root: "board", elements: { board: page, list } })).toEqual({
     spec: { root: "board", elements: { board: page, list: { ...list, children: [] } } },
     problem: null,
   });
@@ -32,17 +32,17 @@ it.for([
   { type: "Field", props: { recordType: "acme.fleet.Job", recordId: "A", field: "reference" } },
   { type: "Status", props: { recordType: "acme.fleet.Job", recordId: "A", field: "status" } },
 ])("accepts a $type element", (element) => {
-  expect(parsePageSpec({ root: "a", elements: { a: element } }).problem).toBeNull();
+  expect(parsePage({ root: "a", elements: { a: element } }).problem).toBeNull();
 });
 
 it("accepts an element unreachable from the root", () => {
-  expect(parsePageSpec({ root: "a", elements: { a: section, b: section } }).problem).toBeNull();
+  expect(parsePage({ root: "a", elements: { a: section, b: section } }).problem).toBeNull();
 });
 
 it.for([null, { root: 42, elements: {} }, { root: "a", elements: [] }])(
   "rejects a malformed page spec (%j)",
   (input) => {
-    expect(parsePageSpec(input)).toEqual({
+    expect(parsePage(input)).toEqual({
       spec: null,
       problem: "is not a page spec with root and elements.",
     });
@@ -51,14 +51,14 @@ it.for([null, { root: 42, elements: {} }, { root: "a", elements: [] }])(
 
 it("rejects more than 100 elements", () => {
   const elements = Object.fromEntries(Array.from({ length: 101 }, (_, i) => [String(i), section]));
-  expect(parsePageSpec({ root: "0", elements })).toEqual({
+  expect(parsePage({ root: "0", elements })).toEqual({
     spec: null,
     problem: "has more than 100 elements.",
   });
 });
 
 it("rejects a missing root element", () => {
-  expect(parsePageSpec({ root: "x", elements: {} })).toEqual({
+  expect(parsePage({ root: "x", elements: {} })).toEqual({
     spec: null,
     problem: "root names element x, which the page does not have.",
   });
@@ -72,7 +72,7 @@ it("rejects a missing child", () => {
 
 it("requires the root to name an own element before checking children", () => {
   const elements = { a: { ...section, children: ["missing"] } };
-  expect(parsePageSpec({ root: "constructor", elements })).toEqual({
+  expect(parsePage({ root: "constructor", elements })).toEqual({
     spec: null,
     problem: "root names element constructor, which the page does not have.",
   });
@@ -80,7 +80,7 @@ it("requires the root to name an own element before checking children", () => {
 
 it("requires every child to name an own element, including on an unreachable section", () => {
   const elements = { board: section, a: { ...section, children: ["toString"] } };
-  expect(parsePageSpec({ root: "board", elements })).toEqual({
+  expect(parsePage({ root: "board", elements })).toEqual({
     spec: null,
     problem: "element a names child toString, which the page does not have.",
   });
@@ -92,9 +92,7 @@ it("keeps the selected job and the result a row gives on the board", () => {
     props: { ...listProps, selection: { $bindState: "/selected/jobId" } },
     on: { select: { action: "result", params: { code: "open" } } },
   };
-  expect(parsePageSpec({ root: "jobs", elements: { jobs } }).spec?.elements.jobs).toMatchObject(
-    jobs,
-  );
+  expect(parsePage({ root: "jobs", elements: { jobs } }).spec?.elements.jobs).toMatchObject(jobs);
 });
 
 it("accepts a job page with a person form and a button requiring update of the selected job", () => {
@@ -112,7 +110,7 @@ it("accepts a job page with a person form and a button requiring update of the s
     edit: { type: "Button", props: { label: "Reassign", requires } },
     back: { ...button, on: { press: { action: "result", params: { code: "back" } } } },
   };
-  expect(parsePageSpec({ root: "job", elements }).spec).toMatchObject({ root: "job", elements });
+  expect(parsePage({ root: "job", elements }).spec).toMatchObject({ root: "job", elements });
 });
 
 it.for([
@@ -123,9 +121,7 @@ it.for([
   { action: "validateForm" },
 ])("keeps a Button press binding %j", (press) => {
   const back = { ...button, on: { press } };
-  expect(parsePageSpec({ root: "back", elements: { back } }).spec?.elements.back).toMatchObject(
-    back,
-  );
+  expect(parsePage({ root: "back", elements: { back } }).spec?.elements.back).toMatchObject(back);
 });
 
 it("accepts a repeated section whose text reads each item's name", () => {
@@ -133,12 +129,12 @@ it("accepts a repeated section whose text reads each item's name", () => {
     a: { ...section, repeat: { statePath: "/items", key: "id" }, children: ["item"] },
     item: { type: "Text", props: { text: { $item: "name" } } },
   };
-  expect(parsePageSpec({ root: "a", elements }).spec).toMatchObject({ elements });
+  expect(parsePage({ root: "a", elements }).spec).toMatchObject({ elements });
 });
 
 it("accepts a section visible when its state is true", () => {
   const a = { ...section, visible: { $state: "/open" } };
-  expect(parsePageSpec({ root: "a", elements: { a } }).spec?.elements.a).toMatchObject(a);
+  expect(parsePage({ root: "a", elements: { a } }).spec?.elements.a).toMatchObject(a);
 });
 
 it("rejects an unreadable visibility condition", () => {
@@ -160,7 +156,7 @@ it("accepts a child shared by two elements", () => {
     c: { ...section, children: ["d"] },
     d: { type: "Text", props: { text: "Item" } },
   };
-  expect(parsePageSpec({ root: "a", elements }).problem).toBeNull();
+  expect(parsePage({ root: "a", elements }).problem).toBeNull();
 });
 
 it("rejects a page whose shared children show more than 100 elements", () => {
@@ -171,7 +167,7 @@ it("rejects a page whose shared children show more than 100 elements", () => {
     ...Object.fromEntries(sections.map((key) => [key, { ...section, children: texts }])),
     ...Object.fromEntries(texts.map((key) => [key, { type: "Text", props: { text: key } }])),
   };
-  expect(parsePageSpec({ root: "root", elements })).toEqual({
+  expect(parsePage({ root: "root", elements })).toEqual({
     spec: null,
     problem: "shows more than 100 elements.",
   });
@@ -179,7 +175,7 @@ it("rejects a page whose shared children show more than 100 elements", () => {
 
 it("rejects a child named twice by one element", () => {
   const elements = { a: { ...section, children: ["b", "b"] }, b: section };
-  expect(parsePageSpec({ root: "a", elements }).problem).toBe(
+  expect(parsePage({ root: "a", elements }).problem).toBe(
     "element a names child b more than once.",
   );
 });
@@ -201,7 +197,7 @@ it.for([
   { reason: "more than 100 columns", columns: Array.from({ length: 101 }, (_, i) => `field${i}`) },
 ])("rejects a record list with $reason", ({ columns }) => {
   const a = { type: "RecordList", props: { recordType: "acme.fleet.Job", columns } };
-  expect(parsePageSpec({ root: "a", elements: { a } })).toEqual({
+  expect(parsePage({ root: "a", elements: { a } })).toEqual({
     spec: null,
     problem: "element a has invalid props at columns.",
   });
@@ -212,11 +208,12 @@ it("reports invalid props when the issue has no path", () => {
 });
 
 it.for([
+  { type: "History", props: { recordType: "acme.fleet.Job", recordId: "J-1" } },
   { type: "Text", props: { text: "Jobs" } },
   { type: "RecordList", props: { recordType: "acme.fleet.Job", columns: ["truck"] } },
 ])("rejects children on $type", (leaf) => {
   const elements = { a: { ...leaf, children: ["b"] }, b: section };
-  expect(parsePageSpec({ root: "a", elements }).problem).toBe(
+  expect(parsePage({ root: "a", elements }).problem).toBe(
     `element a is a ${leaf.type}, which takes no children.`,
   );
 });
@@ -229,21 +226,21 @@ it("rejects a state watcher", () => {
 
 it("rejects an event the button does not give", () => {
   const back = { ...button, on: { select: { action: "result", params: { code: "back" } } } };
-  expect(parsePageSpec({ root: "back", elements: { back } }).problem).toBe(
+  expect(parsePage({ root: "back", elements: { back } }).problem).toBe(
     "element back handles event select, which a Button does not give.",
   );
 });
 
 it("rejects an action pages do not offer", () => {
   const back = { ...button, on: { press: { action: "navigate", params: {} } } };
-  expect(parsePageSpec({ root: "back", elements: { back } }).problem).toBe(
+  expect(parsePage({ root: "back", elements: { back } }).problem).toBe(
     "element back runs action navigate, which pages do not offer.",
   );
 });
 
 it("names an empty result code in invalid action params", () => {
   const back = { ...button, on: { press: { action: "result", params: { code: "" } } } };
-  expect(parsePageSpec({ root: "back", elements: { back } }).problem).toBe(
+  expect(parsePage({ root: "back", elements: { back } }).problem).toBe(
     "element back has invalid action params at on.press.params.code.",
   );
 });
@@ -251,7 +248,7 @@ it("names an empty result code in invalid action params", () => {
 it("refuses more than one binding on a press", () => {
   const press = [{ action: "result", params: { code: "back" } }];
   const back = { ...button, on: { press } };
-  expect(parsePageSpec({ root: "back", elements: { back } }).problem).toBe(
+  expect(parsePage({ root: "back", elements: { back } }).problem).toBe(
     "element back has invalid action params.",
   );
 });
@@ -267,7 +264,7 @@ it("refuses a list selection that writes the server's step values", () => {
     type: "RecordList",
     props: { ...listProps, selection: { $bindState: "/steps/board/values/jobId" } },
   };
-  expect(parsePageSpec({ root: "jobs", elements: { jobs } }).problem).toBe(
+  expect(parsePage({ root: "jobs", elements: { jobs } }).problem).toBe(
     "element jobs writes /steps/board/values/jobId, which the server fills.",
   );
 });
@@ -313,12 +310,12 @@ it.for([
       { ...section, children: i + 1 < depth ? [String(i + 1)] : [] },
     ]),
   );
-  expect(parsePageSpec({ root: "0", elements }).problem).toBe(problem);
+  expect(parsePage({ root: "0", elements }).problem).toBe(problem);
 });
 
 it("rejects a cycle", () => {
   const elements = { a: { ...section, children: ["b"] }, b: { ...section, children: ["a"] } };
-  expect(parsePageSpec({ root: "a", elements }).problem).toBe("element a contains itself.");
+  expect(parsePage({ root: "a", elements }).problem).toBe("element a contains itself.");
 });
 
 it("requires both fields and a state binding on a record form", () => {
@@ -335,7 +332,11 @@ const section = { type: "Section", props: {} };
 const form = (props: object) => ({ type: "RecordForm", props: { ...record, ...props } });
 
 function problemWith(element: unknown) {
-  const result = parsePageSpec({ root: "a", elements: { a: element } });
+  const result = parsePage({ root: "a", elements: { a: element } });
   expect(result.spec).toBeNull();
   return result.problem;
+}
+
+function parsePage(input: unknown) {
+  return parsePageSpec(input, { kind: "process" });
 }

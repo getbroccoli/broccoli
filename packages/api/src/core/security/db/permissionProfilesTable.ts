@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import { boolean, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
-import type { Operation } from "@broccoli/sdk/security";
 import { jsonb } from "@broccoli/sdk/db";
 
 import type { StoredGrant } from "../domain";
@@ -21,8 +20,8 @@ export const permissionProfiles = pgTable(
     description: text("description"),
     added: jsonb("added").$type<StoredGrant[]>().notNull().default([]),
     removed: jsonb("removed").$type<string[]>().notNull().default([]),
-    operationsAdded: jsonb("operations_added").$type<Operation[]>().notNull().default([]),
-    operationsRemoved: jsonb("operations_removed").$type<Operation[]>().notNull().default([]),
+    operationsAdded: jsonb("operations_added").$type<string[]>().notNull().default([]),
+    operationsRemoved: jsonb("operations_removed").$type<string[]>().notNull().default([]),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

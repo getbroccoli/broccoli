@@ -2,9 +2,10 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { EventHandlers } from "@broccoli/sdk/events";
 import type { JobHandlers } from "@broccoli/sdk/jobs";
+import type { Orm } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
-
+import type { Router } from "express";
 import {
   createProcessPrepareLauncher,
   selfHostedSandboxDatabases,
@@ -21,6 +22,8 @@ import {
 import { type SandboxSlot, SLOT_PORTS, type SlotSite, type SlotSites } from "./domain";
 import {
   type ControlTransport,
+  type LiveSandboxReviewContext,
+  liveSandboxReviewRouter,
   type SlotIngress,
   startSlotControl,
   startSlotIngress,
@@ -28,9 +31,11 @@ import {
 } from "./http";
 import type {
   CandidateAdmission,
+  LiveSettingsSeed,
   ModulePackageCatalog,
   ReadoutTransport,
   SandboxDatabases,
+  SlotReadouts,
 } from "./ports";
 import { controlSiteOf, createManagedOriginReader } from "./controlSite";
 
@@ -45,6 +50,8 @@ export interface SandboxSlots {
     events: EventHandlers;
     listen(signal?: AbortSignal): Promise<{ close(): Promise<void> }>;
     readouts: SandboxReadoutService;
+    /** Live's trusted review surface, served beside the app when live serves sandbox slots. */
+    reviewRouter?(context: LiveSandboxReviewContext): Router;
   };
 }
 
@@ -52,6 +59,7 @@ export interface SandboxSlots {
 export interface SlotSetup {
   slot: SandboxSlot;
   slotFolder: string;
+  /** Per-run hosts, or the fixed HTTPS origin a managed slot is assigned; unset opens runs on its port. */
   site?: SlotSite;
   /** The browser port; the slot's own by default, tests pass a free one. */
   port?: number;
@@ -70,6 +78,8 @@ interface SelfHostedSlotOptions {
   releaseIdentity?: string;
   /** Runs prepare, the release's own entry, in a process of its own. */
   prepareCommand: readonly string[];
+  /** Reads live's allowed settings for a fresh live-settings sandbox. */
+  exportLiveSettings?: (orm: Orm) => () => Promise<LiveSettingsSeed>;
   /** Live's configured address, which a run URL needs. */
   publicUrl?: string;
   /** Whether a build may name module packages. */
@@ -88,6 +98,7 @@ export function selfHostedSlots({
   release,
   releaseIdentity,
   prepareCommand,
+  exportLiveSettings,
   publicUrl,
   admission,
   packages,
@@ -95,6 +106,7 @@ export function selfHostedSlots({
 }: SelfHostedSlotOptions): SandboxSlots {
   const slotSites: SlotSites = Object.fromEntries(slots.map(({ slot, site }) => [slot, site]));
   const managedOriginOf = createManagedOriginReader(slotSites);
+  const transports = slotTransports(slots);
   const services = new WeakMap<ModuleDependencies, SandboxService>();
   // When each slot's runner last called live; a restart forgets it until the next call.
   const contacts = new Map<SandboxSlot, Date>();
@@ -109,17 +121,25 @@ export function selfHostedSlots({
         prepareLauncher: createProcessPrepareLauncher({ command: prepareCommand }),
         slotSites,
         managedOrigin: managedOriginOf && (() => managedOriginOf(core)),
+        exportLiveSettings: exportLiveSettings?.(core.orm),
         runners: {
           composed: slots.map(({ slot }) => slot),
           lastContactAt: (slot) => contacts.get(slot) ?? null,
         },
         admission,
         packages,
+        readouts: transports,
       });
     services.set(core, built);
     return built;
   };
-  const readoutsOf = readoutsFor(slots);
+  const readouts = new WeakMap<ModuleDependencies, SandboxReadoutService>();
+  const readoutsOf = (core: ModuleDependencies) => {
+    const built =
+      readouts.get(core) ?? createSandboxReadoutService({ ...core, readouts: transports });
+    readouts.set(core, built);
+    return built;
+  };
   return {
     sandboxes: sandboxesOf,
     readouts: readoutsOf,
@@ -129,6 +149,8 @@ export function selfHostedSlots({
       let startup: AbortSignal | undefined;
       return {
         readouts: readoutsOf(core),
+        reviewRouter: (context: LiveSandboxReviewContext) =>
+          liveSandboxReviewRouter(sandboxes.reviews, context, core.logger),
         jobs: slots.length === 0 ? {} : sandboxJobs({ sandboxes, logger: core.logger }),
         events: {
           // Events may arrive late or out of order: ready rereads live's state, and an end wins.
@@ -138,7 +160,8 @@ export function selfHostedSlots({
           "sandboxes.run_claimed": async ({ slot }) => {
             await ingresses.get(slot)?.refresh(startup);
           },
-          "sandboxes.run_ended": ({ slot }) => {
+          "sandboxes.run_ended": ({ slot, runId }) => {
+            sandboxes.reviews.revokeRun(runId);
             ingresses.get(slot)?.close();
             return Promise.resolve();
           },
@@ -189,15 +212,6 @@ export function selfHostedSlots({
   };
 }
 
-function readoutsFor(slots: readonly SlotSetup[]): SandboxSlots["readouts"] {
-  const readouts = new WeakMap<ModuleDependencies, SandboxReadoutService>();
-  return (core) => {
-    const built = readouts.get(core) ?? slotReadouts(core, slots);
-    readouts.set(core, built);
-    return built;
-  };
-}
-
 /** The slot's control server and browser port, still closed; closing stops both. */
 async function listenSlot(
   core: ModuleDependencies,
@@ -225,6 +239,7 @@ async function listenSlot(
     transport:
       reach?.control ?? unixSocketControlTransport(join(slotFolder, "control.sock"), signal),
     control,
+    reviews: live.sandboxes.reviews,
     slot,
     readSlotCredential: () => readSlotCredential(slotFolder),
     onContact: () => live.contacts.set(slot, new Date()),
@@ -252,6 +267,21 @@ async function listenSlot(
   };
 }
 
+/** Reads of each slot's logs, mail and sandbox API through its runner's `readout.sock`. */
+function slotTransports(slots: readonly SlotSetup[]): SlotReadouts {
+  // Opens a runner's socket only per read, so live starts and serves without a runner.
+  const transports = new Map(
+    slots.map(({ slot, slotFolder, reach }) => [
+      slot,
+      reach?.readout ??
+        unixSocketReadoutTransport(join(slotFolder, "readout.sock"), (signal) =>
+          readSlotCredential(slotFolder, signal),
+        ),
+    ]),
+  );
+  return { transportFor: (slot) => transports.get(slot) ?? null };
+}
+
 /** Self-hosted browser traffic marks the sandbox used; a managed run's clock refreshes only from live. */
 function slotActivity(
   core: ModuleDependencies,
@@ -263,27 +293,6 @@ function slotActivity(
     live.sandboxes.touchSlot(PrincipalSecurityContext.system(), slot).catch((error: unknown) => {
       core.logger.warn({ slot, err: (error as Error).name }, "Sandbox slot activity not noted");
     });
-}
-
-/** Reads of each slot's logs, mail and sandbox API. */
-function slotReadouts(
-  core: ModuleDependencies,
-  slots: readonly SlotSetup[],
-): SandboxReadoutService {
-  // Opens a runner's socket only per read, so live starts and serves without a runner.
-  const transports = new Map(
-    slots.map(({ slot, slotFolder, reach }) => [
-      slot,
-      reach?.readout ??
-        unixSocketReadoutTransport(join(slotFolder, "readout.sock"), (signal) =>
-          readSlotCredential(slotFolder, signal),
-        ),
-    ]),
-  );
-  return createSandboxReadoutService({
-    ...core,
-    readouts: { transportFor: (slot) => transports.get(slot) ?? null },
-  });
 }
 
 /** The runner creates the slot credential; until it has, nothing can claim. */

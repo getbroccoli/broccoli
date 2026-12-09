@@ -9,7 +9,7 @@
     "web": ["@apollo/client", "@broccoli/web-sdk"]
   },
   "allowedTestPackages": {
-    "src": ["vitest"]
+    "src": ["@broccoli/web-sdk", "vitest"]
   },
   "layers": {
     "domain": [],

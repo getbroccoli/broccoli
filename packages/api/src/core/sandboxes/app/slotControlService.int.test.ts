@@ -6,6 +6,11 @@ import { PUBLIC_SUFFIX_SITES } from "../domain";
 
 const image = "sha256:1111111111111111111111111111111111111111111111111111111111111111";
 const otherImage = "sha256:2222222222222222222222222222222222222222222222222222222222222222";
+const sharedRunHosts = {
+  runUrl: "https://*.sandboxes.dev.broccoli.hr",
+  liveUrl: "https://live.test",
+  sites: PUBLIC_SUFFIX_SITES,
+};
 
 test("claims a run on its own configured host", async ({ live }) => {
   const { runId } = await live.start();
@@ -16,6 +21,7 @@ test("claims a run on its own configured host", async ({ live }) => {
       runUrl: "https://*.pages.dev:8443",
       liveUrl: "https://live.test",
       sites: PUBLIC_SUFFIX_SITES,
+      sharedSite: false,
     },
   });
   expect(await control.claim(SYSTEM, "AGENT")).toMatchObject({
@@ -44,8 +50,39 @@ test("fails the run when the generated host would share a site", async ({ live, 
       runUrl: "https://*.acme.pages.dev",
       liveUrl: "https://live.test",
       sites: PUBLIC_SUFFIX_SITES,
+      sharedSite: false,
     },
   });
+  expect(await control.claim(SYSTEM, "AGENT")).toBeNull();
+  expect(await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, runId))).toMatchObject([
+    { state: "FAILED", endReason: "FAILED" },
+  ]);
+});
+
+test("claims a run on its host under a shared site when runs may share one", async ({ live }) => {
+  const { runId } = await live.start();
+  await live.prepare(runId);
+  const control = createSlotControlService({
+    ...live.dependencies,
+    runHosts: { ...sharedRunHosts, sharedSite: true },
+  });
+  expect(await control.claim(SYSTEM, "AGENT")).toMatchObject({
+    id: runId,
+    origin: `https://${runId}.sandboxes.dev.broccoli.hr`,
+    ownSite: true,
+  });
+});
+
+test.for([
+  ["runs may not share a site", { ...sharedRunHosts, sharedSite: false }],
+  [
+    "the shared site is live's",
+    { ...sharedRunHosts, liveUrl: "https://live.broccoli.hr", sharedSite: true },
+  ],
+] as const)("fails a run on a shared site when %s", async ([, runHosts], { live, orm }) => {
+  const { runId } = await live.start();
+  await live.prepare(runId);
+  const control = createSlotControlService({ ...live.dependencies, runHosts });
   expect(await control.claim(SYSTEM, "AGENT")).toBeNull();
   expect(await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, runId))).toMatchObject([
     { state: "FAILED", endReason: "FAILED" },

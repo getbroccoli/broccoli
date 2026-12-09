@@ -16,7 +16,6 @@ import {
   LOG_LEVELS,
   type LogEntry,
   type LogPage,
-  logPageSchema,
   type LogQuery,
   logQueryParams,
   MAX_GRAPHQL_RELAY_REQUEST_BYTES,
@@ -30,6 +29,7 @@ import {
   readMailCursor,
   requireRelayTime,
   requireSandboxCaller,
+  runnerLogPageSchema,
   sandboxApiUnavailable,
   sandboxLogModule,
   SANDBOX_PERSON_REFUSED_STATUS,
@@ -137,7 +137,7 @@ export function createSandboxReadoutService({
       }
       const page = await readPage(ctx, runId, {
         path: `logs?${logQueryParams(query).toString()}`,
-        schema: logPageSchema,
+        schema: runnerLogPageSchema,
         signal,
       });
       return { ...page, entries: page.entries.map(inertEntry) };

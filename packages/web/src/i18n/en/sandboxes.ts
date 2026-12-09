@@ -3,6 +3,8 @@ export const sandboxesEn = {
   "sandboxes.title": "Sandboxes",
   "sandboxes.description":
     "Try a build with demo data. A sandbox has its own database and sign-in, sends no email and calls no integrations.",
+  "sandboxes.sharedSiteNote":
+    "Agent runs share one browser site, so a run's pages can reach tabs of earlier runs. Live stays a separate site.",
   "sandboxes.liveRuns": "Live runs {release} with no module packages.",
   "sandboxes.release": "Broccoli {release}",
   "sandboxes.new": "New sandbox",
@@ -54,8 +56,11 @@ export const sandboxesEn = {
     "Broccoli {release}, the release live runs, with Time off built in. Add module packages:",
   "sandboxes.dialog.uploadedBy": "· uploaded by {who} {when}",
   "sandboxes.dialog.startingData": "Starting data",
-  "sandboxes.dialog.demoData": "Demo data",
-  "sandboxes.dialog.demoDataBody": "The demo company. Nothing comes from live.",
+  "sandboxes.dialog.startingDataHint.DEMO_DATA": "The demo company. Nothing comes from live.",
+  "sandboxes.dialog.startingDataHint.LIVE_SETTINGS_WITH_DEMO_PEOPLE":
+    "Your terms, working weeks and time off types, with sample people.",
+  "sandboxes.dialog.incompatibleStartingData":
+    "Live settings with demo people require the built-in build.",
   "sandboxes.dialog.slotNote": "Runs in the people slot at {host}.",
   "sandboxes.dialog.slot": "Slot",
   "sandboxes.dialog.secondPeopleSlotNote": "Runs in the second people slot at {host}.",
@@ -81,6 +86,8 @@ export const sandboxesEn = {
   "sandboxes.resetDialog.title": "Reset {name}?",
   "sandboxes.resetDialog.description":
     "This erases its data and starts it again from fresh demo data. It keeps its name and module packages and may use the current live release.",
+  "sandboxes.resetDialog.liveSettingsDescription":
+    "This erases its data, copies the current live settings and adds new demo people. Its name and build stay the same.",
   "sandboxes.approval.heading": "Build approval",
   "sandboxes.approval.action": "Approve build",
   "sandboxes.approval.unapproved": "{build} is waiting for approval.",
@@ -121,6 +128,8 @@ export const sandboxesEn = {
   "sandboxes.releaseRequest.restart": "Live restarts. It will be briefly unavailable.",
   "sandboxes.releaseRequest.baseline": "Live still runs {build}, the build this was approved on.",
   "sandboxes.releaseRequest.backup": "Broccoli backs up live’s database first.",
+  "sandboxes.releaseRequest.putBackFromBackup":
+    "If the release fails, Broccoli puts live back from this backup.",
   "sandboxes.releaseRequest.status": "Release status for {build}",
   "sandboxes.releaseRequest.requested": "Requested by {who} {when}",
   "sandboxes.releaseRequest.released":
@@ -131,6 +140,19 @@ export const sandboxesEn = {
   "sandboxes.releaseRequest.phase.RELEASED": "Released",
   "sandboxes.releaseRequest.phase.RELEASE_REFUSED": "Release refused before live changed.",
   "sandboxes.releaseRequest.phase.RELEASE_FAILED": "Release failed.",
+  "sandboxes.releaseRequest.phase.RELEASE_REVERTED": "Live was reverted.",
+  "sandboxes.releaseRequest.failure.migration":
+    "The release failed: {module}’s migration {migration} could not be applied.",
+  "sandboxes.releaseRequest.failure.migrations":
+    "The release failed: {module}’s migrations {migrations} could not be applied.",
+  "sandboxes.releaseRequest.failure.unnamedMigrations":
+    "The release failed: {module}’s migrations could not be applied.",
+  "sandboxes.releaseRequest.failure.unknownMigration":
+    "The release failed: a migration could not be applied.",
+  "sandboxes.releaseRequest.failure.start": "The release failed while live was starting.",
+  "sandboxes.releaseRequest.failure.putBack":
+    "Live was put back to its previous build, with its data as it was just before the release.",
+  "sandboxes.releaseRequest.failure.broccoli": "Broccoli",
   "sandboxes.releaseRequest.refusal.BACKUP_SPACE": "Not enough space to back up live’s database.",
   "sandboxes.releaseRequest.refusal.LIVE_BUILD_CHANGED":
     "Live’s build has changed. Run and approve the build again.",
@@ -144,5 +166,44 @@ export const sandboxesEn = {
   "sandboxes.releaseRequest.superseded":
     "A newer release request replaced the one you were watching.",
   "sandboxes.releaseRequest.checkStatus": "Check release status",
+  "sandboxes.revert.open": "Revert",
+  "sandboxes.revert.title": "Revert {build}?",
+  "sandboxes.revert.catchAll":
+    "Live goes back to {previous} and to its data from just before this release. Everything changed in live since then is lost, including changes not listed here.",
+  "sandboxes.revert.whatComesBack":
+    "Everyone signs in again afterwards. People removed and passwords changed since this release come back as they were. Invites cancelled since this release open again, and so do links used to decide a task, until they expire.",
+  "sandboxes.revert.offline": "Live restarts and is offline for a few minutes.",
+  "sandboxes.revert.undo": "Broccoli first saves a backup of live as it is now.",
+  "sandboxes.revert.acknowledge": "I understand these changes will be lost",
+  "sandboxes.revert.confirm": "Back up and revert",
+  "sandboxes.revert.noChanges": "No recorded changes found.",
+  "sandboxes.revert.changesUnknown":
+    "Changes made since this release can’t be counted, so all of them will be lost.",
+  "sandboxes.revert.type.people": "People",
+  "sandboxes.revert.type.timeOff": "Time off",
+  "sandboxes.revert.type.other": "Other records",
+  "sandboxes.revert.line": "{label}: {parts}",
+  "sandboxes.revert.part.added": "{count} added",
+  "sandboxes.revert.part.changed": "{count} changed",
+  "sandboxes.revert.part.deleted": "{count} deleted",
+  "sandboxes.revert.part.addedAndDeleted": "{count} added and deleted",
+  "sandboxes.revert.ownerOnly": "Only the owner can revert a release.",
+  "sandboxes.revert.reverting": "Reverting live to {previous}.",
+  "sandboxes.revert.pending": "Reverting live to the build from before this release.",
+  "sandboxes.revert.done": "Live was reverted to {previous}.",
+  "sandboxes.revert.refusal.REQUESTER_NO_LONGER_OWNER":
+    "The person who confirmed the revert is no longer the owner, so nothing was reverted.",
+  "sandboxes.revert.refusal.CHANGED_AFTER_CONFIRMATION":
+    "Live changed after you confirmed, so nothing was reverted. Open Revert again to review the changes.",
+  "sandboxes.revert.refusal.IMAGE_CHANGED":
+    "Live now runs a different Broccoli image, so nothing was reverted.",
+  "sandboxes.revert.refusal.PREVIOUS_BACKUP_UNAVAILABLE":
+    "The backup taken before this release is unavailable, so nothing was reverted.",
+  "sandboxes.revert.refusal.UNDO_BACKUP_SPACE":
+    "There wasn’t enough space to back up live first, so nothing was reverted.",
+  "sandboxes.revert.refusal.UNDO_BACKUP_FAILED":
+    "Live couldn’t be backed up first, so nothing was reverted.",
+  "sandboxes.revert.refusal.RESTORE_FAILED":
+    "Live couldn’t be put back, so it still runs this release.",
   "sandboxes.confirm.cancel": "Cancel",
 } as const;

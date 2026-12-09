@@ -1,6 +1,6 @@
 # QA: a module's records through the record port
 
-A manual check that screens' generic record queries list and read a module's records as its permission rules allow, using the example module on the composed app.
+A manual check that screens' generic record queries list and read a module's records as its permission rules allow, using the example module on the composed app. The Item page's [record attachments](record-attachments.md) have their own check.
 
 ## Setup
 
@@ -33,14 +33,14 @@ A manual check that screens' generic record queries list and read a module's rec
 
 ## As the owner
 
-- [ ] `{ recordTypes { recordType module label labelPlural titleField fields { name kind options { id label } to filterable sortable } } }` lists `acme.example.Item` and `acme.example.Asset`, module `acme.example`; Item's `asset` field links to `acme.example.Asset`, `status` has the options Planned, Active and Done.
-- [ ] `{ records(recordType: "acme.example.Item") { edges { node { id title valuesJson } } pageInfo { hasNextPage endCursor } } }` returns I-1 to I-5 in that order, each value in its stored form (`date` as `2026-12-04`, `assignee` an employee id, `asset` the asset's id or null).
+- [ ] `{ recordTypes { recordType module label labelPlural titleField fields { name kind options { id label } to filterable sortable } } }` lists `acme.example.Item` and `acme.example.Asset`, module `acme.example`; Item's `asset` field links to `acme.example.Asset`, `status` has the options Planned, Active and Done, and `notes` has kind `MARKDOWN`.
+- [ ] `{ records(recordType: "acme.example.Item") { edges { node { id title valuesJson } } pageInfo { hasNextPage endCursor } } }` returns I-1 to I-5 in that order, each value in its stored form (`date` as `2026-12-04`, `assignee` an employee id, `asset` the asset's id or null, `notes` null).
 - [ ] `first: 2` returns I-1 and I-2 with `hasNextPage: true`; passing its `endCursor` as `after` returns I-3 and I-4.
-- [ ] It marks every Item field `filterable`, only `date` `sortable`, and Asset's `name` `filterable`.
+- [ ] Item's fields end with `notes` (Markdown), `points` (number) and `done` (boolean); it marks every Item field except `notes`, `points` and `done` `filterable`, only `date` `sortable`. Asset's fields are `name`, `filterable`, then `pointsDone` and `pointsTotal`, numbers, neither filterable nor sortable.
 - [ ] `filter: [{field: "status", inJson: ["planned", "active"]}, {field: "date", fromJson: "2026-12-04", toJson: "2026-12-04"}], order: {field: "date", direction: ASC}, first: 1` returns I-1; the same query with `after` set to its `endCursor` returns I-2 with `hasNextPage: false`. I-4 (done), I-3 (another day) and I-5 (no date) never appear.
 - [ ] `order: {field: "date", direction: ASC}, first: 2`, repeated with only `after` changed to each `endCursor` until `hasNextPage` is false, pages I-1, I-2, I-4, I-3, I-5: I-5, without a date, comes last. The same from the start with `direction: DESC`: I-3, then I-1, I-2, I-4, and I-5 still last.
 - [ ] `titleContains: "i-2"` returns I-2; `filter: [{field: "reference", contains: "%"}]` returns nothing; `filter: [{field: "date", isEmpty: true}]` returns I-5; `filter: [{field: "status", inJson: "done"}]` returns I-4.
-- [ ] `filter: [{field: "nope", isEmpty: true}]` is refused as invalid input with the field error `filter.nope` `not_filterable`; `order: {field: "status", direction: ASC}` with `order.status` `not_sortable`; `filter: [{field: "date", equalsJson: "2026-02-30"}]` and `filter: [{field: "status", contains: "p"}]` with `filter.date` and `filter.status` `invalid`.
+- [ ] `filter: [{field: "nope", isEmpty: true}]` is refused as invalid input with the field error `filter.nope` `not_filterable`; `order: {field: "status", direction: ASC}` with `order.status` `not_sortable`; `filter: [{field: "date", equalsJson: "2026-02-30"}]` and `filter: [{field: "status", contains: "p"}]` with `filter.date` and `filter.status` `invalid`. `filter: [{field: "notes", isEmpty: true}]` and `order: {field: "notes", direction: ASC}` are refused with `filter.notes` `not_filterable` and `order.notes` `not_sortable`.
 - [ ] `fields: ["status"]` limits `valuesJson` to `status`; `fields: ["nope"]` and `first: 101` are refused as invalid input naming the argument.
 - [ ] `recordsByIds(recordType: "acme.example.Item", ids: [...])` with I-3's, I-1's, a made-up uuid and `"x"` returns I-3 then I-1.
 - [ ] `{ recordsByIds(recordType: "acme.example.Asset", ids: ["<asset id>"]) { title access { canUpdate canDelete editableFields } } }` returns Asset 1 with `canUpdate: false` and `canDelete: true`: the owner holds every action on the example module's objects, though nothing offers a delete.
@@ -61,8 +61,8 @@ Act as Samuel from the People page ([Acting as](act-as.md)), then:
 
 As the owner, create Ana as a new employee, then invite her and accept the invitation in a private browser profile. Use her joined account for the Coordinator checks.
 
-- [ ] `{ moduleProfiles { id label description } }` returns `acme.example.COORDINATOR`, Coordinator, "Coordinates all items."
-- [ ] Ana's Permissions in her panel offers Admin, then Coordinator with its description; ticking Coordinator and saving shows "Employee, Coordinator" and adds a history line from "Employee" to "Employee, Coordinator".
+- [ ] `{ moduleProfiles { id label description } }` returns `acme.example.COORDINATOR`, Coordinator, "Coordinates all items.", then `acme.example.ASSET_MANAGER`, Asset manager, "Adds and renames assets."
+- [ ] Ana's Permissions in her panel offers Admin, then Coordinator and Asset manager with their descriptions; ticking Coordinator and saving shows "Employee, Coordinator" and adds a history line from "Employee" to "Employee, Coordinator".
 - [ ] Signed in as Ana in a private window, `records(recordType: "acme.example.Item")` returns I-1 to I-5, and `records(recordType: "acme.example.Asset")` returns Asset 1; her own profile still changes her name and photo.
 - [ ] Inviting a person who hasn't joined with Coordinator ticked in the invite dialog's Permissions, copying the link and joining through it in a private window gives them `EMPLOYEE` and `acme.example.COORDINATOR` in `me { permissionProfiles }`.
 - [ ] A manager without Coordinator is not offered Act as on a direct report holding it; the owner is.

@@ -11,6 +11,7 @@ import {
   test,
 } from "#test/support";
 import { user } from "../../auth";
+import { AGENT_TOKEN_CLIENT_ID } from "../domain";
 
 test("a person lists their recorded call with its agent's name, tool, outcome, count and time", async ({
   orm,
@@ -23,6 +24,7 @@ test("a person lists their recorded call with its agent's name, tool, outcome, c
     tool: "find_people",
     outcome: "answered_by_broccoli" as const,
     resultCount: 2,
+    agentTokenId: null,
   };
 
   await service.recordCall(OWNER, call);
@@ -32,6 +34,7 @@ test("a person lists their recorded call with its agent's name, tool, outcome, c
     {
       ...call,
       clientName: "Claude Code",
+      tokenName: null,
       id: expect.any(String) as unknown,
       calledAt: new Date("2026-11-12T12:00:00Z"),
     },
@@ -70,6 +73,32 @@ test("a line of an agent that gave no name has no agent name", async ({ orm, see
   const activity = await service.listMyActivity(OWNER, {});
 
   expect(activity.edges.map(({ node }) => node.clientName)).toEqual([null]);
+});
+
+test("a token's line names the token", async ({ orm, seed }) => {
+  const { id } = await seed.agentToken({ userId: OWNER.user!.userId, name: "Factory" });
+  const service = agentActivityService(orm);
+  await service.recordCall(OWNER, { ...answeredCall(AGENT_TOKEN_CLIENT_ID), agentTokenId: id });
+
+  const activity = await service.listMyActivity(OWNER, {});
+
+  expect(activity.edges.map(({ node }) => node)).toMatchObject([
+    { agentTokenId: id, clientName: null, tokenName: "Factory" },
+  ]);
+});
+
+test("a revoked token's line keeps its name", async ({ orm, seed }) => {
+  const { id } = await seed.agentToken({
+    userId: OWNER.user!.userId,
+    name: "Factory",
+    revokedAt: new Date(),
+  });
+  const service = agentActivityService(orm);
+  await service.recordCall(OWNER, { ...answeredCall(AGENT_TOKEN_CLIENT_ID), agentTokenId: id });
+
+  const activity = await service.listMyActivity(OWNER, {});
+
+  expect(activity.edges.map(({ node }) => node.tokenName)).toEqual(["Factory"]);
 });
 
 test("activity is paged newest first", async ({ orm, seed }) => {
@@ -164,6 +193,7 @@ function answeredCall(clientId: string) {
     tool: "who_am_i",
     outcome: "answered_by_broccoli" as const,
     resultCount: null,
+    agentTokenId: null,
   };
 }
 

@@ -5,6 +5,8 @@ import type { HistoryChange } from "../people";
 
 /** A module's part of Settings › Employment terms: a section in each terms' record, a list column and Publish. */
 export interface TermsSettingsPart {
+  /** The operation the person also needs to see the part, on top of the one Settings › Employment terms opens with. */
+  operation?: string;
   /** Its section's edit, open one at a time with the working week's; a hook, called each render. */
   useEdit: (terms: SettingsTerms) => TermsSectionEdit;
   /** Its section in a set of terms' record, after the working week; it reads its own data. */

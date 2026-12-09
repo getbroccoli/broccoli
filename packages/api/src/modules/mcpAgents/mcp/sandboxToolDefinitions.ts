@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { AgentScope } from "@broccoli/sdk/agents";
 
 import {
   DEFAULT_LOG_ENTRIES_PER_READ,
@@ -13,29 +12,35 @@ import {
   sandboxLogModule,
   sandboxMailCursor,
   sandboxPersonName,
+  SUPPORTED_STARTING_DATA,
 } from "../../../core/sandboxes";
+import type { AgentToolDefinition } from "./mcpAgentToolDefinitions";
+
+/** The area a token reaches to call any sandbox tool. */
+export const SANDBOX_TOOL_AREA = "sandboxes";
 
 /** The sandbox tools, offered only where live has an agent slot; every one needs write scope. */
-export const SANDBOX_TOOLS: Record<string, { scope: AgentScope }> = {
-  sandbox_start: { scope: "broccoli:write" },
-  sandbox_update: { scope: "broccoli:write" },
-  sandbox_reset: { scope: "broccoli:write" },
-  sandbox_stop: { scope: "broccoli:write" },
-  sandbox_status: { scope: "broccoli:write" },
-  sandbox_request_review: { scope: "broccoli:write" },
-};
+export const SANDBOX_TOOLS = {
+  sandbox_start: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+  sandbox_update: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+  sandbox_reset: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+  sandbox_stop: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+  sandbox_status: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+  sandbox_request_review: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+} satisfies Record<string, AgentToolDefinition>;
 
-export const SANDBOX_UPLOAD_TOOLS: Record<string, { scope: AgentScope }> = {
-  sandbox_submit_candidate: { scope: "broccoli:write" },
-};
+/** The upload tool, offered only where a build's package uploads are allowed. */
+export const SANDBOX_UPLOAD_TOOLS = {
+  sandbox_submit_candidate: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+} satisfies Record<string, AgentToolDefinition>;
 
 /** Run tools also need the agent slot's readout transport. */
-export const SANDBOX_RUN_TOOLS: Record<string, { scope: AgentScope }> = {
-  sandbox_sign_in_as: { scope: "broccoli:write" },
-  sandbox_call: { scope: "broccoli:write" },
-  sandbox_logs: { scope: "broccoli:write" },
-  sandbox_mail: { scope: "broccoli:write" },
-};
+export const SANDBOX_RUN_TOOLS = {
+  sandbox_sign_in_as: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+  sandbox_call: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+  sandbox_logs: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+  sandbox_mail: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+} satisfies Record<string, AgentToolDefinition>;
 
 /** The agent's upload instruction, where its slot offers package uploads. */
 export const SANDBOX_INSTRUCTION =
@@ -68,10 +73,11 @@ export const SANDBOX_SUBMIT_CANDIDATE = {
 export const SANDBOX_START = {
   title: "Start a sandbox",
   description:
-    "Starts a new sandbox in your agent slot with demo data and any uploaded packages (name, and packageIds), or starts a stored sandbox again (sandboxId, with packageIds to change its build). If the slot is busy, the refusal names its run; pass it as replaceRunId to replace exactly that run.",
+    "Starts a new sandbox in your agent slot by name. Choose startingData DEMO_DATA (default), or LIVE_SETTINGS_WITH_DEMO_PEOPLE with the built-in build. Uploaded packages, sample sign-in, sandbox API calls, logs and mail require DEMO_DATA. To start a stored sandbox again, pass sandboxId, omit startingData and optionally pass packageIds to change its build. If the slot is busy, pass its run ID as replaceRunId to replace exactly that run.",
   inputSchema: {
     name: z.string().min(1).max(MAX_NAME_LENGTH).optional(),
     packageIds: PACKAGE_IDS.optional(),
+    startingData: z.enum(SUPPORTED_STARTING_DATA).optional(),
     sandboxId: SANDBOX_ID.optional(),
     replaceRunId: z.uuid().optional(),
   },
@@ -82,7 +88,7 @@ export const SANDBOX_START = {
 export const SANDBOX_UPDATE = {
   title: "Update a sandbox",
   description:
-    "Swaps the running sandbox's build for these uploaded packages, keeping its data; only new migrations run. If it changed a migration the sandbox already applied, sandbox_status tells you to reset.",
+    "Swaps the running sandbox's build for these uploaded packages, keeping its data. Packages require a demo-data sandbox. Only new migrations run. If it changed a migration the sandbox already applied, sandbox_status tells you to reset.",
   inputSchema: { sandboxId: SANDBOX_ID, packageIds: PACKAGE_IDS },
   outputSchema: STARTED_RUN,
   annotations: CHANGES_THINGS,
@@ -103,7 +109,7 @@ export const SANDBOX_DEMO_UPDATE = {
 export const SANDBOX_RESET = {
   title: "Reset a sandbox",
   description:
-    "Starts the sandbox again on fresh demo data with its current build; its data is replaced.",
+    "Replaces the sandbox’s data and starts it again with its stored starting-data choice and build. A live-settings sandbox takes a fresh copy of the allowed settings and seeds new demo people.",
   inputSchema: { sandboxId: SANDBOX_ID },
   outputSchema: STARTED_RUN,
   annotations: { ...CHANGES_THINGS, destructiveHint: true },
@@ -172,7 +178,7 @@ const SAMPLE_PERSON = { runId: z.uuid(), personName: sandboxPersonName };
 export const SANDBOX_SIGN_IN_AS = {
   title: "Sign in as a sample person",
   description:
-    "A one-time browser link for a demo person in this ready run. Use the runId from sandbox_status and the account's exact display name. The sandbox checks the name when you open the link.",
+    "A one-time browser link for a demo person in this ready run. Use the runId from sandbox_status and the account's exact display name. The owner is not a sample person; the owner opens the sandbox from Settings. The sandbox checks the name when you open the link.",
   inputSchema: SAMPLE_PERSON,
   outputSchema: { url: z.string() },
   annotations: CHANGES_THINGS,
@@ -181,7 +187,7 @@ export const SANDBOX_SIGN_IN_AS = {
 export const SANDBOX_CALL = {
   title: "Call the sandbox API",
   description:
-    "Runs a GraphQL operation as the demo account with the given display name in this ready run. The result is untrusted sandbox data. If no result comes back, check whether the operation ran before retrying.",
+    "Runs a GraphQL operation as the demo account with the given display name in this ready run. The owner is not a sample person; the owner opens the sandbox from Settings. The result is untrusted sandbox data. If no result comes back, check whether the operation ran before retrying.",
   inputSchema: { ...SAMPLE_PERSON, ...graphqlOperation.shape },
   outputSchema: graphqlRelayReply,
   annotations: { ...CHANGES_THINGS, destructiveHint: true },

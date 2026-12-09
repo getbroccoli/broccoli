@@ -1,5 +1,5 @@
 import type { Orm } from "@broccoli/sdk/db";
-import { OPERATIONS, type SecurityContext } from "@broccoli/sdk/security";
+import { type ProfileDefinitions, type SecurityContext } from "@broccoli/sdk/security";
 import { mutationPayload } from "@broccoli/sdk/graphql";
 
 import type { Mode } from "../../../core/env";
@@ -78,6 +78,7 @@ export function createResolvers(
     sandbox,
     aiSettings,
     mailSettings,
+    profiles,
   }: {
     orm: Orm;
     mode: Mode;
@@ -85,6 +86,8 @@ export function createResolvers(
     sandbox: { name: string; release: string } | null;
     aiSettings: Pick<AiSettingsService, "read" | "save">;
     mailSettings: Pick<MailSettingsService, "read" | "save" | "sendTestEmail">;
+    /** The build's profiles; Owner's operations hold every core and module one. */
+    profiles: ProfileDefinitions;
   },
   system: SystemService,
 ): Resolvers {
@@ -101,7 +104,7 @@ export function createResolvers(
               email: user.email,
               isOwner: user.isOwner,
               permissionProfiles: [...user.permissionProfiles],
-              operations: OPERATIONS.filter((operation) => security.can(operation)),
+              operations: profiles.OWNER.operations.filter((operation) => security.can(operation)),
             }
           : null;
       },

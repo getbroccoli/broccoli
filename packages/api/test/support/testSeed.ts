@@ -3,7 +3,6 @@ import type { Orm } from "@broccoli/sdk/db";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 import type { Employee } from "@broccoli/sdk/employees";
 
-import { files } from "../../src/core/files";
 import { instanceRepository } from "../../src/core/instance/db";
 import type { AiSource, MailSource, SetupStep } from "../../src/core/instance/domain";
 import { hashSetupToken } from "../../src/core/instance/helpers";
@@ -20,15 +19,25 @@ import { calendarDate } from "./calendarDate";
 import { seedDepartment } from "./seedDepartment";
 import { TEST_SECRET_BOX } from "./testSecretBox";
 import { defaultTermsId, insertTerms, leaveTerms, moveToTerms } from "./seedTerms";
-import { type ProfileOptions, seedPermissionProfile } from "./seedPermissionProfile";
+import {
+  type BuiltInProfileOptions,
+  type ProfileOptions,
+  seedBuiltInProfile,
+  seedPermissionProfile,
+} from "./seedPermissionProfile";
+import { registeredProfiles } from "./testProfiles";
 import { seedUser } from "./seedUser";
 import { seedAgentConnection } from "./seedAgentConnection";
+import { seedFile } from "./seedFile";
+import { seedAgentToken } from "./seedAgentToken";
 import { seedTask } from "./seedTask";
 import { testTransactor } from "./testTransactor";
 
 type SeedEmployee = Partial<
   Omit<Employee, "id" | "createdAt" | "startDate"> & { startDate: string | null; isDemo: boolean }
 >;
+
+type OwnerOptions = { email?: string; password?: string; name?: string };
 
 /**
  * Creates test data by inserting through each module's repository, skipping use
@@ -40,11 +49,7 @@ export class TestSeed {
 
   constructor(private readonly orm: Orm) {}
 
-  async owner({
-    email = "owner@example.com",
-    password,
-    name,
-  }: { email?: string; password?: string; name?: string } = {}): Promise<SecurityContext> {
+  async owner({ email = "owner@example.com", password, name }: OwnerOptions = {}) {
     const saved = await this.user({ email, password, name });
     const instance = instanceRepository(this.orm);
     await instance.setOwner(saved.id, (await instance.readInstance()).step);
@@ -57,15 +62,17 @@ export class TestSeed {
         employeeId: null,
       },
       employeeDirectory(this.orm),
+      { profiles: registeredProfiles() },
     );
   }
 
-  user(options: Parameters<typeof seedUser>[1]): Promise<{ id: string; email: string }> {
-    return seedUser(this.orm, options);
-  }
+  user = (options: Parameters<typeof seedUser>[1]) => seedUser(this.orm, options);
 
   /** A stored custom permission profile, active and not built in, skipping the use cases. */
   permissionProfile = (options: ProfileOptions = {}) => seedPermissionProfile(this.orm, options);
+
+  /** A stored row of a built-in profile, skipping the use cases. */
+  builtInProfile = (options: BuiltInProfileOptions) => seedBuiltInProfile(this.orm, options);
 
   manager = (employeeId: string, managerId: string | null) =>
     employmentRepository(this.orm).setManagers(new Map([[employeeId, managerId]]), todayInUtc());
@@ -142,13 +149,7 @@ export class TestSeed {
     });
   }
 
-  async file({ content, mimeType }: { content: Buffer; mimeType: string }): Promise<string> {
-    const [file] = await this.orm
-      .insert(files)
-      .values({ content, mimeType })
-      .returning({ id: files.id });
-    return file!.id;
-  }
+  file = (options: Parameters<typeof seedFile>[1]) => seedFile(this.orm, options);
 
   async externalAgentSetup(): Promise<void> {
     const instance = instanceRepository(this.orm);
@@ -189,6 +190,9 @@ export class TestSeed {
   /** A person's agent connection, as Allow leaves it. */
   agentConnection = (options: Parameters<typeof seedAgentConnection>[1]) =>
     seedAgentConnection(this.orm, options);
+
+  /** A person's agent token with its plain secret, as the create response shows it once. */
+  agentToken = (options: Parameters<typeof seedAgentToken>[1]) => seedAgentToken(this.orm, options);
 
   /** The id of the seeded "England and Wales" terms, which every new employee joins. */
   defaultTermsId = () => defaultTermsId(this.orm);

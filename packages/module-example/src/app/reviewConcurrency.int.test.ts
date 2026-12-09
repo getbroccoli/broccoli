@@ -13,6 +13,7 @@ import {
   employeesHandle,
   expect,
   exampleModule,
+  exampleProcessActions,
   lockWait,
   recordsHandle,
   seedItem,
@@ -220,8 +221,9 @@ async function openReassignment(orm: Orm, seed: TestSeed) {
   const transact = transactor(orm, createEventBus(logger), beforeCommit);
   const employees = employeesHandle(orm);
   const example = exampleModule.create({ orm, employees, records: recordsHandle(orm) });
-  const { processActions: actions, triggeringEvents } = example;
   const recordTypes = { ...example.recordTypes, employee: employeeRecordType(orm) };
+  const actions = exampleProcessActions(orm, example);
+  const { triggeringEvents } = example;
   const tasks = taskService(orm, { transact });
   const service = createManualProcessService({
     orm,

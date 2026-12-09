@@ -1,4 +1,4 @@
-import { check, date, index, pgTable, sql, text, uuid } from "@broccoli/sdk/db";
+import { check, date, index, integer, pgTable, sql, text, uuid } from "@broccoli/sdk/db";
 
 import { exampleAssets } from "./exampleAssetsTable";
 
@@ -18,6 +18,12 @@ export const exampleItems = pgTable(
     coordinatorId: uuid("coordinator_id"),
     date: date("date"),
     status: text("status", { enum: ITEM_STATUSES }).notNull(),
+    notes: text("notes"),
+    points: integer("points"),
+    memberIds: uuid("member_ids")
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
   },
   (table) => [
     // The port's default order, title then id, pages through this index.

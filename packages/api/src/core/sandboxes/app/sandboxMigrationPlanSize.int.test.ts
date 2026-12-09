@@ -23,6 +23,7 @@ const runHosts = {
   liveUrl: "https://live.test",
   runUrl: "https://*.pages.dev",
   sites: PUBLIC_SUFFIX_SITES,
+  sharedSite: false,
 };
 
 test("Reset preserves the READY sandbox one byte over budget and accepts its exact inherited plan size", async ({

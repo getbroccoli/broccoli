@@ -16,14 +16,21 @@ export const PUBLIC_SUFFIX_SITES: SitePolicy = {
   },
 };
 
+/** Whether a slot's runs may share one site under a registrable domain, rather than each own one. */
+export interface RunSites {
+  sharedSite: boolean;
+}
+
 /**
  * The slot's run URL in its `normalized` form when it is `https://*.<parent>[:port]` under a
- * private public suffix apart from live's host and site, or the `problem` that keeps it from use.
+ * private public suffix, or with `sharedSite` under a registrable domain, apart from live's host
+ * and site; otherwise the `problem` that keeps it from use.
  */
 export function readRunUrl(
   value: string,
   liveUrl: string | undefined,
   policy: SitePolicy,
+  { sharedSite }: RunSites,
 ): { normalized: string } | { problem: string } {
   const url = URL.parse(value);
   if (!url) {
@@ -45,9 +52,14 @@ export function readRunUrl(
     return { problem: "The name after *. is too long for a run host" };
   }
   const { domain, publicSuffix, isPrivate } = policy.parse(sample);
-  if (!isPrivate || publicSuffix !== parent || domain !== sample) {
+  const ownSites = isPrivate && publicSuffix === parent && domain === sample;
+  // A shared parent needs a registrable domain of its own, so a bare suffix such as `com` stays refused.
+  const sharedUnderDomain = sharedSite && policy.parse(parent).domain !== null;
+  if (!ownSites && !sharedUnderDomain) {
     return {
-      problem: `${parent} isn't a private public suffix, so runs would share one site`,
+      problem: sharedSite
+        ? `${parent} isn't a private public suffix or a name under a registrable domain`
+        : `${parent} isn't a private public suffix, so runs would share one site`,
     };
   }
   if (liveUrl === undefined) {
@@ -65,11 +77,16 @@ export function runHostOrigin(runUrl: string, runId: string): string {
   return runUrl.replace("://*.", `://${runId}.`);
 }
 
-/** Whether the run's host is a site of its own, apart from live's site. */
-export function isOwnSite(origin: string, liveUrl: string, policy: SitePolicy): boolean {
+/** Whether the run's host is apart from live's site, and a site of its own unless runs share one. */
+export function runSiteAllowed(
+  origin: string,
+  { liveUrl, sites, sharedSite }: { liveUrl: string; sites: SitePolicy } & RunSites,
+): boolean {
   const host = dnsName(new URL(origin).hostname);
-  const site = siteOf(host, policy);
-  return site === host && site !== siteOf(dnsName(new URL(liveUrl).hostname), policy);
+  const site = siteOf(host, sites);
+  return (
+    (sharedSite || site === host) && site !== siteOf(dnsName(new URL(liveUrl).hostname), sites)
+  );
 }
 
 /** Whether two normalized run URLs' parents overlap, one the other or under it, so their runs could be confused. */

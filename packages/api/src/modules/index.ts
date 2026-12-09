@@ -8,32 +8,37 @@ import { createAiSettingsService } from "../core/instance";
 import { createCustomFields, customFieldsManifest } from "../core/customFields";
 import { SANDBOX_JOURNAL } from "../core/db";
 import { findPendingJobValues } from "../core/jobs";
-import { allowsCandidateUploads } from "../core/env";
 import type { BuiltInModuleManifest, Modules } from "../core/moduleManifest";
+import { moduleOptionsManifest } from "../core/moduleOptions";
 import {
   APPROVAL_TRIGGERING_EVENTS,
   approvalsModule,
   createApprovalService,
 } from "../core/approvals";
-import { createNotifications, notificationsModule } from "../core/notifications";
-import { perRequest } from "../core/graphql";
 import {
-  checkRecordPorts,
-  createRecordsHandle,
-  recordsManifest,
-  withPortReferences,
-} from "../core/records";
+  checkModuleEmailTemplates,
+  checkModuleNotifySteps,
+  notificationsModule,
+} from "../core/notifications";
+import { appPagesModule } from "../core/appPages";
+import { perRequest } from "../core/graphql";
+import { checkRecordPorts, createRecordsHandle, recordsManifest } from "../core/records";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { companyModule, createCompany } from "./company";
 import { createInstanceMail } from "./instanceMail";
+import { createModuleNotifications } from "./moduleNotifications";
 import { moduleProfiles } from "./moduleProfiles";
-import { createDemoFillService, demoModule } from "./demo";
+import { attachmentDeps } from "./recordAttachments";
+import { allRecordTypesOf } from "./allRecordTypesOf";
+import { createAgentAccess } from "./agentAccess";
+import { createOptionalModules, moduleDeclarationsOf } from "./createOptionalModules";
+import { createDemoFillService, DEMO_OWNER_NAME, demoModule } from "./demo";
 import {
   createEmployeeInviteService,
   createEmployeeSetupService,
   createEmployeesHandle,
-  createNotificationPeopleAdapter,
   createPeopleAdapter,
+  createSandboxPeopleService,
   createWorkingCalendarsAdapter,
   EMPLOYEE_TRIGGERING_EVENTS,
   employeeDirectory,
@@ -58,7 +63,6 @@ import { createSlack, slackModule } from "./slack";
 import { sandboxesModule } from "./sandboxes";
 import { systemModule } from "./system";
 import {
-  type BuiltInOptionalDependencies,
   moduleFiles,
   orderOptionalModules,
   type ModuleParts,
@@ -69,7 +73,6 @@ import {
 import {
   createTaskService,
   TASK_TRIGGERING_EVENTS,
-  taskEmailTemplates,
   taskRecordType,
   tasksModule,
 } from "../core/tasks";
@@ -79,6 +82,7 @@ import type { ModuleSettings } from "./moduleSettings";
 export type { ModuleSettings } from "./moduleSettings";
 
 export type { OptionalModule, OptionalModuleContribution, OptionalModuleDependencies };
+export { createOptionalModules };
 export type { ResetPart } from "./optionalModule";
 
 const employeeSetup = createEmployeeSetupService();
@@ -101,14 +105,12 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   const slackConnection = createSlack({ ...core, slack });
   const aiSettings = createAiSettingsService({ ...core, deployment, openRouter, broccoliAiUrl });
   const mail = createInstanceMail(core, { deployment, resendApiUrl });
-  const { mailSettings, passwordResetEmail } = mail;
   const company = createCompany({ ...core, brandLookupUrl });
   const bankHolidays = createBankHolidayService({
     bankHolidaySource: createStaticBankHolidaySource(),
   });
   // Other modules read, set up and lock employees through this handle.
   const employees = createEmployeesHandle(core);
-  const records = createRecordsHandle(core.orm, () => allRecordTypes);
   const tasks = createTaskService(core);
   // Approvals cancel through processes, which first need the record types the modules register.
   const approvals = createApprovalService({
@@ -120,10 +122,10 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     bankHolidays,
     approvals,
     tasks,
-    records,
-  } satisfies BuiltInOptionalDependencies;
+    records: createRecordsHandle(core.orm, () => allRecordTypes, attachmentDeps(core)),
+  };
   // What every optional module gets, beside the exports of the modules it depends on.
-  const shared: OptionalModuleDependencies = {
+  const shared: Omit<OptionalModuleDependencies, "options"> = {
     ...core,
     ...builtIns,
     decisions: aiSettings.decisions,
@@ -131,32 +133,23 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
   };
   const ordered = orderOptionalModules(modules);
-  const created = new Map<string, OptionalModuleContribution>();
-  for (const { definition } of ordered) {
-    const providers = definition.dependsOn.flatMap((id) => {
-      const provider = created.get(id);
-      return provider ? [[id, provider.exports] as const] : [];
-    });
-    created.set(definition.id, definition.create({ ...shared, ...Object.fromEntries(providers) }));
-  }
+  const { created, moduleOptions, packageDemo } = createOptionalModules(core, ordered, shared);
+  const agentAccess = createAgentAccess(core, ordered, created);
   const optionalModules = [...created.values()];
   // The definition's id and dependencies, which startup ordered by, whatever the contribution holds.
-  const moduleDeclarations = ordered.map(({ definition: { id, dependsOn } }) => ({
-    ...created.get(id)!,
-    id,
-    dependsOn,
-  }));
+  const moduleDeclarations = moduleDeclarationsOf(ordered, created);
   checkRecordPorts(moduleDeclarations);
+  checkModuleEmailTemplates(moduleDeclarations);
   // What the optional modules the build runs add to the modules they extend.
   const partsOf = <Key extends keyof ModuleParts>(key: Key): ModuleParts[Key][] =>
     optionalModules.flatMap(({ parts }) => parts?.[key] ?? []);
-  const resets = partsOf("reset");
+  const [resets, demoParts] = [partsOf("reset"), partsOf("demo")];
   // The record types a process may run on, registered by the modules that own them.
   const recordTypes = collectRegistrations<RecordTypeRegistration>("record type", [
     { employee: employeeRecordType(core.orm), task: taskRecordType(core.orm) },
     ...optionalModules.flatMap((module) => (module.recordTypes ? [module.recordTypes] : [])),
   ]);
-  // Fails the start on a malformed declaration; `loadCustomFields` checks them against stored ones.
+  // Fails the start on a malformed declaration; `loadDeclarations` checks them against stored ones.
   const customFields = createCustomFields({
     ...core,
     employees,
@@ -166,20 +159,17 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     processes: { fieldsInUse: (tx) => processes.fieldsInUse(tx) },
   });
   // After the declarations parse, so a grant names fields already known to be well formed.
-  const profiles = moduleProfiles(created, customFields.grantableFields());
+  const { profiles, operations } = moduleProfiles(created, customFields.grantableFields());
   // Processes and notifications read the custom date and person fields through these.
   const recordTypesWithFields = customFields.addTo(recordTypes);
-  const notificationPeople = createNotificationPeopleAdapter(core);
-  const { readEmployeeNames } = notificationPeople;
-  const taskEmails = taskEmailTemplates({ orm: core.orm, readEmployeeNames });
   const system = PrincipalSecurityContext.system();
-  const notifications = createNotifications({
-    ...core,
+  const { notifications, emailTemplates } = createModuleNotifications({
+    core,
+    profiles,
+    modules: moduleDeclarations,
     recordTypes: recordTypesWithFields,
-    // The emails notify steps may name, registered by the modules that own their records.
-    emailTemplates: collectRegistrations("notification email template", [taskEmails]),
-    people: notificationPeople,
-    readMailer: () => mailSettings.readMailer(system),
+    allRecordTypes: () => allRecordTypes,
+    readMailer: () => mail.mailSettings.readMailer(system),
     readCompanyName: async () => (await company.readStoredCompany(system)).name ?? "",
   });
   // The actions process steps may run, registered by the modules that own them.
@@ -210,6 +200,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   });
   // After the ports, so a page's record list meets only well-formed ones.
   const checkedProcesses = checkManualProcesses(moduleDeclarations, actions, triggeringEvents);
+  checkModuleNotifySteps(moduleDeclarations, emailTemplates);
   const manualProcesses = createManualProcessService({
     ...core,
     processes: checkedProcesses,
@@ -237,7 +228,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   // Built once: the employees module serves it and setup's last step invites through it.
   const invites = createEmployeeInviteService({
     ...core,
-    mailSettings,
+    mailSettings: mail.mailSettings,
     readCompany: company.readStoredCompany,
     profiles,
   });
@@ -247,7 +238,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     slack: slackConnection,
     decisions: aiSettings.decisions,
     originalFileReader: aiSettings.originalFileReader,
-    prepareDemoFill: createDemoFillService({ demoParts: partsOf("demo"), tasks }).prepareDemoFill,
+    prepareDemoFill: createDemoFillService({ demoParts, tasks, employees }).prepareDemoFill,
     invites,
     setupParts: partsOf("setup"),
     deleteAllEmployees,
@@ -257,14 +248,21 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       ...core,
       mode: deployment.mode,
       sandbox: deployment.mode === "sandbox" ? deployment : null,
+      profiles,
       aiSettings,
-      mailSettings,
-      passwordResetEmail,
+      mailSettings: mail.mailSettings,
+      passwordResetEmail: mail.passwordResetEmail,
       addApprovedPeople: importServices.addApprovedPeople,
       deleteAllEmployees,
       deleteFinishedImport: importServices.deleteFinishedImport,
     }),
-    permissionsModule({ ...core, profiles }),
+    permissionsModule({
+      ...core,
+      profiles,
+      declaredOperations: operations,
+      customFields,
+      recordTypes: () => allRecordTypes,
+    }),
     employeesModule({
       ...core,
       mode: deployment.mode,
@@ -282,10 +280,12 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     mcpAgentsModule({
       ...core,
       tasks,
-      toolParts: partsOf("agentTools"),
+      moduleOptions,
+      toolParts: agentAccess.toolParts,
+      agentTokens: agentAccess.tokens,
       sandboxes: sandboxes?.composedSlots.includes("AGENT") ? sandboxes : undefined,
-      packageUploads: allowsCandidateUploads(deployment.mode),
       sandboxReadouts,
+      demoOwnerName: DEMO_OWNER_NAME,
     }),
     sandboxesModule(core, settings, modulePackageCatalog),
     ...optionalModules,
@@ -294,27 +294,28 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     notificationsModule({ logger: core.logger, notifications }),
     approvalsModule({ logger: core.logger, approvals }),
     customFieldsManifest(customFields),
+    moduleOptionsManifest(core.orm, moduleOptions),
   ];
-  // Every record type the modules register, for history, cloning and the records handle.
-  const allRecordTypes = customFields.addTo(
-    withPortReferences(
-      collectRegistrations(
-        "record type",
-        manifests.flatMap(({ recordTypes }) => (recordTypes ? [recordTypes] : [])),
-      ),
-    ),
-  );
+  const allRecordTypes = allRecordTypesOf(manifests, customFields);
+  const pages = appPagesModule(core, moduleDeclarations, allRecordTypes);
+  const sandboxPeople = createSandboxPeopleService(core.orm, profiles);
   return {
-    manifests: [...manifests, recordsManifest(core, allRecordTypes)],
+    manifests: [...manifests, recordsManifest(core, allRecordTypes, attachmentDeps(core)), pages],
+    sandboxPeople: (query) => sandboxPeople.readPeople(system, query),
     setupDemo: { prepareStart: importServices.prepareDemoStart, deleteAllEmployees },
     addApprovedPeople: importServices.addApprovedPeople,
+    agentAccess: { connections: agentAccess.connections, tokens: agentAccess.tokens },
     employeeDirectory: employeeDirectory(core.orm),
     findSandboxSampleUserId: (tx, name) => employeeSetup.findSandboxSampleUserId(system, tx, name),
     profiles,
-    passwordResetEmail,
+    passwordResetEmail: mail.passwordResetEmail,
     // Only a sandbox database holds the sandbox's own tables, right after core's.
     ...moduleFiles(ordered, deployment.mode === "sandbox" ? [SANDBOX_JOURNAL] : []),
-    loadCustomFields: customFields.load,
+    loadDeclarations: async (signal) => {
+      await customFields.load(signal);
+      await moduleOptions.createMissingRows();
+      if (deployment.mode === "sandbox") await packageDemo.fillOnce();
+    },
     publicProcesses: publicProcessRouter({
       manualProcesses,
       processes: checkedProcesses,

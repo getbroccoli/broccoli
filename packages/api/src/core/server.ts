@@ -10,7 +10,6 @@ import {
   agentDiscoveryRouter,
   agentSecurityResolver,
   type AgentSecurityResolver,
-  createAgentConnectionService,
   createLiveNudges,
   type LiveNudges,
   MCP_PATH,
@@ -26,7 +25,6 @@ import {
   createJobRunner,
   createSupervisedJobRunner,
   JOB_RUNNER_CONNECTIONS,
-  type ModuleJobs,
 } from "./jobs";
 import {
   actingAsPlugin,
@@ -39,12 +37,7 @@ import { managedServer } from "./managedSignIn";
 import type { BuiltInModuleManifest, ModulePackageWeb, Modules } from "./moduleManifest";
 import { packageWebRouter } from "./modulePackageWeb";
 import { Readiness } from "./readiness";
-import {
-  type JobAdmissionRelease,
-  recordReleaseStep,
-  SANDBOX_ROLE_CONNECTION_LIMIT,
-  sandboxServer,
-} from "./sandboxes";
+import { recordReleaseStep, SANDBOX_ROLE_CONNECTION_LIMIT, sandboxServer } from "./sandboxes";
 import { readWebShell, webAppRouter } from "./webApp";
 import { createSecretBox, ensureSecret } from "./secrets";
 import type { SecurityResolver } from "./security";
@@ -53,25 +46,20 @@ import {
   finishStart,
   listen,
   listenOwnedSlots,
+  prepareSupervisedRelease,
   type RunningServer,
   type SlotServers,
+  type StartOptions,
+  stopFailedStart,
   stopOnWriterLoss,
   stopStartupResources,
+  type SupervisedReleaseStartup,
 } from "./serverLifecycle";
+import { jobHandlersOf, mountReviewRouter } from "./serverLifecycle";
 
-export type { RunningServer, SlotServers } from "./serverLifecycle";
+export type { RunningServer, SlotServers, StartOptions } from "./serverLifecycle";
 
 export type ServerEnv = Pick<Env, "databaseUrl" | "port" | "webDir" | "deployment" | "dataDir">;
-
-/** What a composition adds beside the modules; tests and live's slots use it. */
-export interface StartOptions {
-  /** Now, for checks such as a sandbox ticket's expiry; tests pass their own. */
-  clock?: () => Date;
-  /** Live's sandbox slots and their jobs. */
-  slots?: (dependencies: ModuleDependencies) => SlotServers;
-  /** A private live composition can select the held writer and its release before serving. */
-  supervisedJobs?: { release?: JobAdmissionRelease };
-}
 
 /**
  * Applies and checks the migrations, then listens; it waits while the database is unreachable or
@@ -84,8 +72,11 @@ export interface StartOptions {
 export async function startServer(
   env: ServerEnv,
   logger: Logger,
-  createModules: (dependencies: ModuleDependencies) => Modules | Promise<Modules>,
-  { clock = () => new Date(), slots, supervisedJobs }: StartOptions = {},
+  createModules: (
+    dependencies: ModuleDependencies,
+    releaseStartup?: SupervisedReleaseStartup,
+  ) => Modules | Promise<Modules>,
+  { clock = () => new Date(), slots, supervisedJobs, afterStop }: StartOptions = {},
 ): Promise<RunningServer> {
   if (supervisedJobs && env.deployment.mode !== "self_hosted") {
     throw new Error("Supervised jobs require self-hosted live.");
@@ -96,7 +87,11 @@ export async function startServer(
   // A sandbox's encryption key is its sandbox key, which also signs its sign-in tickets.
   const encryptionKey = await ensureSecret(env.dataDir, "encryption-key");
   const secretBox = createSecretBox(encryptionKey);
-  const owner = supervisedJobs && (await acquireJobOwner(env.databaseUrl));
+  const liveRelease = supervisedJobs?.liveRelease;
+  const supervisedRelease = await liveRelease?.();
+  const owner = liveRelease
+    ? supervisedRelease?.owner
+    : supervisedJobs && (await acquireJobOwner(env.databaseUrl));
   const supervised = owner && (await createSupervisedJobRunner(owner, logger));
   // A sandbox's role allows few connections: its job runner's and a migration's come first.
   const database = connectDatabase(
@@ -119,7 +114,7 @@ export async function startServer(
   app.disable("x-powered-by");
   const httpServer = createServer(app);
   let modules: readonly BuiltInModuleManifest[];
-  let loadCustomFields: Modules["loadCustomFields"];
+  let loadDeclarations: Modules["loadDeclarations"];
   let publicProcesses: express.RequestHandler;
   let packageWeb: readonly ModulePackageWeb[];
   let deployment: DeploymentServer;
@@ -133,36 +128,42 @@ export async function startServer(
     secretBox,
     jobs: jobRunner.queue,
   };
-  const agentConnections = createAgentConnectionService({ orm: database.orm, transact, logger });
   let graphql: GraphqlApi;
   let live: LiveNudges;
   let slotServers: SlotServers | undefined;
+  let releaseStartup: SupervisedReleaseStartup | undefined;
   try {
+    if (supervisedRelease) {
+      const options = { ...env, logger, eventBus, beforeCommit };
+      releaseStartup = await prepareSupervisedRelease(supervisedRelease, options);
+    }
     const {
       manifests,
       setupDemo,
       addApprovedPeople,
+      agentAccess,
       employeeDirectory,
       findSandboxSampleUserId,
+      sandboxPeople,
       profiles,
       passwordResetEmail,
       migrations,
-      loadCustomFields: loadFields,
+      loadDeclarations: loadModuleDeclarations,
       publicProcesses: publicRoutes,
       packageWeb: loadedPackageWeb,
-    } = await createModules(moduleDependencies);
+    } = await createModules(moduleDependencies, releaseStartup);
     slotServers = slots?.(moduleDependencies);
     if (slotServers) eventBus.subscribe(slotServers.events);
+    const mode = env.deployment.mode;
     const releaseStep = migrateBeforeServing(database, migrations, logger, {
-      checkLineage: env.deployment.mode === "sandbox",
+      checkLineage: mode === "sandbox",
+      strictModuleJournals: mode === "sandbox" ? undefined : loadedPackageWeb,
       signal: supervised?.lost,
     });
     // A sandbox tells its runner what the step applied; live and self-hosted write nothing.
-    await (env.deployment.mode === "sandbox"
-      ? recordReleaseStep(env.dataDir, releaseStep, logger)
-      : releaseStep);
+    await (mode === "sandbox" ? recordReleaseStep(env.dataDir, releaseStep, logger) : releaseStep);
     modules = manifests;
-    loadCustomFields = loadFields;
+    loadDeclarations = loadModuleDeclarations;
     publicProcesses = publicRoutes;
     packageWeb = loadedPackageWeb;
     const permissions = { directory: employeeDirectory, profiles };
@@ -174,7 +175,7 @@ export async function startServer(
       // First, so its refusal while acting comes before any other plugin's checks.
       actingAsPlugin(database.orm, people),
       ...modules.flatMap((module) => (module.authPlugin ? [module.authPlugin] : [])),
-      ...agentAccessPlugins(agentConnections),
+      ...agentAccessPlugins(agentAccess.connections),
     ];
     const services = { orm: database.orm, transact, secret: authSecret, logger, plugins };
     switch (env.deployment.mode) {
@@ -202,6 +203,7 @@ export async function startServer(
           deployment: env.deployment,
           sandboxKey: encryptionKey,
           findSampleUserId: findSandboxSampleUserId,
+          sandboxPeople,
           clock,
         });
         break;
@@ -210,7 +212,7 @@ export async function startServer(
     resolveSecurity = (headers) => resolveSecurityContext(auth, database.orm, people, headers);
     live = createLiveNudges(resolveSecurity);
     eventBus.subscribe(live.events);
-    resolveAgentSecurity = agentSecurityResolver(auth, database.orm, permissions, agentConnections);
+    resolveAgentSecurity = agentSecurityResolver(auth, database.orm, permissions, agentAccess);
     graphql = await startGraphqlApi(
       modules,
       httpServer,
@@ -218,15 +220,13 @@ export async function startServer(
       resolveSecurity,
       deployment.publicOrigin,
       stop,
+      deployment.trustedPublicOrigin,
     );
   } catch (error) {
-    await stopStartupResources(database, jobRunner, owner);
-    throw error;
+    const stopStartup = () => stopStartupResources(database, jobRunner, owner);
+    return stopFailedStart(error, releaseStartup, stopStartup);
   }
-  const jobHandlers = () => [
-    ...modules.flatMap(({ name, jobs }) => (jobs ? [[name, jobs] satisfies ModuleJobs] : [])),
-    ...(slotServers ? [slotServers.jobs] : []),
-  ];
+  const jobHandlers = () => jobHandlersOf(modules, slotServers);
   let slotListeners: { close(): Promise<void> } | undefined;
   const stopServing = async () => {
     try {
@@ -243,15 +243,12 @@ export async function startServer(
     app.use([MCP_PATH, "/api/graphql", "/api/public-processes"], refuseUntilStarted(readiness));
     app.use("/api/auth", refuseBearerAuth);
     app.use(deployment.router);
+    mountReviewRouter(app, slotServers, { resolveSecurity, deployment, webShell });
     app.use(agentDiscoveryRouter(deployment.auth, deployment.publicOrigin));
     // Before the auth handler, so a module's router can guard its own sign-in endpoints.
     for (const module of modules) {
-      if (module.events) {
-        eventBus.subscribe(module.events);
-      }
-      if (module.eventsBeforeCommit) {
-        beforeCommit.subscribe(module.eventsBeforeCommit);
-      }
+      if (module.events) eventBus.subscribe(module.events);
+      if (module.eventsBeforeCommit) beforeCommit.subscribe(module.eventsBeforeCommit);
       if (module.router) {
         app.use(
           "/api",
@@ -273,8 +270,8 @@ export async function startServer(
       app.use(webAppRouter(webShell, packageWeb, env.deployment.mode === "sandbox"));
     }
     if (supervised) {
-      await loadCustomFields(supervised.lost);
-      await supervised.start(jobHandlers(), supervisedJobs?.release);
+      await loadDeclarations(supervised.lost);
+      await supervised.start(jobHandlers(), releaseStartup?.release ?? supervisedJobs?.release);
       if (slotServers) {
         const slots = slotServers;
         slotListeners = await listenOwnedSlots(
@@ -292,31 +289,34 @@ export async function startServer(
       slotListeners = await slotServers?.listen();
       const handlers = jobHandlers();
       finishing = finishStart(readiness, logger, stopped.signal, async () => {
-        await loadCustomFields(stopped.signal);
+        await loadDeclarations(stopped.signal);
         stopped.signal.throwIfAborted();
         await jobRunner.start(handlers);
       });
     }
   } catch (error) {
-    await stopServing();
-    throw error;
+    return stopFailedStart(error, releaseStartup, stopServing);
   }
 
   let stopping: Promise<void> | undefined;
+  let retention: Promise<void> | undefined;
   function stop() {
     stopping ??= (async () => {
       stopped.abort();
-      await stopServing();
-      await finishing;
+      try {
+        await retention;
+        await stopServing();
+        await finishing;
+      } finally {
+        await afterStop?.();
+      }
     })();
     return stopping;
   }
   if (supervised) {
     readiness.markStarted();
     stopOnWriterLoss(supervised.lost, stopped.signal, stop, readiness, logger);
+    retention = releaseStartup?.retainBackups?.(stopped.signal);
   }
-  return {
-    url: `http://localhost:${(httpServer.address() as AddressInfo).port}`,
-    stop,
-  };
+  return { url: `http://localhost:${(httpServer.address() as AddressInfo).port}`, stop };
 }

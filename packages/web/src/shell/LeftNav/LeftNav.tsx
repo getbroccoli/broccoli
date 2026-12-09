@@ -5,7 +5,12 @@ import { type ReactNode } from "react";
 import { useViewer } from "@broccoli/web-sdk/people";
 import { cn } from "@broccoli/web-sdk/ui";
 
-import { LeftNavAgentConnectionDocument, ManualProcessesDocument } from "@/__generated__/graphql";
+import {
+  AppMenuDocument,
+  LeftNavAgentConnectionDocument,
+  ManualProcessesDocument,
+  ModuleOptionsSettingsDocument,
+} from "@/__generated__/graphql";
 
 import { useDemoPresent } from "@/features/demo";
 import { useTasksNeedingYou } from "@/features/tasks";
@@ -65,6 +70,7 @@ export function LeftNav({ agentActivity }: Props) {
     { to: "/people", label: t("nav.people"), icon: Users },
     ...appMenuItems.useParts().flat(),
     ...useManualProcessItems(),
+    ...useAppPageItems(),
     {
       to: "/agent",
       label: t("nav.yourAgent"),
@@ -73,20 +79,35 @@ export function LeftNav({ agentActivity }: Props) {
       besideDot: agentConnected && !inSettings ? agentActivity : undefined,
     },
   ];
+  const moduleOptionsItems = useModuleOptionsItems(inSettings);
+  const managesWorkspace = me.operations.includes("MANAGE_WORKSPACE");
+  // Workspace settings open every part; without them, only the parts whose operation the person holds.
+  const heldSettingsParts = settingsMenuItems
+    .useParts()
+    .flat()
+    .filter(({ operation }) =>
+      operation === undefined ? managesWorkspace : me.operations.includes(operation),
+    );
   const areaItems = [
-    TERMS_ITEM,
-    ...settingsMenuItems.useParts().flat(),
-    LOCATIONS_ITEM,
-    DEPARTMENTS_ITEM,
+    ...(managesWorkspace || me.operations.includes("employees.MANAGE_TERMS") ? [TERMS_ITEM] : []),
+    ...heldSettingsParts,
+    ...moduleOptionsItems,
+    ...(managesWorkspace ? [LOCATIONS_ITEM, DEPARTMENTS_ITEM] : []),
     ...(me.operations.includes("MANAGE_PERMISSIONS") && !session?.actingAs
       ? [PERMISSIONS_ITEM]
       : []),
   ];
-  const systemItems = [
-    EMAIL_ITEM,
-    ...(me.operations.includes("DEVELOP_MODULES") && mode !== "SANDBOX" ? [SANDBOXES_ITEM] : []),
-    ...(me.operations.includes("RESET_WORKSPACE") && demoPresent === false ? [WORKSPACE_ITEM] : []),
-  ];
+  const systemItems = managesWorkspace
+    ? [
+        EMAIL_ITEM,
+        ...(me.operations.includes("DEVELOP_MODULES") && mode !== "SANDBOX"
+          ? [SANDBOXES_ITEM]
+          : []),
+        ...(me.operations.includes("RESET_WORKSPACE") && demoPresent === false
+          ? [WORKSPACE_ITEM]
+          : []),
+      ]
+    : [];
   return (
     <aside className="shrink-0 md:h-full md:w-56 md:overflow-hidden">
       <div
@@ -116,8 +137,12 @@ export function LeftNav({ agentActivity }: Props) {
           </span>
           <span className={groupLabelClass}>{t("settings.areas")}</span>
           <NavList label={t("settings.areas")} items={areaItems} />
-          <span className={cn(groupLabelClass, "md:pt-4")}>{t("settings.system")}</span>
-          <NavList label={t("settings.system")} items={systemItems} />
+          {systemItems.length > 0 && (
+            <>
+              <span className={cn(groupLabelClass, "md:pt-4")}>{t("settings.system")}</span>
+              <NavList label={t("settings.system")} items={systemItems} />
+            </>
+          )}
           <ProfileMenu />
         </div>
       </div>
@@ -131,7 +156,33 @@ const menuClass =
 const groupLabelClass =
   "px-2 pb-1 text-[10.5px] font-medium tracking-wide text-foreground/40 uppercase max-md:hidden";
 
+/** One Settings entry per module whose settings the person may change, read once Settings opens. */
+function useModuleOptionsItems(inSettings: boolean): NavItem[] {
+  const modules = useQuery(ModuleOptionsSettingsDocument, {
+    fetchPolicy: "cache-first",
+    skip: !inSettings,
+  }).data?.moduleOptions;
+  return (modules ?? []).map(({ id, label }) => ({
+    id: `module-options-${id}`,
+    to: "/settings/modules/$moduleId",
+    params: { moduleId: id },
+    label,
+  }));
+}
+
 /** The menu entries of the manual processes the build's modules declare, by position. */
+/** One entry per app page with a menu entry, of the modules that run, in menu order. */
+function useAppPageItems(): NavItem[] {
+  const entries = useQuery(AppMenuDocument, { fetchPolicy: "cache-first" }).data?.appMenu;
+  return (entries ?? []).map(({ id, path, label }) => ({
+    id,
+    to: "/$",
+    params: { _splat: path.slice(1) },
+    label,
+    icon: AppWindow,
+  }));
+}
+
 function useManualProcessItems(): NavItem[] {
   const processes = useQuery(ManualProcessesDocument, { fetchPolicy: "cache-first" }).data
     ?.manualProcesses;

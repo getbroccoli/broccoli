@@ -62,8 +62,16 @@ export interface ModuleGrant extends Grant {
 }
 
 // @public
+export interface ModuleOperation {
+    description: string;
+    key: string;
+    label: string;
+}
+
+// @public
 export interface ModulePermissions {
     grants?: Partial<Record<BuiltInProfile, readonly Grant[]>>;
+    operations?: readonly ModuleOperation[];
     profiles?: readonly ModuleProfile[];
 }
 
@@ -75,11 +83,11 @@ export interface ModuleProfile {
     label: string;
 }
 
-// @public (undocumented)
-export type Operation = (typeof OPERATIONS)[number];
+// @public
+export type Operation = (typeof OPERATIONS)[number] | `${string}.${string}`;
 
 // @public
-export const OPERATIONS: readonly ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS", "RESET_WORKSPACE", "DEVELOP_MODULES"];
+export const OPERATIONS: readonly ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS", "RESET_WORKSPACE", "DEVELOP_MODULES", "MANAGE_MODULE_OPTIONS", "employees.MANAGE_TERMS"];
 
 // @public
 export function parseGivenProfiles(profiles: readonly PermissionProfile[], definitions?: ProfileDefinitions): PermissionProfile[];

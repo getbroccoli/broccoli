@@ -8,6 +8,7 @@ import { sql } from "drizzle-orm";
 import pg from "pg";
 import { expect, inject, it, onTestFinished, vi } from "vitest";
 import { createModules, MigrationFailed } from "@broccoli/api";
+import { agentConnectionService, agentTokenService } from "@broccoli/api/testing";
 import { exampleMigrations, exampleModule } from "@broccoli/module-example";
 import type { Orm } from "@broccoli/sdk/db";
 import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
@@ -247,6 +248,10 @@ it("rejects startup and closes the database pool when a module router throws", a
     (dependencies) => {
       orm = dependencies.orm;
       return {
+        agentAccess: {
+          connections: agentConnectionService(orm),
+          tokens: agentTokenService(orm),
+        },
         employeeDirectory: employeeDirectory(orm),
         profiles: PERMISSION_PROFILES,
         packageWeb: [],
@@ -266,7 +271,7 @@ it("rejects startup and closes the database pool when a module router throws", a
           deleteAllEmployees: () => Promise.resolve(),
         },
         passwordResetEmail: { queue: () => Promise.resolve() },
-        loadCustomFields: () => Promise.resolve(),
+        loadDeclarations: () => Promise.resolve(),
         migrations: [],
         publicProcesses: (_request, _response, next) => next(),
       };

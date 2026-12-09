@@ -5,6 +5,7 @@ export {
   createProcessPrepareLauncher,
   loadPackagedReleaseIdentity,
   selfHostedSandboxDatabases,
+  stockReleaseBackup,
   unixSocketReadoutTransport,
 } from "./adapters";
 export {
@@ -12,14 +13,30 @@ export {
   createBuildApprovals,
   type BuildApprovals,
   canStartReleaseAttempt,
+  prepareSupervisedBuild,
+  retainReleaseBackups,
   createSandboxService,
   createSlotControlService,
+  LiveBuildStartupError,
+  readStartupLiveBuild,
   SANDBOX_READOUT_REFUSALS,
   SandboxReadoutRefused,
   sandboxJobs,
 } from "./app";
-export { captureMailFor, ONE_LIVE_RUN_PER_SLOT, sandboxRuns, sandboxes } from "./db";
-export { startSlotControl, startSlotIngress, unixSocketControlTransport } from "./http";
+export {
+  captureMailFor,
+  claimPackageDemo,
+  ONE_LIVE_RUN_PER_SLOT,
+  sandboxRuns,
+  sandboxes,
+} from "./db";
+export { buildManifestInstalled, readReleaseBackupRows, recordReleaseFailure } from "./db";
+export {
+  startSlotControl,
+  startSlotIngress,
+  type LiveSandboxReviewContext,
+  unixSocketControlTransport,
+} from "./http";
 export {
   ManagedCleanupFailed,
   MANAGED_RUNS_FOLDER,
@@ -37,6 +54,10 @@ export {
   buildDigest,
   isPeopleSlot,
   DEFAULT_LOG_ENTRIES_PER_READ,
+  failedMigration,
+  RELEASE_FAILURES,
+  releaseFailureOf,
+  releaseRevert,
   graphqlOperation,
   graphqlRelayReply,
   importMapHash,
@@ -67,11 +88,14 @@ export {
   signSandboxTicket,
   slotOrigin,
   STARTING_DATA,
+  SUPPORTED_STARTING_DATA,
 } from "./domain";
 
 // Public types.
 export type {
   ClaimedRun,
+  ReleaseCapability,
+  ReleaseRevertPreview,
   RunHosts,
   SandboxPackage,
   SandboxReadoutRefusal,
@@ -87,6 +111,7 @@ export type {
 } from "./app";
 export type { SandboxSlots, SlotSetup } from "./selfHostedSlots";
 export type {
+  BackupIdentity,
   CapturedMail,
   LogEntry,
   LogLevelLabel,
@@ -99,6 +124,7 @@ export type {
   SandboxSlot,
   SandboxTicket,
   StartingData,
+  SupportedStartingData,
 } from "./domain";
 export type { ControlRequest, ControlTransport } from "./http";
 export type {
@@ -112,5 +138,25 @@ export type {
   SlotReadouts,
 } from "./ports";
 export type { ChildExit, ChildLauncher, SlotRunnerOptions } from "./runner";
+export {
+  encodePrepareSeed,
+  MAX_PREPARE_SEED_BYTES,
+  prepareSeedError,
+  readPrepareSeed,
+  type LiveSettingsSeed,
+  type PrepareSeed,
+} from "./ports";
 export type { ModuleBuild } from "./db";
 export { reconcileReleaseForJobAdmission, type JobAdmissionRelease } from "./db";
+export {
+  activateRequestedRelease,
+  type ReleaseActivationSelection,
+  type ReleaseActivationWriter,
+} from "./db";
+export {
+  REVIEW_PEOPLE_LIMIT,
+  REVIEW_PERSON_LABEL_MAX_LENGTH,
+  REVIEW_PERSON_NAME_MAX_LENGTH,
+  type ReviewPeoplePage,
+  type ReviewPeopleQuery,
+} from "./domain";

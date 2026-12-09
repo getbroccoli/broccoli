@@ -1,0 +1,16 @@
+import type { RecordDescription } from "@/features/records";
+
+import { textValueOf, type ListRecordType } from "./listField";
+
+/** What history needs of a module type: its title field, and each field's label and formatted value. */
+export function historyDescriptionOf(type: ListRecordType): RecordDescription {
+  return {
+    titleField: type.titleField,
+    fields: type.fields.map((field) => ({
+      key: field.name,
+      label: field.label,
+      editor: "text",
+      format: (value) => textValueOf(field, value),
+    })),
+  };
+}

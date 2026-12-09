@@ -1,16 +1,21 @@
 import { and, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
 
+import type { ReleaseBackupRow, ReleaseRevert } from "../domain";
 import { moduleBuilds, type ModuleBuild } from "./moduleBuildsTable";
 
 /** Stored approvals and their durable release state. */
 export interface ModuleBuildsRepository {
   approvalForRun(runId: string): Promise<ModuleBuild | null>;
   findApproval(id: string): Promise<ModuleBuild | null>;
+  /** The release attempt with this release ID, which owners see as its operation ID. */
+  findRelease(releaseId: string): Promise<ModuleBuild | null>;
   approve(approval: typeof moduleBuilds.$inferInsert): Promise<ModuleBuild>;
   approvals(limit: number, after?: Pick<ModuleBuild, "approvedAt" | "id">): Promise<ModuleBuild[]>;
   latestActivation(): Promise<ModuleBuild | null>;
   pendingRelease(): Promise<ModuleBuild | null>;
+  /** A confirmed release whose revert was requested and has neither been refused nor reverted. */
+  pendingRevert(): Promise<ModuleBuild | null>;
   latestReleaseAttempt(): Promise<ModuleBuild | null>;
 }
 
@@ -23,6 +28,10 @@ interface TransactionalModuleBuildsRepository extends ModuleBuildsRepository {
     refusedReleaseId: string | null,
     request: ReleaseRequest,
   ): Promise<ModuleBuild | null>;
+  /** Requires this transaction's release lock; replaces no pending request. */
+  requestRevert(id: string, revert: ReleaseRevert): Promise<ModuleBuild | null>;
+  /** Requires this transaction's release lock; records the refusal on the still-pending revert only. */
+  refuseRevert(id: string, revert: ReleaseRevert): Promise<ModuleBuild | null>;
 }
 
 type ReleaseRequest = {
@@ -43,6 +52,10 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
     },
     async findApproval(id) {
       const [row] = await select().where(eq(moduleBuilds.id, id));
+      return row ?? null;
+    },
+    async findRelease(releaseId) {
+      const [row] = await select().where(eq(moduleBuilds.releaseId, releaseId));
       return row ?? null;
     },
     async approve(approval: typeof moduleBuilds.$inferInsert) {
@@ -72,7 +85,8 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
         .where(
           or(
             isNotNull(moduleBuilds.activationOrder),
-            inArray(moduleBuilds.phase, ["RELEASE_ACTIVATED", "RELEASED", "RELEASE_FAILED"]),
+            // A failure put back has no order; any other unordered phase here is contradictory.
+            inArray(moduleBuilds.phase, ["RELEASE_ACTIVATED", "RELEASED"]),
           ),
         )
         .orderBy(desc(moduleBuilds.activationOrder))
@@ -82,6 +96,17 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
     async pendingRelease() {
       const [row] = await select().where(
         inArray(moduleBuilds.phase, ["RELEASE_REQUESTED", "RELEASE_ACTIVATED"]),
+      );
+      return row ?? null;
+    },
+    async pendingRevert() {
+      const [row] = await select().where(
+        and(
+          eq(moduleBuilds.phase, "RELEASED"),
+          isNotNull(moduleBuilds.revert),
+          sql`${moduleBuilds.revert}->>'refusal' is null`,
+          sql`${moduleBuilds.revert}->>'revertedAt' is null`,
+        ),
       );
       return row ?? null;
     },
@@ -130,6 +155,38 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
         .returning();
       return row ?? null;
     },
+    async requestRevert(id, revert) {
+      const [row] = await orm
+        .update(moduleBuilds)
+        .set({ revert })
+        .where(
+          and(
+            eq(moduleBuilds.id, id),
+            eq(moduleBuilds.phase, "RELEASED"),
+            isNotNull(moduleBuilds.activationOrder),
+            or(isNull(moduleBuilds.revert), sql`${moduleBuilds.revert}->>'refusal' is not null`),
+          ),
+        )
+        .returning();
+      return row ?? null;
+    },
+    async refuseRevert(id, revert) {
+      const [row] = await orm
+        .update(moduleBuilds)
+        .set({ revert })
+        .where(
+          and(
+            eq(moduleBuilds.id, id),
+            eq(moduleBuilds.phase, "RELEASED"),
+            isNotNull(moduleBuilds.revert),
+            sql`${moduleBuilds.revert}->>'requestedAt' = ${revert.requestedAt}`,
+            sql`${moduleBuilds.revert}->>'refusal' is null`,
+            sql`${moduleBuilds.revert}->>'revertedAt' is null`,
+          ),
+        )
+        .returning();
+      return row ?? null;
+    },
   };
 }
 
@@ -148,6 +205,35 @@ export async function readReleaseOverview<T>(
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );
+}
+
+const backupColumns = {
+  id: moduleBuilds.id,
+  releaseId: moduleBuilds.releaseId,
+  buildDigest: moduleBuilds.buildDigest,
+  baseReleasedBuildId: moduleBuilds.baseReleasedBuildId,
+  baseBuildDigest: moduleBuilds.baseBuildDigest,
+  phase: moduleBuilds.phase,
+  failure: moduleBuilds.failure,
+  releasedAt: moduleBuilds.releasedAt,
+  activationOrder: moduleBuilds.activationOrder,
+  revert: moduleBuilds.revert,
+};
+
+/** One snapshot of release state, including contradictory rows that must stop pruning. */
+export function readReleaseBackupRows(tx: Tx): Promise<ReleaseBackupRow[]> {
+  return ormOf(tx)
+    .select(backupColumns)
+    .from(moduleBuilds)
+    .where(
+      or(
+        isNotNull(moduleBuilds.phase),
+        isNotNull(moduleBuilds.releaseId),
+        isNotNull(moduleBuilds.activationOrder),
+        isNotNull(moduleBuilds.releasedAt),
+        isNotNull(moduleBuilds.failure),
+      ),
+    );
 }
 
 // "BRO", "REL": separate from the session-level writer and the core migration locks.

@@ -6,10 +6,15 @@ import type { EmployeeDirectory, ProfileDefinitions } from "@broccoli/sdk/securi
 import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 import type { Tx } from "@broccoli/sdk/db";
 
-import type { AgentSecurityResolver } from "./agentAccess";
+import type {
+  AgentConnectionService,
+  AgentSecurityResolver,
+  AgentTokenService,
+} from "./agentAccess";
 import { CORE_JOURNAL_TABLE, type ModuleJournal, postgresName, SANDBOX_JOURNAL_TABLE } from "./db";
 import type { Resolvers } from "./graphql";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "./instance";
+import type { ReviewPeoplePage, ReviewPeopleQuery } from "./sandboxes";
 import type { SecurityResolver } from "./security";
 
 /**
@@ -37,9 +42,15 @@ export interface BuiltInModuleManifest extends ModuleManifest {
 
 /** Every module of the API, and what self-hosted setup and sign-in need from them. */
 export interface Modules {
+  sandboxPeople?: (query: ReviewPeopleQuery) => Promise<ReviewPeoplePage>;
   manifests: readonly BuiltInModuleManifest[];
   setupDemo: SetupDemo;
   addApprovedPeople: AddApprovedPeople;
+  /** The services that resolve a person's agent call, whose areas are the module composition's. */
+  agentAccess: {
+    connections: AgentConnectionService;
+    tokens: AgentTokenService;
+  };
   /** What permission checks read about people. */
   employeeDirectory: EmployeeDirectory;
   /** The unique credentialless sample account with this display name in the sandbox database. */
@@ -49,8 +60,11 @@ export interface Modules {
   passwordResetEmail: Pick<PasswordResetEmailService, "queue">;
   /** The optional modules' own migrations, applied after core's. */
   migrations: readonly ModuleJournal[];
-  /** Checks the modules' custom fields against the stored ones once migrated, then serves them. */
-  loadCustomFields: (signal?: AbortSignal) => Promise<void>;
+  /**
+   * Once migrated: checks the modules' custom fields against the stored ones, then serves them, and
+   * gives each module with options its row.
+   */
+  loadDeclarations: (signal?: AbortSignal) => Promise<void>;
   /** The public processes' links and routes, for visitors who do not sign in; mounted before the web app. */
   publicProcesses: express.RequestHandler;
   /** The web files of the module packages this start loaded, in composition order. */

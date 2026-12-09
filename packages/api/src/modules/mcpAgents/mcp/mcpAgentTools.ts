@@ -5,74 +5,142 @@ import type { Logger } from "@broccoli/sdk";
 import type { AgentToolCall, AgentToolPart, AgentToolRun } from "@broccoli/sdk/agents";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
-import type { AgentActivityOutcome, AgentActivityService } from "../../../core/agentAccess";
+import {
+  AGENT_TOKEN_CLIENT_ID,
+  type AgentActivityOutcome,
+  type AgentActivityService,
+} from "../../../core/agentAccess";
 import type { McpAgentToolService } from "../app";
 import {
+  ALWAYS_REACHABLE,
   APPROVAL_CARD_URI,
   DECIDE_APPROVAL,
   FIND_PEOPLE,
+  LIST_MODULE_OPTIONS,
   LIST_MY_TASKS,
+  MCP_AGENT_TOOLS,
   MCP_APP_MIME_TYPE,
   SANDBOX_MODULE_GUIDE,
   SHOW_APPROVAL,
+  UPDATE_MODULE_OPTIONS,
   WHO_AM_I,
 } from "./mcpAgentToolDefinitions";
 import { MODULE_GUIDE } from "./moduleGuide";
+import { SANDBOX_TOOL_AREA } from "./sandboxToolDefinitions";
 import { registerSandboxTools, type SandboxTools } from "./sandboxTools";
 
 export { MCP_AGENT_TOOLS } from "./mcpAgentToolDefinitions";
 
-/** The person an agent's call acts for, which agent it is, and where it reached Broccoli. */
+/** A module's agent tools, with the module id that a token must reach to call them. */
+export type ModuleToolPart = { module: string; part: AgentToolPart };
+
+/** The person an agent's call acts for, which agent it is, where it reached Broccoli, and the areas it reaches. */
 export interface AgentCaller {
   ctx: SecurityContext;
   clientId: string;
   origin: string;
+  /** The token's areas; null for an OAuth connection, which reaches every area. */
+  reach: ReadonlySet<string> | null;
 }
 
 /** The card a chat app shows for a task to decide; read once, shipped next to this file. */
 const APPROVAL_CARD_HTML = readFileSync(new URL("./approvalCard.html", import.meta.url), "utf8");
 
-/** Adds the tools to `server`, each acting as the person behind `caller` and recording its call. */
+/** Whether a token in `reach` calls a tool of `area`; without a reach, an OAuth connection reaches every area. */
+export function reaches(area: string, reach: ReadonlySet<string> | null): boolean {
+  return reach === null || area === ALWAYS_REACHABLE || reach.has(area);
+}
+
+/** The token that made a call, which its activity names; null for an OAuth connection. */
+export function agentTokenIdOf({
+  ctx,
+  clientId,
+}: Pick<AgentCaller, "ctx" | "clientId">): string | null {
+  return clientId === AGENT_TOKEN_CLIENT_ID ? (ctx.agentConnection?.id ?? null) : null;
+}
+
+/** Adds the tools `caller` reaches to `server`, each acting as the person behind `caller` and recording its call. */
 export function registerMcpAgentTools(
   server: McpServer,
   caller: AgentCaller,
   dependencies: {
     tools: McpAgentToolService;
     /** The tools of the modules the build runs. */
-    toolParts: readonly AgentToolPart[];
+    toolParts: readonly ModuleToolPart[];
     /** Only where live has an agent slot. */
     sandboxes?: SandboxTools;
     activity: AgentActivityService;
     logger: Logger;
   },
 ): void {
-  const { ctx } = caller;
+  const { reach } = caller;
   const { tools, toolParts, sandboxes } = dependencies;
   const run: AgentToolRun = (call) => resultOf(call, caller, dependencies);
-  server.registerTool("who_am_i", WHO_AM_I, () =>
-    run({ tool: "who_am_i", answer: () => tools.whoAmI(ctx) }),
-  );
-  server.registerTool("sandbox_module_guide", SANDBOX_MODULE_GUIDE, () =>
-    run({ tool: "sandbox_module_guide", answer: () => Promise.resolve({ guide: MODULE_GUIDE }) }),
-  );
-  server.registerTool("find_people", FIND_PEOPLE, (input) =>
-    run({
-      tool: "find_people",
-      answer: () => tools.findPeople(ctx, input),
-      countOf: (found) => found.people.length,
-    }),
-  );
-  for (const part of toolParts) part.register(scopedTools(server, part.scopes), ctx, run);
-  server.registerTool("list_my_tasks", LIST_MY_TASKS, () =>
-    run({
-      tool: "list_my_tasks",
-      answer: () => tools.listMyTasks(ctx, { origin: caller.origin }),
-      countOf: (found) =>
-        found.needsYou.length + found.waitingOnOthers.length + found.resolvedRecently.length,
-    }),
-  );
-  registerApprovalTools(server, { caller, tools, run });
-  if (sandboxes) registerSandboxTools(server, caller, sandboxes, run);
+  registerBuiltInTools(server, caller, tools, run);
+  registerModuleToolParts(server, caller, toolParts, run);
+  // The approval card is a person's decision, so no token reaches its tools.
+  if (reach === null) registerApprovalTools(server, { caller, tools, run });
+  if (sandboxes && reaches(SANDBOX_TOOL_AREA, reach))
+    registerSandboxTools(server, caller, sandboxes, run);
+}
+
+/** Adds the built-in tools the token of `caller` reaches. */
+function registerBuiltInTools(
+  server: McpServer,
+  { ctx, reach, origin }: AgentCaller,
+  tools: McpAgentToolService,
+  run: AgentToolRun,
+): void {
+  if (reaches(MCP_AGENT_TOOLS.who_am_i.area, reach))
+    server.registerTool("who_am_i", WHO_AM_I, () =>
+      run({ tool: "who_am_i", answer: () => tools.whoAmI(ctx) }),
+    );
+  if (reaches(MCP_AGENT_TOOLS.sandbox_module_guide.area, reach))
+    server.registerTool("sandbox_module_guide", SANDBOX_MODULE_GUIDE, () =>
+      run({ tool: "sandbox_module_guide", answer: () => Promise.resolve({ guide: MODULE_GUIDE }) }),
+    );
+  if (reaches(MCP_AGENT_TOOLS.find_people.area, reach))
+    server.registerTool("find_people", FIND_PEOPLE, (input) =>
+      run({
+        tool: "find_people",
+        answer: () => tools.findPeople(ctx, input),
+        countOf: (found) => found.people.length,
+      }),
+    );
+  if (reaches(MCP_AGENT_TOOLS.list_module_options.area, reach))
+    server.registerTool("list_module_options", LIST_MODULE_OPTIONS, () =>
+      run({
+        tool: "list_module_options",
+        answer: () => tools.listModuleOptions(ctx),
+        countOf: (found) => found.modules.length,
+      }),
+    );
+  if (reaches(MCP_AGENT_TOOLS.update_module_options.area, reach))
+    server.registerTool("update_module_options", UPDATE_MODULE_OPTIONS, (input) =>
+      run({ tool: "update_module_options", answer: () => tools.updateModuleOptions(ctx, input) }),
+    );
+  if (reaches(MCP_AGENT_TOOLS.list_my_tasks.area, reach))
+    server.registerTool("list_my_tasks", LIST_MY_TASKS, () =>
+      run({
+        tool: "list_my_tasks",
+        answer: () => tools.listMyTasks(ctx, { origin }),
+        countOf: (found) =>
+          found.needsYou.length + found.waitingOnOthers.length + found.resolvedRecently.length,
+      }),
+    );
+}
+
+/** Adds each module's tools when the token of `caller` reaches that module. */
+function registerModuleToolParts(
+  server: McpServer,
+  { ctx, reach, origin }: AgentCaller,
+  toolParts: readonly ModuleToolPart[],
+  run: AgentToolRun,
+): void {
+  for (const { module, part } of toolParts) {
+    if (reach === null || reach.has(module))
+      part.register(scopedTools(server, part.scopes), ctx, run, { origin });
+  }
 }
 
 /**
@@ -131,12 +199,14 @@ function registerApprovalTools(
  */
 async function resultOf<T extends object>(
   { tool, answer, countOf, split }: AgentToolCall<T>,
-  { ctx, clientId }: AgentCaller,
+  caller: AgentCaller,
   { activity, logger }: { activity: AgentActivityService; logger: Logger },
 ) {
+  const { ctx, clientId } = caller;
   const userId = ctx.user?.userId;
+  const agentTokenId = agentTokenIdOf(caller);
   const record = (outcome: AgentActivityOutcome, resultCount: number | null = null) =>
-    activity.recordCall(ctx, { clientId, tool, outcome, resultCount });
+    activity.recordCall(ctx, { clientId, tool, outcome, resultCount, agentTokenId });
   try {
     const value = await answer();
     await record("answered_by_broccoli", countOf ? countOf(value) : null);

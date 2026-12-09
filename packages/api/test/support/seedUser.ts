@@ -9,18 +9,20 @@ import { userPermissionProfiles } from "../../src/core/security";
 export async function seedUser(
   orm: Orm,
   {
+    id = randomUUID(),
     email,
     password,
     name = "User",
     permissionProfiles = [],
   }: {
+    id?: string;
     email: string;
     password?: string;
     name?: string;
     permissionProfiles?: string[];
   },
 ): Promise<{ id: string; email: string }> {
-  const saved = { id: randomUUID(), email: email.toLowerCase() };
+  const saved = { id, email: email.toLowerCase() };
   await orm.insert(user).values({ ...saved, name });
   if (permissionProfiles.length > 0) {
     await orm

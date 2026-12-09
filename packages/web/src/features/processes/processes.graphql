@@ -65,6 +65,8 @@ query RecordListType {
   recordTypes {
     recordType
     labelPlural
+    canCreate
+    titleField
     fields {
       name
       label
@@ -82,15 +84,27 @@ query RecordListRows(
   $recordType: ID!
   $filter: [RecordFieldFilter!]
   $fields: [String!]
+  $order: RecordOrder
   $after: String
+  $withAccess: Boolean! = false
 ) {
-  records(recordType: $recordType, filter: $filter, fields: $fields, first: 50, after: $after) {
+  records(
+    recordType: $recordType
+    filter: $filter
+    fields: $fields
+    order: $order
+    first: 50
+    after: $after
+  ) {
     edges {
       node {
         id
         recordType
         title
         valuesJson
+        access @include(if: $withAccess) {
+          canUpdate
+        }
       }
     }
     pageInfo {
@@ -114,6 +128,18 @@ query RecordListPeople($ids: [ID!]!) {
     firstName
     lastName
     avatarUrl
+  }
+}
+
+query RecordPickerOptions($recordType: ID!, $titleContains: String) {
+  records(recordType: $recordType, titleContains: $titleContains, first: 8) {
+    edges {
+      node {
+        id
+        recordType
+        title
+      }
+    }
   }
 }
 

@@ -255,7 +255,8 @@ sandboxAgentTest(
             sandbox: null,
             error: {
               __typename: "UnavailableError",
-              message: "Only demo data is available as starting data.",
+              message:
+                "Only demo data or live settings with demo people are available as starting data.",
             },
           },
         },

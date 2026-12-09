@@ -1,7 +1,9 @@
 import type { Orm, Transact } from "@broccoli/sdk/db";
+import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 
 import { createAgentActivityService } from "../../src/core/agentAccess";
 import { createLogger } from "../../src/core/logger";
+import { emptyEmployeeDirectory } from "./testSecurityContext";
 import { testTransactor } from "./testTransactor";
 
 /** People's agent activity on `orm`, with a silent logger. */
@@ -14,3 +16,19 @@ export const agentActivityService = (
     transact,
     logger: createLogger("silent"),
   });
+
+/** The activity the person `userId` sees on their own page, newest first. */
+export async function agentActivityOf(orm: Orm, userId: string) {
+  const ctx = PrincipalSecurityContext.user(
+    {
+      userId,
+      email: `${userId}@example.com`,
+      isOwner: false,
+      permissionProfiles: ["EMPLOYEE"],
+      employeeId: null,
+    },
+    emptyEmployeeDirectory,
+  );
+  const { edges } = await agentActivityService(orm).listMyActivity(ctx, {});
+  return edges.map(({ node }) => node);
+}

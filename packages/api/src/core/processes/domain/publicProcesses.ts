@@ -141,10 +141,15 @@ const READS_NOTHING: { [Component in PageComponent]: (props: PagePropsOf<Compone
     RecordForm: () => false,
     InputForm: () => true,
     RecordList: () => false,
+    Progress: () => false,
     RecordDetail: () => false,
     Field: () => false,
     Status: () => false,
+    Markdown: () => false,
+    History: () => false,
     TaskList: () => false,
+    Dialog: () => true,
+    Attachments: () => false,
   };
 
 /** Whether the entry is an HTTPS origin alone, with a plain host name: what `frame-ancestors` may list. */

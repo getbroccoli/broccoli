@@ -1,18 +1,21 @@
 import { z } from "zod";
-import { ApplicationError, parseUuid } from "@broccoli/sdk";
-import type { Tx } from "@broccoli/sdk/db";
+import { invalidInput, type Logger } from "@broccoli/sdk";
 import type { Employees } from "@broccoli/sdk/employees";
 import type { ProcessActionRegistrations } from "@broccoli/sdk/processes";
-import type { FieldChange, Records } from "@broccoli/sdk/records";
+import type { Records } from "@broccoli/sdk/records";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
 import { itemRepository } from "../db";
+import { assigneeChange, ITEM, lockItem, saveItemField } from "./itemChanges";
 
-/** Items' permission object and record type. */
-const ITEM = "acme.example.item";
-const ITEM_RECORD = "acme.example.Item";
+/** Most characters notes hold, as the page catalog's `MAX_MARKDOWN_LENGTH` caps a Markdown field. */
+const MAX_NOTES_LENGTH = 20_000;
 
-export function itemActions(employees: Employees, records: Records): ProcessActionRegistrations {
+export function itemActions(
+  employees: Employees,
+  records: Records,
+  logger?: Logger,
+): ProcessActionRegistrations {
   const mayUpdate = (author: SecurityContext) => author.requireEveryRecord(ITEM, "update");
   return {
     "acme.example.reassignItem": {
@@ -23,57 +26,38 @@ export function itemActions(employees: Employees, records: Records): ProcessActi
         mayUpdate(author);
         // Before the item, as deleting an employee takes employee writes before it clears their items' assignee.
         await employees.trusted(tx).holdWrites();
-        const itemId = parseUuid(params.itemId);
-        const [item] = itemId ? await itemRepository(tx).lockByIds([itemId]) : [];
-        if (!item) throw new ApplicationError("NOT_FOUND", "There is no such item.");
+        const item = await lockItem(tx, params.itemId);
         const { assigneeId, change } = await assigneeChange(
           employees,
           tx,
           item.assigneeId,
           params.assigneeId,
+          "assigneeId",
         );
         if (item.assigneeId === assigneeId) return;
-        await itemRepository(tx).setAssignee(item.id, assigneeId);
-        await records.trusted(tx).appendHistory(author, {
-          recordType: ITEM_RECORD,
-          operation: "UPDATED",
+        await saveItemField(tx, records, author, {
+          itemId: item.id,
           cause,
-          records: [{ recordId: item.id, changes: [change] }],
+          changes: [change],
+          write: () => itemRepository(tx).setAssignee(item.id, assigneeId),
         });
-        tx.publish("acme.example.item_updated", { itemId: item.id, fields: ["assignee"] });
       },
     },
-  };
-}
-
-/**
- * Resolves the new assignee and the before and after labels for history.
- */
-async function assigneeChange(
-  employees: Employees,
-  tx: Tx,
-  oldValue: string | null,
-  given: string | null,
-): Promise<{ assigneeId: string | null; change: FieldChange }> {
-  const newValue = given == null ? null : parseUuid(given);
-  const found = await employees.trusted(tx).read([oldValue, newValue].filter((id) => id !== null));
-  if (given != null && !(newValue && found.has(newValue))) {
-    throw new ApplicationError("INVALID_INPUT", "The assignee is not a person in Broccoli.", [
-      { field: "assigneeId", code: "not_found" },
-    ]);
-  }
-  const label = (id: string | null) => {
-    const employee = id && found.get(id);
-    return employee ? `${employee.firstName} ${employee.lastName}` : null;
-  };
-  return {
-    assigneeId: newValue,
-    change: {
-      field: "assignee",
-      oldValue,
-      oldLabel: label(oldValue),
-      newValue,
-      newLabel: label(newValue),
+    "acme.example.setItemNotes": {
+      params: z.object({ itemId: z.string(), notes: z.string().nullable() }),
+      authorize: mayUpdate,
+      run: async (_, tx, { params, author }) => {
+        // First, so a person who may not update items learns nothing of the item.
+        mayUpdate(author);
+        const item = await lockItem(tx, params.itemId);
+        if (params.notes !== null && params.notes.length > MAX_NOTES_LENGTH) {
+          throw invalidInput([{ field: "notes", code: "too_long" }]);
+        }
+        // Empty or blank notes keep no text; anything else is stored exactly as sent.
+        const notes = params.notes?.trim() ? params.notes : null;
+        await itemRepository(tx).setNotes(item.id, notes);
+        logger?.info({ itemId: item.id, notesLength: notes?.length ?? 0 }, "Saved an item's notes");
+      },
     },
   };
 }

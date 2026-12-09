@@ -7,8 +7,17 @@ fragment PermissionProfileFields on PermissionProfile {
   active
   peopleCount
   operations
+  codeOperations
   updatedAt
   grants {
+    key
+    object
+    actions
+    scope
+    fields
+    sensitiveFields
+  }
+  codeGrants {
     key
     object
     actions
@@ -26,6 +35,51 @@ query PermissionSettings {
     objects {
       object
       actions
+      fields {
+        name
+        label
+        sensitive
+      }
+    }
+    operations {
+      key
+      module
+      label
+      description
+    }
+  }
+}
+
+query DeactivatedProfiles {
+  permissionProfiles {
+    profiles {
+      id
+      key
+      active
+    }
+  }
+}
+
+query WhoHasIt($profile: ID!, $search: String, $first: Int, $after: String) {
+  employees(
+    filter: { permissionProfile: $profile, search: $search }
+    first: $first
+    after: $after
+  ) {
+    edges {
+      node {
+        id
+        firstName
+        lastName
+        avatarUrl
+        permissionProfileGiven(profile: $profile) {
+          ...RecordHistory_line @unmask
+        }
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
     }
   }
 }
@@ -55,6 +109,28 @@ mutation CreatePermissionProfile($input: PermissionProfileCreateInput!) {
 mutation SavePermissionProfile($input: PermissionProfileSaveInput!) {
   permissions {
     saveProfile(input: $input) {
+      profile {
+        ...PermissionProfileFields @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation SetPermissionProfileActive($input: PermissionProfileSetActiveInput!) {
+  permissions {
+    setProfileActive(input: $input) {
       profile {
         ...PermissionProfileFields @unmask
       }

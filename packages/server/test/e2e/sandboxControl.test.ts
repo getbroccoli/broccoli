@@ -285,7 +285,7 @@ test("a changed applied migration appears in status with the reset guidance", as
           state: "FAILED",
           migrations: { releaseStep: "APPLIED_MIGRATION_DIFFERS", journals, differs: "core" },
           guidance:
-            "This sandbox's database applied a migration this build changed or no longer has. Reset the sandbox with sandbox_reset; its data is replaced with fresh demo data.",
+            "This sandbox's database applied a migration this build changed or no longer has. Use sandbox_reset to replace its data using its stored starting-data choice.",
         },
       },
     ],

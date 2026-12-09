@@ -192,15 +192,18 @@ it.for([["public"], ["in_app", "public"]] as const)(
 
 it.for([
   jobList,
+  { type: "History", props: selectedJob },
   { type: "RecordDetail", props: { ...selectedJob, fields: ["driver"] } },
   { type: "Field", props: { ...selectedJob, field: "reference" } },
   { type: "Status", props: { ...selectedJob, field: "status" } },
+  { type: "Markdown", props: { ...selectedJob, field: "description" } },
   {
     type: "RecordForm",
     props: { ...selectedJob, fields: ["driver"], state: { $bindState: "/form" } },
   },
   { type: "Button", props: { label: "Edit", requires: { ...selectedJob, access: "update" } } },
   { type: "TaskList", props: {} },
+  { type: "Progress", props: { ...selectedJob, done: "stops", total: "stops" } },
 ])("refuses a public page that reads records through $type", (element) => {
   expect(() => check({ visibility: ["in_app", "public"] }, element)).toThrow(
     refusal(

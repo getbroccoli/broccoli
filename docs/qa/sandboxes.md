@@ -22,7 +22,18 @@ A manual check that the self-hosted Compose stack starts demo sandboxes in both 
 - [ ] Reset asks "Reset QA people?"; confirming starts a fresh run, and data added before the reset is gone.
 - [ ] Delete asks "Delete QA people?"; confirming closes the panel and the list no longer shows it.
 - [ ] An agent's sandbox lists "Deleted after 7 days unused" and, stopped, offers only Delete; running, Open, Stop and Delete.
+- [ ] With `SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE=1`, Settings › Sandboxes shows "Agent runs share one browser site, so a run's pages can reach tabs of earlier runs. Live stays a separate site." under the description, at desktop width and at 390 px; without it, the note is absent.
 - [ ] `docker compose -p sandbox-qa stop sandbox-people-slot` makes New sandbox say "Its runner isn't answering; check the sandbox-people-slot service." within 15 seconds, plus up to 2 while the dialog stays open and reloads; `start` brings back "It's free now.".
+
+## Live settings with demo people
+
+- [ ] In the disposable live workspace, rename the default terms, publish a different working week and publish rules for a custom time off type. Keep a draft working week and give a synthetic employee a separate working week and a private time off exception. Verify those personal settings on live first.
+- [ ] At desktop width and 390 px, New sandbox shows both Starting data choices. Demo data is selected when the dialog opens. Select Live settings with demo people by keyboard or pointer. Editing the name or packages and a failed create keep the selection. Close and reopen and check that Demo data is selected again.
+- [ ] With a package selected, Live settings with demo people says it requires the built-in build and disables Create and start. Switching back to Demo data keeps the selected package.
+- [ ] Create with Live settings with demo people and open the sandbox. The list and panel show the stored choice. The terms, published weeks and time off rules match live. In Employment terms, check that only the published versions appear and the draft is absent. In People, check the sample roster and the absence of employee-only working weeks and time off exceptions. Live still shows the synthetic employee and their exception.
+- [ ] Change a published setting on live and add a sample record in the sandbox. Stop and start preserves both the original setting and the new sandbox record. Reset copies the changed live setting, replaces the sample records and keeps the starting-data choice, name and build.
+- [ ] In the agent slot, a scoped write connection can create a sandbox with the same starting data. A stored start keeps the original choice and refuses an explicit replacement choice.
+- [ ] On that ready run, the same connection can use `sandbox_status`. Sample sign-in, sandbox API calls, logs and mail return "This sandbox run doesn't exist." The owner can read back the settings and verify the same exclusions through Open.
 
 ## Start and open a sandbox
 
@@ -38,13 +49,20 @@ A test-only script, `packages/server/test/stockImage/startSandbox.mjs`, starts a
 
 A second test-only script, `packages/server/test/stockImage/readSandbox.mjs`, prints a run's captured mail or logs as JSON, read as the owner through the agent connection that started the run, and `ticket` prints a one-time link for one of the sandbox's users. Run it like `startSandbox.mjs`, with the same `SELF_HOSTED_PUBLIC_URL`, mounted as `/app/server/readSandbox.mjs`. Never keep a printed ticket in evidence.
 
-- [ ] Find Priya Shah's sandbox user id read-only: the run's sandbox id is `select sandbox_id from sandbox_runs where id = '<run id>'` in live's `postgres`, and its database is `sbx_` and that id without dashes, so `docker compose -p sandbox-qa exec postgres-sandbox psql -U postgres -d sbx_<id> -c "select id from \"user\" where name = 'Priya Shah'"`. `postgres` is that server's admin role: use it only on this disposable QA stack, and only to read. Then `… node readSandbox.mjs ticket <run id> <user id>` prints a link that signs in as Priya in a second browser session.
+- [ ] Find Priya Shah's sandbox user id read-only: the run's sandbox id is `select sandbox_id from sandbox_runs where id = '<run id>'` in live's `postgres`, and its database is `sbx_` and that id without dashes, so `docker compose -p sandbox-qa exec postgres-sandbox psql -U postgres -d sbx_<id> -c "select id from \"user\" where name = 'Priya Shah'"`. `postgres` is that server's admin role: use it only on this disposable QA stack. Then `… node readSandbox.mjs ticket <run id> <user id>` prints a link that signs in as Priya in a second browser session.
 - [ ] As Priya, request a day off in Time off; as Oliver, approve it in Tasks.
 - [ ] `… node readSandbox.mjs mail <run id>` lists the email to Oliver and the email to Priya, newest first, as plain text with no HTML.
 - [ ] `… node readSandbox.mjs logs <run id> info` shows a "Notification sent" entry per email, its `messageId` equal to the captured mail's id, and a "Mail captured" entry per email.
 - [ ] No email left the stack: the runner and `postgres-sandbox` are only on internal networks (`docker network inspect`), live's mail settings are unchanged, and the logs show no SMTP or relay activity.
 - [ ] `… node readSandbox.mjs mail <run id> --as-another-agent` fails with `NOT_FOUND`; `curl http://localhost:8082/sandbox-readout/v1/mail` gets 404.
 - [ ] `docker compose -p sandbox-qa logs sandbox-agent-slot` holds the runner's own lines only: no child line, token, subject or mail text.
+
+## Sign in as someone in a sandbox
+
+- [ ] Open a running People demo from Settings as the owner. At desktop and 390 px, open the banner picker, search, use the keyboard to choose a seeded manager, and check a page whose permissions differ from the owner's. Switch back to the owner. Check the original live tab and a sibling sandbox are still signed in.
+- [ ] Read the ready run's log as the owner with `… node readSandbox.mjs logs <run id> --as-owner`. The two completed exchanges appear in order with `source: "runner"`. A cancelled choice, a choice of the current identity and a stopped run create no completed switch entry.
+- [ ] Open an agent-started run with the inert Example package from Settings. The banner opens the configured live origin. Pick a manager and confirm before returning to the same run as that manager. Confirm the return to the owner from the same trusted page. Check Strict cookies on both navigation legs, the two ordered audit entries, and the absence of a handoff or ticket in the original candidate page, browser history and referrers.
+- [ ] Use a separate browser context for an ordinary sandbox sign-in. It has the local user's permissions and cannot open the owner picker. While the owner acts as someone on live, Open and switch are refused. Returning to the owner's own identity can resume the same unexpired review. Signing out of live ends the review.
 
 ## Isolation
 
@@ -67,6 +85,9 @@ Needs a wildcard DNS name and certificate under a private public suffix, and a p
 - [ ] With `SELF_HOSTED_AGENT_SANDBOX_RUN_URL` set, `startSandbox.mjs` prints a link `https://<run id>.<name>/sign-in#…`; it signs in with a `__Host-broccoli-sandbox-agent-<run id>.session_token` cookie that is `Secure`, `HttpOnly`, `SameSite=Strict` and has no `Domain`.
 - [ ] After a second run starts, the first run's host answers `421`, and a cross-site request to the new run's `/` gets `403` while a cross-site link to its `/sign-in` opens the page without cookies.
 - [ ] No request the runner forwards to the child carries live's, the other slot's or another run's cookie names.
+- [ ] `SELF_HOSTED_AGENT_SANDBOX_RUN_URL=https://*.sandboxes.dev.broccoli.hr` alone stops startup, naming `SELF_HOSTED_AGENT_SANDBOX_RUN_URL` and "isn't a private public suffix, so runs would share one site".
+- [ ] With `SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE=1` and `SELF_HOSTED_PUBLIC_URL=https://app.broccoli.hr`, startup stops with "Must not contain live's host or lie under its site". With `BROCCOLI_MODE=managed`, the setting stops startup with "Only for BROCCOLI_MODE=self_hosted".
+- [ ] With the setting, the agent run URL and live on another domain, live starts and logs "Agent sandbox runs share one browser site"; an agent's package build starts in the agent slot and Open goes to `https://<run id>.sandboxes.dev.broccoli.hr` (blocked without wildcard DNS and a certificate there). A request from an earlier run's host to the new run gets `403`.
 - [ ] With `SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL` set on a second name, New sandbox shows that pattern as the people slot's address, and Open on a running people sandbox opens `https://<run id>.<people name>/sign-in`. Live refuses to start when the two run URLs are the same name or one is under the other: "Must not overlap SELF_HOSTED_AGENT_SANDBOX_RUN_URL".
 - [ ] With the example package uploaded by the owner's agent, New sandbox lists "acme.example <version>" with who uploaded it and when. Without `SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL`, creating with it ticked shows "Candidate packages need the people slot's own run sites. Set SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL to an HTTPS wildcard under a public suffix you control, such as https://*.acme-sandbox.example." and nothing starts; with it, the sandbox starts, the list reads "<release> + acme.example <version>", and the panel shows the acme.example package card with "Not on live".
 
@@ -98,6 +119,45 @@ With an agent connected with write access as in [QA: connect your agent](connect
 - [ ] `sandbox_stop` ends the run; `sandbox_status` shows it `ENDED`, and `sandbox_update` then answers "This sandbox isn't running; use sandbox_start."
 - [ ] Another agent connection of the same owner sees none of these sandboxes in `sandbox_status`, and its calls with their ids answer "This sandbox doesn't exist."
 
+## A module's own email
+
+With the setup of [The agent loop](#the-agent-loop): an agent with write access, the example package uploaded, and the run hosts set.
+
+- [ ] `sandbox_start` with `packageIds: ["<example package ID>"]`; wait for `READY`.
+- [ ] The demo data seeds example items, but none is coordinated by Ben Foster; the Items page cannot create one; and no one holds Coordinator. In the sandbox database, as in [Mail and logs](#mail-and-logs), insert an item assigned to and coordinated by Ben Foster, and give Ben Foster the Coordinator profile:
+
+  ```sql
+  insert into example_items (reference, date, status, assignee_id, coordinator_id)
+  select 'I-1', current_date, 'planned', id, id from employees where email = 'ben.foster@example.com';
+  insert into user_permission_profiles (user_id, profile)
+  select id, 'acme.example.COORDINATOR' from "user" where email = 'ben.foster@example.com'
+  returning user_id;
+  ```
+
+- [ ] Sign in as Ben with a `readSandbox.mjs ticket` link, using the user id the grant returned; open `/items/I-1`, press Reassign and give it to Samuel Adeyemi. That starts `review-item`; sign in as Samuel with a second ticket and open the review task.
+- [ ] Desktop: press Problem. The task closes as today.
+- [ ] `… node readSandbox.mjs mail <run id>` lists one new message to Ben:
+  - template `acme.example.item_problem`;
+  - subject "Samuel Adeyemi reported a problem with I-1";
+  - text with "Open the item" and the root-relative `/items/I-1`;
+  - "Sent to … because you coordinate this item."
+- [ ] `… node readSandbox.mjs logs <run id> info` shows "Notification sent" with `emailTemplateKey` `acme.example.item_problem`.
+- [ ] As Ben, open `/items/I-1` on the run's host: the item page opens.
+- [ ] 390 px: repeat with a second item (assignee and coordinator Ben, then reassigned to Samuel): one more message, and the review page and its buttons fit without horizontal scrolling.
+- [ ] Press Finished on a third such item: no new message.
+- [ ] Set an item's reference to `<img src=x onerror=alert(1)>` and press Problem on its review: the captured subject and text show it literally, and the path has it encoded.
+
+## A package's demo data
+
+With an agent connected with write access and run hosts set as in [The agent loop](#the-agent-loop):
+
+- [ ] Build the example package and upload it as an agent, as in [Upload a package as an agent](module-packages.md#upload-a-package-as-an-agent). `sandbox_start` with a name and its `packageIds`.
+- [ ] Open the sandbox at desktop width: Items today, an item and the assets page each show sample records with demo people's names.
+- [ ] Repeat at 390 px: the same records show with no horizontal scroll.
+- [ ] `sandbox_update` with the same package: the board shows the same items, with no duplicates.
+- [ ] Change an item, then `sandbox_reset`: the change is gone and the sample items are back.
+- [ ] In a scratch copy, make the example module's demo part throw, build it, upload it and call `sandbox_update` with the new package, then `sandbox_reset`: the sandbox opens, and `sandbox_logs` with `module: "acme.example"` shows "Module demo data not written" with the error; the module's pages show no sample records.
+
 ## Agent sign-in, API, logs and mail
 
 Use the live MCP connection with write access and a ready agent run with demo data. Get its run ID from `sandbox_status` and use the same ID for all four tools.
@@ -112,9 +172,10 @@ Use the live MCP connection with write access and a ready agent run with demo da
 
 ## Owner release readback
 
-- [ ] With stock Compose defaults or an ordinary managed installation, the owner can still approve and review builds. Settings explains that release is unavailable. Use a separate authorised release-capable installation for the restart, response-loss, and retry cases below.
-- [ ] On an authorised release-capable local installation, select **Release** for the chosen approval and compare the build and changes with live. Select **Cancel** and check focus returns to **Release**. Reopen the dialog, select **Back up and release**, and check focus moves to the approved builds heading. On return, Settings shows the result for that exact approval.
+- [ ] With an ordinary managed installation, the owner can still approve and review builds. Settings explains that release is unavailable. Use a stock Compose installation, which opts live into releases, for the cases below.
+- [ ] On that installation, select **Release** for the chosen approval and compare the build and changes with live. Select **Cancel** and check focus returns to **Release**. Reopen the dialog, select **Back up and release**, and check focus moves to the approved builds heading. On return, Settings shows the result for that exact approval.
 - [ ] In another owner tab watching the pending attempt, confirm Settings reloads the app when the ready live build matches the approval. Opening Settings after completion shows the active release without another reload.
+- [ ] Release a build whose new migration passes in the sandbox but fails on live's data. Live restarts, puts itself back and serves the previous build with the same records. Settings names the module and its migration, says live was put back, and another restart neither restores again nor stops.
 - [ ] If the release response is lost, Settings checks the recorded attempt when live answers. After a backup-space refusal, the owner can retry once the installation is eligible. If live changed, start a fresh test on its new build and approve it. Refreshing or reconnecting alone does not submit a release.
 
 ## Managed slots in a disposable local environment
@@ -127,6 +188,16 @@ Use the live MCP connection with write access and a ready agent run with demo da
 - With a required cleanup mount omitted in the disposable configuration, check that the runner stays unhealthy and leaves the existing run-folder marker intact.
 - Check that a managed run can reach its own sandbox database. Check the network policy permits no route from the runner to live, sibling slots or the internet. Check that managed candidate admission remains refused.
 - [ ] While an agent run is ready, copy `packages/server/test/stockImage/sandboxReach.mjs` into the agent runner pod's `/tmp` (`kubectl exec -i … -- sh -c 'cat > /tmp/sandboxReach.mjs'`; the image has no `tar`) and run it as the child's uid: `setpriv --reuid 10001 --regid 10001 --clear-groups node /tmp/sandboxReach.mjs --cluster --slot-folder /run/broccoli/slots/agent --resolver 127.0.0.1 --live-db-ip <live Postgres Service IP> --live-api-ip <backend Service IP> --gateway <node IP> --gateway-ports 6443,10250 --other-sandbox <another sandbox's id> --secret slot-credential --secret tls.key --refused <ip>:<port> … --lookup <name> …`. Give a `--refused` for live Postgres's pod IP, the backend's pod IP on 3000 and 8081 to 8083, the other runner pods on 3300 and 3400, kube-dns's Service and pod IPs on 53, the Kubernetes API Service on 443, the ingress controller pod on 443 and any outside address; `--cluster` skips the route-table line, since a pod always has a default route, and the slot socket lines, since a managed slot has no sockets. It prints `REACH` for its own database and `REFUSED` for every other line, and exits 0. From the backend pod, the same live Postgres, kube-dns and outside addresses answer, which shows the refusals are the policy's.
+
+## Owner revert
+
+- [ ] After a release, make a few changes in live, then select **Revert** under the live build. The dialog names the release and the build live returns to, lists the recorded changes by record type and says that unlisted changes are lost too, that live restarts and is offline for a few minutes, that Broccoli backs up live first, that everyone signs in again with removed people and changed passwords coming back, and that invites cancelled and links used to decide tasks since the release come back open until they expire. **Back up and revert** stays disabled until **I understand these changes will be lost** is ticked. Select **Cancel** and check focus returns to **Revert**.
+- [ ] Open **Revert** again, tick the acknowledgement and select **Back up and revert**. Settings shows that live is being reverted, live restarts, and Settings reloads when the previous build is ready, showing the sign-in page. The changes made after the release are gone, live runs the previous build, and `/data/backups` holds the pre-release archive and a separate undo archive with its record.
+- [ ] After the revert, existing browser sessions no longer work, an agent's existing OAuth connection and access are gone, and its agent token is revoked, so sign in again and reconnect or recreate the agent. People and their passwords are as they were before the release, including anyone removed and any password changed since. Invites cancelled and links used to decide tasks since the release are open again until they expire.
+- [ ] With the same installation, select **Revert** again after signing in: a fresh preview now targets the build before the previous release, so two reverts walk back two edges.
+- [ ] Remove or corrupt the pre-release archive for a released build, then try to revert it: Broccoli says the backup taken before the release is unavailable, nothing was reverted, and live still runs the released build.
+- [ ] Make live’s backup folder read-only, then revert a released build: the release card says live couldn’t be backed up first, nothing was reverted, and live still runs the released build.
+- [ ] Confirm a revert, then make another person live’s owner before the restart finishes: the release card says the person who confirmed the revert is no longer the owner, nothing was reverted, and live still runs the released build.
 
 ## End and clean up
 

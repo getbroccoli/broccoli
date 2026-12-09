@@ -1,5 +1,5 @@
 import { useQuery } from "@apollo/client/react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
 import { usePayloadMutation } from "@broccoli/web-sdk/data";
 import {
@@ -57,6 +57,8 @@ const MAX_PEOPLE = 1_000;
  * for emailed invites, then either a toast or the links to copy.
  */
 export function InviteDialog({ people, open, onOpenChange, onInvited }: Props) {
+  const { me } = useRouteContext({ from: "/_authenticated" });
+  const canGivePermissions = me.operations.includes("MANAGE_PERMISSIONS") && !me.actingAs;
   const { data } = useQuery(InviteDeliveryDocument, { skip: !open });
   const [profiles, setProfiles] = useState<string[]>([]);
   const [note, setNote] = useState("");
@@ -88,7 +90,7 @@ export function InviteDialog({ people, open, onOpenChange, onInvited }: Props) {
         variables: {
           input: {
             employeeIds: invited.map(({ person }) => person.id),
-            profiles,
+            ...(canGivePermissions ? { profiles } : {}),
             note: chosen === "SENT_BY_EMAIL" ? note.trim() || null : null,
             delivery: chosen,
           },
@@ -158,7 +160,7 @@ export function InviteDialog({ people, open, onOpenChange, onInvited }: Props) {
                 <p className="text-sm text-muted-foreground">{t("invites.dialog.nobody")}</p>
               )}
             </div>
-            {invited.length > 0 && (
+            {invited.length > 0 && canGivePermissions && (
               <PermissionsField profiles={profiles} onProfilesChange={setProfiles} />
             )}
             {invited.length > 0 && byEmail && (

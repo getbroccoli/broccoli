@@ -13,6 +13,9 @@ export interface ControlTransport {
   }>;
 }
 
+/** Sends a control request to live; a managed slot's runner reaches it over its own sessions. */
+export type ControlSender = Pick<ControlTransport, "send">;
+
 export interface ControlRequest {
   method: "GET" | "POST";
   path: string;

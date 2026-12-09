@@ -5,7 +5,7 @@ enum SandboxSlot {
   SECOND_PEOPLE
 }
 
-"What a sandbox's database starts with; only demo data exists so far."
+"What a sandbox's database starts with. New sandboxes support demo data, or live settings with demo people on the built-in build."
 enum StartingData {
   DEMO_DATA
   LIVE_SETTINGS_WITH_DEMO_PEOPLE
@@ -28,6 +28,7 @@ enum SandboxEndReason {
   RESET
   SLOT_TAKEN
   FAILED
+  LIVE_REVERTED
 }
 
 "Why a slot can or can't take a new sandbox now."
@@ -68,6 +69,8 @@ type SandboxesOverview {
   releaseRefusal: String
   "The release attempt for this approval, or the pending or latest attempt when no approval is given."
   releaseAttempt(approvedBuildId: ID): SandboxBuildReleaseAttempt
+  "What reverting this release would lose; it changes nothing."
+  revertPreview(releaseId: ID!): SandboxReleaseRevertPreview!
 }
 
 type SandboxBuildContents {
@@ -99,11 +102,66 @@ enum SandboxBuildReleasePhase {
   RELEASED
   RELEASE_REFUSED
   RELEASE_FAILED
+  RELEASE_REVERTED
 }
 
 enum SandboxBuildReleaseRefusal {
   BACKUP_SPACE
   LIVE_BUILD_CHANGED
+}
+
+"Why a release failed after live switched to it; live was then put back to its previous build."
+enum SandboxBuildReleaseFailure {
+  MIGRATION_FAILED
+  START_FAILED
+  START_INTERRUPTED
+}
+
+"The module journal whose migrations a failed release could not apply."
+type SandboxFailedMigration {
+  "The module's ID; null for Broccoli's own migrations."
+  moduleId: String
+  "The journal's migrations that were not applied; with one, it is the one that failed."
+  migrations: [String!]!
+}
+
+"A request to put live back to the build and data from before a release."
+type SandboxReleaseRevert {
+  requestedBy: String!
+  requestedAt: DateTime!
+  refusal: SandboxReleaseRevertRefusal
+  revertedAt: DateTime
+}
+
+"An owner-facing reason a revert stopped before it changed live."
+enum SandboxReleaseRevertRefusal {
+  REQUESTER_NO_LONGER_OWNER
+  CHANGED_AFTER_CONFIRMATION
+  IMAGE_CHANGED
+  PREVIOUS_BACKUP_UNAVAILABLE
+  UNDO_BACKUP_SPACE
+  UNDO_BACKUP_FAILED
+  RESTORE_FAILED
+}
+
+"Changes recorded for one record type since a release."
+type SandboxRevertRecordChanges {
+  recordType: String!
+  created: Int!
+  updated: Int!
+  deleted: Int!
+  createdThenDeleted: Int!
+}
+
+type SandboxReleaseRevertPreview {
+  release: SandboxBuildReleaseAttempt!
+  previousBuild: SandboxBuildContents!
+  "Pass back unchanged to confirm."
+  evidence: String!
+  "Null when the changes can't be counted."
+  changes: [SandboxRevertRecordChanges!]
+  "Why this release can't be reverted now."
+  refusal: String
 }
 
 "A persisted attempt to release an approved build."
@@ -113,9 +171,15 @@ type SandboxBuildReleaseAttempt {
   phase: SandboxBuildReleasePhase!
   "An owner-facing reason when the release was refused before activation."
   refusal: SandboxBuildReleaseRefusal
+  "Why the release failed after activation."
+  failure: SandboxBuildReleaseFailure
+  "The migrations that could not be applied, when a migration failed."
+  failedMigration: SandboxFailedMigration
   requestedBy: String!
   requestedAt: DateTime!
   releasedAt: DateTime
+  "The revert requested for this release, and its outcome."
+  revert: SandboxReleaseRevert
 }
 
 type ApprovedSandboxBuildEdge {
@@ -160,6 +224,8 @@ type SandboxSlotStatus {
   "The address browsers open the slot at."
   url: String!
   readout: SandboxSlotReadout!
+  "Whether this slot's runs share one browser site with each other."
+  sharedSite: Boolean!
 }
 
 "A sandbox live keeps: a build with its own database."
@@ -226,6 +292,8 @@ type SandboxMutations {
   approveBuild(input: SandboxBuildApproveInput!): SandboxBuildApprovePayload!
   "Requests release of this exact approved build."
   releaseBuild(input: SandboxBuildReleaseInput!): SandboxBuildReleasePayload!
+  "Puts live back to the build and data from before this release, after the owner confirms."
+  revertRelease(input: SandboxReleaseRevertInput!): SandboxReleaseRevertPayload!
 }
 
 input SandboxBuildApproveInput {
@@ -251,6 +319,23 @@ type SandboxBuildReleasePayload {
 }
 
 union SandboxBuildReleaseError = ConflictError | NotFoundError | UnavailableError
+
+input SandboxReleaseRevertInput {
+  releaseId: ID!
+  evidence: String!
+  acknowledged: Boolean!
+}
+
+type SandboxReleaseRevertPayload {
+  attempt: SandboxBuildReleaseAttempt
+  error: SandboxReleaseRevertError
+}
+
+union SandboxReleaseRevertError =
+  | InvalidInputError
+  | ConflictError
+  | NotFoundError
+  | UnavailableError
 
 "The sandbox after a change, or why it was refused."
 type SandboxPayload {

@@ -1,9 +1,13 @@
 // Public values.
 export { createFileStorageService } from "./app";
-export { sendFile } from "./http";
+export { checkUploadedFileContent, MAX_UPLOADED_FILE_BYTES, parseUploadedFileName } from "./domain";
+export { readUploadedFileBody, sendDownload, sendFile, uploadedFileBodyErrors } from "./http";
+export { createUploadTicketSigner } from "./tickets";
 export { files } from "./db";
 
 // Public types.
 export type { FileStorageService, StoredFile } from "./app";
+export type { UploadedFile } from "./domain";
+export type { UploadTicketClaims, UploadTicketSigner } from "./tickets";
 
 /** For foreign keys of the tables that reference a file. */

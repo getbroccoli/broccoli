@@ -1,8 +1,9 @@
 // Public values.
-export { connectDatabase } from "./database";
+export { connectDatabase, readOnlySnapshot } from "./database";
 export { migrateBeforeServing } from "./migrateBeforeServing";
 export { APPLIED_MIGRATION_DIFFERS_EXIT_CODE, migrationExitCode } from "./migrationExitCode";
 export {
+  CORE_JOURNAL,
   CORE_JOURNAL_TABLE,
   MIGRATION_LOCK_KEY,
   MigrationFailed,
@@ -11,6 +12,7 @@ export {
   SANDBOX_JOURNAL,
   SANDBOX_JOURNAL_TABLE,
 } from "./migrationRun";
+export { MIGRATIONS_SCHEMA } from "./preparedMigrations";
 export { createBeforeCommitBus } from "./beforeCommitBus";
 export { transactor } from "./transaction";
 

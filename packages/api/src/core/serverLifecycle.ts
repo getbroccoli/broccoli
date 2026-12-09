@@ -3,18 +3,165 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { Logger } from "@broccoli/sdk";
 import type { EventHandlers } from "@broccoli/sdk/events";
 import type { JobHandlers } from "@broccoli/sdk/jobs";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
+import type { Router } from "express";
 
 import { CustomFieldDefinitionsRefused } from "./customFields";
-import type { Database } from "./db";
+import { type Database, transactor } from "./db";
 import type { GraphqlApi } from "./graphql";
-import type { JobOwner } from "./jobs";
+import { type JobOwner, type ModuleJobs } from "./jobs";
 import type { Readiness } from "./readiness";
+import {
+  activateRequestedRelease,
+  type BackupIdentity,
+  buildManifestInstalled,
+  type JobAdmissionRelease,
+  type LiveSandboxReviewContext,
+  prepareSupervisedBuild,
+  readReleaseBackupRows,
+  recordReleaseFailure,
+  type ReleaseCapability,
+  releaseFailureOf,
+  retainReleaseBackups,
+  type SandboxBuild,
+  stockReleaseBackup,
+} from "./sandboxes";
+
+type SupervisedLiveRelease = {
+  owner: JobOwner;
+  image: { release: string; releaseIdentity: string };
+};
+
+/** What a composition adds beside the modules; tests and live's slots use it. */
+export interface StartOptions {
+  clock?: () => Date;
+  slots?: (dependencies: ModuleDependencies) => SlotServers;
+  afterStop?: () => Promise<void>;
+  supervisedJobs?:
+    | { release?: JobAdmissionRelease; liveRelease?: never }
+    | { liveRelease: () => Promise<SupervisedLiveRelease | undefined>; release?: never };
+}
+
+export type SupervisedReleaseStartup = {
+  capability: ReleaseCapability;
+  build?: SandboxBuild;
+  release?: JobAdmissionRelease;
+  retainBackups?(stopped: AbortSignal): Promise<void>;
+  /** Records why this start's activation failed, before the writer closes; never throws. */
+  recordFailure?(error: unknown): Promise<void>;
+};
+
+/** Prepares a release on the writer session before handing it to the job runner. */
+export async function prepareSupervisedRelease(
+  live: SupervisedLiveRelease,
+  options: {
+    databaseUrl: string;
+    dataDir: string;
+    logger: Logger;
+    eventBus: Parameters<typeof transactor>[1];
+    beforeCommit: Parameters<typeof transactor>[2];
+  },
+): Promise<SupervisedReleaseStartup> {
+  const { owner, image } = live;
+  const backup = stockReleaseBackup({ ...options, owner });
+  const database = { transaction: owner.ormTransaction.bind(owner) };
+  const transact = transactor(database, options.eventBus, options.beforeCommit);
+  const capability = {
+    refusal: async () => (await backup.refusal())?.message ?? null,
+    readBackup: (identity: BackupIdentity) => backup.read(identity),
+    transact,
+  };
+  if (!(await buildManifestInstalled(database))) return { capability };
+  const startup = await prepareSupervisedBuild({
+    transact,
+    backup,
+    image,
+    logger: options.logger,
+    lost: owner.lost,
+    activate: (selection, completed) => activateRequestedRelease(owner, selection, completed),
+  });
+  return {
+    capability,
+    ...startup,
+    recordFailure: (error) => recordFailedStart(owner, startup.release, error, options.logger),
+    async retainBackups(stopped) {
+      const signal = AbortSignal.any([owner.lost, stopped]);
+      const { logger } = options;
+      try {
+        signal.throwIfAborted();
+        const files = await backup.backupsForRetention();
+        if (!files) return;
+        const rows = await transact(readReleaseBackupRows);
+        await retainReleaseBackups({
+          rows,
+          backup: files,
+          signal,
+          requireWriter: async () => {
+            await owner.db.executeSql("select 1");
+          },
+          logger,
+        });
+      } catch {
+        if (!signal.aborted) {
+          logger.warn(
+            { releaseId: startup.release?.releaseId },
+            "Release backup retention could not finish",
+          );
+        }
+      }
+    },
+  };
+}
+
+async function recordFailedStart(
+  owner: JobOwner,
+  release: JobAdmissionRelease | undefined,
+  error: unknown,
+  logger: Logger,
+) {
+  if (!release) return;
+  const { failure, failedMigration } = releaseFailureOf(error);
+  const identifiers = { releaseId: release.releaseId, buildId: release.approvedBuildId };
+  try {
+    if (!(await recordReleaseFailure(owner, release, { failure, failedMigration }))) return;
+    const { moduleId, journal } = failedMigration ?? {};
+    logger.error(
+      { ...identifiers, failure, moduleId, journal },
+      "Release failed; the next start puts live back",
+    );
+  } catch {
+    logger.warn(identifiers, "Release failure could not be recorded");
+  }
+}
+
+/** Each module's jobs beside the slots' own, as the start hands them to the runner. */
+export function jobHandlersOf(
+  modules: readonly { name: string; jobs?: JobHandlers }[],
+  slots: SlotServers | undefined,
+): (JobHandlers | ModuleJobs)[] {
+  return [
+    ...modules.flatMap(({ name, jobs }) => (jobs ? [[name, jobs] satisfies ModuleJobs] : [])),
+    ...(slots ? [slots.jobs] : []),
+  ];
+}
+
+/** Mounts live's trusted review surface, when the composition serves sandbox slots. */
+export function mountReviewRouter(
+  app: { use(router: Router): unknown },
+  slots: SlotServers | undefined,
+  context: LiveSandboxReviewContext,
+) {
+  const router = slots?.reviewRouter?.(context);
+  if (router) app.use(router);
+}
 
 export interface SlotServers {
   jobs: JobHandlers;
   /** Delivered after commit, like the modules' events. */
   events: EventHandlers;
   listen(signal?: AbortSignal): Promise<{ close(): Promise<void> }>;
+  /** Live's trusted review surface, served beside the app when live serves sandbox slots. */
+  reviewRouter?(context: LiveSandboxReviewContext): Router;
 }
 
 export interface RunningServer {
@@ -57,6 +204,17 @@ export async function closeServerResources(
   } finally {
     await stopStartupResources(database, jobs, owner);
   }
+}
+
+/** Records why a release's start failed while the writer is still held, then stops what it opened. */
+export async function stopFailedStart(
+  error: unknown,
+  releaseStartup: SupervisedReleaseStartup | undefined,
+  stop: () => Promise<void>,
+): Promise<never> {
+  await releaseStartup?.recordFailure?.(error);
+  await stop();
+  throw error;
 }
 
 export async function stopStartupResources(

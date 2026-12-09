@@ -15,7 +15,7 @@ import {
   test,
 } from "#test/support";
 
-exampleTest("lists Items in the signed-in employee's menu", async ({ env }) => {
+exampleTest("lists Items, in the menu, and Checklist to a signed-in employee", async ({ env }) => {
   await env.seed.owner();
   const { browser } = await signInEmployee(env, "Sam");
 
@@ -30,6 +30,13 @@ exampleTest("lists Items in the signed-in employee's menu", async ({ env }) => {
           key: "items",
           layout: "FULL_SCREEN",
           menu: { label: "Items", position: 10 },
+        },
+        {
+          id: "acme.example/checklist",
+          moduleId: "acme.example",
+          key: "checklist",
+          layout: "WITH_NAVIGATION",
+          menu: null,
         },
       ],
     },

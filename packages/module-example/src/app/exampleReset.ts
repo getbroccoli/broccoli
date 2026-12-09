@@ -8,6 +8,9 @@ export function exampleReset(records: Records) {
   return {
     reset: async (ctx: SecurityContext, tx: Tx) => {
       ctx.requireSetupAccess("MANAGE_WORKSPACE");
+      await records
+        .trusted(tx)
+        .deleteAttachments("acme.example.Item", await itemRepository(tx).ids());
       await itemRepository(tx).deleteAll();
       await assetRepository(tx).deleteAll();
       await requestRepository(tx).deleteAll();

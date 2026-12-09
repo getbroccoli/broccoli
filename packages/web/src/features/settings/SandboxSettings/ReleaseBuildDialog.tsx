@@ -87,7 +87,7 @@ export function ReleaseBuildDialog({
         })}
       </p>
       <p className="rounded-xl bg-muted p-3 text-sm font-medium">
-        {t("sandboxes.releaseRequest.backup")}
+        {t("sandboxes.releaseRequest.backup")} {t("sandboxes.releaseRequest.putBackFromBackup")}
       </p>
     </ConfirmSandboxDialog>
   );
