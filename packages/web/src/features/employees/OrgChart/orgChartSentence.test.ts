@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { cardSentence } from "./orgChartSentence";
+import { cardSentence, peopleCountLabel } from "./orgChartSentence";
 
 it("reads a full card as one sentence", () => {
   const sentence = cardSentence(person(), "Romain Bouchard", 32);
@@ -46,6 +46,14 @@ it("gives no count for a person without reports", () => {
   expect(sentence).toBe(
     "Anna Müller, Engineering Lead, Engineering, London, reports to Romain Bouchard",
   );
+});
+
+it("counts the people beside the chart title", () => {
+  expect(peopleCountLabel(40)).toBe("40 people");
+});
+
+it("counts one person in the singular", () => {
+  expect(peopleCountLabel(1)).toBe("1 person");
 });
 
 function person(overrides: Partial<Parameters<typeof cardSentence>[0]> = {}) {

@@ -3,10 +3,12 @@ import { assert, expect, it } from "vitest";
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
+  gridViewport,
   layoutBounds,
   layoutOrgChart,
   type OrgChartPosition,
   ROOT_ROW_SIZE,
+  teamRowOverflows,
 } from "./orgChartLayout";
 
 it("places a manager above their reports", () => {
@@ -62,22 +64,22 @@ it("keeps root teams and every manager's direct reports in order", () => {
   }
 });
 
-it("wraps people without reporting lines into rows of four in shown order", () => {
+it("wraps people without reporting lines into rows of five in shown order", () => {
   const ids = Array.from({ length: 9 }, (_, index) => `employee-${index + 1}`);
 
   const { positions } = layoutOrgChart(ids, new Map());
 
-  expectRowsOfFour(positions, ids);
+  expectRowsOfFive(positions, ids);
 });
 
-it("wraps people without reporting lines into rows of four next to a team", () => {
+it("wraps people without reporting lines into rows of five next to a team", () => {
   const loners = ["ann", "ben", "cal", "dan", "eve", "hal", "ivy", "jon", "kai"];
   const ids = ["ann", "ben", "cal", "dan", "eve", "fay", "gia", "hal", "ivy", "jon", "kai"];
   const childIds = new Map([["fay", ["gia"]]]);
 
   const { positions } = layoutOrgChart(ids, childIds);
 
-  expectRowsOfFour(positions, loners);
+  expectRowsOfFive(positions, loners);
 });
 
 it("places people without reporting lines below the teams", () => {
@@ -187,9 +189,25 @@ it("gives an empty rectangle when there are no cards", () => {
   expect(layoutBounds(new Map())).toEqual({ x: 0, y: 0, width: 0, height: 0 });
 });
 
+it("keeps a grid narrower than the pane at full size and centres it", () => {
+  expect(gridViewport(1224, 1296)).toEqual({ x: 36, y: 20, zoom: 1 });
+});
+
+it("zooms a grid wider than the pane down to fit with 32 px on each side", () => {
+  expect(gridViewport(2000, 1064)).toEqual({ x: 32, y: 20, zoom: 0.5 });
+});
+
+it("says seven reports overflow a phone-wide pane", () => {
+  expect(teamRowOverflows(7, 358)).toBe(true);
+});
+
+it("says two reports fit a desktop-wide pane", () => {
+  expect(teamRowOverflows(2, 1200)).toBe(false);
+});
+
 /** Expects the ids in rows of ROOT_ROW_SIZE, left to right then top to bottom, in their order. */
-function expectRowsOfFour(positions: Map<string, OrgChartPosition>, ids: readonly string[]) {
-  expect(ROOT_ROW_SIZE).toBe(4);
+function expectRowsOfFive(positions: Map<string, OrgChartPosition>, ids: readonly string[]) {
+  expect(ROOT_ROW_SIZE).toBe(5);
   for (const [index, id] of ids.slice(1).entries()) {
     const previousId = ids[index];
     assert(previousId);
