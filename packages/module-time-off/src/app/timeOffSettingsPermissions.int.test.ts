@@ -53,7 +53,7 @@ test("a holder of time off settings only saves time off rules for terms", async 
     rules: { balance: "unlimited_balance" },
   });
 
-  expect(draft).toMatchObject({ termsId, timeOffTypeId: type.id });
+  expect(draft).toMatchObject({ termsId, status: "draft" });
 });
 
 test("refuses a holder of time off settings only creating terms", async ({ orm, seed }) => {
@@ -110,6 +110,28 @@ test("a holder of terms only publishes terms with time off rules drafts", async 
   expect(await timeOffPolicyRepository(orm).findAssignments({ termsIds: [termsId] })).toMatchObject(
     [{ versionId: draft.id, owner: { termsId }, startDate: "2026-01-01" }],
   );
+});
+
+test("a holder of terms only reads the terms' time off rules drafts", async ({ orm, seed }) => {
+  const { id: employeeId } = await seed.employee();
+  const editor = signedIn(orm, {
+    employeeId,
+    profiles: ["EMPLOYEE", TERMS_EDITOR],
+    definitions: DEFINITIONS,
+  });
+  const termsId = await seed.defaultTermsId();
+  const type = await seedTimeOffType(orm, "Study leave");
+  const draft = await timeOffPolicyService(orm).saveTimeOffPolicy(OWNER, {
+    termsId,
+    timeOffTypeId: type.id,
+    rules: { balance: "unlimited_balance" },
+  });
+
+  const result = await timeOffService(orm).readTermsTimeOff(editor, [termsId]);
+
+  expect(result.get(termsId)!.find(({ timeOffType }) => timeOffType.id === type.id)).toMatchObject({
+    unpublished: { id: draft.id },
+  });
 });
 
 test("refuses a holder of terms only adding a time off type", async ({ orm, seed }) => {

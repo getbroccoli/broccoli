@@ -24,5 +24,6 @@ export function useTermsParts(terms: Terms) {
 
 /** What each part's drafts on the terms do when published from `startDate`. */
 export function useModulePublish(termsId: string, startDate: string | null): PublishPart[] {
-  return useTermsSettingsParts().map((part) => part.usePublish(termsId, startDate));
+  // A holder of terms publishes every part's drafts, including those they may not edit.
+  return termsSettingsParts.useParts().map((part) => part.usePublish(termsId, startDate));
 }
