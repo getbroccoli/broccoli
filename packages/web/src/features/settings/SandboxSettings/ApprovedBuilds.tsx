@@ -17,10 +17,12 @@ import {
   refreshSandboxApprovals,
   releaseOverviewChanged,
 } from "./cache";
+import { LiveBuildCard } from "./LiveBuildCard";
 import { ReleaseBuildDialog } from "./ReleaseBuildDialog";
 import { ReleaseStatus } from "./ReleaseStatus";
 import { RevertReleaseDialog } from "./RevertReleaseDialog";
-import { buildText, formatReleaseTime, isPendingRevert } from "./sandboxText";
+import { showsAttempt } from "./sandboxCardText";
+import { buildText, formatReleaseTime } from "./sandboxText";
 import { useSandboxRelease } from "./useSandboxRelease";
 import { useSandboxRevert } from "./useSandboxRevert";
 
@@ -41,29 +43,24 @@ export function ApprovedBuilds() {
   const approvals = data?.sandboxes.approvedBuilds;
   const liveBuild = data?.sandboxes.liveBuild;
 
-  const hasStatus = Boolean(release.attempt || release.checking || release.statusMissing);
-  if (!approvals?.edges.length && !hasStatus && !failed) return null;
+  const hasStatus = Boolean(
+    (release.attempt && showsAttempt(release.attempt, activeRelease)) ||
+    release.checking ||
+    release.statusMissing,
+  );
+  const runsLiveBuild = Boolean(activeRelease && liveBuild);
+  if (!approvals?.edges.length && !hasStatus && !runsLiveBuild && !failed) return null;
   return (
     <section aria-labelledby="approved-builds-title" className="flex flex-col gap-3">
       <h3 ref={heading} id="approved-builds-title" tabIndex={-1} className="font-medium">
         {t("sandboxes.approval.history")}
       </h3>
-      <ReleaseStatus release={release} revert={revert} liveBuild={liveBuild} />
-      {activeRelease && liveBuild && !isPendingRevert(activeRelease) && (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-start"
-          disabled={release.busy || Boolean(revert.reverting)}
-          onClick={(event) => {
-            revertTrigger.current = event.currentTarget;
-            revert.reset();
-            setRevertTarget(activeRelease);
-          }}
-        >
-          {t("sandboxes.revert.open")}
-        </Button>
-      )}
+      <ReleaseStatus
+        release={release}
+        revert={revert}
+        liveBuild={liveBuild}
+        activeRelease={activeRelease}
+      />
       {failed && (
         <div role="alert" className="flex flex-col items-start gap-3">
           <p className="text-sm text-destructive">{t("sandboxes.approval.loadFailed")}</p>
@@ -79,6 +76,18 @@ export function ApprovedBuilds() {
       {data?.sandboxes.releaseRefusal && approvals?.edges.length ? (
         <p className="text-sm text-muted-foreground">{data.sandboxes.releaseRefusal}</p>
       ) : null}
+      {activeRelease && liveBuild && (
+        <LiveBuildCard
+          release={activeRelease}
+          liveBuild={liveBuild}
+          disabled={release.busy || Boolean(revert.reverting)}
+          onRevert={(trigger) => {
+            revertTrigger.current = trigger;
+            revert.reset();
+            setRevertTarget(activeRelease);
+          }}
+        />
+      )}
       {approvals?.edges.map(({ node }) => {
         const label = buildText(node.build.release, node.build.packages);
         const available = !failed && node.canRelease && liveBuild;

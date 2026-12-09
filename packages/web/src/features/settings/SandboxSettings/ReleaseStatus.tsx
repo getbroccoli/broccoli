@@ -1,8 +1,12 @@
 import { Button } from "@broccoli/web-sdk/ui";
 
-import type { SandboxBuildContentsFragment } from "@/__generated__/graphql";
+import type {
+  SandboxBuildContentsFragment,
+  SandboxBuildReleaseAttemptFragment,
+} from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { showsAttempt } from "./sandboxCardText";
 import { buildText, formatReleaseTime, releaseStatusText } from "./sandboxText";
 import { useSandboxRelease } from "./useSandboxRelease";
 import { useSandboxRevert } from "./useSandboxRevert";
@@ -11,10 +15,11 @@ type Props = {
   release: ReturnType<typeof useSandboxRelease>;
   revert: ReturnType<typeof useSandboxRevert>;
   liveBuild: SandboxBuildContentsFragment | null | undefined;
+  activeRelease: SandboxBuildReleaseAttemptFragment | null | undefined;
 };
 
 /** The latest release attempt and its refusal or outcome. */
-export function ReleaseStatus({ release, revert, liveBuild }: Props) {
+export function ReleaseStatus({ release, revert, liveBuild, activeRelease }: Props) {
   const { attempt, watchedBuild } = release;
   return (
     <>
@@ -23,7 +28,7 @@ export function ReleaseStatus({ release, revert, liveBuild }: Props) {
           {t("sandboxes.revert.reverting", { previous: revert.reverting.previous })}
         </p>
       )}
-      {attempt && (
+      {attempt && showsAttempt(attempt, activeRelease) && (
         <div role="status" className="rounded-xl border border-border px-4 py-3">
           <p className="text-sm font-medium wrap-anywhere">
             {t("sandboxes.releaseRequest.status", {

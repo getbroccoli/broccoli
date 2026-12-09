@@ -11,7 +11,7 @@ import { BoldPart } from "./BoldPart";
 import { NewSandboxDialog } from "./NewSandboxDialog";
 import { SandboxReviewRequests } from "./SandboxReviewRequests";
 import { SandboxTable } from "./SandboxTable";
-import { buildText, formatReleaseTime, sandboxState } from "./sandboxText";
+import { buildText, sandboxState } from "./sandboxText";
 
 /** How often the list reloads while a sandbox starts, or while the dialog shows the slot's state. */
 const POLL_MS = 2_000;
@@ -25,7 +25,6 @@ export function SandboxSettings() {
   const overview = data?.sandboxes;
   const liveBuild = overview?.liveBuild;
   const activeRelease = overview?.activeRelease;
-  const approvedOn = activeRelease?.approval.build;
   const liveRelease =
     liveBuild &&
     buildText(t("sandboxes.release", { release: liveBuild.release }), liveBuild.packages);
@@ -53,7 +52,7 @@ export function SandboxSettings() {
           {overview?.slots.some(({ sharedSite }) => sharedSite) && (
             <p className="text-sm text-muted-foreground">{t("sandboxes.sharedSiteNote")}</p>
           )}
-          {liveRelease && (
+          {liveRelease && !activeRelease && (
             <p className="mt-1 text-sm">
               <BoldPart
                 text={
@@ -63,20 +62,6 @@ export function SandboxSettings() {
                 }
                 bold={liveRelease}
               />
-            </p>
-          )}
-          {activeRelease?.releasedAt && (
-            <p className="text-sm text-muted-foreground wrap-anywhere">
-              {t("sandboxes.releaseRequest.released", {
-                who: activeRelease.requestedBy,
-                when: formatReleaseTime(activeRelease.releasedAt),
-                sandbox: activeRelease.approval.sandboxName,
-              })}
-            </p>
-          )}
-          {approvedOn && approvedOn.releaseIdentity !== liveBuild?.releaseIdentity && (
-            <p className="text-sm text-muted-foreground">
-              {t("sandboxes.releaseRequest.approvedOn", { release: approvedOn.release })}
             </p>
           )}
         </div>

@@ -2,7 +2,7 @@
 export const sandboxesEn = {
   "sandboxes.title": "Sandboxes",
   "sandboxes.description":
-    "Try a build with demo data. A sandbox has its own database and sign-in, sends no email and calls no integrations.",
+    "Try a module build before it reaches live. A sandbox has its own database and sign-in, sends no email and calls no integrations.",
   "sandboxes.sharedSiteNote":
     "Agent runs share one browser site, so a run's pages can reach tabs of earlier runs. Live stays a separate site.",
   "sandboxes.liveRuns": "Live runs {release} with no module packages.",
@@ -121,7 +121,7 @@ export const sandboxesEn = {
   "sandboxes.approval.approvedTested": "Approved by {who} {when} · tested in {sandbox}",
   "sandboxes.approval.you": "you",
   "sandboxes.approval.more": "Show more approvals",
-  "sandboxes.liveRunsBuild": "Live runs {build}.",
+  "sandboxes.liveRunsBuild": "Live runs {build}",
   "sandboxes.releaseRequest.action": "Release",
   "sandboxes.releaseRequest.retry": "Retry release",
   "sandboxes.releaseRequest.ready": "{build} is approved and ready to release.",
@@ -143,7 +143,7 @@ export const sandboxesEn = {
   "sandboxes.releaseRequest.status": "Release status for {build}",
   "sandboxes.releaseRequest.requested": "Requested by {who} {when}",
   "sandboxes.releaseRequest.released":
-    "Released {when} by {who} · backed up just before · tested in {sandbox}",
+    'Released {when} by {who} · backed up just before · tested in "{sandbox}"',
   "sandboxes.releaseRequest.approvedOn": "Approved on Broccoli {release}.",
   "sandboxes.releaseRequest.phase.RELEASE_REQUESTED": "Release requested",
   "sandboxes.releaseRequest.phase.RELEASE_ACTIVATED": "Restarting live",
