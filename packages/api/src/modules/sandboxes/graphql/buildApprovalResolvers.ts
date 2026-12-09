@@ -96,6 +96,8 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
     ApprovedSandboxBuild: {
       approvedBy: ({ approvedBy }: ModuleBuild, _args: unknown, context: GraphqlContext) =>
         displayName(approvedBy, context),
+      approvedByViewer: ({ approvedBy }: ModuleBuild, _args: unknown, context: GraphqlContext) =>
+        approvedBy === context.getActor().user?.userId,
       canRelease: async (approval: ModuleBuild, _args: unknown, context: GraphqlContext) => {
         if (!canStartReleaseAttempt(approval)) return false;
         const { overview, pageReadbacks } = request(context);

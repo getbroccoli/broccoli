@@ -103,6 +103,8 @@ type ApprovedSandboxBuild {
   startingData: StartingData!
   startedByAgent: Boolean!
   approvedBy: String!
+  "Whether the signed-in person approved this build."
+  approvedByViewer: Boolean!
   approvedAt: DateTime!
   "Whether live can start a new release attempt for this approval."
   canRelease: Boolean!
