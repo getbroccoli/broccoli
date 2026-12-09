@@ -7,6 +7,7 @@ export {
 } from "./permissionProfileRepository";
 export {
   permissionProfilesRepository,
+  type NewBuiltInPermissionProfile,
   type PermissionProfilesRepository,
   type StoredPermissionProfile,
 } from "./permissionProfilesRepository";

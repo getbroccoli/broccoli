@@ -1,11 +1,14 @@
 import type { Orm, Tx } from "@broccoli/sdk/db";
-import type { Grant, ProfileDefinitions } from "@broccoli/sdk/security";
+import type { Grant, ProfileDefinition, ProfileDefinitions } from "@broccoli/sdk/security";
 
 import { permissionProfilesRepository, type StoredPermissionProfile } from "../db";
+import { effectiveGrants } from "../domain";
 
 /**
- * The built-in and module definitions `base` with every active stored custom profile added as
- * `{ builtIn: false, label, description, grants: added, operations: [] }`.
+ * The built-in and module definitions `base` with the stored built-in changes applied and every
+ * active stored custom profile added as `{ builtIn: false, label, description, grants: added,
+ * operations: [] }`. A missing built-in row means its code definition, and a deactivated one keeps
+ * its key with no grants and no operations.
  */
 export async function readProfileDefinitions(
   orm: Orm | Tx,
@@ -14,11 +17,16 @@ export async function readProfileDefinitions(
   return mergeProfileDefinitions(base, await permissionProfilesRepository(orm).list());
 }
 
-/** The definitions `base` with the stored rows added; callers that also read the rows pass the same ones. */
+/** The definitions `base` with the stored rows applied; callers that also read the rows pass the same ones. */
 export function mergeProfileDefinitions(
   base: ProfileDefinitions,
   rows: StoredPermissionProfile[],
 ): ProfileDefinitions {
+  const builtIn = Object.fromEntries(
+    rows
+      .filter(({ builtIn: isBuiltIn, key }) => isBuiltIn && isStoredBuiltIn(key))
+      .map((row) => [row.key, withStoredChanges(base[row.key]!, row)]),
+  );
   const custom = Object.fromEntries(
     rows
       .filter(({ builtIn, active }) => !builtIn && active)
@@ -35,5 +43,22 @@ export function mergeProfileDefinitions(
         },
       ]),
   );
-  return { ...base, ...custom };
+  return { ...base, ...builtIn, ...custom };
+}
+
+/** A built-in definition with its stored row applied; deactivated, it keeps the key and gives nothing. */
+function withStoredChanges(
+  definition: ProfileDefinition,
+  row: StoredPermissionProfile,
+): ProfileDefinition {
+  return {
+    ...definition,
+    grants: row.active ? effectiveGrants(definition.grants, row) : [],
+    operations: row.active ? [...definition.operations] : [],
+  };
+}
+
+/** Whether a stored row may change this key: Employee and Admin, never Owner or a module profile. */
+function isStoredBuiltIn(key: string): key is "EMPLOYEE" | "ADMIN" {
+  return key === "EMPLOYEE" || key === "ADMIN";
 }

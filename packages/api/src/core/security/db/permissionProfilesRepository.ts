@@ -13,6 +13,7 @@ export interface StoredPermissionProfile {
   label: string;
   description: string | null;
   added: StoredGrant[];
+  removed: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -25,10 +26,20 @@ export interface NewPermissionProfile {
   added: StoredGrant[];
 }
 
+/** What a new built-in row holds; the first save or deactivation of a profile code defines. */
+export interface NewBuiltInPermissionProfile {
+  key: "EMPLOYEE" | "ADMIN";
+  active: boolean;
+  label: string;
+  removed: string[];
+  added: StoredGrant[];
+}
+
 /** A save's changes; the caller carries the `updated_at` it loaded. */
 export interface PermissionProfileChanges {
   label: string;
   description: string | null;
+  removed?: string[];
   added: StoredGrant[];
 }
 
@@ -49,12 +60,19 @@ export interface PermissionProfilesRepository {
    */
   lockForWrites(): Promise<void>;
   insert(profile: NewPermissionProfile): Promise<StoredPermissionProfile>;
-  /** Replaces the label, description and grants when the row still has `expectedUpdatedAt`; null otherwise. */
+  /**
+   * Inserts a built-in row, or returns null when another writer inserted its key first, which is a
+   * lost race for the caller to refuse.
+   */
+  insertBuiltIn(profile: NewBuiltInPermissionProfile): Promise<StoredPermissionProfile | null>;
+  /** Replaces the label, description and changes when the row still has `expectedUpdatedAt`; null otherwise. */
   save(
     key: string,
     expectedUpdatedAt: Date,
     changes: PermissionProfileChanges,
   ): Promise<StoredPermissionProfile | null>;
+  /** Switches a stored profile on or off, with a new version; null when no profile has the key. */
+  setActive(key: string, active: boolean): Promise<StoredPermissionProfile | null>;
   delete(key: string): Promise<void>;
   /** Deletes every stored profile, a workspace reset giving the build's profiles back. */
   deleteAll(): Promise<void>;
@@ -118,7 +136,28 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
       }
     },
 
-    async save(key, expectedUpdatedAt, { label, description, added }) {
+    async insertBuiltIn({ key, active, label, removed, added }) {
+      const now = new Date();
+      const [row] = await orm()
+        .insert(permissionProfiles)
+        .values({
+          key,
+          builtIn: true,
+          active,
+          label,
+          description: null,
+          added,
+          removed,
+          createdAt: now,
+          updatedAt: now,
+        })
+        // Another admin inserted this profile's first row since the caller looked; the caller refuses.
+        .onConflictDoNothing({ target: permissionProfiles.key })
+        .returning();
+      return row ?? null;
+    },
+
+    async save(key, expectedUpdatedAt, { label, description, removed = [], added }) {
       // A save can land in the same millisecond it loaded in; the next one still has to see a new
       // version, so a version never repeats.
       const updatedAt =
@@ -128,7 +167,7 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
       try {
         const [row] = await orm()
           .update(permissionProfiles)
-          .set({ label, description, added, updatedAt })
+          .set({ label, description, removed, added, updatedAt })
           .where(
             and(
               eq(permissionProfiles.key, key),
@@ -140,6 +179,19 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
       } catch (error) {
         throw labelTakenOr(error);
       }
+    },
+
+    async setActive(key, active) {
+      const [row] = await orm()
+        .update(permissionProfiles)
+        .set({
+          active,
+          // The switch is a new version even when it lands in the same millisecond it loaded in.
+          updatedAt: sql`greatest(${permissionProfiles.updatedAt} + interval '1 millisecond', now())`,
+        })
+        .where(eq(permissionProfiles.key, key))
+        .returning();
+      return row ?? null;
     },
 
     async delete(key) {

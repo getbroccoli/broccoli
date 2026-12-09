@@ -8,7 +8,9 @@ export {
 } from "./db";
 export {
   assembleProfiles,
+  builtInChanges,
   customProfileKey,
+  effectiveGrants,
   isCustomProfileKey,
   mayGrantAtScope,
   parseCustomGrants,
@@ -16,6 +18,13 @@ export {
 
 // Public types.
 export type { ChangedProfiles } from "./db";
-export type { GrantableField, PermissionCatalog, StoredGrant } from "./domain";
+export type {
+  BuiltInChanges,
+  DraftGrant,
+  GrantableField,
+  PermissionCatalog,
+  StoredBuiltInChanges,
+  StoredGrant,
+} from "./domain";
 export type { StoredPermissionProfile } from "./db";
 export type { RequestSecurity, SecurityResolver } from "./requestSecurity";

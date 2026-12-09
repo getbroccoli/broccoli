@@ -19,7 +19,12 @@ import { calendarDate } from "./calendarDate";
 import { seedDepartment } from "./seedDepartment";
 import { TEST_SECRET_BOX } from "./testSecretBox";
 import { defaultTermsId, insertTerms, leaveTerms, moveToTerms } from "./seedTerms";
-import { type ProfileOptions, seedPermissionProfile } from "./seedPermissionProfile";
+import {
+  type BuiltInProfileOptions,
+  type ProfileOptions,
+  seedBuiltInProfile,
+  seedPermissionProfile,
+} from "./seedPermissionProfile";
 import { seedUser } from "./seedUser";
 import { seedAgentConnection } from "./seedAgentConnection";
 import { seedFile } from "./seedFile";
@@ -67,6 +72,9 @@ export class TestSeed {
 
   /** A stored custom permission profile, active and not built in, skipping the use cases. */
   permissionProfile = (options: ProfileOptions = {}) => seedPermissionProfile(this.orm, options);
+
+  /** A stored row of a built-in profile, skipping the use cases. */
+  builtInProfile = (options: BuiltInProfileOptions) => seedBuiltInProfile(this.orm, options);
 
   manager = (employeeId: string, managerId: string | null) =>
     employmentRepository(this.orm).setManagers(new Map([[employeeId, managerId]]), todayInUtc());

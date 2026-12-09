@@ -15,9 +15,14 @@ export type PermissionCatalog = Record<
   }
 >;
 
-/** A grant stored in a profile; its object may be one the catalog no longer offers, such as a switched-off module's. */
+/**
+ * A grant stored in a profile; its object may be one the catalog no longer offers, such as a
+ * switched-off module's, and a copy of a built-in grant names the grant it replaces.
+ */
 export interface StoredGrant extends Omit<Grant, "object"> {
   object: string;
+  /** The built-in grant this copy narrows or replaces; absent on a plain addition. */
+  replaces?: string;
 }
 
 /** Every action a grant may give; typed as a record, so a new action cannot be left out. */
