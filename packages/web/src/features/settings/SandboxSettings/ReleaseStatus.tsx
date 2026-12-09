@@ -1,12 +1,9 @@
 import { Button } from "@broccoli/web-sdk/ui";
 
-import type {
-  SandboxBuildContentsFragment,
-  SandboxBuildReleaseAttemptFragment,
-} from "@/__generated__/graphql";
+import type { SandboxBuildContentsFragment } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { buildText, formatReleaseTime, releaseFailureText } from "./sandboxText";
+import { buildText, formatReleaseTime, releaseStatusText } from "./sandboxText";
 import { useSandboxRelease } from "./useSandboxRelease";
 import { useSandboxRevert } from "./useSandboxRevert";
 
@@ -80,23 +77,4 @@ export function ReleaseStatus({ release, revert, liveBuild }: Props) {
       )}
     </>
   );
-}
-
-/** What the release card says, from the revert outcome first and the release otherwise. */
-function releaseStatusText(
-  attempt: SandboxBuildReleaseAttemptFragment,
-  liveBuild: SandboxBuildContentsFragment | null | undefined,
-): string {
-  if (attempt.revert?.refusal) {
-    return t(`sandboxes.revert.refusal.${attempt.revert.refusal}`);
-  }
-  if (attempt.phase === "RELEASE_REVERTED") {
-    return liveBuild
-      ? t("sandboxes.revert.done", {
-          previous: buildText(liveBuild.release, liveBuild.packages),
-        })
-      : t("sandboxes.releaseRequest.phase.RELEASE_REVERTED");
-  }
-  if (attempt.refusal) return t(`sandboxes.releaseRequest.refusal.${attempt.refusal}`);
-  return releaseFailureText(attempt) ?? t(`sandboxes.releaseRequest.phase.${attempt.phase}`);
 }

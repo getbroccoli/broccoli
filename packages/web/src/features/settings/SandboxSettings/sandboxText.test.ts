@@ -2,11 +2,14 @@ import { expect, it } from "vitest";
 
 import {
   isPendingRelease,
+  isPendingRevert,
   isReadyRelease,
   isRevertedRelease,
   releaseFailureText,
   releaseReadinessAction,
+  releaseStatusText,
   revertChangeLines,
+  revertProgress,
   selectReleaseAttempt,
   shouldPollReleaseStatus,
   slotHost,
@@ -203,5 +206,42 @@ it("reloads after a revert only when live runs exactly the previous build", () =
       attempt.id,
       previousBuild,
     ),
+  ).toBe(false);
+});
+
+it("keeps reverting while a confirmed revert whose response was lost may still appear, then gives up", () => {
+  const watch = { releaseId: attempt.id, previousBuild: { ...build, packages: [] } };
+  const unseen = { activeRelease: { id: attempt.id }, releaseAttempt: attempt, liveBuild: build };
+
+  expect(revertProgress(unseen, watch, { discovering: true })).toBe("reverting");
+  expect(revertProgress(unseen, watch, { discovering: false })).toBe("missing");
+});
+
+const pendingRevert = {
+  ...attempt,
+  revert: { requestedBy: "Owner", requestedAt: time, refusal: null, revertedAt: null },
+};
+
+it("shows a revert pending on the release as reverting, not as released", () => {
+  expect(releaseStatusText(pendingRevert, build)).toBe(
+    "Reverting live to the build from before this release.",
+  );
+});
+
+it("follows a release only while its revert is pending", () => {
+  expect(isPendingRevert(pendingRevert)).toBe(true);
+  expect(isPendingRevert(attempt)).toBe(false);
+  expect(
+    isPendingRevert({
+      ...pendingRevert,
+      revert: { ...pendingRevert.revert, refusal: "IMAGE_CHANGED" as const },
+    }),
+  ).toBe(false);
+  expect(
+    isPendingRevert({
+      ...pendingRevert,
+      phase: "RELEASE_REVERTED" as const,
+      revert: { ...pendingRevert.revert, revertedAt: time },
+    }),
   ).toBe(false);
 });

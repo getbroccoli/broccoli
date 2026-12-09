@@ -20,7 +20,7 @@ import {
 import { ReleaseBuildDialog } from "./ReleaseBuildDialog";
 import { ReleaseStatus } from "./ReleaseStatus";
 import { RevertReleaseDialog } from "./RevertReleaseDialog";
-import { buildText, formatReleaseTime } from "./sandboxText";
+import { buildText, formatReleaseTime, isPendingRevert } from "./sandboxText";
 import { useSandboxRelease } from "./useSandboxRelease";
 import { useSandboxRevert } from "./useSandboxRevert";
 
@@ -36,7 +36,7 @@ export function ApprovedBuilds() {
   const revertTrigger = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const release = useSandboxRelease(data?.sandboxes.releaseAttempt, refresh);
-  const revert = useSandboxRevert(refresh);
+  const revert = useSandboxRevert(data?.sandboxes.releaseAttempt, refresh);
   const activeRelease = data?.sandboxes.activeRelease;
   const approvals = data?.sandboxes.approvedBuilds;
   const liveBuild = data?.sandboxes.liveBuild;
@@ -49,7 +49,7 @@ export function ApprovedBuilds() {
         {t("sandboxes.approval.history")}
       </h3>
       <ReleaseStatus release={release} revert={revert} liveBuild={liveBuild} />
-      {activeRelease && liveBuild && !isRevertPending(activeRelease) && (
+      {activeRelease && liveBuild && !isPendingRevert(activeRelease) && (
         <Button
           type="button"
           variant="outline"
@@ -181,10 +181,6 @@ export function ApprovedBuilds() {
       )}
     </section>
   );
-}
-
-function isRevertPending({ revert }: Pick<SandboxBuildReleaseAttemptFragment, "revert">): boolean {
-  return revert !== null && revert.refusal === null && revert.revertedAt === null;
 }
 
 function useApprovalHistory() {

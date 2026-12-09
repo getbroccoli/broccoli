@@ -180,11 +180,13 @@ Use the live MCP connection with write access and a ready agent run with demo da
 
 ## Owner revert
 
-- [ ] After a release, make a few changes in live, then select **Revert** under the live build. The dialog names the release and the build live returns to, lists the recorded changes by record type and says that unlisted changes are lost too, that live restarts and is offline for a few minutes, and that Broccoli backs up live first. **Back up and revert** stays disabled until **I understand these changes will be lost** is ticked. Select **Cancel** and check focus returns to **Revert**.
-- [ ] Open **Revert** again, tick the acknowledgement and select **Back up and revert**. Settings shows that live is being reverted, live restarts, and Settings reloads when the previous build is ready. The changes made after the release are gone, live runs the previous build, and `/data/backups` holds the pre-release archive and a separate undo archive with its record.
-- [ ] With the same installation, select **Revert** again after the reload: a fresh preview now targets the build before the previous release, so two reverts walk back two edges.
+- [ ] After a release, make a few changes in live, then select **Revert** under the live build. The dialog names the release and the build live returns to, lists the recorded changes by record type and says that unlisted changes are lost too, that live restarts and is offline for a few minutes, that Broccoli backs up live first, and that everyone signs in again with removed people and changed passwords coming back. **Back up and revert** stays disabled until **I understand these changes will be lost** is ticked. Select **Cancel** and check focus returns to **Revert**.
+- [ ] Open **Revert** again, tick the acknowledgement and select **Back up and revert**. Settings shows that live is being reverted, live restarts, and Settings reloads when the previous build is ready, showing the sign-in page. The changes made after the release are gone, live runs the previous build, and `/data/backups` holds the pre-release archive and a separate undo archive with its record.
+- [ ] After the revert, existing browser sessions no longer work, an agent's existing OAuth connection and access are gone, and its agent token is revoked, so sign in again and reconnect or recreate the agent. People and their passwords are as they were before the release, including anyone removed and any password changed since.
+- [ ] With the same installation, select **Revert** again after signing in: a fresh preview now targets the build before the previous release, so two reverts walk back two edges.
 - [ ] Remove or corrupt the pre-release archive for a released build, then revert it: the release card says the backup taken before the release is unavailable, nothing was reverted, and live still runs the released build.
 - [ ] Make live’s backup folder read-only, then revert a released build: the release card says live couldn’t be backed up first, nothing was reverted, and live still runs the released build.
+- [ ] Confirm a revert, then make another person live’s owner before the restart finishes: the release card says the person who confirmed the revert is no longer the owner, nothing was reverted, and live still runs the released build.
 
 ## End and clean up
 

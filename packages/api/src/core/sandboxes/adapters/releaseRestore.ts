@@ -288,7 +288,7 @@ begin
 end $$;
 `;
 
-// The revert's release row and its undone effects: runs lose their authority and queued jobs never run.
+// The revert's release row and undone effects: everyone signs in again, runs lose authority, jobs never run.
 const RECONCILE_REVERTED_RELEASE = String.raw`
 do $$
 declare expected record;
@@ -304,6 +304,10 @@ begin
   if not found then
     raise exception 'The backup does not hold the requested release' using errcode = 'P0002';
   end if;
+  delete from public.oauth_access_token;
+  delete from public.oauth_refresh_token;
+  delete from public.session; delete from public.oauth_consent;
+  update public.agent_tokens set revoked_at = now() where revoked_at is null;
   update public.sandbox_runs
   set state = 'ENDED', end_reason = 'LIVE_REVERTED', ended_at = now(), credential_hash = null
   where ended_at is null;

@@ -134,6 +134,7 @@ type SandboxReleaseRevert {
 
 "An owner-facing reason a revert stopped before it changed live."
 enum SandboxReleaseRevertRefusal {
+  REQUESTER_NO_LONGER_OWNER
   CHANGED_AFTER_CONFIRMATION
   IMAGE_CHANGED
   PREVIOUS_BACKUP_UNAVAILABLE

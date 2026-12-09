@@ -3,6 +3,7 @@ import type {
   SandboxBuildReleaseAttemptFragment,
   SandboxBuildReleasePhase,
   SandboxReleaseReadinessQuery,
+  SandboxReleaseRevertRefusal,
   SandboxRevertPreviewQuery,
   SandboxRunState,
   SandboxSlot,
@@ -119,7 +120,7 @@ type ReleaseRevertReadback = {
   releaseAttempt: {
     id: string;
     phase: SandboxBuildReleasePhase;
-    revert: { revertedAt: string | null } | null;
+    revert: { refusal: SandboxReleaseRevertRefusal | null; revertedAt: string | null } | null;
   } | null;
   liveBuild: ReleaseBuild | null;
 };
@@ -159,6 +160,22 @@ export function isRevertedRelease(
   );
 }
 
+/** How a confirmed revert stands: still running, done, refused, or never recorded. */
+export function revertProgress(
+  readback: ReleaseRevertReadback | undefined,
+  {
+    releaseId,
+    previousBuild,
+  }: { releaseId: string; previousBuild: ReleaseBuild | null | undefined },
+  { discovering }: { discovering: boolean },
+): "reverting" | "reverted" | "refused" | "missing" {
+  if (!readback) return "reverting";
+  if (readback.releaseAttempt?.revert?.refusal) return "refused";
+  if (previousBuild && isRevertedRelease(readback, releaseId, previousBuild)) return "reverted";
+  if (!discovering && readback.releaseAttempt?.revert == null) return "missing";
+  return "reverting";
+}
+
 /** Match an acknowledged attempt exactly, or rule out the old attempt after response loss. */
 export function selectReleaseAttempt(
   attempt: SandboxBuildReleaseAttemptFragment | null | undefined,
@@ -185,6 +202,18 @@ export function isPendingRelease<T extends Pick<SandboxBuildReleaseAttemptFragme
   return attempt?.phase === "RELEASE_REQUESTED" || attempt?.phase === "RELEASE_ACTIVATED";
 }
 
+/** Whether a released attempt has a confirmed revert that live has not finished or refused. */
+export function isPendingRevert<
+  T extends Pick<SandboxBuildReleaseAttemptFragment, "phase" | "revert">,
+>(attempt: T | null | undefined): attempt is T & { phase: "RELEASED" } {
+  return (
+    attempt?.phase === "RELEASED" &&
+    attempt.revert !== null &&
+    attempt.revert.refusal === null &&
+    attempt.revert.revertedAt === null
+  );
+}
+
 /** What failed after activation: the module's unapplied migrations, never guessing one of several. */
 export function releaseFailureText({
   failure,
@@ -201,6 +230,26 @@ export function releaseFailureText({
   }
   const migrations = failedMigration.migrations.join(", ");
   return t("sandboxes.releaseRequest.failure.migrations", { module, migrations });
+}
+
+/** What the release card says, from the revert outcome first and the release otherwise. */
+export function releaseStatusText(
+  attempt: SandboxBuildReleaseAttemptFragment,
+  liveBuild: SandboxBuildContentsFragment | null | undefined,
+): string {
+  if (attempt.revert?.refusal) {
+    return t(`sandboxes.revert.refusal.${attempt.revert.refusal}`);
+  }
+  if (isPendingRevert(attempt)) return t("sandboxes.revert.pending");
+  if (attempt.phase === "RELEASE_REVERTED") {
+    return liveBuild
+      ? t("sandboxes.revert.done", {
+          previous: buildText(liveBuild.release, liveBuild.packages),
+        })
+      : t("sandboxes.releaseRequest.phase.RELEASE_REVERTED");
+  }
+  if (attempt.refusal) return t(`sandboxes.releaseRequest.refusal.${attempt.refusal}`);
+  return releaseFailureText(attempt) ?? t(`sandboxes.releaseRequest.phase.${attempt.phase}`);
 }
 
 export function shouldPollReleaseStatus({

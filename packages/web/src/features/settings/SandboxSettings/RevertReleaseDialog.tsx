@@ -89,6 +89,7 @@ export function RevertReleaseDialog({
               previous: buildText(served.previousBuild.release, served.previousBuild.packages),
             })}
           </p>
+          <p className="text-sm wrap-anywhere">{t("sandboxes.revert.signInAgain")}</p>
           <BuildContents build={served.previousBuild} />
           <p className="text-sm">{t("sandboxes.revert.offline")}</p>
           <p className="text-sm">{t("sandboxes.revert.undo")}</p>

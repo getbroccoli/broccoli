@@ -168,6 +168,8 @@ export const sandboxesEn = {
   "sandboxes.revert.title": "Revert {build}?",
   "sandboxes.revert.catchAll":
     "Live goes back to {previous} and to its data from just before this release. Everything changed in live since then is lost, including changes not listed here.",
+  "sandboxes.revert.signInAgain":
+    "Everyone signs in again afterwards. People removed and passwords changed since this release come back as they were.",
   "sandboxes.revert.offline": "Live restarts and is offline for a few minutes.",
   "sandboxes.revert.undo": "Broccoli first saves a backup of live as it is now.",
   "sandboxes.revert.acknowledge": "I understand these changes will be lost",
@@ -185,7 +187,10 @@ export const sandboxesEn = {
   "sandboxes.revert.part.addedAndDeleted": "{count} added and deleted",
   "sandboxes.revert.ownerOnly": "Only the owner can revert a release.",
   "sandboxes.revert.reverting": "Reverting live to {previous}.",
+  "sandboxes.revert.pending": "Reverting live to the build from before this release.",
   "sandboxes.revert.done": "Live was reverted to {previous}.",
+  "sandboxes.revert.refusal.REQUESTER_NO_LONGER_OWNER":
+    "The person who confirmed the revert is no longer the owner, so nothing was reverted.",
   "sandboxes.revert.refusal.CHANGED_AFTER_CONFIRMATION":
     "Live changed after you confirmed, so nothing was reverted. Open Revert again to review the changes.",
   "sandboxes.revert.refusal.IMAGE_CHANGED":

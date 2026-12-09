@@ -3,6 +3,7 @@ import { ormOf, type Transact, type Tx } from "@broccoli/sdk/db";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { createInstanceService } from "../../instance";
 import { createRecordHistoryService } from "../../records";
 import { type ModuleBuild, moduleBuildsRepository } from "../db";
 import {
@@ -36,6 +37,7 @@ type PendingRevert = {
 };
 
 const recordHistory = createRecordHistoryService();
+const instances = createInstanceService();
 const revertsTable = z.strictObject({
   endedRuns: z.number().int().nonnegative(),
   hasJobs: z.boolean(),
@@ -110,6 +112,7 @@ function readPendingRevert(transact: Transact, image: LiveImage) {
       previous?.build ?? { ...image, packages: [] },
       image,
       revert,
+      (await instances.readInstance(tx)).ownerUserId,
       await recordHistory.readWatermark(tx),
     );
     return { release, revert, refusal, activationOrder: release.activationOrder };
@@ -240,8 +243,10 @@ function revertRefusal(
   previous: SandboxBuild,
   image: LiveImage,
   revert: ReleaseRevert,
+  ownerUserId: string | null,
   watermark: bigint,
 ): ReleaseRevertRefusal | null {
+  if (revert.requestedBy !== ownerUserId) return "REQUESTER_NO_LONGER_OWNER";
   if (BigInt(revert.evidence) !== watermark) return "CHANGED_AFTER_CONFIRMATION";
   if (
     image.releaseIdentity !== release.build.releaseIdentity ||

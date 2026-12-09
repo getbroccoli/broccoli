@@ -14,8 +14,10 @@ import {
   recordReleaseFailure,
 } from "../../src/core/sandboxes/db";
 import type { BackupIdentity } from "../../src/core/sandboxes/domain";
+import { user } from "../../src/core/auth";
 import { transactor } from "../../src/core/db";
 import { createEventBus } from "../../src/core/events";
+import { instanceRepository } from "../../src/core/instance/db";
 import { acquireJobOwner } from "../../src/core/jobs";
 import { createLogger } from "../../src/core/logger";
 import { buildApprovalDependencies } from "./buildApproval";
@@ -26,6 +28,7 @@ import {
   seedRequestedRelease,
   testLiveImage,
 } from "./sandboxBuildApproval";
+import { OWNER } from "./testSecurityContext";
 
 /** The migration failure the fixture's failed start records. */
 export const RESTORE_FAILED_MIGRATION = {
@@ -38,12 +41,13 @@ export const RESTORE_FAILED_MIGRATION = {
 /** When the fixture's owner requests a revert. */
 export const REVERT_REQUESTED_AT = new Date("2026-01-04T00:00:00Z");
 
-/** A confirmed build on live, or none for a first release, and a requested release of the next approval, with its real backup tools. */
+/** Live's owner is `OWNER`, with a confirmed build, or none for a first release, and a requested release of the next approval, with its real backup tools. */
 export async function liveWithRequestedRelease(
   orm: Orm,
   databaseUrl: string,
   { genesis = false } = {},
 ) {
+  await makeOwnerLiveOwner(orm);
   const previous = genesis
     ? null
     : await seedBuildApproval(orm, ["sha256:" + "b".repeat(64)], confirmedBuild(1n));
@@ -94,6 +98,18 @@ export async function liveWithRequestedRelease(
       activate: (selection, backup) => activateRequestedRelease(owner, selection, backup),
     });
   };
+  /** Live's build approvals, able to revert with this fixture's backups. */
+  const approvals = (transact: Transact) =>
+    createBuildApprovals({
+      ...buildApprovalDependencies(orm, transact),
+      releaseIdentity: testLiveImage.releaseIdentity,
+      releaseCapability: {
+        transact,
+        refusal: () => Promise.resolve(null),
+        readBackup: (attempt) => backups.read(attempt),
+      },
+      clock: () => REVERT_REQUESTED_AT,
+    });
   return {
     previous,
     previousBuild: previous?.build ?? { ...testLiveImage, packages: [] },
@@ -101,18 +117,12 @@ export async function liveWithRequestedRelease(
     dataDir,
     backups,
     identity,
-    /** Live's build approvals, able to revert with this fixture's backups. */
-    approvals: (transact: Transact) =>
-      createBuildApprovals({
-        ...buildApprovalDependencies(orm, transact),
-        releaseIdentity: testLiveImage.releaseIdentity,
-        releaseCapability: {
-          transact,
-          refusal: () => Promise.resolve(null),
-          readBackup: (attempt) => backups.read(attempt),
-        },
-        clock: () => REVERT_REQUESTED_AT,
-      }),
+    approvals,
+    /** The owner previews and confirms reverting `releaseId`. */
+    async requestRevert(transact: Transact, releaseId: string) {
+      const { evidence } = await approvals(transact).revertPreview(OWNER, releaseId);
+      return approvals(transact).revertRelease(OWNER, { releaseId, evidence, acknowledged: true });
+    },
     reconciliation: {
       phase: "RELEASE_FAILED" as const,
       activationOrder: genesis ? 1n : 2n,
@@ -134,6 +144,13 @@ export async function liveWithRequestedRelease(
       current!.transaction((tx) => reconcileReleaseForJobAdmission(tx, release)),
     loseWriter: () => current!.close(),
   };
+}
+
+async function makeOwnerLiveOwner(orm: Orm) {
+  const { userId, email } = OWNER.user!;
+  await orm.insert(user).values({ id: userId, name: "Owner", email }).onConflictDoNothing();
+  const instance = instanceRepository(orm);
+  await instance.setOwner(userId, (await instance.readInstance()).step);
 }
 
 /** What a failed start leaves behind: a new schema and table, changed rows and an advanced sequence. */

@@ -37,7 +37,7 @@ test("a start after a confirmed revert puts back the data and build from before 
   await live.confirm(await live.activate());
   await orm.execute(sql`create table public.written_after_release (id int)`);
   await appendHistory(transact);
-  const { release } = await requestRevert(live, transact, live.pending.releaseId!);
+  const { release } = await live.requestRevert(transact, live.pending.releaseId!);
 
   const started = await live.start();
 
@@ -63,12 +63,12 @@ test("reverts one release per confirmation, down to the built-in build", async (
     "sha256:" + randomBytes(32).toString("hex"),
   ]);
   await live.confirm((await live.start()).release!);
-  await requestRevert(live, transact, second.releaseId!);
+  await live.requestRevert(transact, second.releaseId!);
 
   expect(await live.start()).toEqual({ build: first.build });
   expect(await live.start()).toEqual({ build: first.build });
 
-  await requestRevert(live, transact, first.releaseId!);
+  await live.requestRevert(transact, first.releaseId!);
   expect(await live.start()).toEqual({ build: live.previousBuild });
   expect(live.previousBuild.packages).toEqual([]);
   expect(await liveState(orm)).toEqual(builtIn);
@@ -81,7 +81,7 @@ test("refuses without a reset when history was recorded after the confirmation",
 }) => {
   const live = await liveWithRequestedRelease(orm, databaseUrl);
   await live.confirm(await live.activate());
-  const { release } = await requestRevert(live, transact, live.pending.releaseId!);
+  const { release } = await live.requestRevert(transact, live.pending.releaseId!);
   await appendHistory(transact);
   const before = await liveState(orm);
 
@@ -103,7 +103,7 @@ test.for([
   async ([, broken, refusal], { orm, databaseUrl, transact }) => {
     const live = await liveWithRequestedRelease(orm, databaseUrl);
     await live.confirm(await live.activate());
-    const { release } = await requestRevert(live, transact, live.pending.releaseId!);
+    const { release } = await live.requestRevert(transact, live.pending.releaseId!);
     const folder = join(live.dataDir, "backups");
     if (broken === "undo") {
       await writeFile(join(folder, `undo-${release.releaseId}.json`), "{", { mode: 0o600 });
@@ -131,7 +131,7 @@ test("ends the restored sandbox runs and cancels the restored queued jobs", asyn
   await queueExampleJob(orm, databaseUrl);
   const live = await liveWithRequestedRelease(orm, databaseUrl);
   await live.confirm(await live.activate());
-  await requestRevert(live, transact, live.pending.releaseId!);
+  await live.requestRevert(transact, live.pending.releaseId!);
 
   await live.start();
 
@@ -154,7 +154,7 @@ test("publishes an undo backup of the discarded state before the restore", async
   const live = await liveWithRequestedRelease(orm, databaseUrl);
   await live.confirm(await live.activate());
   await orm.execute(sql`create table public.written_after_release (id int)`);
-  const { release } = await requestRevert(live, transact, live.pending.releaseId!);
+  const { release } = await live.requestRevert(transact, live.pending.releaseId!);
 
   await live.start();
 
@@ -178,7 +178,7 @@ test("a revert cut off by writer loss commits nothing and the next start reverts
   const before = await liveState(orm);
   await live.confirm(await live.activate());
   await orm.execute(sql`create table public.written_after_release (id int)`);
-  const { release } = await requestRevert(live, transact, live.pending.releaseId!);
+  const { release } = await live.requestRevert(transact, live.pending.releaseId!);
   const requested = await snapshot(orm);
   const blocker = await holdTableLock(databaseUrl, "written_after_release");
 
@@ -196,10 +196,32 @@ test("a revert cut off by writer loss commits nothing and the next start reverts
   expect(await live.backups.readUndo(live.identity, release.revert!.requestedAt)).toEqual(undo);
 });
 
+test("refuses without a reset when the person who confirmed is no longer live's owner", async ({
+  orm,
+  databaseUrl,
+  transact,
+  seed,
+}) => {
+  const live = await liveWithRequestedRelease(orm, databaseUrl);
+  await live.confirm(await live.activate());
+  const { release } = await live.requestRevert(transact, live.pending.releaseId!);
+  await seed.owner({ email: "new-owner@example.com" });
+  const before = await liveState(orm);
+
+  expect(await live.start()).toEqual({ build: live.pending.build });
+
+  expect(await liveState(orm)).toEqual(before);
+  expect(await moduleBuildsRepository(orm).findApproval(live.pending.id)).toEqual({
+    ...release,
+    revert: { ...release.revert, refusal: "REQUESTER_NO_LONGER_OWNER" },
+  });
+  expect(await live.backups.readUndo(live.identity, release.revert!.requestedAt)).toBeNull();
+});
+
 test("later starts neither revert again nor refuse", async ({ orm, databaseUrl, transact }) => {
   const live = await liveWithRequestedRelease(orm, databaseUrl);
   await live.confirm(await live.activate());
-  await requestRevert(live, transact, live.pending.releaseId!);
+  await live.requestRevert(transact, live.pending.releaseId!);
   await live.start();
   const reverted = await moduleBuildsRepository(orm).findApproval(live.pending.id);
   await orm.execute(sql`create table public.written_after_revert (id int)`);
@@ -210,16 +232,6 @@ test("later starts neither revert again nor refuse", async ({ orm, databaseUrl, 
   expect(await tableExists(orm, "written_after_revert")).toBe(true);
   expect(await moduleBuildsRepository(orm).findApproval(live.pending.id)).toEqual(reverted);
 });
-
-async function requestRevert(
-  live: Awaited<ReturnType<typeof liveWithRequestedRelease>>,
-  transact: Transact,
-  releaseId: string,
-) {
-  const approvals = live.approvals(transact);
-  const { evidence } = await approvals.revertPreview(OWNER, releaseId);
-  return approvals.revertRelease(OWNER, { releaseId, evidence, acknowledged: true });
-}
 
 function appendHistory(transact: Transact) {
   return transact((tx) =>

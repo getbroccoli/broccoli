@@ -6,10 +6,11 @@ import {
   RevertSandboxReleaseDocument,
   SandboxRevertReadbackDocument,
   type SandboxBuildContentsFragment,
+  type SandboxBuildReleaseAttemptFragment,
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { buildText, isRevertedRelease } from "./sandboxText";
+import { buildText, isPendingRevert, revertProgress } from "./sandboxText";
 import { isAuthorityRefusal } from "./useSandboxRelease";
 import { useDiscoveryExpired, useStatusPolling } from "./useStatusPolling";
 
@@ -23,15 +24,18 @@ export type RevertRequest = {
 
 type RevertWatch = RevertRequest & { previous: string };
 
-type RevertProgress = { reverted: boolean; refused: string | null; missing: boolean };
+type RevertProgress = ReturnType<typeof revertProgress>;
 
 /** Confirms one revert and follows it until live runs the previous build again. */
-export function useSandboxRevert(refreshApprovals: () => Promise<unknown>) {
+export function useSandboxRevert(
+  latest: SandboxBuildReleaseAttemptFragment | null | undefined,
+  refreshApprovals: () => Promise<unknown>,
+) {
   const { watching, ...request } = useRevertRequest();
-  const progress = useRevertReadback(watching);
-  useRevertCompletion(watching, progress, refreshApprovals);
-  const settled = progress.reverted || progress.refused !== null || progress.missing;
-  return { ...request, reverting: settled ? null : watching };
+  const pending = isPendingRevert(latest) ? latest : null;
+  const progress = useRevertReadback(watching, pending);
+  useRevertCompletion(watching, pending, progress, refreshApprovals);
+  return { ...request, reverting: watching && progress === "reverting" ? watching : null };
 }
 
 function useRevertRequest() {
@@ -75,46 +79,54 @@ function useRevertRequest() {
 }
 
 /** The reverted release and the build live runs, polled until the revert settles or goes missing. */
-function useRevertReadback(watching: RevertWatch | null): RevertProgress {
+function useRevertReadback(
+  watching: RevertWatch | null,
+  pending: SandboxBuildReleaseAttemptFragment | null,
+): RevertProgress {
+  const approvedBuildId = watching?.approvedBuildId ?? pending?.approval.id ?? null;
   const status = useQuery(
     SandboxRevertReadbackDocument,
-    watching
-      ? { variables: { approvedBuildId: watching.approvedBuildId }, fetchPolicy: "no-cache" }
-      : skipToken,
+    approvedBuildId === null
+      ? skipToken
+      : { variables: { approvedBuildId }, fetchPolicy: "no-cache" },
   );
   const readback = status.data?.sandboxes;
-  const reverted =
-    watching !== null && isRevertedRelease(readback, watching.releaseId, watching.previousBuild);
-  const refused = readback?.releaseAttempt?.revert?.refusal ?? null;
+  const watch =
+    watching ?? (pending ? { releaseId: pending.id, previousBuild: readback?.liveBuild } : null);
   const invisible =
-    watching !== null &&
+    watch !== null &&
     !status.loading &&
     !status.error &&
     (readback?.releaseAttempt?.revert ?? null) === null;
-  const missing = useDiscoveryExpired(invisible ? watching : null);
+  const discovering = useDiscoveryExpired(watching !== null && invisible ? watching : null);
+  const progress = watch ? revertProgress(readback, watch, { discovering }) : "reverting";
   useStatusPolling(
-    watching !== null && !reverted && refused === null && !missing,
+    watch !== null && progress === "reverting",
     status.startPolling,
     status.stopPolling,
   );
-  return { reverted, refused, missing };
+  return progress;
 }
 
 function useRevertCompletion(
   watching: RevertWatch | null,
-  { reverted, refused, missing }: RevertProgress,
+  pending: SandboxBuildReleaseAttemptFragment | null,
+  progress: RevertProgress,
   refreshApprovals: () => Promise<unknown>,
 ) {
-  const finished = useRef<RevertWatch | null>(null);
+  const finished = useRef<string | null>(null);
+  const releaseId = watching?.releaseId ?? pending?.id ?? null;
   useEffect(() => {
-    if (!watching || finished.current === watching) return;
-    if (reverted) {
-      finished.current = watching;
+    if (!releaseId) {
+      finished.current = null;
+      return;
+    }
+    if (progress === "reverting" || finished.current === releaseId) return;
+    finished.current = releaseId;
+    if (progress === "reverted") {
       window.location.reload();
       return;
     }
-    if (refused === null && !missing) return;
-    finished.current = watching;
     void refreshApprovals().catch(() => undefined);
-  }, [watching, reverted, refused, missing, refreshApprovals]);
+  }, [releaseId, progress, refreshApprovals]);
 }
