@@ -65,7 +65,7 @@ export interface PermissionProfilesRepository {
    * lost race for the caller to refuse.
    */
   insertBuiltIn(profile: NewBuiltInPermissionProfile): Promise<StoredPermissionProfile | null>;
-  /** Replaces the label, description and changes when the row still has `expectedUpdatedAt`; null otherwise. */
+  /** Replaces the label, description and stored grants when the row still has `expectedUpdatedAt`; null otherwise. */
   save(
     key: string,
     expectedUpdatedAt: Date,

@@ -48,7 +48,7 @@ export interface EditableProfile {
   operations: Operation[];
   /** How many people hold it now. */
   peopleCount: number;
-  /** The version a save carries back; a built-in profile kept as code never changes. */
+  /** The version a save carries back, so a save after another changes the profile is refused. */
   updatedAt: string;
 }
 
@@ -64,10 +64,10 @@ export interface PermissionProfileService {
     input: { label: string; description?: string; grants?: unknown },
   ): Promise<EditableProfile>;
   /**
-   * Needs MANAGE_PERMISSIONS and the caller's own identity. Replaces a custom profile's label,
-   * description and the grants the grid offers, and keeps the stored grants it cannot show (an
-   * object it no longer offers, Add outside Everyone), in one transaction. Without `grants`, keeps
-   * every stored grant.
+   * Needs MANAGE_PERMISSIONS and the caller's own identity. A custom profile replaces its label,
+   * description and the grants the grid offers, keeping the stored grants it cannot show (an object
+   * it no longer offers, Add outside Everyone); a built-in keeps code's label and description and
+   * stores only its grant changes. Without `grants`, keeps every stored grant.
    */
   saveProfile(
     ctx: SecurityContext,

@@ -61,7 +61,7 @@ A module that is off adds no profile: a profile it declared stays stored for who
 
 ## Built-in profiles
 
-- `EMPLOYEE` and `ADMIN` open in the same editor as a custom profile. Their label, description and operations stay code's: both fields are read-only, a save with another label or description is refused, and a later release still changes their operations. `OWNER` and module profiles stay read-only.
+- `EMPLOYEE` and `ADMIN` open in the same editor as a custom profile. Their label, description and operations stay code's: the label and description are read-only, a save with another one is refused, and a later release still changes their operations. `OWNER` and module profiles stay read-only.
 - A built-in's effective grants are code's grants, module grants included, minus the code grants an admin removed, plus the copies an admin added. Every security context reads them, so sessions, acting as, invites, notifications, agent tokens and MCP calls follow an edit.
 - A row that differs from code shows **Edited** with **Reset to built-in**: the editor compares the row's actions and the fields it reaches, in any order. Reset to built-in puts that row back to code's and leaves every other row alone. A save stores only what differs from code: the code grants a row dropped, and the copies it added, each naming the code grant it replaces when it narrows one. A row equal to code stores nothing, so a reset stores nothing for that row.
 - A later release still reaches every grant the workspace left alone: a new code grant arrives, and a stored removal of a key the release no longer ships changes nothing.
