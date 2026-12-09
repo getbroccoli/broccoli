@@ -202,6 +202,23 @@ it.each([303, 401])(
   },
 );
 
+it("expires its earlier secure cookie after sign-in on a fixed host apart from live's site", () => {
+  const earlier = "__Host-" + previous;
+  const headers = childAnswerHeaders(
+    { ...fixedRun, ownSite: true },
+    {
+      request: {
+        method: "POST",
+        path: "/api/auth/sandbox/sign-in",
+        headers: { host: fixedHost, cookie: [secure, earlier + "=old"].join("; ") },
+      },
+      status: 303,
+      headers: [],
+    },
+  );
+  expect(new Headers(headers).getSetCookie()).toEqual([earlier + "=; Max-Age=0; Path=/; Secure"]);
+});
+
 it("limits sandbox pages to the configured content security policy", () => {
   expect(contentSecurityPolicy(run.importMapHash).split("; ")).toEqual([
     "default-src 'self'",
@@ -253,9 +270,9 @@ it.each([
   [portRun, "GET", "/api/auth/sandbox/sign-in", 303, false],
   [portRun, "POST", "/", 303, false],
   [portRun, "POST", "/api/auth/sandbox/sign-in", 401, false],
-  [run, "POST", "/api/auth/sandbox/sign-in", 303, false],
+  [run, "POST", "/api/auth/sandbox/sign-in", 303, true],
 ] as const)(
-  "expires earlier cookies only on the slot port's sign-in redirect (%s %s %s %i)",
+  "expires earlier cookies only on a sign-in redirect (%s %s %s %i)",
   (admission, method, path, status, expires) => {
     const headers = new Headers(
       childAnswerHeaders(admission, {

@@ -54,6 +54,14 @@ interface LiveSandboxTools {
 }
 
 /** Adds the sandbox tools, each acting as the person behind `caller` and recording its call. */
+/** The sandbox tools without upload while the agent slot cannot run what is uploaded. */
+export async function withUploadsAccepted(
+  tools: SandboxTools | undefined,
+): Promise<SandboxTools | undefined> {
+  if (!tools?.packages || (await tools.sandboxes.acceptsPackageUploads())) return tools;
+  return { ...tools, packages: undefined };
+}
+
 export function registerSandboxTools(
   server: McpServer,
   caller: AgentCaller,

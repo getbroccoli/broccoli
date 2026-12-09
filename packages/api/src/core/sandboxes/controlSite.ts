@@ -3,6 +3,7 @@ import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { createInstanceService } from "../instance";
 import {
   configuredSlotUrl,
+  fixedOriginOwnSite,
   PUBLIC_SUFFIX_SITES,
   type SandboxSlot,
   type SlotSite,
@@ -45,8 +46,10 @@ export function controlSiteOf(
     };
   return {
     fixedOrigin: async () => {
-      const origin = await live.managedOrigin?.();
-      return origin ? configuredSlotUrl(slot, origin, live.slotSites) : null;
+      const liveOrigin = await live.managedOrigin?.();
+      if (!liveOrigin) return null;
+      const origin = configuredSlotUrl(slot, liveOrigin, live.slotSites);
+      return { origin, ownSite: fixedOriginOwnSite(origin, liveOrigin) };
     },
   };
 }

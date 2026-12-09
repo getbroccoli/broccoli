@@ -1,24 +1,19 @@
 import { ApplicationError } from "@broccoli/sdk";
 
-import { allowsCandidateUploads, type Deployment } from "../../env";
+import type { Deployment } from "../../env";
 import { slotLabel } from "../domain";
 import type { CandidateAdmission } from "../ports";
 
 /**
- * Admits candidates only to a slot whose runs each get a site of their own, which only startup
- * configuration gives: a self-hosted slot with its run URL set.
+ * Admits candidates on managed instances, whose live origin the builds check at start, and on a
+ * self-hosted slot with its run URL set, whose runs each get a site of their own.
  */
 export function configuredCandidateAdmission(deployment: Deployment): CandidateAdmission {
   return {
-    packageUploads: allowsCandidateUploads(deployment.mode),
+    packageUploads: deployment.mode !== "sandbox",
     // eslint-disable-next-line @typescript-eslint/require-await -- refusals reject, as callers await them.
     requireAdmitted: async (slot) => {
-      if (deployment.mode === "managed") {
-        throw new ApplicationError(
-          "UNAVAILABLE",
-          "Candidate packages aren't available on managed instances yet.",
-        );
-      }
+      if (deployment.mode === "managed") return;
       const runUrl =
         deployment.mode === "self_hosted"
           ? {

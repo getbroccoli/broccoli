@@ -1,7 +1,13 @@
 import { createHash } from "node:crypto";
 import { ApplicationError } from "@broccoli/sdk";
 
-import { runHostOrigin, type SandboxSlot, SLOT_PORTS } from "../../sandboxSites";
+import {
+  PUBLIC_SUFFIX_SITES,
+  runHostOrigin,
+  runSiteAllowed,
+  type SandboxSlot,
+  SLOT_PORTS,
+} from "../../sandboxSites";
 import type { SandboxBuild } from "./sandboxValues";
 
 /** The names used in slot commands and paths. */
@@ -74,6 +80,18 @@ export function configuredSlotUrl(slot: SandboxSlot, liveOrigin: string, sites: 
     throw new ApplicationError("UNAVAILABLE", "This sandbox slot needs a distinct origin.");
   }
   return fixedOrigin;
+}
+
+/**
+ * Whether a fixed slot origin lies on a site apart from live's, so live's cookies and storage stay
+ * out of its runs' reach.
+ */
+export function fixedOriginOwnSite(origin: string, liveOrigin: string): boolean {
+  return runSiteAllowed(origin, {
+    liveUrl: liveOrigin,
+    sites: PUBLIC_SUFFIX_SITES,
+    sharedSite: true,
+  });
 }
 
 /** SHA-256 of the ordered digests and packaged identity, or the legacy release label. */

@@ -85,10 +85,9 @@ export function childAnswerHeaders(
       !DROPPED_CHILD_HEADERS.has(key) && (key !== "set-cookie" || setsRunCookie(value, prefix))
     );
   });
-  const expiries =
-    !run.ownSite && isSignedIn(answer.request, answer.status)
-      ? earlierRunCookieExpiries(single(answer.request.headers.cookie) ?? "", run.slot, run.runId)
-      : [];
+  const expiries = isSignedIn(answer.request, answer.status)
+    ? earlierRunCookieExpiries(single(answer.request.headers.cookie) ?? "", run.slot, run.runId)
+    : [];
   return [
     ...kept,
     ...expiries.map((value): [string, string] => ["Set-Cookie", value]),
