@@ -1,11 +1,9 @@
-import { t } from "@/i18n";
+import { hasMessage, t } from "@/i18n";
 
-/** What the editor calls an object: Profiles for people, Processes for process runs, else its id in title case with spaces. */
+/** What the editor calls an object: its own label when the copy has one, else its id in sentence case. */
 export function objectLabel(object: string): string {
-  if (object === "employee") return t("settings.permissions.object.employee");
-  if (object === "process_run") return t("settings.permissions.object.process_run");
-  return object
-    .split("_")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
+  const key = `settings.permissions.object.${object}`;
+  if (hasMessage(key)) return t(key);
+  const words = object.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }

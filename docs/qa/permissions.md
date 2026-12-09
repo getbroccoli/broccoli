@@ -184,23 +184,25 @@ Run this after Access, as the owner, where Ana holds HR and Reviewers, and HR ha
 
 Run this after Risky changes, where Ana and Priya hold HR. In HR's Who has it, remove Ana and Priya, then delete HR from its row menu, then create HR as Saving does: on Profiles, Direct reports View, Edit and Delete, then Everyone View, Save, where the dialog lists "Profiles: Delete · Direct reports" and "Save anyway" adds it, and give it to Ana. Set Priya's manager to Ana, so Ana has two direct reports, Ben and Priya. The owner, Ana, Priya, Ben and Carl make five people.
 
-- [ ] Settings → Permissions shows the tabs Profiles and Test permissions; Test permissions opens "Test as someone" with "Pick a person to see what their profiles let them see and do." and no grid.
-- [ ] Picking Ana shows "Test as Ana Lopez", "Profiles: Employee, HR", and Act as Ana Lopez disabled with "They hold a profile you don’t.", because Ana holds the custom HR and the owner doesn't.
-- [ ] The Profiles grid reads "5 people · via Employee, HR" under Everyone, "2 people · via HR, Employee" under Direct reports and "3 people · via Employee, HR" under All reports.
+- [ ] Settings → Permissions shows the tabs Profiles and Test permissions; Test permissions opens "Test as" with a "Pick a person" picker, the hint "Pick a person to see what their profiles let them see and do." and no grid.
+- [ ] Picking Ana in the picker shows "Ana Lopez" in it, "Employee, HR" beside it, and on the right Act as Ana Lopez disabled with "They hold a profile you don’t.", because Ana holds the custom HR and the owner doesn't.
+- [ ] The Profiles grid reads "via Employee" under Self, "5 people · via Employee, HR" under Everyone, "2 people · via HR, Employee" under Direct reports and "3 people · via Employee, HR" under All reports.
 - [ ] Everyone View is a dark tick through Employee and HR; Direct reports Edit, Delete and Act as are dark ticks, Edit through Employee and HR, Delete through HR and Act as through Employee; Everyone Add, Edit and Delete are empty.
 - [ ] Everyone View greys Self View, Direct reports View and Everyone above them View. All reports View is a dark tick reading "via Employee, HR": HR through Everyone View, and Employee because it also reads Salary on All reports.
 - [ ] Pointing at the Everyone View tick reads "via Employee, HR"; the same words are in its accessible name, and tapping it on a phone opens them. Pointing at the grey Direct reports View tick also reads "via Employee, HR".
-- [ ] Hide no access is on and shows the grids for Profiles, Working Pattern and Time Off; turning it off adds Terms and Process Run with no ticks and no row line.
-- [ ] The Field limits list under the Profiles grid reads "All reports, View: All fields, Salary · Sensitive" from Employee, with no value.
-- [ ] Open HR from Profiles, tick National Insurance number's View under Everyone's Fields and Save: the dialog lists "Profiles: National Insurance number (sensitive) · View · Everyone", and "Save anyway" saves it. Then open Test permissions on Ana: the Field limits list adds "Everyone, View: All fields, National Insurance number · Sensitive", with no value.
+- [ ] Hide no access is on and shows the grids for Profiles, Working Pattern and Time Off; each grid lists only the rows with a tick. Turning it off adds Terms and Process Run with no ticks and only people counts under their rows, and every grid lists all five rows.
+- [ ] The Field limits list under the Profiles grid has a line per row with Edit, such as "Edit · Direct reports (Employee, HR): every field", and "View · All reports (Employee): Salary", with no value.
+- [ ] Open HR from Profiles, tick National Insurance number's View under Everyone's Fields and Save: the dialog lists "Profiles: National Insurance number (sensitive) · View · Everyone", and "Save anyway" saves it. Then open Test permissions on Ana: the Field limits list adds "View · Everyone (Employee, HR): National Insurance number", with no value.
 - [ ] Picking the owner shows "Profiles: Employee, Owner", Act as disabled with "You can’t act as yourself.", and Operations listing Manage workspace, Manage permissions, Module options, Terms and working weeks, Time off settings, Reset the workspace and Develop modules, each "Allowed via Owner".
 - [ ] Picking Ana shows no Operations list, as Employee and HR hold none. Turning Hide no access off lists every catalog operation as "Not allowed", Terms and working weeks and Time off settings included.
+- [ ] Picking Ben after Ana keeps the question in the check; until Ben loads, Ana stays in it faded, and Act as is disabled. Clearing the picker, then picking Ben, shows nobody faded in between.
+- [ ] Below the grids the footnote reads "A grey tick is already covered by a wider scope. Point at a tick to see the profile that gives it."
 - [ ] Picking Ben, who holds Employee only, enables Act as Ben Okafor; it opens Today with the acting banner, and Stop acting as returns to the owner.
-- [ ] Inviting Carl with HR from his Work email card, then not accepting it, makes his card read "Profiles: Employee, HR" and "Not joined yet. This is what they get on joining."
+- [ ] Inviting Carl with HR from his Work email card, then not accepting it, shows "Employee, HR" beside the picker and "Not joined yet. This is what they get on joining."
 - [ ] HR's Who has it: Ana's row shows "Test permissions" beside Remove, and it opens `/settings/permissions?tab=test&person=<Ana's id>` with Ana picked.
 - [ ] Reloading `/settings/permissions?tab=test&person=<Ana's id>` shows the same view; a person id that names nobody shows no grid and no error.
 - [ ] As Ana, the left nav has no Permissions and `/settings/permissions?tab=test&person=<Ana's id>` opens Today. The same URL opens Today while the owner acts as Ben; Stop acting as returns to the owner.
-- [ ] At 390 px wide the card stacks, each grid scrolls sideways inside its box and the page does not, tapping a tick shows its profiles, and Act as stays reachable.
+- [ ] At 390 px wide the card stacks, each grid fits the width with no sideways scroll, tapping a tick shows its profiles, and Act as stays reachable.
 
 ## Permission check
 
@@ -213,7 +215,7 @@ Setup:
 
 Journey at 1440 px:
 
-- [ ] Settings → Permissions → Test permissions, pick Ana: below "Profiles: Employee, HR" the card reads "Can", the action "View", the object "Profiles", "Any field", "of", the button "Ana Lopez" and "?", each change answering in place.
+- [ ] Settings → Permissions → Test permissions, pick Ana: the check below the picker reads "Can Ana", the action "View", the object "Profiles", "Any field", "of", the button "Ana Lopez", "?" and the answer, tinted green for yes and grey for no, each change answering in place.
 - [ ] Ask Ana · Edit · Profiles · Job title · of Carl: the answer reads "Yes, via Employee · All reports."
 - [ ] Ask Ana · Delete · Time off · of Ana: the answer reads "No. Employee's built-in grant "Cancel their own time off" is switched off in this workspace."
 - [ ] Ask Ana · View · Profiles · National Insurance number · of the owner: the answer reads "No. Their grants to view the National Insurance number reach direct reports; the owner reports to nobody.", naming whoever the owner's employee is.

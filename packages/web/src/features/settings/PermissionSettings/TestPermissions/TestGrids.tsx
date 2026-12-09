@@ -11,8 +11,14 @@ import { PermissionGrid } from "../PermissionGrid";
 import { operationNameOf } from "../operationLabels";
 import { LIST, SCOPE_LABELS } from "../profileCoverage";
 import { gridGrants } from "../profileDraft";
-import { type FieldLimits, SCOPES } from "../profileGrid";
-import { testGrid, type TestObject, type TestOperation, type TestRow } from "./permissionTest";
+import { type RowFields, type Scope, SCOPES } from "../profileGrid";
+import {
+  testGrid,
+  type TestLimit,
+  type TestObject,
+  type TestOperation,
+  type TestRow,
+} from "./permissionTest";
 
 type ObjectEntry = PermissionSettingsQuery["permissionProfiles"]["objects"][number];
 type OperationEntry = PermissionSettingsQuery["permissionProfiles"]["operations"][number];
@@ -70,12 +76,23 @@ export function TestGrids({ profileKeys, reach, profiles, objects, operations }:
           {t("settings.permissions.test.noAccess")}
         </p>
       ) : (
-        shown.map(({ object, rows }) => {
-          const entry = catalog.get(object);
+        shown.map((test) => {
+          const entry = catalog.get(test.object);
           return entry ? (
-            <ObjectTest key={object} entry={entry} rows={rows} reach={people} />
+            <ObjectTest
+              key={test.object}
+              entry={entry}
+              test={test}
+              hideNoAccess={hideNoAccess}
+              reach={people}
+            />
           ) : null;
         })
+      )}
+      {shown.length > 0 && (
+        <p className="text-[13px] text-muted-foreground">
+          {t("settings.permissions.test.greyTick")}
+        </p>
       )}
       {shownOperations.length > 0 && (
         <Operations operations={shownOperations} catalog={operations} />
@@ -86,40 +103,59 @@ export function TestGrids({ profileKeys, reach, profiles, objects, operations }:
 
 function ObjectTest({
   entry,
-  rows,
+  test,
+  hideNoAccess,
   reach,
 }: {
   entry: ObjectEntry;
-  rows: TestObject["rows"];
+  test: TestObject;
+  hideNoAccess: boolean;
   reach: ReadonlyMap<string, number>;
 }) {
+  const { rows } = test;
+  const scopes = hideNoAccess ? test.shown : SCOPES;
   return (
     <section className="flex flex-col gap-3">
       <h3 className="text-sm font-semibold">{objectLabel(entry.object)}</h3>
       <PermissionGrid
         object={entry}
         readOnly={{
+          rows: scopes,
           cell: (scope, action) => rows[scope]?.cells[action],
-          rowSummary: (scope) => <RowSummary row={rows[scope]} people={reach.get(scope) ?? 0} />,
+          rowSummary: (scope) => (
+            <RowSummary scope={scope} row={rows[scope]} people={reach.get(scope) ?? 0} />
+          ),
         }}
       />
-      <FieldLimits rows={rows} catalog={entry.fields} />
+      <FieldLimits rows={rows} scopes={scopes} catalog={entry.fields} />
     </section>
   );
 }
 
-/** How many people a row reaches and the profiles it comes through, or nothing when no profile ticks it. */
-function RowSummary({ row, people }: { row: TestRow | undefined; people: number }) {
+/** How many people a row reaches and the profiles that tick it; Self names only its profiles, and a row of grey ticks only its people. */
+function RowSummary({
+  scope,
+  row,
+  people,
+}: {
+  scope: Scope;
+  row: TestRow | undefined;
+  people: number;
+}) {
   const via = rowVia(row);
-  if (via.length === 0) return null;
+  if (scope === "self" && via.length === 0) return null;
   const profiles = LIST.format(via);
-  return (
-    <span className="text-[11px] font-normal text-muted-foreground">
-      {people === 1
-        ? t("settings.permissions.test.rowSummaryOne", { profiles })
-        : t("settings.permissions.test.rowSummary", { count: String(people), profiles })}
-    </span>
-  );
+  const count =
+    people === 1
+      ? t("settings.permissions.test.peopleOne")
+      : t("settings.permissions.test.people", { count: String(people) });
+  if (scope === "self") return <RowNote text={t("settings.permissions.test.via", { profiles })} />;
+  if (via.length === 0) return <RowNote text={count} />;
+  return <RowNote text={t("settings.permissions.test.rowSummary", { people: count, profiles })} />;
+}
+
+function RowNote({ text }: { text: string }) {
+  return <span className="text-[11px] font-normal text-muted-foreground">{text}</span>;
 }
 
 /** The profiles that grant a row its own ticks; a tick a wider row covers belongs to that row's summary. */
@@ -132,25 +168,25 @@ function rowVia(row: TestRow | undefined): string[] {
   return [...via];
 }
 
-/** The field limits under a grid: View and Edit reach per row, the sensitive fields a grant names, and no Add limit. */
+const LIMIT_COLUMNS: Record<TestLimit["kind"], MessageKey> = {
+  request: "settings.permissions.column.add",
+  edit: "settings.permissions.column.edit",
+  sensitiveView: "settings.permissions.column.view",
+};
+
+/** The field limits under a grid: "Edit · Self (Employee): first name, …", a sensitive field only a View names, and a Self Add that is a request. */
 function FieldLimits({
   rows,
+  scopes,
   catalog,
 }: {
   rows: TestObject["rows"];
+  scopes: readonly Scope[];
   catalog: readonly CatalogField[];
 }) {
-  const limits = SCOPES.flatMap((scope) => {
+  const limits = scopes.flatMap((scope) => {
     const row = rows[scope];
-    if (!row) return [];
-    return [
-      ...(row.cells.read?.granted
-        ? [limitOf(scope, "view", "*", row.fields.sensitiveView, catalog)]
-        : []),
-      ...(row.cells.update?.granted
-        ? [limitOf(scope, "edit", row.fields.edit, row.fields.sensitiveEdit, catalog)]
-        : []),
-    ];
+    return row ? row.limits.map((limit) => ({ scope, limit, fields: row.fields })) : [];
   });
   if (limits.length === 0) return null;
 
@@ -160,13 +196,16 @@ function FieldLimits({
         {t("settings.permissions.test.fields")}
       </h4>
       <ul className="flex flex-col gap-1 text-[13px] text-muted-foreground">
-        {limits.map(({ scope, column, fields }) => (
-          <li key={`${scope}-${column}`}>
-            {t("settings.permissions.test.fieldLimit", {
-              row: t(SCOPE_LABELS[scope]),
-              column: t(column),
-              fields,
-            })}
+        {limits.map(({ scope, limit, fields }) => (
+          <li key={`${scope}-${limit.kind}`}>
+            <span className="font-medium text-foreground">
+              {t("settings.permissions.test.fieldLimit", {
+                column: t(LIMIT_COLUMNS[limit.kind]),
+                row: t(SCOPE_LABELS[scope]),
+                profiles: LIST.format(limit.via),
+              })}
+            </span>{" "}
+            {limitText(limit, fields, catalog)}
           </li>
         ))}
       </ul>
@@ -174,43 +213,20 @@ function FieldLimits({
   );
 }
 
-type FieldLimitLine = {
-  scope: (typeof SCOPES)[number];
-  column: MessageKey;
-  fields: string;
-};
-
-function limitOf(
-  scope: FieldLimitLine["scope"],
-  column: "view" | "edit",
-  ordinary: FieldLimits,
-  sensitive: readonly string[],
-  catalog: readonly CatalogField[],
-): FieldLimitLine {
-  return {
-    scope,
-    column:
-      column === "view" ? "settings.permissions.column.view" : "settings.permissions.column.edit",
-    fields: fieldsText(ordinary, sensitive, catalog),
-  };
-}
-
-/** A row's field limits as its list shows them: every ordinary field for `"*"`, and each sensitive field marked. */
-function fieldsText(
-  ordinary: FieldLimits,
-  sensitive: readonly string[],
-  catalog: readonly CatalogField[],
-): string {
-  const ordinaryText =
-    ordinary === "*"
-      ? t("settings.permissions.fields.all")
-      : ordinary.length === 0
+/** What a line says: a request, the Edit's ordinary and sensitive fields, or the sensitive fields a View names. */
+function limitText(limit: TestLimit, fields: RowFields, catalog: readonly CatalogField[]): string {
+  if (limit.kind === "request") return t("settings.permissions.test.asRequest");
+  if (limit.kind === "sensitiveView") {
+    const viewOnly = fields.sensitiveView.filter((name) => !fields.sensitiveEdit.includes(name));
+    return LIST.format(viewOnly.map((name) => labelOf(name, catalog)));
+  }
+  const ordinary =
+    fields.edit === "*"
+      ? t("settings.permissions.test.everyField")
+      : fields.edit.length === 0
         ? t("settings.permissions.test.noFields")
-        : ordinary.map((name) => labelOf(name, catalog)).join(", ");
-  const sensitiveText = sensitive.map((name) =>
-    t("settings.permissions.test.sensitive", { field: labelOf(name, catalog) }),
-  );
-  return [ordinaryText, ...sensitiveText].join(", ");
+        : fields.edit.map((name) => labelOf(name, catalog)).join(", ");
+  return LIST.format([ordinary, ...fields.sensitiveEdit.map((name) => labelOf(name, catalog))]);
 }
 
 function labelOf(name: string, catalog: readonly CatalogField[]): string {

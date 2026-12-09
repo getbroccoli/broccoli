@@ -1,7 +1,15 @@
 import { useQuery } from "@apollo/client/react";
-import { UserSwitch } from "@phosphor-icons/react";
+import { CaretDown, UserSwitch } from "@phosphor-icons/react";
+import { useState } from "react";
 import { useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
-import { Button, Skeleton } from "@broccoli/web-sdk/ui";
+import {
+  Button,
+  cn,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Skeleton,
+} from "@broccoli/web-sdk/ui";
 
 import {
   type PermissionSettingsQuery,
@@ -28,6 +36,9 @@ type Props = {
   operations: readonly OperationEntry[];
 };
 
+const TEST_AS_ID = "test-permissions-test-as";
+const PICKER_ID = "test-permissions-person";
+
 /** Settings → Permissions → Test permissions: pick a person and see what their profiles let them see and do. */
 export function TestPermissions({ profiles, objects, operations }: Props) {
   const { person: personId } = useSearch({ from: "/_authenticated/settings/permissions" });
@@ -37,28 +48,39 @@ export function TestPermissions({ profiles, objects, operations }: Props) {
     skip: personId === "",
     fetchPolicy: "cache-and-network",
   });
-  const person = personId === "" ? null : (data?.employee ?? null);
-  const pick = (option: PersonOption | null) =>
+  // The person shown stays, faded, while the next one loads, so the check keeps its question; clearing or a failed load drops them.
+  const [kept, setKept] = useState<TestedPerson | null>(null);
+  const person = personId === "" || error ? null : (data?.employee ?? kept);
+  const loading = personId !== "" && !data && !error;
+  const pick = (option: PersonOption | null) => {
+    setKept(option ? person : null);
     void navigate({
       search: (previous) => ({ ...previous, tab: "test", person: option?.id ?? "" }),
     });
+  };
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-3 rounded-xl border border-border p-4">
-        <h3 className="text-sm font-semibold">
-          {person
-            ? t("settings.permissions.test.card", { name: personName(person) })
-            : t("settings.permissions.test.cardEmpty")}
-        </h3>
-        <EmployeeSearch
-          label={t("settings.permissions.test.pick")}
-          selectedId={person?.id ?? ""}
-          onPick={pick}
-        />
-        {personId !== "" && !data && !error && <Skeleton className="h-9 w-56" />}
+    <div className="flex flex-col gap-6" aria-busy={loading}>
+      <section className="flex flex-col rounded-xl border border-border">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4">
+          <span id={TEST_AS_ID} className="text-sm text-muted-foreground">
+            {t("settings.permissions.test.testAs")}
+          </span>
+          <PersonPicker person={person} onPick={pick} />
+          {loading && !person && <Skeleton className="h-5 w-32" />}
+          {person?.permissionTest && (
+            <span className="text-sm text-muted-foreground">
+              {profileLabels(person.permissionTest, profiles)}
+            </span>
+          )}
+          {person?.permissionTest && (
+            <div className="ms-auto">
+              <ActAsButton person={person} test={person.permissionTest} loading={loading} />
+            </div>
+          )}
+        </div>
         {error && (
-          <div role="alert" className="flex flex-col items-start gap-3">
+          <div role="alert" className="flex flex-col items-start gap-3 border-t border-border p-4">
             <p className="text-sm text-destructive">{t("settings.permissions.test.loadFailed")}</p>
             <Button type="button" variant="outline" onClick={() => void refetch()}>
               {t("settings.permissions.test.retry")}
@@ -66,64 +88,94 @@ export function TestPermissions({ profiles, objects, operations }: Props) {
           </div>
         )}
         {personId === "" && (
-          <p className="text-sm text-muted-foreground">{t("settings.permissions.test.hint")}</p>
+          <p className="border-t border-border p-4 text-sm text-muted-foreground">
+            {t("settings.permissions.test.hint")}
+          </p>
         )}
         {person?.permissionTest && (
-          <TestCard
-            person={person}
-            test={person.permissionTest}
-            profiles={profiles}
-            objects={objects}
-          />
+          <div
+            inert={loading}
+            className={cn(
+              "flex flex-col gap-2 border-t border-border p-4",
+              loading && "opacity-60",
+            )}
+          >
+            {/* Not keyed on the person: picking someone else keeps the question. */}
+            <PermissionCheck person={person} objects={objects} profiles={profiles} />
+            {!person.permissionTest.joined && (
+              <p className="text-[13px] text-muted-foreground">
+                {t("settings.permissions.test.joining")}
+              </p>
+            )}
+          </div>
         )}
       </section>
 
       {person?.permissionTest && (
-        <TestGrids
-          profileKeys={person.permissionTest.profiles}
-          reach={person.permissionTest.reach}
-          profiles={profiles}
-          objects={objects}
-          operations={operations}
-        />
+        <div inert={loading} className={cn(loading && "opacity-60")}>
+          <TestGrids
+            profileKeys={person.permissionTest.profiles}
+            reach={person.permissionTest.reach}
+            profiles={profiles}
+            objects={objects}
+            operations={operations}
+          />
+        </div>
       )}
     </div>
   );
 }
 
-/** The card's profiles, what a person who hasn't joined gets, and the way to act as them. */
-function TestCard({
+/** The person being tested, as a compact button that opens the people search. */
+function PersonPicker({
+  person,
+  onPick,
+}: {
+  person: TestedPerson | null;
+  onPick: (option: PersonOption | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        id={PICKER_ID}
+        aria-labelledby={`${TEST_AS_ID} ${PICKER_ID}`}
+        render={<Button type="button" variant="outline" className="justify-between" />}
+      >
+        {person ? personName(person) : t("settings.permissions.test.pickPerson")}
+        <CaretDown aria-hidden className="size-3.5 text-muted-foreground" />
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72 p-0">
+        <EmployeeSearch
+          label={t("settings.permissions.test.pick")}
+          selectedId={person?.id ?? ""}
+          onPick={(option) => {
+            onPick(option);
+            setOpen(false);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** The profiles a person holds, by label, as one list. */
+function profileLabels(test: PermissionTest, profiles: readonly PermissionProfile[]): string {
+  return LIST.format(
+    test.profiles.map((key) => profiles.find((profile) => profile.key === key)?.label ?? key),
+  );
+}
+
+/** Act as the person, when the caller may; otherwise the button says why not. Disabled while the next person loads. */
+function ActAsButton({
   person,
   test,
-  profiles,
-  objects,
+  loading,
 }: {
   person: TestedPerson;
   test: PermissionTest;
-  profiles: readonly PermissionProfile[];
-  objects: readonly ObjectEntry[];
+  loading: boolean;
 }) {
-  const labels = test.profiles.map(
-    (key) => profiles.find((profile) => profile.key === key)?.label ?? key,
-  );
-  return (
-    <div className="flex flex-col gap-3 border-t border-border pt-3">
-      <p className="text-sm">
-        {t("settings.permissions.test.profiles", { profiles: LIST.format(labels) })}
-      </p>
-      <PermissionCheck key={person.id} person={person} objects={objects} profiles={profiles} />
-      {!test.joined && (
-        <p className="text-[13px] text-muted-foreground">
-          {t("settings.permissions.test.joining")}
-        </p>
-      )}
-      <ActAsButton person={person} test={test} />
-    </div>
-  );
-}
-
-/** Act as the person, when the caller may; otherwise the button says why not. */
-function ActAsButton({ person, test }: { person: TestedPerson; test: PermissionTest }) {
   const { me } = useRouteContext({ from: "/_authenticated" });
   const name = personName(person);
   // A toast, since acting as someone opens Today and takes this page with it.
@@ -131,10 +183,11 @@ function ActAsButton({ person, test }: { person: TestedPerson; test: PermissionT
   const refusal = person.canActAs ? null : refusalOf(person, test, me.employee?.id ?? "");
 
   return (
-    <div className="flex flex-col items-start gap-1">
+    <div className="flex flex-col items-end gap-1">
       <Button
+        variant="outline"
         type="button"
-        disabled={!person.canActAs || pending}
+        disabled={!person.canActAs || pending || loading}
         title={refusal ?? undefined}
         onClick={() => start()}
       >

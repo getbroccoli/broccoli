@@ -25,6 +25,7 @@ import { setupEn } from "./en/setup";
 import { setupWhoEn } from "./en/setupWho";
 import { tasksEn } from "./en/tasks";
 import { termsEn } from "./en/terms";
+import { testPermissionsEn } from "./en/testPermissions";
 import { todayEn } from "./en/today";
 import { workspaceEn } from "./en/workspace";
 
@@ -56,6 +57,7 @@ export const en = {
   ...permissionCheckEn,
   ...settingsCustomFieldsEn,
   ...permissionsEn,
+  ...testPermissionsEn,
   ...termsEn,
   ...todayEn,
 } as const;

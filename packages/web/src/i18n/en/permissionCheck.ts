@@ -1,6 +1,6 @@
 /** English copy under `settings.permissions.check.*`: the "Can …?" line on Test permissions. */
 export const permissionCheckEn = {
-  "settings.permissions.check.can": "Can",
+  "settings.permissions.check.can": "Can {name}",
   "settings.permissions.check.of": "of",
   "settings.permissions.check.questionMark": "?",
   "settings.permissions.check.action": "Action",

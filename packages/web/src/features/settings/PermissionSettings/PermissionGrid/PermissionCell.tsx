@@ -34,7 +34,7 @@ export function PermissionCell({
   const ticked = available && (ticks[scope] ?? []).includes(action);
 
   return (
-    <td className="px-3 py-3 text-center">
+    <td className="px-1 py-3 text-center sm:px-3">
       <Checkbox
         checked={ticked || covered}
         disabled={disabled || covered || !available}

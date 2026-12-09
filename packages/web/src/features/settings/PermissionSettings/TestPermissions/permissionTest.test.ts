@@ -2,7 +2,15 @@ import { expect, it } from "vitest";
 
 import { type HeldProfile, testGrid } from "./permissionTest";
 
-const EMPLOYEES = [{ object: "employee" }];
+const EMPLOYEE_OBJECT = {
+  object: "employee",
+  actions: ["read", "create", "update", "delete", "act_as"],
+  fields: [{ name: "first_name" }, { name: "job_title" }],
+};
+
+const TIME_OFF_OBJECT = { object: "time_off", actions: ["read", "create", "update"], fields: [] };
+
+const EMPLOYEES = [EMPLOYEE_OBJECT];
 
 const EMPLOYEE: HeldProfile = {
   label: "Employee",
@@ -34,23 +42,6 @@ it("gives Employee and HR Everyone View via both and Direct reports Delete via H
     granted: true,
     covered: false,
     via: ["HR"],
-  });
-});
-
-it("covers a Direct reports tick when All reports has it", () => {
-  const editor: HeldProfile = {
-    label: "Editor",
-    active: true,
-    grants: [{ object: "employee", actions: ["update"], scope: "all_reports", fields: "*" }],
-    operations: [],
-  };
-
-  const [profiles] = testGrid([editor], EMPLOYEES).objects;
-
-  expect(profiles?.rows.direct_reports?.cells.update).toEqual({
-    granted: false,
-    covered: true,
-    via: ["Editor"],
   });
 });
 
@@ -179,11 +170,178 @@ it("gives no operation for an inactive profile", () => {
   expect(operations).toEqual([{ key: "MANAGE_PERMISSIONS", via: [] }]);
 });
 
-it("keeps an object no profile ticks, as not reached", () => {
-  const { objects } = testGrid([EMPLOYEE], [{ object: "employee" }, { object: "time_off" }]);
+it("keeps an object no profile ticks, as not reached and with no rows shown", () => {
+  const [, timeOff] = testGrid([EMPLOYEE], [EMPLOYEE_OBJECT, TIME_OFF_OBJECT]).objects;
 
-  expect(objects.map(({ object, reached }) => ({ object, reached }))).toEqual([
-    { object: "employee", reached: true },
-    { object: "time_off", reached: false },
+  expect(timeOff).toMatchObject({ object: "time_off", reached: false, shown: [] });
+});
+
+it("covers an empty Direct reports Edit under a field-limited All reports Edit", () => {
+  const employee: HeldProfile = {
+    label: "Employee",
+    active: true,
+    grants: [
+      { object: "employee", actions: ["update"], scope: "all_reports", fields: ["first_name"] },
+    ],
+    operations: [],
+  };
+
+  const [profiles] = testGrid([employee], EMPLOYEES).objects;
+
+  expect(profiles?.rows.direct_reports?.cells.update).toEqual({
+    granted: false,
+    covered: true,
+    via: ["Employee"],
+  });
+});
+
+it("keeps a ticked Direct reports Edit uncovered when the wider Edit reaches fewer fields", () => {
+  const editor: HeldProfile = {
+    label: "Editor",
+    active: true,
+    grants: [
+      { object: "employee", actions: ["update"], scope: "all_reports", fields: ["first_name"] },
+      {
+        object: "employee",
+        actions: ["update"],
+        scope: "direct_reports",
+        fields: ["first_name", "job_title"],
+      },
+    ],
+    operations: [],
+  };
+
+  const [profiles] = testGrid([editor], EMPLOYEES).objects;
+
+  expect(profiles?.rows.direct_reports?.cells.update).toEqual({
+    granted: true,
+    covered: false,
+    via: ["Editor"],
+  });
+});
+
+it("shows only rows with a tick or a grey tick", () => {
+  const employee: HeldProfile = {
+    label: "Employee",
+    active: true,
+    grants: [
+      { object: "employee", actions: ["read"], scope: "self" },
+      { object: "employee", actions: ["update"], scope: "all_reports", fields: "*" },
+    ],
+    operations: [],
+  };
+
+  const [profiles] = testGrid([employee], EMPLOYEES).objects;
+
+  expect(profiles?.shown).toEqual(["self", "direct_reports", "all_reports"]);
+});
+
+it("shows only Everyone and rows it doesn't cover when Everyone ticks every action", () => {
+  const owner: HeldProfile = {
+    label: "Owner",
+    active: true,
+    grants: [
+      {
+        object: "employee",
+        actions: ["read", "create", "update", "delete", "act_as"],
+        scope: "all",
+        fields: ["first_name"],
+      },
+    ],
+    operations: [],
+  };
+  const [profiles] = testGrid([owner, HR], EMPLOYEES).objects;
+
+  expect(profiles?.shown).toEqual(["direct_reports", "all"]);
+});
+
+it("lists an Edit line with the profiles whose own grant ticks that row", () => {
+  const employee: HeldProfile = {
+    label: "Employee",
+    active: true,
+    grants: [
+      { object: "employee", actions: ["update"], scope: "self", fields: ["first_name"] },
+      { object: "employee", actions: ["update"], scope: "all_reports", fields: ["first_name"] },
+    ],
+    operations: [],
+  };
+
+  const [profiles] = testGrid([employee, HR], EMPLOYEES).objects;
+
+  expect(profiles?.rows.self?.limits).toEqual([{ kind: "edit", via: ["Employee"] }]);
+  expect(profiles?.rows.direct_reports?.limits).toEqual([{ kind: "edit", via: ["HR"] }]);
+});
+
+it("lists no field line on an object without fields", () => {
+  const manager: HeldProfile = {
+    label: "Manager",
+    active: true,
+    grants: [
+      { object: "time_off", actions: ["read", "update"], scope: "all_reports", fields: "*" },
+    ],
+    operations: [],
+  };
+
+  const [timeOff] = testGrid([manager], [TIME_OFF_OBJECT]).objects;
+
+  expect(timeOff?.rows.all_reports?.limits).toEqual([]);
+});
+
+it("lists a request line for Self Add when Everyone may not Add", () => {
+  const employee: HeldProfile = {
+    label: "Employee",
+    active: true,
+    grants: [{ object: "time_off", actions: ["create"], scope: "self", fields: "*" }],
+    operations: [],
+  };
+
+  const [timeOff] = testGrid([employee], [TIME_OFF_OBJECT]).objects;
+
+  expect(timeOff?.rows.self?.limits).toEqual([{ kind: "request", via: ["Employee"] }]);
+});
+
+it("lists no request line when Everyone may Add", () => {
+  const admin: HeldProfile = {
+    label: "Admin",
+    active: true,
+    grants: [
+      { object: "time_off", actions: ["create"], scope: "self", fields: "*" },
+      { object: "time_off", actions: ["create"], scope: "all", fields: "*" },
+    ],
+    operations: [],
+  };
+
+  const [timeOff] = testGrid([admin], [TIME_OFF_OBJECT]).objects;
+
+  expect(timeOff?.rows.self?.limits).toEqual([]);
+});
+
+it("lists a sensitive View line only when no Edit line on the row names the field", () => {
+  const manager: HeldProfile = {
+    label: "Manager",
+    active: true,
+    grants: [
+      {
+        object: "employee",
+        actions: ["read", "update"],
+        scope: "self",
+        fields: ["first_name"],
+        sensitiveFields: ["salary"],
+      },
+      {
+        object: "employee",
+        actions: ["read"],
+        scope: "direct_reports",
+        sensitiveFields: ["salary"],
+      },
+    ],
+    operations: [],
+  };
+
+  const [profiles] = testGrid([manager], EMPLOYEES).objects;
+
+  expect(profiles?.rows.self?.limits).toEqual([{ kind: "edit", via: ["Manager"] }]);
+  expect(profiles?.rows.direct_reports?.limits).toEqual([
+    { kind: "sensitiveView", via: ["Manager"] },
   ]);
 });

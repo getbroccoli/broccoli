@@ -42,15 +42,20 @@ export function PermissionSettings() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h2 id="permission-settings-title" className="text-lg font-semibold">
-            {t("settings.permissions.title")}
+            {t("settings.permissions.heading")}
           </h2>
           <p className="max-w-[62ch] text-sm text-muted-foreground">
             {t("settings.permissions.description")}
           </p>
         </div>
-        <Link to="/settings/permissions/new" className={cn(buttonVariants({ variant: "outline" }))}>
-          {t("settings.permissions.new")}
-        </Link>
+        {tab === "profiles" && (
+          <Link
+            to="/settings/permissions/new"
+            className={cn(buttonVariants({ variant: "outline" }))}
+          >
+            {t("settings.permissions.new")}
+          </Link>
+        )}
       </div>
       {data ? (
         <Tabs value={tab} onValueChange={changeTab} className="gap-4">
