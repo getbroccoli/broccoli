@@ -1,4 +1,5 @@
 export { addEmployeeHistoryLines, forgetProfileAssignments } from "./cache";
+export { departmentColours } from "./departmentColour";
 export { profileChangeFailure } from "./givePermissionsText";
 export { EmployeeDirectory } from "./EmployeeDirectory";
 export {

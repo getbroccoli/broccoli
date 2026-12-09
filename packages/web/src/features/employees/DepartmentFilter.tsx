@@ -40,7 +40,7 @@ export function DepartmentFilter({
       aria-label={t("people.filter.department.label")}
       className={cn(
         "h-7 w-40 min-w-0 shrink rounded-lg border border-input bg-background px-2 text-[12.5px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        colour && [colour, "border-transparent"],
+        colour && [colour.chip, "border-transparent"],
       )}
       value={value ?? ""}
       onChange={(event) => onChange(event.target.value || undefined)}

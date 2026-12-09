@@ -1,6 +1,6 @@
 import { cn } from "@broccoli/web-sdk/ui";
 
-import type { NamedDepartment } from "./departmentColour";
+import { type DepartmentColour, type NamedDepartment } from "./departmentColour";
 
 /** A chip whose department is not in the loaded list yet, such as while departments load. */
 const UNCOLOURED_DEPARTMENT = "bg-muted text-muted-foreground";
@@ -8,8 +8,8 @@ const UNCOLOURED_DEPARTMENT = "bg-muted text-muted-foreground";
 type Props = {
   /** The department the chip names. */
   department: NamedDepartment;
-  /** The department's palette classes, or undefined when the colour map lacks it. */
-  colour: string | undefined;
+  /** The department's palette entry, or undefined when the colour map lacks it. */
+  colour: DepartmentColour | undefined;
 };
 
 /** One department's name as a chip, in the colour its filter and the People column share. */
@@ -17,8 +17,8 @@ export function DepartmentChip({ department, colour }: Props) {
   return (
     <span
       className={cn(
-        "inline-flex max-w-full items-center self-start truncate rounded-full px-2 py-0.5 text-[11px] font-medium",
-        colour ?? UNCOLOURED_DEPARTMENT,
+        "inline-flex max-w-full items-center self-start truncate rounded px-2 py-0.5 text-[11px] font-medium",
+        colour?.chip ?? UNCOLOURED_DEPARTMENT,
       )}
     >
       {department.name}
