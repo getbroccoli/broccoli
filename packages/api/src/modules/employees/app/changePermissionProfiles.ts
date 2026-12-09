@@ -42,11 +42,13 @@ export async function changePermissionProfiles(
     give,
     remove,
     merged,
+    inactive,
   }: {
     employeeIds: string[];
     give: PermissionProfile[];
     remove: PermissionProfile[];
     merged: ProfileDefinitions;
+    inactive: ReadonlySet<PermissionProfile>;
   },
 ): Promise<ChangedPermissionProfiles> {
   const targets = await readTargets(tx, employeeIds);
@@ -55,9 +57,15 @@ export async function changePermissionProfiles(
     joined.map(({ userId }) => userId),
     give,
     remove,
+    inactive,
   );
-  // A custom profile deleted since the definitions were read gives nothing.
-  if (delta.missing.length > 0) {
+  // A custom profile deleted since the definitions were read gives nothing, and so does a
+  // deactivated one a person does not hold, on storage or on an open invite.
+  if (
+    delta.missing.length > 0 ||
+    delta.unassignable.length > 0 ||
+    !invitesHoldGiven(invited, openOf, give, inactive)
+  ) {
     throw invalidInput([{ field: "profiles", code: "not_assignable" }]);
   }
   const inviteChanges = await updateInvites(tx, invited, openOf, give, remove, merged);
@@ -149,6 +157,19 @@ async function updateInvites(
     if (line) lines.push(line);
   }
   return lines;
+}
+
+/** Whether every invited person's open invite already carries the deactivated profiles given. */
+function invitesHoldGiven(
+  invited: readonly Employee[],
+  openOf: ReadonlyMap<string, Invite>,
+  give: readonly PermissionProfile[],
+  inactive: ReadonlySet<PermissionProfile>,
+): boolean {
+  const deactivated = give.filter((profile) => inactive.has(profile));
+  return deactivated.every((profile) =>
+    invited.every(({ id }) => (openOf.get(id)?.profiles ?? []).includes(profile)),
+  );
 }
 
 /** One person's `permissionProfiles` change, ready for the history append. */

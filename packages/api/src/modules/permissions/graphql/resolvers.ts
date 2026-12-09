@@ -50,6 +50,16 @@ export function createResolvers(service: PermissionProfileService): Resolvers {
           }),
           ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
         ),
+      setProfileActive: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["PermissionProfileSavePayload"]>(
+          async () => ({
+            profile: await service.setProfileActive(context.getActor(), {
+              key: input.key,
+              active: input.active,
+            }),
+          }),
+          ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
+        ),
       duplicateProfile: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["PermissionProfileCreatePayload"]>(
           async () => ({ profile: await service.duplicateProfile(context.getActor(), input) }),

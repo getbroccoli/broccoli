@@ -22,6 +22,7 @@ import type { HistoryLine } from "@broccoli/sdk/records";
 import {
   isCustomProfileKey,
   permissionProfileRepository,
+  readGiveableProfiles,
   readProfileDefinitions,
 } from "../../../../core/security";
 import { employeeRepository, inviteRepository } from "../../db";
@@ -156,8 +157,8 @@ export function createEmployeeInviteService({
       if (input.profiles) {
         ctx.require("MANAGE_PERMISSIONS");
       }
-      const definitions = await readProfileDefinitions(orm, profiles);
-      const { employeeIds, profiles: given, note } = parseInviteInput(input, definitions);
+      const giveable = await readGiveableProfiles(orm, profiles);
+      const { employeeIds, profiles: given, note } = parseInviteInput(input, giveable);
       // A demo's owner is provisional; an account they invited would outlive the demo.
       if ((await instances.readInstance(orm)).demoExpiresAt) {
         throw new ApplicationError("CONFLICT", "Invites start once the demo ends.");
@@ -167,7 +168,7 @@ export function createEmployeeInviteService({
         createInvites(ctx, tx, newInvite, {
           employeeIds,
           profiles: given,
-          definitions,
+          giveable,
           note,
           invitedByUserId: ctx.user?.userId ?? null,
           delivery,
@@ -195,11 +196,11 @@ export function createEmployeeInviteService({
       if (employeeIds.length === 0) {
         return [];
       }
-      const definitions = await readProfileDefinitions(tx, profiles);
+      const giveable = await readGiveableProfiles(tx, profiles);
       return createInvites(ctx, tx, newInvite, {
         employeeIds,
         profiles: [],
-        definitions,
+        giveable,
         note: trimmedNote,
         invitedByUserId,
         // In `tx`: setup holds its locks here, so another connection could wait on them.

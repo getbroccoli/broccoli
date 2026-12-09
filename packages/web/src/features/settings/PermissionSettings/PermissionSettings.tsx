@@ -42,7 +42,6 @@ export function PermissionSettings() {
             profiles={builtIn}
             objects={objects}
             empty={t("settings.permissions.noProfiles")}
-            openable={false}
             onRefresh={() => void refetch()}
           />
           <ProfileGroup
@@ -50,7 +49,6 @@ export function PermissionSettings() {
             profiles={custom}
             objects={objects}
             empty={t("settings.permissions.empty")}
-            openable
             onRefresh={() => void refetch()}
           />
         </div>

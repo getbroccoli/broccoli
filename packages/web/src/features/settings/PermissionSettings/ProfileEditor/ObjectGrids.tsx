@@ -4,7 +4,7 @@ import { selectableFields } from "../fieldsLabel";
 import { objectLabel } from "../objectLabel";
 import { PermissionGrid } from "../PermissionGrid";
 import { toggleTick } from "../profileDraft";
-import { toggleEditField, toggleSensitiveField, type Ticks } from "../profileGrid";
+import { resetRow, toggleEditField, toggleSensitiveField, type Ticks } from "../profileGrid";
 
 type ObjectEntry = PermissionSettingsQuery["permissionProfiles"]["objects"][number];
 
@@ -14,19 +14,27 @@ export type ChangeTicks = (object: string, change: (ticks: Ticks) => Ticks) => v
 type Props = {
   objects: readonly ObjectEntry[];
   ticks: Record<string, Ticks>;
+  /** A built-in's code ticks by object, so its rows show Edited and Reset to built-in; empty for a custom profile. */
+  codeTicks: Record<string, Ticks>;
   disabled: boolean;
   onChange: ChangeTicks;
 };
 
 /** One grid per object, each passing its ticks' changes back by object. */
-export function ObjectGrids({ objects, ticks, disabled, onChange }: Props) {
+export function ObjectGrids({ objects, ticks, codeTicks, disabled, onChange }: Props) {
   return objects.map((entry) => (
     <section key={entry.object} className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold">{objectLabel(entry.object)}</h3>
       <PermissionGrid
         object={entry}
         ticks={ticks[entry.object] ?? {}}
+        codeTicks={codeTicks[entry.object]}
         disabled={disabled}
+        onResetRow={(scope) =>
+          onChange(entry.object, (current) =>
+            resetRow(current, codeTicks[entry.object] ?? {}, scope),
+          )
+        }
         onToggle={(scope, action, checked) =>
           onChange(entry.object, (current) => toggleTick(current, scope, action, checked))
         }

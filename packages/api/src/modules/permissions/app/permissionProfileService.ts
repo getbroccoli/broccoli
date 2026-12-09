@@ -14,7 +14,6 @@ import {
   permissionProfileRepository,
   permissionProfilesRepository,
   type StoredGrant,
-  type StoredPermissionProfile,
 } from "../../../core/security";
 import { assertProfileLabelAvailable, hiddenStoredGrants, nextCopyLabel } from "../domain";
 import {
@@ -27,7 +26,11 @@ import { failureCode, logProfileChange } from "./profileLog";
 import { profileChanges, storedProfile } from "./profileMapping";
 import { appendProfileChange } from "./permissionProfileHistory";
 import { permissionProfileRecordType } from "./permissionProfileRecordType";
+import { PROFILE_CONFLICT, parseUpdatedAt } from "./profileVersion";
+import { readCustomProfile } from "./readCustomProfile";
 import { listProfiles, readProfiles } from "./readProfiles";
+import { saveBuiltInProfile } from "./saveBuiltInProfile";
+import { switchProfileActive } from "./switchProfileActive";
 
 /** A permission profile the advanced editor lists and changes. */
 export interface EditableProfile {
@@ -39,11 +42,13 @@ export interface EditableProfile {
   builtIn: boolean;
   active: boolean;
   grants: StoredGrant[];
+  /** What code gives the built-in profile, before its stored changes; empty for a custom profile. */
+  codeGrants: StoredGrant[];
   /** What it does outside any record, such as resetting the workspace; only built-in profiles have any. */
   operations: Operation[];
   /** How many people hold it now. */
   peopleCount: number;
-  /** The version a save carries back; a built-in profile kept as code never changes. */
+  /** The version a save carries back, so a save after another changes the profile is refused. */
   updatedAt: string;
 }
 
@@ -59,10 +64,10 @@ export interface PermissionProfileService {
     input: { label: string; description?: string; grants?: unknown },
   ): Promise<EditableProfile>;
   /**
-   * Needs MANAGE_PERMISSIONS and the caller's own identity. Replaces a custom profile's label,
-   * description and the grants the grid offers, and keeps the stored grants it cannot show (an
-   * object it no longer offers, Add outside Everyone), in one transaction. Without `grants`, keeps
-   * every stored grant.
+   * Needs MANAGE_PERMISSIONS and the caller's own identity. A custom profile replaces its label,
+   * description and the grants the grid offers, keeping the stored grants it cannot show (an object
+   * it no longer offers, Add outside Everyone); a built-in keeps code's label and description and
+   * stores only its grant changes. Without `grants`, keeps every stored grant.
    */
   saveProfile(
     ctx: SecurityContext,
@@ -73,6 +78,11 @@ export interface PermissionProfileService {
       description?: string;
       grants?: unknown;
     },
+  ): Promise<EditableProfile>;
+  /** Needs MANAGE_PERMISSIONS and the caller's own identity. Switches Admin or a custom profile on or off; Employee, Owner and module profiles stay on. */
+  setProfileActive(
+    ctx: SecurityContext,
+    input: { key: string; active: boolean },
   ): Promise<EditableProfile>;
   /** Needs MANAGE_PERMISSIONS and the caller's own identity. Copies any listed profile's record grants into a fresh custom one with no holders. */
   duplicateProfile(ctx: SecurityContext, input: { key: string }): Promise<EditableProfile>;
@@ -151,7 +161,13 @@ export function createPermissionProfileService({
       ctx.require("MANAGE_PERMISSIONS");
       ctx.requireOwnIdentity();
       const { key } = input;
-      const saved = await logProfileChange(logger, "save", key, async () => {
+      return logProfileChange(logger, "save", key, async () => {
+        if (key === "EMPLOYEE" || key === "ADMIN") {
+          return saveBuiltInProfile(ctx, { transact, definitions, recordTypes }, key, input);
+        }
+        if (Object.hasOwn(definitions, key)) {
+          throw invalidInput([{ field: "key", code: "not_allowed" }]);
+        }
         const stored = await readCustomProfile(definitions, key, () => repository.find(key));
         const label = input.label.trim();
         assertProfileLabelAvailable(definitions, label);
@@ -166,17 +182,14 @@ export function createPermissionProfileService({
               ];
         const changes = profileChanges(stored, { label, description, added });
         const updatedAt = parseUpdatedAt(input.updatedAt);
-        return transact(async (tx) => {
+        const saved = await transact(async (tx) => {
           const row = await permissionProfilesRepository(tx).save(key, updatedAt, {
             label,
             description,
             added,
           });
           if (!row) {
-            throw new ApplicationError(
-              "CONFLICT",
-              "Someone changed this profile; reload to see their changes",
-            );
+            throw new ApplicationError("CONFLICT", PROFILE_CONFLICT);
           }
           await appendProfileChange(ctx, tx, {
             operation: "UPDATED",
@@ -186,8 +199,16 @@ export function createPermissionProfileService({
           const counts = await permissionProfileRepository(tx).countProfiles();
           return { row, peopleCount: counts.get(key) ?? 0 };
         });
+        return storedProfile(saved.row, saved.peopleCount);
       });
-      return storedProfile(saved.row, saved.peopleCount);
+    },
+
+    async setProfileActive(ctx, { key, active }) {
+      ctx.require("MANAGE_PERMISSIONS");
+      ctx.requireOwnIdentity();
+      return logProfileChange(logger, "setActive", key, () =>
+        switchProfileActive(ctx, { transact, definitions }, key, active),
+      );
     },
 
     async duplicateProfile(ctx, { key }) {
@@ -269,25 +290,6 @@ export function createPermissionProfileService({
   };
 }
 
-/** The stored custom profile a change writes; refuses a profile kept in code or an unknown key. */
-async function readCustomProfile(
-  definitions: ProfileDefinitions,
-  key: string,
-  load: () => Promise<StoredPermissionProfile | null>,
-): Promise<StoredPermissionProfile> {
-  if (Object.hasOwn(definitions, key)) {
-    throw invalidInput([{ field: "key", code: "not_allowed" }]);
-  }
-  const stored = await load();
-  if (!stored) {
-    throw new ApplicationError("NOT_FOUND", "No permission profile has this key.");
-  }
-  if (stored.builtIn) {
-    throw invalidInput([{ field: "key", code: "not_allowed" }]);
-  }
-  return stored;
-}
-
 /** Whether a write lost a race for a label another profile just took. */
 function isLabelTaken(error: unknown): boolean {
   return (
@@ -306,12 +308,4 @@ const COPY_NAME_RACE_REFUSAL = "Another copy was just made; try again.";
 /** The reason a profile cannot go until nobody holds it, with the exact people it names. */
 function heldProfileRefusal(peopleCount: number): string {
   return `Remove it from ${peopleCount} ${peopleCount === 1 ? "person" : "people"} first`;
-}
-
-function parseUpdatedAt(value: string): Date {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    throw invalidInput([{ field: "updatedAt", code: "invalid" }]);
-  }
-  return date;
 }

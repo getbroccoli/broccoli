@@ -1,8 +1,16 @@
 export { assembleProfiles, type GrantableField } from "./assembleProfiles";
 export {
+  builtInChanges,
+  effectiveGrants,
+  type BuiltInChanges,
+  type DraftGrant,
+  type StoredBuiltInChanges,
+} from "./builtInGrants";
+export {
   mayGrantAtScope,
   parseCustomGrants,
   type PermissionCatalog,
   type StoredGrant,
 } from "./customGrants";
+export { parseGiveableProfiles, type GiveableProfiles } from "./giveableProfiles";
 export { customProfileKey, isCustomProfileKey } from "./profileKeys";

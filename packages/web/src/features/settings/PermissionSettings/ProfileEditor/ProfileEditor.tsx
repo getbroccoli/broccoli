@@ -21,7 +21,7 @@ import { t } from "@/i18n";
 import type { PermissionProfile } from "../../cache";
 import { useUnsavedChanges } from "../../useUnsavedChanges";
 import { PROFILE_DESCRIPTION } from "../permissionProfileDescription";
-import { changedCount, ticksOfProfile } from "../profileDraft";
+import { changedCount, codeTicksOfProfile, ticksOfProfile } from "../profileDraft";
 import type { Ticks } from "../profileGrid";
 import { useProfileSave } from "../useProfileSave";
 import { WhoHasIt } from "../WhoHasIt";
@@ -49,6 +49,8 @@ export function ProfileEditor({ profile, objects, onEdit, onClose }: Props) {
   const [tab, setTab] = useState<ProfileTab>("permissions");
   const [edits, setEdits] = useState<{ label?: string; description?: string }>({});
   const [ticks, setTicks] = useState<Record<string, Ticks>>(() => ticksOfProfile(profile, objects));
+  const builtIn = profile?.builtIn ?? false;
+  const codeTicks = builtIn && profile ? codeTicksOfProfile(profile, objects) : {};
   const label = edits.label ?? profile?.label ?? "";
   const description = edits.description ?? profile?.description ?? "";
   const { stored, busy, failure, save } = useProfileSave({
@@ -83,9 +85,16 @@ export function ProfileEditor({ profile, objects, onEdit, onClose }: Props) {
             <ShieldCheck size={20} />
           </span>
           <div className="min-w-0 flex-1">
-            <SheetTitle className="truncate">
-              {stored?.label ?? t("settings.permissions.new")}
-            </SheetTitle>
+            <div className="flex flex-wrap items-center gap-2">
+              <SheetTitle className="truncate">
+                {stored?.label ?? t("settings.permissions.new")}
+              </SheetTitle>
+              {builtIn && (
+                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                  {t("settings.permissions.status.builtIn")}
+                </span>
+              )}
+            </div>
             <p className="truncate text-[13px] text-muted-foreground">
               {t("settings.permissions.title")}
             </p>
@@ -111,7 +120,7 @@ export function ProfileEditor({ profile, objects, onEdit, onClose }: Props) {
             <TabsTab value="permissions" className="pt-2">
               {t("settings.permissions.tab.permissions")}
             </TabsTab>
-            {stored && (
+            {stored && stored.key !== "EMPLOYEE" && (
               <TabsTab value="who" className="pt-2">
                 {t("settings.permissions.tab.who")}
               </TabsTab>
@@ -129,8 +138,8 @@ export function ProfileEditor({ profile, objects, onEdit, onClose }: Props) {
                 <Input
                   id="profile-name"
                   value={label}
-                  autoFocus={!stored}
-                  readOnly={busy}
+                  autoFocus={!stored && !builtIn}
+                  readOnly={busy || builtIn}
                   onChange={(event) => {
                     onEdit();
                     setEdits({ ...edits, label: event.target.value });
@@ -145,7 +154,7 @@ export function ProfileEditor({ profile, objects, onEdit, onClose }: Props) {
                 <Input
                   id="profile-description"
                   value={description}
-                  readOnly={busy}
+                  readOnly={busy || builtIn}
                   aria-describedby="profile-description-hint"
                   onChange={(event) => {
                     onEdit();
@@ -157,7 +166,13 @@ export function ProfileEditor({ profile, objects, onEdit, onClose }: Props) {
                 </p>
               </div>
 
-              <ObjectGrids objects={objects} ticks={ticks} disabled={busy} onChange={changeTicks} />
+              <ObjectGrids
+                objects={objects}
+                ticks={ticks}
+                codeTicks={codeTicks}
+                disabled={busy}
+                onChange={changeTicks}
+              />
 
               {stored && (
                 <RecordHistory
@@ -169,7 +184,7 @@ export function ProfileEditor({ profile, objects, onEdit, onClose }: Props) {
             </form>
           </TabsPanel>
 
-          {stored && (
+          {stored && stored.key !== "EMPLOYEE" && (
             <TabsPanel value="who" className="subtle-scrollbar flex-1 overflow-y-auto px-6 py-6">
               <WhoHasIt profile={stored} />
             </TabsPanel>

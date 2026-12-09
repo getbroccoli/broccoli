@@ -13,15 +13,19 @@ import type { Orm } from "@broccoli/sdk/db";
 import { employeeDirectory } from "../../src/modules/employees";
 
 /**
- * A signed-in user linked to `employeeId`: holding the built-in `profiles`, or only `grants`, as a
- * profile no release ships, such as one that reads just the caller's reports.
+ * A signed-in user linked to `employeeId`: holding the built-in `profiles` (read from
+ * `definitions`, by default code's), or only `grants`, as a profile no release ships, such as one
+ * that reads just the caller's reports.
  */
 export function signedIn(
   orm: Orm,
   options: {
     employeeId: string | null;
     agentConnection?: { id: string; scopes: readonly string[] };
-  } & ({ profiles: readonly PermissionProfile[] } | { grants: readonly Grant[] }),
+  } & (
+    | { profiles: readonly PermissionProfile[]; definitions?: ProfileDefinitions }
+    | { grants: readonly Grant[] }
+  ),
 ) {
   const profiles = "profiles" in options ? options.profiles : (["EMPLOYEE"] as const);
   return PrincipalSecurityContext.user(
@@ -40,7 +44,7 @@ export function signedIn(
               ...PERMISSION_PROFILES,
               EMPLOYEE: { builtIn: true, grants: options.grants, operations: [] },
             }
-          : undefined,
+          : options.definitions,
       agentConnection: options.agentConnection && {
         id: options.agentConnection.id,
         scopes: new Set(options.agentConnection.scopes),

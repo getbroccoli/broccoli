@@ -2,14 +2,11 @@ import { invalidInput } from "@broccoli/sdk";
 import type { Tx } from "@broccoli/sdk/db";
 import type { JobQueue } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
-import {
-  type PermissionProfile,
-  type ProfileDefinitions,
-  type SecurityContext,
-} from "@broccoli/sdk/security";
+import type { PermissionProfile, SecurityContext } from "@broccoli/sdk/security";
 import { employeeNotFound } from "@broccoli/sdk/employees";
 
 import { createRecordHistoryService } from "../../../../core/records";
+import type { GiveableProfiles } from "../../../../core/security";
 import { employeeRepository, inviteRepository } from "../../db";
 import {
   canBeInvited,
@@ -47,7 +44,7 @@ interface NewInvites {
   /** None keeps an open invite's, unless its email has changed since. */
   profiles: PermissionProfile[] | null;
   /** The loaded profiles, whose keys a new invite keeps from an open one while they are off. */
-  definitions: ProfileDefinitions;
+  giveable: GiveableProfiles;
   note: string | null;
   invitedByUserId: string | null;
   delivery: InviteDelivery;
@@ -62,7 +59,7 @@ export async function createInvites(
   ctx: SecurityContext,
   tx: Tx,
   { jobs, secretBox }: { jobs: JobQueue; secretBox: SecretBox },
-  { employeeIds, profiles, definitions, note, invitedByUserId, delivery, linkOrigin }: NewInvites,
+  { employeeIds, profiles, giveable, note, invitedByUserId, delivery, linkOrigin }: NewInvites,
 ): Promise<SentInvite[]> {
   const now = new Date();
   const { invited, openOf, employeesById } = await readInvitees(tx, employeeIds);
@@ -73,7 +70,7 @@ export async function createInvites(
       asked: profiles,
       replaced,
       currentEmail: employee.email,
-      definitions,
+      giveable,
     });
     const { invite, token } = await replaceInvite(tx, {
       employeeId: employee.id,
@@ -88,7 +85,7 @@ export async function createInvites(
       ref: invite.id,
       from: replaced ? "INVITED" : "NOT_INVITED",
       to: "INVITED",
-      profilesChange: profilesChangeOf(replaced?.profiles ?? [], inviteProfiles, definitions),
+      profilesChange: profilesChangeOf(replaced?.profiles ?? [], inviteProfiles, giveable),
     });
     if (delivery === "sent_by_email") {
       await jobs.send(tx, "employees.sendInvite", {
@@ -189,19 +186,17 @@ function profilesForSend({
   asked,
   replaced,
   currentEmail,
-  definitions,
+  giveable,
 }: {
   asked: PermissionProfile[] | null;
   replaced: { email: string; profiles: PermissionProfile[] } | undefined;
   currentEmail: string;
-  definitions: ProfileDefinitions;
+  giveable: GiveableProfiles;
 }): PermissionProfile[] {
   const replacedProfiles = inviteReaches(replaced, currentEmail) ? (replaced?.profiles ?? []) : [];
   if (asked) {
-    return [
-      ...asked,
-      ...replacedProfiles.filter((profile) => !Object.hasOwn(definitions, profile)),
-    ];
+    // A profile nobody may give now stays on the invite, as an off module's does.
+    return [...asked, ...replacedProfiles.filter((profile) => !giveable.assignable.has(profile))];
   }
   return replacedProfiles;
 }
@@ -210,7 +205,7 @@ function profilesForSend({
 function profilesChangeOf(
   before: readonly PermissionProfile[],
   after: readonly PermissionProfile[],
-  definitions: ProfileDefinitions,
+  { definitions }: GiveableProfiles,
 ) {
   const oldValue = permissionProfilesText(before, definitions);
   const newValue = permissionProfilesText(after, definitions);

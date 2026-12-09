@@ -133,6 +133,17 @@ export function ticksOf(object: PermissionObject, grants: readonly ProfileGrant[
   return Object.keys(fields).length > 0 ? { ...ticks, fields } : ticks;
 }
 
+/** Whether the row differs from code's: the actions it ticks and the fields it reaches, in any order. */
+export function isRowEdited(ticks: Ticks, codeTicks: Ticks, scope: Scope): boolean {
+  return rowReach(ticks, scope) !== rowReach(codeTicks, scope);
+}
+
+/** The draft with one row back to code's ticks and fields, leaving every other row alone. */
+export function resetRow(ticks: Ticks, codeTicks: Ticks, scope: Scope): Ticks {
+  const actions = [...(codeTicks[scope] ?? [])];
+  return withRowFields({ ...ticks, [scope]: actions }, scope, rowFieldsOf(codeTicks, scope));
+}
+
 /** The row's field ticks with one ordinary Edit field ticked or unticked; ticking every field gives `"*"`. */
 export function toggleEditField(
   ticks: Ticks,
@@ -261,6 +272,17 @@ function withAction(
 
 function union(before: readonly string[], after: readonly string[]): string[] {
   return [...new Set([...before, ...after])];
+}
+
+/** One row as comparable text: its actions and the fields it reaches, with every order ignored. */
+function rowReach(ticks: Ticks, scope: Scope): string {
+  const row = rowFieldsOf(ticks, scope);
+  return JSON.stringify({
+    actions: [...(ticks[scope] ?? [])].toSorted(),
+    edit: row.edit === "*" ? "*" : [...row.edit].toSorted(),
+    sensitiveView: [...row.sensitiveView].toSorted(),
+    sensitiveEdit: [...row.sensitiveEdit].toSorted(),
+  });
 }
 
 function reachesEveryField(

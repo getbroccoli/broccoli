@@ -15,7 +15,11 @@ import {
   type SecurityContext,
 } from "@broccoli/sdk/security";
 import type { HistoryLine } from "@broccoli/sdk/records";
-import { permissionProfileRepository, readProfileDefinitions } from "../../../core/security";
+import {
+  permissionProfileRepository,
+  readGiveableProfiles,
+  readListedProfileDefinitions,
+} from "../../../core/security";
 import { employeeRepository } from "../db";
 import { parseEmployeeIds, permissionProfilesText } from "../domain";
 import {
@@ -74,8 +78,9 @@ export interface EmployeePermissionService {
     employeeIds: readonly string[],
   ) => Promise<Map<string, HistoryLine>>;
   /**
-   * The module and stored custom profiles, which admins give beside `ADMIN`, in load order;
-   * none for a caller who reads no employee, as they read nobody's profiles.
+   * The module and stored custom profiles, active or deactivated, which the person panel names
+   * beside `ADMIN`, in load order; none for a caller who reads no employee, as they read nobody's
+   * profiles.
    */
   readModuleProfiles: (
     ctx: SecurityContext,
@@ -94,9 +99,9 @@ export function createEmployeePermissionService({
   return {
     async readModuleProfiles(ctx) {
       if ((await ctx.recordScope("employee", "read")) === "none") return [];
-      const merged = await readProfileDefinitions(orm, definitions);
+      const listed = await readListedProfileDefinitions(orm, definitions);
       // Only module and custom profiles carry a label; built-in ones take the client's words.
-      return Object.entries(merged).flatMap(([id, definition]) =>
+      return Object.entries(listed).flatMap(([id, definition]) =>
         definition?.label !== undefined
           ? [{ id, label: definition.label, description: definition.description ?? "" }]
           : [],
@@ -105,9 +110,10 @@ export function createEmployeePermissionService({
     async setPermissionProfiles(ctx, { id, profiles, changeReason }) {
       ctx.requireOwnIdentity();
       ctx.require("MANAGE_PERMISSIONS");
-      const merged = await readProfileDefinitions(orm, definitions);
-      const given = parseGivenProfiles(profiles, merged);
-      const loaded = Object.keys(merged);
+      const giveable = await readGiveableProfiles(orm, definitions);
+      const given = parseGivenProfiles(profiles, giveable.definitions);
+      // The panel shows every listed profile but Owner, so leaving one out removes it.
+      const loaded = Object.keys(giveable.definitions).filter((key) => key !== "OWNER");
       const reason = parseChangeReason(changeReason);
       const employeeId = parseUuid(id);
       if (!employeeId) {
@@ -116,17 +122,16 @@ export function createEmployeePermissionService({
       const { employee, historyLine } = await transact(async (tx) => {
         const { employee, userId } = await readChangeableEmployee(tx, employeeId);
         // The set it replaces, not one read before, so two saves at once record one change.
-        const { replaced, missing } = await permissionProfileRepository(tx).replaceProfiles(
-          userId,
-          given,
-          loaded,
-        );
-        // A custom profile deleted since the definitions were read gives nothing.
-        if (missing.length > 0) {
+        const { replaced, missing, unassignable } = await permissionProfileRepository(
+          tx,
+        ).replaceProfiles(userId, given, loaded, giveable.inactive);
+        // A custom profile deleted since the definitions were read gives nothing, and so does a
+        // deactivated one the person does not hold.
+        if (missing.length > 0 || unassignable.length > 0) {
           throw invalidInput([{ field: "profiles", code: "not_assignable" }]);
         }
-        const before = permissionProfilesText(replaced, merged);
-        const after = permissionProfilesText(given, merged);
+        const before = permissionProfilesText(replaced, giveable.definitions);
+        const after = permissionProfilesText(given, giveable.definitions);
         if (before === after) {
           return { employee, historyLine: null };
         }
@@ -158,12 +163,18 @@ export function createEmployeePermissionService({
     ) {
       ctx.requireOwnIdentity();
       ctx.require("MANAGE_PERMISSIONS");
-      const merged = await readProfileDefinitions(orm, definitions);
-      const give = parseGivenProfiles(askedGive, merged);
+      const giveable = await readGiveableProfiles(orm, definitions);
+      const give = parseGivenProfiles(askedGive, giveable.definitions);
       const remove = parseRemovedProfiles(askedRemove);
       const employeeIds = parseEmployeeIds(askedIds);
       const changed = await transact((tx) =>
-        changeProfilesForPeople(tx, ctx, { employeeIds, give, remove, merged }),
+        changeProfilesForPeople(tx, ctx, {
+          employeeIds,
+          give,
+          remove,
+          merged: giveable.definitions,
+          inactive: giveable.inactive,
+        }),
       );
       logger.info(
         {
@@ -192,11 +203,11 @@ export function createEmployeePermissionService({
         linked.map(({ userId }) => userId),
       );
       const ownerUserId = (await owners.readOwner(orm))?.userId;
-      const merged = await readProfileDefinitions(orm, definitions);
+      const listed = await readListedProfileDefinitions(orm, definitions);
       return new Map(
         linked.map(({ id, userId }) => [
           id,
-          profilesOf(stored.get(userId) ?? [], userId === ownerUserId, merged),
+          profilesOf(stored.get(userId) ?? [], userId === ownerUserId, listed),
         ]),
       );
     },

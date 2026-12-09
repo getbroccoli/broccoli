@@ -197,12 +197,12 @@ test("refuses saving an unknown key", async ({ orm }) => {
   ).rejects.toMatchObject({ code: "NOT_FOUND" });
 });
 
-test("refuses saving a built-in profile", async ({ orm }) => {
+test("refuses saving the Owner profile", async ({ orm }) => {
   await expect(
     permissionProfileService(orm).saveProfile(ADMIN, {
-      key: "ADMIN",
-      updatedAt: "2026-12-07T00:00:00.000Z",
-      label: "Admin",
+      key: "OWNER",
+      updatedAt: "1970-01-01T00:00:00.000Z",
+      label: "Owner",
       grants: [],
     }),
   ).rejects.toMatchObject({

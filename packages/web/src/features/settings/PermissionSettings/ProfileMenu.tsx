@@ -13,6 +13,7 @@ import {
 import {
   DeletePermissionProfileDocument,
   DuplicatePermissionProfileDocument,
+  SetPermissionProfileActiveDocument,
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
@@ -24,13 +25,19 @@ type Props = {
   onRefresh: () => void;
 };
 
-/** A profile row's ⋯ menu: duplicate any profile, delete a custom one nobody holds. */
+/** A profile row's ⋯ menu: duplicate any profile, switch Admin and custom profiles on or off, delete a custom one nobody holds. */
 export function ProfileMenu({ profile, onRefresh }: Props) {
   const cache = useCache();
   const [duplicateProfile, duplication] = usePayloadMutation(DuplicatePermissionProfileDocument, {
     update: (cache, { data }) => {
       const copy = data?.permissions.duplicateProfile.profile;
       if (copy) rememberProfile(cache, copy);
+    },
+  });
+  const [setActive, switching] = usePayloadMutation(SetPermissionProfileActiveDocument, {
+    update: (cache, { data }) => {
+      const changed = data?.permissions.setProfileActive.profile;
+      if (changed) rememberProfile(cache, changed);
     },
   });
   const [deleteProfile, deletion] = usePayloadMutation(DeletePermissionProfileDocument);
@@ -42,6 +49,28 @@ export function ProfileMenu({ profile, onRefresh }: Props) {
       toast(t("settings.permissions.added", { name: copy.profile?.label ?? profile.label }));
     } catch {
       toast.error(t("settings.permissions.failed"));
+    }
+  };
+
+  const switchActive = async () => {
+    try {
+      await setActive({ variables: { input: { key: profile.key, active: !profile.active } } });
+      toast(
+        t(profile.active ? "settings.permissions.deactivated" : "settings.permissions.activated", {
+          name: profile.label,
+        }),
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof PayloadFailure
+          ? (error as PayloadFailure<{ message: string }>).payloadError.message
+          : t(
+              profile.active
+                ? "settings.permissions.deactivateFailed"
+                : "settings.permissions.activateFailed",
+            ),
+      );
+      onRefresh();
     }
   };
 
@@ -78,6 +107,18 @@ export function ProfileMenu({ profile, onRefresh }: Props) {
         <DropdownMenuItem disabled={duplication.loading} onClick={() => void duplicate()}>
           {t("settings.permissions.duplicate")}
         </DropdownMenuItem>
+        {canSwitchActive(profile) && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={switching.loading} onClick={() => void switchActive()}>
+              {t(
+                profile.active
+                  ? "settings.permissions.deactivate"
+                  : "settings.permissions.activate",
+              )}
+            </DropdownMenuItem>
+          </>
+        )}
         {isCustomProfile(profile) && (
           <>
             <DropdownMenuSeparator />
@@ -103,4 +144,9 @@ export function ProfileMenu({ profile, onRefresh }: Props) {
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+/** Admin and a workspace's custom profiles switch off; Employee, Owner and module profiles stay on. */
+function canSwitchActive(profile: { key: string }): boolean {
+  return isCustomProfile(profile) || profile.key === "ADMIN";
 }

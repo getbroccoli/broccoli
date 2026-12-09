@@ -7,7 +7,7 @@ import {
   DropdownMenuTrigger,
 } from "@broccoli/web-sdk/ui";
 
-import { useModuleProfiles } from "@/features/invites";
+import { useDeactivatedProfiles, useModuleProfiles } from "@/features/invites";
 import type { FieldEditorProps } from "@/features/records";
 import { t } from "@/i18n";
 
@@ -33,7 +33,11 @@ export function PermissionProfilePicker({
   onRevert,
 }: Props) {
   const held = new Set(value.split(","));
-  const assignable = [{ id: "ADMIN", description: null }, ...useModuleProfiles()];
+  const deactivated = useDeactivatedProfiles();
+  // A deactivated profile is offered only to whoever holds it, so they can remove it.
+  const assignable = [{ id: "ADMIN", description: null }, ...useModuleProfiles()].filter(
+    ({ id }) => !deactivated.has(id) || held.has(id),
+  );
 
   return (
     <DropdownMenu
