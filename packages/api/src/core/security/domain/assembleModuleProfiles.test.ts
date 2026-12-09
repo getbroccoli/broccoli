@@ -195,6 +195,80 @@ it.each(["employee", "time_off", "acme.other.job", "acme.fleet.undeclared"])(
   },
 );
 
+it("lets a module profile give every ordinary field of the module's own object", () => {
+  const updateJobs = { ...readJobs, key: "acme.fleet.job.update", actions: ["update"], fields: "*" };
+
+  const profiles = assembleFleetProfiles([{ ...dispatcher, grants: [updateJobs] }]);
+
+  expect(profiles["acme.fleet.DISPATCHER"]!.grants).toEqual([updateJobs]);
+});
+
+it.each(["employee", "acme.other.job"])(
+  "refuses a module profile giving every field of the unowned object %s",
+  (object) => {
+    const grant = { ...readJobs, key: "acme.fleet.x", object, fields: "*" };
+    expect(() =>
+      assembleProfiles(
+        [
+          {
+            ...fleet,
+            objects: [...fleet.objects, object],
+            permissions: { profiles: [{ ...dispatcher, grants: [grant] }] },
+          },
+        ],
+        [],
+      ),
+    ).toThrow(
+      new Error(
+        `Module acme.fleet: profile acme.fleet.DISPATCHER grant acme.fleet.x names object ${object}, which is not one of the module's own objects.`,
+      ),
+    );
+  },
+);
+
+it("refuses a module profile giving every sensitive field of its own object", () => {
+  const grant = { ...readJobs, fields: "*", sensitiveFields: ["*"] };
+
+  expect(() =>
+    assembleProfiles(
+      [{ ...fleet, permissions: { profiles: [{ ...dispatcher, grants: [grant] }] } }],
+      [secretJobField],
+    ),
+  ).toThrow(
+    new Error(
+      "Module acme.fleet: profile acme.fleet.DISPATCHER grant acme.fleet.job.read.all names field *, which is not one of its own sensitive fields on acme.fleet.job.",
+    ),
+  );
+});
+
+it("refuses a module profile naming another module's sensitive field beside every ordinary field", () => {
+  const grant = { ...readJobs, fields: "*", sensitiveFields: ["acme.other.secret"] };
+  const foreign = { ...secretJobField, id: "acme.other.secret", module: "acme.other" };
+
+  expect(() =>
+    assembleProfiles(
+      [{ ...fleet, permissions: { profiles: [{ ...dispatcher, grants: [grant] }] } }],
+      [foreign],
+    ),
+  ).toThrow(
+    new Error(
+      "Module acme.fleet: profile acme.fleet.DISPATCHER grant acme.fleet.job.read.all names field acme.other.secret, which is not one of its own sensitive fields on acme.fleet.job.",
+    ),
+  );
+});
+
+it("refuses a grant added to a built-in profile giving every field of the module's own object", () => {
+  const grant = { ...readJobs, key: "acme.fleet.job.update", actions: ["update"], fields: "*" };
+
+  expect(() =>
+    assembleProfiles([{ ...fleet, permissions: { grants: { EMPLOYEE: [grant] } } }], []),
+  ).toThrow(
+    new Error(
+      "Module acme.fleet: grant acme.fleet.job.update names field *, which is not one of its own ordinary fields on acme.fleet.job.",
+    ),
+  );
+});
+
 function assembleFleetProfiles(profiles: unknown) {
   return assembleProfiles([{ ...fleet, permissions: { profiles } }], []);
 }
@@ -211,6 +285,12 @@ const readTrucks = {
   object: "acme.fleet.truck" as PermissionObject,
 };
 const fleet = { id: "acme.fleet", objects: [readJobs.object, readTrucks.object] };
+const secretJobField = {
+  id: "acme.fleet.secret",
+  module: "acme.fleet",
+  object: readJobs.object,
+  sensitive: true,
+};
 const dispatcher = {
   key: "acme.fleet.DISPATCHER",
   label: "Dispatcher",
