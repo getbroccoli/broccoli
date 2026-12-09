@@ -37,10 +37,19 @@ export function grantInputsOf(
   ticks: Record<string, Ticks>,
   savedProfile: PermissionProfile | null,
 ): PermissionGrantInput[] | undefined {
+  return changedGrantsOf(objects, ticks, savedProfile)?.map(toInput);
+}
+
+/** The grants the draft changes give; undefined when every grid matches the loaded profile. */
+export function changedGrantsOf(
+  objects: readonly ObjectEntry[],
+  ticks: Record<string, Ticks>,
+  savedProfile: PermissionProfile | null,
+): ProfileGrant[] | undefined {
   if (savedProfile && changedObjects(objects, ticks, savedProfile) === 0) return undefined;
-  return objects
-    .flatMap((object) => grantsOf(object.object, offeredTicks(ticks[object.object] ?? {}, object)))
-    .map(toInput);
+  return objects.flatMap((object) =>
+    grantsOf(object.object, offeredTicks(ticks[object.object] ?? {}, object)),
+  );
 }
 
 /** How many fields and objects the draft changes; an unsaved profile counts as one change. */
@@ -124,6 +133,23 @@ export function offeredOperations(
   return (profile?.operations ?? []).filter((operation) => offered.has(operation));
 }
 
+/** The saved grants as the grid reads them, with their field limits; an unknown scope or action is left out. */
+export function gridGrants(grants: PermissionProfile["grants"] | null): ProfileGrant[] {
+  return (grants ?? []).flatMap(({ object, actions, scope, fields, sensitiveFields }) =>
+    isScope(scope)
+      ? [
+          {
+            object,
+            actions: actions.filter((action) => isAction(action)),
+            scope,
+            ...(fields !== null ? { fields: fields.includes("*") ? "*" : fields } : {}),
+            ...(sensitiveFields !== null && sensitiveFields.length > 0 ? { sensitiveFields } : {}),
+          },
+        ]
+      : [],
+  );
+}
+
 /** How many objects' grids differ from the loaded profile's; a change the catalog hides is no change. */
 function changedObjects(
   objects: readonly ObjectEntry[],
@@ -158,23 +184,6 @@ function everyObjectTicks(
   objects: readonly ObjectEntry[],
 ): Record<string, Ticks> {
   return Object.fromEntries(objects.map(({ object }) => [object, ticksOf(object, grants)]));
-}
-
-/** The saved grants as the grid reads them, with their field limits; an unknown scope or action is left out. */
-function gridGrants(grants: PermissionProfile["grants"] | null): ProfileGrant[] {
-  return (grants ?? []).flatMap(({ object, actions, scope, fields, sensitiveFields }) =>
-    isScope(scope)
-      ? [
-          {
-            object,
-            actions: actions.filter((action) => isAction(action)),
-            scope,
-            ...(fields !== null ? { fields: fields.includes("*") ? "*" : fields } : {}),
-            ...(sensitiveFields !== null && sensitiveFields.length > 0 ? { sensitiveFields } : {}),
-          },
-        ]
-      : [],
-  );
 }
 
 /** Whether two lists hold the same operations, ignoring their order. */

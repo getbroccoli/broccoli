@@ -1,4 +1,4 @@
-import { ApplicationError, invalidInput } from "@broccoli/sdk";
+import { invalidInput } from "@broccoli/sdk";
 import type { Transact } from "@broccoli/sdk/db";
 import type { FieldChange, RecordTypeRegistry } from "@broccoli/sdk/records";
 import type {
@@ -36,7 +36,7 @@ import {
 import type { EditableProfile } from "./permissionProfileService";
 import { grantsToStore, permissionCatalog } from "./profileGrants";
 import { appendProfileChange } from "./permissionProfileHistory";
-import { isCodeVersion, parseUpdatedAt, PROFILE_CONFLICT } from "./profileVersion";
+import { parseUpdatedAt, profileConflict, refuseMissingBuiltInRow } from "./profileVersion";
 import { listedDefinition } from "./readProfiles";
 
 /** A built-in profile an admin may edit; Owner stays code's. */
@@ -88,9 +88,7 @@ export async function saveBuiltInProfile(
   return transact(async (tx) => {
     const repository = permissionProfilesRepository(tx);
     const row = await repository.find(key);
-    if (!row && !isCodeVersion(updatedAt)) {
-      throw profileConflict();
-    }
+    refuseMissingBuiltInRow(row, updatedAt);
     const changes = storedChanges(definition, row, input, grantCatalog, operationCatalog);
     const saved = row
       ? await repository.save(key, updatedAt, { label, description: null, ...changes })
@@ -226,8 +224,4 @@ function grantChanges(
   const after = effectiveGrants(definition.grants, next);
   if (sameGrants(before, after)) return [];
   return [{ field: "grants", oldValue: describeGrants(before), newValue: describeGrants(after) }];
-}
-
-function profileConflict(): ApplicationError {
-  return new ApplicationError("CONFLICT", PROFILE_CONFLICT);
 }

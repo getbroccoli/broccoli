@@ -28,6 +28,8 @@ export function useAllowedOperations(
   const [allowed, setAllowed] = useState(saved);
   return {
     allowed,
+    /** The offered operations the profile has stored, before any edit. */
+    saved,
     /** The operations to save; undefined when the draft keeps the stored ones the editor offers. */
     changes: operationInputsOf(allowed, { operations: saved }),
     toggle: (operation: string, checked: boolean) => {

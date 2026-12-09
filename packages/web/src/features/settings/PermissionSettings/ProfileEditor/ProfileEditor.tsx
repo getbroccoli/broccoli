@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import {
   Button,
   Input,
@@ -22,8 +22,10 @@ import { AllowedSections } from "../AllowedSections";
 import { PROFILE_DESCRIPTION } from "../permissionProfileDescription";
 import { changedCount, codeTicksOfProfile, ticksOfProfile } from "../profileDraft";
 import type { Ticks } from "../profileGrid";
+import { RiskyChangeDialog } from "../RiskyChangeDialog";
 import { useAllowedOperations } from "../useAllowedOperations";
 import { useProfileSave } from "../useProfileSave";
+import { useRiskySave } from "../useRiskySave";
 import { WhoHasIt } from "../WhoHasIt";
 import { ObjectGrids, type ChangeTicks } from "./ObjectGrids";
 import { ProfileHeader } from "./ProfileHeader";
@@ -76,10 +78,14 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
     onEdit();
     setTicks((current) => ({ ...current, [object]: change(current[object] ?? {}) }));
   };
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (await save()) finish();
-  };
+  const riskySave = useRiskySave({
+    profile,
+    objects,
+    ticks,
+    operations: { saved: operationDraft.saved, allowed: operationDraft.allowed },
+    save,
+    finish,
+  });
 
   return (
     <Sheet open onOpenChange={(open) => !open && close()}>
@@ -110,7 +116,7 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
           <TabsPanel value="permissions" className="subtle-scrollbar flex-1 overflow-y-auto">
             <form
               id="profile-form"
-              onSubmit={(event) => void submit(event)}
+              onSubmit={(event) => void riskySave.submit(event)}
               className="flex flex-col gap-7 px-6 py-6"
             >
               <div className="flex flex-col gap-2">
@@ -204,6 +210,15 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
           name={stored?.label ?? t("settings.permissions.new")}
           onDiscard={() => blocker.proceed?.()}
           onKeepEditing={() => blocker.reset?.()}
+        />
+
+        <RiskyChangeDialog
+          open={riskySave.lines !== null}
+          title={t("settings.permissions.risk.title")}
+          lines={riskySave.lines ?? []}
+          confirmLabel={t("settings.permissions.risk.save")}
+          onConfirm={riskySave.confirm}
+          onCancel={riskySave.cancel}
         />
       </SheetContent>
     </Sheet>

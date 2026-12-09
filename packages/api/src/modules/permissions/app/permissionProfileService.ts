@@ -30,7 +30,7 @@ import { failureCode, logProfileChange } from "./profileLog";
 import { profileChanges, storedProfile } from "./profileMapping";
 import { appendProfileChange } from "./permissionProfileHistory";
 import { permissionProfileRecordType } from "./permissionProfileRecordType";
-import { PROFILE_CONFLICT, parseUpdatedAt } from "./profileVersion";
+import { parseUpdatedAt, profileConflict } from "./profileVersion";
 import { readCustomProfile } from "./readCustomProfile";
 import { listProfiles, readProfiles } from "./readProfiles";
 import { saveBuiltInProfile } from "./saveBuiltInProfile";
@@ -90,10 +90,14 @@ export interface PermissionProfileService {
       operations?: unknown;
     },
   ): Promise<EditableProfile>;
-  /** Needs MANAGE_PERMISSIONS and the caller's own identity. Switches Admin or a custom profile on or off; Employee, Owner and module profiles stay on. */
+  /**
+   * Needs MANAGE_PERMISSIONS and the caller's own identity. Switches Admin or a custom profile on
+   * or off when it still has the version the caller loaded; refuses a stale switch with CONFLICT.
+   * Employee, Owner and module profiles stay on.
+   */
   setProfileActive(
     ctx: SecurityContext,
-    input: { key: string; active: boolean },
+    input: { key: string; active: boolean; updatedAt: string },
   ): Promise<EditableProfile>;
   /** Needs MANAGE_PERMISSIONS and the caller's own identity. Copies any listed profile's record grants into a fresh custom one with no holders. */
   duplicateProfile(ctx: SecurityContext, input: { key: string }): Promise<EditableProfile>;
@@ -213,7 +217,7 @@ export function createPermissionProfileService({
         const saved = await transact(async (tx) => {
           const row = await permissionProfilesRepository(tx).save(key, updatedAt, changes);
           if (!row) {
-            throw new ApplicationError("CONFLICT", PROFILE_CONFLICT);
+            throw profileConflict();
           }
           await appendProfileChange(ctx, tx, {
             operation: "UPDATED",
@@ -227,11 +231,11 @@ export function createPermissionProfileService({
       });
     },
 
-    async setProfileActive(ctx, { key, active }) {
+    async setProfileActive(ctx, { key, active, updatedAt }) {
       ctx.require("MANAGE_PERMISSIONS");
       ctx.requireOwnIdentity();
       return logProfileChange(logger, "setActive", key, () =>
-        switchProfileActive(ctx, { transact, definitions }, key, active),
+        switchProfileActive(ctx, { transact, definitions }, key, active, updatedAt),
       );
     },
 

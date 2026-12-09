@@ -2,7 +2,7 @@ import { EMPLOYEE_GRID, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT } from "@broccoli/api
 
 import { type Browser, callMcpTool, expect, signInEmployee, test } from "#test/support";
 
-const PROFILES = `{ permissionProfiles { profiles { key updatedAt grants { key } codeGrants { key } } } }`;
+const PROFILES = `{ permissionProfiles { profiles { key active updatedAt grants { key } codeGrants { key } } } }`;
 
 const SAVE_PROFILE = `
   mutation SaveProfile($input: PermissionProfileSaveInput!) {
@@ -12,7 +12,12 @@ const SAVE_PROFILE = `
 
 const SET_PROFILE_ACTIVE = `
   mutation SetProfileActive($input: PermissionProfileSetActiveInput!) {
-    permissions { setProfileActive(input: $input) { profile { key active } error { __typename } } }
+    permissions {
+      setProfileActive(input: $input) {
+        profile { key active updatedAt }
+        error { __typename ... on ConflictError { message } }
+      }
+    }
   }
 `;
 
@@ -32,7 +37,7 @@ test("lists code's grants beside Employee's effective grants", async ({ env }) =
   const { browser: owner } = await env.signInAsOwner();
   await saveEmployee(owner, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT);
 
-  const employee = await listedEmployee(owner);
+  const employee = await listedProfile(owner, "EMPLOYEE");
 
   expect(employee.grants.map(({ key }) => key)).not.toContain("employee.update.reports");
   expect(employee.codeGrants.map(({ key }) => key)).toContain("employee.update.reports");
@@ -78,7 +83,9 @@ test("deactivating Admin removes MANAGE_PERMISSIONS from a holder's next request
   const ana = await signInEmployee(env, "Ana", ["ADMIN"]);
   expect(await operationsOf(ana.browser)).toContain("MANAGE_PERMISSIONS");
 
-  await owner.graphql(SET_PROFILE_ACTIVE, { input: { key: "ADMIN", active: false } });
+  const { updatedAt } = await listedProfile(owner, "ADMIN");
+
+  await owner.graphql(SET_PROFILE_ACTIVE, { input: { key: "ADMIN", active: false, updatedAt } });
 
   expect(await operationsOf(ana.browser)).not.toContain("MANAGE_PERMISSIONS");
 });
@@ -86,11 +93,40 @@ test("deactivating Admin removes MANAGE_PERMISSIONS from a holder's next request
 test("activating Admin gives a holder MANAGE_PERMISSIONS back", async ({ env }) => {
   const { browser: owner } = await env.signInAsOwner();
   const ana = await signInEmployee(env, "Ana", ["ADMIN"]);
-  await owner.graphql(SET_PROFILE_ACTIVE, { input: { key: "ADMIN", active: false } });
+  const { updatedAt } = await listedProfile(owner, "ADMIN");
+  await owner.graphql(SET_PROFILE_ACTIVE, { input: { key: "ADMIN", active: false, updatedAt } });
+  const deactivated = await listedProfile(owner, "ADMIN");
 
-  await owner.graphql(SET_PROFILE_ACTIVE, { input: { key: "ADMIN", active: true } });
+  await owner.graphql(SET_PROFILE_ACTIVE, {
+    input: { key: "ADMIN", active: true, updatedAt: deactivated.updatedAt },
+  });
 
   expect(await operationsOf(ana.browser)).toContain("MANAGE_PERMISSIONS");
+});
+
+test("a stale switch returns a typed conflict and leaves Admin deactivated", async ({ env }) => {
+  const { browser: owner } = await env.signInAsOwner();
+  const { updatedAt } = await listedProfile(owner, "ADMIN");
+  await owner.graphql(SET_PROFILE_ACTIVE, { input: { key: "ADMIN", active: false, updatedAt } });
+
+  const response = await owner.graphql(SET_PROFILE_ACTIVE, {
+    input: { key: "ADMIN", active: true, updatedAt },
+  });
+
+  expect(await response.json()).toMatchObject({
+    data: {
+      permissions: {
+        setProfileActive: {
+          profile: null,
+          error: {
+            __typename: "ConflictError",
+            message: "Someone changed this profile; reload to see their changes",
+          },
+        },
+      },
+    },
+  });
+  expect(await listedProfile(owner, "ADMIN")).toMatchObject({ active: false });
 });
 
 test("an agent acts with Employee's saved grants", async ({ env }) => {
@@ -117,13 +153,14 @@ test("an agent acts with Employee's saved grants", async ({ env }) => {
   });
 });
 
-async function listedEmployee(owner: Browser) {
+async function listedProfile(owner: Browser, profileKey: string) {
   const response = await owner.graphql(PROFILES);
   const { data } = (await response.json()) as {
     data: {
       permissionProfiles: {
         profiles: {
           key: string;
+          active: boolean;
           updatedAt: string;
           grants: { key: string }[];
           codeGrants: { key: string }[];
@@ -131,11 +168,11 @@ async function listedEmployee(owner: Browser) {
       };
     };
   };
-  return data.permissionProfiles.profiles.find(({ key }) => key === "EMPLOYEE")!;
+  return data.permissionProfiles.profiles.find(({ key }) => key === profileKey)!;
 }
 
 async function saveEmployee(owner: Browser, grants: readonly object[]) {
-  const { updatedAt } = await listedEmployee(owner);
+  const { updatedAt } = await listedProfile(owner, "EMPLOYEE");
   const response = await owner.graphql(SAVE_PROFILE, {
     input: { key: "EMPLOYEE", updatedAt, label: "Employee", grants },
   });

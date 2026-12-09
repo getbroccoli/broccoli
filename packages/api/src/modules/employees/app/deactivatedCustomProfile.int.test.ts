@@ -35,7 +35,7 @@ test("removes a holder's deactivated custom profile when their set leaves it out
   orm,
   seed,
 }) => {
-  const { key } = await seed.permissionProfile({ label: "Old HR", active: false });
+  const { key, updatedAt } = await seed.permissionProfile({ label: "Old HR", active: false });
   const user = await seed.user({ email: "ana@example.com", permissionProfiles: [key] });
   const ana = await seed.employee({ userId: user.id });
   const employees = employeeServices(orm);
@@ -43,7 +43,7 @@ test("removes a holder's deactivated custom profile when their set leaves it out
   await employees.setPermissionProfiles(ADMIN, { id: ana.id, profiles: [] });
 
   // Activated again, it shows whether she still holds it.
-  await permissionProfileService(orm).setProfileActive(ADMIN, { key, active: true });
+  await permissionProfileService(orm).setProfileActive(ADMIN, { key, active: true, updatedAt });
   expect(await employees.readPermissionProfiles(OWNER, [ana.id])).toEqual(
     new Map([[ana.id, ["EMPLOYEE"]]]),
   );

@@ -34,7 +34,7 @@ A manual check of permission profiles in Settings, built-in and custom, and of g
 - [ ] Reopening HR at `/settings/permissions/custom.<id>` shows Everyone › View ticked and Direct reports › View grey and empty, so the covered tick was not saved, while Direct reports › Edit and Delete stay ticked; History below the grids reads "You added HR with 1 field: Name".
 - [ ] A second profile called "hr" says "There is already a profile called hr."
 - [ ] Closing with ×, Cancel or Escape after a change asks "Discard N unsaved changes?"; "Keep editing" stays, "Discard" closes without saving.
-- [ ] Editing HR in two tabs, saving the later one, then saving the first says "Someone changed this profile; reload to see their changes" and keeps the later change.
+- [ ] Editing HR in two tabs, saving the later one, then saving the first says "Someone changed this profile; reload to see their changes" and keeps the later change; so does deactivating a profile in one tab and then saving, deactivating or activating it from the other.
 - [ ] Ticking Everyone › Add on HR and saving adds one History line "You changed permissions", with the old and new grants in words; saving again with nothing changed adds no line.
 - [ ] At phone width the stack fills the screen, the Save bar stays at the bottom and History is reachable below the grids.
 
@@ -150,3 +150,20 @@ Run this after Deactivating, where Ana holds Employee and HR. Signed in as the o
 - [ ] Open `/settings/permissions`, `/settings/permissions/new`, `/settings/permissions/custom.<id>`, `/settings/email`, `/settings/terms` and `/settings/locations` by URL: each redirects to Time off.
 - [ ] The workspace menu has no Demo section, and Settings › Workspace, where Reset setup sits, is not reachable.
 - [ ] At desktop and phone width the same holds.
+
+## Risky changes
+
+Run this after Access, as the owner, where Ana holds HR and Reviewers, and HR has its All reports row.
+
+- [ ] Open HR. Tick Profiles › Everyone › Act as and press Save: the dialog "This save widens access" lists "Profiles: Act as · Everyone". Press Cancel: the editor stays open with the tick, and the network record shows no save request. Discard, then reopen HR: no Act as, and History has no new line.
+- [ ] Tick Everyone › Act as again and press Enter in the Name field: the same dialog. Confirm "Save anyway": HR saves with its toast and History adds one line. Saving again with nothing changed asks nothing.
+- [ ] Untick Everyone › Act as and Save: no dialog.
+- [ ] Tick Direct reports › Delete on Profiles and, in All reports' Fields, View on Salary. Save lists "Profiles: Delete · Direct reports" and "Profiles: Salary (sensitive) · View · All reports". Confirm both.
+- [ ] Tick Manage permissions under Workspace and Save: the dialog lists "Manage permissions". Confirm, then reopen HR, untick it and Save, which asks nothing.
+- [ ] "New profile" named "Line managers" with Direct reports › Delete on Profiles: Save asks before it is added, and confirming adds it.
+- [ ] Give HR to Ana and Priya, then Deactivate HR from its ⋯ menu: the dialog "Deactivate HR?" says "2 people hold HR; they get nothing from it while it is deactivated." Cancel leaves HR active; Deactivate again and confirm shows "Deactivated". Activate asks nothing.
+- [ ] Deactivate Admin: the dialog says "Admin's holders get only what Employee gives, without Manage permissions." Cancel leaves it active. Reviewers, held by one person, deactivates without asking; activate it again.
+- [ ] In two tabs on HR, tab 2 ticks Everyone › Edit and saves. Tab 1 ticks Everyone › Act as, saves and confirms: it says "Someone changed this profile; reload to see their changes", and tab 2's change is kept.
+- [ ] In two tabs on the Profiles list, tab 2 deactivates Line managers. Tab 1 deactivates the same profile: the stale message shows as a toast and the list refreshes.
+- [ ] Keyboard: Tab reaches Cancel and Save anyway, Escape cancels, and focus returns to Save; in a row menu, focus returns to "More actions for …".
+- [ ] At desktop width (1440×900) every dialog opens with its list and both buttons visible; at phone width (390×844) it fits the screen, its list scrolls inside it, and Cancel and the confirm button stay reachable.

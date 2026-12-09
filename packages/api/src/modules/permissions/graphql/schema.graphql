@@ -127,6 +127,8 @@ input PermissionProfileSetActiveInput {
   key: ID!
   "Whether it gives its grants and operations; a deactivated profile gives nothing and cannot be given."
   active: Boolean!
+  "The `updatedAt` the profile was loaded with."
+  updatedAt: String!
 }
 
 input PermissionProfileDuplicateInput {

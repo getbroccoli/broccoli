@@ -15,7 +15,8 @@ type CoverageGrant = {
   scope: Scope;
 };
 
-const ACTION_LABELS: Record<RecordAction, MessageKey> = {
+/** What the grid's columns call each action. */
+export const ACTION_LABELS: Record<RecordAction, MessageKey> = {
   read: "settings.permissions.column.view",
   create: "settings.permissions.column.add",
   update: "settings.permissions.column.edit",
@@ -23,7 +24,8 @@ const ACTION_LABELS: Record<RecordAction, MessageKey> = {
   act_as: "settings.permissions.column.actAs",
 };
 
-const SCOPE_LABELS: Record<Scope, MessageKey> = {
+/** What the grid's rows call each scope. */
+export const SCOPE_LABELS: Record<Scope, MessageKey> = {
   self: "settings.permissions.row.self",
   all: "settings.permissions.row.everyone",
   direct_reports: "settings.permissions.row.directReports",

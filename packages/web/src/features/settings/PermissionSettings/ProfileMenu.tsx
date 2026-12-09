@@ -1,4 +1,5 @@
 import { DotsThree } from "@phosphor-icons/react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { PayloadFailure, useCache, usePayloadMutation } from "@broccoli/web-sdk/data";
 import {
@@ -18,6 +19,8 @@ import {
 import { t } from "@/i18n";
 
 import { forgetProfile, isCustomProfile, type PermissionProfile, rememberProfile } from "../cache";
+import { type DeactivationReason, deactivationRisk } from "./profileRisks";
+import { RiskyChangeDialog } from "./RiskyChangeDialog";
 
 type Props = {
   profile: PermissionProfile;
@@ -28,6 +31,7 @@ type Props = {
 /** A profile row's ⋯ menu: duplicate any profile, switch Admin and custom profiles on or off, delete a custom one nobody holds. */
 export function ProfileMenu({ profile, onRefresh }: Props) {
   const cache = useCache();
+  const [confirmDeactivate, setConfirmDeactivate] = useState(false);
   const [duplicateProfile, duplication] = usePayloadMutation(DuplicatePermissionProfileDocument, {
     update: (cache, { data }) => {
       const copy = data?.permissions.duplicateProfile.profile;
@@ -54,7 +58,11 @@ export function ProfileMenu({ profile, onRefresh }: Props) {
 
   const switchActive = async () => {
     try {
-      await setActive({ variables: { input: { key: profile.key, active: !profile.active } } });
+      await setActive({
+        variables: {
+          input: { key: profile.key, active: !profile.active, updatedAt: profile.updatedAt },
+        },
+      });
       toast(
         t(profile.active ? "settings.permissions.deactivated" : "settings.permissions.activated", {
           name: profile.label,
@@ -74,6 +82,18 @@ export function ProfileMenu({ profile, onRefresh }: Props) {
     }
   };
 
+  const deactivation = deactivationRisk(profile);
+
+  const switchOrAsk = () => {
+    if (deactivation !== null) {
+      setConfirmDeactivate(true);
+      return;
+    }
+    void switchActive();
+  };
+
+  const deactivationLines = deactivationLinesOf(profile, deactivation);
+
   const remove = async () => {
     try {
       await deleteProfile({ variables: { input: { key: profile.key } } });
@@ -91,59 +111,93 @@ export function ProfileMenu({ profile, onRefresh }: Props) {
   };
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("settings.permissions.more", { name: profile.label })}
-          />
-        }
-      >
-        <DotsThree weight="bold" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto max-w-80">
-        <DropdownMenuItem disabled={duplication.loading} onClick={() => void duplicate()}>
-          {t("settings.permissions.duplicate")}
-        </DropdownMenuItem>
-        {canSwitchActive(profile) && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem disabled={switching.loading} onClick={() => void switchActive()}>
-              {t(
-                profile.active
-                  ? "settings.permissions.deactivate"
-                  : "settings.permissions.activate",
-              )}
-            </DropdownMenuItem>
-          </>
-        )}
-        {isCustomProfile(profile) && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              disabled={held || deletion.loading}
-              onClick={() => void remove()}
-              className="flex-col items-start gap-0.5"
-            >
-              <span>{t("settings.permissions.delete")}</span>
-              {held && (
-                <small className="text-xs text-muted-foreground">
-                  {profile.peopleCount === 1
-                    ? t("settings.permissions.deleteBlockedOne")
-                    : t("settings.permissions.deleteBlocked", {
-                        count: String(profile.peopleCount),
-                      })}
-                </small>
-              )}
-            </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t("settings.permissions.more", { name: profile.label })}
+            />
+          }
+        >
+          <DotsThree weight="bold" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-auto max-w-80">
+          <DropdownMenuItem disabled={duplication.loading} onClick={() => void duplicate()}>
+            {t("settings.permissions.duplicate")}
+          </DropdownMenuItem>
+          {canSwitchActive(profile) && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={switching.loading} onClick={switchOrAsk}>
+                {t(
+                  profile.active
+                    ? "settings.permissions.deactivate"
+                    : "settings.permissions.activate",
+                )}
+              </DropdownMenuItem>
+            </>
+          )}
+          {isCustomProfile(profile) && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                disabled={held || deletion.loading}
+                onClick={() => void remove()}
+                className="flex-col items-start gap-0.5"
+              >
+                <span>{t("settings.permissions.delete")}</span>
+                {held && (
+                  <small className="text-xs text-muted-foreground">
+                    {profile.peopleCount === 1
+                      ? t("settings.permissions.deleteBlockedOne")
+                      : t("settings.permissions.deleteBlocked", {
+                          count: String(profile.peopleCount),
+                        })}
+                  </small>
+                )}
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <RiskyChangeDialog
+        open={confirmDeactivate}
+        title={t("settings.permissions.deactivate.title", { name: profile.label })}
+        lines={deactivationLines}
+        confirmLabel={t("settings.permissions.deactivate")}
+        onConfirm={() => {
+          setConfirmDeactivate(false);
+          void switchActive();
+        }}
+        onCancel={() => setConfirmDeactivate(false)}
+      />
+    </>
   );
+}
+
+/** Why the switch asks, in the dialog's words; an unrisky switch shows no line. */
+function deactivationLinesOf(
+  profile: PermissionProfile,
+  reason: DeactivationReason | null,
+): string[] {
+  switch (reason) {
+    case null:
+      return [];
+    case "DEACTIVATES_ADMIN":
+      return [t("settings.permissions.deactivate.admin")];
+    case "DEACTIVATES_PROFILE_HELD_BY_PEOPLE":
+      return [
+        t("settings.permissions.deactivate.held", {
+          count: String(profile.peopleCount),
+          name: profile.label,
+        }),
+      ];
+  }
 }
 
 /** Admin and a workspace's custom profiles switch off; Employee, Owner and module profiles stay on. */

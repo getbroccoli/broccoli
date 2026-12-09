@@ -1,4 +1,4 @@
-import { ApplicationError, invalidInput } from "@broccoli/sdk";
+import { invalidInput } from "@broccoli/sdk";
 import type { Transact, Tx } from "@broccoli/sdk/db";
 import type { FieldChange } from "@broccoli/sdk/records";
 import type { ProfileDefinitions, SecurityContext } from "@broccoli/sdk/security";
@@ -11,8 +11,8 @@ import {
 import { definedLabel } from "../domain";
 import type { EditableProfile } from "./permissionProfileService";
 import { appendProfileChange } from "./permissionProfileHistory";
-import { PROFILE_CONFLICT } from "./profileVersion";
-import { NO_PROFILE_REFUSAL, readCustomProfile } from "./readCustomProfile";
+import { parseUpdatedAt, profileConflict, refuseMissingBuiltInRow } from "./profileVersion";
+import { readCustomProfile } from "./readCustomProfile";
 import { listedDefinition } from "./readProfiles";
 import { storedProfile } from "./profileMapping";
 
@@ -22,17 +22,22 @@ interface SetActiveDeps {
   definitions: ProfileDefinitions;
 }
 
-/** Switches Admin or a custom profile on or off, records the change and returns the profile. */
+/**
+ * Switches Admin or a custom profile on or off when it still has the `updatedAt` the caller
+ * loaded, records the change and returns the profile.
+ */
 export async function switchProfileActive(
   ctx: SecurityContext,
   { transact, definitions }: SetActiveDeps,
   key: string,
   active: boolean,
+  updatedAt: string,
 ): Promise<EditableProfile> {
+  const expectedUpdatedAt = parseUpdatedAt(updatedAt);
   return transact(async (tx) =>
     Object.hasOwn(definitions, key)
-      ? switchBuiltIn(ctx, tx, definitions, key, active)
-      : switchCustom(ctx, tx, definitions, key, active),
+      ? switchBuiltIn(ctx, tx, definitions, key, active, expectedUpdatedAt)
+      : switchCustom(ctx, tx, definitions, key, active, expectedUpdatedAt),
   );
 }
 
@@ -43,6 +48,7 @@ async function switchBuiltIn(
   definitions: ProfileDefinitions,
   key: string,
   active: boolean,
+  expectedUpdatedAt: Date,
 ): Promise<EditableProfile> {
   if (key !== "ADMIN") {
     throw invalidInput([{ field: "key", code: "not_allowed" }]);
@@ -50,8 +56,9 @@ async function switchBuiltIn(
   const definition = definitions.ADMIN;
   const repository = permissionProfilesRepository(tx);
   const before = await repository.lock(key);
+  refuseMissingBuiltInRow(before, expectedUpdatedAt);
   const row = before
-    ? await repository.setActive(key, active)
+    ? await repository.setActive(key, active, expectedUpdatedAt)
     : await repository.insertBuiltIn({
         key,
         active,
@@ -83,12 +90,14 @@ async function switchCustom(
   definitions: ProfileDefinitions,
   key: string,
   active: boolean,
+  expectedUpdatedAt: Date,
 ): Promise<EditableProfile> {
   const repository = permissionProfilesRepository(tx);
   const stored = await readCustomProfile(definitions, key, () => repository.lock(key));
-  const row = await repository.setActive(key, active);
+  const row = await repository.setActive(key, active, expectedUpdatedAt);
+  // The lock found the profile, so a null here is another writer's change since the caller looked.
   if (!row) {
-    throw new ApplicationError("NOT_FOUND", NO_PROFILE_REFUSAL);
+    throw profileConflict();
   }
   await appendProfileChange(ctx, tx, {
     operation: "UPDATED",
@@ -104,8 +113,4 @@ function activeChange(before: boolean, after: boolean): FieldChange[] {
   return before === after
     ? []
     : [{ field: "active", oldValue: String(before), newValue: String(after) }];
-}
-
-function profileConflict(): ApplicationError {
-  return new ApplicationError("CONFLICT", PROFILE_CONFLICT);
 }
