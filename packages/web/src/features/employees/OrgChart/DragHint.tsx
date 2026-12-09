@@ -15,7 +15,7 @@ type Props = {
 export function DragHint({ reportCount, paneWidth }: Props) {
   if (!teamRowOverflows(reportCount, paneWidth)) return null;
   return (
-    <Panel position="bottom-right">
+    <Panel position="bottom-right" className="sm:hidden">
       <p className="text-[11.5px] text-muted-foreground">
         {t("people.orgChart.dragHint", { count: String(reportCount) })}
       </p>
