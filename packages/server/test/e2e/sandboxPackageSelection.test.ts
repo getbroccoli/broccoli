@@ -107,3 +107,22 @@ it("a selected package's definition a start check refused is reported with the c
     refusedPackage: { moduleId: "acme.example", reason: "DEFINITION_INVALID", problem },
   });
 });
+
+it("a start error naming no selected package reports nothing", async () => {
+  const dataDir = await tempSandboxFolder();
+  await mkdir(join(dataDir, "packages"));
+  const { entry } = sandboxExampleArchive();
+  const fileId = entry.digest.slice("sha256:".length);
+  await writeFile(
+    join(dataDir, "packages", "selection.json"),
+    JSON.stringify([{ ...entry, fileId }]),
+  );
+
+  await reportRefusedDefinition(
+    dataDir,
+    new Error("Module acme.other: fields must be a list."),
+    logger,
+  );
+
+  await expect(readFile(join(dataDir, "release-step.json"), "utf8")).rejects.toThrow("ENOENT");
+});

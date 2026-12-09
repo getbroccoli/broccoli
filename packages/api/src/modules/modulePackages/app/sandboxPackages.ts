@@ -60,14 +60,19 @@ export async function reportRefusedDefinition(
   error: unknown,
   logger: Logger,
 ): Promise<void> {
-  if (!(error instanceof Error)) return;
+  // A refused package was reported when it was refused.
+  if (!(error instanceof Error) || error instanceof ModulePackageRefused) return;
   const selection = await readSelection(join(dataDir, "packages")).catch(() => []);
   // shortcut: matches the "Module <id>: <reason>." wording the start checks share; give them a typed error if that wording drifts.
   const refused = selection.find(({ moduleId }) =>
     [":", " "].some((next) => error.message.startsWith(`Module ${moduleId}${next}`)),
   );
   if (!refused) return;
-  const refusal = { moduleId: refused.moduleId, reason: "DEFINITION_INVALID", problem: error.message };
+  const refusal = {
+    moduleId: refused.moduleId,
+    reason: "DEFINITION_INVALID",
+    problem: error.message,
+  };
   await recordRefusedPackage(dataDir, refusal, logger);
 }
 

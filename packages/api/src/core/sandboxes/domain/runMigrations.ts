@@ -12,8 +12,8 @@ const MAX_APPLIED = 100_000;
 const MODULE_ID = /^[\w.-]{1,128}$/;
 /** A start refusal's reason, such as `SERVER_ENTRY_INVALID`. */
 const REFUSAL_REASON = /^[A-Z_]{1,64}$/;
-/** As much of a start check's message as a report carries. */
-export const MAX_REFUSAL_PROBLEM = 1000;
+/** As much of a start check's message as a report carries, so the report stays within 4 KiB. */
+export const MAX_REFUSAL_PROBLEM = 500;
 
 /**
  * What a run's child reported of its release step: how many migrations each journal has applied,
