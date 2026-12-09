@@ -17,13 +17,14 @@ export type RecordAttachmentHandleDependencies = Omit<
 
 /**
  * The records handle other modules receive: history, with what the caller may not read hidden,
- * write modes, and attachments checked against the record. `recordTypes` is read on each
- * attachment read or write, as it holds the record types of modules built after the handle.
+ * write modes, field writes and attachments checked against the record. `recordTypes` is read on
+ * each attachment read or write, as it holds the record types of modules built after the handle.
  */
 export function createRecordsHandle(
   orm: Orm,
   recordTypes: () => RecordTypeRegistry,
   attachments: RecordAttachmentHandleDependencies,
+  setFields: Records["setFields"],
 ): Records {
   const history = createRecordHistoryService();
   const { writeModes, requireCreate } = createWriteModeService();
@@ -46,6 +47,7 @@ export function createRecordsHandle(
     },
     writeModes,
     requireCreate,
+    setFields,
     listAttachments: (ctx, recordType, recordIds) =>
       attachmentService().listMany(ctx, recordType, recordIds),
     attachmentUploadLink: (ctx, input) => attachmentService().attachmentUploadLink(ctx, input),

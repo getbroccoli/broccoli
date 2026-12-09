@@ -4,6 +4,8 @@ import {
   type FieldDescription,
   listRecords,
   type PortRecord,
+  recordCustomFields,
+  type RecordPort,
   type RecordTypeRegistration,
 } from "@broccoli/sdk/records";
 import type { SecurityContext } from "@broccoli/sdk/security";
@@ -24,6 +26,35 @@ export function assetRecordType(orm: Orm): RecordTypeRegistration {
     const points = await items.pointsByAsset(ids, await ctx.recordScope(ITEM, "read"));
     return records.map((record) => pointedRecord(record, points.get(record.id)));
   };
+  const port: RecordPort = {
+    label: "Asset",
+    labelPlural: "Assets",
+    title: "name",
+    fields: ASSET_FIELDS,
+    list: async (ctx, args) => {
+      const page = await listRecords(ctx, args, {
+        db: orm,
+        table: exampleAssets,
+        id: exampleAssets.id,
+        title: exampleAssets.name,
+        scope: { object: ASSET },
+        fields: ASSET_FIELDS,
+        columns: { name: exampleAssets.name },
+        customFields: exampleAssets.fields,
+        toRecord: assetRecord,
+      });
+      const nodes = await withPoints(
+        ctx,
+        page.edges.map(({ node }) => node),
+      );
+      return { ...page, edges: page.edges.map((edge, i) => ({ ...edge, node: nodes[i]! })) };
+    },
+    read: async (ctx, ids) => {
+      const found = await assets.findByIds(ids, await ctx.recordScope(ASSET, "read"));
+      const records = await withPoints(ctx, found.map(assetRecord));
+      return new Map(records.map((record) => [record.id, record]));
+    },
+  };
   return {
     graphqlType: "RecordRow",
     canonicalId: parseUuid,
@@ -33,34 +64,12 @@ export function assetRecordType(orm: Orm): RecordTypeRegistration {
     subjectsOf: async (ids) =>
       new Map((await assets.findByIds(ids)).map(({ id }) => [id, "public"])),
     permissions: { object: ASSET, editableFields: [] },
-    port: {
-      label: "Asset",
-      labelPlural: "Assets",
-      title: "name",
-      fields: ASSET_FIELDS,
-      list: async (ctx, args) => {
-        const page = await listRecords(ctx, args, {
-          db: orm,
-          table: exampleAssets,
-          id: exampleAssets.id,
-          title: exampleAssets.name,
-          scope: { object: ASSET },
-          fields: ASSET_FIELDS,
-          columns: { name: exampleAssets.name },
-          toRecord: assetRecord,
-        });
-        const nodes = await withPoints(
-          ctx,
-          page.edges.map(({ node }) => node),
-        );
-        return { ...page, edges: page.edges.map((edge, i) => ({ ...edge, node: nodes[i]! })) };
-      },
-      read: async (ctx, ids) => {
-        const found = await assets.findByIds(ids, await ctx.recordScope(ASSET, "read"));
-        const records = await withPoints(ctx, found.map(assetRecord));
-        return new Map(records.map((record) => [record.id, record]));
-      },
-    },
+    customFields: recordCustomFields({
+      port,
+      id: exampleAssets.id,
+      column: exampleAssets.fields,
+    }),
+    port,
   };
 }
 

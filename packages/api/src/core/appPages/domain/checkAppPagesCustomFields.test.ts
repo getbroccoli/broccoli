@@ -1,0 +1,114 @@
+import { jsonb, pgTable } from "@broccoli/sdk/db";
+import type { AppPageDeclaration } from "@broccoli/sdk/module";
+import type { RecordTypeRegistration } from "@broccoli/sdk/records";
+import { expect, it } from "vitest";
+
+import { fleet } from "#test/support";
+
+import { type AppPageModule, checkAppPages } from "./checkAppPages";
+
+const jobs = {
+  path: "/jobs",
+  frame: "app",
+  menu: { label: "Jobs", position: 10 },
+  catalog: "^0.1.5",
+  spec: {
+    root: "page",
+    elements: {
+      page: { type: "Page", props: { title: "Jobs" }, children: ["list"] },
+      list: {
+        type: "RecordList",
+        props: {
+          recordType: "acme.fleet.Job",
+          columns: ["reference"],
+          selection: { $bindState: "/selected/job" },
+          selectionField: "reference",
+        },
+        on: {
+          select: {
+            action: "navigate",
+            params: { page: "/jobs/:job", params: { job: { $state: "/selected/job" } } },
+          },
+        },
+        children: [],
+      },
+    },
+  },
+} satisfies AppPageDeclaration;
+
+const fleetTypes = fleet().recordTypes!;
+
+const jobFields = pgTable("fleet_jobs", { fields: jsonb("fields") });
+
+const withCustomFieldsOnJobs: Record<string, RecordTypeRegistration> = {
+  ...fleetTypes,
+  "acme.fleet.Job": {
+    ...fleetTypes["acme.fleet.Job"]!,
+    customFields: {
+      label: "Jobs",
+      builtInFields: fleetTypes["acme.fleet.Job"]!.port!.fields,
+      hasList: false,
+      read: () => Promise.resolve(new Map()),
+      column: jobFields.fields,
+    },
+  },
+};
+
+function jobDetail(fields: string[]): AppPageDeclaration {
+  return {
+    path: "/jobs/:job",
+    frame: "app",
+    params: { job: { recordType: "acme.fleet.Job", field: "reference" } },
+    catalog: "^0.1.5",
+    spec: {
+      root: "page",
+      elements: {
+        page: { type: "Page", props: { title: "Job" }, children: ["details"] },
+        details: {
+          type: "RecordDetail",
+          props: { recordType: "acme.fleet.Job", recordId: { $state: "/route/job/id" }, fields },
+          children: [],
+        },
+      },
+    },
+  };
+}
+
+function refusal(appPages: AppPageDeclaration[], recordTypes = fleetTypes) {
+  const module: AppPageModule = { ...fleet({ processes: [], pages: [] }), recordTypes, appPages };
+  try {
+    checkAppPages([module]);
+  } catch (error) {
+    return (error as Error).message;
+  }
+  return null;
+}
+
+it("accepts a custom field in the details of a record type that takes custom fields", () => {
+  const pages = [jobs, jobDetail(["reference", "custom.warrantyEnd"])];
+
+  expect(refusal(pages, withCustomFieldsOnJobs)).toBeNull();
+});
+
+it("refuses a custom field in the details of a record type that takes none", () => {
+  expect(refusal([jobs, jobDetail(["custom.warrantyEnd"])])).toBe(
+    "Module acme.fleet: page /jobs/:job element details shows field custom.warrantyEnd, which acme.fleet.Job does not describe.",
+  );
+});
+
+it("refuses a custom field as a list column, even on a record type that takes custom fields", () => {
+  const spec = structuredClone(jobs.spec);
+  spec.elements.list.props.columns = ["reference", "custom.warrantyEnd"];
+
+  expect(refusal([{ ...jobs, spec }, jobDetail(["reference"])], withCustomFieldsOnJobs)).toBe(
+    "Module acme.fleet: page /jobs element list shows field custom.warrantyEnd, which acme.fleet.Job does not describe.",
+  );
+});
+
+it("refuses a custom field name a Settings field cannot have in the details", () => {
+  const pages = [jobs, jobDetail(["custom.Bad-Name"])];
+
+  expect(refusal(pages, withCustomFieldsOnJobs)).toBe(
+    "Module acme.fleet: page /jobs/:job element details shows field custom.Bad-Name, which acme.fleet.Job does not describe.",
+  );
+});

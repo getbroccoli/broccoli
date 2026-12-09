@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ApplicationError } from "@broccoli/sdk";
 import { isUniqueViolation } from "@broccoli/sdk/db";
 import type { PageActionRegistration } from "@broccoli/sdk/module";
+import type { Records } from "@broccoli/sdk/records";
 import { isInRecordScope, type RecordAction, type SecurityContext } from "@broccoli/sdk/security";
 
 import { ASSET_NAME_INDEX, type Asset, assetRepository } from "../db";
@@ -9,26 +10,38 @@ import { ASSET } from "./assetRecordType";
 
 const assetName = z.string().trim().min(1).max(100);
 
-/** The page actions of the asset pages: add an asset and rename one, each as the person who pressed the button. */
-export const assetActions = {
-  "acme.example.addAsset": {
-    params: z.strictObject({ name: assetName }),
-    run: async (ctx, tx, { name }) => {
-      await requireAssetRight(ctx, "create");
-      const asset = await savingName(() => assetRepository(tx).insert(name));
-      return { name: asset.name };
-    },
-  } satisfies PageActionRegistration<{ name: string }>,
-  "acme.example.renameAsset": {
-    params: z.strictObject({ assetId: z.uuid(), name: assetName }),
-    run: async (ctx, tx, { assetId, name }) => {
-      await requireAssetRight(ctx, "update");
-      const asset = await savingName(() => assetRepository(tx).rename(assetId, name));
-      if (!asset) throw new ApplicationError("NOT_FOUND", "There is no such asset.");
-      return { name: asset.name };
-    },
-  } satisfies PageActionRegistration<{ assetId: string; name: string }>,
-};
+/** The page actions of the asset pages: add an asset, rename one and set its fields, each as the person who pressed the button. */
+export function assetActions(records: Records) {
+  return {
+    "acme.example.addAsset": {
+      params: z.strictObject({ name: assetName }),
+      run: async (ctx, tx, { name }) => {
+        await requireAssetRight(ctx, "create");
+        const asset = await savingName(() => assetRepository(tx).insert(name));
+        return { name: asset.name };
+      },
+    } satisfies PageActionRegistration<{ name: string }>,
+    "acme.example.renameAsset": {
+      params: z.strictObject({ assetId: z.uuid(), name: assetName }),
+      run: async (ctx, tx, { assetId, name }) => {
+        await requireAssetRight(ctx, "update");
+        const asset = await savingName(() => assetRepository(tx).rename(assetId, name));
+        if (!asset) throw new ApplicationError("NOT_FOUND", "There is no such asset.");
+        return { name: asset.name };
+      },
+    } satisfies PageActionRegistration<{ assetId: string; name: string }>,
+    // Core checks the asset's update grant and each field, as built-in fields are checked.
+    "acme.example.setAssetFields": {
+      params: z.strictObject({
+        assetId: z.uuid(),
+        values: z.record(z.string(), z.unknown()),
+      }),
+      run: async (ctx, tx, { assetId, values }) => {
+        await records.setFields(ctx, tx, "acme.example.Asset", assetId, values);
+      },
+    } satisfies PageActionRegistration<{ assetId: string; values: Record<string, unknown> }>,
+  };
+}
 
 /** Assets are about nobody: only a scope holding "public", such as "all", reaches them. */
 async function requireAssetRight(ctx: SecurityContext, action: RecordAction): Promise<void> {

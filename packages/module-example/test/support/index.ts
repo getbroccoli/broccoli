@@ -16,12 +16,14 @@ export {
   createPeopleAdapter,
   createRecordHistoryReaderService,
   createRecordPortService,
+  customFieldsService,
   employeeRecordType,
   employeesHandle,
   expect,
   lockWait,
   moduleEmailTemplates,
   notificationFlow,
+  OWNER,
   permissionCheckService,
   readProfileDefinitions,
   recordAttachmentService,
@@ -41,6 +43,7 @@ export { buildExamplePackage } from "./buildExamplePackage";
 export { exampleProcessActions } from "./exampleProcessActions";
 export { seedItem, seedAsset } from "./seedExample";
 export { assetPages } from "./assetPages";
+export { assetCustomFields } from "./assetCustomFields";
 export { exampleModule, itemRecordType, assetRecordType } from "../../src";
 
 export { attachmentItems, ITEM_TYPE, PDF } from "./attachmentItems";

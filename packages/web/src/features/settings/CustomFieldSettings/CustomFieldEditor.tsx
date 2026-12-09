@@ -23,6 +23,7 @@ import { t } from "@/i18n";
 
 import { DeleteCustomField } from "./DeleteCustomField";
 import {
+  canSaveNew,
   type CustomFieldDraft,
   customFieldCreateInput,
   customFieldDraftOf,
@@ -179,7 +180,7 @@ export function CustomFieldEditor({ record, field: saved, onClose }: Props) {
               <Button type="button" variant="outline" disabled={busy} onClick={close}>
                 {t("settings.customFields.cancel")}
               </Button>
-              <Button type="submit" disabled={busy || (saved ? !updateInput : saveLine === null)}>
+              <Button type="submit" disabled={busy || (saved ? !updateInput : !canSaveNew(draft))}>
                 {t("settings.customFields.save")}
               </Button>
             </div>

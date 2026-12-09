@@ -102,6 +102,11 @@ export function customFieldUpdateInput(
   return changed ? changes : null;
 }
 
+/** Whether a new field can be saved: it needs a label with more than spaces. */
+export function canSaveNew(draft: CustomFieldDraft): boolean {
+  return draft.label.trim() !== "";
+}
+
 /** Whether two drafts hold the same values, so a drawer knows it has nothing to discard. */
 export function sameDraft(left: CustomFieldDraft, right: CustomFieldDraft): boolean {
   return (

@@ -9,11 +9,20 @@ import { testTransactor } from "./testTransactor";
 
 /** The records handle, reading history and attachments of `recordTypes`. */
 export function recordsHandle(orm: Orm, recordTypes: RecordTypeRegistry = {}): Records {
-  return createRecordsHandle(orm, () => recordTypes, {
-    transact: testTransactor(orm),
-    logger: createLogger("silent"),
-    files: fileStorage,
-    connections: agentConnectionService(orm),
-    uploadKey: () => Promise.resolve("11".repeat(32)),
-  });
+  return createRecordsHandle(
+    orm,
+    () => recordTypes,
+    {
+      transact: testTransactor(orm),
+      logger: createLogger("silent"),
+      files: fileStorage,
+      connections: agentConnectionService(orm),
+      uploadKey: () => Promise.resolve("11".repeat(32)),
+    },
+    fieldWritesUnwired,
+  );
 }
+
+/** A test handle stands beside no custom fields service, so no test writes a field through it. */
+const fieldWritesUnwired: Records["setFields"] = () =>
+  Promise.reject(new Error("This records handle was built without custom fields."));

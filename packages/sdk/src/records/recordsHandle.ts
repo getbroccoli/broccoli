@@ -44,6 +44,18 @@ export interface Records {
     subject: Subject,
   ): Promise<Exclude<WriteMode, "refused">>;
   /**
+   * Stores custom field values on one record inside `tx`, checked: the caller's update grant must
+   * reach the record and, through `requireWrite`, each field. Refuses a field the record type does
+   * not serve as INVALID_INPUT and appends the history line of each change.
+   */
+  setFields(
+    ctx: SecurityContext,
+    tx: Tx,
+    recordType: RecordType,
+    recordId: string,
+    values: Readonly<Record<string, unknown>>,
+  ): Promise<void>;
+  /**
    * Each of these records' attachments the caller may read, by canonical id; inaccessible records
    * are left out. One read for all of them.
    */

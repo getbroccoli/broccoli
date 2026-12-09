@@ -1,7 +1,7 @@
 import type { Transact, Tx } from "@broccoli/sdk/db";
 import type { FieldDescription, RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
 
-import { createRecordHistoryService } from "../../records";
+import { createRecordHistoryService, moduleOfRecordType } from "../../records";
 import { customFieldDefinitionRepository } from "../db";
 import {
   byPosition,
@@ -210,7 +210,7 @@ function recordsOf(
       {
         recordType: recordType as RecordType,
         label: port.label,
-        module: BROCCOLI_MODULE,
+        module: moduleOfRecordType(recordType as RecordType),
         hasList: port.hasList,
         builtInFields: port.builtInFields,
         fields: fields
@@ -264,6 +264,3 @@ async function sensitiveFieldsWithValues(
   }
   return held;
 }
-
-/** The module that owns the record types core registers: People and Tasks come with Broccoli. */
-const BROCCOLI_MODULE = "broccoli";

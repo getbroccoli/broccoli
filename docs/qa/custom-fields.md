@@ -209,6 +209,38 @@ Add the sensitive Salary and National Insurance number fields and the example mo
 - [ ] Without the grants (`exampleFieldsModule([...EXAMPLE_FIELDS, EXAMPLE_SALARY, EXAMPLE_NATIONAL_INSURANCE])`), the owner's view of that person has no Salary or National Insurance number, and History shows the earlier Salary line with its values and reason hidden, while the other custom fields stay editable.
 - [ ] A grant naming another module's field stops the start with a message naming the module, the grant and the field.
 
+## On a module's records
+
+A record type with a record port takes custom fields of its own, whose column the port reads and sorts by. These checks use the Example module's Assets on their own stack, so run them after the ones above, from a fresh database: the column comes from an edited migration.
+
+1. Set up the test server with the Example module on as [module records](module-records.md#setup) and [app pages](app-pages.md#setup) describe: the owner, Ben Abbott as a Coordinator, Samuel Abbott, and the seed SQL. Add two more assets in the Compose database (`docker compose -p package-qa exec postgres psql -U broccoli -d broccoli`): `insert into example_assets (name) values ('Asset 2'), ('Asset 3');`.
+2. Run the queries below in the browser's console as [module records](module-records.md#setup) shows.
+
+As the owner:
+
+- [ ] Settings › Custom fields shows Assets in the Record list, under the Example module's name or id, with Name, Points done and Points total as its built-in rows, A–Z.
+- [ ] Adding "Warranty end" (Date) saves with no list-column switch in the drawer, and the row reads Added by "Settings".
+- [ ] Adding a field called Name is refused: Assets already has a field with that label.
+- [ ] `appPages.call` `acme.example.setAssetFields` with Asset 1's id and `{ "custom.warrantyEnd": "2027-03-01" }`, then Asset 2's id and `"2026-06-30"`, each answers `resultJson: null` and no error.
+- [ ] Opening `/assets/Asset%201` without a reload shows Warranty end after Points done and Points total in the side column, as 1 Mar 2027 in the app's date format.
+- [ ] `records(recordType: "acme.example.Asset", order: { field: "custom.warrantyEnd", direction: ASC })` lists Asset 2, Asset 1, then the assets without a value; `DESC` lists Asset 1, Asset 2, then the empty ones.
+- [ ] Setting `"custom.warrantyEnd": "soon"` is refused, and the page action log line says `invalid_input`.
+- [ ] Making Warranty end inactive takes it off the asset page without a reload, and the order query is refused; active again, the value is back.
+- [ ] Deleting Warranty end while an asset holds a value offers "Make inactive" instead.
+
+As Ben, a Coordinator:
+
+- [ ] The asset page shows Warranty end, and `setAssetFields` is refused as forbidden.
+
+As Samuel:
+
+- [ ] Assets is not in the menu, and `records` on assets is refused.
+
+At 390 px, as the owner:
+
+- [ ] The asset page stacks the side column under the items, each detail label above its value, and Warranty end stays readable.
+- [ ] Settings shows Assets in the Record picker, and the add drawer fills the width.
+
 ## Example off
 
 Restore `modules.ts` and restart the stack with `pnpm dev`, keeping the database.
@@ -216,4 +248,5 @@ Restore `modules.ts` and restart the stack with `pnpm dev`, keeping the database
 - [ ] A person's panel has no Custom fields section, and neither has a task's; People has no Territory column.
 - [ ] History still shows the earlier lines, a Salary line with its values and reason hidden. Without the module the web app no longer knows the fields, so each change reads by its field id, such as `example.territory`, and its value as stored, such as `true` or `2026-12-15`; a choice and a person keep the name the change stored, such as North or the person's name.
 - [ ] Add the example back as you had it, Salary, National Insurance number and the grants included if you ran Sensitive fields, and restart: the earlier values show again in Custom fields.
+- [ ] With the Example module's package turned off as [module records](module-records.md#without-the-example-module) describes, keeping the database, Settings lists no Assets, and the start succeeds with a Warranty end field stored.
 - [ ] Finally, restore the file with `git checkout packages/server/src/modules.ts` and restart the stack.

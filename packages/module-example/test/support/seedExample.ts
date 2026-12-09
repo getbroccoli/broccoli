@@ -2,7 +2,10 @@ import type { Orm } from "@broccoli/sdk/db";
 
 import { exampleItems, exampleAssets } from "../../src/db";
 
-export async function seedAsset(orm: Orm, input: { name: string }): Promise<string> {
+export async function seedAsset(
+  orm: Orm,
+  input: Pick<typeof exampleAssets.$inferInsert, "name" | "fields">,
+): Promise<string> {
   const [asset] = await orm.insert(exampleAssets).values(input).returning({ id: exampleAssets.id });
   return asset!.id;
 }

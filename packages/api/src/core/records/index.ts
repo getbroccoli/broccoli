@@ -34,6 +34,7 @@ export {
 export {
   changeReasonSchema,
   checkRecordPorts,
+  moduleOfRecordType,
   parseChangeReason,
   parseRecordListArgs,
   permissionObjectOf,

@@ -4,8 +4,12 @@
 
 ```ts
 
+import { $Type } from 'drizzle-orm';
 import { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { HasDefault } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { NotNull } from 'drizzle-orm';
+import { PgJsonbBuilderInitial } from 'drizzle-orm/pg-core';
 import { PgTable } from 'drizzle-orm/pg-core';
 
 // @public
@@ -22,6 +26,9 @@ export interface CauseKinds {
     // (undocumented)
     EDITED_DIRECTLY: true;
 }
+
+// @public
+export function customFieldsColumn(): HasDefault<NotNull<$Type<PgJsonbBuilderInitial<"fields">, Readonly<Record<string, CustomFieldValue>>>>>;
 
 // @public
 export interface FieldChange {
@@ -212,7 +219,15 @@ export interface RecordCustomFields {
 }
 
 // @public
+export function recordCustomFields<Id extends AnyPgColumn, Fields extends AnyPgColumn>(input: {
+    port: RecordPort;
+    id: Id;
+    column: Fields;
+}): RecordCustomFields;
+
+// @public
 export interface RecordListArgs extends PageArgs {
+    customFields?: readonly FieldDescription[];
     filter?: readonly RecordCondition[];
     order?: RecordOrder;
     titleContains?: string;
@@ -221,6 +236,7 @@ export interface RecordListArgs extends PageArgs {
 // @public
 export interface RecordListSource<Table extends PgTable> {
     columns: Readonly<Record<string, AnyPgColumn>>;
+    customFields?: AnyPgColumn;
     // (undocumented)
     db: Orm;
     fields: readonly FieldDescription[];
@@ -281,6 +297,7 @@ export interface Records {
     listAttachments(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, RecordAttachment[]>>;
     readHistory(ctx: SecurityContext, recordType: RecordType, recordId: string, args: PageArgs): Promise<Connection<HistoryLine>>;
     requireCreate(ctx: SecurityContext, object: PermissionObject, subject: Subject): Promise<Exclude<WriteMode, "refused">>;
+    setFields(ctx: SecurityContext, tx: Tx, recordType: RecordType, recordId: string, values: Readonly<Record<string, unknown>>): Promise<void>;
     trusted(tx: Tx): TrustedRecords;
     writeModes(ctx: SecurityContext, object: PermissionObject, action: RecordAction, subjects: readonly Subject[]): Promise<Map<Subject, WriteMode>>;
 }
