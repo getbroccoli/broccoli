@@ -24,13 +24,16 @@ jobs:
       head: ${{ steps.main.outputs.head }}
     steps:
       - id: main
-        run: echo "head=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)" >> "$GITHUB_OUTPUT"
+        run: |
+          head="$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)"
+          test -n "$head"
+          echo "head=$head" >> "$GITHUB_OUTPUT"
 
   publish:
     name: Publish
     needs: main
     # Only the run for main's current commit publishes, so an older run finishing late never tags
-    # an older version latest; that run publishes every version npm lacks.
+    # an older version latest. A skipped run's version is published only if main still has it.
     if: needs.main.outputs.head == github.event.workflow_run.head_sha
     # GitHub-hosted, not the shared self-hosted runner: the npm token stays on a machine no other
     # job uses, and it is discarded afterwards.

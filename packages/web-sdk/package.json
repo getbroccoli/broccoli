@@ -101,8 +101,6 @@
     "./styles.css": "./src/styles.css"
   },
   "files": [
-    "codegen",
-    "!codegen/**/*.test.ts",
     "dist",
     "src",
     "!src/**/*.test.ts",

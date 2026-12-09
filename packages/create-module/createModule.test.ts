@@ -39,6 +39,17 @@ test("refuses to run without a folder", () => {
   expect(result.stderr.trim()).toBe("Usage: npm create @getbroccoli/module <folder>");
 });
 
+test("asks npm for the SDK ranges the manifest declares", () => {
+  const manifest = readJson<{ sdk: string; webSdk: string }>("broccoli-module.json");
+  const packageJson = readJson<{
+    dependencies: Record<string, string>;
+    devDependencies: Record<string, string>;
+  }>("package.json");
+
+  expect(packageJson.dependencies["@getbroccoli/sdk"]).toBe(manifest.sdk);
+  expect(packageJson.devDependencies["@getbroccoli/web-sdk"]).toBe(manifest.webSdk);
+});
+
 function createModule(...args: string[]) {
   return spawnSync(process.execPath, [bin, ...args], { encoding: "utf8" });
 }
@@ -48,4 +59,8 @@ function filesIn(folder: string): string[] {
     .filter((entry) => entry.isFile())
     .map((entry) => relative(folder, join(entry.parentPath, entry.name)))
     .sort();
+}
+
+function readJson<T>(file: string): T {
+  return JSON.parse(readFileSync(join(template, file), "utf8")) as T;
 }
