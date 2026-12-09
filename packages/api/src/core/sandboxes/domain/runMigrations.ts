@@ -12,6 +12,8 @@ const MAX_APPLIED = 100_000;
 const MODULE_ID = /^[\w.-]{1,128}$/;
 /** A start refusal's reason, such as `SERVER_ENTRY_INVALID`. */
 const REFUSAL_REASON = /^[A-Z_]{1,64}$/;
+/** As much of a start check's message as a report carries. */
+export const MAX_REFUSAL_PROBLEM = 1000;
 
 /**
  * What a run's child reported of its release step: how many migrations each journal has applied,
@@ -33,6 +35,8 @@ export const reportedMigrations = z.object({
     .strictObject({
       moduleId: z.string().regex(MODULE_ID),
       reason: z.string().regex(REFUSAL_REASON),
+      /** The start check's message, which names only what the package declares. */
+      problem: z.string().max(MAX_REFUSAL_PROBLEM).optional(),
     })
     .optional(),
 });
@@ -63,12 +67,18 @@ export function guidanceOf(migrations: RunMigrations | null): string | null {
   return migrations?.refusedPackage ? refusedPackageGuidance(migrations.refusedPackage) : null;
 }
 
-function refusedPackageGuidance({ moduleId, reason }: { moduleId: string; reason: string }) {
-  const entryHint =
-    reason === "SERVER_ENTRY_INVALID"
-      ? " Importing its server entry threw, or its default export is not a module definition: import the entry with Node to see the error."
-      : "";
-  return `The sandbox refused the module package ${moduleId} at start (${reason}).${entryHint} Fix the package, upload it again and start the sandbox with it.`;
+function refusedPackageGuidance({
+  moduleId,
+  reason,
+  problem,
+}: NonNullable<ReportedMigrations["refusedPackage"]>) {
+  const hint =
+    problem !== undefined
+      ? ` ${problem}`
+      : reason === "SERVER_ENTRY_INVALID"
+        ? " Importing its server entry threw, or its default export is not a module definition: import the entry with Node to see the error."
+        : "";
+  return `The sandbox refused the module package ${moduleId} at start (${reason}).${hint} Fix the package, upload it again and start the sandbox with it.`;
 }
 
 const RESET_GUIDANCE =

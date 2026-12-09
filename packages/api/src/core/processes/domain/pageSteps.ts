@@ -62,7 +62,7 @@ export interface CheckedActionStep {
 type DeclaredStep = ProcessDeclaration["steps"][number];
 
 /**
- * Why a manual process's steps could not run one page at a time, worded to follow "process <key> ":
+ * Why a process's steps could not run one page at a time, worded to follow "process <key> ":
  * a repeated key, a loop of action steps, a step that is neither a page nor an action step, a first
  * step that is not a page step, a step following a step or result the process does not have, or a
  * result or action two steps follow. Null when none.
@@ -80,11 +80,11 @@ export function stepGraphProblem(steps: readonly DeclaredStep[]): string | null 
   if (loop.length > 0) return `steps ${loop.join(", ")} loop without a page step`;
   const other = others.find(({ kind }) => kind !== "action");
   if (other) {
-    return `step ${other.key} is a ${other.kind} step, but a manual process has page and action steps only`;
+    return `step ${other.key} is a ${other.kind} step, but a process has page and action steps only`;
   }
   const [first] = declared;
   if (first && first.kind !== "page") {
-    return `step ${first.key} is an action step, but a manual process opens on a page step`;
+    return `step ${first.key} is an action step, but a process opens on a page step`;
   }
   return followProblem(steps) ?? ambiguousFollower(steps) ?? resultlessTaskPage(steps);
 }

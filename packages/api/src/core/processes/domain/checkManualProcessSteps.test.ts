@@ -186,7 +186,7 @@ it("refuses a non-page step outside a loop", () => {
   ] as unknown as ManualProcessDeclaration["steps"];
   expect(() => checkManualProcesses([fleet({ processes: [{ ...dispatch, steps }] })])).toThrow(
     new Error(
-      "Module acme.fleet: process dispatch step a is a wait step, but a manual process has page and action steps only.",
+      "Module acme.fleet: process dispatch step a is a wait step, but a process has page and action steps only.",
     ),
   );
 });

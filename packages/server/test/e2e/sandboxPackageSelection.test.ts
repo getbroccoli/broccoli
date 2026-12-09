@@ -2,7 +2,12 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { expect, it, onTestFinished } from "vitest";
-import { createLogger, loadSandboxPackages, ModulePackageRefused } from "@getbroccoli/api";
+import {
+  createLogger,
+  loadSandboxPackages,
+  ModulePackageRefused,
+  reportRefusedDefinition,
+} from "@getbroccoli/api";
 import { sandboxExampleArchive, tempSandboxFolder } from "#test/support";
 
 const sandbox = {
@@ -81,5 +86,24 @@ it("a refused package is reported in the sandbox's release-step report", async (
 
   expect(JSON.parse(await readFile(join(dataDir, "release-step.json"), "utf8"))).toEqual({
     refusedPackage: { moduleId: "acme.example", reason: "PACKAGE_FILE_MISSING" },
+  });
+});
+
+it("a selected package's definition a start check refused is reported with the check's problem", async () => {
+  const dataDir = await tempSandboxFolder();
+  await mkdir(join(dataDir, "packages"));
+  const { entry } = sandboxExampleArchive();
+  const fileId = entry.digest.slice("sha256:".length);
+  await writeFile(
+    join(dataDir, "packages", "selection.json"),
+    JSON.stringify([{ ...entry, fileId }]),
+  );
+  const problem =
+    "Module acme.example: record type acme.example.Job names title date, which is not one of its text fields.";
+
+  await reportRefusedDefinition(dataDir, new Error(problem), logger);
+
+  expect(JSON.parse(await readFile(join(dataDir, "release-step.json"), "utf8"))).toEqual({
+    refusedPackage: { moduleId: "acme.example", reason: "DEFINITION_INVALID", problem },
   });
 });
