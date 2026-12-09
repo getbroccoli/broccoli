@@ -3,14 +3,13 @@ import { readSdl } from "@broccoli/sdk/graphql";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 
 import type { Deployment } from "../../core/env";
-import { readInstanceCredential } from "../../core/instance";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 import {
   createBuildApprovals,
   type ModulePackageCatalog,
   type ReleaseCapability,
   type SandboxService,
-  createSlotPreparation,
+  managedSlotPreparation,
 } from "../../core/sandboxes";
 import { createResolvers, type SandboxesOfLive } from "./graphql";
 
@@ -32,16 +31,7 @@ export function sandboxesModule(
   },
   packages: ModulePackageCatalog,
 ): BuiltInModuleManifest {
-  const preparation =
-    deployment.mode === "managed" && deployment.sandboxSlotRequests
-      ? createSlotPreparation({
-          accountsOrigin: deployment.accountsOrigin,
-          instanceId: deployment.instanceId,
-          credential: () => readInstanceCredential(core.orm, core.secretBox),
-          composed: sandboxes?.composedSlots ?? [],
-          logger: core.logger,
-        })
-      : undefined;
+  const preparation = managedSlotPreparation(core, deployment, sandboxes?.composedSlots ?? []);
   const live: SandboxesOfLive =
     deployment.mode === "sandbox"
       ? null

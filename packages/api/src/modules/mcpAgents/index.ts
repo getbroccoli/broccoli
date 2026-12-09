@@ -8,8 +8,13 @@ import {
   createAgentConnectionService,
   deleteOldAgentActivityJob,
 } from "../../core/agentAccess";
+import type { Deployment } from "../../core/env";
 import { createFileStorageService } from "../../core/files";
-import type { SandboxReadoutService, SandboxService } from "../../core/sandboxes";
+import {
+  managedSlotPreparation,
+  type SandboxReadoutService,
+  type SandboxService,
+} from "../../core/sandboxes";
 import { ensureSecret } from "../../core/secrets";
 import type { ModuleOptionsService } from "../../core/moduleOptions";
 import type { TaskService } from "../../core/tasks";
@@ -23,47 +28,36 @@ import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 // Public values.
 export { createMcpAgentToolService } from "./app";
 
+type McpAgentsDependencies = Pick<
+  ModuleDependencies,
+  "orm" | "transact" | "logger" | "dataDir" | "secretBox"
+> & {
+  /** The tools of the modules the build runs, each with its module id. */
+  toolParts: readonly ModuleToolPart[];
+  /** The caller's tokens, for their list, options, creation and revocation. */
+  agentTokens: AgentTokenService;
+  tasks: Pick<TaskService, "listMyTasks" | "issueDecisionToken" | "markDone" | "createTask">;
+  moduleOptions: Pick<ModuleOptionsService, "list" | "update">;
+  /** Live's sandboxes; the sandbox tools are offered with an agent slot, or one it can prepare. */
+  sandboxSettings: {
+    deployment: Deployment;
+    sandboxes?: SandboxService;
+    sandboxReadouts?: SandboxReadoutService;
+  };
+  /** The demo owner's name, which the sample tools refuse to sign in as. */
+  demoOwnerName: string;
+};
+
 /**
  * A person's own agent, such as Claude, ChatGPT, Claude Code or Codex, connected over MCP: it
  * acts as that person, with their permissions, through the tools offered here.
  */
-export function mcpAgentsModule(
-  dependencies: Pick<ModuleDependencies, "orm" | "transact" | "logger" | "dataDir"> & {
-    /** The tools of the modules the build runs, each with its module id. */
-    toolParts: readonly ModuleToolPart[];
-    /** The caller's tokens, for their list, options, creation and revocation. */
-    agentTokens: AgentTokenService;
-    tasks: Pick<TaskService, "listMyTasks" | "issueDecisionToken" | "markDone" | "createTask">;
-    moduleOptions: Pick<ModuleOptionsService, "list" | "update">;
-    /** Live's sandboxes, where it has an agent slot; without them no sandbox tool is offered. */
-    sandboxes?: SandboxService;
-    sandboxReadouts?: SandboxReadoutService;
-    /** The demo owner's name, which the sample tools refuse to sign in as. */
-    demoOwnerName: string;
-  },
-): BuiltInModuleManifest {
-  const { logger, sandboxes, demoOwnerName } = dependencies;
+export function mcpAgentsModule(dependencies: McpAgentsDependencies): BuiltInModuleManifest {
+  const { logger } = dependencies;
   const tools = createMcpAgentToolService(dependencies);
   const activity = createAgentActivityService(dependencies);
   const connections = createAgentConnectionService(dependencies);
-  const sandboxTools = sandboxes && {
-    sandboxes,
-    readouts: dependencies.sandboxReadouts,
-    demoOwnerName,
-    packages: sandboxes.acceptsPackageUploads
-      ? createModulePackageService({
-          ...dependencies,
-          files: createFileStorageService(),
-          connections,
-          uploadKey: () => ensureSecret(dependencies.dataDir, "encryption-key"),
-        })
-      : undefined,
-    review: createSandboxReviewService({
-      ...dependencies,
-      sandboxes,
-      directoryOf: employeeDirectory,
-    }),
-  };
+  const sandboxTools = sandboxToolsOf(dependencies, connections);
   return {
     name: "mcpAgents",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
@@ -77,5 +71,40 @@ export function mcpAgentsModule(
         sandboxes: sandboxTools,
       }),
     jobs: deleteOldAgentActivityJob({ activity, logger }),
+  };
+}
+
+function sandboxToolsOf(
+  dependencies: McpAgentsDependencies,
+  connections: ReturnType<typeof createAgentConnectionService>,
+) {
+  const { deployment, sandboxes, sandboxReadouts } = dependencies.sandboxSettings;
+  const preparation = managedSlotPreparation(
+    dependencies,
+    deployment,
+    sandboxes?.composedSlots ?? [],
+  );
+  if (!sandboxes) return undefined;
+  if (!sandboxes.composedSlots.includes("AGENT") && !preparation?.canPrepare("AGENT")) {
+    return undefined;
+  }
+  return {
+    sandboxes,
+    preparation,
+    readouts: sandboxReadouts,
+    demoOwnerName: dependencies.demoOwnerName,
+    packages: sandboxes.acceptsPackageUploads
+      ? createModulePackageService({
+          ...dependencies,
+          files: createFileStorageService(),
+          connections,
+          uploadKey: () => ensureSecret(dependencies.dataDir, "encryption-key"),
+        })
+      : undefined,
+    review: createSandboxReviewService({
+      ...dependencies,
+      sandboxes,
+      directoryOf: employeeDirectory,
+    }),
   };
 }

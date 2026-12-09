@@ -90,17 +90,8 @@ const employeeSetup = createEmployeeSetupService();
 /** Every module of the API, each given only the dependencies it uses. */
 // eslint-disable-next-line broccoli/max-lines-per-function -- the composition root: one line per module's wiring.
 export function createModules(core: ModuleDependencies, settings: ModuleSettings): Modules {
-  const {
-    deployment,
-    brandLookupUrl,
-    slack,
-    openRouter,
-    broccoliAiUrl,
-    resendApiUrl,
-    modules,
-    sandboxes,
-    sandboxReadouts,
-  } = settings;
+  const { deployment, brandLookupUrl, slack, openRouter, broccoliAiUrl, resendApiUrl, modules } =
+    settings;
   // Built once: the Slack module serves it and the import reads Slack through it.
   const slackConnection = createSlack({ ...core, slack });
   const aiSettings = createAiSettingsService({ ...core, deployment, openRouter, broccoliAiUrl });
@@ -280,8 +271,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       moduleOptions,
       toolParts: agentAccess.toolParts,
       agentTokens: agentAccess.tokens,
-      sandboxes: sandboxes?.composedSlots.includes("AGENT") ? sandboxes : undefined,
-      sandboxReadouts,
+      sandboxSettings: settings,
       demoOwnerName: DEMO_OWNER_NAME,
     }),
     sandboxesModule(core, settings, modulePackageCatalog),

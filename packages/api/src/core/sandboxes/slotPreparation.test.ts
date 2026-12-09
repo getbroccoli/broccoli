@@ -45,6 +45,17 @@ describe("slot preparation", () => {
     expect(slots.canPrepare("SECOND_PEOPLE")).toBe(false);
     expect(slots.canPrepare("PEOPLE")).toBe(true);
     expect(preparation(202, ["PEOPLE"]).slots.canPrepare("PEOPLE")).toBe(false);
+    expect(preparation(202).slots.canPrepare("AGENT")).toBe(true);
+  });
+
+  it("asks for the agent slot and tells the agent to retry", async () => {
+    const { slots, send } = preparation(202);
+
+    await expect(slots.prepareThenAskToRetry("AGENT")).rejects.toThrow("Try again shortly");
+    expect(send).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ body: JSON.stringify({ slot: "agent" }) }),
+    );
   });
 
   it("says the limit was reached and does not mark the slot as asked", async () => {

@@ -1,5 +1,8 @@
 import { ApplicationError, type Logger } from "@broccoli/sdk";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
 
+import type { Deployment } from "../env";
+import { readInstanceCredential } from "../instance";
 import { SLOT_NAMES, type SandboxSlot } from "./domain";
 
 /**
@@ -14,6 +17,8 @@ export interface SlotPreparation {
   isBeingPrepared(slot: SandboxSlot): boolean;
   /** Asks for the slot; repeating it is safe. */
   prepare(slot: SandboxSlot): Promise<void>;
+  /** Asks for the slot, then tells the caller to retry once it is ready. */
+  prepareThenAskToRetry(slot: SandboxSlot): Promise<never>;
 }
 
 interface PreparationDependencies {
@@ -29,8 +34,8 @@ interface PreparationDependencies {
 
 const PREPARATION_TIMEOUT_MS = 20_000;
 
-/** Only the first people slot, which a person's new sandbox needs; the others are set up by hand. */
-const PREPARABLE_SLOT: SandboxSlot = "PEOPLE";
+/** The slots a person's or an agent's new sandbox needs; the second people slot is set up by hand. */
+const PREPARABLE_SLOTS: readonly SandboxSlot[] = ["PEOPLE", "AGENT"];
 
 export function createSlotPreparation(deps: PreparationDependencies): SlotPreparation {
   const { accountsOrigin, instanceId, credential, composed, logger } = deps;
@@ -38,8 +43,8 @@ export function createSlotPreparation(deps: PreparationDependencies): SlotPrepar
   const asked = new Set<SandboxSlot>();
   const refused = () =>
     new ApplicationError("UNAVAILABLE", "A sandbox could not be prepared. Try again.");
-  return {
-    canPrepare: (slot) => slot === PREPARABLE_SLOT && !composed.includes(slot),
+  const preparation: SlotPreparation = {
+    canPrepare: (slot) => PREPARABLE_SLOTS.includes(slot) && !composed.includes(slot),
     isBeingPrepared: (slot) => asked.has(slot),
     async prepare(slot) {
       if (composed.includes(slot) || asked.has(slot)) return;
@@ -72,5 +77,30 @@ export function createSlotPreparation(deps: PreparationDependencies): SlotPrepar
       if (status !== 202) throw refused();
       asked.add(slot);
     },
+    async prepareThenAskToRetry(slot) {
+      await preparation.prepare(slot);
+      throw new ApplicationError(
+        "UNAVAILABLE",
+        "Preparing a place to run the sandbox. This takes about a minute. Try again shortly.",
+      );
+    },
   };
+  return preparation;
+}
+
+/** The preparation a managed instance offers when its deployment allows slot requests. */
+export function managedSlotPreparation(
+  core: Pick<ModuleDependencies, "orm" | "secretBox" | "logger">,
+  deployment: Deployment,
+  composed: readonly SandboxSlot[],
+): SlotPreparation | undefined {
+  return deployment.mode === "managed" && deployment.sandboxSlotRequests
+    ? createSlotPreparation({
+        accountsOrigin: deployment.accountsOrigin,
+        instanceId: deployment.instanceId,
+        credential: () => readInstanceCredential(core.orm, core.secretBox),
+        composed,
+        logger: core.logger,
+      })
+    : undefined;
 }
