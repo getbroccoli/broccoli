@@ -1,18 +1,7 @@
+import type { PermissionCheckReason } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { LIST } from "../profileCoverage";
-
-/** Why a permission check allows or refuses, in the words the GraphQL enum will carry when it exists. */
-export type PermissionCheckReason =
-  | "ALLOWED_BY_GRANT"
-  | "ALLOWED_AS_REQUEST_NEEDING_APPROVAL"
-  | "REFUSED_OWNER_NEVER_DELETED"
-  | "REFUSED_NEVER_ACTS_AS_THEMSELVES"
-  | "REFUSED_ACT_AS_NEEDS_THEIR_PROFILES"
-  | "REFUSED_BUILT_IN_GRANT_REMOVED"
-  | "REFUSED_OUT_OF_REACH"
-  | "REFUSED_SENSITIVE_FIELD_NOT_NAMED"
-  | "REFUSED_NO_GRANT";
 
 /** The verdict and the reason behind it, as the permission check query returns them. */
 export interface PermissionCheck {
