@@ -14,4 +14,6 @@ export interface DeploymentServer {
   initStatus?: () => Promise<"waiting" | "ready">;
   /** The origin browsers reach this instance at, for links that leave Broccoli and come back. */
   publicOrigin: (request: Request) => Promise<string>;
+  /** The same origin, when it comes from configuration or a managed assignment. */
+  trustedPublicOrigin?: (request: Request) => Promise<string>;
 }

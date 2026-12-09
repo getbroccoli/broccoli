@@ -63,3 +63,4 @@ export {
   type EmployeeInviteService,
   type InviteDetails,
 } from "./invites/employeeInviteService";
+export { createSandboxPeopleService } from "./sandboxPeopleService";

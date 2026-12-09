@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import {
   admitRequest,
+  admitsReviewRequest,
   childAnswerHeaders,
   contentSecurityPolicy,
   importMapHash,
@@ -65,6 +66,8 @@ it.each(["cross-site", "same-site"])("refuses %s requests except a sign-in navig
     ["POST", "/api/auth/sandbox/sign-in", "navigate"],
     ["GET", "/app.js", "no-cors"],
     ["GET", "/sign-in", "cors"],
+    ["GET", "/sign-in?review=1", "cors"],
+    ["GET", "/sign-in?review=1&page=2", "navigate"],
   ] as const) {
     expect(
       admitRequest(run, { method, path, headers: { ...headers, "sec-fetch-mode": mode } }),
@@ -78,6 +81,44 @@ it.each(["cross-site", "same-site"])("refuses %s requests except a sign-in navig
       headers: { ...headers, "sec-fetch-mode": "navigate" },
     }),
   ).toEqual({ kind: "FORWARDED", cookie: undefined });
+});
+
+it("admits a cross-site top-level reviewed sign-in without forwarding cookies", () => {
+  expect(
+    admitRequest(run, {
+      method: "GET",
+      path: "/sign-in?review=1",
+      headers: {
+        host,
+        cookie,
+        "sec-fetch-site": "cross-site",
+        "sec-fetch-mode": "navigate",
+        "sec-fetch-dest": "document",
+      },
+    }),
+  ).toEqual({ kind: "FORWARDED", cookie: undefined });
+});
+
+it.each([run, portRun])("admits same-origin review requests ($origin)", (admission) => {
+  expect(admitsReviewRequest(admission, { "sec-fetch-site": "same-origin" })).toBe(true);
+});
+
+it("accepts the review header without Fetch Metadata only on the slot port", () => {
+  const headers = { "x-sandbox-review": "1" };
+  expect(admitsReviewRequest(portRun, headers)).toBe(true);
+  expect(admitsReviewRequest(run, headers)).toBe(false);
+});
+
+it.each([run, portRun])(
+  "refuses cross-site review requests even with the review header ($origin)",
+  (admission) => {
+    const headers = { "sec-fetch-site": "cross-site", "x-sandbox-review": "1" };
+    expect(admitsReviewRequest(admission, headers)).toBe(false);
+  },
+);
+
+it.each([run, portRun])("refuses review requests with neither header ($origin)", (admission) => {
+  expect(admitsReviewRequest(admission, {})).toBe(false);
 });
 
 it.each(["same-origin", "none", undefined])(

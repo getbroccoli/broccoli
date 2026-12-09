@@ -31,3 +31,4 @@ export type {
   RestoreResult,
 } from "./recoverFailedRelease";
 export { canStartReleaseAttempt } from "./buildReleaseReadback";
+export type { SandboxReviewService } from "./sandboxReviewService";

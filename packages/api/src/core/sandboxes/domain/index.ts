@@ -40,9 +40,11 @@ export { guidanceOf, PACKAGE_BUDGET_GUIDANCE, reportedMigrations } from "./runMi
 export { SandboxSlotBusy } from "./sandboxSlotBusy";
 export {
   admitRequest,
+  admitsReviewRequest,
   childAnswerHeaders,
   contentSecurityPolicy,
   importMapHash,
+  isSignedIn,
   policyHeaders,
 } from "./browserAdmission";
 export { earlierRunCookieExpiries, sandboxCookiePrefix } from "./sandboxCookies";
@@ -69,6 +71,7 @@ export {
   readLogQuery,
   readMailCursor,
   readMailQuery,
+  runnerLogPageSchema,
   sandboxLogLevel,
   sandboxLogModule,
   sandboxMailCursor,
@@ -139,3 +142,28 @@ export {
   MIGRATION_WITNESS_TTL_MS,
 } from "./migrationWitness";
 export type { MigrationClaim, MigrationReceipt, MigrationWitness } from "./migrationWitness";
+export {
+  MAX_REVIEW_BODY_BYTES,
+  MAX_REVIEW_SIGN_IN_BODY_BYTES,
+  parseReviewPeopleParams,
+  REFUSAL_LOG_INTERVAL_MS,
+  REVIEW_BOOTSTRAP_PATH,
+  REVIEW_CALL_TIMEOUT_MS,
+  REVIEW_DEADLINE_MS,
+  REVIEW_PEOPLE_LIMIT,
+  REVIEW_PEOPLE_PATH,
+  REVIEW_PERSON_LABEL_MAX_LENGTH,
+  REVIEW_PERSON_NAME_MAX_LENGTH,
+  REVIEW_SIGN_IN_PATH,
+  reviewExchangeReply,
+  reviewExchangeSchema,
+  reviewHandle,
+  reviewPeoplePage,
+  reviewPeopleParams,
+  reviewSignInBody,
+  reviewTarget,
+  type ReviewChoice,
+  type ReviewExchangeReply,
+  type ReviewPeoplePage,
+  type ReviewPeopleQuery,
+} from "./sandboxReview";

@@ -31,7 +31,12 @@ export {
   sandboxes,
 } from "./db";
 export { buildManifestInstalled, readReleaseBackupRows, recordReleaseFailure } from "./db";
-export { startSlotControl, startSlotIngress, unixSocketControlTransport } from "./http";
+export {
+  startSlotControl,
+  startSlotIngress,
+  type LiveSandboxReviewContext,
+  unixSocketControlTransport,
+} from "./http";
 export {
   readRunnerHealth,
   recordReleaseStep,
@@ -128,3 +133,10 @@ export {
   type ReleaseActivationSelection,
   type ReleaseActivationWriter,
 } from "./db";
+export {
+  REVIEW_PEOPLE_LIMIT,
+  REVIEW_PERSON_LABEL_MAX_LENGTH,
+  REVIEW_PERSON_NAME_MAX_LENGTH,
+  type ReviewPeoplePage,
+  type ReviewPeopleQuery,
+} from "./domain";

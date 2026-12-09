@@ -31,13 +31,15 @@ export interface SandboxTools {
   packages: ModulePackageService;
   review: SandboxReviewService;
   readouts?: SandboxReadoutService;
+  /** The demo owner's name, which no sample ticket may name. */
+  demoOwnerName: string;
 }
 
 /** Adds the sandbox tools, each acting as the person behind `caller` and recording its call. */
 export function registerSandboxTools(
   server: McpServer,
   caller: AgentCaller,
-  { sandboxes, packages, review, readouts }: SandboxTools,
+  { sandboxes, packages, review, readouts, demoOwnerName }: SandboxTools,
   run: AgentToolRun,
 ): void {
   const { ctx, clientId, origin } = caller;
@@ -80,37 +82,57 @@ export function registerSandboxTools(
   server.registerTool("sandbox_request_review", SANDBOX_REQUEST_REVIEW, (input) =>
     run({ tool: "sandbox_request_review", answer: () => review.requestReview(ctx, input) }),
   );
-  if (readouts) registerRunTools(server, caller, { sandboxes, readouts }, run);
+  if (readouts) registerRunTools(server, caller, { sandboxes, readouts, demoOwnerName }, run);
 }
 
 function registerRunTools(
   server: McpServer,
   { ctx, origin }: AgentCaller,
-  { sandboxes, readouts }: { sandboxes: SandboxService; readouts: SandboxReadoutService },
+  {
+    sandboxes,
+    readouts,
+    demoOwnerName,
+  }: { sandboxes: SandboxService; readouts: SandboxReadoutService; demoOwnerName: string },
   run: AgentToolRun,
 ): void {
   server.registerTool("sandbox_sign_in_as", SANDBOX_SIGN_IN_AS, (input) =>
     run({
       tool: "sandbox_sign_in_as",
-      answer: () => sandboxes.openSampleTicket(ctx, input, () => Promise.resolve(origin)),
+      answer: () => {
+        refuseSampleOwner(input.personName, demoOwnerName);
+        return sandboxes.openSampleTicket(ctx, input, () => Promise.resolve(origin));
+      },
     }),
   );
   server.registerTool("sandbox_call", SANDBOX_CALL, (input, { signal }) =>
     run({
       tool: "sandbox_call",
-      answer: () => readouts.callGraphql(ctx, input, sandboxes.sampleTicket, signal),
+      answer: () => {
+        refuseSampleOwner(input.personName, demoOwnerName);
+        return readouts.callGraphql(ctx, input, sandboxes.sampleTicket, signal);
+      },
     }),
   );
   server.registerTool("sandbox_logs", SANDBOX_LOGS, ({ since, before, minLevel, ...input }) =>
     run({
       tool: "sandbox_logs",
-      answer: () =>
-        readouts.readLogs(ctx, {
+      answer: async () => {
+        const page = await readouts.readLogs(ctx, {
           ...input,
           since: since === undefined ? null : new Date(since),
           before: before ?? null,
           minLevel: minLevel ?? null,
-        }),
+        });
+        const entries = page.entries.map(({ seq, at, stream, level, text, truncated }) => ({
+          seq,
+          at,
+          stream,
+          level,
+          text,
+          truncated,
+        }));
+        return { ...page, entries };
+      },
       countOf: ({ entries }) => entries.length,
     }),
   );
@@ -121,6 +143,14 @@ function registerRunTools(
       countOf: ({ mail }) => mail.length,
     }),
   );
+}
+
+/** The sandbox excludes the demo owner from sample people, so a ticket naming them only fails on open. */
+function refuseSampleOwner(personName: string, demoOwnerName: string): void {
+  // shortcut: name match covers the stock demo owner only; a starting-data mode with another owner still gets the sandbox's refusal.
+  if (personName === demoOwnerName) {
+    throw invalidInput([{ field: "personName", code: "owner_not_sample" }]);
+  }
 }
 
 /** A new sandbox from a name and any packages, or a stored one by its id. */

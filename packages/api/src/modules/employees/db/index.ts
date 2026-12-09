@@ -18,3 +18,4 @@ export {
 } from "./inviteRepository";
 export { departmentRepository } from "./departmentRepository";
 export { locationRepository } from "./locationRepository";
+export { sandboxPeopleRepository } from "./sandboxPeopleRepository";

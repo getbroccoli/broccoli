@@ -16,7 +16,6 @@ import {
   LOG_LEVELS,
   type LogEntry,
   type LogPage,
-  logPageSchema,
   type LogQuery,
   logQueryParams,
   MAX_GRAPHQL_RELAY_REQUEST_BYTES,
@@ -30,6 +29,7 @@ import {
   readMailCursor,
   requireRelayTime,
   requireSandboxCaller,
+  runnerLogPageSchema,
   sandboxApiUnavailable,
   sandboxLogModule,
   SANDBOX_PERSON_REFUSED_STATUS,
@@ -130,7 +130,7 @@ export function createSandboxReadoutService({
         ctx,
         runId,
         `logs?${logQueryParams(query).toString()}`,
-        logPageSchema,
+        runnerLogPageSchema,
       );
       return { ...page, entries: page.entries.map(inertEntry) };
     },

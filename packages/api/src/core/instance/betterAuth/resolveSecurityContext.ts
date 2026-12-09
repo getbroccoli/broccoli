@@ -63,7 +63,9 @@ export async function resolveSecurityContext(
     return { security: await resolveSetupHolder(orm, requestHeaders), renewedCookies };
   }
   const security = await resolveSessionSecurity(orm, people, session);
-  return security ? { security, renewedCookies } : { security: null, renewedCookies: [] };
+  return security
+    ? { security, renewedCookies, browserSessionId: session.session.id }
+    : { security: null, renewedCookies: [] };
 }
 
 /**

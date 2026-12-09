@@ -1,16 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { configuredCandidateAdmission, selfHostedSlots } from "@broccoli/api";
 import {
-  createSandboxService,
   demoSandbox,
   expect,
-  sandboxAgentTest,
-  SYSTEM,
-  TEST_OWNER,
+  sandboxRuns,
+  sandboxSettingsTest as test,
+  peopleSlotRunUrl,
   storeSandboxExample,
+  SYSTEM,
   user,
-  type Browser,
 } from "#test/support";
 
 const fields =
@@ -25,39 +23,6 @@ const open = `mutation($id: ID!) { sandboxes { openSandbox(id: $id) { url ${erro
 const stored = `query($id: ID!) { storedSandbox(id: $id) { ${fields} } }`;
 const overview = `{ sandboxes { release slots { slot url readout sharedSite } items { ${fields} } packages { id module version digest submittedAt submittedBy } } }`;
 const input = { name: "People demo", startingData: "DEMO_DATA" } as const;
-const runUrl = "https://*.pages.dev";
-
-const test = sandboxAgentTest.extend<{ browser: Browser }>({
-  browser: async ({ env, live }, use) => {
-    const admission = configuredCandidateAdmission({
-      mode: "self_hosted",
-      publicUrl: "https://live.test",
-      peopleSandboxRunUrl: runUrl,
-    });
-    const composition = selfHostedSlots({
-      slots: [],
-      release: live.dependencies.release,
-      admission,
-      packages: live.dependencies.packages,
-      prepareCommand: [process.execPath, "-e", "process.exit(0)"],
-    });
-    await env.restart({
-      sandboxSlots: {
-        readouts: composition.readouts,
-        sandboxes: (core) =>
-          createSandboxService({
-            ...live.dependencies,
-            transact: core.transact,
-            admission,
-            runUrls: { PEOPLE: runUrl },
-          }),
-        // The fixture runs preparation explicitly on the test database.
-        slots: (core) => ({ ...composition.slots(core), jobs: {} }),
-      },
-    });
-    await use((await env.signIn(TEST_OWNER)).browser);
-  },
-});
 
 test("Settings lists every stored sandbox newest first and the available packages", async ({
   browser,
@@ -81,7 +46,12 @@ test("Settings lists every stored sandbox newest first and the available package
         release: live.dependencies.release,
         slots: [
           { slot: "AGENT", readout: "RUNNER_NOT_CONNECTED", sharedSite: false },
-          { slot: "PEOPLE", url: runUrl, readout: "RUNNER_NOT_CONNECTED", sharedSite: false },
+          {
+            slot: "PEOPLE",
+            url: peopleSlotRunUrl,
+            readout: "RUNNER_NOT_CONNECTED",
+            sharedSite: false,
+          },
         ],
         packages: [
           { id: packageId, ...pkg, submittedAt: expect.any(String) as string, submittedBy: "User" },
@@ -282,15 +252,17 @@ test("a stale replacement returns a conflict payload and leaves the people slot 
   expect((await live.service.read(live.owner, first.sandboxId)).run?.id).toBe(first.runId);
 });
 
-test("an owner acting as an employee cannot stop a sandbox", async ({ browser, env, live }) => {
+test("Act as blocks opening and stopping a sandbox", async ({ browser, env, live }) => {
   const ids = await live.start();
   const employee = await env.seed.employee();
   expect((await browser.post("/api/auth/act-as", { employeeId: employee.id })).status).toBe(200);
-  expect(await (await browser.graphql(stop, { id: ids.sandboxId })).json()).toMatchObject({
-    errors: [
-      { message: "Stop acting as someone else to do this.", extensions: { code: "FORBIDDEN" } },
-    ],
-  });
+  for (const mutation of [open, stop]) {
+    expect(await (await browser.graphql(mutation, { id: ids.sandboxId })).json()).toMatchObject({
+      errors: [
+        { message: "Stop acting as someone else to do this.", extensions: { code: "FORBIDDEN" } },
+      ],
+    });
+  }
 });
 
 test("opening a preparing sandbox returns a conflict", async ({ browser, live }) => {
@@ -298,17 +270,37 @@ test("opening a preparing sandbox returns a conflict", async ({ browser, live })
     ...demoSandbox,
     slot: "PEOPLE",
   });
-  expect(await (await browser.graphql(open, { id })).json()).toEqual({
+  expect(await (await browser.graphql(open, { id })).json()).toEqual(
+    openConflict("The sandbox isn't running yet."),
+  );
+});
+
+test("opening a ready sandbox built by another Broccoli image returns a conflict", async ({
+  browser,
+  live,
+}) => {
+  const { sandboxId: id, runId } = await live.service.start(live.owner, {
+    ...demoSandbox,
+    slot: "PEOPLE",
+  });
+  await live.prepare(runId);
+  const claim = await live.control.claim(SYSTEM, "PEOPLE");
+  await live.control.reportRunState(SYSTEM, claim!.credential, { state: "READY" });
+  const { orm, release } = live.dependencies;
+  const build = { release, releaseIdentity: "sha256:" + "2".repeat(64), packages: [] };
+  await orm.update(sandboxRuns).set({ build }).where(eq(sandboxRuns.id, runId));
+
+  expect(await (await browser.graphql(open, { id })).json()).toEqual(
+    openConflict("Broccoli has changed. Start the sandbox again."),
+  );
+});
+
+function openConflict(message: string) {
+  return {
     data: {
       sandboxes: {
-        openSandbox: {
-          url: null,
-          error: {
-            __typename: "ConflictError",
-            message: "The sandbox isn't running yet.",
-          },
-        },
+        openSandbox: { url: null, error: { __typename: "ConflictError", message } },
       },
     },
-  });
-});
+  };
+}

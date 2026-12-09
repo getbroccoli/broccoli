@@ -6,14 +6,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { onTestFinished } from "vitest";
+import { selfHostedSlots } from "@broccoli/api";
 import {
+  configuredCandidateAdmission,
   createProcessPrepareLauncher,
   createSandboxService,
   demoSandbox,
+  sandboxAgentTest,
   sandboxTest,
   startTestBroccoliServer,
   SYSTEM,
+  TEST_OWNER,
   waitForStartup,
+  type Browser,
   type SandboxLive,
   type TestBroccoliServerOptions,
 } from "@broccoli/api/testing";
@@ -25,6 +30,42 @@ export const preparedSandboxTest = sandboxTest.extend<{
 }>({
   prepared: async ({ live }, use) => {
     await use(await prepare(live));
+  },
+});
+
+/** The run URL the in-process PEOPLE slot serves in these tests; nothing reaches the wildcard. */
+export const peopleSlotRunUrl = "https://*.pages.dev";
+
+/** Settings' signed-in owner behind a server that serves the PEOPLE slot in-process. */
+export const sandboxSettingsTest = sandboxAgentTest.extend<{ browser: Browser }>({
+  browser: async ({ env, live }, use) => {
+    const admission = configuredCandidateAdmission({
+      mode: "self_hosted",
+      publicUrl: "https://live.test",
+      peopleSandboxRunUrl: peopleSlotRunUrl,
+    });
+    const composition = selfHostedSlots({
+      slots: [],
+      release: live.dependencies.release,
+      admission,
+      packages: live.dependencies.packages,
+      prepareCommand: [process.execPath, "-e", "process.exit(0)"],
+    });
+    await env.restart({
+      sandboxSlots: {
+        readouts: composition.readouts,
+        sandboxes: (core) =>
+          createSandboxService({
+            ...live.dependencies,
+            transact: core.transact,
+            admission,
+            runUrls: { PEOPLE: peopleSlotRunUrl },
+          }),
+        // The fixture runs preparation explicitly on the test database.
+        slots: (core) => ({ ...composition.slots(core), jobs: {} }),
+      },
+    });
+    await use((await env.signIn(TEST_OWNER)).browser);
   },
 });
 

@@ -38,15 +38,18 @@ export function mcpAgentsModule(
     /** Live's sandboxes, where it has an agent slot; without them no sandbox tool is offered. */
     sandboxes?: SandboxService;
     sandboxReadouts?: SandboxReadoutService;
+    /** The demo owner's name, which the sample tools refuse to sign in as. */
+    demoOwnerName: string;
   },
 ): BuiltInModuleManifest {
-  const { logger, sandboxes } = dependencies;
+  const { logger, sandboxes, demoOwnerName } = dependencies;
   const tools = createMcpAgentToolService(dependencies);
   const activity = createAgentActivityService(dependencies);
   const connections = createAgentConnectionService(dependencies);
   const sandboxTools = sandboxes && {
     sandboxes,
     readouts: dependencies.sandboxReadouts,
+    demoOwnerName,
     packages: createModulePackageService({
       ...dependencies,
       files: createFileStorageService(),

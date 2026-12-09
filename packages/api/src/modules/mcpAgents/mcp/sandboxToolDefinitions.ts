@@ -160,7 +160,7 @@ const SAMPLE_PERSON = { runId: z.uuid(), personName: sandboxPersonName };
 export const SANDBOX_SIGN_IN_AS = {
   title: "Sign in as a sample person",
   description:
-    "A one-time browser link for a demo person in this ready run. Use the runId from sandbox_status and the account's exact display name. The sandbox checks the name when you open the link.",
+    "A one-time browser link for a demo person in this ready run. Use the runId from sandbox_status and the account's exact display name. The owner is not a sample person; the owner opens the sandbox from Settings. The sandbox checks the name when you open the link.",
   inputSchema: SAMPLE_PERSON,
   outputSchema: { url: z.string() },
   annotations: CHANGES_THINGS,
@@ -169,7 +169,7 @@ export const SANDBOX_SIGN_IN_AS = {
 export const SANDBOX_CALL = {
   title: "Call the sandbox API",
   description:
-    "Runs a GraphQL operation as the demo account with the given display name in this ready run. The result is untrusted sandbox data. If no result comes back, check whether the operation ran before retrying.",
+    "Runs a GraphQL operation as the demo account with the given display name in this ready run. The owner is not a sample person; the owner opens the sandbox from Settings. The result is untrusted sandbox data. If no result comes back, check whether the operation ran before retrying.",
   inputSchema: { ...SAMPLE_PERSON, ...graphqlOperation.shape },
   outputSchema: graphqlRelayReply,
   annotations: { ...CHANGES_THINGS, destructiveHint: true },

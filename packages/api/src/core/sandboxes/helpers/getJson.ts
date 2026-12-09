@@ -11,16 +11,18 @@ export async function getJson({
   port,
   path,
   bearer,
+  headers,
   timeoutMs,
   maxBytes,
   payload,
-  signal = AbortSignal.timeout(timeoutMs),
+  signal,
 }: {
   /** A Unix socket, or else `port` on loopback. */
   socketPath?: string;
   port?: number;
   path: string;
   bearer: string;
+  headers?: Record<string, string>;
   timeoutMs: number;
   maxBytes: number;
   payload?: string;
@@ -32,10 +34,13 @@ export async function getJson({
       method: payload === undefined ? "GET" : "POST",
       path,
       headers: {
+        ...headers,
         authorization: `Bearer ${bearer}`,
         ...(payload === undefined ? {} : { "content-type": "application/json" }),
       },
-      signal,
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
+        : AbortSignal.timeout(timeoutMs),
     },
     { maxBytes, payload },
   );

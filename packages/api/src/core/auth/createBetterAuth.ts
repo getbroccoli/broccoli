@@ -22,13 +22,13 @@ const PASSWORD_PATHS = [
 /** How long a password reset link works. */
 const RESET_PASSWORD_SECONDS = 60 * 60;
 
-export interface AuthConfig {
+export interface AuthConfig<Plugins extends BetterAuthPlugin[] = BetterAuthPlugin[]> {
   orm: Orm;
   /** Signs session cookies. */
   secret: string;
   /** Unset takes the address from each request. */
   publicUrl?: string;
-  plugins: BetterAuthPlugin[];
+  plugins: Plugins;
   /** Origins Better Auth trusts besides its own; may depend on the request. */
   trustedOrigins?: BetterAuthOptions["trustedOrigins"];
   /** Emails a password reset token; without it nobody can reset a password. */
@@ -50,7 +50,7 @@ export interface AuthConfig {
 export type Auth = ReturnType<typeof createBetterAuth>;
 
 /** Better Auth with email and password sign-in; nobody can sign up. */
-export function createBetterAuth({
+export function createBetterAuth<Plugins extends BetterAuthPlugin[]>({
   orm,
   secret,
   publicUrl,
@@ -61,7 +61,7 @@ export function createBetterAuth({
   cookiePrefix,
   strictHostCookies = false,
   logger,
-}: AuthConfig) {
+}: AuthConfig<Plugins>) {
   return betterAuth({
     database: authDatabase(orm),
     secret,

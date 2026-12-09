@@ -22,8 +22,13 @@ type TicketSubject = {
 /** The exact display name of a sample sandbox account. */
 export const sandboxPersonName = z.string().trim().min(1).max(200);
 
-/** Signs a ticket for `subject` with a key derived from the sandbox key; it expires two minutes after `now`. */
-export function signSandboxTicket(subject: TicketSubject, sandboxKey: string, now: Date): string {
+/** Signs a ticket for `subject` with a key derived from the sandbox key and a two-minute maximum lifetime. */
+export function signSandboxTicket(
+  subject: TicketSubject,
+  sandboxKey: string,
+  now: Date,
+  expiresAt?: Date,
+): string {
   const { sandboxId, runId, userId, personName } = subject;
   const payload = {
     v: 1,
@@ -31,7 +36,9 @@ export function signSandboxTicket(subject: TicketSubject, sandboxKey: string, no
     runId,
     ...(personName === undefined ? { userId } : { personName }),
     jti: randomBytes(16).toString("base64url"),
-    exp: Math.floor((now.getTime() + SANDBOX_TICKET_LIFETIME_MS) / 1000),
+    exp: Math.floor(
+      Math.min(+now + SANDBOX_TICKET_LIFETIME_MS, expiresAt ? +expiresAt : Infinity) / 1000,
+    ),
   };
   const payloadPart = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return `${payloadPart}.${signature(payloadPart, sandboxKey).toString("base64url")}`;

@@ -1,10 +1,14 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { createServer, type AddressInfo } from "node:net";
 import { join } from "node:path";
+import { eq } from "drizzle-orm";
 import { onTestFinished, expect } from "vitest";
 import {
+  callMcpTool,
   createLogger,
+  sandboxAgentTest,
   sandboxRows,
+  sandboxRuns,
   sessionCookieOf,
   signSandboxTicket,
   startSlotRunner,
@@ -68,6 +72,25 @@ export async function runnerSlot(live: SandboxLive, dedicated = false) {
     },
   };
 }
+
+/** The agent test with one READY run of the demo sandbox, for the sandbox tools about a ready run. */
+export const readyAgentTest = sandboxAgentTest.extend<{ runId: string }>({
+  runId: async ({ env, slotAgent, orm }, use) => {
+    const started = await callMcpTool(env, slotAgent.accessToken, "sandbox_start", {
+      name: "Demo",
+    });
+    const { result } = (await started.json()) as {
+      result: { structuredContent: { sandboxId: string; runId: string } };
+    };
+    const { sandboxId, runId } = result.structuredContent;
+    await orm.update(sandboxRuns).set({ state: "READY" }).where(eq(sandboxRuns.id, runId));
+    const status = await callMcpTool(env, slotAgent.accessToken, "sandbox_status", { sandboxId });
+    expect(await status.json()).toMatchObject({
+      result: { structuredContent: { sandboxes: [{ run: { runId, state: "READY" } }] } },
+    });
+    await use(runId);
+  },
+});
 
 export async function waitForRun(live: SandboxLive, runId: string, state: "READY" | "FAILED") {
   await expect

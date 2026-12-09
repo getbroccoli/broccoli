@@ -266,6 +266,9 @@ export const DEMO_PEOPLE: readonly DemoPersonEntry[] = [
   },
 ];
 
+/** The demo owner's display name, which the sample tools refuse: the owner opens a sandbox from Settings. */
+export const DEMO_OWNER_NAME = nameOf(DEMO_PEOPLE.find(({ isOwner }) => isOwner)!);
+
 export interface DemoPersonEntry {
   firstName: string;
   lastName: string;
@@ -276,4 +279,9 @@ export interface DemoPersonEntry {
   startedDaysAgo?: number;
   /** The person the workspace's owner is in the demo, so their own pages and tasks show. */
   isOwner?: true;
+}
+
+/** A demo person's display name. */
+function nameOf({ firstName, lastName }: DemoPersonEntry): string {
+  return `${firstName} ${lastName}`;
 }

@@ -58,6 +58,7 @@ export async function startGraphqlApi(
   resolveSecurity: SecurityResolver,
   publicOrigin: PublicOrigin,
   requestReleaseStop?: (request: ReleaseStopRequest) => void | Promise<void>,
+  trustedPublicOrigin?: PublicOrigin,
 ): Promise<GraphqlApi> {
   const stop =
     requestReleaseStop &&
@@ -97,7 +98,7 @@ export async function startGraphqlApi(
       "/api/graphql",
       express.json(),
       expressMiddleware(apollo, {
-        context: createContext(resolveSecurity, publicOrigin, stop),
+        context: createContext(resolveSecurity, publicOrigin, stop, trustedPublicOrigin),
       }),
     ),
     stop: () => apollo.stop(),
@@ -109,6 +110,7 @@ export function createContext(
   resolveSecurity: SecurityResolver,
   publicOrigin: PublicOrigin,
   requestReleaseStop?: (request: ReleaseStopRequest) => void,
+  trustedPublicOrigin?: PublicOrigin,
 ) {
   return async ({
     req,
@@ -124,12 +126,19 @@ export function createContext(
       });
     }
     try {
-      const { security, renewedCookies } = await resolveSecurity(req.headers);
+      const { security, renewedCookies, browserSessionId } = await resolveSecurity(req.headers);
       // The security resolver renews sessions; this HTTP boundary forwards their cookies.
       if (renewedCookies.length > 0) {
         res.appendHeader("Set-Cookie", renewedCookies);
       }
-      const context: HttpGraphqlContext = new GraphqlContext(security, () => publicOrigin(req));
+      const context: HttpGraphqlContext = new BrowserGraphqlContext(
+        security,
+        () => publicOrigin(req),
+        {
+          sessionId: browserSessionId ?? null,
+          trustedLiveOrigin: () => trustedPublicOrigin?.(req) ?? Promise.resolve(null),
+        },
+      );
       if (requestReleaseStop) {
         let scheduled = false;
         context[releaseStop] = (request) => {
@@ -162,4 +171,21 @@ function afterResponse(response: ServerResponse, complete: () => void) {
   };
   response.once("finish", done);
   response.once("close", done);
+}
+
+export function graphqlBrowserSession(context: GraphqlContext) {
+  return context instanceof BrowserGraphqlContext ? context.browser : null;
+}
+
+class BrowserGraphqlContext extends GraphqlContext {
+  constructor(
+    security: GraphqlContext["security"],
+    publicOrigin: GraphqlContext["publicOrigin"],
+    readonly browser: {
+      sessionId: string | null;
+      trustedLiveOrigin: () => Promise<string | null>;
+    },
+  ) {
+    super(security, publicOrigin);
+  }
 }
