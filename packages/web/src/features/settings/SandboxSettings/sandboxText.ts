@@ -81,7 +81,7 @@ export function slotHost(url: string): string {
   return new URL(url).host.replace(/^%2A\./, "*.");
 }
 
-const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+export const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
 function sameDay(a: Date, b: Date): boolean {
