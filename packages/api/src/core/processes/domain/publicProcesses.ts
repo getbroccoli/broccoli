@@ -1,10 +1,14 @@
-import type { ProcessDeclaration, ManualTrigger, ManualVisibility } from "@broccoli/sdk/processes";
+import type {
+  ProcessDeclaration,
+  ManualTrigger,
+  ManualVisibility,
+} from "@getbroccoli/sdk/processes";
 import {
   longestInputStateOf,
   type PageComponent,
   type PagePropsOf,
   type PageSpec,
-} from "@broccoli/web-sdk/pages";
+} from "@getbroccoli/web-sdk/pages";
 
 /** Requests one address may make to one public process a minute: a person filling in a form a few times. */
 export const PUBLIC_REQUESTS_PER_ADDRESS_PER_MINUTE = 30;

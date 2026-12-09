@@ -1,7 +1,7 @@
 import { useQuery } from "@apollo/client/react";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   Button,
   Dialog,
@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
   Label,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import {
   InviteDeliveryDocument,

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { AssigneeRule, EventProcessDeclaration } from "@broccoli/sdk/processes";
+import type { AssigneeRule, EventProcessDeclaration } from "@getbroccoli/sdk/processes";
 
 import { fleet } from "#test/support";
 import { checkManualProcesses } from "./index";

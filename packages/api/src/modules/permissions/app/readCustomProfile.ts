@@ -1,5 +1,5 @@
-import { ApplicationError, invalidInput } from "@broccoli/sdk";
-import type { ProfileDefinitions } from "@broccoli/sdk/security";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import type { ProfileDefinitions } from "@getbroccoli/sdk/security";
 
 import type { StoredPermissionProfile } from "../../../core/security";
 

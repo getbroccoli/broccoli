@@ -1,5 +1,5 @@
 import { Navigate } from "@tanstack/react-router";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { useRef } from "react";
 
 import { SubmitTaskPageResultDocument, type TaskPageQuery } from "@/__generated__/graphql";

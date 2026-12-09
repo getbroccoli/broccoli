@@ -1,5 +1,5 @@
-import { invalidInput } from "@broccoli/sdk";
-import { type ApprovalProcessKey, MANAGER_APPROVAL } from "@broccoli/sdk/approvals";
+import { invalidInput } from "@getbroccoli/sdk";
+import { type ApprovalProcessKey, MANAGER_APPROVAL } from "@getbroccoli/sdk/approvals";
 
 import {
   parseRules,

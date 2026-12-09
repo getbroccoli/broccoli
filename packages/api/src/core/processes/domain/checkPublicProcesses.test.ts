@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { ManualProcessDeclaration, ManualTrigger } from "@broccoli/sdk/processes";
+import type { ManualProcessDeclaration, ManualTrigger } from "@getbroccoli/sdk/processes";
 
 import { board, dispatch, fleet, jobList, selectedJob } from "#test/support";
 import { checkManualProcesses } from "./index";

@@ -1,4 +1,4 @@
-import { eq } from "@broccoli/sdk/db";
+import { eq } from "@getbroccoli/sdk/db";
 
 import {
   allowanceService,

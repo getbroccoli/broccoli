@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@getbroccoli/web-sdk/ui";
 
 import { ChangePermissionProfilesDocument } from "@/__generated__/graphql";
 import { AssignableProfileChoices } from "@/features/invites";

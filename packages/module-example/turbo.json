@@ -10,6 +10,6 @@
         "$TURBO_ROOT$/packages/web-sdk/src/**"
       ]
     },
-    "test:integration": { "dependsOn": ["@broccoli/api#build", "@broccoli/sdk#build"] }
+    "test:integration": { "dependsOn": ["@getbroccoli/api#build", "@getbroccoli/sdk#build"] }
   }
 }

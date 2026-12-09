@@ -1,10 +1,10 @@
-import { ApplicationError } from "@broccoli/sdk";
-import type { Logger } from "@broccoli/sdk";
-import { parseUuid } from "@broccoli/sdk";
-import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
-import type { JobHandlers, JobQueue } from "@broccoli/sdk/jobs";
-import type { SecretBox } from "@broccoli/sdk/module";
-import { type Employee, employeeNotFound } from "@broccoli/sdk/employees";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
+import { parseUuid } from "@getbroccoli/sdk";
+import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
+import type { JobHandlers, JobQueue } from "@getbroccoli/sdk/jobs";
+import type { SecretBox } from "@getbroccoli/sdk/module";
+import { type Employee, employeeNotFound } from "@getbroccoli/sdk/employees";
 
 import {
   createInstanceService,
@@ -17,8 +17,8 @@ import {
   type ProfileDefinitions,
   profilesOf,
   type SecurityContext,
-} from "@broccoli/sdk/security";
-import type { HistoryLine } from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/security";
+import type { HistoryLine } from "@getbroccoli/sdk/records";
 import {
   isCustomProfileKey,
   permissionProfileRepository,

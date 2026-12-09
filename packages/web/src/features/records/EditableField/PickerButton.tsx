@@ -1,6 +1,6 @@
 import { CaretDown } from "@phosphor-icons/react";
 import type { ComponentProps, ReactNode } from "react";
-import { Button, cn } from "@broccoli/web-sdk/ui";
+import { Button, cn } from "@getbroccoli/web-sdk/ui";
 
 type Props = ComponentProps<typeof Button> & {
   label: string;

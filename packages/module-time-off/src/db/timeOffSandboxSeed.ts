@@ -8,7 +8,7 @@ import {
   sql,
   type OrmTransaction,
   type Tx,
-} from "@broccoli/sdk/db";
+} from "@getbroccoli/sdk/db";
 
 import { STANDARD_TIME_OFF_TYPES } from "../domain";
 

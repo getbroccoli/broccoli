@@ -1,8 +1,8 @@
-import { ApplicationError, invalidInput } from "@broccoli/sdk";
-import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
-import type { Tx } from "@broccoli/sdk/db";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
-import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import { type CalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 import {
   type Assignment,
   createPersonTimeline,
@@ -14,7 +14,7 @@ import {
   type WorkingPatternTimeline,
   type WorkingWeek,
   workingWeeksOf,
-} from "@broccoli/sdk/employees";
+} from "@getbroccoli/sdk/employees";
 
 import { employeeRepository, workingPatternRepository } from "../../db";
 import { parseEmployeeIds } from "../../domain";

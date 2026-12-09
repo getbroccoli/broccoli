@@ -1,7 +1,7 @@
-import { ApplicationError } from "@broccoli/sdk";
-import type { Logger } from "@broccoli/sdk";
-import type { Transact, Tx } from "@broccoli/sdk/db";
-import type { JobQueue } from "@broccoli/sdk/jobs";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Transact, Tx } from "@getbroccoli/sdk/db";
+import type { JobQueue } from "@getbroccoli/sdk/jobs";
 
 import { sandboxRepository } from "../db";
 import type { RunMigrations, SandboxEndReason, SandboxRunState } from "../domain";

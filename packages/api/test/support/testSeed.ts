@@ -1,7 +1,7 @@
-import { todayInUtc } from "@broccoli/sdk/dates";
-import type { Orm } from "@broccoli/sdk/db";
-import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
-import type { Employee } from "@broccoli/sdk/employees";
+import { todayInUtc } from "@getbroccoli/sdk/dates";
+import type { Orm } from "@getbroccoli/sdk/db";
+import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
+import type { Employee } from "@getbroccoli/sdk/employees";
 
 import { instanceRepository } from "../../src/core/instance/db";
 import type { AiSource, MailSource, SetupStep } from "../../src/core/instance/domain";

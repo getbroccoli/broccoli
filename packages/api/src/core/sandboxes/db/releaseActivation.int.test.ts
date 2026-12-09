@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sql, type Orm, type Transact } from "@broccoli/sdk/db";
+import { sql, type Orm, type Transact } from "@getbroccoli/sdk/db";
 import pg from "pg";
 import { onTestFinished, vi } from "vitest";
 

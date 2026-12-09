@@ -1,6 +1,6 @@
-import { ApplicationError } from "@broccoli/sdk";
-import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { RecordType, RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { createRecordPortService } from "../../records";
 import type { PageState, StepValues, ValueBindings } from "../domain";

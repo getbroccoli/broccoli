@@ -1,4 +1,4 @@
-import { ApplicationError } from "@broccoli/sdk";
+import { ApplicationError } from "@getbroccoli/sdk";
 import { z } from "zod";
 
 import { MAX_SANDBOX_TICKET_LENGTH } from "./sandboxTicket";

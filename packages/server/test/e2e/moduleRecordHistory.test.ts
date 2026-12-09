@@ -1,6 +1,6 @@
 import { onTestFinished } from "vitest";
-import { seedItem } from "@broccoli/module-example/testing";
-import { recordsHandle } from "@broccoli/api/testing";
+import { seedItem } from "@getbroccoli/module-example/testing";
+import { recordsHandle } from "@getbroccoli/api/testing";
 
 import {
   connectDatabase,

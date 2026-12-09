@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { ApplicationError, type Logger } from "@broccoli/sdk";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
 import {
   type Connection,
   isUniqueViolation,
   type Orm,
   type PageArgs,
   type Transact,
-} from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   type ModuleBuild,

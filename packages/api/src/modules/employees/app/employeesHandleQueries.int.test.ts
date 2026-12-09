@@ -1,7 +1,7 @@
-import type { Orm } from "@broccoli/sdk/db";
-import type { Employees, TrustedEmployees } from "@broccoli/sdk/employees";
-import type { SecurityContext } from "@broccoli/sdk/security";
-import { queryCounter } from "@broccoli/sdk/testing";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { Employees, TrustedEmployees } from "@getbroccoli/sdk/employees";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { queryCounter } from "@getbroccoli/sdk/testing";
 
 import {
   calendarDate,

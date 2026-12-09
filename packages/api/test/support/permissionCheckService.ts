@@ -1,7 +1,7 @@
-import type { Logger } from "@broccoli/sdk";
-import type { RecordTypeRegistry } from "@broccoli/sdk/records";
-import { PERMISSION_PROFILES, type ProfileDefinitions } from "@broccoli/sdk/security";
-import type { Orm } from "@broccoli/sdk/db";
+import type { Logger } from "@getbroccoli/sdk";
+import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import { PERMISSION_PROFILES, type ProfileDefinitions } from "@getbroccoli/sdk/security";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import type { CustomFields } from "../../src/core/customFields";
 import { createActingAsService } from "../../src/core/instance";

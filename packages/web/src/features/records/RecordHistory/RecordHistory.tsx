@@ -1,6 +1,6 @@
 import { useQuery } from "@apollo/client/react";
 import { useState } from "react";
-import { Button } from "@broccoli/web-sdk/ui";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { RecordHistoryDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";

@@ -1,6 +1,6 @@
 import Big from "big.js";
 
-import { calendarDate } from "@broccoli/api/testing";
+import { calendarDate } from "@getbroccoli/api/testing";
 
 import type { AllowanceInputs, CalculatedAllowanceLine, DatedPolicy } from "../../src/domain";
 

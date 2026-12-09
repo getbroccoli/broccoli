@@ -1,6 +1,6 @@
 import { toast } from "sonner";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
-import { DropdownMenuItem } from "@broccoli/web-sdk/ui";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { DropdownMenuItem } from "@getbroccoli/web-sdk/ui";
 
 import { CancelInviteDocument, InviteEmployeesDocument } from "@/__generated__/graphql";
 import { addHistoryLine } from "@/features/records";

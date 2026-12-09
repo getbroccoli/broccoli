@@ -1,4 +1,4 @@
-import { type CalendarDate, parseCalendarDate } from "@broccoli/sdk/dates";
+import { type CalendarDate, parseCalendarDate } from "@getbroccoli/sdk/dates";
 
 /** The `YYYY-MM-DD` day `value`; throws when it does not exist. */
 export function calendarDate(value: string): CalendarDate {

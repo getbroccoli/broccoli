@@ -1,5 +1,5 @@
 import DataLoader from "dataloader";
-import { type GraphqlContext, mutationPayload } from "@broccoli/sdk/graphql";
+import { type GraphqlContext, mutationPayload } from "@getbroccoli/sdk/graphql";
 
 import { perRequest, type Resolvers, type ResolversTypes } from "../../../core/graphql";
 import type { TermsPublishService } from "../app";

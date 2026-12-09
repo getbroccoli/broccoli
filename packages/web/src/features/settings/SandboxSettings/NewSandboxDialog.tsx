@@ -1,6 +1,6 @@
 import { Info } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   Button,
   Dialog,
@@ -12,7 +12,7 @@ import {
   Input,
   Label,
   OptionCard,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import {
   CreateSandboxDocument,

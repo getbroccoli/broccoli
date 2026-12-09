@@ -3,7 +3,7 @@ import type {
   EventProcessDeclaration,
   PageStepDeclaration,
   ProcessDeclaration,
-} from "@broccoli/sdk/processes";
+} from "@getbroccoli/sdk/processes";
 
 import { board, boardStep, dispatch, fleet, jobStep } from "#test/support";
 import { checkManualProcesses } from "./index";

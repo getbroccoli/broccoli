@@ -1,5 +1,5 @@
-import { sql } from "@broccoli/sdk/db";
-import { ormOf } from "@broccoli/sdk/db";
+import { sql } from "@getbroccoli/sdk/db";
+import { ormOf } from "@getbroccoli/sdk/db";
 
 import {
   calendarDate,

@@ -1,6 +1,6 @@
-import { employeeRecordType, eventProcess, taskRecordType } from "@broccoli/api/testing";
-import type { Orm } from "@broccoli/sdk/db";
-import type { RecordTypeRegistry } from "@broccoli/sdk/records";
+import { employeeRecordType, eventProcess, taskRecordType } from "@getbroccoli/api/testing";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import { EXAMPLE_FIELDS } from "./exampleFieldsModule";
 import { loadedExampleFields } from "./loadedExampleFields";

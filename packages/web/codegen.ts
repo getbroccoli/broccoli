@@ -1,5 +1,5 @@
 import type { CodegenConfig } from "@graphql-codegen/cli";
-import { cacheOutputs, documentsOutput } from "@broccoli/web-sdk/codegen";
+import { cacheOutputs, documentsOutput } from "@getbroccoli/web-sdk/codegen";
 
 const config: CodegenConfig = {
   // Introspection is off, so the schema comes from the API's SDL files: the core, without modules.

@@ -1,7 +1,7 @@
 import { Plus, UploadSimple } from "@phosphor-icons/react";
 import { type ReactNode, useRef, useState } from "react";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
-import { Button } from "@broccoli/web-sdk/ui";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import {
   type AiSource,

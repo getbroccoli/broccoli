@@ -1,4 +1,4 @@
-import { addDays, todayInUtc } from "@broccoli/sdk/dates";
+import { addDays, todayInUtc } from "@getbroccoli/sdk/dates";
 
 import { expect, test } from "#test/support";
 

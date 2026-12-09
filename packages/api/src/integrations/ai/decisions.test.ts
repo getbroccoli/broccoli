@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { DecisionsError } from "@broccoli/sdk/ai";
+import { DecisionsError } from "@getbroccoli/sdk/ai";
 
 import { refusal } from "./decisions";
 

@@ -1,7 +1,12 @@
 import { sql } from "drizzle-orm";
 import { expect, onTestFinished } from "vitest";
-import { type Browser, connectDatabase, createLogger, type TestEnv } from "@broccoli/api/testing";
-import type { Orm } from "@broccoli/sdk/db";
+import {
+  type Browser,
+  connectDatabase,
+  createLogger,
+  type TestEnv,
+} from "@getbroccoli/api/testing";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 type BoardElement = { children: string[] } & (
   | { type: "Page" }

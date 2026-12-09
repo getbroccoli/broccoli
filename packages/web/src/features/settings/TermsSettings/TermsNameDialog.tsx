@@ -1,7 +1,7 @@
 import { useQuery } from "@apollo/client/react";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   Button,
   Dialog,
@@ -9,7 +9,7 @@ import {
   DialogContent,
   DialogFooter,
   DialogTitle,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import {
   CloneTermsDocument,

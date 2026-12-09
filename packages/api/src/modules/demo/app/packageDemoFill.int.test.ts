@@ -1,5 +1,5 @@
-import type { Employee } from "@broccoli/sdk/employees";
-import { type Orm, ormOf, sql, type Tx } from "@broccoli/sdk/db";
+import type { Employee } from "@getbroccoli/sdk/employees";
+import { type Orm, ormOf, sql, type Tx } from "@getbroccoli/sdk/db";
 
 import {
   connectDatabase,

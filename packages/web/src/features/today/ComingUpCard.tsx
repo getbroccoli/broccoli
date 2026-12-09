@@ -1,6 +1,6 @@
-import { weekdayDay } from "@broccoli/web-sdk/format";
-import { Avatar } from "@broccoli/web-sdk/people";
-import { Card } from "@broccoli/web-sdk/ui";
+import { weekdayDay } from "@getbroccoli/web-sdk/format";
+import { Avatar } from "@getbroccoli/web-sdk/people";
+import { Card } from "@getbroccoli/web-sdk/ui";
 
 import type { TodayPeopleQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";

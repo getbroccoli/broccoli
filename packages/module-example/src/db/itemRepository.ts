@@ -1,5 +1,5 @@
-import { and, anyOf, eq, type Orm, ormOf, sql, type Tx } from "@broccoli/sdk/db";
-import { inRecordScope, type RecordScope } from "@broccoli/sdk/security";
+import { and, anyOf, eq, type Orm, ormOf, sql, type Tx } from "@getbroccoli/sdk/db";
+import { inRecordScope, type RecordScope } from "@getbroccoli/sdk/security";
 
 import { exampleItems } from "./exampleItemsTable";
 

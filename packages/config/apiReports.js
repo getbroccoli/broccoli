@@ -12,7 +12,7 @@ const reportFolder = join(packageDir, "reports");
 const localBuild = process.argv.includes("--local");
 
 const packageJson = JSON.parse(readFileSync(packageJsonPath, "utf8"));
-// `@broccoli/web-sdk` reports as `web-sdk.<subpath>.api.md`.
+// `@getbroccoli/web-sdk` reports as `web-sdk.<subpath>.api.md`.
 const reportPrefix = packageJson.name.split("/").at(-1);
 
 // A stylesheet export has no types to report.

@@ -1,6 +1,6 @@
-import { ApplicationError } from "@broccoli/sdk";
-import type { Orm, Tx } from "@broccoli/sdk/db";
-import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
+import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { instanceRepository } from "../db";
 import type { Instance, SetupChoices, SetupFinish, SetupInvite } from "../domain";

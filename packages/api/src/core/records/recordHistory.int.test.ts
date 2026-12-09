@@ -1,5 +1,5 @@
-import type { Grant } from "@broccoli/sdk/security";
-import type { Orm } from "@broccoli/sdk/db";
+import type { Grant } from "@getbroccoli/sdk/security";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import {
   EXAMPLE_RECORD,

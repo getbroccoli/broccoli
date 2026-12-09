@@ -1,5 +1,5 @@
 import { Check } from "@phosphor-icons/react";
-import { Button, Command, CommandInput, CommandItem, CommandList } from "@broccoli/web-sdk/ui";
+import { Button, Command, CommandInput, CommandItem, CommandList } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

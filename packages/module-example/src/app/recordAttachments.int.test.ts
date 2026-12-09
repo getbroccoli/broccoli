@@ -1,5 +1,5 @@
-import { sql } from "@broccoli/sdk/db";
-import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
+import { sql } from "@getbroccoli/sdk/db";
+import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 
 import {
   actingAs,

@@ -1,7 +1,7 @@
 import { ArrowLeft } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
-import type { SetupInviteSearch } from "@broccoli/web-sdk/setup";
-import { Button } from "@broccoli/web-sdk/ui";
+import type { SetupInviteSearch } from "@getbroccoli/web-sdk/setup";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

@@ -1,4 +1,9 @@
-import { employeeServices, eventProcess, processService, seedProcess } from "@broccoli/api/testing";
+import {
+  employeeServices,
+  eventProcess,
+  processService,
+  seedProcess,
+} from "@getbroccoli/api/testing";
 
 import {
   ADMIN,

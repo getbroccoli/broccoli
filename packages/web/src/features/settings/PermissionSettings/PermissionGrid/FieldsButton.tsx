@@ -1,5 +1,5 @@
 import { CaretDown, CaretUp } from "@phosphor-icons/react";
-import { Button } from "@broccoli/web-sdk/ui";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 type Props = {
   /** The row's fields in words, such as "View only" or "3 of 8 fields". */

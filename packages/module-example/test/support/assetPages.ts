@@ -1,5 +1,5 @@
-import type { Orm } from "@broccoli/sdk/db";
-import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
+import type { Orm } from "@getbroccoli/sdk/db";
+import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 import {
   checkAppPages,
   createAppPageService,
@@ -11,7 +11,7 @@ import {
   signedIn,
   transactor,
   type TestSeed,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 
 import { exampleModule } from "../../src";
 

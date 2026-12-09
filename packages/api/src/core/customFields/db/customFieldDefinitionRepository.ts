@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import { ormOf, type Tx } from "@broccoli/sdk/db";
-import type { RecordType } from "@broccoli/sdk/records";
+import { ormOf, type Tx } from "@getbroccoli/sdk/db";
+import type { RecordType } from "@getbroccoli/sdk/records";
 
 import type { CustomField } from "../domain";
 import { customFieldDefinitions } from "./customFieldDefinitionsTable";

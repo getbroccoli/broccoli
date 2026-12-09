@@ -2,8 +2,8 @@ import { useQuery } from "@apollo/client/react";
 import { CaretLeft } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { WorkspaceMenuDocument } from "@broccoli/web-sdk/graphql";
-import { buttonVariants } from "@broccoli/web-sdk/ui";
+import { WorkspaceMenuDocument } from "@getbroccoli/web-sdk/graphql";
+import { buttonVariants } from "@getbroccoli/web-sdk/ui";
 
 import { ActingAsBanner } from "@/features/actingAs";
 import { t } from "@/i18n";

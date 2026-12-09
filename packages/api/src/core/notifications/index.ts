@@ -1,4 +1,4 @@
-import type { ModuleDependencies } from "@broccoli/sdk/module";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 
 import type { NotificationService } from "./app";
 import type { BuiltInModuleManifest } from "../moduleManifest";

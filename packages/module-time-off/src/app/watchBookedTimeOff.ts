@@ -1,7 +1,7 @@
-import { ApplicationError } from "@broccoli/sdk";
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { Tx } from "@broccoli/sdk/db";
-import type { Employees } from "@broccoli/sdk/employees";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { Employees } from "@getbroccoli/sdk/employees";
 
 import { timeOffRepository } from "../db";
 import { datesLabel, type TimeOffType } from "../domain";

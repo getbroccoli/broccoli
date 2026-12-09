@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Tabs, TabsList, TabsPanel, TabsTab } from "@broccoli/web-sdk/ui";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@getbroccoli/web-sdk/ui";
 
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { DiscardChangesDialog } from "@/features/employees";

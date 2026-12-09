@@ -1,4 +1,4 @@
-import { type CalendarDate, formatShortDay } from "@broccoli/sdk/dates";
+import { type CalendarDate, formatShortDay } from "@getbroccoli/sdk/dates";
 
 import type { EmailTemplate } from "../../../integrations/mail";
 import type { TaskEmailContext } from "./taskEmailContext";

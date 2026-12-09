@@ -1,11 +1,11 @@
-import { ApplicationError } from "@broccoli/sdk";
-import type { Logger } from "@broccoli/sdk";
-import type { Transact, Tx } from "@broccoli/sdk/db";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Transact, Tx } from "@getbroccoli/sdk/db";
 import {
   type EmployeeDirectory,
   PrincipalSecurityContext,
   type SecurityContext,
-} from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/security";
 
 import { SANDBOX_REVIEW_RECORD_TYPE, type SandboxService } from "../../../core/sandboxes";
 import type { TaskService } from "../../../core/tasks";

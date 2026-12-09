@@ -1,10 +1,10 @@
-import { useRouteAction } from "@broccoli/web-sdk/router";
+import { useRouteAction } from "@getbroccoli/web-sdk/router";
 import { ShieldCheck } from "@phosphor-icons/react";
-import { SetupStepForm } from "@broccoli/web-sdk/setup";
+import { SetupStepForm } from "@getbroccoli/web-sdk/setup";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
-import { OptionCard, SecretField } from "@broccoli/web-sdk/ui";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { OptionCard, SecretField } from "@getbroccoli/web-sdk/ui";
 
 import {
   ChooseExternalAgentDocument,

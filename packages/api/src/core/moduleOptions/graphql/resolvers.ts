@@ -1,4 +1,4 @@
-import { mutationPayload } from "@broccoli/sdk/graphql";
+import { mutationPayload } from "@getbroccoli/sdk/graphql";
 
 import type { Resolvers, ResolversTypes } from "../../graphql";
 import type { RecordHistoryReaderService } from "../../records";

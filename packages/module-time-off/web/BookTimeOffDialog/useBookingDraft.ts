@@ -1,5 +1,5 @@
-import { useViewer } from "@broccoli/web-sdk/people";
-import { useQuery } from "@broccoli/web-sdk/data";
+import { useViewer } from "@getbroccoli/web-sdk/people";
+import { useQuery } from "@getbroccoli/web-sdk/data";
 import { useState } from "react";
 
 import {

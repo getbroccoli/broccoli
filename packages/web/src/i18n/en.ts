@@ -1,4 +1,4 @@
-import { sharedEn } from "@broccoli/web-sdk/i18n";
+import { sharedEn } from "@getbroccoli/web-sdk/i18n";
 
 import { actingAsEn } from "./en/actingAs";
 import { appEn } from "./en/app";

@@ -1,5 +1,5 @@
-import type { CustomFieldType } from "@broccoli/sdk/customFields";
-import { mutationPayload, toEnum } from "@broccoli/sdk/graphql";
+import type { CustomFieldType } from "@getbroccoli/sdk/customFields";
+import { mutationPayload, toEnum } from "@getbroccoli/sdk/graphql";
 
 import type { Resolvers, ResolversTypes } from "../../graphql";
 import type { CustomFields } from "../app";

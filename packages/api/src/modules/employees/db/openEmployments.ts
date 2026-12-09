@@ -1,6 +1,6 @@
-import type { Orm, Tx } from "@broccoli/sdk/db";
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { Employee } from "@broccoli/sdk/employees";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import type { Employee } from "@getbroccoli/sdk/employees";
 
 import { employmentRepository } from "./employmentRepository";
 import { termsRepository } from "./termsRepository";

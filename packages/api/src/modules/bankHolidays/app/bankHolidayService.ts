@@ -1,4 +1,4 @@
-import { type BankHolidays, parseBankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
+import { type BankHolidays, parseBankHolidayCalendar } from "@getbroccoli/sdk/bankHolidays";
 
 import { parsePeriodDate } from "../domain";
 import type { BankHolidaySource } from "./bankHolidaySource";

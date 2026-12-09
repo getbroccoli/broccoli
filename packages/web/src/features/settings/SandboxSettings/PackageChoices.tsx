@@ -1,4 +1,4 @@
-import { Checkbox } from "@broccoli/web-sdk/ui";
+import { Checkbox } from "@getbroccoli/web-sdk/ui";
 
 import type { SandboxSettingsQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";

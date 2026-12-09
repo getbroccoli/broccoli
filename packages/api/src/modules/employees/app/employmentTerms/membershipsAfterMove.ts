@@ -1,5 +1,5 @@
-import type { Tx } from "@broccoli/sdk/db";
-import type { TermsMembership, TermsMovePreview } from "@broccoli/sdk/employees";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { TermsMembership, TermsMovePreview } from "@getbroccoli/sdk/employees";
 
 import { employmentRepository, termsRepository } from "../../db";
 import { planTermsMove } from "../../domain";

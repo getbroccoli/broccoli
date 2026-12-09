@@ -1,5 +1,5 @@
-import type { NotificationEmailTemplate } from "@broccoli/sdk/notifications";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import type { NotificationEmailTemplate } from "@getbroccoli/sdk/notifications";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { type EmailTemplateModule, moduleEmailContent } from "../domain";
 import type {

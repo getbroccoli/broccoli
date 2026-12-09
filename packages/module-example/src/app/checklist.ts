@@ -1,4 +1,4 @@
-import type { ManualProcessDeclaration, PageDeclaration } from "@broccoli/sdk/processes";
+import type { ManualProcessDeclaration, PageDeclaration } from "@getbroccoli/sdk/processes";
 
 /** An asset's items as a checklist, opened at the asset's address; no menu entry. */
 export const checklistProcess: ManualProcessDeclaration = {

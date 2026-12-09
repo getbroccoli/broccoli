@@ -8,7 +8,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { jsonb } from "@broccoli/sdk/db";
+import { jsonb } from "@getbroccoli/sdk/db";
 
 import {
   SANDBOX_END_REASONS,

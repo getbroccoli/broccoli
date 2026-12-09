@@ -1,5 +1,5 @@
-import type { Orm } from "@broccoli/sdk/db";
-import type { SecretBox } from "@broccoli/sdk/module";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { SecretBox } from "@getbroccoli/sdk/module";
 import { instanceRepository } from "../db";
 
 /** The managed instance's own credential, or null before its init. */

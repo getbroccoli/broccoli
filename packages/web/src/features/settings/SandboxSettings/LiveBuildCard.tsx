@@ -1,4 +1,4 @@
-import { Button } from "@broccoli/web-sdk/ui";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import type {
   SandboxBuildContentsFragment,

@@ -1,4 +1,4 @@
-import type { EventProcessTrigger, TriggeringEventRegistration } from "@broccoli/sdk/processes";
+import type { EventProcessTrigger, TriggeringEventRegistration } from "@getbroccoli/sdk/processes";
 
 import { type EventTrigger, FROM_EVENT, type ProcessDefinition } from "./processDefinition";
 

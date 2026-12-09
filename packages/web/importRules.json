@@ -1,5 +1,5 @@
 {
-  "refusedPackages": ["@broccoli/module-*", "@broccoli/module-*/**"],
+  "refusedPackages": ["@getbroccoli/module-*", "@getbroccoli/module-*/**"],
   "elements": {
     "src/main": [
       "src/apollo",
@@ -216,6 +216,6 @@
     "src/mountModulePages": ["src/addWebModules", "src/__generated__"]
   },
   "allowedPackages": {
-    "src/modules": ["@broccoli/module-*", "@broccoli/web-sdk"]
+    "src/modules": ["@getbroccoli/module-*", "@getbroccoli/web-sdk"]
   }
 }

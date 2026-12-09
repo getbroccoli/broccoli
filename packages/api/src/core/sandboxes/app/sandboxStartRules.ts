@@ -1,5 +1,5 @@
-import { ApplicationError } from "@broccoli/sdk";
-import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError } from "@getbroccoli/sdk";
+import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   configuredSlotUrl,

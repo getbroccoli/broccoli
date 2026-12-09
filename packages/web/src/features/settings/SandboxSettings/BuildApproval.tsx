@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
-import { Button } from "@broccoli/web-sdk/ui";
+import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { ApproveSandboxBuildDocument, type StoredSandboxQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";

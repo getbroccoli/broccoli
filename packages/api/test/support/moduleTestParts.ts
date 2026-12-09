@@ -1,4 +1,4 @@
-import type { Transact } from "@broccoli/sdk/db";
+import type { Transact } from "@getbroccoli/sdk/db";
 
 import type { DemoPart } from "../../src/modules/demo";
 import type { createImportServices, SetupPart } from "../../src/modules/imports";

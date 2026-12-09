@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { ApplicationError, invalidInput } from "@broccoli/sdk";
-import type { AgentToolRun } from "@broccoli/sdk/agents";
-import { requireAgentWriteScope } from "@broccoli/sdk/security";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import type { AgentToolRun } from "@getbroccoli/sdk/agents";
+import { requireAgentWriteScope } from "@getbroccoli/sdk/security";
 
 import {
   type SandboxReadoutService,

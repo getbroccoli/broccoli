@@ -1,5 +1,9 @@
-import type { Orm, Transact } from "@broccoli/sdk/db";
-import { type Grant, PERMISSION_PROFILES, type ProfileDefinitions } from "@broccoli/sdk/security";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import {
+  type Grant,
+  PERMISSION_PROFILES,
+  type ProfileDefinitions,
+} from "@getbroccoli/sdk/security";
 
 import {
   actingAs,

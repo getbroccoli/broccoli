@@ -1,4 +1,4 @@
-import { importMapHash } from "@broccoli/api";
+import { importMapHash } from "@getbroccoli/api";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";

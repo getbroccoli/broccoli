@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import type { Orm } from "@broccoli/sdk/db";
-import { readSdl } from "@broccoli/sdk/graphql";
+import type { Orm } from "@getbroccoli/sdk/db";
+import { readSdl } from "@getbroccoli/sdk/graphql";
 
 import type { BuiltInModuleManifest } from "../moduleManifest";
 import { createRecordHistoryReaderService } from "../records";

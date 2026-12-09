@@ -1,4 +1,4 @@
-import { BANK_HOLIDAY_CALENDARS } from "@broccoli/sdk/bankHolidays";
+import { BANK_HOLIDAY_CALENDARS } from "@getbroccoli/sdk/bankHolidays";
 
 import { bankHolidayService, calendarDate, expect, OWNER, test } from "#test/support";
 

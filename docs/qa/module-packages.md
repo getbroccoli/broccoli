@@ -4,7 +4,7 @@ A manual check that the test-only example module builds into one package file, a
 
 ## Build the package
 
-- [ ] `pnpm --filter @broccoli/module-example package` ends with one line: the path of `packages/module-example/dist/broccoli-module.tgz` and `sha256:` with 64 lowercase hex characters.
+- [ ] `pnpm --filter @getbroccoli/module-example package` ends with one line: the path of `packages/module-example/dist/broccoli-module.tgz` and `sha256:` with 64 lowercase hex characters.
 - [ ] `sha256sum packages/module-example/dist/broccoli-module.tgz` prints the same hex digest.
 - [ ] Running the package command again, with no source changed, ends with the same line.
 
@@ -12,7 +12,7 @@ A manual check that the test-only example module builds into one package file, a
 
 - [ ] `tar -tzf packages/module-example/dist/broccoli-module.tgz` lists only `broccoli-module.json`, `server/`, `web/` and `drizzle/` at the root, with no wrapper folder.
 - [ ] `tar -xzOf packages/module-example/dist/broccoli-module.tgz broccoli-module.json` shows id `acme.example`, version `0.1.0`, `sdk` `^0.1.1`, `webSdk` `^0.1.7`, an empty `dependsOn`, and the entries `server/index.mjs` and `web/index.js`.
-- [ ] `server/index.mjs` is JavaScript that imports `@broccoli/sdk/…` and `zod` by name, and `web/index.js` and its chunk `web/ExamplePage-<hash>.js` are JavaScript that import only `react/jsx-runtime`, `@apollo/client` and `@broccoli/web-sdk/…` by name, instead of containing them.
+- [ ] `server/index.mjs` is JavaScript that imports `@getbroccoli/sdk/…` and `zod` by name, and `web/index.js` and its chunk `web/ExamplePage-<hash>.js` are JavaScript that import only `react/jsx-runtime`, `@apollo/client` and `@getbroccoli/web-sdk/…` by name, instead of containing them.
 - [ ] `tar -xzOf packages/module-example/dist/broccoli-module.tgz web/styles.css` holds `.acmeexample\:decoration-wavy`, every other class selector starts with `.acmeexample\:`, and there is no `:root`, `html` or `body` rule; a `*` rule appears only inside `@layer properties` and sets only `--tw-…` properties.
 - [ ] Under `drizzle/` the archive holds only `meta/_journal.json` and one `.sql` file per journal entry, none missing.
 
@@ -31,7 +31,7 @@ After building the package, run `HOST_WEB_PORT=0 docker compose -p package-qa up
 
 On a built server or the Compose image, with the SDK versions from `packages/sdk/package.json` and `packages/web-sdk/package.json`:
 
-- [ ] `curl -i <address>/api/module-guide`, without signing in, answers 200 with `text/markdown`, `Cache-Control: no-store`, and a guide that names `@broccoli/sdk <SDK version>` and `@broccoli/web-sdk <web SDK version>` and holds no `{{`.
+- [ ] `curl -i <address>/api/module-guide`, without signing in, answers 200 with `text/markdown`, `Cache-Control: no-store`, and a guide that names `@getbroccoli/sdk <SDK version>` and `@getbroccoli/web-sdk <web SDK version>` and holds no `{{`.
 - [ ] A connected agent, even one with read access only, gets the same text from its `sandbox_module_guide` tool, and its instructions name that tool.
 - [ ] The guide has a "Demo data" section: a package's demo part runs once per sandbox database at its first start and again after a reset, not on an update, and shows `fill(ctx, tx, people)` writing the module's own rows through `ormOf(tx)`.
 - [ ] "Migrations" says migrations only add: a new table or nullable column, with no drop or rename until a later release, fixed forward with a new migration.

@@ -1,5 +1,5 @@
 import DataLoader from "dataloader";
-import type { GraphqlContext } from "@broccoli/sdk/graphql";
+import type { GraphqlContext } from "@getbroccoli/sdk/graphql";
 
 import { perRequest } from "../../../core/graphql";
 import type { ImportReview, ImportServices } from "../app";

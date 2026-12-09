@@ -1,4 +1,4 @@
-import { BulkBar, Button } from "@broccoli/web-sdk/ui";
+import { BulkBar, Button } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

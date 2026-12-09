@@ -5,9 +5,9 @@ import {
   employeeServices,
   eventProcess,
   seedProcess,
-} from "@broccoli/api/testing";
-import type { Orm } from "@broccoli/sdk/db";
-import type { ModuleGrant } from "@broccoli/sdk/security";
+} from "@getbroccoli/api/testing";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { ModuleGrant } from "@getbroccoli/sdk/security";
 
 import { ADMIN, expect, loadedExampleFields, renewalTrigger, signedIn, test } from "#test/support";
 

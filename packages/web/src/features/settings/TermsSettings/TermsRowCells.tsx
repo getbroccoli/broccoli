@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { companyToday, DraftPill, splitVersions, weekSummary } from "@broccoli/web-sdk/terms";
+import { companyToday, DraftPill, splitVersions, weekSummary } from "@getbroccoli/web-sdk/terms";
 
 import type { EmploymentTermsQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";

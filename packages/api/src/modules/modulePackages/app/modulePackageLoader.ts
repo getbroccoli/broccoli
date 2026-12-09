@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { findPackageJSON } from "node:module";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Logger } from "@broccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
 import { satisfies } from "semver";
 
 import { WEB_SDK_VERSION } from "../../../core/modulePackageWeb";
@@ -83,7 +83,7 @@ const MODULE_STYLESHEET = "web/styles.css";
 const PRIVATE_FOLDER = 0o700;
 const PRIVATE_FILE = 0o600;
 /** Shared with the running server, so a package's schemas and errors are the server's own classes. */
-const SHARED_PACKAGES = ["@broccoli/sdk", "zod"];
+const SHARED_PACKAGES = ["@getbroccoli/sdk", "zod"];
 
 interface StagedPackage {
   selected: BuildPackage;

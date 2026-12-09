@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cn } from "@broccoli/web-sdk/ui";
+import { cn } from "@getbroccoli/web-sdk/ui";
 
 /** A review cell, dimmed when its import employee is left out. */
 export function LeftOutCell({ leftOut, children }: { leftOut: boolean; children: ReactNode }) {

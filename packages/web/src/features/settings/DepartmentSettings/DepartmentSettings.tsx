@@ -1,6 +1,6 @@
 import { useQuery } from "@apollo/client/react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Button, buttonVariants, cn, Skeleton } from "@broccoli/web-sdk/ui";
+import { Button, buttonVariants, cn, Skeleton } from "@getbroccoli/web-sdk/ui";
 
 import { DepartmentSettingsDocument } from "@/__generated__/graphql";
 import { departmentColours } from "@/features/employees";

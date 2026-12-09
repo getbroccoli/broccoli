@@ -1,7 +1,7 @@
-import { ApplicationError, invalidInput } from "@broccoli/sdk";
-import type { Approvals } from "@broccoli/sdk/approvals";
-import type { BeforeCommitHandler, Tx } from "@broccoli/sdk/db";
-import type { DomainEvents, PublishedEvent } from "@broccoli/sdk/events";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import type { Approvals } from "@getbroccoli/sdk/approvals";
+import type { BeforeCommitHandler, Tx } from "@getbroccoli/sdk/db";
+import type { DomainEvents, PublishedEvent } from "@getbroccoli/sdk/events";
 
 import type { ProcessService } from "../../processes";
 import { APPROVAL_PROCESS_KEYS } from "../domain";

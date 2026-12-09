@@ -1,4 +1,4 @@
-import type { ManualProcessDeclaration, PageDeclaration } from "@broccoli/sdk/processes";
+import type { ManualProcessDeclaration, PageDeclaration } from "@getbroccoli/sdk/processes";
 
 /** An asset's warranty end: the page asks for it, then the action stores it on the asset; no menu entry. */
 export const warrantyProcess: ManualProcessDeclaration = {

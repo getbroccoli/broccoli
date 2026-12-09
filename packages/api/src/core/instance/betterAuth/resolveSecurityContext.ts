@@ -1,6 +1,6 @@
 import { fromNodeHeaders } from "better-auth/node";
 import type { IncomingHttpHeaders } from "node:http";
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import type { AuthSource } from "../../auth";
 import { isCrossOrigin } from "../helpers";
@@ -11,7 +11,7 @@ import {
   type ProfileDefinitions,
   profilesOf,
   type SecurityContext,
-} from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/security";
 import {
   permissionProfileRepository,
   readProfileDefinitions,

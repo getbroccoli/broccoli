@@ -1,6 +1,10 @@
-import type { Orm } from "@broccoli/sdk/db";
-import { todayInLondon } from "@broccoli/sdk/dates";
-import { type ProfileDefinitions, profilesOf, type SecurityContext } from "@broccoli/sdk/security";
+import type { Orm } from "@getbroccoli/sdk/db";
+import { todayInLondon } from "@getbroccoli/sdk/dates";
+import {
+  type ProfileDefinitions,
+  profilesOf,
+  type SecurityContext,
+} from "@getbroccoli/sdk/security";
 
 import { createInstanceService } from "../../../core/instance";
 import { permissionProfileRepository } from "../../../core/security";

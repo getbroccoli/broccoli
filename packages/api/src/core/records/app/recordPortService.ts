@@ -1,5 +1,5 @@
-import { ApplicationError, invalidInput } from "@broccoli/sdk";
-import type { Connection, PageArgs } from "@broccoli/sdk/db";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
 import type {
   FieldDescription,
   PortRecord,
@@ -7,8 +7,8 @@ import type {
   RecordType,
   RecordTypeRegistration,
   RecordTypeRegistry,
-} from "@broccoli/sdk/records";
-import type { PermissionObject, SecurityContext } from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/records";
+import type { PermissionObject, SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   moduleOfRecordType,

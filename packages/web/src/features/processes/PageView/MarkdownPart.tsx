@@ -1,6 +1,6 @@
 import type { ComponentRenderProps } from "@json-render/react";
-import { Markdown } from "@broccoli/web-sdk/markdown";
-import { useRecordAttachments } from "@broccoli/web-sdk/records";
+import { Markdown } from "@getbroccoli/web-sdk/markdown";
+import { useRecordAttachments } from "@getbroccoli/web-sdk/records";
 
 import { idOf } from "./idOf";
 import { usePageRecord } from "./usePageRecord";

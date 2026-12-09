@@ -1,7 +1,7 @@
 import DataLoader from "dataloader";
-import { ApplicationError } from "@broccoli/sdk";
-import type { PageArgs } from "@broccoli/sdk/db";
-import { type GraphqlContext, mutationPayload } from "@broccoli/sdk/graphql";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { PageArgs } from "@getbroccoli/sdk/db";
+import { type GraphqlContext, mutationPayload } from "@getbroccoli/sdk/graphql";
 
 import { perRequest, type ResolversTypes, stopAfterReleaseResponse } from "../../../core/graphql";
 import {

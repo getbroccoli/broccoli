@@ -1,5 +1,5 @@
 {
-  "refusedPackages": ["@broccoli/*", "@broccoli/*/**"],
+  "refusedPackages": ["@getbroccoli/*", "@getbroccoli/*/**"],
   "elements": {
     "codegen": [],
     "src/__generated__": [],

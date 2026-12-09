@@ -1,5 +1,5 @@
 import { UserSwitch } from "@phosphor-icons/react";
-import { DropdownMenuItem } from "@broccoli/web-sdk/ui";
+import { DropdownMenuItem } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

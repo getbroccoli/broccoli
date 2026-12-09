@@ -1,10 +1,10 @@
-# @broccoli/module-example
+# @getbroccoli/module-example
 
 A test-only module for the record port, permission profiles, manual pages and actions, assigned page tasks and public links. Server tests can compose `exampleModule` and `exampleMigrations` directly. The ordinary server and web app omit them.
 
 ## Module package
 
-Run `pnpm --filter @broccoli/module-example package` from the workspace. It uses GNU tar and prints the path to `packages/module-example/dist/broccoli-module.tgz` followed by its SHA-256 digest. The same sources give the same digest.
+Run `pnpm --filter @getbroccoli/module-example package` from the workspace. It uses GNU tar and prints the path to `packages/module-example/dist/broccoli-module.tgz` followed by its SHA-256 digest. The same sources give the same digest.
 
 The archive has these entries.
 

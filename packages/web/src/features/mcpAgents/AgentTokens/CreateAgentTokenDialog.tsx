@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   Button,
   Checkbox,
@@ -12,7 +12,7 @@ import {
   Input,
   Label,
   OptionCard,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import {
   AgentTokensDocument,

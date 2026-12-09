@@ -15,7 +15,7 @@ import {
   type ControlTransport,
   type SandboxLive,
   type ChildLauncher,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 import { sandboxControlSocket } from "./sandboxControlSocket";
 import { sandboxCommand, sandboxGraphql, sandboxSignIn, tempSandboxFolder } from "./sandboxHost";
 import { processGroupChildLauncher } from "./processGroupChildLauncher";

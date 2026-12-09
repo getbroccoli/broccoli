@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Checkbox } from "@broccoli/web-sdk/ui";
+import { Checkbox } from "@getbroccoli/web-sdk/ui";
 
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { t, type MessageKey } from "@/i18n";

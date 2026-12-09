@@ -1,9 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { readFileSync } from "node:fs";
-import { ApplicationError, invalidInput } from "@broccoli/sdk";
-import type { Logger } from "@broccoli/sdk";
-import type { AgentToolCall, AgentToolPart, AgentToolRun } from "@broccoli/sdk/agents";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
+import type { AgentToolCall, AgentToolPart, AgentToolRun } from "@getbroccoli/sdk/agents";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   AGENT_TOKEN_CLIENT_ID,

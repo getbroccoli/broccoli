@@ -16,9 +16,9 @@ import { gzipSync, gunzipSync } from "node:zlib";
 
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, onTestFinished } from "vitest";
-import { createModulePackageLoader, ModulePackageRefused } from "@broccoli/api";
-import { fileStorage as files } from "@broccoli/api/testing";
-import { buildExamplePackage, exampleModule } from "@broccoli/module-example/testing";
+import { createModulePackageLoader, ModulePackageRefused } from "@getbroccoli/api";
+import { fileStorage as files } from "@getbroccoli/api/testing";
+import { buildExamplePackage, exampleModule } from "@getbroccoli/module-example/testing";
 
 import {
   archiveWithWebSdk,
@@ -130,7 +130,7 @@ test("removes only its own staging and preserves the shared packages", async () 
   const example = examplePackage("example");
   const first = await loader.load([example]);
   const [folder] = loadFolders(dataDir);
-  const targets = ["@broccoli/sdk", "zod"].map((name) =>
+  const targets = ["@getbroccoli/sdk", "zod"].map((name) =>
     realpathSync(join(folder!, "node_modules", name)),
   );
   await loader.load([example]);

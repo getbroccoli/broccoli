@@ -1,5 +1,5 @@
-import type { Transact, Tx } from "@broccoli/sdk/db";
-import type { FieldDescription, RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
+import type { Transact, Tx } from "@getbroccoli/sdk/db";
+import type { FieldDescription, RecordType, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import { createRecordHistoryService, moduleOfRecordType } from "../../records";
 import { customFieldDefinitionRepository } from "../db";

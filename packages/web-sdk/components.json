@@ -12,11 +12,11 @@
   },
   "iconLibrary": "lucide",
   "aliases": {
-    "components": "@broccoli/web-sdk/ui",
-    "utils": "@broccoli/web-sdk/ui/class-names",
-    "ui": "@broccoli/web-sdk/ui",
-    "lib": "@broccoli/web-sdk/ui",
-    "hooks": "@broccoli/web-sdk/ui"
+    "components": "@getbroccoli/web-sdk/ui",
+    "utils": "@getbroccoli/web-sdk/ui/class-names",
+    "ui": "@getbroccoli/web-sdk/ui",
+    "lib": "@getbroccoli/web-sdk/ui",
+    "hooks": "@getbroccoli/web-sdk/ui"
   },
   "menuColor": "default",
   "menuAccent": "subtle",

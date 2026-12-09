@@ -1,6 +1,6 @@
-import { sql } from "@broccoli/sdk/db";
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { Orm, Transact } from "@broccoli/sdk/db";
+import { sql } from "@getbroccoli/sdk/db";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
 
 import {
   createLogger,

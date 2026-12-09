@@ -1,6 +1,6 @@
 import { DotsThree, LockSimple } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   Button,
   buttonVariants,
@@ -10,7 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import { ReadSlackDocument, type ImportStepQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";

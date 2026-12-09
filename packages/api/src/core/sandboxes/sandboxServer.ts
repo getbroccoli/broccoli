@@ -1,6 +1,6 @@
 import type { BetterAuthPlugin } from "better-auth";
-import type { Logger } from "@broccoli/sdk";
-import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
 
 import { createBetterAuth, type DeploymentServer, fixedAuth } from "../auth";
 import type { SandboxDeployment } from "../env";

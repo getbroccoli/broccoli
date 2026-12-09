@@ -1,4 +1,4 @@
-import type { MenuItem } from "@broccoli/web-sdk/module";
+import type { MenuItem } from "@getbroccoli/web-sdk/module";
 
 import { extensionPoint } from "@/lib/modules";
 

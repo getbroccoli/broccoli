@@ -1,5 +1,5 @@
 import { X } from "@phosphor-icons/react";
-import { Button, SheetClose } from "@broccoli/web-sdk/ui";
+import { Button, SheetClose } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

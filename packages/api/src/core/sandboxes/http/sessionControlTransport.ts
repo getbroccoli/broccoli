@@ -2,7 +2,7 @@ import { EventEmitter, once } from "node:events";
 import { Agent, type RequestOptions } from "node:http";
 import type { TLSSocket } from "node:tls";
 import { setTimeout as delay } from "node:timers/promises";
-import type { Logger } from "@broccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
 
 import type { SandboxSlot } from "../domain";
 import { controlRequests, type ControlTransport, SEND_TIMEOUT_MS } from "./controlTransport";

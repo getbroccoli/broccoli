@@ -1,5 +1,5 @@
-import { type CalendarDate, coversDate } from "@broccoli/sdk/dates";
-import type { Tx } from "@broccoli/sdk/db";
+import { type CalendarDate, coversDate } from "@getbroccoli/sdk/dates";
+import type { Tx } from "@getbroccoli/sdk/db";
 import {
   type Assignment,
   type AssignmentOwner,
@@ -9,7 +9,7 @@ import {
   type PatternVersion,
   planOrRefusal,
   rowsAfterPlan,
-} from "@broccoli/sdk/employees";
+} from "@getbroccoli/sdk/employees";
 
 import { employmentRepository, termsRepository, workingPatternRepository } from "../../db";
 import { readTimelines } from "./employeeWorkingPatternService";

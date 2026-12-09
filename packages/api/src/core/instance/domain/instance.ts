@@ -1,4 +1,4 @@
-import { ApplicationError } from "@broccoli/sdk";
+import { ApplicationError } from "@getbroccoli/sdk";
 
 import type { AiSource } from "./aiSource";
 import type { MailSource } from "./mailSource";

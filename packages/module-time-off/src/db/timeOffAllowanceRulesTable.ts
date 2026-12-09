@@ -1,4 +1,4 @@
-import { sql } from "@broccoli/sdk/db";
+import { sql } from "@getbroccoli/sdk/db";
 import {
   check,
   foreignKey,
@@ -10,7 +10,7 @@ import {
   unique,
   uniqueIndex,
   uuid,
-} from "@broccoli/sdk/db";
+} from "@getbroccoli/sdk/db";
 
 import { timeOffPolicyVersions } from "./timeOffPolicyVersionsTable";
 

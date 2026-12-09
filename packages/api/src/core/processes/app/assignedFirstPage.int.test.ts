@@ -1,6 +1,6 @@
 import { assert } from "vitest";
-import { sql, type Orm } from "@broccoli/sdk/db";
-import type { AssigneeRule } from "@broccoli/sdk/processes";
+import { sql, type Orm } from "@getbroccoli/sdk/db";
+import type { AssigneeRule } from "@getbroccoli/sdk/processes";
 
 import {
   dispatch,

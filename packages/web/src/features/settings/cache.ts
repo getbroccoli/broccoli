@@ -1,5 +1,5 @@
 import type { ApolloCache } from "@apollo/client";
-import { evictRecord } from "@broccoli/web-sdk/data";
+import { evictRecord } from "@getbroccoli/web-sdk/data";
 
 import {
   ModuleProfilesDocument,

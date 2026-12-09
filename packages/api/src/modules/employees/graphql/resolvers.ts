@@ -1,5 +1,5 @@
-import { type GraphqlContext, mutationPayload, toEnum } from "@broccoli/sdk/graphql";
-import type { BankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
+import { type GraphqlContext, mutationPayload, toEnum } from "@getbroccoli/sdk/graphql";
+import type { BankHolidayCalendar } from "@getbroccoli/sdk/bankHolidays";
 
 import type { Resolvers, ResolversTypes } from "../../../core/graphql";
 import type {

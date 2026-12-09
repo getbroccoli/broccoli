@@ -1,6 +1,6 @@
 import { useBlocker, useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Tabs, TabsList, TabsPanel, TabsTab } from "@broccoli/web-sdk/ui";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@getbroccoli/web-sdk/ui";
 
 import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
 import {

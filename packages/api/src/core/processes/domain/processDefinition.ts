@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { AssigneeRule } from "@broccoli/sdk/processes";
-import type { TaskResultForm } from "@broccoli/sdk/tasks";
+import type { AssigneeRule } from "@getbroccoli/sdk/processes";
+import type { TaskResultForm } from "@getbroccoli/sdk/tasks";
 
 import { refuseUnlistedEmployeeFields } from "./recordFields";
 import { definitionSchema, STEP_JOINS } from "./definitionSchema";

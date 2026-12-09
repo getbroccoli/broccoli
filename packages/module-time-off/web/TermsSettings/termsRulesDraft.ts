@@ -1,4 +1,4 @@
-import { type PublishChange, shortDate } from "@broccoli/web-sdk/terms";
+import { type PublishChange, shortDate } from "@getbroccoli/web-sdk/terms";
 
 import type { TimeOffRulesInput } from "../__generated__/graphql";
 

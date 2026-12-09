@@ -7,7 +7,7 @@ import {
   type WeekDraft,
   weekDraftOf,
   weekErrors,
-} from "@broccoli/web-sdk/terms";
+} from "@getbroccoli/web-sdk/terms";
 
 import type { Terms } from "./termsQueries";
 import { useSaveSection } from "./useSaveSection";

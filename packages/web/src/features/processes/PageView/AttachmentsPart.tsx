@@ -1,5 +1,5 @@
 import type { ComponentRenderProps } from "@json-render/react";
-import { RecordAttachments } from "@broccoli/web-sdk/records";
+import { RecordAttachments } from "@getbroccoli/web-sdk/records";
 
 import { idOf } from "./idOf";
 

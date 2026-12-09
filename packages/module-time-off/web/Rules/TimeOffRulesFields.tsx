@@ -1,4 +1,4 @@
-import { cn, FieldError, Input, OptionCard } from "@broccoli/web-sdk/ui";
+import { cn, FieldError, Input, OptionCard } from "@getbroccoli/web-sdk/ui";
 
 import type { TimeOffBalanceKind } from "../__generated__/graphql";
 

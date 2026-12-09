@@ -1,7 +1,7 @@
-import type { Logger } from "@broccoli/sdk";
-import type { Transact } from "@broccoli/sdk/db";
-import type { Employee, Employees } from "@broccoli/sdk/employees";
-import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Transact } from "@getbroccoli/sdk/db";
+import type { Employee, Employees } from "@getbroccoli/sdk/employees";
+import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { claimPackageDemo } from "../../../core/sandboxes";
 import type { DemoPart } from "./demoFillService";

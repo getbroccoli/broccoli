@@ -1,7 +1,7 @@
 import type { FragmentType } from "@apollo/client";
 import { useFragment } from "@apollo/client/react";
 import { Link } from "@tanstack/react-router";
-import { Avatar } from "@broccoli/web-sdk/people";
+import { Avatar } from "@getbroccoli/web-sdk/people";
 
 import {
   EmployeeNameCell_EmployeeFragmentDoc,

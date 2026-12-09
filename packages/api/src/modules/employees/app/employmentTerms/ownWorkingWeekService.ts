@@ -1,8 +1,8 @@
-import { parseUuid } from "@broccoli/sdk";
-import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
-import type { SecurityContext } from "@broccoli/sdk/security";
-import { parseBankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
+import { parseUuid } from "@getbroccoli/sdk";
+import { type CalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { parseBankHolidayCalendar } from "@getbroccoli/sdk/bankHolidays";
 import {
   cancelOwnChange,
   employeeNotFound,
@@ -15,7 +15,7 @@ import {
   type WeekdayMinutes,
   withoutOwnStretches,
   withOwnStretch,
-} from "@broccoli/sdk/employees";
+} from "@getbroccoli/sdk/employees";
 
 import { createRecordHistoryService } from "../../../../core/records";
 import { employeeRepository, employmentRepository, workingPatternRepository } from "../../db";

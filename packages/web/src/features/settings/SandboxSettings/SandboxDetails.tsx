@@ -1,6 +1,6 @@
 import { useQuery } from "@apollo/client/react";
 import { Cube } from "@phosphor-icons/react";
-import { Button, SheetClose, SheetTitle } from "@broccoli/web-sdk/ui";
+import { Button, SheetClose, SheetTitle } from "@getbroccoli/web-sdk/ui";
 
 import { SandboxSettingsDocument, type StoredSandboxQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";

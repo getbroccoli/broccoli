@@ -1,4 +1,4 @@
-import { DecisionsError } from "@broccoli/sdk/ai";
+import { DecisionsError } from "@getbroccoli/sdk/ai";
 import { ANSWER_CUT_OFF } from "../../../integrations/ai";
 import type { ImportSourceFailure, MappingOutcome } from "../domain";
 

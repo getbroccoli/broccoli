@@ -1,8 +1,8 @@
-import { parseUuid } from "@broccoli/sdk";
-import type { ManualProcessDeclaration, PageDeclaration } from "@broccoli/sdk/processes";
-import type { RecordTypeRegistration } from "@broccoli/sdk/records";
-import type { PermissionObject } from "@broccoli/sdk/security";
-import { PAGE_CATALOG_VERSION } from "@broccoli/web-sdk/pages";
+import { parseUuid } from "@getbroccoli/sdk";
+import type { ManualProcessDeclaration, PageDeclaration } from "@getbroccoli/sdk/processes";
+import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
+import type { PermissionObject } from "@getbroccoli/sdk/security";
+import { PAGE_CATALOG_VERSION } from "@getbroccoli/web-sdk/pages";
 
 import type { ManualProcessModule } from "../../src/core/processes/domain";
 

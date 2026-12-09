@@ -1,6 +1,6 @@
-import { jsonb, pgTable } from "@broccoli/sdk/db";
-import type { AppPageDeclaration } from "@broccoli/sdk/module";
-import type { RecordTypeRegistration } from "@broccoli/sdk/records";
+import { jsonb, pgTable } from "@getbroccoli/sdk/db";
+import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
+import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 import { expect, it } from "vitest";
 
 import { fleet } from "#test/support";

@@ -1,6 +1,6 @@
 import DataLoader from "dataloader";
-import { ApplicationError } from "@broccoli/sdk";
-import { mutationPayload, toEnum } from "@broccoli/sdk/graphql";
+import { ApplicationError } from "@getbroccoli/sdk";
+import { mutationPayload, toEnum } from "@getbroccoli/sdk/graphql";
 
 import type { CustomFields } from "../../customFields";
 import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";

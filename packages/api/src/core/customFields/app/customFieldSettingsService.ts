@@ -1,6 +1,6 @@
-import { ApplicationError, type FieldError, invalidInput, type Logger } from "@broccoli/sdk";
-import type { CustomFieldOption, CustomFieldType } from "@broccoli/sdk/customFields";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError, type FieldError, invalidInput, type Logger } from "@getbroccoli/sdk";
+import type { CustomFieldOption, CustomFieldType } from "@getbroccoli/sdk/customFields";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   type CustomField,

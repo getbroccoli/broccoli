@@ -1,7 +1,12 @@
 import { useLazyQuery } from "@apollo/client/react";
 import { toast } from "sonner";
-import { evictRecord, PayloadFailure, useCache, usePayloadMutation } from "@broccoli/web-sdk/data";
-import { type PublishPart, shortDate } from "@broccoli/web-sdk/terms";
+import {
+  evictRecord,
+  PayloadFailure,
+  useCache,
+  usePayloadMutation,
+} from "@getbroccoli/web-sdk/data";
+import { type PublishPart, shortDate } from "@getbroccoli/web-sdk/terms";
 
 import { PublishTermsDocument, TermsPublishSuggestionsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";

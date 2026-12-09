@@ -9,7 +9,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import { RecordPickerOptionsDocument } from "@/__generated__/graphql";
 import { usePersonSearch } from "@/features/employees";

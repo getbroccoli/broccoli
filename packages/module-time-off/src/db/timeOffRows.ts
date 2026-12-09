@@ -1,4 +1,4 @@
-import type { CalendarDate } from "@broccoli/sdk/dates";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
 
 import type { DayPart } from "../domain";
 import { timeOff } from "./timeOffTable";

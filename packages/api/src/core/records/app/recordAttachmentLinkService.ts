@@ -1,19 +1,19 @@
-import { ApplicationError } from "@broccoli/sdk";
-import type { Logger } from "@broccoli/sdk";
-import type { Orm, Transact } from "@broccoli/sdk/db";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type {
   RecordAttachment,
   RecordAttachmentUploadLink,
   RecordAttachmentUploadLinkInput,
   RecordType,
   RecordTypeRegistry,
-} from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/records";
 import {
   AGENT_WRITE_SCOPE,
   PrincipalSecurityContext,
   requireAgentWriteScope,
   type SecurityContext,
-} from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/security";
 
 import type { AgentConnectionService } from "../../agentAccess";
 import { managedTicketRepository } from "../../auth";

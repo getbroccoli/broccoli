@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import { ormOf, type Tx } from "@broccoli/sdk/db";
-import type { JobName, Jobs } from "@broccoli/sdk/jobs";
+import { ormOf, type Tx } from "@getbroccoli/sdk/db";
+import type { JobName, Jobs } from "@getbroccoli/sdk/jobs";
 
 /**
  * The distinct values of `field` in the payloads of `name`'s jobs that may still run, queued,

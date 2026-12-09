@@ -25,7 +25,7 @@ const resolverTypes = (schema: string[], mappers: Record<string, string>) => ({
     strictScalars: true,
     enumsAsTypes: true,
     scalars: { Date: "string", DateTime: "Date", JSON: "unknown" },
-    contextType: "@broccoli/sdk/graphql#GraphqlContext",
+    contextType: "@getbroccoli/sdk/graphql#GraphqlContext",
     mappers,
   },
 });

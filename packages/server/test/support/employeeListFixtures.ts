@@ -1,5 +1,5 @@
-import { ADMIN, employeeServices, signedIn } from "@broccoli/api/testing";
-import type { Orm } from "@broccoli/sdk/db";
+import { ADMIN, employeeServices, signedIn } from "@getbroccoli/api/testing";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import { EXAMPLE_FIELDS } from "./exampleFieldsModule";
 import { loadedExampleFields } from "./loadedExampleFields";

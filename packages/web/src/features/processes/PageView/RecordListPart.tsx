@@ -1,8 +1,8 @@
 import { useQuery } from "@apollo/client/react";
 import { CaretRight, ListDashes, LockSimple, WarningCircle } from "@phosphor-icons/react";
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
-import { portFilterOf, type RecordListProps } from "@broccoli/web-sdk/pages";
-import { Button, cn, DataTable, type DataTableColumn, TableState } from "@broccoli/web-sdk/ui";
+import { portFilterOf, type RecordListProps } from "@getbroccoli/web-sdk/pages";
+import { Button, cn, DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 
 import { RecordListRowsDocument, RecordListTypeDocument } from "@/__generated__/graphql";

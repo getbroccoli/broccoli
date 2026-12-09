@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { Logger } from "@broccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
 
 import type { ManagedSandboxEnv } from "../env";
 import { managedSandboxDatabases, slotReadoutTransport } from "./adapters";

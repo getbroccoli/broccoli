@@ -1,5 +1,5 @@
-import { invalidInput } from "@broccoli/sdk";
-import { mutationPayload } from "@broccoli/sdk/graphql";
+import { invalidInput } from "@getbroccoli/sdk";
+import { mutationPayload } from "@getbroccoli/sdk/graphql";
 
 import type { Resolvers, ResolversTypes } from "../../../core/graphql";
 import type { ImportServices } from "../app";

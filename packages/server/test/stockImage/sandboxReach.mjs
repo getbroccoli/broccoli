@@ -65,7 +65,7 @@ if (
   process.exit(2);
 }
 
-const pg = createRequire(createRequire("/app/server/").resolve("@broccoli/api"))("pg");
+const pg = createRequire(createRequire("/app/server/").resolve("@getbroccoli/api"))("pg");
 const databaseUrl = await childDatabaseUrl();
 const own = new URL(databaseUrl);
 const otherDatabase = `sbx_${args["other-sandbox"].replaceAll("-", "")}`;

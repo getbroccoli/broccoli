@@ -1,8 +1,8 @@
 import { CalendarBlank } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
-import { addDays } from "@broccoli/web-sdk/format";
-import { companyToday, DraftPill, shortDate, splitVersions } from "@broccoli/web-sdk/terms";
-import { Button, cn } from "@broccoli/web-sdk/ui";
+import { addDays } from "@getbroccoli/web-sdk/format";
+import { companyToday, DraftPill, shortDate, splitVersions } from "@getbroccoli/web-sdk/terms";
+import { Button, cn } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "../i18n";
 

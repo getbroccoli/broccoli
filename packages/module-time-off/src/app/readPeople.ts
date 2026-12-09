@@ -1,11 +1,11 @@
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { Tx } from "@broccoli/sdk/db";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import type { Tx } from "@getbroccoli/sdk/db";
 import {
   createPersonTimeline,
   type Employees,
   type PersonTimeline,
   type TermsMovePreview,
-} from "@broccoli/sdk/employees";
+} from "@getbroccoli/sdk/employees";
 
 import {
   type Allowance,

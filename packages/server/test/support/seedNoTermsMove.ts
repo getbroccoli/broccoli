@@ -1,4 +1,4 @@
-import { addDays, todayInLondon, weekdayOf } from "@broccoli/sdk/dates";
+import { addDays, todayInLondon, weekdayOf } from "@getbroccoli/sdk/dates";
 
 import {
   calendarDate,
@@ -9,13 +9,13 @@ import {
   seedWorkingPattern,
   type TestEnv,
   testTransactor,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 import {
   giveTermsPolicies,
   ownTimeOffRulesService,
   readTermsPolicies,
   seedTimeOff,
-} from "@broccoli/module-time-off/testing";
+} from "@getbroccoli/module-time-off/testing";
 
 import { OWNER } from "./securityContexts";
 

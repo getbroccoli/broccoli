@@ -1,4 +1,4 @@
-import { useQuery } from "@broccoli/web-sdk/data";
+import { useQuery } from "@getbroccoli/web-sdk/data";
 
 import { PersonTermsTimeOffDocument } from "../__generated__/graphql";
 

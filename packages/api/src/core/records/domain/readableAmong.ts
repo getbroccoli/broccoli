@@ -1,5 +1,5 @@
-import type { RecordTypeRegistration } from "@broccoli/sdk/records";
-import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
+import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
+import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 /**
  * Which of these ids of one record type the caller may read: by the type's own rule, else by their

@@ -1,4 +1,4 @@
-import { calendarDayParts } from "@broccoli/web-sdk/format";
+import { calendarDayParts } from "@getbroccoli/web-sdk/format";
 
 import { t } from "@/i18n";
 

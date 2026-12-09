@@ -1,5 +1,5 @@
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
-import { DEFAULT_SETUP_INVITE_SEARCH, parseSetupInviteSearch } from "@broccoli/web-sdk/setup";
+import { DEFAULT_SETUP_INVITE_SEARCH, parseSetupInviteSearch } from "@getbroccoli/web-sdk/setup";
 
 import { WhoStep } from "@/features/imports";
 import { requireSetupPage } from "@/features/setup";

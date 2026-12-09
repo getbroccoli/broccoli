@@ -38,7 +38,7 @@ export {
   testTransactor,
   transactor,
   type TestSeed,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 export { buildExampleVersion } from "./buildExampleVersion";
 export { buildExamplePackage } from "./buildExamplePackage";
 export { exampleProcessActions } from "./exampleProcessActions";

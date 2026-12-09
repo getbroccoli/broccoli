@@ -1,5 +1,5 @@
-import type { Browser, TestEnv } from "@broccoli/api/testing";
-import { seedAsset, seedItem } from "@broccoli/module-example/testing";
+import type { Browser, TestEnv } from "@getbroccoli/api/testing";
+import { seedAsset, seedItem } from "@getbroccoli/module-example/testing";
 
 import {
   databaseFor,

@@ -2,8 +2,8 @@ import type {
   PersonCachePart,
   PersonHistoryPart,
   PersonOverviewPart,
-} from "@broccoli/web-sdk/people";
-import type { EmploymentTermsPart, MoveFacts, TermsMove } from "@broccoli/web-sdk/terms";
+} from "@getbroccoli/web-sdk/people";
+import type { EmploymentTermsPart, MoveFacts, TermsMove } from "@getbroccoli/web-sdk/terms";
 
 import { extensionPoint } from "@/lib/modules";
 

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
-import { jsonb } from "@broccoli/sdk/db";
+import { jsonb } from "@getbroccoli/sdk/db";
 
 import type { StoredGrant } from "../domain";
 

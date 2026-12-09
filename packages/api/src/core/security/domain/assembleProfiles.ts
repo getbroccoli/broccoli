@@ -11,7 +11,7 @@ import {
   type ProfileDefinitions,
   type RecordAction,
   type Scope,
-} from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/security";
 
 import { isNamespacedBy } from "../../../utils";
 import { declaredOperations, type GrantingModule, invalidShape, keyOf } from "./declaredOperations";

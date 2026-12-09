@@ -1,4 +1,4 @@
-import { cn } from "@broccoli/web-sdk/ui";
+import { cn } from "@getbroccoli/web-sdk/ui";
 
 import type { AgentActivityOutcome } from "@/__generated__/graphql";
 import { t } from "@/i18n";

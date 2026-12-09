@@ -2,12 +2,13 @@
 export const codegenMappers = {
   // A mutation namespace holds no data; its field resolves to an empty object.
   EmployeesMutations: "Record<PropertyKey, never>",
-  Employee: "@broccoli/sdk/employees#Employee as EmployeeModel",
+  Employee: "@getbroccoli/sdk/employees#Employee as EmployeeModel",
   Location: "./modules/employees/app#LocationWithPeopleCount as LocationModel",
   Department: "./modules/employees/app#DepartmentWithPeopleCount as DepartmentModel",
   Terms: "./modules/employees/app#TermsOverview as TermsModel",
   WorkingWeekVersion: "./modules/employees/app#DatedWorkingWeek as WorkingWeekVersionModel",
-  UnpublishedWorkingWeek: "@broccoli/sdk/employees#PatternVersion as UnpublishedWorkingWeekModel",
+  UnpublishedWorkingWeek:
+    "@getbroccoli/sdk/employees#PatternVersion as UnpublishedWorkingWeekModel",
   EmployeeEmploymentTerms:
     "./modules/employees/app#EmploymentTerms as EmployeeEmploymentTermsModel",
   PersonWorkingWeek: "./modules/employees/app#PersonWorkingWeek as PersonWorkingWeekModel",

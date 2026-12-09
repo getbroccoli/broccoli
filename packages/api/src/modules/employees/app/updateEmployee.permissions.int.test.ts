@@ -1,4 +1,4 @@
-import type { Grant } from "@broccoli/sdk/security";
+import type { Grant } from "@getbroccoli/sdk/security";
 
 import { ADMIN, employeeServices, expect, OWNER, signedIn, test } from "#test/support";
 

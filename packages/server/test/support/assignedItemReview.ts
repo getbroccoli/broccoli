@@ -1,7 +1,7 @@
-import { sql } from "@broccoli/sdk/db";
-import { todayInLondon } from "@broccoli/sdk/dates";
-import { seedItem } from "@broccoli/module-example/testing";
-import { type Browser, expect, type TestEnv } from "@broccoli/api/testing";
+import { sql } from "@getbroccoli/sdk/db";
+import { todayInLondon } from "@getbroccoli/sdk/dates";
+import { seedItem } from "@getbroccoli/module-example/testing";
+import { type Browser, expect, type TestEnv } from "@getbroccoli/api/testing";
 
 import { databaseFor, openItems, submitScreenRunResult } from "./manualProcessBrowser";
 import { signInEmployee } from "./timeOffRequestBrowser";

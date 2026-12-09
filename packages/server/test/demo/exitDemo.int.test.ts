@@ -1,5 +1,5 @@
-import { permissionProfileService } from "@broccoli/api/testing";
-import { parseCalendarDate } from "@broccoli/sdk/dates";
+import { permissionProfileService } from "@getbroccoli/api/testing";
+import { parseCalendarDate } from "@getbroccoli/sdk/dates";
 
 import {
   ADMIN,

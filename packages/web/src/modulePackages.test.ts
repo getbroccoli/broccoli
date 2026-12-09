@@ -1,4 +1,4 @@
-import { defineWebModule } from "@broccoli/web-sdk/module";
+import { defineWebModule } from "@getbroccoli/web-sdk/module";
 import { expect, it, vi } from "vitest";
 
 import { loadModulePackages, parseModulePackages } from "./modulePackages";

@@ -1,4 +1,4 @@
-import { DAY_FIELDS, shortDate, type WeekMinutes, weekSummary } from "@broccoli/web-sdk/terms";
+import { DAY_FIELDS, shortDate, type WeekMinutes, weekSummary } from "@getbroccoli/web-sdk/terms";
 
 import type { BankHolidayCalendar } from "@/__generated__/graphql";
 import { calendarName } from "@/features/termsDisplay";

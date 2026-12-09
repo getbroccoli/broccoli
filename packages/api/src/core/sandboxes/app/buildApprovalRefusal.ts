@@ -1,4 +1,4 @@
-import type { Orm, Tx } from "@broccoli/sdk/db";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
 
 import type { StoredSandboxRun } from "../db";
 import { buildDigest, RELEASE_IDENTITY } from "../domain";

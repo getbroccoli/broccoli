@@ -1,5 +1,5 @@
-import { ormOf, sql } from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ormOf, sql } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { z } from "zod";
 
 import {

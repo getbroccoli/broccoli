@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 
-import { readSdl } from "@broccoli/sdk/graphql";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
-import type { RecordTypeRegistry } from "@broccoli/sdk/records";
-import type { ProfileDefinitions } from "@broccoli/sdk/security";
+import { readSdl } from "@getbroccoli/sdk/graphql";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { ProfileDefinitions } from "@getbroccoli/sdk/security";
 
 import type { CustomFields } from "../../core/customFields";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";

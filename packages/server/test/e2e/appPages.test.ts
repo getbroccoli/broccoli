@@ -1,6 +1,6 @@
-import { seedAsset, seedItem } from "@broccoli/module-example/testing";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
-import { recordsHandle, type Browser } from "@broccoli/api/testing";
+import { seedAsset, seedItem } from "@getbroccoli/module-example/testing";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
+import { recordsHandle, type Browser } from "@getbroccoli/api/testing";
 import {
   databaseFor,
   employeeDirectory,

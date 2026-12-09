@@ -1,4 +1,4 @@
-import type { ModuleSetupPage } from "@broccoli/web-sdk/setup";
+import type { ModuleSetupPage } from "@getbroccoli/web-sdk/setup";
 import { redirect } from "@tanstack/react-router";
 
 import type { Mode, SetupStep } from "@/__generated__/graphql";

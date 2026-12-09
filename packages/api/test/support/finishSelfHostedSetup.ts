@@ -1,4 +1,4 @@
-import { ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
+import { ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
 
 import { user } from "../../src/core/auth";
 import { NO_SETUP_INVITES, type SetupChoices, type SetupInvite } from "../../src/core/instance";

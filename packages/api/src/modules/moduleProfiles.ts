@@ -1,6 +1,6 @@
-import type { ModuleManifest } from "@broccoli/sdk/module";
-import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
-import type { ProfileDefinitions } from "@broccoli/sdk/security";
+import type { ModuleManifest } from "@getbroccoli/sdk/module";
+import type { RecordType, RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { ProfileDefinitions } from "@getbroccoli/sdk/security";
 
 import { permissionObjectOf } from "../core/records";
 import {

@@ -2,8 +2,8 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import express from "express";
-import type { Logger } from "@broccoli/sdk";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
+import type { Logger } from "@getbroccoli/sdk";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 
 import {
   agentAccessPlugins,

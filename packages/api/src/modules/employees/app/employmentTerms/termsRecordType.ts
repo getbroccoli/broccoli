@@ -1,7 +1,7 @@
-import { parseUuid } from "@broccoli/sdk";
-import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
-import type { Orm } from "@broccoli/sdk/db";
-import type { RecordTypeRegistration } from "@broccoli/sdk/records";
+import { parseUuid } from "@getbroccoli/sdk";
+import { type CalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 
 import { termsRepository } from "../../db";
 import { readTermsOverviews } from "./readTermsOverviews";

@@ -1,9 +1,9 @@
 import { isDeepStrictEqual } from "node:util";
-import { ApplicationError, type Logger } from "@broccoli/sdk";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { dateInLondon } from "@broccoli/sdk/dates";
-import type { RecordTypeRegistry } from "@broccoli/sdk/records";
+import { dateInLondon } from "@getbroccoli/sdk/dates";
+import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import {
   bindingsOf,

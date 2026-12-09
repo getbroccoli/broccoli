@@ -1,5 +1,5 @@
-import { ApplicationError } from "@broccoli/sdk";
-import { addDays, addWorkingDays, type CalendarDate, weekdayOf } from "@broccoli/sdk/dates";
+import { ApplicationError } from "@getbroccoli/sdk";
+import { addDays, addWorkingDays, type CalendarDate, weekdayOf } from "@getbroccoli/sdk/dates";
 
 import type { DayOffset } from "./processDefinition";
 

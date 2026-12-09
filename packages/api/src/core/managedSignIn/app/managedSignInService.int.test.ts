@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { eq, sql } from "drizzle-orm";
-import { ormOf, type Orm } from "@broccoli/sdk/db";
+import { ormOf, type Orm } from "@getbroccoli/sdk/db";
 
 import { expect, SYSTEM, test, instances } from "#test/support";
 

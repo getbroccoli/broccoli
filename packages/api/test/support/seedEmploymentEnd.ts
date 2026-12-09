@@ -1,5 +1,5 @@
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import { eq, type Orm } from "@broccoli/sdk/db";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import { eq, type Orm } from "@getbroccoli/sdk/db";
 
 import { employments } from "../../src/modules/employees/db";
 

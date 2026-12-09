@@ -1,7 +1,7 @@
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
 import { useId } from "react";
-import { DatePicker, Input, Label } from "@broccoli/web-sdk/ui";
-import { type InputFormProps, MAX_INPUT_LENGTHS } from "@broccoli/web-sdk/pages";
+import { DatePicker, Input, Label } from "@getbroccoli/web-sdk/ui";
+import { type InputFormProps, MAX_INPUT_LENGTHS } from "@getbroccoli/web-sdk/pages";
 
 import { t } from "@/i18n";
 

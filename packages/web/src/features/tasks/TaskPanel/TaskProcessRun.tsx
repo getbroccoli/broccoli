@@ -1,5 +1,5 @@
-import { SECTION_LABEL } from "@broccoli/web-sdk/tasks";
-import { cn } from "@broccoli/web-sdk/ui";
+import { SECTION_LABEL } from "@getbroccoli/web-sdk/tasks";
+import { cn } from "@getbroccoli/web-sdk/ui";
 
 import type { ProcessRunStatus } from "@/__generated__/graphql";
 import { t } from "@/i18n";

@@ -1,5 +1,5 @@
-import { type FieldError, invalidInput } from "@broccoli/sdk";
-import type { CustomFieldValue } from "@broccoli/sdk/customFields";
+import { type FieldError, invalidInput } from "@getbroccoli/sdk";
+import type { CustomFieldValue } from "@getbroccoli/sdk/customFields";
 
 import type { CustomField } from "./customField";
 import { parseCustomFieldValue } from "./customFieldValue";

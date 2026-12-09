@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { ApplicationError } from "@broccoli/sdk";
+import { ApplicationError } from "@getbroccoli/sdk";
 
 import {
   PUBLIC_SUFFIX_SITES,

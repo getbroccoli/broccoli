@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import type { RecordTypeRegistry } from "@broccoli/sdk/records";
-import type { ProfileDefinitions, RecordAction } from "@broccoli/sdk/security";
+import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { ProfileDefinitions, RecordAction } from "@getbroccoli/sdk/security";
 
 import type { CustomFields } from "../../../core/customFields";
 import {

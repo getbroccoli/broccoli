@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { cn } from "@broccoli/web-sdk/ui";
+import { cn } from "@getbroccoli/web-sdk/ui";
 
 /** The amber pill of something to check, such as a conflict or why Approve leaves someone out. */
 export function FlagPill({ className, children, ...props }: ComponentProps<"span">) {

@@ -1,7 +1,7 @@
-import { ApplicationError, invalidInput } from "@broccoli/sdk";
-import { mutationPayload } from "@broccoli/sdk/graphql";
-import type { SecurityContext } from "@broccoli/sdk/security";
-import type { Task } from "@broccoli/sdk/tasks";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import { mutationPayload } from "@getbroccoli/sdk/graphql";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+import type { Task } from "@getbroccoli/sdk/tasks";
 
 import {
   graphqlBrowserSession,

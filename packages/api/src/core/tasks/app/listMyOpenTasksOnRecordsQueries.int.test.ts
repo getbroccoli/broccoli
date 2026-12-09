@@ -1,5 +1,5 @@
-import { queryCounter } from "@broccoli/sdk/testing";
-import type { Tasks } from "@broccoli/sdk/tasks";
+import { queryCounter } from "@getbroccoli/sdk/testing";
+import type { Tasks } from "@getbroccoli/sdk/tasks";
 
 import { expect, signedIn, taskService, test } from "#test/support";
 

@@ -1,4 +1,4 @@
-import { formatCalendarDate } from "@broccoli/web-sdk/format";
+import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
 
 import type { CustomFieldReadingFragment } from "@/__generated__/graphql";
 import type { RecordField } from "@/features/records";

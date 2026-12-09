@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { sql, type Orm, type Transact } from "@broccoli/sdk/db";
-import type { RecordOperation } from "@broccoli/sdk/records";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { sql, type Orm, type Transact } from "@getbroccoli/sdk/db";
+import type { RecordOperation } from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   actingAs,

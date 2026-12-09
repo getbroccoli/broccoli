@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { type PermissionObject, PERMISSION_PROFILES } from "@broccoli/sdk/security";
+import { type PermissionObject, PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 
 import { assembleProfiles } from "./assembleProfiles";
 

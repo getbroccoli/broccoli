@@ -1,7 +1,7 @@
-import type { Logger } from "@broccoli/sdk";
-import type { Transact } from "@broccoli/sdk/db";
-import type { HistoryLine } from "@broccoli/sdk/records";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Transact } from "@getbroccoli/sdk/db";
+import type { HistoryLine } from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import type { CustomFields, CustomFieldValueInput } from "../../customFields";
 import { createRecordHistoryService, parseChangeReason } from "../../records";

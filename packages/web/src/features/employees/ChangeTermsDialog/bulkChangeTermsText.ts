@@ -1,4 +1,4 @@
-import { shortDate, versionOn } from "@broccoli/web-sdk/terms";
+import { shortDate, versionOn } from "@getbroccoli/web-sdk/terms";
 
 import type { EmployeeTermsChangeSkipReason, RuleSource } from "@/__generated__/graphql";
 import { type MessageKey, t } from "@/i18n";

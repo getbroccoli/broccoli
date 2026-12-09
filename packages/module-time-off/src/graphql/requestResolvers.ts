@@ -1,7 +1,7 @@
 import DataLoader from "dataloader";
-import { mutationPayload, type PerRequest, toEnum } from "@broccoli/sdk/graphql";
-import type { Employees } from "@broccoli/sdk/employees";
-import type { Task, Tasks } from "@broccoli/sdk/tasks";
+import { mutationPayload, type PerRequest, toEnum } from "@getbroccoli/sdk/graphql";
+import type { Employees } from "@getbroccoli/sdk/employees";
+import type { Task, Tasks } from "@getbroccoli/sdk/tasks";
 
 import type { Resolvers, ResolversTypes } from "./resolvers.gen";
 import type { StoredTimeOff, TimeOffRequestService } from "../app";

@@ -1,5 +1,5 @@
-import type { AppPageDeclaration, PageActionRegistration } from "@broccoli/sdk/module";
-import type { PageActionBinding, PageSpec } from "@broccoli/web-sdk/pages";
+import type { AppPageDeclaration, PageActionRegistration } from "@getbroccoli/sdk/module";
+import type { PageActionBinding, PageSpec } from "@getbroccoli/web-sdk/pages";
 
 import {
   canonicalIdOf,

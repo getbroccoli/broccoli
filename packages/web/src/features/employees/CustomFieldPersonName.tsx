@@ -1,4 +1,4 @@
-import { useCache } from "@broccoli/web-sdk/data";
+import { useCache } from "@getbroccoli/web-sdk/data";
 
 import { t } from "@/i18n";
 

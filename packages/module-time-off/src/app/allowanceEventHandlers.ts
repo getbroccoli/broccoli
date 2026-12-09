@@ -1,7 +1,7 @@
-import type { Logger } from "@broccoli/sdk";
-import type { Transact } from "@broccoli/sdk/db";
-import type { EventHandlers } from "@broccoli/sdk/events";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Transact } from "@getbroccoli/sdk/db";
+import type { EventHandlers } from "@getbroccoli/sdk/events";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
 import type { AllowanceCause } from "../domain";
 import type { TimeOffService } from "./timeOffService";

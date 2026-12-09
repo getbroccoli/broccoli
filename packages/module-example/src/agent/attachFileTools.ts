@@ -1,5 +1,5 @@
-import type { AgentToolPart } from "@broccoli/sdk/agents";
-import type { Records } from "@broccoli/sdk/records";
+import type { AgentToolPart } from "@getbroccoli/sdk/agents";
+import type { Records } from "@getbroccoli/sdk/records";
 import { z } from "zod";
 
 import { ITEM_RECORD_TYPE } from "../app";

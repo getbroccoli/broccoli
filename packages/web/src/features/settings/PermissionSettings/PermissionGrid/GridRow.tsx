@@ -1,6 +1,6 @@
 import { X } from "@phosphor-icons/react";
 import { useId, type ReactNode } from "react";
-import { Button } from "@broccoli/web-sdk/ui";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { t, type MessageKey } from "@/i18n";

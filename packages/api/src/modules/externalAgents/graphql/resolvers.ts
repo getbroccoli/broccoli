@@ -1,5 +1,5 @@
-import type { Orm } from "@broccoli/sdk/db";
-import { mutationPayload } from "@broccoli/sdk/graphql";
+import type { Orm } from "@getbroccoli/sdk/db";
+import { mutationPayload } from "@getbroccoli/sdk/graphql";
 
 import type { Mode } from "../../../core/env";
 import type { Resolvers, ResolversTypes } from "../../../core/graphql";

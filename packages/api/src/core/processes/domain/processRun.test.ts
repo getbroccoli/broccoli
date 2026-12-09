@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { parseCalendarDate } from "@broccoli/sdk/dates";
+import { parseCalendarDate } from "@getbroccoli/sdk/dates";
 
 import { taskStep } from "#test/support";
 

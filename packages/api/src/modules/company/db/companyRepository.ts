@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
+import { type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 
 import { createFileStorageService } from "../../../core/files";
 import type { RasterImage } from "../../../utils";

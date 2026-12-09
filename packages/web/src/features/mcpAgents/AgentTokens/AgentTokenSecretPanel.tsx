@@ -1,4 +1,4 @@
-import { Button, DialogDescription, DialogFooter, DialogTitle } from "@broccoli/web-sdk/ui";
+import { Button, DialogDescription, DialogFooter, DialogTitle } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

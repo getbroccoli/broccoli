@@ -1,11 +1,11 @@
 {
   "refusedPackages": [
-    "@broccoli/api",
-    "@broccoli/api/**",
-    "@broccoli/module-*",
-    "@broccoli/module-*/**",
-    "@broccoli/sdk",
-    "@broccoli/sdk/**"
+    "@getbroccoli/api",
+    "@getbroccoli/api/**",
+    "@getbroccoli/module-*",
+    "@getbroccoli/module-*/**",
+    "@getbroccoli/sdk",
+    "@getbroccoli/sdk/**"
   ],
   "elements": {
     "src/index": ["src/applicationError", "src/fieldErrors", "src/uuid"],

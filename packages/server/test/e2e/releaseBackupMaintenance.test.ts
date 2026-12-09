@@ -1,6 +1,6 @@
 import { once } from "node:events";
-import { acquireJobOwner } from "@broccoli/api";
-import type { Orm } from "@broccoli/sdk/db";
+import { acquireJobOwner } from "@getbroccoli/api";
+import type { Orm } from "@getbroccoli/sdk/db";
 import { onTestFinished, vi } from "vitest";
 
 import {

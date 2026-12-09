@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import type { RecordTypeRegistry } from "@broccoli/sdk/records";
+import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import { recordProcessActions } from "./recordProcessActions";
 

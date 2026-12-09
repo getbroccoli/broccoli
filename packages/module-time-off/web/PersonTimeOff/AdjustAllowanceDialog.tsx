@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { toast } from "sonner";
-import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
-import { formatDays } from "@broccoli/web-sdk/format";
+import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { formatDays } from "@getbroccoli/web-sdk/format";
 import {
   Button,
   Dialog,
@@ -10,7 +10,7 @@ import {
   DialogFooter,
   DialogTitle,
   Input,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import {
   AdjustAllowanceDocument,

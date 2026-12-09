@@ -155,7 +155,7 @@ it("keeps Example's utility prefix out of the app and web SDK sources", () => {
 
 it("imports only relative files and shared libraries from the packed web code", () => {
   const folder = join(unpacked, "web");
-  const shared = /^(react|@apollo\/client|@tanstack\/react-router|@broccoli\/web-sdk)(\/|$)/;
+  const shared = /^(react|@apollo\/client|@tanstack\/react-router|@getbroccoli\/web-sdk)(\/|$)/;
   for (const file of readdirSync(folder).filter((name) => name.endsWith(".js"))) {
     const source = readFileSync(join(folder, file), "utf8");
     for (const { fileName } of ts.preProcessFile(source, true, true).importedFiles) {

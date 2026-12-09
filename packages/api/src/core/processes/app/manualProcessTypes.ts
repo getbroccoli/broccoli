@@ -1,9 +1,9 @@
-import type { Logger } from "@broccoli/sdk";
-import type { Employees } from "@broccoli/sdk/employees";
-import type { ManualLayout } from "@broccoli/sdk/processes";
-import type { RecordTypeRegistry } from "@broccoli/sdk/records";
-import type { Orm, Transact } from "@broccoli/sdk/db";
-import type { PageSpec } from "@broccoli/web-sdk/pages";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Employees } from "@getbroccoli/sdk/employees";
+import type { ManualLayout } from "@getbroccoli/sdk/processes";
+import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import type { PageSpec } from "@getbroccoli/web-sdk/pages";
 
 import type { TaskService } from "../../tasks";
 import type { CheckedManualProcess, RegisteredActions, TriggeringEvents } from "../domain";

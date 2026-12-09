@@ -1,4 +1,4 @@
-import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
+import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   actingAs,

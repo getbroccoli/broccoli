@@ -1,5 +1,5 @@
-import type { FieldError } from "@broccoli/sdk";
-import type { CustomFieldType } from "@broccoli/sdk/customFields";
+import type { FieldError } from "@getbroccoli/sdk";
+import type { CustomFieldType } from "@getbroccoli/sdk/customFields";
 
 /** The id of a field an admin adds in Settings: its label in camel case under `custom`, numbered past the taken ids. */
 export function settingsFieldId(label: string, takenIds: readonly string[]): string {

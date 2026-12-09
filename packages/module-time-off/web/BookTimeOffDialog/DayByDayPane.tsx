@@ -1,5 +1,5 @@
-import { weekdayDay } from "@broccoli/web-sdk/format";
-import { cn } from "@broccoli/web-sdk/ui";
+import { weekdayDay } from "@getbroccoli/web-sdk/format";
+import { cn } from "@getbroccoli/web-sdk/ui";
 
 import { isWeekend } from "./calendarDates";
 import type { BookingDraft } from "./useBookingDraft";

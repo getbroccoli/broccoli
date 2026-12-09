@@ -1,5 +1,5 @@
 {
-  "name": "@broccoli/config",
+  "name": "@getbroccoli/config",
   "version": "0.0.0",
   "private": true,
   "type": "module",

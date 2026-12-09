@@ -1,5 +1,5 @@
-import { ApplicationError } from "@broccoli/sdk";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 /** Build approval, release and revert require the owner’s own session, never an agent. */
 export function requireBuildOwner(ctx: SecurityContext, refusal: string) {

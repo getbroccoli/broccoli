@@ -1,5 +1,5 @@
-import type { Logger } from "@broccoli/sdk";
-import type { DomainEvent, EventHandlers } from "@broccoli/sdk/events";
+import type { Logger } from "@getbroccoli/sdk";
+import type { DomainEvent, EventHandlers } from "@getbroccoli/sdk/events";
 
 /**
  * Delivers events to the handlers of every module, in process. Events are

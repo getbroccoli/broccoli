@@ -5,9 +5,9 @@ import type {
   PageDeclaration,
   ProcessActionRegistration,
   ProcessDeclaration,
-} from "@broccoli/sdk/processes";
-import type { RecordTypeRegistration } from "@broccoli/sdk/records";
-import type { PageSpec } from "@broccoli/web-sdk/pages";
+} from "@getbroccoli/sdk/processes";
+import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
+import type { PageSpec } from "@getbroccoli/web-sdk/pages";
 
 import {
   type CheckedPageStep,

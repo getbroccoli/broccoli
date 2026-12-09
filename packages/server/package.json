@@ -1,5 +1,5 @@
 {
-  "name": "@broccoli/server",
+  "name": "@getbroccoli/server",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -19,9 +19,9 @@
     "test:pbt": "vitest run -c vitest.pbt.config.ts"
   },
   "devDependencies": {
-    "@broccoli/config": "workspace:*",
-    "@broccoli/module-example": "workspace:*",
-    "@broccoli/sdk": "workspace:*",
+    "@getbroccoli/config": "workspace:*",
+    "@getbroccoli/module-example": "workspace:*",
+    "@getbroccoli/sdk": "workspace:*",
     "@types/node": "24.19.1",
     "@types/pg": "8.23.1",
     "drizzle-orm": "0.45.3",
@@ -36,7 +36,7 @@
     "vitest": "5.0.3"
   },
   "dependencies": {
-    "@broccoli/api": "workspace:*",
-    "@broccoli/module-time-off": "workspace:*"
+    "@getbroccoli/api": "workspace:*",
+    "@getbroccoli/module-time-off": "workspace:*"
   }
 }

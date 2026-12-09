@@ -1,4 +1,4 @@
-import type { CalendarDate } from "@broccoli/sdk/dates";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
 
 import {
   createLogger,

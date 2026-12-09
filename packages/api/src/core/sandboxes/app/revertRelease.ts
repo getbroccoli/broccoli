@@ -1,5 +1,5 @@
-import type { Logger } from "@broccoli/sdk";
-import { ormOf, type Transact, type Tx } from "@broccoli/sdk/db";
+import type { Logger } from "@getbroccoli/sdk";
+import { ormOf, type Transact, type Tx } from "@getbroccoli/sdk/db";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 

@@ -1,4 +1,4 @@
-import { buttonVariants } from "@broccoli/web-sdk/ui";
+import { buttonVariants } from "@getbroccoli/web-sdk/ui";
 
 import type { OwnerSignInMethod } from "@/__generated__/graphql";
 import { t, type MessageKey } from "@/i18n";

@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
-import { type DocumentNode, usePayloadMutation } from "@broccoli/web-sdk/data";
+import { type DocumentNode, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   Button,
   Dialog,
@@ -10,7 +10,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import {
   CreateTimeOffTypeDocument,

@@ -1,5 +1,5 @@
 /* The example module's stylesheet: only the acmeexample: utilities its screens use, against the app's theme and tokens. */
 @import "tailwindcss/theme.css" theme(reference inline) prefix(acmeexample);
-@import "@broccoli/web-sdk/styles.css" reference;
+@import "@getbroccoli/web-sdk/styles.css" reference;
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @source "./";

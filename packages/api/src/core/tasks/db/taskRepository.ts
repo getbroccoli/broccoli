@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, inArray, or } from "drizzle-orm";
-import { ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
-import type { CustomFieldValues } from "@broccoli/sdk/customFields";
-import type { Task as TaskFields } from "@broccoli/sdk/tasks";
+import { ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
+import type { CustomFieldValues } from "@getbroccoli/sdk/customFields";
+import type { Task as TaskFields } from "@getbroccoli/sdk/tasks";
 
 import { Task } from "../domain";
 import { TASK_COLUMNS, tasks } from "./tasksTable";

@@ -1,5 +1,5 @@
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { BankHolidayCalendar, BankHolidayDay } from "@broccoli/sdk/bankHolidays";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import type { BankHolidayCalendar, BankHolidayDay } from "@getbroccoli/sdk/bankHolidays";
 
 import { GOV_UK_BANK_HOLIDAYS } from "./govUkBankHolidays";
 

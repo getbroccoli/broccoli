@@ -1,4 +1,4 @@
-import { permissionProfileService } from "@broccoli/api/testing";
+import { permissionProfileService } from "@getbroccoli/api/testing";
 
 import {
   ADMIN,

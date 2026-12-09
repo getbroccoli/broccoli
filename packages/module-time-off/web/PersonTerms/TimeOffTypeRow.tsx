@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
+import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   CancelChangeDialog,
   cancellableStarts,
@@ -9,7 +9,7 @@ import {
   splitVersions,
   TermsRuleRow,
   versionToEditFrom,
-} from "@broccoli/web-sdk/terms";
+} from "@getbroccoli/web-sdk/terms";
 
 import {
   CancelOwnRulesChangeDocument,

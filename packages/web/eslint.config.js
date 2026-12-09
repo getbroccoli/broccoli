@@ -6,7 +6,7 @@ import {
   optionalModuleConfig,
   restrictedSyntax,
   webDocumentsConfig,
-} from "@broccoli/config/eslint";
+} from "@getbroccoli/config/eslint";
 import reactHooks from "eslint-plugin-react-hooks";
 import { reactRefresh } from "eslint-plugin-react-refresh";
 import { defineConfig, globalIgnores } from "eslint/config";
@@ -17,7 +17,7 @@ const CORE_SCHEMA = "../api/src/**/*.graphql";
 // importRules.json allows module packages by name, so the registry names the browser entry here.
 const MODULE_SERVER_ENTRY = {
   selector:
-    ":matches(ImportDeclaration, ImportExpression) > Literal.source[value=/^@broccoli\\x2Fmodule-[^\\x2F]+(?!\\x2Fweb$)(\\x2F|$)/]",
+    ":matches(ImportDeclaration, ImportExpression) > Literal.source[value=/^@getbroccoli\\x2Fmodule-[^\\x2F]+(?!\\x2Fweb$)(\\x2F|$)/]",
   message: 'Import a module\'s screens from its "/web" entry, never its server code.',
 };
 

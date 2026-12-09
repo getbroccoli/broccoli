@@ -1,4 +1,4 @@
-import type { Logger } from "@broccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
 
 import {
   type BackupIdentity,

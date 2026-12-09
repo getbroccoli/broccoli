@@ -1,4 +1,4 @@
-import type { WebModuleDefinition } from "@broccoli/web-sdk/module";
+import type { WebModuleDefinition } from "@getbroccoli/web-sdk/module";
 import { z } from "zod";
 
 /** A module package's web files, as the server names them in the shell's startup metadata. */

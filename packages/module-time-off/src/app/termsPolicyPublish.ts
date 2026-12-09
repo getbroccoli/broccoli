@@ -1,6 +1,6 @@
-import { type CalendarDate, coversDate } from "@broccoli/sdk/dates";
-import type { Tx } from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { type CalendarDate, coversDate } from "@getbroccoli/sdk/dates";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 import {
   applyAssignmentPlan,
   type AssignmentOwner,
@@ -9,8 +9,8 @@ import {
   type PartReach,
   plannedRowsReplaced,
   type TermsPartPublish,
-} from "@broccoli/sdk/employees";
-import type { Records } from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/employees";
+import type { Records } from "@getbroccoli/sdk/records";
 
 import { timeOffPolicyRepository } from "../db";
 import {

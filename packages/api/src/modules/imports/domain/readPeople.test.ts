@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { ApplicationError } from "@broccoli/sdk";
+import { ApplicationError } from "@getbroccoli/sdk";
 
 import { MAX_READ_PEOPLE, parseReadPeople, readPeopleSchema } from "./readPeople";
 

@@ -46,12 +46,12 @@ const APOLLO_HOOKS = [
   {
     name: "@apollo/client/react",
     importNames: ["useMutation"],
-    message: 'Run mutations with usePayloadMutation from "@broccoli/web-sdk/data".',
+    message: 'Run mutations with usePayloadMutation from "@getbroccoli/web-sdk/data".',
   },
   {
     name: "@apollo/client/react",
     importNames: ["useApolloClient"],
-    message: 'Access the cache with useCache from "@broccoli/web-sdk/data".',
+    message: 'Access the cache with useCache from "@getbroccoli/web-sdk/data".',
   },
 ];
 

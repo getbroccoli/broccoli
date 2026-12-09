@@ -1,4 +1,4 @@
-import { ormOf } from "@broccoli/sdk/db";
+import { ormOf } from "@getbroccoli/sdk/db";
 
 import {
   actingAs,

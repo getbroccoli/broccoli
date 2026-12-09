@@ -1,4 +1,4 @@
-import type { ManualProcessDeclaration, PageDeclaration } from "@broccoli/sdk/processes";
+import type { ManualProcessDeclaration, PageDeclaration } from "@getbroccoli/sdk/processes";
 
 export const requestProcess: ManualProcessDeclaration = {
   key: "request",

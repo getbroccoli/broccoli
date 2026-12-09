@@ -1,4 +1,4 @@
-import type { BankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
+import type { BankHolidayCalendar } from "@getbroccoli/sdk/bankHolidays";
 
 /** Every date of https://www.gov.uk/bank-holidays.json on 2026-11-02, by calendar: date and name. */
 export const GOV_UK_BANK_HOLIDAYS: Readonly<

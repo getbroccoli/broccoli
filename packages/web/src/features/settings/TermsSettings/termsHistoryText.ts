@@ -6,7 +6,7 @@ import {
   shortDate,
   type WeekMinutes,
   weekSummary,
-} from "@broccoli/web-sdk/terms";
+} from "@getbroccoli/web-sdk/terms";
 
 import type { BankHolidayCalendar } from "@/__generated__/graphql";
 import { t } from "@/i18n";

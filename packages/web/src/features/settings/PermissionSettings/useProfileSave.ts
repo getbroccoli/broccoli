@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 
 import {
   CreatePermissionProfileDocument,

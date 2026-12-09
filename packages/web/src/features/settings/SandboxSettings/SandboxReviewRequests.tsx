@@ -1,7 +1,7 @@
 import { useQuery } from "@apollo/client/react";
 import { ClipboardText } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
-import { buttonVariants } from "@broccoli/web-sdk/ui";
+import { buttonVariants } from "@getbroccoli/web-sdk/ui";
 
 import { SandboxSettingsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";

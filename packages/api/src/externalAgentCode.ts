@@ -1,5 +1,5 @@
-import { ApplicationError } from "@broccoli/sdk";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError } from "@getbroccoli/sdk";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
 import { connectDatabase, transactor } from "./core/db";
 import { loadEnv } from "./core/env";

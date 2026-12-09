@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { sql, type Orm, type Transact } from "@broccoli/sdk/db";
+import { sql, type Orm, type Transact } from "@getbroccoli/sdk/db";
 
 import {
   demoSandbox,

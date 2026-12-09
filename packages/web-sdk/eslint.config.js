@@ -4,7 +4,7 @@ import {
   eslintConfig,
   maxLinesPerFunctionConfig,
   webDocumentsConfig,
-} from "@broccoli/config/eslint";
+} from "@getbroccoli/config/eslint";
 import reactHooks from "eslint-plugin-react-hooks";
 import { defineConfig, globalIgnores } from "eslint/config";
 

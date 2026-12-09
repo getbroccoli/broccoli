@@ -19,7 +19,7 @@ import {
   uidChildLauncher,
   unixSocketControlTransport,
   type SandboxSlot,
-} from "@broccoli/api";
+} from "@getbroccoli/api";
 
 const RUNNER_FOLDER = "/run/broccoli/runner";
 const STATUS_FILE = join(RUNNER_FOLDER, "status.json");

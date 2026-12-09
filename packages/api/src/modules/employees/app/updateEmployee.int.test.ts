@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { assert } from "vitest";
-import { addDays, todayInUtc } from "@broccoli/sdk/dates";
-import { ormOf } from "@broccoli/sdk/db";
+import { addDays, todayInUtc } from "@getbroccoli/sdk/dates";
+import { ormOf } from "@getbroccoli/sdk/db";
 
 import {
   recordChangedEvents,

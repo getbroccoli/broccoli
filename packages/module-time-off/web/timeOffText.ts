@@ -1,4 +1,4 @@
-import { dateRange, dayMonthYear, formatDays, weekdayDay } from "@broccoli/web-sdk/format";
+import { dateRange, dayMonthYear, formatDays, weekdayDay } from "@getbroccoli/web-sdk/format";
 
 /** Why a booking can't be made, as the API names it. */
 export type RefusalReason =

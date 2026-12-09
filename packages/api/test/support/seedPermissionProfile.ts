@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import { permissionProfiles, type StoredGrant } from "../../src/core/security";
 

@@ -1,8 +1,8 @@
 import { Info, MapPin, X } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
-import { Button, Input, Label, Sheet, SheetContent, SheetTitle } from "@broccoli/web-sdk/ui";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { Button, Input, Label, Sheet, SheetContent, SheetTitle } from "@getbroccoli/web-sdk/ui";
 
 import {
   CreateLocationDocument,

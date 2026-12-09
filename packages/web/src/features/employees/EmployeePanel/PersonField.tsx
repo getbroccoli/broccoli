@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { useCache } from "@broccoli/web-sdk/data";
+import { useCache } from "@getbroccoli/web-sdk/data";
 
 import { EditableField } from "@/features/records";
 

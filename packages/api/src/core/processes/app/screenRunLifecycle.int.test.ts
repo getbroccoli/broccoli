@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { type Orm, ormOf, sql, type Transact } from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { type Orm, ormOf, sql, type Transact } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   ADMIN,

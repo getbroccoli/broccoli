@@ -1,7 +1,7 @@
 import { useLazyQuery } from "@apollo/client/react";
 import { Database } from "@phosphor-icons/react";
 import { type RefObject, useEffect, useState } from "react";
-import { Skeleton } from "@broccoli/web-sdk/ui";
+import { Skeleton } from "@getbroccoli/web-sdk/ui";
 
 import {
   SandboxRevertPreviewDocument,

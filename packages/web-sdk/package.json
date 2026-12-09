@@ -1,5 +1,5 @@
 {
-  "name": "@broccoli/web-sdk",
+  "name": "@getbroccoli/web-sdk",
   "version": "0.1.7",
   "private": true,
   "type": "module",
@@ -102,8 +102,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --maxWorkers=2",
-    "api:check": "node node_modules/@broccoli/config/apiReports.js",
-    "api:update": "node node_modules/@broccoli/config/apiReports.js --local"
+    "api:check": "node node_modules/@getbroccoli/config/apiReports.js",
+    "api:update": "node node_modules/@getbroccoli/config/apiReports.js --local"
   },
   "dependencies": {
     "@json-render/core": "0.23.0",
@@ -137,7 +137,7 @@
   "devDependencies": {
     "@apollo/client": "4.3.3",
     "@base-ui/react": "1.8.0",
-    "@broccoli/config": "workspace:*",
+    "@getbroccoli/config": "workspace:*",
     "@graphql-codegen/cli": "7.4.3",
     "@graphql-codegen/client-preset": "6.2.2",
     "@graphql-codegen/plugin-helpers": "7.4.2",

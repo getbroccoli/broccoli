@@ -1,5 +1,5 @@
 import express from "express";
-import type { Logger } from "@broccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
 
 import { MAX_UPLOADED_FILE_BYTES } from "../domain";
 

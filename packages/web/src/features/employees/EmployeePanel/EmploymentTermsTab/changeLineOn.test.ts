@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { changeLineOn } from "@broccoli/web-sdk/terms";
+import { changeLineOn } from "@getbroccoli/web-sdk/terms";
 
 import type { RuleSource } from "@/__generated__/graphql";
 

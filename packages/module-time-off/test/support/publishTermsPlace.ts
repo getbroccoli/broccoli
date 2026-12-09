@@ -1,6 +1,6 @@
-import type { Orm, Transact } from "@broccoli/sdk/db";
-import type { BankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
-import type { WeekdayMinutes } from "@broccoli/sdk/employees";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import type { BankHolidayCalendar } from "@getbroccoli/sdk/bankHolidays";
+import type { WeekdayMinutes } from "@getbroccoli/sdk/employees";
 
 import {
   seedOwnWeek,
@@ -9,7 +9,7 @@ import {
   workingPatternService,
   type TestSeed,
   seedEmploymentEnd,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 
 import { timeOffPolicyRepository } from "../../src/db";
 import { allowanceSnapshot } from "./allowanceSnapshot";

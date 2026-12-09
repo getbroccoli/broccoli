@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { ApplicationError } from "@broccoli/sdk";
-import type { Logger } from "@broccoli/sdk";
-import type { Orm, Transact } from "@broccoli/sdk/db";
-import { SDK_VERSION } from "@broccoli/sdk/module";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import { SDK_VERSION } from "@getbroccoli/sdk/module";
 import {
   AGENT_WRITE_SCOPE,
   PrincipalSecurityContext,
   requireAgentWriteScope,
   type SecurityContext,
-} from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/security";
 import { satisfies } from "semver";
 
 import type { AgentConnectionService } from "../../../core/agentAccess";

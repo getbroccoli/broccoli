@@ -1,4 +1,4 @@
-import { EMPLOYEE_GRID, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT } from "@broccoli/api/testing";
+import { EMPLOYEE_GRID, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT } from "@getbroccoli/api/testing";
 
 import { type Browser, callMcpTool, expect, signInEmployee, test } from "#test/support";
 

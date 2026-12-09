@@ -1,4 +1,4 @@
-import { shortDate } from "@broccoli/web-sdk/terms";
+import { shortDate } from "@getbroccoli/web-sdk/terms";
 
 import { t } from "@/i18n";
 

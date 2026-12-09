@@ -1,5 +1,5 @@
-import { ApplicationError } from "@broccoli/sdk";
-import type { PublicVisitor } from "@broccoli/sdk/security";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { PublicVisitor } from "@getbroccoli/sdk/security";
 
 /**
  * Who opens a screen run: a signed-in user with the employee `/me` names on its pages, or a visitor

@@ -1,6 +1,6 @@
 import { onTestFinished } from "vitest";
-import { seedProcess } from "@broccoli/api/testing";
-import { addDays, todayInLondon } from "@broccoli/sdk/dates";
+import { seedProcess } from "@getbroccoli/api/testing";
+import { addDays, todayInLondon } from "@getbroccoli/sdk/dates";
 
 import {
   accountOwner,

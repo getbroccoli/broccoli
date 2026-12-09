@@ -1,5 +1,5 @@
-import { ApplicationError, type Logger } from "@broccoli/sdk";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 
 import type { Deployment } from "../env";
 import { readInstanceCredential } from "../instance";

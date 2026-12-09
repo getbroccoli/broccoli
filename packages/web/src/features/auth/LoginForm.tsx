@@ -2,7 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { z } from "zod";
-import { Button, FieldError, Input, Label } from "@broccoli/web-sdk/ui";
+import { Button, FieldError, Input, Label } from "@getbroccoli/web-sdk/ui";
 
 import { t, type MessageKey } from "@/i18n";
 import { useSessionChange } from "@/lib/useSessionChange";

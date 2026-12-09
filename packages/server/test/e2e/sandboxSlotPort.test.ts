@@ -4,8 +4,8 @@ import { connect, createServer, type AddressInfo, type Socket } from "node:net";
 import { join } from "node:path";
 import { buffer } from "node:stream/consumers";
 import { onTestFinished } from "vitest";
-import { unixSocketControlTransport } from "@broccoli/api/testing";
-import { selfHostedSlots } from "@broccoli/api";
+import { unixSocketControlTransport } from "@getbroccoli/api/testing";
+import { selfHostedSlots } from "@getbroccoli/api";
 
 import {
   demoSandbox,

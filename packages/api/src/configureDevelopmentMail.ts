@@ -1,4 +1,4 @@
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
 import { connectDatabase, transactor } from "./core/db";
 import { loadEnv } from "./core/env";

@@ -1,5 +1,5 @@
-import type { Tx } from "@broccoli/sdk/db";
-import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { RecordType, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import { manualRunRepository } from "../db";
 import { bindingsOf, type CheckedManualProcess, type PlannedChange } from "../domain";

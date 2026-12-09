@@ -1,5 +1,5 @@
-import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
-import type { ProfileDefinitions, RecordAction } from "@broccoli/sdk/security";
+import type { RecordType, RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { ProfileDefinitions, RecordAction } from "@getbroccoli/sdk/security";
 
 import type { PermissionCatalog } from "../domain";
 

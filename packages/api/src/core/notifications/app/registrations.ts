@@ -1,5 +1,5 @@
 // What this module adds to core's shared registries.
-import type { NotifyOutcome } from "@broccoli/sdk/notifications";
+import type { NotifyOutcome } from "@getbroccoli/sdk/notifications";
 
 /**
  * Who to tell: an employee field of the run's record, such as a task's "assignee", or one of its
@@ -12,13 +12,13 @@ export interface NotifyParams {
   emailTemplateKey: string;
 }
 
-declare module "@broccoli/sdk/processes" {
+declare module "@getbroccoli/sdk/processes" {
   interface ProcessActions {
     "notifications.notify": NotifyParams;
   }
 }
 
-declare module "@broccoli/sdk/jobs" {
+declare module "@getbroccoli/sdk/jobs" {
   interface Jobs {
     /** Emails one notification, read as its record is when the job runs. */
     "notifications.send": {
@@ -34,7 +34,7 @@ declare module "@broccoli/sdk/jobs" {
   }
 }
 
-declare module "@broccoli/sdk/events" {
+declare module "@getbroccoli/sdk/events" {
   interface DomainEvents {
     /** One notify step's decision for one person; logged once its run commits. */
     "notifications.notify_decided": {

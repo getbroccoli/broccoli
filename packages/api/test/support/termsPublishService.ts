@@ -1,5 +1,5 @@
-import type { Orm, Transact } from "@broccoli/sdk/db";
-import type { TermsPartPort } from "@broccoli/sdk/employees";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import type { TermsPartPort } from "@getbroccoli/sdk/employees";
 
 import { createLogger } from "../../src/core/logger";
 import { createTermsPublishService } from "../../src/modules/employees";

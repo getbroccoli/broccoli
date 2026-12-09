@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
-import { ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
+import { ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
 
 import type { ReleaseBackupRow, ReleaseRevert } from "../domain";
 import { moduleBuilds, type ModuleBuild } from "./moduleBuildsTable";

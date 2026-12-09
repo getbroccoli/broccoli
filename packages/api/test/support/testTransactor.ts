@@ -1,4 +1,4 @@
-import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
 
 import { transactor } from "../../src/core/db";
 import { createEventBus } from "../../src/core/events";

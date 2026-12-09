@@ -1,6 +1,6 @@
 // What this module adds to core's shared registries.
 
-declare module "@broccoli/sdk/events" {
+declare module "@getbroccoli/sdk/events" {
   interface DomainEvents {
     /** A feature asked for approval of its record; the approval process it names starts on it. */
     "approvals.approval_requested": {

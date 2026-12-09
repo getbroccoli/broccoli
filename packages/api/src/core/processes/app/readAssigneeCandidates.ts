@@ -1,5 +1,5 @@
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { Tx } from "@broccoli/sdk/db";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import type { Tx } from "@getbroccoli/sdk/db";
 
 import type { AssigneeCandidates } from "../domain";
 import type { PeoplePort, RunSubject } from "../ports";

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { GraphqlContext } from "@broccoli/sdk/graphql";
+import type { GraphqlContext } from "@getbroccoli/sdk/graphql";
 
 import { createGraphqlContext, OWNER } from "#test/support";
 

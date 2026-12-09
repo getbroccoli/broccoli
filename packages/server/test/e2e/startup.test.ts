@@ -7,11 +7,11 @@ import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { expect, inject, it, onTestFinished, vi } from "vitest";
-import { createModules, MigrationFailed } from "@broccoli/api";
-import { agentConnectionService, agentTokenService } from "@broccoli/api/testing";
-import { exampleMigrations, exampleModule } from "@broccoli/module-example";
-import type { Orm } from "@broccoli/sdk/db";
-import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
+import { createModules, MigrationFailed } from "@getbroccoli/api";
+import { agentConnectionService, agentTokenService } from "@getbroccoli/api/testing";
+import { exampleMigrations, exampleModule } from "@getbroccoli/module-example";
+import type { Orm } from "@getbroccoli/sdk/db";
+import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 
 import {
   createBrowser,

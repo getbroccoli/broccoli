@@ -1,5 +1,5 @@
-import type { Orm } from "@broccoli/sdk/db";
-import type { TermsPartPort } from "@broccoli/sdk/employees";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { TermsPartPort } from "@getbroccoli/sdk/employees";
 
 import { createLogger } from "../../src/core/logger";
 import { createRecordCloneService } from "../../src/core/records";

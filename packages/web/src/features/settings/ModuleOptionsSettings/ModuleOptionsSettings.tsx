@@ -1,5 +1,5 @@
 import { useQuery } from "@apollo/client/react";
-import { Button, Skeleton } from "@broccoli/web-sdk/ui";
+import { Button, Skeleton } from "@getbroccoli/web-sdk/ui";
 
 import { ModuleOptionsSettingsDocument } from "@/__generated__/graphql";
 import { RecordHistory } from "@/features/records";

@@ -1,8 +1,8 @@
 import { CalendarBlank, Envelope, Hourglass } from "@phosphor-icons/react";
 import type { Icon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
-import { calendarDayOf, formatCalendarDate } from "@broccoli/web-sdk/format";
-import { cn } from "@broccoli/web-sdk/ui";
+import { calendarDayOf, formatCalendarDate } from "@getbroccoli/web-sdk/format";
+import { cn } from "@getbroccoli/web-sdk/ui";
 
 import type { SignInStatusFragment } from "@/__generated__/graphql";
 import { InviteButton, SignInLine } from "@/features/invites";

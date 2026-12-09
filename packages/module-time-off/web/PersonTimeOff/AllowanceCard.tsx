@@ -1,7 +1,7 @@
 import { CaretDown } from "@phosphor-icons/react";
 import { useId, useState } from "react";
-import { formatDayCount } from "@broccoli/web-sdk/format";
-import { Button, cn } from "@broccoli/web-sdk/ui";
+import { formatDayCount } from "@getbroccoli/web-sdk/format";
+import { Button, cn } from "@getbroccoli/web-sdk/ui";
 
 import type { PersonTimeOff_EmployeeFragment } from "../__generated__/graphql";
 import { t } from "../i18n";

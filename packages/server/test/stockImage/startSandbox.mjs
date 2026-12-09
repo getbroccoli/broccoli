@@ -17,7 +17,7 @@ import {
   PrincipalSecurityContext,
   selfHostedSandboxDatabases,
   transactor,
-} from "@broccoli/api";
+} from "@getbroccoli/api";
 
 const env = loadEnv();
 const publicUrl = env.deployment.mode === "self_hosted" ? env.deployment.publicUrl : undefined;

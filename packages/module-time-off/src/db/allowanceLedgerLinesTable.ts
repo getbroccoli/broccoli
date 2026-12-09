@@ -1,4 +1,4 @@
-import { sql } from "@broccoli/sdk/db";
+import { sql } from "@getbroccoli/sdk/db";
 import {
   check,
   date,
@@ -9,8 +9,8 @@ import {
   text,
   timestamp,
   uuid,
-} from "@broccoli/sdk/db";
-import type { CalendarDate } from "@broccoli/sdk/dates";
+} from "@getbroccoli/sdk/db";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
 
 import { allowances } from "./allowancesTable";
 import { timeOffAllowanceRules } from "./timeOffAllowanceRulesTable";

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { TaskResultForm, TaskStatus } from "@broccoli/sdk/tasks";
+import type { TaskResultForm, TaskStatus } from "@getbroccoli/sdk/tasks";
 
 import { Task } from "./task";
 

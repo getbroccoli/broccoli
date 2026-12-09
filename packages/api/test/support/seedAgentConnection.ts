@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 import { generateId } from "better-auth";
 
 import { oauthClient, oauthConsent, user } from "../../src/core/auth";

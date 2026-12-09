@@ -5,7 +5,7 @@ import type {
   ManualLayout,
   ManualTrigger,
   ProcessDeclaration,
-} from "@broccoli/sdk/processes";
+} from "@getbroccoli/sdk/processes";
 
 import { fieldsOfRule } from "./assigneeRule";
 import { assigneeRuleSchema } from "./definitionSchema";

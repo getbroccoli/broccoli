@@ -1,4 +1,4 @@
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import { createDemoFillService, type DemoPart } from "../../src/modules/demo";
 import { employeesHandle } from "./employeesHandle";

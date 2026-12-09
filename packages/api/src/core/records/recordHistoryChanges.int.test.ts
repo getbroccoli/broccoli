@@ -1,5 +1,5 @@
-import type { Transact } from "@broccoli/sdk/db";
-import type { RecordOperation, RecordType } from "@broccoli/sdk/records";
+import type { Transact } from "@getbroccoli/sdk/db";
+import type { RecordOperation, RecordType } from "@getbroccoli/sdk/records";
 
 import { EXAMPLE_RECORD, expect, OWNER, recordHistory, test } from "#test/support";
 

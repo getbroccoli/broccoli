@@ -5,15 +5,15 @@
     // The server side reads the API's schema and build and the SDK's build, never web/ or the web
     // SDK, so a screen edit keeps the server's codegen and build cached.
     "codegen": {
-      "dependsOn": ["@broccoli/api#codegen"],
+      "dependsOn": ["@getbroccoli/api#codegen"],
       "inputs": ["$TURBO_DEFAULT$", "!web/**", "!codegen.web.ts"]
     },
     "build": {
-      "dependsOn": ["@broccoli/api#build", "@broccoli/sdk#build", "codegen"],
+      "dependsOn": ["@getbroccoli/api#build", "@getbroccoli/sdk#build", "codegen"],
       "inputs": ["$TURBO_DEFAULT$", "!web/**", "!codegen.web.ts"]
     },
     "test:integration": {
-      "dependsOn": ["@broccoli/api#build", "@broccoli/sdk#build", "codegen"]
+      "dependsOn": ["@getbroccoli/api#build", "@getbroccoli/sdk#build", "codegen"]
     },
     "codegen:web": { "inputs": ["codegen.web.ts", "src/**/*.graphql", "web/**/*.graphql"] },
     "typecheck": { "dependsOn": ["^typecheck", "codegen", "codegen:web"] },

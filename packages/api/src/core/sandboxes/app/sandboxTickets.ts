@@ -1,6 +1,6 @@
-import { ApplicationError } from "@broccoli/sdk";
-import type { Orm, Transact } from "@broccoli/sdk/db";
-import type { SecretBox } from "@broccoli/sdk/module";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import type { SecretBox } from "@getbroccoli/sdk/module";
 
 import { sandboxRepository, type StoredSandboxRun } from "../db";
 import { runOrigin, signSandboxTicket, type SandboxSlot, type SlotSites } from "../domain";

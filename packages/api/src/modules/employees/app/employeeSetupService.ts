@@ -1,6 +1,6 @@
-import type { Orm, Tx } from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
-import type { BankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+import type { BankHolidayCalendar } from "@getbroccoli/sdk/bankHolidays";
 import {
   type Employee,
   parseLocationName,
@@ -8,8 +8,8 @@ import {
   type StandardWorkingWeek,
   type TermsSetup,
   type SetUpTerms,
-} from "@broccoli/sdk/employees";
-import type { HistoryAppend } from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/employees";
+import type { HistoryAppend } from "@getbroccoli/sdk/records";
 
 import { createOwnerService } from "../../../core/instance";
 import { createRecordHistoryService } from "../../../core/records";

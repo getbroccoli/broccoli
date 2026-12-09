@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { and, eq } from "drizzle-orm";
-import { ormOf, type Tx } from "@broccoli/sdk/db";
+import { ormOf, type Tx } from "@getbroccoli/sdk/db";
 
 import { account, user } from "../../auth";
 import type { ManagedTicket } from "../domain";

@@ -1,4 +1,4 @@
-import { eq, ormOf, sql } from "@broccoli/sdk/db";
+import { eq, ormOf, sql } from "@getbroccoli/sdk/db";
 
 import { dispatch, expect, test } from "#test/support";
 import { manualRunRepository } from "./manualRunRepository";

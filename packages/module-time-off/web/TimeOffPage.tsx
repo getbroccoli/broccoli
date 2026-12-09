@@ -1,11 +1,11 @@
-import { useViewer } from "@broccoli/web-sdk/people";
-import { useQuery } from "@broccoli/web-sdk/data";
-import { WorkspaceMenuDocument } from "@broccoli/web-sdk/graphql";
+import { useViewer } from "@getbroccoli/web-sdk/people";
+import { useQuery } from "@getbroccoli/web-sdk/data";
+import { WorkspaceMenuDocument } from "@getbroccoli/web-sdk/graphql";
 import { CalendarPlus, CaretLeft, CaretRight } from "@phosphor-icons/react";
-import { useNavigate, useSearch } from "@broccoli/web-sdk/router";
+import { useNavigate, useSearch } from "@getbroccoli/web-sdk/router";
 import { useDeferredValue, useState } from "react";
-import { companyToday } from "@broccoli/web-sdk/terms";
-import { Button, Input } from "@broccoli/web-sdk/ui";
+import { companyToday } from "@getbroccoli/web-sdk/terms";
+import { Button, Input } from "@getbroccoli/web-sdk/ui";
 
 import { WhosOutDocument } from "./__generated__/graphql";
 

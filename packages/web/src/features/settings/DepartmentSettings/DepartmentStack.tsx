@@ -7,7 +7,7 @@ import {
   SheetContent,
   SheetTitle,
   Skeleton,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import { DepartmentSettingsDocument } from "@/__generated__/graphql";
 import { departmentColours } from "@/features/employees";

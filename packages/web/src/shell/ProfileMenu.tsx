@@ -2,7 +2,7 @@ import { useFragment } from "@apollo/client/react";
 import { CaretUp, SignOut, User } from "@phosphor-icons/react";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
-import { Avatar } from "@broccoli/web-sdk/people";
+import { Avatar } from "@getbroccoli/web-sdk/people";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,7 +11,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import { ProfileMenu_EmployeeFragmentDoc } from "@/__generated__/graphql";
 import { signOut } from "@/features/auth";

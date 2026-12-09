@@ -1,5 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
+import { ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
 
 import type { RunStep } from "../domain";
 import { INSERT_BATCH_SIZE } from "./processRepository";

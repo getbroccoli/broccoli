@@ -1,5 +1,5 @@
-import { useQuery } from "@broccoli/web-sdk/data";
-import { type MoveFacts, type TermsMove, versionOn } from "@broccoli/web-sdk/terms";
+import { useQuery } from "@getbroccoli/web-sdk/data";
+import { type MoveFacts, type TermsMove, versionOn } from "@getbroccoli/web-sdk/terms";
 
 import { BulkTermsChangeTimeOffPreviewDocument } from "../__generated__/graphql";
 

@@ -1,4 +1,4 @@
-import { cn, OptionCard } from "@broccoli/web-sdk/ui";
+import { cn, OptionCard } from "@getbroccoli/web-sdk/ui";
 
 import type { StandardWorkingWeek } from "../__generated__/schema";
 

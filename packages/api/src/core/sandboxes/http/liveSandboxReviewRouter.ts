@@ -1,6 +1,6 @@
 import express from "express";
 import { z } from "zod";
-import { ApplicationError, type Logger } from "@broccoli/sdk";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
 
 import type { DeploymentServer } from "../../auth";
 import type { SecurityResolver } from "../../security";

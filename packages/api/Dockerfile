@@ -16,10 +16,10 @@ COPY . .
 # The link keeps the external agent code command at the path its instructions give.
 RUN pnpm install --frozen-lockfile \
   && pnpm build \
-  && pnpm --filter @broccoli/server deploy --legacy --prod /out/server \
-  && ln -s ../node_modules/@broccoli/api/dist/externalAgentCode.js /out/server/dist/externalAgentCode.js
+  && pnpm --filter @getbroccoli/server deploy --legacy --prod /out/server \
+  && ln -s ../node_modules/@getbroccoli/api/dist/externalAgentCode.js /out/server/dist/externalAgentCode.js
 # The deploy's self alias points back to the build checkout, which is absent in the runtime image.
-RUN unlink /out/server/node_modules/.pnpm/node_modules/@broccoli/server
+RUN unlink /out/server/node_modules/.pnpm/node_modules/@getbroccoli/server
 
 FROM ${BROCCOLI_RUNTIME_BASE}
 ARG BROCCOLI_RUNTIME_BASE

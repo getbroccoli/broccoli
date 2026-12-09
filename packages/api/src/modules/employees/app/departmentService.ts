@@ -1,6 +1,6 @@
-import { ApplicationError, invalidInput, parseUuid } from "@broccoli/sdk";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { departmentRepository } from "../db";
 import { type Department, DepartmentNameTakenError, parseDepartmentName } from "../domain";

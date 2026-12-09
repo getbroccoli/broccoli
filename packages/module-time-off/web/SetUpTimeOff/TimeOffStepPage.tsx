@@ -1,4 +1,4 @@
-import { useSearch } from "@broccoli/web-sdk/router";
+import { useSearch } from "@getbroccoli/web-sdk/router";
 
 import { TimeOffStep } from "./TimeOffStep";
 

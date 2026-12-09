@@ -1,6 +1,6 @@
-import { useRouteAction } from "@broccoli/web-sdk/router";
+import { useRouteAction } from "@getbroccoli/web-sdk/router";
 import { useQuery } from "@apollo/client/react";
-import { SetupStepForm } from "@broccoli/web-sdk/setup";
+import { SetupStepForm } from "@getbroccoli/web-sdk/setup";
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,7 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   BulkBar,
   Button,
@@ -21,7 +21,7 @@ import {
   TableSearchField,
   TableState,
   Toaster,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import {
   ApproveImportDocument,

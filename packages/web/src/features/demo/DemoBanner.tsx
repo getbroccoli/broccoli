@@ -1,8 +1,8 @@
 import { Info } from "@phosphor-icons/react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
-import { useViewer } from "@broccoli/web-sdk/people";
-import { Button } from "@broccoli/web-sdk/ui";
+import { useViewer } from "@getbroccoli/web-sdk/people";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

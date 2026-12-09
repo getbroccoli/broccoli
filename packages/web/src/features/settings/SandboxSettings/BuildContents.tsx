@@ -1,5 +1,5 @@
 import { Check, Copy } from "@phosphor-icons/react";
-import { Button } from "@broccoli/web-sdk/ui";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import type { SandboxBuildContentsFragment } from "@/__generated__/graphql";
 import { t } from "@/i18n";

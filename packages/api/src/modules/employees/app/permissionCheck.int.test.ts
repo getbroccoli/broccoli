@@ -1,6 +1,6 @@
-import type { CustomFieldDeclaration } from "@broccoli/sdk/customFields";
-import type { Orm } from "@broccoli/sdk/db";
-import { PERMISSION_PROFILES, type ProfileDefinitions } from "@broccoli/sdk/security";
+import type { CustomFieldDeclaration } from "@getbroccoli/sdk/customFields";
+import type { Orm } from "@getbroccoli/sdk/db";
+import { PERMISSION_PROFILES, type ProfileDefinitions } from "@getbroccoli/sdk/security";
 
 import {
   actingAs,

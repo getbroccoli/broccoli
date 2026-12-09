@@ -1,8 +1,8 @@
 import { useQuery } from "@apollo/client/react";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
-import { useRouteAction } from "@broccoli/web-sdk/router";
-import { SetupStepForm } from "@broccoli/web-sdk/setup";
-import { Button, buttonVariants, cn, OptionCard, Skeleton } from "@broccoli/web-sdk/ui";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { useRouteAction } from "@getbroccoli/web-sdk/router";
+import { SetupStepForm } from "@getbroccoli/web-sdk/setup";
+import { Button, buttonVariants, cn, OptionCard, Skeleton } from "@getbroccoli/web-sdk/ui";
 import { ArrowLeft, ArrowRight } from "@phosphor-icons/react";
 import { Link, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";

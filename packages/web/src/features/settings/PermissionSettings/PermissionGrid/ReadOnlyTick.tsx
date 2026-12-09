@@ -1,5 +1,5 @@
 import { Check } from "@phosphor-icons/react";
-import { cn, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
+import { cn, Popover, PopoverContent, PopoverTrigger } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

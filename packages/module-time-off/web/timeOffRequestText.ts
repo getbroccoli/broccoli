@@ -1,4 +1,4 @@
-import { calendarDayOf, formatDays, weekdayDay } from "@broccoli/web-sdk/format";
+import { calendarDayOf, formatDays, weekdayDay } from "@getbroccoli/web-sdk/format";
 
 import type { Permit, TimeOffStatus } from "./__generated__/graphql";
 import { t } from "./i18n";

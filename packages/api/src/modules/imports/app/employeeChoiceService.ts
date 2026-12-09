@@ -1,6 +1,6 @@
-import { invalidInput } from "@broccoli/sdk";
-import type { Transact } from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { invalidInput } from "@getbroccoli/sdk";
+import type { Transact } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { parseEmployeeField } from "../../employees";
 import {

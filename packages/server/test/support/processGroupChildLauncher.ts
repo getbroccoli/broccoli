@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import type { ChildLauncher } from "@broccoli/api/testing";
+import type { ChildLauncher } from "@getbroccoli/api/testing";
 
 /** Tracks only the detached groups this test started, even when two runners use the same launcher. */
 export function processGroupChildLauncher(command: readonly string[]): ChildLauncher & {

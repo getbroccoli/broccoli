@@ -1,10 +1,10 @@
 import type { BetterAuthPlugin } from "better-auth";
 import type express from "express";
 import { satisfies } from "semver";
-import { type ModuleDefinition, type ModuleManifest, SDK_VERSION } from "@broccoli/sdk/module";
-import type { EmployeeDirectory, ProfileDefinitions } from "@broccoli/sdk/security";
-import type { RecordTypeRegistry } from "@broccoli/sdk/records";
-import type { Tx } from "@broccoli/sdk/db";
+import { type ModuleDefinition, type ModuleManifest, SDK_VERSION } from "@getbroccoli/sdk/module";
+import type { EmployeeDirectory, ProfileDefinitions } from "@getbroccoli/sdk/security";
+import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { Tx } from "@getbroccoli/sdk/db";
 
 import type {
   AgentConnectionService,

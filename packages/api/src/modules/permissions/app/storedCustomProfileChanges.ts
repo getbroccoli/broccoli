@@ -1,4 +1,4 @@
-import type { Operation } from "@broccoli/sdk/security";
+import type { Operation } from "@getbroccoli/sdk/security";
 
 import {
   parseCustomGrants,

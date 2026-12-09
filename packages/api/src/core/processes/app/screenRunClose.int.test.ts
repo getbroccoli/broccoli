@@ -1,4 +1,4 @@
-import { sql } from "@broccoli/sdk/db";
+import { sql } from "@getbroccoli/sdk/db";
 import { dispatch, lockWait, expect, screenRunPerson, screenRunProcess, test } from "#test/support";
 
 test("refuses a second close while cancellation is pending and permits a retry after failure", async ({

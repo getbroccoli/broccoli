@@ -1,4 +1,4 @@
-import { createSlotControlService } from "@broccoli/api/testing";
+import { createSlotControlService } from "@getbroccoli/api/testing";
 import {
   createSandboxService,
   demoSandbox,

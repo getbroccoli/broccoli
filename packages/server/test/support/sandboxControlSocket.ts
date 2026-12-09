@@ -8,7 +8,7 @@ import {
   unixSocketControlTransport,
   type ClaimedRun,
   type SandboxLive,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 import { tempSandboxFolder } from "./sandboxHost";
 
 export async function sandboxControlSocket(

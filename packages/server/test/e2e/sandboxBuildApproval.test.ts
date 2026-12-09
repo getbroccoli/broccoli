@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { selfHostedSlots } from "@broccoli/api";
+import { selfHostedSlots } from "@getbroccoli/api";
 import {
   claimFreshPackageRun,
   demoSandbox,

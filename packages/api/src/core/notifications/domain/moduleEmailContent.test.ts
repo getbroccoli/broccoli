@@ -3,7 +3,7 @@ import type {
   NotificationEmailBlock,
   NotificationEmailContent,
   NotificationEmailContext,
-} from "@broccoli/sdk/notifications";
+} from "@getbroccoli/sdk/notifications";
 
 import { moduleEmailContent, ModuleEmailRefusedError } from "./moduleEmailContent";
 

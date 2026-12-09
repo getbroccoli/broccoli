@@ -1,4 +1,4 @@
-import { ApplicationError } from "@broccoli/sdk";
+import { ApplicationError } from "@getbroccoli/sdk";
 
 import type { SandboxSlot } from "../../sandboxSites";
 import { slotLabel } from "./sandboxNames";

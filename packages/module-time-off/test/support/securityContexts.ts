@@ -1,4 +1,4 @@
-import { assembledContexts, registerTestModule } from "@broccoli/api/testing";
+import { assembledContexts, registerTestModule } from "@getbroccoli/api/testing";
 
 import { timeOffModule, timeOffPermissions } from "../../src";
 

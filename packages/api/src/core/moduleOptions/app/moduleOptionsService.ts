@@ -1,8 +1,8 @@
-import { ApplicationError, type Logger } from "@broccoli/sdk";
-import type { Tx } from "@broccoli/sdk/db";
-import type { ModuleDependencies, ModuleOptionsReader } from "@broccoli/sdk/module";
-import { authorOf, type FieldChange, type RecordTypeRegistration } from "@broccoli/sdk/records";
-import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { ModuleDependencies, ModuleOptionsReader } from "@getbroccoli/sdk/module";
+import { authorOf, type FieldChange, type RecordTypeRegistration } from "@getbroccoli/sdk/records";
+import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { createRecordHistoryService } from "../../records";
 import { moduleOptionsRepository } from "../db";

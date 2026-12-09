@@ -1,5 +1,5 @@
-import { sql, type Orm } from "@broccoli/sdk/db";
-import type { PublishedEvent } from "@broccoli/sdk/events";
+import { sql, type Orm } from "@getbroccoli/sdk/db";
+import type { PublishedEvent } from "@getbroccoli/sdk/events";
 import { z } from "zod";
 import { resultPage } from "./manualProcessFixtures";
 import { SYSTEM } from "./testSecurityContext";

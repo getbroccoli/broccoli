@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
+import { ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
 
 import { user } from "../../../core/auth";
 import { modulePackages } from "./modulePackagesTable";

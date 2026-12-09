@@ -1,9 +1,9 @@
 import type { Server } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
-import type { Logger } from "@broccoli/sdk";
-import type { EventHandlers } from "@broccoli/sdk/events";
-import type { JobHandlers } from "@broccoli/sdk/jobs";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
+import type { Logger } from "@getbroccoli/sdk";
+import type { EventHandlers } from "@getbroccoli/sdk/events";
+import type { JobHandlers } from "@getbroccoli/sdk/jobs";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import type { Router } from "express";
 
 import { CustomFieldDefinitionsRefused } from "./customFields";

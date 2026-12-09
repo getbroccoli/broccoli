@@ -1,6 +1,6 @@
 import { ArrowUp } from "@phosphor-icons/react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { Checkbox, Label, cn } from "@broccoli/web-sdk/ui";
+import { Checkbox, Label, cn } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

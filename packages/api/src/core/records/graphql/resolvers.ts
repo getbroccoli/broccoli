@@ -1,14 +1,14 @@
 import DataLoader from "dataloader";
-import { ApplicationError, invalidInput } from "@broccoli/sdk";
-import { type GraphqlContext, mutationPayload } from "@broccoli/sdk/graphql";
-import type { Connection } from "@broccoli/sdk/db";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import { type GraphqlContext, mutationPayload } from "@getbroccoli/sdk/graphql";
+import type { Connection } from "@getbroccoli/sdk/db";
 import {
   type HistoryLine,
   parseRecordType,
   publicRecordType,
   type RecordType,
   type RecordTypeRegistry,
-} from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/records";
 
 import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
 import type {

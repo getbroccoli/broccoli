@@ -7,7 +7,7 @@ import {
   type StoreObject,
   type TypePolicies,
 } from "@apollo/client";
-import type { WebModuleCache } from "@broccoli/web-sdk/module";
+import type { WebModuleCache } from "@getbroccoli/web-sdk/module";
 
 import introspection from "@/__generated__/possible-types";
 import { connectionTypes, typePolicies } from "@/__generated__/type-policies";

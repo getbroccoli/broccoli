@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
-import { rowBefore, weekSummary } from "@broccoli/web-sdk/terms";
+import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { rowBefore, weekSummary } from "@getbroccoli/web-sdk/terms";
 
 import { CancelTermsWorkingWeekChangeDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";

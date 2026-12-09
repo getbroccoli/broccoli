@@ -1,4 +1,4 @@
-import { pgTable, sql, text, timestamp, uuid } from "@broccoli/sdk/db";
+import { pgTable, sql, text, timestamp, uuid } from "@getbroccoli/sdk/db";
 
 /** A request for service someone sent through the example's public form, about nobody. */
 export const exampleRequests = pgTable("example_requests", {

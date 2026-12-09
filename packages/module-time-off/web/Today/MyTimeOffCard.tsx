@@ -1,9 +1,9 @@
-import { useQuery } from "@broccoli/web-sdk/data";
+import { useQuery } from "@getbroccoli/web-sdk/data";
 import { CalendarPlus } from "@phosphor-icons/react";
-import { Link } from "@broccoli/web-sdk/router";
-import { addDays, dateRange, formatDayCount, formatDays } from "@broccoli/web-sdk/format";
-import { LoadFailed, type TodayCardProps } from "@broccoli/web-sdk/today";
-import { buttonVariants, Card } from "@broccoli/web-sdk/ui";
+import { Link } from "@getbroccoli/web-sdk/router";
+import { addDays, dateRange, formatDayCount, formatDays } from "@getbroccoli/web-sdk/format";
+import { LoadFailed, type TodayCardProps } from "@getbroccoli/web-sdk/today";
+import { buttonVariants, Card } from "@getbroccoli/web-sdk/ui";
 
 import { TodayMyTimeOffDocument } from "../__generated__/graphql";
 

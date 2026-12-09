@@ -1,9 +1,9 @@
-import { ApplicationError, invalidInput } from "@broccoli/sdk";
-import { parseUuid } from "@broccoli/sdk";
-import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
-import type { Tx } from "@broccoli/sdk/db";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import { parseUuid } from "@getbroccoli/sdk";
+import { type CalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 import {
   type AssignmentOwner,
   type Employee,
@@ -15,7 +15,7 @@ import {
   type TermsPartPort,
   sortByName,
   type TrustedEmployees,
-} from "@broccoli/sdk/employees";
+} from "@getbroccoli/sdk/employees";
 
 import { employmentRepository, termsRepository } from "../../db";
 import { createEmployeesHandle } from "../employeesHandle";

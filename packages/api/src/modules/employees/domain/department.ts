@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { fieldErrorsOf, invalidInput } from "@broccoli/sdk";
-import type { FieldChange } from "@broccoli/sdk/records";
+import { fieldErrorsOf, invalidInput } from "@getbroccoli/sdk";
+import type { FieldChange } from "@getbroccoli/sdk/records";
 
 /** A named part of the company each person may belong to, one at a time. */
 export interface Department {

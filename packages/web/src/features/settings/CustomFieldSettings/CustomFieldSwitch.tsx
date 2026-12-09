@@ -1,4 +1,4 @@
-import { Switch, cn } from "@broccoli/web-sdk/ui";
+import { Switch, cn } from "@getbroccoli/web-sdk/ui";
 
 type Props = {
   id: string;

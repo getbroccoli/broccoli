@@ -1,5 +1,5 @@
-import { pgTable, sql, text, uniqueIndex, uuid } from "@broccoli/sdk/db";
-import { customFieldsColumn } from "@broccoli/sdk/records";
+import { pgTable, sql, text, uniqueIndex, uuid } from "@getbroccoli/sdk/db";
+import { customFieldsColumn } from "@getbroccoli/sdk/records";
 
 /** The unique index on asset names, which a taken name fails on. */
 export const ASSET_NAME_INDEX = "example_assets_name_idx";

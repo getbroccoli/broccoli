@@ -1,4 +1,4 @@
-import { Dialog, DialogContent } from "@broccoli/web-sdk/ui";
+import { Dialog, DialogContent } from "@getbroccoli/web-sdk/ui";
 
 import { type CopiedLink, CopyLinks } from "@/features/invites";
 import { t } from "@/i18n";

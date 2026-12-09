@@ -1,8 +1,8 @@
 import DataLoader from "dataloader";
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import { mutationPayload, type PerRequest, toEnum } from "@broccoli/sdk/graphql";
-import type { ApprovalProcessKey } from "@broccoli/sdk/approvals";
-import type { Tasks } from "@broccoli/sdk/tasks";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import { mutationPayload, type PerRequest, toEnum } from "@getbroccoli/sdk/graphql";
+import type { ApprovalProcessKey } from "@getbroccoli/sdk/approvals";
+import type { Tasks } from "@getbroccoli/sdk/tasks";
 
 import type { Resolvers, ResolversTypes } from "./resolvers.gen";
 import type {

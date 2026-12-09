@@ -1,6 +1,6 @@
 // What this module adds to core's shared registries.
 
-declare module "@broccoli/sdk/records" {
+declare module "@getbroccoli/sdk/records" {
   interface RecordTypes {
     /** A process's own changes, such as turning it on; admins read them through the process. */
     process: true;
@@ -14,7 +14,7 @@ declare module "@broccoli/sdk/records" {
   }
 }
 
-declare module "@broccoli/sdk/jobs" {
+declare module "@getbroccoli/sdk/jobs" {
   interface Jobs {
     "processes.startDueRuns": Record<never, never>;
     "processes.cancelIdleManualRuns": Record<never, never>;
@@ -29,7 +29,7 @@ declare module "@broccoli/sdk/jobs" {
   }
 }
 
-declare module "@broccoli/sdk/events" {
+declare module "@getbroccoli/sdk/events" {
   interface DomainEvents {
     /** Runs started on events, with the change or in an after-commit job; after-commit handlers get it once that commits. */
     "processes.runs_started_on_event": { processKey: string; runIds: string[]; eventIds: string[] };

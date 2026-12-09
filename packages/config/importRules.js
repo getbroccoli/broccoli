@@ -56,7 +56,7 @@ export function importRulesConfig(packageDir) {
         ],
         "import/resolver": { typescript: { project: join(packageDir, "tsconfig.json") } },
         // Another workspace package is a dependency like any other, reached by its name.
-        "boundaries/flag-as-external": { customSourcePatterns: ["@broccoli/**"] },
+        "boundaries/flag-as-external": { customSourcePatterns: ["@getbroccoli/**"] },
       },
       rules: {
         "boundaries/dependencies": [

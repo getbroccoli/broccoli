@@ -1,5 +1,9 @@
-import { invalidInput } from "@broccoli/sdk";
-import type { BuiltInProfile, PermissionProfile, ProfileDefinitions } from "@broccoli/sdk/security";
+import { invalidInput } from "@getbroccoli/sdk";
+import type {
+  BuiltInProfile,
+  PermissionProfile,
+  ProfileDefinitions,
+} from "@getbroccoli/sdk/security";
 
 /** The names the built-in profiles show, which their definitions in code leave out. */
 const BUILT_IN_LABELS: Record<BuiltInProfile, string> = {

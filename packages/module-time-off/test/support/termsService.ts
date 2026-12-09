@@ -1,4 +1,4 @@
-import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import {
   calendarDate,
   employeesHandle,
@@ -6,7 +6,7 @@ import {
   recordsHandle,
   termsPublishService as publishWithParts,
   termsService as termsWithParts,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 
 import { createTermsPartAdapter } from "../../src";
 import { timeOffService } from "./timeOffService";

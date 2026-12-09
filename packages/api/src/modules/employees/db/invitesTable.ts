@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import type { PermissionProfile } from "@broccoli/sdk/security";
+import type { PermissionProfile } from "@getbroccoli/sdk/security";
 
 import { user } from "../../../core/auth";
 import { employees } from "./employeesTable";

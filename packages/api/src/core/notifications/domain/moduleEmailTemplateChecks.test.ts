@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import type { NotificationEmailTemplate } from "@broccoli/sdk/notifications";
-import type { EventProcessDeclaration } from "@broccoli/sdk/processes";
-import type { RecordTypeRegistration } from "@broccoli/sdk/records";
+import type { NotificationEmailTemplate } from "@getbroccoli/sdk/notifications";
+import type { EventProcessDeclaration } from "@getbroccoli/sdk/processes";
+import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 
 import { checkModuleEmailTemplates, checkModuleNotifySteps } from "./index";
 

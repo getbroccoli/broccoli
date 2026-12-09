@@ -9,8 +9,8 @@ import {
   seedProcess,
   seedSecondProcessVersion,
   transactWithProcesses,
-} from "@broccoli/api/testing";
-import type { Orm } from "@broccoli/sdk/db";
+} from "@getbroccoli/api/testing";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import {
   ADMIN,

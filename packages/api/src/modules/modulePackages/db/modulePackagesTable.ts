@@ -1,5 +1,5 @@
 import { index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { jsonb } from "@broccoli/sdk/db";
+import { jsonb } from "@getbroccoli/sdk/db";
 
 import { files } from "../../../core/files";
 

@@ -6,8 +6,8 @@ import {
   EmployeePanelDocument,
   LocationNameFragmentDoc,
 } from "@/__generated__/graphql";
-import { evictRecord } from "@broccoli/web-sdk/data";
-import { forgetHistory } from "@broccoli/web-sdk/people";
+import { evictRecord } from "@getbroccoli/web-sdk/data";
+import { forgetHistory } from "@getbroccoli/web-sdk/people";
 import { addHistoryLine } from "@/features/records";
 
 import { personCacheParts } from "./EmployeePanel/moduleParts";

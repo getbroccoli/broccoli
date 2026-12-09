@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApplicationError } from "@broccoli/sdk";
+import { ApplicationError } from "@getbroccoli/sdk";
 import { createLogger } from "#test/support";
 
 import { createSlotPreparation } from "./slotPreparation";

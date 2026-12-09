@@ -1,4 +1,4 @@
-import type { FieldChange } from "@broccoli/sdk/records";
+import type { FieldChange } from "@getbroccoli/sdk/records";
 
 import type { StoredGrant, StoredPermissionProfile } from "../../../core/security";
 import { describeGrants, describeOperations, sameGrants, sameOperations } from "../domain";

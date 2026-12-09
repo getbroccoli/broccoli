@@ -36,7 +36,7 @@ export function connectionTypeNames(schema: GraphQLSchema): string[] {
 
 export const plugin: PluginFunction = (schema) =>
   [
-    'import type { WebModuleCache } from "@broccoli/web-sdk/module";',
+    'import type { WebModuleCache } from "@getbroccoli/web-sdk/module";',
     "",
     `export const typePolicies = ${JSON.stringify(namespaceTypePolicies(schema), null, 2)} satisfies WebModuleCache["typePolicies"];`,
     "",

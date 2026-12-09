@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { onTestFinished } from "vitest";
-import { recordsHandle } from "@broccoli/api/testing";
-import { seedItem, seedAsset } from "@broccoli/module-example/testing";
+import { recordsHandle } from "@getbroccoli/api/testing";
+import { seedItem, seedAsset } from "@getbroccoli/module-example/testing";
 
 import {
   connectDatabase,

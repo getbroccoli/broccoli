@@ -1,5 +1,5 @@
-import { addDays } from "@broccoli/web-sdk/format";
-import { shortDate, versionOn } from "@broccoli/web-sdk/terms";
+import { addDays } from "@getbroccoli/web-sdk/format";
+import { shortDate, versionOn } from "@getbroccoli/web-sdk/terms";
 
 import { t } from "../i18n";
 

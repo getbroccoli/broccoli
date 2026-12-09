@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
+import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 import {
   ADMIN,
   emptyEmployeeDirectory,

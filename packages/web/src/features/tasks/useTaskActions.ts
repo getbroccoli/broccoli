@@ -4,8 +4,8 @@ import {
   type RefetchQuery,
   useCache,
   usePayloadMutation,
-} from "@broccoli/web-sdk/data";
-import type { MarkDoneOutcome } from "@broccoli/web-sdk/tasks";
+} from "@getbroccoli/web-sdk/data";
+import type { MarkDoneOutcome } from "@getbroccoli/web-sdk/tasks";
 
 import {
   DeleteTaskDocument,

@@ -1,7 +1,7 @@
 import type express from "express";
-import { ApplicationError } from "@broccoli/sdk";
-import type { Logger } from "@broccoli/sdk";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 /**
  * Answers an agent route's failure as `{ error: { code, fields? } }`, with Broccoli's own codes and

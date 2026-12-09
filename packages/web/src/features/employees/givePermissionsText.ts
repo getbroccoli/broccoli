@@ -1,4 +1,4 @@
-import { PayloadFailure } from "@broccoli/web-sdk/data";
+import { PayloadFailure } from "@getbroccoli/web-sdk/data";
 
 import {
   type ChangePermissionProfilesMutation,

@@ -1,6 +1,6 @@
-import { ApplicationError } from "@broccoli/sdk";
-import { addDays, type CalendarDate, coversDate } from "@broccoli/sdk/dates";
-import { cancelPlannedVersion, type TermsMembership } from "@broccoli/sdk/employees";
+import { ApplicationError } from "@getbroccoli/sdk";
+import { addDays, type CalendarDate, coversDate } from "@getbroccoli/sdk/dates";
+import { cancelPlannedVersion, type TermsMembership } from "@getbroccoli/sdk/employees";
 
 /** Why a person is left as they are by a move. */
 export type TermsMoveSkipReason = "ALREADY_ON_TERMS" | "ALREADY_ON_NO_TERMS" | "LEFT_BEFORE_DATE";

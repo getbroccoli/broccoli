@@ -1,7 +1,7 @@
 import { Camera, CircleNotch, ImageSquare, X } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
-import { cn } from "@broccoli/web-sdk/ui";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { cn } from "@getbroccoli/web-sdk/ui";
 
 import { RemoveCompanyLogoDocument } from "@/__generated__/graphql";
 import { t, type MessageKey } from "@/i18n";

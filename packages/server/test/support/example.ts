@@ -1,7 +1,7 @@
 import { onTestFinished } from "vitest";
-import { connectDatabase, createLogger, test, TestEnv } from "@broccoli/api/testing";
-import { exampleMigrations, exampleModule } from "@broccoli/module-example";
-import { seedItem, seedAsset } from "@broccoli/module-example/testing";
+import { connectDatabase, createLogger, test, TestEnv } from "@getbroccoli/api/testing";
+import { exampleMigrations, exampleModule } from "@getbroccoli/module-example";
+import { seedItem, seedAsset } from "@getbroccoli/module-example/testing";
 
 import { optionalModules } from "../../src/modules";
 import { signInEmployee } from "./timeOffRequestBrowser";

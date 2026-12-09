@@ -10,8 +10,8 @@ import {
 } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
-import { useCache, usePayloadMutation } from "@broccoli/web-sdk/data";
-import { Button, Sheet, SheetContent, SheetTitle } from "@broccoli/web-sdk/ui";
+import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { Button, Sheet, SheetContent, SheetTitle } from "@getbroccoli/web-sdk/ui";
 
 import {
   CreateCustomFieldDocument,

@@ -1,4 +1,4 @@
-import { parseCalendarDate } from "@broccoli/sdk/dates";
+import { parseCalendarDate } from "@getbroccoli/sdk/dates";
 
 import { expect, importServices, OWNER, test } from "#test/support";
 

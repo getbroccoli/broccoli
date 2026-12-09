@@ -5,7 +5,7 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuTrigger,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import { useDeactivatedProfiles, useModuleProfiles } from "@/features/invites";
 import type { FieldEditorProps } from "@/features/records";

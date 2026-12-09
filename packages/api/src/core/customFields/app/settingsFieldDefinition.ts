@@ -1,5 +1,5 @@
-import { invalidInput } from "@broccoli/sdk";
-import type { CustomFieldOption, CustomFieldType } from "@broccoli/sdk/customFields";
+import { invalidInput } from "@getbroccoli/sdk";
+import type { CustomFieldOption, CustomFieldType } from "@getbroccoli/sdk/customFields";
 
 import {
   type CustomField,

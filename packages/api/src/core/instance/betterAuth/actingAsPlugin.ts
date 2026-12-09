@@ -3,8 +3,8 @@ import { APIError } from "@better-auth/core/error";
 import type { BetterAuthPlugin } from "better-auth";
 import { getSessionFromCtx, sessionMiddleware } from "better-auth/api";
 import { z } from "zod";
-import { ApplicationError } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import type { ActingAsService } from "../app";
 import { type Permissions, resolveSessionSecurity } from "./resolveSecurityContext";

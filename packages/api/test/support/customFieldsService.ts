@@ -1,6 +1,6 @@
-import { todayInLondon } from "@broccoli/sdk/dates";
-import type { Orm } from "@broccoli/sdk/db";
-import type { RecordTypeRegistry } from "@broccoli/sdk/records";
+import { todayInLondon } from "@getbroccoli/sdk/dates";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import { createCustomFields } from "../../src/core/customFields";
 import { createLogger } from "../../src/core/logger";

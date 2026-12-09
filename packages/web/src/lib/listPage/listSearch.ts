@@ -1,4 +1,4 @@
-import type { DataTableSort } from "@broccoli/web-sdk/ui";
+import type { DataTableSort } from "@getbroccoli/web-sdk/ui";
 
 /** The search params every paged list keeps in the URL. */
 export interface ListSearch<SortKey extends string> {

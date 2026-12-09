@@ -1,8 +1,8 @@
 import { z } from "zod";
-import type { ModuleOptionsContribution } from "@broccoli/sdk/module";
+import type { ModuleOptionsContribution } from "@getbroccoli/sdk/module";
 
-import type { Tx } from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   anchoredPattern,

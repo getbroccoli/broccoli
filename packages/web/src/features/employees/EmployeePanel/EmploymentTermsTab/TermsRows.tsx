@@ -4,7 +4,7 @@ import {
   ruleSourceLabel,
   type TermsMove,
   type TermsTabEdit,
-} from "@broccoli/web-sdk/terms";
+} from "@getbroccoli/web-sdk/terms";
 
 import type { EmploymentTermsTab_TermsFragment } from "@/__generated__/graphql";
 import { t } from "@/i18n";

@@ -3,8 +3,8 @@ import {
   employeeRecordType,
   employeeServices,
   employeesHandle,
-} from "@broccoli/api/testing";
-import { queryCounter } from "@broccoli/sdk/testing";
+} from "@getbroccoli/api/testing";
+import { queryCounter } from "@getbroccoli/sdk/testing";
 
 import { ADMIN, EXAMPLE_FIELDS, expect, loadedExampleFields, signedIn, test } from "#test/support";
 

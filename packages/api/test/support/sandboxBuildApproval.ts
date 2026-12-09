@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
+import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
 
 import { type ModuleBuild, moduleBuildsRepository } from "../../src/core/sandboxes/db";
 import {

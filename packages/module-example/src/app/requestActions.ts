@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { ProcessActionRegistrations } from "@broccoli/sdk/processes";
-import type { Records } from "@broccoli/sdk/records";
+import type { ProcessActionRegistrations } from "@getbroccoli/sdk/processes";
+import type { Records } from "@getbroccoli/sdk/records";
 
 import { requestRepository } from "../db";
 

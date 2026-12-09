@@ -1,6 +1,6 @@
-import type { Orm, Tx } from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
-import type { Connection, PageArgs } from "@broccoli/sdk/db";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
 import {
   authorOf,
   type CauseKind,
@@ -8,9 +8,9 @@ import {
   type HistoryLine,
   type RecordOperation,
   type RecordType,
-} from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/records";
 
-import { paginate } from "@broccoli/sdk/db";
+import { paginate } from "@getbroccoli/sdk/db";
 import {
   HISTORY_SORT_VALUES,
   type HistoryFieldFilter,
@@ -89,7 +89,7 @@ export interface RecordChanged {
   causeRef: string | null;
 }
 
-declare module "@broccoli/sdk/events" {
+declare module "@getbroccoli/sdk/events" {
   interface DomainEvents {
     "records.changed": RecordChanged;
   }

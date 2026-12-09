@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { ApplicationError } from "@broccoli/sdk";
-import { readSdl } from "@broccoli/sdk/graphql";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
+import { ApplicationError } from "@getbroccoli/sdk";
+import { readSdl } from "@getbroccoli/sdk/graphql";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 
 import {
   createSlackApi,

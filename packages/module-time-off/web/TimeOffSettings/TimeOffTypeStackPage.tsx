@@ -1,4 +1,4 @@
-import { useNavigate, useParams, useRouter, useRouterState } from "@broccoli/web-sdk/router";
+import { useNavigate, useParams, useRouter, useRouterState } from "@getbroccoli/web-sdk/router";
 
 import { TimeOffTypeStack } from "./TimeOffTypeStack";
 

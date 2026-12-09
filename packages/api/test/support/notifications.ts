@@ -1,8 +1,8 @@
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { Orm } from "@broccoli/sdk/db";
-import type { JobQueue, Jobs } from "@broccoli/sdk/jobs";
-import type { RecordTypeRegistry } from "@broccoli/sdk/records";
-import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { JobQueue, Jobs } from "@getbroccoli/sdk/jobs";
+import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 
 import { createLogger } from "../../src/core/logger";
 import { createNotifications } from "../../src/core/notifications";

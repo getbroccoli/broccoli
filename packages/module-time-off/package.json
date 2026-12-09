@@ -1,9 +1,9 @@
 {
-  "name": "@broccoli/module-time-off",
+  "name": "@getbroccoli/module-time-off",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Time off: leave types, policies, allowances, booking and requests, built on @broccoli/sdk, and its screens, built on @broccoli/web-sdk.",
+  "description": "Time off: leave types, policies, allowances, booking and requests, built on @getbroccoli/sdk, and its screens, built on @getbroccoli/web-sdk.",
   "imports": {
     "#test/support": "./test/support/index.ts"
   },
@@ -38,9 +38,9 @@
     "db:generate": "NODE_OPTIONS=--conditions=development drizzle-kit generate"
   },
   "devDependencies": {
-    "@broccoli/api": "workspace:*",
-    "@broccoli/config": "workspace:*",
-    "@broccoli/web-sdk": "workspace:*",
+    "@getbroccoli/api": "workspace:*",
+    "@getbroccoli/config": "workspace:*",
+    "@getbroccoli/web-sdk": "workspace:*",
     "@graphql-codegen/cli": "7.4.3",
     "@graphql-codegen/client-preset": "6.2.2",
     "@graphql-codegen/fragment-matcher": "7.1.0",
@@ -66,10 +66,10 @@
     "vitest": "5.0.3"
   },
   "peerDependencies": {
-    "@broccoli/sdk": "^0.1.0"
+    "@getbroccoli/sdk": "^0.1.0"
   },
   "peerDependenciesMeta": {
-    "@broccoli/sdk": {
+    "@getbroccoli/sdk": {
       "optional": true
     }
   },
@@ -77,7 +77,7 @@
     "webSdk": "^0.1.0"
   },
   "dependencies": {
-    "@broccoli/sdk": "workspace:*",
+    "@getbroccoli/sdk": "workspace:*",
     "big.js": "7.0.1",
     "dataloader": "2.2.3",
     "zod": "4.6.5"

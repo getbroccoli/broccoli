@@ -1,4 +1,4 @@
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import { createLogger } from "../../src/core/logger";
 import { createModuleOptionsService } from "../../src/core/moduleOptions";

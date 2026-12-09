@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type FieldError, invalidInput } from "@broccoli/sdk";
+import { type FieldError, invalidInput } from "@getbroccoli/sdk";
 
 /** How a self-hosted instance sends email: the owner's SMTP server, their Resend key, or not at all. */
 export const MAIL_SOURCES = ["smtp_server", "resend_api", "no_email"] as const;

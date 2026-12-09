@@ -1,4 +1,4 @@
-import { useQuery } from "@broccoli/web-sdk/data";
+import { useQuery } from "@getbroccoli/web-sdk/data";
 import { ArrowRight, Lightbulb } from "@phosphor-icons/react";
 import { useState } from "react";
 import {
@@ -6,8 +6,8 @@ import {
   type SetupInviteSearch,
   SetupStepForm,
   useSetupFrame,
-} from "@broccoli/web-sdk/setup";
-import { Button } from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/setup";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import {
   type BankHolidayCalendar,

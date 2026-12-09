@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { parseCalendarDate, weekdayOf, type CalendarDate } from "@broccoli/sdk/dates";
+import { parseCalendarDate, weekdayOf, type CalendarDate } from "@getbroccoli/sdk/dates";
 
 import { addDayOffset, workingDaysOf } from "./dayOffset";
 

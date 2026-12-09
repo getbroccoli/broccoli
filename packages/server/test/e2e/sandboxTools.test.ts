@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { selfHostedSlots } from "@broccoli/api";
+import { selfHostedSlots } from "@getbroccoli/api";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { unixSocketControlTransport } from "@broccoli/api/testing";
+import { unixSocketControlTransport } from "@getbroccoli/api/testing";
 import { onTestFinished } from "vitest";
 import {
   callMcpMethod,

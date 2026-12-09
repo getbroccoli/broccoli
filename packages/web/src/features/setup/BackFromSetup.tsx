@@ -1,8 +1,8 @@
-import { BackToReview } from "@broccoli/web-sdk/setup";
-import type { SetupInviteSearch } from "@broccoli/web-sdk/setup";
+import { BackToReview } from "@getbroccoli/web-sdk/setup";
+import type { SetupInviteSearch } from "@getbroccoli/web-sdk/setup";
 import { ArrowLeft } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
-import { buttonVariants, cn } from "@broccoli/web-sdk/ui";
+import { buttonVariants, cn } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

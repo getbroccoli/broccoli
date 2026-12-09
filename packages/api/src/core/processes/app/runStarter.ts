@@ -1,6 +1,6 @@
-import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
-import type { Tx } from "@broccoli/sdk/db";
-import type { RecordProcessCapabilities } from "@broccoli/sdk/records";
+import { addDays, type CalendarDate } from "@getbroccoli/sdk/dates";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { RecordProcessCapabilities } from "@getbroccoli/sdk/records";
 
 import { type NewRunRow, processRepository, type StoredProcess } from "../db";
 import {

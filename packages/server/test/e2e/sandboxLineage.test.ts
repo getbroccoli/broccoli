@@ -1,6 +1,6 @@
 import { once } from "node:events";
 import { connect } from "node:net";
-import { APPLIED_MIGRATION_DIFFERS_EXIT_CODE } from "@broccoli/api";
+import { APPLIED_MIGRATION_DIFFERS_EXIT_CODE } from "@getbroccoli/api";
 
 import {
   expect,

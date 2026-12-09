@@ -1,13 +1,13 @@
 import Big from "big.js";
-import type { Logger } from "@broccoli/sdk";
-import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
-import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
+import type { Logger } from "@getbroccoli/sdk";
+import { type CalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 import {
   BANK_HOLIDAY_CALENDARS,
   type BankHolidayCalendar,
   type BankHolidays,
-} from "@broccoli/sdk/bankHolidays";
-import { type Decisions, DecisionsError } from "@broccoli/sdk/ai";
+} from "@getbroccoli/sdk/bankHolidays";
+import { type Decisions, DecisionsError } from "@getbroccoli/sdk/ai";
 
 import {
   STANDARD_LEAVE_POLICIES,

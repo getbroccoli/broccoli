@@ -1,12 +1,12 @@
-import { parseUuid } from "@broccoli/sdk";
-import { paginate, type Connection, type PageArgs, type Tx } from "@broccoli/sdk/db";
+import { parseUuid } from "@getbroccoli/sdk";
+import { paginate, type Connection, type PageArgs, type Tx } from "@getbroccoli/sdk/db";
 import type {
   HistoryLine,
   RecordAttachment,
   RecordAttachmentInput,
   RecordType,
-} from "@broccoli/sdk/records";
-import type { SecurityContext } from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import type { FileStorageService } from "../../files";
 import { ATTACHMENT_SORT_VALUES, recordAttachmentRepository } from "../db";

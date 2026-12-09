@@ -1,7 +1,7 @@
 import { and, eq, max, sql } from "drizzle-orm";
-import { anyOf, ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
+import { anyOf, ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
 
-import type { ProcessDeclaration } from "@broccoli/sdk/processes";
+import type { ProcessDeclaration } from "@getbroccoli/sdk/processes";
 
 import type { CancelCause, RunStatus, TriggerEvent, ValueBindings } from "../domain";
 import { processes, processVersions } from "./processesTable";

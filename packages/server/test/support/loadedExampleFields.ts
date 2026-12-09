@@ -1,5 +1,5 @@
-import { customFieldsService } from "@broccoli/api/testing";
-import type { Orm } from "@broccoli/sdk/db";
+import { customFieldsService } from "@getbroccoli/api/testing";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import { EXAMPLE_FIELDS } from "./exampleFieldsModule";
 

@@ -1,4 +1,4 @@
-import { moduleT } from "@broccoli/web-sdk/i18n";
+import { moduleT } from "@getbroccoli/web-sdk/i18n";
 
 import { timeOffEn } from "./en";
 

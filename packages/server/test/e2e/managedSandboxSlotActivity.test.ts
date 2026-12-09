@@ -1,10 +1,10 @@
 import { join } from "node:path";
-import { selfHostedSlots } from "@broccoli/api";
+import { selfHostedSlots } from "@getbroccoli/api";
 import {
   startSimpleHttpServer,
   unixSocketControlTransport,
   unixSocketReadoutTransport,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 import { onTestFinished } from "vitest";
 
 import {

@@ -6,12 +6,12 @@ description: Use when building a Broccoli module, or packing one into a module p
 
 # Build a Broccoli module
 
-A module adds to Broccoli through the server SDK, `@broccoli/sdk`, and the web SDK, `@broccoli/web-sdk`. This guide builds one in a Broccoli source checkout and packs it into one package file. Broccoli serves this guide at `/api/module-guide`; save it as a skill to keep it at hand.
+A module adds to Broccoli through the server SDK, `@getbroccoli/sdk`, and the web SDK, `@getbroccoli/web-sdk`. This guide builds one in a Broccoli source checkout and packs it into one package file. Broccoli serves this guide at `/api/module-guide`; save it as a skill to keep it at hand.
 
 ## The versions this Broccoli runs
 
-- `@broccoli/sdk {{sdkVersion}}`
-- `@broccoli/web-sdk {{webSdkVersion}}`
+- `@getbroccoli/sdk {{sdkVersion}}`
+- `@getbroccoli/web-sdk {{webSdkVersion}}`
 
 A module states the versions it accepts as semver ranges in its manifest: `sdk` for the SDK, `webSdk` for the web SDK. Use caret ranges of the versions above, `^{{sdkVersion}}` and `^{{webSdkVersion}}`. Build in a checkout whose `packages/sdk/package.json` and `packages/web-sdk/package.json` versions fall in those ranges.
 
@@ -19,10 +19,10 @@ A module states the versions it accepts as semver ranges in its manifest: `sdk` 
 
 A module is a workspace package, `packages/module-<name>`, beside the built-in ones.
 
-- Dependencies: `@broccoli/sdk` as `workspace:*`, and `zod`.
-- Dev dependencies: `@broccoli/web-sdk` as `workspace:*`, `tsdown` and `typescript`.
+- Dependencies: `@getbroccoli/sdk` as `workspace:*`, and `zod`.
+- Dev dependencies: `@getbroccoli/web-sdk` as `workspace:*`, `tsdown` and `typescript`.
 - Pin `zod`, `tsdown` and `typescript` to the versions `packages/module-time-off/package.json` pins, so `pnpm install` needs nothing new.
-- Server code, under `src/`, imports only `@broccoli/sdk`, `@broccoli/sdk/<subpath>` and `zod`. Web code, under `web/`, imports only `@broccoli/web-sdk/<subpath>`, such as `@broccoli/web-sdk/module`. Broccoli provides these packages; the built code shares its copies. `pnpm lint` checks these rules in a package with an `eslint.config.js` and an `importRules.json`, as the built-in modules have.
+- Server code, under `src/`, imports only `@getbroccoli/sdk`, `@getbroccoli/sdk/<subpath>` and `zod`. Web code, under `web/`, imports only `@getbroccoli/web-sdk/<subpath>`, such as `@getbroccoli/web-sdk/module`. Broccoli provides these packages; the built code shares its copies. `pnpm lint` checks these rules in a package with an `eslint.config.js` and an `importRules.json`, as the built-in modules have.
 
 ## The manifest
 
@@ -40,7 +40,7 @@ Both definitions read their fields from the manifest, so the ids always match.
 
 ## The server entry
 
-`defineModule` from `@broccoli/sdk/module` (`packages/sdk/src/module/defineModule.ts`) takes:
+`defineModule` from `@getbroccoli/sdk/module` (`packages/sdk/src/module/defineModule.ts`) takes:
 
 - `id`, `version`, `sdkRange` and `dependsOn`, read from the manifest's `id`, `version`, `sdk` and `dependsOn`.
 - `create(dependencies)`, called once at start; it returns what the module adds.
@@ -52,18 +52,18 @@ The entry's default export is `{ definition, migrations }`. `migrations` is `{ f
 What `create` may return; each key is optional except `name`:
 
 - `name`: the module's id.
-- `typeDefs` and `resolvers`: its GraphQL schema as a string and its resolvers, `Resolvers` from `@broccoli/sdk/graphql`. Keep the schema in the code: a package holds only the built entries.
-- `events` and `eventsBeforeCommit`: handlers for other modules' events, from `@broccoli/sdk/events` and `@broccoli/sdk/db`.
-- `jobs`: background jobs, from `@broccoli/sdk/jobs`.
-- `fields`: custom fields on other modules' records, from `@broccoli/sdk/customFields`.
-- `grants` and `permissions`: grants and permission profiles, from `@broccoli/sdk/security`.
-- `options`: settings admins change in Settings, from `@broccoli/sdk/module`; see "Settings admins change".
-- `recordTypes`: its record types, from `@broccoli/sdk/records`. A record type offered to screens through the record port describes each field's kind: `text`, `number`, `date`, `boolean`, `choice`, `person`, `people`, `link` or `markdown`. A `markdown` field is text written in Markdown: the page catalog's `Markdown` shows it formatted, a `RecordForm` edits it, and it is never `sortable` or `filterable`. A page returns at most `MAX_MARKDOWN_LENGTH` (20,000) characters. A person's edit sends the whole text in the editor's normal form: padded table cells, `<url>` autolinks, `\` hard breaks, ATX headings and fenced code. The text goes to the action step that saves it, never back to a viewer on the page or in the run's visits. An agent that writes in that form sees only the person's change. Store the text exactly as given, write images as `![alt](attachment:<attachmentId>)`, and never render Markdown or HTML yourself.
+- `typeDefs` and `resolvers`: its GraphQL schema as a string and its resolvers, `Resolvers` from `@getbroccoli/sdk/graphql`. Keep the schema in the code: a package holds only the built entries.
+- `events` and `eventsBeforeCommit`: handlers for other modules' events, from `@getbroccoli/sdk/events` and `@getbroccoli/sdk/db`.
+- `jobs`: background jobs, from `@getbroccoli/sdk/jobs`.
+- `fields`: custom fields on other modules' records, from `@getbroccoli/sdk/customFields`.
+- `grants` and `permissions`: grants and permission profiles, from `@getbroccoli/sdk/security`.
+- `options`: settings admins change in Settings, from `@getbroccoli/sdk/module`; see "Settings admins change".
+- `recordTypes`: its record types, from `@getbroccoli/sdk/records`. A record type offered to screens through the record port describes each field's kind: `text`, `number`, `date`, `boolean`, `choice`, `person`, `people`, `link` or `markdown`. A `markdown` field is text written in Markdown: the page catalog's `Markdown` shows it formatted, a `RecordForm` edits it, and it is never `sortable` or `filterable`. A page returns at most `MAX_MARKDOWN_LENGTH` (20,000) characters. A person's edit sends the whole text in the editor's normal form: padded table cells, `<url>` autolinks, `\` hard breaks, ATX headings and fenced code. The text goes to the action step that saves it, never back to a viewer on the page or in the run's visits. An agent that writes in that form sees only the person's change. Store the text exactly as given, write images as `![alt](attachment:<attachmentId>)`, and never render Markdown or HTML yourself.
 - `exports`: the handles it gives the modules that depend on it.
-- `processes`, `pages`, `processActions` and `triggeringEvents`: manual processes and their pages, actions and starting events, from `@broccoli/sdk/processes`.
-- `emailTemplates`: the emails its process steps send, from `@broccoli/sdk/notifications`; see "Processes that email people".
-- `appPages` and `pageActions`: pages in the main layout and the actions their buttons call, from `@broccoli/sdk/module`; see "Pages in the main layout".
-- `parts`: its parts of other modules: `setup`, `demo` (its `fill(ctx, tx, people)` writes the demo company's rows; see "Demo data"), `reset`, `termsPart` (from `@broccoli/sdk/employees`) and `agentTools` (from `@broccoli/sdk/agents`).
+- `processes`, `pages`, `processActions` and `triggeringEvents`: manual processes and their pages, actions and starting events, from `@getbroccoli/sdk/processes`.
+- `emailTemplates`: the emails its process steps send, from `@getbroccoli/sdk/notifications`; see "Processes that email people".
+- `appPages` and `pageActions`: pages in the main layout and the actions their buttons call, from `@getbroccoli/sdk/module`; see "Pages in the main layout".
+- `parts`: its parts of other modules: `setup`, `demo` (its `fill(ctx, tx, people)` writes the demo company's rows; see "Demo data"), `reset`, `termsPart` (from `@getbroccoli/sdk/employees`) and `agentTools` (from `@getbroccoli/sdk/agents`).
 
 The exact types of what `create` returns, unrelated to `broccoli-module.json`, are `ModuleManifest` in `packages/sdk/src/module/moduleManifest.ts`, and `OptionalModuleContribution` and `ModuleParts` in `packages/api/src/modules/optionalModule/optionalModule.ts`. `packages/sdk/package.json` lists every subpath.
 
@@ -186,7 +186,7 @@ Broccoli keeps each change to a record as a history line, and a page shows it wi
 A module with records fills them for a sandbox created from demo data through `parts.demo`. Its `fill` gets the demo company's people, so its screens open with sample rows. The parking example uses these two files; `drizzle/0000_parking.sql` creates the table in `src/parkingSpaces.ts`, and its record type's port lists the rows:
 
 ```ts
-import { pgTable, sql, text, timestamp, uuid } from "@broccoli/sdk/db";
+import { pgTable, sql, text, timestamp, uuid } from "@getbroccoli/sdk/db";
 
 /** The module's own table, which its migration creates. */
 export const parkingSpaces = pgTable("parking_spaces", {
@@ -201,9 +201,9 @@ export const parkingSpaces = pgTable("parking_spaces", {
 `src/demo.ts`, the demo part:
 
 ```ts
-import { ormOf, type Tx } from "@broccoli/sdk/db";
-import type { Employee } from "@broccoli/sdk/employees";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ormOf, type Tx } from "@getbroccoli/sdk/db";
+import type { Employee } from "@getbroccoli/sdk/employees";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { parkingSpaces } from "./parkingSpaces";
 
@@ -258,7 +258,7 @@ A process step of kind `action` emails the people of the run's record by running
 `create` returns `emailTemplates`, each key starting with the module id and one name after it, and the step names that key. The Example module registers `acme.example.item_problem` as `emailTemplates: { "acme.example.item_problem": itemProblemEmail(orm, employees) }`; its `src/app/itemProblemEmail.ts` is the model:
 
 ```ts
-import type { NotificationEmailTemplate } from "@broccoli/sdk/notifications";
+import type { NotificationEmailTemplate } from "@getbroccoli/sdk/notifications";
 
 /** What the email says about the item; readValues fills it for one recipient. */
 interface ItemProblemValues {
@@ -311,7 +311,7 @@ export function itemProblemEmail(
 
 ## The web entry
 
-`defineWebModule` from `@broccoli/web-sdk/module` (`packages/web-sdk/src/module/defineWebModule.ts`) takes:
+`defineWebModule` from `@getbroccoli/web-sdk/module` (`packages/web-sdk/src/module/defineWebModule.ts`) takes:
 
 - `id`: the manifest's `id`.
 - `webSdkRange`: the manifest's `webSdk`.
@@ -319,16 +319,16 @@ export function itemProblemEmail(
 - `cache`, optional: its Apollo cache settings.
 - `pages`, optional: pages under the `app`, `settings` or `setup` frame (`WebModulePage`); a `setup` page needs the module's `setup` part.
 
-The entry's default export is the `defineWebModule` value. An `appMenu` entry (`{ to: "/parking", label: "Parking" }`) opens an `app` page at the same path; load the page's component with `lazyRouteComponent` from `@broccoli/web-sdk/router`, so its code loads only when the page opens. Give the page's `h1` `tabIndex={-1}`: the app moves focus to it after each navigation.
+The entry's default export is the `defineWebModule` value. An `appMenu` entry (`{ to: "/parking", label: "Parking" }`) opens an `app` page at the same path; load the page's component with `lazyRouteComponent` from `@getbroccoli/web-sdk/router`, so its code loads only when the page opens. Give the page's `h1` `tabIndex={-1}`: the app moves focus to it after each navigation.
 
 The web entry and its chunks import only these by name, which the app shares with them, and contain everything else they use:
 
 - `react` and `react/jsx-runtime`;
 - `@apollo/client` and `@apollo/client/react`;
 - `@tanstack/react-router`;
-- `@broccoli/web-sdk/…`, any of its subpaths but `codegen`, `package.json` and `styles.css`, which are for builds.
+- `@getbroccoli/web-sdk/…`, any of its subpaths but `codegen`, `package.json` and `styles.css`, which are for builds.
 
-For React pages, `@broccoli/web-sdk/markdown` has `<Markdown text attachments />`, which shows Markdown formatted, and `<MarkdownField />`, its WYSIWYG editor. Pass the record's own attachments (`MarkdownAttachment`, `{ id, mimeType, url }`) as `attachments`; an image names one as `![alt](attachment:<attachmentId>)`, and no other image loads. Text too complex to format, such as quotes nested very deep or a long run of emphasis delimiters, shows escaped as plain text, and the field shows it without an editor so it cannot be saved over. The module stores the Markdown exactly as given and never renders Markdown or HTML itself.
+For React pages, `@getbroccoli/web-sdk/markdown` has `<Markdown text attachments />`, which shows Markdown formatted, and `<MarkdownField />`, its WYSIWYG editor. Pass the record's own attachments (`MarkdownAttachment`, `{ id, mimeType, url }`) as `attachments`; an image names one as `![alt](attachment:<attachmentId>)`, and no other image loads. Text too complex to format, such as quotes nested very deep or a long run of emphasis delimiters, shows escaped as plain text, and the field shows it without an editor so it cannot be saved over. The module stores the Markdown exactly as given and never renders Markdown or HTML itself.
 
 ## Attachments on records
 
@@ -349,10 +349,10 @@ The rules for one file: at most 10 MB; `.pdf`, `.png`, `.jpg`, `.jpeg`, `.heic`,
 
 ### A record's files on a screen
 
-`RecordAttachments` from `@broccoli/web-sdk/records` lists a record's files, each name a download, and shows **Add file** and **Delete** only to a viewer who may update the record:
+`RecordAttachments` from `@getbroccoli/web-sdk/records` lists a record's files, each name a download, and shows **Add file** and **Delete** only to a viewer who may update the record:
 
 ```tsx
-import { RecordAttachments } from "@broccoli/web-sdk/records";
+import { RecordAttachments } from "@getbroccoli/web-sdk/records";
 
 export function JobFiles({ jobId }: { jobId: string }) {
   return <RecordAttachments recordType="acme.fleet.Job" recordId={jobId} />;
@@ -393,8 +393,8 @@ const attachments =
 An attach tool, named `<prefix>_attach_file` with the module's own prefix, asks for a one-time link and never receives bytes:
 
 ```ts
-import type { AgentToolPart } from "@broccoli/sdk/agents";
-import type { Records } from "@broccoli/sdk/records";
+import type { AgentToolPart } from "@getbroccoli/sdk/agents";
+import type { Records } from "@getbroccoli/sdk/records";
 import { z } from "zod";
 
 /** The job's files: a link the agent's shell uploads one file with. */
@@ -473,7 +473,7 @@ The package is one gzip-compressed tar file, `dist/broccoli-module.tgz`, with th
 - `web/index.js`, the built web entry, with any chunks it loads beside it and the module stylesheet `web/styles.css` when the module has screens.
 - `drizzle/`, the journal `meta/_journal.json` and the SQL files it lists.
 
-The built server entry imports `@broccoli/sdk` and `zod`, and the web entry the libraries the app shares, where they use them, by name instead of containing them. The build prints the file's path and its digest, `sha256:` and the lowercase hex SHA-256 of the file's bytes. The same sources give the same bytes, so building needs GNU tar as `tar`.
+The built server entry imports `@getbroccoli/sdk` and `zod`, and the web entry the libraries the app shares, where they use them, by name instead of containing them. The build prints the file's path and its digest, `sha256:` and the lowercase hex SHA-256 of the file's bytes. The same sources give the same bytes, so building needs GNU tar as `tar`.
 
 ## Example: a parking module
 
@@ -491,11 +491,11 @@ A module with one table of parking spaces, its record type and port, two pages, 
     "package": "./package.sh"
   },
   "dependencies": {
-    "@broccoli/sdk": "workspace:*",
+    "@getbroccoli/sdk": "workspace:*",
     "zod": "<version>"
   },
   "devDependencies": {
-    "@broccoli/web-sdk": "workspace:*",
+    "@getbroccoli/web-sdk": "workspace:*",
     "@tailwindcss/cli": "4.3.3",
     "@types/react": "<version>",
     "tsdown": "<version>",
@@ -525,14 +525,14 @@ A module with one table of parking spaces, its record type and port, two pages, 
 `src/parkingSpaces.ts` and `src/demo.ts` are the table and the demo part from "Demo data". `src/registrations.ts` adds the module's ids to the SDK's types, with no runtime code:
 
 ```ts
-declare module "@broccoli/sdk/records" {
+declare module "@getbroccoli/sdk/records" {
   interface RecordTypes {
     /** A parking space; the record id is the space's. */
     "acme.parking.Space": true;
   }
 }
 
-declare module "@broccoli/sdk/security" {
+declare module "@getbroccoli/sdk/security" {
   interface PermissionObjects {
     /** A parking space; about nobody. */
     "acme.parking.space": true;
@@ -545,15 +545,15 @@ export {};
 `src/parkingRecordType.ts`, its record type and record port:
 
 ```ts
-import { parseUuid } from "@broccoli/sdk";
-import { inArray, type Orm } from "@broccoli/sdk/db";
+import { parseUuid } from "@getbroccoli/sdk";
+import { inArray, type Orm } from "@getbroccoli/sdk/db";
 import {
   type FieldDescription,
   listRecords,
   type PortRecord,
   type RecordTypeRegistration,
-} from "@broccoli/sdk/records";
-import { isInRecordScope, type PermissionObject } from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/records";
+import { isInRecordScope, type PermissionObject } from "@getbroccoli/sdk/security";
 
 import { parkingSpaces } from "./parkingSpaces";
 
@@ -620,7 +620,7 @@ async function spacesByIds(orm: Orm, ids: readonly string[]): Promise<Space[]> {
 `src/parkingPage.ts`, the other page, a record list at `/spaces`; its `RecordList` reads the record type's port, so the demo rows show:
 
 ```ts
-import type { AppPageDeclaration } from "@broccoli/sdk/module";
+import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 
 import { PARKING_SPACE_TYPE } from "./parkingRecordType";
 
@@ -646,8 +646,8 @@ export const parkingPage = {
 `src/index.ts`:
 
 ```ts
-import { defineModule, type ModuleDependencies } from "@broccoli/sdk/module";
-import type { ModuleGrant } from "@broccoli/sdk/security";
+import { defineModule, type ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { ModuleGrant } from "@getbroccoli/sdk/security";
 
 import manifest from "../broccoli-module.json" with { type: "json" };
 import { parkingDemo } from "./demo";
@@ -719,8 +719,8 @@ CREATE TABLE "parking_spaces" (
 `web/index.ts`:
 
 ```ts
-import { defineWebModule } from "@broccoli/web-sdk/module";
-import { lazyRouteComponent } from "@broccoli/web-sdk/router";
+import { defineWebModule } from "@getbroccoli/web-sdk/module";
+import { lazyRouteComponent } from "@getbroccoli/web-sdk/router";
 
 import manifest from "../broccoli-module.json" with { type: "json" };
 
@@ -759,7 +759,7 @@ export function ParkingPage() {
 
 ```css
 @import "tailwindcss/theme.css" theme(reference inline) prefix(acmeparking);
-@import "@broccoli/web-sdk/styles.css" reference;
+@import "@getbroccoli/web-sdk/styles.css" reference;
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @source "./";
 ```
@@ -805,7 +805,7 @@ export default defineConfig([
     dts: false,
     // The app shares these, so the module uses its copies.
     deps: {
-      neverBundle: [/^(react|@apollo\/client|@tanstack\/react-router|@broccoli\/web-sdk)(\/|$)/],
+      neverBundle: [/^(react|@apollo\/client|@tanstack\/react-router|@getbroccoli\/web-sdk)(\/|$)/],
     },
   },
 ]);
@@ -852,7 +852,7 @@ Then, from the checkout's root:
 
 - `tar -tzf packages/module-parking/dist/broccoli-module.tgz` lists only `broccoli-module.json`, `server/`, `web/` and `drizzle/` at the root, with `server/index.mjs`, `web/index.js`, `web/styles.css`, the page's chunk `web/ParkingPage-<hash>.js`, `drizzle/meta/_journal.json` and every SQL file the journal lists.
 - `tar -xzOf packages/module-parking/dist/broccoli-module.tgz broccoli-module.json` shows the manifest.
-- `tar -xzOf packages/module-parking/dist/broccoli-module.tgz server/index.mjs web/index.js` shows code that imports `@broccoli/sdk/…`, `@broccoli/web-sdk/…` and any `zod` by name instead of containing them; the web files import nothing else by name but the libraries the app shares.
+- `tar -xzOf packages/module-parking/dist/broccoli-module.tgz server/index.mjs web/index.js` shows code that imports `@getbroccoli/sdk/…`, `@getbroccoli/web-sdk/…` and any `zod` by name instead of containing them; the web files import nothing else by name but the libraries the app shares.
 - `tar -xzOf packages/module-parking/dist/broccoli-module.tgz web/styles.css` shows `.acmeparking\:decoration-dotted`, every other class selector also starts with `.acmeparking\:`, and there is no `:root`, `html` or `body` rule; a rule for every element (`*`) appears only inside `@layer properties` and sets only `--tw-…` properties.
 - `sha256sum packages/module-parking/dist/broccoli-module.tgz` (or `shasum -a 256`) prints the digest the build printed; building again prints the same line.
 

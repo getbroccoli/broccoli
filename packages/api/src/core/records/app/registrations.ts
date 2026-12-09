@@ -7,7 +7,7 @@ export interface SetFieldsParams {
   values: Record<string, string | null>;
 }
 
-declare module "@broccoli/sdk/processes" {
+declare module "@getbroccoli/sdk/processes" {
   interface ProcessActions {
     "records.setFields": SetFieldsParams;
   }

@@ -1,5 +1,5 @@
-import { type GraphqlContext, mutationPayload } from "@broccoli/sdk/graphql";
-import type { Employees } from "@broccoli/sdk/employees";
+import { type GraphqlContext, mutationPayload } from "@getbroccoli/sdk/graphql";
+import type { Employees } from "@getbroccoli/sdk/employees";
 
 import type { Resolvers, ResolversTypes } from "./resolvers.gen";
 import type { OwnTimeOffRulesService } from "../app";

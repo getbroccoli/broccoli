@@ -13,7 +13,7 @@
       "onFail": "download"
     }
   },
-  "prettier": "@broccoli/config/prettier",
+  "prettier": "@getbroccoli/config/prettier",
   "scripts": {
     "dev": "sh packages/scripts/dev.sh",
     "dev:prune": "node packages/scripts/prune.mjs",
@@ -31,7 +31,7 @@
     "postinstall": "pnpm codegen"
   },
   "devDependencies": {
-    "@broccoli/config": "workspace:*",
+    "@getbroccoli/config": "workspace:*",
     "jscpd": "5.4.0",
     "prettier": "3.9.9",
     "turbo": "2.11.7"

@@ -1,5 +1,5 @@
 import { gql } from "@apollo/client";
-import type { WebModuleCache } from "@broccoli/web-sdk/module";
+import type { WebModuleCache } from "@getbroccoli/web-sdk/module";
 import { expect, it } from "vitest";
 
 import { createApolloClient } from "@/apollo";

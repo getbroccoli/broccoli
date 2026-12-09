@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { invalidInput } from "@broccoli/sdk";
-import type { Orm, Tx } from "@broccoli/sdk/db";
-import { isUniqueViolation, ormOf } from "@broccoli/sdk/db";
+import { invalidInput } from "@getbroccoli/sdk";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
+import { isUniqueViolation, ormOf } from "@getbroccoli/sdk/db";
 import type { StoredGrant } from "../domain";
 import { PERMISSION_PROFILE_LABEL_UNIQUE, permissionProfiles } from "./permissionProfilesTable";
 

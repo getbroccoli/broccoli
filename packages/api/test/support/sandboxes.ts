@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { expect, inject, onTestFinished } from "vitest";
-import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
-import { ApplicationError } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
+import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import { createLiveSettingsExporter } from "../../src/sandboxSeed";
 import { modulePackageCatalog, modulePackages } from "../../src/modules/modulePackages";

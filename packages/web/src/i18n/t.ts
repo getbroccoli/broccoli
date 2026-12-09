@@ -1,4 +1,4 @@
-import { fillMessage } from "@broccoli/web-sdk/i18n";
+import { fillMessage } from "@getbroccoli/web-sdk/i18n";
 
 import { en } from "./en";
 

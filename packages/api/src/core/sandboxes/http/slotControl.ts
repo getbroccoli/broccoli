@@ -1,8 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
-import type { Logger } from "@broccoli/sdk";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import type { Logger } from "@getbroccoli/sdk";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
 import type { SandboxReviewService, SlotControlService } from "../app";
 import {

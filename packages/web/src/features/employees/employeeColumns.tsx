@@ -1,7 +1,7 @@
 import type { FragmentType } from "@apollo/client";
 import { useFragment } from "@apollo/client/react";
-import { formatCalendarDate } from "@broccoli/web-sdk/format";
-import type { DataTableColumn } from "@broccoli/web-sdk/ui";
+import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
+import type { DataTableColumn } from "@getbroccoli/web-sdk/ui";
 
 import {
   EmployeeColumns_EmployeeFragmentDoc,

@@ -1,10 +1,10 @@
-import type { RecordTypeRegistration } from "@broccoli/sdk/records";
+import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 import {
   isInRecordScope,
   type RecordScope,
   type SecurityContext,
   type Subject,
-} from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/security";
 
 import type { CustomField } from "../domain";
 

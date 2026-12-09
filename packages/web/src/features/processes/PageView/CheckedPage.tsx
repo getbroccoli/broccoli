@@ -1,5 +1,5 @@
 import { createStateStore, JSONUIProvider, Renderer } from "@json-render/react";
-import { type PageSpec, parsePageSpec } from "@broccoli/web-sdk/pages";
+import { type PageSpec, parsePageSpec } from "@getbroccoli/web-sdk/pages";
 import { useEffect, useRef, useState } from "react";
 
 import { PAGE_REGISTRY } from "./pageRegistry";

@@ -1,5 +1,5 @@
-import type { Logger } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import { createFileStorageService } from "../../../core/files";
 import { LiveBuildStartupError, readStartupLiveBuild } from "../../../core/sandboxes";

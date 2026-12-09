@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { check, date, foreignKey, index, pgTable, uuid } from "drizzle-orm/pg-core";
-import type { CalendarDate } from "@broccoli/sdk/dates";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
 
 import { employees } from "./employeesTable";
 import { terms } from "./termsTable";

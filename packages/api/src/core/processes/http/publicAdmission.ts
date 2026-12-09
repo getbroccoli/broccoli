@@ -1,7 +1,7 @@
 import { isIP } from "node:net";
 import type express from "express";
 import { ipKeyGenerator, rateLimit, type RateLimitInfo } from "express-rate-limit";
-import { ApplicationError, type Logger } from "@broccoli/sdk";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
 
 import { type CheckedManualProcess, createPendingSaves } from "../domain";
 import { createLiveAddressKeys } from "./liveAddressKeys";

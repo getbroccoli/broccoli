@@ -1,9 +1,9 @@
-import { useViewer } from "@broccoli/web-sdk/people";
-import { useQuery } from "@broccoli/web-sdk/data";
+import { useViewer } from "@getbroccoli/web-sdk/people";
+import { useQuery } from "@getbroccoli/web-sdk/data";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { companyToday } from "@broccoli/web-sdk/terms";
-import { Button } from "@broccoli/web-sdk/ui";
+import { companyToday } from "@getbroccoli/web-sdk/terms";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { AllowanceHistoryDocument } from "../__generated__/graphql";
 import { t } from "../i18n";

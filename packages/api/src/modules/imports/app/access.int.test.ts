@@ -1,5 +1,5 @@
-import type { Tx } from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { NO_SETUP_INVITES } from "../../../core/instance";
 import { expect, EMPLOYEE, importServices, test } from "#test/support";

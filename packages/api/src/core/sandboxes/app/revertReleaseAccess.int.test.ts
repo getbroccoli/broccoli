@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sql, type Orm } from "@broccoli/sdk/db";
+import { sql, type Orm } from "@getbroccoli/sdk/db";
 
 import { expect, liveWithRequestedRelease, test } from "#test/support";
 import { oauthAccessToken, oauthRefreshToken, session } from "../../auth";

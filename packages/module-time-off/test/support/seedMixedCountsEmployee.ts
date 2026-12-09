@@ -1,6 +1,6 @@
-import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
 
-import { seedTermsPeriods, seedTermsWeek, type TestSeed } from "@broccoli/api/testing";
+import { seedTermsPeriods, seedTermsWeek, type TestSeed } from "@getbroccoli/api/testing";
 
 import { seedTermsPolicy } from "./seedTimeOff";
 import { seedAnnualLeaveEmployee } from "./timeOffService";

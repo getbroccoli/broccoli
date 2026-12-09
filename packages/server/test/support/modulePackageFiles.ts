@@ -1,13 +1,13 @@
 import { type PassThrough, Readable } from "node:stream";
 import { sql } from "drizzle-orm";
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 import {
   callMcpTool,
   expect,
   modulePackages,
   storedFileIds,
   type TestEnv,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";

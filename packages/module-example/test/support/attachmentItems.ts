@@ -1,5 +1,5 @@
-import type { Orm } from "@broccoli/sdk/db";
-import { employeesHandle, recordsHandle, signedIn, type TestSeed } from "@broccoli/api/testing";
+import type { Orm } from "@getbroccoli/sdk/db";
+import { employeesHandle, recordsHandle, signedIn, type TestSeed } from "@getbroccoli/api/testing";
 
 import { exampleModule } from "../../src";
 import { seedItem } from "./seedExample";

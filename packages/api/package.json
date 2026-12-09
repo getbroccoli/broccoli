@@ -1,5 +1,5 @@
 {
-  "name": "@broccoli/api",
+  "name": "@getbroccoli/api",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -37,7 +37,7 @@
     "db:generate": "NODE_OPTIONS=--conditions=development drizzle-kit generate"
   },
   "devDependencies": {
-    "@broccoli/config": "workspace:*",
+    "@getbroccoli/config": "workspace:*",
     "@graphql-codegen/cli": "7.4.3",
     "@graphql-codegen/schema-ast": "6.1.1",
     "@graphql-codegen/typescript": "6.1.0",
@@ -61,8 +61,8 @@
     "@better-auth/core": "1.7.7",
     "@better-auth/drizzle-adapter": "1.7.7",
     "@better-auth/oauth-provider": "1.7.7",
-    "@broccoli/sdk": "workspace:*",
-    "@broccoli/web-sdk": "workspace:*",
+    "@getbroccoli/sdk": "workspace:*",
+    "@getbroccoli/web-sdk": "workspace:*",
     "@graphql-tools/schema": "10.1.1",
     "@modelcontextprotocol/sdk": "1.32.1",
     "better-auth": "1.7.7",

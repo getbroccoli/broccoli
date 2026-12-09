@@ -1,7 +1,7 @@
 process.env.TZ = "America/Los_Angeles";
 
 import { expect, it } from "vitest";
-import { formatCalendarDate } from "@broccoli/web-sdk/format";
+import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
 
 import { causeLabel, groupByDay, historyCauses, summaryOf } from "./historyLines";
 import type { RecordDescription } from "../recordDescription";

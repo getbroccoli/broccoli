@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { getTableName, sql } from "drizzle-orm";
 import { z } from "zod";
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import { CORE_JOURNAL, MIGRATION_LOCK_KEY, MIGRATIONS_SCHEMA } from "../../db";
 import { moduleBuilds } from "./moduleBuildsTable";

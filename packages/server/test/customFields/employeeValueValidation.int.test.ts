@@ -1,4 +1,4 @@
-import { employeeServices } from "@broccoli/api/testing";
+import { employeeServices } from "@getbroccoli/api/testing";
 
 import { ADMIN, EXAMPLE_FIELDS, expect, loadedExampleFields, test } from "#test/support";
 

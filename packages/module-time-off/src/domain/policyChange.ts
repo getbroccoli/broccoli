@@ -1,5 +1,5 @@
-import { invalidInput } from "@broccoli/sdk";
-import { addDays, type CalendarDate, type CalendarDateRange } from "@broccoli/sdk/dates";
+import { invalidInput } from "@getbroccoli/sdk";
+import { addDays, type CalendarDate, type CalendarDateRange } from "@getbroccoli/sdk/dates";
 
 import type { NewPolicyVersion } from "./standardLeavePolicies";
 import type { PolicyVersion } from "./timeOffPolicy";

@@ -1,7 +1,7 @@
-import type { OptionalModule } from "@broccoli/api";
-import type { CustomFieldDeclaration } from "@broccoli/sdk/customFields";
-import { defineModule, SDK_VERSION } from "@broccoli/sdk/module";
-import type { ModuleGrant } from "@broccoli/sdk/security";
+import type { OptionalModule } from "@getbroccoli/api";
+import type { CustomFieldDeclaration } from "@getbroccoli/sdk/customFields";
+import { defineModule, SDK_VERSION } from "@getbroccoli/sdk/module";
+import type { ModuleGrant } from "@getbroccoli/sdk/security";
 
 export const EXAMPLE_FIELDS: CustomFieldDeclaration[] = [
   {

@@ -5,5 +5,5 @@ import { createRequire } from "node:module";
  * JSX, which the server does not compile.
  */
 export const WEB_SDK_VERSION = (
-  createRequire(import.meta.url)("@broccoli/web-sdk/package.json") as { version: string }
+  createRequire(import.meta.url)("@getbroccoli/web-sdk/package.json") as { version: string }
 ).version;

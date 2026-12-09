@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import express from "express";
 import { expect, it, onTestFinished } from "vitest";
-import type { GraphqlContext } from "@broccoli/sdk/graphql";
+import type { GraphqlContext } from "@getbroccoli/sdk/graphql";
 
 import { createLogger, OWNER } from "#test/support";
 import { startGraphqlApi, stopAfterReleaseResponse } from "./apollo";

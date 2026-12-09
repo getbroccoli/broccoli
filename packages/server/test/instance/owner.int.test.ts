@@ -1,4 +1,4 @@
-import { ormOf, type Tx } from "@broccoli/sdk/db";
+import { ormOf, type Tx } from "@getbroccoli/sdk/db";
 
 import {
   createEventBus,

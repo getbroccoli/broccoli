@@ -1,4 +1,4 @@
-import { PERMISSION_PROFILES, type ProfileDefinitions } from "@broccoli/sdk/security";
+import { PERMISSION_PROFILES, type ProfileDefinitions } from "@getbroccoli/sdk/security";
 
 export const EXAMPLE_PROFILES: ProfileDefinitions = {
   ...PERMISSION_PROFILES,

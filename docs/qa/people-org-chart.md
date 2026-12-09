@@ -117,7 +117,7 @@ A fresh company of 1,000 employees in four shapes, checked at 1440 × 900 and on
 
 Start a database without an owner (`pnpm dev --drop-db`) and follow [QA setup](setup.md): name the company, choose "Fresh company", and create the owner with `owner@example.com`, password `correct-horse-battery`, first name Avery and last name Abbott. Open `/people` at 1440 × 900 with the devtools console on that tab.
 
-The development build is several times slower, so measure a production build: with the dev stack running, run `pnpm build`, then `API_PROXY_TARGET=<dev stack URL> pnpm --filter @broccoli/web preview --host 127.0.0.1`, and open the address it prints. The flag keeps the QA owner account off the network.
+The development build is several times slower, so measure a production build: with the dev stack running, run `pnpm build`, then `API_PROXY_TARGET=<dev stack URL> pnpm --filter @getbroccoli/web preview --host 127.0.0.1`, and open the address it prints. The flag keeps the QA owner account off the network.
 
 ### Generator
 

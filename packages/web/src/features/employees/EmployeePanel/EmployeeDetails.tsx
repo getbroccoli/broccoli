@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useCache } from "@broccoli/web-sdk/data";
-import { companyToday } from "@broccoli/web-sdk/terms";
+import { useCache } from "@getbroccoli/web-sdk/data";
+import { companyToday } from "@getbroccoli/web-sdk/terms";
 
 import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
 import { useModuleProfiles } from "@/features/invites";

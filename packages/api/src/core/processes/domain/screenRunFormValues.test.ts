@@ -1,5 +1,5 @@
 import { assert, expect, it } from "vitest";
-import { MAX_MARKDOWN_LENGTH, parsePageSpec } from "@broccoli/web-sdk/pages";
+import { MAX_MARKDOWN_LENGTH, parsePageSpec } from "@getbroccoli/web-sdk/pages";
 
 import type { CheckedPageStep, CheckedStep } from "./checkManualProcesses";
 import { createScreenRuns, ownerOf, resolvedParam, type ScreenRunStarter } from "./index";

@@ -1,5 +1,5 @@
 import { asc, count, eq, sql } from "drizzle-orm";
-import { isUniqueViolation, type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
+import { isUniqueViolation, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 
 import { type Department, DepartmentNameTakenError } from "../domain";
 import { DEPARTMENT_NAME_UNIQUE, departments } from "./departmentsTable";

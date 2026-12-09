@@ -2,7 +2,7 @@ import { DotsThree } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { PayloadFailure, useCache, usePayloadMutation } from "@broccoli/web-sdk/data";
+import { PayloadFailure, useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   Button,
   DropdownMenu,
@@ -10,7 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import { DeleteTermsDocument, type EmploymentTermsStackQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";

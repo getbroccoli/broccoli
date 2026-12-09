@@ -1,4 +1,4 @@
-import { ormOf, sql, type Tx } from "@broccoli/sdk/db";
+import { ormOf, sql, type Tx } from "@getbroccoli/sdk/db";
 
 import {
   ADMIN,

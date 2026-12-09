@@ -1,11 +1,11 @@
-import { parseUuid } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
+import { parseUuid } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
 import {
   type FieldDescription,
   listRecords,
   type PortRecord,
   type RecordTypeRegistration,
-} from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/records";
 
 import { exampleItems, type Item, ITEM_STATUSES, itemRepository } from "../db";
 

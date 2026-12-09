@@ -1,5 +1,5 @@
 import fc from "fast-check";
-import { ApplicationError } from "@broccoli/sdk";
+import { ApplicationError } from "@getbroccoli/sdk";
 
 import { expect, hostileText, storedTextProbe, storedTextSnapshot, test } from "#test/support";
 

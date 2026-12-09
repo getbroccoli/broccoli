@@ -2,7 +2,7 @@ import { useQuery } from "@apollo/client/react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   Button,
   Popover,
@@ -10,7 +10,7 @@ import {
   PopoverTrigger,
   Skeleton,
   TableSearchField,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import {
   ChangePermissionProfilesDocument,

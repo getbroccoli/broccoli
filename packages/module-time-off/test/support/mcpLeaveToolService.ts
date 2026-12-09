@@ -1,4 +1,4 @@
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 import {
   approvalService,
   bankHolidayService,
@@ -7,7 +7,7 @@ import {
   employeesHandle,
   recordsHandle,
   testTransactor,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 
 import { createMcpLeaveToolService } from "../../src";
 import { timeOffService } from "./timeOffService";

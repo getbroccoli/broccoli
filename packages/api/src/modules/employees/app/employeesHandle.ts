@@ -1,5 +1,5 @@
-import type { Employees } from "@broccoli/sdk/employees";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
+import type { Employees } from "@getbroccoli/sdk/employees";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 
 import { employeeRepository, employmentRepository, termsRepository } from "../db";
 import { createEmployeeReadService } from "./employeeReadService";

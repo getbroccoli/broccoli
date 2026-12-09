@@ -1,10 +1,10 @@
-import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type {
   ManualProcessDeclaration,
   ManualTrigger,
   ProcessActionRegistration,
-} from "@broccoli/sdk/processes";
-import { PAGE_CATALOG_VERSION } from "@broccoli/web-sdk/pages";
+} from "@getbroccoli/sdk/processes";
+import { PAGE_CATALOG_VERSION } from "@getbroccoli/web-sdk/pages";
 import { z } from "zod";
 
 import {

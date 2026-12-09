@@ -123,23 +123,23 @@ test("allows test support to import an element whose tests use it", () => {
 });
 
 test("refuses a static import of a refused package", () => {
-  const messages = lintImports('import "@broccoli/payroll";');
+  const messages = lintImports('import "@getbroccoli/payroll";');
 
   expect(messages).toMatchObject([
     {
       ruleId: "boundaries/dependencies",
-      message: 'importRules.json refuses "@broccoli/payroll" in this package.',
+      message: 'importRules.json refuses "@getbroccoli/payroll" in this package.',
     },
   ]);
 });
 
 test("refuses a literal dynamic import of a refused package subpath", () => {
-  const messages = lintImports('export const load = () => import("@broccoli/payroll/reports");');
+  const messages = lintImports('export const load = () => import("@getbroccoli/payroll/reports");');
 
   expect(messages).toMatchObject([
     {
       ruleId: "boundaries/dependencies",
-      message: 'importRules.json refuses "@broccoli/payroll/reports" in this package.',
+      message: 'importRules.json refuses "@getbroccoli/payroll/reports" in this package.',
     },
   ]);
 });
@@ -147,8 +147,8 @@ test("refuses a literal dynamic import of a refused package subpath", () => {
 test("lets an element import a refused package its own allow list names", () => {
   const messages = lintImports(
     `
-      import "@broccoli/payroll/reports";
-      export const load = () => import("@broccoli/payroll/reports");
+      import "@getbroccoli/payroll/reports";
+      export const load = () => import("@getbroccoli/payroll/reports");
     `,
     payrollReportsRules,
   );
@@ -158,7 +158,7 @@ test("lets an element import a refused package its own allow list names", () => 
 
 test("still refuses that package in an element whose allow list does not name it", () => {
   const messages = lintImports(
-    'export const load = () => import("@broccoli/payroll/reports");',
+    'export const load = () => import("@getbroccoli/payroll/reports");',
     payrollReportsRules,
     "src/payroll/index.ts",
   );
@@ -166,26 +166,26 @@ test("still refuses that package in an element whose allow list does not name it
   expect(messages).toMatchObject([
     {
       ruleId: "boundaries/dependencies",
-      message: 'importRules.json refuses "@broccoli/payroll/reports" in this package.',
+      message: 'importRules.json refuses "@getbroccoli/payroll/reports" in this package.',
     },
   ]);
 });
 
 test("refuses an import type of a refused package", () => {
-  const messages = lintImports('export type Report = import("@broccoli/payroll").Report;');
+  const messages = lintImports('export type Report = import("@getbroccoli/payroll").Report;');
 
   expect(messages).toMatchObject([
     {
       ruleId: "boundaries/dependencies",
-      message: 'importRules.json refuses "@broccoli/payroll" in this package.',
+      message: 'importRules.json refuses "@getbroccoli/payroll" in this package.',
     },
   ]);
 });
 
 test("allows static and dynamic imports of an unlisted package", () => {
   const messages = lintImports(`
-    import "@broccoli/payroll-tools";
-    export const load = () => import("@broccoli/payroll-tools");
+    import "@getbroccoli/payroll-tools";
+    export const load = () => import("@getbroccoli/payroll-tools");
   `);
 
   expect(messages).toEqual([]);
@@ -198,9 +198,9 @@ test("refuses a static import of a package the element does not list", () => {
 });
 
 test("refuses a type-only import of a package the element does not list", () => {
-  const messages = lintImports('import type { Api } from "@broccoli/api";', billingPackageRules);
+  const messages = lintImports('import type { Api } from "@getbroccoli/api";', billingPackageRules);
 
-  expect(messages).toMatchObject([packageRefusal("@broccoli/api", "src/billing")]);
+  expect(messages).toMatchObject([packageRefusal("@getbroccoli/api", "src/billing")]);
 });
 
 test("refuses a Node built-in the element does not list", () => {
@@ -212,8 +212,8 @@ test("refuses a Node built-in the element does not list", () => {
 test("allows listed packages and subpaths matching a listed pattern", () => {
   const messages = lintImports(
     `
-      import "@broccoli/sdk";
-      import "@broccoli/sdk/db";
+      import "@getbroccoli/sdk";
+      import "@getbroccoli/sdk/db";
       import "node:fs";
       import "zod";
     `,
@@ -286,13 +286,13 @@ test("rejects test packages for an element without a package allow list", () => 
 });
 
 const payrollReportsRules = {
-  refusedPackages: ["@broccoli/payroll", "@broccoli/payroll/**"],
-  allowedPackages: { "src/billing": ["@broccoli/payroll"], "src/payroll": ["zod"] },
+  refusedPackages: ["@getbroccoli/payroll", "@getbroccoli/payroll/**"],
+  allowedPackages: { "src/billing": ["@getbroccoli/payroll"], "src/payroll": ["zod"] },
 };
 
 const billingPackageRules = {
   layers: { app: [] },
-  allowedPackages: { "src/billing": ["@broccoli/sdk", "@broccoli/sdk/*", "node:fs", "zod"] },
+  allowedPackages: { "src/billing": ["@getbroccoli/sdk", "@getbroccoli/sdk/*", "node:fs", "zod"] },
 };
 
 const billingTestPackageRules = {
@@ -309,7 +309,7 @@ function packageRefusal(source, element) {
 
 function lintImports(
   code,
-  rules = { refusedPackages: ["@broccoli/payroll", "@broccoli/payroll/**"] },
+  rules = { refusedPackages: ["@getbroccoli/payroll", "@getbroccoli/payroll/**"] },
   filename = "src/billing/index.ts",
 ) {
   const packageDir = packageWith(["src/billing/app", "src/payroll"], {

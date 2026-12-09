@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DecisionsError } from "@broccoli/sdk/ai";
+import { DecisionsError } from "@getbroccoli/sdk/ai";
 
 import { NO_RETENTION, parseJson, postJson, readBody, refusal } from "./decisions";
 

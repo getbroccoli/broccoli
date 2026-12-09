@@ -1,5 +1,5 @@
-import { employeeServices, readProfileDefinitions } from "@broccoli/api/testing";
-import { PERMISSION_PROFILES, type Grant } from "@broccoli/sdk/security";
+import { employeeServices, readProfileDefinitions } from "@getbroccoli/api/testing";
+import { PERMISSION_PROFILES, type Grant } from "@getbroccoli/sdk/security";
 
 import {
   ADMIN,

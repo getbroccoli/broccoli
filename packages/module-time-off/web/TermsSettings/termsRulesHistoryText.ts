@@ -1,5 +1,5 @@
-import type { HistoryChange } from "@broccoli/web-sdk/people";
-import { datedChange, shortDate } from "@broccoli/web-sdk/terms";
+import type { HistoryChange } from "@getbroccoli/web-sdk/people";
+import { datedChange, shortDate } from "@getbroccoli/web-sdk/terms";
 
 import { t } from "../i18n";
 import { ruleSummary, storedRuleText } from "../Rules/rulesText";

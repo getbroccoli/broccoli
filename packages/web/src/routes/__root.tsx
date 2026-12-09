@@ -1,6 +1,6 @@
 import type { ApolloClient } from "@apollo/client";
 import { createRootRouteWithContext, Outlet, redirect, useMatch } from "@tanstack/react-router";
-import { ViewerProvider } from "@broccoli/web-sdk/people";
+import { ViewerProvider } from "@getbroccoli/web-sdk/people";
 
 import type { SessionQuery } from "@/__generated__/graphql";
 import { AgentCallBubbles } from "@/features/mcpAgents";

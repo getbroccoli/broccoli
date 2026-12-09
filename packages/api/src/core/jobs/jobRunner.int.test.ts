@@ -3,7 +3,7 @@ import { EXAMPLE_JOB, expect, test as baseTest } from "#test/support";
 import { createLogger } from "../logger";
 import { createJobRunner, type JobRunner } from ".";
 
-declare module "@broccoli/sdk/jobs" {
+declare module "@getbroccoli/sdk/jobs" {
   interface Jobs {
     moduleId: Jobs["example.ran"];
   }

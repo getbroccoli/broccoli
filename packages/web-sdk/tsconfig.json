@@ -1,5 +1,5 @@
 {
-  "extends": "@broccoli/config/tsconfig.base.json",
+  "extends": "@getbroccoli/config/tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "module": "ESNext",
@@ -7,7 +7,7 @@
     "resolveJsonModule": true,
     "jsx": "react-jsx",
     // Where the shadcn CLI writes the aliases in components.json; lint refuses these imports in code.
-    "paths": { "@broccoli/web-sdk/*": ["./src/*"] }
+    "paths": { "@getbroccoli/web-sdk/*": ["./src/*"] }
   },
   "include": ["src", "codegen", "*.ts"]
 }

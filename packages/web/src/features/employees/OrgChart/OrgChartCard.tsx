@@ -9,8 +9,8 @@ import {
 import type { FocusEvent } from "react";
 import { CaretDown, CaretUp } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
-import { Avatar } from "@broccoli/web-sdk/people";
-import { cn } from "@broccoli/web-sdk/ui";
+import { Avatar } from "@getbroccoli/web-sdk/people";
+import { cn } from "@getbroccoli/web-sdk/ui";
 
 import type { DepartmentColour } from "../departmentColour";
 import { DepartmentChip } from "../DepartmentChip";

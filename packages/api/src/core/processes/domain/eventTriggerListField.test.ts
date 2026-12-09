@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { EventProcessDeclaration } from "@broccoli/sdk/processes";
+import type { EventProcessDeclaration } from "@getbroccoli/sdk/processes";
 import { fleet, jobStep } from "#test/support";
 import { checkManualProcesses } from "./index";
 import { matchDeclaredEventStarts, matchEventStarts, type TriggeringEvents } from "./eventTrigger";

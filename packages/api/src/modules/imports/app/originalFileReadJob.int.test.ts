@@ -12,7 +12,7 @@ import {
   sampleXlsxFile,
   STAFF_PDF as PDF,
 } from "#test/support";
-import { DecisionsError } from "@broccoli/sdk/ai";
+import { DecisionsError } from "@getbroccoli/sdk/ai";
 
 import type { OriginalFileReader } from "../../../core/instance";
 

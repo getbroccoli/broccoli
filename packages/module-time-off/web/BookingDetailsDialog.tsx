@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
-import { MY_TASKS_QUERY } from "@broccoli/web-sdk/tasks";
+import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { MY_TASKS_QUERY } from "@getbroccoli/web-sdk/tasks";
 import {
   bookingDates,
   calendarDayOf,
   dateRange,
   dayMonthYear,
   weekdayDay,
-} from "@broccoli/web-sdk/format";
-import { Avatar } from "@broccoli/web-sdk/people";
+} from "@getbroccoli/web-sdk/format";
+import { Avatar } from "@getbroccoli/web-sdk/people";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,7 +25,7 @@ import {
   DialogContent,
   DialogFooter,
   DialogTitle,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import {
   CancelTimeOffDocument,

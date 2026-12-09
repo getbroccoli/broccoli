@@ -1,4 +1,4 @@
-import { Checkbox, Label } from "@broccoli/web-sdk/ui";
+import { Checkbox, Label } from "@getbroccoli/web-sdk/ui";
 
 /** A row's boolean field as a labelled checkbox, ticked when true; only a viewer with its access may tick it. */
 export function RowCheck({

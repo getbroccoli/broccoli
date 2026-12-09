@@ -1,5 +1,5 @@
-import type { Transact } from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Transact } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { expect, EMPLOYEE, slackServices, test } from "#test/support";
 

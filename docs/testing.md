@@ -53,13 +53,13 @@ docker compose rm --stop --force postgres-test
 Property tests run many random cases, so they run only during development, never in `pnpm check` or CI:
 
 ```sh
-pnpm --filter "@broccoli/*" --no-bail test:pbt
+pnpm --filter "@getbroccoli/*" --no-bail test:pbt
 ```
 
 Load tests fill Postgres with a large workspace, such as the daily allowance job's 10,000 people with five years of leave history, and check a run stays within its time. They live next to the code as `<use-case>.load.test.ts` and, like property tests, run only during development:
 
 ```sh
-pnpm --filter "@broccoli/*" --no-bail test:load
+pnpm --filter "@getbroccoli/*" --no-bail test:load
 ```
 
 Each checkout gets its own container on a free port, so worktrees can run the tests at the same time. The data lives in memory; removing the container discards it, including databases left by an interrupted run. To use another Postgres server, set `TEST_DATABASE_URL` to an admin connection URL; the tests create and drop only databases named `broccoli_test_*`.
@@ -72,8 +72,8 @@ Run the evals when you change the model, a question or what is sent to the model
 
 ```sh
 docker compose up -d --wait postgres-test
-EVAL_OPEN_ROUTER_KEY=… pnpm --filter "@broccoli/*" --no-bail eval
-EVAL_OPEN_ROUTER_KEY=… pnpm --filter @broccoli/api eval -t simple   # one case
+EVAL_OPEN_ROUTER_KEY=… pnpm --filter "@getbroccoli/*" --no-bail eval
+EVAL_OPEN_ROUTER_KEY=… pnpm --filter @getbroccoli/api eval -t simple   # one case
 ```
 
 They call OpenRouter with your key, which costs money: a full run of the import cases costs well under one cent. Each case is one test: it fails when the saved result differs from the expected one, lists the personal values of the file that reached the model and prints what its model calls cost; the run ends with its total cost. Evals never run in `pnpm check` or CI.

@@ -1,5 +1,5 @@
 import { sql, type SQLWrapper } from "drizzle-orm";
-import type { Orm, OrmTransaction, Tx } from "@broccoli/sdk/db";
+import type { Orm, OrmTransaction, Tx } from "@getbroccoli/sdk/db";
 
 import { readOnlySnapshot } from "./core/db";
 import {

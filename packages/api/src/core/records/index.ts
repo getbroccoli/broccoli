@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 
 import type express from "express";
-import type { Logger } from "@broccoli/sdk";
-import type { Orm, Transact } from "@broccoli/sdk/db";
-import { readSdl } from "@broccoli/sdk/graphql";
-import type { RecordTypeRegistry } from "@broccoli/sdk/records";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import { readSdl } from "@getbroccoli/sdk/graphql";
+import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import type { AgentSecurityResolver } from "../agentAccess";
 import type { Resolvers } from "../graphql";

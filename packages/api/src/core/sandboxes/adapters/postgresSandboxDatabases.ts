@@ -2,7 +2,7 @@ import { createHash, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
 import { readFile, statfs } from "node:fs/promises";
 
 import pg from "pg";
-import { ApplicationError } from "@broccoli/sdk";
+import { ApplicationError } from "@getbroccoli/sdk";
 
 import { budgetedSandboxRoom, SANDBOX_ROLE_CONNECTION_LIMIT, sandboxDatabaseName } from "../domain";
 import type { SandboxDatabases } from "../ports";

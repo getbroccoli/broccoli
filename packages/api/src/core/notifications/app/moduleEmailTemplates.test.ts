@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import type {
   NotificationEmailContext,
   NotificationEmailTemplate,
-} from "@broccoli/sdk/notifications";
+} from "@getbroccoli/sdk/notifications";
 
 import { moduleEmailTemplates } from "./moduleEmailTemplates";
 

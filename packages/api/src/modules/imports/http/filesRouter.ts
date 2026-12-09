@@ -1,6 +1,6 @@
 import express from "express";
 import { rateLimit } from "express-rate-limit";
-import { requireSignedIn, type SecurityContext } from "@broccoli/sdk/security";
+import { requireSignedIn, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { sendApplicationError } from "../../../core/sendApplicationError";
 import type { SecurityResolver } from "../../../core/security";

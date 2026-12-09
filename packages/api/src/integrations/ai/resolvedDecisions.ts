@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Decisions, DecisionsError } from "@broccoli/sdk/ai";
+import { type Decisions, DecisionsError } from "@getbroccoli/sdk/ai";
 
 import { urlUnder } from "../../utils";
 

@@ -1,5 +1,5 @@
 import { TreeStructure } from "@phosphor-icons/react";
-import { Button, TableSearchField } from "@broccoli/web-sdk/ui";
+import { Button, TableSearchField } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 import { SEARCH_MAX_LENGTH } from "@/lib/listPage";

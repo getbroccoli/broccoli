@@ -1,4 +1,4 @@
-import type { DomainEvents } from "@broccoli/sdk/events";
+import type { DomainEvents } from "@getbroccoli/sdk/events";
 
 import { FROM_EVENT } from "../../processes";
 

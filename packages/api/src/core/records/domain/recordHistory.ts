@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { invalidInput } from "@broccoli/sdk";
-import type { FieldChange } from "@broccoli/sdk/records";
+import { invalidInput } from "@getbroccoli/sdk";
+import type { FieldChange } from "@getbroccoli/sdk/records";
 
 const REASON_MAX_LENGTH = 500;
 

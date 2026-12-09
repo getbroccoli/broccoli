@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { SecretBox } from "@broccoli/sdk/module";
+import type { SecretBox } from "@getbroccoli/sdk/module";
 
 /** What live keeps encrypted for a sandbox: its role's password and its key. */
 export interface SandboxSecrets {

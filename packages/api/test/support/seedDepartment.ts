@@ -1,4 +1,4 @@
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import { departmentRepository } from "../../src/modules/employees/db";
 import { testTransactor } from "./testTransactor";

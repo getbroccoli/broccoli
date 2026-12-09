@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import { acquireJobOwner, MigrationFailed } from "@broccoli/api";
-import { exampleMigrations, exampleModule } from "@broccoli/module-example";
+import { acquireJobOwner, MigrationFailed } from "@getbroccoli/api";
+import { exampleMigrations, exampleModule } from "@getbroccoli/module-example";
 import { onTestFinished, vi } from "vitest";
 
 import {

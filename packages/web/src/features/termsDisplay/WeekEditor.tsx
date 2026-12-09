@@ -4,8 +4,8 @@ import {
   weekErrors,
   weekHint,
   type WeekVersion,
-} from "@broccoli/web-sdk/terms";
-import { cn, FieldError, Input } from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/terms";
+import { cn, FieldError, Input } from "@getbroccoli/web-sdk/ui";
 
 import type { BankHolidayCalendar } from "@/__generated__/graphql";
 import { t } from "@/i18n";

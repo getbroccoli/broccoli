@@ -1,6 +1,6 @@
 import express from "express";
-import type { EventHandlers } from "@broccoli/sdk/events";
-import { requireSignedIn } from "@broccoli/sdk/security";
+import type { EventHandlers } from "@getbroccoli/sdk/events";
+import { requireSignedIn } from "@getbroccoli/sdk/security";
 
 import { sendApplicationError } from "../../sendApplicationError";
 import type { SecurityResolver } from "../../security";

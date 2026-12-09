@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
-import { Button, FieldError, Input, Label, OptionCard, SecretField } from "@broccoli/web-sdk/ui";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { Button, FieldError, Input, Label, OptionCard, SecretField } from "@getbroccoli/web-sdk/ui";
 
 import {
   SaveMailSettingsDocument,
