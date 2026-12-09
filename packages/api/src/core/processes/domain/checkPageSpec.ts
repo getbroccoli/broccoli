@@ -33,6 +33,9 @@ export type PortOf = (recordType: string) => RecordPort | undefined;
 /** Whether a record type the declaring module reaches turns attachments on. */
 export type AttachmentsOn = (recordType: string) => boolean;
 
+/** Whether a record type's records take custom fields, whose `custom.<id>` names a `RecordDetail` may show. */
+export type TakesCustomFields = (recordType: string) => boolean;
+
 /** A record id in its type's stored form, as a link filter's value; null when the type refuses it. */
 export type CanonicalId = (recordType: string, id: string) => string | null;
 
@@ -65,6 +68,7 @@ export function checkPageSpec(
   portOf: PortOf,
   canonicalId: CanonicalId,
   attachmentsOn: AttachmentsOn,
+  takesCustomFields: TakesCustomFields,
 ): PageSpec | string {
   if (!satisfies(PAGE_CATALOG_VERSION, catalog)) {
     return `needs page catalog ${catalog}, but this build has ${PAGE_CATALOG_VERSION}`;
@@ -77,7 +81,14 @@ export function checkPageSpec(
     if (kind === "process" && element.type === "RecordList" && element.props.selectionField) {
       return `element ${key} picks field ${element.props.selectionField}, which only an app page's list may pick`;
     }
-    const reason = recordReadProblem(element, kind, portOf, canonicalId, attachmentsOn);
+    const reason = recordReadProblem(
+      element,
+      kind,
+      portOf,
+      canonicalId,
+      attachmentsOn,
+      takesCustomFields,
+    );
     if (reason) return `element ${key} ${reason}`;
   }
   return parsed.spec;
@@ -104,12 +115,15 @@ function recordReadProblem(
   portOf: PortOf,
   canonicalId: CanonicalId,
   attachmentsOn: AttachmentsOn,
+  takesCustomFields: TakesCustomFields,
 ): string | null {
   switch (element.type) {
     case "RecordList":
       return recordListProblem(element.props, portOf, canonicalId);
-    case "RecordDetail":
-      return recordFieldsProblem(element.props.recordType, element.props.fields, portOf);
+    case "RecordDetail": {
+      const name = element.props.recordType;
+      return recordFieldsProblem(name, element.props.fields, portOf, takesCustomFields(name));
+    }
     case "Field":
       return recordFieldsProblem(element.props.recordType, [element.props.field], portOf);
     case "RecordForm":
@@ -208,11 +222,23 @@ function recordFieldsProblem(
   recordType: string,
   fieldNames: readonly string[],
   portOf: PortOf,
+  customFields = false,
 ): string | null {
   const port = portOf(recordType);
   if (!port) return `names record type ${recordType}, ${UNREACHED}`;
-  const unknown = fieldNames.find((name) => !port.fields.some((field) => field.name === name));
+  const unknown = fieldNames.find(
+    (name) =>
+      !port.fields.some((field) => field.name === name) &&
+      !(customFields && isCustomFieldName(name)),
+  );
   return unknown ? `shows field ${unknown}, which ${recordType} does not describe` : null;
+}
+
+/** A name a page gives a Settings field, which the start accepts as a well-formed one on an opted-in type. */
+const CUSTOM_FIELD_NAME = /^custom\.[a-z][a-zA-Z0-9]*$/;
+
+function isCustomFieldName(name: string): boolean {
+  return CUSTOM_FIELD_NAME.test(name);
 }
 
 function recordListProblem(

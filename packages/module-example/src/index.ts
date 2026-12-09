@@ -78,7 +78,7 @@ export const exampleModule = defineModule({
     triggeringEvents: { "acme.example.item_updated": itemUpdated },
     pages: [boardPage, itemPage, reassignPage, notesPage, reviewPage, requestPage, checklistPage],
     appPages: assetPages,
-    pageActions: { ...assetActions, ...updateItem(employees, records) },
+    pageActions: { ...assetActions(records), ...updateItem(employees, records) },
     emailTemplates: { "acme.example.item_problem": itemProblemEmail(orm, employees) },
   }),
 });
@@ -158,6 +158,8 @@ const EXAMPLE_PERMISSIONS: ModulePermissions = {
           object: "acme.example.asset",
           actions: ["read", "update", "create"],
           scope: "all",
+          // Every field of its own records, the Settings fields admins add included.
+          fields: "*",
         },
       ],
     },

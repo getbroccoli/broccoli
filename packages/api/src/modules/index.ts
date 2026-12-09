@@ -5,7 +5,7 @@ import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 import type { RecordTypeRegistration } from "@broccoli/sdk/records";
 
 import { createAiSettingsService } from "../core/instance";
-import { createCustomFields, customFieldsManifest } from "../core/customFields";
+import { createCustomFields, type CustomFields, customFieldsManifest } from "../core/customFields";
 import { SANDBOX_JOURNAL } from "../core/db";
 import { findPendingJobValues } from "../core/jobs";
 import type { BuiltInModuleManifest, Modules } from "../core/moduleManifest";
@@ -116,18 +116,15 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   const approvals = createApprovalService({
     processes: { cancelRunOfRecord: (tx, cancel) => processes.cancelRunOfRecord(tx, cancel) },
   });
+  // Built below; a call reaches it only once the start finished.
+  const setFields: CustomFields["setFields"] = (...args) => customFields.setFields(...args);
   // The modules built into the API that an optional module may depend on, by id.
-  const builtIns = {
-    employees,
-    bankHolidays,
-    approvals,
-    tasks,
-    records: createRecordsHandle(core.orm, () => allRecordTypes, attachmentDeps(core)),
-  };
+  const builtIns = { employees, bankHolidays, approvals, tasks };
   // What every optional module gets, beside the exports of the modules it depends on.
   const shared: Omit<OptionalModuleDependencies, "options"> = {
     ...core,
     ...builtIns,
+    records: createRecordsHandle(core.orm, () => allRecordTypes, attachmentDeps(core), setFields),
     decisions: aiSettings.decisions,
     perRequest,
     readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),

@@ -115,7 +115,7 @@ const newAssetPage: AppPageDeclaration = {
 };
 
 /**
- * One asset, found by its name: its items, and beside them a form that renames it. Save has no
+ * One asset, found by its name: its items, and beside them its details and a form that renames it. Save has no
  * `requires`, so a Coordinator, who may not change assets, sees the refusal.
  */
 const assetPage: AppPageDeclaration = {
@@ -129,7 +129,7 @@ const assetPage: AppPageDeclaration = {
       page: {
         type: "Page",
         props: { title: { $state: "/route/asset/title" }, subtitle: "Asset" },
-        slots: { side: ["details"] },
+        slots: { side: ["facts", "details"] },
         children: ["items"],
       },
       items: {
@@ -158,6 +158,15 @@ const assetPage: AppPageDeclaration = {
             action: "navigate",
             params: { page: "/items/:item", params: { item: { $state: "/selected/item" } } },
           },
+        },
+        children: [],
+      },
+      facts: {
+        type: "RecordDetail",
+        props: {
+          recordType: "acme.example.Asset",
+          recordId: { $state: "/route/asset/id" },
+          fields: ["pointsDone", "pointsTotal", "custom.warrantyEnd"],
         },
         children: [],
       },

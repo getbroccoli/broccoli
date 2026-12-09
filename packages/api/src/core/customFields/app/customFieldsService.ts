@@ -5,7 +5,7 @@ import type { Employee, Employees } from "@broccoli/sdk/employees";
 import type { FieldChange, RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
 import type { RecordScope, SecurityContext } from "@broccoli/sdk/security";
 
-import { createRecordHistoryReaderService } from "../../records";
+import { createRecordHistoryReaderService, type RecordHistoryReaderService } from "../../records";
 import type { GrantableField } from "../../security";
 import {
   createCustomFieldDefinitions,
@@ -16,6 +16,7 @@ import {
   type CustomFieldSettingsService,
 } from "./customFieldSettingsService";
 import { createCustomFieldVisibility } from "./customFieldVisibility";
+import { createRecordFieldWriteService } from "./recordFieldWriteService";
 import { withCustomFields } from "./withCustomFields";
 import {
   type CustomField,
@@ -97,6 +98,18 @@ export interface CustomFields {
       sent: readonly CustomFieldValueInput[];
     },
   ) => Promise<{ values: CustomFieldValues; changes: FieldChange[]; reasonGuard: string[] }>;
+  /**
+   * Stores custom field values on one module record inside `tx`, checked as its port's update: the
+   * field through `requireWrite` and the value through `change`, then the history line of each
+   * change. Refuses a field the record type does not serve as ordinary and active as INVALID_INPUT.
+   */
+  setFields: (
+    ctx: SecurityContext,
+    tx: Tx,
+    recordType: RecordType,
+    recordId: string,
+    values: Readonly<Record<string, unknown>>,
+  ) => Promise<void>;
 }
 
 /** One field's value on a record, null when empty. */
@@ -142,18 +155,13 @@ export function createCustomFields({
     transact,
   });
   const settings = createCustomFieldSettingsService({ definitions, logger });
-  const readReadable = async (
-    ctx: SecurityContext,
-    recordType: RecordType,
-    ids: readonly string[],
-  ) => {
-    const port = recordTypes[recordType]!.customFields!;
-    if (port.readReadable) return port.readReadable(ctx, orm, ids);
-    const readableIds = await records.filterReadable(ctx, recordType, ids);
-    return readableIds.length > 0
-      ? port.read(orm, readableIds)
-      : new Map<string, CustomFieldValues>();
-  };
+  const change: CustomFields["change"] = (ctx, tx, input) =>
+    changeValues(definitions, employees, ctx, tx, input);
+  const fields = createRecordFieldWriteService({
+    recordTypes,
+    served: (recordType) => definitions.served(recordType),
+    change,
+  });
   return {
     load: async (signal) => {
       const served = await definitions.load(signal);
@@ -197,7 +205,7 @@ export function createCustomFields({
       const fields = definitions.served(recordType);
       if (fields.length === 0) return new Map(ids.map((id) => [id, []]));
       const registration = recordTypes[recordType]!;
-      const stored = await readReadable(ctx, recordType, ids);
+      const stored = await readReadable({ orm, recordTypes, records }, ctx, recordType, ids);
       const existing = [...stored.keys()];
       // Stored values prove each record exists, so its subject may follow from its id alone.
       const known =
@@ -214,24 +222,63 @@ export function createCustomFields({
         ]),
       );
     },
-    change: async (_ctx, tx, { recordType, current, sent }) => {
-      const fields = new Map(definitions.served(recordType).map((field) => [field.id, field]));
-      const parsed = parseSent(fields, sent);
-      const people = await peopleNamed(
-        employees.trusted(tx),
-        personIds(new Map([...parsed.values.keys()].map((id) => [id, fields.get(id)!])), [
-          current,
-          Object.fromEntries(parsed.values),
-        ]),
-      );
-      refuseInvalid([...parsed.errors, ...missingPeople(fields, parsed.values, people)]);
-      const values = withSent(current, parsed.values);
-      const changes = changesOf(fields, parsed.values, current, values, people);
-      return { values, changes, reasonGuard: unchangedSensitive(fields, parsed.values, changes) };
-    },
+    change,
+    setFields: fields.setFields,
     definitions,
     settings,
   };
+}
+
+/** The stored values of these records the caller may read, through the record type's own rule when it has one. */
+async function readReadable(
+  {
+    orm,
+    recordTypes,
+    records,
+  }: {
+    orm: Orm;
+    recordTypes: RecordTypeRegistry;
+    records: RecordHistoryReaderService;
+  },
+  ctx: SecurityContext,
+  recordType: RecordType,
+  ids: readonly string[],
+): Promise<Map<string, CustomFieldValues>> {
+  const port = recordTypes[recordType]!.customFields!;
+  if (port.readReadable) return port.readReadable(ctx, orm, ids);
+  const readableIds = await records.filterReadable(ctx, recordType, ids);
+  return readableIds.length > 0 ? port.read(orm, readableIds) : new Map();
+}
+
+/** The values a change stores from the ones sent, the history changes they make and the sensitive fields kept unchanged. */
+async function changeValues(
+  definitions: CustomFieldDefinitions,
+  employees: Employees,
+  _ctx: SecurityContext,
+  tx: Tx,
+  {
+    recordType,
+    current,
+    sent,
+  }: {
+    recordType: RecordType;
+    current: CustomFieldValues;
+    sent: readonly CustomFieldValueInput[];
+  },
+): Promise<{ values: CustomFieldValues; changes: FieldChange[]; reasonGuard: string[] }> {
+  const fields = new Map(definitions.served(recordType).map((field) => [field.id, field]));
+  const parsed = parseSent(fields, sent);
+  const people = await peopleNamed(
+    employees.trusted(tx),
+    personIds(new Map([...parsed.values.keys()].map((id) => [id, fields.get(id)!])), [
+      current,
+      Object.fromEntries(parsed.values),
+    ]),
+  );
+  refuseInvalid([...parsed.errors, ...missingPeople(fields, parsed.values, people)]);
+  const values = withSent(current, parsed.values);
+  const changes = changesOf(fields, parsed.values, current, values, people);
+  return { values, changes, reasonGuard: unchangedSensitive(fields, parsed.values, changes) };
 }
 
 /** The names a declaration's `on` may give each host: its record type key, and its GraphQL type unless modules share it. */
