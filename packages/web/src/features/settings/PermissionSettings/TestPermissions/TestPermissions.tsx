@@ -38,25 +38,26 @@ type Props = {
 
 const TEST_AS_ID = "test-permissions-test-as";
 const PICKER_ID = "test-permissions-person";
-/** The previous person's card and grids while the next person loads. */
-const STALE = "pointer-events-none opacity-60";
 
 /** Settings → Permissions → Test permissions: pick a person and see what their profiles let them see and do. */
 export function TestPermissions({ profiles, objects, operations }: Props) {
   const { person: personId } = useSearch({ from: "/_authenticated/settings/permissions" });
   const navigate = useNavigate({ from: "/settings/permissions" });
-  const { data, previousData, error, refetch } = useQuery(PermissionTestDocument, {
+  const { data, error, refetch } = useQuery(PermissionTestDocument, {
     variables: { id: personId },
     skip: personId === "",
     fetchPolicy: "cache-and-network",
   });
-  // The previous person stays while the next one loads, so the check keeps its question.
-  const person = personId === "" || error ? null : ((data ?? previousData)?.employee ?? null);
+  // The person shown stays, faded, while the next one loads, so the check keeps its question; clearing or a failed load drops them.
+  const [kept, setKept] = useState<TestedPerson | null>(null);
+  const person = personId === "" || error ? null : (data?.employee ?? kept);
   const loading = personId !== "" && !data && !error;
-  const pick = (option: PersonOption | null) =>
+  const pick = (option: PersonOption | null) => {
+    setKept(option ? person : null);
     void navigate({
       search: (previous) => ({ ...previous, tab: "test", person: option?.id ?? "" }),
     });
+  };
 
   return (
     <div className="flex flex-col gap-6" aria-busy={loading}>
@@ -65,11 +66,8 @@ export function TestPermissions({ profiles, objects, operations }: Props) {
           <span id={TEST_AS_ID} className="text-sm text-muted-foreground">
             {t("settings.permissions.test.testAs")}
           </span>
-          {loading && !person ? (
-            <Skeleton className="h-9 w-44" />
-          ) : (
-            <PersonPicker person={person} onPick={pick} />
-          )}
+          <PersonPicker person={person} onPick={pick} />
+          {loading && !person && <Skeleton className="h-5 w-32" />}
           {person?.permissionTest && (
             <span className="text-sm text-muted-foreground">
               {profileLabels(person.permissionTest, profiles)}
@@ -95,7 +93,13 @@ export function TestPermissions({ profiles, objects, operations }: Props) {
           </p>
         )}
         {person?.permissionTest && (
-          <div className={cn("flex flex-col gap-2 border-t border-border p-4", loading && STALE)}>
+          <div
+            inert={loading}
+            className={cn(
+              "flex flex-col gap-2 border-t border-border p-4",
+              loading && "opacity-60",
+            )}
+          >
             {/* Not keyed on the person: picking someone else keeps the question. */}
             <PermissionCheck person={person} objects={objects} profiles={profiles} />
             {!person.permissionTest.joined && (
@@ -108,7 +112,7 @@ export function TestPermissions({ profiles, objects, operations }: Props) {
       </section>
 
       {person?.permissionTest && (
-        <div className={cn(loading && STALE)}>
+        <div inert={loading} className={cn(loading && "opacity-60")}>
           <TestGrids
             profileKeys={person.permissionTest.profiles}
             reach={person.permissionTest.reach}
