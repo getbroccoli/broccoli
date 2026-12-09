@@ -22,9 +22,7 @@ export function DepartmentSettings() {
           <h2 id="department-settings-title" className="text-lg font-semibold">
             {t("settings.departments.title")}
           </h2>
-          <p className="max-w-[62ch] text-sm text-muted-foreground">
-            {t("settings.departments.description")}
-          </p>
+          <p className="text-sm text-muted-foreground">{t("settings.departments.description")}</p>
         </div>
         {/* cn lets the outline border win over the base transparent one, as Button does. */}
         <Link to="/settings/departments/new" className={cn(buttonVariants({ variant: "outline" }))}>
