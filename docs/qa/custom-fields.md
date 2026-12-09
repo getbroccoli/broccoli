@@ -1,6 +1,91 @@
 # QA: Custom fields
 
-A manual check that a module's custom fields show, save and reach history on a person's panel, against a development stack with the example module, which only the test server composes.
+A manual check that custom fields show, save and reach history on people and tasks, against a development stack: the ones an admin adds in Settings, and a module's, which only the test server composes.
+
+## Settings
+
+Admins add, change and switch off a record's own custom fields in Settings › Custom fields, without a restart. These checks run on a plain stack with the example module off until the last parts, at desktop width unless a check says otherwise.
+
+1. Start the stack on a fresh database with `pnpm dev --drop-db`. On "How to start" choose "Demo data" and "Explore the demo" to sign in as the demo's owner, as [QA setup](setup.md) describes.
+2. Open `/settings/custom-fields`.
+
+### The page
+
+- [ ] The Settings menu lists Custom fields under Areas, after Employment terms and any module's settings, before Locations, not under System.
+- [ ] The left pane lists People and Tasks, each "No custom", and the table beside it shows People's fields: the demo's eight built-in fields A–Z, each with the "Built-in" badge, under the line "8 built-in · 0 custom".
+- [ ] Typing "as" in the search leaves only Tasks; "zz" reads "No record matches “zz”.".
+- [ ] "Hide records without custom fields" leaves the left pane empty, with no message; untick it.
+- [ ] "Hide built-in fields" leaves an empty table; untick it.
+- [ ] Choosing Tasks in the left pane, it has no "In the list" column.
+
+### Adding a field
+
+- [ ] "Add field" opens the drawer "New custom field" with the note "On People · on each person's panel. Chosen in the record list; fixed once saved.", Label, Type Text with "You can't change the type once saved.", and Save disabled.
+- [ ] Label "T-shirt size", Type Choice and options S, M and L, with "Show as a column in the people list" on, shows the footer "Saving adds T-shirt size to every person, empty until someone fills it in.".
+- [ ] Save toasts "T-shirt size added." and adds the row "T-shirt size · Choice · 3 options · Shown · Settings" in its A–Z place, the count line reading "8 built-in · 1 custom".
+- [ ] Adding "t-shirt size" again shows "There is already a field called t-shirt size on people." under Label, with a red border; Save stores nothing.
+- [ ] Add "Badge name" (Text), "Contract renewal" (Date), "Laptop returned" (Yes/no) and "Desk number" (Text): the rows sort A–Z, the count line reads "8 built-in · 5 custom", and "Hide records without custom fields" leaves only People, "5 custom".
+
+### On a person
+
+- [ ] A person's panel shows Custom fields after Job, Personal and Access, with the five fields in the order they were added, each empty.
+- [ ] Set T-shirt size to S and Save with no reason: the panel shows S after a reload, and History shows one line, "T-shirt size" from empty to S.
+- [ ] Give two other people M and L. People shows a T-shirt size column after the built-in columns; clicking its header sorts by it, ascending as S, M, L and then the empty ones, descending as L, M, S with the empty ones still last, and the address holds `sort=custom.tShirtSize`.
+
+### Changing a field
+
+- [ ] Opening T-shirt size shows its label in the header with "Choice · on people · added in Settings", the hint "Renaming keeps every value and its history.", Type "Choice" with "Fixed once saved.", the list switch on, Position "10" and Active on.
+- [ ] Rename it "Tee size", set Position to 1, add option XL with "+ Add option" and make S inactive: Save toasts "Tee size saved.", the list shows "Tee size · Choice · 4 options" in its A–Z place, and the panel shows it first.
+- [ ] The person keeps the S they had: the panel shows S, and its picker offers M, L, XL and "Clear value" only.
+
+### Making a field inactive
+
+- [ ] Switching Laptop returned's Active off and saving shows its "Inactive" badge in its A–Z place, on a muted row, and, since nobody had a value, takes it off people's panels.
+- [ ] Switching Tee size's Active off and saving takes it off the person's panel and People's columns, while History keeps its line.
+- [ ] Back on People, still sorted by it, the address's `sort=custom.tShirtSize` becomes `sort=name` on the first page.
+- [ ] "Hide built-in fields" leaves the five rows added in Settings, the inactive ones included.
+
+### On a task
+
+- [ ] On the Tasks record, "Add field" shows the note "On Tasks · on each task's panel. Chosen in the record list; fixed once saved.", no list switch, and the footer "Saving adds Reviewer to every task, empty until someone fills it in.".
+- [ ] Add "Reviewer" (Person): the row reads "Person" and Added by "Settings", and Tasks reads "5 built-in · 1 custom".
+- [ ] On a task the owner holds that is to do, such as "Sign James Whitfield's new contract", Custom fields shows Reviewer after what is asked; set it to any person, Save, and the panel shows them by name with a line in History.
+- [ ] Making Reviewer inactive takes it off task panels and keeps its History line.
+
+### Keyboard and phone
+
+- [ ] Drawers and rows work by keyboard: Tab reaches each, Enter opens a row, Escape closes a drawer, and a refusal sits under the control it refuses.
+- [ ] Closing a changed drawer with ×, Cancel or Escape asks "Discard 1 unsaved change?"; "Keep editing" stays and "Discard" closes without saving.
+- [ ] At 390 px the left pane becomes a "Record" picker above the list, reading "People · 5 custom", then "Tasks · 1 custom"; rows stay A–Z with their type and an Inactive or Built-in badge, and "Hide built-in fields" stays.
+- [ ] "Add field" at phone width opens a full-width drawer with its footer at the bottom, and adding and editing work there.
+
+### Deleting a field
+
+- [ ] "Delete field" on Tee size shows "Records or their history hold values of this field. Make it inactive instead." beside it, with a "Make inactive" button; the field stays.
+- [ ] "Delete field" on Desk number, which nobody filled in, toasts "Desk number deleted." and the row goes.
+- [ ] An unknown field id, such as `/settings/custom-fields/custom.nothing`, says "This field could not be found.".
+
+### A module's field
+
+The page lists a module's fields too, read-only. Turn the example module on as Setup below describes and restart, keeping the database.
+
+- [ ] People now lists the example's six fields beside the four added in Settings, each Added by "example", the module's id.
+- [ ] Badge name appears twice: opening the Settings one shows "Another field on people is also called Badge name." under Label, and the example's one opens read-only.
+- [ ] Opening Territory shows "Territory" with "Choice · on people · from the example", the note "The example adds this field, so it changes only when the module does. You can still fill it in on each person.", the Field card with Options "North · South · West (inactive)", and Close only.
+- [ ] Tasks counts the example's Deal value too: "5 built-in · 2 custom".
+- [ ] A person's panel offers the example's fields beside the Settings fields that stay active, and "Hide built-in fields" leaves only the fields from Settings and the module.
+
+### A field a process uses
+
+1. With the example module on, add a published process that reads Contract renewal: run the SQL under "Processes on custom fields" below with the key `qa_contract_renewal` and `"dateField": "custom.contractRenewal"` in place of the example's field.
+2. Remove it afterwards as that section says.
+
+- [ ] Opening Contract renewal and switching Active off shows "This field must stay active while process qa_contract_renewal uses it." under Active; Save stores nothing.
+
+### Access
+
+- [ ] Signed in as an employee who is not an admin, `/settings/custom-fields` opens Today and the workspace menu has no Settings, as [App shell](app-shell.md) shows.
+- [ ] Signed in as a person allowed only Terms and working weeks, created and given as [Permissions](permissions.md#allowed) shows, the Settings menu lists Employment terms only, and `/settings/custom-fields` redirects to it.
 
 ## Setup
 
