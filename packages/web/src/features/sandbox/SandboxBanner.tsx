@@ -1,4 +1,4 @@
-import { Flask } from "@phosphor-icons/react";
+import { Cube } from "@phosphor-icons/react";
 import { useFragment } from "@apollo/client/react";
 import { useEffect, useState } from "react";
 
@@ -16,7 +16,7 @@ import {
 
 type Props = { name: string; release: string; subject: SessionQuery["me"] };
 
-/** Across the top of every page of a sandbox: that it is one, its name and its release. */
+/** Across the top of every page of a sandbox: that it is one, its name and its build. */
 export function SandboxBanner({ name, release, subject }: Props) {
   const [review, setReview] = useState<ReviewStatus>({ kind: "UNAVAILABLE" });
   const [reopen, setReopen] = useState(false);
@@ -58,12 +58,16 @@ export function SandboxBanner({ name, release, subject }: Props) {
       className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-amber-300 px-4 py-1.5 text-[12.5px] text-amber-950"
     >
       <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-1">
-        <Flask aria-hidden className="size-4 shrink-0" />
-        <span className="font-semibold">{t("sandbox.banner.label")}</span>
-        <span className="max-w-full truncate">{name}</span>
-        <span>{t("sandbox.banner.release", { release })}</span>
-        <span>{t("sandbox.banner.contained")}</span>
+        <Cube aria-hidden className="size-4 shrink-0" />
+        <span className="max-w-full truncate">
+          {t("sandbox.banner.summary", { name, build: release })}
+        </span>
       </div>
+      {subject && (
+        <span aria-hidden className="text-amber-950/40">
+          |
+        </span>
+      )}
       {subject && (
         <p role="status" className="min-w-0 truncate font-medium">
           {t("sandbox.review.subject", {

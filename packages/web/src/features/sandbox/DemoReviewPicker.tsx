@@ -26,9 +26,7 @@ export function DemoReviewPicker({ ownerId, currentUserId }: Props) {
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        render={<Button type="button" size="sm" variant="secondary" className="h-7" />}
-      >
+      <PopoverTrigger render={<Button type="button" size="sm" variant="default" className="h-7" />}>
         {t("sandbox.review.choose")}
       </PopoverTrigger>
       <PopoverContent
