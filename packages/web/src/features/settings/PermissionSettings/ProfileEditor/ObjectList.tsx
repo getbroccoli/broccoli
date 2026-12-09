@@ -2,6 +2,7 @@ import { Checkbox, cn } from "@broccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 
+import { AccessDot } from "../AccessDot";
 import type { EditorGroup, EditorItem, EditorSelection } from "../editorItems";
 
 type Props = {
@@ -51,13 +52,7 @@ export function ObjectList({
                 pressed(item) && "bg-muted",
               )}
             >
-              <span
-                aria-hidden
-                className={cn(
-                  "size-1.5 shrink-0 rounded-full",
-                  item.hasAccess ? "bg-primary" : "ring-1 ring-muted-foreground/50",
-                )}
-              />
+              <AccessDot hasAccess={item.hasAccess} />
               <span className="truncate">{item.label}</span>
               <span className="ml-auto shrink-0 text-[13px] text-muted-foreground">
                 {item.summary}

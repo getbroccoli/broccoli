@@ -1,4 +1,5 @@
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
+import { t } from "@/i18n";
 
 import type { PermissionProfile } from "../../cache";
 import { selectableFields } from "../fieldsLabel";
@@ -77,6 +78,7 @@ export function ObjectPanel(props: Props) {
             )
           }
         />
+        <p className="text-xs text-muted-foreground">{t("settings.permissions.gridNote")}</p>
       </section>
     );
   }

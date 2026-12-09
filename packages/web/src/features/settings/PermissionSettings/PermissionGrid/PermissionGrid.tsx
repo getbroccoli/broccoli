@@ -5,6 +5,7 @@ import { cn, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/u
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { t, type MessageKey } from "@/i18n";
 
+import { AccessDot } from "../AccessDot";
 import { objectLabel } from "../objectLabel";
 import {
   isRowEdited,
@@ -20,15 +21,44 @@ import { PermissionCell } from "./PermissionCell";
 
 type ObjectEntry = PermissionSettingsQuery["permissionProfiles"]["objects"][number];
 
-const ROWS: readonly { scope: Scope; label: MessageKey }[] = [
-  { scope: "self", label: "settings.permissions.row.self" },
-  { scope: "all", label: "settings.permissions.row.everyone" },
-  { scope: "direct_reports", label: "settings.permissions.row.directReports" },
-  { scope: "all_reports", label: "settings.permissions.row.allReports" },
-  { scope: "managers", label: "settings.permissions.row.managers" },
+/** One who-row: the scope it ticks, its name and the line under it that says whose records it reaches. */
+type Row = { scope: Scope; label: MessageKey; description: MessageKey };
+
+/** One column: the action it ticks and its header. */
+type Column = { action: RecordAction; label: MessageKey };
+
+const ROWS: readonly Row[] = [
+  {
+    scope: "self",
+    label: "settings.permissions.row.self",
+    description: "settings.permissions.rowDescription.self",
+  },
+  {
+    scope: "all",
+    label: "settings.permissions.row.everyone",
+    description: "settings.permissions.rowDescription.everyone",
+  },
+  {
+    scope: "direct_reports",
+    label: "settings.permissions.row.directReports",
+    description: "settings.permissions.rowDescription.directReports",
+  },
+  {
+    scope: "all_reports",
+    label: "settings.permissions.row.allReports",
+    description: "settings.permissions.rowDescription.allReports",
+  },
+  {
+    scope: "managers",
+    label: "settings.permissions.row.managers",
+    description: "settings.permissions.rowDescription.managers",
+  },
 ];
 
-const COLUMNS: readonly { action: RecordAction; label: MessageKey }[] = [
+/** The columns the first header row groups under CHANGE. */
+const CHANGE_ACTIONS: readonly RecordAction[] = ["create", "update", "delete"];
+
+const COLUMNS: readonly Column[] = [
   { action: "read", label: "settings.permissions.column.view" },
   { action: "create", label: "settings.permissions.column.add" },
   { action: "update", label: "settings.permissions.column.edit" },
@@ -83,6 +113,7 @@ export function PermissionGrid(props: Props) {
     <div className="overflow-x-auto rounded-xl border border-border">
       <table className="w-full min-w-[32rem] text-sm">
         <thead className="text-left text-[11px] tracking-wide text-muted-foreground uppercase">
+          {editable && <ChangeHeader columns={columns} />}
           <tr className="border-b border-border">
             <th scope="col" className="px-4 py-3 font-medium">
               {t("settings.permissions.column.who")}
@@ -92,17 +123,21 @@ export function PermissionGrid(props: Props) {
                 {t(label)}
               </th>
             ))}
+            {editable && (
+              <th scope="col" className="w-40 px-3 py-3 text-left font-medium">
+                {t("settings.permissions.column.fields")}
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
-          {ROWS.map(({ scope, label }) => (
+          {ROWS.map((row) => (
             <GridRow
-              key={scope}
+              key={row.scope}
               object={object}
               title={title}
               columns={columns}
-              scope={scope}
-              label={label}
+              row={row}
               editable={editable}
               readOnly={readOnly}
             />
@@ -113,56 +148,77 @@ export function PermissionGrid(props: Props) {
   );
 }
 
-/** One row: its name and field list while editing, or its summary line while read-only, then its cells. */
+/** The editable grid's first header row: CHANGE over Add, Edit and Delete and underlined, as the boards show it; read-only grids keep one header row. */
+function ChangeHeader({ columns }: { columns: readonly Column[] }) {
+  const first = columns.findIndex(({ action }) => CHANGE_ACTIONS.includes(action));
+  const last = columns.findLastIndex(({ action }) => CHANGE_ACTIONS.includes(action));
+  if (first === -1) return null;
+  return (
+    <tr>
+      {columns.slice(0, first).map(({ action }) => (
+        <th key={action} scope="col" className="py-1" aria-hidden />
+      ))}
+      <th
+        scope="col"
+        colSpan={last - first + 1}
+        className="border-b border-border px-3 py-1 text-center font-medium"
+      >
+        {t("settings.permissions.column.change")}
+      </th>
+      {columns.slice(last + 1).map(({ action }) => (
+        <th key={action} scope="col" className="py-1" aria-hidden />
+      ))}
+      <th scope="col" className="py-1" aria-hidden />
+    </tr>
+  );
+}
+
+/** One row: its dot, name and description while editing, or its summary line while read-only, then its cells and its field list. */
 function GridRow({
   object,
   title,
   columns,
-  scope,
-  label,
+  row,
   editable,
   readOnly,
 }: {
   object: ObjectEntry;
   title: string;
-  columns: readonly { action: RecordAction; label: MessageKey }[];
-  scope: Scope;
-  label: MessageKey;
+  columns: readonly Column[];
+  row: Row;
   editable: EditableProps | null;
   readOnly: ReadOnlyProps["readOnly"] | null;
 }) {
+  const { scope, label, description } = row;
   const edited =
     editable?.codeTicks !== undefined && isRowEdited(editable.ticks, editable.codeTicks, scope);
   return (
     <tr className="border-b border-border last:border-0">
       <th scope="row" className="px-4 py-3 text-left font-semibold">
-        <div className="flex flex-col items-start gap-1.5">
-          <span>{t(label)}</span>
-          {editable && edited && (
-            <ResetToBuiltIn
-              label={t("settings.permissions.resetRow", {
-                object: title,
-                row: t(label),
-              })}
-              disabled={editable.disabled}
-              onReset={() => editable.onResetRow(scope)}
-            />
-          )}
-          {editable
-            ? object.fields.length > 0 &&
-              rowOffersFields(editable.ticks, scope) && (
-                <FieldsButton
-                  object={object}
-                  scope={scope}
-                  rowLabel={t(label)}
-                  ticks={editable.ticks}
-                  disabled={editable.disabled}
-                  onToggleEdit={editable.onToggleEdit}
-                  onToggleSensitive={editable.onToggleSensitive}
-                />
-              )
-            : readOnly?.rowSummary(scope)}
-        </div>
+        {editable ? (
+          <div className="flex flex-col items-start gap-1.5">
+            <span className="flex items-center gap-2">
+              <AccessDot hasAccess={(editable.ticks[scope] ?? []).length > 0} />
+              <span>{t(label)}</span>
+            </span>
+            <span className="text-xs font-normal text-muted-foreground">{t(description)}</span>
+            {edited && (
+              <ResetToBuiltIn
+                label={t("settings.permissions.resetRow", {
+                  object: title,
+                  row: t(label),
+                })}
+                disabled={editable.disabled}
+                onReset={() => editable.onResetRow(scope)}
+              />
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col items-start gap-1.5">
+            <span>{t(label)}</span>
+            {readOnly?.rowSummary(scope)}
+          </div>
+        )}
       </th>
       {columns.map(({ action, label: columnLabel }) =>
         editable ? (
@@ -191,6 +247,21 @@ function GridRow({
             )}
           </td>
         ),
+      )}
+      {editable && (
+        <td className="px-3 py-3">
+          {object.fields.length > 0 && rowOffersFields(editable.ticks, scope) && (
+            <FieldsButton
+              object={object}
+              scope={scope}
+              rowLabel={t(label)}
+              ticks={editable.ticks}
+              disabled={editable.disabled}
+              onToggleEdit={editable.onToggleEdit}
+              onToggleSensitive={editable.onToggleSensitive}
+            />
+          )}
+        </td>
       )}
     </tr>
   );
