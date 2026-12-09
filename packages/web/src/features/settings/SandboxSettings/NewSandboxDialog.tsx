@@ -153,7 +153,10 @@ export function NewSandboxDialog({
                   : t("sandboxes.dialog.buildSentence", { release })}
               </p>
               {packages.map((entry) => (
-                <label key={entry.id} className="flex items-center gap-3 text-sm">
+                <label
+                  key={entry.id}
+                  className="flex items-center gap-3 rounded-xl border border-border px-4 py-3 text-sm"
+                >
                   <Checkbox
                     checked={packageIds.has(entry.id)}
                     onCheckedChange={(checked) =>

@@ -69,7 +69,8 @@ export const sandboxesEn = {
   "sandboxes.dialog.slot": "Slot",
   "sandboxes.dialog.secondPeopleSlotNote": "Runs in the second people slot at {host}.",
   "sandboxes.dialog.peopleSlot": "people slot",
-  "sandboxes.dialog.signedIn": "You'll be signed in as yourself.",
+  "sandboxes.dialog.signedIn":
+    "You'll be signed in as yourself, and can switch to anyone in the sandbox.",
   "sandboxes.dialog.footer": "Starting takes about a minute. Mail is captured, never sent.",
   "sandboxes.dialog.cancel": "Cancel",
   "sandboxes.dialog.create": "Create and start",
