@@ -19,6 +19,8 @@ it("returns false for a pending approval without consulting the release service"
     failedMigration: null,
     activationOrder: null,
     releasedAt: null,
+    historyCutoff: null,
+    revert: null,
   };
   const { ApprovedSandboxBuild } = buildApprovalResolvers(undefined);
 

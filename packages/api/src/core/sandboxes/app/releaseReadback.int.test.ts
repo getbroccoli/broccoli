@@ -94,7 +94,11 @@ test("reads live provenance and exact recovery status without checking release c
   const approvals = createBuildApprovals({
     ...live.dependencies,
     ...testLiveImage,
-    releaseCapability: { refusal, transact: live.dependencies.transact },
+    releaseCapability: {
+      refusal,
+      transact: live.dependencies.transact,
+      readBackup: () => Promise.resolve(null),
+    },
   });
   await expect(
     approvals.releaseReadback(live.owner, { eligibility: false }),
@@ -132,7 +136,11 @@ test("shows the request committed during overview preflight and disables another
   };
   const writer = createBuildApprovals({
     ...deps,
-    releaseCapability: { refusal: () => Promise.resolve(null), transact: deps.transact },
+    releaseCapability: {
+      refusal: () => Promise.resolve(null),
+      transact: deps.transact,
+      readBackup: () => Promise.resolve(null),
+    },
   });
   expect((await writer.releaseReadback(live.owner)).canRequest(other)).toBe(true);
   const entered = Promise.withResolvers<void>();
@@ -141,6 +149,7 @@ test("shows the request committed during overview preflight and disables another
     ...deps,
     releaseCapability: {
       transact: deps.transact,
+      readBackup: () => Promise.resolve(null),
       refusal: () => {
         entered.resolve();
         return resume.promise;
@@ -220,6 +229,7 @@ test.for(["available", "pending", "recovery"])(
       ...testLiveImage,
       releaseCapability: {
         refusal: () => Promise.resolve(null),
+        readBackup: () => Promise.resolve(null),
         transact: live.dependencies.transact,
       },
     });

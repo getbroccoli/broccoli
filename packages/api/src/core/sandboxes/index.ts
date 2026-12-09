@@ -102,6 +102,7 @@ export type {
 } from "./app";
 export type { SandboxSlots, SlotSetup } from "./selfHostedSlots";
 export type {
+  BackupIdentity,
   CapturedMail,
   LogEntry,
   LogLevelLabel,

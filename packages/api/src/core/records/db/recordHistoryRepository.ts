@@ -33,6 +33,22 @@ export interface RecordHistoryRepository {
   holdsValue(recordType: RecordType, field: string): Promise<boolean>;
   /** Deletes every line of one record type; returns how many. */
   deleteRecordType(recordType: RecordType): Promise<number>;
+  /** The newest line's id, or zero when history is empty. */
+  readWatermark(): Promise<bigint>;
+  /** The watermark and each record type's changes since a cutoff, read together; unknown without a cutoff. */
+  readChangesSince(cutoff: bigint | null): Promise<{
+    watermark: bigint;
+    changes: RecordTypeChanges[] | null;
+  }>;
+}
+
+/** How one record type's records changed since a cutoff, each record counted once. */
+export interface RecordTypeChanges {
+  recordType: string;
+  created: number;
+  updated: number;
+  deleted: number;
+  createdThenDeleted: number;
 }
 
 export type NewHistoryLine = Omit<HistoryLine, "id" | "occurredAt">;
@@ -208,10 +224,80 @@ export function recordHistoryRepository(db: Orm | Tx): RecordHistoryRepository {
         .returning({ id: recordHistory.id });
       return deleted.length;
     },
+
+    readWatermark: () => readHistoryWatermark(orm()),
+
+    readChangesSince: async (cutoff) => {
+      if (cutoff === null) return { watermark: await readHistoryWatermark(orm()), changes: null };
+      const { rows } = await orm().execute<ChangesRow>(changesSinceQuery(cutoff));
+      return {
+        watermark: BigInt(rows[0]!.watermark),
+        changes: rows.flatMap((row) =>
+          row.recordType === null
+            ? []
+            : [
+                {
+                  recordType: row.recordType,
+                  created: row.created,
+                  updated: row.updated,
+                  deleted: row.deleted,
+                  createdThenDeleted: row.createdThenDeleted,
+                },
+              ],
+        ),
+      };
+    },
   };
 }
 
 const MAX_HISTORY_ID = 9_223_372_036_854_775_807n;
+
+interface ChangesRow {
+  [key: string]: unknown;
+  watermark: string;
+  recordType: string | null;
+  created: number;
+  updated: number;
+  deleted: number;
+  createdThenDeleted: number;
+}
+
+async function readHistoryWatermark(orm: Orm): Promise<bigint> {
+  const { rows } = await orm.execute<{ watermark: string }>(
+    sql`select coalesce(max(id), 0)::pg_catalog.text as watermark from ${recordHistory}`,
+  );
+  return BigInt(rows[0]!.watermark);
+}
+
+// One statement, so the watermark and the counts describe the same snapshot of history.
+function changesSinceQuery(cutoff: bigint) {
+  return sql`
+    with watermark as (
+      select coalesce(max(id), 0) as id from ${recordHistory}
+    ),
+    per_record as (
+      select record_type,
+        (array_agg(operation order by id))[1] as first_operation,
+        (array_agg(operation order by id desc))[1] as last_operation
+      from ${recordHistory}
+      where id > ${cutoff.toString()}::pg_catalog.int8
+      group by record_type, record_id
+    ),
+    per_type as (
+      select record_type,
+        count(*) filter (where first_operation = 'created' and last_operation <> 'deleted')::pg_catalog.int4 as created,
+        count(*) filter (where first_operation <> 'created' and last_operation <> 'deleted')::pg_catalog.int4 as updated,
+        count(*) filter (where first_operation <> 'created' and last_operation = 'deleted')::pg_catalog.int4 as deleted,
+        count(*) filter (where first_operation = 'created' and last_operation = 'deleted')::pg_catalog.int4 as created_then_deleted
+      from per_record
+      group by record_type
+    )
+    select watermark.id::pg_catalog.text as watermark,
+      per_type.record_type as "recordType", per_type.created, per_type.updated,
+      per_type.deleted, per_type.created_then_deleted as "createdThenDeleted"
+    from watermark left join per_type on true
+    order by per_type.record_type`;
+}
 
 /** Rows per insert, well below Postgres's limit of 65,535 parameters. */
 const INSERT_BATCH_SIZE = 1_000;

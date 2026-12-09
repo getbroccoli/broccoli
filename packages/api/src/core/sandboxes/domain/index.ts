@@ -34,6 +34,12 @@ export {
   type ReleaseFailure,
 } from "./releaseFailure";
 export {
+  RELEASE_REVERT_REFUSALS,
+  releaseRevert,
+  type ReleaseRevert,
+  type ReleaseRevertRefusal,
+} from "./releaseRevert";
+export {
   requireSandboxAction,
   requireSandboxCaller,
   SANDBOX_ACTIONS,

@@ -196,6 +196,7 @@
       "src/core/db",
       "src/core/env",
       "src/core/instance",
+      "src/core/records",
       "src/core/sandboxSites",
       "src/core/security"
     ],

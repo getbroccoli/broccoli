@@ -78,6 +78,7 @@ export function stockReleaseBackup({ databaseUrl, dataDir, owner }: StockRelease
   }
   return {
     refusal,
+    read: backups.read.bind(backups),
     publish: backups.publish.bind(backups),
     restore: (identity: BackupIdentity, reconciliation: FailedReleaseReconciliation) =>
       restoreReleaseBackup({ env, dataDir, owner }, identity, reconciliation),

@@ -4,7 +4,11 @@ export {
   type RecordHistoryReaderService,
   type VisibleHistoryLine,
 } from "./recordHistoryReaderService";
-export { createRecordHistoryService, type RecordChanged } from "./recordHistoryService";
+export {
+  createRecordHistoryService,
+  type RecordChanged,
+  type RecordTypeChanges,
+} from "./recordHistoryService";
 export {
   AttachmentLinkRefused,
   createRecordAttachmentLinkService,

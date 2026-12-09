@@ -27,6 +27,7 @@ enum SandboxEndReason {
   RESET
   SLOT_TAKEN
   FAILED
+  LIVE_REVERTED
 }
 
 "Why a slot can or can't take a new sandbox now."
@@ -98,6 +99,7 @@ enum SandboxBuildReleasePhase {
   RELEASED
   RELEASE_REFUSED
   RELEASE_FAILED
+  RELEASE_REVERTED
 }
 
 enum SandboxBuildReleaseRefusal {

@@ -139,6 +139,7 @@ test.for([
         ...pending,
         phase: "RELEASE_ACTIVATED",
         activationOrder: 2n,
+        historyCutoff: 0n,
       });
       expect(dump).toHaveBeenCalledTimes(1);
       expect(await readFile(archive)).toEqual(bytes);

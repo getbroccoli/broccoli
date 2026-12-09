@@ -11,7 +11,12 @@ import {
 } from "drizzle-orm/pg-core";
 import { jsonb } from "@broccoli/sdk/db";
 
-import { type FailedMigration, STARTING_DATA, type SandboxBuild } from "../domain";
+import {
+  type FailedMigration,
+  type ReleaseRevert,
+  STARTING_DATA,
+  type SandboxBuild,
+} from "../domain";
 
 export const ONE_RELEASE_IN_PROGRESS = "module_builds_one_release_in_progress";
 
@@ -21,6 +26,7 @@ const RELEASE_PHASES = [
   "RELEASE_ACTIVATED",
   "RELEASED",
   "RELEASE_FAILED",
+  "RELEASE_REVERTED",
 ] as const;
 
 /** Approval and its optional release. Sandbox deletion leaves the tested-run provenance intact. */
@@ -46,12 +52,18 @@ export const moduleBuilds = pgTable(
     failedMigration: jsonb("failed_migration").$type<FailedMigration>(),
     activationOrder: bigint("activation_order", { mode: "bigint" }).unique(),
     releasedAt: timestamp("released_at", { withTimezone: true }),
+    historyCutoff: bigint("history_cutoff", { mode: "bigint" }),
+    revert: jsonb("revert").$type<ReleaseRevert>(),
   },
   (table) => [
     index("module_builds_approved_order").on(table.approvedAt, table.id),
     uniqueIndex(ONE_RELEASE_IN_PROGRESS)
       .on(sql`(true)`)
-      .where(sql`${table.phase} in ('RELEASE_REQUESTED', 'RELEASE_ACTIVATED')`),
+      .where(
+        sql`${table.phase} in ('RELEASE_REQUESTED', 'RELEASE_ACTIVATED')
+          or (${table.phase} = 'RELEASED' and ${table.revert} is not null
+            and ${table.revert}->>'refusal' is null and ${table.revert}->>'revertedAt' is null)`,
+      ),
   ],
 );
 

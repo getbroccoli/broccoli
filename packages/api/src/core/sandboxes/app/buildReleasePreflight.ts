@@ -1,11 +1,14 @@
 import type { Transact } from "@broccoli/sdk/db";
 
+import type { BackupIdentity, CompletedBackup } from "../domain";
 import { RELEASE_IDENTITY } from "../domain";
 
 /** A supported installation supplies both preflight and its fenced request transaction. */
 export interface ReleaseCapability {
   /** Returns safe text before the transaction takes the release lock. */
   refusal(): Promise<string | null>;
+  /** The completed backup of this attempt, or null when it is missing or unverifiable. */
+  readBackup(identity: BackupIdentity): Promise<CompletedBackup | null>;
   /** Keeps the installation writer held through the request commit. */
   transact: Transact;
 }
