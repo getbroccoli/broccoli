@@ -15,6 +15,7 @@ import {
   type CommittedOutcome,
   newScreenRun,
   type OpenVisit,
+  type PlannedChange,
   type ResultOutcome,
   type ScreenRun,
   type ScreenRuns,
@@ -151,6 +152,22 @@ export async function moveOf(
     default:
       throw refusedResult(outcome, screenRunId, visit, logger);
   }
+}
+
+/**
+ * What a refused save's log carries beside its outcome: its action steps, and an `ApplicationError`'s
+ * field ids and codes, never values.
+ */
+export function refusedSaveDetail(
+  error: unknown,
+  actions: PlannedChange["actions"],
+): { actionSteps: string[]; fields?: { field: string; code: string }[] } {
+  return {
+    actionSteps: actions.map(({ step }) => step.key),
+    ...(error instanceof ApplicationError
+      ? { fields: error.fieldErrors.map(({ field, code }) => ({ field, code })) }
+      : {}),
+  };
 }
 
 /** The error for a refused result, logged with only what the run itself holds: the caller's text stays out. */

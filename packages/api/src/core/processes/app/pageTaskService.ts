@@ -30,6 +30,7 @@ import {
   rebuiltRun,
   type RefusedOutcome,
   refusedResult,
+  refusedSaveDetail,
 } from "./screenRunViews";
 
 /** The pages module processes give people as tasks, and the events that start those processes. */
@@ -214,7 +215,10 @@ async function answerTaskPage(
     ({ nextTask: next } = await store.storeChange(ctx, process, change));
   } catch (error) {
     const outcome = error instanceof ApplicationError ? error.code : "failed";
-    logger.info({ ...logged, outcome }, "Task page result refused");
+    logger.info(
+      { ...logged, ...refusedSaveDetail(error, change.actions), outcome },
+      "Task page result refused",
+    );
     throw error;
   }
   logger.info({ ...logged, nextTaskId: next?.id }, "Task page result given");

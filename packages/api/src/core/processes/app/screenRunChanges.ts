@@ -3,6 +3,7 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 
 import type { CheckedManualProcess, CommittedOutcome, PlannedChange, ScreenRuns } from "../domain";
 import type { ScreenRunStore, StoredChange } from "./screenRunStore";
+import { refusedSaveDetail } from "./screenRunViews";
 
 /** Saves screen runs' changes: stored first, then moved on in memory; and ends stored runs people left. */
 export interface ScreenRunChanges {
@@ -79,7 +80,10 @@ export function createScreenRunChanges({
       } catch (error) {
         screenRuns.release(change);
         const outcome = error instanceof ApplicationError ? error.code : "failed";
-        logger.info({ screenRunId, visit, result, outcome }, "Screen run change not stored");
+        logger.info(
+          { screenRunId, visit, result, ...refusedSaveDetail(error, change.actions), outcome },
+          "Screen run change not stored",
+        );
         throw error;
       }
       logger.info(

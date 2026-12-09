@@ -25,15 +25,14 @@ export function recordProcessActions({
   return {
     "records.setFields": {
       params: z.strictObject({
-        recordType: z
-          .string()
-          .refine((type) => recordTypes[type as RecordType]?.customFields !== undefined),
+        // The types the run's own guard writes: custom fields, permissions and a port, or none can.
+        recordType: z.string().refine((type) => writableRecordType(recordTypes, type)),
         recordId: z.string().min(1),
         values: z
           .record(z.string(), z.string().nullable())
           .refine((values) => Object.keys(values).length > 0),
       }),
-      customFieldsOf: (params) => customFieldsOf(params),
+      customFieldsOf,
       async run(_system, tx, { params, author, cause }) {
         // A step runs as Broccoli with the person as author: without one, no rights could refuse it.
         if (!author.user) {
@@ -50,6 +49,12 @@ export function recordProcessActions({
       },
     },
   };
+}
+
+/** Whether `setFields` can write a record of this type, as its run-time guard refuses the rest. */
+function writableRecordType(recordTypes: RecordTypeRegistry, type: string): boolean {
+  const registration = recordTypes[type as RecordType];
+  return !!registration?.customFields && "permissions" in registration && !!registration.port;
 }
 
 /** The custom field ids these unparsed params give values of. */

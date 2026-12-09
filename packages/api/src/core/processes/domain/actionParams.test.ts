@@ -2,7 +2,8 @@ import { expect, it } from "vitest";
 import { z } from "zod";
 import type { ActionStepDeclaration, PageStepDeclaration } from "@broccoli/sdk/processes";
 
-import { actionProblem, resolvedParam } from "./actionParams";
+import { actionProblem, resolvedParam, selectedRecordTypeOf } from "./actionParams";
+import type { CheckedPageStep } from "./pageSteps";
 
 it("resolves a $step reference inside an object param", () => {
   const values = { "custom.warrantyEnd": { $step: "warranty.values.warrantyEnd" } };
@@ -16,6 +17,21 @@ it("resolves a $run subject reference inside an object param", () => {
   const values = { "custom.asset": { $run: "subject" } };
 
   expect(resolvedParam(values, {}, "asset-1")).toEqual({ "custom.asset": "asset-1" });
+});
+
+it("keeps an entry named __proto__ inside an object param as its own entry", () => {
+  const values = Object.fromEntries([["__proto__", { $step: "warranty.values.warrantyEnd" }]]);
+
+  const resolved = resolvedParam(values, { warranty: { warrantyEnd: "2027-03-01" } }, "asset-1");
+
+  expect(Object.getPrototypeOf(resolved)).toBe(Object.prototype);
+  expect(Object.entries(resolved as object)).toEqual([["__proto__", "2027-03-01"]]);
+});
+
+it("finds the record type of a list selection a reference inside an object param reads", () => {
+  const values = { "custom.asset": { $step: "pick.values.asset" } };
+
+  expect(selectedRecordTypeOf(values, new Map([["pick", pick]]))).toBe("acme.example.Asset");
 });
 
 it("accepts a reference inside an object param that the param's schema would refuse as a literal", () => {
@@ -55,6 +71,11 @@ const warranty: PageStepDeclaration = {
   results: ["save"],
   values: { warrantyEnd: "/warranty/warrantyEnd" },
 };
+
+const pick = {
+  key: "pick",
+  values: { asset: { path: "/list/selected", recordType: "acme.example.Asset", selected: true } },
+} as unknown as CheckedPageStep;
 
 function problemOf(values: unknown): string | null {
   const save: ActionStepDeclaration = {

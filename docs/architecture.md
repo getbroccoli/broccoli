@@ -84,7 +84,7 @@ A module publishes a domain event when something changes. Each subscriber owns i
 - **After commit, in process** when a missed notification is acceptable. A handler failure is logged and a crash can lose delivery.
 - **Durable work** uses pg-boss in the instance database. Enqueuing a job in the business transaction makes it runnable only after commit. Handlers run as the system and must tolerate retries and stale work. Use this path for external calls and durable process triggers.
 
-A process’s automatic steps act as the system with the run as their history cause. A person completing a task acts under their own permissions. Features register record types, triggers and actions with core. An action step’s params may hold a reference one level inside an object, so a page’s value fills the `values` of core’s `records.setFields` action, which stores custom fields on a module record with the person whose step runs it as the author. [Process rules](../packages/api/src/core/processes/module.md#rules)
+A process’s automatic steps act as the system with the run as their history cause. A person completing a task acts under their own permissions. Features register record types, triggers and actions with core. Core’s `records.setFields` action writes custom fields on a module record as the person whose step runs it. [Process rules](../packages/api/src/core/processes/module.md#rules)
 
 ## 6. Auth and sessions
 
