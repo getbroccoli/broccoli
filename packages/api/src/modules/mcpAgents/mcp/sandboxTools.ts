@@ -30,8 +30,19 @@ import {
   SANDBOX_UPDATE,
 } from "./sandboxToolDefinitions";
 
-/** What the sandbox tools call: live's sandboxes, the package uploads and review requests. */
-export interface SandboxTools {
+/** What the sandbox tools call: live's sandboxes, or, before the first sandbox, only a slot to prepare. */
+export type SandboxTools = LiveSandboxTools | PreparingSandboxTools;
+
+/** An installation with no agent slot yet: only sandbox_start, which asks for the slot. */
+interface PreparingSandboxTools {
+  sandboxes?: undefined;
+  packages?: undefined;
+  readouts?: undefined;
+  preparation: SlotPreparation;
+}
+
+/** Live's sandboxes, the package uploads and review requests. */
+interface LiveSandboxTools {
   sandboxes: SandboxService;
   packages?: ModulePackageService;
   review: SandboxReviewService;
@@ -46,10 +57,18 @@ export interface SandboxTools {
 export function registerSandboxTools(
   server: McpServer,
   caller: AgentCaller,
-  { sandboxes, packages, review, preparation, readouts, demoOwnerName }: SandboxTools,
+  tools: SandboxTools,
   run: AgentToolRun,
 ): void {
   const { ctx, clientId, origin } = caller;
+  if (tools.sandboxes === undefined) {
+    const { preparation } = tools;
+    server.registerTool("sandbox_start", SANDBOX_DEMO_START, () =>
+      run({ tool: "sandbox_start", answer: () => prepareSlotOf(preparation, ctx) }),
+    );
+    return;
+  }
+  const { sandboxes, packages, review, preparation, readouts, demoOwnerName } = tools;
   if (packages) {
     server.registerTool("sandbox_submit_candidate", SANDBOX_SUBMIT_CANDIDATE, () =>
       run({
@@ -171,6 +190,19 @@ function refuseSampleOwner(personName: string, demoOwnerName: string): void {
 
 const PREPARING_RETRY_SECONDS = 30;
 
+/** Asks for the agent slot, and tells the agent to call again once it is ready. */
+async function prepareSlotOf(preparation: SlotPreparation, ctx: AgentCaller["ctx"]) {
+  ctx.requireOwnIdentity();
+  ctx.require("DEVELOP_MODULES");
+  requireAgentWriteScope(ctx);
+  await preparation.prepare("AGENT");
+  return {
+    state: "PREPARING" as const,
+    retryAfterSeconds: PREPARING_RETRY_SECONDS,
+    message: `Preparing a place to run your sandbox. Call sandbox_start again with the same arguments in about ${PREPARING_RETRY_SECONDS} seconds.`,
+  };
+}
+
 /** A new sandbox from a name and any packages, or a stored one by its id. */
 async function startOf(
   sandboxes: SandboxService,
@@ -199,15 +231,7 @@ async function startOf(
   }
   if (name === undefined) throw invalidInput([{ field: "name", code: "required" }]);
   if (preparation?.canPrepare("AGENT")) {
-    ctx.requireOwnIdentity();
-    ctx.require("DEVELOP_MODULES");
-    requireAgentWriteScope(ctx);
-    await preparation.prepare("AGENT");
-    return {
-      state: "PREPARING" as const,
-      retryAfterSeconds: PREPARING_RETRY_SECONDS,
-      message: `Preparing a place to run your sandbox. Call sandbox_start again with the same arguments in about ${PREPARING_RETRY_SECONDS} seconds.`,
-    };
+    return prepareSlotOf(preparation, ctx);
   }
   // Without packages, a new sandbox runs the demo build.
   return sandboxes.start(ctx, {
