@@ -51,7 +51,7 @@ export function moduleProcessFieldUses(
     processKey: `${moduleId}/${key}`,
     recordTypes: subjectRecordType === null ? [] : [subjectRecordType],
     dateFields: [],
-    employeeFields: [...new Set(steps.flatMap((step) => checkedEmployeeFieldsOf(step, actions)))],
+    employeeFields: [...new Set(steps.flatMap((step) => customEmployeeFieldsOf(step, actions)))],
     customFields: [...new Set(steps.flatMap((step) => customFieldsOf(step, actions)))],
   }));
 }
@@ -101,7 +101,7 @@ function employeeFieldsOf(
 }
 
 /** The custom person fields a checked step's page assigns to; a built-in one is no custom field. */
-function checkedEmployeeFieldsOf(step: CheckedStep, actions: RegisteredActions): string[] {
+function customEmployeeFieldsOf(step: CheckedStep, actions: RegisteredActions): string[] {
   if ("action" in step) {
     return actions[step.action.name]?.employeeFieldsOf?.(step.action.params) ?? [];
   }

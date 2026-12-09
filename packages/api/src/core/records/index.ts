@@ -41,6 +41,7 @@ export {
   permissionObjectOf,
   readableAmong,
   registrationOf,
+  takesWritableCustomFields,
   withPortReferences,
   withReasonGuard,
 } from "./domain";

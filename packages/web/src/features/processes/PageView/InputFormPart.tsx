@@ -24,12 +24,13 @@ export function InputFormPart({ element, bindings }: ComponentRenderProps<Props>
     <div className="grid gap-4">
       {inputs.map(({ name, label, kind, required }) => {
         const id = `${formId}-${name}`;
+        const value = form?.[name] ?? "";
         const common = {
           id,
           name,
           required,
           maxLength: MAX_INPUT_LENGTHS[kind],
-          value: form?.[name] ?? "",
+          value,
           onChange: (event: { target: { value: string } }) =>
             setForm({ ...form, [name]: event.target.value }),
         };
@@ -38,7 +39,7 @@ export function InputFormPart({ element, bindings }: ComponentRenderProps<Props>
             <Label htmlFor={kind === "date" ? undefined : id}>{label}</Label>
             {kind === "date" ? (
               <DatePicker
-                value={form?.[name] ?? ""}
+                value={value}
                 onChange={(value) => setForm({ ...form, [name]: value })}
                 placeholder={t("processes.form.pickDate")}
                 aria-label={label}

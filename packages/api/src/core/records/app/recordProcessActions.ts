@@ -5,6 +5,7 @@ import type { ProcessActionRegistration } from "@broccoli/sdk/processes";
 import type { HistoryCause, RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
+import { registrationOf, takesWritableCustomFields } from "../domain";
 import type { SetFieldsParams } from "./registrations";
 
 /** The action step that stores custom field values on a module record, as the person whose step runs it. */
@@ -25,15 +26,19 @@ export function recordProcessActions({
   return {
     "records.setFields": {
       params: z.strictObject({
-        // The types the run's own guard writes: custom fields, permissions and a port, or none can.
-        recordType: z.string().refine((type) => writableRecordType(recordTypes, type)),
+        // Startup refuses a type no person can write, as the run's own guard would.
+        recordType: z
+          .string()
+          .refine((type) =>
+            takesWritableCustomFields(registrationOf(recordTypes, type as RecordType)),
+          ),
         recordId: z.string().min(1),
         values: z
           .record(z.string(), z.string().nullable())
           .refine((values) => Object.keys(values).length > 0),
       }),
       customFieldsOf,
-      async run(_system, tx, { params, author, cause }) {
+      async run(_ctx, tx, { params, author, cause }) {
         // A step runs as Broccoli with the person as author: without one, no rights could refuse it.
         if (!author.user) {
           throw new ApplicationError("FORBIDDEN", "records.setFields runs only for a person");
@@ -49,12 +54,6 @@ export function recordProcessActions({
       },
     },
   };
-}
-
-/** Whether `setFields` can write a record of this type, as its run-time guard refuses the rest. */
-function writableRecordType(recordTypes: RecordTypeRegistry, type: string): boolean {
-  const registration = recordTypes[type as RecordType];
-  return !!registration?.customFields && "permissions" in registration && !!registration.port;
 }
 
 /** The custom field ids these unparsed params give values of. */

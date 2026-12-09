@@ -262,10 +262,10 @@ export const PAGE_CATALOG: {
                 name: z.ZodString;
                 label: z.ZodString;
                 kind: z.ZodEnum<{
+                    date: "date";
                     text: "text";
                     email: "email";
                     long_text: "long_text";
-                    date: "date";
                 }>;
                 required: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strict>>;

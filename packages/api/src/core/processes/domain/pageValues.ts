@@ -86,8 +86,8 @@ function inputText(
 ): string | null | undefined {
   if (value === undefined || value === null || value === "") return required ? undefined : null;
   if (typeof value !== "string" || value.length > MAX_INPUT_LENGTHS[kind]) return undefined;
-  // A date input sends a day the app picked; anything else is not a date the record can hold.
-  if (kind === "date" && !parseCalendarDate(value)) return undefined;
+  // A date input sends the day the app picked, and only a day that exists is one a record holds.
+  if (kind === "date") return parseCalendarDate(value);
   return required && value.trim() === "" ? undefined : value;
 }
 

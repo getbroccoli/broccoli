@@ -10,7 +10,11 @@ import type {
 import type { SecurityContext } from "@broccoli/sdk/security";
 import { type AnyPgColumn, getTableConfig } from "drizzle-orm/pg-core";
 
-import { createRecordHistoryService } from "../../records";
+import {
+  createRecordHistoryService,
+  registrationOf,
+  takesWritableCustomFields,
+} from "../../records";
 import type { CustomField } from "../domain";
 import type { CustomFields, CustomFieldValueInput } from "./customFieldsService";
 
@@ -47,8 +51,8 @@ export function createRecordFieldWriteService({
   const history = createRecordHistoryService();
   return {
     async setFields(ctx, tx, recordType, recordId, values, cause) {
-      const registration = recordTypes[recordType];
-      if (!registration?.customFields || !("permissions" in registration) || !registration.port) {
+      const registration = registrationOf(recordTypes, recordType);
+      if (!takesWritableCustomFields(registration)) {
         throw new ApplicationError("FORBIDDEN", "You cannot change these records.");
       }
       const id = registration.canonicalId(recordId);
