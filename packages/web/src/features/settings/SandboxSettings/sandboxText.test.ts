@@ -36,6 +36,7 @@ const attempt = {
     id: "approval",
     sandboxName: "Example",
     approvedBy: "Owner",
+    approvedByViewer: false,
     approvedAt: time,
     build,
   },

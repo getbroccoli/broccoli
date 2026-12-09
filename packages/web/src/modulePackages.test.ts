@@ -5,10 +5,11 @@ import { loadModulePackages, parseModulePackages } from "./modulePackages";
 
 const fleet = {
   id: "acme.fleet",
+  version: "2.0.0",
   entry: "/module-packages/fleet/web/index.js",
   stylesheet: "/module-packages/fleet/web/styles.css",
 };
-const jobs = { id: "acme.jobs", entry: "/module-packages/jobs/web/index.js" };
+const jobs = { id: "acme.jobs", version: "1.0.0", entry: "/module-packages/jobs/web/index.js" };
 
 it("reads an absent metadata element as an empty selection", () => {
   expect(parseModulePackages(null)).toEqual([]);
@@ -21,6 +22,7 @@ it("reads package descriptors in their listed order", () => {
 it.each([
   ["invalid JSON", "{"],
   ["a missing entry", JSON.stringify([{ id: fleet.id }])],
+  ["a missing version", JSON.stringify([{ id: fleet.id, entry: fleet.entry }])],
   [
     "an absolute entry URL",
     JSON.stringify([{ ...fleet, entry: "https://x/module-packages/a.js" }]),
