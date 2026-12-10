@@ -20,6 +20,12 @@ import { DOCUMENT_NOT_FOUND, logDocumentRefusal, refuseDocument } from "./docume
 const CHANGE_REFUSAL = "You cannot change this employee's documents.";
 const COMPANY_CHANGE_REFUSAL = "You cannot change company documents.";
 
+/**
+ * The key standing for a category a deleted document was in; seeded keys are words and a new one is
+ * `custom.<uuid>`, so no grant names this value and only the owner and Broccoli itself reach it.
+ */
+const GONE_CATEGORY_KEY = "gone.document.category";
+
 /** The document checks of who reads and changes what, by the category and the subject it is about. */
 export interface DocumentAccess {
   /** The subjects each category's grants reach for the action, by category key, both kinds. */
@@ -38,8 +44,8 @@ export interface DocumentAccess {
     toCategory?: string,
   ): Promise<void>;
   /**
-   * The ids among these the caller may read; a gone document's id only when the caller's read
-   * reaches every category, as its history values then stay shown.
+   * The ids among these the caller may read; a gone document's id only when the caller reads every
+   * category and a category value no grant names, so only the owner and Broccoli itself.
    */
   readableIds(ctx: SecurityContext, ids: readonly string[]): Promise<Set<string>>;
   /** The ids among these whose documents the caller may change now. */
@@ -147,7 +153,7 @@ async function requireChange(
   }
 }
 
-/** The documents the caller may read; a gone one only to a reader of every category. */
+/** The documents the caller may read; a gone one only to a reader of every category value. */
 async function readableIds(
   ctx: SecurityContext,
   ids: readonly string[],
@@ -155,9 +161,23 @@ async function readableIds(
 ): Promise<Set<string>> {
   const categories = await documents.findCategories();
   const scopes = await scopesOf(ctx, categories, "read");
-  if (readsEveryCategory(categories, scopes)) return new Set(ids);
+  const readsGone = readsEveryCategory(categories, scopes) && (await readsGoneCategory(ctx));
+  if (readsGone) return new Set(ids);
   const rows = await documents.findByIds(ids);
   return new Set(rows.filter((row) => reachesRow(scopes, row)).map(({ id }) => id));
+}
+
+/**
+ * Whether the caller reads a document whose category is gone: only those reaching a category value no
+ * grant names, as a grant finds a category's documents by naming its key.
+ */
+async function readsGoneCategory(ctx: SecurityContext): Promise<boolean> {
+  const scope = await ctx.recordValueScope("document", "read", {
+    property: "category",
+    value: GONE_CATEGORY_KEY,
+    sensitive: true,
+  });
+  return scope === "all";
 }
 
 async function changeableIds(
