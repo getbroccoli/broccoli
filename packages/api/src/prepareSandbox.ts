@@ -90,7 +90,9 @@ export async function prepareSandbox(input: PrepareSandboxInput): Promise<void> 
 
 /** A snapshot seed keeps the copy's data; a destination with none must fail before migrating it. */
 async function requireCopiedData(orm: ReturnType<typeof connectDatabase>["orm"]): Promise<void> {
-  const { rows } = await orm.execute(sql`select to_regclass('public.employees') is not null as found`);
+  const { rows } = await orm.execute(
+    sql`select to_regclass('public.employees') is not null as found`,
+  );
   if (!rows[0]?.found) throw prepareSeedError("SEED_SOURCE_FAILED");
 }
 
