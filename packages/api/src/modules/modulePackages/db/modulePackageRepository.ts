@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
 
 import { user } from "../../../core/auth";
@@ -15,6 +15,12 @@ export interface ModulePackageRepository {
   findByDigests(digests: readonly string[]): Promise<StoredModulePackage[]>;
   /** The row of these bytes uploaded through this agent connection, if any. */
   findOwn(connectionId: string, digest: string): Promise<StoredModulePackage | null>;
+  /** A row of this module and version holding other bytes, if any. */
+  findOtherContents(
+    module: string,
+    version: string,
+    digest: string,
+  ): Promise<StoredModulePackage | null>;
   /** The newest rows, with their submitter's name; only one connection's when given. */
   listNewest(input: {
     viaAgentConnection?: string;
@@ -50,6 +56,19 @@ export function modulePackageRepository(db: Orm | Tx): ModulePackageRepository {
           and(
             eq(modulePackages.viaAgentConnection, connectionId),
             eq(modulePackages.digest, digest),
+          ),
+        );
+      return row ?? null;
+    },
+    async findOtherContents(module, version, digest) {
+      const [row] = await orm()
+        .select()
+        .from(modulePackages)
+        .where(
+          and(
+            eq(modulePackages.module, module),
+            eq(modulePackages.version, version),
+            ne(modulePackages.digest, digest),
           ),
         );
       return row ?? null;

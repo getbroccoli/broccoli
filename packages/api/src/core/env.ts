@@ -92,6 +92,8 @@ export interface Env {
   logLevel: LogLevel;
   /** Folder of the built web app to serve; unset serves only the API. */
   webDir?: string;
+  /** The release this Broccoli reports, such as `0.1.42+abc1234`; unset reads the server's version. */
+  version?: string;
   deployment: Deployment;
   /** A self-hosted install's OpenRouter key for AI decisions; null uses Broccoli AI. */
   openRouterKey: string | null;
@@ -144,6 +146,7 @@ const variablesSchema = z.object({
   PORT: z.preprocess(blankAsUnset, z.coerce.number().int().min(1).max(65_535).default(3000)),
   LOG_LEVEL: z.preprocess(blankAsUnset, z.enum(LOG_LEVELS).default("info")),
   WEB_DIR: z.preprocess(blankAsUnset, z.string().optional()),
+  BROCCOLI_VERSION: z.preprocess(blankAsUnset, z.string().optional()),
   BROCCOLI_MODE: z.preprocess(blankAsUnset, z.enum(MODES).default("self_hosted")),
   DATA_DIR: z.preprocess(blankAsUnset, z.string().default("/data")),
   SELF_HOSTED_RELEASES: z.preprocess(blankAsUnset, z.literal("1").optional()),
@@ -215,6 +218,7 @@ const envSchema = variablesSchema
     port: variables.PORT,
     logLevel: variables.LOG_LEVEL,
     webDir: variables.WEB_DIR,
+    version: variables.BROCCOLI_VERSION,
     deployment: deploymentOf(variables),
     openRouterKey: variables.OPENROUTER_API_KEY ?? null,
     broccoliAiUrl: inSandbox(variables)

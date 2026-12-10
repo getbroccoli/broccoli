@@ -37,7 +37,7 @@ export async function startApplication(entryUrl: string) {
   if (selfHosted?.agentSandboxSharedSite) {
     logger.warn({ slot: "AGENT" }, "Agent sandbox runs share one browser site");
   }
-  const release = releaseVersion(entryUrl);
+  const release = releaseVersion(entryUrl, env.version);
   const releaseIdentity = loadPackagedReleaseIdentity(entryUrl, env.webDir);
   const canRelease =
     selfHosted?.supervisedReleases === true ||
@@ -180,8 +180,9 @@ function stopOnFailedStart(error: unknown, logger: ReturnType<typeof createLogge
   return undefined;
 }
 
-/** This package's version, which new sandboxes record as their release. */
-function releaseVersion(entryUrl: string): string {
+/** This package's version, which new sandboxes record as their release; `override` when given. */
+function releaseVersion(entryUrl: string, override?: string): string {
+  if (override !== undefined) return override;
   const manifest = readFileSync(new URL("../package.json", entryUrl), "utf8");
   return (JSON.parse(manifest) as { version: string }).version;
 }

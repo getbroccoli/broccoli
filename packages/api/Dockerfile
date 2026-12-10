@@ -1,5 +1,7 @@
 # The Broccoli image: the server with the API, the built web app and the migrations.
 # Build from the repository root: docker build -f packages/api/Dockerfile .
+# Pass --build-arg BROCCOLI_VERSION=<server version>[+<commit>] to report that release;
+# without it the image reports the server package's own version.
 
 ARG BROCCOLI_RUNTIME_BASE=node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
 
@@ -24,7 +26,9 @@ RUN unlink /out/server/node_modules/.pnpm/node_modules/@getbroccoli/server
 FROM ${BROCCOLI_RUNTIME_BASE}
 ARG BROCCOLI_RUNTIME_BASE
 ARG TARGETPLATFORM
+ARG BROCCOLI_VERSION
 ENV NODE_ENV=production PORT=3000 WEB_DIR=/app/web
+ENV BROCCOLI_VERSION=$BROCCOLI_VERSION
 WORKDIR /app/server
 RUN --mount=type=bind,from=build,source=/out/postgres-tools,target=/tmp/postgres-tools \
   --mount=type=bind,from=build,source=/etc/ssl/certs/ca-certificates.crt,target=/tmp/packaging-cas.pem \

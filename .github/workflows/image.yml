@@ -43,7 +43,9 @@ jobs:
             # Run-specific tags keep concurrent builds apart and survive partial reruns.
             tag="build-$GITHUB_RUN_ID-$ARCH"
           fi
-          docker buildx build --file packages/api/Dockerfile --platform "linux/$ARCH" --tag "$IMAGE:$tag" --push .
+          docker buildx build --file packages/api/Dockerfile --platform "linux/$ARCH" --tag "$IMAGE:$tag" \
+            --build-arg "BROCCOLI_VERSION=$(node -p "require('./packages/server/package.json').version")+${COMMIT::7}" \
+            --push .
 
   publish:
     name: Publish image
