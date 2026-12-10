@@ -1,7 +1,7 @@
 import { createContext } from "react";
 
 /** A field a page action refused, as the action's schema named it. */
-export type PageFieldError = { field: string; code: string };
+export type PageFieldError = { field: string; code: string; message?: string | null };
 
 /** What a page's calls are doing, as a dialog over it reads them. */
 export type PageCallState = {

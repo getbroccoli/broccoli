@@ -34,7 +34,7 @@ export function InputFormPart({ element, bindings }: ComponentRenderProps<Props>
         const id = `${formId}-${name}`;
         const value = form?.[name] ?? "";
         const error = errorOf(name);
-        const message = error && fieldErrorText(error.code, { choice: false, value });
+        const message = error && fieldErrorText(error, { choice: false, value });
         const common = {
           id,
           name,

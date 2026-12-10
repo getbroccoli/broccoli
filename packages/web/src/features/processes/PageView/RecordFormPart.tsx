@@ -79,7 +79,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
             value={values[field.name] ?? null}
             error={
               error &&
-              fieldErrorText(error.code, {
+              fieldErrorText(error, {
                 choice: field.kind === "CHOICE",
                 value: values[field.name] ?? null,
               })
