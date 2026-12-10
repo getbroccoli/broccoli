@@ -16,6 +16,7 @@ export const PARKING_SPACE_TYPE = "acme.parking.Space";
 
 const PARKING_SPACE_FIELDS: FieldDescription[] = [
   { name: "label", label: "Label", kind: "text", filterable: true, sortable: true },
+  { name: "description", label: "Description", kind: "markdown" },
   { name: "holder", label: "Holder", kind: "person", filterable: true },
   { name: "assignedBy", label: "Assigned by", kind: "person" },
 ];
@@ -30,7 +31,7 @@ export function parkingSpaceRecordType(orm: Orm): RecordTypeRegistration {
     // Spaces are about nobody: only a scope holding "public", such as "all", reaches them.
     subjectsOf: async (ids) =>
       new Map((await spacesByIds(orm, ids)).map(({ id }) => [id, "public"])),
-    permissions: { object: PARKING_SPACE, editableFields: ["holder"] },
+    permissions: { object: PARKING_SPACE, editableFields: ["description", "holder"] },
     port: {
       label: "Parking space",
       labelPlural: "Parking spaces",
@@ -46,6 +47,7 @@ export function parkingSpaceRecordType(orm: Orm): RecordTypeRegistration {
           fields: PARKING_SPACE_FIELDS,
           columns: {
             label: parkingSpaces.label,
+            description: parkingSpaces.description,
             holder: parkingSpaces.holderId,
             assignedBy: parkingSpaces.assignedById,
           },
@@ -76,7 +78,12 @@ function spaceRecord(space: Space): PortRecord {
   return {
     id: space.id,
     title: space.label,
-    values: { label: space.label, holder: space.holderId, assignedBy: space.assignedById },
+    values: {
+      label: space.label,
+      description: space.description,
+      holder: space.holderId,
+      assignedBy: space.assignedById,
+    },
   };
 }
 

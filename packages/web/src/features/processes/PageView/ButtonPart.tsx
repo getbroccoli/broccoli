@@ -1,11 +1,15 @@
 import { useQuery } from "@apollo/client/react";
 import type { ComponentRenderProps } from "@json-render/react";
+import { CircleNotch } from "@phosphor-icons/react";
 import { Button } from "@getbroccoli/web-sdk/ui";
+import { use, useState } from "react";
 
 import { PageRecordDocument, RecordListTypeDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { idOf } from "./idOf";
+import { InDialog } from "./inDialog";
+import { PageCall } from "./pageCall";
 
 type Props = {
   label: string;
@@ -22,6 +26,11 @@ type Props = {
  */
 export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
   const { label, variant = "primary", requires } = element.props;
+  const inDialog = use(InDialog);
+  const busy = use(PageCall).busy;
+  const [pressed, setPressed] = useState(false);
+  // The call ended: the next press starts a new one, and no spinner marks this button meanwhile.
+  if (!busy && pressed) setPressed(false);
   const creates = requires?.access === "create";
   const recordId = requires && !creates ? idOf(requires.recordId) : undefined;
   // The same request as the record's other parts, so Apollo sends it once.
@@ -49,11 +58,16 @@ export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
   return (
     <Button
       type="button"
-      size="lg"
+      size={inDialog ? "default" : "lg"}
       variant={variant === "primary" ? "default" : "outline"}
-      className="w-full sm:w-fit sm:px-4"
-      onClick={() => emit("press")}
+      className={inDialog ? undefined : "w-full sm:w-fit sm:px-4"}
+      aria-busy={busy && pressed}
+      onClick={() => {
+        setPressed(true);
+        emit("press");
+      }}
     >
+      {busy && pressed && <CircleNotch aria-hidden className="size-4 motion-safe:animate-spin" />}
       {label}
     </Button>
   );

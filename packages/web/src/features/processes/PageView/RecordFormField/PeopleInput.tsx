@@ -12,6 +12,8 @@ import { useState } from "react";
 import { EmployeeSearch, type PersonOption, personName } from "@/features/employees";
 import { t } from "@/i18n";
 
+import { describedByOf } from "../describedByOf";
+import { FieldLabel } from "../FieldLabel";
 import type { ListField } from "../listField";
 
 /** A person as a people field shows them: their photo, and their names when known. */
@@ -32,6 +34,8 @@ type Props = {
   personOf: (id: string) => PersonShown | undefined;
   /** The page action's refusal of this field's value, which it shows and which marks the field invalid. */
   error?: string;
+  /** A line under the field's label saying what to put in it. */
+  hint?: string;
   /** A viewer without the record's update right keeps its people and cannot change them. */
   disabled: boolean;
   onChange: (value: readonly string[]) => void;
@@ -47,6 +51,7 @@ export function PeopleInput({
   shown,
   personOf,
   error,
+  hint,
   disabled,
   onChange,
   onPersonPicked,
@@ -54,14 +59,13 @@ export function PeopleInput({
   const [open, setOpen] = useState(false);
   return (
     <div className="grid gap-1.5">
-      <span id={`${id}-label`} className="text-sm text-muted-foreground">
-        {field.label}
-      </span>
+      <FieldLabel htmlFor={id} label={field.label} hint={hint} />
       <div
+        id={id}
         role="group"
         aria-labelledby={`${id}-label`}
         aria-invalid={error !== undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={describedByOf(id, hint, error)}
         className="grid gap-1"
       >
         {value.length === 0 ? (

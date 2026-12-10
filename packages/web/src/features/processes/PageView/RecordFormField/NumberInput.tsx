@@ -1,6 +1,8 @@
-import { FieldError, Input, Label } from "@getbroccoli/web-sdk/ui";
+import { FieldError, Input } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 
+import { describedByOf } from "../describedByOf";
+import { FieldLabel } from "../FieldLabel";
 import type { ListField } from "../listField";
 import { numberCommit } from "./recordFormFieldValues";
 
@@ -10,12 +12,14 @@ type Props = {
   value: unknown;
   /** The page action's refusal of this field's value, which it shows and which marks the field invalid. */
   error?: string;
+  /** A line under the field's label saying what to put in it. */
+  hint?: string;
   disabled: boolean;
   onChange: (value: number | null) => void;
 };
 
 /** A number field: typed text that commits on blur or Enter, and goes back to the value on Escape. */
-export function NumberInput({ id, field, value, error, disabled, onChange }: Props) {
+export function NumberInput({ id, field, value, error, hint, disabled, onChange }: Props) {
   const current = numberOf(value);
   // The text typed for a number; a number a refetch brings replaces it.
   const [typed, setTyped] = useState({ value: current, text: numberTextOf(current) });
@@ -32,7 +36,7 @@ export function NumberInput({ id, field, value, error, disabled, onChange }: Pro
   };
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor={id}>{field.label}</Label>
+      <FieldLabel htmlFor={id} label={field.label} hint={hint} />
       <Input
         id={id}
         type="number"
@@ -41,7 +45,7 @@ export function NumberInput({ id, field, value, error, disabled, onChange }: Pro
         disabled={disabled}
         onChange={(event) => setTyped({ value: current, text: event.target.value })}
         aria-invalid={error !== undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={describedByOf(id, hint, error)}
         onBlur={(event) => commit(event.currentTarget)}
         onKeyDown={(event) => {
           if (event.key === "Enter") {

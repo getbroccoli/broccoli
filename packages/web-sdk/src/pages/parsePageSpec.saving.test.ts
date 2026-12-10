@@ -17,6 +17,41 @@ it("refuses saving two form fields on change", () => {
   );
 });
 
+const edit = { fields: ["status"], state: { $bindState: "/edit" } };
+
+it("refuses change on a form that saves with its Save button", () => {
+  expect(
+    appElement({ ...form({ ...edit, save: "on_button" }), on: { change: save } }).problem,
+  ).toContain(
+    'A RecordForm with save "on_button" saves with its Save button, so it binds save, not change.',
+  );
+});
+
+it("refuses a save binding without on_button", () => {
+  expect(appElement({ ...form(edit), on: { save } }).problem).toContain(
+    'A RecordForm binds save only with save "on_button".',
+  );
+});
+
+it("requires a change call when a form saves as you go", () => {
+  expect(appElement(form({ ...edit, save: "as_you_go" })).problem).toContain(
+    'A RecordForm with save "as_you_go" binds change to call.',
+  );
+});
+
+it("accepts a Save button for several fields", () => {
+  const element = {
+    ...form({ ...edit, fields: ["stops", "status"], save: "on_button" }),
+    on: { save },
+  };
+  expect(appElement(element).spec?.elements.part).toMatchObject(element);
+});
+
+it("accepts a page with a title field", () => {
+  const page = { type: "Page", props: { title: "Job", titleField: "reference" } };
+  expect(appElement(page).spec?.elements.part).toMatchObject(page);
+});
+
 it("binds a checked row to /checked before calling its action", () => {
   const list = {
     type: "RecordList",

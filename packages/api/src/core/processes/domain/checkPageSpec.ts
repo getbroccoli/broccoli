@@ -76,6 +76,7 @@ export function checkPageSpec(
   const parsed = parsePageSpec(spec, { kind });
   // The parser's problems end with a full stop, which the module's diagnostic adds again.
   if (!parsed.spec) return parsed.problem.replace(/\.$/, "");
+  const titleField = titleFieldOf(parsed.spec);
   for (const [key, element] of Object.entries(parsed.spec.elements)) {
     // A process step reads a picked record by its id.
     if (kind === "process" && element.type === "RecordList" && element.props.selectionField) {
@@ -88,10 +89,19 @@ export function checkPageSpec(
       canonicalId,
       attachmentsOn,
       takesCustomFields,
+      titleField,
     );
     if (reason) return `element ${key} ${reason}`;
   }
   return parsed.spec;
+}
+
+/** The field the page shows as its title, which a form takes as text and shows as the title instead. */
+function titleFieldOf(spec: PageSpec): string | undefined {
+  for (const element of Object.values(spec.elements)) {
+    if (element.type === "Page") return element.props.titleField;
+  }
+  return undefined;
 }
 
 /** The record types modules register, by type, with the module registering each. */
@@ -116,6 +126,7 @@ function recordReadProblem(
   canonicalId: CanonicalId,
   attachmentsOn: AttachmentsOn,
   takesCustomFields: TakesCustomFields,
+  titleField: string | undefined,
 ): string | null {
   switch (element.type) {
     case "RecordList":
@@ -127,7 +138,7 @@ function recordReadProblem(
     case "Field":
       return recordFieldsProblem(element.props.recordType, [element.props.field], portOf);
     case "RecordForm":
-      return recordFormProblem(element, kind, portOf);
+      return recordFormProblem(element, kind, portOf, titleField);
     case "Button": {
       const { requires } = element.props;
       return requires && !portOf(requires.recordType)
@@ -167,11 +178,12 @@ const SHOWN_FIELD_KINDS = {
   RecordList: { kind: "boolean", refusal: "a check, which is not a boolean" },
 } as const;
 
-/** Why a form cannot edit its fields: one absent, of a kind a form of this page's kind does not take, or a Markdown field saved on change. */
+/** Why a form cannot edit its fields: one absent, of a kind a form of this page's kind does not take. */
 function recordFormProblem(
-  { props, on }: Extract<PageElement, { type: "RecordForm" }>,
+  { props }: Extract<PageElement, { type: "RecordForm" }>,
   kind: PageKind,
   portOf: PortOf,
+  titleField: string | undefined,
 ): string | null {
   const { recordType, fields } = props;
   const problem = recordFieldsProblem(recordType, fields, portOf);
@@ -180,15 +192,10 @@ function recordFormProblem(
   const { kinds, refusal } = formFieldKinds(kind);
   const other = fields.find((name) => {
     const field = described.find((describedField) => describedField.name === name)!;
-    return !kinds.includes(field.kind);
+    return field.kind === "text" ? name !== titleField : !kinds.includes(field.kind);
   });
   if (other) return `shows field ${other} in a form, which is ${refusal}`;
-  // A Markdown editor changes on every keystroke, so saving on change would save each one.
-  const markdown =
-    kind === "app" && on?.change
-      ? fields.find((name) => described.find((field) => field.name === name)!.kind === "markdown")
-      : undefined;
-  return markdown ? `saves field ${markdown} in a form on change, which is a Markdown field` : null;
+  return null;
 }
 
 /** The field kinds a form of this page's kind takes, and how it refuses another. */

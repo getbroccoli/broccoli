@@ -9,6 +9,8 @@ export interface ItemRepository {
   insertMany(items: readonly NewItem[]): Promise<void>;
   /** The items among these ids, only those `scope` reaches when given. */
   findByIds(ids: readonly string[], scope?: RecordScope): Promise<Item[]>;
+  /** The items whose reference is `reference`, as a save checks whether another item holds it. */
+  findByReference(reference: string): Promise<Item[]>;
   /**
    * The items among these ids, locked until the transaction ends; only those `scope` reaches when
    * given, as each item is once its lock is free, so a change committed meanwhile counts.
@@ -27,6 +29,11 @@ export interface ItemRepository {
   setNotes(id: string, notes: string | null): Promise<void>;
   setPoints(id: string, points: number | null): Promise<void>;
   setStatus(id: string, status: Item["status"]): Promise<void>;
+  /** Writes the item's edited fields in one update; a field left out keeps its value. */
+  saveEdits(
+    id: string,
+    edits: Partial<Pick<Item, "reference" | "status" | "points" | "notes">>,
+  ): Promise<void>;
   deleteAll(): Promise<void>;
 }
 
@@ -50,6 +57,8 @@ export function itemRepository(db: Orm | Tx): ItemRepository {
         .where(
           and(anyOf(exampleItems.id, ids), scope && inRecordScope(scope, exampleItems.assigneeId)),
         ),
+    findByReference: (reference) =>
+      ormOf(db).select().from(exampleItems).where(eq(exampleItems.reference, reference)),
     lockByIds: (ids, scope) =>
       ormOf(db)
         .select()
@@ -99,6 +108,9 @@ export function itemRepository(db: Orm | Tx): ItemRepository {
     },
     setStatus: async (id, status) => {
       await ormOf(db).update(exampleItems).set({ status }).where(eq(exampleItems.id, id));
+    },
+    saveEdits: async (id, edits) => {
+      await ormOf(db).update(exampleItems).set(edits).where(eq(exampleItems.id, id));
     },
     deleteAll: async () => {
       await ormOf(db).delete(exampleItems);

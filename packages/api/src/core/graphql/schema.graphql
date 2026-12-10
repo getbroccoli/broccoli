@@ -42,6 +42,7 @@ type InvalidInputError implements Error {
 type FieldError {
   field: String!
   code: String!
+  message: String
 }
 
 "The data is not in a state that allows this yet, such as a file still being read."

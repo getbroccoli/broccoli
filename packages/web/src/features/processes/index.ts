@@ -6,6 +6,7 @@ export {
   type PageFieldError,
   PageNotice,
   PageView,
+  type TrackedCallOutcome,
 } from "./PageView";
 export { readManualProcessLayout } from "./readManualProcessLayout";
 export { readTaskPage } from "./readTaskPage";

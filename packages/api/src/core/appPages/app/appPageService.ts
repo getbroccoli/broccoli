@@ -182,7 +182,14 @@ export function createAppPageService({
 /** Logs why a page action saved nothing: a refusal the caller sees, or a failure. */
 function logUnsaved(logger: Logger, action: string | null, error: unknown): void {
   if (error instanceof ApplicationError && REFUSAL_CODES.has(error.code)) {
-    logger.info({ action, code: error.code.toLowerCase() }, "Page action refused");
+    logger.info(
+      {
+        action,
+        code: error.code.toLowerCase(),
+        fields: error.fieldErrors.map(({ field }) => field),
+      },
+      "Page action refused",
+    );
   } else {
     const errorKind = error instanceof Error ? error.name : typeof error;
     logger.error({ action, errorKind }, "Page action failed");

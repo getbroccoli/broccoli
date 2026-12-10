@@ -11,6 +11,7 @@ import {
   UNREACHED,
 } from "../../processes";
 import { checkEach, collectProblems, isNamespacedBy, moduleProblem } from "../../../utils";
+import { pagePatternProblem } from "./pagePatternProblem";
 import { addressShapeOf, paramNamesOf, parseAppPagePath, type PathSegment } from "./appPagePath";
 
 /** A module as the check reads it: its record types, the app pages it declares and the page actions it registers. */
@@ -137,6 +138,8 @@ function checkedPage(
   }
   const spec = checkPageSpec(page, "app", portOf, canonicalId, attachmentsOn, takesCustomFields);
   if (typeof spec === "string") return spec;
+  const patternReason = pagePatternProblem(spec, portOf);
+  if (patternReason) return patternReason;
   return { moduleId, path: page.path, segments, menu: page.menu ?? null, recordParams, spec };
 }
 

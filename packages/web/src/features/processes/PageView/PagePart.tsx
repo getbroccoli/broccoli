@@ -1,37 +1,48 @@
 import type { ComponentRenderProps } from "@json-render/react";
-import { use } from "react";
+import { use, useState } from "react";
 
 import { PageHeader } from "@/shell";
 
 import { PageNotice } from "./pageNotice";
+import { PageSide } from "./pageSide";
+import { PageTitle } from "./pageTitle";
 
-type Props = { title: string; subtitle?: string };
+type Props = { title: string; subtitle?: string; titleField?: string };
 
 /**
  * A page's frame: its title and subtitle as the page heading with the `actions` slot beside them,
  * the page's notice, then its children. With a `side` slot, the children form the main column and the slot a side
- * column from wide screens up; on narrow ones the side column comes first, in reading order too.
+ * column from wide screens up; on narrow ones the side column comes first, in reading order too. With a
+ * title field, the form that lists it draws the title in place of `title`.
  */
 export function PagePart({ element, children, slots }: ComponentRenderProps<Props>) {
-  const { title, subtitle } = element.props;
+  const { title, subtitle, titleField } = element.props;
   const side = slots?.side;
   const notice = use(PageNotice);
+  const [host, setHost] = useState<HTMLElement | null>(null);
   return (
-    <div className="flex flex-col">
-      <PageHeader title={title} description={subtitle} actions={slots?.actions} />
-      {notice}
-      {side ? (
-        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-          <aside className="flex min-w-0 flex-col gap-6 lg:col-start-2 lg:row-start-1">
-            {side}
-          </aside>
-          <div className="flex min-w-0 flex-col gap-6 lg:col-start-1 lg:row-start-1">
-            {children}
+    <PageTitle value={titleField ? { field: titleField, host } : null}>
+      <div className="flex flex-col">
+        <PageHeader
+          title={title}
+          description={subtitle}
+          actions={slots?.actions}
+          titleHost={titleField ? setHost : undefined}
+        />
+        {notice}
+        {side ? (
+          <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+            <aside className="flex min-w-0 flex-col gap-6 lg:col-start-2 lg:row-start-1">
+              <PageSide value>{side}</PageSide>
+            </aside>
+            <div className="flex min-w-0 flex-col gap-6 lg:col-start-1 lg:row-start-1">
+              {children}
+            </div>
           </div>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-6">{children}</div>
-      )}
-    </div>
+        ) : (
+          <div className="flex flex-col gap-6">{children}</div>
+        )}
+      </div>
+    </PageTitle>
   );
 }

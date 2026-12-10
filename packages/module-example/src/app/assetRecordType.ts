@@ -63,7 +63,7 @@ export function assetRecordType(orm: Orm): RecordTypeRegistration {
       new Map((await assets.findByIds(ids)).map((asset) => [asset.id, assetRecord(asset)])),
     subjectsOf: async (ids) =>
       new Map((await assets.findByIds(ids)).map(({ id }) => [id, "public"])),
-    permissions: { object: ASSET, editableFields: [] },
+    permissions: { object: ASSET, editableFields: ["name"] },
     customFields: recordCustomFields({
       port,
       id: exampleAssets.id,

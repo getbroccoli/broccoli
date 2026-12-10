@@ -10,8 +10,10 @@ import { FullScreenShell } from "@/shell";
  */
 export const Route = createFileRoute("/apps/$moduleId/$processKey/{-$recordId}")({
   // The run to go on with, once one of its pages went to someone else.
-  validateSearch: (search): { run?: string } =>
-    typeof search.run === "string" ? { run: search.run } : {},
+  validateSearch: (search): { run?: string; tab?: string } => ({
+    ...(typeof search.run === "string" && { run: search.run }),
+    ...(typeof search.tab === "string" && { tab: search.tab }),
+  }),
   beforeLoad: (gate) => ({ me: requireFinishedSetup(gate) }),
   loader: ({ context, params }) =>
     readManualProcessLayout(context.apolloClient, params.moduleId, params.processKey),

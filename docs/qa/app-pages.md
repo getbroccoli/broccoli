@@ -11,7 +11,7 @@ A manual check that a module's app pages open at their own addresses in the main
 
 - [ ] The app menu shows Assets after the manual processes' entries; it opens `/assets` in the main layout, with the menu on screen.
 - [ ] The page's heading is "Assets" with "What we look after." under it, and "New asset" right of the title.
-- [ ] The table lists the assets by name; picking Asset 1 opens `/assets/Asset%201`, titled "Asset 1", with its items in the main column and Details in the side column.
+- [ ] The table lists the assets by name; picking Asset 1 opens `/assets/Asset%201`, titled "Asset 1", with its items in the main column and its points in the side column.
 - [ ] Picking an item row opens `/items/<reference>`, titled with the reference, showing its date, status and assignee.
 - [ ] "New asset" opens a dialog over the page, titled "New asset", with the name field focused and Cancel then Save at the bottom right.
 - [ ] Entering `Truck-12` and Save closes the dialog and says "Saved."; the address stays `/assets` and Truck-12 is in the list. "New asset" has focus again.
@@ -20,7 +20,7 @@ A manual check that a module's app pages open at their own addresses in the main
 - [ ] Saving an empty name shows "Fill this in." under Name and "Check the values below." inside the dialog, and changes nothing.
 - [ ] While Save is on its way, Save and Cancel are disabled and Escape leaves the dialog open.
 - [ ] Typing `/assets/new` opens the page that adds an asset; entering `Truck-13` and Save opens `/assets/Truck-13`, titled "Truck-13".
-- [ ] Renaming Truck-12 to `Truck-14` opens `/assets/Truck-14`, titled "Truck-14"; `/assets/Truck-12` now shows not found.
+- [ ] Clicking the title of Truck-12, typing `Truck-14` and pressing Enter opens `/assets/Truck-14`, titled "Truck-14"; `/assets/Truck-12` now shows not found.
 - [ ] Pressing Save twice quickly saves once.
 - [ ] Typing `/items/<reference>` of an item in the address bar opens it directly, as does reloading any app page; reloading `/assets`, which the server answers at `/assets/`, still shows Assets.
 - [ ] An address of no asset, such as `/assets/Nothing`, and an unknown address, such as `/nothing-here`, show not found.
@@ -29,7 +29,7 @@ A manual check that a module's app pages open at their own addresses in the main
 ## As Ben, a coordinator
 
 - [ ] Assets is in the menu; `/assets` shows no "New asset".
-- [ ] On an asset's page, Save shows "You can't change assets." and the name is unchanged after a reload.
+- [ ] On an asset's page, clicking the title, typing another name and pressing Enter shows "You can't change assets." under the title, and the name is unchanged after a reload.
 
 ## As Samuel, an employee
 
@@ -52,7 +52,7 @@ Run Reassign on one of Ben's items as Ben, then open `/items/<reference>`.
 - [ ] On `/assets`, "New asset" sits right of the title, or below it when the title leaves no room.
 - [ ] On `/assets`, the "New asset" dialog fits the width with a margin on each side; Save and Cancel are full width and reachable, and the name field stays in view at 844 px tall.
 - [ ] Saving the empty name at 390 px wraps "Fill this in." under Name, with Save still reachable and nothing scrolling sideways.
-- [ ] On an asset's page, Details shows above the items.
+- [ ] On an asset's page, the side column shows above the items.
 - [ ] History lines on `/items/<reference>` wrap with no sideways scroll, for the owner and for Ben; Samuel's refusal has no History block.
 - [ ] Nothing scrolls sideways.
 
@@ -71,3 +71,20 @@ On the same stack, seed the asset with eight items C-1 to C-8 as [a checklist](m
 - [ ] Tab reaches the row's checkbox, Add, each member's remove button and the asset picker; Space ticks the box, Enter picks, Escape closes without a change. Each control has its field's label for a screen reader.
 - [ ] As Samuel at `/items/<his item>`: the values, members and asset show, every control is disabled, with no Add and no remove button and the asset picker stays shut, and the network panel shows no mutation.
 - [ ] At 390 px: list rows read as the checklist's rows, with a 44 px checkbox; the item page's side column shows first with its fields, and a refused Status wraps its error under the field; member rows and buttons are at least 44 px, the picker's popover stays inside the viewport, and nothing scrolls sideways.
+
+## Save modes
+
+On the same stack, at 1440 and 390 px.
+
+- [ ] As the owner, open an asset. The title shows the asset's name. Click it, change it, press Enter: a spinner, then "Saved" for two seconds; the address shows the new name; no toast.
+- [ ] While the title saves, the item list and buttons stay usable.
+- [ ] Rename the asset to another asset's name: the reason shows under the title with "Undo"; Undo puts the old name back, with no call.
+- [ ] Click the title, type, press Esc: the old name is back and nothing saved.
+- [ ] On an item, change the status in the side panel: rows show the label left and the value right; the status saves as you go.
+- [ ] Edit item notes in the side panel: nothing saves while typing; leaving the field saves once.
+- [ ] Press "Edit" on an item. Save is disabled. Change the points: Save enables. Press Cancel: the old points are back.
+- [ ] Change the reference to another item's reference and press Save: "Another item has this reference." under the title; other values kept.
+- [ ] Fix it and press Save: spinner, "Saved." toast, the item page opens with the new reference; history shows one entry with every changed field.
+- [ ] Change a field and click a menu entry: "Discard your changes?". "Keep editing" stays; "Discard" leaves. Reload with a change: the browser asks.
+- [ ] As Samuel, an employee, open the edit page: fields disabled, no buttons; the asset title is plain text.
+- [ ] At 390 px: the side rows come first and fit; Save and Cancel fit on one line; the title input does not overflow.

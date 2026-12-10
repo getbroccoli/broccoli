@@ -1,6 +1,10 @@
+import type { ReactNode } from "react";
+import { use } from "react";
+
 import type { PersonOption } from "@/features/employees";
 
 import type { ListField } from "../listField";
+import { PageSide } from "../pageSide";
 import { BooleanInput } from "./BooleanInput";
 import { ChoiceInput } from "./ChoiceInput";
 import { MarkdownInput } from "./MarkdownInput";
@@ -19,6 +23,8 @@ type Props = {
   value: FormValue;
   /** The page action's refusal of this field's value, which it shows under the field. */
   error?: string;
+  /** A line under the field's label saying what to put in it. */
+  hint?: string;
   /** A person's name by id, or how their name reads while unknown. */
   shown: (id: string) => string;
   /** A person's photo and names by id, when the page knows them. */
@@ -31,106 +37,111 @@ type Props = {
 };
 
 /** One form field by its kind, showing the record's value and giving each deliberate change. */
-export function RecordFormField({
-  id,
-  field,
-  value,
-  error,
-  shown,
-  personOf,
-  disabled,
-  onChange,
-  onPersonPicked,
-}: Props) {
-  switch (field.kind) {
-    case "PERSON":
-      return (
-        <PersonInput
-          id={id}
-          field={field}
-          value={typeof value === "string" ? value : null}
-          error={error}
-          shown={shown}
-          disabled={disabled}
-          onPick={(person) => {
-            if (person) onPersonPicked(person);
-            onChange(person?.id ?? null);
-          }}
-        />
-      );
-    case "PEOPLE":
-      return (
-        <PeopleInput
-          id={id}
-          field={field}
-          value={Array.isArray(value) ? value : []}
-          error={error}
-          shown={shown}
-          personOf={personOf}
-          disabled={disabled}
-          onChange={onChange}
-          onPersonPicked={onPersonPicked}
-        />
-      );
-    case "LINK":
-      return (
-        field.to && (
-          <RecordPicker
-            id={id}
-            label={field.label}
-            recordType={field.to}
-            value={typeof value === "string" ? value : null}
-            error={error}
-            disabled={disabled}
-            onChange={onChange}
-          />
-        )
-      );
-    case "MARKDOWN":
-      return (
-        <MarkdownInput
-          id={id}
-          field={field}
-          value={value}
-          error={error}
-          disabled={disabled}
-          onChange={onChange}
-        />
-      );
-    case "BOOLEAN":
-      return (
-        <BooleanInput
-          id={id}
-          field={field}
-          checked={value === true}
-          error={error}
-          disabled={disabled}
-          onChange={onChange}
-        />
-      );
-    case "CHOICE":
-      return (
-        <ChoiceInput
-          id={id}
-          field={field}
-          value={value}
-          error={error}
-          disabled={disabled}
-          onChange={onChange}
-        />
-      );
-    case "NUMBER":
-      return (
-        <NumberInput
-          id={id}
-          field={field}
-          value={value}
-          error={error}
-          disabled={disabled}
-          onChange={onChange}
-        />
-      );
-    default:
-      return null;
-  }
+export function RecordFormField(props: Props) {
+  const inSide = use(PageSide);
+  const control = CONTROL_OF[props.field.kind]?.(props) ?? null;
+  // Long text, people and the side rows fill their column; every other field stays short from `sm` up.
+  const full = inSide || props.field.kind === "MARKDOWN" || props.field.kind === "PEOPLE";
+  return full ? control : <div className="sm:max-w-sm">{control}</div>;
 }
+
+/** The control each kind of field takes, with the form's value in that kind's shape; a form edits no other kind. */
+const CONTROL_OF: Partial<Record<ListField["kind"], (props: Props) => ReactNode>> = {
+  PERSON: ({ id, field, value, error, hint, shown, disabled, onChange, onPersonPicked }) => (
+    <PersonInput
+      id={id}
+      field={field}
+      value={typeof value === "string" ? value : null}
+      error={error}
+      hint={hint}
+      shown={shown}
+      disabled={disabled}
+      onPick={(person) => {
+        if (person) onPersonPicked(person);
+        onChange(person?.id ?? null);
+      }}
+    />
+  ),
+  PEOPLE: ({
+    id,
+    field,
+    value,
+    error,
+    hint,
+    shown,
+    personOf,
+    disabled,
+    onChange,
+    onPersonPicked,
+  }) => (
+    <PeopleInput
+      id={id}
+      field={field}
+      value={Array.isArray(value) ? value : []}
+      error={error}
+      hint={hint}
+      shown={shown}
+      personOf={personOf}
+      disabled={disabled}
+      onChange={onChange}
+      onPersonPicked={onPersonPicked}
+    />
+  ),
+  LINK: ({ id, field, value, error, hint, disabled, onChange }) =>
+    Boolean(field.to) && (
+      <RecordPicker
+        id={id}
+        label={field.label}
+        recordType={field.to ?? ""}
+        value={typeof value === "string" ? value : null}
+        error={error}
+        hint={hint}
+        disabled={disabled}
+        onChange={onChange}
+      />
+    ),
+  MARKDOWN: ({ id, field, value, error, hint, disabled, onChange }) => (
+    <MarkdownInput
+      id={id}
+      field={field}
+      value={value}
+      error={error}
+      hint={hint}
+      disabled={disabled}
+      onChange={onChange}
+    />
+  ),
+  BOOLEAN: ({ id, field, value, error, hint, disabled, onChange }) => (
+    <BooleanInput
+      id={id}
+      field={field}
+      checked={value === true}
+      error={error}
+      hint={hint}
+      disabled={disabled}
+      onChange={onChange}
+    />
+  ),
+  CHOICE: ({ id, field, value, error, hint, disabled, onChange }) => (
+    <ChoiceInput
+      id={id}
+      field={field}
+      value={value}
+      error={error}
+      hint={hint}
+      disabled={disabled}
+      onChange={onChange}
+    />
+  ),
+  NUMBER: ({ id, field, value, error, hint, disabled, onChange }) => (
+    <NumberInput
+      id={id}
+      field={field}
+      value={value}
+      error={error}
+      hint={hint}
+      disabled={disabled}
+      onChange={onChange}
+    />
+  ),
+};
