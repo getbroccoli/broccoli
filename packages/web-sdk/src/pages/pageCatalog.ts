@@ -66,13 +66,17 @@ const recordFieldSchema = z.object({ ...recordSchema, field: z.string().min(1) }
 export const PAGE_CATALOG = {
   Page: {
     props: z
-      .object({ title: dynamicText(z.string().min(1)), subtitle: dynamicTextSchema.optional() })
+      .object({
+        title: dynamicText(z.string().min(1)),
+        subtitle: dynamicTextSchema.optional(),
+        titleField: z.string().min(1).optional(),
+      })
       .strict(),
     takesChildren: true,
     slots: { actions: ["Button"], side: null },
     events: [],
     description:
-      "The page's frame: its title as the heading, an optional subtitle under it, then its children. Slot `actions` holds Buttons right of the title, wrapping below it on a phone. Slot `side` holds a side column beside the children from wide screens up, and above them on narrow ones.",
+      "The page's frame: its title as the heading, an optional subtitle under it, then its children. Slot `actions` holds Buttons right of the title, wrapping below it on a phone. Slot `side` holds a side column beside the children from wide screens up, and above them on narrow ones. With titleField, the RecordForm on the page that lists that field shows it as the title, edited in place and saved as that form saves; until it loads, and on a page without such a form, title shows.",
   },
   Section: {
     props: z.object({ title: z.string().min(1).optional() }).strict(),
@@ -152,12 +156,13 @@ export const PAGE_CATALOG = {
         recordId: dynamicTextSchema.optional(),
         fields: fieldNamesSchema,
         state: stateBindingSchema,
+        save: z.enum(["as_you_go", "on_button"]).optional(),
       })
       .strict(),
     takesChildren: false,
-    events: ["change"],
+    events: ["change", "save"],
     description:
-      "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form a boolean, choice, number, people or link field too; it saves nothing, a step's action does. With `change` bound to `call`, each change saves at once; such a form holds exactly one field.",
+      "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form a boolean, choice, number, people or link field too; it saves nothing, a step's action does. With `change` bound to `call`, each change saves at once; such a form holds exactly one field. With save \"as_you_go\" (or no save) and change bound to call, each change saves at once: a choice, person, number or flag when it changes, Markdown when the field loses focus; the field shows Saved, or the reason and Undo. With save \"on_button\", the form shows Save and Cancel; Save fills <state> with every field and runs on.save, usually a call that receives the whole values map. Inside a Dialog the Dialog's Buttons save, and the form adds none. In a Page's side slot it shows as label and value rows.",
   },
   InputForm: {
     props: inputFormPropsSchema,
@@ -203,7 +208,7 @@ export const PAGE_CATALOG = {
     slots: { actions: ["Button"] },
     events: [],
     description:
-      "A form over the page, on a page with an address: its children, then Cancel and the Buttons of slot `actions`. A Button opens it with `setState` true on `open`'s state path. Closing it puts `form`'s state back as it was when it opened, and a successful `call` from it closes it.",
+      "A form over the page, on a page with an address: its children, then Cancel and the Buttons of slot `actions`. A Button opens it with `setState` true on `open`'s state path. Closing it puts `form`'s state back as it was when it opened, and a successful `call` from it closes it. A RecordForm inside saves with these Buttons, not its own.",
   },
   Attachments: {
     props: z.object({ ...recordSchema }).strict(),
@@ -264,7 +269,7 @@ export const PAGE_ACTIONS = {
 /** The name of a component the page catalog offers. */
 export type PageComponent = keyof typeof PAGE_CATALOG;
 
-/** A `RecordForm`'s props: the record type, its record, the fields it takes and the state it writes. */
+/** A `RecordForm`'s props: the record type, its record, the fields it takes, the state it writes and how it saves. */
 export type RecordFormProps = z.infer<(typeof PAGE_CATALOG)["RecordForm"]["props"]>;
 
 /** An `InputForm`'s props: its inputs, reading no record, and the state they write. */

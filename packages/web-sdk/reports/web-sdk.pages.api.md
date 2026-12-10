@@ -93,6 +93,7 @@ export const PAGE_CATALOG: {
             }, z.core.$strict>, z.ZodObject<{
                 $index: z.ZodLiteral<true>;
             }, z.core.$strict>]>>;
+            titleField: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>;
         readonly takesChildren: true;
         readonly slots: {
@@ -100,7 +101,7 @@ export const PAGE_CATALOG: {
             readonly side: null;
         };
         readonly events: readonly [];
-        readonly description: "The page's frame: its title as the heading, an optional subtitle under it, then its children. Slot `actions` holds Buttons right of the title, wrapping below it on a phone. Slot `side` holds a side column beside the children from wide screens up, and above them on narrow ones.";
+        readonly description: "The page's frame: its title as the heading, an optional subtitle under it, then its children. Slot `actions` holds Buttons right of the title, wrapping below it on a phone. Slot `side` holds a side column beside the children from wide screens up, and above them on narrow ones. With titleField, the RecordForm on the page that lists that field shows it as the title, edited in place and saved as that form saves; until it loads, and on a page without such a form, title shows.";
     };
     readonly Section: {
         readonly props: z.ZodObject<{
@@ -256,10 +257,14 @@ export const PAGE_CATALOG: {
             state: z.ZodObject<{
                 $bindState: z.ZodString;
             }, z.core.$strict>;
+            save: z.ZodOptional<z.ZodEnum<{
+                as_you_go: "as_you_go";
+                on_button: "on_button";
+            }>>;
         }, z.core.$strict>;
         readonly takesChildren: false;
-        readonly events: readonly ["change"];
-        readonly description: "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form a boolean, choice, number, people or link field too; it saves nothing, a step's action does. With `change` bound to `call`, each change saves at once; such a form holds exactly one field.";
+        readonly events: readonly ["change", "save"];
+        readonly description: "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form a boolean, choice, number, people or link field too; it saves nothing, a step's action does. With `change` bound to `call`, each change saves at once; such a form holds exactly one field. With save \"as_you_go\" (or no save) and change bound to call, each change saves at once: a choice, person, number or flag when it changes, Markdown when the field loses focus; the field shows Saved, or the reason and Undo. With save \"on_button\", the form shows Save and Cancel; Save fills <state> with every field and runs on.save, usually a call that receives the whole values map. Inside a Dialog the Dialog's Buttons save, and the form adds none. In a Page's side slot it shows as label and value rows.";
     };
     readonly InputForm: {
         readonly props: z.ZodObject<{
@@ -335,7 +340,7 @@ export const PAGE_CATALOG: {
             readonly actions: readonly ["Button"];
         };
         readonly events: readonly [];
-        readonly description: "A form over the page, on a page with an address: its children, then Cancel and the Buttons of slot `actions`. A Button opens it with `setState` true on `open`'s state path. Closing it puts `form`'s state back as it was when it opened, and a successful `call` from it closes it.";
+        readonly description: "A form over the page, on a page with an address: its children, then Cancel and the Buttons of slot `actions`. A Button opens it with `setState` true on `open`'s state path. Closing it puts `form`'s state back as it was when it opened, and a successful `call` from it closes it. A RecordForm inside saves with these Buttons, not its own.";
     };
     readonly Attachments: {
         readonly props: z.ZodObject<{

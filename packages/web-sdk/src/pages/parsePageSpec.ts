@@ -202,7 +202,13 @@ function formOrCheckProblem(
   bindings: Record<string, PageActionBinding>,
 ): string | null {
   if (type === "RecordForm") {
-    const { fields } = props as PagePropsOf<"RecordForm">;
+    const { fields, save } = props as PagePropsOf<"RecordForm">;
+    if (save === "on_button" && bindings.change)
+      return 'A RecordForm with save "on_button" saves with its Save button, so it binds save, not change.';
+    if (save !== "on_button" && bindings.save)
+      return 'A RecordForm binds save only with save "on_button".';
+    if (save === "as_you_go" && !bindings.change)
+      return 'A RecordForm with save "as_you_go" binds change to call.';
     return bindings.change && fields.length > 1
       ? "saves each change, so it holds one field."
       : null;
