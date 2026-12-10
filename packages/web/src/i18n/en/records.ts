@@ -26,7 +26,7 @@ export const recordsEn = {
   "records.history.author.publicVisitor": "A visitor to a public form",
   "records.history.cause.import": "Import",
   "records.history.cause.ownerAtSetup": "Setup owner",
-  "records.history.cause.demo": "Demo",
+  "records.history.cause.demo": "Added with demo",
   "records.history.cause.inviteSent": "Invited",
   "records.history.cause.inviteCancelled": "Invite cancelled",
   "records.history.cause.inviteAccepted": "Joined",

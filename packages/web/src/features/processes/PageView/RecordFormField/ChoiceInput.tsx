@@ -5,6 +5,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  FieldError,
   Label,
 } from "@getbroccoli/web-sdk/ui";
 
@@ -17,12 +18,14 @@ type Props = {
   id: string;
   field: ListField;
   value: unknown;
+  /** The page action's refusal of this field's value, which it shows and which marks the field invalid. */
+  error?: string;
   disabled: boolean;
   onChange: (value: string | null) => void;
 };
 
 /** A choice field: the field's options in a menu, with one that empties it unless it is required. */
-export function ChoiceInput({ id, field, value, disabled, onChange }: Props) {
+export function ChoiceInput({ id, field, value, error, disabled, onChange }: Props) {
   const current = typeof value === "string" && value !== "" ? value : null;
   const picked = field.options.find((option) => option.id === current);
   return (
@@ -37,6 +40,8 @@ export function ChoiceInput({ id, field, value, disabled, onChange }: Props) {
               shown={picked?.label ?? current ?? t("processes.form.none")}
               empty={!current}
               disabled={disabled}
+              aria-invalid={error !== undefined}
+              aria-describedby={error ? `${id}-error` : undefined}
             />
           }
         />
@@ -61,6 +66,7 @@ export function ChoiceInput({ id, field, value, disabled, onChange }: Props) {
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
+      <FieldError id={`${id}-error`} message={error} />
     </div>
   );
 }

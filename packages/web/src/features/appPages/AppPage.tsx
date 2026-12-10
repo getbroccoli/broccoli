@@ -6,10 +6,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { type AppPageQuery, CallPageActionDocument } from "@/__generated__/graphql";
-import { type AppPageHandlers, PageCall, PageNotice, PageView } from "@/features/processes";
+import {
+  type AppPageHandlers,
+  NO_FIELD_ERRORS,
+  PageCall,
+  PageNotice,
+  PageView,
+} from "@/features/processes";
 import { t } from "@/i18n";
 
 import { addressOf, withResult } from "./addressOf";
+import { formFieldNamesOf } from "./formFieldNamesOf";
 import { refreshPage } from "./refreshPage";
 import { refusalOf } from "./refusalOf";
 
@@ -88,7 +95,11 @@ export function AppPage({ page }: Props) {
         });
     },
   };
-  const failure = refusalOf(called.payloadError, called.error);
+  const failure = refusalOf(called.payloadError, called.error, formFieldNamesOf(page.specJson));
+  const fieldErrors =
+    called.payloadError?.__typename === "InvalidInputError"
+      ? called.payloadError.fields
+      : NO_FIELD_ERRORS;
   const alert = failure && dialogs === 0 && (
     <p
       role="alert"
@@ -104,7 +115,7 @@ export function AppPage({ page }: Props) {
     <fieldset disabled={busy} className="min-w-0">
       {!framed && alert}
       <PageNotice value={framed && alert}>
-        <PageCall value={{ busy, refusal: failure, saves, takeRefusal }}>
+        <PageCall value={{ busy, refusal: failure, fieldErrors, saves, takeRefusal }}>
           <PageView
             spec={page.specJson}
             state={page.stateJson}
