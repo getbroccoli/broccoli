@@ -11,7 +11,7 @@ const PAGE_SIZE = 50;
  * People tab narrows to. The server sorts the list newest first, so its sort has one choice.
  */
 export const documentsListSearch = listSearchSchema(["added"]).extend({
-  tab: z.enum(["mine", "people"]).default("mine").catch("mine"),
+  tab: z.enum(["company", "mine", "people"]).default("mine").catch("mine"),
   category: z.string().min(1).optional().catch(undefined),
   employeeId: z.string().min(1).optional().catch(undefined),
 });

@@ -15,7 +15,7 @@ import {
 
 import { t } from "@/i18n";
 
-import { type DocumentCategoryChoice } from "./cache";
+import { type DocumentCategoryChoice, type DocumentOwner } from "./cache";
 import { CategorySelect } from "./CategorySelect";
 import { documentRefusalOf, documentUploadErrorText } from "./documentRefusal";
 import { uploadDocument } from "./uploadDocument";
@@ -23,7 +23,7 @@ import { uploadDocument } from "./uploadDocument";
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  employeeId: string;
+  employee: DocumentOwner;
   categories: readonly DocumentCategoryChoice[];
   /** Runs once the route stored the document, so the section reads the list again. */
   onAdded: () => void;
@@ -36,7 +36,7 @@ const ACCEPT = ".pdf,.png,.jpg,.jpeg,.heic,.docx,.xlsx,.txt";
  * Asks for a file, its category and its name, which starts as the file's; the size and extension
  * are refused before sending, and the route's refusal shows under the field it names.
  */
-export function AddDocumentDialog({ open, onOpenChange, employeeId, categories, onAdded }: Props) {
+export function AddDocumentDialog({ open, onOpenChange, employee, categories, onAdded }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [category, setCategory] = useState(categories[0]?.key ?? "");
   const [name, setName] = useState("");
@@ -75,7 +75,7 @@ export function AddDocumentDialog({ open, onOpenChange, employeeId, categories, 
     if (!file || uploading) return;
     setUploading(true);
     try {
-      const refused = await uploadDocument({ employeeId, category, name, file });
+      const refused = await uploadDocument({ employee, category, name, file });
       if (!refused) {
         toast.success(t("documents.add.added"));
         onAdded();
@@ -83,7 +83,7 @@ export function AddDocumentDialog({ open, onOpenChange, employeeId, categories, 
         onOpenChange(false);
         return;
       }
-      const message = documentUploadErrorText(refused.code);
+      const message = refusalText(refused.code, !employee);
       if (refused.field === "name") setNameError(message);
       else if (refused.field === "category") setCategoryError(message);
       else if (refused.field === "file") setFileError(message);
@@ -192,4 +192,11 @@ export function AddDocumentDialog({ open, onOpenChange, employeeId, categories, 
       </DialogContent>
     </Dialog>
   );
+}
+
+/** The sentence for a refusal, which says the company's documents when the add targets them. */
+function refusalText(code: string, company: boolean): string {
+  return code === "forbidden" && company
+    ? t("documents.error.companyForbidden")
+    : documentUploadErrorText(code);
 }

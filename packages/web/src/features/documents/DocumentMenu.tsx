@@ -10,21 +10,19 @@ import {
 
 import { t } from "@/i18n";
 
-import { type DocumentCategoryChoice, type DocumentRow } from "./cache";
+import { type DocumentCategoryChoice, type DocumentOwner, type DocumentRow } from "./cache";
 import { DeleteDocumentDialog } from "./DeleteDocumentDialog";
 import { MoveDocumentDialog } from "./MoveDocumentDialog";
 import { RenameDocumentDialog } from "./RenameDocumentDialog";
 
 type Props = {
-  employeeId: string;
-  /** The employee whose document it is, named in the delete confirmation. */
-  employeeName: string;
+  employee: DocumentOwner;
   document: DocumentRow;
   categories: readonly DocumentCategoryChoice[];
 };
 
 /** A document's row menu: Rename and Move when the viewer may update it, Delete when it may go. */
-export function DocumentMenu({ employeeId, employeeName, document, categories }: Props) {
+export function DocumentMenu({ employee, document, categories }: Props) {
   const [renaming, setRenaming] = useState(false);
   const [moving, setMoving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -66,14 +64,14 @@ export function DocumentMenu({ employeeId, employeeName, document, categories }:
       </DropdownMenu>
       {renaming && (
         <RenameDocumentDialog
-          employeeId={employeeId}
+          employee={employee}
           document={document}
           onClose={() => setRenaming(false)}
         />
       )}
       {moving && (
         <MoveDocumentDialog
-          employeeId={employeeId}
+          employee={employee}
           document={document}
           categories={categories}
           onClose={() => setMoving(false)}
@@ -81,8 +79,7 @@ export function DocumentMenu({ employeeId, employeeName, document, categories }:
       )}
       {deleting && (
         <DeleteDocumentDialog
-          employeeId={employeeId}
-          employeeName={employeeName}
+          employee={employee}
           document={document}
           onClose={() => setDeleting(false)}
         />

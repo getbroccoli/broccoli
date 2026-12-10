@@ -5,9 +5,10 @@ import { useCallback } from "react";
 import { useViewer } from "@getbroccoli/web-sdk/people";
 import { Tabs, TabsList, TabsPanel, TabsTab, TableState } from "@getbroccoli/web-sdk/ui";
 
-import { DocumentListDocument } from "@/__generated__/graphql";
+import { CompanyDocumentsDocument, DocumentListDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { CompanyDocuments } from "./CompanyDocuments";
 import { DocumentsList } from "./DocumentsList";
 import { EmployeeDocuments } from "./EmployeeDocuments";
 import {
@@ -16,7 +17,7 @@ import {
   toDocumentListVariables,
 } from "./documentsListSearch";
 
-/** Documents: the viewer's own, and the other employees' their grants reach. */
+/** Documents: the company's, the viewer's own, and the other employees' their grants reach. */
 export function DocumentsPage() {
   const viewer = useViewer();
   const search = useSearch({ from: "/_authenticated/documents" });
@@ -31,9 +32,14 @@ export function DocumentsPage() {
     variables: toDocumentListVariables(search),
     fetchPolicy: "cache-and-network",
   });
+  const company = useQuery(CompanyDocumentsDocument, { fetchPolicy: "cache-and-network" });
+  // Until the answer is back, Company stays offered, so a reload on its tab does not fall back
+  // to My documents.
+  const listsCompany = (company.data ?? company.previousData)?.companyDocuments !== null;
   // Until the answer is back, People stays offered, so a reload on its tab does not flash My documents.
   const listsPeople = (data ?? previousData)?.documentList !== null;
   const available: DocumentsTab[] = [
+    ...(listsCompany ? (["company"] as const) : []),
     ...(viewer.employee ? (["mine"] as const) : []),
     ...(listsPeople ? (["people"] as const) : []),
   ];
@@ -50,6 +56,11 @@ export function DocumentsPage() {
           className="gap-4"
         >
           <TabsList aria-label={t("documents.page.title")}>
+            {listsCompany && (
+              <TabsTab value="company" className="pt-2">
+                {t("documents.page.company")}
+              </TabsTab>
+            )}
             {available.includes("mine") && (
               <TabsTab value="mine" className="pt-2">
                 {t("documents.page.mine")}
@@ -61,6 +72,7 @@ export function DocumentsPage() {
               </TabsTab>
             )}
           </TabsList>
+          <TabsPanel value="company">{listsCompany && <CompanyDocuments />}</TabsPanel>
           <TabsPanel value="mine">
             {viewer.employee && <EmployeeDocuments employeeId={viewer.employee.id} />}
           </TabsPanel>

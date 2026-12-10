@@ -5,23 +5,23 @@ import { FieldError, Input, Label } from "@getbroccoli/web-sdk/ui";
 import { DocumentListDocument, RenameDocumentDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { type DocumentRow, placeDocument } from "./cache";
+import { type DocumentOwner, placeDocument, type DocumentRow } from "./cache";
 import { documentUploadErrorText } from "./documentRefusal";
 import { DocumentFieldDialog } from "./DocumentFieldDialog";
 
 type Props = {
-  employeeId: string;
+  employee: DocumentOwner;
   document: DocumentRow;
   onClose: () => void;
 };
 
 /** Asks for a document's new name; a refused name shows under the field. Mounted as it opens. */
-export function RenameDocumentDialog({ employeeId, document, onClose }: Props) {
+export function RenameDocumentDialog({ employee, document, onClose }: Props) {
   const [name, setName] = useState(document.name);
   const [rename, { loading, payloadError, reset }] = usePayloadMutation(RenameDocumentDocument, {
     update: (cache, { data }) => {
       const changed = data?.documents.renameDocument.document;
-      if (changed) placeDocument(cache, employeeId, changed);
+      if (changed) placeDocument(cache, employee, changed);
     },
     // The People tab's list sorts, filters and pages on the server, so it reads again.
     refetch: [DocumentListDocument],

@@ -1,9 +1,16 @@
 import type { ApolloCache } from "@apollo/client";
 import { evictRecord } from "@getbroccoli/web-sdk/data";
 
-import { EmployeeDocumentsDocument, type EmployeeDocumentsQuery } from "@/__generated__/graphql";
+import {
+  CompanyDocumentsDocument,
+  EmployeeDocumentsDocument,
+  type EmployeeDocumentsQuery,
+} from "@/__generated__/graphql";
 
 type EmployeeDocuments = NonNullable<NonNullable<EmployeeDocumentsQuery["employee"]>["documents"]>;
+
+/** The employee whose documents a section holds, as its dialogs name them; null for company documents. */
+export type DocumentOwner = { id: string; firstName: string } | null;
 
 /** A document as the section's query lists it, and as a change's payload returns it. */
 export type DocumentRow = EmployeeDocuments["categories"][number]["documents"][number];
@@ -11,13 +18,20 @@ export type DocumentRow = EmployeeDocuments["categories"][number]["documents"][n
 /** A category a document may go in, by its key and name. */
 export type DocumentCategoryChoice = EmployeeDocuments["categories"][number]["category"];
 
+/** A category and the documents in it, as a section lists them. */
+export type DocumentCategorySection = EmployeeDocuments["categories"][number];
+
 /**
  * Puts a renamed or moved document where the server now lists it: out of its old category, and in
  * its new one newest `addedAt` first, so a cached section reads without a reload.
  */
-export function placeDocument(cache: ApolloCache, employeeId: string, document: DocumentRow): void {
-  updateDocuments(cache, employeeId, (categories) =>
-    categories.map(({ category, documents }) => {
+export function placeDocument(
+  cache: ApolloCache,
+  owner: DocumentOwner,
+  document: DocumentRow,
+): void {
+  updateDocuments(cache, owner, (sections) =>
+    sections.map(({ category, documents }) => {
       const others = documents.filter(({ id }) => id !== document.id);
       return category.key === document.category.key
         ? { category, documents: newestFirst([...others, document]) }
@@ -27,9 +41,9 @@ export function placeDocument(cache: ApolloCache, employeeId: string, document: 
 }
 
 /** Drops a deleted document from the cached section and the cache, so both read without it. */
-export function forgetDocument(cache: ApolloCache, employeeId: string, documentId: string): void {
-  updateDocuments(cache, employeeId, (categories) =>
-    categories.map(({ category, documents }) => ({
+export function forgetDocument(cache: ApolloCache, owner: DocumentOwner, documentId: string): void {
+  updateDocuments(cache, owner, (sections) =>
+    sections.map(({ category, documents }) => ({
       category,
       documents: documents.filter(({ id }) => id !== documentId),
     })),
@@ -38,29 +52,45 @@ export function forgetDocument(cache: ApolloCache, employeeId: string, documentI
 }
 
 /**
- * Drops every cached history of an employee's record after a document change, as its payloads
- * carry no history line; a history tab reloads when next shown.
+ * Drops every cached history after a document change, as its payloads carry no history line; a
+ * history tab reloads when next shown.
  */
 export function forgetHistoryLines(cache: ApolloCache): void {
   cache.evict({ id: "ROOT_QUERY", fieldName: "recordHistory" });
 }
 
-/** Rewrites the cached categories of an employee's section; a section not in the cache stays out. */
+/**
+ * Rewrites the cached categories of an employee's or the company's section; a section not in the
+ * cache stays out.
+ */
 function updateDocuments(
   cache: ApolloCache,
-  employeeId: string,
-  categories: (categories: EmployeeDocuments["categories"]) => EmployeeDocuments["categories"],
+  owner: DocumentOwner,
+  update: (sections: DocumentCategorySection[]) => DocumentCategorySection[],
 ): void {
-  cache.updateQuery({ query: EmployeeDocumentsDocument, variables: { id: employeeId } }, (data) => {
-    const documents = data?.employee?.documents;
-    if (!data?.employee || !documents) return data;
-    return {
-      employee: {
-        ...data.employee,
-        documents: { ...documents, categories: categories(documents.categories) },
-      },
-    };
-  });
+  if (owner) {
+    cache.updateQuery({ query: EmployeeDocumentsDocument, variables: { id: owner.id } }, (data) => {
+      const documents = data?.employee?.documents;
+      if (!data?.employee || !documents) return data;
+      return {
+        employee: {
+          ...data.employee,
+          documents: { ...documents, categories: update(documents.categories) },
+        },
+      };
+    });
+  } else {
+    cache.updateQuery({ query: CompanyDocumentsDocument }, (data) => {
+      const companyDocuments = data?.companyDocuments;
+      if (!companyDocuments) return data;
+      return {
+        companyDocuments: {
+          ...companyDocuments,
+          categories: update(companyDocuments.categories),
+        },
+      };
+    });
+  }
   forgetHistoryLines(cache);
 }
 

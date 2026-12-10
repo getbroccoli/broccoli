@@ -10,27 +10,19 @@ import {
 
 import { t } from "@/i18n";
 
-import { type DocumentCategoryChoice, type DocumentRow } from "./cache";
+import { type DocumentCategoryChoice, type DocumentOwner, type DocumentRow } from "./cache";
 import { documentAddedOn } from "./documentAddedOn";
 import { DocumentMenu } from "./DocumentMenu";
 
 type Props = {
-  employeeId: string;
-  /** The employee whose document it is, named in the delete confirmation. */
-  employeeName: string;
+  employee: DocumentOwner;
   document: DocumentRow;
   categories: readonly DocumentCategoryChoice[];
   onClose: () => void;
 };
 
 /** A document over the panel: PDF and images inline, other types a Download button; who added it and when. */
-export function DocumentPreview({
-  employeeId,
-  employeeName,
-  document,
-  categories,
-  onClose,
-}: Props) {
+export function DocumentPreview({ employee, document, categories, onClose }: Props) {
   return (
     <Sheet
       open
@@ -43,12 +35,7 @@ export function DocumentPreview({
           <div className="min-w-0 flex-1">
             <SheetTitle className="truncate">{document.name}</SheetTitle>
           </div>
-          <DocumentMenu
-            employeeId={employeeId}
-            employeeName={employeeName}
-            document={document}
-            categories={categories}
-          />
+          <DocumentMenu employee={employee} document={document} categories={categories} />
           <SheetClose
             render={
               <Button variant="ghost" size="icon-sm" aria-label={t("documents.preview.close")} />

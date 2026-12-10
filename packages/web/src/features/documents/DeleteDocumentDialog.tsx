@@ -14,22 +14,20 @@ import {
 import { DeleteDocumentDocument, DocumentListDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { type DocumentRow, forgetDocument } from "./cache";
+import { type DocumentOwner, forgetDocument, type DocumentRow } from "./cache";
 
 type Props = {
-  employeeId: string;
-  /** The employee whose document it is, named in the confirmation. */
-  employeeName: string;
+  employee: DocumentOwner;
   document: DocumentRow;
   onClose: () => void;
 };
 
-/** Confirms deleting a document and its file for good; the employee's history keeps the line. */
-export function DeleteDocumentDialog({ employeeId, employeeName, document, onClose }: Props) {
+/** Confirms deleting a document and its file for good; its history keeps the line. */
+export function DeleteDocumentDialog({ employee, document, onClose }: Props) {
   const [remove, { loading, payloadError, reset }] = usePayloadMutation(DeleteDocumentDocument, {
     update: (cache, { data }) => {
       const deletedId = data?.documents.deleteDocument.deletedDocumentId;
-      if (deletedId) forgetDocument(cache, employeeId, deletedId);
+      if (deletedId) forgetDocument(cache, employee, deletedId);
     },
     // The People tab's list sorts, filters and pages on the server, so it reads again.
     refetch: [DocumentListDocument],
@@ -62,7 +60,9 @@ export function DeleteDocumentDialog({ employeeId, employeeName, document, onClo
             {t("documents.delete.title", { name: document.name })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {t("documents.delete.body", { employee: employeeName })}
+            {employee
+              ? t("documents.delete.body", { employee: employee.firstName })
+              : t("documents.delete.companyBody")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {payloadError && (
