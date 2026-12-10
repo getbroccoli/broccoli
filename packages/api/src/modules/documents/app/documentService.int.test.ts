@@ -166,6 +166,30 @@ test("refuses a category that is unknown or a company category", async ({ orm, s
   expect(await storedFileIds(orm)).toEqual([]);
 });
 
+test("a create grant on all narrowed to contract adds a contract for Ana", async ({
+  orm,
+  seed,
+}) => {
+  const { ana, ben } = await documentPeople(orm, seed);
+  const addsContracts = signedIn(orm, {
+    employeeId: ben,
+    grants: [
+      { key: "employee.read.all", object: "employee", actions: ["read"], scope: "all" },
+      {
+        key: "document.contract.all",
+        object: "document",
+        actions: ["create", "read"],
+        scope: "all",
+        onlyRecords: { category: ["contract"] },
+      },
+    ],
+  });
+
+  const added = await documentService(orm).add(addsContracts, contractDocument(ana));
+
+  expect(added).toMatchObject({ employeeId: ana, category: "contract", addedByEmployeeId: ben });
+});
+
 test("refuses adding for an employee that does not exist", async ({ orm, seed }) => {
   const { admin } = await documentPeople(orm, seed);
   const documents = documentService(orm);

@@ -13,7 +13,7 @@ type Props = {
   onChange: (key: string) => void;
 };
 
-/** An employee document category to choose, with its label and any refused-category sentence. */
+/** A document category to choose, with its label and any refused-category sentence. */
 export function CategorySelect({ id, value, categories, error, onChange }: Props) {
   return (
     <>

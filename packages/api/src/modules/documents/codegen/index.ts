@@ -7,4 +7,5 @@ export const codegenMappers = {
   Document: "./modules/documents/domain#Document as DocumentModel",
   DocumentCategory: "./modules/documents/domain#DocumentCategory as DocumentCategoryModel",
   EmployeeDocuments: "./modules/documents/app#EmployeeDocuments as EmployeeDocumentsModel",
+  CompanyDocuments: "./modules/documents/app#CompanyDocuments as CompanyDocumentsModel",
 };

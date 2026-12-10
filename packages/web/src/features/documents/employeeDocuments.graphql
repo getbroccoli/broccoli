@@ -23,6 +23,21 @@ fragment DocumentRow on Document {
   }
 }
 
+query CompanyDocuments {
+  companyDocuments {
+    canAdd
+    categories {
+      category {
+        key
+        name
+      }
+      documents {
+        ...DocumentRow @unmask
+      }
+    }
+  }
+}
+
 query EmployeeDocuments($id: ID!) {
   employee(id: $id) {
     id

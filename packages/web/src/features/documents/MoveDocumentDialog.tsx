@@ -4,25 +4,30 @@ import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { DocumentListDocument, MoveDocumentDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { type DocumentCategoryChoice, type DocumentRow, placeDocument } from "./cache";
+import {
+  type DocumentCategoryChoice,
+  type DocumentSubject,
+  placeDocument,
+  type DocumentRow,
+} from "./cache";
 import { CategorySelect } from "./CategorySelect";
 import { documentUploadErrorText } from "./documentRefusal";
 import { DocumentFieldDialog } from "./DocumentFieldDialog";
 
 type Props = {
-  employeeId: string;
+  employee: DocumentSubject;
   document: DocumentRow;
   categories: readonly DocumentCategoryChoice[];
   onClose: () => void;
 };
 
 /** Asks which category a document belongs in; a refused category shows under the field. */
-export function MoveDocumentDialog({ employeeId, document, categories, onClose }: Props) {
+export function MoveDocumentDialog({ employee, document, categories, onClose }: Props) {
   const [category, setCategory] = useState(document.category.key);
   const [move, { loading, payloadError, reset }] = usePayloadMutation(MoveDocumentDocument, {
     update: (cache, { data }) => {
       const changed = data?.documents.moveDocument.document;
-      if (changed) placeDocument(cache, employeeId, changed);
+      if (changed) placeDocument(cache, employee, changed);
     },
     // The People tab's list sorts, filters and pages on the server, so it reads again.
     refetch: [DocumentListDocument],

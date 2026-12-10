@@ -3,8 +3,8 @@ import type { FieldChange } from "@getbroccoli/sdk/records";
 import type { Document } from "../domain";
 
 /**
- * A document's history lives on its employee's record: both fields hold the document's id as value,
- * readable labels carry its name and its category's name.
+ * An employee document's history lives on its employee's record, a company document's on its own:
+ * both fields hold the document's id as value, readable labels carry its name and its category's.
  */
 export function documentAdded(document: Document, categoryName: string): FieldChange[] {
   return [

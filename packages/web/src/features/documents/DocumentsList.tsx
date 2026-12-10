@@ -149,8 +149,7 @@ export function DocumentsList({
       />
       {preview?.employee && (
         <DocumentPreview
-          employeeId={preview.employee.id}
-          employeeName={preview.employee.firstName}
+          employee={preview.employee}
           document={preview}
           categories={categories}
           onClose={() => setPreviewId(null)}

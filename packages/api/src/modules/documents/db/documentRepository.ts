@@ -1,4 +1,17 @@
-import { and, asc, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { z } from "zod";
 import {
   afterKeyset,
@@ -23,7 +36,8 @@ export type StoredDocumentCategory = typeof documentCategories.$inferSelect;
 
 /** A document to insert, its file already stored. */
 export interface NewDocument {
-  employeeId: string;
+  /** Null for a company document. */
+  employeeId: string | null;
   category: string;
   name: string;
   fileId: string;
@@ -62,9 +76,11 @@ export interface DocumentRepository {
   findById(id: string): Promise<DocumentRow | null>;
   /** The documents about an employee in these categories, newest first. */
   findByEmployee(employeeId: string, categories: readonly string[]): Promise<DocumentRow[]>;
+  /** Every company document, newest first. */
+  findCompanyDocuments(): Promise<DocumentRow[]>;
   /** Every document among these ids; none for an empty list. */
   findByIds(ids: readonly string[]): Promise<DocumentRow[]>;
-  /** Up to `limit` documents the reader's reach and the filter allow, newest first. */
+  /** Up to `limit` employee documents the reader's reach and the filter allow, newest first. */
   findPage(query: DocumentPageQuery): Promise<KeysetRow<DocumentRow, DocumentSortValues>[]>;
   /** Changes the document's name or category and its update time; null when it is gone. */
   update(
@@ -107,6 +123,13 @@ export function documentRepository(db: Orm | Tx): DocumentRepository {
             )
             .orderBy(desc(documents.addedAt), desc(documents.id)),
 
+    findCompanyDocuments: () =>
+      orm()
+        .select()
+        .from(documents)
+        .where(isNull(documents.employeeId))
+        .orderBy(desc(documents.addedAt), desc(documents.id)),
+
     findByIds: (ids) =>
       ids.length === 0
         ? Promise.resolve([])
@@ -118,6 +141,7 @@ export function documentRepository(db: Orm | Tx): DocumentRepository {
     findPage: async ({ after, limit, reach, category, employeeId, search, excludedEmployeeId }) => {
       const reached = reachedCategories(reach, category);
       const conditions = [
+        isNotNull(documents.employeeId),
         reached.length === 0 ? sql`false` : or(...reached)!,
         ...(search ? [ilike(documents.name, containsPattern(search))] : []),
         ...employeeCondition(employeeId),

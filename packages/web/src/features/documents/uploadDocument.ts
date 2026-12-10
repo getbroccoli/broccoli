@@ -1,3 +1,5 @@
+import type { DocumentSubject } from "./cache";
+
 /** How the upload route refused a file: its code, and the field one input field refused. */
 export interface DocumentUploadRefusal {
   code: string;
@@ -5,21 +7,23 @@ export interface DocumentUploadRefusal {
 }
 
 /**
- * Posts a document for an employee to the upload route; null once stored, else why it was refused.
- * The route checks the same rules as the browser's quick refusal, and the bytes.
+ * Posts a document for an employee, or a company document, to the upload route; null once stored,
+ * else why it was refused. The route checks the same rules as the browser's quick refusal, and the
+ * bytes.
  */
 export async function uploadDocument({
-  employeeId,
+  employee,
   category,
   name,
   file,
 }: {
-  employeeId: string;
+  employee: DocumentSubject;
   category: string;
   name: string;
   file: File;
 }): Promise<DocumentUploadRefusal | null> {
-  const query = new URLSearchParams({ employeeId, category, fileName: file.name, name });
+  const query = new URLSearchParams({ category, fileName: file.name, name });
+  if (employee) query.set("employeeId", employee.id);
   const response = await fetch(`/api/documents?${query.toString()}`, {
     method: "POST",
     body: file,

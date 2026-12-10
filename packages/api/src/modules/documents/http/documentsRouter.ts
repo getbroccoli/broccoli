@@ -41,7 +41,8 @@ const refusals = fileRequestRefusals({
 
 /** An upload's query, all of it checked before the body is read. */
 interface UploadQuery {
-  employeeId: string;
+  /** Null for a company upload. */
+  employeeId: string | null;
   category: string;
   fileName: string;
   name?: string;
@@ -90,12 +91,12 @@ const parseUploadQuery: express.RequestHandler = (request, response, next) => {
   const employeeId = queryTextOf(request.query.employeeId);
   const category = queryTextOf(request.query.category);
   const fileName = queryTextOf(request.query.fileName);
-  if (!employeeId || !parseUuid(employeeId) || !category || !fileName) {
+  if ((employeeId !== undefined && !parseUuid(employeeId)) || !category || !fileName) {
     throw invalidInput([{ field: "query", code: "invalid_query" }]);
   }
   const name = queryTextOf(request.query.name);
   const upload: UploadQuery = {
-    employeeId,
+    employeeId: employeeId ?? null,
     category,
     fileName,
     ...(name !== undefined && { name }),

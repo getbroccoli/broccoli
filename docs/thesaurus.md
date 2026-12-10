@@ -52,8 +52,9 @@ The words Broccoli's code and docs use, and what each one means. Only Broccoli's
 - **File**: bytes with a MIME type that a module stores in the `files` table, such as the company logo. The module that references it decides who may see it.
 - **Sensitive**: a record or a field that only a grant naming it reaches: a document in a sensitive category, or a custom field an admin marked sensitive. No wildcard, `all` included, reaches one.
 - **Sensitive records**: the records of a type whose registered property, such as a document's category, is marked sensitive. A grant reaches one only when `onlyRecords` names its value; without it, it reaches every ordinary record and no sensitive one. See [permissions](permissions.md#sensitive-records).
-- **Document**: a file kept about an employee in a document category, opened and changed by the `document` grants, which decide who may change it; a sensitive category's files only by grants naming the category. Not "file", which is the stored bytes.
+- **Document**: a file kept about an employee or the company in a document category, opened and changed by the `document` grants, which decide who may change it; a sensitive category's files only by grants naming the category. Not "file", which is the stored bytes.
 - **Document category**: where a document belongs, such as Contract; seeded with stable keys, each an employee's or the company's, the sensitive ones reached only through a grant naming them.
+- **Company document**: a document about nobody, such as the handbook; every read grant reaching its category reads it, only grants on `all` change it.
 - **Record attachment**: a file attached to a module's record, which the record's read right opens and its update right adds and deletes; its history keeps the name after the file is deleted. Not "document", which belongs to Employee documents.
 - **Primitive**: one of the four building blocks every HR feature is made of: records, tasks, calendar and processes.
 - **Record**: a module's main entity, such as an employee or the company.

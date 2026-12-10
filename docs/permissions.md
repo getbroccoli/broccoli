@@ -156,19 +156,19 @@ A record's attachments add no grant, profile or operation. Listing them and open
 
 ## Documents
 
-An employee's documents add one object, `document`, whose subject is the employee they are about and whose sensitive records are the documents in a sensitive category. Reach is the employee's scope and the category's value together, through `onlyRecords: { category: [...] }`.
+An employee's or the company's documents add one object, `document`, whose subject is the employee a document is about, or `"public"` for a company document, and whose sensitive records are the documents in a sensitive category. Reach is the subject's scope and the category's value together, through `onlyRecords: { category: [...] }`.
 
 - `document.manage.all`: Admin's create, read, update and delete on `all`, every field, with no `onlyRecords`. It reaches every ordinary category and no sensitive one.
 - `document.manage.sensitive`: Admin's same actions and scope, narrowed to the sensitive categories, Right to work, Identity, Fit notes and Disciplinary and grievance. Owner inherits both with Admin's grants.
-- `document.read.self`: Employee's read on `self`, narrowed to the categories a person's own file usually holds: Contract, Payslips, Fit notes, Certificates and training, Performance review, Other, and the company categories Policies and Handbook, which hold no document yet.
+- `document.read.self`: Employee's read on `self`, narrowed to the categories a person's own file usually holds: Contract, Payslips, Fit notes, Certificates and training, Performance review, Other, and the company categories Policies and Handbook. Every read grant reaching a company category reads its documents, whatever its scope. Only a write grant on `all` reaching the category adds, renames, moves or deletes one.
 - `document.read.reports`: Employee's read on `all_reports`, narrowed to Certificates and training and Performance review, so a manager reads a report's certificates and reviews, never their pay, fit notes or disciplinary record.
 - No add grant: only Admin's create writes a document.
 
-Adding a document needs create reach for its employee and its category. Opening, renaming, moving and deleting one needs read, update or delete reach for the employee stored on the document, never an employee id from the request; a move needs update reach in the category it leaves and the one it enters. A category the caller's grants do not name reaches nothing, and a document in it is answered as missing: a download answers 404 with the same body as an unknown or malformed id, so a caller learns nothing about a document they cannot read.
+Adding a document needs create reach for its subject (an employee, or `"public"` for a company document) and its category. Opening, renaming, moving and deleting one needs read, update or delete reach for the subject stored on the document, never an employee id from the request; a move needs update reach in the category it leaves and the one it enters. A category the caller's grants do not name reaches nothing, and a document in it is answered as missing: a download answers 404 with the same body as an unknown or malformed id, so a caller learns nothing about a document they cannot read.
 
-A deleted document's id stays readable to a caller whose read reaches every employee category, so its history values stay shown, and the id reads as missing for anyone narrower. While acting as someone, a narrowed `self` grant reaches nothing, so an admin acting as Ana opens none of her documents.
+A deleted document's id stays readable to a caller whose read reaches every category, so its history values stay shown, and the id reads as missing for anyone narrower. While acting as someone, a narrowed `self` grant reaches nothing, so an admin acting as Ana opens none of her documents.
 
-A change reaches the employee's history as the fields `document` and `documentCategory`, whose values are the document's id and whose labels are its name and its category; a reader who may not read the document sees the line with both values hidden.
+A change reaches the employee's history as the fields `document` and `documentCategory`, whose values are the document's id and whose labels are its name and its category; a company document's change reaches its own history with the same fields and never an employee's, and a reader who may not read the document sees the line with both values hidden.
 
 The editor offers `document` to no profile and saves no `onlyRecords`, so no custom profile holds a document grant until a later release adds category rows to the editor; the permission catalog keeps the object out.
 

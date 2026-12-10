@@ -1,6 +1,6 @@
 # Documents
 
-An employee's documents: the files a company keeps about someone, such as their contract, grouped by document category, each with a name the admin may change. The `document` permission object decides who reaches them, and every change is a line in the employee's history.
+An employee's or the company's documents: the files a company keeps about someone or about everyone, such as their contract or the handbook, grouped by document category, each with a name the admin may change. The `document` permission object decides who reaches them, and every change is a line in the employee's history or, for a company document, in its own.
 
 ## Main flow
 
@@ -59,22 +59,32 @@ Ben, an admin, adds "Ana Silva contract.pdf" to Ana's Contract.
 
 Renaming, moving and deleting each change the row and append one line to the employee's history; a delete drops the row and its bytes together.
 
+## Company documents
+
+A company document is a row with no `employee_id`, in a `COMPANY_DOCUMENTS` category (seeded Policies and Handbook). Priya adds "Employee handbook.pdf" as the raw body of `POST /api/documents?category=handbook&fileName=Employee+handbook.pdf`, without `employeeId`; the row's `employee_id` is null, and `Query.companyDocuments` lists it under Handbook for every employee.
+
+- Read: a company document's subject is `"public"`, which every non-empty read scope holds. A read grant reaches one when it reaches its category, whatever its scope; a grant narrowed with `onlyRecords` reaches only the company categories it names. Seeded `document.read.self` names both, `document.read.reports` names neither, and Admin's grants reach them.
+- Write: no write scope holds `"public"` except `all`, so only a create, update or delete grant on `all` reaching the category adds, renames, moves or deletes one. Acting as someone drops their `self` grants, so an admin acting as Ana reads no company document, while acting as an admin still reads them.
+- Kinds never mix: an add or move naming a category of the other kind is `INVALID_INPUT` on `category` with `unknown_category`.
+- Never in a person's lists: `Query.documentList` and `Employee.documents` hold no company document, and the People tab's pages and category filter skip it, whatever the caller's grants.
+- History: the fields go on the document's own record (`record_type document`, `record_id` its id), the same `document` and `documentCategory` fields, so `Document.history` shows them and no person's history holds them.
+
 ## What it owns
 
 - **`document_categories`**: a key, which stays stable because grants name it later; a unique name; `kind`, `EMPLOYEE_DOCUMENTS` or `COMPANY_DOCUMENTS`; `sensitive`; `approval_process_key`, null, `manager_approval` or `owner_approval`; and a `position`. The migration seeds nine employee categories (`contract` through `other`) and two company ones (`policies`, `handbook`).
-- **`documents`**: the employee it is about, its category, its name, its `file_id` into core's `files`, its size and MIME type, its status, who added it, and its added and updated times. `employee_id` is nullable for company documents; `on delete restrict` refuses deleting an employee who still has documents. `name` and `mime_type` stay on the row, so lists never read the bytes.
-- **The `document` record type**: its subject is the employee it is about; only `name` and `category` are editable. A document about nobody is public, as a company document will be.
-- **The `document` permission object**: Admin holds `document.manage.all` on every category and `document.manage.sensitive` on the sensitive ones; Employee holds `document.read.self` and `document.read.reports`, each narrowed to the categories it names. It is kept out of the permission catalog, so no custom profile can hold it. Every read and write asks the document's category and its employee together.
+- **`documents`**: the employee it is about, nothing for a company document, its category, its name, its `file_id` into core's `files`, its size and MIME type, its status, who added it, and its added and updated times. `employee_id` is null for company documents; `on delete restrict` refuses deleting an employee who still has documents. `name` and `mime_type` stay on the row, so lists never read the bytes.
+- **The `document` record type**: its subject is the employee it is about, or `"public"` for a company document; only `name` and `category` are editable.
+- **The `document` permission object**: Admin holds `document.manage.all` on every category and `document.manage.sensitive` on the sensitive ones; Employee holds `document.read.self` and `document.read.reports`, each narrowed to the categories it names. It is kept out of the permission catalog, so no custom profile can hold it. Every read and write asks the document's category and its subject together, an employee or `"public"`.
 - **The file rules**: PDF, PNG, JPEG, HEIC, DOCX, XLSX and TXT, up to 10 MB, with the extension and, for PDF, PNG and JPEG, the first bytes checked. Only PDF, PNG and JPEG open inline; HEIC and the rest download. Files are stored and read through `core/files`.
 
 ## Routes
 
-- `POST /api/documents?employeeId=<uuid>&category=<key>&fileName=<file name>&name=<document name>`: signed in, 30 uploads a minute, the create grant in scope of the employee, the employee's existence, an employee category, then the size, the body, the file checks and the name, and one transaction. `name` defaults to the file's own. Refusals are `{ error, code, field? }`; nothing is cached.
-- `GET /api/documents/:documentId`: signed in, read reach for the category and the employee stored on the document, never an employee id from the URL. A PDF, PNG or JPEG is served `inline` under `default-src 'none'; sandbox; frame-ancestors 'self'`; everything else is an attachment. Every header is `private, no-store`. An unknown, malformed, deleted or unreadable document answers the same 404.
+- `POST /api/documents?employeeId=<uuid>&category=<key>&fileName=<file name>&name=<document name>`: signed in, 30 uploads a minute, the create grant in scope of the employee, the employee's existence, an employee category, then the size, the body, the file checks and the name, and one transaction. Without `employeeId` it adds a company document, which must name a company category and passes the create check for `"public"` instead. `name` defaults to the file's own. Refusals are `{ error, code, field? }`; nothing is cached.
+- `GET /api/documents/:documentId`: signed in, read reach for the category and the subject stored on the document, an employee or `"public"`, never an employee id from the URL. A PDF, PNG or JPEG is served `inline` under `default-src 'none'; sandbox; frame-ancestors 'self'`; everything else is an attachment. Every header is `private, no-store`. An unknown, malformed, deleted or unreadable document answers the same 404.
 
 ## History
 
-The fields go on the employee's record, one line per change, all `UPDATED` and `EDITED_DIRECTLY`:
+The fields go on the employee's record, or the company document's own record, one line per change, all `UPDATED` and `EDITED_DIRECTLY`:
 
 - add sets `document` and `documentCategory` from null, their labels the name and the category's name;
 - rename sets `document`'s labels to the old and new name;
@@ -87,5 +97,4 @@ A reader without read on the document sees the line with both values hidden; aft
 
 - Settings → Documents plugs into `document_categories` and `DocumentCategory`; a company category takes a `custom.` key.
 - Approvals plug into `documents.status` and `document_categories.approval_process_key`, which this slice stores and reads nowhere.
-- Company documents plug into the same tables (`employee_id` null) and the same routes; this slice lists, adds and opens only `EMPLOYEE_DOCUMENTS` categories.
 - No agent tool reads documents, and no document reaches search, import, demo data or a sandbox seed.

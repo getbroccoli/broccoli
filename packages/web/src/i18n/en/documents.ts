@@ -7,8 +7,10 @@ export const documentsEn = {
   "documents.section.error": "Documents could not be loaded.",
   "documents.section.retry": "Retry",
   "documents.page.title": "Documents",
+  "documents.page.company": "Company",
   "documents.page.mine": "My documents",
   "documents.page.people": "People",
+  "documents.company.empty": "No company documents yet.",
   "documents.list.employee": "Employee",
   "documents.list.category": "Category",
   "documents.list.name": "Name",
@@ -37,6 +39,8 @@ export const documentsEn = {
   "documents.delete.title": "Delete {name}?",
   "documents.delete.body":
     "The file is deleted for good. {employee}'s history keeps its name and category.",
+  "documents.delete.companyBody":
+    "The file is deleted for good. Its history keeps its name and category.",
   "documents.delete.confirm": "Delete",
   "documents.delete.deleted": "Document deleted.",
   "documents.preview.addedBy": "Added by {name} on {date}",
@@ -55,6 +59,7 @@ export const documentsEn = {
   "documents.error.nameRequired": "Enter a name.",
   "documents.error.nameTooLong": "Use 255 characters or fewer.",
   "documents.error.forbidden": "You cannot change this employee's documents.",
+  "documents.error.companyForbidden": "You cannot change company documents.",
   "documents.error.notFound": "This document no longer exists.",
   "documents.error.uploadFailed": "The document could not be added.",
 } as const;

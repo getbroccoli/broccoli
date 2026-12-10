@@ -5,7 +5,7 @@ import type { Document } from "../domain";
 export function documentOf(row: DocumentRow): Document {
   return {
     id: row.id,
-    employeeId: row.employeeId!,
+    employeeId: row.employeeId,
     category: row.category,
     name: row.name,
     sizeBytes: row.sizeBytes,

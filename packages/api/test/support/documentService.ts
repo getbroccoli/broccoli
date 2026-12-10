@@ -26,6 +26,16 @@ export function contractDocument(employeeId: string) {
   };
 }
 
+/** A Handbook upload of `Employee handbook.pdf`: a company document, about no employee. */
+export function handbookDocument() {
+  return {
+    employeeId: null,
+    category: "handbook",
+    fileName: "Employee handbook.pdf",
+    bytes: CONTRACT_PDF,
+  };
+}
+
 /** Ana and Priya hold only Employee; Ben is an admin, signed in as himself. */
 export async function documentPeople(orm: Orm, seed: TestSeed) {
   const ana = (await seed.employee({ firstName: "Ana", lastName: "Silva" })).id;

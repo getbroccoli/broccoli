@@ -1,5 +1,5 @@
 import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
-import type { Orm } from "@getbroccoli/sdk/db";
+import { sql, type Orm } from "@getbroccoli/sdk/db";
 
 import {
   addDocuments,
@@ -12,9 +12,13 @@ import {
   employeeHistoryOf,
   employeeRecordType,
   expect,
+  handbookDocument,
+  OWNER,
+  recordHistory,
   signedIn,
   test,
 } from "#test/support";
+import { createDocumentSetupService } from "./documentSetupService";
 
 /** Admin's grant on every ordinary document category, without the sensitive one. */
 const MANAGE_ALL_ONLY = PERMISSION_PROFILES.ADMIN.grants.filter(
@@ -182,6 +186,88 @@ test("a profile holding only document.manage.all sees Hidden for a deleted fit n
   );
 
   expect(deleteLine!.changes).toEqual(DELETED_AND_HIDDEN);
+});
+
+test("a company document's added, renamed, moved and deleted lines sit on the document's own history and on no employee's", async ({
+  orm,
+  seed,
+}) => {
+  const { admin } = await documentReaders(orm, seed);
+  const documents = documentService(orm);
+  const { id } = await documents.add(admin, handbookDocument());
+
+  await documents.rename(admin, { id, name: "Handbook 2027" });
+  await documents.move(admin, { id, category: "policies" });
+  await documents.delete(admin, id);
+
+  const lines = (await recordHistory.read(orm, "document", id, {})).edges.map(({ node }) => node);
+  expect(lines.map(({ changes }) => changes)).toEqual([
+    [
+      {
+        field: "document",
+        oldValue: id,
+        newValue: null,
+        oldLabel: "Handbook 2027",
+        newLabel: null,
+      },
+      {
+        field: "documentCategory",
+        oldValue: id,
+        newValue: null,
+        oldLabel: "Policies",
+        newLabel: null,
+      },
+    ],
+    [
+      {
+        field: "documentCategory",
+        oldValue: id,
+        newValue: id,
+        oldLabel: "Handbook",
+        newLabel: "Policies",
+      },
+    ],
+    [
+      {
+        field: "document",
+        oldValue: id,
+        newValue: id,
+        oldLabel: "Employee handbook.pdf",
+        newLabel: "Handbook 2027",
+      },
+    ],
+    [
+      {
+        field: "document",
+        oldValue: null,
+        newValue: id,
+        oldLabel: null,
+        newLabel: "Employee handbook.pdf",
+      },
+      {
+        field: "documentCategory",
+        oldValue: null,
+        newValue: id,
+        oldLabel: null,
+        newLabel: "Handbook",
+      },
+    ],
+  ]);
+  const { rows } = await orm.execute(
+    sql`select id from record_history where record_type = 'employee'`,
+  );
+  expect(rows).toEqual([]);
+});
+
+test("a workspace reset purges a company document's history", async ({ orm, seed, transact }) => {
+  const { admin } = await documentReaders(orm, seed);
+  const documents = documentService(orm);
+  const { id } = await documents.add(admin, handbookDocument());
+  await documents.rename(admin, { id, name: "Handbook 2027" });
+
+  await transact((tx) => createDocumentSetupService().deleteAll(OWNER, tx));
+
+  expect((await recordHistory.read(orm, "document", id, {})).edges).toEqual([]);
 });
 
 const ADDED_AND_HIDDEN = [
