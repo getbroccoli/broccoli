@@ -62,9 +62,9 @@ On the same stack, seed the asset with eight items C-1 to C-8 as [a checklist](m
 
 - [ ] As Ben at `/assets/<asset>`: each row starts with a checkbox, then Reference, Points, Status and Assignee. Ticking C-4 disables the page briefly, says "Saved.", and the box stays ticked after the page reads again; the click does not open the item.
 - [ ] At `/items/C-5`: changing Points to 3 and pressing Enter says "Saved."; Escape on an edit puts the value back. Picking Samuel as Assignee says "Saved.". Setting Status to Active says "Saved.".
-- [ ] Rewriting the save's request to send `""` as `status` (simulated) shows "Choose one." under Status and "Check the values below." at the top, marks the Status button `aria-invalid="true"` and leaves the status; picking Active says "Saved." and clears the error.
+- [ ] Rewriting the save's request to send `""` as `status` (simulated) shows "Choose one of the options." under Status and "Check the values below." at the top, marks the Status button `aria-invalid="true"` and leaves the status; picking Active says "Saved." and clears the error.
 - [ ] Sending `lost` as `status` (simulated) shows "Choose one of the options." under Status and leaves the status.
-- [ ] Rewriting the save to send `{ itemId, done: "x" }` (simulated) shows only "Check the values below." at the top, with no field marked.
+- [ ] Rewriting the save to send `{ itemId, done: "x" }` (simulated) shows "The input is invalid." at the top, with no field marked.
 - [ ] At `/items/C-5`, Members shows none. Adding Samuel, then the owner, says "Saved." each time and each row shows an avatar and the name; Samuel is gone from the Add search once added. Removing Samuel says "Saved.".
 - [ ] At `/items/C-5`, opening Asset and typing part of another asset's name lists it; picking it says "Saved." and the button shows its name. Picking "None" says "Saved.".
 - [ ] Reloading keeps every value, the members and the asset too. The `/assets/<asset>` list shows C-5 under the asset it now belongs to. `recordHistory` for C-4 and C-5 from the [browser's GraphQL console request](module-records.md#setup) shows the lines with Ben as their author, the member additions, the removal and the asset among them.
