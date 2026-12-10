@@ -199,11 +199,11 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       findPendingJobValues(tx, "processes.startRunsAfterCommit", "versionId"),
     actions,
   });
+  // After the ports, so a page's record list meets only well-formed ones; before the notify steps,
+  // which read the process steps.
+  const checkedProcesses = checkManualProcesses(moduleDeclarations, actions, triggeringEvents);
   // Collects the problems of checks that do not need each other to pass, so one start names them all.
   const problems = collectProblems();
-  // After the ports, so a page's record list meets only well-formed ones.
-  const checkedProcesses =
-    problems.check(() => checkManualProcesses(moduleDeclarations, actions, triggeringEvents)) ?? [];
   problems.check(() => checkModuleNotifySteps(moduleDeclarations, emailTemplates));
   const manualProcesses = createManualProcessService({
     ...core,

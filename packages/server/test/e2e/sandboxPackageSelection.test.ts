@@ -130,8 +130,9 @@ it("a refused definition reports its first ten problems", async () => {
 
   await reportRefusedDefinition(dataDir, new ModuleDefinitionInvalid(problems), logger);
 
-  const report = JSON.parse(await readFile(join(dataDir, "release-step.json"), "utf8"));
-  expect(report.refusedPackage.problems).toEqual(
+  const report: unknown = JSON.parse(await readFile(join(dataDir, "release-step.json"), "utf8"));
+  expect(report).toHaveProperty(
+    ["refusedPackage", "problems"],
     problems.slice(0, 10).map(({ message }) => message),
   );
 });
