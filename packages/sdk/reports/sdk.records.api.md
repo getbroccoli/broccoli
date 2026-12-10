@@ -56,6 +56,7 @@ export interface FieldDescription {
         id: string;
         label: string;
     }[];
+    required?: boolean;
     // (undocumented)
     sortable?: boolean;
     to?: string;

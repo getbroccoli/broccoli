@@ -255,6 +255,8 @@ type FieldDescriptionInfo {
   kind: FieldKind!
   "A choice field's options; empty for other kinds."
   options: [FieldOption!]!
+  "A choice field a person never empties: a form offers no None."
+  required: Boolean!
   "The record type a link field points at; null for other kinds."
   to: ID
   filterable: Boolean!

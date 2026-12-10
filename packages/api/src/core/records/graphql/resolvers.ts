@@ -143,6 +143,7 @@ export function createResolvers(
     FieldDescriptionInfo: {
       kind: ({ kind }) => FIELD_KINDS[kind],
       options: ({ options }) => [...(options ?? [])],
+      required: ({ required }) => required ?? false,
       to: ({ to }) => to ?? null,
       filterable: ({ filterable }) => filterable ?? false,
       sortable: ({ sortable }) => sortable ?? false,
