@@ -6,7 +6,7 @@ import { StudioDocument, type StudioQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { historyMoment, releaseMoment } from "./moment";
-import { historyOutcome } from "./studioCard";
+import { historyOutcome, isPublishing } from "./studioCard";
 
 type LiveRelease = NonNullable<NonNullable<StudioQuery["sandboxes"]>["activeRelease"]>;
 
@@ -20,10 +20,11 @@ type Props = {
 export function PublishedTab({ undoPrevious, onUndo }: Props) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
-  const { data, error, fetchMore } = useQuery(StudioDocument, { fetchPolicy: "cache-first" });
+  const { data, fetchMore } = useQuery(StudioDocument, { fetchPolicy: "cache-first" });
   const overview = data?.sandboxes;
   const live = overview?.activeRelease ?? null;
   const attempts = overview?.publishAttempts;
+  const publishing = isPublishing(overview?.lastPublishAttempt ?? null);
   const now = new Date();
 
   const loadMore = async (after: string) => {
@@ -123,7 +124,7 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
           )}
         </section>
       )}
-      {(error || moreFailed) && (
+      {moreFailed && !publishing && (
         <p role="alert" className="text-sm text-destructive">
           {t("studio.history.pageFailed")}
         </p>
