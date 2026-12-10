@@ -25,10 +25,10 @@ export interface AutoPublish {
   /** Whether auto-publish is on for the connection the owner's agent has now. */
   autoPublish(ctx: SecurityContext): Promise<boolean>;
   /**
-   * After the owner's own agent marks its preview ready: publishes it for a switch still on and
-   * skips anything else; null when it skipped.
+   * After the owner's own agent marks its preview ready: publishes the reviewed run for a switch
+   * still on and skips anything else, a replacement build included; null when it skipped.
    */
-  publishMarked(ctx: SecurityContext, input: { sandboxId: string }): Promise<Published | null>;
+  publishMarked(ctx: SecurityContext, input: VersionPublishInput): Promise<Published | null>;
 }
 
 export function createAutoPublish({
@@ -42,7 +42,11 @@ export function createAutoPublish({
   transact: Transact;
   logger: Logger;
   clock: () => Date;
-  publish: (owner: { userId: string }, input: VersionPublishInput) => Promise<Published>;
+  publish: (
+    owner: { userId: string },
+    input: VersionPublishInput,
+    agentConnectionId: string,
+  ) => Promise<Published>;
 }): AutoPublish {
   const switches = autoPublishRepository(orm);
   const connections = createAgentConnectionService({ orm, transact, logger });
@@ -70,7 +74,7 @@ export function createAutoPublish({
       return turnedOnFor !== null && turnedOnFor === (await ownerConnectionId(ctx));
     },
 
-    async publishMarked(ctx, { sandboxId }) {
+    async publishMarked(ctx, { sandboxId, runId, buildDigest }) {
       const skip = (reason: string) => {
         logger.info({ sandboxId, reason }, "Auto-publish skipped");
         return null;
@@ -87,17 +91,18 @@ export function createAutoPublish({
         : null;
       if (sandbox?.createdBy !== user.userId) return skip("NOT_OWNER");
       const run = await sandboxes.findLiveRun(sandboxId);
-      if (!run || !sandbox.readyDigest || run.buildDigest !== sandbox.readyDigest) {
+      if (
+        !run ||
+        run.id !== runId ||
+        run.buildDigest !== buildDigest ||
+        run.buildDigest !== sandbox.readyDigest
+      ) {
         return skip("MARK_MOVED");
       }
       const last = await moduleBuildsRepository(orm).latestOfDigest(run.buildDigest);
       if (last?.phase === "RELEASE_REVERTED") return skip("UNDONE_BEFORE");
       try {
-        const result = await publish(user, {
-          sandboxId,
-          runId: run.id,
-          buildDigest: run.buildDigest,
-        });
+        const result = await publish(user, { sandboxId, runId, buildDigest }, connection.id);
         return result.created ? result : skip("PENDING");
       } catch (error) {
         // The review request stands; the owner publishes from Studio.

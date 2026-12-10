@@ -108,12 +108,12 @@ export function createBuildApprovals({
     transact,
     logger,
     clock,
-    publish: (owner, input) => publish(owner, input, true),
+    publish,
   });
 
   return {
     publishVersion: async (ctx, input) =>
-      publish(requireBuildOwner(ctx, "Only the owner can publish a version."), input, false),
+      publish(requireBuildOwner(ctx, "Only the owner can publish a version."), input, null),
 
     ...autoPublishing,
 

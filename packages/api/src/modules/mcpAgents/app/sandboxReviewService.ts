@@ -86,7 +86,7 @@ export function createSandboxReviewService({
       logger.info({ sandboxId, buildDigest }, "Sandbox marked ready");
       logger.info({ taskId, sandboxId, runId }, "Sandbox review requested");
       // After the commit, so the review stands whatever the publish comes to.
-      const result = await publishing?.publishMarked(ctx, { sandboxId });
+      const result = await publishing?.publishMarked(ctx, { sandboxId, runId, buildDigest });
       const published = result?.created
         ? { buildId: result.attempt.id, releaseId: result.attempt.releaseId! }
         : null;
