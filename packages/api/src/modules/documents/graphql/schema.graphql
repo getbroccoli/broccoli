@@ -1,6 +1,45 @@
+extend type Query {
+  "Other employees' documents the caller may read, for the Documents page's People tab; null when the caller's grants reach no employee's documents but their own."
+  documentList: DocumentList
+}
+
 extend type Employee {
   "The employee's documents by category; null when the caller may read none of them."
   documents: EmployeeDocuments
+}
+
+"Other employees' documents the caller may read, with the category choices the caller reaches."
+type DocumentList {
+  "The employee categories the caller reads for someone other than themselves, by position: the category filter's choices."
+  categories: [DocumentCategory!]!
+  "Their documents, newest first; the caller's reach and the filter apply before paging."
+  documents(
+    "Page size, 1 to 10000."
+    first: Int = 50
+    after: String
+    filter: DocumentFilter
+  ): DocumentConnection!
+}
+
+"Which of the documents the caller may read to list."
+input DocumentFilter {
+  "Only this employee's documents; an id that is no uuid lists none."
+  employeeId: ID
+  "Only this category's documents; a key the caller does not reach lists none."
+  category: ID
+  "Matches the document name containing it, ignoring case; at most 100 characters."
+  search: String
+}
+
+"One page of documents, newest first."
+type DocumentEdge {
+  cursor: String!
+  node: Document!
+}
+
+type DocumentConnection {
+  edges: [DocumentEdge!]!
+  pageInfo: PageInfo!
 }
 
 "An employee's documents by category, and whether the caller may add one."
@@ -34,6 +73,8 @@ type Document implements AnyRecord {
   opensInline: Boolean!
   "Where the browser opens or downloads it: /api/documents/<id>."
   url: String!
+  "The employee it is about; null when the caller may not read them."
+  employee: Employee
   "Who added it; null once that employee is deleted."
   addedBy: Employee
   addedAt: DateTime!

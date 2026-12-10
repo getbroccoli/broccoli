@@ -26,15 +26,29 @@ export function createResolvers(
       .listEmployeeCategories()
       .then((found) => new Map(found.map((category) => [category.key, category]))),
   );
-  // Who added each document, among the people the caller may read; one read per request.
-  const addedBy = perRequest(
+  // The categories and documents the caller reaches beyond their own; one read per request.
+  const listed = perRequest((context) => documents.listCategories(context.getActor()));
+  // The people a document is about or was added by, among those the caller may read; one read per request.
+  const people = perRequest(
     (context) =>
       new DataLoader<string, Employee | null>(async (employeeIds) => {
-        const people = await employees.read(context.getActor(), employeeIds);
-        return employeeIds.map((id) => people.get(id) ?? null);
+        const found = await employees.read(context.getActor(), employeeIds);
+        return employeeIds.map((id) => found.get(id) ?? null);
       }),
   );
   return {
+    Query: {
+      documentList: async (_parent, _args, context) => ((await listed(context)) ? {} : null),
+    },
+    DocumentList: {
+      categories: async (_parent, _args, context) => (await listed(context)) ?? [],
+      documents: (_parent, { first, after, filter }, context) =>
+        documents.list(context.getActor(), {
+          first: first ?? undefined,
+          after,
+          filter: filter ?? undefined,
+        }),
+    },
     Mutation: {
       documents: () => ({}),
     },
@@ -63,8 +77,9 @@ export function createResolvers(
         (await categories(context)).get(category) ?? { key: category, name: category },
       opensInline: ({ mimeType }) => opensInline(mimeType),
       url: ({ id }) => documentUrl(id),
+      employee: ({ employeeId }, _args, context) => people(context).load(employeeId),
       addedBy: ({ addedByEmployeeId }, _args, context) =>
-        addedByEmployeeId ? addedBy(context).load(addedByEmployeeId) : null,
+        addedByEmployeeId ? people(context).load(addedByEmployeeId) : null,
       history: ({ id }, { first, after }, context) =>
         history.readHistory(context.getActor(), "document", id, {
           first: first ?? undefined,

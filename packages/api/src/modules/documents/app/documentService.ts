@@ -22,6 +22,8 @@ import {
 } from "../db";
 import { documentAdded, documentDeleted, documentMoved, documentRenamed } from "./documentHistory";
 import { createDocumentAccess } from "./documentAccess";
+import { createDocumentListing, employeeCategories, type DocumentListing } from "./documentList";
+import { documentOf } from "./documentOf";
 import { DOCUMENT_NOT_FOUND, logDocumentRefusal, refuseDocument } from "./documentRefusal";
 
 /** An employee's documents by category, and whether the caller may add one. */
@@ -50,7 +52,7 @@ export interface MoveDocumentInput {
 }
 
 /** Reading and changing an employee's documents, each checked against the document's employee. */
-export interface DocumentService {
+export interface DocumentService extends DocumentListing {
   /**
    * The checks an add must pass before its body is read: the create grant there, the employee's
    * existence and an employee document category. FORBIDDEN, NOT_FOUND or INVALID_INPUT.
@@ -87,6 +89,7 @@ const history = createRecordHistoryService();
 export function createDocumentService(dependencies: DocumentServiceDependencies): DocumentService {
   const { orm, transact, logger, employees, files, clock = () => new Date() } = dependencies;
   const access = createDocumentAccess({ orm, logger });
+  const listing = createDocumentListing({ orm, access, logger });
 
   async function authorizeAdd(
     ctx: SecurityContext,
@@ -104,6 +107,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
   const listEmployeeCategories = () => employeeCategories(orm);
 
   return {
+    ...listing,
     authorizeAdd,
     listEmployeeCategories,
 
@@ -296,14 +300,6 @@ async function appendDocumentChange(
   });
 }
 
-/** The employee document categories in display order, without the company's. */
-async function employeeCategories(orm: Orm): Promise<DocumentCategory[]> {
-  const categories = await documentRepository(orm).findCategories();
-  return categories
-    .filter(({ kind }) => kind === "EMPLOYEE_DOCUMENTS")
-    .map(({ key, name }) => ({ key, name }));
-}
-
 /** The employee document category with this key, or INVALID_INPUT on the `category` field. */
 async function employeeCategory(orm: Orm, key: string, logger: Logger) {
   const category = await documentRepository(orm).findCategory(key);
@@ -333,19 +329,4 @@ function checkedDocument(fileName: unknown, bytes: Buffer, logger: Logger): Uplo
 /** Who added the document: the signed-in user's employee, also when they act as someone else. */
 function addedBy(ctx: SecurityContext): string | null {
   return ctx.actor?.employeeId ?? ctx.user?.employeeId ?? null;
-}
-
-/** The document as the service returns it, without the stored file id or a status nothing sets yet. */
-function documentOf(row: DocumentRow): Document {
-  return {
-    id: row.id,
-    employeeId: row.employeeId!,
-    category: row.category,
-    name: row.name,
-    sizeBytes: row.sizeBytes,
-    mimeType: row.mimeType,
-    addedByEmployeeId: row.addedByEmployeeId,
-    addedAt: row.addedAt,
-    updatedAt: row.updatedAt,
-  };
 }
