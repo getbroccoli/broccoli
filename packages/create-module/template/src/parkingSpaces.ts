@@ -6,6 +6,7 @@ export const parkingSpaces = pgTable("parking_spaces", {
     .primaryKey()
     .default(sql`uuidv7()`),
   label: text("label").notNull().unique(),
+  description: text("description"),
   holderId: uuid("holder_id"),
   assignedById: uuid("assigned_by_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
