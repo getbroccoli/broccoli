@@ -14,5 +14,8 @@ A working module to start from. Rename it, then change it into yours.
 Build the package: `pnpm install`, then `pnpm typecheck` and `pnpm package`. The last line `package.sh` prints is the
 package's path and SHA-256 digest. It needs GNU tar.
 
+Raise `version` in `broccoli-module.json` and `package.json` with every build you upload: Broccoli refuses another
+upload of a version it already stores with other contents.
+
 Rename: change `acme.parking` and `acme_parking` everywhere, `__parking_migrations` in `broccoli-module.json` and
 `src/migrations.ts`, and the Tailwind prefix in `web/styles.css`.

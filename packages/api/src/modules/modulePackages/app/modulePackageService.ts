@@ -63,7 +63,8 @@ export interface ModulePackageService {
   readUploadTicket(ticket: string): Promise<UploadTicket | null>;
   /**
    * Checks and stores an upload as the ticket's agent, using the ticket in the same transaction;
-   * the bytes already uploaded through this connection return their row. Throws `UploadLinkRefused`
+   * the bytes already uploaded through this connection return their row, and a version already
+   * stored with other contents is refused as `CONFLICT`. Throws `UploadLinkRefused`
    * once the ticket is used or its connection is no longer the agent's.
    */
   storeUpload(
@@ -152,6 +153,12 @@ export function createModulePackageService({
         const packages = modulePackageRepository(tx);
         const existing = await packages.findOwn(ticket.connectionId, digest);
         if (existing) return { row: existing, created: false };
+        if (await packages.findOtherContents(manifest.id, manifest.version, digest)) {
+          throw new ApplicationError(
+            "CONFLICT",
+            `${manifest.id} ${manifest.version} already exists with different contents. Raise the version.`,
+          );
+        }
         const row: StoredModulePackage = {
           id: randomUUID(),
           module: manifest.id,
