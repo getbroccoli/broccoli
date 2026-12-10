@@ -40,6 +40,11 @@ const DEPARTMENTS_ITEM: NavItem = {
   to: "/settings/departments",
   label: t("settings.departments.title"),
 };
+/** For holders of the operation, never while acting: the server refuses changes then. */
+const DOCUMENTS_ITEM: NavItem = {
+  to: "/settings/documents",
+  label: t("settings.documents.title"),
+};
 /** For admins, who alone change permission profiles and give them. */
 const PERMISSIONS_ITEM: NavItem = {
   to: "/settings/permissions",
@@ -106,6 +111,9 @@ export function LeftNav({ agentActivity }: Props) {
     ...heldSettingsParts,
     ...moduleOptionsItems,
     ...(managesWorkspace ? [CUSTOM_FIELDS_ITEM, LOCATIONS_ITEM, DEPARTMENTS_ITEM] : []),
+    ...(me.operations.includes("documents.MANAGE_CATEGORIES") && !session?.actingAs
+      ? [DOCUMENTS_ITEM]
+      : []),
     ...(me.operations.includes("MANAGE_PERMISSIONS") && !session?.actingAs
       ? [PERMISSIONS_ITEM]
       : []),

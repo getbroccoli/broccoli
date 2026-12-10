@@ -56,6 +56,7 @@ export const permissionsEn = {
   "settings.permissions.operationLabel.managePermissions": "Permissions",
   "settings.permissions.operationLabel.moduleOptions": "Module options",
   "settings.permissions.operationLabel.terms": "Terms and working weeks",
+  "settings.permissions.operationLabel.documentCategories": "Document categories",
   "settings.permissions.operationLabel.resetWorkspace": "Reset the workspace",
   "settings.permissions.operationLabel.developModules": "Develop modules",
   "settings.permissions.operationDescription.manageWorkspace":
@@ -66,6 +67,8 @@ export const permissionsEn = {
     "Choose a module's settings, such as its key prefix.",
   "settings.permissions.operationDescription.terms":
     "Change terms and working weeks, and publish terms to people.",
+  "settings.permissions.operationDescription.documentCategories":
+    "Add, rename, reorder and delete document categories, and choose which are sensitive.",
   "settings.permissions.history.label": "Name",
   "settings.permissions.history.description": "Description",
   "settings.permissions.history.grants": "Permissions",
