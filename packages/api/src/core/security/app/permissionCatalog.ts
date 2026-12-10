@@ -11,8 +11,8 @@ interface ObjectRegistration {
 
 /**
  * Every object Admin grants, with its actions and the fields a grant may name: its record type's
- * editable fields now, and the stored ones `stillNamed` adds, so a grant keeps a field that became
- * inactive. `act_as` is offered only on employees. Read per call, so a field made sensitive later
+ * editable fields now and the stored ones `stillNamed` adds, so a grant keeps a field that became
+ * inactive; `act_as` is offered only on employees. Read per call, so a field made sensitive later
  * shows without a restart.
  */
 export function permissionCatalog(

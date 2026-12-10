@@ -153,6 +153,9 @@ const EMPTY_VALUE: Record<SortableKind, unknown> = {
   boolean: false,
 };
 
+/** A choice's stand-in for an empty value: the first option's position, since a choice sorts by position. */
+const FIRST_OPTION_POSITION = 0;
+
 /** A cursor's sort value by kind, checked before it reaches a comparison of that type. */
 const CURSOR_VALUE: Record<SortableKind, z.ZodType> = {
   text: keysetText,
@@ -200,7 +203,7 @@ function sortFieldOf<Table extends PgTable>(
     name,
     kind: field.kind,
     expression: sortExpression(field),
-    empty: byOption ? 0 : EMPTY_VALUE[field.kind],
+    empty: byOption ? FIRST_OPTION_POSITION : EMPTY_VALUE[field.kind],
     cursor: byOption ? z.number() : CURSOR_VALUE[field.kind],
     isCustom: field.isCustom,
   };
