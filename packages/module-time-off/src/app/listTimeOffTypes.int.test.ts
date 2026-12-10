@@ -143,7 +143,7 @@ test("counts only approved days taken this calendar year", async ({ orm, seed })
   await seedTimeOff(orm, {
     employeeId: colleague.id,
     timeOffTypeId: annualLeave.id,
-    status: "requested",
+    status: "pending_approval",
     days: [{ date: "2026-04-01", dayPart: "morning" }],
   });
   await seedTimeOff(orm, {

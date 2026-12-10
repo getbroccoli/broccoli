@@ -25,7 +25,7 @@ test("an employee's agent asks their manager for Annual leave and records who as
   expect(saved).toMatchObject({
     employeeId: requester.user!.employeeId,
     cost: 2.5,
-    status: "requested",
+    status: "pending_approval",
   });
   expect((await tasks.listMyTasks(manager)).needsYou).toMatchObject([
     { title: "Approve Amira's Annual leave, 7–9 Dec" },
@@ -141,7 +141,10 @@ test("an upper-case Annual leave type id keeps the employee's request in approva
     timeOffTypeId,
     expectedDays: 2.5,
   });
-  expect(saved).toMatchObject({ timeOffTypeId: ownInput.timeOffTypeId, status: "requested" });
+  expect(saved).toMatchObject({
+    timeOffTypeId: ownInput.timeOffTypeId,
+    status: "pending_approval",
+  });
 });
 
 test("a caller without an employee cannot save their own leave", async ({ orm, seed }) => {

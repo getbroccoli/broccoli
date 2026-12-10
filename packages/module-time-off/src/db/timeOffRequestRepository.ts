@@ -166,7 +166,7 @@ export function timeOffRequestRepository(db: Orm | Tx): TimeOffRequestRepository
           and(
             eq(timeOff.employeeId, employeeId),
             eq(timeOff.timeOffTypeId, timeOffTypeId),
-            eq(timeOff.status, "requested"),
+            eq(timeOff.status, "pending_approval"),
           ),
         );
     },

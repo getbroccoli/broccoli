@@ -154,7 +154,7 @@ test("refuses a move to other terms that do not offer a pending booking's type",
   await seedTimeOff(orm, {
     employeeId: employee.id,
     timeOffTypeId,
-    status: "requested",
+    status: "pending_approval",
     days: [{ date: "2027-01-04", dayPart: "full_day" }],
   });
 
@@ -202,7 +202,7 @@ test("a refused bulk move reports every lost booking and leaves everyone's terms
   await seedTimeOff(orm, {
     employeeId: aisha.id,
     timeOffTypeId: annual,
-    status: "requested",
+    status: "pending_approval",
     days: [{ date: "2027-01-04", dayPart: "full_day" }],
   });
   const service = termsChanges(orm);

@@ -217,7 +217,7 @@ test("counts approved Family leave as used and requested days as waiting", async
   await seedTimeOff(orm, {
     employeeId: employee.id,
     timeOffTypeId: familyLeave.id,
-    status: "requested",
+    status: "pending_approval",
     days: [{ date: "2026-03-05", dayPart: "full_day" }],
   });
 

@@ -101,7 +101,7 @@ export async function saveTimeOff(
   ctx: SecurityContext,
   tx: Tx,
   booking: ParsedBooking,
-  { days, status }: { days: CostedDay[]; status: "approved" | "requested" },
+  { days, status }: { days: CostedDay[]; status: "approved" | "pending_approval" },
 ) {
   const booked = days.filter(({ cost }) => cost > 0);
   const saved = await timeOffRepository(tx).insertTimeOff({

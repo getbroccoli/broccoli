@@ -27,7 +27,7 @@ test("holds two days and a morning without spending the allowance", async ({ orm
     ],
   });
   expect(await orm.select().from(timeOff)).toMatchObject([
-    { id: request.id, status: "requested", requestedAt: expect.any(Date) as unknown },
+    { id: request.id, status: "pending_approval", requestedAt: expect.any(Date) as unknown },
   ]);
   expect(await readAllowances(orm, input.employeeId)).toEqual(before);
   const figures = await timeOffService(orm).readTimeOffTypes(requester, {
@@ -78,7 +78,7 @@ test("sends an owner approval to the owner's employee, asked by the requester", 
   const request = await requests.requestTimeOff(requester, input);
 
   const record = { recordType: "time_off", recordId: request.id };
-  expect(request.status).toBe("requested");
+  expect(request.status).toBe("pending_approval");
   expect((await tasks.listMyTasks(requester)).waitingOnOthers).toMatchObject([
     { record, assigneeEmployeeId: employee.id, askedByEmployeeId: input.employeeId },
   ]);

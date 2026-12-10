@@ -12,7 +12,7 @@ export function upcomingTimeOff<T extends OwnTimeOff>(requests: readonly T[], to
   return requests
     .filter(
       ({ status, endDate }) =>
-        (status === "REQUESTED" || status === "APPROVED") && endDate >= today,
+        (status === "PENDING_APPROVAL" || status === "APPROVED") && endDate >= today,
     )
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
 }

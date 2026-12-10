@@ -54,7 +54,7 @@ export interface LeavePreview {
 
 export interface LeaveRequestResult {
   /** `ENDED_WITH_NO_DECISION` when nobody could approve it, so it ended as it was saved. */
-  outcome: "WAITING_FOR_APPROVAL" | "BOOKED" | "ENDED_WITH_NO_DECISION" | "REJECTED_BY_APPROVER";
+  outcome: "PENDING_APPROVAL" | "BOOKED" | "ENDED_WITH_NO_DECISION" | "REJECTED_BY_APPROVER";
   timeOffId: string;
   totalDays: number;
 }
@@ -123,13 +123,13 @@ export function previewOf(preview: BookingPreview, whenYouAsk: WhenYouAsk): Leav
 
 /** What saving one's own time off ended in, from where it stood just after the save. */
 export function requestOutcomeOf(
-  status: "requested" | "approved" | "rejected" | "cancelled",
+  status: "pending_approval" | "approved" | "rejected" | "cancelled",
 ): LeaveRequestResult["outcome"] {
   return REQUEST_OUTCOMES[status];
 }
 
 const REQUEST_OUTCOMES = {
-  requested: "WAITING_FOR_APPROVAL",
+  pending_approval: "PENDING_APPROVAL",
   approved: "BOOKED",
   // Decided between the save and its read.
   rejected: "REJECTED_BY_APPROVER",

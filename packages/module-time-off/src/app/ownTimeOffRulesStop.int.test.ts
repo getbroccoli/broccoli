@@ -126,7 +126,7 @@ test("refuses a stop that would leave booked days without rules and names the lo
   });
   await seedTimeOff(orm, {
     ...person,
-    status: "requested",
+    status: "pending_approval",
     days: [{ date: "2027-01-11", dayPart: "full_day" }],
   });
 

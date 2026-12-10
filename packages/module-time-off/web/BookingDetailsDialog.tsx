@@ -70,7 +70,7 @@ export function BookingDetailsDialog({
     refetch: [
       WhosOutDocument,
       TimeOffBookingPreviewDocument,
-      ...(timeOff.status === "REQUESTED" ? [MY_TASKS_QUERY] : []),
+      ...(timeOff.status === "PENDING_APPROVAL" ? [MY_TASKS_QUERY] : []),
     ],
   });
   const typeName = timeOff.timeOffType?.name ?? t("timeOff.off");
@@ -79,7 +79,7 @@ export function BookingDetailsDialog({
   const cancellable =
     !decisionTask &&
     timeOff.canCancel &&
-    (timeOff.status === "REQUESTED" || timeOff.status === "APPROVED")
+    (timeOff.status === "PENDING_APPROVAL" || timeOff.status === "APPROVED")
       ? timeOff.status
       : null;
   const byThePerson = viewerEmployeeId === employeeId;

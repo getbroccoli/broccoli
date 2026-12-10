@@ -6,7 +6,7 @@ export function cancelRefusal(cancel: {
   ownRules: boolean;
   /** The caller's employee booked or requested it. */
   bookedByCaller: boolean;
-  status: "requested" | "approved" | "rejected" | "cancelled";
+  status: "pending_approval" | "approved" | "rejected" | "cancelled";
   firstDate: CalendarDate;
   today: CalendarDate;
 }): CancelRefusal | null {

@@ -188,7 +188,7 @@ async function readFigures(
             .map(({ period }) => period.end)
             .sort()
             .at(-1)!,
-          statuses: ["requested"],
+          statuses: ["pending_approval"],
         });
   return {
     sums,

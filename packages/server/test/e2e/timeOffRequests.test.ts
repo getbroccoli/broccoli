@@ -18,7 +18,7 @@ test("requestTimeOff returns the request and its waiting figure", async ({ env }
 
   const result = await amira.browser.graphql(REQUEST_TIME_OFF, { input });
 
-  const timeOff = { id: expect.any(String) as unknown, status: "REQUESTED", cost: 2.5 };
+  const timeOff = { id: expect.any(String) as unknown, status: "PENDING_APPROVAL", cost: 2.5 };
   expect(await result.json()).toEqual({
     data: { timeOff: { requestTimeOff: { timeOff, error: null } } },
   });
@@ -90,7 +90,7 @@ test("the calendar shows waiting leave to the manager and admin and approved lea
   const hannah = await signInEmployee(env, "Hannah", ["ADMIN"]);
   const ben = await signInEmployee(env, "Ben");
   for (const [status, date] of [
-    ["requested", "2026-12-07"],
+    ["pending_approval", "2026-12-07"],
     ["approved", "2026-12-08"],
     ["rejected", "2026-12-09"],
     ["cancelled", "2026-12-10"],
@@ -121,7 +121,7 @@ test("the calendar shows waiting leave to the manager and admin and approved lea
         employee: {
           whosOut: {
             timeOff: [
-              { days: [{ date: "2026-12-07" }], status: "REQUESTED", decision: null },
+              { days: [{ date: "2026-12-07" }], status: "PENDING_APPROVAL", decision: null },
               {
                 days: [{ date: "2026-12-08" }],
                 status: "APPROVED",
@@ -174,7 +174,7 @@ test("lists waiting and decided requests in the open leave years, newest request
   });
   await seedTimeOff(orm, {
     ...input,
-    status: "requested",
+    status: "pending_approval",
     requestedAt: new Date("2026-11-26T08:00:00Z"),
     days: [{ date: "2027-01-04", dayPart: "full_day" }],
   });
@@ -189,7 +189,7 @@ test("lists waiting and decided requests in the open leave years, newest request
     data: {
       employee: {
         timeOffRequests: [
-          { days: [{ date: "2027-01-04" }], status: "REQUESTED", decision: null },
+          { days: [{ date: "2027-01-04" }], status: "PENDING_APPROVAL", decision: null },
           {
             days: [{ date: "2026-12-15" }],
             status: "REJECTED",

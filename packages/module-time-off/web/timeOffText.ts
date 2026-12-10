@@ -157,7 +157,7 @@ export function bookingTooltip(timeOff: {
     timeOff.cost === null
       ? t("timeOff.tooltipShort", { type, dates })
       : t("timeOff.tooltip", { type, dates, cost: formatDays(timeOff.cost) });
-  return timeOff.status === "REQUESTED" ? t("timeOff.tooltipWaiting", { tooltip }) : tooltip;
+  return timeOff.status === "PENDING_APPROVAL" ? t("timeOff.tooltipWaiting", { tooltip }) : tooltip;
 }
 
 /**
@@ -283,7 +283,7 @@ export function dayCostLine({
  * it, and approved time off is cancelled; `confirm` is also the button that opens the confirmation.
  */
 export function cancelDialogWords(
-  status: "REQUESTED" | "APPROVED",
+  status: "PENDING_APPROVAL" | "APPROVED",
   byThePerson: boolean,
   values: { name: string; type: string; dates: string },
 ) {
@@ -304,8 +304,11 @@ function monthParts(month: string): [number, number] {
 
 type CancelAction = "withdrawRequest" | "cancelRequest" | "cancelOwnTimeOff" | "cancelTimeOff";
 
-function cancelActionOf(status: "REQUESTED" | "APPROVED", byThePerson: boolean): CancelAction {
-  if (status === "REQUESTED") return byThePerson ? "withdrawRequest" : "cancelRequest";
+function cancelActionOf(
+  status: "PENDING_APPROVAL" | "APPROVED",
+  byThePerson: boolean,
+): CancelAction {
+  if (status === "PENDING_APPROVAL") return byThePerson ? "withdrawRequest" : "cancelRequest";
   return byThePerson ? "cancelOwnTimeOff" : "cancelTimeOff";
 }
 

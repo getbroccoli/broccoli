@@ -2,12 +2,15 @@ import { expect, it } from "vitest";
 
 import { upcomingTimeOff, type OwnTimeOff } from "./upcomingTimeOff";
 
-it.each(["REQUESTED", "APPROVED"] as const)("keeps %s time off through its last day", (status) => {
-  const endingToday = { id: "ending", status, startDate: "2026-11-25", endDate: "2026-11-27" };
-  const future = { id: "future", status, startDate: "2026-11-28", endDate: "2026-11-30" };
+it.each(["PENDING_APPROVAL", "APPROVED"] as const)(
+  "keeps %s time off through its last day",
+  (status) => {
+    const endingToday = { id: "ending", status, startDate: "2026-11-25", endDate: "2026-11-27" };
+    const future = { id: "future", status, startDate: "2026-11-28", endDate: "2026-11-30" };
 
-  expect(upcomingTimeOff([endingToday, future], "2026-11-27")).toEqual([endingToday, future]);
-});
+    expect(upcomingTimeOff([endingToday, future], "2026-11-27")).toEqual([endingToday, future]);
+  },
+);
 
 it.each(["REJECTED", "CANCELLED", null] as const)(
   "leaves out time off with status %s",
@@ -38,7 +41,7 @@ it("orders time off by start date", () => {
   };
   const later: OwnTimeOff = {
     id: "a",
-    status: "REQUESTED",
+    status: "PENDING_APPROVAL",
     startDate: "2026-11-30",
     endDate: "2026-11-30",
   };
