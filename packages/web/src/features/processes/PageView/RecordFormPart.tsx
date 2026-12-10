@@ -1,4 +1,5 @@
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
+import { cn } from "@getbroccoli/web-sdk/ui";
 import { type FocusEvent, use, useId, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -12,6 +13,7 @@ import { fieldErrorText } from "./fieldErrorText";
 import { FieldSaveNote } from "./FieldSaveNote";
 import { InDialog } from "./inDialog";
 import { PageCall, type PageFieldError } from "./pageCall";
+import { PageSide } from "./pageSide";
 import { PageTitle } from "./pageTitle";
 import { idOf } from "./idOf";
 import { RecordFormField, type FormValue } from "./RecordFormField";
@@ -42,12 +44,13 @@ type Props = {
  * when focus leaves it, writes the field and gives `change`, whose call the field follows on its own.
  * With save "on_button" on a page, Save writes every field and gives `save`; inside a Dialog, its
  * Buttons save instead. Where the page names this form's field as its title, the title is edited in
- * the page's heading instead of the body.
+ * the page's heading instead of the body; in the side slot the fields read as label and value rows.
  */
 export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<Props>) {
   const { recordType, recordId, fields, state, save: saveMode } = element.props;
   const [form, setForm] = useBoundProp<FormValues | undefined>(state, bindings?.state);
   const pageTitle = use(PageTitle);
+  const inSide = use(PageSide);
   const change = on("change");
   const asYouGo = change.bound && saveMode !== "on_button";
   const withButtons = saveMode === "on_button" && !use(InDialog);
@@ -118,7 +121,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   // The page draws this field as its title, so the form leaves it out of its body.
   const titleField = record.fields.find((field) => field.name === pageTitle?.field);
   return (
-    <div className="grid gap-4">
+    <div className={cn("grid gap-4", inSide && SIDE_ROW_CLASSES)}>
       {titleField &&
         pageTitle?.host &&
         createPortal(
@@ -174,6 +177,21 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     </div>
   );
 }
+
+/**
+ * Side rows: each field's label in a fixed column with its value beside it, and its error and save
+ * note under the value. A Markdown field keeps its stacked shape, and a flag its box beside its label.
+ */
+const SIDE_ROW_CLASSES = [
+  "gap-3",
+  "[&>div>div.grid:not(:has([data-slot=checkbox]))]:grid-cols-[8rem_minmax(0,1fr)]",
+  "[&>div>div.grid:not(:has([data-slot=checkbox]))]:items-baseline",
+  "[&>div>div.grid:not(:has([data-slot=checkbox]))]:gap-x-3",
+  "[&>div>div.grid:not(:has([data-slot=checkbox]))>*:first-child]:text-muted-foreground",
+  "[&>div>div.grid:not(:has([data-slot=checkbox]))>*:not(:first-child)]:col-start-2",
+  "[&>div>div.grid:has([data-slot=checkbox])_label]:text-muted-foreground",
+  "[&>div:has(>div.grid:not(:has([data-slot=checkbox])))>[aria-live]]:pl-[calc(8rem_+_0.75rem)]",
+].join(" ");
 
 /** Each field's value as the record holds it, in the shape the form writes. */
 function startValuesOf(
