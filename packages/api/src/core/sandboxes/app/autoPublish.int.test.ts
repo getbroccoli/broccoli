@@ -14,6 +14,7 @@ import {
   SYSTEM,
   testLiveImage,
 } from "#test/support";
+import { createAgentConnectionService } from "../../agentAccess";
 import { moduleBuilds, sandboxes, sandboxRuns } from "../db";
 import { createBuildApprovals } from "./buildApprovals";
 import type { ReleaseCapability } from "./buildReleasePreflight";
@@ -60,6 +61,23 @@ test("turning auto-publish off during preflight leaves no publish attempt", asyn
   await publishing.publishMarked(live.agent, input);
 
   expect(await publishing.autoPublish(live.owner)).toBe(false);
+  expect(await orm.select({ id: moduleBuilds.id }).from(moduleBuilds)).toEqual([]);
+});
+
+test("disconnecting the agent during preflight leaves no publish attempt", async ({
+  live,
+  orm,
+}) => {
+  const { input } = await markedPreview(live);
+  const connections = createAgentConnectionService(live.dependencies);
+  const publishing = autoPublishing(live, async () => {
+    await connections.disconnectMyAgent(live.owner);
+    return null;
+  });
+  await publishing.setAutoPublish(live.owner, { on: true });
+
+  await publishing.publishMarked(live.agent, input);
+
   expect(await orm.select({ id: moduleBuilds.id }).from(moduleBuilds)).toEqual([]);
 });
 
