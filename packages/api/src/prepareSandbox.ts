@@ -1,4 +1,5 @@
 import type { Logger } from "@getbroccoli/sdk";
+import { sql } from "drizzle-orm";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import { todayInUtc } from "@getbroccoli/sdk/dates";
 
@@ -6,7 +7,7 @@ import { connectDatabase, createBeforeCommitBus, transactor } from "./core/db";
 import { createEventBus } from "./core/events";
 import { createSetupDemoService } from "./core/instance";
 import { createJobRunner } from "./core/jobs";
-import { claimPackageDemo, type PrepareSeed } from "./core/sandboxes";
+import { claimPackageDemo, prepareSeedError, type PrepareSeed } from "./core/sandboxes";
 import { createSecretBox, ensureSecret } from "./core/secrets";
 import { createModules, type ModuleSettings, type OptionalModule } from "./modules";
 import { demoPeople, prepareDemoPeople } from "./modules/demo";
@@ -45,6 +46,7 @@ export async function prepareSandbox(input: PrepareSandboxInput): Promise<void> 
   const transact = transactor(database.orm, createEventBus(logger), beforeCommit);
   const jobRunner = createJobRunner(databaseUrl, logger);
   try {
+    if (input.seed?.startingData === "FULL_SNAPSHOT") await requireCopiedData(database.orm);
     const created = createModules(
       {
         dataDir,
@@ -84,6 +86,12 @@ export async function prepareSandbox(input: PrepareSandboxInput): Promise<void> 
       await database.close();
     }
   }
+}
+
+/** A snapshot seed keeps the copy's data; a destination with none must fail before migrating it. */
+async function requireCopiedData(orm: ReturnType<typeof connectDatabase>["orm"]): Promise<void> {
+  const { rows } = await orm.execute(sql`select to_regclass('public.employees') is not null as found`);
+  if (!rows[0]?.found) throw prepareSeedError("SEED_SOURCE_FAILED");
 }
 
 async function prepareSettingsDemo(importSettings: SettingsImport) {
