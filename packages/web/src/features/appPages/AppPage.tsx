@@ -1,17 +1,22 @@
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- A call reads the page's lists and records again, which the cache alone cannot.
 import { useApolloClient } from "@apollo/client/react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { type AppPageQuery, CallPageActionDocument } from "@/__generated__/graphql";
+import {
+  type AppPageQuery,
+  CallPageActionDocument,
+  type CallPageActionMutation,
+} from "@/__generated__/graphql";
 import {
   type AppPageHandlers,
   NO_FIELD_ERRORS,
   PageCall,
   PageNotice,
   PageView,
+  type TrackedCallOutcome,
 } from "@/features/processes";
 import { t } from "@/i18n";
 
@@ -31,6 +36,10 @@ export function AppPage({ page }: Props) {
   const router = useRouter();
   const apolloClient = useApolloClient();
   const [call, called] = usePayloadMutation(CallPageActionDocument);
+  // Its own run, so a field's refusal never fills the page alert.
+  const [trackedCall] = usePayloadMutation(CallPageActionDocument);
+  // The call `callFrom` follows, set only while its emit runs.
+  const tracking = useRef<TrackedRequest | null>(null);
   // One call at a time, and no move while it runs: a row's click is no control the fieldset disables.
   const calling = useRef(false);
   // `calling` as a render sees it, so the page stays disabled while a call saves and reads again.
@@ -65,27 +74,73 @@ export function AppPage({ page }: Props) {
     if (address) void navigate({ href: address });
     return address !== null;
   };
+  /** Opens the page the call's `then` addresses with its result; false when it addresses none. */
+  const moveAfter = (resultJson: unknown, then: unknown) => {
+    const next = (then as { navigate?: Record<string, unknown> } | undefined)?.navigate;
+    const params = next && withResult(next.params as Record<string, unknown>, resultJson);
+    return next !== undefined && moveTo({ ...next, params });
+  };
+  /** Reads the page again after a call saved and kept the viewer here. */
+  const refreshAfter = async (options: { toast: boolean }) => {
+    await refreshPage(router, apolloClient).catch((error: unknown) => {
+      // Only its name: an error's text may carry record values.
+      console.error("Page failed to refresh after a call", (error as Error).name);
+    });
+    if (options.toast) toast(t("appPages.saved"));
+  };
+  /** A call a part follows on its own: the page stays usable, and several may run at once. */
+  const callTracked = async (
+    { name, values, then }: Record<string, unknown>,
+    options: { toast: boolean },
+  ): Promise<TrackedCallOutcome | null> => {
+    let resultJson: unknown;
+    try {
+      ({ resultJson } = await trackedCall({
+        variables: { input: { action: String(name), valuesJson: values } },
+      }));
+    } catch (error) {
+      return left.current ? null : refusedOutcome(error);
+    }
+    if (left.current) return null;
+    if (!moveAfter(resultJson, then)) await refreshAfter(options);
+    return { status: "saved" };
+  };
+  /**
+   * Follows the call `emit` starts. json-render 0.23 runs the `call` handler inside `emit()`, so the
+   * handler finds `tracking` set; were an upgrade to await first, this resolves null and the part shows no outcome.
+   */
+  const callFrom = (emit: () => void, options: { toast: boolean }) => {
+    const request: TrackedRequest = { toast: options.toast };
+    tracking.current = request;
+    try {
+      emit();
+    } finally {
+      tracking.current = null;
+    }
+    return request.outcome ?? Promise.resolve(null);
+  };
   const handlers: AppPageHandlers = {
     navigate: (params) => {
       if (!calling.current) moveTo(params);
     },
-    call: ({ name, values, then }) => {
+    call: (params) => {
+      const request = tracking.current;
+      if (request) {
+        // One emit follows one call; a later action of the same binding runs as any other.
+        tracking.current = null;
+        request.outcome = callTracked(params, request);
+        return;
+      }
+      const { name, values, then } = params;
       if (calling.current) return;
       calling.current = true;
       setBusy(true);
       void call({ variables: { input: { action: String(name), valuesJson: values } } })
         .then(async ({ resultJson }) => {
-          if (left.current) return;
-          const next = (then as { navigate?: Record<string, unknown> } | undefined)?.navigate;
-          const params = next && withResult(next.params as Record<string, unknown>, resultJson);
           // A result that addresses no page still saved, so the page says so where it is.
-          if (next && moveTo({ ...next, params })) return;
+          if (left.current || moveAfter(resultJson, then)) return;
           setSaves((count) => count + 1);
-          await refreshPage(router, apolloClient).catch((error: unknown) => {
-            // Only its name: an error's text may carry record values.
-            console.error("Page failed to refresh after a call", (error as Error).name);
-          });
-          toast(t("appPages.saved"));
+          await refreshAfter({ toast: true });
         })
         // A failure shows through `payloadError` or `error`.
         .catch(() => undefined)
@@ -115,7 +170,7 @@ export function AppPage({ page }: Props) {
     <fieldset disabled={busy} className="min-w-0">
       {!framed && alert}
       <PageNotice value={framed && alert}>
-        <PageCall value={{ busy, refusal: failure, fieldErrors, saves, takeRefusal }}>
+        <PageCall value={{ busy, refusal: failure, fieldErrors, saves, takeRefusal, callFrom }}>
           <PageView
             spec={page.specJson}
             state={page.stateJson}
@@ -133,3 +188,25 @@ function rootTypeOf(spec: unknown): unknown {
   const { root, elements } = (spec ?? {}) as { root?: string; elements?: Record<string, unknown> };
   return (elements?.[root ?? ""] as { type?: unknown } | undefined)?.type;
 }
+
+/** A call `callFrom` follows: whether it toasts, and its outcome once the `call` handler took it. */
+type TrackedRequest = { toast: boolean; outcome?: Promise<TrackedCallOutcome | null> };
+
+/** A tracked call's refusal: why, as the page would say it, and the fields it named. */
+function refusedOutcome(error: unknown): TrackedCallOutcome {
+  const payloadError =
+    error instanceof PayloadFailure ? (error.payloadError as CallPageActionError) : null;
+  const reason = refusalOf(payloadError, payloadError ? null : error, NO_FIELD_NAMES);
+  return {
+    status: "refused",
+    reason: reason ?? t("appPages.saveFailed"),
+    fieldErrors:
+      payloadError?.__typename === "InvalidInputError" ? payloadError.fields : NO_FIELD_ERRORS,
+  };
+}
+
+/** The payload error a page action's call may return. */
+type CallPageActionError = NonNullable<CallPageActionMutation["appPages"]["call"]["error"]>;
+
+/** No form field names, so a tracked refusal keeps the action's own message as its reason. */
+const NO_FIELD_NAMES: ReadonlySet<string> = new Set();

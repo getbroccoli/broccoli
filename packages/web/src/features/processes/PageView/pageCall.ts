@@ -3,6 +3,11 @@ import { createContext } from "react";
 /** A field a page action refused, as the action's schema named it. */
 export type PageFieldError = { field: string; code: string; message?: string | null };
 
+/** How a call a part tracked ended: saved, or refused with why, as the page would say it, and the fields it named. */
+export type TrackedCallOutcome =
+  | { status: "saved" }
+  | { status: "refused"; reason: string; fieldErrors: readonly PageFieldError[] };
+
 /** What a page's calls are doing, as a dialog over it reads them. */
 export type PageCallState = {
   /** A call runs, and the page reads again before another may start. */
@@ -15,6 +20,11 @@ export type PageCallState = {
   saves: number;
   /** An open dialog shows the refusal in place of the page, from none; the returned function gives it back. */
   takeRefusal: () => () => void;
+  /**
+   * Runs `emit` and follows the `call` it starts without disabling the page or filling its alert;
+   * null when `emit` started no call, or the viewer left before it ended. A refusal resolves, never rejects.
+   */
+  callFrom: (emit: () => void, options: { toast: boolean }) => Promise<TrackedCallOutcome | null>;
 };
 
 /** No field errors, as one value, so a form sees a refused call that named no field. */
@@ -27,4 +37,8 @@ export const PageCall = createContext<PageCallState>({
   fieldErrors: NO_FIELD_ERRORS,
   saves: 0,
   takeRefusal: () => () => undefined,
+  callFrom: (emit) => {
+    emit();
+    return Promise.resolve(null);
+  },
 });
