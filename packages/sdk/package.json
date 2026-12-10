@@ -113,6 +113,7 @@
   "files": [
     "dist",
     "moduleGuide.md",
+    "recipes",
     "src",
     "!src/**/*.test.ts",
     "!src/**/*.test.tsx"

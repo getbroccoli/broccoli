@@ -479,6 +479,15 @@ A module's tables come from its own migrations: SQL files in `drizzle/` and the 
 
 Migrations only add: a new table, or a new nullable column. Never drop or rename a table, column or journal entry in a release; wait for a later release, once nothing reads the old shape. Fix a bad migration forward with a new one through the sandbox loop; the backup taken by **Back up and release** is the last resort. A sandbox that already applied a migration refuses a changed copy of it, so a fix is always a new migration.
 
+## Recipes
+
+Short recipes with working code, beside this guide in the SDK package:
+
+- `node_modules/@getbroccoli/sdk/recipes/numberedRecords.md`: each new record takes the next company-wide number, such as `ISSUE-42`.
+- `node_modules/@getbroccoli/sdk/recipes/emailOnEvent.md`: email someone when a record changes, such as its new assignee, with no task.
+- `node_modules/@getbroccoli/sdk/recipes/demoHistory.md`: demo rows whose `History` shows how each began.
+- `node_modules/@getbroccoli/sdk/recipes/requiredChoice.md`: a choice field that always holds one of its options.
+
 ## The package
 
 The package is one gzip-compressed tar file, `dist/broccoli-module.tgz`, with these entries at its root:
