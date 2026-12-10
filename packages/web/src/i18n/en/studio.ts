@@ -23,6 +23,7 @@ export const studioEn = {
   "studio.card.version": "Version {version}",
   "studio.card.ready": "Built by {agent} · ready since {time} · {sample}",
   "studio.card.sampleData": "preview uses sample data",
+  "studio.card.realData": "preview uses a copy of your real data",
   "studio.card.working.pill": "Agent is working",
   "studio.card.working": "{agent} · last change {time}",
   "studio.card.stopped": "Try it restarts the preview with the same packages",
@@ -67,6 +68,11 @@ export const studioEn = {
   "studio.autoPublish.description":
     "Its changes reach your team without you trying them first. Each one is backed up, and you can undo it here.",
   "studio.autoPublish.confirm": "Turn on",
+  "studio.liveCopy.label": "Try changes on a copy of your real data",
+  "studio.liveCopy.title": "Use a copy of your real data in previews?",
+  "studio.liveCopy.description":
+    "Previews will hold a copy of everyone’s records, including pay and personal details. Your agent reads them, so they reach the company that runs your agent. Emails and integrations stay switched off. You can turn this off at any time; the copy is then deleted.",
+  "studio.liveCopy.confirm": "Turn on",
   "studio.publish.title": "Publish version {version}?",
   "studio.publish.description":
     "Broccoli pauses for about a minute. If anything fails, it goes back to how it was.",

@@ -16,12 +16,16 @@ query Studio($after: String) {
   myAgentConnection {
     id
   }
+  previewSettings {
+    liveCopy
+  }
   sandboxes {
     preview {
       id
       sandbox {
         id
         lastUsedAt
+        startingData
       }
       agentOfName
       runId
@@ -209,6 +213,22 @@ mutation StudioSetAutoPublish($input: SandboxAutoPublishInput!) {
   sandboxes {
     setAutoPublish(input: $input) {
       autoPublish
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation StudioSetPreviewLiveCopy($input: SetPreviewLiveCopyInput!) {
+  sandboxes {
+    setPreviewLiveCopy(input: $input) {
+      settings {
+        liveCopy
+      }
       error {
         __typename
         ... on Error {

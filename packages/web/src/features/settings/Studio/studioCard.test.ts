@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { StudioQuery } from "@/__generated__/graphql";
+import type { StartingData, StudioQuery } from "@/__generated__/graphql";
 
 import { historyOutcome, publishSteps, shouldReload, studioCard } from "./studioCard";
 
@@ -59,6 +59,11 @@ describe("studioCard", () => {
     });
   });
 
+  it("says the ready preview holds a copy of the owner's real data", () => {
+    const overview = studioOverview({ preview: preview({}, "FULL_SNAPSHOT") });
+    expect(studioCard(overview, now).dataText).toBe("preview uses a copy of your real data");
+  });
+
   it("offers Try it to restart a stopped preview", () => {
     const stopped = preview({ state: "PREVIEW_STOPPED", runId: null, readyAt: null });
     const overview = studioOverview({ preview: stopped });
@@ -74,11 +79,8 @@ describe("studioCard", () => {
 
     const card = studioCard(overview, now);
 
-    expect(card).toMatchObject({
-      kind: "starting",
-      publish: "disabled",
-      publishNote: "Starting the preview…",
-    });
+    expect(card).toMatchObject({ kind: "starting", publish: "disabled" });
+    expect(card.publishNote).toBe("Starting the preview…");
   });
 
   it("disables both actions while the preview catches up with live", () => {
@@ -87,11 +89,7 @@ describe("studioCard", () => {
 
     const card = studioCard(overview, now);
 
-    expect(card).toMatchObject({
-      kind: "catchingUp",
-      tryIt: "disabled",
-      publish: "disabled",
-    });
+    expect(card).toMatchObject({ kind: "catchingUp", tryIt: "disabled", publish: "disabled" });
   });
 
   it("hides both actions when the preview stops working", () => {
@@ -307,12 +305,13 @@ function studioOverview(overrides: Partial<Overview> = {}): Overview {
   };
 }
 
-function preview(overrides: Partial<Preview> = {}): Preview {
+function preview(overrides: Partial<Preview> = {}, data: StartingData = "DEMO_DATA"): Preview {
   return {
     id: "preview",
     sandbox: {
       id: "preview",
       lastUsedAt: new Date(2026, 11, 10, 16, 2).toISOString(),
+      startingData: data,
     },
     agentOfName: "Avery Stone",
     runId: "run",

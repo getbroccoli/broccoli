@@ -93,6 +93,7 @@ export function StudioPage() {
               <StudioTab
                 overview={overview}
                 personName={personName}
+                liveCopy={data.previewSettings.liveCopy}
                 dismissedAttemptId={dismissedAttemptId}
                 unreachable={unreachable}
                 onPublish={openPublish}

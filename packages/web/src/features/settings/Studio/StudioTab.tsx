@@ -1,6 +1,7 @@
 import type { StudioQuery } from "@/__generated__/graphql";
 
 import { AutoPublishSwitch } from "./AutoPublishSwitch";
+import { LiveCopySwitch } from "./LiveCopySwitch";
 import { TIME } from "./moment";
 import { PreviewCard } from "./PreviewCard";
 import { studioCard } from "./studioCard";
@@ -13,6 +14,8 @@ type Props = {
   overview: Overview;
   /** The owner's name, whose agent the auto-publish switch names. */
   personName: string;
+  /** Whether every fresh preview starts from a copy of live's records. */
+  liveCopy: boolean;
   dismissedAttemptId: string | null;
   unreachable: boolean;
   onPublish: (values: PublishValues) => void;
@@ -20,10 +23,11 @@ type Props = {
   onDismiss: () => void;
 };
 
-/** The Studio tab: auto-publish, the preview card, and what Try it does with the preview. */
+/** The Studio tab: auto-publish, live copy, the preview card, and what Try it does with the preview. */
 export function StudioTab({
   overview,
   personName,
+  liveCopy,
   dismissedAttemptId,
   unreachable,
   onPublish,
@@ -52,6 +56,7 @@ export function StudioTab({
   return (
     <div className="flex flex-col gap-4">
       <AutoPublishSwitch personName={personName} autoPublish={overview.autoPublish} />
+      <LiveCopySwitch liveCopy={liveCopy} />
       <PreviewCard
         card={card}
         attempt={attempt}

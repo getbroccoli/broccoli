@@ -1,4 +1,4 @@
-import type { StudioQuery } from "@/__generated__/graphql";
+import type { StartingData, StudioQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { releaseMoment, TIME } from "./moment";
@@ -29,6 +29,8 @@ export type StudioCard = {
   time: string | null;
   /** A line under the title: why nothing shows, or why the card ended. */
   message: string | null;
+  /** The ready card's words for the data the preview runs on: sample, or a copy of live's. */
+  dataText: string | null;
   tryIt: ButtonState;
   publish: ButtonState;
   /** The line beside Publish: why it is disabled, or why it is gone. */
@@ -170,6 +172,7 @@ function markedReady(
     time: releaseMoment(preview.readyAt ?? preview.sandbox.lastUsedAt, now, "short"),
     tryIt: "enabled",
     publish: "enabled",
+    dataText: dataTextOf(preview.sandbox.startingData),
   };
   if (releaseRefusal) return { ...ready, publish: "disabled", publishNote: releaseRefusal };
   if (autoPublish) {
@@ -182,12 +185,17 @@ function refusalText(refusal: Attempt["refusal"]): string {
   return refusal ? t(`studio.refusal.${refusal}`) : t("studio.card.nothingChanged");
 }
 
+function dataTextOf(startingData: StartingData): string {
+  return startingData === "FULL_SNAPSHOT" ? t("studio.card.realData") : t("studio.card.sampleData");
+}
+
 const base: StudioCard = {
   kind: "none",
   version: null,
   agentName: null,
   time: null,
   message: null,
+  dataText: null,
   tryIt: "hidden",
   publish: "hidden",
   publishNote: null,

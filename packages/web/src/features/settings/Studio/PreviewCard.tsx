@@ -166,7 +166,7 @@ function lineOf(
       return t("studio.card.ready", {
         agent,
         time,
-        sample: t("studio.card.sampleData"),
+        sample: card.dataText ?? "",
       });
     case "working":
       return t("studio.card.working", { agent, time });
