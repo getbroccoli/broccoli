@@ -1,9 +1,7 @@
 import type { ApolloCache } from "@apollo/client";
 import { evictRecord } from "@getbroccoli/web-sdk/data";
 
-import type { EmployeeDocumentsQuery } from "@/__generated__/graphql";
-
-import { EmployeeDocumentsDocument } from "@/__generated__/graphql";
+import { EmployeeDocumentsDocument, type EmployeeDocumentsQuery } from "@/__generated__/graphql";
 
 type EmployeeDocuments = NonNullable<NonNullable<EmployeeDocumentsQuery["employee"]>["documents"]>;
 
