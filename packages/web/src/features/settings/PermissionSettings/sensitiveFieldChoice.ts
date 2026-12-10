@@ -20,25 +20,23 @@ export function sensitiveFieldChoiceOf(ticks: Ticks, fieldId: string): Sensitive
 }
 
 /**
- * The ticks with the field named where the choice reaches: View on every viewing row, Edit on
- * every row that edits. View off takes Edit off too, so a field is never edited unseen.
+ * The ticks with the field named where the choice reaches: View on every viewing row only while
+ * no row names it yet, Edit on every row that edits, whose View name it folds into that Edit. A
+ * kept View adds no row, so a choice never widens the reach a profile already has. View off takes
+ * Edit off too.
  */
 export function withSensitiveFieldChoice(
   ticks: Ticks,
   fieldId: string,
   choice: SensitiveFieldChoice,
 ): Ticks {
-  const cleared = withoutField(ticks, fieldId);
-  if (!choice.view) return cleared;
-  const viewed = SCOPES.filter((scope) => viewsObject(cleared, scope)).reduce(
-    (next, scope) =>
-      withNames(next, scope, named(rowFieldsOf(next, scope).sensitiveView, fieldId), "view"),
-    cleared,
-  );
-  if (!choice.edit) return viewed;
+  const held = sensitiveFieldChoiceOf(ticks, fieldId);
+  if (!choice.view) return withoutField(ticks, fieldId);
+  const viewed = held.view ? ticks : withView(ticks, fieldId);
+  if (choice.edit === held.edit) return viewed;
+  if (!choice.edit) return withoutEdit(viewed, fieldId);
   return SCOPES.filter((scope) => (viewed[scope] ?? []).includes("update")).reduce(
-    (next, scope) =>
-      withNames(next, scope, named(rowFieldsOf(next, scope).sensitiveEdit, fieldId), "edit"),
+    (next, scope) => withEdit(next, scope, fieldId),
     viewed,
   );
 }
@@ -66,20 +64,44 @@ function withoutField(ticks: Ticks, fieldId: string): Ticks {
   return { ...ticks, fields };
 }
 
-/** The ticks with one row's View or Edit naming the field, keeping its other limits. */
-function withNames(
-  ticks: Ticks,
-  scope: Scope,
-  fields: readonly string[],
-  column: "view" | "edit",
-): Ticks {
+/** The ticks with the field named in View on every row that views the object. */
+function withView(ticks: Ticks, fieldId: string): Ticks {
+  return SCOPES.filter((scope) => viewsObject(ticks, scope)).reduce((next, scope) => {
+    const row = rowFieldsOf(next, scope);
+    return {
+      ...next,
+      fields: {
+        ...next.fields,
+        [scope]: { ...row, sensitiveView: named(row.sensitiveView, fieldId) },
+      },
+    };
+  }, ticks);
+}
+
+/** The ticks with the field taken out of every row's Edit, keeping its View. */
+function withoutEdit(ticks: Ticks, fieldId: string): Ticks {
+  const fields: Partial<Record<Scope, RowFields>> = {};
+  for (const [scope, row] of Object.entries(ticks.fields ?? {}) as [Scope, RowFields][]) {
+    fields[scope] = { ...row, sensitiveEdit: row.sensitiveEdit.filter((name) => name !== fieldId) };
+  }
+  return { ...ticks, fields };
+}
+
+/**
+ * The ticks with one row's Edit naming the field; the row's Edit grant reads the field too, so its
+ * View needs no name of its own.
+ */
+function withEdit(ticks: Ticks, scope: Scope, fieldId: string): Ticks {
   const row = rowFieldsOf(ticks, scope);
   return {
     ...ticks,
     fields: {
       ...ticks.fields,
-      [scope]:
-        column === "view" ? { ...row, sensitiveView: fields } : { ...row, sensitiveEdit: fields },
+      [scope]: {
+        ...row,
+        sensitiveView: row.sensitiveView.filter((name) => name !== fieldId),
+        sensitiveEdit: named(row.sensitiveEdit, fieldId),
+      },
     },
   };
 }

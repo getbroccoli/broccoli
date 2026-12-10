@@ -3,8 +3,11 @@ import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import type { CustomField } from "../domain";
 import type { CustomFieldRecord, DefinitionDraft } from "./customFieldDefinitions";
 
-/** Refuses sending sensitive on a record type whose fields no profile's grant can name. */
-export function refuseUngrantableSensitive(
+/**
+ * Refuses sending sensitive on a record type whose fields no profile's grant can name. Unlike the
+ * declaration check, a record port hides its fields, so Settings refuses sensitive there too.
+ */
+export function refuseSensitiveWithoutPermissionObject(
   record: CustomFieldRecord,
   sendsSensitive: boolean,
 ): void {

@@ -182,6 +182,23 @@ export function drawerSaveSteps(
   return losesSensitive ? [...profileSteps, ...fieldStep] : [...fieldStep, ...profileSteps];
 }
 
+/**
+ * The steps that put the profiles back as the drawer opened them, after a save was refused past
+ * their steps: each one saved, last first, with the choice it held then.
+ */
+export function restoreSteps(
+  done: readonly DrawerSaveStep[],
+  saved: Record<string, SensitiveFieldChoice>,
+): DrawerSaveStep[] {
+  return done
+    .flatMap((step) =>
+      step.kind === "profile"
+        ? [{ kind: "profile" as const, key: step.key, choice: saved[step.key] ?? NO_CHOICE }]
+        : [],
+    )
+    .reverse();
+}
+
 /** The profiles whose choice changed, in the order the drawer lists them. */
 function profileStepsOf(
   saved: { field: SavedCustomField; profiles: Record<string, SensitiveFieldChoice> } | null,

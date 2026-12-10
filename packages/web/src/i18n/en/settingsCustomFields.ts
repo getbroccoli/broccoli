@@ -79,6 +79,10 @@ export const settingsCustomFieldsEn = {
     "An inactive field can't be given to a profile. Make it active first.",
   "settings.customFields.sensitiveNotSaved":
     "The field is saved, but these profiles are not: {profiles}. Tick them again and save.",
+  "settings.customFields.sensitiveNothingSaved":
+    "Nothing about the field changed yet. These profiles were not saved: {profiles}.",
+  "settings.customFields.sensitiveInactiveStep":
+    "Profile {profile} is deactivated, or the field is inactive. Make the field active, or activate the profile.",
   "settings.customFields.sensitiveReopen":
     "A profile changed while you were editing. Close and reopen this field to try again.",
   "settings.customFields.saveLine.employee":

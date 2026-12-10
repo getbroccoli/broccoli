@@ -23,6 +23,7 @@ import {
   customFieldUpdateInput,
   type DrawerSaveStep,
   drawerSaveSteps,
+  restoreSteps,
   type SavedCustomField,
 } from "./customFieldDraft";
 import type { CustomFieldSaveError } from "./saveFailure";
@@ -86,7 +87,7 @@ export function useFieldSave({
       for (const [index, step] of ordered.entries()) {
         if (step.kind === "field") {
           const saved = await steps.field();
-          if (!saved) return false;
+          if (!saved) return steps.undoProfiles(ordered, index);
           setStored(saved);
           fieldId = saved.id;
           forgetCustomFields(cache);
@@ -118,6 +119,39 @@ export function useFieldSave({
       }
     },
 
+    /** Puts the profiles an ordered save already saved back, so a refused field step changes none. */
+    async undoProfiles(ordered: DrawerSaveStep[], fieldIndex: number): Promise<false> {
+      const done = ordered.slice(0, fieldIndex);
+      if (done.some((step) => step.kind === "profile")) {
+        await steps.restore(done, stored?.id ?? null);
+      }
+      return false;
+    },
+
+    /**
+     * Saves the choices the profiles held when the drawer opened, last saved first. It reads the
+     * profiles again so it sends their new version, and the drawer then shows what they hold.
+     */
+    async restore(done: readonly DrawerSaveStep[], fieldId: string | null): Promise<void> {
+      if (fieldId === null) return;
+      let fresh: { profiles: readonly PermissionProfile[]; objects: Objects };
+      try {
+        fresh = (await refetchSettings()) ?? { profiles, objects };
+      } catch {
+        return;
+      }
+      for (const step of restoreSteps(done, savedProfiles)) {
+        if (step.kind !== "profile") continue;
+        const profile = fresh.profiles.find(({ key }) => key === step.key);
+        // A restore that itself fails leaves fewer profiles naming the field, the safe side.
+        if (profile) {
+          await steps
+            .saveChoice(profile, step.choice, fieldId, fresh.objects)
+            .catch(() => undefined);
+        }
+      }
+    },
+
     async store(before: SavedCustomField | null): Promise<SavedCustomField | null> {
       if (before) {
         const input = customFieldUpdateInput(before, draft);
@@ -130,18 +164,29 @@ export function useFieldSave({
       return payload.field ?? null;
     },
 
-    /** One profile's choice, saved with the same grants it held on every other object. */
+    /** One profile's choice; a profile the drawer no longer lists sends nothing. */
     async choice(step: ProfileStep, fieldId: string | null, catalog: Objects): Promise<void> {
       const profile = profiles.find(({ key }) => key === step.key);
+      if (!profile) throw new NothingSent(steps.labelOf(step.key));
+      await steps.saveChoice(profile, step.choice, fieldId, catalog);
+    },
+
+    /** Saves the profile's choice with the same grants it held on every other object. */
+    async saveChoice(
+      profile: PermissionProfile,
+      choice: SensitiveFieldChoice,
+      fieldId: string | null,
+      catalog: Objects,
+    ): Promise<void> {
       const object = record.permissionObject;
-      if (!profile || fieldId === null || object === null) return;
+      if (fieldId === null || object === null) return;
       const ticks = ticksOfProfile(profile, catalog);
       const granted = {
         ...ticks,
-        [object]: withSensitiveFieldChoice(ticks[object] ?? {}, fieldId, step.choice),
+        [object]: withSensitiveFieldChoice(ticks[object] ?? {}, fieldId, choice),
       };
       const grants = grantInputsOf(catalog, granted, profile);
-      if (!grants) return;
+      if (!grants) throw new NothingSent(profile.label);
       await saveProfile({
         variables: {
           input: {
@@ -160,41 +205,49 @@ export function useFieldSave({
       const unsaved = ordered
         .slice(from)
         .flatMap((step) => (step.kind === "profile" ? [steps.labelOf(step.key)] : []));
-      setProfileMessage(
-        conflictOf(failure)
-          ? t("settings.customFields.sensitiveReopen")
-          : t("settings.customFields.sensitiveNotSaved", { profiles: unsaved.join(", ") }),
-      );
+      const fieldSaved = ordered.slice(0, from).some((step) => step.kind === "field");
+      setProfileMessage(steps.refusal(failure, unsaved.join(", "), fieldSaved));
       return false;
+    },
+
+    /** What the drawer says about a refused profile step and the profiles it left unsaved. */
+    refusal(failure: unknown, unsaved: string, fieldSaved: boolean): string {
+      if (failure instanceof NothingSent) {
+        return t("settings.customFields.sensitiveInactiveStep", { profile: failure.profile });
+      }
+      if (conflictOf(failure)) return t("settings.customFields.sensitiveReopen");
+      return fieldSaved
+        ? t("settings.customFields.sensitiveNotSaved", { profiles: unsaved })
+        : t("settings.customFields.sensitiveNothingSaved", { profiles: unsaved });
     },
 
     labelOf(key: string): string {
       return profiles.find((profile) => profile.key === key)?.label ?? key;
     },
 
-    /** Takes the field off every profile that names it, for a delete; a message says why not. */
-    async forget(fieldId: string): Promise<string | null> {
+    /** Takes the field off every profile that names it, and says how to put them back if a delete is refused. */
+    async forget(
+      fieldId: string,
+    ): Promise<{ refusal: string | null; restore: () => Promise<void> }> {
       const object = record.permissionObject;
-      if (object === null) return null;
+      const done: DrawerSaveStep[] = [];
+      const restore = () => steps.restore(done, fieldId);
+      if (object === null) return { refusal: null, restore };
       for (const profile of profiles) {
         const held = sensitiveFieldChoiceOf(
           ticksOfProfile(profile, objects)[object] ?? {},
           fieldId,
         );
         if (!held.view && !held.edit) continue;
+        const step = { kind: "profile" as const, key: profile.key, choice: NO_CHOICE };
         try {
-          await steps.choice(
-            { kind: "profile", key: profile.key, choice: NO_CHOICE },
-            fieldId,
-            objects,
-          );
+          await steps.choice(step, fieldId, objects);
+          done.push(step);
         } catch (failure) {
-          return conflictOf(failure)
-            ? t("settings.customFields.sensitiveReopen")
-            : t("settings.customFields.sensitiveNotSaved", { profiles: profile.label });
+          return { refusal: steps.refusal(failure, profile.label, false), restore };
         }
       }
-      return null;
+      return { refusal: null, restore };
     },
   };
 
@@ -221,6 +274,13 @@ export function useFieldSave({
 
 /** No profile ticks a field it is losing. */
 const NO_CHOICE: SensitiveFieldChoice = { view: false, edit: false };
+
+/** A profile step that would send nothing, with the profile the drawer names. */
+class NothingSent extends Error {
+  constructor(readonly profile: string) {
+    super(`No change to send for profile ${profile}`);
+  }
+}
 
 /** Whether the profile changed before this save, so the drawer must read it again. */
 function conflictOf(failure: unknown): boolean {

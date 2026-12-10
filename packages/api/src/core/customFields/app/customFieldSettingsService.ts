@@ -17,7 +17,7 @@ import type {
 import {
   refuseNamedField,
   refuseSensitiveChange,
-  refuseUngrantableSensitive,
+  refuseSensitiveWithoutPermissionObject,
 } from "./sensitiveFieldChange";
 import {
   settingsFieldAfter,
@@ -118,17 +118,19 @@ export function createCustomFieldSettingsService({
 }
 
 /** The field the input describes, added to the record type's fields, once the rules for it pass. */
-function addField(
+async function addField(
   draft: DefinitionDraft,
   input: CustomFieldCreateInput,
-): DefinitionChange<CustomField> {
+): Promise<DefinitionChange<CustomField>> {
   const record = recordTypeOf(draft.records, input.recordType);
-  refuseUngrantableSensitive(record, input.sensitive === true);
+  refuseSensitiveWithoutPermissionObject(record, input.sensitive === true);
   refuseInvalid([
     ...settingsFieldLimitErrors(settingsFieldsOf(record).length),
     ...settingsFieldErrors(fieldForRules(input), activeLabelsOf(record)),
   ]);
   const field = settingsFieldDefinition(input, record, draft.stored);
+  // A stale grant on the id this label gives would hand the new field to its profile at once.
+  if (field.sensitive) await refuseNamedField(draft, field);
   return { next: [...draft.stored, field], result: field };
 }
 
@@ -139,7 +141,7 @@ async function changeField(
 ): Promise<DefinitionChange<{ field: CustomField; changed: string[] }>> {
   const before = settingsFieldOf(draft.stored, input.id);
   const record = recordTypeOf(draft.records, before.recordType);
-  refuseUngrantableSensitive(record, input.sensitive !== undefined);
+  refuseSensitiveWithoutPermissionObject(record, input.sensitive !== undefined);
   const after = settingsFieldAfter(before, input);
   refuseInvalid(settingsFieldErrors(after, activeLabelsOf(record, before.id)));
   await refuseProcessUse(draft, before, after);
