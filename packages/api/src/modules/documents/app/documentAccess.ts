@@ -14,13 +14,11 @@ import {
   type DocumentRow,
   type StoredDocumentCategory,
 } from "../db";
+import { COMPANY_DOCUMENT_SUBJECT } from "../domain";
 import { DOCUMENT_NOT_FOUND, logDocumentRefusal, refuseDocument } from "./documentRefusal";
 
 const CHANGE_REFUSAL = "You cannot change this employee's documents.";
 const COMPANY_CHANGE_REFUSAL = "You cannot change company documents.";
-
-/** Whom a record is about: the employee it is about, or "public" for a company document. */
-const PUBLIC_SUBJECT: Subject = "public";
 
 /** The document checks of who reads and changes what, by the category and the subject it is about. */
 export interface DocumentAccess {
@@ -112,17 +110,19 @@ async function requireCreate(
   documents: DocumentRepository,
   logger: Logger,
 ): Promise<void> {
-  const subject = employeeId ?? PUBLIC_SUBJECT;
+  const subject = employeeId ?? COMPANY_DOCUMENT_SUBJECT;
   const scopes = await categoryScopesOf(ctx, documents, "create");
+  const reachesSubject = [...scopes.values()].some((scope) => isInRecordScope(scope, subject));
   // A category no row names is refused by the caller's own category check, not here, and its text
   // is the caller's, so only a stored key is logged (RULE31).
   const known = scopes.has(category);
-  const refusalIds = addRefusalIds(employeeId, known ? category : undefined);
-  if (![...scopes.values()].some((scope) => isInRecordScope(scope, subject))) {
-    throw refuseDocument(logger, "FORBIDDEN", refusalOf(subject), refusalIds);
-  }
-  if (known && !reaches(scopes, category, subject)) {
-    throw refuseDocument(logger, "FORBIDDEN", refusalOf(subject), refusalIds);
+  if (!reachesSubject || (known && !reaches(scopes, category, subject))) {
+    throw refuseDocument(
+      logger,
+      "FORBIDDEN",
+      refusalOf(subject),
+      addRefusalIds(employeeId, known ? category : undefined),
+    );
   }
 }
 
@@ -211,11 +211,11 @@ function reachesRow(scopes: ReadonlyMap<string, RecordScope>, row: DocumentRow):
 }
 
 function subjectOf(row: DocumentRow): Subject {
-  return row.employeeId ?? PUBLIC_SUBJECT;
+  return row.employeeId ?? COMPANY_DOCUMENT_SUBJECT;
 }
 
 function refusalOf(subject: Subject): string {
-  return subject === PUBLIC_SUBJECT ? COMPANY_CHANGE_REFUSAL : CHANGE_REFUSAL;
+  return subject === COMPANY_DOCUMENT_SUBJECT ? COMPANY_CHANGE_REFUSAL : CHANGE_REFUSAL;
 }
 
 /** The ids an add refusal names; a company document has no employee (RULE31). */

@@ -35,6 +35,12 @@ export interface DocumentListing {
   list(ctx: SecurityContext, input: ListDocumentsInput): Promise<Connection<Document>>;
 }
 
+/** The documents of one subject by category, and whether the caller may add one. */
+export interface DocumentSections {
+  categories: { category: DocumentCategory; documents: Document[] }[];
+  canAdd: boolean;
+}
+
 export function createDocumentListing({
   orm,
   access,
@@ -113,15 +119,12 @@ export function companyCategories(orm: Orm): Promise<DocumentCategory[]> {
  * whether the caller may add one; null when their grants reach no category.
  */
 export async function listDocumentSections(
-  access: DocumentAccess,
   ctx: SecurityContext,
+  access: DocumentAccess,
   categories: DocumentCategory[],
   subject: Subject,
   findDocuments: (categories: string[]) => Promise<DocumentRow[]>,
-): Promise<{
-  categories: { category: DocumentCategory; documents: Document[] }[];
-  canAdd: boolean;
-} | null> {
+): Promise<DocumentSections | null> {
   const [readScopes, createScopes] = await Promise.all([
     access.categoryScopes(ctx, "read"),
     access.categoryScopes(ctx, "create"),

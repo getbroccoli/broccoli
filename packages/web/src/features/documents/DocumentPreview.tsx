@@ -10,12 +10,12 @@ import {
 
 import { t } from "@/i18n";
 
-import { type DocumentCategoryChoice, type DocumentOwner, type DocumentRow } from "./cache";
+import { type DocumentCategoryChoice, type DocumentSubject, type DocumentRow } from "./cache";
 import { documentAddedOn } from "./documentAddedOn";
 import { DocumentMenu } from "./DocumentMenu";
 
 type Props = {
-  employee: DocumentOwner;
+  employee: DocumentSubject;
   document: DocumentRow;
   categories: readonly DocumentCategoryChoice[];
   onClose: () => void;

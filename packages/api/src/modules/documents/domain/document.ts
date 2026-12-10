@@ -1,4 +1,6 @@
-/** A place an employee's document belongs, such as Contract. */
+import type { Subject } from "@getbroccoli/sdk/security";
+
+/** A place a document belongs, such as Contract or Handbook. */
 export interface DocumentCategory {
   key: string;
   name: string;
@@ -17,3 +19,9 @@ export interface Document {
   addedAt: Date;
   updatedAt: Date;
 }
+
+/**
+ * A company document's subject: it is about nobody, so it is public, and every read scope holds
+ * that subject.
+ */
+export const COMPANY_DOCUMENT_SUBJECT: Subject = "public";

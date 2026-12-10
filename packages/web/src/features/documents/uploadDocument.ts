@@ -1,4 +1,4 @@
-import type { DocumentOwner } from "./cache";
+import type { DocumentSubject } from "./cache";
 
 /** How the upload route refused a file: its code, and the field one input field refused. */
 export interface DocumentUploadRefusal {
@@ -17,7 +17,7 @@ export async function uploadDocument({
   name,
   file,
 }: {
-  employee: DocumentOwner;
+  employee: DocumentSubject;
   category: string;
   name: string;
   file: File;

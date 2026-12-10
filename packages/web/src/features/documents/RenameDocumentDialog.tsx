@@ -5,12 +5,12 @@ import { FieldError, Input, Label } from "@getbroccoli/web-sdk/ui";
 import { DocumentListDocument, RenameDocumentDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { type DocumentOwner, placeDocument, type DocumentRow } from "./cache";
+import { type DocumentSubject, placeDocument, type DocumentRow } from "./cache";
 import { documentUploadErrorText } from "./documentRefusal";
 import { DocumentFieldDialog } from "./DocumentFieldDialog";
 
 type Props = {
-  employee: DocumentOwner;
+  employee: DocumentSubject;
   document: DocumentRow;
   onClose: () => void;
 };

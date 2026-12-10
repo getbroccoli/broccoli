@@ -10,7 +10,7 @@ import {
 type EmployeeDocuments = NonNullable<NonNullable<EmployeeDocumentsQuery["employee"]>["documents"]>;
 
 /** The employee whose documents a section holds, as its dialogs name them; null for company documents. */
-export type DocumentOwner = { id: string; firstName: string } | null;
+export type DocumentSubject = { id: string; firstName: string } | null;
 
 /** A document as the section's query lists it, and as a change's payload returns it. */
 export type DocumentRow = EmployeeDocuments["categories"][number]["documents"][number];
@@ -27,10 +27,10 @@ export type DocumentCategorySection = EmployeeDocuments["categories"][number];
  */
 export function placeDocument(
   cache: ApolloCache,
-  owner: DocumentOwner,
+  subject: DocumentSubject,
   document: DocumentRow,
 ): void {
-  updateDocuments(cache, owner, (sections) =>
+  updateDocuments(cache, subject, (sections) =>
     sections.map(({ category, documents }) => {
       const others = documents.filter(({ id }) => id !== document.id);
       return category.key === document.category.key
@@ -41,8 +41,12 @@ export function placeDocument(
 }
 
 /** Drops a deleted document from the cached section and the cache, so both read without it. */
-export function forgetDocument(cache: ApolloCache, owner: DocumentOwner, documentId: string): void {
-  updateDocuments(cache, owner, (sections) =>
+export function forgetDocument(
+  cache: ApolloCache,
+  subject: DocumentSubject,
+  documentId: string,
+): void {
+  updateDocuments(cache, subject, (sections) =>
     sections.map(({ category, documents }) => ({
       category,
       documents: documents.filter(({ id }) => id !== documentId),
@@ -65,20 +69,23 @@ export function forgetHistoryLines(cache: ApolloCache): void {
  */
 function updateDocuments(
   cache: ApolloCache,
-  owner: DocumentOwner,
+  subject: DocumentSubject,
   update: (sections: DocumentCategorySection[]) => DocumentCategorySection[],
 ): void {
-  if (owner) {
-    cache.updateQuery({ query: EmployeeDocumentsDocument, variables: { id: owner.id } }, (data) => {
-      const documents = data?.employee?.documents;
-      if (!data?.employee || !documents) return data;
-      return {
-        employee: {
-          ...data.employee,
-          documents: { ...documents, categories: update(documents.categories) },
-        },
-      };
-    });
+  if (subject) {
+    cache.updateQuery(
+      { query: EmployeeDocumentsDocument, variables: { id: subject.id } },
+      (data) => {
+        const documents = data?.employee?.documents;
+        if (!data?.employee || !documents) return data;
+        return {
+          employee: {
+            ...data.employee,
+            documents: { ...documents, categories: update(documents.categories) },
+          },
+        };
+      },
+    );
   } else {
     cache.updateQuery({ query: CompanyDocumentsDocument }, (data) => {
       const companyDocuments = data?.companyDocuments;

@@ -15,7 +15,7 @@ import {
 
 import { t } from "@/i18n";
 
-import { type DocumentCategoryChoice, type DocumentOwner } from "./cache";
+import { type DocumentCategoryChoice, type DocumentSubject } from "./cache";
 import { CategorySelect } from "./CategorySelect";
 import { documentRefusalOf, documentUploadErrorText } from "./documentRefusal";
 import { uploadDocument } from "./uploadDocument";
@@ -23,7 +23,7 @@ import { uploadDocument } from "./uploadDocument";
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  employee: DocumentOwner;
+  employee: DocumentSubject;
   categories: readonly DocumentCategoryChoice[];
   /** Runs once the route stored the document, so the section reads the list again. */
   onAdded: () => void;

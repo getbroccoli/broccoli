@@ -68,7 +68,6 @@ A company document is a row with no `employee_id`, in a `COMPANY_DOCUMENTS` cate
 - Kinds never mix: an add or move naming a category of the other kind is `INVALID_INPUT` on `category` with `unknown_category`.
 - Never in a person's lists: `Query.documentList` and `Employee.documents` hold no company document, and the People tab's pages and category filter skip it, whatever the caller's grants.
 - History: the fields go on the document's own record (`record_type document`, `record_id` its id), the same `document` and `documentCategory` fields, so `Document.history` shows them and no person's history holds them.
-- The Documents page's Company tab shows every company category the caller reads, in position order, each with its documents newest first; writers on `all` also see Add document and the row menu.
 
 ## What it owns
 

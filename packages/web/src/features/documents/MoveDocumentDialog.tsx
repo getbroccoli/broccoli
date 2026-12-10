@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 
 import {
   type DocumentCategoryChoice,
-  type DocumentOwner,
+  type DocumentSubject,
   placeDocument,
   type DocumentRow,
 } from "./cache";
@@ -15,7 +15,7 @@ import { documentUploadErrorText } from "./documentRefusal";
 import { DocumentFieldDialog } from "./DocumentFieldDialog";
 
 type Props = {
-  employee: DocumentOwner;
+  employee: DocumentSubject;
   document: DocumentRow;
   categories: readonly DocumentCategoryChoice[];
   onClose: () => void;

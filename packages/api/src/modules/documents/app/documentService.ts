@@ -8,6 +8,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   checkDocumentType,
+  COMPANY_DOCUMENT_SUBJECT,
   documentNameOf,
   downloadNameOf,
   opensInline,
@@ -28,21 +29,16 @@ import {
   employeeCategories,
   listDocumentSections,
   type DocumentListing,
+  type DocumentSections,
 } from "./documentList";
 import { documentOf } from "./documentOf";
 import { DOCUMENT_NOT_FOUND, logDocumentRefusal, refuseDocument } from "./documentRefusal";
 
-/** A document about an employee or the company, by category, and whether the caller may add one. */
-export interface EmployeeDocuments {
-  categories: { category: DocumentCategory; documents: Document[] }[];
-  canAdd: boolean;
-}
+/** An employee's documents by category, and whether the caller may add one. */
+export type EmployeeDocuments = DocumentSections;
 
 /** The company's documents by category, and whether the caller may add one. */
-export interface CompanyDocuments {
-  categories: { category: DocumentCategory; documents: Document[] }[];
-  canAdd: boolean;
-}
+export type CompanyDocuments = DocumentSections;
 
 export interface AddDocumentInput {
   /** Null for a company document. */
@@ -174,13 +170,17 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
     },
 
     listFor: async (ctx, employeeId) =>
-      listDocumentSections(access, ctx, await employeeCategories(orm), employeeId, (categories) =>
+      listDocumentSections(ctx, access, await employeeCategories(orm), employeeId, (categories) =>
         documentRepository(orm).findByEmployee(employeeId, categories),
       ),
 
     listCompanyDocuments: async (ctx) =>
-      listDocumentSections(access, ctx, await companyCategories(orm), "public", () =>
-        documentRepository(orm).findCompanyDocuments(),
+      listDocumentSections(
+        ctx,
+        access,
+        await companyCategories(orm),
+        COMPANY_DOCUMENT_SUBJECT,
+        () => documentRepository(orm).findCompanyDocuments(),
       ),
 
     rename: async (ctx, { id, name }) => {

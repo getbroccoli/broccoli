@@ -5,14 +5,14 @@ import { useState } from "react";
 import { t } from "@/i18n";
 
 import { AddDocumentDialog } from "./AddDocumentDialog";
-import { type DocumentCategorySection, type DocumentOwner } from "./cache";
+import { type DocumentCategorySection, type DocumentSubject } from "./cache";
 import { documentAddedOn } from "./documentAddedOn";
 import { DocumentMenu } from "./DocumentMenu";
 import { DocumentPreview } from "./DocumentPreview";
 
 type Props = {
   /** The employee whose documents these are, or null for the company's. */
-  employee: DocumentOwner;
+  employee: DocumentSubject;
   canAdd: boolean;
   sections: readonly DocumentCategorySection[];
   /** The section's accessible name; where no title shows, the panel's tab names it. */

@@ -14,10 +14,10 @@ import {
 import { DeleteDocumentDocument, DocumentListDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { type DocumentOwner, forgetDocument, type DocumentRow } from "./cache";
+import { type DocumentSubject, forgetDocument, type DocumentRow } from "./cache";
 
 type Props = {
-  employee: DocumentOwner;
+  employee: DocumentSubject;
   document: DocumentRow;
   onClose: () => void;
 };
