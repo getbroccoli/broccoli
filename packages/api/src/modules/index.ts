@@ -92,8 +92,8 @@ export type { OptionalModule, OptionalModuleContribution, OptionalModuleDependen
 export { createOptionalModules };
 export type { ResetPart } from "./optionalModule";
 
-const employeeSetup = createEmployeeSetupService();
-const documentSetup = createDocumentSetupService();
+// Both setup services hold no dependency; a workspace reset and the sandbox lookup use them.
+const setup = { employee: createEmployeeSetupService(), document: createDocumentSetupService() };
 
 /** Every module of the API, each given only the dependencies it uses. */
 // eslint-disable-next-line broccoli/max-lines-per-function -- the composition root: one line per module's wiring.
@@ -215,7 +215,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     recordTypes: () => allRecordTypes,
   });
   // Every path that clears the people resets modules, processes and tasks too, back to a fresh workspace.
-  const deleteAllEmployees: typeof employeeSetup.deleteAllEmployees = async (ctx, tx) => {
+  const deleteAllEmployees: typeof setup.employee.deleteAllEmployees = async (ctx, tx) => {
     // Modules' locks first: turning time off on holds its policies while its allowances wait on employee rows.
     for (const reset of resets) await reset.lock?.(ctx, tx);
     // Then the processes: a run's start locks its process before it creates tasks.
@@ -223,9 +223,9 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     // Then the tasks: a task change can create tasks for employees before it commits.
     await tasks.lockTasks(ctx, tx);
     // Then the documents: one keeps its employee from going, and its bytes go with its row.
-    await documentSetup.deleteAll(ctx, tx);
+    await setup.document.deleteAll(ctx, tx);
     // Employees next: their assignments, allowances and ledger lines point at the policies.
-    await employeeSetup.deleteAllEmployees(ctx, tx);
+    await setup.employee.deleteAllEmployees(ctx, tx);
     for (const reset of resets) await reset.reset(ctx, tx);
     await processes.resetProcesses(ctx, tx);
     await tasks.resetTasks(ctx, tx);
@@ -312,7 +312,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     addApprovedPeople: importServices.addApprovedPeople,
     agentAccess: { connections: agentAccess.connections, tokens: agentAccess.tokens },
     employeeDirectory: employeeDirectory(core.orm),
-    findSandboxSampleUserId: (tx, name) => employeeSetup.findSandboxSampleUserId(system, tx, name),
+    findSandboxSampleUserId: (tx, name) => setup.employee.findSandboxSampleUserId(system, tx, name),
     profiles,
     passwordResetEmail: mail.passwordResetEmail,
     // Only a sandbox database holds the sandbox's own tables, right after core's.
