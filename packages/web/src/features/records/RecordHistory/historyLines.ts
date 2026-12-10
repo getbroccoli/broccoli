@@ -7,6 +7,7 @@ import { extensionPoint } from "@/lib/modules";
 import { sentenceCase } from "@/lib/sentenceCase";
 
 import type { RecordDescription } from "../recordDescription";
+import { diffSummary, isLongChange } from "./textDiff";
 
 /** A history line as the `RecordHistory` query reads it; `occurredAt` is an ISO instant in UTC. */
 export type HistoryLine = RecordHistoryQuery["recordHistory"]["edges"][number]["node"];
@@ -18,11 +19,25 @@ export const HISTORY_PAGE_SIZE = 50;
 
 /** What a history line says, before it is rendered. */
 export type Summary =
-  | { kind: "changed"; label: string; oldValue: string | null; newValue: string | null }
+  | {
+      kind: "changed";
+      label: string;
+      oldValue: string | null;
+      newValue: string | null;
+      /** A long change of one field, which the row opens as a diff; short changes show the values. */
+      diff?: LongChange["diff"];
+    }
   | { kind: "updatedMany"; labels: string[] }
   | { kind: "created"; title: string | null; labels: string[] }
   | { kind: "sentence"; text: string }
   | { kind: "deleted"; title: string | null };
+
+/** A change that reads better as a line diff, with the values it shows and their line counts. */
+export type LongChange = {
+  oldValue: string | null;
+  newValue: string | null;
+  diff: ReturnType<typeof diffSummary>;
+};
 
 /** Lines in their order, grouped by calendar day in `timeZone`: "Today", "Yesterday", "21 Oct". */
 export function groupByDay<Line extends Pick<HistoryLine, "occurredAt">>(
@@ -81,9 +96,34 @@ export function summaryOf(line: HistoryLine, description: RecordDescription): Su
       if (sentence) {
         return { kind: "sentence", text: sentence };
       }
+      const long = longChangeOf(change, description);
+      if (long) {
+        return {
+          kind: "changed",
+          label: labelOf(change.field),
+          oldValue: long.oldValue,
+          newValue: long.newValue,
+          diff: long.diff,
+        };
+      }
       return { kind: "changed", label: labelOf(change.field), ...shownValues(change, description) };
     }
   }
+}
+
+/**
+ * A change that reads better as a line diff, with the values it shows and its line counts; null for
+ * a short change, and for a hidden one, whose values stay as they read today.
+ */
+export function longChangeOf(
+  change: FieldChange,
+  description: RecordDescription,
+): LongChange | null {
+  if (change.oldHidden || change.newHidden) return null;
+  const markdown = description.fields.find(({ key }) => key === change.field)?.markdown ?? false;
+  const values = shownValues(change, description);
+  if (!isLongChange(values.oldValue, values.newValue, markdown)) return null;
+  return { ...values, diff: diffSummary(change.oldValue, change.newValue) };
 }
 
 /**

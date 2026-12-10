@@ -3,7 +3,7 @@ process.env.TZ = "America/Los_Angeles";
 import { expect, it } from "vitest";
 import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
 
-import { causeLabel, groupByDay, historyCauses, summaryOf } from "./historyLines";
+import { causeLabel, groupByDay, historyCauses, longChangeOf, summaryOf } from "./historyLines";
 import type { RecordDescription } from "../recordDescription";
 
 it("groups consecutive lines by day without changing their order", () => {
@@ -263,6 +263,22 @@ it("leaves a deleted record's title null when its title field is missing", () =>
   const summary = summaryOf({ ...line, operation: "DELETED" }, description);
 
   expect(summary).toEqual({ kind: "deleted", title: null });
+});
+
+it("counts a long change's lines the way its diff reads", () => {
+  const fieldChange = change({
+    field: "jobTitle",
+    oldValue: "Heading\nDraft\nFooter",
+    newValue: "Heading\nReady\nFooter",
+  });
+
+  const long = longChangeOf(fieldChange, description);
+
+  expect(long).toEqual({
+    oldValue: "Heading\nDraft\nFooter",
+    newValue: "Heading\nReady\nFooter",
+    diff: { kind: "changed", lines: 1 },
+  });
 });
 
 it("leaves a direct edit without a label", () => {

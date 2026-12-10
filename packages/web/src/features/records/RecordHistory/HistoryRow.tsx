@@ -10,12 +10,14 @@ import {
   causeLabel,
   fieldLabel,
   type HistoryLine,
+  longChangeOf,
   shownValues,
   summaryOf,
 } from "./historyLines";
 import type { RecordDescription } from "../recordDescription";
 import { ChangeValues } from "./ChangeValues";
 import { SummaryText } from "./SummaryText";
+import { TextDiff } from "./TextDiff";
 
 type Props = {
   line: HistoryLine;
@@ -27,7 +29,9 @@ type Props = {
 export function HistoryRow({ line, description, tag = null }: Props) {
   const [open, setOpen] = useState(false);
   const summary = summaryOf(line, description);
-  const expandable = summary.kind === "updatedMany" || summary.kind === "created";
+  const longChange = summary.kind === "changed" && summary.diff ? summary : null;
+  const expandable =
+    summary.kind === "updatedMany" || summary.kind === "created" || longChange !== null;
   const { me } = useRouteContext({ from: "/_authenticated" });
   const author = authorName(line.author, me.id);
   const byPerson = line.author.kind === "SIGNED_IN_USER" || line.author.kind === "CONNECTED_AGENT";
@@ -81,20 +85,31 @@ export function HistoryRow({ line, description, tag = null }: Props) {
           <span className="size-6 shrink-0" />
         )}
       </div>
-      {expandable && open && (
-        <dl className="grid grid-cols-[10rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 px-12 pb-3 text-[13px]">
-          {line.changes.map((change) => {
-            return (
-              <div key={change.field} className="contents">
-                <dt className="text-muted-foreground">{fieldLabel(description, change.field)}</dt>
-                <dd className="min-w-0 break-words">
-                  <ChangeValues {...shownValues(change, description)} />
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      )}
+      {expandable &&
+        open &&
+        (longChange ? (
+          <div className="px-12 pb-3">
+            <TextDiff oldValue={longChange.oldValue} newValue={longChange.newValue} />
+          </div>
+        ) : (
+          <dl className="grid grid-cols-[10rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 px-12 pb-3 text-[13px]">
+            {line.changes.map((change) => {
+              const long = longChangeOf(change, description);
+              return (
+                <div key={change.field} className="contents">
+                  <dt className="text-muted-foreground">{fieldLabel(description, change.field)}</dt>
+                  <dd className="min-w-0 break-words">
+                    {long ? (
+                      <TextDiff oldValue={long.oldValue} newValue={long.newValue} />
+                    ) : (
+                      <ChangeValues {...shownValues(change, description)} />
+                    )}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        ))}
     </li>
   );
 }
