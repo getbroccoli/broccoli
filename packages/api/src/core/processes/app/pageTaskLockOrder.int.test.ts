@@ -1,4 +1,5 @@
 import { ormOf, sql, type Orm, type Transact } from "@getbroccoli/sdk/db";
+import type { ManualProcessDeclaration } from "@getbroccoli/sdk/processes";
 
 import {
   ADMIN,
@@ -182,6 +183,53 @@ test("the first action save of a revised process commits alongside a workspace r
   const versions = await orm.execute(sql`select distinct process_version_id from process_runs
     where id in (${previous.id}, ${id}) and status = 'finished'`);
   expect(versions.rows).toHaveLength(2);
+});
+
+test("an event run that opens on an action locks every event process before its own", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const starter = await screenRunPerson(orm, seed);
+  const subject = starter.user!.employeeId!;
+  await orm.execute(sql`insert into processes (id, key, name, description)
+    values ('00000000-0000-4000-8000-000000000001', 'example/other', 'Other', '')`);
+  const onEvent = (key: string, event: string, steps: ManualProcessDeclaration["steps"]) => ({
+    key,
+    trigger: { kind: "on_event", event } as const,
+    subject: { recordType: "example" },
+    steps,
+  });
+  const about = {
+    recordType: "example",
+    recordIds: () => [subject],
+    payloadFor: (payload: unknown) => payload,
+  };
+  const page = { kind: "page", key: "review", page: "review", results: ["save"] } as const;
+  const { service } = screenRunProcess(orm, starter, {
+    processes: [
+      onEvent("notify", "example.happened", [
+        { ...saveStep, after: [], action: { name: "test.note", params: { note: "Sent" } } },
+      ]),
+      onEvent("other", "example.other", [{ ...page, assignee: { kind: "subject" } }]),
+    ],
+    triggeringEvents: { "example.happened": about, "example.other": about },
+  });
+  const wait = lockWait(orm);
+  // An action's event would start a run of the other process after the employments this one holds.
+  const holding = transact(async (tx) => {
+    await ormOf(tx).execute(
+      sql`select id from processes where key = 'example/other' for no key update`,
+    );
+    await wait.hold(tx);
+  });
+  const event = { id: "first", type: "example.happened" as const, payload: { id: subject } };
+  const results = await wait.during(holding, () =>
+    transact((tx) => service.startRunsOnEvents(SYSTEM, tx, [event])),
+  );
+  for (const result of results) if (result.status === "rejected") throw result.reason;
+  const runs = await orm.execute(sql`select status from process_runs`);
+  expect(runs.rows).toEqual([{ status: "finished" }]);
 });
 
 function deleteWhileWaiting(

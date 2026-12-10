@@ -21,7 +21,7 @@ import {
 import type { PeoplePort } from "../ports";
 import { createPageTask, pageAssignee, type PageTaskRun } from "./pageTasks";
 import { createScreenRunActions } from "./screenRunActions";
-import { retainDefinition, subjectOf } from "./storedRuns";
+import { holdEventProcesses, retainDefinition, subjectOf } from "./storedRuns";
 
 /** Stores the runs events start, whose pages go to people as tasks. */
 export interface EventRunStore {
@@ -60,6 +60,8 @@ export type EventRunOutcome =
   | { outcome: "run_replaced"; replacedRunId: string; runId: string | null; taskId: string | null };
 
 export interface EventRunStoreDependencies {
+  /** The build's module processes, whose event-started ones an opening action's events may move. */
+  processes: readonly CheckedManualProcess[];
   actions: RegisteredActions;
   employees: Employees;
   tasks: TaskService;
@@ -91,9 +93,12 @@ async function startEventRunsIn(
   starts: readonly EventRunStart[],
 ): Promise<EventRunOutcome[]> {
   if (starts.length === 0) return [];
-  // The process, then employments, its tasks and runs, in the order a reset and a task's answer
+  const { actions, page } = openingOf(process);
+  // Every event process first when actions open the run, as an answer whose actions run takes them;
+  // then the process, then employments, its tasks and runs, in the order a reset and a task's answer
   // take them, so neither answers nor other events change the runs until these commit; a
   // reused definition comes without the lock.
+  if (actions.length > 0) await holdEventProcesses(dependencies.processes, tx);
   const definition = await retainDefinition(tx, process);
   await processRepository(tx).lockProcess(definition.processId);
   await dependencies.employees.trusted(tx).holdWrites();
@@ -103,7 +108,6 @@ async function startEventRunsIn(
     starts[0]!.recordType,
     starts.map(({ recordId }) => recordId),
   );
-  const { actions, page } = openingOf(process);
   const firstPage = page && { visit: actions.length + 1, stepKey: page.key };
   const outcomes: EventRunOutcome[] = [];
   for (const start of starts) {
