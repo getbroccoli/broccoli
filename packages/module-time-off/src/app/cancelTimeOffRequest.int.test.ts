@@ -232,7 +232,11 @@ test.for([1, 2, 3, 4, 5])(
     expect(deleted.status).toBe("fulfilled");
     if (withdrawn.status === "rejected") {
       expect(withdrawn.reason).toBeInstanceOf(ApplicationError);
-      expect(withdrawn.reason).toMatchObject({ code: "NOT_FOUND" });
+      // NOT_FOUND when the request is gone before the read; FORBIDDEN when the delete lands
+      // after it, as the requester is then a canceller deleted since signing in.
+      expect(withdrawn.reason).toMatchObject({
+        code: expect.toBeOneOf(["NOT_FOUND", "FORBIDDEN"]) as unknown,
+      });
     }
   },
 );
