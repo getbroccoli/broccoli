@@ -8,13 +8,18 @@ import { VisibilityCondition } from '@json-render/core';
 import { z } from 'zod';
 
 // @public
-const INPUT_KINDS: readonly ["text", "email", "long_text", "date"];
+const INPUT_KINDS: {
+    readonly text: "text";
+    readonly email: "email";
+    readonly long_text: "long_text";
+    readonly date: "date";
+};
 
 // @public
 export type InputFormProps = z.infer<(typeof PAGE_CATALOG)["InputForm"]["props"]>;
 
 // @public
-export type InputKind = (typeof INPUT_KINDS)[number];
+export type InputKind = keyof typeof INPUT_KINDS;
 
 // @public
 export function inputStateOf(spec: PageSpec, state: unknown): Record<string, unknown>;
@@ -262,10 +267,10 @@ export const PAGE_CATALOG: {
                 name: z.ZodString;
                 label: z.ZodString;
                 kind: z.ZodEnum<{
-                    text: "text";
-                    email: "email";
-                    long_text: "long_text";
-                    date: "date";
+                    readonly text: "text";
+                    readonly email: "email";
+                    readonly long_text: "long_text";
+                    readonly date: "date";
                 }>;
                 required: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strict>>;
