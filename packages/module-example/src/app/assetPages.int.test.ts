@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { invalidInput, type FieldError } from "@getbroccoli/sdk";
+import { mutationPayload } from "@getbroccoli/sdk/graphql";
 import type { Orm } from "@getbroccoli/sdk/db";
 import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 
@@ -96,6 +98,26 @@ test.for([
       values: { assetId, ...values },
     }),
   ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+});
+
+test("returns the refused field's message in the page action payload", async ({ orm, seed }) => {
+  const { service, as } = assetPages(orm, seed, {
+    [RENAME]: {
+      params: z.strictObject({ name: z.string() }),
+      run: () =>
+        Promise.reject(
+          invalidInput([{ field: "name", code: "taken", message: "Choose another name." }]),
+        ),
+    },
+  });
+  const manager = await as("acme.example.ASSET_MANAGER");
+  const payload = await mutationPayload<{ resultJson?: unknown; error?: { fields: FieldError[] } }>(
+    async () => ({
+      resultJson: await service.call(manager, { action: RENAME, values: { name: "Van" } }),
+    }),
+    ["INVALID_INPUT"],
+  );
+  expect(payload.error?.fields[0]?.message).toBe("Choose another name.");
 });
 
 test("refuses values over 64 KB as invalid input", async ({ orm, seed }) => {

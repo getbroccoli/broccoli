@@ -144,6 +144,94 @@ test("a coordinator's empty or unknown status is refused naming the status field
   });
 });
 
+test("a coordinator's taken reference is refused with the action's message under the reference field", async ({
+  env,
+}) => {
+  await env.seed.owner();
+  const { browser } = await signInEmployee(env, "Ben", ["acme.example.COORDINATOR"]);
+  const orm = databaseFor(env);
+  const original = { reference: "C-4", status: "planned", points: 8, notes: "Original" } as const;
+  const itemId = await seedItem(orm, original);
+  await seedItem(orm, { reference: "C-5" });
+
+  const response = await browser.graphql(
+    `mutation($input:AppPageCallInput!){
+      appPages{call(input:$input){error{__typename ...on InvalidInputError{fields{field code message}}}}}
+    }`,
+    {
+      input: {
+        action: "acme.example.saveItem",
+        valuesJson: { itemId, reference: "C-5", status: "active", points: 3, notes: "Revised" },
+      },
+    },
+  );
+  expect(await response.json()).toEqual({
+    data: {
+      appPages: {
+        call: {
+          error: {
+            __typename: "InvalidInputError",
+            fields: [
+              { field: "reference", code: "taken", message: "Another item has this reference." },
+            ],
+          },
+        },
+      },
+    },
+  });
+  const after = await browser.graphql(
+    `query($id:ID!){
+      recordsByIds(recordType:"acme.example.Item",ids:[$id],fields:["reference","status","points","notes"]){valuesJson}
+      recordHistory(recordType:"acme.example.Item",recordId:$id){edges{node{changes{field}}}}
+    }`,
+    { id: itemId },
+  );
+  expect(await after.json()).toEqual({
+    data: { recordsByIds: [{ valuesJson: original }], recordHistory: { edges: [] } },
+  });
+});
+
+test("a coordinator renames an asset from its title", async ({ env }) => {
+  await env.seed.owner();
+  const { browser } = await signInEmployee(env, "Ben", [
+    "acme.example.COORDINATOR",
+    "acme.example.ASSET_MANAGER",
+  ]);
+  const assetId = await seedAsset(databaseFor(env), { name: "Van" });
+  const before = await browser.graphql(`{appPage(path:"/assets/Van"){specJson}}`);
+  const { data } = (await before.json()) as {
+    data: { appPage: { specJson: { root: string; elements: Record<string, unknown> } } };
+  };
+  const spec = data.appPage.specJson;
+  expect(spec.elements[spec.root]).toMatchObject({ props: { titleField: "name" } });
+  expect(Object.values(spec.elements)).toContainEqual(
+    expect.objectContaining({
+      type: "RecordForm",
+      props: expect.objectContaining({ fields: ["name"] }),
+      on: expect.objectContaining({
+        change: expect.objectContaining({
+          action: "call",
+          params: expect.objectContaining({
+            name: "acme.example.renameAsset",
+            then: { navigate: { page: "/assets/:asset", params: { asset: { $result: "name" } } } },
+          }),
+        }),
+      }),
+    }),
+  );
+  const saved = await browser.graphql(
+    `mutation($input:AppPageCallInput!){appPages{call(input:$input){resultJson error{__typename}}}}`,
+    { input: { action: "acme.example.renameAsset", valuesJson: { assetId, name: "Truck" } } },
+  );
+  expect(await saved.json()).toEqual({
+    data: { appPages: { call: { resultJson: { name: "Truck" }, error: null } } },
+  });
+  const after = await browser.graphql(`{appPage(path:"/assets/Truck"){stateJson}}`);
+  expect(await after.json()).toMatchObject({
+    data: { appPage: { stateJson: { route: { asset: { id: assetId, title: "Truck" } } } } },
+  });
+});
+
 test("an employee opens their item with its values but cannot save a field", async ({ env }) => {
   await env.seed.owner();
   const samuel = await signInEmployee(env, "Samuel");
