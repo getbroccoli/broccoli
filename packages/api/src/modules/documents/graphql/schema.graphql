@@ -143,3 +143,111 @@ type DeleteDocumentPayload {
 }
 
 union DocumentError = InvalidInputError | NotFoundError
+
+extend type Query {
+  "Every document category, by kind and position, as Settings → Documents shows it; FORBIDDEN without documents.MANAGE_CATEGORIES or while acting."
+  documentCategorySettings: [DocumentCategorySetting!]!
+}
+
+"A document category with what managing it needs."
+type DocumentCategorySetting {
+  "The category key."
+  id: ID!
+  key: ID!
+  name: String!
+  kind: DocumentCategoryKind!
+  "Reached only by grants naming it, and by the owner."
+  sensitive: Boolean!
+  approval: DocumentApproval!
+  "Documents in it, in every status, whoever may read them."
+  documentCount: Int!
+  "The active profiles whose read grants reach it, besides the owner, who reaches every category."
+  reachedBy: [DocumentCategoryReach!]!
+  "The profiles that would reach it, or reach more of it, if it turned ordinary; empty while it is ordinary."
+  gainsIfOrdinary: [DocumentCategoryReach!]!
+}
+
+"A profile and whose documents in a category its read grants reach."
+type DocumentCategoryReach {
+  profileKey: ID!
+  profileLabel: String!
+  "Grant scopes, such as all or self."
+  scopes: [String!]!
+}
+
+enum DocumentCategoryKind {
+  EMPLOYEE_DOCUMENTS
+  COMPANY_DOCUMENTS
+}
+
+enum DocumentApproval {
+  MANAGER_APPROVAL
+  OWNER_APPROVAL
+  NO_APPROVAL
+}
+
+extend type DocumentsMutation {
+  createCategory(input: CreateDocumentCategoryInput!): DocumentCategoryCreatePayload!
+  renameCategory(input: RenameDocumentCategoryInput!): DocumentCategoryRenamePayload!
+  reorderCategories(input: ReorderDocumentCategoriesInput!): DocumentCategoryReorderPayload!
+  setCategorySensitive(input: SetDocumentCategorySensitiveInput!): DocumentCategorySensitivePayload!
+  deleteCategory(input: DeleteDocumentCategoryInput!): DocumentCategoryDeletePayload!
+}
+
+input CreateDocumentCategoryInput {
+  name: String!
+  kind: DocumentCategoryKind!
+}
+
+input RenameDocumentCategoryInput {
+  key: ID!
+  name: String!
+}
+
+"Every category of the kind, in the new order."
+input ReorderDocumentCategoriesInput {
+  kind: DocumentCategoryKind!
+  keys: [ID!]!
+}
+
+input SetDocumentCategorySensitiveInput {
+  key: ID!
+  sensitive: Boolean!
+  "When turning it ordinary: the profile keys the caller saw in gainsIfOrdinary."
+  confirmedGainingProfileKeys: [ID!]
+}
+
+input DeleteDocumentCategoryInput {
+  key: ID!
+}
+
+type DocumentCategoryCreatePayload {
+  documentCategorySetting: DocumentCategorySetting
+  error: DocumentCategoryCreateError
+}
+
+type DocumentCategoryRenamePayload {
+  documentCategorySetting: DocumentCategorySetting
+  error: DocumentCategoryRenameError
+}
+
+type DocumentCategoryReorderPayload {
+  documentCategorySettings: [DocumentCategorySetting!]
+  error: DocumentCategoryReorderError
+}
+
+type DocumentCategorySensitivePayload {
+  documentCategorySetting: DocumentCategorySetting
+  error: DocumentCategorySensitiveError
+}
+
+type DocumentCategoryDeletePayload {
+  deletedDocumentCategoryKey: ID
+  error: DocumentCategoryDeleteError
+}
+
+union DocumentCategoryCreateError = InvalidInputError
+union DocumentCategoryRenameError = InvalidInputError | NotFoundError
+union DocumentCategoryReorderError = ConflictError
+union DocumentCategorySensitiveError = ConflictError | NotFoundError
+union DocumentCategoryDeleteError = ConflictError | NotFoundError

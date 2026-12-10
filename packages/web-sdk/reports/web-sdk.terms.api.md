@@ -369,6 +369,12 @@ const sharedEn: {
     readonly "attachments.more": "Show more";
     readonly "attachments.loadMoreFailed": "More attachments could not be loaded. Try again.";
     readonly "attachments.add": "Add file";
+    readonly "attachments.uploading": "Uploading {name}";
+    readonly "attachments.cancel": "Cancel";
+    readonly "attachments.cancelFile": "Cancel upload of {name}";
+    readonly "attachments.retry": "Retry";
+    readonly "attachments.retryFile": "Retry upload of {name}";
+    readonly "attachments.dismiss": "Dismiss";
     readonly "attachments.delete": "Delete";
     readonly "attachments.deleteFile": "Delete {name}";
     readonly "attachments.deleteTitle": "Delete this file?";
@@ -390,6 +396,7 @@ const sharedEn: {
     readonly "attachments.encodedBody": "Upload the file without compression.";
     readonly "attachments.rateLimited": "Too many uploads. Try again later.";
     readonly "attachments.uploadFailed": "The file could not be uploaded.";
+    readonly "attachments.refreshFailed": "The file was saved, but the list could not refresh. Reload the page to see it.";
 };
 
 // @public

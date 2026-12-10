@@ -36,3 +36,10 @@ it("drops permissions while acting as someone else", () => {
 
   expect(allowedSettingsPaths(me, PARTS, [], true)).toEqual([]);
 });
+
+it("opens Documents to a holder of documents.MANAGE_CATEGORIES, not while acting", () => {
+  const me = { operations: ["documents.MANAGE_CATEGORIES"] };
+
+  expect(allowedSettingsPaths(me, PARTS, [], false)).toEqual(["/settings/documents"]);
+  expect(allowedSettingsPaths(me, PARTS, [], true)).toEqual([]);
+});
