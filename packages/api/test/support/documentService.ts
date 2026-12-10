@@ -1,4 +1,4 @@
-import type { Orm } from "@getbroccoli/sdk/db";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { createLogger } from "../../src/core/logger";
@@ -45,15 +45,18 @@ export async function documentPeople(orm: Orm, seed: TestSeed) {
   return { ana, ben, priya, admin };
 }
 
-/** The documents service with test defaults; pass `clock` to fix its timestamps. */
-export function documentService(orm: Orm, clock?: () => Date) {
+/** The documents service with test defaults; pass `clock` to fix its timestamps or `transact` to wrap its transactions. */
+export function documentService(
+  orm: Orm,
+  overrides: { clock?: () => Date; transact?: Transact } = {},
+) {
   return createDocumentService({
     orm,
     transact: testTransactor(orm),
     logger: createLogger("silent"),
     employees: createEmployeesHandle({ orm }),
     files: fileStorage,
-    clock,
+    ...overrides,
   });
 }
 

@@ -8,11 +8,12 @@ export interface SettingsMenuItem {
 
 /** The operations that open a Settings page of their own, besides workspace settings and module options. */
 const TERMS_OPERATION = "employees.MANAGE_TERMS";
+const DOCUMENTS_OPERATION = "documents.MANAGE_CATEGORIES";
 const PERMISSIONS_OPERATION = "MANAGE_PERMISSIONS";
 
 /**
- * The Settings paths the person may open without `MANAGE_WORKSPACE`, in menu order: Terms, the
- * module settings they hold, the module options pages and Permissions. The rest of the workspace
+ * The Settings paths the person may open without `MANAGE_WORKSPACE`, in menu order: Terms, Documents,
+ * the module settings they hold, the module options pages and Permissions. The rest of the workspace
  * stays closed.
  */
 export function allowedSettingsPaths(
@@ -24,6 +25,7 @@ export function allowedSettingsPaths(
   const holds = (operation: string) => me.operations.includes(operation);
   return [
     ...(holds(TERMS_OPERATION) ? ["/settings/terms"] : []),
+    ...(holds(DOCUMENTS_OPERATION) && !actingAs ? ["/settings/documents"] : []),
     ...parts.flatMap(({ to, operation }) =>
       to !== undefined && operation !== undefined && holds(operation) ? [to] : [],
     ),

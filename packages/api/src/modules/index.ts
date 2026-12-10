@@ -277,7 +277,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       profiles,
       recordTypes: () => allRecordTypes,
     }),
-    documentsModule({ ...core, employees }),
+    documentsModule({ ...core, employees, profiles }),
     companyModule(company),
     demoModule({ orm: core.orm, transact: core.transact, deleteAllEmployees }),
     slackModule(slackConnection),

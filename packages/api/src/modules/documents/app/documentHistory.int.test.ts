@@ -5,6 +5,7 @@ import {
   addDocuments,
   contractDocument,
   createRecordHistoryReaderService,
+  documentCategoryService,
   documentPeople,
   documentReaders,
   documentRecordTypeFor,
@@ -15,8 +16,11 @@ import {
   handbookDocument,
   OWNER,
   recordHistory,
+  hrHolder,
   signedIn,
   test,
+  VISA_CATEGORY_ID,
+  VISA_CATEGORY_KEY,
 } from "#test/support";
 import { createDocumentSetupService } from "./documentSetupService";
 
@@ -28,7 +32,7 @@ const MANAGE_ALL_ONLY = PERMISSION_PROFILES.ADMIN.grants.filter(
 test("rename and move write one history line each and change updated_at", async ({ orm, seed }) => {
   const { ana, admin } = await documentPeople(orm, seed);
   let now = new Date("2026-12-10T09:00:00Z");
-  const documents = documentService(orm, () => now);
+  const documents = documentService(orm, { clock: () => now });
   const added = await documents.add(admin, contractDocument(ana));
 
   now = new Date("2026-12-10T10:00:00Z");
@@ -94,26 +98,7 @@ test("a reader without document read sees the history lines with hidden values; 
       hiddenChange("documentCategory", { oldHidden: false, newHidden: true }),
     ],
   ]);
-  expect(shown.map(({ changes }) => changes)).toMatchObject([
-    [
-      {
-        field: "document",
-        oldValue: added.id,
-        oldLabel: "Ana Silva contract.pdf",
-        oldHidden: false,
-      },
-      { field: "documentCategory", oldValue: added.id, oldLabel: "Contract", oldHidden: false },
-    ],
-    [
-      {
-        field: "document",
-        newValue: added.id,
-        newLabel: "Ana Silva contract.pdf",
-        newHidden: false,
-      },
-      { field: "documentCategory", newValue: added.id, newLabel: "Contract", newHidden: false },
-    ],
-  ]);
+  expect(shown.map(({ changes }) => changes)).toEqual([DELETED_AND_HIDDEN, ADDED_AND_HIDDEN]);
 });
 
 test("Ben reads the history values of Ana's performance review but sees Hidden for her fit note", async ({
@@ -162,10 +147,7 @@ test("after a delete, only a reader of every category sees the values", async ({
   const [adminDelete] = await reader.hideOutOfScopeReferences(admin, lines);
 
   expect(benDelete!.changes).toEqual(DELETED_AND_HIDDEN);
-  expect(adminDelete!.changes).toMatchObject([
-    { field: "document", oldValue: ids.performance_review, oldLabel: "performance_review.pdf" },
-    { field: "documentCategory", oldValue: ids.performance_review, oldLabel: "Performance review" },
-  ]);
+  expect(adminDelete!.changes).toEqual(DELETED_AND_HIDDEN);
 });
 
 test("a profile holding only document.manage.all sees Hidden for a deleted fit note", async ({
@@ -268,6 +250,32 @@ test("a workspace reset purges a company document's history", async ({ orm, seed
   await transact((tx) => createDocumentSetupService().deleteAll(OWNER, tx));
 
   expect((await recordHistory.read(orm, "document", id, {})).edges).toEqual([]);
+});
+
+test("a deleted document from a deleted sensitive category stays hidden from Admin; the owner still sees it", async ({
+  orm,
+  seed,
+}) => {
+  const hr = await hrHolder(orm, seed);
+  const { ana, admin } = await documentReaders(orm, seed);
+  const owner = signedIn(orm, { employeeId: null, profiles: ["EMPLOYEE", "OWNER"] });
+  const categories = documentCategoryService(orm, () => VISA_CATEGORY_ID);
+  await categories.create(hr, { name: "Visa letters", kind: "EMPLOYEE_DOCUMENTS" });
+  const ids = await addDocuments(orm, admin, ana, [VISA_CATEGORY_KEY]);
+  await categories.setSensitive(hr, { key: VISA_CATEGORY_KEY, sensitive: true });
+  await documentService(orm).delete(owner, ids[VISA_CATEGORY_KEY]!);
+  await categories.delete(hr, VISA_CATEGORY_KEY);
+  const lines = await employeeHistoryOf(orm, ana);
+  const reader = historyReader(orm);
+
+  const [adminDelete] = await reader.hideOutOfScopeReferences(admin, lines);
+  const [ownerDelete] = await reader.hideOutOfScopeReferences(owner, lines);
+
+  expect(adminDelete!.changes).toEqual(DELETED_AND_HIDDEN);
+  expect(ownerDelete!.changes).toMatchObject([
+    { field: "document", oldValue: ids[VISA_CATEGORY_KEY], oldLabel: `${VISA_CATEGORY_KEY}.pdf` },
+    { field: "documentCategory", oldValue: ids[VISA_CATEGORY_KEY], oldLabel: "Visa letters" },
+  ]);
 });
 
 const ADDED_AND_HIDDEN = [

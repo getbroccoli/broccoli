@@ -42,7 +42,7 @@ export function grantsWithoutOnlyRecords(
  * otherwise only through a grant naming exactly this property and value, unless it is `self` and
  * someone acts as the caller.
  */
-function reachesRecordValue(
+export function reachesRecordValue(
   grant: Grant,
   object: PermissionObject,
   action: RecordAction,

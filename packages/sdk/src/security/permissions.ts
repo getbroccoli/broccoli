@@ -61,6 +61,7 @@ export const OPERATIONS = [
   "DEVELOP_MODULES",
   "MANAGE_MODULE_OPTIONS",
   "employees.MANAGE_TERMS",
+  "documents.MANAGE_CATEGORIES",
 ] as const;
 
 /** A core operation, or a module's, keyed `<module id>.<NAME>`; a misspelt core name still fails to compile. */
@@ -207,6 +208,7 @@ const ADMIN: ProfileDefinition = {
     "MANAGE_PERMISSIONS",
     "MANAGE_MODULE_OPTIONS",
     "employees.MANAGE_TERMS",
+    "documents.MANAGE_CATEGORIES",
   ],
 };
 

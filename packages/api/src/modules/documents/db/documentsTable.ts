@@ -11,6 +11,9 @@ export const DOCUMENT_STATUSES = ["PENDING_APPROVAL", "APPROVED", "REJECTED"] as
 /** The foreign key that keeps an employee with documents from being deleted. */
 export const DOCUMENTS_EMPLOYEE_FOREIGN_KEY = "documents_employee_id_employees_id_fk";
 
+/** The foreign key that keeps a category holding documents from being deleted. */
+export const DOCUMENTS_CATEGORY_FOREIGN_KEY = "documents_category_document_categories_key_fk";
+
 export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
 
 /**

@@ -1,0 +1,115 @@
+fragment DocumentCategorySettingFields on DocumentCategorySetting {
+  id
+  key
+  name
+  kind
+  sensitive
+  approval
+  documentCount
+  reachedBy {
+    profileKey
+    profileLabel
+    scopes
+  }
+  gainsIfOrdinary {
+    profileKey
+    profileLabel
+    scopes
+  }
+}
+
+query DocumentCategorySettings {
+  documentCategorySettings {
+    ...DocumentCategorySettingFields @unmask
+  }
+}
+
+mutation CreateDocumentCategory($input: CreateDocumentCategoryInput!) {
+  documents {
+    createCategory(input: $input) {
+      documentCategorySetting {
+        ...DocumentCategorySettingFields @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation RenameDocumentCategory($input: RenameDocumentCategoryInput!) {
+  documents {
+    renameCategory(input: $input) {
+      documentCategorySetting {
+        ...DocumentCategorySettingFields @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation ReorderDocumentCategories($input: ReorderDocumentCategoriesInput!) {
+  documents {
+    reorderCategories(input: $input) {
+      documentCategorySettings {
+        ...DocumentCategorySettingFields @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation SetDocumentCategorySensitive($input: SetDocumentCategorySensitiveInput!) {
+  documents {
+    setCategorySensitive(input: $input) {
+      documentCategorySetting {
+        ...DocumentCategorySettingFields @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation DeleteDocumentCategory($input: DeleteDocumentCategoryInput!) {
+  documents {
+    deleteCategory(input: $input) {
+      deletedDocumentCategoryKey
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
