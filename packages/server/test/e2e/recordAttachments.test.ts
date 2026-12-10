@@ -3,20 +3,20 @@ import { seedItem } from "@getbroccoli/module-example/testing";
 import { todayInLondon } from "@getbroccoli/sdk/dates";
 import {
   type Browser,
-  type TestEnv,
+  ITEM_TYPE,
   callMcpTool,
   connectAgent,
-  databaseFor,
   expect,
   exampleTest as test,
+  itemForSam,
   openItems,
   registerAgentClient,
   signInEmployee,
   startScreenRun,
   submitScreenRunResult,
+  uploadPath,
 } from "#test/support";
 
-const type = "acme.example.Item";
 const pdf = Buffer.from("%PDF-1.7\n");
 const list = `query($id: ID!) {
   recordAttachments(recordType: "acme.example.Item", recordId: $id) {
@@ -112,42 +112,6 @@ test("the picked item lets a Coordinator attach and delete a PDF and its assigne
     },
   });
 });
-
-test.for([
-  {
-    name: "plan.png",
-    bytes: Buffer.from("89504e470d0a1a0a", "hex"),
-    opensInline: true,
-    disposition: "inline",
-  },
-  {
-    name: "plan.txt",
-    bytes: Buffer.from("Review the plan."),
-    opensInline: false,
-    disposition: "attachment",
-  },
-])(
-  "reports opensInline as $opensInline and serves $name as $disposition",
-  async ({ name, bytes, opensInline, disposition }, { env }) => {
-    const { ana, sam, item } = await itemForSam(env);
-    const created = await ana.browser.post(uploadPath(item, name), bytes);
-    expect(created.status).toBe(201);
-    const { attachment } = (await created.json()) as { attachment: { id: string; url: string } };
-
-    const response = await sam.browser.graphql(list, { id: item });
-    expect(await response.json()).toMatchObject({
-      data: {
-        recordAttachments: {
-          attachments: { edges: [{ node: { id: attachment.id, opensInline } }] },
-        },
-      },
-    });
-
-    const download = await sam.browser.get(attachment.url);
-    expect(download.status).toBe(200);
-    expect(download.headers.get("content-disposition")).toBe(`${disposition}; filename="${name}"`);
-  },
-);
 
 test("Ben's board and attachment routes reveal only his own item", async ({ env }) => {
   const { ana, item, orm } = await itemForSam(env);
@@ -304,19 +268,6 @@ test("a connected agent's upload command adds a file once and keeps its ticket o
   expect(calls.rows.some((r) => String(r.activity).includes(ticket))).toBe(false);
 });
 
-async function itemForSam(env: TestEnv) {
-  await env.seed.owner();
-  const ana = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
-  const sam = await signInEmployee(env, "Sam");
-  const orm = databaseFor(env);
-  const item = await seedItem(orm, { reference: "I-1", date: todayInLondon(), assigneeId: sam.id });
-  return { ana, sam, orm, item };
-}
-
-function uploadPath(id: string, name = "plan.pdf") {
-  return `/api/record-attachments?${new URLSearchParams({ recordType: type, recordId: id, name }).toString()}`;
-}
-
 async function pickItem(browser: Browser, id: string) {
   const screenRunId = await openItems(browser);
   const { screenRun, error } = await submitScreenRunResult(browser, {
@@ -338,7 +289,7 @@ async function pickItem(browser: Browser, id: string) {
   expect(spec.elements[spec.root]!.children).toContain("attachments");
   expect(spec.elements.attachments).toMatchObject({
     type: "Attachments",
-    props: { recordType: type, recordId: { $state: "/steps/board/values/itemId" } },
+    props: { recordType: ITEM_TYPE, recordId: { $state: "/steps/board/values/itemId" } },
   });
   const picked = page.stateJson.steps.board.values.itemId;
   expect(picked).toBe(id);
