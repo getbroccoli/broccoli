@@ -17,6 +17,8 @@ export interface CustomFieldCreateInput {
   label: string;
   /** Asks for a column in the record type's list; false by default. */
   inList?: boolean;
+  /** Lets only a grant naming the field reach it; needs changing permissions too. */
+  sensitive?: boolean;
   /** The choice's options in order; none for other types. */
   options?: { label: string }[];
 }
@@ -28,6 +30,7 @@ export interface CustomFieldUpdateInput {
   position?: number;
   inList?: boolean;
   active?: boolean;
+  sensitive?: boolean;
   options?: { id?: string; label: string; active?: boolean }[];
 }
 
@@ -49,8 +52,7 @@ export function settingsFieldDefinition(
     label: input.label.trim(),
     position: nextPosition(record.fields.map(({ position }) => position)),
     inList: input.inList ?? false,
-    // Settings fields take values as a module's own do; a sensitive one joins when Settings offers it.
-    sensitive: false,
+    sensitive: input.sensitive ?? false,
     active: true,
     options:
       input.type === "choice"
@@ -73,6 +75,7 @@ export function settingsFieldAfter(
     ...(changes.position !== undefined && { position: changes.position }),
     ...(changes.inList !== undefined && { inList: changes.inList }),
     ...(changes.active !== undefined && { active: changes.active }),
+    ...(changes.sensitive !== undefined && { sensitive: changes.sensitive }),
     ...(changes.options !== undefined && {
       options: optionsAfterChange(before, changes.options),
     }),

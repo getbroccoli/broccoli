@@ -1,7 +1,13 @@
 import type { Transact, Tx } from "@getbroccoli/sdk/db";
-import type { FieldDescription, RecordType, RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type {
+  FieldDescription,
+  RecordType,
+  RecordTypeRegistration,
+  RecordTypeRegistry,
+} from "@getbroccoli/sdk/records";
 
 import { createRecordHistoryService, moduleOfRecordType } from "../../records";
+import { permissionProfilesRepository } from "../../security";
 import { customFieldDefinitionRepository } from "../db";
 import {
   byPosition,
@@ -24,6 +30,8 @@ export interface CustomFieldRecord {
   module: string;
   /** Whether its records show in a list a field may add a column to. */
   hasList: boolean;
+  /** The permission object grants name for its records' sensitive fields; null when its fields can't be sensitive. */
+  permissionObject: string | null;
   /** Its own fields, before any module or Settings field. */
   builtInFields: readonly FieldDescription[];
   /** Its module and Settings fields, inactive ones too, in position order. */
@@ -47,6 +55,8 @@ export interface DefinitionDraft {
   holdsValue: (field: CustomField) => Promise<boolean>;
   /** The keys of the processes that still read the field. */
   processesUsing: (field: CustomField) => Promise<string[]>;
+  /** The profiles, inactive ones too, whose stored grants name the field as sensitive. */
+  profilesNaming: (field: CustomField) => Promise<{ key: string; label: string }[]>;
 }
 
 /**
@@ -180,6 +190,7 @@ function draftOf(
     records: recordsOf(stored, recordTypes, servedBy(declared)),
     holdsValue: (field) => holdsValue(tx, recordTypes, field),
     processesUsing: (field) => processesUsing(tx, processes, field),
+    profilesNaming: (field) => profilesNaming(tx, field),
   };
 }
 
@@ -212,6 +223,7 @@ function recordsOf(
         label: port.label,
         module: moduleOfRecordType(recordType as RecordType),
         hasList: port.hasList,
+        permissionObject: permissionObjectOf(registration),
         builtInFields: port.builtInFields,
         fields: fields
           .filter((field) => field.recordType === recordType && isServed(field))
@@ -219,6 +231,23 @@ function recordsOf(
       },
     ];
   });
+}
+
+/** The permission object grants name for its records' sensitive fields: none on a record type with a record port. */
+function permissionObjectOf(registration: RecordTypeRegistration | undefined): string | null {
+  if (!registration || !("permissions" in registration) || registration.port) return null;
+  return registration.permissions.object;
+}
+
+/** The profiles whose stored grants name the field as sensitive, inactive ones too. */
+async function profilesNaming(
+  tx: Tx,
+  field: CustomField,
+): Promise<{ key: string; label: string }[]> {
+  const rows = await permissionProfilesRepository(tx).list();
+  return rows.flatMap(({ key, label, added }) =>
+    added.some((grant) => grant.sensitiveFields?.includes(field.id)) ? [{ key, label }] : [],
+  );
 }
 
 /** Whether a record or its history holds a value of the field. */

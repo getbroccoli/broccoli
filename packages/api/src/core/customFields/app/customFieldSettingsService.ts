@@ -15,6 +15,11 @@ import type {
   DefinitionDraft,
 } from "./customFieldDefinitions";
 import {
+  refuseNamedField,
+  refuseSensitiveChange,
+  refuseUngrantableSensitive,
+} from "./sensitiveFieldChange";
+import {
   settingsFieldAfter,
   settingsFieldDefinition,
   type CustomFieldCreateInput,
@@ -62,6 +67,7 @@ export function createCustomFieldSettingsService({
     },
     async createCustomField(ctx, input) {
       ctx.require("MANAGE_WORKSPACE");
+      if (input.sensitive === true) requireSensitiveChange(ctx);
       const log: FieldChangeLog = {
         action: "create",
         recordType: input.recordType,
@@ -78,6 +84,7 @@ export function createCustomFieldSettingsService({
     },
     async updateCustomField(ctx, input) {
       ctx.require("MANAGE_WORKSPACE");
+      if (input.sensitive !== undefined) requireSensitiveChange(ctx);
       const log: FieldChangeLog = {
         action: "update",
         fieldId: input.id,
@@ -116,6 +123,7 @@ function addField(
   input: CustomFieldCreateInput,
 ): DefinitionChange<CustomField> {
   const record = recordTypeOf(draft.records, input.recordType);
+  refuseUngrantableSensitive(record, input.sensitive === true);
   refuseInvalid([
     ...settingsFieldLimitErrors(settingsFieldsOf(record).length),
     ...settingsFieldErrors(fieldForRules(input), activeLabelsOf(record)),
@@ -131,9 +139,11 @@ async function changeField(
 ): Promise<DefinitionChange<{ field: CustomField; changed: string[] }>> {
   const before = settingsFieldOf(draft.stored, input.id);
   const record = recordTypeOf(draft.records, before.recordType);
+  refuseUngrantableSensitive(record, input.sensitive !== undefined);
   const after = settingsFieldAfter(before, input);
   refuseInvalid(settingsFieldErrors(after, activeLabelsOf(record, before.id)));
   await refuseProcessUse(draft, before, after);
+  await refuseSensitiveChange(draft, before, after);
   return {
     next: draft.stored.map((field) => (field.id === before.id ? after : field)),
     result: { field: after, changed: changedProperties(before, after) },
@@ -146,6 +156,7 @@ async function removeField(
   id: string,
 ): Promise<DefinitionChange<CustomField>> {
   const field = settingsFieldOf(draft.stored, id);
+  await refuseNamedField(draft, field);
   const inUse = (await draft.processesUsing(field)).length > 0;
   if (inUse || (await draft.holdsValue(field))) {
     throw new ApplicationError(
@@ -252,6 +263,12 @@ function sameOptions(
   );
 }
 
+/** A sensitive change needs change-permissions too, made by the caller themselves. */
+function requireSensitiveChange(ctx: SecurityContext): void {
+  ctx.require("MANAGE_PERMISSIONS");
+  ctx.requireOwnIdentity();
+}
+
 /** A refused change with the code that refused it; an unexpected failure is no refusal and is logged where it surfaces. */
 function logRefusal(logger: Logger, log: FieldChangeLog, error: unknown): void {
   if (!(error instanceof ApplicationError)) return;
@@ -266,4 +283,4 @@ function refuseInvalid(errors: readonly FieldError[]): void {
 }
 
 /** The parts of a field an update may change, in the order its log names them. */
-const FIELD_PROPERTIES = ["label", "position", "inList", "active"] as const;
+const FIELD_PROPERTIES = ["label", "position", "inList", "active", "sensitive"] as const;

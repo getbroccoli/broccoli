@@ -132,13 +132,21 @@ test("shows the field on a panel to a profile naming it, not to Employee", async
   orm,
   seed,
 }) => {
-  const { customFields, id, alice, bob } = await salaryBandForHr(orm, seed);
+  const { customFields, id, alice, bob, carol } = await salaryBandForHr(orm, seed);
 
   const seenByAlice = await customFields.readValues(alice.ctx, "employee", [bob.id]);
-  const seenByBob = await customFields.readValues(bob.ctx, "employee", [bob.id]);
+  const seenByCarol = await customFields.readValues(carol.ctx, "employee", [bob.id]);
 
   expect(valueOf(seenByAlice.get(bob.id), id)).toBe("B3");
-  expect(idsOf(seenByBob.get(bob.id))).not.toContain(id);
+  expect(idsOf(seenByCarol.get(bob.id))).not.toContain(id);
+});
+
+test("a person still reads the field on their own record", async ({ orm, seed }) => {
+  const { customFields, id, bob } = await salaryBandForHr(orm, seed);
+
+  const values = await customFields.readValues(bob.ctx, "employee", [bob.id]);
+
+  expect(valueOf(values.get(bob.id), id)).toBe("B3");
 });
 
 test("lists the field for HR and not for Bob", async ({ orm, seed }) => {
@@ -168,11 +176,14 @@ test("refuses Bob a filter and a sort on the field", async ({ orm, seed }) => {
   ).rejects.toMatchObject(notFound("orderBy.customFieldId"));
 });
 
-test("hides the field's history values from Bob", async ({ orm, seed }) => {
-  const { customFields, id, bob } = await salaryBandForHr(orm, seed);
+test("hides the field's history values from an employee without the grant", async ({
+  orm,
+  seed,
+}) => {
+  const { customFields, id, bob, carol } = await salaryBandForHr(orm, seed);
   const records = recordsHandle(orm, customFields.addTo({ employee: employeeRecordType(orm) }));
 
-  const page = await records.readHistory(bob.ctx, "employee", bob.id, { first: 1 });
+  const page = await records.readHistory(carol.ctx, "employee", bob.id, { first: 1 });
 
   expect(page.edges).toMatchObject([{ node: { changes: [hiddenChange(id)] } }]);
 });
@@ -189,11 +200,12 @@ test("refuses Bob a write to the field", async ({ orm, seed }) => {
   });
 });
 
-test("a field made sensitive later hides its old values and history from Bob", async ({
+test("a field made sensitive later hides its old values and history from an employee", async ({
   orm,
   seed,
 }) => {
   const bob = await seed.employee({ firstName: "Bob" });
+  const carol = await seed.employee({ firstName: "Carol" });
   const customFields = await loadedExampleFields(orm);
   const settings = customFieldSettingsService(orm, customFields);
   const { id } = await settings.createCustomField(ADMIN, salaryBand);
@@ -201,7 +213,7 @@ test("a field made sensitive later hides its old values and history from Bob", a
     id: bob.id,
     fields: [{ fieldId: id, valueJson: "B3" }],
   });
-  const ctx = signedIn(orm, { employeeId: bob.id, profiles: ["EMPLOYEE"] });
+  const ctx = signedIn(orm, { employeeId: carol.id, profiles: ["EMPLOYEE"] });
 
   await settings.updateCustomField(ADMIN, { id, sensitive: true });
 
@@ -268,12 +280,13 @@ function hrGrant(fieldId: string) {
 }
 
 /**
- * A sensitive "Salary band" on People that HR names, Alice holding HR and Bob holding Employee
- * only, with Alice's "B3" on Bob.
+ * A sensitive "Salary band" on People that HR names, Alice holding HR, Bob and Carol holding
+ * Employee only, with Alice's "B3" on Bob.
  */
 async function salaryBandForHr(orm: Orm, seed: TestSeed) {
   const aliceRow = await seed.employee({ firstName: "Alice" });
   const bobRow = await seed.employee({ firstName: "Bob" });
+  const carolRow = await seed.employee({ firstName: "Carol" });
   const customFields = await loadedExampleFields(orm);
   const settings = customFieldSettingsService(orm, customFields);
   const profiles = permissionProfileService(orm, { customFields });
@@ -282,11 +295,12 @@ async function salaryBandForHr(orm: Orm, seed: TestSeed) {
   const hr = await profiles.createProfile(ADMIN, { label: "HR", grants: [hrGrant(id)] });
   const alice = { id: aliceRow.id, ctx: await holding(orm, aliceRow.id, ["EMPLOYEE", hr.key]) };
   const bob = { id: bobRow.id, ctx: await holding(orm, bobRow.id, ["EMPLOYEE"]) };
+  const carol = { ctx: await holding(orm, carolRow.id, ["EMPLOYEE"]) };
   await employees.updateEmployee(alice.ctx, {
     id: bob.id,
     fields: [{ fieldId: id, valueJson: "B3" }],
   });
-  return { customFields, profiles, employees, id, hr, alice, bob };
+  return { customFields, profiles, employees, id, hr, alice, bob, carol };
 }
 
 /** A signed-in employee holding these profiles as stored now; grants load per request. */
