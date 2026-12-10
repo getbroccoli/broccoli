@@ -22,17 +22,7 @@ enum SandboxEndReason {
   SLOT_TAKEN
   FAILED
   LIVE_REVERTED
-}
-
-"Why a slot can or can't take a new sandbox now."
-enum SandboxSlotReadout {
-  "This installation doesn't run the slot."
-  SLOT_NOT_SET_UP
-  "The slot's runner hasn't answered live in the last 15 seconds."
-  RUNNER_NOT_CONNECTED
-  "A sandbox runs in the slot; stop it first."
-  SLOT_BUSY
-  SLOT_FREE
+  LIVE_COPY_TURNED_OFF
 }
 
 type Query {
