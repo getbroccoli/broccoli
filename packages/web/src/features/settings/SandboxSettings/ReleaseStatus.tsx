@@ -7,7 +7,7 @@ import type {
 import { t } from "@/i18n";
 
 import { showsAttempt } from "./sandboxCardText";
-import { buildText, formatReleaseTime, releaseStatusText } from "./sandboxText";
+import { buildText, formatReleaseTime, isPendingRelease, releaseStatusText } from "./sandboxText";
 import { useSandboxRelease } from "./useSandboxRelease";
 import { useSandboxRevert } from "./useSandboxRevert";
 
@@ -38,6 +38,15 @@ export function ReleaseStatus({ release, revert, liveBuild, activeRelease }: Pro
           <p className="mt-1 text-sm wrap-anywhere">{releaseStatusText(attempt, liveBuild)}</p>
           {attempt.failure && (
             <p className="mt-1 text-sm">{t("sandboxes.releaseRequest.failure.putBack")}</p>
+          )}
+          {isPendingRelease(attempt) && (
+            <p className="mt-1 text-sm">
+              {t(
+                slowRelease(attempt.requestedAt)
+                  ? "sandboxes.releaseRequest.slow"
+                  : "sandboxes.releaseRequest.closeable",
+              )}
+            </p>
           )}
           {attempt.refusal === "LIVE_BUILD_CHANGED" && (
             <p className="mt-1 text-sm">{t("sandboxes.releaseRequest.freshTest")}</p>
@@ -82,4 +91,11 @@ export function ReleaseStatus({ release, revert, liveBuild, activeRelease }: Pro
       )}
     </>
   );
+}
+
+const SLOW_RELEASE_MS = 5 * 60_000;
+
+/** Status polling re-renders this card, so the check moves on without its own timer. */
+function slowRelease(requestedAt: string): boolean {
+  return Date.now() - new Date(requestedAt).getTime() > SLOW_RELEASE_MS;
 }

@@ -38,7 +38,10 @@ export async function startApplication(entryUrl: string) {
   }
   const release = releaseVersion(entryUrl);
   const releaseIdentity = loadPackagedReleaseIdentity(entryUrl, env.webDir);
-  const supervisedRelease = selfHosted?.supervisedReleases && releaseIdentity !== undefined;
+  const canRelease =
+    selfHosted?.supervisedReleases === true ||
+    (deployment.mode === "managed" && deployment.releaseBackups !== undefined);
+  const supervisedRelease = canRelease && releaseIdentity !== undefined;
   const managedConfiguration = managed ? managedSlotsConfiguration(managed, logger) : undefined;
   const slotSetups = selfHosted
     ? [

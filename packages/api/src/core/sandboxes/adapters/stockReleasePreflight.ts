@@ -4,6 +4,7 @@ import { access, lstat, readFile, realpath, statfs } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
+import type { Logger } from "@getbroccoli/sdk";
 import type { Db } from "pg-boss";
 import { z } from "zod";
 
@@ -12,7 +13,10 @@ import type { BackupIdentity } from "../domain";
 import { PG_DUMP, PG_RESTORE, PSQL } from "./postgresTools";
 import { recoveryBlockers } from "./recoveryBlockers";
 import { createReleaseBackups } from "./releaseBackups";
+import type { ReleaseBackupMirror } from "./releaseBackupMirror";
+import { withRemoteCopy } from "./remoteCopyBackups";
 import { restoreReleaseBackup } from "./releaseRestore";
+import type { ObjectStorage } from "./s3ObjectStorage";
 
 const BACKUP_TIMEOUT_MS = 15 * 60_000;
 const releaseUnavailable = {
@@ -23,6 +27,10 @@ const backupStorageUnavailable = {
   reason: "RELEASE_UNAVAILABLE",
   message: "The live backup volume is unavailable.",
 } as const;
+const backupStorageUnreachable = {
+  reason: "RELEASE_UNAVAILABLE",
+  message: "The backup storage cannot be reached.",
+} as const;
 const backupSpaceUnavailable = {
   reason: "BACKUP_SPACE",
   message: "Not enough space to back up live’s database.",
@@ -32,11 +40,18 @@ const run = promisify(execFile);
 type StockReleaseInstallation = {
   databaseUrl: string;
   dataDir: string;
+  /** Where backups are kept off this machine; the data folder is then only scratch space. */
+  remote?: { storage: ObjectStorage; mirror: ReleaseBackupMirror; logger: Logger };
   owner: { readonly db: Pick<Db, "executeSql">; readonly lost: AbortSignal };
 };
 
 /** Checks, publishes and restores the stock backup while the native writer remains held. */
-export function stockReleaseBackup({ databaseUrl, dataDir, owner }: StockReleaseInstallation) {
+export function stockReleaseBackup({
+  databaseUrl,
+  dataDir,
+  owner,
+  remote,
+}: StockReleaseInstallation) {
   const env = directPostgresEnvironment(databaseUrl);
   const backups = createReleaseBackups(dataDir, {
     async beforeDump() {
@@ -61,7 +76,11 @@ export function stockReleaseBackup({ databaseUrl, dataDir, owner }: StockRelease
     // Recovery restores with psql, so a release needs it too.
     toolsAre18 ||= (await Promise.all([PG_DUMP, PG_RESTORE, PSQL].map(toolIs18))).every(Boolean);
     if (!toolsAre18) return releaseUnavailable;
-    if (!(await backupVolumeIsPersistent(dataDir))) return backupStorageUnavailable;
+    if (remote) {
+      if (!(await remote.storage.reachable(owner.lost))) return backupStorageUnreachable;
+    } else if (!(await backupVolumeIsPersistent(dataDir))) {
+      return backupStorageUnavailable;
+    }
 
     const { rows } = await owner.db.executeSql(stockReleaseDatabase);
     const state = stockDatabase.safeParse(rows[0]);
@@ -72,19 +91,24 @@ export function stockReleaseBackup({ databaseUrl, dataDir, owner }: StockRelease
     owner.lost.throwIfAborted();
     if (!checkSpace) return null;
     if (!space) return backupStorageUnavailable;
-    return space.bavail * space.bsize >= BigInt(state.data.bytes) * 2n + 16n * 1024n ** 2n
+    // A remote copy is sealed in the folder before it is stored, so it needs a third copy's room.
+    const copies = remote ? 3n : 2n;
+    return space.bavail * space.bsize >= BigInt(state.data.bytes) * copies + 16n * 1024n ** 2n
       ? null
       : backupSpaceUnavailable;
   }
+  const stored = remote ? withRemoteCopy(backups, remote, owner.lost) : backups;
   return {
     refusal,
-    read: backups.read.bind(backups),
-    publish: backups.publish.bind(backups),
-    publishUndo: backups.publishUndo.bind(backups),
-    restore: (identity: BackupIdentity, reconciliation: ReleaseReconciliation) =>
-      restoreReleaseBackup({ env, dataDir, owner }, identity, reconciliation),
+    read: stored.read.bind(stored),
+    publish: stored.publish.bind(stored),
+    publishUndo: stored.publishUndo.bind(stored),
+    restore: async (identity: BackupIdentity, reconciliation: ReleaseReconciliation) => {
+      await remote?.mirror.hydrate(identity.releaseId, owner.lost).catch(() => undefined);
+      return restoreReleaseBackup({ env, dataDir, owner }, identity, reconciliation);
+    },
     async backupsForRetention() {
-      if (await backupVolumeIsPersistent(dataDir)) return backups;
+      if (remote || (await backupVolumeIsPersistent(dataDir))) return stored;
     },
   };
 }

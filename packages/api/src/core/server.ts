@@ -78,8 +78,8 @@ export async function startServer(
   ) => Modules | Promise<Modules>,
   { clock = () => new Date(), slots, supervisedJobs, afterStop }: StartOptions = {},
 ): Promise<RunningServer> {
-  if (supervisedJobs && env.deployment.mode !== "self_hosted") {
-    throw new Error("Supervised jobs require self-hosted live.");
+  if (supervisedJobs && env.deployment.mode === "sandbox") {
+    throw new Error("Supervised jobs require live, not a sandbox.");
   }
   // Read first: a web app folder without `index.html` fails startup before anything opens.
   const webShell = env.webDir ? readWebShell(env.webDir) : undefined;
@@ -134,7 +134,7 @@ export async function startServer(
   let releaseStartup: SupervisedReleaseStartup | undefined;
   try {
     if (supervisedRelease) {
-      const options = { ...env, logger, eventBus, beforeCommit };
+      const options = { ...env, encryptionKey, logger, eventBus, beforeCommit };
       releaseStartup = await prepareSupervisedRelease(supervisedRelease, options);
     }
     const {

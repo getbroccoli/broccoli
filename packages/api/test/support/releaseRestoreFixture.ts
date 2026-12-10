@@ -5,7 +5,11 @@ import { join } from "node:path";
 import { sql, type Orm, type Transact } from "@getbroccoli/sdk/db";
 import { expect, onTestFinished } from "vitest";
 
-import { createReleaseBackups, stockReleaseBackup } from "../../src/core/sandboxes/adapters";
+import {
+  createReleaseBackups,
+  stockReleaseBackup,
+  withRemoteCopy,
+} from "../../src/core/sandboxes/adapters";
 import { createBuildApprovals, prepareSupervisedBuild } from "../../src/core/sandboxes/app";
 import {
   activateRequestedRelease,
@@ -38,6 +42,8 @@ export const RESTORE_FAILED_MIGRATION = {
   sqlState: "23505",
 };
 
+type Remote = NonNullable<Parameters<typeof stockReleaseBackup>[0]["remote"]>;
+
 /** When the fixture's owner requests a revert. */
 const REVERT_REQUESTED_AT = new Date("2026-01-04T00:00:00Z");
 
@@ -45,7 +51,10 @@ const REVERT_REQUESTED_AT = new Date("2026-01-04T00:00:00Z");
 export async function liveWithRequestedRelease(
   orm: Orm,
   databaseUrl: string,
-  { genesis = false } = {},
+  {
+    genesis = false,
+    remote,
+  }: { genesis?: boolean; remote?: (dataDir: string) => Remote | Promise<Remote> } = {},
 ) {
   await makeOwnerLiveOwner(orm);
   const previous = genesis
@@ -63,10 +72,12 @@ export async function liveWithRequestedRelease(
     baseReleasedBuildId: pending.baseReleasedBuildId,
     baseBuildDigest: pending.baseBuildDigest,
   };
-  const backups = createReleaseBackups(dataDir, {
+  const local = createReleaseBackups(dataDir, {
     dump: (archive) => pgDump(databaseUrl, archive.fd),
     verify: () => Promise.resolve(),
   });
+  const stored = await remote?.(dataDir);
+  const backups = stored ? withRemoteCopy(local, stored, new AbortController().signal) : local;
   let current: Awaited<ReturnType<typeof acquireJobOwner>> | undefined;
   const owners: { close(): Promise<void> }[] = [];
   onTestFinished(() => Promise.all(owners.map((owner) => owner.close())).then(() => undefined));
@@ -79,7 +90,7 @@ export async function liveWithRequestedRelease(
   const start = async () => {
     const owner = await nextOwner();
     const logger = createLogger("silent");
-    const stock = stockReleaseBackup({ databaseUrl, dataDir, owner });
+    const stock = stockReleaseBackup({ databaseUrl, dataDir, owner, remote: stored });
     return prepareSupervisedBuild({
       transact: transactor(
         { transaction: owner.ormTransaction.bind(owner) },

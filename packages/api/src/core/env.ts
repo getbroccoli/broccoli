@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { z } from "zod";
 
 import { parseOrigin } from "../utils";
+import * as managedBackups from "./managedBackupEnv";
 import {
   checkManagedSandboxes,
   managedSandboxEnv,
@@ -64,7 +65,7 @@ export interface SelfHostedDeployment {
 export const DEFAULT_ACCOUNTS_URL = "https://accounts.getbroccoli.com";
 
 /** Boot settings of a managed instance: the trust anchor for its signed init. */
-export interface ManagedDeployment {
+export interface ManagedDeployment extends managedBackups.ManagedBackupsDeployment {
   mode: "managed";
   /** The pool slot; init tokens are addressed to `instance:<instanceId>`. */
   instanceId: string;
@@ -132,6 +133,17 @@ const MANAGED_VARIABLES = [
   "MANAGED_ACCOUNTS_URL",
   "MANAGED_MAIL_RELAY_URL",
   ...managedSandboxVariableNames,
+  ...managedBackups.managedBackupVariableNames,
+] as const;
+
+const SELF_HOSTED_VARIABLES = [
+  "SELF_HOSTED_RELEASES",
+  "SELF_HOSTED_PUBLIC_URL",
+  "SELF_HOSTED_AGENT_SLOT_FOLDER",
+  "SELF_HOSTED_AGENT_SANDBOX_RUN_URL",
+  "SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE",
+  "SELF_HOSTED_PEOPLE_SLOT_FOLDER",
+  "SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL",
 ] as const;
 
 const SANDBOX_VARIABLES = [
@@ -170,6 +182,7 @@ const variablesSchema = z.object({
   MANAGED_ACCOUNTS_URL: z.preprocess(blankAsUnset, z.string().optional()),
   MANAGED_MAIL_RELAY_URL: z.preprocess(blankAsUnset, z.url({ protocol: /^https?$/ }).optional()),
   ...managedSandboxVariables,
+  ...managedBackups.managedBackupVariables,
   OPENROUTER_API_KEY: z.preprocess(blankAsUnset, z.string().optional()),
   BRAND_LOOKUP_URL: z.preprocess(blankAsUnset, z.url({ protocol: /^https?$/ }).optional()),
   SLACK_RELAY_URL: z.preprocess(blankAsUnset, z.url({ protocol: /^https?$/ }).optional()),
@@ -199,22 +212,12 @@ const envSchema = variablesSchema
       refuseSet(MANAGED_VARIABLES, "Only for BROCCOLI_MODE=managed");
     }
     if (variables.BROCCOLI_MODE !== "self_hosted") {
-      refuseSet(
-        [
-          "SELF_HOSTED_RELEASES",
-          "SELF_HOSTED_PUBLIC_URL",
-          "SELF_HOSTED_AGENT_SLOT_FOLDER",
-          "SELF_HOSTED_AGENT_SANDBOX_RUN_URL",
-          "SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE",
-          "SELF_HOSTED_PEOPLE_SLOT_FOLDER",
-          "SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL",
-        ],
-        "Only for BROCCOLI_MODE=self_hosted",
-      );
+      refuseSet(SELF_HOSTED_VARIABLES, "Only for BROCCOLI_MODE=self_hosted");
     }
     if (variables.BROCCOLI_MODE === "self_hosted") refuseSharedSlots(variables, refuse);
     if (variables.BROCCOLI_MODE === "managed") {
       checkManagedSandboxes(variables, refuse);
+      managedBackups.checkManagedBackups(variables, refuse);
       // A managed instance asks Broccoli AI with its instance credential, never a key of its own.
       refuseSet(["OPENROUTER_API_KEY"], "Only for BROCCOLI_MODE=self_hosted");
       if (variables.MANAGED_INSTANCE_ID === undefined) {
@@ -267,6 +270,7 @@ function deploymentOf(variables: EnvVariables): Deployment {
         accountsOrigin: accountsOrigin(variables.MANAGED_ACCOUNTS_URL)!,
         mailRelayUrl: variables.MANAGED_MAIL_RELAY_URL ?? DEFAULT_MAIL_RELAY_URL,
         sandboxes: managedSandboxEnv(variables),
+        ...managedBackups.managedBackupEnv(variables),
         ...(variables.MANAGED_SANDBOX_SLOT_REQUESTS && { sandboxSlotRequests: true as const }),
       };
     case "sandbox":

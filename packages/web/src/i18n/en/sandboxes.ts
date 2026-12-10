@@ -104,7 +104,8 @@ export const sandboxesEn = {
   "sandboxes.approval.unapproved":
     "{build} isn't approved yet. Approving changes nothing on live; releasing is a separate step on the Sandboxes page.",
   "sandboxes.approval.approved":
-    "Build approved. Next: release it from the Sandboxes page when you’re ready.",
+    "You approved this build. Releasing backs up live, restarts it for about a minute and starts using the build. You can revert afterwards.",
+  "sandboxes.approval.ship": "Ship this build to live",
   "sandboxes.approval.noImage": "The Broccoli build for this run couldn’t be verified.",
   "sandboxes.approval.unavailable": "Approval details are unavailable for this run.",
   "sandboxes.approval.title": "Approve {build}?",
@@ -125,11 +126,18 @@ export const sandboxesEn = {
   "sandboxes.approval.refreshFailed": "Couldn't refresh this sandbox. Try again before approving.",
   "sandboxes.approval.approvedTested": 'Approved by {who} {when} · tested in "{sandbox}"',
   "sandboxes.approval.you": "you",
+  "sandboxes.steps.title": "Release steps",
+  "sandboxes.steps.tested": "Tested in a sandbox",
+  "sandboxes.steps.approved": "Approved by {who}",
+  "sandboxes.steps.approvedNoName": "Approved",
+  "sandboxes.steps.released": "Released to live",
+  "sandboxes.steps.done": " (done)",
   "sandboxes.approval.more": "Show more approvals",
   "sandboxes.liveRunsBuild": "Live runs {build}",
   "sandboxes.releaseRequest.action": "Release",
   "sandboxes.releaseRequest.retry": "Retry release",
-  "sandboxes.releaseRequest.ready": "{build} is approved and ready to release",
+  "sandboxes.releaseRequest.open": "Release…",
+  "sandboxes.releaseRequest.ready": "Ready to release: {build}",
   "sandboxes.releaseRequest.title": "Release {build} to live?",
   "sandboxes.releaseRequest.confirm": "Back up and release",
   "sandboxes.releaseRequest.approval": "Approved by {who} {when}",
@@ -140,11 +148,16 @@ export const sandboxesEn = {
   "sandboxes.releaseRequest.currentDigest": "Live digest",
   "sandboxes.releaseRequest.testedDigest": "Tested digest",
   "sandboxes.releaseRequest.migrations": "Package migrations run on live’s database.",
-  "sandboxes.releaseRequest.restart": "Live restarts. It will be briefly unavailable.",
-  "sandboxes.releaseRequest.baseline": "Live still runs {build}, the build this was approved on.",
-  "sandboxes.releaseRequest.backup": "Broccoli backs up live’s database first.",
-  "sandboxes.releaseRequest.putBackFromBackup":
-    "If the release fails, Broccoli puts live back from this backup.",
+  "sandboxes.releaseRequest.restart": "Live restarts and is unavailable for about a minute.",
+  "sandboxes.releaseRequest.ifItFails": "If something goes wrong",
+  "sandboxes.releaseRequest.backup":
+    "Broccoli backs up live’s database first. If the release fails, live is put back from that backup. You can also revert after a successful release.",
+  "sandboxes.releaseRequest.approved": "{build} is approved",
+  "sandboxes.releaseRequest.checkAgain": "Check again",
+  "sandboxes.releaseRequest.closeable":
+    "You can close this page. The result shows here when live is back.",
+  "sandboxes.releaseRequest.slow":
+    "Taking longer than usual. If live doesn’t come back soon, check the server logs or contact support.",
   "sandboxes.releaseRequest.status": "Release status for {build}",
   "sandboxes.releaseRequest.requested": "Requested by {who} {when}",
   "sandboxes.releaseRequest.released":
@@ -174,7 +187,7 @@ export const sandboxesEn = {
   "sandboxes.releaseRequest.freshTest": "Start a new sandbox test on the current live build.",
   "sandboxes.releaseRequest.checking": "Checking the release request for {build} from {sandbox}.",
   "sandboxes.releaseRequest.statusUnavailable":
-    "Release status for {build} from {sandbox} is temporarily unavailable.",
+    "Release status for {build} from {sandbox} is temporarily unavailable. Live may be restarting.",
   "sandboxes.releaseRequest.statusMissing":
     "No new release request is visible for {build} from {sandbox}.",
   "sandboxes.releaseRequest.ownerOnly": "Sign in as the owner to release this build.",

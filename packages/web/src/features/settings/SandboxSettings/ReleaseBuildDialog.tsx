@@ -1,4 +1,3 @@
-import { Check } from "@phosphor-icons/react";
 import type { RefObject } from "react";
 
 import type {
@@ -83,17 +82,10 @@ export function ReleaseBuildDialog({
           <li className="px-3 py-2">{t("sandboxes.releaseRequest.restart")}</li>
         </ul>
       </section>
-      <p className="flex items-start gap-2 text-sm wrap-anywhere">
-        <Check size={16} className="mt-0.5 shrink-0 text-green-700" aria-hidden />
-        <span>
-          {t("sandboxes.releaseRequest.baseline", {
-            build: buildText(liveBuild.release, liveBuild.packages),
-          })}
-        </span>
-      </p>
-      <p className="rounded-xl bg-muted p-3 text-sm font-medium">
-        {t("sandboxes.releaseRequest.backup")} {t("sandboxes.releaseRequest.putBackFromBackup")}
-      </p>
+      <section className="flex flex-col gap-1 rounded-xl bg-muted p-3 text-sm">
+        <h4 className="font-medium">{t("sandboxes.releaseRequest.ifItFails")}</h4>
+        <p>{t("sandboxes.releaseRequest.backup")}</p>
+      </section>
     </ConfirmSandboxDialog>
   );
 }

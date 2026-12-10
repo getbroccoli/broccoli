@@ -7,12 +7,13 @@ import {
   createLogger,
   createRecordHistoryReaderService,
   customFieldsService,
-  declaredOperations,
   expect,
   permissionProfileService,
   permissionsModule,
   test,
 } from "#test/support";
+
+import { declaredOperations } from "../../../core/security";
 
 /** Time off as its manifest declares its operation. */
 const TIME_OFF = {
