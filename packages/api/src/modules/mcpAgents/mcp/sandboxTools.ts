@@ -252,7 +252,7 @@ async function offeringReplacement<T>(start: () => Promise<T>): Promise<T> {
   }
 }
 
-export function statusAnswerOf(status: SandboxStatus) {
+function statusAnswerOf(status: SandboxStatus) {
   const { run } = status;
   return {
     ...status,
