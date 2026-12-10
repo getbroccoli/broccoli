@@ -98,25 +98,15 @@ it("refuses a process whose first step is an action", () => {
 
 it("accepts an event process that opens on an action step", () => {
   const event = "acme.fleet.job_updated";
+  const recordType = "acme.fleet.Job";
+  const trigger = { kind: "on_event", event } as const;
+  const steps = [{ ...saveStep, after: [] }];
   const module = fleet({
-    processes: [
-      {
-        key: "dispatch",
-        trigger: { kind: "on_event", event },
-        subject: { recordType: "acme.fleet.Job" },
-        steps: [{ ...saveStep, after: [] }],
-      },
-    ],
+    processes: [{ key: "dispatch", trigger, subject: { recordType }, steps }],
   });
-  const triggeringEvents = {
-    [event]: {
-      recordType: "acme.fleet.Job",
-      recordIds: () => ["job-1"],
-      payloadFor: (payload: unknown) => payload,
-    },
-  };
+  const job = { recordType, recordIds: () => ["job-1"], payloadFor: (payload: unknown) => payload };
 
-  expect(checkManualProcesses([module], actions, triggeringEvents)).toHaveLength(1);
+  expect(checkManualProcesses([module], actions, { [event]: job })).toHaveLength(1);
 });
 
 it("refuses a loop through action steps only", () => {

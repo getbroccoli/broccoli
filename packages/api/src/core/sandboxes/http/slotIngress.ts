@@ -54,39 +54,23 @@ export async function startSlotIngress({
     lastActivity = Date.now();
     void onActivity();
   };
-  let lastReplaced = -Infinity;
-  const replaceLeastRecentlyActive = () => {
-    const [stalest] = browsers;
-    browsers.delete(stalest!);
-    stalest!.destroy();
-    if (Date.now() - lastReplaced < ACTIVITY_THROTTLE_MS) return;
-    lastReplaced = Date.now();
-    onConnectionReplaced();
-  };
   /** Bumped by every close and refresh, so a read that a later one overtook never decides. */
   let generation = 0;
-  /** Open browser connections, the least recently active first: data moves one to the end. */
-  const browsers = new Set<Socket>();
+  const browsers = browserConnections(maxConnections, onConnectionReplaced);
   const server = createServer((browser) => {
     if (!isOpen) {
       browser.destroy();
       return;
     }
-    if (browsers.size >= maxConnections) replaceLeastRecentlyActive();
+    browsers.add(browser);
     pipeBothWays(browser, target ? connect(target) : connect(socketPath));
     noteActivity();
-    browsers.add(browser);
-    browser.on("data", () => {
-      browsers.delete(browser);
-      browsers.add(browser);
-      noteActivity();
-    });
-    browser.on("close", () => browsers.delete(browser));
+    browser.on("data", noteActivity);
   });
   const close = () => {
     generation++;
     isOpen = false;
-    for (const browser of browsers) browser.destroy();
+    browsers.destroyAll();
   };
   const listenerPort = await listenOn(server, port, host);
   return {
@@ -104,6 +88,38 @@ export async function startSlotIngress({
         server.close((error) => (error ? reject(error) : resolve()));
         close();
       }),
+  };
+}
+
+/**
+ * A slot's open browser connections, the least recently active first, as data moves one to the
+ * end; past `max`, a new one replaces the first, reported at most once a minute.
+ */
+function browserConnections(max: number, onReplaced: () => void) {
+  const browsers = new Set<Socket>();
+  let lastReplaced = -Infinity;
+  const moveToEnd = (browser: Socket) => {
+    browsers.delete(browser);
+    browsers.add(browser);
+  };
+  const replaceLeastRecentlyActive = () => {
+    const [stalest] = browsers;
+    browsers.delete(stalest!);
+    stalest!.destroy();
+    if (Date.now() - lastReplaced < ACTIVITY_THROTTLE_MS) return;
+    lastReplaced = Date.now();
+    onReplaced();
+  };
+  return {
+    add: (browser: Socket) => {
+      if (browsers.size >= max) replaceLeastRecentlyActive();
+      browsers.add(browser);
+      browser.on("data", () => moveToEnd(browser));
+      browser.on("close", () => browsers.delete(browser));
+    },
+    destroyAll: () => {
+      for (const browser of browsers) browser.destroy();
+    },
   };
 }
 
