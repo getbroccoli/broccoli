@@ -72,6 +72,8 @@ jobs:
           SCALITY_ACCESS_KEY_ID: test-key
           SCALITY_SECRET_ACCESS_KEY: test-secret
           REMOTE_MANAGEMENT_DISABLE: "1"
+          # Accepts requests addressed to the service's host name.
+          ENDPOINT: s3
         options: >-
           --cpus 1 --memory 1g --memory-swap 1g
     env:
