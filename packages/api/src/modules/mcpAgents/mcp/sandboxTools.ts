@@ -16,6 +16,7 @@ import type { ModulePackageService } from "../../modulePackages";
 import type { SandboxReviewService } from "../app";
 import type { AgentCaller } from "./mcpAgentTools";
 import {
+  LIVE_COPY_WARNING,
   SANDBOX_CALL,
   SANDBOX_LOGS,
   SANDBOX_MAIL,
@@ -321,10 +322,11 @@ async function offeringReplacement<T>(start: () => Promise<T>): Promise<T> {
   }
 }
 
-function statusAnswerOf(status: SandboxStatus) {
+export function statusAnswerOf(status: SandboxStatus) {
   const { run } = status;
   return {
     ...status,
+    ...(status.startingData === "FULL_SNAPSHOT" && { warning: LIVE_COPY_WARNING }),
     lastUsedAt: status.lastUsedAt.toISOString(),
     run: run && {
       ...run,

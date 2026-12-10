@@ -12,6 +12,7 @@ import {
   sandboxLogModule,
   sandboxMailCursor,
   sandboxPersonName,
+  STARTING_DATA,
   SUPPORTED_STARTING_DATA,
 } from "../../../core/sandboxes";
 import type { AgentToolDefinition } from "./mcpAgentToolDefinitions";
@@ -68,7 +69,7 @@ export const SANDBOX_SUBMIT_CANDIDATE = {
 export const SANDBOX_START = {
   title: "Start a sandbox",
   description:
-    "Starts your preview, the one sandbox of your agent slot, by name on fresh data: the first start makes it, later starts reuse it with the new name and starting data and replace its running run. Choose startingData DEMO_DATA (default), or LIVE_SETTINGS_WITH_DEMO_PEOPLE with the built-in build. Uploaded packages, sample sign-in, sandbox API calls, logs and mail require DEMO_DATA. The packages may change one module of live's build; put all changes in one module. To start a stored sandbox again, pass sandboxId, omit startingData and optionally pass packageIds to change its build. If the slot is busy, pass its run ID as replaceRunId to replace exactly that run.",
+    "Starts your preview, the one sandbox of your agent slot, by name on fresh data: the first start makes it, later starts reuse it with the new name and starting data and replace its running run. Choose startingData DEMO_DATA (default), or LIVE_SETTINGS_WITH_DEMO_PEOPLE with the built-in build. Uploaded packages, sample sign-in, sandbox API calls, logs and mail require DEMO_DATA. When the owner has turned on live copy, every start uses a copy of live data, whatever you choose. The packages may change one module of live's build; put all changes in one module. To start a stored sandbox again, pass sandboxId, omit startingData and optionally pass packageIds to change its build. If the slot is busy, pass its run ID as replaceRunId to replace exactly that run.",
   inputSchema: {
     name: z.string().min(1).max(MAX_NAME_LENGTH).optional(),
     packageIds: PACKAGE_IDS.optional(),
@@ -91,7 +92,7 @@ export const SANDBOX_START = {
 export const SANDBOX_UPDATE = {
   title: "Update a sandbox",
   description:
-    "Restarts the running sandbox with these uploaded packages on fresh data from its starting-data choice: every migration and each package's demo part run again. Packages require a demo-data sandbox and may change one module of live's build; put all changes in one module.",
+    "Restarts the running sandbox with these uploaded packages on fresh data from its starting-data choice: every migration and each package's demo part run again. Packages require a demo-data sandbox and may change one module of live's build; put all changes in one module. When the owner has turned on live copy, every start uses a copy of live data, whatever you choose.",
   inputSchema: { sandboxId: SANDBOX_ID, packageIds: PACKAGE_IDS },
   outputSchema: STARTED_RUN,
   annotations: CHANGES_THINGS,
@@ -100,7 +101,7 @@ export const SANDBOX_UPDATE = {
 export const SANDBOX_RESET = {
   title: "Reset a sandbox",
   description:
-    "Starts the sandbox again on fresh data with its stored starting-data choice and build, ending its running run. A live-settings sandbox takes a fresh copy of the allowed settings and seeds new demo people.",
+    "Starts the sandbox again on fresh data with its stored starting-data choice and build, ending its running run. A live-settings sandbox takes a fresh copy of the allowed settings and seeds new demo people. When the owner has turned on live copy, every start uses a copy of live data, whatever you choose.",
   inputSchema: { sandboxId: SANDBOX_ID },
   outputSchema: STARTED_RUN,
   annotations: { ...CHANGES_THINGS, destructiveHint: true },
@@ -116,6 +117,10 @@ export const SANDBOX_STOP = {
 
 const BUILD_PACKAGE = z.object({ module: z.string(), version: z.string(), digest: z.string() });
 
+/** What an agent is told about a preview that holds a copy of live data. */
+export const LIVE_COPY_WARNING =
+  "This preview holds a copy of live data: real people. Don't copy it into files, messages or code.";
+
 export const SANDBOX_STATUS = {
   title: "Sandbox status",
   description:
@@ -126,6 +131,11 @@ export const SANDBOX_STATUS = {
       z.object({
         sandboxId: z.string(),
         name: z.string(),
+        startingData: z.enum(STARTING_DATA),
+        warning: z
+          .string()
+          .optional()
+          .describe("Present when the preview holds a copy of live data; follow it."),
         lastUsedAt: z.string(),
         build: z.object({ release: z.string(), packages: z.array(BUILD_PACKAGE) }),
         buildDigest: z.string(),
