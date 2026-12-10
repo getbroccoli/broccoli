@@ -31,6 +31,67 @@ test.for([
 );
 
 test.for([
+  { direction: "ASC", expected: ["B", "C", "A", "D"] },
+  { direction: "DESC", expected: ["A", "C", "B", "D"] },
+] as const)(
+  "pages one by one through a $direction choice custom field order by option order with empty values last",
+  async ({ direction, expected }, { orm }) => {
+    const source = await customSource(orm);
+    await orm.insert(assets).values([
+      { name: "A", fields: { "custom.priority": "low" } },
+      { name: "B", fields: { "custom.priority": "high" } },
+      { name: "C", fields: { "custom.priority": "medium" } },
+      { name: "D", fields: {} },
+    ]);
+
+    const titles = await titlesPageByPage(source, {
+      order: { field: "custom.priority", direction },
+    });
+
+    expect(titles).toEqual(expected);
+  },
+);
+
+test("sorts a choice custom field in the order its description lists the options", async ({
+  orm,
+}) => {
+  const source = await customSource(orm);
+  await orm.insert(assets).values([
+    { name: "A", fields: { "custom.priority": "low" } },
+    { name: "B", fields: { "custom.priority": "high" } },
+    { name: "C", fields: { "custom.priority": "medium" } },
+  ]);
+  const reordered = customFields.map((field) =>
+    field.name === "custom.priority" ? { ...field, options: field.options!.toReversed() } : field,
+  );
+
+  const titles = await titlesPageByPage(source, {
+    order: { field: "custom.priority", direction: "ASC" },
+    customFields: reordered,
+  });
+
+  expect(titles).toEqual(["A", "C", "B"]);
+});
+
+test("pages one by one through a text custom field order ignoring case with empty values last", async ({
+  orm,
+}) => {
+  const source = await customSource(orm);
+  await orm.insert(assets).values([
+    { name: "A", fields: { "custom.model": "Banana" } },
+    { name: "B", fields: { "custom.model": "apple" } },
+    { name: "C", fields: { "custom.model": "cherry" } },
+    { name: "D", fields: {} },
+  ]);
+
+  const titles = await titlesPageByPage(source, {
+    order: { field: "custom.model", direction: "ASC" },
+  });
+
+  expect(titles).toEqual(["B", "A", "C", "D"]);
+});
+
+test.for([
   {
     name: "filters by a choice custom field equal to an option",
     filter: { field: "custom.size", equals: "m" },
@@ -140,6 +201,19 @@ const customFields: FieldDescription[] = [
     filterable: true,
     sortable: true,
   },
+  {
+    name: "custom.priority",
+    label: "Priority",
+    kind: "choice",
+    options: [
+      { id: "high", label: "High" },
+      { id: "medium", label: "Medium" },
+      { id: "low", label: "Low" },
+    ],
+    filterable: true,
+    sortable: true,
+  },
+  { name: "custom.model", label: "Model", kind: "text", filterable: true, sortable: true },
   { name: "custom.leased", label: "Leased", kind: "boolean", filterable: true, sortable: true },
   { name: "custom.count", label: "Count", kind: "number", filterable: true, sortable: true },
 ];
@@ -182,7 +256,7 @@ async function titlesPageByPage(
   const titles: string[] = [];
   let after: string | undefined;
   for (let pages = 0; pages < 10; pages++) {
-    const page = await listRecords(SYSTEM, { ...args, customFields, first: 1, after }, source);
+    const page = await listRecords(SYSTEM, { customFields, ...args, first: 1, after }, source);
     titles.push(...page.edges.map(({ node }) => node.title));
     if (!page.pageInfo.hasNextPage) break;
     after = page.pageInfo.endCursor ?? undefined;

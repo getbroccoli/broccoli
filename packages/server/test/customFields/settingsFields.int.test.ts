@@ -179,6 +179,17 @@ test("deletes a field nothing has used", async ({ orm }) => {
   expect(rows).toEqual([]);
 });
 
+test("refuses an option label with a null character as invalid input", async ({ orm }) => {
+  const settings = customFieldSettingsService(orm, await loadedExampleFields(orm));
+
+  await expect(
+    settings.createCustomField(ADMIN, { ...tShirtSize, options: [{ label: "a\u0000b" }] }),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "options", code: "invalid" }],
+  });
+});
+
 test("lets one of two concurrent creates with one label take it", async ({ orm }) => {
   const customFields = await loadedExampleFields(orm);
   const settings = customFieldSettingsService(orm, customFields);

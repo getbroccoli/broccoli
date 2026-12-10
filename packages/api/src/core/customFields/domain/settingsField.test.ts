@@ -72,6 +72,39 @@ it("refuses two options with one label, ignoring case", () => {
   ]);
 });
 
+it("refuses two options whose labels differ only in spaces and case", () => {
+  const options = [option("S"), option(" s")];
+
+  expect(settingsFieldErrors({ ...tShirtSize, options }, [])).toEqual([
+    { field: "options", code: "taken" },
+  ]);
+});
+
+it.for(["", "  "])("refuses a blank option label %j", (label) => {
+  const options = [option("S"), option(label)];
+
+  expect(settingsFieldErrors({ ...tShirtSize, options }, [])).toEqual([
+    { field: "options", code: "required" },
+  ]);
+});
+
+it("accepts an option label of 80 characters and refuses one of 81", () => {
+  const options = (label: string) => [option("S"), option(label)];
+
+  expect(settingsFieldErrors({ ...tShirtSize, options: options("a".repeat(80)) }, [])).toEqual([]);
+  expect(settingsFieldErrors({ ...tShirtSize, options: options("a".repeat(81)) }, [])).toEqual([
+    { field: "options", code: "too_long" },
+  ]);
+});
+
+it("refuses an option label with a null character", () => {
+  const options = [option("S"), option("a\u0000b")];
+
+  expect(settingsFieldErrors({ ...tShirtSize, options }, [])).toEqual([
+    { field: "options", code: "invalid" },
+  ]);
+});
+
 it("refuses a choice without an active option", () => {
   const options = [{ label: "S", active: false }];
 
