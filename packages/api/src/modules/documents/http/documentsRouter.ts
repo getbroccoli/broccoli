@@ -80,7 +80,7 @@ export function documentsRouter(
       "/documents/:documentId",
       noStore,
       asBrowserUser(resolveSecurity),
-      downloadDocument(documents, logger),
+      downloadDocument(documents),
       refusals.errorHandler(logger, unexpectedDocumentError(logger)),
     );
 }
@@ -124,20 +124,24 @@ function storeUpload(documents: DocumentService): express.RequestHandler {
 }
 
 /** The document for a caller who may read it; unknown, malformed and hidden all answer 404 alike. */
-function downloadDocument(documents: DocumentService, logger: Logger): express.RequestHandler {
+function downloadDocument(documents: DocumentService): express.RequestHandler {
   return async (request, response) => {
     const { ctx } = response.locals as Pick<UploadLocals, "ctx">;
     const documentId = request.params.documentId;
     const file =
       typeof documentId === "string" ? await documents.readDownload(ctx, documentId) : null;
     if (!file) {
-      refusals.refuse(response, logger, "not_found");
+      answerNotFound(response);
       return;
     }
-    const inline = opensInline(file.mimeType);
-    logger.info({ documentId, inline }, "Document downloaded");
-    sendDownload(file, response, { inline });
+    sendDownload(file, response, { inline: opensInline(file.mimeType) });
   };
+}
+
+/** Answers a download the service refused; it logged why, with the document's id. */
+function answerNotFound(response: express.Response): void {
+  const [status, sentence] = REFUSALS.not_found;
+  response.status(status).json({ error: sentence, code: "not_found" });
 }
 
 /**

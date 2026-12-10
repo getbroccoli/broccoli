@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, count, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 
-import { ApplicationError } from "@getbroccoli/sdk";
 import {
   afterKeyset,
   isForeignKeyViolation,
@@ -19,7 +18,7 @@ import { user } from "../../../core/auth";
 import { createFileStorageService } from "../../../core/files";
 import type { KeysetRow } from "@getbroccoli/sdk/db";
 import type { RasterImage } from "../../../utils";
-import { EmailTakenError, type NewEmployee } from "../domain";
+import { EmailTakenError, EmployeeHasDocumentsError, type NewEmployee } from "../domain";
 import { EMPLOYEE_COLUMNS, employees } from "./employeesTable";
 import { employmentRepository } from "./employmentRepository";
 import { customFieldCondition } from "./employeeCustomFieldQuery";
@@ -184,7 +183,7 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
       } catch (error) {
         // A document still names the employee, and cascade would lose it and its bytes.
         if (isForeignKeyViolation(error, DOCUMENTS_EMPLOYEE_FK)) {
-          throw new ApplicationError("CONFLICT", "Delete this employee's documents first.");
+          throw new EmployeeHasDocumentsError();
         }
         throw error;
       }

@@ -9,6 +9,7 @@ import {
   checkDocumentType,
   documentNameOf,
   downloadNameOf,
+  opensInline,
   type Document,
   type DocumentCategory,
 } from "../domain";
@@ -273,6 +274,10 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
         logRefusal(logger, "NOT_FOUND", { documentId: row.id });
         return null;
       }
+      logger.info(
+        { documentId: row.id, employeeId: row.employeeId, inline: opensInline(row.mimeType) },
+        "Document downloaded",
+      );
       return { ...file, name: downloadNameOf(row.name, row.mimeType) };
     },
   };

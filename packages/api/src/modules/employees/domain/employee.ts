@@ -74,6 +74,14 @@ export class EmailTakenError extends Error {
   }
 }
 
+/** The employee still has documents, which a delete keeps rather than lose them and their bytes. */
+export class EmployeeHasDocumentsError extends ApplicationError {
+  constructor() {
+    super("CONFLICT", "Delete this employee's documents first.");
+    this.name = "EmployeeHasDocumentsError";
+  }
+}
+
 const name = z.string().trim().min(1).max(NAME_MAX_LENGTH);
 
 const newEmployeeSchema = z.object({

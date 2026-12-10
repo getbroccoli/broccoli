@@ -1,5 +1,6 @@
 export {
   EmailTakenError,
+  EmployeeHasDocumentsError,
   employeeChanges,
   employeeFieldErrors,
   parseEmployeeField,

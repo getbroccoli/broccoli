@@ -21,6 +21,7 @@ import {
 import { type EmployeeRepository, employeeRepository, employmentRepository } from "../db";
 import {
   EmailTakenError,
+  EmployeeHasDocumentsError,
   employeeChanges,
   fieldsSent,
   type EmployeeUpdateInput,
@@ -149,7 +150,12 @@ export function createEmployeeService({
       await ctx.requireInScope("employee", "delete", employeeId);
       const { historyId, reportHistoryLines } = await transact((tx) =>
         deleteWithHistory(ctx, tx, employeeId, reason),
-      );
+      ).catch((error: unknown) => {
+        if (error instanceof EmployeeHasDocumentsError) {
+          logger.warn({ reason: "HAS_DOCUMENTS", employeeId }, "Employee delete refused");
+        }
+        throw error;
+      });
       logger.info({ employeeId, historyId }, "Deleted an employee");
       if (reportHistoryLines.length > 0) {
         const reportCount = reportHistoryLines.length;
