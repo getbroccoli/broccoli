@@ -12,20 +12,13 @@ import {
 import {
   guidanceOf,
   publishOutcomeOf,
-  configuredSlotUrl,
   requireSandboxCaller,
-  runsShareOneSite,
   SANDBOX_NOT_FOUND,
-  SANDBOX_SLOTS,
   sandboxesShownTo,
   type SandboxBuild,
   type SandboxEndReason,
   type SandboxRunState,
   type SandboxSlot,
-  type SandboxSlotReadout,
-  slotOrigin,
-  type SlotSites,
-  slotReadout,
   type StartingData,
 } from "../domain";
 import {
@@ -34,41 +27,18 @@ import {
   runBuildMatchesImage,
   type SandboxBuilds,
 } from "./sandboxBuilds";
-import type { LastPublish, SandboxPackage, SandboxStatus } from "./sandboxService";
+import type { LastPublish, SandboxStatus } from "./sandboxService";
 
-/** The owner's view of sandboxes in Settings: each slot's state and every sandbox the caller may see. */
+/** The owner's view of sandboxes in Settings: every sandbox the caller may see. */
 export interface SandboxOverview {
-  /** Every slot's state and the sandboxes, newest use first. */
-  overview(ctx: SecurityContext, liveOrigin: () => Promise<string>): Promise<SandboxesOverview>;
+  /** The sandboxes the caller may see, newest use first. */
+  overview(ctx: SecurityContext): Promise<SandboxesOverview>;
   /** One sandbox as the overview lists it. */
   read(ctx: SecurityContext, sandboxId: string): Promise<SandboxSummary>;
 }
 
 export interface SandboxesOverview {
-  /** Live's release, which every new sandbox runs. */
-  release: string;
-  slots: SandboxSlotStatus[];
   items: SandboxSummary[];
-  /** The module packages the caller may build with, newest first. */
-  packages: PackageChoice[];
-}
-
-/** A stored module package as the owner picks it for a build. */
-export interface PackageChoice extends BuildPackageEntry {
-  id: string;
-  submittedAt: Date;
-  /** Who uploaded it, by name or else email. */
-  submittedBy: string;
-}
-
-/** Where a slot's runs open, and whether it can take a new sandbox now. */
-export interface SandboxSlotStatus {
-  slot: SandboxSlot;
-  /** Live's host on the slot's port, or the slot's run URL pattern. */
-  url: string;
-  readout: SandboxSlotReadout;
-  /** Whether the slot's runs share one browser site with each other. */
-  sharedSite: boolean;
 }
 
 /** A stored sandbox as the owner sees it: its build, newest run and creator. */
@@ -103,48 +73,18 @@ export interface SlotRunners {
 
 interface OverviewDependencies {
   orm: Orm;
-  release: string;
   releaseIdentity?: string;
   clock: () => Date;
   builds: SandboxBuilds;
-  runners: SlotRunners;
-  slotSites: SlotSites;
-  listPackages(ctx: SecurityContext): Promise<SandboxPackage[]>;
 }
 
 export function createSandboxOverview(live: OverviewDependencies): SandboxOverview {
-  const { orm, release, clock, runners, slotSites } = live;
+  const { orm } = live;
   return {
-    async overview(ctx, liveOrigin) {
+    async overview(ctx) {
       requireSandboxCaller(ctx);
-      const runs = sandboxRepository(orm);
-      const origin = await liveOrigin();
-      const now = clock();
-      const slots: SandboxSlotStatus[] = [];
-      for (const slot of SANDBOX_SLOTS) {
-        const composed = runners.composed.includes(slot);
-        const url = availableSlotUrl(slot, origin, slotSites);
-        const readout = slotReadout({
-          composed: composed && url !== null,
-          busy: (await runs.findSlotRun(slot)) !== null,
-          lastContactAt: runners.lastContactAt(slot),
-          now,
-        });
-        slots.push({
-          slot,
-          url: url ?? slotOrigin(origin, slot),
-          readout,
-          sharedSite: runsShareOneSite(slotSites[slot]),
-        });
-      }
-      const shown = await runs.listSandboxes(sandboxesShownTo(ctx));
-      const offered = await live.listPackages(ctx);
-      return {
-        release,
-        slots,
-        items: await summariesOf(live, shown),
-        packages: await packageChoicesOf(orm, offered),
-      };
+      const shown = await sandboxRepository(orm).listSandboxes(sandboxesShownTo(ctx));
+      return { items: await summariesOf(live, shown) };
     },
 
     async read(ctx, sandboxId) {
@@ -158,15 +98,6 @@ export function createSandboxOverview(live: OverviewDependencies): SandboxOvervi
       return summary;
     },
   };
-}
-
-function availableSlotUrl(slot: SandboxSlot, liveOrigin: string, sites: SlotSites): string | null {
-  try {
-    return configuredSlotUrl(slot, liveOrigin, sites);
-  } catch (error) {
-    if (error instanceof ApplicationError && error.code === "UNAVAILABLE") return null;
-    throw error;
-  }
 }
 
 /** Each sandbox's status: its build's packages and its live, else latest, run. */
@@ -286,23 +217,6 @@ async function summariesOf(
       },
     };
   });
-}
-
-async function packageChoicesOf(
-  orm: Orm,
-  offered: readonly SandboxPackage[],
-): Promise<PackageChoice[]> {
-  const uploaders = await sandboxRepository(orm).findCreators([
-    ...new Set(offered.map(({ submittedBy }) => submittedBy.userId)),
-  ]);
-  return offered.map((entry) => ({
-    id: entry.packageId,
-    module: entry.module,
-    version: entry.version,
-    digest: entry.digest,
-    submittedAt: entry.submittedAt,
-    submittedBy: personName(uploaders.find(({ id }) => id === entry.submittedBy.userId)),
-  }));
 }
 
 /** How Settings names a person: their name, or their email when they have none. */

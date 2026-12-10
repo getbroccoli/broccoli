@@ -23,11 +23,6 @@ export function slotLabel(slot: SandboxSlot): string {
 export type SlotSite = { runUrl: string; sharedSite?: boolean } | { fixedOrigin: string };
 export type SlotSites = Partial<Record<SandboxSlot, SlotSite>>;
 
-/** Whether the slot's runs share one site under its run URL's registrable domain. */
-export function runsShareOneSite(site: SlotSite | undefined): boolean {
-  return site !== undefined && "runUrl" in site && site.sharedSite === true;
-}
-
 const SANDBOX_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** The sandbox's database and role name; only a lowercase uuid can name one, so no input reaches SQL. */

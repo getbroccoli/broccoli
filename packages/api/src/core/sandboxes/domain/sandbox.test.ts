@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 
-import { buildDigest, sandboxDatabaseName, slotOrigin, slotReadout } from "../domain";
+import { buildDigest, sandboxDatabaseName, slotOrigin } from "../domain";
 
 it.each([
   ["http://localhost:8080", "http://localhost:8082"],
@@ -26,17 +26,4 @@ it("hashes the canonical build regardless of property order", () => {
     "sha256:" + createHash("sha256").update('{"packages":[],"release":"1.0"}').digest("hex");
   expect(buildDigest({ release: "1.0", packages: [] })).toBe(expected);
   expect(buildDigest({ packages: [], release: "1.0" })).toBe(expected);
-});
-
-it.each([
-  [false, true, null, "SLOT_NOT_SET_UP"],
-  [true, true, null, "RUNNER_NOT_CONNECTED"],
-  [true, true, 15_001, "RUNNER_NOT_CONNECTED"],
-  [true, true, 15_000, "SLOT_BUSY"],
-  [true, true, 14_999, "SLOT_BUSY"],
-  [true, false, 14_999, "SLOT_FREE"],
-] as const)("reports composed=%s busy=%s contact age %s as %s", (composed, busy, age, expected) => {
-  const now = new Date("2026-01-15T10:00:00Z");
-  const lastContactAt = age === null ? null : new Date(now.getTime() - age);
-  expect(slotReadout({ composed, busy, lastContactAt, now })).toBe(expected);
 });

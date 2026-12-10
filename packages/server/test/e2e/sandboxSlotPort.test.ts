@@ -139,14 +139,8 @@ sandboxTest.for([[], ["AGENT"]] as const)(
     });
     try {
       expect(await waitForStartup(server)).toEqual({ httpStatus: 200, status: "ready" });
-      const overview = await sandboxes.overview(live.owner, () =>
-        Promise.resolve("https://hr.example.com"),
-      );
       for (const candidate of candidates) {
         const active = slots.includes(candidate);
-        expect(overview.slots.find((s) => s.slot === candidate.slot)?.readout).toBe(
-          active ? "RUNNER_NOT_CONNECTED" : "SLOT_NOT_SET_UP",
-        );
         const socket = join(candidate.slotFolder, "control.sock");
         if (active) {
           expect(

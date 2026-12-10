@@ -1,8 +1,3 @@
-"The slot a sandbox runs in. Only agents start runs in the agent slot."
-enum SandboxSlot {
-  AGENT
-}
-
 "What a sandbox's database starts with. New sandboxes support demo data, or live settings with demo people on the built-in build."
 enum StartingData {
   DEMO_DATA
@@ -43,8 +38,6 @@ enum SandboxSlotReadout {
 type Query {
   "Live's sandboxes, for the owner."
   sandboxes: SandboxesOverview!
-  "One stored sandbox, for the owner; null when it doesn't exist."
-  storedSandbox(id: ID!): StoredSandbox
   "Company-wide settings of every preview, for the owner."
   previewSettings: PreviewSettings!
 }
@@ -65,18 +58,7 @@ type SetPreviewLiveCopyPayload {
 }
 
 type SandboxesOverview {
-  "The release live runs, which every new sandbox runs."
-  release: String!
-  slots: [SandboxSlotStatus!]!
-  "Every stored sandbox, the agent's included, most recently used first."
-  items: [StoredSandbox!]!
-  "The module packages a new build may name, newest first."
-  packages: [ModulePackageChoice!]!
-  "The verified build running on live."
-  liveBuild: SandboxBuildContents!
-  "The build running on live, or null when it cannot be verified."
-  verifiedLiveBuild: SandboxBuildContents
-  "The confirmed release that supplied live's current packages. Use liveBuild for the build running now."
+  "The confirmed release that supplied live's current packages."
   activeRelease: SandboxBuildReleaseAttempt
   "An installation or current live build issue that blocks a new release attempt."
   releaseRefusal: String
@@ -248,17 +230,6 @@ type SandboxBuildReleaseAttemptConnection {
   pageInfo: PageInfo!
 }
 
-"A stored module package a sandbox may run."
-type ModulePackageChoice {
-  id: ID!
-  module: String!
-  version: String!
-  digest: String!
-  submittedAt: DateTime!
-  "The display name of the person whose agent uploaded it."
-  submittedBy: String!
-}
-
 "A module package in a sandbox's build."
 type SandboxBuildPackage {
   module: String!
@@ -266,20 +237,10 @@ type SandboxBuildPackage {
   digest: String!
 }
 
-type SandboxSlotStatus {
-  slot: SandboxSlot!
-  "The address browsers open the slot at."
-  url: String!
-  readout: SandboxSlotReadout!
-  "Whether this slot's runs share one browser site with each other."
-  sharedSite: Boolean!
-}
-
 "A sandbox live keeps: a build with its own database."
 type StoredSandbox {
   id: ID!
   name: String!
-  slot: SandboxSlot!
   startingData: StartingData!
   release: String!
   releaseIdentity: String
@@ -313,10 +274,6 @@ input RestartSandboxInput {
 type SandboxMutations {
   "Starts the owner's stored agent preview again with the same packages, on a fresh database."
   restartSandbox(input: RestartSandboxInput!): SandboxPayload!
-  "Stops the sandbox's run; a stopped sandbox stays stopped."
-  stopSandbox(id: ID!): SandboxPayload!
-  "Deletes the sandbox and its database."
-  deleteSandbox(id: ID!): DeleteSandboxPayload!
   "A one-time sign-in link to the running sandbox, as yourself."
   openSandbox(id: ID!): OpenSandboxPayload!
   "Publishes the exact preview run and digest the owner tried: approves and releases in one step."
@@ -382,12 +339,6 @@ union SandboxReleaseRevertError =
 "The sandbox after a change, or why it was refused."
 type SandboxPayload {
   sandbox: StoredSandbox
-  error: SandboxError
-}
-
-"The deleted sandbox's id, or why it wasn't deleted."
-type DeleteSandboxPayload {
-  sandboxId: ID
   error: SandboxError
 }
 

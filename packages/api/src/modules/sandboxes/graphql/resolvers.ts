@@ -14,9 +14,7 @@ import {
   requireSandboxCaller,
   type BuildApprovals,
   type SandboxesOverview,
-  SANDBOX_SLOTS,
   type SandboxService,
-  slotOrigin,
 } from "../../../core/sandboxes";
 import { buildApprovalResolvers } from "./buildApprovalResolvers";
 
@@ -33,7 +31,6 @@ export type SandboxesOfLive = {
 } | null;
 
 export interface SandboxesOverviewParent {
-  release: string;
   lifecycle(): Promise<SandboxesOverview>;
 }
 
@@ -57,8 +54,9 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
     const load = async () => {
       if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
       const ctx = context.getActor();
-      if (live.service) return live.service.overview(ctx, context.publicOrigin);
-      return notSetUp(ctx, live.release, await context.publicOrigin());
+      if (live.service) return live.service.overview(ctx);
+      requireSandboxCaller(ctx);
+      return { items: [] };
     };
     return { get: () => (overview ??= load()) };
   });
@@ -69,33 +67,16 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
       sandboxes: (_parent, _args, context) => {
         if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
         requireSandboxCaller(context.getActor());
-        return { release: live.release, lifecycle: () => lifecycle(context).get() };
+        return { lifecycle: () => lifecycle(context).get() };
       },
       previewSettings: (_parent, _args, context) => {
         if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
         const ctx = context.getActor();
         return live.service ? live.service.previewSettings(ctx) : slotlessPreviewSettings(ctx);
       },
-      storedSandbox: async (_parent, { id }, context) => {
-        if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
-        const ctx = context.getActor();
-        if (!live.service) {
-          requireSandboxCaller(ctx);
-          return null;
-        }
-        try {
-          return await live.service.read(ctx, id);
-        } catch (error) {
-          if (error instanceof ApplicationError && error.code === "NOT_FOUND") return null;
-          throw error;
-        }
-      },
     },
     SandboxesOverview: {
       ...buildResolvers.SandboxesOverview,
-      slots: async (overview) => (await overview.lifecycle()).slots,
-      items: async (overview) => (await overview.lifecycle()).items,
-      packages: async (overview) => (await overview.lifecycle()).packages,
       preview: async (overview, _args, context) => {
         const ctx = context.getActor();
         const { items } = await overview.lifecycle();
@@ -148,17 +129,6 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
           });
           return changed(ctx, input.id);
         }),
-      stopSandbox: (_parent, { id }, context) =>
-        payload(async () => {
-          const ctx = context.getActor();
-          await service().stop(ctx, { sandboxId: id });
-          return changed(ctx, id);
-        }),
-      deleteSandbox: (_parent, { id }, context) =>
-        mutationPayload<ResolversTypes["DeleteSandboxPayload"]>(async () => {
-          await service().delete(context.getActor(), { sandboxId: id });
-          return { sandboxId: id };
-        }, REFUSALS),
       openSandbox: (_parent, { id }, context) =>
         mutationPayload<ResolversTypes["OpenSandboxPayload"]>(() => {
           const browser = graphqlBrowserSession(context);
@@ -178,20 +148,4 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
 function slotlessPreviewSettings(ctx: SecurityContext) {
   requireBuildOwner(ctx, "Only the owner can change how previews use live data.");
   return { liveCopy: false };
-}
-
-/** The overview where live serves no slot, behind the same owner gate as the service's. */
-function notSetUp(ctx: SecurityContext, release: string, origin: string) {
-  requireSandboxCaller(ctx);
-  return {
-    release,
-    slots: SANDBOX_SLOTS.map((slot) => ({
-      slot,
-      url: slotOrigin(origin, slot),
-      readout: "SLOT_NOT_SET_UP" as const,
-      sharedSite: false,
-    })),
-    items: [],
-    packages: [],
-  };
 }

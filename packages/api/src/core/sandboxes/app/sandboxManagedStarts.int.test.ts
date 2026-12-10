@@ -92,15 +92,6 @@ test("a fixed-origin conflict closes ingress eligibility without changing the re
   expect(await live.control.readRunState(SYSTEM, claim!.credential)).toEqual({ state: "READY" });
 });
 
-test("a managed overview lists a stored upload", async ({ live }) => {
-  const { id } = await storedCandidate(live);
-  const assigned = () => Promise.resolve(liveOrigin);
-
-  const { packages } = await managedService(live, assigned).overview(live.owner, assigned);
-
-  expect(packages).toMatchObject([{ id }]);
-});
-
 test("refuses a managed agent candidate on live's site and then permits a demo", async ({
   live,
   orm,

@@ -15,7 +15,7 @@ import {
   type Browser,
 } from "#test/support";
 
-const overview = "{ sandboxes { release slots { slot readout } items { id } packages { id } } }";
+const overview = "{ sandboxes { preview { id } } }";
 const error = "error { __typename ... on Error { message } }";
 const publishHistory = "{ sandboxes { publishAttempts(first: 1) { edges { node { id } } } } }";
 const releaseStatus = "{ sandboxes { lastPublishAttempt { id } } }";
@@ -61,7 +61,6 @@ test("a managed owner cannot publish a version", async () => {
   const settings = () =>
     browser.graphql(
       `{ sandboxes {
-        liveBuild { release releaseIdentity packages { digest } }
         releaseRefusal lastPublishAttempt { id } activeRelease { id }
         publishAttempts(first: 1) { edges { node { id } } }
       } }`,
@@ -70,7 +69,6 @@ test("a managed owner cannot publish a version", async () => {
   expect(before).toEqual({
     data: {
       sandboxes: {
-        liveBuild: { release: "1.0", releaseIdentity, packages: [] },
         releaseRefusal: "This installation cannot release builds.",
         lastPublishAttempt: null,
         activeRelease: null,
@@ -135,7 +133,7 @@ preparedSandboxTest(
       .map((value) => value.split(";")[0])
       .join("; ");
     const query = (document: string) => sandboxGraphql(host.url, document, cookie);
-    for (const selection of [overview, `{storedSandbox(id:"${prepared.sandboxId}"){id}}`]) {
+    for (const selection of [overview]) {
       expect(await query(selection)).toMatchObject({
         errors: [{ message: unavailable.message, extensions: { code: "UNAVAILABLE" } }],
       });
@@ -150,12 +148,11 @@ preparedSandboxTest(
 sandboxAgentTest(
   "Settings queries and mutations require an owner session on live",
   async ({ env, slotAgent }) => {
-    const id = randomUUID();
     const credentials = { email: "admin@example.com", password: TEST_OWNER.password };
     await env.seed.user({ ...credentials, permissionProfiles: ["ADMIN"] });
     const admin = await env.signIn(credentials);
     expect(await (await slotAgent.browser.graphql(overview)).json()).toMatchObject({
-      data: { sandboxes: { items: [] } },
+      data: { sandboxes: { preview: null } },
     });
     const publish = publishMissingVersion();
     for (const [browser, code] of [
@@ -164,7 +161,6 @@ sandboxAgentTest(
     ] as const) {
       for (const document of [
         overview,
-        `{storedSandbox(id:"${id}"){id}}`,
         ...mutations(),
         publish,
         publishHistory,
@@ -200,42 +196,9 @@ sandboxAgentTest(
   },
 );
 
-sandboxAgentTest(
-  "stopping a missing sandbox returns a not-found payload",
-  async ({ slotAgent: { browser } }) => {
-    expect(
-      await (
-        await browser.graphql(
-          `mutation($id: ID!) { sandboxes { stopSandbox(id: $id) { sandbox { id } ${error} } } }`,
-          { id: randomUUID() },
-        )
-      ).json(),
-    ).toEqual({
-      data: {
-        sandboxes: {
-          stopSandbox: {
-            sandbox: null,
-            error: {
-              __typename: "NotFoundError",
-              message: "This sandbox doesn't exist.",
-            },
-          },
-        },
-      },
-    });
-  },
-);
-
 async function expectEmptyOverview(browser: Browser) {
   expect(await (await browser.graphql(overview)).json()).toEqual({
-    data: {
-      sandboxes: {
-        release: "1.0",
-        slots: [{ slot: "AGENT", readout: "SLOT_NOT_SET_UP" }],
-        items: [],
-        packages: [],
-      },
-    },
+    data: { sandboxes: { preview: null } },
   });
 }
 async function expectUnavailableWrites(browser: Browser) {
@@ -246,12 +209,9 @@ async function expectUnavailableWrites(browser: Browser) {
 }
 function mutations() {
   const id = JSON.stringify(randomUUID());
-  return [
-    `restartSandbox(input:{id:${id}})`,
-    `stopSandbox(id:${id})`,
-    `openSandbox(id:${id})`,
-    `deleteSandbox(id:${id})`,
-  ].map((field) => `mutation {sandboxes { result: ${field} { ${error} } }}`);
+  return [`restartSandbox(input:{id:${id}})`, `openSandbox(id:${id})`].map(
+    (field) => `mutation {sandboxes { result: ${field} { ${error} } }}`,
+  );
 }
 
 function publishMissingVersion() {

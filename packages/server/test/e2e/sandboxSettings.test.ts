@@ -1,85 +1,8 @@
 import { eq } from "drizzle-orm";
-import {
-  demoSandbox,
-  expect,
-  sandboxRuns,
-  sandboxSettingsTest as test,
-  sandboxRunUrl,
-  storeSandboxExample,
-  SYSTEM,
-  user,
-} from "#test/support";
+import { expect, sandboxRuns, sandboxSettingsTest as test, SYSTEM } from "#test/support";
 
-const fields =
-  "id name slot startingData release createdBy createdByAgent lastUsedAt packages { module version digest } run { id state endReason startedAt endedAt }";
 const error = "error { __typename ... on Error { message } }";
-const stop = `mutation($id: ID!) { sandboxes { stopSandbox(id: $id) { sandbox { run { id state endReason endedAt } } ${error} } } }`;
-const remove = `mutation($id: ID!) { sandboxes { deleteSandbox(id: $id) { sandboxId ${error} } } }`;
 const open = `mutation($id: ID!) { sandboxes { openSandbox(id: $id) { url ${error} } } }`;
-const stored = `query($id: ID!) { storedSandbox(id: $id) { ${fields} } }`;
-const overview = `{ sandboxes { release slots { slot url readout sharedSite } items { ${fields} } packages { id module version digest submittedAt submittedBy } } }`;
-
-test("Settings lists every stored sandbox newest first and the available packages", async ({
-  browser,
-  live,
-}) => {
-  const agent = await live.start();
-  const { entry, packageId } = await storeSandboxExample(live);
-  const pkg = { module: entry.moduleId, version: entry.version, digest: entry.digest };
-
-  const result = await (await browser.graphql(overview)).json();
-  expect(result).toMatchObject({
-    data: {
-      sandboxes: {
-        release: live.dependencies.release,
-        slots: [
-          {
-            slot: "AGENT",
-            url: sandboxRunUrl,
-            readout: "RUNNER_NOT_CONNECTED",
-            sharedSite: false,
-          },
-        ],
-        packages: [
-          { id: packageId, ...pkg, submittedAt: expect.any(String) as string, submittedBy: "User" },
-        ],
-        items: [
-          {
-            id: agent.sandboxId,
-            name: demoSandbox.name,
-            slot: "AGENT",
-            createdBy: "User",
-            createdByAgent: true,
-            packages: [],
-            run: { id: agent.runId },
-          },
-        ],
-      },
-    },
-  });
-  expect(await (await browser.graphql(stored, { id: agent.sandboxId })).json()).toMatchObject({
-    data: {
-      storedSandbox: { id: agent.sandboxId, createdByAgent: true, run: { id: agent.runId } },
-    },
-  });
-});
-
-test("Settings lists a package uploader without a name by email", async ({
-  browser,
-  live,
-  orm,
-}) => {
-  const { packageId } = await storeSandboxExample(live);
-  const { userId, email } = live.owner.user!;
-  await orm.update(user).set({ name: "" }).where(eq(user.id, userId));
-
-  const result = await (await browser.graphql(overview)).json();
-
-  expect(result).toMatchObject({
-    data: { sandboxes: { packages: [{ id: packageId, submittedBy: email }] } },
-  });
-});
-
 test("opening a ready sandbox uses the current run's dedicated site", async ({ browser, live }) => {
   const first = await live.start();
   await live.prepare(first.runId);
@@ -95,39 +18,15 @@ test("opening a ready sandbox uses the current run's dedicated site", async ({ b
   expect(link.hash.length).toBeGreaterThan(1);
 });
 
-test("the owner can stop and delete an agent's sandbox", async ({ browser, live }) => {
-  const { sandboxId: id, runId } = await live.start();
-  const stopped = await (await browser.graphql(stop, { id })).json();
-  expect(stopped).toMatchObject({
-    data: {
-      sandboxes: {
-        stopSandbox: {
-          sandbox: { run: { id: runId, state: "ENDED", endReason: "STOPPED_BY_PERSON" } },
-          error: null,
-        },
-      },
-    },
-  });
-  expect(await (await browser.graphql(stop, { id })).json()).toEqual(stopped);
-  expect(await (await browser.graphql(remove, { id })).json()).toEqual({
-    data: { sandboxes: { deleteSandbox: { sandboxId: id, error: null } } },
-  });
-  expect(await (await browser.graphql(stored, { id })).json()).toEqual({
-    data: { storedSandbox: null },
-  });
-});
-
-test("Act as blocks opening and stopping a sandbox", async ({ browser, env, live }) => {
+test("Act as blocks opening a sandbox", async ({ browser, env, live }) => {
   const ids = await live.start();
   const employee = await env.seed.employee();
   expect((await browser.post("/api/auth/act-as", { employeeId: employee.id })).status).toBe(200);
-  for (const mutation of [open, stop]) {
-    expect(await (await browser.graphql(mutation, { id: ids.sandboxId })).json()).toMatchObject({
-      errors: [
-        { message: "Stop acting as someone else to do this.", extensions: { code: "FORBIDDEN" } },
-      ],
-    });
-  }
+  expect(await (await browser.graphql(open, { id: ids.sandboxId })).json()).toMatchObject({
+    errors: [
+      { message: "Stop acting as someone else to do this.", extensions: { code: "FORBIDDEN" } },
+    ],
+  });
 });
 
 test("opening a preparing sandbox returns a conflict", async ({ browser, live }) => {

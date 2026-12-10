@@ -16,8 +16,6 @@ import {
 import { createSandboxService } from "../app";
 import { sandboxRuns } from "../db";
 
-const liveOrigin = () => Promise.resolve("https://hr.example.com");
-
 test("stores live settings with demo people for a new agent sandbox", async ({ live }) => {
   const startingData = "LIVE_SETTINGS_WITH_DEMO_PEOPLE";
   const { sandboxId } = await live.service.start(live.agent, { ...demoSandbox, startingData });
@@ -84,19 +82,7 @@ test("the owner sees every stored sandbox newest first with only its public fiel
       endedAt: now,
     },
   };
-  expect(await service.overview(live.owner, liveOrigin)).toEqual({
-    release: live.dependencies.release,
-    slots: [
-      {
-        slot: "AGENT",
-        url: "https://hr.example.com:8082",
-        readout: "SLOT_FREE",
-        sharedSite: false,
-      },
-    ],
-    items: [secondSummary, firstSummary],
-    packages: [],
-  });
+  expect(await service.overview(live.owner)).toEqual({ items: [secondSummary, firstSummary] });
   expect(await service.read(live.owner, second.sandboxId)).toEqual(secondSummary);
 });
 
@@ -105,7 +91,7 @@ test("a creator without a name is listed by email", async ({ live, orm }) => {
   await orm.update(user).set({ name: "" }).where(eq(user.id, userId));
   const { sandboxId } = await live.service.start(live.agent, demoSandbox);
 
-  const { items } = await live.service.overview(live.owner, liveOrigin);
+  const { items } = await live.service.overview(live.owner);
   const stored = await live.service.read(live.owner, sandboxId);
 
   expect(items[0]?.createdBy).toBe(email);
@@ -131,7 +117,7 @@ test("overview and read require the owner's own identity", async ({ live }) => {
     [acting, "Stop acting as someone else to do this."],
     [ADMIN, "Only the owner can develop modules."],
   ] as const) {
-    await expect(live.service.overview(ctx, liveOrigin)).rejects.toMatchObject({
+    await expect(live.service.overview(ctx)).rejects.toMatchObject({
       code: "FORBIDDEN",
       message,
     });
@@ -146,38 +132,14 @@ test("an agent sees only the sandboxes created through its connection", async ({
   const own = await live.start();
   await live.end(own.runId);
   const foreign = await live.service.start(await otherPersonsAgent(orm, live), demoSandbox);
-  expect(
-    (await live.service.overview(live.agent, liveOrigin)).items.map((item) => item.id),
-  ).toEqual([own.sandboxId]);
+  expect((await live.service.overview(live.agent)).items.map((item) => item.id)).toEqual([
+    own.sandboxId,
+  ]);
   expect((await live.service.read(live.agent, own.sandboxId)).id).toBe(own.sandboxId);
   await expect(live.service.read(live.agent, foreign.sandboxId)).rejects.toMatchObject({
     code: "NOT_FOUND",
     message: "This sandbox doesn't exist.",
   });
-});
-
-test("overview advertises the configured run URL pattern", async ({ live }) => {
-  const slotSites = {
-    AGENT: { runUrl: "https://*.agent-sbx.example" },
-  };
-  const service = createSandboxService({
-    ...live.dependencies,
-    slotSites,
-    runners: { composed: ["AGENT"], lastContactAt: () => null },
-  });
-  expect((await service.overview(live.owner, liveOrigin)).slots).toMatchObject([
-    { slot: "AGENT", url: slotSites.AGENT.runUrl },
-  ]);
-});
-
-test("overview says whether the slot's runs share one site", async ({ live }) => {
-  const service = createSandboxService({
-    ...live.dependencies,
-    slotSites: { AGENT: { runUrl: "https://*.agent-sbx.example", sharedSite: true } },
-  });
-  expect((await service.overview(live.owner, liveOrigin)).slots).toMatchObject([
-    { slot: "AGENT", sharedSite: true },
-  ]);
 });
 
 test("listing three sandboxes uses the same number of queries as listing one", async ({
@@ -186,7 +148,7 @@ test("listing three sandboxes uses the same number of queries as listing one", a
 }) => {
   const counter = queryCounter(orm);
   const service = createSandboxService({ ...live.dependencies, orm: counter.orm });
-  const list = () => counter.count(() => service.overview(live.owner, liveOrigin));
+  const list = () => counter.count(() => service.overview(live.owner));
   const first = await live.start();
   const one = await list();
   await live.end(first.runId);
@@ -216,7 +178,7 @@ test("a stored sandbox lists only its latest run and may have no run history", a
     endReason: "RESET",
   });
   expect((await live.service.read(live.owner, ids.sandboxId)).run?.id).toBe(ids.runId);
-  expect((await live.service.overview(live.owner, liveOrigin)).items[0]?.run?.id).toBe(ids.runId);
+  expect((await live.service.overview(live.owner)).items[0]?.run?.id).toBe(ids.runId);
   await orm.delete(sandboxRuns).where(eq(sandboxRuns.sandboxId, ids.sandboxId));
   expect((await live.service.read(live.owner, ids.sandboxId)).run).toBeNull();
 });

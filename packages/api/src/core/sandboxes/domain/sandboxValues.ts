@@ -85,12 +85,3 @@ export interface SandboxBuild {
 export const SANDBOX_ROLE_CONNECTION_LIMIT = 10;
 
 export const SANDBOX_DATABASE_SIZE_LIMIT = 1024 ** 3;
-
-/** Why a slot can or can't take a new sandbox now, as live sees it. */
-export const SANDBOX_SLOT_READOUTS = [
-  "SLOT_NOT_SET_UP",
-  "RUNNER_NOT_CONNECTED",
-  "SLOT_BUSY",
-  "SLOT_FREE",
-] as const;
-export type SandboxSlotReadout = (typeof SANDBOX_SLOT_READOUTS)[number];

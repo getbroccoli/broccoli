@@ -162,9 +162,6 @@ sandboxAgentTest(
       expect(body.error?.code === -32602 || body.result?.isError === true).toBe(true);
       expect(body.error?.message ?? body.result?.content?.[0]?.text).toContain("startingData");
     }
-    expect(
-      (await live.service.overview(live.owner, () => Promise.resolve("https://hr.example.com")))
-        .items,
-    ).toEqual([]);
+    expect((await live.service.overview(live.owner)).items).toEqual([]);
   },
 );

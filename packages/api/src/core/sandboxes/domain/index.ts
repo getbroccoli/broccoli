@@ -8,7 +8,6 @@ export {
   SandboxMigrationProofFailed,
   SandboxRunnerImageMismatch,
   SANDBOX_RUN_STATES,
-  SANDBOX_SLOT_READOUTS,
   STARTING_DATA,
   SUPPORTED_STARTING_DATA,
   agentMayRead,
@@ -16,7 +15,6 @@ export {
   supportsSandboxPackages,
   supportsStartingData,
 } from "./sandboxValues";
-export { RUNNER_CONTACT_WITHIN_MS, slotReadout } from "./slotReadout";
 export { packagedReleaseIdentity, RELEASE_IDENTITY } from "./releaseIdentity";
 export {
   backupIdentity,
@@ -120,7 +118,6 @@ export {
   configuredSlotUrl,
   fixedOriginOwnSite,
   runOrigin,
-  runsShareOneSite,
   sandboxDatabaseName,
   SLOT_NAMES,
   slotLabel,
@@ -152,7 +149,6 @@ export type {
   SandboxEndReason,
   SandboxRunFailure,
   SandboxRunState,
-  SandboxSlotReadout,
   StartingData,
   SupportedStartingData,
 } from "./sandboxValues";
