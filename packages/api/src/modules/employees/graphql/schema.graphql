@@ -574,7 +574,7 @@ type EmployeeDeletePayload {
   error: EmployeeDeleteError
 }
 
-union EmployeeDeleteError = InvalidInputError | NotFoundError
+union EmployeeDeleteError = InvalidInputError | NotFoundError | ConflictError
 
 # Adds the signed-in user's employee to `me`; the server merges the types.
 type User {
