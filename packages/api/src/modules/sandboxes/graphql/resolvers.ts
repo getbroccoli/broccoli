@@ -71,7 +71,11 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
         requireSandboxCaller(context.getActor());
         return { release: live.release, lifecycle: () => lifecycle(context).get() };
       },
-      previewSettings: (_parent, _args, context) => service().previewSettings(context.getActor()),
+      previewSettings: (_parent, _args, context) => {
+        if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
+        const ctx = context.getActor();
+        return live.service ? live.service.previewSettings(ctx) : slotlessPreviewSettings(ctx);
+      },
       storedSandbox: async (_parent, { id }, context) => {
         if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
         const ctx = context.getActor();
@@ -168,6 +172,12 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
         }, REFUSALS),
     },
   };
+}
+
+/** Live without a slot holds no copy, so the owner reads it off; the service's own owner gate refuses the rest. */
+function slotlessPreviewSettings(ctx: SecurityContext) {
+  requireBuildOwner(ctx, "Only the owner can change how previews use live data.");
+  return { liveCopy: false };
 }
 
 /** The overview where live serves no slot, behind the same owner gate as the service's. */

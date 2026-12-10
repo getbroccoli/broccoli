@@ -20,6 +20,7 @@ import {
   createSandboxService,
   sandboxes,
   sandboxRuns,
+  type SandboxService,
 } from "../../../core/sandboxes";
 import { createResolvers } from "./resolvers";
 
@@ -33,6 +34,14 @@ const test = sandboxTest.extend<{ settings: ReturnType<typeof settingsApi> }>({
 
 test("preview settings default to live copy off", async ({ live, settings }) => {
   expect(await settings.read(live.owner)).toMatchObject({
+    data: { previewSettings: { liveCopy: false } },
+  });
+});
+
+test("live without a sandbox slot reads live copy off", async ({ live }) => {
+  const slotless = settingsApi(live, null);
+
+  expect(await slotless.read(live.owner)).toMatchObject({
     data: { previewSettings: { liveCopy: false } },
   });
 });
@@ -183,7 +192,7 @@ test.for([
   },
 );
 
-function settingsApi(live: SandboxLive) {
+function settingsApi(live: SandboxLive, service: SandboxService | null = sandboxService(live)) {
   let refusal: unknown;
   const server = new ApolloServer<GraphqlContext>({
     formatError: (formatted, error) => {
@@ -193,10 +202,7 @@ function settingsApi(live: SandboxLive) {
     typeDefs: readFileSync(new URL("../../../../schema.gen.graphql", import.meta.url), "utf8"),
     resolvers: createResolvers({
       release: live.dependencies.release,
-      service: createSandboxService({
-        ...live.dependencies,
-        copyLive: () => Promise.resolve({ bytes: 0 }),
-      }),
+      service,
       approvals: createBuildApprovals(live.dependencies),
     }),
   });
@@ -222,4 +228,11 @@ function settingsApi(live: SandboxLive) {
       });
     },
   };
+}
+
+function sandboxService(live: SandboxLive) {
+  return createSandboxService({
+    ...live.dependencies,
+    copyLive: () => Promise.resolve({ bytes: 0 }),
+  });
 }
