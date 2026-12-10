@@ -13,7 +13,7 @@ import {
 import { itemRepository } from "../db";
 
 test("saves all four fields as one history entry", async ({ orm, seed }) => {
-  const { service, as, recordTypes } = assetPages(orm, seed);
+  const { service, recordTypes } = assetPages(orm, seed);
   const itemId = await seedItem(orm, {
     reference: "C-4",
     status: "planned",
@@ -22,7 +22,7 @@ test("saves all four fields as one history entry", async ({ orm, seed }) => {
   });
   const fields = { reference: "C-5", status: "active", points: 3, notes: "Revised" };
 
-  const result = await service.call(await as("acme.example.COORDINATOR"), {
+  const result = await service.call(await itemEditor(orm, seed), {
     action: "acme.example.saveItem",
     values: { itemId, ...fields },
   });
@@ -111,6 +111,22 @@ test("saves notes with an update grant for notes only", async ({ orm, seed }) =>
     { ...fields, notes: "Revised" },
   ]);
 });
+
+async function itemEditor(orm: Orm, seed: TestSeed) {
+  return signedIn(orm, {
+    employeeId: (await seed.employee()).id,
+    grants: [
+      { key: "item.read", object: "acme.example.item", actions: ["read"], scope: "all" },
+      {
+        key: "item.update.all",
+        object: "acme.example.item",
+        actions: ["update"],
+        scope: "all",
+        fields: "*",
+      },
+    ],
+  });
+}
 
 async function notesEditor(orm: Orm, seed: TestSeed) {
   return signedIn(orm, {
