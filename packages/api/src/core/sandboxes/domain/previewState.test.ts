@@ -5,7 +5,7 @@ import { buildDigest } from "./sandboxNames";
 
 const build = { release: "1.0", releaseIdentity: "sha256:" + "1".repeat(64), packages: [] };
 const baseline = { baseReleasedBuildId: null, baseBuildDigest: buildDigest(build) };
-const liveBuild = { ...build, build, baseline };
+const liveBuild = { build, baseline };
 const run = {
   ...baseline,
   state: "READY",
@@ -26,7 +26,6 @@ test("shows a ready preview on an old baseline catching up with live", () => {
     previewStateOf({
       run,
       liveBuild: {
-        ...nextBuild,
         build: nextBuild,
         baseline: {
           baseReleasedBuildId: "10000000-0000-4000-8000-000000000001",

@@ -313,8 +313,8 @@ test("shows no publish outcome when the only attempt is from another person's pr
   await orm.execute(
     sql`update sandboxes set created_by = ${other.id} where id = ${foreign.sandboxId}`,
   );
-  await seedBuildApproval(orm, [], { ...confirmedBuild(), testedInRun: foreign.runId });
   const { sandboxId } = await live.start();
+  await seedBuildApproval(orm, [], { ...confirmedBuild(), testedInRun: foreign.runId });
 
   const status = await live.service.status(live.agent, { sandboxId });
 
