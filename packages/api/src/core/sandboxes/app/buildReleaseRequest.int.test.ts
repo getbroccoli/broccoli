@@ -45,6 +45,16 @@ test("publishes the ready run in one pending attempt", async ({ live, orm }) => 
   });
 });
 
+test("refuses to publish a preview before the agent marks it ready", async ({ live, orm }) => {
+  const input = await readyPreview(live);
+
+  await expect(publishing(live).publishVersion(live.owner, input)).rejects.toMatchObject({
+    code: "PREVIEW_CHANGED",
+  });
+
+  expect(await moduleBuildsRepository(orm).pendingRelease()).toBeNull();
+});
+
 test.for(["digest", "run"] as const)(
   "refuses a stale %s without writing an attempt",
   async (changed, { live, orm }) => {

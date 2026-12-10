@@ -5,15 +5,20 @@ import {
   ADMIN,
   availableReleaseCapability,
   claimFreshPackageRun,
+  employeeDirectory,
   emptyEmployeeDirectory,
   expect,
   migrationPackage,
   type SandboxLive,
   sandboxTest as test,
+  signedIn,
   storedCandidate,
   SYSTEM,
+  taskService,
   testLiveImage,
 } from "#test/support";
+// eslint-disable-next-line boundaries/dependencies -- Exercise the review use case that calls auto-publish after commit.
+import { createSandboxReviewService } from "../../../modules/mcpAgents/app";
 import { createAgentConnectionService } from "../../agentAccess";
 import { moduleBuilds, sandboxes, sandboxRuns } from "../db";
 import { createBuildApprovals } from "./buildApprovals";
@@ -96,6 +101,35 @@ test("skips auto-publish when a replacement build is marked ready after the revi
 
   await publishing.publishMarked(live.agent, input);
 
+  expect(await orm.select({ id: moduleBuilds.id }).from(moduleBuilds)).toEqual([]);
+});
+
+test("keeps the review request open when the run ends during auto-publish preflight", async ({
+  live,
+  orm,
+  seed,
+}) => {
+  const { service, input } = await readyPreview(live);
+  const employee = await seed.employee({ userId: live.owner.user!.userId });
+  const owner = signedIn(orm, { employeeId: employee.id, profiles: ["OWNER"] });
+  const publishing = autoPublishing(live, async () => {
+    await live.end(input.runId);
+    return null;
+  });
+  await publishing.setAutoPublish(live.owner, { on: true });
+  const tasks = taskService(orm);
+  const review = createSandboxReviewService({
+    ...live.dependencies,
+    sandboxes: service,
+    tasks,
+    directoryOf: employeeDirectory,
+    publishing,
+  });
+
+  const { taskId, published } = await review.requestReview(live.agent, input);
+
+  expect(published).toBeNull();
+  expect(await tasks.readTask(owner, taskId)).toMatchObject({ status: "to_do" });
   expect(await orm.select({ id: moduleBuilds.id }).from(moduleBuilds)).toEqual([]);
 });
 
@@ -206,12 +240,19 @@ function autoPublishing(live: SandboxLive, refusal?: ReleaseCapability["refusal"
 }
 
 async function markedPreview(live: SandboxLive, candidate?: { id: string; digest: string }) {
+  const preview = await readyPreview(live, candidate);
+  await live.dependencies.transact((tx) =>
+    preview.service.requestReview(live.agent, tx, preview.input),
+  );
+  return preview;
+}
+
+async function readyPreview(live: SandboxLive, candidate?: { id: string; digest: string }) {
   const { claim, service, control, receipt } = await claimFreshPackageRun(live, releaseIdentity, {
     candidate,
   });
   await control.acknowledgeMigration(SYSTEM, claim.credential, receipt);
   await control.reportRunState(SYSTEM, claim.credential, { state: "READY", releaseIdentity });
   const input = { sandboxId: claim.sandboxId, runId: claim.id, buildDigest: receipt.buildDigest };
-  await live.dependencies.transact((tx) => service.requestReview(live.agent, tx, input));
   return { claim, input, service };
 }
