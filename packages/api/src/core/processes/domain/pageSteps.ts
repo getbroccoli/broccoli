@@ -63,11 +63,14 @@ type DeclaredStep = ProcessDeclaration["steps"][number];
 
 /**
  * Why a process's steps could not run one page at a time, worded to follow "process <key> ":
- * a repeated key, a loop of action steps, a step that is neither a page nor an action step, a first
- * step that is not a page step, a step following a step or result the process does not have, or a
- * result or action two steps follow. Null when none.
+ * a repeated key, a loop of action steps, a step that is neither a page nor an action step, a
+ * manual process's first step that is not a page step, a step following a step or result the
+ * process does not have, or a result or action two steps follow. Null when none.
  */
-export function stepGraphProblem(steps: readonly DeclaredStep[]): string | null {
+export function stepGraphProblem(
+  steps: readonly DeclaredStep[],
+  triggerKind: ProcessDeclaration["trigger"]["kind"],
+): string | null {
   // Declarations are code typed to page and action steps; a step of another kind can still reach startup.
   const declared: readonly { key: string; kind: string; after?: readonly PageStepAfter[] }[] =
     steps;
@@ -83,7 +86,8 @@ export function stepGraphProblem(steps: readonly DeclaredStep[]): string | null 
     return `step ${other.key} is a ${other.kind} step, but a process has page and action steps only`;
   }
   const [first] = declared;
-  if (first && first.kind !== "page") {
+  // A person opens a manual process on its first page; an event's run may act before any page.
+  if (triggerKind === "manual" && first && first.kind !== "page") {
     return `step ${first.key} is an action step, but a process opens on a page step`;
   }
   return followProblem(steps) ?? ambiguousFollower(steps) ?? resultlessTaskPage(steps);

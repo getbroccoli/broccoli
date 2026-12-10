@@ -45,7 +45,19 @@ export async function holdProcesses(
     return;
   }
   const own = change.answeredTaskId || !change.stored ? [key] : [];
+  await holdEventProcesses(processes, tx, own);
+}
+
+/**
+ * The event-started processes, with these others, before the employments, as actions' events move
+ * their runs later in the transaction; actions' saves and event starts take turns on them.
+ */
+export async function holdEventProcesses(
+  processes: readonly CheckedManualProcess[],
+  tx: Tx,
+  others: readonly string[] = [],
+): Promise<void> {
   const started = processes.filter(({ eventTrigger }) => eventTrigger);
-  const keys = [...own, ...started.map(({ moduleId, key }) => `${moduleId}/${key}`)];
+  const keys = [...others, ...started.map(({ moduleId, key }) => `${moduleId}/${key}`)];
   await manualRunRepository(tx).holdProcesses(keys, "no key update");
 }

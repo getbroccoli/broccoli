@@ -4,7 +4,7 @@ import { connect, createServer, type Server, type Socket } from "node:net";
 export const ACTIVITY_THROTTLE_MS = 60_000;
 
 /** Browser connections a slot relays at once, so one slot can't spend live's descriptors. */
-export const MAX_BROWSER_CONNECTIONS = 64;
+export const MAX_BROWSER_CONNECTIONS = 256;
 
 export interface SlotIngress {
   /** Opens or closes to match `isReady()`; a `close()` while it reads wins, so a stale read never reopens. */
@@ -27,6 +27,7 @@ export async function startSlotIngress({
   target,
   isReady,
   onActivity = () => Promise.resolve(),
+  onConnectionReplaced = () => {},
   maxConnections = MAX_BROWSER_CONNECTIONS,
 }: {
   port: number;
@@ -35,7 +36,12 @@ export async function startSlotIngress({
   isReady: (signal?: AbortSignal) => Promise<boolean>;
   /** Called on a new browser connection and on its data, at most once a minute; must not reject. */
   onActivity?: () => Promise<void>;
-  /** Connections beyond it close before reaching the runner; tests pass a small one. */
+  /** Called when a new connection replaces the least recently active one, at most once a minute. */
+  onConnectionReplaced?: () => void;
+  /**
+   * Past it, a new connection replaces the least recently active one, as a proxy's idle keep-alive
+   * connections would otherwise hold every place; tests pass a small one.
+   */
   maxConnections?: number;
 } & (
   | { socketPath: string; target?: never }
@@ -50,24 +56,21 @@ export async function startSlotIngress({
   };
   /** Bumped by every close and refresh, so a read that a later one overtook never decides. */
   let generation = 0;
-  const browsers = new Set<Socket>();
+  const browsers = browserConnections(maxConnections, onConnectionReplaced);
   const server = createServer((browser) => {
     if (!isOpen) {
       browser.destroy();
       return;
     }
+    browsers.add(browser);
     pipeBothWays(browser, target ? connect(target) : connect(socketPath));
     noteActivity();
     browser.on("data", noteActivity);
-    browsers.add(browser);
-    browser.on("close", () => browsers.delete(browser));
   });
-  // Node closes a connection over the cap before the handler runs, and frees its place on close.
-  server.maxConnections = maxConnections;
   const close = () => {
     generation++;
     isOpen = false;
-    for (const browser of browsers) browser.destroy();
+    browsers.destroyAll();
   };
   const listenerPort = await listenOn(server, port, host);
   return {
@@ -85,6 +88,38 @@ export async function startSlotIngress({
         server.close((error) => (error ? reject(error) : resolve()));
         close();
       }),
+  };
+}
+
+/**
+ * A slot's open browser connections, the least recently active first, as data moves one to the
+ * end; past `max`, a new one replaces the first, reported at most once a minute.
+ */
+function browserConnections(max: number, onReplaced: () => void) {
+  const browsers = new Set<Socket>();
+  let lastReplaced = -Infinity;
+  const moveToEnd = (browser: Socket) => {
+    browsers.delete(browser);
+    browsers.add(browser);
+  };
+  const replaceLeastRecentlyActive = () => {
+    const [stalest] = browsers;
+    browsers.delete(stalest!);
+    stalest!.destroy();
+    if (Date.now() - lastReplaced < ACTIVITY_THROTTLE_MS) return;
+    lastReplaced = Date.now();
+    onReplaced();
+  };
+  return {
+    add: (browser: Socket) => {
+      if (browsers.size >= max) replaceLeastRecentlyActive();
+      browsers.add(browser);
+      browser.on("data", () => moveToEnd(browser));
+      browser.on("close", () => browsers.delete(browser));
+    },
+    destroyAll: () => {
+      for (const browser of browsers) browser.destroy();
+    },
   };
 }
 

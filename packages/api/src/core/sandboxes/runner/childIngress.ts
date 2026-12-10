@@ -65,7 +65,8 @@ export async function startChildIngress({
   };
 
   if (port !== undefined) {
-    server.maxConnections = MAX_BROWSER_CONNECTIONS;
+    // Headroom for connections live replaced at its cap whose close has not reached the runner yet.
+    server.maxConnections = 2 * MAX_BROWSER_CONNECTIONS;
     await listenOnSlot(server, { port });
   } else {
     await listenOnSlotSocket(server, socketPath, socketGroup);

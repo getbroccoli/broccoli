@@ -50,6 +50,53 @@ test("a matching event opens visit one on its record for the employee in that re
   });
 });
 
+test("an event process that opens on an action step runs it and finishes the run", async ({
+  orm,
+  seed,
+}) => {
+  const run = await eventPageProcess(orm, seed, "action only");
+
+  await run.publish();
+
+  expect(run.actionRuns).toMatchObject([{ recordType: "example", recordId: run.subject }]);
+  expect(await processRepository(orm).findRun(run.actionRuns[0]!.id)).toMatchObject({
+    status: "finished",
+  });
+  expect((await orm.execute(sql`select id from tasks`)).rows).toEqual([]);
+});
+
+test("an action step that leads to a page gives that page to its assignee as visit two", async ({
+  orm,
+  seed,
+}) => {
+  const run = await eventPageProcess(orm, seed, "action then page");
+  await seed.manager(run.subject, run.manager.user!.employeeId);
+
+  await run.publish();
+
+  const { needsYou } = await run.tasks.listMyTasks(run.manager);
+  expect(needsYou).toMatchObject([{ assigneeEmployeeId: run.manager.user!.employeeId }]);
+  expect(await run.service.readTaskPage(run.manager, needsYou[0]!.id)).toMatchObject({
+    page: { visit: 2, stepKey: "review" },
+  });
+});
+
+test("a second event keeps the task of the page after the action", async ({ orm, seed }) => {
+  const run = await eventPageProcess(orm, seed, "action then page");
+  await seed.manager(run.subject, run.manager.user!.employeeId);
+  await run.publish();
+  const { needsYou } = await run.tasks.listMyTasks(run.manager);
+  expect(needsYou).toHaveLength(1);
+  expect(run.actionRuns).toHaveLength(1);
+
+  await run.publish();
+
+  expect((await orm.execute(sql`select id, status from tasks`)).rows).toEqual([
+    { id: needsYou[0]!.id, status: "to_do" },
+  ]);
+  expect(run.actionRuns).toHaveLength(1);
+});
+
 test("an event with no assignee creates neither a run nor a task", async ({ orm, seed }) => {
   const run = await eventPageProcess(orm, seed);
   await run.publish();
@@ -199,7 +246,7 @@ test("an action after a task answer receives the event that started the run", as
     result: "done",
     state: {},
   });
-  expect(run.actionEvents).toEqual([event]);
+  expect(run.actionRuns).toMatchObject([{ triggerEvent: event }]);
 });
 
 test("an event after a declaration change replaces the old run and task with the new version", async ({
