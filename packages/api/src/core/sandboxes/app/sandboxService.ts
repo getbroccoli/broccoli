@@ -6,6 +6,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { sandboxRepository } from "../db";
 import {
+  type PublishOutcome,
   requireSandboxAction,
   requireSandboxCaller,
   runOrigin,
@@ -52,6 +53,19 @@ import { createSandboxTickets } from "./sandboxTickets";
 import { createSandboxUpkeep, type SandboxUpkeep } from "./sandboxUpkeep";
 import { createSlotOccupation } from "./slotOccupation";
 
+/** What became of the newest attempt to publish a preview's version, for its agent. */
+export interface LastPublish {
+  outcome: PublishOutcome;
+  module: string;
+  version: string;
+  buildDigest: string;
+  failure: string | null;
+  failedMigration: { moduleId: string | null; migrations: string[] } | null;
+  refusal: string | null;
+  requestedByAgent: boolean;
+  requestedAt: Date | null;
+}
+
 /** A sandbox as `status` shows it; `run` is its newest run. */
 export interface SandboxStatus {
   sandboxId: string;
@@ -62,6 +76,8 @@ export interface SandboxStatus {
   buildDigest: string;
   /** The build digest the agent marked ready; null until it does, and after a new build. */
   readyDigest: string | null;
+  /** The newest attempt to publish this preview's version; null before any. */
+  lastPublish: LastPublish | null;
   run: {
     runId: string;
     state: SandboxRunState;

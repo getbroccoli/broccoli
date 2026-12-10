@@ -36,7 +36,7 @@ A module states the versions it accepts as semver ranges in its manifest: `sdk` 
    3. After each fix, raise the module's version, build, upload and `sandbox_update`.
    4. Commit each version that works.
 6. **Check the whole flow** as each kind of demo person: every page, button, process step and email in the design that a demo person reaches; see "Test by eye".
-7. **Ask for review** with `sandbox_request_review`. It marks the running build ready: the mark, `readyDigest` in `sandbox_status`, stays through restarts with the same packages, and an update to new packages clears it. Its `note` says what the module does, what you checked and what is left. You can't approve or release it yourself.
+7. **Ask for review** with `sandbox_request_review`. It marks the running build ready: the mark, `readyDigest` in `sandbox_status`, stays through restarts with the same packages, and an update to new packages clears it. Its `note` says what the module does, what you checked and what is left. You can't publish it yourself. Afterwards read `lastPublish` in `sandbox_status`: on `PUBLISH_FAILED_AND_PUT_BACK`, fix the module and `sandbox_update` the preview, then ask for review again.
 
 ## Your module's folder
 

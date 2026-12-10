@@ -328,6 +328,10 @@ export function statusAnswerOf(status: SandboxStatus) {
     ...status,
     ...(status.startingData === "FULL_SNAPSHOT" && { warning: LIVE_COPY_WARNING }),
     lastUsedAt: status.lastUsedAt.toISOString(),
+    lastPublish: status.lastPublish && {
+      ...status.lastPublish,
+      requestedAt: status.lastPublish.requestedAt?.toISOString() ?? null,
+    },
     run: run && {
       ...run,
       startedAt: run.startedAt.toISOString(),

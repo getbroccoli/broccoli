@@ -2,9 +2,16 @@ import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { sandboxRepository, type StoredSandbox, type StoredSandboxRun } from "../db";
+import {
+  type ModuleBuild,
+  moduleBuildsRepository,
+  sandboxRepository,
+  type StoredSandbox,
+  type StoredSandboxRun,
+} from "../db";
 import {
   guidanceOf,
+  publishOutcomeOf,
   configuredSlotUrl,
   requireSandboxCaller,
   runsShareOneSite,
@@ -27,7 +34,7 @@ import {
   runBuildMatchesImage,
   type SandboxBuilds,
 } from "./sandboxBuilds";
-import type { SandboxPackage, SandboxStatus } from "./sandboxService";
+import type { LastPublish, SandboxPackage, SandboxStatus } from "./sandboxService";
 
 /** The owner's view of sandboxes in Settings: each slot's state and every sandbox the caller may see. */
 export interface SandboxOverview {
@@ -177,6 +184,11 @@ export async function statusesOf(
       run,
     ]),
   );
+  const attempts = new Map(
+    (await moduleBuildsRepository(orm).latestForSandboxes(shown.map(({ id }) => id))).map(
+      ({ sandboxId, attempt }) => [sandboxId, attempt],
+    ),
+  );
   const selected = shown.map((sandbox) => {
     const run = runs.get(sandbox.id);
     return { sandbox, run, build: run?.build ?? sandbox.build };
@@ -196,8 +208,28 @@ export async function statusesOf(
     },
     buildDigest: run?.buildDigest ?? sandbox.buildDigest,
     readyDigest: sandbox.readyDigest,
+    lastPublish: lastPublishOf(attempts.get(sandbox.id)),
     run: run ? runStatusOf(run, build, releaseIdentity) : null,
   }));
+}
+
+function lastPublishOf(attempt: ModuleBuild | undefined): LastPublish | null {
+  if (!attempt) return null;
+  const { phase, failure, failedMigration } = attempt;
+  return {
+    outcome: publishOutcomeOf(attempt),
+    module: attempt.module,
+    version: attempt.version,
+    buildDigest: attempt.buildDigest,
+    failure: phase === "RELEASE_FAILED" ? failure : null,
+    failedMigration:
+      phase === "RELEASE_FAILED" && failedMigration
+        ? { moduleId: failedMigration.moduleId, migrations: failedMigration.migrations }
+        : null,
+    refusal: phase === "RELEASE_REFUSED" ? failure : null,
+    requestedByAgent: attempt.requestedByAgent,
+    requestedAt: attempt.releaseRequestedAt,
+  };
 }
 
 function runStatusOf(

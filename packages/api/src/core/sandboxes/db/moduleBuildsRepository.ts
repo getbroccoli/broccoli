@@ -3,6 +3,7 @@ import { ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
 
 import type { ReleaseBackupRow, ReleaseRevert } from "../domain";
 import { moduleBuilds, type ModuleBuild } from "./moduleBuildsTable";
+import { sandboxRuns } from "./sandboxRunsTable";
 
 /** Stored publish attempts and their durable release state. */
 export interface ModuleBuildsRepository {
@@ -14,6 +15,10 @@ export interface ModuleBuildsRepository {
     attempt: Omit<typeof moduleBuilds.$inferInsert, "phase">,
   ): Promise<ModuleBuild>;
   approvals(limit: number, after?: Pick<ModuleBuild, "approvedAt" | "id">): Promise<ModuleBuild[]>;
+  /** Each sandbox's newest attempt, from any of its runs; sandboxes without one are missing. */
+  latestForSandboxes(
+    sandboxIds: readonly string[],
+  ): Promise<{ sandboxId: string; attempt: ModuleBuild }[]>;
   latestActivation(): Promise<ModuleBuild | null>;
   pendingRelease(): Promise<ModuleBuild | null>;
   /** A confirmed release whose revert was requested and has neither been refused nor reverted. */
@@ -62,6 +67,18 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
         )
         .orderBy(desc(moduleBuilds.approvedAt), desc(moduleBuilds.id))
         .limit(limit);
+    },
+    async latestForSandboxes(sandboxIds) {
+      if (sandboxIds.length === 0) return [];
+      return orm
+        .selectDistinctOn([sandboxRuns.sandboxId], {
+          sandboxId: sandboxRuns.sandboxId,
+          attempt: moduleBuilds,
+        })
+        .from(moduleBuilds)
+        .innerJoin(sandboxRuns, eq(sandboxRuns.id, moduleBuilds.testedInRun))
+        .where(inArray(sandboxRuns.sandboxId, [...sandboxIds]))
+        .orderBy(sandboxRuns.sandboxId, desc(moduleBuilds.approvedAt), desc(moduleBuilds.id));
     },
     async lockReleases() {
       await orm.execute(sql`set transaction isolation level read committed`);

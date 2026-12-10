@@ -11,6 +11,7 @@ const status = (startingData: SandboxStatus["startingData"]): SandboxStatus => (
   build: { release: "1.0.0", packages: [] },
   buildDigest: "digest",
   readyDigest: null,
+  lastPublish: null,
   run: null,
 });
 

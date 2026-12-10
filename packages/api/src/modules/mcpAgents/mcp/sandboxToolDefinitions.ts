@@ -8,6 +8,7 @@ import {
   mailPageSchema,
   MAX_LOG_ENTRIES_PER_READ,
   MAX_MAILS_PER_READ,
+  PUBLISH_OUTCOMES,
   sandboxLogLevel,
   sandboxLogModule,
   sandboxMailCursor,
@@ -124,7 +125,7 @@ export const LIVE_COPY_WARNING =
 export const SANDBOX_STATUS = {
   title: "Sandbox status",
   description:
-    "Your preview, or the one named: the build, its ready mark, the newest run's state, and the migration counts reported by the sandbox, with what to do next when its run needs it.",
+    "Your preview, or the one named: the build, its ready mark, what became of publishing it (lastPublish), the newest run's state, and the migration counts reported by the sandbox, with what to do next when its run needs it.",
   inputSchema: { sandboxId: SANDBOX_ID.optional() },
   outputSchema: {
     sandboxes: z.array(
@@ -144,6 +145,24 @@ export const SANDBOX_STATUS = {
           .nullable()
           .describe(
             "The build digest you marked ready with sandbox_request_review; null once a new build starts.",
+          ),
+        lastPublish: z
+          .object({
+            outcome: z.enum(PUBLISH_OUTCOMES),
+            module: z.string(),
+            version: z.string(),
+            buildDigest: z.string(),
+            failure: z.string().nullable(),
+            failedMigration: z
+              .object({ moduleId: z.string().nullable(), migrations: z.array(z.string()) })
+              .nullable(),
+            refusal: z.string().nullable(),
+            requestedByAgent: z.boolean(),
+            requestedAt: z.string().nullable(),
+          })
+          .nullable()
+          .describe(
+            "What became of the newest attempt to publish this preview's version; null before any. After asking for review, read it. On PUBLISH_FAILED_AND_PUT_BACK, fix the module and update the preview.",
           ),
         run: z
           .object({
@@ -174,7 +193,7 @@ export const SANDBOX_STATUS = {
 export const SANDBOX_REQUEST_REVIEW = {
   title: "Ask for review",
   description:
-    "Marks the build running in your ready preview as ready and asks the owner to review it: a task on their Today. The mark stays through restarts with the same packages and shows in sandbox_status. You can't approve or release it yourself.",
+    "Marks the build running in your ready preview as ready and asks the owner to review it: a task on their Today. The mark stays through restarts with the same packages and shows in sandbox_status. You can't publish it yourself. Afterwards read lastPublish in sandbox_status.",
   inputSchema: { sandboxId: SANDBOX_ID, note: z.string().max(MAX_NOTE_LENGTH).optional() },
   outputSchema: { taskId: z.string() },
   annotations: CHANGES_THINGS,

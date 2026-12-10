@@ -28,10 +28,12 @@ test("the owner sees the latest run and may open its ready sandbox", async ({ li
       {
         sandboxId: first.sandboxId,
         name: demoSandbox.name,
+        startingData: demoSandbox.startingData,
         lastUsedAt: row!.lastUsedAt,
         build,
         buildDigest: buildDigest(build),
         readyDigest: null,
+        lastPublish: null,
         run: {
           runId: next.runId,
           state: "READY",
