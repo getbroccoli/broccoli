@@ -12,7 +12,7 @@ export type RecordType = keyof RecordTypes;
  */
 export interface CauseKinds {
   EDITED_DIRECTLY: true;
-  /** Broccoli added the sample company's people when the demo started. */
+  /** Broccoli added the record with the demo company's data. */
   ADDED_WITH_DEMO: true;
 }
 
