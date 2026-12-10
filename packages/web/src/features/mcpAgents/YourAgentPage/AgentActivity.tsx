@@ -113,7 +113,7 @@ export function AgentActivity({
                     client: client ?? t("mcpAgents.unnamedClient"),
                   })}
             </p>
-            <PromptIdeas />
+            {!tokenOnly && <PromptIdeas />}
           </div>
         )
       )}
@@ -129,7 +129,7 @@ export function AgentActivity({
           {historyShown && <AgentActivityHistory isEarlier={isEarlier} personName={personName} />}
         </div>
       )}
-      {liveLines.length > 0 && <PromptIdeas />}
+      {!tokenOnly && liveLines.length > 0 && <PromptIdeas />}
     </section>
   );
 }

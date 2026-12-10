@@ -3,24 +3,25 @@ import { seedItem } from "@getbroccoli/module-example/testing";
 import { todayInLondon } from "@getbroccoli/sdk/dates";
 import {
   type Browser,
-  type TestEnv,
+  ITEM_TYPE,
   callMcpTool,
   connectAgent,
-  databaseFor,
   expect,
   exampleTest as test,
+  itemForSam,
   openItems,
   registerAgentClient,
   signInEmployee,
   startScreenRun,
   submitScreenRunResult,
+  uploadPath,
 } from "#test/support";
 
-const type = "acme.example.Item";
 const pdf = Buffer.from("%PDF-1.7\n");
 const list = `query($id: ID!) {
   recordAttachments(recordType: "acme.example.Item", recordId: $id) {
-    canChange attachments { edges { node { id name sizeBytes mimeType url addedBy { kind email } } } }
+    canChange
+    attachments { edges { node { id name sizeBytes mimeType opensInline url addedBy { kind email } } } }
   }
 }`;
 const remove = `mutation($id: ID!) {
@@ -58,6 +59,7 @@ test("the picked item lets a Coordinator attach and delete a PDF and its assigne
               {
                 node: {
                   ...expected,
+                  opensInline: true,
                   addedBy: { kind: "SIGNED_IN_USER", email: "ana@example.com" },
                 },
               },
@@ -71,10 +73,10 @@ test("the picked item lets a Coordinator attach and delete a PDF and its assigne
   expect(download.status).toBe(200);
   expect(Object.fromEntries(download.headers)).toMatchObject({
     "content-type": "application/pdf",
-    "content-disposition": 'attachment; filename="plan.pdf"',
+    "content-disposition": 'inline; filename="plan.pdf"',
     "cache-control": "private, no-store",
     "x-content-type-options": "nosniff",
-    "content-security-policy": "default-src 'none'; sandbox",
+    "content-security-policy": "default-src 'none'; sandbox; frame-ancestors 'self'",
     "cross-origin-resource-policy": "same-origin",
   });
   expect(Buffer.from(await download.arrayBuffer())).toEqual(pdf);
@@ -266,19 +268,6 @@ test("a connected agent's upload command adds a file once and keeps its ticket o
   expect(calls.rows.some((r) => String(r.activity).includes(ticket))).toBe(false);
 });
 
-async function itemForSam(env: TestEnv) {
-  await env.seed.owner();
-  const ana = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
-  const sam = await signInEmployee(env, "Sam");
-  const orm = databaseFor(env);
-  const item = await seedItem(orm, { reference: "I-1", date: todayInLondon(), assigneeId: sam.id });
-  return { ana, sam, orm, item };
-}
-
-function uploadPath(id: string, name = "plan.pdf") {
-  return `/api/record-attachments?${new URLSearchParams({ recordType: type, recordId: id, name }).toString()}`;
-}
-
 async function pickItem(browser: Browser, id: string) {
   const screenRunId = await openItems(browser);
   const { screenRun, error } = await submitScreenRunResult(browser, {
@@ -300,7 +289,7 @@ async function pickItem(browser: Browser, id: string) {
   expect(spec.elements[spec.root]!.children).toContain("attachments");
   expect(spec.elements.attachments).toMatchObject({
     type: "Attachments",
-    props: { recordType: type, recordId: { $state: "/steps/board/values/itemId" } },
+    props: { recordType: ITEM_TYPE, recordId: { $state: "/steps/board/values/itemId" } },
   });
   const picked = page.stateJson.steps.board.values.itemId;
   expect(picked).toBe(id);

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { checkDocumentType, documentNameOf, downloadNameOf, opensInline } from "./documentFile";
+import { checkDocumentType, documentNameOf, downloadNameOf } from "./documentFile";
 
 const PDF = Buffer.from("%PDF-1.7");
 const PNG = Buffer.from("89504e470d0a1a0a", "hex");
@@ -49,14 +49,6 @@ it.each([
     );
   },
 );
-
-it("opens only PDF, PNG and JPEG inline", () => {
-  expect(
-    ["application/pdf", "image/png", "image/jpeg", "image/heic", DOCX, XLSX, "text/plain"].map(
-      opensInline,
-    ),
-  ).toEqual([true, true, true, false, false, false, false]);
-});
 
 it("strips control characters, slashes and backslashes from a name", () => {
   expect(documentNameOf("  ../Ana\u0001\\contract\r\n.pdf  ")).toBe("..Anacontract.pdf");

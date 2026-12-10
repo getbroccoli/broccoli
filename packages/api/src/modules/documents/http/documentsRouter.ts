@@ -7,6 +7,7 @@ import { databaseFailureOf } from "../../../core/db";
 import {
   fileRequestRefusals,
   noStore,
+  opensInline,
   queryTextOf,
   readUploadedFileBody,
   refuseOversizedBody,
@@ -16,7 +17,7 @@ import {
 } from "../../../core/files";
 import { asBrowserUser, type SecurityResolver } from "../../../core/security";
 import type { DocumentService } from "../app";
-import { opensInline, type Document } from "../domain";
+import type { Document } from "../domain";
 
 /** How a refused upload or download answers: its status and its sentence. */
 const REFUSALS = {

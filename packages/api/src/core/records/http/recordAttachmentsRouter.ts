@@ -8,6 +8,7 @@ import type { AgentSecurityResolver } from "../../agentAccess";
 import {
   fileRequestRefusals,
   noStore,
+  opensInline,
   parseUploadedFileName,
   queryTextOf,
   readUploadedFileBody,
@@ -188,7 +189,7 @@ function downloadAttachment(
       refusals.refuse(response, logger, "not_found", { message: "Attachment not found." });
       return;
     }
-    sendDownload(file, response);
+    sendDownload(file, response, { inline: opensInline(file.mimeType) });
   };
 }
 

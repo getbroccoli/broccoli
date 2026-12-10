@@ -45,6 +45,8 @@ export const mcpAgentsEn = {
   "mcpAgents.tokens.create": "Create token",
   "mcpAgents.tokens.createTitle": "Create a token",
   "mcpAgents.tokens.createDescription": "Choose what it reaches and how long it lives.",
+  "mcpAgents.tokens.actsAsYouHint":
+    "The token acts as you. On every call it uses your rights at that moment, limited to these areas and this access, so it can never do more than you can. Revoke it to stop it at once. It also stops when it expires or when you reset your password.",
   "mcpAgents.tokens.name": "Name",
   "mcpAgents.tokens.nameHint": "1 to 60 characters.",
   "mcpAgents.tokens.namePlaceholder": "Factory",

@@ -3,6 +3,7 @@ import { isForeignKeyViolation, type Orm, type Transact, type Tx } from "@getbro
 import { createRecordHistoryService } from "../../../core/records";
 import type { FieldChange } from "@getbroccoli/sdk/records";
 import type { Employees } from "@getbroccoli/sdk/employees";
+import { opensInline } from "../../../core/files";
 import type { FileStorageService, StoredFile, UploadedFile } from "../../../core/files";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
@@ -11,7 +12,6 @@ import {
   COMPANY_DOCUMENT_SUBJECT,
   documentNameOf,
   downloadNameOf,
-  opensInline,
   type Document,
   type DocumentCategory,
 } from "../domain";
