@@ -8,6 +8,7 @@ import type { Router } from "express";
 
 import { CustomFieldDefinitionsRefused } from "./customFields";
 import { type Database, transactor } from "./db";
+import type { Deployment } from "./env";
 import type { GraphqlApi } from "./graphql";
 import { type JobOwner, type ModuleJobs } from "./jobs";
 import type { Readiness } from "./readiness";
@@ -24,6 +25,7 @@ import {
   releaseFailureOf,
   retainReleaseBackups,
   type SandboxBuild,
+  managedRemoteBackups,
   stockReleaseBackup,
 } from "./sandboxes";
 
@@ -57,13 +59,26 @@ export async function prepareSupervisedRelease(
   options: {
     databaseUrl: string;
     dataDir: string;
+    deployment: Deployment;
+    encryptionKey: string;
     logger: Logger;
     eventBus: Parameters<typeof transactor>[1];
     beforeCommit: Parameters<typeof transactor>[2];
   },
 ): Promise<SupervisedReleaseStartup> {
   const { owner, image } = live;
-  const backup = stockReleaseBackup({ ...options, owner });
+  const { deployment, dataDir, encryptionKey, logger } = options;
+  const remote =
+    deployment.mode === "managed" && deployment.releaseBackups
+      ? managedRemoteBackups({
+          config: deployment.releaseBackups,
+          instanceId: deployment.instanceId,
+          dataDir,
+          encryptionKey,
+          logger,
+        })
+      : undefined;
+  const backup = stockReleaseBackup({ ...options, owner, remote });
   const database = { transaction: owner.ormTransaction.bind(owner) };
   const transact = transactor(database, options.eventBus, options.beforeCommit);
   const capability = {

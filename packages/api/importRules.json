@@ -154,6 +154,7 @@
     "src/core/serverLifecycle": [
       "src/core/customFields",
       "src/core/db",
+      "src/core/env",
       "src/core/graphql",
       "src/core/jobs",
       "src/core/readiness",
@@ -229,7 +230,13 @@
     "src/core/health": ["src/core/readiness"],
     "src/core/logger": ["src/core/env"],
     "src/core/sendApplicationError": [],
-    "src/core/env": ["src/utils", "src/core/managedSandboxEnv", "src/core/sandboxSites"],
+    "src/core/env": [
+      "src/utils",
+      "src/core/managedBackupEnv",
+      "src/core/managedSandboxEnv",
+      "src/core/sandboxSites"
+    ],
+    "src/core/managedBackupEnv": [],
     "src/core/managedSandboxEnv": ["src/utils", "src/core/sandboxSites"],
     "src/core/readiness": [],
     "src/core/secrets": [],

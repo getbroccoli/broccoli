@@ -186,6 +186,24 @@ services:
       timeout: 3s
       retries: 30
 
+  # Throwaway S3-compatible storage for release backup tests.
+  # Start it with `docker compose up -d --wait s3-test`.
+  s3-test:
+    image: zenko/cloudserver:latest
+    profiles: [test]
+    environment:
+      SCALITY_ACCESS_KEY_ID: test-key
+      SCALITY_SECRET_ACCESS_KEY: test-secret
+      REMOTE_MANAGEMENT_DISABLE: "1"
+    ports:
+      # An empty HOST_S3_PORT picks a free port, so worktrees never collide.
+      - 127.0.0.1:${HOST_S3_PORT:-}:8000
+    healthcheck:
+      test: [CMD-SHELL, "wget -q -O /dev/null --server-response http://127.0.0.1:8000/ 2>&1 | grep -q 'HTTP/'"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
 networks:
   sandbox-admin:
     internal: true

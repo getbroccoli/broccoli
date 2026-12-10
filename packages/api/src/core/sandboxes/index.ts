@@ -4,6 +4,7 @@ export {
   createPostgresSandboxDatabases,
   createProcessPrepareLauncher,
   loadPackagedReleaseIdentity,
+  managedRemoteBackups,
   selfHostedSandboxDatabases,
   stockReleaseBackup,
   unixSocketReadoutTransport,

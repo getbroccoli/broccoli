@@ -250,7 +250,6 @@ export { connectDatabase, createBeforeCommitBus, transactor } from "../../src/co
 export { createEventBus } from "../../src/core/events";
 export { createLogger } from "../../src/core/logger";
 export { startServer, type RunningServer } from "../../src/core/server";
-export { declaredOperations } from "../../src/core/security";
 export { assembleProfiles, readProfileDefinitions } from "../../src/core/security";
 export { EMPLOYEE_GRID, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT } from "./builtInProfiles";
 export {
@@ -310,3 +309,4 @@ export {
   UploadLinkRefused,
 } from "../../src/modules/modulePackages";
 export { recordAttachmentService } from "./recordAttachmentService";
+export { createTestBucket } from "./objectStorageServer";

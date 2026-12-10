@@ -41,13 +41,13 @@ Turbo reuses the results of unchanged tasks from every worktree of this reposito
 
 ## Running integration and end-to-end tests
 
-Both need Postgres. Start this checkout's throwaway instance, run the tests, and stop it when you are done:
+Both need Postgres, and the release backup tests an S3-compatible server. Start this checkout's throwaway instances, run the tests, and stop them when you are done:
 
 ```sh
-docker compose up -d --wait postgres-test
+docker compose up -d --wait postgres-test s3-test
 pnpm test:integration
 pnpm test:e2e
-docker compose rm --stop --force postgres-test
+docker compose rm --stop --force postgres-test s3-test
 ```
 
 Property tests run many random cases, so they run only during development, never in `pnpm check` or CI:
