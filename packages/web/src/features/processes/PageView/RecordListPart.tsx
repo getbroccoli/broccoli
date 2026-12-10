@@ -3,7 +3,7 @@ import { CaretRight, LockSimple, WarningCircle } from "@phosphor-icons/react";
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
 import { portFilterOf, type RecordListProps } from "@getbroccoli/web-sdk/pages";
 import { Button, cn, DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sdk/ui";
-import { useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 
 import { RecordListRowsDocument, RecordListTypeDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
@@ -14,6 +14,7 @@ import type { ListField } from "./listField";
 import { PickButton } from "./PickButton";
 import { type ListRow, RecordListRows } from "./RecordListRows";
 import { RowCheck } from "./RowCheck";
+import { TabRows } from "./tabRows";
 import { useLinkedLabels } from "./useLinkedLabels";
 
 type Row = ListRow;
@@ -74,6 +75,15 @@ export function RecordListPart({ element, bindings, on }: ComponentRenderProps<R
     fetchPolicy: "no-cache",
   });
   const connection = records.data?.records;
+  // The first list of a tab counts it; it reports after each load.
+  const tab = use(TabRows);
+  const self = useRef({});
+  useEffect(() => tab?.claim(self.current), [tab]);
+  const loaded = connection?.edges.length;
+  const more = connection?.pageInfo.hasNextPage ?? false;
+  useEffect(() => {
+    if (loaded !== undefined && after === null) tab?.report(self.current, { rows: loaded, more });
+  }, [tab, loaded, more, after]);
   const rows: Row[] | undefined = connection?.edges.map(({ node }) => ({
     id: node.id,
     title: node.title,
