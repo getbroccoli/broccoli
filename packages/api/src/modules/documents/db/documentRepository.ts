@@ -1,7 +1,6 @@
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 
-import type { DocumentCategory } from "../domain";
 import { documentCategories } from "./documentCategoriesTable";
 import { documents } from "./documentsTable";
 
@@ -29,8 +28,8 @@ export interface DocumentRepository {
   insert(newDocument: NewDocument): Promise<DocumentRow>;
   /** The document with this id, or null. */
   findById(id: string): Promise<DocumentRow | null>;
-  /** The documents about an employee, newest first. */
-  findByEmployee(employeeId: string): Promise<DocumentRow[]>;
+  /** The documents about an employee in these categories, newest first. */
+  findByEmployee(employeeId: string, categories: readonly string[]): Promise<DocumentRow[]>;
   /** Every document among these ids; none for an empty list. */
   findByIds(ids: readonly string[]): Promise<DocumentRow[]>;
   /** Changes the document's name or category and its update time; null when it is gone. */
@@ -42,8 +41,8 @@ export interface DocumentRepository {
   delete(id: string): Promise<DocumentRow | null>;
   /** Deletes every document and returns their file ids, so their bytes go with the rows. */
   deleteAll(): Promise<string[]>;
-  /** Every employee document category in display order. */
-  findEmployeeCategories(): Promise<DocumentCategory[]>;
+  /** Every document category of both kinds, whole rows, in display order. */
+  findCategories(): Promise<StoredDocumentCategory[]>;
   findCategory(key: string): Promise<StoredDocumentCategory | null>;
 }
 
@@ -60,12 +59,19 @@ export function documentRepository(db: Orm | Tx): DocumentRepository {
       return row ?? null;
     },
 
-    findByEmployee: (employeeId) =>
-      orm()
-        .select()
-        .from(documents)
-        .where(eq(documents.employeeId, employeeId))
-        .orderBy(desc(documents.addedAt), desc(documents.id)),
+    findByEmployee: (employeeId, categories) =>
+      categories.length === 0
+        ? Promise.resolve([])
+        : orm()
+            .select()
+            .from(documents)
+            .where(
+              and(
+                eq(documents.employeeId, employeeId),
+                inArray(documents.category, [...categories]),
+              ),
+            )
+            .orderBy(desc(documents.addedAt), desc(documents.id)),
 
     findByIds: (ids) =>
       ids.length === 0
@@ -94,12 +100,8 @@ export function documentRepository(db: Orm | Tx): DocumentRepository {
         ({ fileId }) => fileId,
       ),
 
-    findEmployeeCategories: () =>
-      orm()
-        .select({ key: documentCategories.key, name: documentCategories.name })
-        .from(documentCategories)
-        .where(eq(documentCategories.kind, "EMPLOYEE_DOCUMENTS"))
-        .orderBy(asc(documentCategories.position)),
+    findCategories: () =>
+      orm().select().from(documentCategories).orderBy(asc(documentCategories.position)),
 
     findCategory: async (key) => {
       const [row] = await orm()

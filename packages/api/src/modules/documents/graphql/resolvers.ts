@@ -5,7 +5,7 @@ import type { Employee, Employees } from "@getbroccoli/sdk/employees";
 
 import { perRequest, type Resolvers, type ResolversTypes } from "../../../core/graphql";
 import { createRecordHistoryReaderService } from "../../../core/records";
-import { documentRecordType, type DocumentService } from "../app";
+import { documentRecordType, type DocumentAccess, type DocumentService } from "../app";
 import { opensInline } from "../domain";
 import { documentUrl } from "../http";
 
@@ -15,8 +15,11 @@ export function createResolvers(
   documents: DocumentService,
   orm: Orm,
   employees: Employees,
+  access: DocumentAccess,
 ): Resolvers {
-  const history = createRecordHistoryReaderService(orm, { document: documentRecordType(orm) });
+  const history = createRecordHistoryReaderService(orm, {
+    document: documentRecordType(orm, access),
+  });
   // The names of the employee categories a document may name; one read per request.
   const categories = perRequest(() =>
     documents
