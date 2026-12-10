@@ -19,6 +19,7 @@ import {
   migrationExitCode,
   modulePackageCatalog,
   ModulePackageRefused,
+  reportRefusedDefinition,
   selfHostedSlots,
   startServer,
 } from "@getbroccoli/api";
@@ -129,6 +130,7 @@ export async function startApplication(entryUrl: string) {
     },
   ).catch(async (error: unknown) => {
     await cleanLiveStaging();
+    if (deployment.mode === "sandbox") await reportRefusedDefinition(env.dataDir, error, logger);
     return stopOnFailedStart(error, logger);
   });
 

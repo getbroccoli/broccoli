@@ -48,7 +48,12 @@ export {
   SANDBOX_ACTIONS,
   SANDBOX_NOT_FOUND,
 } from "./sandboxAuthority";
-export { guidanceOf, PACKAGE_BUDGET_GUIDANCE, reportedMigrations } from "./runMigrations";
+export {
+  guidanceOf,
+  MAX_REFUSAL_PROBLEM,
+  PACKAGE_BUDGET_GUIDANCE,
+  reportedMigrations,
+} from "./runMigrations";
 export { SandboxSlotBusy } from "./sandboxSlotBusy";
 export {
   admitRequest,

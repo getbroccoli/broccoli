@@ -22,6 +22,7 @@ export {
   loadStoredBuildPackages,
   modulePackageCatalog,
   ModulePackageRefused,
+  reportRefusedDefinition,
 } from "./modules/modulePackages";
 export {
   configuredCandidateAdmission,

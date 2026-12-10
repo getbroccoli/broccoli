@@ -35,9 +35,7 @@ export async function loadSandboxPackages({
 }): Promise<LoadedModulePackages> {
   if (deployment.mode !== "sandbox") return { modules: [], removeStaging: () => Promise.resolve() };
   const folder = join(dataDir, "packages");
-  const selection = selectionSchema.parse(
-    JSON.parse(await readFile(join(folder, "selection.json"), "utf8")),
-  );
+  const selection = await readSelection(folder);
   return createModulePackageLoader({
     dataDir,
     readFile: (fileId) => readFile(join(folder, `${fileId}.tgz`)).catch(() => null),
@@ -51,4 +49,33 @@ export async function loadSandboxPackages({
       }
       throw error;
     });
+}
+
+/**
+ * Reports the selected package whose definition a start check refused, with the check's message,
+ * which names only what the package declares; any other error reports nothing.
+ */
+export async function reportRefusedDefinition(
+  dataDir: string,
+  error: unknown,
+  logger: Logger,
+): Promise<void> {
+  // A refused package was reported when it was refused.
+  if (!(error instanceof Error) || error instanceof ModulePackageRefused) return;
+  const selection = await readSelection(join(dataDir, "packages")).catch(() => []);
+  // shortcut: matches the "Module <id>: <reason>." wording the start checks share; give them a typed error if that wording drifts.
+  const refused = selection.find(({ moduleId }) =>
+    [":", " "].some((next) => error.message.startsWith(`Module ${moduleId}${next}`)),
+  );
+  if (!refused) return;
+  const refusal = {
+    moduleId: refused.moduleId,
+    reason: "DEFINITION_INVALID",
+    problem: error.message,
+  };
+  await recordRefusedPackage(dataDir, refusal, logger);
+}
+
+async function readSelection(folder: string) {
+  return selectionSchema.parse(JSON.parse(await readFile(join(folder, "selection.json"), "utf8")));
 }

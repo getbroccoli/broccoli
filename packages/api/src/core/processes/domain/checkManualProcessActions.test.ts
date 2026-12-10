@@ -91,7 +91,7 @@ it("refuses a process whose first step is an action", () => {
     ]),
   ).toThrow(
     new Error(
-      "Module acme.fleet: process dispatch step save is an action step, but a manual process opens on a page step.",
+      "Module acme.fleet: process dispatch step save is an action step, but a process opens on a page step.",
     ),
   );
 });

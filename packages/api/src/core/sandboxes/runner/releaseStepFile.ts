@@ -4,7 +4,12 @@ import { join } from "node:path";
 import type { Logger } from "@getbroccoli/sdk";
 
 import { APPLIED_MIGRATION_DIFFERS_EXIT_CODE, type JournalCount, MigrationFailed } from "../../db";
-import { reportedMigrations, type ReportedMigrations, type SandboxRunFailure } from "../domain";
+import {
+  MAX_REFUSAL_PROBLEM,
+  reportedMigrations,
+  type ReportedMigrations,
+  type SandboxRunFailure,
+} from "../domain";
 import type { ChildExit } from "./childLauncher";
 
 /** The child's account of its release step, in its run folder, which the runner passes on to live. */
@@ -36,13 +41,25 @@ export async function recordReleaseStep(
   }
 }
 
-/** Writes the module package a sandbox's start refused, before any release step, to the same report. */
+/**
+ * Writes the module package a sandbox's start refused, before any release step, to the same report;
+ * a start check's problem is cut to what the report carries, then keeps only printable characters.
+ */
 export function recordRefusedPackage(
   dataDir: string,
-  refusedPackage: { moduleId: string; reason: string },
+  { problem, ...refusal }: { moduleId: string; reason: string; problem?: string },
   logger: Logger,
 ): Promise<void> {
+  const refusedPackage =
+    problem === undefined
+      ? refusal
+      : { ...refusal, problem: printable(problem.slice(0, MAX_REFUSAL_PROBLEM)) };
   return writeReport(dataDir, { refusedPackage }, logger);
+}
+
+/** Without control, format or lone surrogate characters, which JSON writes as six bytes and jsonb may refuse. */
+function printable(text: string): string {
+  return text.replace(/\p{C}/gu, "");
 }
 
 function writeReport(dataDir: string, report: ReportedMigrations, logger: Logger): Promise<void> {
