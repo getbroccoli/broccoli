@@ -46,7 +46,7 @@ export function sandboxesModule(
             ...core,
             release,
             releaseIdentity,
-            releaseCapability: deployment.mode === "self_hosted" ? releaseCapability : undefined,
+            releaseCapability,
             packages,
           }),
         };
