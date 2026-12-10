@@ -311,6 +311,7 @@ begin
   update public.sandbox_runs
   set state = 'ENDED', end_reason = 'LIVE_REVERTED', ended_at = now(), credential_hash = null
   where ended_at is null;
+  update public.sandboxes set ready_digest = null where ready_digest = expected.build_digest;
   if pg_catalog.to_regclass('pgboss.job') is not null then
     update pgboss.job
     set state = 'cancelled', completed_on = now()
