@@ -1,6 +1,6 @@
 ---
 name: broccoli-module
-version: 2
+version: 3
 description: Use when building, changing, debugging or packing a Broccoli module, and running it in a sandbox through Broccoli's MCP sandbox tools.
 ---
 
@@ -17,8 +17,17 @@ A module states the versions it accepts as semver ranges in its manifest: `sdk` 
 
 ## The workflow
 
-1. **Understand.** Ask the person what the module is for: who uses it (employees, managers, admins), what records it keeps, its screens, the emails it sends and the agent tools it offers.
-2. **Design.** Write a short design: records and their fields, pages and who sees them, processes and their emails, permissions, agent tools and demo rows. The person approves it before you build.
+1. **Understand.** Ask the person a few questions, one at a time, and only those whose answer changes what you build: what the module is for, who uses it (employees, managers, admins), what records it keeps, its screens, the emails it sends and the agent tools it offers. Skip what their request already answers.
+2. **Design on what Broccoli has.** Build on Broccoli's features instead of rebuilding them:
+   - People: employees, their managers and job titles, through the `employees` handle; a record's `person` and `people` fields.
+   - Records: each change becomes a history line; custom fields add fields to other modules' records. See "Keeping history".
+   - Approvals: ready-made processes ask the manager of the person a request is about, or the owner, through the `approvals` handle.
+   - Tasks: a process page given to a person becomes a task in their inbox; the `tasks` handle reads people's open tasks on records.
+   - Processes: manual ones a person starts on a page, and event ones an event starts, which may run action steps before any page, such as an email. See "Processes that email people".
+   - Pages in the main layout from the page catalog, settings admins change, permission profiles, files on records, agent tools, bank holidays and demo data.
+
+   Write a short design: records and their fields, pages and who sees them, processes and their emails, permissions, agent tools and demo rows. Name the Broccoli features it uses. When the person asks for something Broccoli does not offer, say so and propose the nearest design on what it has. The person approves the design before you build.
+
 3. **Scaffold** from the template; see "Start from the template".
 4. **Build** the whole design, replacing the template's parking parts, until `pnpm typecheck` passes and `pnpm package` prints the package's path and digest.
 5. **Run it:**
