@@ -21,7 +21,7 @@ type Props = {
   onChange: (value: string | null) => void;
 };
 
-/** A choice field: the field's options in a menu, with one that empties it. */
+/** A choice field: the field's options in a menu, with one that empties it unless it is required. */
 export function ChoiceInput({ id, field, value, disabled, onChange }: Props) {
   const current = typeof value === "string" && value !== "" ? value : null;
   const picked = field.options.find((option) => option.id === current);
@@ -50,10 +50,14 @@ export function ChoiceInput({ id, field, value, disabled, onChange }: Props) {
                 {option.label}
               </DropdownMenuRadioItem>
             ))}
-            {field.options.length > 0 && <DropdownMenuSeparator />}
-            <DropdownMenuRadioItem value="" closeOnClick>
-              {t("processes.form.none")}
-            </DropdownMenuRadioItem>
+            {!field.required && (
+              <>
+                {field.options.length > 0 && <DropdownMenuSeparator />}
+                <DropdownMenuRadioItem value="" closeOnClick>
+                  {t("processes.form.none")}
+                </DropdownMenuRadioItem>
+              </>
+            )}
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>

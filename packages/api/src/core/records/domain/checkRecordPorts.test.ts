@@ -160,21 +160,6 @@ it.for([
   );
 });
 
-it("refuses options on a date field", () => {
-  const date = {
-    name: "date",
-    label: "Date",
-    kind: "date",
-    options: [{ id: "today", label: "Today" }],
-  } as const;
-
-  expect(() => checkRecordPorts([fleet({ [job]: jobWith(date) })])).toThrow(
-    new Error(
-      "Module acme.fleet: record type acme.fleet.Job field date has options, which only a choice field has.",
-    ),
-  );
-});
-
 it.for([
   { name: "driver", label: "Driver", kind: "person" },
   { name: "truck", label: "Truck", kind: "link", to: "acme.fleet.Truck" },
@@ -208,25 +193,31 @@ it.for([
   );
 });
 
+it.for([
+  { name: "date", label: "Date", kind: "date", options: [{ id: "today", label: "Today" }] },
+  { name: "members", label: "Members", kind: "people", options: [{ id: "all", label: "All" }] },
+] as const)("refuses options on a $kind field", (field) => {
+  expect(() => checkRecordPorts([fleet({ [job]: jobWith(field) })])).toThrow(
+    new Error(
+      `Module acme.fleet: record type acme.fleet.Job field ${field.name} has options, which only a choice field has.`,
+    ),
+  );
+});
+
+it("refuses a required choice field without options", () => {
+  const stage = { name: "stage", label: "Stage", kind: "choice", required: true } as const;
+
+  expect(() => checkRecordPorts([fleet({ [job]: jobWith(stage) })])).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job field stage is required, which needs options.",
+    ),
+  );
+});
+
 it("accepts a people field", () => {
   const members = { name: "members", label: "Members", kind: "people" } as const;
 
   expect(() => checkRecordPorts([fleet({ [job]: jobWith(members) })])).not.toThrow();
-});
-
-it("refuses options on a people field", () => {
-  const members = {
-    name: "members",
-    label: "Members",
-    kind: "people",
-    options: [{ id: "all", label: "All" }],
-  } as const;
-
-  expect(() => checkRecordPorts([fleet({ [job]: jobWith(members) })])).toThrow(
-    new Error(
-      "Module acme.fleet: record type acme.fleet.Job field members has options, which only a choice field has.",
-    ),
-  );
 });
 
 it("refuses a link target on a people field", () => {
