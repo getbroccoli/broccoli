@@ -1,7 +1,8 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 
 import { readAllowedSettingsPaths } from "@/features/settings";
-import { SettingsHeader, settingsMenuItems } from "@/shell";
+import { t } from "@/i18n";
+import { PageHeader, settingsMenuItems } from "@/shell";
 
 /** Where Settings opens, which its index sends on to the first page the person may open. */
 const SETTINGS_INDEX = "/settings";
@@ -27,7 +28,7 @@ export const Route = createFileRoute("/_authenticated/settings")({
   },
   component: () => (
     <>
-      <SettingsHeader />
+      <PageHeader title={t("settings.title")} />
       <Outlet />
     </>
   ),
