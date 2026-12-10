@@ -15,6 +15,7 @@ export function ProgressPart({ element }: ComponentRenderProps<Props>) {
   const record = usePageRecord(recordType, idOf(recordId), [done, total]);
   if (record.status !== "ready") return <RecordUnavailable record={record} />;
   const progress = progressOf(record.values[done], record.values[total]);
+  if (progress.total === 0) return null;
   const label = record.fields.find(({ name }) => name === done)?.label ?? done;
   const text = t("processes.progress.ofTotal", {
     done: String(progress.done),

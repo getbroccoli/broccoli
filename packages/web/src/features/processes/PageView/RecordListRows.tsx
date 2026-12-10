@@ -21,7 +21,6 @@ type Props = {
   /** The row's checkbox, before its values. */
   check?: (row: ListRow) => ReactNode;
   pick?: (row: ListRow) => void;
-  emptyState: ReactNode;
   notice?: ReactNode;
   isLoading: boolean;
   pager?: DataTablePager;
@@ -38,13 +37,12 @@ export function RecordListRows({
   labels,
   check,
   pick,
-  emptyState,
   notice,
   isLoading,
   pager,
   className,
 }: Props) {
-  const placeholder = notice ?? (rows?.length === 0 ? emptyState : undefined);
+  const placeholder = notice;
   const showPager = pager && !notice && (pager.hasNextPage || !pager.isFirstPage);
   const value = (field: ListField, row: ListRow) => (
     <FieldValue field={field} value={row.values[field.name]} labels={labels} />

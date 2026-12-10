@@ -24,7 +24,7 @@ export const processesEn = {
   "processes.record.refused": "You cannot see this record.",
   "processes.record.missing": "This record is not there, or you cannot see it.",
   "processes.record.loadFailed": "The record could not load.",
-  "processes.list.empty": "No {records} to show.",
+  "processes.list.empty": "Nothing here yet.",
   "processes.list.refused": "You cannot see these records.",
   "processes.list.loadFailed": "The list could not load.",
   "processes.list.retry": "Try again",

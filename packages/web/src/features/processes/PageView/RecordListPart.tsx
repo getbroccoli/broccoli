@@ -1,5 +1,5 @@
 import { useQuery } from "@apollo/client/react";
-import { CaretRight, ListDashes, LockSimple, WarningCircle } from "@phosphor-icons/react";
+import { CaretRight, LockSimple, WarningCircle } from "@phosphor-icons/react";
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
 import { portFilterOf, type RecordListProps } from "@getbroccoli/web-sdk/pages";
 import { Button, cn, DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sdk/ui";
@@ -37,6 +37,7 @@ export function RecordListPart({ element, bindings, on }: ComponentRenderProps<R
     fold,
     checkField,
     selectionField,
+    empty,
   } = element.props;
   const [, select] = useBoundProp<string>(undefined, bindings?.selection);
   const selectEvent = on("select");
@@ -117,12 +118,6 @@ export function RecordListPart({ element, bindings, on }: ComponentRenderProps<R
     ? [{ id: CHECK_COLUMN, header: "", className: "w-10", cell: check }, ...fieldColumns]
     : fieldColumns;
   const shownRows = refused || failed ? [] : rows;
-  const emptyState = (
-    <TableState
-      icon={ListDashes}
-      title={t("processes.list.empty", { records: type?.labelPlural.toLowerCase() ?? "" })}
-    />
-  );
   const notice = listNotice({
     refused,
     failed,
@@ -130,6 +125,8 @@ export function RecordListPart({ element, bindings, on }: ComponentRenderProps<R
     retry: () => void (types.error ? types.refetch() : records.refetch()),
   });
   const isLoading = records.loading && Boolean(records.data);
+  // A list with no rows on its first page says so in one line, without headers or an illustration.
+  const noRows = !notice && after === null && records.data !== undefined && !rows?.length;
   const pager = connection && {
     hasNextPage: connection.pageInfo.hasNextPage,
     isFirstPage: after === null,
@@ -149,7 +146,8 @@ export function RecordListPart({ element, bindings, on }: ComponentRenderProps<R
           sort={NO_SORT}
           onSortChange={() => {}}
           isLoading={isLoading}
-          emptyState={emptyState}
+          // The empty line shows in place of the table, so the table has none of its own.
+          emptyState={null}
           notice={notice}
           pager={pager}
         />
@@ -161,14 +159,18 @@ export function RecordListPart({ element, bindings, on }: ComponentRenderProps<R
         labels={labels}
         check={check}
         pick={pick}
-        emptyState={emptyState}
         notice={notice}
         isLoading={isLoading}
         pager={pager}
       />
     </>
   );
-  if (!fold) return list;
+  if (!fold)
+    return noRows ? (
+      <p className="text-sm text-muted-foreground">{empty ?? t("processes.list.empty")}</p>
+    ) : (
+      list
+    );
   // Folded, a list waits for its rows to count, and one empty from its first page shows nothing.
   if (!notice && !rows?.length && after === null) return null;
   // Past the first page, the rows no longer count the list.
