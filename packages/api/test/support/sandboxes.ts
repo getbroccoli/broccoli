@@ -141,7 +141,10 @@ export function testSandboxDatabases(databaseServerUrl: string): SandboxDatabase
 
 async function sandboxLive(orm: Orm, databaseUrl: string, owner: SecurityContext) {
   const { transact, events } = domainEvents(orm);
-  const { connectionId } = await seedAgentConnection(orm, { userId: owner.user!.userId });
+  const { connectionId } = await seedAgentConnection(orm, {
+    userId: owner.user!.userId,
+    scopes: ["broccoli:read", "broccoli:write"],
+  });
   const agent = PrincipalSecurityContext.user(owner.user!, emptyEmployeeDirectory, {
     agentConnection: { id: connectionId, scopes: new Set(["broccoli:read", "broccoli:write"]) },
   });

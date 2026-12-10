@@ -12,7 +12,7 @@ import {
 } from "../db";
 import { requireBuildOwner } from "../domain";
 import type { VersionPublishInput } from "./buildApprovals";
-import { conflict } from "./publishRequest";
+import { type AgentConnectionOfCall, conflict } from "./publishRequest";
 
 const identifier = z.uuid();
 
@@ -45,7 +45,7 @@ export function createAutoPublish({
   publish: (
     owner: { userId: string },
     input: VersionPublishInput,
-    agentConnectionId: string,
+    agentConnection: AgentConnectionOfCall,
   ) => Promise<Published>;
 }): AutoPublish {
   const switches = autoPublishRepository(orm);
@@ -90,6 +90,8 @@ export function createAutoPublish({
         ? await sandboxes.find(sandboxId)
         : null;
       if (sandbox?.createdBy !== user.userId) return skip("NOT_OWNER");
+      const ofCall = await connections.readConnectionOfCall(ctx);
+      if (ofCall?.id !== connection.id) return skip("SWITCH_OFF");
       const run = await sandboxes.findLiveRun(sandboxId);
       if (
         !run ||
@@ -102,7 +104,7 @@ export function createAutoPublish({
       const last = await moduleBuildsRepository(orm).latestOfDigest(run.buildDigest);
       if (last?.phase === "RELEASE_REVERTED") return skip("UNDONE_BEFORE");
       try {
-        const result = await publish(user, { sandboxId, runId, buildDigest }, connection.id);
+        const result = await publish(user, { sandboxId, runId, buildDigest }, ofCall);
         return result.created ? result : skip("PENDING");
       } catch (error) {
         // The review request stands; the owner publishes from Studio.

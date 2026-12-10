@@ -2,8 +2,10 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { ApplicationError } from "@getbroccoli/sdk";
 import type { Logger } from "@getbroccoli/sdk";
+import { AGENT_WRITE_SCOPE, PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import { isUniqueViolation, type Orm, type Transact, type Tx } from "@getbroccoli/sdk/db";
 
+import { type AgentConnectionService, createAgentConnectionService } from "../../agentAccess";
 import {
   autoPublishRepository,
   moduleBuildsRepository,
@@ -22,11 +24,14 @@ import { effectiveLiveBuildOf, type LiveImage } from "./buildBaseline";
 import { readReleasePreflight, type ReleaseCapability } from "./buildReleasePreflight";
 import type { VersionPublishInput } from "./buildApprovals";
 
+export type AgentConnectionOfCall = { id: string; clientId: string };
+
 interface PublishRequest {
   owner: { userId: string };
   input: VersionPublishInput;
   /** The agent connection auto-publishing, or null for the owner's own publish. */
-  agentConnectionId: string | null;
+  agentConnection: AgentConnectionOfCall | null;
+  connections: Pick<AgentConnectionService, "holdConnection">;
   preflight: Awaited<ReturnType<typeof readReleasePreflight>>;
   image: LiveImage;
   packages: ModulePackageCatalog;
@@ -36,9 +41,9 @@ interface PublishRequest {
 /** One release transaction: records the attempt for the previewed run, or returns the pending one. */
 export async function requestPublish(
   tx: Tx,
-  { owner, input, agentConnectionId, preflight, image, packages, clock }: PublishRequest,
+  { owner, input, agentConnection, connections, preflight, image, packages, clock }: PublishRequest,
 ) {
-  const byAgent = agentConnectionId !== null;
+  const byAgent = agentConnection !== null;
   const releases = moduleBuildsRepository(tx);
   await releases.lockReleases();
   const pending = await releases.pendingRelease();
@@ -50,7 +55,7 @@ export async function requestPublish(
   const { sandbox, run } = await lockedPreviewRun(
     tx,
     input,
-    agentConnectionId === null ? null : { owner, agentConnectionId },
+    agentConnection === null ? null : { owner, agentConnection, connections },
   );
   const live = await effectiveLiveBuildOf(tx, image);
   const refusal = await buildApprovalRefusal(tx, packages, run, live);
@@ -89,13 +94,24 @@ export async function requestPublish(
 async function lockedPreviewRun(
   tx: Tx,
   input: VersionPublishInput,
-  auto: { owner: { userId: string }; agentConnectionId: string } | null,
+  auto: {
+    owner: { userId: string };
+    agentConnection: AgentConnectionOfCall;
+    connections: Pick<AgentConnectionService, "holdConnection">;
+  } | null,
 ) {
-  if (
-    auto &&
-    (await autoPublishRepository(tx).lockConnectionId(auto.owner.userId)) !== auto.agentConnectionId
-  ) {
-    throw conflict(AUTO_PUBLISH_OFF);
+  if (auto) {
+    const { owner, agentConnection, connections } = auto;
+    if ((await autoPublishRepository(tx).lockConnectionId(owner.userId)) !== agentConnection.id) {
+      throw conflict(AUTO_PUBLISH_OFF);
+    }
+    // After the release lock, so a disconnect that commits first stops the publish.
+    const held = await connections.holdConnection(PrincipalSecurityContext.system(), tx, {
+      userId: owner.userId,
+      clientId: agentConnection.clientId,
+      connectionId: agentConnection.id,
+    });
+    if (!held?.scopes.includes(AGENT_WRITE_SCOPE)) throw conflict(AUTO_PUBLISH_OFF);
   }
   const sandboxes = sandboxRepository(tx);
   const sandbox = await sandboxes.lock(input.sandboxId);
@@ -123,8 +139,10 @@ export async function changedVersions(
   const entry = (digest: string) => rows.find((row) => row.digest === digest)!;
   return changedModules(live.packages.map(entry), build.packages.map(entry)).map((module) => ({
     module,
-    version: rows.find((row) => build.packages.includes(row.digest) && row.module === module)!
-      .version,
+    // null for a module the build lacks: live gained it after the build was made.
+    version:
+      rows.find((row) => build.packages.includes(row.digest) && row.module === module)?.version ??
+      null,
   }));
 }
 
@@ -135,8 +153,8 @@ async function changedVersion(
   live: SandboxBuild,
 ) {
   const [changed, ...others] = await changedVersions(tx, catalog, build, live);
-  if (!changed || others.length > 0) throw conflict(NOT_ONE_MODULE);
-  return changed;
+  if (!changed || changed.version === null || others.length > 0) throw conflict(NOT_ONE_MODULE);
+  return { ...changed, version: changed.version };
 }
 
 export function refusalCodeOf(error: unknown) {
@@ -153,6 +171,7 @@ export const RELEASE_IN_PROGRESS = "Another build is being released.";
 
 /** Publishes one version: the owner's, or the owner's agent's under the auto-publish switch. */
 export function createPublisher({
+  orm,
   transact,
   logger,
   image,
@@ -160,6 +179,7 @@ export function createPublisher({
   packages,
   clock,
 }: {
+  orm: Orm;
   transact: Transact;
   logger: Logger;
   image: LiveImage;
@@ -167,19 +187,29 @@ export function createPublisher({
   packages: ModulePackageCatalog;
   clock: () => Date;
 }) {
+  const connections = createAgentConnectionService({ orm, transact, logger });
   return async (
     owner: { userId: string },
     input: VersionPublishInput,
-    agentConnectionId: string | null,
+    agentConnection: AgentConnectionOfCall | null,
   ) => {
-    const byAgent = agentConnectionId !== null;
+    const byAgent = agentConnection !== null;
     if (!z.uuid().safeParse(input.sandboxId).success) {
       throw new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
     }
     const preflight = await readReleasePreflight(image.releaseIdentity, releaseCapability);
     const releaseTransact = releaseCapability ? releaseCapability.transact : transact;
     const result = await releaseTransact((tx) =>
-      requestPublish(tx, { owner, input, agentConnectionId, preflight, image, packages, clock }),
+      requestPublish(tx, {
+        owner,
+        input,
+        agentConnection,
+        connections,
+        preflight,
+        image,
+        packages,
+        clock,
+      }),
     ).catch((error: unknown) => {
       const code = refusalCodeOf(error);
       if (code) logger.warn({ ...input, code, byAgent }, "Version publish refused");
