@@ -21,6 +21,8 @@ export interface PermissionObjects {
   terms: true;
   /** A run of a process; its subject is the employee the run is about. */
   process_run: true;
+  /** An employee's document; its subject is the employee. */
+  document: true;
 }
 
 /** A kind of record permissions apply to. */
@@ -173,6 +175,13 @@ const ADMIN: ProfileDefinition = {
     {
       key: "process_run.manage.all",
       object: "process_run",
+      actions: ["create", "read", "update", "delete"],
+      scope: "all",
+      fields: "*",
+    },
+    {
+      key: "document.manage.all",
+      object: "document",
       actions: ["create", "read", "update", "delete"],
       scope: "all",
       fields: "*",

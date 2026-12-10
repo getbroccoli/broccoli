@@ -18,7 +18,7 @@ export function parseUploadedFileName(raw: unknown): UploadedFile {
   if (typeof raw !== "string") {
     throw refuseFile("unsupported_file");
   }
-  const name = sanitiseName(raw);
+  const name = sanitiseFileName(raw);
   const extension = extensionOf(name);
   const type = TYPES_BY_EXTENSION.get(extension);
   if (!type) {
@@ -112,7 +112,7 @@ function stemOf(name: string, extension: string): string {
 }
 
 /** NFC, with control characters and both path separators removed, and its edges trimmed. */
-function sanitiseName(raw: string): string {
+export function sanitiseFileName(raw: string): string {
   return raw.normalize("NFC").replace(CONTROL_OR_PATH_SEPARATOR, "").trim();
 }
 

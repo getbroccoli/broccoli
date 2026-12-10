@@ -100,6 +100,7 @@ export type PermissionObject = keyof PermissionObjects;
 
 // @public
 export interface PermissionObjects {
+    document: true;
     // (undocumented)
     employee: true;
     process_run: true;

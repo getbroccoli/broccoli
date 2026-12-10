@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { and, count, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 
+import { ApplicationError } from "@getbroccoli/sdk";
 import {
   afterKeyset,
+  isForeignKeyViolation,
   isUniqueViolation,
   type Orm,
   ormOf,
@@ -91,6 +93,7 @@ export interface EmployeeRepository {
 }
 
 const EMAIL_UNIQUE_CONSTRAINT = "employees_email_unique";
+const DOCUMENTS_EMPLOYEE_FK = "documents_employee_id_employees_id_fk";
 
 /** A demo employee to insert, with the avatar to store for them. */
 export interface NewDemoEmployee {
@@ -172,10 +175,19 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
     },
 
     delete: async (id: string): Promise<Employee | null> => {
-      const [employee] = await orm()
-        .delete(employees)
-        .where(eq(employees.id, id))
-        .returning(EMPLOYEE_COLUMNS);
+      let employee: Employee | undefined;
+      try {
+        [employee] = await orm()
+          .delete(employees)
+          .where(eq(employees.id, id))
+          .returning(EMPLOYEE_COLUMNS);
+      } catch (error) {
+        // A document still names the employee, and cascade would lose it and its bytes.
+        if (isForeignKeyViolation(error, DOCUMENTS_EMPLOYEE_FK)) {
+          throw new ApplicationError("CONFLICT", "Delete this employee's documents first.");
+        }
+        throw error;
+      }
       if (employee?.avatarFileId) {
         await fileStorage.deleteFiles(db, [employee.avatarFileId]);
       }

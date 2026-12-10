@@ -3,6 +3,8 @@ import { DatabaseError } from "pg";
 
 const UNIQUE_VIOLATION = "23505";
 const FOREIGN_KEY_VIOLATION = "23503";
+/** A foreign key with `ON DELETE RESTRICT`, or with `NO ACTION`, refused the write. */
+const RESTRICT_VIOLATION = "23001";
 
 /**
  * True when `error` (a node-postgres error, possibly wrapped by Drizzle) is a unique
@@ -17,8 +19,15 @@ export function isUniqueViolation(error: unknown, constraint: string): boolean {
   );
 }
 
-/** True when `error` (a node-postgres error, possibly wrapped by Drizzle) is a foreign key violation. */
-export function isForeignKeyViolation(error: unknown): boolean {
+/**
+ * True when `error` (a node-postgres error, possibly wrapped by Drizzle) is a foreign key violation,
+ * of `constraint` when one is named.
+ */
+export function isForeignKeyViolation(error: unknown, constraint?: string): boolean {
   const cause = error instanceof DrizzleQueryError ? error.cause : error;
-  return cause instanceof DatabaseError && cause.code === FOREIGN_KEY_VIOLATION;
+  return (
+    cause instanceof DatabaseError &&
+    (cause.code === FOREIGN_KEY_VIOLATION || cause.code === RESTRICT_VIOLATION) &&
+    (constraint === undefined || cause.constraint === constraint)
+  );
 }

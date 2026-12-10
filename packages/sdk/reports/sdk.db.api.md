@@ -92,7 +92,7 @@ export { index }
 export { integer }
 
 // @public
-export function isForeignKeyViolation(error: unknown): boolean;
+export function isForeignKeyViolation(error: unknown, constraint?: string): boolean;
 
 export { isNotNull }
 
