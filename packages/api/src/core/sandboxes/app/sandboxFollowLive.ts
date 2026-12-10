@@ -45,7 +45,13 @@ export function createSandboxFollowLive({
         .filter(({ slot }) => slot === "AGENT")
         .map(({ id }) => id);
       for (const run of await runs.findCurrentRuns(agentIds)) {
-        if (!followsLive(run) || isOnLive(run, live, releaseIdentity)) continue;
+        // A running preview without a baseline cannot be matched to live; an ended one always restarts.
+        if (
+          !followsLive(run) ||
+          (run.endedAt === null &&
+            (run.baseBuildDigest === null || isOnLive(run, live, releaseIdentity)))
+        )
+          continue;
         const sandboxId = run.sandboxId;
         try {
           const started = await starts.startStored(ctx, {
