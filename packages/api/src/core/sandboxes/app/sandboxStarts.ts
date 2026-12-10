@@ -57,7 +57,14 @@ export interface SandboxStarts {
   /** A new run of a stored sandbox on a fresh database, with a new build when given. */
   startStored(
     ctx: SecurityContext,
-    input: { sandboxId: string; packageIds?: readonly string[]; replaceRunId?: string },
+    input: {
+      sandboxId: string;
+      packageIds?: readonly string[];
+      /** Ends exactly this live run of the sandbox first. */
+      replaceRunId?: string;
+      /** Starts on live's current baseline, as a preview does that follows live. */
+      rebase?: boolean;
+    },
   ): Promise<StartedRun>;
   /** Replaces the sandbox's live run with one of a new build on a fresh database. */
   update(
@@ -134,7 +141,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
       return startedOf(run);
     },
 
-    async startStored(ctx, { sandboxId, packageIds, replaceRunId }) {
+    async startStored(ctx, { sandboxId, packageIds, replaceRunId, rebase }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESTART");
       await requireUsableSlot(live, sandbox.slot);
       requireStartable(
@@ -145,7 +152,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         },
         await sandboxRepository(orm).readLiveCopy({ lock: "none" }),
       );
-      const slot = { slot: sandbox.slot, replaceRunId, restarting: sandboxId };
+      const slot = { slot: sandbox.slot, replaceRunId, restarting: sandboxId, rebase };
       const run = await occupation.occupy(ctx, slot, async (tx, previous, liveCopyOn) => {
         // The build as it is under the lock, so a concurrent update is never undone.
         const runs = sandboxRepository(tx);
@@ -153,7 +160,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         if (!locked) throw notFound();
         const selected = packageIds
           ? await builds.resolve(tx, ctx, locked.slot, packageIds)
-          : await builds.stored(tx, locked, previous);
+          : await builds.stored(tx, locked, previous, rebase);
         requireStartable(
           live,
           { startingData: locked.startingData, build: selected.build },
@@ -163,7 +170,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         await startRunIn(live, tx, next, effectiveStartingData(locked.startingData, liveCopyOn));
         return next;
       });
-      if (!ctx.agentConnection)
+      if (!ctx.isSystem && !ctx.agentConnection)
         live.logger.info({ sandboxId, runId: run.id }, "Sandbox restarted by owner");
       return startedOf(run);
     },

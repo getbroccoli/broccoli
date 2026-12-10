@@ -45,6 +45,15 @@ export function sandboxJobs({
         return Promise.resolve();
       },
     },
+    "sandboxes.followLive": {
+      // Every minute: a preview never stays on an old live baseline for long.
+      schedule: { cron: "* * * * *", timeZone: "UTC", payload: {} },
+      run: () => sandboxes.followLive(PrincipalSecurityContext.system()),
+      onFailed: () => {
+        logger.error("Previews not moved to live's build: every attempt failed");
+        return Promise.resolve();
+      },
+    },
     "sandboxes.checkSizes": {
       // Every minute: a database above its limit ends its run soon after.
       schedule: { cron: "* * * * *", timeZone: "UTC", payload: {} },

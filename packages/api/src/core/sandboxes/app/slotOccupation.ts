@@ -12,11 +12,11 @@ export interface SlotOccupation {
   /**
    * Runs `insert` in one transaction, after reading whether live copy is on, with the slot free, or with exactly `replaceRunId` ended for
    * it when the caller may stop that run. Locks the running sandbox and `restarting` in id order
-   * first, and refuses when `restarting` is running.
+   * first, and refuses when `restarting` is running, unless `rebase` names that run in `replaceRunId`.
    */
   occupy<T>(
     ctx: SecurityContext,
-    slot: { slot: SandboxSlot; replaceRunId?: string; restarting?: string },
+    slot: { slot: SandboxSlot; replaceRunId?: string; restarting?: string; rebase?: boolean },
     insert: (tx: Tx, previous: StoredSandboxRun | undefined, liveCopyOn: boolean) => Promise<T>,
   ): Promise<T>;
   /** Maps losing the slot to another start, after any check, to the busy refusal. */
@@ -35,7 +35,7 @@ export function createSlotOccupation({
   access: SandboxAccess;
 }): SlotOccupation {
   const occupation: SlotOccupation = {
-    async occupy(ctx, { slot, replaceRunId, restarting }, insert) {
+    async occupy(ctx, { slot, replaceRunId, restarting, rebase }, insert) {
       const seen = await sandboxRepository(orm).findSlotRun(slot);
       if (seen && !replaceRunId && seen.sandboxId !== restarting) {
         throw new SandboxSlotBusy(slot, (await access.mayStop(orm, ctx, seen)) ? seen.id : null);
@@ -53,7 +53,7 @@ export function createSlotOccupation({
             const sandbox = locked.find(({ id }) => id === restarting);
             if (!sandbox) throw new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
             [previous] = await runs.findCurrentRuns([restarting]);
-            if (previous?.endedAt === null) {
+            if (previous?.endedAt === null && !(rebase && previous.id === replaceRunId)) {
               throw new ApplicationError(
                 "CONFLICT",
                 "This sandbox is already running; use sandbox_update.",

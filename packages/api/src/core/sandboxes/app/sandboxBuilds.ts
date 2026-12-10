@@ -39,11 +39,15 @@ export interface SandboxBuilds {
     slot: SandboxSlot,
     packageIds: readonly string[],
   ): Promise<SelectedBuild>;
-  /** Reuses the stored packages and retains their baseline only if it still matches live. */
+  /**
+   * Reuses the stored packages and retains their baseline only if it still matches live; with
+   * `rebase`, takes live's current baseline whenever the packages keep live's active modules.
+   */
   stored(
     db: Orm | Tx,
     sandbox: Pick<StoredSandbox, "slot" | "build">,
     tested: BuildBaseline | undefined,
+    rebase?: boolean,
   ): Promise<SelectedBuild>;
   /** The packages of these digests in their order, named from live's stored rows. */
   entriesOf(db: Orm | Tx, digests: readonly string[]): Promise<BuildPackageEntry[]>;
@@ -115,12 +119,11 @@ export function createSandboxBuilds({
       };
     },
 
-    async stored(db, { slot, build }, tested) {
+    async stored(db, { slot, build }, tested, rebase = false) {
       if (build.packages.length > 0) await requireAdmitted(candidates, slot);
       const live = await effectiveLiveBuildOf(db, image);
       const baseline =
-        tested &&
-        matchesBaseline(tested, live.baseline) &&
+        (rebase || (tested && matchesBaseline(tested, live.baseline))) &&
         (await keepsActivePackages(db, packages, build.packages, live.build.packages))
           ? live.baseline
           : {

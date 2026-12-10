@@ -42,6 +42,7 @@ import {
   RUN_IMAGE_CHANGED,
   runBuildMatchesImage,
 } from "./sandboxBuilds";
+import { createSandboxFollowLive, type SandboxFollowLive } from "./sandboxFollowLive";
 import { createSandboxLiveCopy, type SandboxLiveCopy } from "./sandboxLiveCopy";
 import { createSandboxPreparation } from "./sandboxPreparation";
 import { createRunEnding } from "./sandboxRunEnding";
@@ -86,7 +87,7 @@ export interface SandboxPackage extends BuildPackageEntry {
  * stop and remove them. Each use case checks its caller's authority over the sandbox itself.
  */
 export interface SandboxService
-  extends SandboxStarts, SandboxUpkeep, SandboxOverview, SandboxLiveCopy {
+  extends SandboxStarts, SandboxUpkeep, SandboxFollowLive, SandboxOverview, SandboxLiveCopy {
   reviews: SandboxReviewService;
   /** The slots this installation serves. */
   composedSlots: readonly SandboxSlot[];
@@ -219,11 +220,13 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     listPackages,
   };
   const preparation = createSandboxPreparation(live);
+  const starts = createSandboxStarts(live);
 
   return {
-    ...createSandboxStarts(live),
+    ...starts,
     ...createSandboxTickets(live),
     ...createSandboxUpkeep(live),
+    ...createSandboxFollowLive({ ...live, starts }),
     ...createSandboxOverview(live),
     ...createSandboxLiveCopy(live),
     composedSlots: runners.composed,

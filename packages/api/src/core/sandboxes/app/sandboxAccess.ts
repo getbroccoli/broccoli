@@ -13,7 +13,7 @@ import {
 
 /** Who may act on a sandbox or one of its runs, read from live's rows. */
 export interface SandboxAccess {
-  /** The stored sandbox once the caller may take `action` on it; reads only. */
+  /** The stored sandbox once the caller, or the system, may take `action` on it; reads only. */
   requireSandbox(
     ctx: SecurityContext,
     sandboxId: string,
@@ -44,7 +44,7 @@ export function createSandboxAccess(orm: Orm): SandboxAccess {
       requireSandboxCaller(ctx);
       const sandbox = await sandboxRepository(orm).find(sandboxId);
       if (!sandbox) throw new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
-      requireSandboxAction(ctx, sandbox, action);
+      if (!ctx.isSystem) requireSandboxAction(ctx, sandbox, action);
       return sandbox;
     },
 

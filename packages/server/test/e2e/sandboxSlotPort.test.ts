@@ -122,6 +122,7 @@ sandboxTest.for([[], ["AGENT"]] as const)(
                   "sandboxes.checkSizes",
                   "sandboxes.deleteUnusedAgentSandboxes",
                   "sandboxes.endLogin",
+                  "sandboxes.followLive",
                   "sandboxes.prepareRun",
                   "sandboxes.stopIdleRuns",
                 ]
