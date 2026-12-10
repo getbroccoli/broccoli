@@ -20,7 +20,8 @@ const type = "acme.example.Item";
 const pdf = Buffer.from("%PDF-1.7\n");
 const list = `query($id: ID!) {
   recordAttachments(recordType: "acme.example.Item", recordId: $id) {
-    canChange attachments { edges { node { id name sizeBytes mimeType url addedBy { kind email } } } }
+    canChange
+    attachments { edges { node { id name sizeBytes mimeType opensInline url addedBy { kind email } } } }
   }
 }`;
 const remove = `mutation($id: ID!) {
@@ -58,6 +59,7 @@ test("the picked item lets a Coordinator attach and delete a PDF and its assigne
               {
                 node: {
                   ...expected,
+                  opensInline: true,
                   addedBy: { kind: "SIGNED_IN_USER", email: "ana@example.com" },
                 },
               },
@@ -71,10 +73,10 @@ test("the picked item lets a Coordinator attach and delete a PDF and its assigne
   expect(download.status).toBe(200);
   expect(Object.fromEntries(download.headers)).toMatchObject({
     "content-type": "application/pdf",
-    "content-disposition": 'attachment; filename="plan.pdf"',
+    "content-disposition": 'inline; filename="plan.pdf"',
     "cache-control": "private, no-store",
     "x-content-type-options": "nosniff",
-    "content-security-policy": "default-src 'none'; sandbox",
+    "content-security-policy": "default-src 'none'; sandbox; frame-ancestors 'self'",
     "cross-origin-resource-policy": "same-origin",
   });
   expect(Buffer.from(await download.arrayBuffer())).toEqual(pdf);
@@ -110,6 +112,42 @@ test("the picked item lets a Coordinator attach and delete a PDF and its assigne
     },
   });
 });
+
+test.for([
+  {
+    name: "plan.png",
+    bytes: Buffer.from("89504e470d0a1a0a", "hex"),
+    opensInline: true,
+    disposition: "inline",
+  },
+  {
+    name: "plan.txt",
+    bytes: Buffer.from("Review the plan."),
+    opensInline: false,
+    disposition: "attachment",
+  },
+])(
+  "reports opensInline as $opensInline and serves $name as $disposition",
+  async ({ name, bytes, opensInline, disposition }, { env }) => {
+    const { ana, sam, item } = await itemForSam(env);
+    const created = await ana.browser.post(uploadPath(item, name), bytes);
+    expect(created.status).toBe(201);
+    const { attachment } = (await created.json()) as { attachment: { id: string; url: string } };
+
+    const response = await sam.browser.graphql(list, { id: item });
+    expect(await response.json()).toMatchObject({
+      data: {
+        recordAttachments: {
+          attachments: { edges: [{ node: { id: attachment.id, opensInline } }] },
+        },
+      },
+    });
+
+    const download = await sam.browser.get(attachment.url);
+    expect(download.status).toBe(200);
+    expect(download.headers.get("content-disposition")).toBe(`${disposition}; filename="${name}"`);
+  },
+);
 
 test("Ben's board and attachment routes reveal only his own item", async ({ env }) => {
   const { ana, item, orm } = await itemForSam(env);
