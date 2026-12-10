@@ -14,6 +14,7 @@ export { createSecretBox, ensureSecret } from "./core/secrets";
 export { createFileStorageService } from "./core/files";
 export { createLogger } from "./core/logger";
 export { startServer } from "./core/server";
+export { ModuleDefinitionInvalid } from "./utils";
 export { createModules, type OptionalModule, type OptionalModuleDependencies } from "./modules";
 export {
   createModulePackageLoader,

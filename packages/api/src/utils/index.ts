@@ -10,6 +10,13 @@ export { readCookie } from "./readCookie";
 export { urlUnder } from "./urlUnder";
 export { collectRegistrations } from "./collectRegistrations";
 export { isNamespacedBy } from "./isNamespacedBy";
+export {
+  checkEach,
+  collectProblems,
+  ModuleDefinitionInvalid,
+  moduleProblem,
+} from "./moduleProblems";
 
 // Public types.
 export type { RasterImage } from "./rasterImage";
+export type { ModuleProblem } from "./moduleProblems";

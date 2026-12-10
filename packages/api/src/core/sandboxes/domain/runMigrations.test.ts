@@ -23,11 +23,29 @@ it("quotes the start check that refused a module package's definition", () => {
     refusedPackage: {
       moduleId: "broccoli.issues",
       reason: "DEFINITION_INVALID",
-      problem: "Module broccoli.issues: grant broccoli.issues.project.all names field *.",
+      problems: ["Module broccoli.issues: grant broccoli.issues.project.all names field *."],
     },
   });
 
   expect(guidance).toBe(
     "The sandbox refused the module package broccoli.issues at start (DEFINITION_INVALID). Module broccoli.issues: grant broccoli.issues.project.all names field *. Fix the package, upload it again and start the sandbox with it.",
+  );
+});
+
+it("quotes every problem the start checks found in a module package's definition", () => {
+  const guidance = guidanceOf({
+    releaseStep: "START_FAILED",
+    refusedPackage: {
+      moduleId: "broccoli.issues",
+      reason: "DEFINITION_INVALID",
+      problems: [
+        "Module broccoli.issues: grant broccoli.issues.project.all names field *.",
+        "Module broccoli.issues: grant broccoli.issues.project.own names field *.",
+      ],
+    },
+  });
+
+  expect(guidance).toBe(
+    "The sandbox refused the module package broccoli.issues at start (DEFINITION_INVALID). Module broccoli.issues: grant broccoli.issues.project.all names field *. Module broccoli.issues: grant broccoli.issues.project.own names field *. Fix the package, upload it again and start the sandbox with it.",
   );
 });

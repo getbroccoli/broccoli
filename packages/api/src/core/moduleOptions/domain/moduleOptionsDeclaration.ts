@@ -11,6 +11,7 @@ import {
   moduleOptionValueRefusal,
   type ModuleOptionValueMap,
 } from "./moduleOptionValues";
+import { checkEach, moduleProblem } from "../../../utils";
 
 /** A module's options as core checked them at start, in the order the module declares them. */
 export interface DeclaredModuleOptions {
@@ -60,9 +61,9 @@ export function parseModuleOptionDeclarations(
   }[],
 ): ReadonlyMap<string, DeclaredModuleOptions> {
   return new Map(
-    modules.flatMap(({ id, options, profiles }) =>
+    checkEach(modules, ({ id, options, profiles }) =>
       options ? [[id, parseModule(id, options, profiles)] as const] : [],
-    ),
+    ).flat(),
   );
 }
 
@@ -127,20 +128,20 @@ function parseModule(
   profiles: readonly string[],
 ): DeclaredModuleOptions {
   if (!moduleLabel.safeParse(contribution.label).success) {
-    throw refusal(moduleId, "options have an invalid label");
+    throw moduleProblem(moduleId, "options have an invalid label");
   }
   const entries = Object.entries(contribution.declared);
   if (entries.length > MAX_OPTIONS) {
-    throw refusal(moduleId, `declares more than ${MAX_OPTIONS} options`);
+    throw moduleProblem(moduleId, `declares more than ${MAX_OPTIONS} options`);
   }
   // Spread, so a hole reads as undefined instead of being skipped.
   const changedBy = [...(contribution.changedBy ?? [])];
   if (changedBy.some((profile) => typeof profile !== "string")) {
-    throw refusal(moduleId, "options have an invalid changedBy");
+    throw moduleProblem(moduleId, "options have an invalid changedBy");
   }
   const stranger = changedBy.find((profile) => !profiles.includes(profile));
   if (stranger !== undefined) {
-    throw refusal(
+    throw moduleProblem(
       moduleId,
       `options name ${stranger} in changedBy, which is not a profile this module declares`,
     );
@@ -148,14 +149,14 @@ function parseModule(
   return {
     moduleId,
     label: contribution.label,
-    options: entries.map(([key, declaration]) => parseOption(moduleId, key, declaration)),
+    options: checkEach(entries, ([key, declaration]) => parseOption(moduleId, key, declaration)),
     changedBy,
     refuseChange: contribution.refuseChange?.bind(contribution),
   };
 }
 
 function parseOption(moduleId: string, key: string, declaration: unknown): DeclaredModuleOption {
-  const optionRefusal = (reason: string) => refusal(moduleId, `option ${key} ${reason}`);
+  const optionRefusal = (reason: string) => moduleProblem(moduleId, `option ${key} ${reason}`);
   if (!OPTION_KEY.test(key)) {
     throw optionRefusal("must be keyed with a lowercase letter, then at most 39 letters or digits");
   }
@@ -192,9 +193,4 @@ function compiles(pattern: string): boolean {
   } catch {
     return false;
   }
-}
-
-/** An error naming the declaring module, as every refused declaration reads. */
-function refusal(moduleId: string, reason: string): Error {
-  return new Error(`Module ${moduleId}: ${reason}.`);
 }

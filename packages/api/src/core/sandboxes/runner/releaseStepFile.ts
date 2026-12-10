@@ -6,6 +6,7 @@ import type { Logger } from "@getbroccoli/sdk";
 import { APPLIED_MIGRATION_DIFFERS_EXIT_CODE, type JournalCount, MigrationFailed } from "../../db";
 import {
   MAX_REFUSAL_PROBLEM,
+  MAX_REFUSAL_PROBLEMS,
   reportedMigrations,
   type ReportedMigrations,
   type SandboxRunFailure,
@@ -15,7 +16,7 @@ import type { ChildExit } from "./childLauncher";
 /** The child's account of its release step, in its run folder, which the runner passes on to live. */
 const RELEASE_STEP_FILE = "release-step.json";
 /** As much as a state report carries. */
-const MAX_RELEASE_STEP_BYTES = 4096;
+const MAX_RELEASE_STEP_BYTES = 16_384;
 
 /**
  * Runs the child's release step and writes its counts, and the journal whose applied history
@@ -43,17 +44,23 @@ export async function recordReleaseStep(
 
 /**
  * Writes the module package a sandbox's start refused, before any release step, to the same report;
- * a start check's problem is cut to what the report carries, then keeps only printable characters.
+ * the start checks' problems are cut to what the report carries, then keep only printable characters.
  */
 export function recordRefusedPackage(
   dataDir: string,
-  { problem, ...refusal }: { moduleId: string; reason: string; problem?: string },
+  { problems, ...refusal }: { moduleId: string; reason: string; problems?: readonly string[] },
   logger: Logger,
 ): Promise<void> {
+  // shortcut: problems past the tenth are dropped; report their count if agents need it.
   const refusedPackage =
-    problem === undefined
+    problems === undefined
       ? refusal
-      : { ...refusal, problem: printable(problem.slice(0, MAX_REFUSAL_PROBLEM)) };
+      : {
+          ...refusal,
+          problems: problems
+            .slice(0, MAX_REFUSAL_PROBLEMS)
+            .map((problem) => printable(problem.slice(0, MAX_REFUSAL_PROBLEM))),
+        };
   return writeReport(dataDir, { refusedPackage }, logger);
 }
 
@@ -73,7 +80,7 @@ function writeReport(dataDir: string, report: ReportedMigrations, logger: Logger
 }
 
 /**
- * The runner's read of the child's file: only a regular file of at most 4 KiB that parses exactly,
+ * The runner's read of the child's file: only a regular file of at most 16 KiB that parses exactly,
  * opened without following links or waiting; anything else is no report.
  */
 export async function readReleaseStep(runFolder: string): Promise<ReportedMigrations> {

@@ -32,6 +32,17 @@ it.for([truck, "employee"])("refuses a template about the record type %s", (reco
   ).toThrow(/acme\.fleet.*acme\.fleet\.job_late/);
 });
 
+it("reports every refused template", () => {
+  const templates = { "other.item_problem": template(job), [jobLate]: template(truck) };
+
+  expect(() => checkModuleEmailTemplates([fleet({ templates }), garage])).toThrow(
+    new Error(
+      "Module acme.fleet: notification email template other.item_problem must be named acme.fleet.<name>, starting with its module id.\n" +
+        "Module acme.fleet: notification email template acme.fleet.job_late must be about one of its record types, not acme.garage.Truck.",
+    ),
+  );
+});
+
 it.for([
   { behaviour: "a core template", key: "tasks.task_assigned" },
   { behaviour: "another module's registered template", key: truckLate },

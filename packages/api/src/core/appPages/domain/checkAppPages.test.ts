@@ -148,6 +148,16 @@ it("refuses a menu entry on a page with params", () => {
   );
 });
 
+it("reports every refused page", () => {
+  const framed = { ...jobs, frame: "full" as "app" };
+  const listed = { ...job, menu: { label: "Job", position: 1 } };
+
+  expect(refusal(fleetPages([framed, listed]))).toBe(
+    "Module acme.fleet: page /jobs has frame full, which is not app.\n" +
+      "Module acme.fleet: page /jobs/:job has a menu entry, but its path has params.",
+  );
+});
+
 it("refuses a blank menu label", () => {
   expect(refusal(fleetPages([{ ...jobs, menu: { label: " ", position: 1 } }, job]))).toBe(
     "Module acme.fleet: page /jobs has a blank menu label.",

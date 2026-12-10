@@ -82,7 +82,7 @@ import {
   taskRecordType,
   tasksModule,
 } from "../core/tasks";
-import { collectRegistrations } from "../utils";
+import { checkEach, collectProblems, collectRegistrations } from "../utils";
 import type { ModuleSettings } from "./moduleSettings";
 
 export type { ModuleSettings } from "./moduleSettings";
@@ -132,8 +132,9 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   const optionalModules = [...created.values()];
   // The definition's id and dependencies, which startup ordered by, whatever the contribution holds.
   const moduleDeclarations = moduleDeclarationsOf(ordered, created);
-  checkRecordPorts(moduleDeclarations);
-  checkModuleEmailTemplates(moduleDeclarations);
+  // Both run, so one start names the problems of each; registering record types and templates
+  // below reads their ports and names, so both must pass first.
+  checkEach([checkRecordPorts, checkModuleEmailTemplates], (check) => check(moduleDeclarations));
   // What the optional modules the build runs add to the modules they extend.
   const partsOf = <Key extends keyof ModuleParts>(key: Key): ModuleParts[Key][] =>
     optionalModules.flatMap(({ parts }) => parts?.[key] ?? []);
@@ -198,9 +199,12 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       findPendingJobValues(tx, "processes.startRunsAfterCommit", "versionId"),
     actions,
   });
-  // After the ports, so a page's record list meets only well-formed ones.
+  // After the ports, so a page's record list meets only well-formed ones; before the notify steps,
+  // which read the process steps.
   const checkedProcesses = checkManualProcesses(moduleDeclarations, actions, triggeringEvents);
-  checkModuleNotifySteps(moduleDeclarations, emailTemplates);
+  // Collects the problems of checks that do not need each other to pass, so one start names them all.
+  const problems = collectProblems();
+  problems.check(() => checkModuleNotifySteps(moduleDeclarations, emailTemplates));
   const manualProcesses = createManualProcessService({
     ...core,
     processes: checkedProcesses,
@@ -296,7 +300,8 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     moduleOptionsManifest(core.orm, moduleOptions),
   ];
   const allRecordTypes = allRecordTypesOf(manifests, customFields);
-  const pages = appPagesModule(core, moduleDeclarations, allRecordTypes);
+  const pages = problems.need(() => appPagesModule(core, moduleDeclarations, allRecordTypes));
+  problems.throwIfAny();
   const sandboxPeople = createSandboxPeopleService(core.orm, profiles);
   return {
     manifests: [...manifests, recordsManifest(core, allRecordTypes, attachmentDeps(core)), pages],

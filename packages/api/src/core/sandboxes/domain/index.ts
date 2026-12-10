@@ -51,6 +51,7 @@ export {
 export {
   guidanceOf,
   MAX_REFUSAL_PROBLEM,
+  MAX_REFUSAL_PROBLEMS,
   PACKAGE_BUDGET_GUIDANCE,
   reportedMigrations,
 } from "./runMigrations";

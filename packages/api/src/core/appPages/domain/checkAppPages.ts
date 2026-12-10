@@ -10,7 +10,7 @@ import {
   reachedRegistrations,
   UNREACHED,
 } from "../../processes";
-import { isNamespacedBy } from "../../../utils";
+import { checkEach, collectProblems, isNamespacedBy, moduleProblem } from "../../../utils";
 import { addressShapeOf, paramNamesOf, parseAppPagePath, type PathSegment } from "./appPagePath";
 
 /** A module as the check reads it: its record types, the app pages it declares and the page actions it registers. */
@@ -46,48 +46,61 @@ export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage
   const reachedBy = reachedRegistrations(modules);
   const canonicalId = canonicalIdOf(modules);
   const shapes = new Map<string, { moduleId: string; path: string }>();
-  return modules.flatMap((module) => {
-    const refuse = (reason: string) => new Error(`Module ${module.id}: ${reason}.`);
+  return checkEach(modules, (module) => {
+    const refuse = (reason: string) => moduleProblem(module.id, reason);
+    const problems = collectProblems();
     // One more dot would let a module whose id extends this one's register the same name.
-    const misnamed = Object.keys(module.pageActions ?? {}).find(
-      (name) => !isNamespacedBy(module.id, name),
+    problems.check(() =>
+      checkEach(Object.keys(module.pageActions ?? {}), (name) => {
+        if (!isNamespacedBy(module.id, name)) {
+          throw refuse(`registers page action ${name}, which must be named ${module.id}.<name>`);
+        }
+      }),
     );
-    if (misnamed)
-      throw refuse(`registers page action ${misnamed}, which must be named ${module.id}.<name>`);
     const portOf: PortOf = (recordType) => reachedBy(module)(recordType)?.port;
     const attachmentsOn = (recordType: string) =>
       reachedBy(module)(recordType)?.attachments === true;
     const takesCustomFields = (recordType: string) =>
       reachedBy(module)(recordType)?.customFields !== undefined;
-    const pages = (module.appPages ?? []).map((page) => {
-      const checked = checkedPage(
-        module.id,
-        page,
-        portOf,
-        canonicalId,
-        attachmentsOn,
-        takesCustomFields,
-      );
-      if (typeof checked === "string") throw refuse(`page ${page.path} ${checked}`);
-      const shape = addressShapeOf(checked.segments);
-      const taken = shapes.get(shape);
-      if (taken) {
-        throw refuse(
-          `page ${page.path} has the address of page ${taken.path} of module ${taken.moduleId}`,
-        );
-      }
-      shapes.set(shape, { moduleId: module.id, path: page.path });
-      return checked;
-    });
-    const paramsByPath = new Map(pages.map((page) => [page.path, paramNamesOf(page.segments)]));
-    const actions = module.pageActions ?? {};
-    for (const page of pages) {
-      const reason = bindingsProblem(page.spec, paramsByPath, (name) =>
-        Object.hasOwn(actions, name),
-      );
-      if (reason) throw refuse(`page ${page.path} ${reason}`);
-    }
+    const pages =
+      problems.check(() =>
+        checkEach(module.appPages ?? [], (page) => {
+          const checked = checkedPage(
+            module.id,
+            page,
+            portOf,
+            canonicalId,
+            attachmentsOn,
+            takesCustomFields,
+          );
+          if (typeof checked === "string") throw refuse(`page ${page.path} ${checked}`);
+          const shape = addressShapeOf(checked.segments);
+          const taken = shapes.get(shape);
+          if (taken) {
+            throw refuse(
+              `page ${page.path} has the address of page ${taken.path} of module ${taken.moduleId}`,
+            );
+          }
+          shapes.set(shape, { moduleId: module.id, path: page.path });
+          return checked;
+        }),
+      ) ?? [];
+    // A binding names the module's other pages, so it is checked once every page passed.
+    problems.throwIfAny();
+    checkBindings(pages, module.pageActions ?? {}, refuse);
     return pages;
+  }).flat();
+}
+
+function checkBindings(
+  pages: readonly CheckedAppPage[],
+  actions: Readonly<Record<string, unknown>>,
+  refuse: (reason: string) => Error,
+): void {
+  const paramsByPath = new Map(pages.map((page) => [page.path, paramNamesOf(page.segments)]));
+  checkEach(pages, (page) => {
+    const reason = bindingsProblem(page.spec, paramsByPath, (name) => Object.hasOwn(actions, name));
+    if (reason) throw refuse(`page ${page.path} ${reason}`);
   });
 }
 

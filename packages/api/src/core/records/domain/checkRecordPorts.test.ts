@@ -62,6 +62,17 @@ it("refuses a port outside the module's namespace", () => {
   );
 });
 
+it("reports every record type with a malformed port", () => {
+  expect(() =>
+    checkRecordPorts([fleet({ Job: jobRegistration, Truck: truckRegistration })]),
+  ).toThrow(
+    new Error(
+      "Module acme.fleet: record type Job must be named acme.fleet.<Name> to offer the record port.\n" +
+        "Module acme.fleet: record type Truck must be named acme.fleet.<Name> to offer the record port.",
+    ),
+  );
+});
+
 it.for([
   { method: "list", value: "list" },
   { method: "read", value: undefined },

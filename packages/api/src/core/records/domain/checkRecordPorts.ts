@@ -4,7 +4,7 @@ import type {
   RecordTypeRegistration,
   RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
-import { isNamespacedBy } from "../../../utils";
+import { checkEach, isNamespacedBy, moduleProblem } from "../../../utils";
 import { portReferences } from "./withPortReferences";
 
 /** A module as the port check reads it: its id, the modules it depends on and its record types. */
@@ -19,50 +19,67 @@ export interface PortModule {
  * types, so a screen never meets a title, field or link it cannot draw.
  */
 export function checkRecordPorts(modules: readonly PortModule[]): void {
-  const owners = new Map<string, { moduleId: string; ported: boolean }>();
-  for (const { id, recordTypes = {} } of modules) {
-    for (const [recordType, registration] of Object.entries(recordTypes)) {
-      owners.set(recordType, { moduleId: id, ported: Boolean(registration?.port) });
-    }
+  const declared = modules.flatMap((module) =>
+    Object.entries(module.recordTypes ?? {}).map(([recordType, registration]) => ({
+      module,
+      recordType,
+      registration,
+    })),
+  );
+  const owners = new Map(
+    declared.map(({ module, recordType, registration }) => [
+      recordType,
+      { moduleId: module.id, ported: Boolean(registration?.port) },
+    ]),
+  );
+  checkEach(declared, ({ module, recordType, registration }) =>
+    checkRecordType(module, recordType, registration, owners),
+  );
+}
+
+type PortOwners = ReadonlyMap<string, { moduleId: string; ported: boolean }>;
+
+function checkRecordType(
+  module: PortModule,
+  recordType: string,
+  registration: RecordTypeRegistration | undefined,
+  owners: PortOwners,
+): void {
+  // A history line of an attachment changes the field `attachments`; no record may name one too.
+  if (registration?.attachments === true && namesAttachmentsField(registration)) {
+    throw moduleProblem(
+      module.id,
+      `record type ${recordType} turns attachments on and names a field attachments`,
+    );
   }
-  for (const module of modules) {
-    for (const [recordType, registration] of Object.entries(module.recordTypes ?? {})) {
-      // A history line of an attachment changes the field `attachments`; no record may name one too.
-      if (registration?.attachments === true && namesAttachmentsField(registration)) {
-        throw new Error(
-          `Module ${module.id}: record type ${recordType} turns attachments on and names a field attachments.`,
-        );
-      }
-      if (!registration?.port) continue;
-      const refuse = (reason: string) =>
-        new Error(`Module ${module.id}: record type ${recordType} ${reason}.`);
-      if (!isNamespacedBy(module.id, recordType)) {
-        throw refuse(`must be named ${module.id}.<Name> to offer the record port`);
-      }
-      if (
-        typeof registration.port.list !== "function" ||
-        typeof registration.port.read !== "function"
-      ) {
-        throw refuse("port must offer list and read");
-      }
-      if (!Array.isArray(registration.port.fields)) throw refuse("port must describe its fields");
-      if ("readableIds" in registration && !registration.port.object) {
-        throw refuse("reads its own records, so its port must name its permission object");
-      }
-      const reaches = (to: string | undefined) => {
-        const owner = to === undefined ? undefined : owners.get(to);
-        return (
-          owner?.ported === true &&
-          (owner.moduleId === module.id || module.dependsOn.includes(owner.moduleId))
-        );
-      };
-      checkPort(registration.port, refuse, reaches);
-      for (const [field, reference] of Object.entries(portReferences(registration.port.fields))) {
-        const declared = registration.references?.[field];
-        if (declared !== undefined && declared !== reference) {
-          throw refuse(`field ${field} must reference ${reference}, as its port field does`);
-        }
-      }
+  if (!registration?.port) return;
+  const refuse = (reason: string) =>
+    moduleProblem(module.id, `record type ${recordType} ${reason}`);
+  if (!isNamespacedBy(module.id, recordType)) {
+    throw refuse(`must be named ${module.id}.<Name> to offer the record port`);
+  }
+  if (
+    typeof registration.port.list !== "function" ||
+    typeof registration.port.read !== "function"
+  ) {
+    throw refuse("port must offer list and read");
+  }
+  if (!Array.isArray(registration.port.fields)) throw refuse("port must describe its fields");
+  if ("readableIds" in registration && !registration.port.object) {
+    throw refuse("reads its own records, so its port must name its permission object");
+  }
+  const reaches = (to: string | undefined) => {
+    const owner = to === undefined ? undefined : owners.get(to);
+    return (
+      owner?.ported === true &&
+      (owner.moduleId === module.id || module.dependsOn.includes(owner.moduleId))
+    );
+  };
+  checkPort(registration.port, refuse, reaches);
+  for (const [field, reference] of Object.entries(portReferences(registration.port.fields))) {
+    const declared = registration.references?.[field];
+    if (declared !== undefined && declared !== reference) {
+      throw refuse(`field ${field} must reference ${reference}, as its port field does`);
     }
   }
 }

@@ -5,6 +5,8 @@ import {
 } from "@getbroccoli/sdk/customFields";
 import type { RecordType } from "@getbroccoli/sdk/records";
 
+import { checkEach, moduleProblem } from "../../../utils";
+
 /** A custom field as core serves it: its definition, the module that declares it and the record type it is on. */
 export interface CustomField extends CustomFieldDefinition {
   module: string;
@@ -33,20 +35,20 @@ export function parseDeclarations(
   hosts: CustomFieldHosts,
 ): CustomField[] {
   const fields: CustomField[] = [];
-  for (const module of modules) {
+  checkEach(modules, (module) => {
     const declared: unknown = module.fields;
     if (declared !== undefined && !Array.isArray(declared)) {
-      throw new Error(`Module ${module.id}: fields must be a list of custom field declarations.`);
+      throw moduleProblem(module.id, `fields must be a list of custom field declarations`);
     }
-    for (const [index, declaration] of (module.fields ?? []).entries()) {
+    checkEach(module.fields ?? [], (declaration, index) => {
       const definition = parseShape(module.id, declaration, index);
       // Before the name check, so a module repeating another's field hears that it is taken.
       if (fields.some(({ id }) => id === definition.id)) {
         throw refusal(module.id, definition.id, "is declared more than once");
       }
       fields.push(placeOnHost(module.id, definition, hosts));
-    }
-  }
+    });
+  });
   return fields.toSorted(byPosition);
 }
 
@@ -62,7 +64,7 @@ export function historyField(fieldId: string): string {
 
 /** An error naming the declaring module and the field, as every refused declaration reads. */
 export function refusal(moduleId: string, fieldId: string, reason: string): Error {
-  return new Error(`Module ${moduleId}: custom field ${fieldId} ${reason}.`);
+  return moduleProblem(moduleId, `custom field ${fieldId} ${reason}`);
 }
 
 /** The part of a field id after its module's prefix. */
