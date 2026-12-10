@@ -5,28 +5,43 @@ import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security
 import { documentRepository, type DocumentRow } from "../db";
 
 const DOCUMENT_NOT_FOUND = "Document not found.";
-export const CHANGE_REFUSAL = "You cannot change this employee's documents.";
+const CHANGE_REFUSAL = "You cannot change this employee's documents.";
 
 /** A document row whose employee this build's service handles; every row it reads has one. */
-export type EmployeeDocumentRow = DocumentRow & { employeeId: string };
+type EmployeeDocumentRow = DocumentRow & { employeeId: string };
 
-/** The document when the caller may read it; NOT_FOUND for a missing, malformed or unreadable one. */
+/** The identifiers a refusal names: ids only, never a name or a document's content (RULE31). */
+interface RefusalIds {
+  documentId?: string;
+  employeeId?: string;
+}
+
+/** The document when the caller may read it; null for a missing, malformed or unreadable one. */
+export async function findReadableDocument(
+  ctx: SecurityContext,
+  id: string,
+  orm: Orm,
+  logger: Logger,
+): Promise<EmployeeDocumentRow | null> {
+  const parsed = parseUuid(id);
+  const row = parsed ? await documentRepository(orm).findById(parsed) : null;
+  if (row && row.employeeId !== null && (await canRead(ctx, row.employeeId))) {
+    return { ...row, employeeId: row.employeeId };
+  }
+  logRefusal(logger, "NOT_FOUND", { documentId: parsed ?? undefined });
+  return null;
+}
+
+/** The document, or the NOT_FOUND refusal that hides one the caller may not read. */
 export async function readableDocument(
   ctx: SecurityContext,
   id: string,
   orm: Orm,
   logger: Logger,
 ): Promise<EmployeeDocumentRow> {
-  const parsed = parseUuid(id);
-  const row = parsed ? await documentRepository(orm).findById(parsed) : null;
-  if (!row || row.employeeId === null || !(await canRead(ctx, row.employeeId))) {
-    throw refuse(logger, "NOT_FOUND", DOCUMENT_NOT_FOUND, { documentId: parsed ?? undefined });
-  }
-  return { ...row, employeeId: row.employeeId };
-}
-
-export async function canRead(ctx: SecurityContext, employeeId: string): Promise<boolean> {
-  return isInRecordScope(await ctx.recordScope("document", "read"), employeeId);
+  const row = await findReadableDocument(ctx, id, orm, logger);
+  if (!row) throw new ApplicationError("NOT_FOUND", DOCUMENT_NOT_FOUND);
+  return row;
 }
 
 export async function requireCreate(
@@ -54,13 +69,22 @@ export async function requireChange(
   }
 }
 
-/** The refusal a caller sees, logged with the identifiers it named, never a name or content. */
+/** Logs a refusal with its identifiers, never a name or a document's content. */
+export function logRefusal(logger: Logger, code: "FORBIDDEN" | "NOT_FOUND", ids: RefusalIds): void {
+  logger.warn({ reason: code, ...ids }, "Document refused");
+}
+
+/** The refusal a caller sees, logged with the identifiers it named. */
 export function refuse(
   logger: Logger,
   code: "FORBIDDEN" | "NOT_FOUND",
   message: string,
-  ids: { documentId?: string; employeeId?: string },
+  ids: RefusalIds,
 ): ApplicationError {
-  logger.warn({ reason: code, ...ids }, "Document refused");
+  logRefusal(logger, code, ids);
   return new ApplicationError(code, message);
+}
+
+async function canRead(ctx: SecurityContext, employeeId: string): Promise<boolean> {
+  return isInRecordScope(await ctx.recordScope("document", "read"), employeeId);
 }

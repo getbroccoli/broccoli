@@ -1,7 +1,7 @@
 import { ApplicationError, invalidInput, parseUuid, type Logger } from "@getbroccoli/sdk";
 import { isForeignKeyViolation, type Orm, type Transact, type Tx } from "@getbroccoli/sdk/db";
 import { createRecordHistoryService } from "../../../core/records";
-import type { FileStorageService, UploadedFile } from "../../../core/files";
+import type { FileStorageService, StoredFile, UploadedFile } from "../../../core/files";
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { employeeRepository } from "../../employees/db";
@@ -19,14 +19,14 @@ import {
   type NewDocument,
 } from "../db";
 import { documentAdded, documentDeleted, documentMoved, documentRenamed } from "./documentHistory";
-import { canRead, readableDocument, refuse, requireChange, requireCreate } from "./documentAccess";
-
-/** A document's bytes, named as the browser saves them. */
-export interface DocumentDownload {
-  name: string;
-  mimeType: string;
-  content: Buffer;
-}
+import {
+  findReadableDocument,
+  logRefusal,
+  readableDocument,
+  refuse,
+  requireChange,
+  requireCreate,
+} from "./documentAccess";
 
 /** An employee's documents by category, and whether the caller may add one. */
 export interface EmployeeDocuments {
@@ -70,8 +70,8 @@ export interface DocumentService {
   move(ctx: SecurityContext, input: MoveDocumentInput): Promise<Document>;
   /** Deletes the document and its bytes; returns its id. */
   delete(ctx: SecurityContext, id: string): Promise<string>;
-  /** The document's bytes, or null whenever the caller may not read it. */
-  readDownload(ctx: SecurityContext, id: string): Promise<DocumentDownload | null>;
+  /** The document's bytes, named as the browser saves them, or null when the caller may not read it. */
+  readDownload(ctx: SecurityContext, id: string): Promise<(StoredFile & { name: string }) | null>;
 }
 
 export interface DocumentServiceDependencies {
@@ -88,7 +88,6 @@ const EMPLOYEE_NOT_FOUND = "Employee not found.";
 export function createDocumentService(dependencies: DocumentServiceDependencies): DocumentService {
   const { orm, transact, logger, files, clock = () => new Date() } = dependencies;
   const history = createRecordHistoryService();
-  const documents = () => documentRepository(orm);
 
   async function authorizeAdd(
     ctx: SecurityContext,
@@ -111,7 +110,8 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
 
     add: async (ctx, { employeeId, category, fileName, name, bytes }) => {
       await authorizeAdd(ctx, employeeId, category);
-      // The type and contents are checked before the transaction opens, as the right is again.
+      // Reading a body takes time, so the right is checked again before the transaction opens; the
+      // file's type and contents are checked before it too.
       const uploaded = checkedDocument(fileName, bytes, logger);
       const documentName = documentNameOf(name ?? uploaded.name);
       const { name: categoryName } = await employeeCategory(orm, category, logger);
@@ -134,6 +134,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
           },
           logger,
         );
+        const addedDocument = documentOf(row);
         await history.append(ctx, tx, {
           recordType: "employee",
           operation: "UPDATED",
@@ -141,11 +142,11 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
           records: [
             {
               recordId: employeeId,
-              changes: documentAdded(documentOf(row), categoryName),
+              changes: documentAdded(addedDocument, categoryName),
             },
           ],
         });
-        return documentOf(row);
+        return addedDocument;
       });
       logger.info(
         {
@@ -168,7 +169,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
       if (!isInRecordScope(read, employeeId)) return null;
       const [categories, rows] = await Promise.all([
         listEmployeeCategories(),
-        documents().findByEmployee(employeeId),
+        documentRepository(orm).findByEmployee(employeeId),
       ]);
       const byCategory = new Map(categories.map((category) => [category.key, [] as Document[]]));
       for (const row of rows) byCategory.get(row.category)?.push(documentOf(row));
@@ -263,22 +264,14 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
     },
 
     readDownload: async (ctx, id) => {
-      const parsed = parseUuid(id);
-      const row = parsed ? await documents().findById(parsed) : null;
-      if (!row || row.employeeId === null || !(await canRead(ctx, row.employeeId))) {
-        logger.warn({ reason: "NOT_FOUND", documentId: parsed ?? undefined }, "Document refused");
-        return null;
-      }
+      const row = await findReadableDocument(ctx, id, orm, logger);
+      if (!row) return null;
       const file = await files.readFile(orm, row.fileId);
       if (!file) {
-        logger.warn({ reason: "NOT_FOUND", documentId: row.id }, "Document refused");
+        logRefusal(logger, "NOT_FOUND", { documentId: row.id });
         return null;
       }
-      return {
-        name: downloadNameOf(row.name, row.mimeType),
-        mimeType: row.mimeType,
-        content: file.content,
-      };
+      return { ...file, name: downloadNameOf(row.name, row.mimeType) };
     },
   };
 }

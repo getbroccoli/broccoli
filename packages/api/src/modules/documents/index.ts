@@ -12,19 +12,6 @@ import { documentsRouter } from "./http";
 // Public values.
 export { createDocumentService, createDocumentSetupService, documentRecordType } from "./app";
 
-// Public types.
-export type { Document, DocumentCategory } from "./domain";
-export type {
-  AddDocumentInput,
-  DocumentDownload,
-  DocumentService,
-  DocumentServiceDependencies,
-  DocumentSetupService,
-  EmployeeDocuments,
-  MoveDocumentInput,
-  RenameDocumentInput,
-} from "./app";
-
 /** An employee's documents: their files, categories and the history lines of changing them. */
 export function documentsModule(
   dependencies: Pick<ModuleDependencies, "orm" | "transact" | "logger">,
