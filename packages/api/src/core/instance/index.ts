@@ -26,7 +26,7 @@ export { selfHostedServer } from "./selfHostedServer";
 export { AssignmentConflictError, NO_SETUP_INVITES, OwnerExistsError } from "./domain";
 
 // Public types.
-export type { Permissions } from "./betterAuth";
+export type { People, Permissions } from "./betterAuth";
 export type {
   ActingAsService,
   AddApprovedPeople,

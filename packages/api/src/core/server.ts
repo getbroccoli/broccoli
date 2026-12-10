@@ -173,7 +173,7 @@ export async function startServer(
     };
     const plugins = [
       // First, so its refusal while acting comes before any other plugin's checks.
-      actingAsPlugin(database.orm, people),
+      actingAsPlugin(database.orm, () => people),
       ...modules.flatMap((module) => (module.authPlugin ? [module.authPlugin] : [])),
       ...agentAccessPlugins(agentAccess.connections),
     ];
