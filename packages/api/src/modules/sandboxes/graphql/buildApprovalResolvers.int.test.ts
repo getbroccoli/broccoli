@@ -12,7 +12,6 @@ import {
   expect,
   sandboxTest as test,
   SYSTEM,
-  taskService,
   testLiveImage,
 } from "#test/support";
 import { createBuildApprovals } from "../../../core/sandboxes";
@@ -49,7 +48,7 @@ test("maps a changed preview to SandboxPreviewChangedError", async ({ live }) =>
 
 test.for(["an agent", "a non-owner"] as const)(
   "rejects the publish overview for %s",
-  async (caller, { live, orm }) => {
+  async (caller, { live }) => {
     const refusals: unknown[] = [];
     const server = new ApolloServer<GraphqlContext>({
       formatError: (formatted, error) => {
@@ -57,14 +56,11 @@ test.for(["an agent", "a non-owner"] as const)(
         return formatted;
       },
       typeDefs: readFileSync(new URL("../../../../schema.gen.graphql", import.meta.url), "utf8"),
-      resolvers: createResolvers(
-        {
-          release: testLiveImage.release,
-          service: live.service,
-          approvals: createBuildApprovals({ ...live.dependencies, ...testLiveImage }),
-        },
-        taskService(orm),
-      ),
+      resolvers: createResolvers({
+        release: testLiveImage.release,
+        service: live.service,
+        approvals: createBuildApprovals({ ...live.dependencies, ...testLiveImage }),
+      }),
     });
     onTestFinished(() => server.stop());
     const contextValue = createGraphqlContext(caller === "an agent" ? live.agent : ADMIN);

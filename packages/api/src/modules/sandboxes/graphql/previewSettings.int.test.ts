@@ -13,7 +13,6 @@ import {
   expect,
   sandboxRunState,
   sandboxTest,
-  taskService,
   type SandboxLive,
 } from "#test/support";
 import {
@@ -192,17 +191,14 @@ function settingsApi(live: SandboxLive) {
       return formatted;
     },
     typeDefs: readFileSync(new URL("../../../../schema.gen.graphql", import.meta.url), "utf8"),
-    resolvers: createResolvers(
-      {
-        release: live.dependencies.release,
-        service: createSandboxService({
-          ...live.dependencies,
-          copyLive: () => Promise.resolve({ bytes: 0 }),
-        }),
-        approvals: createBuildApprovals(live.dependencies),
-      },
-      taskService(live.dependencies.orm),
-    ),
+    resolvers: createResolvers({
+      release: live.dependencies.release,
+      service: createSandboxService({
+        ...live.dependencies,
+        copyLive: () => Promise.resolve({ bytes: 0 }),
+      }),
+      approvals: createBuildApprovals(live.dependencies),
+    }),
   });
   onTestFinished(() => server.stop());
   async function execute(ctx: SecurityContext, query: string, variables?: Record<string, unknown>) {

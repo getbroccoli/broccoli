@@ -66,8 +66,6 @@ type SandboxesOverview {
   items: [StoredSandbox!]!
   "The module packages a new build may name, newest first."
   packages: [ModulePackageChoice!]!
-  "Open sandbox review tasks assigned to you, newest first."
-  reviewRequests: [SandboxReviewRequest!]!
   "The verified build running on live."
   liveBuild: SandboxBuildContents!
   "The build running on live, or null when it cannot be verified."
@@ -130,14 +128,6 @@ enum SandboxPublishOutcome {
   PUBLISH_UNDONE
   PUBLISH_FAILED_AND_PUT_BACK
   PUBLISH_REFUSED_NOTHING_CHANGED
-}
-
-"A task asking the owner to review a sandbox's build."
-type SandboxReviewRequest {
-  "The task's id."
-  id: ID!
-  sandbox: StoredSandbox!
-  requestedAt: DateTime!
 }
 
 type SandboxBuildContents {

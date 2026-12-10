@@ -10,7 +10,6 @@ import {
   type ReleaseCapability,
   type SandboxService,
 } from "../../core/sandboxes";
-import type { TaskService } from "../../core/tasks";
 import { createResolvers, type SandboxesOfLive } from "./graphql";
 
 /** Settings › Sandboxes: the owner lists, opens, restarts, resets, stops and deletes live's sandboxes. */
@@ -22,14 +21,12 @@ export function sandboxesModule(
     release,
     releaseIdentity,
     releaseCapability,
-    tasks,
   }: {
     deployment: Deployment;
     sandboxes?: SandboxService;
     release: string;
     releaseIdentity?: string;
     releaseCapability?: ReleaseCapability;
-    tasks: Pick<TaskService, "listMyOpenTasksOnRecords">;
   },
   packages: ModulePackageCatalog,
 ): BuiltInModuleManifest {
@@ -50,6 +47,6 @@ export function sandboxesModule(
   return {
     name: "sandboxes",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
-    resolvers: createResolvers(live, tasks),
+    resolvers: createResolvers(live),
   };
 }

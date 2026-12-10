@@ -1,7 +1,6 @@
 import { ApplicationError } from "@getbroccoli/sdk";
 import { mutationPayload } from "@getbroccoli/sdk/graphql";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
-import type { Task } from "@getbroccoli/sdk/tasks";
 
 import {
   graphqlBrowserSession,
@@ -15,12 +14,10 @@ import {
   requireSandboxCaller,
   type BuildApprovals,
   type SandboxesOverview,
-  SANDBOX_REVIEW_RECORD_TYPE,
   SANDBOX_SLOTS,
   type SandboxService,
   slotOrigin,
 } from "../../../core/sandboxes";
-import type { TaskService } from "../../../core/tasks";
 import { buildApprovalResolvers } from "./buildApprovalResolvers";
 
 const REFUSALS = ["CONFLICT", "INVALID_INPUT", "NOT_FOUND", "UNAVAILABLE"] as const;
@@ -40,10 +37,7 @@ export interface SandboxesOverviewParent {
   lifecycle(): Promise<SandboxesOverview>;
 }
 
-export function createResolvers(
-  live: SandboxesOfLive,
-  tasks: Pick<TaskService, "listMyOpenTasksOnRecords">,
-): Resolvers {
+export function createResolvers(live: SandboxesOfLive): Resolvers {
   const buildResolvers = buildApprovalResolvers(live?.approvals);
   const approvalsOf = (): BuildApprovals => {
     if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
@@ -114,8 +108,6 @@ export function createResolvers(
           readyAt: null,
         };
       },
-      reviewRequests: async (overview, _args, context) =>
-        reviewRequestsOf(await overview.lifecycle(), context.getActor(), tasks),
     },
     Mutation: {
       sandboxes: () => ({}),
@@ -189,32 +181,4 @@ function notSetUp(ctx: SecurityContext, release: string, origin: string) {
     items: [],
     packages: [],
   };
-}
-
-/** One review request per sandbox that has an open task for the caller, newest first. */
-async function reviewRequestsOf(
-  { items }: SandboxesOverview,
-  ctx: SecurityContext,
-  tasks: Pick<TaskService, "listMyOpenTasksOnRecords">,
-) {
-  if (items.length === 0) return [];
-  const open = await tasks.listMyOpenTasksOnRecords(
-    ctx,
-    SANDBOX_REVIEW_RECORD_TYPE,
-    items.map(({ id }) => id),
-  );
-  return items
-    .flatMap((sandbox) => {
-      const task = newestTask(open.get(sandbox.id) ?? []);
-      return task ? [{ id: task.id, sandbox, requestedAt: task.createdAt }] : [];
-    })
-    .sort((left, right) => right.requestedAt.getTime() - left.requestedAt.getTime());
-}
-
-/** The task that asked for review last, when a sandbox has several. */
-function newestTask(tasks: readonly Task[]): Task | undefined {
-  return tasks.reduce<Task | undefined>(
-    (newest, task) => (!newest || task.createdAt > newest.createdAt ? task : newest),
-    undefined,
-  );
 }
