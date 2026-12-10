@@ -197,7 +197,7 @@ As Chris, who holds only the categories operation:
 - [ ] The workspace menu shows Settings, and Settings shows Documents alone under Areas, with no Workspace, System or Permissions entries.
 - [ ] The page reads "Documents" over "The categories documents belong in, and who reaches each one.", with Employee documents and Company documents, a "New category" button each, and "Owner reaches every category." below them.
 - [ ] Employee documents lists Contract, Right to work, Identity, Payslips, Fit notes, Certificates and training, Performance review, Disciplinary and grievance and Other, each reading "No approval" but Certificates and training's "Manager approval".
-- [ ] Contract shows 2 documents and "Admin · Employee: own"; Right to work shows the Sensitive badge and "Admin"; Certificates and training shows "Admin · Employee: own, all reports"; Company documents lists Policies and Handbook, each "Admin · Employee: own".
+- [ ] Contract shows 1 document and "Admin · Employee: own"; Right to work shows the Sensitive badge and "Admin"; Certificates and training shows "Admin · Employee: own, all reports"; Company documents lists Policies and Handbook, each "Admin · Employee: own".
 - [ ] New category in Employee documents, named "Visa letters": the toast reads "Visa letters added." and it lists last with 0 documents and "Admin".
 - [ ] New category named " payslips ": "Another category already has this name." shows under Name, and nothing is added.
 - [ ] Rename "Visa letters" from its ⋯ menu: the row reads "Visa and residence letters" and keeps its place.
@@ -221,7 +221,7 @@ Boundary checks over GraphQL:
 - [ ] With Ana's cookie, `{ documentCategorySettings { key } }` answers FORBIDDEN, and `mutation { documents { createCategory(input: { name: "Ana category", kind: EMPLOYEE_DOCUMENTS }) { error { __typename } } } }` answers FORBIDDEN with no category added.
 - [ ] `curl -i -H "Authorization: Bearer <agent token>" -H "content-type: application/json" "$URL/api/graphql" -d '{"query":"{ documentCategorySettings { key } }"}'`, with a token from Settings → Agent tokens, answers 401.
 - [ ] As Priya, Act as Ana, then with Priya's cookie `{ documentCategorySettings { key } }` answers FORBIDDEN and Settings has no Documents entry; Stop acting as brings it back.
-- [ ] With Chris's cookie, `mutation { documents { setCategorySensitive(input: { key: "right_to_work", sensitive: false }) { error { __typename ... on ConflictError { message } } } } }` answers ConflictError, and Right to work stays sensitive.
+- [ ] Make Contract sensitive from its ⋯ menu, then with Chris's cookie `mutation { documents { setCategorySensitive(input: { key: "contract", sensitive: false }) { error { __typename ... on ConflictError { message } } } } }` answers ConflictError, and Contract stays sensitive.
 - [ ] With Chris's cookie, `mutation { documents { deleteCategory(input: { key: "contract" }) { error { __typename } } } }` answers ConflictError, and Contract stays.
 - [ ] With Chris's cookie, `reorderCategories` sending every employee category key but `other`, in the order the page shows, answers ConflictError, and reloading the page shows the same order.
 - [ ] With Chris's cookie, `renameCategory` with a name of 101 characters answers InvalidInputError on `name` with `too_long`.

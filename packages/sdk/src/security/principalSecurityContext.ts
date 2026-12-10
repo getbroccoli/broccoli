@@ -178,9 +178,9 @@ export class PrincipalSecurityContext implements SecurityContext {
     if (this.isSystem) return Promise.resolve("all");
     const grants = this.profile()?.grants ?? [];
     // The owner reaches every record value, sensitive ones too; acting as someone else uses their rights.
-    const owned = this.user?.isOwner && this.actor === null;
-    const checked = owned ? { ...record, sensitive: false } : record;
-    return recordValueScope(grants, this.subjects, object, action, checked, this.actor !== null);
+    const asOwner = this.user?.isOwner === true && this.actor === null;
+    const value = asOwner ? { ...record, sensitive: false } : record;
+    return recordValueScope(grants, this.subjects, object, action, value, this.actor !== null);
   }
 
   async requireInScope(

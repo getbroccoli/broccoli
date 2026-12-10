@@ -33,7 +33,7 @@ ALTER TABLE "documents" ADD CONSTRAINT "documents_added_by_employee_id_employees
 CREATE INDEX "documents_employee_category_idx" ON "documents" USING btree ("employee_id","category");
 --> statement-breakpoint
 -- The UK list Broccoli ships: nine employee categories, two company ones. A stable key stays because
--- built-in grants name it; nothing reads `sensitive` or `approval_process_key` yet.
+-- built-in grants name it.
 INSERT INTO "document_categories" ("key", "name", "kind", "sensitive", "approval_process_key", "position") VALUES
 	('contract', 'Contract', 'EMPLOYEE_DOCUMENTS', false, NULL, 1),
 	('right_to_work', 'Right to work', 'EMPLOYEE_DOCUMENTS', true, NULL, 2),

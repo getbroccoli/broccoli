@@ -2,7 +2,6 @@ import {
   ApplicationError,
   invalidInput,
   type ApplicationErrorCode,
-  type FieldError,
   type Logger,
 } from "@getbroccoli/sdk";
 import { isForeignKeyViolation, type Orm, type Transact, type Tx } from "@getbroccoli/sdk/db";
@@ -141,7 +140,7 @@ export function createDocumentCategoryService({
       await transact(async (tx) => {
         const categories = await documentRepository(tx).lockCategories({ kind });
         if (
-          !sameNames(
+          !holdsSameKeys(
             categories.map(({ key }) => key),
             keys,
           )
@@ -166,7 +165,7 @@ export function createDocumentCategoryService({
         gainingProfileCount = gaining.length;
         if (
           !sensitive &&
-          !sameNames(
+          !holdsSameKeys(
             gaining.map(({ profileKey }) => profileKey),
             confirmedGainingProfileKeys ?? [],
           )
@@ -261,11 +260,11 @@ async function highestPosition(orm: Orm, kind: DocumentCategoryKind): Promise<nu
     .reduce((highest, { position }) => Math.max(highest, position), 0);
 }
 
-/** Whether the names are exactly the given ones, each once. */
-function sameNames(current: readonly string[], wanted: readonly string[]): boolean {
+/** Whether both hold exactly the same keys, each once. */
+function holdsSameKeys(current: readonly string[], wanted: readonly string[]): boolean {
   const have = new Set(current);
   const asked = new Set(wanted);
-  return have.size === asked.size && [...have].every((name) => asked.has(name));
+  return have.size === asked.size && [...have].every((key) => asked.has(key));
 }
 
 /** Deletes the locked, empty category; the foreign key refuses one a document reached meanwhile. */
@@ -318,10 +317,9 @@ function refuseCategory(
   message: string,
   reason: DocumentCategoryRefusalReason,
   ids: DocumentCategoryRefusalIds = {},
-  fieldErrors: FieldError[] = [],
 ): ApplicationError {
   logCategoryRefusal(logger, reason, ids);
-  return new ApplicationError(code, message, fieldErrors);
+  return new ApplicationError(code, message);
 }
 
 function categoryNotFound(logger: Logger, key: string): ApplicationError {

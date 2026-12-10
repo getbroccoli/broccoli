@@ -7,4 +7,4 @@ export {
   gainsIfOrdinary,
   parseDocumentCategoryName,
 } from "./documentCategory";
-export type { DocumentCategoryReach, DocumentCategoryValue } from "./documentCategory";
+export type { DocumentCategoryReach } from "./documentCategory";

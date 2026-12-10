@@ -11,9 +11,12 @@ export const DOCUMENT_APPROVAL_PROCESS_KEYS = ["manager_approval", "owner_approv
 
 export type DocumentApprovalProcessKey = (typeof DOCUMENT_APPROVAL_PROCESS_KEYS)[number];
 
+/** The unique index over category names, which "Payslips" and " payslips " share. */
+export const DOCUMENT_CATEGORY_NAME_UNIQUE = "document_categories_name_unique";
+
 /**
  * Where a document belongs. Seeded keys stay stable because built-in grants name them; one of the
- * company's own gets a `custom.` key. Nothing reads `approvalProcessKey` yet.
+ * company's own gets a `custom.` key. Nothing sets `approvalProcessKey` yet.
  */
 export const documentCategories = pgTable(
   "document_categories",
@@ -28,7 +31,6 @@ export const documentCategories = pgTable(
     position: integer("position").notNull(),
   },
   (table) => [
-    // "Payslips" and " payslips " are one category.
     uniqueIndex(DOCUMENT_CATEGORY_NAME_UNIQUE).on(sql`lower(btrim(${table.name}))`),
     check(
       "document_categories_kind_known",
@@ -40,5 +42,3 @@ export const documentCategories = pgTable(
     ),
   ],
 );
-
-export const DOCUMENT_CATEGORY_NAME_UNIQUE = "document_categories_name_unique";

@@ -1,4 +1,4 @@
-/** English copy under `settings.documents.*`. */
+/** English copy under `settings.documents.*`, the Settings › Documents page. */
 export const settingsDocumentsEn = {
   "settings.documents.title": "Documents",
   "settings.documents.description": "The categories documents belong in, and who reaches each one.",
