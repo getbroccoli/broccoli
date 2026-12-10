@@ -198,7 +198,7 @@ test.for([
   expect(await orm.select().from(sandboxRuns)).toEqual(before);
 });
 
-test("accepts a 4096-byte state report and refuses the next byte", async ({ live, orm }) => {
+test("accepts a 16384-byte state report and refuses the next byte", async ({ live, orm }) => {
   const { channel, run } = await claimPrepared(live);
   const before = await orm.select().from(sandboxRuns);
   const body = JSON.stringify({
@@ -206,11 +206,11 @@ test("accepts a 4096-byte state report and refuses the next byte", async ({ live
     journals: [{ journal: "a".repeat(63), applied: 100000 }],
   });
   expect(
-    await postControlBody(channel.socketPath, "/v1/run/state", run.credential, body.padEnd(4097)),
+    await postControlBody(channel.socketPath, "/v1/run/state", run.credential, body.padEnd(16_385)),
   ).toBe(400);
   expect(await orm.select().from(sandboxRuns)).toEqual(before);
   expect(
-    await postControlBody(channel.socketPath, "/v1/run/state", run.credential, body.padEnd(4096)),
+    await postControlBody(channel.socketPath, "/v1/run/state", run.credential, body.padEnd(16_384)),
   ).toBe(200);
   expect(await orm.select({ migrations: sandboxRuns.migrations }).from(sandboxRuns)).toEqual([
     {

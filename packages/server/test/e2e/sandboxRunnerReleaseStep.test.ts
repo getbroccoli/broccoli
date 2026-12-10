@@ -27,7 +27,7 @@ test("the ready run records the journal counts from its child's release step", a
 });
 
 test.for([
-  ["oversized", '{"journals":[{"journal":"core","applied":1}]}'.padEnd(4097)],
+  ["oversized", '{"journals":[{"journal":"core","applied":1}]}'.padEnd(16_385)],
   ["unparsable", "unfinished report"],
 ] as const)(
   "a %s release-step file leaves the ready run without reported journals",
