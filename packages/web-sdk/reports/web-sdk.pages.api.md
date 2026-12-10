@@ -336,7 +336,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly ["press"];
-        readonly description: "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: \"update\"` with `recordId`) or add a record of that type (`access: \"create\"`).";
+        readonly description: "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: \"update\"` with `recordId`) or add a record of that type (`access: \"create\"`). While the call its press runs is under way, it shows a spinner.";
     };
     readonly Dialog: {
         readonly props: z.ZodObject<{

@@ -1,5 +1,12 @@
 import { type ComponentRenderProps, useStateStore } from "@json-render/react";
-import { Button, Dialog, DialogContent, DialogFooter, DialogTitle } from "@getbroccoli/web-sdk/ui";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@getbroccoli/web-sdk/ui";
 import { use, useEffect, useRef } from "react";
 
 import { t } from "@/i18n";
@@ -46,7 +53,9 @@ export function DialogPart({ element, bindings, children, slots }: ComponentRend
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-160"
         closeLabel={t("processes.page.dialogClose")}
       >
-        <DialogTitle className="text-lg">{title}</DialogTitle>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
         {/* A portal puts the dialog outside the page's fieldset, so it disables its own controls. */}
         <fieldset disabled={busy} className="contents">
           <div className="flex min-w-0 flex-col gap-4">
@@ -61,13 +70,7 @@ export function DialogPart({ element, bindings, children, slots }: ComponentRend
             </p>
           )}
           <DialogFooter>
-            <Button
-              type="button"
-              size="lg"
-              variant="outline"
-              className="w-full sm:w-fit sm:px-4"
-              onClick={dismiss}
-            >
+            <Button type="button" variant="outline" onClick={dismiss}>
               {t("processes.page.dialogCancel")}
             </Button>
             {slots?.actions}
