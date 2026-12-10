@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
+import { use } from "react";
 
 import type { PersonOption } from "@/features/employees";
 
 import type { ListField } from "../listField";
+import { PageSide } from "../pageSide";
 import { BooleanInput } from "./BooleanInput";
 import { ChoiceInput } from "./ChoiceInput";
 import { MarkdownInput } from "./MarkdownInput";
@@ -36,13 +38,11 @@ type Props = {
 
 /** One form field by its kind, showing the record's value and giving each deliberate change. */
 export function RecordFormField(props: Props) {
+  const inSide = use(PageSide);
   const control = CONTROL_OF[props.field.kind]?.(props) ?? null;
-  // Long text and people fill the form; every other field stays short from `sm` up.
-  return props.field.kind === "MARKDOWN" || props.field.kind === "PEOPLE" ? (
-    control
-  ) : (
-    <div className="sm:max-w-sm">{control}</div>
-  );
+  // Long text, people and the side rows fill their column; every other field stays short from `sm` up.
+  const full = inSide || props.field.kind === "MARKDOWN" || props.field.kind === "PEOPLE";
+  return full ? control : <div className="sm:max-w-sm">{control}</div>;
 }
 
 /** The control each kind of field takes, with the form's value in that kind's shape; a form edits no other kind. */
