@@ -90,6 +90,9 @@ export function CreateAgentTokenDialog({ open, onOpenChange, options }: Props) {
             <div className="flex flex-col gap-0.5">
               <DialogTitle>{t("mcpAgents.tokens.createTitle")}</DialogTitle>
               <DialogDescription>{t("mcpAgents.tokens.createDescription")}</DialogDescription>
+              <p className="pt-1.5 text-sm text-muted-foreground">
+                {t("mcpAgents.tokens.actsAsYouHint")}
+              </p>
             </div>
             <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
               <div className="flex flex-col gap-1.5">

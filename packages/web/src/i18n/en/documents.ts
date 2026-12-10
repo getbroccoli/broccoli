@@ -45,8 +45,6 @@ export const documentsEn = {
   "documents.delete.deleted": "Document deleted.",
   "documents.preview.addedBy": "Added by {name} on {date}",
   "documents.preview.addedOn": "Added on {date}",
-  "documents.preview.download": "Download",
-  "documents.preview.noPreview": "This type cannot be shown here. Download it to open it.",
   "documents.preview.close": "Close",
   "documents.error.tooLarge": "This file is larger than 10 MB.",
   "documents.error.unsupportedFile": "Add a PDF, PNG, JPEG, HEIC, DOCX, XLSX or TXT file.",

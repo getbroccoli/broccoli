@@ -34,9 +34,6 @@ const DOCUMENT_TYPE_BY_MIME_TYPE = new Map(
   DOCUMENT_TYPES.map((type) => [type.mimeType, type] as const),
 );
 
-/** The only types a browser opens inline: HEIC renders in Safari alone, and the rest download. */
-const INLINE_MIME_TYPES = new Set(["application/pdf", "image/png", "image/jpeg"]);
-
 /**
  * The uploaded document's sanitised name and MIME type, or an INVALID_INPUT refusal on its `file`
  * field: a type documents do not take, or bytes that do not match their extension's type.
@@ -48,11 +45,6 @@ export function checkDocumentType(fileName: unknown, bytes: Buffer): UploadedFil
   }
   checkUploadedFileContent(uploaded.mimeType, bytes);
   return uploaded;
-}
-
-/** True for the types the preview shows inline; every other document downloads. */
-export function opensInline(mimeType: string): boolean {
-  return INLINE_MIME_TYPES.has(mimeType);
 }
 
 /** A typed document name under the same rules as a file's, or INVALID_INPUT on its `name` field. */

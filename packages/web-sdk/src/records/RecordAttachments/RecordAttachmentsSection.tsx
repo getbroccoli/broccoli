@@ -17,6 +17,7 @@ import {
   Button,
 } from "../../ui";
 import { AttachmentFileRow } from "./AttachmentFileRow";
+import { AttachmentPreviewSheet } from "./AttachmentPreviewSheet";
 import { attachmentRefusalOf, attachmentUploadErrorText } from "./attachmentRefusal";
 import {
   sendAttachment,
@@ -47,6 +48,7 @@ export function RecordAttachmentsSection({ recordType, recordId }: Props) {
   const [rows, dispatch] = useReducer(uploadRowsReducer, []);
   const [loadingMore, setLoadingMore] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [openedId, setOpenedId] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const cancels = useRef(new Map<string, () => void>());
   const nextRowId = useRef(0);
@@ -57,6 +59,7 @@ export function RecordAttachmentsSection({ recordType, recordId }: Props) {
     refetch: [RECORD_ATTACHMENTS_QUERY, RECORD_HISTORY_QUERY],
   });
   const { attachments, canChange, hasNextPage } = attachmentsOf(data);
+  const opened = attachments.find(({ id }) => id === openedId) ?? null;
   const chosen = attachments.find(({ id }) => id === deletingId) ?? null;
 
   useEffect(
@@ -162,6 +165,7 @@ export function RecordAttachmentsSection({ recordType, recordId }: Props) {
               key={file.id}
               file={file}
               canChange={canChange}
+              onOpen={() => setOpenedId(file.id)}
               onDelete={() => setDeletingId(file.id)}
             />
           ))}
@@ -213,6 +217,7 @@ export function RecordAttachmentsSection({ recordType, recordId }: Props) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {opened && <AttachmentPreviewSheet file={opened} onClose={() => setOpenedId(null)} />}
     </section>
   );
 }

@@ -242,4 +242,5 @@ export {
   taskStatus,
 } from "./assignedItemReview";
 export { seedLiveSettings } from "./liveSettingsFixture";
+export { ITEM_TYPE, itemForSam, uploadPath } from "./recordAttachments";
 export { ADMIN, OWNER } from "./securityContexts";

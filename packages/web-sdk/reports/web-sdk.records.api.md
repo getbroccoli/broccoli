@@ -7,10 +7,21 @@
 import { JSX } from 'react';
 
 // @public
+export function FilePreview(input: Props): JSX.Element;
+
+// @public
 export type HistoryCausesPart = Record<string, string>;
 
 // @public (undocumented)
 type Props = {
+    name: string;
+    url: string;
+    mimeType: string;
+    opensInline: boolean;
+};
+
+// @public (undocumented)
+type Props_2 = {
     recordType: string;
     recordId: string;
 };
@@ -19,7 +30,7 @@ type Props = {
 export const RECORD_HISTORY_QUERY = "RecordHistory";
 
 // @public
-export function RecordAttachments(input: Props): JSX.Element;
+export function RecordAttachments(input: Props_2): JSX.Element;
 
 // @public
 export function useRecordAttachments(recordType: string, recordId: string): {

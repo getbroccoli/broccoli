@@ -119,6 +119,8 @@ type RecordAttachment {
   name: String!
   sizeBytes: Int!
   mimeType: String!
+  "True for PDF, PNG and JPEG, which the preview shows inline; the rest download."
+  opensInline: Boolean!
   "The relative, same-origin path that downloads the file."
   url: String!
   "Who added it."

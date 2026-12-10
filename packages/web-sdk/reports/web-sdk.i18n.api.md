@@ -96,7 +96,10 @@ export const sharedEn: {
     readonly "terms.history.from": "{change} from {date}";
     readonly "today.loadFailed": "This couldn’t load.";
     readonly "today.retry": "Try again";
+    readonly "filePreview.noPreview": "This type cannot be shown here. Download it to open it.";
+    readonly "filePreview.download": "Download";
     readonly "attachments.title": "Attachments";
+    readonly "attachments.close": "Close";
     readonly "attachments.empty": "No attachments yet";
     readonly "attachments.more": "Show more";
     readonly "attachments.loadMoreFailed": "More attachments could not be loaded. Try again.";
