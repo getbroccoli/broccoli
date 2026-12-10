@@ -6,8 +6,10 @@ import type { RecordAttachment, RecordType } from "@getbroccoli/sdk/records";
 
 import type { AgentSecurityResolver } from "../../agentAccess";
 import {
+  fileRequestRefusals,
   noStore,
   parseUploadedFileName,
+  queryTextOf,
   readUploadedFileBody,
   refuseOversizedBody,
   sendDownload,
@@ -15,7 +17,7 @@ import {
   uploadRateLimit,
 } from "../../files";
 import { asBrowserUser, type SecurityResolver } from "../../security";
-import { AttachmentLinkRefused, type RecordAttachmentService } from "../app";
+import type { RecordAttachmentService } from "../app";
 import type { AttachmentTicket } from "../domain";
 
 /** The route paths under the `/api` the server mounts this router at. */
@@ -34,14 +36,15 @@ const REFUSALS = {
   LINK_REFUSED: [401, "This upload link has expired or was already used."],
 } as const satisfies Record<string, readonly [number, string]>;
 
-type RefusalReason = keyof typeof REFUSALS;
+const refusals = fileRequestRefusals({
+  answers: REFUSALS,
+  logMessage: "Record attachment upload refused",
+  namesField: false,
+});
 
-/** Why each application failure the uploads meet answers with a route refusal. */
-const HTTP_REFUSALS = {
-  UNAUTHENTICATED: "unauthenticated",
-  FORBIDDEN: "forbidden",
-  NOT_FOUND: "not_found",
-} as const;
+/** Hands a failure the route does not answer to the server's handler. */
+const toServerErrorHandler: express.ErrorRequestHandler = (error, _request, _response, next) =>
+  next(error);
 
 /** A raw upload's query, with the name sanitised and its extension checked before the body. */
 interface UploadQuery {
@@ -83,7 +86,7 @@ export function recordAttachmentsRouter(
       readUploadedFileBody,
       storeBrowserUpload(attachments),
       uploadedFileBodyErrors(logger),
-      attachmentErrorHandler(logger),
+      refusals.errorHandler(logger, toServerErrorHandler),
     )
     .post(
       BY_LINK_ROUTE,
@@ -94,7 +97,7 @@ export function recordAttachmentsRouter(
       readUploadedFileBody,
       storeLinkUpload(attachments),
       uploadedFileBodyErrors(logger),
-      attachmentErrorHandler(logger),
+      refusals.errorHandler(logger, toServerErrorHandler),
     )
     .get(
       `${ROUTE}/:attachmentId`,
@@ -105,8 +108,8 @@ export function recordAttachmentsRouter(
 
 /** The upload's record, and its file's sanitised name and extension, all from the query. */
 const parseUploadQuery: express.RequestHandler = (request, response, next) => {
-  const recordType = textOf(request.query.recordType);
-  const recordId = textOf(request.query.recordId);
+  const recordType = queryTextOf(request.query.recordType);
+  const recordId = queryTextOf(request.query.recordId);
   if (!recordType || !recordId) {
     throw new ApplicationError("NOT_FOUND", "Record not found.");
   }
@@ -149,7 +152,7 @@ function asTicketAgent(
         : null;
     const agent = ticket && (await resolveAgentSecurity.ofConnection(ticket));
     if (!ticket || !agent || "refusal" in agent) {
-      refuse(response, logger, "LINK_REFUSED");
+      refusals.refuse(response, logger, "LINK_REFUSED");
       return;
     }
     await attachments.authorizeUpload(agent.security, ticket);
@@ -182,57 +185,14 @@ function downloadAttachment(
         ? await attachments.readDownload(security, attachmentId)
         : null;
     if (!file) {
-      refuse(response, logger, "not_found", "Attachment not found.");
+      refusals.refuse(response, logger, "not_found", { message: "Attachment not found." });
       return;
     }
     sendDownload(file, response);
   };
 }
 
-/** Answers the route's own refusals; anything unexpected passes on to the server's handler. */
-function attachmentErrorHandler(logger: Logger): express.ErrorRequestHandler {
-  return (error: unknown, _request, response, next) => {
-    if (response.headersSent) {
-      next(error);
-      return;
-    }
-    const reason = refusalReasonOf(error);
-    if (reason) {
-      refuse(response, logger, reason);
-      return;
-    }
-    next(error);
-  };
-}
-
-/** The route's refusal a failure maps to, or null for one it does not answer. */
-function refusalReasonOf(error: unknown): RefusalReason | null {
-  if (error instanceof AttachmentLinkRefused) return "LINK_REFUSED";
-  if (!(error instanceof ApplicationError)) return null;
-  if (error.code === "INVALID_INPUT") {
-    const code = error.fieldErrors[0]?.code;
-    return code && code in REFUSALS ? (code as RefusalReason) : null;
-  }
-  return HTTP_REFUSALS[error.code as keyof typeof HTTP_REFUSALS] ?? null;
-}
-
-/** Answers `{ error, code }` with the reason's status, and logs the reason alone. */
-function refuse(
-  response: express.Response,
-  logger: Logger,
-  reason: RefusalReason,
-  message?: string,
-): void {
-  const [status, sentence] = REFUSALS[reason];
-  logger.warn({ reason }, "Record attachment upload refused");
-  response.status(status).json({ error: message ?? sentence, code: reason });
-}
-
 /** The upload answer: the fields a browser shows, its `addedAt` as JSON's ISO string. */
 function answerOf({ id, name, sizeBytes, mimeType, url, addedAt }: RecordAttachment) {
   return { id, name, sizeBytes, mimeType, url, addedAt };
-}
-
-function textOf(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined;
 }
