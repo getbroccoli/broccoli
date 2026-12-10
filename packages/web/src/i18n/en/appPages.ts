@@ -13,4 +13,5 @@ export const appPagesEn = {
   "appPages.discard.detail": "Your changes won't be saved.",
   "appPages.discard.confirm": "Discard",
   "appPages.discard.keepEditing": "Keep editing",
+  "appPages.title.edit": "Edit title",
 };
