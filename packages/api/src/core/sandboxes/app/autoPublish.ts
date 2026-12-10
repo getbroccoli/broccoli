@@ -10,7 +10,7 @@ import {
   moduleBuildsRepository,
   sandboxRepository,
 } from "../db";
-import { requireBuildOwner } from "../domain";
+import { PreviewChangedError, requireBuildOwner } from "../domain";
 import type { VersionPublishInput } from "./buildApprovals";
 import { type AgentConnectionOfCall, conflict } from "./publishRequest";
 
@@ -108,6 +108,7 @@ export function createAutoPublish({
         return result.created ? result : skip("PENDING");
       } catch (error) {
         // The review request stands; the owner publishes from Studio.
+        if (error instanceof PreviewChangedError) return skip("MARK_MOVED");
         if (!(error instanceof ApplicationError)) throw error;
         return skip("REFUSED");
       }

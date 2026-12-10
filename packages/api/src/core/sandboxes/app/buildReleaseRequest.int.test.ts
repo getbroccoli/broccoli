@@ -24,7 +24,7 @@ const now = new Date("2026-12-07T12:00:00Z");
 const { releaseIdentity } = testLiveImage;
 
 test("publishes the ready run in one pending attempt", async ({ live, orm }) => {
-  const input = await readyPreview(live);
+  const input = await markedPreview(live);
 
   const { attempt, created } = await publishing(live).publishVersion(live.owner, input);
 
@@ -77,7 +77,7 @@ test("returns the same pending attempt to a concurrent publish of the same run a
   live,
   orm,
 }) => {
-  const input = await readyPreview(live);
+  const input = await markedPreview(live);
   const wait = lockWait(orm);
   const holding = publishing(live, wait.beforeCommit(live.dependencies.transact));
   const first = holding.publishVersion(live.owner, input);
@@ -127,7 +127,7 @@ test("refuses a preview that already runs on live", async ({ live, orm }) => {
 });
 
 test("records a retry after startup refusal as a second attempt", async ({ live, orm }) => {
-  const input = await readyPreview(live);
+  const input = await markedPreview(live);
   const service = publishing(live);
   const first = await service.publishVersion(live.owner, input);
   await orm.execute(sql`update module_builds set phase = 'RELEASE_REFUSED',
@@ -154,8 +154,19 @@ function publishing(live: SandboxLive, transact: Transact = live.dependencies.tr
 }
 
 async function readyPreview(live: SandboxLive) {
-  const { claim, control, receipt } = await claimFreshPackageRun(live, releaseIdentity);
+  return (await readyRun(live)).input;
+}
+
+async function markedPreview(live: SandboxLive) {
+  const { input, service } = await readyRun(live);
+  await live.dependencies.transact((tx) => service.requestReview(live.agent, tx, input));
+  return input;
+}
+
+async function readyRun(live: SandboxLive) {
+  const { claim, service, control, receipt } = await claimFreshPackageRun(live, releaseIdentity);
   await control.acknowledgeMigration(SYSTEM, claim.credential, receipt);
   await control.reportRunState(SYSTEM, claim.credential, { state: "READY", releaseIdentity });
-  return { sandboxId: claim.sandboxId, runId: claim.id, buildDigest: receipt.buildDigest };
+  const input = { sandboxId: claim.sandboxId, runId: claim.id, buildDigest: receipt.buildDigest };
+  return { input, service };
 }

@@ -55,6 +55,7 @@ export const SANDBOX_END_REASONS = [
   "SLOT_TAKEN",
   "FAILED",
   "LIVE_REVERTED",
+  "LIVE_COPY_TURNED_OFF",
 ] as const;
 export type SandboxEndReason = (typeof SANDBOX_END_REASONS)[number];
 

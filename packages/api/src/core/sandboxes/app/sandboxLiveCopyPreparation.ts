@@ -4,6 +4,9 @@ import type { Tx } from "@getbroccoli/sdk/db";
 import { createInstanceService } from "../../instance";
 import { LiveCopyFailure, type LiveCopier } from "../ports";
 
+/** Below the prepare job's expiry (1200 s), so a hung dump fails the run instead of holding the job. */
+const COPY_TIMEOUT_MS = 15 * 60_000;
+
 /** Why a copy of live may not be made now: the switch, the creator's ownership, or the installation. */
 export async function copyRefusal(
   { copyLive }: { copyLive?: LiveCopier },
@@ -24,7 +27,7 @@ export async function copyLiveInto(
     logger,
     sizeLimit,
     clock,
-  }: { copyLive?: LiveCopier; logger: Logger; sizeLimit: number; clock: () => Date },
+  }: { copyLive: LiveCopier; logger: Logger; sizeLimit: number; clock: () => Date },
   {
     runId,
     generation,
@@ -40,9 +43,9 @@ export async function copyLiveInto(
   const sandboxId = opened.sandbox.id;
   const startedAt = clock().getTime();
   try {
-    const { bytes } = await copyLive!({
+    const { bytes } = await copyLive({
       targetUrl: databaseUrl,
-      signal: new AbortController().signal,
+      signal: AbortSignal.timeout(COPY_TIMEOUT_MS),
     });
     if (bytes > sizeLimit) {
       logger.warn(
@@ -56,8 +59,9 @@ export async function copyLiveInto(
     return "COPIED";
   } catch (error) {
     const failure = error instanceof LiveCopyFailure ? error : null;
+    const errorName = failure ? undefined : (error as Error).name;
     logger.warn(
-      { sandboxId, runId, step: failure?.step, exitCode: failure?.exitCode },
+      { sandboxId, runId, step: failure?.step, exitCode: failure?.exitCode, name: errorName },
       "Sandbox live copy failed",
     );
     return "FAILED";

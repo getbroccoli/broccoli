@@ -57,13 +57,47 @@ export async function requestPublish(
     input,
     agentConnection === null ? null : { owner, agentConnection, connections },
   );
-  const live = await effectiveLiveBuildOf(tx, image);
-  const refusal = await buildApprovalRefusal(tx, packages, run, live);
-  if (refusal) throw conflict(refusal);
-  if (pending || (await releases.pendingRevert())) throw conflict(RELEASE_IN_PROGRESS);
-  const { module, version } = await changedVersion(tx, packages, run.build, live.build);
+  const { module, version } = await requirePublishable(tx, {
+    sandbox,
+    packages,
+    image,
+    run,
+    hasPending: pending !== null,
+  });
   const now = clock();
-  const attempt = await releases.insertPublishAttempt({
+  const attempt = await releases.insertPublishAttempt(
+    publishAttemptOf({ owner, sandbox, run, module, version, byAgent, now }),
+  );
+  tx.publish("sandboxes.version_publish_requested", {
+    buildId: attempt.id,
+    sandboxId: sandbox.id,
+    sandboxName: sandbox.name,
+    approvedBy: owner.userId,
+    module,
+    version,
+    byAgent,
+  });
+  return { attempt, created: true };
+}
+
+function publishAttemptOf({
+  owner,
+  sandbox,
+  run,
+  module,
+  version,
+  byAgent,
+  now,
+}: {
+  owner: { userId: string };
+  sandbox: Awaited<ReturnType<typeof lockedPreviewRun>>["sandbox"];
+  run: Awaited<ReturnType<typeof lockedPreviewRun>>["run"];
+  module: string;
+  version: string;
+  byAgent: boolean;
+  now: Date;
+}) {
+  return {
     id: randomUUID(),
     build: { ...run.build, releaseIdentity: run.build.releaseIdentity! },
     buildDigest: run.buildDigest,
@@ -81,16 +115,40 @@ export async function requestPublish(
     releaseId: randomUUID(),
     releaseRequestedBy: owner.userId,
     releaseRequestedAt: now,
-  });
-  tx.publish("sandboxes.version_publish_requested", {
-    buildId: attempt.id,
-    sandboxId: sandbox.id,
-    byAgent,
-  });
-  return { attempt, created: true };
+  };
 }
 
-/** An auto-publish still holds under the release lock: the switch is on for its connection and the mark stands. */
+/** The one change the run makes against live, refused while the run, live or a release blocks it. */
+async function requirePublishable(
+  tx: Tx,
+  {
+    sandbox,
+    packages,
+    image,
+    run,
+    hasPending,
+  }: {
+    sandbox: Awaited<ReturnType<typeof lockedPreviewRun>>["sandbox"];
+    packages: ModulePackageCatalog;
+    image: LiveImage;
+    run: Awaited<ReturnType<typeof lockedPreviewRun>>["run"];
+    hasPending: boolean;
+  },
+) {
+  const live = await effectiveLiveBuildOf(tx, image);
+  const refusal = await buildApprovalRefusal(tx, packages, run, live);
+  if (refusal) throw conflict(refusal);
+  // The owner publishes the version the agent marked ready, and nothing else.
+  if (sandbox.readyDigest !== run.buildDigest) throw new PreviewChangedError();
+  if (hasPending || (await moduleBuildsRepository(tx).pendingRevert())) {
+    throw conflict(RELEASE_IN_PROGRESS);
+  }
+  const change = onlyChange(await changedVersions(tx, packages, run.build, live.build));
+  if (!change) throw conflict(NOT_ONE_MODULE);
+  return change;
+}
+
+/** Under the release lock the run is the one asked for and, for an auto-publish, the switch is still on for its connection. */
 async function lockedPreviewRun(
   tx: Tx,
   input: VersionPublishInput,
@@ -120,7 +178,6 @@ async function lockedPreviewRun(
   if (!run || run.id !== input.runId || run.buildDigest !== input.buildDigest) {
     throw new PreviewChangedError();
   }
-  if (auto && sandbox.readyDigest !== run.buildDigest) throw new PreviewChangedError();
   return { sandbox, run };
 }
 
@@ -146,15 +203,12 @@ export async function changedVersions(
   }));
 }
 
-async function changedVersion(
-  tx: Tx,
-  catalog: ModulePackageCatalog,
-  build: SandboxBuild,
-  live: SandboxBuild,
-) {
-  const [changed, ...others] = await changedVersions(tx, catalog, build, live);
-  if (!changed || changed.version === null || others.length > 0) throw conflict(NOT_ONE_MODULE);
-  return { ...changed, version: changed.version };
+/** The one module and version a list of changes holds, or null: none, several or a module the build lacks. */
+export function onlyChange(changed: Awaited<ReturnType<typeof changedVersions>>) {
+  const [only] = changed;
+  return changed.length === 1 && only!.version !== null
+    ? { module: only!.module, version: only!.version }
+    : null;
 }
 
 export function refusalCodeOf(error: unknown) {
@@ -211,14 +265,25 @@ export function createPublisher({
         clock,
       }),
     ).catch((error: unknown) => {
-      const code = refusalCodeOf(error);
-      if (code) logger.warn({ ...input, code, byAgent }, "Version publish refused");
-      if (isUniqueViolation(error, ONE_RELEASE_IN_PROGRESS)) throw conflict(RELEASE_IN_PROGRESS);
-      throw error;
+      throw loggedRefusal(logger, { ...input, byAgent }, error);
     });
     logPublish(logger, input, result, byAgent);
     return result;
   };
+}
+
+/** The error to throw: a lost release-lock race is a conflict; refusals are logged. */
+function loggedRefusal(
+  logger: Logger,
+  fields: VersionPublishInput & { byAgent: boolean },
+  error: unknown,
+) {
+  const refusal = isUniqueViolation(error, ONE_RELEASE_IN_PROGRESS)
+    ? conflict(RELEASE_IN_PROGRESS)
+    : error;
+  const code = refusalCodeOf(refusal);
+  if (code) logger.warn({ ...fields, code }, "Version publish refused");
+  return refusal;
 }
 
 function logPublish(

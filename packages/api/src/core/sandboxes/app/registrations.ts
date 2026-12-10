@@ -11,7 +11,15 @@ declare module "@getbroccoli/sdk/events" {
     /** The run ended; the slot's browser port closes its connections. */
     "sandboxes.run_ended": { runId: string; slot: SandboxSlot };
     /** The owner, or the agent they let publish by itself, requested a release of a preview's version. */
-    "sandboxes.version_publish_requested": { buildId: string; sandboxId: string; byAgent: boolean };
+    "sandboxes.version_publish_requested": {
+      buildId: string;
+      sandboxId: string;
+      sandboxName: string;
+      approvedBy: string;
+      module: string;
+      version: string;
+      byAgent: boolean;
+    };
   }
 }
 

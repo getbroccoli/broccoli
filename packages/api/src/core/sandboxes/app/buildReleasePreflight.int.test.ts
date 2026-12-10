@@ -29,7 +29,7 @@ test.for([
 ] as const)(
   "writes no attempt with %s",
   async ([, releaseIdentity, releaseCapability, message], { live, orm }) => {
-    const input = await readyPreview(live);
+    const { input } = await readyPreview(live);
     const publishing = createBuildApprovals({
       ...live.dependencies,
       releaseIdentity,
@@ -48,7 +48,7 @@ test.for([
 );
 
 test("refuses a malformed live image before checking capability", async ({ live, orm }) => {
-  const input = await readyPreview(live);
+  const { input } = await readyPreview(live);
   const refusal = vi.fn(available.refusal);
   const publishing = createBuildApprovals({
     ...live.dependencies,
@@ -72,7 +72,7 @@ test("returns the committed attempt when the first request’s preflight rejects
   live,
   orm,
 }) => {
-  const input = await readyPreview(live);
+  const input = await markedPreview(live);
   const { transact } = live.dependencies;
   const entered = Promise.withResolvers<void>();
   const resume = Promise.withResolvers<void>();
@@ -107,7 +107,7 @@ test("returns the committed attempt when the first request’s preflight rejects
 });
 
 test("propagates an unexpected preflight error and writes no attempt", async ({ live, orm }) => {
-  const input = await readyPreview(live);
+  const { input } = await readyPreview(live);
   const failure = new Error("Preflight failed");
   const publishing = createBuildApprovals({
     ...live.dependencies,
@@ -128,11 +128,18 @@ async function attempts(orm: Orm) {
 }
 
 async function readyPreview(live: SandboxLive) {
-  const { claim, control, receipt } = await claimFreshPackageRun(live, image);
+  const { claim, service, control, receipt } = await claimFreshPackageRun(live, image);
   await control.acknowledgeMigration(SYSTEM, claim.credential, receipt);
   await control.reportRunState(SYSTEM, claim.credential, {
     state: "READY",
     releaseIdentity: image,
   });
-  return { sandboxId: claim.sandboxId, runId: claim.id, buildDigest: receipt.buildDigest };
+  const input = { sandboxId: claim.sandboxId, runId: claim.id, buildDigest: receipt.buildDigest };
+  return { input, service };
+}
+
+async function markedPreview(live: SandboxLive) {
+  const { input, service } = await readyPreview(live);
+  await live.dependencies.transact((tx) => service.requestReview(live.agent, tx, input));
+  return input;
 }

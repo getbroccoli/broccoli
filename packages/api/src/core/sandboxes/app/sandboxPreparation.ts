@@ -126,7 +126,7 @@ async function prepareDatabase(
   runId: string,
   generation: string,
 ): Promise<PreparationOutcome | null> {
-  const { transact, databases, prepareLauncher, logger } = dependencies;
+  const { transact, databases, prepareLauncher, logger, copyLive } = dependencies;
   const opened = await openDatabase(dependencies, runId, generation);
   if (!opened) return null;
   if (opened === "OVER_SIZE_LIMIT") return "FAILED";
@@ -137,7 +137,12 @@ async function prepareDatabase(
       : await readLiveSettingsSeed(dependencies, startingData);
   const databaseUrl = databases.roleUrl(opened.sandbox.id, opened.password);
   if (startingData === "FULL_SNAPSHOT") {
-    const copied = await copyLiveInto(dependencies, { runId, generation, databaseUrl, opened });
+    // Not reachable: opening the database refused a copy with no copier.
+    if (!copyLive) return "FAILED";
+    const copied = await copyLiveInto(
+      { ...dependencies, copyLive },
+      { runId, generation, databaseUrl, opened },
+    );
     if (copied !== "COPIED") return copied;
   }
   const stillOwns = await transact((tx) =>

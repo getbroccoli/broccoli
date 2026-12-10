@@ -1,6 +1,7 @@
 import { ApplicationError } from "@getbroccoli/sdk";
 import type { Logger } from "@getbroccoli/sdk";
 import { eq } from "drizzle-orm";
+import type { DomainEvents } from "@getbroccoli/sdk/events";
 import { type BeforeCommitHandler, ormOf, type Transact, type Tx } from "@getbroccoli/sdk/db";
 import {
   type EmployeeDirectory,
@@ -11,8 +12,6 @@ import {
 import { user } from "../../../core/auth";
 import {
   type BuildApprovals,
-  type ModuleBuild,
-  moduleBuildsRepository,
   SANDBOX_REVIEW_RECORD_TYPE,
   type SandboxService,
 } from "../../../core/sandboxes";
@@ -120,21 +119,24 @@ async function tellOwner(
   { logger, tasks, directoryOf }: ReviewCloserDependencies,
   tx: Tx,
   {
-    attempt,
     sandboxId,
+    sandboxName,
     buildId,
-  }: { attempt: ModuleBuild | null; sandboxId: string; buildId: string },
+    approvedBy,
+    module,
+    version,
+  }: Omit<DomainEvents["sandboxes.version_publish_requested"], "byAgent">,
 ) {
   const ownerEmployeeId = await directoryOf(tx).ownersEmployeeId();
-  if (!attempt || !ownerEmployeeId) return;
+  if (!ownerEmployeeId) return;
   const [owner] = await ormOf(tx)
     .select({ name: user.name })
     .from(user)
-    .where(eq(user.id, attempt.approvedBy));
+    .where(eq(user.id, approvedBy));
   const task = await tasks.createTask(PrincipalSecurityContext.system(), tx, {
     type: SANDBOX_PUBLISHED_TASK_TYPE,
-    title: `${owner ? `${owner.name}'s` : "Your"} agent published version ${attempt.version}`,
-    description: `Your agent published ${attempt.module} ${attempt.version} from ${attempt.sandboxName}. Undo it in Studio if you didn't expect it.`,
+    title: `${owner ? `${owner.name}'s` : "Your"} agent published version ${version}`,
+    description: `Your agent published ${module} ${version} from ${sandboxName}. Undo it in Studio if you didn't expect it.`,
     assigneeEmployeeId: ownerEmployeeId,
     record: { recordType: SANDBOX_REVIEW_RECORD_TYPE, recordId: sandboxId },
     cause: { kind: "SANDBOX_VERSION_PUBLISHED", ref: buildId },
@@ -151,18 +153,16 @@ export function closeReviewOnPublish(dependencies: ReviewCloserDependencies): Be
   return async (tx, events) => {
     for (const event of events) {
       if (event.type !== "sandboxes.version_publish_requested") continue;
-      const { buildId, sandboxId, byAgent } = event.payload;
-      const attempt = await moduleBuildsRepository(tx).findApproval(buildId);
+      const { byAgent, ...published } = event.payload;
+      const { buildId, sandboxId, version } = published;
       await tasks.cancelOpenOnRecord(PrincipalSecurityContext.system(), tx, {
         type: SANDBOX_REVIEW_TASK_TYPE,
         record: { recordType: SANDBOX_REVIEW_RECORD_TYPE, recordId: sandboxId },
-        reason: attempt?.version
-          ? `Version ${attempt.version} was published.`
-          : "The version was published.",
+        reason: `Version ${version} was published.`,
         cause: { kind: "SANDBOX_VERSION_PUBLISHED", ref: buildId },
       });
       logger.info({ sandboxId, buildId }, "Sandbox review task closed");
-      if (byAgent) await tellOwner(dependencies, tx, { attempt, sandboxId, buildId });
+      if (byAgent) await tellOwner(dependencies, tx, published);
     }
   };
 }

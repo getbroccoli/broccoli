@@ -26,7 +26,7 @@ import {
   type ReleaseRevertInput,
   type ReleaseRevertPreview,
 } from "./buildRevert";
-import { changedVersions, createPublisher } from "./publishRequest";
+import { changedVersions, createPublisher, onlyChange } from "./publishRequest";
 
 const identifier = z.uuid();
 
@@ -140,12 +140,12 @@ export function createBuildApprovals({
       const [run] = await sandboxes.findCurrentRuns([sandboxId]);
       const live = await effectiveLiveBuildOf(orm, image);
       const changed = run ? await changedVersions(orm, packages, run.build, live.build) : [];
-      const [only, ...others] = changed;
+      const only = onlyChange(changed);
       return {
         runId: run && !run.endedAt ? run.id : null,
         buildDigest: run?.buildDigest ?? sandbox.buildDigest,
-        module: others.length === 0 ? (only?.module ?? null) : null,
-        version: others.length === 0 ? (only?.version ?? null) : null,
+        module: only?.module ?? null,
+        version: only?.version ?? null,
         state: previewStateOf({
           run: run ?? null,
           liveBuild: live,

@@ -1,4 +1,4 @@
-import type { Logger } from "@getbroccoli/sdk";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
@@ -41,9 +41,7 @@ export function createSandboxFollowLive({
         if (error instanceof LiveBuildRefused) return;
         throw error;
       }
-      const agentIds = (await runs.listSandboxes({}))
-        .filter(({ slot }) => slot === "AGENT")
-        .map(({ id }) => id);
+      const agentIds = (await runs.listSandboxes({})).map(({ id }) => id);
       for (const run of await runs.findCurrentRuns(agentIds)) {
         // A running preview without a baseline cannot be matched to live; an ended one always restarts.
         if (
@@ -65,7 +63,8 @@ export function createSandboxFollowLive({
           );
         } catch (error) {
           // The agent replaced the run meanwhile, or the start is refused; the next minute decides again.
-          logger.info({ sandboxId, reason: (error as Error).name }, "Preview follow skipped");
+          if (!(error instanceof ApplicationError)) throw error;
+          logger.info({ sandboxId, code: error.code }, "Preview follow skipped");
         }
       }
     },

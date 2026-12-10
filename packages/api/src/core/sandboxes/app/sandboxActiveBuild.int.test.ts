@@ -188,7 +188,7 @@ test.for([
       build: oldBuild,
     });
     const effective = { ...testLiveImage, packages: oldBuild.packages };
-    const { claim, control, receipt } = await claimFreshPackageRun(
+    const { claim, service, control, receipt } = await claimFreshPackageRun(
       live,
       testLiveImage.releaseIdentity,
     );
@@ -224,6 +224,7 @@ test.for([
       releaseCapability: availableReleaseCapability(live.dependencies.transact),
     });
     const input = { sandboxId: claim.sandboxId, runId: claim.id, buildDigest: receipt.buildDigest };
+    await live.dependencies.transact((tx) => service.requestReview(live.agent, tx, input));
 
     const publish = () => approvals.publishVersion(live.owner, input);
     if (lineage === "current") {

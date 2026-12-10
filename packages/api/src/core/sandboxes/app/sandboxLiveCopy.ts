@@ -61,7 +61,8 @@ async function dropCopies(live: StartsDependencies & { databases: SandboxDatabas
       const sandbox = await runs.lock(sandboxId);
       if (sandbox?.startingData !== "FULL_SNAPSHOT") return null;
       const current = await runs.findLiveRun(sandboxId);
-      const ended = current && (await ending.endIn(tx, { runId: current.id, reason: "RESET" }));
+      const ended =
+        current && (await ending.endIn(tx, { runId: current.id, reason: "LIVE_COPY_TURNED_OFF" }));
       await runs.setStartingData(sandboxId, "DEMO_DATA");
       await runs.clearPreparedAt(sandboxId);
       // Under the lock, as every drop is; should the commit fail, the sandbox stays a copy.
