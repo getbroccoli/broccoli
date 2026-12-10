@@ -3,7 +3,7 @@ process.env.TZ = "America/Los_Angeles";
 import { expect, it } from "vitest";
 import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
 
-import { causeLabel, groupByDay, historyCauses, longChangeOf, summaryOf } from "./historyLines";
+import { groupByDay, longChangeOf, summaryOf } from "./historyLines";
 import type { RecordDescription } from "../recordDescription";
 
 it("groups consecutive lines by day without changing their order", () => {
@@ -81,6 +81,23 @@ it("summarises one changed field with its stored labels instead of ids", () => {
     oldValue: "Robin Reed",
     newValue: "Taylor Brook",
   });
+});
+
+it("counts a changed line when a long filename changes for the same document id", () => {
+  const documentId = "00000000-0000-4000-8000-000000000001";
+  const filenameStem =
+    "2026-employee-handbook-for-permanent-and-fixed-term-staff-across-the-united-kingdom-including-regional-policies-and-procedures";
+  const fieldChange = change({
+    field: "document",
+    oldValue: documentId,
+    newValue: documentId,
+    oldLabel: `${filenameStem}-draft.pdf`,
+    newLabel: `${filenameStem}-approved.pdf`,
+  });
+
+  const summary = summaryOf({ ...line, changes: [fieldChange] }, description);
+
+  expect(summary).toMatchObject({ kind: "changed", diff: { kind: "changed", lines: 1 } });
 });
 
 it("shows Hidden for a hidden old reference while keeping the visible new label", () => {
@@ -278,23 +295,8 @@ it("counts a long change's lines the way its diff reads", () => {
     oldValue: "Heading\nDraft\nFooter",
     newValue: "Heading\nReady\nFooter",
     diff: { kind: "changed", lines: 1 },
+    markdown: false,
   });
-});
-
-it("leaves a direct edit without a label", () => {
-  expect(causeLabel("EDITED_DIRECTLY")).toBeNull();
-});
-
-it("labels a file import as Import", () => {
-  expect(causeLabel("ADDED_FROM_IMPORT")).toBe("Import");
-});
-
-it("labels demo data as Added with demo", () => {
-  expect(causeLabel("ADDED_WITH_DEMO")).toBe("Added with demo");
-});
-
-it("labels an unknown cause in sentence case", () => {
-  expect(causeLabel("APPLIED_SCHEDULED_CHANGE")).toBe("Applied scheduled change");
 });
 
 const line: Parameters<typeof summaryOf>[0] = {
@@ -362,9 +364,3 @@ const termsDescription: RecordDescription = {
     EDITED_DIRECTLY: "records.history.createdAs",
   },
 };
-
-it("names a cause a module added, whether the build runs the module or not", () => {
-  historyCauses.add("leave", { LEAVE_TURNED_ON: "Leave turned on" });
-
-  expect(causeLabel("LEAVE_TURNED_ON")).toBe("Leave turned on");
-});

@@ -26,6 +26,7 @@ export type Summary =
       newValue: string | null;
       /** A long change of one field, which the row opens as a diff; short changes show the values. */
       diff?: LongChange["diff"];
+      markdown?: boolean;
     }
   | { kind: "updatedMany"; labels: string[] }
   | { kind: "created"; title: string | null; labels: string[] }
@@ -37,6 +38,8 @@ export type LongChange = {
   oldValue: string | null;
   newValue: string | null;
   diff: ReturnType<typeof diffSummary>;
+  /** Whether the field holds Markdown, which its diff renders; other text shows as it is. */
+  markdown: boolean;
 };
 
 /** Lines in their order, grouped by calendar day in `timeZone`: "Today", "Yesterday", "21 Oct". */
@@ -104,6 +107,7 @@ export function summaryOf(line: HistoryLine, description: RecordDescription): Su
           oldValue: long.oldValue,
           newValue: long.newValue,
           diff: long.diff,
+          markdown: long.markdown,
         };
       }
       return { kind: "changed", label: labelOf(change.field), ...shownValues(change, description) };
@@ -123,7 +127,7 @@ export function longChangeOf(
   const markdown = description.fields.find(({ key }) => key === change.field)?.markdown ?? false;
   const values = shownValues(change, description);
   if (!isLongChange(values.oldValue, values.newValue, markdown)) return null;
-  return { ...values, diff: diffSummary(change.oldValue, change.newValue) };
+  return { ...values, diff: diffSummary(values.oldValue, values.newValue), markdown };
 }
 
 /**
