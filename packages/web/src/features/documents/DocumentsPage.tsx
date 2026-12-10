@@ -1,7 +1,7 @@
 import { useQuery } from "@apollo/client/react";
 import { File } from "@phosphor-icons/react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback } from "react";
+import { useCallback, type ReactNode } from "react";
 import { useViewer } from "@getbroccoli/web-sdk/people";
 import { Tabs, TabsList, TabsPanel, TabsTab, TableState } from "@getbroccoli/web-sdk/ui";
 
@@ -17,8 +17,11 @@ import {
   toDocumentListVariables,
 } from "./documentsListSearch";
 
-/** Documents: the company's, the viewer's own, and the other employees' their grants reach. */
-export function DocumentsPage() {
+/**
+ * Documents: the company's, the viewer's own, and the other employees' their grants reach. The
+ * page header is the caller's, and takes the tab list, which the tabs' state belongs to.
+ */
+export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNode }) {
   const viewer = useViewer();
   const search = useSearch({ from: "/_authenticated/documents" });
   const navigate = useNavigate({ from: "/documents" });
@@ -45,17 +48,17 @@ export function DocumentsPage() {
   ];
   const shown = shownDocumentsTab(search.tab, available);
 
+  const title = t("documents.page.title");
+  // One tree for every branch, so the page header keeps the same element when the tabs go away.
   return (
-    <>
-      {shown === null ? (
-        <TableState icon={File} title={t("documents.list.empty")} />
-      ) : (
-        <Tabs
-          value={shown}
-          onValueChange={(tab: DocumentsTab) => writeSearch({ tab, after: undefined }, false)}
-          className="gap-4"
-        >
-          <TabsList aria-label={t("documents.page.title")}>
+    <Tabs
+      value={shown}
+      onValueChange={(tab: DocumentsTab) => writeSearch({ tab, after: undefined }, false)}
+      className="gap-0"
+    >
+      {header(
+        shown === null ? null : (
+          <TabsList aria-label={title}>
             {listsCompany && (
               <TabsTab value="company" className="pt-2">
                 {t("documents.page.company")}
@@ -72,26 +75,27 @@ export function DocumentsPage() {
               </TabsTab>
             )}
           </TabsList>
-          <TabsPanel value="company">{listsCompany && <CompanyDocuments />}</TabsPanel>
-          <TabsPanel value="mine">
-            {viewer.employee && <EmployeeDocuments employeeId={viewer.employee.id} />}
-          </TabsPanel>
-          <TabsPanel value="people">
-            {listsPeople && (
-              <DocumentsList
-                current={data?.documentList ?? undefined}
-                previous={previousData?.documentList ?? undefined}
-                error={error}
-                loading={loading}
-                search={search}
-                writeSearch={writeSearch}
-                onRetry={() => void refetch()}
-              />
-            )}
-          </TabsPanel>
-        </Tabs>
+        ),
       )}
-    </>
+      {shown === null && <TableState icon={File} title={t("documents.list.empty")} />}
+      <TabsPanel value="company">{listsCompany && <CompanyDocuments />}</TabsPanel>
+      <TabsPanel value="mine">
+        {viewer.employee && <EmployeeDocuments employeeId={viewer.employee.id} />}
+      </TabsPanel>
+      <TabsPanel value="people">
+        {listsPeople && (
+          <DocumentsList
+            current={data?.documentList ?? undefined}
+            previous={previousData?.documentList ?? undefined}
+            error={error}
+            loading={loading}
+            search={search}
+            writeSearch={writeSearch}
+            onRetry={() => void refetch()}
+          />
+        )}
+      </TabsPanel>
+    </Tabs>
   );
 }
 

@@ -15,6 +15,7 @@ import {
   NO_FIELD_ERRORS,
   PageCall,
   PageNotice,
+  PageTrail,
   PageView,
   type TrackedCallOutcome,
 } from "@/features/processes";
@@ -179,15 +180,17 @@ export function AppPage({ page }: Props) {
     <fieldset disabled={busy} className="min-w-0">
       {!framed && alert}
       <PageNotice value={framed && alert}>
-        <PageCall value={{ busy, refusal: failure, fieldErrors, saves, takeRefusal, callFrom }}>
-          <PageView
-            spec={page.specJson}
-            state={page.stateJson}
-            focusHeading={false}
-            actions={{ kind: "app", handlers }}
-            ids={{ moduleId: page.moduleId }}
-          />
-        </PageCall>
+        <PageTrail value={trailOf(page.trailJson)}>
+          <PageCall value={{ busy, refusal: failure, fieldErrors, saves, takeRefusal, callFrom }}>
+            <PageView
+              spec={page.specJson}
+              state={page.stateJson}
+              focusHeading={false}
+              actions={{ kind: "app", handlers }}
+              ids={{ moduleId: page.moduleId }}
+            />
+          </PageCall>
+        </PageTrail>
       </PageNotice>
     </fieldset>
   );
@@ -219,3 +222,13 @@ type CallPageActionError = NonNullable<CallPageActionMutation["appPages"]["call"
 
 /** No form field names, so a tracked refusal keeps the action's own message as its reason. */
 const NO_FIELD_NAMES: ReadonlySet<string> = new Set();
+
+/** The pages above this one; a malformed answer shows none rather than a broken header. */
+function trailOf(json: unknown): { label: string; to: string }[] {
+  if (!Array.isArray(json)) return [];
+  return json.flatMap((entry: { title?: unknown; address?: unknown }) =>
+    typeof entry?.title === "string" && typeof entry.address === "string"
+      ? [{ label: entry.title, to: entry.address }]
+      : [],
+  );
+}

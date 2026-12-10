@@ -6,6 +6,7 @@ import { PageHeader } from "@/shell";
 import { PageNotice } from "./pageNotice";
 import { PageSide } from "./pageSide";
 import { PageTitle } from "./pageTitle";
+import { PageTrail } from "./pageTrail";
 
 type Props = { title: string; subtitle?: string; titleField?: string };
 
@@ -19,6 +20,7 @@ export function PagePart({ element, children, slots }: ComponentRenderProps<Prop
   const { title, subtitle, titleField } = element.props;
   const side = slots?.side;
   const notice = use(PageNotice);
+  const trail = use(PageTrail);
   const [host, setHost] = useState<HTMLElement | null>(null);
   return (
     <PageTitle value={titleField ? { field: titleField, host } : null}>
@@ -27,6 +29,7 @@ export function PagePart({ element, children, slots }: ComponentRenderProps<Prop
           title={title}
           description={subtitle}
           actions={slots?.actions}
+          trail={trail}
           titleHost={titleField ? setHost : undefined}
         />
         {notice}

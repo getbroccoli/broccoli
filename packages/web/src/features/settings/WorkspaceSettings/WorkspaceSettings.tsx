@@ -12,11 +12,8 @@ export function WorkspaceSettings() {
   const [resetting, setResetting] = useState(false);
 
   return (
-    <section aria-labelledby="workspace-settings-title" className="flex max-w-2xl flex-col gap-4">
+    <section className="flex max-w-2xl flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 id="workspace-settings-title" className="text-lg font-semibold">
-          {t("settings.workspace.title")}
-        </h2>
         <p className="text-sm text-muted-foreground">{t("settings.workspace.description")}</p>
       </div>
       <section

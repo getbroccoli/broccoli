@@ -5,10 +5,10 @@ import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { DiscardChangesDialog } from "@/features/employees";
 import { RecordHistory } from "@/features/records";
 import { t } from "@/i18n";
+import { PageHeader } from "@/shell";
 
 import type { PermissionProfile } from "../../cache";
 import { useUnsavedChanges } from "../../useUnsavedChanges";
-import { BackToProfiles } from "../BackToProfiles";
 import { PROFILE_DESCRIPTION } from "../permissionProfileDescription";
 import { changedCount, codeTicksOfProfile, ticksOfProfile } from "../profileDraft";
 import type { Ticks } from "../profileGrid";
@@ -19,7 +19,8 @@ import { useRiskySave } from "../useRiskySave";
 import { WhoHasIt } from "../WhoHasIt";
 import { ObjectBrowser } from "./ObjectBrowser";
 import type { ChangeTicks } from "./ObjectPanel";
-import { ProfileHeader } from "./ProfileHeader";
+import { ProfileActions } from "./ProfileActions";
+import { ProfileKind } from "./ProfileKind";
 import { ProfileNameFields } from "./ProfileNameFields";
 
 type ProfileTab = "permissions" | "who";
@@ -81,20 +82,7 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
   const onPermissionsTab = tab === "permissions";
 
   return (
-    <section aria-labelledby="permission-profile-title" className="flex flex-col gap-4">
-      <BackToProfiles />
-
-      <ProfileHeader
-        label={name}
-        builtIn={builtIn}
-        description={description}
-        renamable={Boolean(stored) && !builtIn && onPermissionsTab}
-        onPermissionsTab={onPermissionsTab}
-        busy={busy}
-        onRename={() => setRenaming(true)}
-        onCancel={close}
-      />
-
+    <section className="flex flex-col gap-4">
       {failure && (
         <p role="alert" className="text-sm text-destructive">
           {failure}
@@ -107,23 +95,48 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
         onValueChange={(value: ProfileTab) => !busy && setTab(value)}
         className="gap-4"
       >
-        <TabsList aria-label={t("settings.permissions.tabs")}>
-          <TabsTab value="permissions" className="pt-2">
-            {t("settings.permissions.tab.permissions")}
-          </TabsTab>
-          {stored && stored.key !== "EMPLOYEE" && (
-            <TabsTab
-              value="who"
-              className="pt-2"
-              aria-label={t("settings.permissions.tab.whoCount", {
-                count: String(stored.peopleCount),
-              })}
-            >
-              {t("settings.permissions.tab.who")}{" "}
-              <span className="text-muted-foreground">{stored.peopleCount}</span>
-            </TabsTab>
-          )}
-        </TabsList>
+        <PageHeader
+          title={name}
+          description={
+            <>
+              <ProfileKind builtIn={builtIn} />
+              {description}
+            </>
+          }
+          actions={
+            onPermissionsTab && (
+              <ProfileActions
+                renamable={Boolean(stored) && !builtIn}
+                busy={busy}
+                onRename={() => setRenaming(true)}
+                onCancel={close}
+              />
+            )
+          }
+          trail={[
+            { label: t("settings.title"), to: "/settings" },
+            { label: t("settings.permissions.nav"), to: "/settings/permissions" },
+          ]}
+          tabs={
+            <TabsList aria-label={t("settings.permissions.tabs")}>
+              <TabsTab value="permissions" className="pt-2">
+                {t("settings.permissions.tab.permissions")}
+              </TabsTab>
+              {stored && stored.key !== "EMPLOYEE" && (
+                <TabsTab
+                  value="who"
+                  className="pt-2"
+                  aria-label={t("settings.permissions.tab.whoCount", {
+                    count: String(stored.peopleCount),
+                  })}
+                >
+                  {t("settings.permissions.tab.who")}{" "}
+                  <span className="text-muted-foreground">{stored.peopleCount}</span>
+                </TabsTab>
+              )}
+            </TabsList>
+          }
+        />
 
         <TabsPanel value="permissions" className="flex flex-col gap-6">
           {profile?.key !== "EMPLOYEE" && (

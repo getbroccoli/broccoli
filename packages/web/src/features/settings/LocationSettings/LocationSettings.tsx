@@ -16,12 +16,9 @@ export function LocationSettings() {
   const navigate = useNavigate();
 
   return (
-    <section aria-labelledby="location-settings-title" className="flex flex-col gap-4">
+    <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h2 id="location-settings-title" className="text-lg font-semibold">
-            {t("settings.locations.title")}
-          </h2>
           <p className="max-w-[62ch] text-sm text-muted-foreground">
             {t("settings.locations.description")}
           </p>

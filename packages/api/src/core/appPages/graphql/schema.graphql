@@ -7,6 +7,8 @@ type AppPage {
   specJson: JSON!
   "The page's state: me, the viewer's employee id, and route, each address param's text or record."
   stateJson: JSON!
+  "The module's pages above this one, shortest first, each with its title and address."
+  trailJson: JSON!
 }
 
 "A menu entry that opens an app page."

@@ -38,7 +38,7 @@ export function AppShell({ children, agentActivity }: Props) {
         <main ref={main} className="flex min-h-0 min-w-0 flex-1 p-2 pt-0 md:p-3">
           <div
             className={cn(
-              "w-full overflow-y-auto rounded-2xl border border-border bg-card transition-shadow duration-500 motion-reduce:transition-none",
+              "w-full scroll-pt-[var(--page-header-height,0px)] overflow-y-auto rounded-2xl border border-border bg-card transition-shadow duration-500 motion-reduce:transition-none",
               // In Settings the card lifts off the darker backdrop.
               inSettings
                 ? "shadow-[0_1px_3px_rgba(33,30,23,0.06),0_18px_50px_rgba(33,30,23,0.12)]"

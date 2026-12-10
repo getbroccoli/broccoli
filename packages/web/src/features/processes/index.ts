@@ -5,6 +5,7 @@ export {
   PageCall,
   type PageFieldError,
   PageNotice,
+  PageTrail,
   PageView,
   type TrackedCallOutcome,
 } from "./PageView";

@@ -10,6 +10,7 @@ export function historyDescriptionOf(type: ListRecordType): RecordDescription {
       key: field.name,
       label: field.label,
       editor: "text",
+      markdown: field.kind === "MARKDOWN",
       format: (value) => textValueOf(field, value),
     })),
   };

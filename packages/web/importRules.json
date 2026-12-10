@@ -173,7 +173,8 @@
       "src/lib/listPage",
       "src/lib/modules",
       "src/lib/useCopyToClipboard",
-      "src/lib/useSessionChange"
+      "src/lib/useSessionChange",
+      "src/shell"
     ],
     "src/features/termsDisplay": ["src/__generated__", "src/i18n"],
     "src/features/setup": [
