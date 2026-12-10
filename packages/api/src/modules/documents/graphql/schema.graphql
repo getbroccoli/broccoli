@@ -1,6 +1,8 @@
 extend type Query {
   "Other employees' documents the caller may read, for the Documents page's People tab; null when the caller's grants reach no employee's documents but their own."
   documentList: DocumentList
+  "The company's documents the caller may read, for the Documents page's Company tab; null when their grants reach no company category."
+  companyDocuments: CompanyDocuments
 }
 
 extend type Employee {
@@ -52,6 +54,20 @@ type EmployeeDocuments {
 
 "One employee document category and the documents in it."
 type EmployeeDocumentCategory {
+  category: DocumentCategory!
+  documents: [Document!]!
+}
+
+"The company's documents by category, and whether the caller may add one."
+type CompanyDocuments {
+  "Every company document category the caller reads in display order, each with its documents, newest first; empty ones too."
+  categories: [CompanyDocumentCategory!]!
+  "Whether the caller may add a company document."
+  canAdd: Boolean!
+}
+
+"One company document category and the documents in it."
+type CompanyDocumentCategory {
   category: DocumentCategory!
   documents: [Document!]!
 }

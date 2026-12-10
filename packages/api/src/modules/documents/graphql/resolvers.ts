@@ -39,6 +39,8 @@ export function createResolvers(
   return {
     Query: {
       documentList: async (_parent, _args, context) => ((await listed(context)) ? {} : null),
+      companyDocuments: (_parent, _args, context) =>
+        documents.listCompanyDocuments(context.getActor()),
     },
     DocumentList: {
       categories: async (_parent, _args, context) => (await listed(context)) ?? [],

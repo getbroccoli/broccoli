@@ -1,4 +1,17 @@
-import { and, asc, desc, eq, ilike, inArray, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { z } from "zod";
 import {
   afterKeyset,
@@ -63,6 +76,8 @@ export interface DocumentRepository {
   findById(id: string): Promise<DocumentRow | null>;
   /** The documents about an employee in these categories, newest first. */
   findByEmployee(employeeId: string, categories: readonly string[]): Promise<DocumentRow[]>;
+  /** Every company document, newest first. */
+  findCompanyDocuments(): Promise<DocumentRow[]>;
   /** Every document among these ids; none for an empty list. */
   findByIds(ids: readonly string[]): Promise<DocumentRow[]>;
   /** Up to `limit` employee documents the reader's reach and the filter allow, newest first. */
@@ -107,6 +122,13 @@ export function documentRepository(db: Orm | Tx): DocumentRepository {
               ),
             )
             .orderBy(desc(documents.addedAt), desc(documents.id)),
+
+    findCompanyDocuments: () =>
+      orm()
+        .select()
+        .from(documents)
+        .where(isNull(documents.employeeId))
+        .orderBy(desc(documents.addedAt), desc(documents.id)),
 
     findByIds: (ids) =>
       ids.length === 0

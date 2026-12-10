@@ -1,9 +1,14 @@
 import { parseUuid, type Logger } from "@getbroccoli/sdk";
 import { paginate, type Connection, type Orm } from "@getbroccoli/sdk/db";
-import type { RecordScope, SecurityContext } from "@getbroccoli/sdk/security";
+import {
+  isInRecordScope,
+  type RecordScope,
+  type SecurityContext,
+  type Subject,
+} from "@getbroccoli/sdk/security";
 
 import { parseSearch } from "../../../core/pagination";
-import { DOCUMENT_SORT_VALUES, documentRepository } from "../db";
+import { DOCUMENT_SORT_VALUES, documentRepository, type DocumentRow } from "../db";
 import type { Document, DocumentCategory } from "../domain";
 import type { DocumentAccess } from "./documentAccess";
 import { documentOf } from "./documentOf";
@@ -94,9 +99,56 @@ function reachesAnother(scope: RecordScope, employeeId: string | null | undefine
 }
 
 /** The employee document categories in display order, without the company's. */
-export async function employeeCategories(orm: Orm): Promise<DocumentCategory[]> {
+export function employeeCategories(orm: Orm): Promise<DocumentCategory[]> {
+  return categoriesOfKind(orm, "EMPLOYEE_DOCUMENTS");
+}
+
+/** The company document categories in display order, without the employees'. */
+export function companyCategories(orm: Orm): Promise<DocumentCategory[]> {
+  return categoriesOfKind(orm, "COMPANY_DOCUMENTS");
+}
+
+/**
+ * The categories the caller reads for a subject, each with its documents in the order found, and
+ * whether the caller may add one; null when their grants reach no category.
+ */
+export async function listDocumentSections(
+  access: DocumentAccess,
+  ctx: SecurityContext,
+  categories: DocumentCategory[],
+  subject: Subject,
+  findDocuments: (categories: string[]) => Promise<DocumentRow[]>,
+): Promise<{
+  categories: { category: DocumentCategory; documents: Document[] }[];
+  canAdd: boolean;
+} | null> {
+  const [readScopes, createScopes] = await Promise.all([
+    access.categoryScopes(ctx, "read"),
+    access.categoryScopes(ctx, "create"),
+  ]);
+  const reached = categories.filter(({ key }) =>
+    isInRecordScope(readScopes.get(key) ?? "none", subject),
+  );
+  if (reached.length === 0) return null;
+  const rows = await findDocuments(reached.map(({ key }) => key));
+  const byCategory = new Map(reached.map((category) => [category.key, [] as Document[]]));
+  for (const row of rows) byCategory.get(row.category)?.push(documentOf(row));
+  return {
+    categories: reached.map((category) => ({
+      category,
+      documents: byCategory.get(category.key)!,
+    })),
+    canAdd: categories.some(({ key }) => isInRecordScope(createScopes.get(key) ?? "none", subject)),
+  };
+}
+
+/** The categories of one kind in display order, as the key and name the API shows. */
+async function categoriesOfKind(
+  orm: Orm,
+  kind: "EMPLOYEE_DOCUMENTS" | "COMPANY_DOCUMENTS",
+): Promise<DocumentCategory[]> {
   const categories = await documentRepository(orm).findCategories();
   return categories
-    .filter(({ kind }) => kind === "EMPLOYEE_DOCUMENTS")
+    .filter((category) => category.kind === kind)
     .map(({ key, name }) => ({ key, name }));
 }

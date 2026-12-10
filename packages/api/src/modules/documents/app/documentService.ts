@@ -4,7 +4,7 @@ import { createRecordHistoryService } from "../../../core/records";
 import type { FieldChange } from "@getbroccoli/sdk/records";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type { FileStorageService, StoredFile, UploadedFile } from "../../../core/files";
-import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   checkDocumentType,
@@ -22,12 +22,24 @@ import {
 } from "../db";
 import { documentAdded, documentDeleted, documentMoved, documentRenamed } from "./documentHistory";
 import { createDocumentAccess } from "./documentAccess";
-import { createDocumentListing, employeeCategories, type DocumentListing } from "./documentList";
+import {
+  companyCategories,
+  createDocumentListing,
+  employeeCategories,
+  listDocumentSections,
+  type DocumentListing,
+} from "./documentList";
 import { documentOf } from "./documentOf";
 import { DOCUMENT_NOT_FOUND, logDocumentRefusal, refuseDocument } from "./documentRefusal";
 
 /** A document about an employee or the company, by category, and whether the caller may add one. */
 export interface EmployeeDocuments {
+  categories: { category: DocumentCategory; documents: Document[] }[];
+  canAdd: boolean;
+}
+
+/** The company's documents by category, and whether the caller may add one. */
+export interface CompanyDocuments {
   categories: { category: DocumentCategory; documents: Document[] }[];
   canAdd: boolean;
 }
@@ -66,6 +78,8 @@ export interface DocumentService extends DocumentListing {
   listAllCategories(): Promise<DocumentCategory[]>;
   /** Every employee category the caller reads for this employee with its documents, newest first; null when none. */
   listFor(ctx: SecurityContext, employeeId: string): Promise<EmployeeDocuments | null>;
+  /** Every company category the caller reads with its documents, newest first; null when none. */
+  listCompanyDocuments(ctx: SecurityContext): Promise<CompanyDocuments | null>;
   rename(ctx: SecurityContext, input: RenameDocumentInput): Promise<Document>;
   move(ctx: SecurityContext, input: MoveDocumentInput): Promise<Document>;
   /** Deletes the document and its bytes; returns its id. */
@@ -159,32 +173,15 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
       return added;
     },
 
-    listFor: async (ctx, employeeId) => {
-      const [categories, readScopes, createScopes] = await Promise.all([
-        employeeCategories(orm),
-        access.categoryScopes(ctx, "read"),
-        access.categoryScopes(ctx, "create"),
-      ]);
-      const reached = categories.filter(({ key }) =>
-        isInRecordScope(readScopes.get(key) ?? "none", employeeId),
-      );
-      if (reached.length === 0) return null;
-      const rows = await documentRepository(orm).findByEmployee(
-        employeeId,
-        reached.map(({ key }) => key),
-      );
-      const byCategory = new Map(reached.map((category) => [category.key, [] as Document[]]));
-      for (const row of rows) byCategory.get(row.category)?.push(documentOf(row));
-      return {
-        categories: reached.map((category) => ({
-          category,
-          documents: byCategory.get(category.key)!,
-        })),
-        canAdd: categories.some(({ key }) =>
-          isInRecordScope(createScopes.get(key) ?? "none", employeeId),
-        ),
-      };
-    },
+    listFor: async (ctx, employeeId) =>
+      listDocumentSections(access, ctx, await employeeCategories(orm), employeeId, (categories) =>
+        documentRepository(orm).findByEmployee(employeeId, categories),
+      ),
+
+    listCompanyDocuments: async (ctx) =>
+      listDocumentSections(access, ctx, await companyCategories(orm), "public", () =>
+        documentRepository(orm).findCompanyDocuments(),
+      ),
 
     rename: async (ctx, { id, name }) => {
       const row = await access.readable(ctx, id);
