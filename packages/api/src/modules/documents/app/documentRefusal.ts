@@ -9,7 +9,8 @@ export type DocumentRefusalCode = "FORBIDDEN" | "INVALID_INPUT" | "NOT_FOUND";
 /** The identifiers a refusal names: ids, keys and outcomes only, never a name or a document's content (RULE31). */
 export interface DocumentRefusalIds {
   documentId?: string;
-  employeeId?: string;
+  /** The employee it is about, or null for a company document. */
+  employeeId?: string | null;
   /** A category key, never its name. */
   category?: string;
   field?: string;

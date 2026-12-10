@@ -20,10 +20,10 @@ export function createResolvers(
   const history = createRecordHistoryReaderService(orm, {
     document: documentRecordType(orm, access),
   });
-  // The names of the employee categories a document may name; one read per request.
+  // The names of the document categories a document may name, both kinds; one read per request.
   const categories = perRequest(() =>
     documents
-      .listEmployeeCategories()
+      .listAllCategories()
       .then((found) => new Map(found.map((category) => [category.key, category]))),
   );
   // The categories and documents the caller reaches beyond their own; one read per request.
@@ -77,7 +77,8 @@ export function createResolvers(
         (await categories(context)).get(category) ?? { key: category, name: category },
       opensInline: ({ mimeType }) => opensInline(mimeType),
       url: ({ id }) => documentUrl(id),
-      employee: ({ employeeId }, _args, context) => people(context).load(employeeId),
+      employee: ({ employeeId }, _args, context) =>
+        employeeId ? people(context).load(employeeId) : null,
       addedBy: ({ addedByEmployeeId }, _args, context) =>
         addedByEmployeeId ? people(context).load(addedByEmployeeId) : null,
       history: ({ id }, { first, after }, context) =>

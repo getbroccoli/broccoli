@@ -26,14 +26,15 @@ import { createDocumentListing, employeeCategories, type DocumentListing } from 
 import { documentOf } from "./documentOf";
 import { DOCUMENT_NOT_FOUND, logDocumentRefusal, refuseDocument } from "./documentRefusal";
 
-/** An employee's documents by category, and whether the caller may add one. */
+/** A document about an employee or the company, by category, and whether the caller may add one. */
 export interface EmployeeDocuments {
   categories: { category: DocumentCategory; documents: Document[] }[];
   canAdd: boolean;
 }
 
 export interface AddDocumentInput {
-  employeeId: string;
+  /** Null for a company document. */
+  employeeId: string | null;
   category: string;
   fileName: string;
   /** Defaults to the file's own name. */
@@ -51,17 +52,18 @@ export interface MoveDocumentInput {
   category: string;
 }
 
-/** Reading and changing an employee's documents, each checked against the document's employee. */
+/** Reading and changing an employee's or the company's documents, each checked against its category. */
 export interface DocumentService extends DocumentListing {
   /**
    * The checks an add must pass before its body is read: the create grant there, the employee's
-   * existence and an employee document category. FORBIDDEN, NOT_FOUND or INVALID_INPUT.
+   * existence when it is about one, and a category of the right kind. FORBIDDEN, NOT_FOUND or
+   * INVALID_INPUT.
    */
-  authorizeAdd(ctx: SecurityContext, employeeId: string, category: string): Promise<void>;
-  /** Adds a checked file in one transaction with its row and its employee's history line. */
+  authorizeAdd(ctx: SecurityContext, employeeId: string | null, category: string): Promise<void>;
+  /** Adds a checked file in one transaction with its row and its history line. */
   add(ctx: SecurityContext, input: AddDocumentInput): Promise<Document>;
-  /** Every employee document category in display order, empty ones included, the same for every caller. */
-  listEmployeeCategories(): Promise<DocumentCategory[]>;
+  /** Every document category of both kinds in display order, empty ones included, the same for every caller. */
+  listAllCategories(): Promise<DocumentCategory[]>;
   /** Every employee category the caller reads for this employee with its documents, newest first; null when none. */
   listFor(ctx: SecurityContext, employeeId: string): Promise<EmployeeDocuments | null>;
   rename(ctx: SecurityContext, input: RenameDocumentInput): Promise<Document>;
@@ -93,23 +95,26 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
 
   async function authorizeAdd(
     ctx: SecurityContext,
-    employeeId: string,
+    employeeId: string | null,
     category: string,
   ): Promise<void> {
-    const employee = parseUuid(employeeId);
     await access.requireCreate(ctx, employeeId, category);
-    if (!employee || (await employees.read(ctx, [employee])).size === 0) {
-      throw refuseDocument(logger, "NOT_FOUND", EMPLOYEE_NOT_FOUND, { employeeId });
+    if (employeeId !== null) {
+      const employee = parseUuid(employeeId);
+      if (!employee || (await employees.read(ctx, [employee])).size === 0) {
+        throw refuseDocument(logger, "NOT_FOUND", EMPLOYEE_NOT_FOUND, { employeeId });
+      }
     }
-    await employeeCategory(orm, category, logger);
+    await categoryFor(orm, category, employeeId, logger);
   }
 
-  const listEmployeeCategories = () => employeeCategories(orm);
+  const listAllCategories = async () =>
+    (await documentRepository(orm).findCategories()).map(({ key, name }) => ({ key, name }));
 
   return {
     ...listing,
     authorizeAdd,
-    listEmployeeCategories,
+    listAllCategories,
 
     add: async (ctx, { employeeId, category, fileName, name, bytes }) => {
       await authorizeAdd(ctx, employeeId, category);
@@ -117,7 +122,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
       // file's type and contents are checked before it too.
       const uploaded = checkedDocument(fileName, bytes, logger);
       const documentName = documentNameOf(name ?? uploaded.name);
-      const { name: categoryName } = await employeeCategory(orm, category, logger);
+      const { name: categoryName } = await categoryFor(orm, category, employeeId, logger);
       await access.requireCreate(ctx, employeeId, category);
       const now = clock();
       const added = await transact(async (tx) => {
@@ -138,7 +143,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
           logger,
         );
         const addedDocument = documentOf(row);
-        await appendDocumentChange(ctx, tx, employeeId, documentAdded(addedDocument, categoryName));
+        await appendDocumentChange(ctx, tx, row, documentAdded(addedDocument, categoryName));
         return addedDocument;
       });
       logger.info(
@@ -156,7 +161,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
 
     listFor: async (ctx, employeeId) => {
       const [categories, readScopes, createScopes] = await Promise.all([
-        listEmployeeCategories(),
+        employeeCategories(orm),
         access.categoryScopes(ctx, "read"),
         access.categoryScopes(ctx, "create"),
       ]);
@@ -191,17 +196,20 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
         if (!updated) {
           throw refuseDocument(logger, "NOT_FOUND", DOCUMENT_NOT_FOUND, { documentId: row.id });
         }
-        await appendDocumentChange(ctx, tx, row.employeeId, documentRenamed(row, newName));
+        await appendDocumentChange(ctx, tx, row, documentRenamed(row, newName));
         return documentOf(updated);
       });
-      logger.info({ documentId: renamed.id, employeeId: renamed.employeeId }, "Document renamed");
+      logger.info(
+        { documentId: renamed.id, employeeId: renamed.employeeId, category: renamed.category },
+        "Document renamed",
+      );
       return renamed;
     },
 
     move: async (ctx, { id, category }) => {
       const row = await access.readable(ctx, id);
       const oldCategoryName = await categoryName(orm, row.category);
-      const { name: newCategoryName } = await employeeCategory(orm, category, logger);
+      const { name: newCategoryName } = await categoryFor(orm, category, row.employeeId, logger);
       await access.requireChange(ctx, "update", row, category);
       const changes = documentMoved(row, oldCategoryName, newCategoryName);
       const updatedAt = clock();
@@ -210,7 +218,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
         if (!updated) {
           throw refuseDocument(logger, "NOT_FOUND", DOCUMENT_NOT_FOUND, { documentId: row.id });
         }
-        await appendDocumentChange(ctx, tx, row.employeeId, changes);
+        await appendDocumentChange(ctx, tx, row, changes);
         return documentOf(updated);
       });
       logger.info(
@@ -235,12 +243,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
           throw refuseDocument(logger, "NOT_FOUND", DOCUMENT_NOT_FOUND, { documentId: row.id });
         }
         await files.deleteFiles(tx, [deleted.fileId]);
-        await appendDocumentChange(
-          ctx,
-          tx,
-          row.employeeId,
-          documentDeleted(row, categoryNameOfRow),
-        );
+        await appendDocumentChange(ctx, tx, row, documentDeleted(row, categoryNameOfRow));
       });
       logger.info(
         { documentId: row.id, employeeId: row.employeeId, category: row.category },
@@ -258,7 +261,12 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
         return null;
       }
       logger.info(
-        { documentId: row.id, employeeId: row.employeeId, inline: opensInline(row.mimeType) },
+        {
+          documentId: row.id,
+          employeeId: row.employeeId,
+          category: row.category,
+          inline: opensInline(row.mimeType),
+        },
         "Document downloaded",
       );
       return { ...file, name: downloadNameOf(row.name, row.mimeType) };
@@ -285,26 +293,29 @@ async function insertDocument(
   }
 }
 
-/** Appends the change to the employee's history: a document's history is the employee's line. */
+/** Appends the change to its history: a company document's lines sit on its own record. */
 async function appendDocumentChange(
   ctx: SecurityContext,
   tx: Tx,
-  employeeId: string,
+  document: Pick<Document, "id" | "employeeId">,
   changes: FieldChange[],
 ): Promise<void> {
-  await history.append(ctx, tx, {
-    recordType: "employee",
-    operation: "UPDATED",
-    cause: { kind: "EDITED_DIRECTLY" },
-    records: [{ recordId: employeeId, changes }],
-  });
+  const line = { operation: "UPDATED" as const, cause: { kind: "EDITED_DIRECTLY" as const } };
+  await history.append(
+    ctx,
+    tx,
+    document.employeeId !== null
+      ? { ...line, recordType: "employee", records: [{ recordId: document.employeeId, changes }] }
+      : { ...line, recordType: "document", records: [{ recordId: document.id, changes }] },
+  );
 }
 
-/** The employee document category with this key, or INVALID_INPUT on the `category` field. */
-async function employeeCategory(orm: Orm, key: string, logger: Logger) {
+/** The category with this key and the kind its subject needs, or INVALID_INPUT on the `category` field. */
+async function categoryFor(orm: Orm, key: string, employeeId: string | null, logger: Logger) {
   const category = await documentRepository(orm).findCategory(key);
-  if (!category || category.kind !== "EMPLOYEE_DOCUMENTS") {
-    logDocumentRefusal(logger, "INVALID_INPUT", { field: "category" });
+  const kind = employeeId === null ? "COMPANY_DOCUMENTS" : "EMPLOYEE_DOCUMENTS";
+  if (!category || category.kind !== kind) {
+    logDocumentRefusal(logger, "INVALID_INPUT", { field: "category", category: key, employeeId });
     throw invalidInput([{ field: "category", code: "unknown_category" }]);
   }
   return category;

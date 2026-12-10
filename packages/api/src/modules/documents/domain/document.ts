@@ -4,10 +4,11 @@ export interface DocumentCategory {
   name: string;
 }
 
-/** An employee's document as the product knows it: the row's facts, never its bytes. */
+/** A document as the product knows it: the row's facts, never its bytes. */
 export interface Document {
   id: string;
-  employeeId: string;
+  /** Null for a company document. */
+  employeeId: string | null;
   category: string;
   name: string;
   sizeBytes: number;
