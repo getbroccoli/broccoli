@@ -14,6 +14,7 @@ import {
   startManagedEnv,
   tempSandboxFolder,
   test,
+  type TestEnv,
 } from "#test/support";
 
 test("a managed agent slot apart from live's site offers candidate upload", async () => {
@@ -23,33 +24,22 @@ test("a managed agent slot apart from live's site offers candidate upload", asyn
   expect(instructions).toContain("sandbox_submit_candidate");
 });
 
-test("a managed agent slot on live's site offers demo tools without candidate upload", async () => {
-  const { names, descriptions, instructions } = await agentToolsWithSlotAt(
-    "https://agent.example.com",
-  );
-
-  expect(names).toEqual(
-    expect.arrayContaining([
-      "sandbox_start",
-      "sandbox_status",
-      "sandbox_stop",
-      "sandbox_sign_in_as",
-    ]),
-  );
-  expect(names).not.toContain("sandbox_submit_candidate");
-  expect(descriptions.get("sandbox_start")).toMatch(/omit packageIds/i);
-  expect(instructions).not.toContain("sandbox_submit_candidate");
-});
-
-test("a managed agent slot on live's site asks no write scope for the upload it hides", async () => {
+test("a managed agent slot on live's site lists candidate upload and refuses it with the reason", async () => {
   const { env, accessToken } = await agentWithSlotAt(
     "https://agent.example.com",
-    "broccoli:read offline_access",
+    "broccoli:read broccoli:write offline_access",
   );
+  const { names, instructions } = await agentToolsOf(env, accessToken);
 
   const response = await callMcpTool(env, accessToken, "sandbox_submit_candidate");
 
-  expect(response.status).toBe(200);
+  expect(names).toEqual(expect.arrayContaining(["sandbox_submit_candidate", "sandbox_mail"]));
+  expect(instructions).toContain("sandbox_submit_candidate");
+  const { result } = (await response.json()) as {
+    result: { isError?: boolean; content: { text: string }[] };
+  };
+  expect(result.isError).toBe(true);
+  expect(result.content[0]?.text).toContain("on a host of its own");
 });
 
 async function agentToolsWithSlotAt(fixedOrigin: string) {
@@ -57,9 +47,13 @@ async function agentToolsWithSlotAt(fixedOrigin: string) {
     fixedOrigin,
     "broccoli:read broccoli:write offline_access",
   );
+  return agentToolsOf(env, accessToken);
+}
+
+async function agentToolsOf(env: TestEnv, accessToken: string) {
   const listed = await callMcpMethod(env, accessToken, "tools/list");
   const { result } = (await listed.json()) as {
-    result: { tools: { name: string; description: string }[] };
+    result: { tools: { name: string }[] };
   };
   const initialized = await callMcpMethod(env, accessToken, "initialize", {
     protocolVersion: "2025-11-25",
@@ -71,7 +65,6 @@ async function agentToolsWithSlotAt(fixedOrigin: string) {
   } = (await initialized.json()) as { result: { instructions: string } };
   return {
     names: result.tools.map((tool) => tool.name),
-    descriptions: new Map(result.tools.map((tool) => [tool.name, tool.description])),
     instructions,
   };
 }

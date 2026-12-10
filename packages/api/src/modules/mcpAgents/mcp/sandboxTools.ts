@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import type { AgentToolRun } from "@getbroccoli/sdk/agents";
+import type { ZodRawShape, ZodType } from "zod";
 import { requireAgentWriteScope } from "@getbroccoli/sdk/security";
 
 import {
@@ -16,8 +17,6 @@ import type { SandboxReviewService } from "../app";
 import type { AgentCaller } from "./mcpAgentTools";
 import {
   SANDBOX_CALL,
-  SANDBOX_DEMO_START,
-  SANDBOX_DEMO_UPDATE,
   SANDBOX_LOGS,
   SANDBOX_MAIL,
   SANDBOX_REQUEST_REVIEW,
@@ -30,69 +29,107 @@ import {
   SANDBOX_UPDATE,
 } from "./sandboxToolDefinitions";
 
-/** What the sandbox tools call: live's sandboxes, or, before the first sandbox, only a slot to prepare. */
+/** What the sandbox tools call: live's sandboxes, or, before the agent slot exists, a way to ask for it. */
 export type SandboxTools = LiveSandboxTools | PreparingSandboxTools;
 
-/** An installation with no agent slot yet: only sandbox_start, which asks for the slot. */
+/** An installation with no sandbox service yet: every sandbox tool asks for the agent slot. */
 interface PreparingSandboxTools {
   sandboxes?: undefined;
   packages?: undefined;
-  readouts?: undefined;
   preparation: SlotPreparation;
 }
 
 /** Live's sandboxes, the package uploads and review requests. */
 interface LiveSandboxTools {
   sandboxes: SandboxService;
-  packages?: ModulePackageService;
+  packages: ModulePackageService;
   review: SandboxReviewService;
-  /** Asks for the agent slot a first sandbox needs, where the instance has none. */
+  /** Asks for the agent slot, where the instance has none. */
   preparation?: SlotPreparation;
   readouts?: SandboxReadoutService;
   /** The demo owner's name, which no sample ticket may name. */
   demoOwnerName: string;
 }
 
-/** Adds the sandbox tools, each acting as the person behind `caller` and recording its call. */
-/** The sandbox tools without upload while the agent slot cannot run what is uploaded. */
-export async function withUploadsAccepted(
-  tools: SandboxTools | undefined,
-): Promise<SandboxTools | undefined> {
-  if (!tools?.packages || (await tools.sandboxes.acceptsPackageUploads())) return tools;
-  return { ...tools, packages: undefined };
-}
+/** Every sandbox tool, listed whatever the agent slot's state, since agents keep the list they first read. */
+const SANDBOX_TOOL_DEFINITIONS = {
+  sandbox_submit_candidate: SANDBOX_SUBMIT_CANDIDATE,
+  sandbox_start: SANDBOX_START,
+  sandbox_update: SANDBOX_UPDATE,
+  sandbox_reset: SANDBOX_RESET,
+  sandbox_stop: SANDBOX_STOP,
+  sandbox_status: SANDBOX_STATUS,
+  sandbox_request_review: SANDBOX_REQUEST_REVIEW,
+  sandbox_sign_in_as: SANDBOX_SIGN_IN_AS,
+  sandbox_call: SANDBOX_CALL,
+  sandbox_logs: SANDBOX_LOGS,
+  sandbox_mail: SANDBOX_MAIL,
+};
 
+/** Adds the sandbox tools, each acting as the person behind `caller` and recording its call. */
 export function registerSandboxTools(
   server: McpServer,
   caller: AgentCaller,
   tools: SandboxTools,
   run: AgentToolRun,
 ): void {
-  const { ctx, clientId, origin } = caller;
-  if (tools.sandboxes === undefined) {
-    const { preparation } = tools;
-    server.registerTool("sandbox_start", SANDBOX_DEMO_START, () =>
-      run({ tool: "sandbox_start", answer: () => prepareSlotOf(preparation, ctx) }),
-    );
+  const { preparation } = tools;
+  if (tools.sandboxes === undefined || preparation?.canPrepare("AGENT")) {
+    registerSlotRequests(server, caller.ctx, preparation!, run);
     return;
   }
-  const { sandboxes, packages, review, preparation, readouts, demoOwnerName } = tools;
-  if (packages) {
-    server.registerTool("sandbox_submit_candidate", SANDBOX_SUBMIT_CANDIDATE, () =>
-      run({
-        tool: "sandbox_submit_candidate",
-        answer: () => packages.issueUploadLink(ctx, { origin, clientId }),
-      }),
+  registerLiveTools(server, caller, tools, run);
+}
+
+/** Before the agent slot exists: every sandbox tool asks for it and tells the agent to call again. */
+function registerSlotRequests(
+  server: McpServer,
+  ctx: AgentCaller["ctx"],
+  preparation: SlotPreparation,
+  run: AgentToolRun,
+): void {
+  // Typed by their shape alone: a slot request reads none of a tool's input.
+  const definitions: [
+    string,
+    { inputSchema?: ZodRawShape; outputSchema: ZodRawShape | ZodType },
+  ][] = Object.entries(SANDBOX_TOOL_DEFINITIONS);
+  for (const [tool, definition] of definitions) {
+    server.registerTool(tool, definition, () =>
+      run({ tool, answer: () => askForSlot(preparation, ctx, tool) }),
     );
   }
-  server.registerTool("sandbox_start", packages ? SANDBOX_START : SANDBOX_DEMO_START, (input) =>
+}
+
+function registerLiveTools(
+  server: McpServer,
+  caller: AgentCaller,
+  { sandboxes, packages, review, readouts, demoOwnerName }: LiveSandboxTools,
+  run: AgentToolRun,
+): void {
+  const { ctx, clientId, origin } = caller;
+  server.registerTool("sandbox_submit_candidate", SANDBOX_SUBMIT_CANDIDATE, () =>
     run({
-      tool: "sandbox_start",
-      answer: () => offeringReplacement(() => startOf(sandboxes, preparation, ctx, input)),
+      tool: "sandbox_submit_candidate",
+      answer: async () => {
+        await requireUploadsAccepted(sandboxes);
+        return packages.issueUploadLink(ctx, { origin, clientId });
+      },
     }),
   );
-  server.registerTool("sandbox_update", packages ? SANDBOX_UPDATE : SANDBOX_DEMO_UPDATE, (input) =>
-    run({ tool: "sandbox_update", answer: () => sandboxes.update(ctx, input) }),
+  server.registerTool("sandbox_start", SANDBOX_START, (input) =>
+    run({
+      tool: "sandbox_start",
+      answer: () => offeringReplacement(() => startOf(sandboxes, ctx, input)),
+    }),
+  );
+  server.registerTool("sandbox_update", SANDBOX_UPDATE, (input) =>
+    run({
+      tool: "sandbox_update",
+      answer: async () => {
+        if (input.packageIds.length > 0) await requireUploadsAccepted(sandboxes);
+        return sandboxes.update(ctx, input);
+      },
+    }),
   );
   server.registerTool("sandbox_reset", SANDBOX_RESET, (input) =>
     run({ tool: "sandbox_reset", answer: () => sandboxes.reset(ctx, input) }),
@@ -118,7 +155,7 @@ export function registerSandboxTools(
   server.registerTool("sandbox_request_review", SANDBOX_REQUEST_REVIEW, (input) =>
     run({ tool: "sandbox_request_review", answer: () => review.requestReview(ctx, input) }),
   );
-  if (readouts) registerRunTools(server, caller, { sandboxes, readouts, demoOwnerName }, run);
+  registerRunTools(server, caller, { sandboxes, readouts, demoOwnerName }, run);
 }
 
 function registerRunTools(
@@ -128,13 +165,21 @@ function registerRunTools(
     sandboxes,
     readouts,
     demoOwnerName,
-  }: { sandboxes: SandboxService; readouts: SandboxReadoutService; demoOwnerName: string },
+  }: { sandboxes: SandboxService; readouts?: SandboxReadoutService; demoOwnerName: string },
   run: AgentToolRun,
 ): void {
+  const collected = (): SandboxReadoutService => {
+    if (readouts) return readouts;
+    throw new ApplicationError(
+      "UNAVAILABLE",
+      "This Broccoli does not collect this sandbox output.",
+    );
+  };
   server.registerTool("sandbox_sign_in_as", SANDBOX_SIGN_IN_AS, (input) =>
     run({
       tool: "sandbox_sign_in_as",
       answer: () => {
+        collected();
         refuseSampleOwner(input.personName, demoOwnerName);
         return sandboxes.openSampleTicket(ctx, input, () => Promise.resolve(origin));
       },
@@ -145,7 +190,7 @@ function registerRunTools(
       tool: "sandbox_call",
       answer: () => {
         refuseSampleOwner(input.personName, demoOwnerName);
-        return readouts.callGraphql(ctx, input, sandboxes.sampleTicket, signal);
+        return collected().callGraphql(ctx, input, sandboxes.sampleTicket, signal);
       },
     }),
   );
@@ -156,7 +201,7 @@ function registerRunTools(
       run({
         tool: "sandbox_logs",
         answer: async () => {
-          const page = await readouts.readLogs(
+          const page = await collected().readLogs(
             ctx,
             {
               ...input,
@@ -182,7 +227,7 @@ function registerRunTools(
   server.registerTool("sandbox_mail", SANDBOX_MAIL, ({ before, ...input }, { signal }) =>
     run({
       tool: "sandbox_mail",
-      answer: () => readouts.readMail(ctx, { ...input, before: before ?? null }, signal),
+      answer: () => collected().readMail(ctx, { ...input, before: before ?? null }, signal),
       countOf: ({ mail }) => mail.length,
     }),
   );
@@ -198,23 +243,30 @@ function refuseSampleOwner(personName: string, demoOwnerName: string): void {
 
 const PREPARING_RETRY_SECONDS = 30;
 
-/** Asks for the agent slot, and tells the agent to call again once it is ready. */
-async function prepareSlotOf(preparation: SlotPreparation, ctx: AgentCaller["ctx"]) {
+/** Asks for the agent slot, and tells the agent to call `tool` again once it is ready. */
+async function askForSlot(preparation: SlotPreparation, ctx: AgentCaller["ctx"], tool: string) {
   ctx.requireOwnIdentity();
   ctx.require("DEVELOP_MODULES");
   requireAgentWriteScope(ctx);
   await preparation.prepare("AGENT");
-  return {
-    state: "PREPARING" as const,
-    retryAfterSeconds: PREPARING_RETRY_SECONDS,
-    message: `Preparing a place to run your sandbox. Call sandbox_start again with the same arguments in about ${PREPARING_RETRY_SECONDS} seconds.`,
-  };
+  const message = `Preparing a place to run your sandbox. Call ${tool} again with the same arguments in about ${PREPARING_RETRY_SECONDS} seconds.`;
+  // Only sandbox_start's answer has room for the wait; any other tool refuses with it.
+  if (tool !== "sandbox_start") throw new ApplicationError("UNAVAILABLE", message);
+  return { state: "PREPARING" as const, retryAfterSeconds: PREPARING_RETRY_SECONDS, message };
+}
+
+/** Refuses uploaded packages while the agent slot shares live's site, naming the way out. */
+async function requireUploadsAccepted(sandboxes: SandboxService): Promise<void> {
+  if (await sandboxes.acceptsPackageUploads()) return;
+  throw new ApplicationError(
+    "UNAVAILABLE",
+    "This Broccoli runs uploaded module packages only in a sandbox on a host of its own; its owner can give the agent sandbox one.",
+  );
 }
 
 /** A new sandbox from a name and any packages, or a stored one by its id. */
 async function startOf(
   sandboxes: SandboxService,
-  preparation: SlotPreparation | undefined,
   ctx: AgentCaller["ctx"],
   {
     name,
@@ -230,6 +282,7 @@ async function startOf(
     startingData?: SupportedStartingData;
   },
 ) {
+  if (packageIds?.length) await requireUploadsAccepted(sandboxes);
   if (sandboxId !== undefined) {
     if (name !== undefined) throw invalidInput([{ field: "name", code: "not_with_sandbox_id" }]);
     if (startingData !== undefined) {
@@ -238,9 +291,6 @@ async function startOf(
     return sandboxes.startStored(ctx, { sandboxId, packageIds, replaceRunId });
   }
   if (name === undefined) throw invalidInput([{ field: "name", code: "required" }]);
-  if (preparation?.canPrepare("AGENT")) {
-    return prepareSlotOf(preparation, ctx);
-  }
   // Without packages, a new sandbox runs the demo build.
   return sandboxes.start(ctx, {
     name,
