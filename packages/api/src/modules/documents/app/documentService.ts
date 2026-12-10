@@ -1,5 +1,5 @@
 import { ApplicationError, invalidInput, parseUuid, type Logger } from "@getbroccoli/sdk";
-import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import { isForeignKeyViolation, type Orm, type Transact, type Tx } from "@getbroccoli/sdk/db";
 import { createRecordHistoryService } from "../../../core/records";
 import type { FileStorageService, UploadedFile } from "../../../core/files";
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
@@ -12,7 +12,12 @@ import {
   type Document,
   type DocumentCategory,
 } from "../domain";
-import { documentRepository, type DocumentRow } from "../db";
+import {
+  DOCUMENTS_EMPLOYEE_FOREIGN_KEY,
+  documentRepository,
+  type DocumentRow,
+  type NewDocument,
+} from "../db";
 import { documentAdded, documentDeleted, documentMoved, documentRenamed } from "./documentHistory";
 import { canRead, readableDocument, refuse, requireChange, requireCreate } from "./documentAccess";
 
@@ -114,17 +119,21 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
       const now = clock();
       const added = await transact(async (tx) => {
         const fileId = await files.storeFile(tx, { content: bytes, mimeType: uploaded.mimeType });
-        const row = await documentRepository(tx).insert({
-          employeeId,
-          category,
-          name: documentName,
-          fileId,
-          sizeBytes: bytes.length,
-          mimeType: uploaded.mimeType,
-          addedByEmployeeId: addedBy(ctx),
-          addedAt: now,
-          updatedAt: now,
-        });
+        const row = await insertDocument(
+          tx,
+          {
+            employeeId,
+            category,
+            name: documentName,
+            fileId,
+            sizeBytes: bytes.length,
+            mimeType: uploaded.mimeType,
+            addedByEmployeeId: addedBy(ctx),
+            addedAt: now,
+            updatedAt: now,
+          },
+          logger,
+        );
         await history.append(ctx, tx, {
           recordType: "employee",
           operation: "UPDATED",
@@ -272,6 +281,23 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
       };
     },
   };
+}
+
+/**
+ * Inserts the checked document; an employee deleted between the checks and the insert answers the
+ * not found refusal, which rolls the stored file back with the transaction.
+ */
+async function insertDocument(
+  tx: Tx,
+  newDocument: NewDocument,
+  logger: Logger,
+): Promise<DocumentRow> {
+  try {
+    return await documentRepository(tx).insert(newDocument);
+  } catch (error) {
+    if (!isForeignKeyViolation(error, DOCUMENTS_EMPLOYEE_FOREIGN_KEY)) throw error;
+    throw refuse(logger, "NOT_FOUND", EMPLOYEE_NOT_FOUND, { employeeId: newDocument.employeeId });
+  }
 }
 
 /** The employee document category with this key, or INVALID_INPUT on the `category` field. */

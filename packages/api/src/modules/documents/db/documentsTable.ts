@@ -8,6 +8,9 @@ import { documentCategories } from "./documentCategoriesTable";
 /** The states a document may wait in once a category requires approval; null once it counts. */
 export const DOCUMENT_STATUSES = ["PENDING_APPROVAL", "APPROVED", "REJECTED"] as const;
 
+/** The foreign key that keeps an employee with documents from being deleted. */
+export const DOCUMENTS_EMPLOYEE_FOREIGN_KEY = "documents_employee_id_employees_id_fk";
+
 export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
 
 /**

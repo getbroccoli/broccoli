@@ -1,10 +1,13 @@
 import express from "express";
-import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
+import { invalidInput, parseUuid } from "@getbroccoli/sdk";
 import type { Logger } from "@getbroccoli/sdk";
 import { requireSignedIn, type SecurityContext } from "@getbroccoli/sdk/security";
 
+import { databaseFailureOf } from "../../../core/db";
 import {
+  fileRequestRefusals,
   noStore,
+  queryTextOf,
   readUploadedFileBody,
   refuseOversizedBody,
   sendDownload,
@@ -30,14 +33,11 @@ const REFUSALS = {
   name_too_long: [400, "Use 255 characters or fewer."],
 } as const satisfies Record<string, readonly [number, string]>;
 
-type RefusalReason = keyof typeof REFUSALS;
-
-/** Why each application failure the routes meet answers with a route refusal. */
-const APPLICATION_REFUSALS = {
-  UNAUTHENTICATED: "unauthenticated",
-  FORBIDDEN: "forbidden",
-  NOT_FOUND: "not_found",
-} as const;
+const refusals = fileRequestRefusals({
+  answers: REFUSALS,
+  logMessage: "Document refused",
+  namesField: true,
+});
 
 /** An upload's query, all of it checked before the body is read. */
 interface UploadQuery {
@@ -74,25 +74,25 @@ export function documentsRouter(
       readUploadedFileBody,
       storeUpload(documents),
       uploadedFileBodyErrors(logger),
-      documentErrorHandler(logger),
+      refusals.errorHandler(logger, unexpectedDocumentError(logger)),
     )
     .get(
       "/documents/:documentId",
       noStore,
       downloadDocument(documents, resolveSecurity, logger),
-      documentErrorHandler(logger),
+      refusals.errorHandler(logger, unexpectedDocumentError(logger)),
     );
 }
 
 /** The employee, category and file name from the query, refused as a whole when one is missing. */
 const parseUploadQuery: express.RequestHandler = (request, response, next) => {
-  const employeeId = textOf(request.query.employeeId);
-  const category = textOf(request.query.category);
-  const fileName = textOf(request.query.fileName);
+  const employeeId = queryTextOf(request.query.employeeId);
+  const category = queryTextOf(request.query.category);
+  const fileName = queryTextOf(request.query.fileName);
   if (!employeeId || !parseUuid(employeeId) || !category || !fileName) {
     throw invalidInput([{ field: "query", code: "invalid_query" }]);
   }
-  const name = textOf(request.query.name);
+  const name = queryTextOf(request.query.name);
   const upload: UploadQuery = {
     employeeId,
     category,
@@ -135,7 +135,7 @@ function downloadDocument(
     const file =
       typeof documentId === "string" ? await documents.readDownload(ctx, documentId) : null;
     if (!file) {
-      refuse(response, logger, "not_found");
+      refusals.refuse(response, logger, "not_found");
       return;
     }
     const inline = opensInline(file.mimeType);
@@ -144,59 +144,23 @@ function downloadDocument(
   };
 }
 
-/** Answers the routes' own refusals; anything unexpected passes on to the server's handler. */
-function documentErrorHandler(logger: Logger): express.ErrorRequestHandler {
-  return (error: unknown, _request, response, next) => {
-    if (response.headersSent) {
-      next(error);
-      return;
-    }
-    const refusal = refusalOf(error);
-    if (!refusal) {
-      next(error);
-      return;
-    }
-    refuse(response, logger, refusal.reason, refusal.field);
+/**
+ * Answers an unexpected failure with 500, logging only the ids and the database's code and
+ * constraint: the failure may carry a document's name or its bytes.
+ */
+function unexpectedDocumentError(logger: Logger): express.ErrorRequestHandler {
+  return (error, request, response) => {
+    const { employeeId } = (response.locals as Partial<UploadLocals>).upload ?? {};
+    const documentId = request.params.documentId;
+    logger.error(
+      { documentId, employeeId, ...databaseFailureOf(error) },
+      "Document request failed",
+    );
+    response.sendStatus(500);
   };
-}
-
-/** The route's refusal a failure maps to, or null for one it does not answer. */
-function refusalOf(error: unknown): { reason: RefusalReason; field?: string } | null {
-  if (!(error instanceof ApplicationError)) return null;
-  if (error.code === "INVALID_INPUT") {
-    const fieldError = error.fieldErrors[0];
-    if (!fieldError || !isRefusalReason(fieldError.code)) return null;
-    return { reason: fieldError.code, field: fieldError.field };
-  }
-  if (error.code in APPLICATION_REFUSALS) {
-    return { reason: APPLICATION_REFUSALS[error.code as keyof typeof APPLICATION_REFUSALS] };
-  }
-  return null;
-}
-
-function isRefusalReason(code: string): code is RefusalReason {
-  return code in REFUSALS;
-}
-
-/** Answers `{ error, code }`, with the refused field when one input field was, and logs the refusal. */
-function refuse(
-  response: express.Response,
-  logger: Logger,
-  reason: RefusalReason,
-  field?: string,
-): void {
-  const [status, sentence] = REFUSALS[reason];
-  logger.warn({ reason, ...(field !== undefined && { field }) }, "Document refused");
-  response
-    .status(status)
-    .json({ error: sentence, code: reason, ...(field !== undefined && { field }) });
 }
 
 /** The upload answer: the fields the panel shows, its `addedAt` as JSON's ISO string. */
 function answerOf({ id, employeeId, category, name, sizeBytes, mimeType, addedAt }: Document) {
   return { id, employeeId, category, name, sizeBytes, mimeType, addedAt };
-}
-
-function textOf(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined;
 }

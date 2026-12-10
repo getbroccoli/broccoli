@@ -12,4 +12,9 @@ export {
   type NewDocument,
   type StoredDocumentCategory,
 } from "./documentRepository";
-export { DOCUMENT_STATUSES, documents, type DocumentStatus } from "./documentsTable";
+export {
+  DOCUMENTS_EMPLOYEE_FOREIGN_KEY,
+  DOCUMENT_STATUSES,
+  documents,
+  type DocumentStatus,
+} from "./documentsTable";

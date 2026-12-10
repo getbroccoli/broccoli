@@ -1,5 +1,6 @@
 // Public values.
 export { connectDatabase, readOnlySnapshot } from "./database";
+export { databaseFailureOf } from "./databaseFailure";
 export { migrateBeforeServing } from "./migrateBeforeServing";
 export { APPLIED_MIGRATION_DIFFERS_EXIT_CODE, migrationExitCode } from "./migrationExitCode";
 export {
@@ -18,5 +19,6 @@ export { transactor } from "./transaction";
 
 // Public types.
 export type { Database } from "./database";
+export type { DatabaseFailure } from "./databaseFailure";
 export type { JournalCount, MigrationOptions, ModuleJournal } from "./migrationRun";
 export type { MigrationJournal, PreparedMigration } from "./preparedMigrations";
