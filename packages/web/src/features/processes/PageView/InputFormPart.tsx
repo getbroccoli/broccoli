@@ -1,9 +1,12 @@
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
 import { useId } from "react";
-import { DatePicker, Input, Label } from "@getbroccoli/web-sdk/ui";
+import { DatePicker, FieldError, Input, Label } from "@getbroccoli/web-sdk/ui";
 import { type InputFormProps, MAX_INPUT_LENGTHS } from "@getbroccoli/web-sdk/pages";
 
 import { t } from "@/i18n";
+
+import { fieldErrorText } from "./fieldErrorText";
+import { useFieldErrors } from "./useFieldErrors";
 
 /** Each input's text, as the form writes it into its state. */
 type FormValues = Record<string, string>;
@@ -18,21 +21,29 @@ type Props = Pick<InputFormProps, "inputs"> & { state?: FormValues };
 export function InputFormPart({ element, bindings }: ComponentRenderProps<Props>) {
   const { inputs, state } = element.props;
   const [form, setForm] = useBoundProp<FormValues | undefined>(state, bindings?.state);
+  const { errorOf, markChanged } = useFieldErrors();
   // Per form, so two forms on a page with an input of the same name keep their labels apart.
   const formId = useId();
+  const edit = (name: string, value: string) => {
+    markChanged(name);
+    setForm({ ...form, [name]: value });
+  };
   return (
     <div className="grid gap-4">
       {inputs.map(({ name, label, kind, required }) => {
         const id = `${formId}-${name}`;
         const value = form?.[name] ?? "";
+        const error = errorOf(name);
+        const message = error && fieldErrorText(error.code, { choice: false, value });
         const common = {
           id,
           name,
           required,
           maxLength: MAX_INPUT_LENGTHS[kind],
           value,
-          onChange: (event: { target: { value: string } }) =>
-            setForm({ ...form, [name]: event.target.value }),
+          "aria-invalid": message !== undefined,
+          "aria-describedby": message ? `${id}-error` : undefined,
+          onChange: (event: { target: { value: string } }) => edit(name, event.target.value),
         };
         return (
           <div key={name} className="grid gap-1.5">
@@ -40,9 +51,10 @@ export function InputFormPart({ element, bindings }: ComponentRenderProps<Props>
             {kind === "date" ? (
               <DatePicker
                 value={value}
-                onChange={(value) => setForm({ ...form, [name]: value })}
+                onChange={(value) => edit(name, value)}
                 placeholder={t("processes.form.pickDate")}
                 aria-label={label}
+                aria-invalid={message !== undefined}
               />
             ) : kind === "long_text" ? (
               <textarea {...common} rows={5} className={TEXTAREA_CLASSES} />
@@ -53,6 +65,7 @@ export function InputFormPart({ element, bindings }: ComponentRenderProps<Props>
                 autoComplete={kind === "email" ? "email" : undefined}
               />
             )}
+            <FieldError id={`${id}-error`} message={message} />
           </div>
         );
       })}

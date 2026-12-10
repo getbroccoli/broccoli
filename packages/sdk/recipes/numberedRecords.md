@@ -88,7 +88,7 @@ export function createIssue(options: ModuleOptionsReader<typeof ISSUE_OPTIONS>) 
 ```
 
 - Two creates at once never share a number: the second waits on the counter row's lock until the first commits or rolls back. A rolled-back create gives its number back, so only a deleted issue leaves a gap.
-- The counter is not a module option: options are values admins change, and an admin who edits a counter can hand out a number twice. The prefix is an option.
+- The counter is not a module option: an admin who edits a counter can hand out a number twice; see "Settings admins change". The prefix is an option.
 - Not a Postgres sequence: `nextval` is never rolled back, so every failed create skips a number. Use a sequence only when the person says gaps are fine.
 - Each issue stores its own prefix and number, so a new prefix applies to new issues only and never renumbers old ones.
 - `0001_issues.sql` follows the template's `0000_parking.sql`: add its tag to `drizzle/meta/_journal.json` too, or the package leaves it out and the first create finds no counter.

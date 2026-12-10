@@ -5,7 +5,7 @@ import { refusalOf } from "./refusalOf";
 
 describe("refusalOf", () => {
   it("shows nothing before a refusal", () => {
-    expect(refusalOf(null, undefined)).toBeNull();
+    expect(refusalOf(null, undefined, new Set())).toBeNull();
   });
 
   it("shows the action's own refusal", () => {
@@ -13,23 +13,45 @@ describe("refusalOf", () => {
       __typename: "ConflictError",
       message: "An asset with this name already exists.",
     };
-    expect(refusalOf(conflict, undefined)).toBe("An asset with this name already exists.");
+    expect(refusalOf(conflict, undefined, new Set())).toBe(
+      "An asset with this name already exists.",
+    );
   });
 
   it("asks to check the values when invalid input has no message", () => {
-    expect(refusalOf({ __typename: "InvalidInputError", message: " " }, undefined)).toBe(
+    expect(refusalOf({ __typename: "InvalidInputError", message: " " }, undefined, new Set())).toBe(
       "Check the values and try again.",
     );
+  });
+
+  it("asks to check the values below when a field on the page is refused", () => {
+    const invalid = {
+      __typename: "InvalidInputError",
+      message: "The input is invalid.",
+      fields: [{ field: "status", code: "invalid_value" }],
+    };
+    expect(refusalOf(invalid, undefined, new Set(["status"]))).toBe("Check the values below.");
+  });
+
+  it("shows the message when the refused field is not on the page", () => {
+    const invalid = {
+      __typename: "InvalidInputError",
+      message: "The input is invalid.",
+      fields: [{ field: "done", code: "invalid_type" }],
+    };
+    expect(refusalOf(invalid, undefined, new Set(["status"]))).toBe("The input is invalid.");
   });
 
   it("shows a missing right's message", () => {
     const forbidden = new CombinedGraphQLErrors({
       errors: [{ message: "You can't change assets.", extensions: { code: "FORBIDDEN" } }],
     });
-    expect(refusalOf(null, forbidden)).toBe("You can't change assets.");
+    expect(refusalOf(null, forbidden, new Set())).toBe("You can't change assets.");
   });
 
   it("shows a general failure for an unexpected error", () => {
-    expect(refusalOf(null, new Error("network"))).toBe("This could not be saved. Try again.");
+    expect(refusalOf(null, new Error("network"), new Set())).toBe(
+      "This could not be saved. Try again.",
+    );
   });
 });

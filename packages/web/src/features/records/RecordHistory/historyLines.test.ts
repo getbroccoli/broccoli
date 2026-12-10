@@ -273,8 +273,8 @@ it("labels a file import as Import", () => {
   expect(causeLabel("ADDED_FROM_IMPORT")).toBe("Import");
 });
 
-it("labels demo data as Demo", () => {
-  expect(causeLabel("ADDED_WITH_DEMO")).toBe("Demo");
+it("labels demo data as Added with demo", () => {
+  expect(causeLabel("ADDED_WITH_DEMO")).toBe("Added with demo");
 });
 
 it("labels an unknown cause in sentence case", () => {

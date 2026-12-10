@@ -1,4 +1,10 @@
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@getbroccoli/web-sdk/ui";
+import {
+  Button,
+  FieldError,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 
 import { EmployeeSearch, type PersonOption } from "@/features/employees";
@@ -10,13 +16,15 @@ type Props = {
   id: string;
   field: ListField;
   value: string | null;
+  /** The page action's refusal of this field's value, which it shows and which marks the field invalid. */
+  error?: string;
   shown: (id: string) => string;
   disabled: boolean;
   onPick: (person: PersonOption | null) => void;
 };
 
 /** A person field: the record's person, picked from the people search. */
-export function PersonInput({ id, field, value, shown, disabled, onPick }: Props) {
+export function PersonInput({ id, field, value, error, shown, disabled, onPick }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <div className="grid gap-1.5">
@@ -33,6 +41,8 @@ export function PersonInput({ id, field, value, shown, disabled, onPick }: Props
               size="lg"
               className="justify-start"
               disabled={disabled}
+              aria-invalid={error !== undefined}
+              aria-describedby={error ? `${id}-error` : undefined}
             >
               {value ? shown(value) : t("processes.form.none")}
             </Button>
@@ -49,6 +59,7 @@ export function PersonInput({ id, field, value, shown, disabled, onPick }: Props
           />
         </PopoverContent>
       </Popover>
+      <FieldError id={`${id}-error`} message={error} />
     </div>
   );
 }

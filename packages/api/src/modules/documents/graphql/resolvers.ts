@@ -5,18 +5,26 @@ import type { Employee, Employees } from "@getbroccoli/sdk/employees";
 
 import { perRequest, type Resolvers, type ResolversTypes } from "../../../core/graphql";
 import { createRecordHistoryReaderService } from "../../../core/records";
-import { documentRecordType, type DocumentAccess, type DocumentService } from "../app";
+import {
+  documentRecordType,
+  type DocumentAccess,
+  type DocumentCategoryService,
+  type DocumentService,
+} from "../app";
 import { opensInline } from "../domain";
 import { documentUrl } from "../http";
+import { documentCategoryResolvers } from "./categoryResolvers";
 
 const EXPECTED_ERRORS = ["INVALID_INPUT", "NOT_FOUND"] as const;
 
 export function createResolvers(
   documents: DocumentService,
+  categoryService: DocumentCategoryService,
   orm: Orm,
   employees: Employees,
   access: DocumentAccess,
 ): Resolvers {
+  const categorySettings = documentCategoryResolvers(categoryService);
   const history = createRecordHistoryReaderService(orm, {
     document: documentRecordType(orm, access),
   });
@@ -41,6 +49,7 @@ export function createResolvers(
       documentList: async (_parent, _args, context) => ((await listed(context)) ? {} : null),
       companyDocuments: (_parent, _args, context) =>
         documents.listCompanyDocuments(context.getActor()),
+      ...categorySettings.Query,
     },
     DocumentList: {
       categories: async (_parent, _args, context) => (await listed(context)) ?? [],
@@ -70,7 +79,9 @@ export function createResolvers(
           async () => ({ deletedDocumentId: await documents.delete(context.getActor(), input.id) }),
           EXPECTED_ERRORS,
         ),
+      ...categorySettings.DocumentsMutation,
     },
+    DocumentCategorySetting: categorySettings.DocumentCategorySetting,
     Employee: {
       documents: ({ id }, _args, context) => documents.listFor(context.getActor(), id),
     },

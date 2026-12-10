@@ -23,7 +23,7 @@ test("an admin adds a document and the employee's history gets the add line", as
 }) => {
   const { ana, ben, admin } = await documentPeople(orm, seed);
   const addedAt = new Date("2026-12-10T09:00:00Z");
-  const documents = documentService(orm, () => addedAt);
+  const documents = documentService(orm, { clock: () => addedAt });
 
   const added = await documents.add(admin, contractDocument(ana));
 
@@ -66,7 +66,7 @@ test("lists every employee category in order, newest document first, and whether
 }) => {
   const { ana, admin } = await documentPeople(orm, seed);
   let now = new Date("2026-12-10T09:00:00Z");
-  const documents = documentService(orm, () => now);
+  const documents = documentService(orm, { clock: () => now });
   const first = await documents.add(admin, contractDocument(ana));
   now = new Date("2026-12-10T10:00:00Z");
   const second = await documents.add(admin, { ...contractDocument(ana), name: "Signed contract" });

@@ -26,6 +26,7 @@ const SETTINGS_OPERATIONS = [
   "MANAGE_PERMISSIONS",
   "employees.MANAGE_TERMS",
   "timeOff.MANAGE_SETTINGS",
+  "documents.MANAGE_CATEGORIES",
 ];
 
 /** The workspace menu: the company's name and logo, and the actions on the whole workspace. */

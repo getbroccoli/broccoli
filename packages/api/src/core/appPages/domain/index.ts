@@ -5,4 +5,5 @@ export {
   type CheckedAppPage,
   type RecordParam,
 } from "./checkAppPages";
+export { fieldErrorsOf } from "./pageActionFieldErrors";
 export { pageActionResultProblem } from "./pageActionResult";

@@ -75,6 +75,8 @@ type RecordChangeCause {
 enum RecordChangeCauseKind {
   "Someone changed the record directly, such as through the API."
   EDITED_DIRECTLY
+  "Broccoli added the record with the demo company's data."
+  ADDED_WITH_DEMO
 }
 
 "One field's value before and after a change, as the API writes it; null when empty."

@@ -11,6 +11,7 @@ const LABELS: Partial<Record<string, MessageKey>> = {
   MANAGE_PERMISSIONS: "settings.permissions.operationLabel.managePermissions",
   MANAGE_MODULE_OPTIONS: "settings.permissions.operationLabel.moduleOptions",
   "employees.MANAGE_TERMS": "settings.permissions.operationLabel.terms",
+  "documents.MANAGE_CATEGORIES": "settings.permissions.operationLabel.documentCategories",
   RESET_WORKSPACE: "settings.permissions.operationLabel.resetWorkspace",
   DEVELOP_MODULES: "settings.permissions.operationLabel.developModules",
 };
@@ -21,6 +22,7 @@ const DESCRIPTIONS: Partial<Record<string, MessageKey>> = {
   MANAGE_PERMISSIONS: "settings.permissions.operationDescription.managePermissions",
   MANAGE_MODULE_OPTIONS: "settings.permissions.operationDescription.moduleOptions",
   "employees.MANAGE_TERMS": "settings.permissions.operationDescription.terms",
+  "documents.MANAGE_CATEGORIES": "settings.permissions.operationDescription.documentCategories",
 };
 
 /** The words an operation needs to name it: its key, and the module's label when it has one. */

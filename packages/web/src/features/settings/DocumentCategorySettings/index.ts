@@ -1,0 +1,1 @@
+export { DocumentCategorySettings } from "./DocumentCategorySettings";

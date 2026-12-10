@@ -91,10 +91,22 @@ The fields go on the employee's record, or the company document's own record, on
 - move sets `documentCategory`'s labels to the old and new category;
 - delete clears both, their old labels kept, and the line names the signed-in user as author.
 
-A reader without read on the document sees the line with both values hidden; after a delete, only a read reaching every document reveals them.
+A reader without read on the document sees the line with both values hidden; after a delete, only the owner and Broccoli itself see them.
+
+## Settings → Documents
+
+The page at `/settings/documents` lists both kinds' categories by position, with the profiles whose read grants reach each one, its document count and its approval, and lets a holder of `documents.MANAGE_CATEGORIES` manage them. Admin and the owner hold the operation, and a custom profile gets it from the permission editor. A holder with no other settings operation sees Settings with that page alone, and none of it while acting, when every operation of the page refuses the caller.
+
+- **New category**: ordinary, at the end of its kind, under a key `custom.<id>` that never changes.
+- **Names** are unique across both kinds ignoring case and outer spaces, NFC, 1 to 100 characters and free of control characters.
+- **Reorder** sends every key of the kind in the new order; one left out or added is refused as changed, the kind's rows locked meanwhile.
+- **Sensitive** narrows reach at once on every read path, since each request reads the categories, and a category no grant names reaches only the owner. Turning a category ordinary asks first: the change carries the profile keys the caller saw as gaining it and is refused when they differ.
+- **Delete** is refused while the category holds a document in any status, with the row locked inside the transaction and the documents foreign key the backstop. Grants naming a deleted key reach nothing, and a key is never reused.
+- Document counts include every status, whatever the holder's own reach.
+
+Every change is one info line naming the category's key or the kind and how many changed, and every refusal one warn line with its reason; a category's name never reaches a log.
 
 ## Later slices
 
-- Settings → Documents plugs into `document_categories` and `DocumentCategory`; a company category takes a `custom.` key.
 - Approvals plug into `documents.status` and `document_categories.approval_process_key`, which this slice stores and reads nowhere.
 - No agent tool reads documents, and no document reaches search, import, demo data or a sandbox seed.

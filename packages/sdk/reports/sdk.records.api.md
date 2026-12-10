@@ -24,6 +24,7 @@ export type CauseKind = keyof CauseKinds;
 
 // @public
 export interface CauseKinds {
+    ADDED_WITH_DEMO: true;
     // (undocumented)
     EDITED_DIRECTLY: true;
 }

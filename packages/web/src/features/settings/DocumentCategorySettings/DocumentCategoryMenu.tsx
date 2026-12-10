@@ -1,0 +1,116 @@
+import { DotsThree } from "@phosphor-icons/react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@getbroccoli/web-sdk/ui";
+
+import { SetDocumentCategorySensitiveDocument } from "@/__generated__/graphql";
+import { t } from "@/i18n";
+
+import { type DocumentCategorySetting, rememberCategory } from "./cache";
+import { DeleteDocumentCategoryDialog } from "./DeleteDocumentCategoryDialog";
+import { DocumentCategoryNameDialog } from "./DocumentCategoryNameDialog";
+import { TurnOrdinaryDialog } from "./TurnOrdinaryDialog";
+
+type Props = {
+  category: DocumentCategorySetting;
+  /** Reloads the page, after a refusal showed the category changed under this menu. */
+  onStale: () => void;
+};
+
+/** A category's ⋯ menu: rename, turn it sensitive or ordinary, and delete it while empty. */
+export function DocumentCategoryMenu({ category, onStale }: Props) {
+  const [open, setOpen] = useState<"rename" | "ordinary" | "delete" | null>(null);
+  const cache = useCache();
+  const [setSensitive, changing] = usePayloadMutation(SetDocumentCategorySensitiveDocument);
+
+  const changeSensitivity = async (sensitive: boolean) => {
+    const changed = await setSensitive({
+      variables: { input: { key: category.key, sensitive } },
+    }).catch(() => null);
+    const setting = changed?.documentCategorySetting;
+    if (!setting) {
+      toast(t("settings.documents.sensitivityFailed"));
+      return;
+    }
+    rememberCategory(cache, setting);
+    toast(
+      t(sensitive ? "settings.documents.nowSensitive" : "settings.documents.nowOrdinary", {
+        name: setting.name,
+      }),
+    );
+  };
+  // Only a category someone would gain asks first; none gaining it changes nothing for anyone.
+  const turnOrdinary = () => {
+    if (category.gainsIfOrdinary.length === 0) void changeSensitivity(false);
+    else setOpen("ordinary");
+  };
+  const close = () => setOpen(null);
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t("settings.documents.more", { name: category.name })}
+            />
+          }
+        >
+          <DotsThree weight="bold" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-auto max-w-80">
+          <DropdownMenuItem onClick={() => setOpen("rename")}>
+            {t("settings.documents.rename")}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={changing.loading}
+            onClick={() => {
+              if (category.sensitive) turnOrdinary();
+              else void changeSensitivity(true);
+            }}
+          >
+            {t(
+              category.sensitive
+                ? "settings.documents.makeOrdinary"
+                : "settings.documents.makeSensitive",
+            )}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            disabled={category.documentCount > 0}
+            onClick={() => setOpen("delete")}
+            className="flex-col items-start gap-0.5"
+          >
+            <span>{t("settings.documents.delete")}</span>
+            {category.documentCount > 0 && (
+              <small className="text-xs text-muted-foreground">
+                {t("settings.documents.deleteBlocked")}
+              </small>
+            )}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {/* Mounted per opening, so each starts from the category as it is now. */}
+      {open === "rename" && (
+        <DocumentCategoryNameDialog category={category} kind={category.kind} onClose={close} />
+      )}
+      {open === "ordinary" && (
+        <TurnOrdinaryDialog category={category} onClose={close} onStale={onStale} />
+      )}
+      {open === "delete" && (
+        <DeleteDocumentCategoryDialog category={category} onClose={close} onStale={onStale} />
+      )}
+    </>
+  );
+}

@@ -6,6 +6,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  FieldError,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -25,18 +26,25 @@ type Props = {
   /** The record type the field links to. */
   recordType: string;
   value: string | null;
+  /** The page action's refusal of this field's value, which it shows and which marks the field invalid. */
+  error?: string;
   /** A viewer without the record's update right keeps its link and cannot change it. */
   disabled: boolean;
   onChange: (value: string | null) => void;
 };
 
 /** A record link: the picked record's title, picked from a search of the linked record type. */
-export function RecordPicker({ id, label, recordType, value, disabled, onChange }: Props) {
+export function RecordPicker({ id, label, recordType, value, error, disabled, onChange }: Props) {
   const [open, setOpen] = useState(false);
   // The picked record's title, so the button shows it before the page reads the record again.
   const [picked, setPicked] = useState<{ id: string; title: string } | null>(null);
   const { search, setSearch, typed, query } = usePersonSearch();
-  const { data, previousData, loading, error } = useQuery(RecordPickerOptionsDocument, {
+  const {
+    data,
+    previousData,
+    loading,
+    error: searchFailed,
+  } = useQuery(RecordPickerOptionsDocument, {
     variables: { recordType, titleContains: query || null },
     skip: !open,
     fetchPolicy: "cache-and-network",
@@ -84,6 +92,8 @@ export function RecordPicker({ id, label, recordType, value, disabled, onChange 
               shownLabel={pickedTitle ?? undefined}
               empty={!value}
               disabled={disabled}
+              aria-invalid={error !== undefined}
+              aria-describedby={error ? `${id}-error` : undefined}
             />
           }
         />
@@ -110,7 +120,7 @@ export function RecordPicker({ id, label, recordType, value, disabled, onChange 
                   )}
                 </CommandItem>
               ))}
-              {error && (
+              {searchFailed && (
                 <p className="px-2 py-1.5 text-xs text-destructive">
                   {t("processes.form.recordsFailed")}
                 </p>
@@ -124,6 +134,7 @@ export function RecordPicker({ id, label, recordType, value, disabled, onChange 
           </Command>
         </PopoverContent>
       </Popover>
+      <FieldError id={`${id}-error`} message={error} />
     </div>
   );
 }

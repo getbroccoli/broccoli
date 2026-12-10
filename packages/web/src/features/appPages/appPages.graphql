@@ -25,6 +25,12 @@ mutation CallPageAction($input: AppPageCallInput!) {
         ... on Error {
           message
         }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
       }
     }
   }

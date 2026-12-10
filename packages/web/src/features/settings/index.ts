@@ -5,6 +5,7 @@ export {
   DEFAULT_CUSTOM_FIELDS_SEARCH,
   customFieldsSearch,
 } from "./CustomFieldSettings";
+export { DocumentCategorySettings } from "./DocumentCategorySettings";
 export { EmailSettings } from "./EmailSettings";
 export { LocationSettings, LocationStack } from "./LocationSettings";
 export { ModuleOptionsSettings, readModuleOptionsPages } from "./ModuleOptionsSettings";

@@ -149,6 +149,7 @@ Run this after Deactivating, where Ana holds Employee and HR. Signed in as the o
 
 - [ ] "New profile" called "Time off coordinator", with only Time off settings ticked before saving, toasts "Time off coordinator added." and lands on the list, where its row reads "Custom", 0 People and "Time off settings".
 - [ ] Reopening it ticks only Time off settings; its panel captions "Time off" over the title "Time off settings", and its description reads "Set up time off types, policies and bank holidays. Declared by Time off as timeOff.MANAGE_SETTINGS." under the "Allowed" checkbox. Its History shows one line, "You added Time off coordinator with 1 field: Name".
+- [ ] The left list's last group, Documents, offers Document categories, whose description reads "Add, rename, reorder and delete document categories, and choose which are sensitive. Declared by Documents as documents.MANAGE_CATEGORIES.", and Admin's Allowed list ticks it.
 - [ ] Selecting Permissions under Workspace shows the caption "Workspace" and the description "Edit profiles and give them to people. Holders can give themselves anything, so this asks for confirmation."
 - [ ] Giving it to Ana from her panel works as under Giving a profile.
 - [ ] Open Admin: every Allowed checkbox is ticked, Permissions included. Untick Permissions: its panel shows **Edited** with **Reset to built-in**. Reset to built-in and Save changes: reopening Admin ticks it again with no **Edited**, and its History shows no operations line.

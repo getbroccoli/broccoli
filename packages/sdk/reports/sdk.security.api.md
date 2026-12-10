@@ -88,7 +88,7 @@ export interface ModuleProfile {
 export type Operation = (typeof OPERATIONS)[number] | `${string}.${string}`;
 
 // @public
-export const OPERATIONS: readonly ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS", "RESET_WORKSPACE", "DEVELOP_MODULES", "MANAGE_MODULE_OPTIONS", "employees.MANAGE_TERMS"];
+export const OPERATIONS: readonly ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS", "RESET_WORKSPACE", "DEVELOP_MODULES", "MANAGE_MODULE_OPTIONS", "employees.MANAGE_TERMS", "documents.MANAGE_CATEGORIES"];
 
 // @public
 export function parseGivenProfiles(profiles: readonly PermissionProfile[], definitions?: ProfileDefinitions): PermissionProfile[];
@@ -196,6 +196,9 @@ export interface PublicVisitor {
     processId: string;
     visitorId: string;
 }
+
+// @public
+export function reachesRecordValue(grant: Grant, object: PermissionObject, action: RecordAction, record: RecordValue, acting: boolean): boolean;
 
 // @public
 export interface RecordAccess {

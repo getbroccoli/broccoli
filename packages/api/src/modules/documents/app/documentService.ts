@@ -16,6 +16,7 @@ import {
   type DocumentCategory,
 } from "../domain";
 import {
+  DOCUMENTS_CATEGORY_FOREIGN_KEY,
   DOCUMENTS_EMPLOYEE_FOREIGN_KEY,
   documentRepository,
   type DocumentRow,
@@ -190,9 +191,8 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
       const updatedAt = clock();
       const renamed = await transact(async (tx) => {
         const updated = await documentRepository(tx).update(row.id, { name: newName, updatedAt });
-        if (!updated) {
+        if (!updated)
           throw refuseDocument(logger, "NOT_FOUND", DOCUMENT_NOT_FOUND, { documentId: row.id });
-        }
         await appendDocumentChange(ctx, tx, row, documentRenamed(row, newName));
         return documentOf(updated);
       });
@@ -211,10 +211,11 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
       const changes = documentMoved(row, oldCategoryName, newCategoryName);
       const updatedAt = clock();
       const moved = await transact(async (tx) => {
-        const updated = await documentRepository(tx).update(row.id, { category, updatedAt });
-        if (!updated) {
+        const updated = await withoutVanishedCategory(logger, () =>
+          documentRepository(tx).update(row.id, { category, updatedAt }),
+        );
+        if (!updated)
           throw refuseDocument(logger, "NOT_FOUND", DOCUMENT_NOT_FOUND, { documentId: row.id });
-        }
         await appendDocumentChange(ctx, tx, row, changes);
         return documentOf(updated);
       });
@@ -236,9 +237,8 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
       const categoryNameOfRow = await categoryName(orm, row.category);
       await transact(async (tx) => {
         const deleted = await documentRepository(tx).delete(row.id);
-        if (!deleted) {
+        if (!deleted)
           throw refuseDocument(logger, "NOT_FOUND", DOCUMENT_NOT_FOUND, { documentId: row.id });
-        }
         await files.deleteFiles(tx, [deleted.fileId]);
         await appendDocumentChange(ctx, tx, row, documentDeleted(row, categoryNameOfRow));
       });
@@ -281,12 +281,25 @@ async function insertDocument(
   logger: Logger,
 ): Promise<DocumentRow> {
   try {
-    return await documentRepository(tx).insert(newDocument);
+    return await withoutVanishedCategory(logger, () => documentRepository(tx).insert(newDocument));
   } catch (error) {
     if (!isForeignKeyViolation(error, DOCUMENTS_EMPLOYEE_FOREIGN_KEY)) throw error;
     throw refuseDocument(logger, "NOT_FOUND", EMPLOYEE_NOT_FOUND, {
       employeeId: newDocument.employeeId,
     });
+  }
+}
+
+/**
+ * Runs the write; a category deleted between the checks and the write answers the refusal the check
+ * would.
+ */
+async function withoutVanishedCategory<T>(logger: Logger, write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    if (!isForeignKeyViolation(error, DOCUMENTS_CATEGORY_FOREIGN_KEY)) throw error;
+    throw unknownCategory(logger);
   }
 }
 
@@ -313,14 +326,18 @@ async function categoryFor(orm: Orm, key: string, employeeId: string | null, log
   const kind = employeeId === null ? "COMPANY_DOCUMENTS" : "EMPLOYEE_DOCUMENTS";
   if (!category || category.kind !== kind) {
     // Only a stored key is logged; any other text is the caller's, not a category (RULE31).
-    logDocumentRefusal(logger, "INVALID_INPUT", {
-      field: "category",
-      ...(category && { category: category.key }),
-      employeeId,
-    });
-    throw invalidInput([{ field: "category", code: "unknown_category" }]);
+    throw unknownCategory(logger, { ...(category && { category: category.key }), employeeId });
   }
   return category;
+}
+
+/** The refusal of a category that no longer exists, logged with its field (RULE31). */
+function unknownCategory(
+  logger: Logger,
+  ids: { category?: string; employeeId?: string | null } = {},
+): ApplicationError {
+  logDocumentRefusal(logger, "INVALID_INPUT", { field: "category", ...ids });
+  return invalidInput([{ field: "category", code: "unknown_category" }]);
 }
 
 async function categoryName(orm: Orm, key: string): Promise<string> {

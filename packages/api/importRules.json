@@ -113,6 +113,7 @@
       "!src/core/server",
       "src/modules/employees",
       "src/modules/employees/db",
+      "src/modules/permissions/domain",
       "src/utils"
     ],
     "src/modules/imports": [

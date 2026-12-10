@@ -108,6 +108,42 @@ test("a coordinator's member and asset saves persist in item history in order", 
   });
 });
 
+test("a coordinator's empty or unknown status is refused naming the status field", async ({
+  env,
+}) => {
+  await env.seed.owner();
+  const ben = await signInEmployee(env, "Ben", ["acme.example.COORDINATOR"]);
+  const id = await seedItem(databaseFor(env), { reference: "C-4", status: "active" });
+  for (const status of ["", "lost"]) {
+    const response = await ben.browser.graphql(
+      `mutation($input:AppPageCallInput!){
+ appPages{call(input:$input){resultJson error{__typename ...on InvalidInputError{fields{field code}}}}}
+ }`,
+      { input: { action: "acme.example.updateItem", valuesJson: { itemId: id, status } } },
+    );
+    expect(await response.json()).toEqual({
+      data: {
+        appPages: {
+          call: {
+            resultJson: null,
+            error: {
+              __typename: "InvalidInputError",
+              fields: [{ field: "status", code: "invalid_value" }],
+            },
+          },
+        },
+      },
+    });
+  }
+  const response = await ben.browser.graphql(
+    `query($id:ID!){recordsByIds(recordType:"acme.example.Item",ids:[$id],fields:["status"]){valuesJson}}`,
+    { id },
+  );
+  expect(await response.json()).toEqual({
+    data: { recordsByIds: [{ valuesJson: { status: "active" } }] },
+  });
+});
+
 test("an employee opens their item with its values but cannot save a field", async ({ env }) => {
   await env.seed.owner();
   const samuel = await signInEmployee(env, "Samuel");
