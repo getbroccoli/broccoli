@@ -44,7 +44,7 @@ test.for(["missing", "foreign"] as const)(
     const id =
       which === "missing"
         ? randomUUID()
-        : (await storeExample(orm, live, { connection: randomUUID() })).packageId;
+        : (await storeExample(orm, live, { submittedBy: randomUUID() })).packageId;
     await expect(
       live.service.start(live.agent, { ...demoSandbox, packageIds: [id] }),
     ).rejects.toMatchObject({
@@ -246,7 +246,7 @@ test.for(["start", "update"] as const)(
 async function storeExample(
   orm: Orm,
   live: SandboxLive,
-  options: { connection?: string; next?: boolean } = {},
+  options: { connection?: string; submittedBy?: string; next?: boolean } = {},
 ) {
   const { bytes, digest } = options.next ? nextExample : example;
   const version = options.next ? "0.1.1" : "0.1.0";
@@ -255,6 +255,7 @@ async function storeExample(
     digest,
     version,
     ...(options.connection && { connection: options.connection }),
+    ...(options.submittedBy && { submittedBy: options.submittedBy }),
     ...(options.next && { submittedAt: new Date("2026-01-02T00:00:00Z") }),
   });
 }

@@ -79,10 +79,13 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
         context: GraphqlContext,
       ) => displayName(requestedBy, context),
       requestedByViewer: (
-        { requestedBy }: Pick<ReleaseAttemptParent, "requestedBy">,
+        {
+          requestedBy,
+          requestedByAgent,
+        }: Pick<ReleaseAttemptParent, "requestedBy" | "requestedByAgent">,
         _args: unknown,
         context: GraphqlContext,
-      ) => requestedBy === context.getActor().user?.userId,
+      ) => !requestedByAgent && requestedBy === context.getActor().user?.userId,
     },
     SandboxReleaseRevertPreview: {
       release: (preview: ReleaseRevertPreview) => {

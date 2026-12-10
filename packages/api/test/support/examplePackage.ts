@@ -14,12 +14,14 @@ export async function storeExamplePackage(
     digest,
     version,
     connection,
+    submittedBy,
     submittedAt = new Date("2026-01-01T00:00:00Z"),
   }: {
     bytes: Buffer;
     digest: string;
     version: string;
     connection?: string;
+    submittedBy?: string;
     submittedAt?: Date;
   },
 ) {
@@ -28,7 +30,7 @@ export async function storeExamplePackage(
     mimeType: "application/gzip",
   });
   const packageId = randomUUID();
-  const userId = live.owner.user!.userId;
+  const userId = submittedBy ?? live.owner.user!.userId;
   const viaAgentConnection = connection ?? live.agent.agentConnection!.id;
   const fields = { module: "acme.example", version, digest, submittedAt, viaAgentConnection };
   await orm.insert(modulePackages).values({

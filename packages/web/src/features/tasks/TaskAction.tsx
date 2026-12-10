@@ -31,7 +31,7 @@ export function TaskAction({ task, onDone }: Props) {
     );
   }
   // A preview review has no page of its own: the version it asks about is on Studio.
-  if (task.type === "SANDBOX_REVIEW_TO_DO") {
+  if (task.type === "SANDBOX_REVIEW_TO_DO" || task.type === "SANDBOX_VERSION_PUBLISHED_TO_DO") {
     return (
       <Link to="/settings/studio" className={buttonVariants({ size: "xs", variant: "outline" })}>
         {t("tasks.review")}

@@ -90,8 +90,7 @@ export function createSandboxBuilds({
       if (ids.length > 0 && candidates.admission.packageUploads === false)
         await requireAdmitted(candidates, slot);
       const usable = (await packages.findByIds(tx, ids)).filter(
-        ({ viaAgentConnection }) =>
-          !ctx.agentConnection || viaAgentConnection === ctx.agentConnection.id,
+        ({ uploadedBy }) => !ctx.agentConnection || uploadedBy === ctx.user?.userId,
       );
       if (usable.length !== ids.length) {
         throw new ApplicationError("NOT_FOUND", "Upload this package first.");
