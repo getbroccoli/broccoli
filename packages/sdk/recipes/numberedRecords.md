@@ -3,14 +3,14 @@
 Use this when each new record gets a company-wide number people quote, such as `ISSUE-42`.
 
 ```sql
--- drizzle/0000_issues.sql
+-- drizzle/0001_issues.sql
 CREATE TABLE "issues_items" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"prefix" text NOT NULL,
 	"number" integer NOT NULL,
 	"title" text NOT NULL,
 	"assignee_id" uuid,
-	"priority" text,
+	"priority" text DEFAULT 'normal' NOT NULL,
 	CONSTRAINT "issues_items_number_unique" UNIQUE("number")
 );
 --> statement-breakpoint
@@ -32,7 +32,7 @@ export const issues = pgTable("issues_items", {
   number: integer("number").notNull().unique(),
   title: text("title").notNull(),
   assigneeId: uuid("assignee_id"),
-  priority: text("priority"),
+  priority: text("priority").notNull().default("normal"),
 });
 
 /** One row: the last number an issue took. */
@@ -87,8 +87,10 @@ export function createIssue(options: ModuleOptionsReader<typeof ISSUE_OPTIONS>) 
 }
 ```
 
-- Two creates at once never share a number: the second waits on the counter row's lock until the first commits or rolls back. A rolled-back create gives its number back, so numbers have no gaps.
+- Two creates at once never share a number: the second waits on the counter row's lock until the first commits or rolls back. A rolled-back create gives its number back, so only a deleted issue leaves a gap.
 - The counter is not a module option: options are values admins change, and an admin who edits a counter can hand out a number twice. The prefix is an option.
 - Not a Postgres sequence: `nextval` is never rolled back, so every failed create skips a number. Use a sequence only when the person says gaps are fine.
 - Each issue stores its own prefix and number, so a new prefix applies to new issues only and never renumbers old ones.
+- `0001_issues.sql` follows the template's `0000_parking.sql`: add its tag to `drizzle/meta/_journal.json` too, or the package leaves it out and the first create finds no counter.
+- Append the issue's `CREATED` history line in `run` too, as "Keeping history" shows.
 - Only the migration writes the counter row. A demo part takes numbers through `takeIssueNumber` too; see `demoHistory.md`.

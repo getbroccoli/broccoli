@@ -77,7 +77,8 @@ export const issueProcesses: RecordProcessCapabilities = {
 ```
 
 - Write `assignedToYouEmail` as "A module's own email template" in the guide says, on the template's `src/spaceProblemEmail.ts`. Its `recordType` is `ISSUE_TYPE`, the process's subject.
-- Publish only when the assignee changes to someone, never on an unchanged save, or each save emails again. The event goes out once the change commits.
+- Publish only when the assignee changes to someone, never on an unchanged save, or each save emails again.
+- The run starts in the saving transaction, before it commits: if its step throws, the save rolls back. The email itself goes out after the commit.
 - Keep `byEmployeeId` in the payload: notify reads it from the run's payload and emails nobody about their own change. Without it the step's author is Broccoli, so a person who assigns themselves gets the email.
 - The action step runs as Broccoli when the run starts. With no page step, the run then ends.
 - Recipients, empty fields and dropped emails follow "Processes that email people"; read what was sent with `sandbox_mail`.

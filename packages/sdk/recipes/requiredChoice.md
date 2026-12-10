@@ -38,7 +38,8 @@ export function setPriority(records: Records) {
     "acme.issues.setPriority": {
       params: SET_PRIORITY_PARAMS,
       run: async (ctx, tx, { issueId, priority }) => {
-        ctx.requireEveryRecord(ISSUE, "update");
+        // An issue is about nobody, so its subject is "public".
+        await ctx.requireWrite(ISSUE, ["public"], ["priority"]);
         if (!priority) {
           throw new ApplicationError("INVALID_INPUT", "Choose a priority.", [
             { field: "priority", code: "required" },
@@ -61,7 +62,7 @@ export function setPriority(records: Records) {
           cause: { kind: "EDITED_DIRECTLY" },
           records: [
             {
-              recordId: issueId,
+              recordId: issue.id,
               changes: [{ field: "priority", oldValue: issue.priority, newValue: priority }],
             },
           ],
@@ -75,5 +76,5 @@ export function setPriority(records: Records) {
 - `required` needs `options`: start refuses a required choice field without them.
 - `required` only hides None in a form. A form still starts empty on a record with no value yet, such as a new one, and anyone may call the action by name. So every action that saves the field checks it.
 - `ApplicationError("INVALID_INPUT", message, fieldErrors)` shows its message on the page and names the field for an agent. `invalidInput(fieldErrors)` does the same with a general message.
-- An action that creates the record checks the same way before it inserts.
+- So a record never lacks the value, give the column a default, as `numberedRecords.md`'s `priority` has, or check it in the action that creates the record.
 - Bind the field to the action as "Fields that save on change" shows.

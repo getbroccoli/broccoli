@@ -481,7 +481,7 @@ Migrations only add: a new table, or a new nullable column. Never drop or rename
 
 ## Recipes
 
-Short recipes with working code, beside this guide in the SDK package:
+Short recipes with working code, beside this guide in the SDK package. They assume an issue record type with a record port, built like the template's parking space: `ISSUE`, `ISSUE_TYPE` and `issuesByIds` in `src/issueRecordType.ts`.
 
 - `node_modules/@getbroccoli/sdk/recipes/numberedRecords.md`: each new record takes the next company-wide number, such as `ISSUE-42`.
 - `node_modules/@getbroccoli/sdk/recipes/emailOnEvent.md`: email someone when a record changes, such as its new assignee, with no task.
