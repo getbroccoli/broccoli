@@ -10,6 +10,7 @@ import { withToday } from "../../processes";
 import type { RecordPortService } from "../../records";
 import {
   type CheckedAppPage,
+  fieldErrorsOf,
   matchAddress,
   pageActionResultProblem,
   type RecordParam,
@@ -195,12 +196,7 @@ function parsedValues(registration: PageActionRegistration<unknown>, values: unk
   }
   const parsed = registration.params.safeParse(values);
   if (parsed.success) return parsed.data;
-  throw invalidInput(
-    parsed.error.issues.map((issue) => ({
-      field: issue.path.join(".") || "valuesJson",
-      code: issue.code,
-    })),
-  );
+  throw invalidInput(fieldErrorsOf(parsed.error.issues));
 }
 
 /** What the read returns, or nothing when the viewer may not read the record type or it refuses the key. */

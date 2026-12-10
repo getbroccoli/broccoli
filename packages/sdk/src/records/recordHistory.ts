@@ -7,11 +7,13 @@ export interface RecordTypes {}
 export type RecordType = keyof RecordTypes;
 
 /**
- * Why a change happened. Core declares the direct edit every record type has; the module
- * whose action causes a change declares its own kind by declaration merging.
+ * Why a change happened. Core declares the direct edit and the demo line every record type may
+ * have; a module whose action causes a change declares its own kind by declaration merging.
  */
 export interface CauseKinds {
   EDITED_DIRECTLY: true;
+  /** Broccoli added the sample company's people when the demo started. */
+  ADDED_WITH_DEMO: true;
 }
 
 export type CauseKind = keyof CauseKinds;
