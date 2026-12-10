@@ -1,3 +1,4 @@
+export { trailOf } from "./appPageTrail";
 export { matchAddress, type PathSegment } from "./appPagePath";
 export {
   type AppPageModule,
