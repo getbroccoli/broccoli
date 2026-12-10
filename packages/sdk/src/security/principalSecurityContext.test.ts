@@ -131,11 +131,61 @@ it("system reaches every value", async () => {
   expect(await ctx.recordValueScope("document", "read", FIT_NOTES)).toBe("all");
 });
 
+it("gives the owner a sensitive record value no grant names", async () => {
+  const ctx = PrincipalSecurityContext.user(
+    {
+      userId: "user-1",
+      email: "owner@example.com",
+      isOwner: true,
+      permissionProfiles: ["EMPLOYEE", "OWNER"],
+      employeeId,
+    },
+    directory,
+  );
+
+  expect(await ctx.recordValueScope("document", "read", VISA_LETTERS)).toBe("all");
+});
+
+it("gives an owner acting as an employee only that employee's named values", async () => {
+  const ctx = PrincipalSecurityContext.user(
+    {
+      userId: "user-1",
+      email: "owner@example.com",
+      isOwner: false,
+      permissionProfiles: ["EMPLOYEE"],
+      employeeId,
+    },
+    directory,
+    {
+      actor: {
+        userId: "user-1",
+        email: "owner@example.com",
+        isOwner: true,
+        permissionProfiles: ["EMPLOYEE", "OWNER"],
+        employeeId: "employee-9",
+      },
+    },
+  );
+
+  expect(await ctx.recordValueScope("document", "read", CERTIFICATES)).toEqual([
+    "public",
+    reportId,
+    secondLevelReportId,
+  ]);
+  expect(await ctx.recordValueScope("document", "read", VISA_LETTERS)).toBe("none");
+});
+
 const employeeId = "employee-1";
 const reportId = "employee-2";
 const secondLevelReportId = "employee-3";
 const CONTRACT: RecordValue = { property: "category", value: "contract", sensitive: false };
 const FIT_NOTES: RecordValue = { property: "category", value: "fit_notes", sensitive: true };
+const CERTIFICATES: RecordValue = { property: "category", value: "certificates", sensitive: false };
+const VISA_LETTERS: RecordValue = {
+  property: "category",
+  value: "custom.visa-letters",
+  sensitive: true,
+};
 const directory: EmployeeDirectory = {
   employeeIdOfUser: () => Promise.resolve(employeeId),
   managersAbove: () => Promise.resolve(new Map()),
