@@ -153,6 +153,20 @@ it.each([
   );
 });
 
+it("reports every grant that names fields it cannot", () => {
+  const grants = [
+    { ...grant, fields: "*" as const },
+    { ...grant, key: "example.y", fields: "*" as const },
+  ];
+
+  expect(() => assembleProfiles([{ id: "example", grants }], fields)).toThrow(
+    new Error(
+      "Module example: grant example.x names field *, which is not one of its own ordinary fields on employee.\n" +
+        "Module example: grant example.y names field *, which is not one of its own ordinary fields on employee.",
+    ),
+  );
+});
+
 it("refuses a module whose grants are null", () => {
   expect(() => assembleProfiles([{ id: "example", grants: null }], fields)).toThrow(
     new Error("Module example: grants must be a list of grants."),

@@ -52,6 +52,18 @@ it("refuses a repeated field id", () => {
   );
 });
 
+it("reports every refused declaration", () => {
+  const misnamed = { ...territory, id: "other.territory" };
+  const untyped = { ...territory, id: "example.region", type: "money" };
+
+  expect(() => declare([misnamed, untyped])).toThrow(
+    new Error(
+      "Module example: custom field other.territory must be named example.<name>, the name a lowercase letter then letters or digits.\n" +
+        "Module example: custom field example.region has an invalid type.",
+    ),
+  );
+});
+
 it("names the later module when two modules declare the same field id", () => {
   expect(() =>
     customFieldsService(database.orm, [

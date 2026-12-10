@@ -21,6 +21,7 @@ import {
   notificationsModule,
 } from "../core/notifications";
 import { appPagesModule } from "../core/appPages";
+import { collectProblems } from "../utils";
 import { perRequest } from "../core/graphql";
 import {
   checkRecordPorts,
@@ -127,13 +128,17 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
   };
   const ordered = orderOptionalModules(modules);
-  const { created, moduleOptions, packageDemo } = createOptionalModules(core, ordered, shared);
+  // Collects the problems of every check that does not need another to pass, so one start names them all.
+  const problems = collectProblems();
+  const { created, moduleOptions, packageDemo } = problems.need(() =>
+    createOptionalModules(core, ordered, shared),
+  );
   const agentAccess = createAgentAccess(core, ordered, created);
   const optionalModules = [...created.values()];
   // The definition's id and dependencies, which startup ordered by, whatever the contribution holds.
   const moduleDeclarations = moduleDeclarationsOf(ordered, created);
-  checkRecordPorts(moduleDeclarations);
-  checkModuleEmailTemplates(moduleDeclarations);
+  problems.check(() => checkRecordPorts(moduleDeclarations));
+  problems.check(() => checkModuleEmailTemplates(moduleDeclarations));
   // What the optional modules the build runs add to the modules they extend.
   const partsOf = <Key extends keyof ModuleParts>(key: Key): ModuleParts[Key][] =>
     optionalModules.flatMap(({ parts }) => parts?.[key] ?? []);
@@ -144,33 +149,40 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     ...optionalModules.flatMap((module) => (module.recordTypes ? [module.recordTypes] : [])),
   ]);
   // Fails the start on a malformed declaration; `loadDeclarations` checks them against stored ones.
-  const customFields = createCustomFields({
-    ...core,
-    employees,
-    recordTypes,
-    modules: [...created].map(([id, { fields }]) => ({ id, fields })),
-    // Built below, as processes read the record types with their custom fields.
-    processes: {
-      fieldsInUse: async (tx) => [
-        ...(await processes.fieldsInUse(tx)),
-        ...moduleProcessFieldUses(checkedProcesses, actions),
-      ],
-    },
-  });
+  const customFields = problems.need((): CustomFields =>
+    createCustomFields({
+      ...core,
+      employees,
+      recordTypes,
+      modules: [...created].map(([id, { fields }]) => ({ id, fields })),
+      // Built below, as processes read the record types with their custom fields.
+      processes: {
+        fieldsInUse: async (tx) => [
+          ...(await processes.fieldsInUse(tx)),
+          ...moduleProcessFieldUses(checkedProcesses, actions),
+        ],
+      },
+    }),
+  );
   // After the declarations parse, so a grant names fields already known to be well formed.
-  const { profiles, operations } = moduleProfiles(created, customFields.grantableFields());
+  const { profiles, operations } = problems.need((): ReturnType<typeof moduleProfiles> =>
+    moduleProfiles(created, customFields.grantableFields()),
+  );
   // Processes and notifications read the custom date and person fields through these.
   const recordTypesWithFields = customFields.addTo(recordTypes);
   const system = PrincipalSecurityContext.system();
-  const { notifications, emailTemplates } = createModuleNotifications({
-    core,
-    profiles,
-    modules: moduleDeclarations,
-    recordTypes: recordTypesWithFields,
-    allRecordTypes: () => allRecordTypes,
-    readMailer: () => mail.mailSettings.readMailer(system),
-    readCompanyName: async () => (await company.readStoredCompany(system)).name ?? "",
-  });
+  const { notifications, emailTemplates } = problems.need(
+    (): ReturnType<typeof createModuleNotifications> =>
+      createModuleNotifications({
+        core,
+        profiles,
+        modules: moduleDeclarations,
+        recordTypes: recordTypesWithFields,
+        allRecordTypes: () => allRecordTypes,
+        readMailer: () => mail.mailSettings.readMailer(system),
+        readCompanyName: async () => (await company.readStoredCompany(system)).name ?? "",
+      }),
+  );
   // The actions process steps may run, registered by the modules that own them.
   const actions = collectRegistrations<ProcessActionRegistration<unknown>>("process action", [
     notifications.actions,
@@ -199,8 +211,11 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     actions,
   });
   // After the ports, so a page's record list meets only well-formed ones.
-  const checkedProcesses = checkManualProcesses(moduleDeclarations, actions, triggeringEvents);
-  checkModuleNotifySteps(moduleDeclarations, emailTemplates);
+  const checkedProcesses =
+    problems.check((): ReturnType<typeof checkManualProcesses> =>
+      checkManualProcesses(moduleDeclarations, actions, triggeringEvents),
+    ) ?? [];
+  problems.check(() => checkModuleNotifySteps(moduleDeclarations, emailTemplates));
   const manualProcesses = createManualProcessService({
     ...core,
     processes: checkedProcesses,
@@ -296,7 +311,8 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     moduleOptionsManifest(core.orm, moduleOptions),
   ];
   const allRecordTypes = allRecordTypesOf(manifests, customFields);
-  const pages = appPagesModule(core, moduleDeclarations, allRecordTypes);
+  const pages = problems.need(() => appPagesModule(core, moduleDeclarations, allRecordTypes));
+  problems.throwIfAny();
   const sandboxPeople = createSandboxPeopleService(core.orm, profiles);
   return {
     manifests: [...manifests, recordsManifest(core, allRecordTypes, attachmentDeps(core)), pages],

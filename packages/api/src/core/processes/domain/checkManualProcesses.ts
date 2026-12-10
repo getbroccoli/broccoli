@@ -29,6 +29,7 @@ import {
   UNREACHED,
 } from "./checkPageSpec";
 import { type PublicLink, publicLinkOf, publicPagesProblem } from "./publicProcesses";
+import { checkEach, collectProblems, moduleProblem } from "../../../utils";
 
 export type { CheckedActionStep, CheckedPageStep, CheckedStep } from "./pageSteps";
 
@@ -76,8 +77,8 @@ export function checkManualProcesses(
 ): CheckedManualProcess[] {
   const reachedBy = reachedRegistrations(modules);
   const canonicalId = canonicalIdOf(modules);
-  return modules.flatMap((module) => {
-    const refuse = (reason: string) => new Error(`Module ${module.id}: ${reason}.`);
+  return checkEach(modules, (module) => {
+    const refuse = (reason: string) => moduleProblem(module.id, reason);
     const reachedOf = reachedBy(module);
     const portOf = (recordType: string) => reachedOf(recordType)?.port;
     const attachmentsOn = (recordType: string) => reachedOf(recordType)?.attachments === true;
@@ -89,8 +90,13 @@ export function checkManualProcesses(
       takesCustomFields(recordType) && reachedOf(recordType)?.processes !== undefined;
     const employeeFieldsOf = (recordType: string) =>
       reachedOf(recordType)?.processes?.employeeFields ?? [];
-    const pageIds = uniqueKeys(module.pages ?? [], ({ id }) => id, "two pages have the id", refuse);
-    uniqueKeys(module.processes ?? [], ({ key }) => key, "two processes are keyed", refuse);
+    const problems = collectProblems();
+    const pageIds = problems.need(() =>
+      uniqueKeys(module.pages ?? [], ({ id }) => id, "two pages have the id", refuse),
+    );
+    problems.check(() =>
+      uniqueKeys(module.processes ?? [], ({ key }) => key, "two processes are keyed", refuse),
+    );
     const reach = {
       pageIds,
       portOf,
@@ -99,24 +105,30 @@ export function checkManualProcesses(
       actions,
       triggeringEvents,
     };
-    for (const process of module.processes ?? []) {
-      const reason = declarationProblem(process, reach);
-      if (reason) throw refuse(reason);
-    }
+    problems.check(() =>
+      checkEach(module.processes ?? [], (process) => {
+        const reason = declarationProblem(process, reach);
+        if (reason) throw refuse(reason);
+      }),
+    );
     const pages = new Map<string, CheckedPageStep["page"]>();
-    for (const page of module.pages ?? []) {
-      const spec = parsePage(page, portOf, canonicalId, attachmentsOn, takesCustomFields);
-      if (typeof spec === "string") throw refuse(`page ${page.id} ${spec}`);
-      pages.set(page.id, { title: page.title, spec });
-    }
-    return (module.processes ?? []).map((declaration) => {
+    problems.check(() =>
+      checkEach(module.pages ?? [], (page) => {
+        const spec = parsePage(page, portOf, canonicalId, attachmentsOn, takesCustomFields);
+        if (typeof spec === "string") throw refuse(`page ${page.id} ${spec}`);
+        pages.set(page.id, { title: page.title, spec });
+      }),
+    );
+    // The steps read the pages, so they are checked once every declaration passed.
+    problems.throwIfAny();
+    return checkEach(module.processes ?? [], (declaration) => {
       const checked = checkedSteps(declaration.steps, pages, portOf);
       if (typeof checked === "string") throw refuse(`process ${declaration.key} ${checked}`);
       const publicProblem = publicPagesProblem(declaration, pages);
       if (publicProblem) throw refuse(`process ${declaration.key} ${publicProblem}`);
       return checkedProcessOf(module.id, declaration, checked);
     });
-  });
+  }).flat();
 }
 
 /** Why the module's process cannot run: its key, trigger, steps or subject; null when it can. */

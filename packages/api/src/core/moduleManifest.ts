@@ -12,6 +12,7 @@ import type {
   AgentTokenService,
 } from "./agentAccess";
 import { CORE_JOURNAL_TABLE, type ModuleJournal, postgresName, SANDBOX_JOURNAL_TABLE } from "./db";
+import { checkEach, ModuleDefinitionInvalid } from "../utils";
 import type { Resolvers } from "./graphql";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "./instance";
 import type { ReviewPeoplePage, ReviewPeopleQuery } from "./sandboxes";
@@ -113,25 +114,28 @@ export function startOrder<Module extends OrderedModule>(
     const { definition } = module;
     // Its exports reach dependants under its id, so the id must not replace a handle they get.
     if (sharedKeys.includes(definition.id) || byId.has(definition.id)) {
-      throw new Error(
+      throw refusal(
+        definition.id,
         `Module ${definition.id} has the id of another module or of a handle Broccoli passes to modules.`,
       );
     }
     byId.set(definition.id, module);
   }
-  for (const { definition } of modules) {
+  checkEach(modules, ({ definition }) => {
     if (!satisfies(SDK_VERSION, definition.sdkRange)) {
-      throw new Error(
+      throw refusal(
+        definition.id,
         `Module ${definition.id} was built for SDK ${definition.sdkRange}, but this build has SDK ${SDK_VERSION}.`,
       );
     }
     const missing = definition.dependsOn.find((id) => !byId.has(id) && !builtInIds.includes(id));
     if (missing !== undefined) {
-      throw new Error(
+      throw refusal(
+        definition.id,
         `Module ${definition.id} depends on ${missing}, which this build does not run.`,
       );
     }
-  }
+  });
   const ordered: Module[] = [];
   const visiting: string[] = [];
   const visit = (module: Module) => {
@@ -163,14 +167,20 @@ function checkJournalTables(
     [postgresName(CORE_JOURNAL_TABLE), "core"],
     [postgresName(SANDBOX_JOURNAL_TABLE), "the sandbox journal, reserved in every mode,"],
   ]);
-  for (const { definition, migrations } of modules) {
-    if (!migrations) continue;
+  checkEach(modules, ({ definition, migrations }) => {
+    if (!migrations) return;
     const owner = owners.get(postgresName(migrations.table));
     if (owner !== undefined) {
-      throw new Error(
+      throw refusal(
+        definition.id,
         `Module ${definition.id} records its migrations in ${migrations.table}, which ${owner} already uses.`,
       );
     }
     owners.set(postgresName(migrations.table), `module ${definition.id}`);
-  }
+  });
+}
+
+/** A start-order problem; its message reads as a sentence about the module, not after its id. */
+function refusal(moduleId: string, message: string): ModuleDefinitionInvalid {
+  return new ModuleDefinitionInvalid([{ moduleId, message }]);
 }

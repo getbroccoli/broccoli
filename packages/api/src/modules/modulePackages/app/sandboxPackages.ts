@@ -5,6 +5,7 @@ import type { Logger } from "@getbroccoli/sdk";
 
 import { recordRefusedPackage } from "../../../core/sandboxes";
 import { ModulePackageRefused } from "../domain";
+import { ModuleDefinitionInvalid } from "../../../utils";
 import { createModulePackageLoader, type LoadedModulePackages } from "./modulePackageLoader";
 
 /** What the runner wrote: each package of the run's build, its file named by the digest's hex. */
@@ -52,26 +53,24 @@ export async function loadSandboxPackages({
 }
 
 /**
- * Reports the selected package whose definition a start check refused, with the check's message,
- * which names only what the package declares; any other error reports nothing.
+ * Reports the selected package whose definition the start checks refused, with the problems of
+ * every selected package, which name only what the packages declare. Reports nothing for any
+ * other error, or when a module the build always runs has problems too.
  */
 export async function reportRefusedDefinition(
   dataDir: string,
   error: unknown,
   logger: Logger,
 ): Promise<void> {
-  // A refused package was reported when it was refused.
-  if (!(error instanceof Error) || error instanceof ModulePackageRefused) return;
+  if (!(error instanceof ModuleDefinitionInvalid)) return;
   const selection = await readSelection(join(dataDir, "packages")).catch(() => []);
-  // shortcut: matches the "Module <id>: <reason>." wording the start checks share; give them a typed error if that wording drifts.
-  const refused = selection.find(({ moduleId }) =>
-    [":", " "].some((next) => error.message.startsWith(`Module ${moduleId}${next}`)),
-  );
-  if (!refused) return;
+  const selected = new Set(selection.map(({ moduleId }) => moduleId));
+  // A built-in module's problem is the build's fault, which the package's author cannot fix.
+  if (error.problems.some(({ moduleId }) => !selected.has(moduleId))) return;
   const refusal = {
-    moduleId: refused.moduleId,
+    moduleId: error.problems[0]!.moduleId,
     reason: "DEFINITION_INVALID",
-    problem: error.message,
+    problems: error.problems.map(({ message }) => message),
   };
   await recordRefusedPackage(dataDir, refusal, logger);
 }

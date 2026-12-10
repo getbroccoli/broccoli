@@ -5,6 +5,7 @@ import { expect, it, onTestFinished } from "vitest";
 import {
   createLogger,
   loadSandboxPackages,
+  ModuleDefinitionInvalid,
   ModulePackageRefused,
   reportRefusedDefinition,
 } from "@getbroccoli/api";
@@ -89,7 +90,7 @@ it("a refused package is reported in the sandbox's release-step report", async (
   });
 });
 
-it("a selected package's definition a start check refused is reported with the check's problem", async () => {
+it("a selected package's definition the start checks refused is reported with every problem", async () => {
   const dataDir = await tempSandboxFolder();
   await mkdir(join(dataDir, "packages"));
   const { entry } = sandboxExampleArchive();
@@ -98,14 +99,41 @@ it("a selected package's definition a start check refused is reported with the c
     join(dataDir, "packages", "selection.json"),
     JSON.stringify([{ ...entry, fileId }]),
   );
-  const problem =
-    "Module acme.example: record type acme.example.Job names title date, which is not one of its text fields.";
+  const problems = [
+    "Module acme.example: record type acme.example.Job names title date, which is not one of its text fields.",
+    "Module acme.example: record type acme.example.Truck has two fields named driver.",
+  ];
+  const refusal = new ModuleDefinitionInvalid(
+    problems.map((message) => ({ moduleId: "acme.example", message })),
+  );
 
-  await reportRefusedDefinition(dataDir, new Error(problem), logger);
+  await reportRefusedDefinition(dataDir, refusal, logger);
 
   expect(JSON.parse(await readFile(join(dataDir, "release-step.json"), "utf8"))).toEqual({
-    refusedPackage: { moduleId: "acme.example", reason: "DEFINITION_INVALID", problem },
+    refusedPackage: { moduleId: "acme.example", reason: "DEFINITION_INVALID", problems },
   });
+});
+
+it("a refused definition reports its first ten problems", async () => {
+  const dataDir = await tempSandboxFolder();
+  await mkdir(join(dataDir, "packages"));
+  const { entry } = sandboxExampleArchive();
+  const fileId = entry.digest.slice("sha256:".length);
+  await writeFile(
+    join(dataDir, "packages", "selection.json"),
+    JSON.stringify([{ ...entry, fileId }]),
+  );
+  const problems = Array.from({ length: 12 }, (_, index) => ({
+    moduleId: "acme.example",
+    message: `Module acme.example: custom field acme.example.f${index} has an invalid type.`,
+  }));
+
+  await reportRefusedDefinition(dataDir, new ModuleDefinitionInvalid(problems), logger);
+
+  const report = JSON.parse(await readFile(join(dataDir, "release-step.json"), "utf8"));
+  expect(report.refusedPackage.problems).toEqual(
+    problems.slice(0, 10).map(({ message }) => message),
+  );
 });
 
 it("a start error naming no selected package reports nothing", async () => {
@@ -120,7 +148,9 @@ it("a start error naming no selected package reports nothing", async () => {
 
   await reportRefusedDefinition(
     dataDir,
-    new Error("Module acme.other: fields must be a list."),
+    new ModuleDefinitionInvalid([
+      { moduleId: "acme.other", message: "Module acme.other: fields must be a list." },
+    ]),
     logger,
   );
 

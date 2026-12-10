@@ -93,6 +93,18 @@ it("refuses a min above the max", () => {
   );
 });
 
+it("reports every refused option", () => {
+  const keyPrefix = { ...options.declared.keyPrefix, pattern: "[A-Z" };
+  const startNumber = { ...options.declared.startNumber, min: 10, max: 5, default: 10 };
+
+  expect(() => declare({ ...options, declared: { keyPrefix, startNumber } })).toThrow(
+    new Error(
+      "Module example: option keyPrefix has a pattern that does not compile.\n" +
+        "Module example: option startNumber has a min above its max.",
+    ),
+  );
+});
+
 it.each([
   { key: "keyPrefix", option: { ...options.declared.keyPrefix, default: "iss" } },
   { key: "keyPrefix", option: { ...options.declared.keyPrefix, default: "ISSUE", maxLength: 4 } },

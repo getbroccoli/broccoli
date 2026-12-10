@@ -98,6 +98,18 @@ it("refuses duplicate process keys", () => {
   );
 });
 
+it("reports every refused process of a module", () => {
+  const sideways = { ...dispatch, trigger: { ...dispatch.trigger, layout: "sideways" as never } };
+  const misnamed = { ...dispatch, key: "Review" };
+
+  expect(() => checkManualProcesses([fleet({ processes: [sideways, misnamed] })])).toThrow(
+    new Error(
+      "Module acme.fleet: process dispatch has layout sideways, which is not with_navigation or full_screen.\n" +
+        "Module acme.fleet: process key Review is not lowercase letters, digits and hyphens starting with a letter.",
+    ),
+  );
+});
+
 it.for(["dispatch/review", "Dispatch", "2dispatch"])(
   "refuses the invalid process key %s",
   (key) => {

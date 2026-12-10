@@ -12,8 +12,9 @@ const MAX_APPLIED = 100_000;
 const MODULE_ID = /^[\w.-]{1,128}$/;
 /** A start refusal's reason, such as `SERVER_ENTRY_INVALID`. */
 const REFUSAL_REASON = /^[A-Z_]{1,64}$/;
-/** As much of a start check's message as a report carries, so the report stays within 4 KiB. */
-export const MAX_REFUSAL_PROBLEM = 500;
+/** As much of each start check's problem, and as many problems, as a report carries within 16 KiB. */
+export const MAX_REFUSAL_PROBLEM = 300;
+export const MAX_REFUSAL_PROBLEMS = 10;
 
 /**
  * What a run's child reported of its release step: how many migrations each journal has applied,
@@ -35,12 +36,17 @@ export const reportedMigrations = z.object({
     .strictObject({
       moduleId: z.string().regex(MODULE_ID),
       reason: z.string().regex(REFUSAL_REASON),
-      /** The start check's message, which names only what the package declares. */
-      problem: z
-        .string()
-        .max(MAX_REFUSAL_PROBLEM)
-        // jsonb refuses a NUL or a lone surrogate, so live could not store the run's failure.
-        .regex(/^\P{C}*$/u)
+      /** The start checks' problems, which name only what the packages declare. */
+      problems: z
+        .array(
+          z
+            .string()
+            .max(MAX_REFUSAL_PROBLEM)
+            // jsonb refuses a NUL or a lone surrogate, so live could not store the run's failure.
+            .regex(/^\P{C}*$/u),
+        )
+        .min(1)
+        .max(MAX_REFUSAL_PROBLEMS)
         .optional(),
     })
     .optional(),
@@ -75,11 +81,11 @@ export function guidanceOf(migrations: RunMigrations | null): string | null {
 function refusedPackageGuidance({
   moduleId,
   reason,
-  problem,
+  problems,
 }: NonNullable<ReportedMigrations["refusedPackage"]>) {
   const hint =
-    problem !== undefined
-      ? ` ${problem}`
+    problems !== undefined
+      ? ` ${problems.join(" ")}`
       : reason === "SERVER_ENTRY_INVALID"
         ? " Importing its server entry threw, or its default export is not a module definition: import the entry with Node to see the error."
         : "";

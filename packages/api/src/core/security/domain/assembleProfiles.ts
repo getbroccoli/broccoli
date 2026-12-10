@@ -13,7 +13,7 @@ import {
   type Scope,
 } from "@getbroccoli/sdk/security";
 
-import { isNamespacedBy } from "../../../utils";
+import { checkEach, collectProblems, isNamespacedBy, moduleProblem } from "../../../utils";
 import { declaredOperations, type GrantingModule, invalidShape, keyOf } from "./declaredOperations";
 
 export { declaredOperations };
@@ -49,21 +49,32 @@ export function assembleProfiles(
     OWNER: [],
   };
   const moduleProfiles: Record<PermissionProfile, ProfileDefinition> = {};
-  for (const module of modules) {
-    const declarations = parseDeclarations(module);
-    for (const { profile, ...grant } of declarations.grants) {
-      checkGrant(module.id, profile, grant, { added, fields });
-      added[profile].push(grant);
-    }
-    for (const declared of declarations.profiles) {
-      checkProfile(module, declared, { declared: moduleProfiles, fields });
-      const { key, label, description, grants } = declared;
-      moduleProfiles[key] = { builtIn: false, label, description, grants, operations: [] };
-    }
-  }
+  const problems = collectProblems();
+  problems.check(() =>
+    checkEach(modules, (module) => {
+      const declarations = parseDeclarations(module);
+      const ofModule = collectProblems();
+      ofModule.check(() =>
+        checkEach(declarations.grants, ({ profile, ...grant }) => {
+          checkGrant(module.id, profile, grant, { added, fields });
+          added[profile].push(grant);
+        }),
+      );
+      ofModule.check(() =>
+        checkEach(declarations.profiles, (declared) => {
+          checkProfile(module, declared, { declared: moduleProfiles, fields });
+          const { key, label, description, grants } = declared;
+          moduleProfiles[key] = { builtIn: false, label, description, grants, operations: [] };
+        }),
+      );
+      ofModule.throwIfAny();
+    }),
+  );
+  const operations = problems.need(() => declaredOperations(modules));
+  problems.throwIfAny();
   const adminOperations = [
     ...PERMISSION_PROFILES.ADMIN.operations,
-    ...declaredOperations(modules).map(({ key }) => key),
+    ...operations.map(({ key }) => key),
   ];
   const withAdded = (
     profile: BuiltInProfile,
@@ -154,12 +165,12 @@ function parseGrants<Parsed>(
 ): Parsed[] {
   if (declared.list === undefined) return [];
   if (!Array.isArray(declared.list)) {
-    throw new Error(`Module ${moduleId}: ${declared.name} must be a list of grants.`);
+    throw moduleProblem(moduleId, `${declared.name} must be a list of grants`);
   }
-  return declared.list.map((grant: unknown, index) => {
+  return checkEach(declared.list as unknown[], (grant, index) => {
     const parsed = schema.safeParse(grant);
     if (parsed.success) return parsed.data;
-    throw invalidShape(`Module ${moduleId}: grant ${keyOf(grant, index)}`, parsed.error, "grant");
+    throw invalidShape(moduleId, `grant ${keyOf(grant, index)}`, parsed.error, "grant");
   });
 }
 
@@ -171,48 +182,70 @@ function parseDeclarations(module: GrantingModule): {
   grants: ProfileGrant[];
   profiles: ModuleProfile[];
 } {
-  const rootGrants = parseGrants(
-    module.id,
-    { name: "grants", list: module.grants },
-    grantSchema.extend({ profile: z.string() }),
-  ) as ProfileGrant[];
+  const problems = collectProblems();
+  const rootGrants =
+    problems.check(
+      () =>
+        parseGrants(
+          module.id,
+          { name: "grants", list: module.grants },
+          grantSchema.extend({ profile: z.string() }),
+        ) as ProfileGrant[],
+    ) ?? [];
   const { permissions } = module;
-  if (permissions === undefined) return { grants: rootGrants, profiles: [] };
+  if (permissions === undefined) {
+    problems.throwIfAny();
+    return { grants: rootGrants, profiles: [] };
+  }
+  const { grants, profiles } = problems.need(() => permissionsShape(module.id, permissions));
+  const profileGrants = problems.check(() =>
+    checkEach(Object.entries(grants), ([profile, list]) =>
+      parseGrants(module.id, { name: `permissions.grants.${profile}`, list }, grantSchema).map(
+        (grant) => ({ ...grant, profile }) as ProfileGrant,
+      ),
+    ).flat(),
+  );
+  const parsedProfiles = problems.check(() =>
+    checkEach(profiles, (profile, index) => {
+      const named = `profile ${keyOf(profile, index)}`;
+      if (typeof profile === "object" && profile !== null && "operations" in profile) {
+        throw moduleProblem(
+          module.id,
+          `${named} holds operations, which only built-in profiles hold`,
+        );
+      }
+      const parsed = profileSchema.safeParse(profile);
+      if (!parsed.success) throw invalidShape(module.id, named, parsed.error, "profile");
+      return parsed.data as ModuleProfile;
+    }),
+  );
+  problems.throwIfAny();
+  return { grants: [...rootGrants, ...profileGrants!], profiles: parsedProfiles! };
+}
+
+/** The shape of `permissions`: grants by built-in profile and a list of profiles. */
+function permissionsShape(
+  moduleId: string,
+  permissions: unknown,
+): { grants: Record<string, unknown>; profiles: unknown[] } {
   if (typeof permissions !== "object" || permissions === null || Array.isArray(permissions)) {
-    throw new Error(`Module ${module.id}: permissions must be an object.`);
+    throw moduleProblem(moduleId, `permissions must be an object`);
   }
   const { grants = {}, profiles = [] } = permissions as { grants?: unknown; profiles?: unknown };
   if (typeof grants !== "object" || grants === null || Array.isArray(grants)) {
-    throw new Error(`Module ${module.id}: permissions.grants must list grants by profile.`);
+    throw moduleProblem(moduleId, `permissions.grants must list grants by profile`);
   }
   if (!Array.isArray(profiles)) {
-    throw new Error(`Module ${module.id}: permissions.profiles must be a list of profiles.`);
+    throw moduleProblem(moduleId, `permissions.profiles must be a list of profiles`);
   }
   const unknown = Object.keys(grants).find((profile) => !isBuiltIn(profile));
   if (unknown !== undefined) {
-    throw new Error(
-      `Module ${module.id}: permissions.grants names profile ${unknown}, which is not a built-in profile.`,
+    throw moduleProblem(
+      moduleId,
+      `permissions.grants names profile ${unknown}, which is not a built-in profile`,
     );
   }
-  return {
-    grants: [
-      ...rootGrants,
-      ...Object.entries(grants).flatMap(([profile, list]) =>
-        parseGrants(module.id, { name: `permissions.grants.${profile}`, list }, grantSchema).map(
-          (grant) => ({ ...grant, profile }) as ProfileGrant,
-        ),
-      ),
-    ],
-    profiles: profiles.map((profile: unknown, index) => {
-      const named = `Module ${module.id}: profile ${keyOf(profile, index)}`;
-      if (typeof profile === "object" && profile !== null && "operations" in profile) {
-        throw new Error(`${named} holds operations, which only built-in profiles hold.`);
-      }
-      const parsed = profileSchema.safeParse(profile);
-      if (!parsed.success) throw invalidShape(named, parsed.error, "profile");
-      return parsed.data as ModuleProfile;
-    }),
-  };
+  return { grants: grants as Record<string, unknown>, profiles };
 }
 
 /** Refuses a module profile keyed outside its module or twice, or granting on anything but the module's own objects. */
@@ -224,18 +257,19 @@ function checkProfile(
     fields: readonly GrantableField[];
   },
 ): void {
-  const named = `Module ${module.id}: profile ${profile.key}`;
+  const named = `profile ${profile.key}`;
   const name = profile.key.slice(module.id.length + 1);
   if (!isNamespacedBy(module.id, profile.key) || !/^[A-Z][A-Z0-9_]*$/.test(name)) {
-    throw new Error(`${named} must be keyed ${module.id}.<NAME>, NAME in capitals.`);
+    throw moduleProblem(module.id, `${named} must be keyed ${module.id}.<NAME>, NAME in capitals`);
   }
   if (Object.hasOwn(known.declared, profile.key)) {
-    throw new Error(`${named} is declared twice.`);
+    throw moduleProblem(module.id, `${named} is declared twice`);
   }
   const own = (module.objects ?? []).filter((object) => isNamespacedBy(module.id, object));
   const keys = new Set<string>();
   for (const grant of profile.grants) {
-    const refuse = (reason: string) => new Error(`${named} grant ${grant.key} ${reason}.`);
+    const refuse = (reason: string) =>
+      moduleProblem(module.id, `${named} grant ${grant.key} ${reason}`);
     if (!grant.key.startsWith(`${module.id}.`) || grant.key === `${module.id}.`) {
       throw refuse(`must be keyed ${module.id}.<name>`);
     }
@@ -258,7 +292,7 @@ function checkGrant(
     fields: readonly GrantableField[];
   },
 ): asserts profile is BuiltInProfile {
-  const refuse = (reason: string) => new Error(`Module ${moduleId}: grant ${grant.key} ${reason}.`);
+  const refuse = (reason: string) => moduleProblem(moduleId, `grant ${grant.key} ${reason}`);
   if (!isBuiltIn(profile)) {
     throw refuse(`names profile ${profile}, which is not a built-in profile`);
   }

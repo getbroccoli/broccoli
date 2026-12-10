@@ -19,8 +19,8 @@ import type { ControlTransport } from "./controlTransport";
 
 /** A claim can carry the runner's image identity. */
 const MAX_BODY_BYTES = 1024;
-/** A state report with up to 32 journal counts. */
-const MAX_STATE_REPORT_BYTES = 4096;
+/** A state report with up to 32 journal counts and a refused package's problems. */
+const MAX_STATE_REPORT_BYTES = 16_384;
 const STATE_ROUTE = "POST /v1/run/state";
 /** A package of the run's build, by its exact digest; any other path under it is unknown. */
 const PACKAGE_PATH = /^\/v1\/run\/packages\/(sha256:[0-9a-f]{64})$/;
