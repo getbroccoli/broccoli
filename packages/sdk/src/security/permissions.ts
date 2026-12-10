@@ -83,6 +83,11 @@ export interface Grant {
    * writes them; a module grant updating them reads them too.
    */
   sensitiveFields?: readonly string[];
+  /**
+   * Narrows the grant to records whose registered property holds one of these values; only such a
+   * grant reaches a sensitive record.
+   */
+  onlyRecords?: Readonly<Record<string, readonly string[]>>;
 }
 
 /**
@@ -186,6 +191,16 @@ const ADMIN: ProfileDefinition = {
       scope: "all",
       fields: "*",
     },
+    {
+      key: "document.manage.sensitive",
+      object: "document",
+      actions: ["create", "read", "update", "delete"],
+      scope: "all",
+      fields: "*",
+      onlyRecords: {
+        category: ["right_to_work", "identity", "fit_notes", "disciplinary"],
+      },
+    },
   ],
   operations: [
     "MANAGE_WORKSPACE",
@@ -247,6 +262,32 @@ export const PERMISSION_PROFILES: Record<BuiltInProfile, ProfileDefinition> = {
         object: "time_off",
         actions: ["read"],
         scope: "all_reports",
+      },
+      // Policies and Handbook are company categories, so no employee category holds them yet.
+      {
+        key: "document.read.self",
+        object: "document",
+        actions: ["read"],
+        scope: "self",
+        onlyRecords: {
+          category: [
+            "contract",
+            "payslips",
+            "fit_notes",
+            "certificates",
+            "performance_review",
+            "other",
+            "policies",
+            "handbook",
+          ],
+        },
+      },
+      {
+        key: "document.read.reports",
+        object: "document",
+        actions: ["read"],
+        scope: "all_reports",
+        onlyRecords: { category: ["certificates", "performance_review"] },
       },
     ],
     operations: [],

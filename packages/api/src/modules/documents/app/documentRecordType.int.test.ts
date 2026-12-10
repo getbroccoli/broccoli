@@ -2,8 +2,10 @@ import type { Orm } from "@getbroccoli/sdk/db";
 
 import {
   ADMIN,
+  addDocuments,
   createRecordHistoryReaderService,
-  documentRecordType,
+  documentReaders,
+  documentRecordTypeFor,
   documentService,
   employeeRecordType,
   expect,
@@ -21,22 +23,44 @@ test("an admin reads a document of any employee", async ({ orm, seed }) => {
   expect([...records.keys()].sort()).toEqual([anaContract, benContract].sort());
 });
 
-test("an employee without a document grant reads none, their own included", async ({
-  orm,
-  seed,
-}) => {
+test("an employee reads their own contract but not another employee's", async ({ orm, seed }) => {
   const { ana, anaContract, benContract } = await contracts(orm, seed);
   const employee = signedIn(orm, { employeeId: ana, profiles: ["EMPLOYEE"] });
 
   const records = await reader(orm).readRecords(employee, "document", [anaContract, benContract]);
 
-  expect(records).toEqual(new Map());
+  expect([...records.keys()]).toEqual([anaContract]);
+});
+
+test("Document.history refuses a fit note to Ben", async ({ orm, seed }) => {
+  const { ana, asBen, admin } = await documentReaders(orm, seed);
+  const ids = await addDocuments(orm, admin, ana, ["fit_notes"]);
+
+  await expect(
+    reader(orm).readHistory(asBen, "document", ids.fit_notes!, {}),
+  ).rejects.toMatchObject({ code: "FORBIDDEN", message: "You cannot read this history." });
+});
+
+test("access gives an admin update and delete, and Ben neither", async ({ orm, seed }) => {
+  const { ana, asBen, admin } = await documentReaders(orm, seed);
+  const ids = await addDocuments(orm, admin, ana, ["performance_review"]);
+  const review = ids.performance_review!;
+
+  const adminAccess = await reader(orm).readAccess(admin, "document", [review]);
+  const benAccess = await reader(orm).readAccess(asBen, "document", [review]);
+
+  expect(adminAccess).toEqual(
+    new Map([[review, { canUpdate: true, canDelete: true, editableFields: ["name", "category"] }]]),
+  );
+  expect(benAccess).toEqual(
+    new Map([[review, { canUpdate: false, canDelete: false, editableFields: [] }]]),
+  );
 });
 
 function reader(orm: Orm) {
   return createRecordHistoryReaderService(orm, {
     employee: employeeRecordType(orm),
-    document: documentRecordType(orm),
+    document: documentRecordTypeFor(orm),
   });
 }
 

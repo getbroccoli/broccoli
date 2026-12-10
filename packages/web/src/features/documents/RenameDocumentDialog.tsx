@@ -2,7 +2,7 @@ import { useState } from "react";
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { FieldError, Input, Label } from "@getbroccoli/web-sdk/ui";
 
-import { RenameDocumentDocument } from "@/__generated__/graphql";
+import { DocumentListDocument, RenameDocumentDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { type DocumentRow, placeDocument } from "./cache";
@@ -23,6 +23,8 @@ export function RenameDocumentDialog({ employeeId, document, onClose }: Props) {
       const changed = data?.documents.renameDocument.document;
       if (changed) placeDocument(cache, employeeId, changed);
     },
+    // The People tab's list sorts, filters and pages on the server, so it reads again.
+    refetch: [DocumentListDocument],
   });
   const fields = payloadError?.__typename === "InvalidInputError" ? payloadError.fields : [];
   const code = fields.find(({ field }) => field === "name")?.code;

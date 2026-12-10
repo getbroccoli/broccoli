@@ -162,6 +162,30 @@ test("keeps records with their own reading rule read-only even for the owner", a
   );
 });
 
+test("OwnReading access reports canDelete from deletableIds", async ({ orm }) => {
+  const reader = createRecordHistoryReaderService(orm, {
+    example: {
+      graphqlType: "Example",
+      canonicalId: (recordId) => recordId,
+      loadRecords: () => Promise.resolve(new Map()),
+      readableIds: (_ctx, ids) => Promise.resolve(new Set(ids)),
+      editableFields: ["name"],
+      editableIds: () => Promise.resolve(new Set(["both", "editable"])),
+      deletableIds: () => Promise.resolve(new Set(["both", "deletable"])),
+    },
+  });
+
+  const access = await reader.readAccess(OWNER, "example", ["both", "editable", "deletable"]);
+
+  expect(access).toEqual(
+    new Map([
+      ["both", { canUpdate: true, canDelete: true, editableFields: ["name"] }],
+      ["editable", { canUpdate: true, canDelete: false, editableFields: ["name"] }],
+      ["deletable", { canUpdate: false, canDelete: true, editableFields: [] }],
+    ]),
+  );
+});
+
 test.for(["self", "all"] as const)(
   "reads public records with self but allows updating them only with all (%s)",
   async (scope, { orm, seed }) => {

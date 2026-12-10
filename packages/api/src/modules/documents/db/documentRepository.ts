@@ -1,7 +1,17 @@
-import { asc, desc, eq, inArray } from "drizzle-orm";
-import { type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
+import { and, asc, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
+import {
+  afterKeyset,
+  containsPattern,
+  keysetOrder,
+  type KeysetRow,
+  type Orm,
+  ormOf,
+  orderByKeyset,
+  type Tx,
+} from "@getbroccoli/sdk/db";
+import { inRecordScope, type RecordScope } from "@getbroccoli/sdk/security";
 
-import type { DocumentCategory } from "../domain";
 import { documentCategories } from "./documentCategoriesTable";
 import { documents } from "./documentsTable";
 
@@ -24,15 +34,38 @@ export interface NewDocument {
   updatedAt: Date;
 }
 
+/** A document's sort values in a cursor: its added time, then its id. */
+export type DocumentSortValues = [Date, string];
+
+export const DOCUMENT_SORT_VALUES = z.tuple([z.coerce.date(), z.uuid()]);
+
+/** What a page of the documents a reader reaches asks for. */
+export interface DocumentPageQuery {
+  after: DocumentSortValues | null;
+  limit: number;
+  /** Each category's read scope; a category it does not name or that reaches none lists nothing. */
+  reach: ReadonlyMap<string, RecordScope>;
+  /** Only this category; absent lists every reached one. */
+  category?: string;
+  /** Only this employee; absent lists everyone, null is an id that is no uuid, which lists none. */
+  employeeId?: string | null;
+  /** Trimmed and non-blank, or null for no filter. */
+  search: string | null;
+  /** The caller's own employee, whose documents a list never holds; null holds everyone. */
+  excludedEmployeeId: string | null;
+}
+
 /** Documents and their categories stored in Postgres, through the pool or inside a transaction. */
 export interface DocumentRepository {
   insert(newDocument: NewDocument): Promise<DocumentRow>;
   /** The document with this id, or null. */
   findById(id: string): Promise<DocumentRow | null>;
-  /** The documents about an employee, newest first. */
-  findByEmployee(employeeId: string): Promise<DocumentRow[]>;
+  /** The documents about an employee in these categories, newest first. */
+  findByEmployee(employeeId: string, categories: readonly string[]): Promise<DocumentRow[]>;
   /** Every document among these ids; none for an empty list. */
   findByIds(ids: readonly string[]): Promise<DocumentRow[]>;
+  /** Up to `limit` documents the reader's reach and the filter allow, newest first. */
+  findPage(query: DocumentPageQuery): Promise<KeysetRow<DocumentRow, DocumentSortValues>[]>;
   /** Changes the document's name or category and its update time; null when it is gone. */
   update(
     id: string,
@@ -42,8 +75,8 @@ export interface DocumentRepository {
   delete(id: string): Promise<DocumentRow | null>;
   /** Deletes every document and returns their file ids, so their bytes go with the rows. */
   deleteAll(): Promise<string[]>;
-  /** Every employee document category in display order. */
-  findEmployeeCategories(): Promise<DocumentCategory[]>;
+  /** Every document category of both kinds, whole rows, in display order. */
+  findCategories(): Promise<StoredDocumentCategory[]>;
   findCategory(key: string): Promise<StoredDocumentCategory | null>;
 }
 
@@ -60,12 +93,19 @@ export function documentRepository(db: Orm | Tx): DocumentRepository {
       return row ?? null;
     },
 
-    findByEmployee: (employeeId) =>
-      orm()
-        .select()
-        .from(documents)
-        .where(eq(documents.employeeId, employeeId))
-        .orderBy(desc(documents.addedAt), desc(documents.id)),
+    findByEmployee: (employeeId, categories) =>
+      categories.length === 0
+        ? Promise.resolve([])
+        : orm()
+            .select()
+            .from(documents)
+            .where(
+              and(
+                eq(documents.employeeId, employeeId),
+                inArray(documents.category, [...categories]),
+              ),
+            )
+            .orderBy(desc(documents.addedAt), desc(documents.id)),
 
     findByIds: (ids) =>
       ids.length === 0
@@ -74,6 +114,24 @@ export function documentRepository(db: Orm | Tx): DocumentRepository {
             .select()
             .from(documents)
             .where(inArray(documents.id, [...ids])),
+
+    findPage: async ({ after, limit, reach, category, employeeId, search, excludedEmployeeId }) => {
+      const reached = reachedCategories(reach, category);
+      const conditions = [
+        reached.length === 0 ? sql`false` : or(...reached)!,
+        ...(search ? [ilike(documents.name, containsPattern(search))] : []),
+        ...employeeCondition(employeeId),
+        ...(excludedEmployeeId ? [ne(documents.employeeId, excludedEmployeeId)] : []),
+        ...(after ? [afterKeyset(NEWEST_FIRST, after)] : []),
+      ];
+      const rows = await orm()
+        .select()
+        .from(documents)
+        .where(and(...conditions))
+        .orderBy(...orderByKeyset(NEWEST_FIRST))
+        .limit(limit);
+      return rows.map((node) => ({ node, values: [node.addedAt, node.id] }));
+    },
 
     update: async (id, changes) => {
       const [row] = await orm()
@@ -94,12 +152,8 @@ export function documentRepository(db: Orm | Tx): DocumentRepository {
         ({ fileId }) => fileId,
       ),
 
-    findEmployeeCategories: () =>
-      orm()
-        .select({ key: documentCategories.key, name: documentCategories.name })
-        .from(documentCategories)
-        .where(eq(documentCategories.kind, "EMPLOYEE_DOCUMENTS"))
-        .orderBy(asc(documentCategories.position)),
+    findCategories: () =>
+      orm().select().from(documentCategories).orderBy(asc(documentCategories.position)),
 
     findCategory: async (key) => {
       const [row] = await orm()
@@ -109,4 +163,31 @@ export function documentRepository(db: Orm | Tx): DocumentRepository {
       return row ?? null;
     },
   };
+}
+
+/** The person's newest document first, the id breaking ties. */
+const NEWEST_FIRST = keysetOrder(
+  [{ expression: sql`${documents.addedAt}`, descending: true }],
+  sql`${documents.id}`,
+  true,
+);
+
+/** One term per category the reader reaches: the document is in it and about someone that scope holds. */
+function reachedCategories(
+  reach: ReadonlyMap<string, RecordScope>,
+  category: string | undefined,
+): SQL[] {
+  const keys = category === undefined ? [...reach.keys()] : [category];
+  return keys.flatMap((key) => {
+    const scope = reach.get(key);
+    return scope === undefined || scope === "none"
+      ? []
+      : [and(eq(documents.category, key), inRecordScope(scope, documents.employeeId))!];
+  });
+}
+
+/** The employee filter, if any: absent filters nothing, null matches nobody. */
+function employeeCondition(employeeId: string | null | undefined): SQL[] {
+  if (employeeId === undefined) return [];
+  return [employeeId === null ? sql`false` : eq(documents.employeeId, employeeId)];
 }

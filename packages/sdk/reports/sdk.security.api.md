@@ -41,6 +41,7 @@ export interface Grant {
     key: string;
     // (undocumented)
     object: PermissionObject;
+    onlyRecords?: Readonly<Record<string, readonly string[]>>;
     // (undocumented)
     scope: Scope;
     sensitiveFields?: readonly string[];
@@ -134,6 +135,8 @@ export class PrincipalSecurityContext implements SecurityContext {
     // (undocumented)
     recordScope(object: PermissionObject, action: RecordAction): Promise<RecordScope>;
     // (undocumented)
+    recordValueScope(object: PermissionObject, action: RecordAction, record: RecordValue): Promise<RecordScope>;
+    // (undocumented)
     require(operation: Operation): void;
     // (undocumented)
     requireEveryRecord(object: PermissionObject, action: RecordAction): void;
@@ -210,6 +213,13 @@ export type RecordAction = "create" | "read" | "update" | "delete" | "act_as";
 export type RecordScope = "none" | "all" | readonly Subject[];
 
 // @public
+export interface RecordValue {
+    property: string;
+    sensitive: boolean;
+    value: string;
+}
+
+// @public
 export function requireAgentWriteScope(ctx: SecurityContext): void;
 
 // @public
@@ -229,6 +239,7 @@ export interface SecurityContext {
     readonly publicVisitor: Readonly<PublicVisitor> | null;
     recordAccess(object: PermissionObject, subjects: readonly Subject[]): Promise<Map<Subject, RecordAccess>>;
     recordScope(object: PermissionObject, action: RecordAction): Promise<RecordScope>;
+    recordValueScope(object: PermissionObject, action: RecordAction, record: RecordValue): Promise<RecordScope>;
     require(operation: Operation): void;
     requireEveryRecord(object: PermissionObject, action: RecordAction): void;
     requireInScope(object: PermissionObject, action: RecordAction, subject: Subject): Promise<void>;

@@ -1,5 +1,13 @@
 import { useQuery } from "@apollo/client/react";
-import { AppWindow, CaretLeft, CheckSquare, House, Robot, Users } from "@phosphor-icons/react";
+import {
+  AppWindow,
+  CaretLeft,
+  CheckSquare,
+  FileText,
+  House,
+  Robot,
+  Users,
+} from "@phosphor-icons/react";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { type ReactNode } from "react";
 import { useViewer } from "@getbroccoli/web-sdk/people";
@@ -72,6 +80,7 @@ export function LeftNav({ agentActivity }: Props) {
       countLabel: t("nav.tasksNeedYou", { count: String(tasksNeedingYou) }),
     },
     { to: "/people", label: t("nav.people"), icon: Users },
+    { to: "/documents", label: t("nav.documents"), icon: FileText },
     ...appMenuItems.useParts().flat(),
     ...useManualProcessItems(),
     ...useAppPageItems(),

@@ -92,39 +92,36 @@ test("lists every employee category in order, newest document first, and whether
   expect(listed!.categories[1]!.documents).toEqual([]);
 });
 
-test("an employee without the grant cannot add, list, rename, move, delete or download, for themselves or another employee", async ({
+test("an employee cannot add for anyone, nor list, rename, move, delete or download another employee's documents", async ({
   orm,
   seed,
 }) => {
   const { ana, ben, admin } = await documentPeople(orm, seed);
   const employee = signedIn(orm, { employeeId: ana, profiles: ["EMPLOYEE"] });
   const documents = documentService(orm);
-  const own = await documents.add(admin, contractDocument(ana));
   const other = await documents.add(admin, contractDocument(ben));
 
   for (const employeeId of [ana, ben]) {
     await expect(documents.add(employee, contractDocument(employeeId))).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
-    expect(await documents.listFor(employee, employeeId)).toBeNull();
   }
-  for (const { id } of [own, other]) {
-    await expect(documents.rename(employee, { id, name: "Mine" })).rejects.toMatchObject({
-      code: "NOT_FOUND",
-    });
-    await expect(documents.move(employee, { id, category: "other" })).rejects.toMatchObject({
-      code: "NOT_FOUND",
-    });
-    await expect(documents.delete(employee, id)).rejects.toMatchObject({ code: "NOT_FOUND" });
-    expect(await documents.readDownload(employee, id)).toBeNull();
-  }
-  expect(await storedFileIds(orm)).toHaveLength(2);
-  expect((await documents.listFor(admin, ana))!.categories[0]!.documents).toMatchObject([
-    { id: own.id, name: "Ana Silva contract.pdf", category: "contract" },
+  expect(await documents.listFor(employee, ben)).toBeNull();
+  await expect(documents.rename(employee, { id: other.id, name: "Mine" })).rejects.toMatchObject({
+    code: "NOT_FOUND",
+  });
+  await expect(documents.move(employee, { id: other.id, category: "other" })).rejects.toMatchObject(
+    { code: "NOT_FOUND" },
+  );
+  await expect(documents.delete(employee, other.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  expect(await documents.readDownload(employee, other.id)).toBeNull();
+  expect(await storedFileIds(orm)).toHaveLength(1);
+  expect((await documents.listFor(admin, ben))!.categories[0]!.documents).toMatchObject([
+    { id: other.id, name: "Ana Silva contract.pdf", category: "contract" },
   ]);
 });
 
-test("acting as an employee without the grant reads and changes nothing; acting as another admin works and history names the signed-in user", async ({
+test("acting as an employee reads none of their own documents and changes nothing; acting as another admin works and history names the signed-in user", async ({
   orm,
   seed,
 }) => {

@@ -55,7 +55,7 @@ Ben, an admin, adds "Ana Silva contract.pdf" to Ana's Contract.
    }
    ```
 
-4. It answers `201` with `{ "document": { "id": "d1", "employeeId": "ana", "category": "contract", "name": "Ana Silva contract.pdf", "sizeBytes": 8421, "mimeType": "application/pdf", "addedAt": "2026-12-10T09:00:00Z" } }`. `Employee.documents` then lists it under Contract, and `GET /api/documents/d1` serves its bytes.
+4. It answers `201` with `{ "document": { "id": "d1", "employeeId": "ana", "category": "contract", "name": "Ana Silva contract.pdf", "sizeBytes": 8421, "mimeType": "application/pdf", "addedAt": "2026-12-10T09:00:00Z" } }`. `Employee.documents` then lists it under Contract, `GET /api/documents/d1` serves its bytes, and `Query.documentList` lists it for whoever reads other employees' documents in that category.
 
 Renaming, moving and deleting each change the row and append one line to the employee's history; a delete drops the row and its bytes together.
 
@@ -64,13 +64,13 @@ Renaming, moving and deleting each change the row and append one line to the emp
 - **`document_categories`**: a key, which stays stable because grants name it later; a unique name; `kind`, `EMPLOYEE_DOCUMENTS` or `COMPANY_DOCUMENTS`; `sensitive`; `approval_process_key`, null, `manager_approval` or `owner_approval`; and a `position`. The migration seeds nine employee categories (`contract` through `other`) and two company ones (`policies`, `handbook`).
 - **`documents`**: the employee it is about, its category, its name, its `file_id` into core's `files`, its size and MIME type, its status, who added it, and its added and updated times. `employee_id` is nullable for company documents; `on delete restrict` refuses deleting an employee who still has documents. `name` and `mime_type` stay on the row, so lists never read the bytes.
 - **The `document` record type**: its subject is the employee it is about; only `name` and `category` are editable. A document about nobody is public, as a company document will be.
-- **The `document` permission object**, which only Admin and Owner hold (`document.manage.all`). It is kept out of the permission catalog, so no custom profile can hold it.
+- **The `document` permission object**: Admin holds `document.manage.all` on every category and `document.manage.sensitive` on the sensitive ones; Employee holds `document.read.self` and `document.read.reports`, each narrowed to the categories it names. It is kept out of the permission catalog, so no custom profile can hold it. Every read and write asks the document's category and its employee together.
 - **The file rules**: PDF, PNG, JPEG, HEIC, DOCX, XLSX and TXT, up to 10 MB, with the extension and, for PDF, PNG and JPEG, the first bytes checked. Only PDF, PNG and JPEG open inline; HEIC and the rest download. Files are stored and read through `core/files`.
 
 ## Routes
 
 - `POST /api/documents?employeeId=<uuid>&category=<key>&fileName=<file name>&name=<document name>`: signed in, 30 uploads a minute, the create grant in scope of the employee, the employee's existence, an employee category, then the size, the body, the file checks and the name, and one transaction. `name` defaults to the file's own. Refusals are `{ error, code, field? }`; nothing is cached.
-- `GET /api/documents/:documentId`: signed in, read in scope of the employee stored on the document, never an employee id from the URL. A PDF, PNG or JPEG is served `inline` under `default-src 'none'; sandbox; frame-ancestors 'self'`; everything else is an attachment. Every header is `private, no-store`. An unknown, malformed, deleted or unreadable document answers the same 404.
+- `GET /api/documents/:documentId`: signed in, read reach for the category and the employee stored on the document, never an employee id from the URL. A PDF, PNG or JPEG is served `inline` under `default-src 'none'; sandbox; frame-ancestors 'self'`; everything else is an attachment. Every header is `private, no-store`. An unknown, malformed, deleted or unreadable document answers the same 404.
 
 ## History
 
@@ -85,8 +85,7 @@ A reader without read on the document sees the line with both values hidden; aft
 
 ## Later slices
 
-- Sensitive categories and their grant limits plug into `document_categories.sensitive`, the `document` record type's read, Admin's grants and the catalog line above.
 - Settings → Documents plugs into `document_categories` and `DocumentCategory`; a company category takes a `custom.` key.
-- My documents and approvals plug into `documents.status` and `document_categories.approval_process_key`, which this slice stores and reads nowhere.
-- The documents pages and company documents plug into the same tables (`employee_id` null) and the same routes; this slice lists, adds and opens only `EMPLOYEE_DOCUMENTS` categories.
+- Approvals plug into `documents.status` and `document_categories.approval_process_key`, which this slice stores and reads nowhere.
+- Company documents plug into the same tables (`employee_id` null) and the same routes; this slice lists, adds and opens only `EMPLOYEE_DOCUMENTS` categories.
 - No agent tool reads documents, and no document reaches search, import, demo data or a sandbox seed.

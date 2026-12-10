@@ -229,8 +229,15 @@ export function createRecordHistoryReaderService(
           editableFields.length > 0 && registration.editableIds
             ? await registration.editableIds(ctx, recordIds)
             : new Set<string>();
-        const access = { canUpdate: true, canDelete: false, editableFields };
-        return new Map(recordIds.map((id) => [id, editable.has(id) ? access : NO_ACCESS]));
+        const deletable = registration.deletableIds
+          ? await registration.deletableIds(ctx, recordIds)
+          : new Set<string>();
+        return new Map(
+          recordIds.map((id) => [
+            id,
+            ownAccessOf(editable.has(id), deletable.has(id), editableFields),
+          ]),
+        );
       }
       const { object, editableFields, sensitiveFields = [] } = registration.permissions;
       const subjects = await registration.subjectsOf(recordIds);
@@ -314,3 +321,9 @@ async function hiddenFieldsOf(
 const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
 
 const NO_ACCESS = { canUpdate: false, canDelete: false, editableFields: [] };
+
+/** What a caller with its own reading rule may do to a record; no change worth naming is no access. */
+function ownAccessOf(canUpdate: boolean, canDelete: boolean, editableFields: readonly string[]) {
+  if (!canUpdate && !canDelete) return NO_ACCESS;
+  return { canUpdate, canDelete, editableFields: canUpdate ? [...editableFields] : [] };
+}

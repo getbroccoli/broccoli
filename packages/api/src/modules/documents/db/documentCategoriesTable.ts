@@ -13,7 +13,7 @@ export type DocumentApprovalProcessKey = (typeof DOCUMENT_APPROVAL_PROCESS_KEYS)
 
 /**
  * Where a document belongs. Seeded keys stay stable because built-in grants name them; one of the
- * company's own gets a `custom.` key. Nothing reads `sensitive` or `approvalProcessKey` yet.
+ * company's own gets a `custom.` key. Nothing reads `approvalProcessKey` yet.
  */
 export const documentCategories = pgTable(
   "document_categories",

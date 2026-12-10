@@ -39,8 +39,8 @@ export {
 } from "./manualProcessFixtures";
 export { taskRecordType } from "../../src/core/tasks";
 export { employeeRecordType, termsRecordType } from "../../src/modules/employees";
-export { documentRecordType } from "../../src/modules/documents";
-export { CONTRACT_PDF, contractDocument, documentPeople, documentService } from "./documentService";
+export { addDocuments, CONTRACT_PDF, contractDocument, documentPeople } from "./documentService";
+export { documentReaders, documentRecordTypeFor, documentService } from "./documentService";
 export { acquireJobOwner, createJobRunner } from "../../src/core/jobs";
 export {
   jobAdmissionState,

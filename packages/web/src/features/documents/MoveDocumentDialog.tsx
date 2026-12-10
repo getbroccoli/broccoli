@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 
-import { MoveDocumentDocument } from "@/__generated__/graphql";
+import { DocumentListDocument, MoveDocumentDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { type DocumentCategoryChoice, type DocumentRow, placeDocument } from "./cache";
@@ -24,6 +24,8 @@ export function MoveDocumentDialog({ employeeId, document, categories, onClose }
       const changed = data?.documents.moveDocument.document;
       if (changed) placeDocument(cache, employeeId, changed);
     },
+    // The People tab's list sorts, filters and pages on the server, so it reads again.
+    refetch: [DocumentListDocument],
   });
   const fields = payloadError?.__typename === "InvalidInputError" ? payloadError.fields : [];
   const code = fields.find(({ field }) => field === "category")?.code;

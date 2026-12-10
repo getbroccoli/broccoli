@@ -203,14 +203,15 @@ test("renameDocument and moveDocument return the document; field errors come bac
   });
 });
 
-test("Employee.documents is null for an employee without the grant, and a rename answers NotFoundError", async ({
+test("Employee.documents is null for an employee whose grants do not reach, and a rename answers NotFoundError", async ({
   env,
 }) => {
   const { ben, ana } = await staff(env);
+  const priya = await signInEmployee(env, "Priya");
   const id = await upload(ben.browser, ana.id, "contract.pdf");
 
-  const listed = await ana.browser.graphql(DOCUMENTS, { id: ana.id });
-  const renamed = await ana.browser.graphql(RENAME, { input: { id, name: "Mine" } });
+  const listed = await priya.browser.graphql(DOCUMENTS, { id: ana.id });
+  const renamed = await priya.browser.graphql(RENAME, { input: { id, name: "Mine" } });
 
   expect(await listed.json()).toEqual({ data: { employee: { documents: null } } });
   expect(await renamed.json()).toEqual({
@@ -244,7 +245,7 @@ test("a 12 MB file and an .exe are refused with a field error", async ({ env }) 
   });
 });
 
-test("Ana (no grant), Priya (another employee), no session, Ben acting as Ana, and an agent token all fail to download Ben's upload", async ({
+test("Ana downloads her own contract; Priya (another employee), no session, Ben acting as Ana, and an agent token fail", async ({
   env,
 }) => {
   const { ben, ana } = await staff(env);
@@ -262,7 +263,7 @@ test("Ana (no grant), Priya (another employee), no session, Ben acting as Ana, a
   const actingAsAna = await ben.browser.get(`/api/documents/${id}`);
 
   expect([asAna, asPriya, anonymous, actingAsAna, withToken].map(({ status }) => status)).toEqual([
-    404, 404, 401, 404, 401,
+    200, 404, 401, 404, 401,
   ]);
 });
 

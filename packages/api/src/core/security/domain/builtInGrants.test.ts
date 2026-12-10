@@ -159,6 +159,16 @@ it("a row without code grants stores a plain addition", () => {
   });
 });
 
+it("a built-in Employee save keeps every document grant", () => {
+  const saved = builtInChanges(EMPLOYEE, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT, catalog);
+
+  const documentKeys = effectiveGrants(EMPLOYEE, { removed: saved.removed, added: [] })
+    .filter(({ object }) => object === "document")
+    .map(({ key }) => key);
+
+  expect(documentKeys).toEqual(["document.read.self", "document.read.reports"]);
+});
+
 it("effective grants are code's minus the removed keys, then the added ones", () => {
   const copy = {
     key: "custom.copy",

@@ -1,7 +1,12 @@
 import type { Orm } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { createLogger } from "../../src/core/logger";
-import { createDocumentService } from "../../src/modules/documents";
+import {
+  createDocumentAccess,
+  createDocumentService,
+  documentRecordType,
+} from "../../src/modules/documents";
 import { createEmployeesHandle } from "../../src/modules/employees";
 import { signedIn } from "./signedIn";
 import { fileStorage } from "./statelessServices";
@@ -40,4 +45,51 @@ export function documentService(orm: Orm, clock?: () => Date) {
     files: fileStorage,
     clock,
   });
+}
+
+/**
+ * Ben manages Ana and Priya is unrelated; the three hold only Employee. Chris is an admin, signed in
+ * as himself.
+ */
+export async function documentReaders(orm: Orm, seed: TestSeed) {
+  const ana = (await seed.employee({ firstName: "Ana", lastName: "Silva" })).id;
+  const ben = (await seed.employee({ firstName: "Ben", lastName: "Okafor" })).id;
+  const priya = (await seed.employee({ firstName: "Priya", lastName: "Shah" })).id;
+  const chris = (await seed.employee({ firstName: "Chris", lastName: "Hale" })).id;
+  await seed.manager(ana, ben);
+  return {
+    ana,
+    ben,
+    priya,
+    chris,
+    asAna: signedIn(orm, { employeeId: ana, profiles: ["EMPLOYEE"] }),
+    asBen: signedIn(orm, { employeeId: ben, profiles: ["EMPLOYEE"] }),
+    asPriya: signedIn(orm, { employeeId: priya, profiles: ["EMPLOYEE"] }),
+    admin: signedIn(orm, { employeeId: chris, profiles: ["EMPLOYEE", "ADMIN"] }),
+  };
+}
+
+/** Adds one document per category for the employee, named `<category>.pdf`; returns ids by category. */
+export async function addDocuments(
+  orm: Orm,
+  ctx: SecurityContext,
+  employeeId: string,
+  categories: readonly string[],
+) {
+  const ids: Record<string, string> = {};
+  for (const category of categories) {
+    const added = await documentService(orm).add(ctx, {
+      employeeId,
+      category,
+      fileName: `${category}.pdf`,
+      bytes: CONTRACT_PDF,
+    });
+    ids[category] = added.id;
+  }
+  return ids;
+}
+
+/** The document record type over the real category-aware access. */
+export function documentRecordTypeFor(orm: Orm) {
+  return documentRecordType(orm, createDocumentAccess({ orm, logger: createLogger("silent") }));
 }

@@ -1,0 +1,89 @@
+import { useQuery } from "@apollo/client/react";
+import { File } from "@phosphor-icons/react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useCallback } from "react";
+import { useViewer } from "@getbroccoli/web-sdk/people";
+import { Tabs, TabsList, TabsPanel, TabsTab, TableState } from "@getbroccoli/web-sdk/ui";
+
+import { DocumentListDocument } from "@/__generated__/graphql";
+import { t } from "@/i18n";
+
+import { DocumentsList } from "./DocumentsList";
+import { EmployeeDocuments } from "./EmployeeDocuments";
+import {
+  type DocumentsListSearch,
+  type DocumentsTab,
+  toDocumentListVariables,
+} from "./documentsListSearch";
+
+/** Documents: the viewer's own, and the other employees' their grants reach. */
+export function DocumentsPage() {
+  const viewer = useViewer();
+  const search = useSearch({ from: "/_authenticated/documents" });
+  const navigate = useNavigate({ from: "/documents" });
+  const writeSearch = useCallback(
+    (patch: Partial<DocumentsListSearch>, replace: boolean) =>
+      void navigate({ search: (previous) => ({ ...previous, ...patch }), replace }),
+    [navigate],
+  );
+  // The cached answer shows at once, and the server's current one when it is back.
+  const { data, previousData, error, loading, refetch } = useQuery(DocumentListDocument, {
+    variables: toDocumentListVariables(search),
+    fetchPolicy: "cache-and-network",
+  });
+  // Until the answer is back, People stays offered, so a reload on its tab does not flash My documents.
+  const listsPeople = (data ?? previousData)?.documentList !== null;
+  const available: DocumentsTab[] = [
+    ...(viewer.employee ? (["mine"] as const) : []),
+    ...(listsPeople ? (["people"] as const) : []),
+  ];
+  const shown = shownDocumentsTab(search.tab, available);
+
+  return (
+    <>
+      {shown === null ? (
+        <TableState icon={File} title={t("documents.list.empty")} />
+      ) : (
+        <Tabs
+          value={shown}
+          onValueChange={(tab: DocumentsTab) => writeSearch({ tab, after: undefined }, false)}
+          className="gap-4"
+        >
+          <TabsList aria-label={t("documents.page.title")}>
+            {available.includes("mine") && (
+              <TabsTab value="mine" className="pt-2">
+                {t("documents.page.mine")}
+              </TabsTab>
+            )}
+            {listsPeople && (
+              <TabsTab value="people" className="pt-2">
+                {t("documents.page.people")}
+              </TabsTab>
+            )}
+          </TabsList>
+          <TabsPanel value="mine">
+            {viewer.employee && <EmployeeDocuments employeeId={viewer.employee.id} />}
+          </TabsPanel>
+          <TabsPanel value="people">
+            {listsPeople && (
+              <DocumentsList
+                current={data?.documentList ?? undefined}
+                previous={previousData?.documentList ?? undefined}
+                error={error}
+                loading={loading}
+                search={search}
+                writeSearch={writeSearch}
+                onRetry={() => void refetch()}
+              />
+            )}
+          </TabsPanel>
+        </Tabs>
+      )}
+    </>
+  );
+}
+
+/** The tab to show: the one the URL asks for when the viewer has it, else the first they have. */
+function shownDocumentsTab(asked: DocumentsTab, available: DocumentsTab[]): DocumentsTab | null {
+  return available.includes(asked) ? asked : (available[0] ?? null);
+}

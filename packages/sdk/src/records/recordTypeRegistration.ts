@@ -137,7 +137,8 @@ interface ScopedReading {
 interface OwnReading {
   /**
    * The canonical ids among these whose records still exist and the caller may read, such as a
-   * task's holder and the person who asked.
+   * task's holder and the person who asked; a gone record's id only when its type lets the caller
+   * read gone records, as a document's does for whoever reads every category.
    */
   readableIds(ctx: SecurityContext, ids: readonly string[]): Promise<Set<string>>;
   /**
@@ -145,6 +146,8 @@ interface OwnReading {
    * assignee and asker; without it, its records are read-only through `access`.
    */
   editableIds?(ctx: SecurityContext, ids: readonly string[]): Promise<Set<string>>;
+  /** The ids among these whose records the caller may delete now; without it, nobody deletes through `access`. */
+  deletableIds?(ctx: SecurityContext, ids: readonly string[]): Promise<Set<string>>;
   /** The fields an editable record's update may change, by their input names; custom fields add theirs. */
   editableFields?: readonly string[];
   /**

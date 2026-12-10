@@ -1,0 +1,25 @@
+# Other employees' documents the viewer reads, for the Documents page's People tab.
+query DocumentList($first: Int, $after: String, $filter: DocumentFilter) {
+  documentList {
+    categories {
+      key
+      name
+    }
+    documents(first: $first, after: $after, filter: $filter) {
+      edges {
+        node {
+          ...DocumentRow @unmask
+          employee {
+            id
+            firstName
+            lastName
+          }
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}

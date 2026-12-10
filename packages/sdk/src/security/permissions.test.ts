@@ -39,7 +39,7 @@ it("gives ADMIN and OWNER the MANAGE_PERMISSIONS operation and not EMPLOYEE", ()
   expect(PERMISSION_PROFILES.EMPLOYEE.operations).not.toContain("MANAGE_PERMISSIONS");
 });
 
-it("Admin and Owner hold document.manage.all; Employee holds no document grant", () => {
+it("Admin and Owner hold document.manage.all; Employee reads its own and its reports' documents", () => {
   const manageAll = {
     key: "document.manage.all",
     object: "document",
@@ -49,9 +49,11 @@ it("Admin and Owner hold document.manage.all; Employee holds no document grant",
   };
   expect(PERMISSION_PROFILES.ADMIN.grants).toContainEqual(manageAll);
   expect(PERMISSION_PROFILES.OWNER.grants).toContainEqual(manageAll);
-  expect(PERMISSION_PROFILES.EMPLOYEE.grants.filter(({ object }) => object === "document")).toEqual(
-    [],
-  );
+  expect(
+    PERMISSION_PROFILES.EMPLOYEE.grants
+      .filter(({ object }) => object === "document")
+      .map(({ key }) => key),
+  ).toEqual(["document.read.self", "document.read.reports"]);
 });
 
 const moduleProfile = { builtIn: false, grants: [], operations: [] };

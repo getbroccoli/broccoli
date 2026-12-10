@@ -2,6 +2,8 @@
 export const codegenMappers = {
   // A mutation namespace holds no data; its field resolves to an empty object.
   DocumentsMutation: "Record<PropertyKey, never>",
+  // The list holds no data; its fields resolve from the service.
+  DocumentList: "Record<PropertyKey, never>",
   Document: "./modules/documents/domain#Document as DocumentModel",
   DocumentCategory: "./modules/documents/domain#DocumentCategory as DocumentCategoryModel",
   EmployeeDocuments: "./modules/documents/app#EmployeeDocuments as EmployeeDocumentsModel",

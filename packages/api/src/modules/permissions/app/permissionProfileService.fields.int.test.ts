@@ -71,8 +71,10 @@ test("replaces stored field limits with the submitted ones on save", async ({ or
 test("keeps a copy of Employee as it was when the editor saves it unchanged", async ({ orm }) => {
   const service = permissionProfileService(orm);
   const copy = await service.duplicateProfile(ADMIN, { key: "EMPLOYEE" });
-  // The grid offers Add on the Everyone row only, so it never sends Employee's own time off Add.
+  const offered = new Set((await service.readObjects(ADMIN)).map(({ object }) => object));
+  // The grid sends only the objects it offers, and Add on the Everyone row only.
   const editorGrants = copy.grants
+    .filter(({ object }) => offered.has(object))
     .filter(({ actions, scope }) => scope === "all" || !actions.includes("create"))
     .map(({ object, actions, scope, fields, sensitiveFields }) => ({
       object,
@@ -95,6 +97,14 @@ test("keeps a copy of Employee as it was when the editor saves it unchanged", as
     actions: ["update"],
     scope: "all_reports",
     fields: ["firstName", "lastName", "avatar", "jobTitle"],
+  });
+  // Document grants are hidden from the grid; a save keeps them narrowed to their categories.
+  expect(saved.grants).toContainEqual({
+    key: expect.stringMatching(/^custom\./) as string,
+    object: "document",
+    actions: ["read"],
+    scope: "all_reports",
+    onlyRecords: { category: ["certificates", "performance_review"] },
   });
   expect(saved.grants).toHaveLength(copy.grants.length);
   const history = await service.readProfileHistory(ADMIN, { key: copy.key });

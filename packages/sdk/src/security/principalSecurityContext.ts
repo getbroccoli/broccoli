@@ -10,23 +10,21 @@ import {
   type RecordScope,
   type Subject,
 } from "./permissions";
+import { accessBySubject } from "./accessBySubject";
 import { isInRecordScope } from "./recordScope";
+import { grantsWithoutOnlyRecords, recordValueScope } from "./recordValueScope";
 import { ScopeResolver } from "./scopeResolver";
 import type { AgentConnectionOfCall } from "./agentConnectionOfCall";
 import type { EmployeeDirectory } from "./employeeDirectory";
 import type {
   ProfileDefinitions,
   RecordAccess,
+  RecordValue,
   PublicVisitor,
   SecurityContext,
   SignedInUser,
 } from "./securityContext";
-import {
-  isWritableField,
-  unionFields,
-  wildcardFields,
-  type WritableFields,
-} from "./writableFields";
+import { isWritableField, type WritableFields } from "./writableFields";
 
 /**
  * The security context of a user, the setup holder, the owner's external agent, a public visitor or
@@ -172,6 +170,16 @@ export class PrincipalSecurityContext implements SecurityContext {
     return this.namedScope(this.subjects, object, action, fieldId);
   }
 
+  recordValueScope(
+    object: PermissionObject,
+    action: RecordAction,
+    record: RecordValue,
+  ): Promise<RecordScope> {
+    if (this.isSystem) return Promise.resolve("all");
+    const grants = this.profile()?.grants ?? [];
+    return recordValueScope(grants, this.subjects, object, action, record, this.actor !== null);
+  }
+
   async requireInScope(
     object: PermissionObject,
     action: RecordAction,
@@ -274,9 +282,7 @@ export class PrincipalSecurityContext implements SecurityContext {
   }
 
   private grants(object: PermissionObject, action: RecordAction): readonly Grant[] {
-    return (this.profile()?.grants ?? []).filter(
-      (grant) => grant.object === object && grant.actions.includes(action),
-    );
+    return grantsWithoutOnlyRecords(this.profile()?.grants ?? [], object, action);
   }
 
   /** The subjects whose sensitive field the grants naming it reach, as `sensitiveFieldScope` says. */
@@ -296,38 +302,16 @@ export class PrincipalSecurityContext implements SecurityContext {
     );
   }
 
-  /** `actionsOn` for each subject, by subject; each grant's scope is resolved once for them all. */
-  private async actionsOnEach(
+  /** The fields each subject may change for these actions, by subject and action; one scope read per grant. */
+  private actionsOnEach(
     object: PermissionObject,
     subjects: readonly Subject[],
     actions: readonly RecordAction[],
     resolver = this.subjects,
   ): Promise<Map<Subject, Map<RecordAction, WritableFields>>> {
-    const access = new Map(
-      subjects.map((subject) => [subject, new Map<RecordAction, WritableFields>()]),
-    );
-    for (const action of actions) {
-      const grants: readonly Pick<Grant, "scope" | "fields">[] = this.isSystem
-        ? [{ scope: "all", fields: "*" }]
-        : this.grants(object, action);
-      // Grants on every record first, so a wildcard among them settles the rest unresolved.
-      const ordered = [...grants].sort(
-        (a, b) => Number(b.scope === "all") - Number(a.scope === "all"),
-      );
-      for (const grant of ordered) {
-        // A grant adding no field to an action every subject holds changes nothing to resolve.
-        const fields = grant.fields === "*" ? wildcardFields(grant.scope) : (grant.fields ?? []);
-        const adds = !Array.isArray(fields) || fields.length > 0;
-        const holding = [...access.values()];
-        if (holding.every((one) => one.get(action) === "*" || (!adds && one.has(action)))) continue;
-        const scope = await resolver.resolve([grant.scope], action);
-        for (const [subject, held] of access) {
-          if (!isInRecordScope(scope, subject)) continue;
-          held.set(action, unionFields(held.get(action) ?? [], fields));
-        }
-      }
-    }
-    return access;
+    const grantsFor = (action: RecordAction) =>
+      this.isSystem ? SYSTEM_GRANT : this.grants(object, action);
+    return accessBySubject(grantsFor, subjects, actions, resolver);
   }
 
   /** Whether the record is the owner's employee, which nobody deletes. */
@@ -348,3 +332,6 @@ const OPERATION_REFUSALS: Partial<Record<Operation, string>> = {
 };
 
 const NOT_ALLOWED = "You are not allowed to do this.";
+
+/** Broccoli itself holds every field of every record. */
+const SYSTEM_GRANT: readonly Pick<Grant, "scope" | "fields">[] = [{ scope: "all", fields: "*" }];
