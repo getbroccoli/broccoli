@@ -1,6 +1,6 @@
 # QA: an employee's documents
 
-A manual check that an admin adds, opens, renames, moves and deletes an employee's documents and the company's, that a person reads their own and the company's, that a manager reads only the categories their grants name, that a file over 10 MB and a refused type come back as a field error, and that nobody reaches a document their grants do not name. It runs on an employee's panel and on the Documents page. Check at 1280 px, repeat the page and panel steps at 390 px, and save evidence for both.
+A manual check that an admin adds, opens, renames, moves and deletes an employee's documents and the company's, that a person reads their own and the company's, that a manager reads only the categories their grants name, that a file over 10 MB and a refused type come back as a field error, and that nobody reaches a document their grants do not name, and that a profile holding only the categories operation manages document categories. It runs on an employee's panel, on the Documents page and in Settings → Documents. Check at 1280 px, repeat the page and panel steps at 390 px, and save evidence for both.
 
 ## Setup
 
@@ -181,3 +181,47 @@ Post each query to `/api/graphql` with a cookie, as [QA setup](setup.md#name-the
 - [ ] As Ben, `{ employee(id: "<Ana id>") { documents { categories { documents { name access { canUpdate canDelete } } } } } }` gives the performance review `canUpdate: false` and `canDelete: false`.
 - [ ] As Ana, `mutation { documents { renameDocument(input: { id: "<handbook id>", name: "x" }) { document { id } } } }` answers a top-level `FORBIDDEN`; `moveDocument(input: { id: "<handbook id>", category: "policies" })` and `deleteDocument(input: { id: "<handbook id>" })` answer it too.
 - [ ] As Ana, `{ companyDocuments { canAdd categories { category { key name } documents { name employee { id } access { canUpdate canDelete } } } } }` gives `canAdd: false`, categories `policies` and `handbook`, and the handbook with `employee: null`, `canUpdate: false` and `canDelete: false`.
+
+## Settings → Documents
+
+Run this after the boundary checks, where Ana's Contract holds `contract.pdf` and her Payslips holds `payslip.pdf`. Priya is the admin, Ben is Ana's manager, and the owner stays signed in.
+
+Setup:
+
+1. As the owner, Settings › Permissions → New profile "HR", tick only the last group's "Document categories", and Save changes; the list shows HR with the coverage "Document categories".
+2. On Chris's panel, tick HR beside Employee under Permissions and save, so Chris holds Employee and HR and no Admin profile.
+3. In Chris's browser, open `/settings/documents`.
+
+As Chris, who holds only the categories operation:
+
+- [ ] The workspace menu shows Settings, and Settings shows Documents alone under Areas, with no Workspace, System or Permissions entries.
+- [ ] The page reads "Documents" over "The categories documents belong in, and who reaches each one.", with Employee documents and Company documents, a "New category" button each, and "Owner reaches every category." below them.
+- [ ] Employee documents lists Contract, Right to work, Identity, Payslips, Fit notes, Certificates and training, Performance review, Disciplinary and grievance and Other, each reading "No approval" but Certificates and training's "Manager approval".
+- [ ] Contract shows 2 documents and "Admin · Employee: own"; Right to work shows the Sensitive badge and "Admin"; Certificates and training shows "Admin · Employee: own, all reports"; Company documents lists Policies and Handbook, each "Admin · Employee: own".
+- [ ] New category in Employee documents, named "Visa letters": the toast reads "Visa letters added." and it lists last with 0 documents and "Admin".
+- [ ] New category named " payslips ": "Another category already has this name." shows under Name, and nothing is added.
+- [ ] Rename "Visa letters" from its ⋯ menu: the row reads "Visa and residence letters" and keeps its place.
+- [ ] Move it up until it sits above Payslips; reloading the page keeps the order.
+- [ ] As Priya, Ana's panel lists "Visa and residence letters" above Payslips.
+- [ ] Contract's ⋯ menu shows Delete disabled with "Delete or move this category's documents first.", where an empty category's Delete is enabled.
+- [ ] Delete "Visa and residence letters": the dialog "Delete Visa and residence letters?" reads "It has no documents. Deleting it cannot be undone.", Delete toasts "Visa and residence letters deleted." and the row is gone.
+- [ ] Make Payslips sensitive from its ⋯ menu: the toast reads "Payslips is now sensitive.", its badge shows, and its line reads "Employee: own".
+- [ ] As Priya, an admin and not the owner, Ana's panel no longer lists Payslips, the payslip's URL copied from its preview sheet answers 404 in a new tab, and Ana's History shows the payslip's lines with Hidden values.
+- [ ] As the owner, Ana's panel still lists the payslip, and as Ana her own payslip lists.
+- [ ] Make Payslips ordinary: the dialog "Make Payslips ordinary?" lists "Admin · all" before anything changes; Cancel keeps it sensitive, and confirming toasts "Payslips is ordinary again." and shows it to Priya again.
+
+At 390 px, as Chris:
+
+- [ ] Both lists scroll sideways inside their frame, never the page, and the move buttons and the ⋯ menu stay reachable.
+- [ ] The name, delete and make-ordinary dialogs fit the screen and wrap their errors.
+
+Boundary checks over GraphQL:
+
+- [ ] Without a cookie, `{ documentCategorySettings { key } }` answers UNAUTHENTICATED.
+- [ ] With Ana's cookie, `{ documentCategorySettings { key } }` answers FORBIDDEN, and `mutation { documents { createCategory(input: { name: "Ana category", kind: EMPLOYEE_DOCUMENTS }) { error { __typename } } } }` answers FORBIDDEN with no category added.
+- [ ] `curl -i -H "Authorization: Bearer <agent token>" -H "content-type: application/json" "$URL/api/graphql" -d '{"query":"{ documentCategorySettings { key } }"}'`, with a token from Settings → Agent tokens, answers 401.
+- [ ] As Priya, Act as Ana, then with Priya's cookie `{ documentCategorySettings { key } }` answers FORBIDDEN and Settings has no Documents entry; Stop acting as brings it back.
+- [ ] With Chris's cookie, `mutation { documents { setCategorySensitive(input: { key: "right_to_work", sensitive: false }) { error { __typename ... on ConflictError { message } } } } }` answers ConflictError, and Right to work stays sensitive.
+- [ ] With Chris's cookie, `mutation { documents { deleteCategory(input: { key: "contract" }) { error { __typename } } } }` answers ConflictError, and Contract stays.
+- [ ] With Chris's cookie, `reorderCategories` sending every employee category key but `other`, in the order the page shows, answers ConflictError, and reloading the page shows the same order.
+- [ ] With Chris's cookie, `renameCategory` with a name of 101 characters answers InvalidInputError on `name` with `too_long`.
