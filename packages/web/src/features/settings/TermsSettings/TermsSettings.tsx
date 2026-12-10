@@ -30,12 +30,9 @@ export function TermsSettings() {
     void navigate({ to: "/settings/terms/$termsId", params: { termsId } });
 
   return (
-    <section aria-labelledby="terms-settings-title" className="flex flex-col gap-4">
+    <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h2 id="terms-settings-title" className="text-lg font-semibold">
-            {t("terms.title")}
-          </h2>
           <p className="max-w-[62ch] text-sm text-muted-foreground">{t("terms.description")}</p>
         </div>
         {data && (

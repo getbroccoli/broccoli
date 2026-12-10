@@ -16,12 +16,9 @@ export function DepartmentSettings() {
   const colours = departmentColours(data?.departments ?? []);
 
   return (
-    <section aria-labelledby="department-settings-title" className="flex flex-col gap-4">
+    <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h2 id="department-settings-title" className="text-lg font-semibold">
-            {t("settings.departments.title")}
-          </h2>
           <p className="text-sm text-muted-foreground">{t("settings.departments.description")}</p>
         </div>
         {/* cn lets the outline border win over the base transparent one, as Button does. */}

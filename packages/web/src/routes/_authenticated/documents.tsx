@@ -12,9 +12,8 @@ export const Route = createFileRoute("/_authenticated/documents")({
   validateSearch: documentsListSearch,
   search: { middlewares: [stripSearchParams(DEFAULT_DOCUMENTS_LIST_SEARCH)] },
   component: () => (
-    <>
-      <PageHeader title={t("documents.page.title")} />
-      <DocumentsPage />
-    </>
+    <DocumentsPage
+      header={(tabs) => <PageHeader title={t("documents.page.title")} tabs={tabs} />}
+    />
   ),
 });

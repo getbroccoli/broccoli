@@ -14,6 +14,7 @@ import {
   matchAddress,
   pageActionResultProblem,
   type RecordParam,
+  trailOf,
 } from "../domain";
 
 /** Opens the app pages of the modules that run, lists their menu entries and runs their page actions. */
@@ -41,6 +42,8 @@ export interface OpenedAppPage {
   address: string;
   moduleId: string;
   spec: PageSpec;
+  /** The module's pages above this one, shortest first. */
+  trail: { title: string; address: string }[];
   state: { me: string | null; route: Record<string, unknown> };
 }
 
@@ -140,6 +143,7 @@ export function createAppPageService({
         address,
         moduleId: page.moduleId,
         spec: withToday(page.spec, dateInLondon(new Date())),
+        trail: trailOf(pages, page),
         state,
       };
     },

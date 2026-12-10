@@ -10,6 +10,8 @@ export interface RecordField {
   section?: string;
   /** A text input, a date picker, a menu of `options`, or the record type's own editor. */
   editor: "text" | "date" | "options" | ComponentType<FieldEditorProps>;
+  /** Holds Markdown, which history always reads as a line diff rather than as two values. */
+  markdown?: boolean;
   /** What the options editor offers, in order; it adds a "none". */
   options?: readonly { value: string; label: string }[];
   /** How a stored value shows, such as a date as DD/MM/YYYY. */

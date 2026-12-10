@@ -42,12 +42,9 @@ export function SandboxSettings() {
   const navigate = useNavigate();
 
   return (
-    <section aria-labelledby="sandbox-settings-title" className="flex flex-col gap-8">
+    <section className="flex flex-col gap-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex max-w-[35rem] flex-col gap-1">
-          <h2 id="sandbox-settings-title" className="text-lg font-semibold">
-            {t("sandboxes.title")}
-          </h2>
           <p className="text-sm text-muted-foreground">{t("sandboxes.description")}</p>
           {overview?.slots.some(({ sharedSite }) => sharedSite) && (
             <p className="text-sm text-muted-foreground">{t("sandboxes.sharedSiteNote")}</p>

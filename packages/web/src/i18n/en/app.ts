@@ -6,4 +6,5 @@ export const appEn = {
   "app.codegen.title": "Generated GraphQL code is out of date",
   "app.codegen.detail": "Run pnpm codegen in the repository root, then reload this page.",
   "app.codegen.reload": "Reload page",
+  "shell.breadcrumb": "Breadcrumb",
 } as const;

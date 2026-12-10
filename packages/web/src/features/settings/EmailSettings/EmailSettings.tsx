@@ -11,11 +11,8 @@ export function EmailSettings() {
   const { data, error, refetch } = useQuery(EmailSettingsDocument);
 
   return (
-    <section aria-labelledby="email-settings-title" className="flex max-w-2xl flex-col gap-4">
+    <section className="flex max-w-2xl flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 id="email-settings-title" className="text-lg font-semibold">
-          {t("settings.email.title")}
-        </h2>
         <p className="text-sm text-muted-foreground">{t("settings.email.description")}</p>
       </div>
       {data ? (

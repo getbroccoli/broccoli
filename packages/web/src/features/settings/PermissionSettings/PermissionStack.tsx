@@ -4,9 +4,9 @@ import { useState } from "react";
 
 import { PermissionSettingsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
+import { PageHeader } from "@/shell";
 
 import { isEditableProfile, type PermissionProfile } from "../cache";
-import { BackToProfiles } from "./BackToProfiles";
 import { ProfileEditor } from "./ProfileEditor";
 
 type Props = {
@@ -45,7 +45,13 @@ export function PermissionStack({ profileKey, onClose }: Props) {
   }
   return (
     <section className="flex flex-col gap-4">
-      <BackToProfiles />
+      <PageHeader
+        title={t(profileKey === null ? "settings.permissions.new" : "settings.permissions.nav")}
+        trail={[
+          { label: t("settings.title"), to: "/settings" },
+          { label: t("settings.permissions.nav"), to: "/settings/permissions" },
+        ]}
+      />
       {loading ? (
         <Skeleton className="h-40 w-full" />
       ) : (

@@ -1,7 +1,7 @@
 import { type MessageKey, t } from "@/i18n";
 
 import { ChangeValues } from "./ChangeValues";
-import type { Summary } from "./historyLines";
+import type { LongChange, Summary } from "./historyLines";
 
 type Props = {
   summary: Summary;
@@ -11,7 +11,12 @@ type Props = {
 export function SummaryText({ summary }: Props) {
   switch (summary.kind) {
     case "changed":
-      return (
+      return summary.diff ? (
+        <>
+          {t("records.history.changed", { field: lower(summary.label) })}{" "}
+          <span className="text-muted-foreground">· {lineCount(summary.diff)}</span>
+        </>
+      ) : (
         <>
           {t(changeVerb(summary), { field: lower(summary.label) })}{" "}
           <ChangeValues oldValue={summary.oldValue} newValue={summary.newValue} />
@@ -57,6 +62,23 @@ export function SummaryText({ summary }: Props) {
 function changeVerb({ oldValue, newValue }: Extract<Summary, { kind: "changed" }>): MessageKey {
   if (newValue === null) return "records.history.cleared";
   return oldValue === null ? "records.history.set" : "records.history.changed";
+}
+
+/** "1 line changed" or "3 lines added", as a long change's line counts read. */
+function lineCount({ kind, lines }: LongChange["diff"]): string {
+  const count = String(lines);
+  switch (kind) {
+    case "added":
+      return t(lines === 1 ? "records.history.lineAdded" : "records.history.linesAdded", { count });
+    case "removed":
+      return t(lines === 1 ? "records.history.lineRemoved" : "records.history.linesRemoved", {
+        count,
+      });
+    case "changed":
+      return t(lines === 1 ? "records.history.lineChanged" : "records.history.linesChanged", {
+        count,
+      });
+  }
 }
 
 /** "Job title" as "job title", inside a sentence. */

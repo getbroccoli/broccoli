@@ -26,6 +26,7 @@ import { DeleteTaskDialog } from "./DeleteTaskDialog";
 import { PanelCloseButton } from "./PanelCloseButton";
 import { TaskCustomFields } from "./TaskCustomFields";
 import { TaskProcessRun } from "./TaskProcessRun";
+import { TasksCrumb } from "./TasksCrumb";
 
 type Props = {
   task: TaskRow & TaskCustomFieldsFragment;
@@ -63,6 +64,7 @@ export function TaskDetails({ task, onDeleted }: Props) {
           </span>
         )}
         <div className="min-w-0 flex-1">
+          <TasksCrumb />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <SheetTitle className="text-lg">{task.title}</SheetTitle>
             <TaskStatus status={task.status} />
