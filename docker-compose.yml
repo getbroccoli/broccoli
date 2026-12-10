@@ -199,7 +199,11 @@ services:
       # An empty HOST_S3_PORT picks a free port, so worktrees never collide.
       - 127.0.0.1:${HOST_S3_PORT:-}:8000
     healthcheck:
-      test: [CMD-SHELL, "wget -q -O /dev/null --server-response http://127.0.0.1:8000/ 2>&1 | grep -q 'HTTP/'"]
+      test:
+        [
+          CMD-SHELL,
+          "wget -q -O /dev/null --server-response http://127.0.0.1:8000/ 2>&1 | grep -q 'HTTP/'",
+        ]
       interval: 1s
       timeout: 3s
       retries: 30
