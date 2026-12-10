@@ -11,13 +11,16 @@ A manual check that an admin adds, opens, renames, moves and deletes an employee
 
    ```js
    const body = new TextEncoder().encode("%PDF-1.7\n");
+   // The server takes 30 uploads per person per minute, so this pauses after each batch of 30.
    for (let i = 1; i <= 51; i += 1) {
      const query = new URLSearchParams({
        employeeId: "<Chris id>",
        category: "other",
        fileName: `note ${i}.pdf`,
      });
-     await fetch(`/api/documents?${query}`, { method: "POST", body });
+     const response = await fetch(`/api/documents?${query}`, { method: "POST", body });
+     if (!response.ok) throw new Error(`note ${i}: ${response.status}`);
+     if (i % 30 === 0) await new Promise((resolve) => setTimeout(resolve, 60_000));
    }
    ```
 
@@ -101,8 +104,8 @@ Add one document to each of Ana's Contract, Payslips, Fit notes, Performance rev
 ## As Ben, Ana's manager
 
 - [ ] `/documents` shows My documents, empty, and People.
-- [ ] People lists Ana's performance review and nothing of Chris. The Category filter offers only Certificates and training and Performance review.
-- [ ] Searching "payslip" lists nothing; filtering by Fit notes lists nothing.
+- [ ] People lists Ana's performance review and nothing of Chris. The Category filter offers only Certificates and training and Performance review, no Fit notes.
+- [ ] Searching "payslip" lists nothing.
 - [ ] Previewing Ana's performance review opens it; its row has no menu, because Ben may not change a document.
 - [ ] On Ana's panel, Documents shows Certificates and training ("None") and Performance review only. Chris's panel has no Documents section.
 - [ ] Ana's History tab shows the Fit notes and Disciplinary and grievance lines with Hidden values, and the Performance review line with its name.
