@@ -17,7 +17,7 @@ A manual check that a module's app pages open at their own addresses in the main
 - [ ] Entering `Truck-12` and Save closes the dialog and says "Saved."; the address stays `/assets` and Truck-12 is in the list. "New asset" has focus again.
 - [ ] "New asset" again shows an empty field. Typing a name, then Cancel, adds nothing; the same with Escape and with ×. Each time, reopening shows an empty field.
 - [ ] Saving `Truck-12` again shows "An asset with this name already exists." inside the dialog only, not under the page header; the dialog stays open with the name; Cancel closes it and the message is gone.
-- [ ] Saving an empty name shows "The input is invalid." inside the dialog and changes nothing.
+- [ ] Saving an empty name shows "Fill this in." under Name and "Check the values below." inside the dialog, and changes nothing.
 - [ ] While Save is on its way, Save and Cancel are disabled and Escape leaves the dialog open.
 - [ ] Typing `/assets/new` opens the page that adds an asset; entering `Truck-13` and Save opens `/assets/Truck-13`, titled "Truck-13".
 - [ ] Renaming Truck-12 to `Truck-14` opens `/assets/Truck-14`, titled "Truck-14"; `/assets/Truck-12` now shows not found.
@@ -43,6 +43,7 @@ Run Reassign on one of Ben's items as Ben, then open `/items/<reference>`.
 - [ ] As the owner, a "History" block shows Ben's reassign naming him, with its time.
 - [ ] As Ben, the same block shows the reassign as "You", with its time.
 - [ ] After a change by that person's agent, the next reload shows its line above the person's, worded "ben@… through their agent" for the owner and "You, through your agent" for Ben. Without an agent tool for items, insert one `connected_agent` line with SQL and mark the step simulated.
+- [ ] A demo line shows "Added with demo" on a module record and on an employee: insert one `ADDED_WITH_DEMO` line for an item and one for an employee with SQL, and mark the step simulated.
 - [ ] As Samuel, `/items/<reference>` of an item he may not read shows not found and no history.
 
 ## At a phone width (390 px)
@@ -50,6 +51,7 @@ Run Reassign on one of Ben's items as Ben, then open `/items/<reference>`.
 - [ ] The menu strip has Assets.
 - [ ] On `/assets`, "New asset" sits right of the title, or below it when the title leaves no room.
 - [ ] On `/assets`, the "New asset" dialog fits the width with a margin on each side; Save and Cancel are full width and reachable, and the name field stays in view at 844 px tall.
+- [ ] Saving the empty name at 390 px wraps "Fill this in." under Name, with Save still reachable and nothing scrolling sideways.
 - [ ] On an asset's page, Details shows above the items.
 - [ ] History lines on `/items/<reference>` wrap with no sideways scroll, for the owner and for Ben; Samuel's refusal has no History block.
 - [ ] Nothing scrolls sideways.
@@ -60,9 +62,12 @@ On the same stack, seed the asset with eight items C-1 to C-8 as [a checklist](m
 
 - [ ] As Ben at `/assets/<asset>`: each row starts with a checkbox, then Reference, Points, Status and Assignee. Ticking C-4 disables the page briefly, says "Saved.", and the box stays ticked after the page reads again; the click does not open the item.
 - [ ] At `/items/C-5`: changing Points to 3 and pressing Enter says "Saved."; Escape on an edit puts the value back. Picking Samuel as Assignee says "Saved.". Setting Status to Active says "Saved.".
+- [ ] Rewriting the save's request to send `""` as `status` (simulated) shows "Choose one." under Status and "Check the values below." at the top, marks the Status button `aria-invalid="true"` and leaves the status; picking Active says "Saved." and clears the error.
+- [ ] Sending `lost` as `status` (simulated) shows "Choose one of the options." under Status and leaves the status.
+- [ ] Rewriting the save to send `{ itemId, done: "x" }` (simulated) shows only "Check the values below." at the top, with no field marked.
 - [ ] At `/items/C-5`, Members shows none. Adding Samuel, then the owner, says "Saved." each time and each row shows an avatar and the name; Samuel is gone from the Add search once added. Removing Samuel says "Saved.".
 - [ ] At `/items/C-5`, opening Asset and typing part of another asset's name lists it; picking it says "Saved." and the button shows its name. Picking "None" says "Saved.".
 - [ ] Reloading keeps every value, the members and the asset too. The `/assets/<asset>` list shows C-5 under the asset it now belongs to. `recordHistory` for C-4 and C-5 from the [browser's GraphQL console request](module-records.md#setup) shows the lines with Ben as their author, the member additions, the removal and the asset among them.
 - [ ] Tab reaches the row's checkbox, Add, each member's remove button and the asset picker; Space ticks the box, Enter picks, Escape closes without a change. Each control has its field's label for a screen reader.
 - [ ] As Samuel at `/items/<his item>`: the values, members and asset show, every control is disabled, with no Add and no remove button and the asset picker stays shut, and the network panel shows no mutation.
-- [ ] At 390 px: list rows read as the checklist's rows, with a 44 px checkbox; the item page's side column shows first with its fields; member rows and buttons are at least 44 px, the picker's popover stays inside the viewport, and nothing scrolls sideways.
+- [ ] At 390 px: list rows read as the checklist's rows, with a 44 px checkbox; the item page's side column shows first with its fields, and a refused Status wraps its error under the field; member rows and buttons are at least 44 px, the picker's popover stays inside the viewport, and nothing scrolls sideways.

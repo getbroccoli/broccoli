@@ -6,8 +6,8 @@ import type {} from "@getbroccoli/sdk/security";
 
 declare module "@getbroccoli/sdk/events" {
   interface DomainEvents {
-    /** A space got a new holder; published once the change commits. */
-    "acme.parking.space_assigned": { spaceId: string };
+    /** A space got a new holder; `byEmployeeId` made the change, published once it commits. */
+    "acme.parking.space_assigned": { spaceId: string; byEmployeeId: string | null };
   }
 }
 

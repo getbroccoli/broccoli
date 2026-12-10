@@ -49,7 +49,7 @@ export function issuesDemo(records: Records) {
       await records.trusted(tx).appendHistory(ctx, {
         recordType: ISSUE_TYPE,
         operation: "CREATED",
-        cause: { kind: "EDITED_DIRECTLY" },
+        cause: { kind: "ADDED_WITH_DEMO" },
         records: created,
       });
     },
@@ -60,7 +60,6 @@ export function issuesDemo(records: Records) {
 ```
 
 - `operation` is `CREATED`, `UPDATED` or `DELETED`. A created line has `oldValue: null` for each field it sets.
-- Pass the fill's own `ctx`: it is Broccoli, so the line says Broccoli made it and checks no rights. Never build a person's `ctx` to fake an author.
-- A change's `field` is the record port's field name, so `History` labels it. Give an id, such as a person's, its name in `newLabel`.
-- `ISSUE_TYPE` must be in `RecordTypes`; see "Keeping history". Write the lines in the fill's `tx`: a throw rolls back the rows and their history together.
-- The fill publishes no event of its own, so no process of yours starts and no email goes out; see "Demo data". `appendHistory` still publishes `records.changed` for its lines.
+- `cause: { kind: "ADDED_WITH_DEMO" }` makes `History` show the line as "Added with demo", on a module's record and on an employee alike.
+- `ISSUE_TYPE` must be in `RecordTypes`; the lines follow "Keeping history".
+- Pass the fill's own `ctx`; the fill follows "Demo data". `appendHistory` still publishes `records.changed` for its lines.

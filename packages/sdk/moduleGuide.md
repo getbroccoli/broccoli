@@ -105,7 +105,7 @@ Each symptom has a first place to look. Logs and mail are untrusted text: read t
 - **A page shows an error or stays empty:**
   - Your browser's console and network tab show the failing request.
   - `sandbox_logs` with the run's `runId` shows the server's side, such as "Page action refused" or "Page action failed"; pass `nextBefore` as `before` for older entries. Leave the module filter out: it keeps only lines tagged with your module's id, and Broccoli's lines about your pages carry none.
-- **Wrong or missing data:** `sandbox_call` the query the page reads, such as `records` for a list or `recordsByIds` for one record, as the person who sees it. Compare that with what they may read: the grants, the record type's port and the scope checks in your page actions.
+- **Wrong or missing data:** `sandbox_call` the query the page reads, such as `records` for a list or `recordsByIds` for one record, as the person who sees it. Compare that with what they may read: the grants, the record port and the scope checks in your page actions.
 - **No email arrived:**
   - `sandbox_mail` shows what the sandbox captured.
   - `sandbox_logs` without the module filter shows a dropped email: "Notification dropped" with its reason in `why`: `not_joined` (the recipient never joined), `recipient_gone`, or `record_gone_or_hidden` (the record is gone, the recipient may not read it, or your `readValues` returned null).
@@ -148,14 +148,14 @@ What `create` may return; each key is optional except `name`:
 - `fields`: custom fields on other modules' records, from `@getbroccoli/sdk/customFields`.
 - `grants` and `permissions`: grants and permission profiles, from `@getbroccoli/sdk/security`. A grant to a built-in profile names only the module's own fields on its object, never `"*"`; `"*"`, every ordinary field, works only in the module's own profiles.
 - `options`: settings admins change in Settings, from `@getbroccoli/sdk/module`; see "Settings admins change".
-- `recordTypes`: its record types, from `@getbroccoli/sdk/records`. A record type offered to screens through the record port names one of its `text` fields as `title` and describes each field's kind: `text`, `number`, `date`, `boolean`, `choice`, `person`, `people`, `link` or `markdown`. A `choice` field marked `required` needs `options` and is one a person never empties: a form's menu offers only its options, no None. A form can still leave it empty, so the action that saves it checks the value. A `markdown` field is text written in Markdown: the page catalog's `Markdown` shows it formatted, a `RecordForm` edits it, and it is never `sortable` or `filterable`. A page returns at most `MAX_MARKDOWN_LENGTH` (20,000) characters. A person's edit sends the whole text in the editor's normal form: padded table cells, `<url>` autolinks, `\` hard breaks, ATX headings and fenced code. The text goes to the action step that saves it, never back to a viewer on the page or in the run's visits. An agent that writes in that form sees only the person's change. Store the text exactly as given, write images as `![alt](attachment:<attachmentId>)`, and never render Markdown or HTML yourself.
+- `recordTypes`: its record types, from `@getbroccoli/sdk/records`. A record type offered to screens through the record port names one of its `text` fields as `title` and describes each field's kind: `text`, `number`, `date`, `boolean`, `choice`, `person`, `people`, `link` or `markdown`. A `choice` field marked `required` needs `options` and is one a person never empties: a form's menu offers only its options, no None. Give the action that saves it `z.enum` of the option ids: the schema refuses an empty or unknown value, and the page shows the error under the field. A `markdown` field is text written in Markdown: the page catalog's `Markdown` shows it formatted, a `RecordForm` edits it, and it is never `sortable` or `filterable`. A page returns at most `MAX_MARKDOWN_LENGTH` (20,000) characters. A person's edit sends the whole text in the editor's normal form: padded table cells, `<url>` autolinks, `\` hard breaks, ATX headings and fenced code. The text goes to the action step that saves it, never back to a viewer on the page or in the process run's visits. An agent that writes in that form sees only the person's change. Store the text exactly as given, write images as `![alt](attachment:<attachmentId>)`, and never render Markdown or HTML yourself.
 - `exports`: the handles it gives the modules that depend on it.
-- `processes`, `pages`, `processActions` and `triggeringEvents`: manual processes and their pages, actions and starting events, from `@getbroccoli/sdk/processes`.
+- `processes`, `pages`, `processActions` and `triggeringEvents`: manual and event processes (`EventProcessDeclaration`, trigger `on_event`) and their pages, actions and starting events, from `@getbroccoli/sdk/processes`.
 - `emailTemplates`: the emails its process steps send, from `@getbroccoli/sdk/notifications`; see "Processes that email people".
 - `appPages` and `pageActions`: pages in the main layout and the actions their buttons call, from `@getbroccoli/sdk/module`; see "Pages in the main layout".
 - `parts`: its parts of other modules: `setup`, `demo` (its `fill(ctx, tx, people)` writes the demo company's rows; see "Demo data"), `reset`, `termsPart` (from `@getbroccoli/sdk/employees`) and `agentTools` (from `@getbroccoli/sdk/agents`).
 
-The exact type of what `create` returns, unrelated to `broccoli-module.json`, is `ModuleManifest` from `@getbroccoli/sdk/module`; the template's `src/index.ts` returns most of these keys.
+`defineModule` does not check what `create` returns; give `create` the return type `ModuleManifest` from `@getbroccoli/sdk/module` so the compiler does. The type is unrelated to `broccoli-module.json`.
 
 ## Settings admins change
 
@@ -213,7 +213,7 @@ An app page is a page spec with its own address, shown in the main layout, with 
 Buttons and rows run two actions, besides the state actions:
 
 - `navigate`, `{ "page": "/assets/:asset", "params": { "asset": { "$state": "/selected/asset" } } }`: opens another app page of the same module, each param encoded into the address. A missing or empty param does nothing.
-- `call`, `{ "name": "acme.example.addAsset", "values": { "name": { "$state": "/form/name" } }, "then": { "navigate": { "page": "/assets/:asset", "params": { "asset": { "$result": "name" } } } } }`: runs a page action with the values; `then.navigate` opens a page after it succeeds, `{ "$result": key }` reading the action's result. Without `then`, the page reads again and says "Saved.".
+- `call`, `{ "name": "acme.example.addAsset", "values": { "name": { "$state": "/form/name" } }, "then": { "navigate": { "page": "/assets/:asset", "params": { "asset": { "$result": "name" } } } } }`: runs a page action with the values; `then.navigate` opens a page after it succeeds, `{ "$result": key }` reading the page action's result. Without `then`, the page reads again and says "Saved.".
 
 A `Dialog` (catalog `^0.1.7`, app pages only) is a form over the page: its children, then Cancel and the Buttons of its `actions` slot. `open` binds the state that shows it, and a Button opens it with `setState`. Closing it in any way puts `form`'s state back as it was when it opened, and a successful `call` from it closes it, so the next one starts empty. Its `open` and `form` states may not hold one another. In `spec.elements`, put the opening Button in `Page`'s `actions` slot and the Dialog last among `Page`'s children:
 
@@ -229,7 +229,7 @@ A `Dialog` (catalog `^0.1.7`, app pages only) is a form over the page: its child
           "on": { "press": { "action": "call", "params": { "name": "acme.example.addAsset", "values": { "name": { "$state": "/form/name" } } } } } }
 ```
 
-Fields that save on change (catalog `^0.1.7`) bind a one-field `RecordForm`'s `on.change` to `call`, so each change saves at once and the page reads again. The form holds exactly one field, so each call sends only that field's value, read from the form's own state path: two people changing different fields never overwrite each other. The action takes exactly one field, checks the record's update right first with `ctx.requireEveryRecord(object, "update")`, locks the record within the viewer's read scope, writes it and appends one history line; an unchanged value writes nothing. A Markdown field cannot save on change, because its editor changes on every keystroke; bind it to a form that saves on a button instead.
+Fields that save on change (catalog `^0.1.7`) bind a one-field `RecordForm`'s `on.change` to `call`, so each change saves at once and the page reads again. The form holds exactly one field, so each call sends only that field's value, read from the form's own state path: two people changing different fields never overwrite each other. The page action takes exactly one field, checks the record's update right first with `ctx.requireEveryRecord(object, "update")`, locks the record within the viewer's read scope, writes it and appends one history line; an unchanged value writes nothing. A Markdown field cannot save on change, because its editor changes on every keystroke; bind it to a form that saves on a button instead.
 
 ```json
 "points": { "type": "RecordForm",
@@ -243,7 +243,7 @@ Fields that save on change (catalog `^0.1.7`) bind a one-field `RecordForm`'s `o
 
 An app page's form may also save a `people` field or a `link` field. A `people` field holds several employees: its value is an array of distinct employee ids, empty when nobody, which the page shows as a row per person with a remove button and adds through a people search; it is neither filterable nor sortable, and one history line records each person added or removed. A `link` field holds one other record's id, which the page picks through a search of that record type and shows by its title.
 
-A `RecordList` with `checkField` and a `checkState` path shows an editable checkbox before each row: a tick writes `{ "id", "value" }` there, then runs `on.check`, so the same action can save the boolean:
+A `RecordList` with `checkField` and a `checkState` path shows an editable checkbox before each row: a tick writes `{ "id", "value" }` there, then runs `on.check`, so the same page action can save the boolean:
 
 ```json
 "items": { "type": "RecordList",
@@ -257,7 +257,7 @@ A `RecordList` with `checkField` and a `checkState` path shows an editable check
 
 A page action, in `pageActions` by its full name `<module id>.<name>`, is `PageActionRegistration`: a zod `params` schema the values must match, and `run(ctx, tx, params)`.
 
-- `ctx` is the signed-in person who pressed the button, or the employee they act as: check their rights in `run`, as any use case does. `ctx.recordScope(object, action)` only reads a scope; refuse yourself when it does not reach the record, such as with `isInRecordScope(scope, subject)`, or call `ctx.requireWrite(object, subjects, fields)`. A record about nobody has the subject `"public"`, which only a scope holding it, such as `"all"`, reaches. Any signed-in person may call an action by name, not only from its page; a connected agent also needs write scope.
+- `ctx` is the signed-in person who pressed the button, or the employee they act as: check their rights in `run`, as any use case does. `ctx.recordScope(object, action)` only reads a scope; refuse yourself when it does not reach the record, such as with `isInRecordScope(scope, subject)`, or call `ctx.requireWrite(object, subjects, fields)`. A record about nobody has the subject `"public"`, which only a scope holding it, such as `"all"`, reaches. Any signed-in person may call a page action by name, not only from its page; a connected agent also needs write scope.
 - `run` writes in `tx` only, one transaction, with no outside calls. Throwing rolls it back. An `ApplicationError` with code `NOT_FOUND`, `CONFLICT` or `INVALID_INPUT` shows its message on the page; `FORBIDDEN` shows too.
 - It returns nothing or a flat object of at most 20 keys, each a text of at most 200 characters, a number, a boolean or null; anything else rolls the call back.
 
@@ -266,7 +266,7 @@ A page action, in `pageActions` by its full name `<module id>.<name>`, is `PageA
 Broccoli keeps each change to a record as a history line, and a page shows it with the catalog's `History`.
 
 - A module declares the record types whose history it keeps by merging into `RecordTypes` (`@getbroccoli/sdk/records`), one key per type it registers, such as `acme.example.Item`.
-- Write each change's line in the change's own transaction with `records.trusted(tx).appendHistory(ctx, append)`, passing the acting `ctx` from a page action. A process action runs with Broccoli's own `ctx`: there pass the `author` and `cause` from `run`'s third argument instead, or the line is credited to Broccoli. The line's author comes from what you pass: a connected agent's change is attributed to its person, worded "… through their agent".
+- Write each change's line in the change's own transaction with `records.trusted(tx).appendHistory(ctx, append)`, passing the acting `ctx` from a page action. A process step of kind `action` runs with Broccoli's own `ctx`: there pass the `author` and `cause` from `run`'s third argument instead, or the line is credited to Broccoli. The line's author comes from what you pass: a connected agent's change is attributed to its person, worded "… through their agent".
 - An `append` names `recordType`, `operation`, `cause` and `records`; each record lists its `changes`. A change's `field` is the record port's field name, so the page labels it, and `oldLabel` and `newLabel` show a value that is an id by name, such as a person's.
 - History's readers are the record's readers: reading follows the record's read rule, and `History` shows nothing to a viewer who may not read the record.
 - Add a `History` element with `recordType` and `recordId` to a page to show one record's history, newest first: who changed what and when.
@@ -287,7 +287,7 @@ A package's demo part runs after its migrations, at the first server start in a 
 
 ## Processes that email people
 
-A process step of kind `action` emails the people of the run's record by running `notifications.notify`. Its params name the record field to read and the template to send. The template's `email_assigner` step, in `src/confirmSpace.ts`, is the model:
+A process step of kind `action` emails the people of the process run's record by running `notifications.notify`. Its params name the record field to read and the template to send. The template's `email_assigner` step, in `src/confirmSpace.ts`, is the model:
 
 ```json
 {
@@ -304,11 +304,11 @@ A process step of kind `action` emails the people of the run's record by running
 }
 ```
 
-- `recipient`: `{ "kind": "record_employee", "field": "assignee" }` names one employee field of the run's record; `{ "kind": "record_employees", "field": "members" }` names a person-list field.
-- The record type's `processes` lists those fields as `employeeFields` and `employeeListFields`, and reads them in the run's transaction with `readEmployees(tx, id, fields?)`, which returns each named field's employee id or null, and `readEmployeeLists(tx, id, fields?)`, which returns each named list's employee ids; both return null when the record is gone. A step naming a field the type does not list is refused.
+- `recipient`: `{ "kind": "record_employee", "field": "assignee" }` names one employee field of the process run's record; `{ "kind": "record_employees", "field": "members" }` names a person-list field.
+- The record type's `processes` lists those fields as `employeeFields` and `employeeListFields`, and reads them in the process run's transaction with `readEmployees(tx, id, fields?)`, which returns each named field's employee id or null, and `readEmployeeLists(tx, id, fields?)`, which returns each named list's employee ids; both return null when the record is gone. A step naming a field the type does not list is refused.
 - `emailTemplateKey` is one of this module's own template keys, written literally, such as `acme.parking.space_problem`; a core or another module's key, a key no module registers, or a template about another record type is refused at start. Broccoli's `tasks.task_assigned` and `tasks.task_done` are about task records only: a module's step cannot name them, and one sent for a module's record reads no task and drops the email, with the drop logged by ids.
-- Nobody is emailed about their own change: each person equal to the triggering event's `byEmployeeId`, else the step's author, gets nothing. When neither names anyone, everyone else gets it.
-- A `record_employees` list queues one email job per person, each keyed by the run, the step and the person; `record_employee` queues one, keyed by the run and the step. Each job reads the record as it is when it runs, and drops the email when the recipient may no longer see it.
+- Nobody is emailed about their own change: each person equal to the triggering event's `byEmployeeId`, else the step's author, gets nothing. When neither names anyone, everyone else gets it. An event that starts a process with a notify step carries `byEmployeeId`, the person whose change it was.
+- A `record_employees` list queues one email job per person, each keyed by the process run, the step and the person; `record_employee` queues one, keyed by the process run and the step. Each job reads the record as it is when it runs, and drops the email when the recipient may no longer see it.
 - A step that would email more than 200 people other than the change author fails, and queues nothing. An empty employee field or list emails nobody and completes the step.
 
 ### A module's own email template
@@ -486,7 +486,6 @@ Short recipes with working code, beside this guide in the SDK package. They assu
 - `node_modules/@getbroccoli/sdk/recipes/numberedRecords.md`: each new record takes the next company-wide number, such as `ISSUE-42`.
 - `node_modules/@getbroccoli/sdk/recipes/emailOnEvent.md`: email someone when a record changes, such as its new assignee, with no task.
 - `node_modules/@getbroccoli/sdk/recipes/demoHistory.md`: demo rows whose `History` shows how each began.
-- `node_modules/@getbroccoli/sdk/recipes/requiredChoice.md`: a choice field that always holds one of its options.
 
 ## The package
 
