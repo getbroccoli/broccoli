@@ -1,7 +1,7 @@
 import express from "express";
 import { invalidInput, parseUuid } from "@getbroccoli/sdk";
 import type { Logger } from "@getbroccoli/sdk";
-import { requireSignedIn, type SecurityContext } from "@getbroccoli/sdk/security";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { databaseFailureOf } from "../../../core/db";
 import {
@@ -79,7 +79,8 @@ export function documentsRouter(
     .get(
       "/documents/:documentId",
       noStore,
-      downloadDocument(documents, resolveSecurity, logger),
+      asBrowserUser(resolveSecurity),
+      downloadDocument(documents, logger),
       refusals.errorHandler(logger, unexpectedDocumentError(logger)),
     );
 }
@@ -123,14 +124,9 @@ function storeUpload(documents: DocumentService): express.RequestHandler {
 }
 
 /** The document for a caller who may read it; unknown, malformed and hidden all answer 404 alike. */
-function downloadDocument(
-  documents: DocumentService,
-  resolveSecurity: SecurityResolver,
-  logger: Logger,
-): express.RequestHandler {
+function downloadDocument(documents: DocumentService, logger: Logger): express.RequestHandler {
   return async (request, response) => {
-    const { security } = await resolveSecurity(request.headers);
-    const ctx = requireSignedIn(security);
+    const { ctx } = response.locals as Pick<UploadLocals, "ctx">;
     const documentId = request.params.documentId;
     const file =
       typeof documentId === "string" ? await documents.readDownload(ctx, documentId) : null;
