@@ -114,22 +114,15 @@ async function requireCreate(
 ): Promise<void> {
   const subject = employeeId ?? PUBLIC_SUBJECT;
   const scopes = await categoryScopesOf(ctx, documents, "create");
+  // A category no row names is refused by the caller's own category check, not here, and its text
+  // is the caller's, so only a stored key is logged (RULE31).
+  const known = scopes.has(category);
+  const refusalIds = addRefusalIds(employeeId, known ? category : undefined);
   if (![...scopes.values()].some((scope) => isInRecordScope(scope, subject))) {
-    throw refuseDocument(
-      logger,
-      "FORBIDDEN",
-      refusalOf(subject),
-      addRefusalIds(employeeId, category),
-    );
+    throw refuseDocument(logger, "FORBIDDEN", refusalOf(subject), refusalIds);
   }
-  // A category no row names is refused by the caller's own category check, not here.
-  if (scopes.has(category) && !reaches(scopes, category, subject)) {
-    throw refuseDocument(
-      logger,
-      "FORBIDDEN",
-      refusalOf(subject),
-      addRefusalIds(employeeId, category),
-    );
+  if (known && !reaches(scopes, category, subject)) {
+    throw refuseDocument(logger, "FORBIDDEN", refusalOf(subject), refusalIds);
   }
 }
 
@@ -226,8 +219,8 @@ function refusalOf(subject: Subject): string {
 }
 
 /** The ids an add refusal names; a company document has no employee (RULE31). */
-function addRefusalIds(employeeId: string | null, category: string) {
-  return { ...(employeeId && { employeeId }), category };
+function addRefusalIds(employeeId: string | null, category: string | undefined) {
+  return { ...(employeeId && { employeeId }), ...(category !== undefined && { category }) };
 }
 
 function readsEveryCategory(

@@ -13,10 +13,12 @@ import {
   employeeRecordType,
   expect,
   handbookDocument,
+  OWNER,
   recordHistory,
   signedIn,
   test,
 } from "#test/support";
+import { createDocumentSetupService } from "./documentSetupService";
 
 /** Admin's grant on every ordinary document category, without the sensitive one. */
 const MANAGE_ALL_ONLY = PERMISSION_PROFILES.ADMIN.grants.filter(
@@ -255,6 +257,17 @@ test("a company document's added, renamed, moved and deleted lines sit on the do
     sql`select id from record_history where record_type = 'employee'`,
   );
   expect(rows).toEqual([]);
+});
+
+test("a workspace reset purges a company document's history", async ({ orm, seed, transact }) => {
+  const { admin } = await documentReaders(orm, seed);
+  const documents = documentService(orm);
+  const { id } = await documents.add(admin, handbookDocument());
+  await documents.rename(admin, { id, name: "Handbook 2027" });
+
+  await transact((tx) => createDocumentSetupService().deleteAll(OWNER, tx));
+
+  expect((await recordHistory.read(orm, "document", id, {})).edges).toEqual([]);
 });
 
 const ADDED_AND_HIDDEN = [

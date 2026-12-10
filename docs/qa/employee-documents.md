@@ -97,7 +97,7 @@ Add one document to each of Ana's Contract, Payslips, Fit notes, Performance rev
 
 - [ ] Every user sees **Documents** in the sidebar, after People.
 - [ ] `/documents` shows only **My documents**. It lists Contract, Payslips, Fit notes, Performance review and Other with her files, and Certificates and training with "None". No Disciplinary and grievance, Right to work or Identity category shows, and there is no Add document.
-- [ ] `/documents?tab=people` falls back to My documents: she has no People tab.
+- [ ] `/documents?tab=people` falls back to Company, the first tab: she has no People tab.
 - [ ] Previewing her payslip shows it; her rows have no menu, because she may not change a document.
 - [ ] Her own panel's Overview shows the same Documents section, with no Add document and no row menu.
 

@@ -312,7 +312,12 @@ async function categoryFor(orm: Orm, key: string, employeeId: string | null, log
   const category = await documentRepository(orm).findCategory(key);
   const kind = employeeId === null ? "COMPANY_DOCUMENTS" : "EMPLOYEE_DOCUMENTS";
   if (!category || category.kind !== kind) {
-    logDocumentRefusal(logger, "INVALID_INPUT", { field: "category", category: key, employeeId });
+    // Only a stored key is logged; any other text is the caller's, not a category (RULE31).
+    logDocumentRefusal(logger, "INVALID_INPUT", {
+      field: "category",
+      ...(category && { category: category.key }),
+      employeeId,
+    });
     throw invalidInput([{ field: "category", code: "unknown_category" }]);
   }
   return category;
