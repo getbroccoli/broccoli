@@ -18,6 +18,7 @@ export function saveRules(logger?: Logger) {
       params: SAVE_RULES_PARAMS,
       run: async (ctx, tx, { rulesId, askToConfirm }) => {
         await requireRight(ctx, PARKING_RULES, "update", "Only admins can change the rules.");
+        await ctx.requireWrite(PARKING_RULES, ["public"], ["askToConfirm"]);
         await ormOf(tx)
           .update(parkingRules)
           .set({ askToConfirm })

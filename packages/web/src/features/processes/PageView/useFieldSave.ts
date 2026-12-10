@@ -6,8 +6,12 @@ import { PageCall, type PageFieldError } from "./pageCall";
 /** A field that saves as you go: what it shows of its newest save, and how to save or undo. */
 export type FieldSaves = {
   save: FieldSave;
-  /** Saves the field by the call `emit` starts; `describe` words an error that names the field. */
-  start: (emit: () => void, describe: (error: PageFieldError) => string) => void;
+  /** Saves the field by the call `emit` starts; `describe` words an error that names the field; `onSaved` runs once the save landed. */
+  start: (
+    emit: () => void,
+    describe: (error: PageFieldError) => string,
+    onSaved: () => void,
+  ) => void;
   /** Takes a refusal away; the caller puts the field's value back. */
   undo: () => void;
 };
@@ -25,13 +29,15 @@ export function useFieldSave(name: string): FieldSaves {
   }, [save]);
   return {
     save,
-    start: (emit, describe) => {
+    start: (emit, describe, onSaved) => {
       const call = ++calls.current;
       dispatch({ type: "started", call });
       void callFrom(emit, { toast: false }).then((outcome) => {
         if (!outcome) dispatch({ type: "untracked", call });
-        else if (outcome.status === "saved") dispatch({ type: "saved", call });
-        else dispatch({ type: "refused", call, reason: reasonUnder(name, outcome, describe) });
+        else if (outcome.status === "saved") {
+          dispatch({ type: "saved", call });
+          onSaved();
+        } else dispatch({ type: "refused", call, reason: reasonUnder(name, outcome, describe) });
       });
     },
     undo: () => dispatch({ type: "undone" }),

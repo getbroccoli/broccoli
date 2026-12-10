@@ -26,6 +26,7 @@ export function assignSpace(employees: Employees, records: Records) {
         const [space] = await spacesByIds(tx, [spaceId]);
         if (!space) throw new ApplicationError("NOT_FOUND", "There is no such parking space.");
         if (space.holderId === holder) return;
+        await ctx.requireWrite(PARKING_SPACE, ["public"], ["holder"]);
         if (holder && !(await employees.read(ctx, [holder])).has(holder)) {
           throw new ApplicationError("INVALID_INPUT", "There is no such person.");
         }

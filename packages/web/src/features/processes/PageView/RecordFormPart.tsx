@@ -91,7 +91,13 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   };
   const describe = (field: ListField) => (error: PageFieldError) =>
     fieldErrorText(error, { choice: field.kind === "CHOICE", value: values[field.name] ?? null });
-  const saveAsYouGo = (field: ListField) => fieldSave.start(() => change.emit(), describe(field));
+  // A saved field shows the record's text again, so a draft never writes over a newer value.
+  const saveAsYouGo = (field: ListField) =>
+    fieldSave.start(
+      () => change.emit(),
+      describe(field),
+      () => setForm(undefined),
+    );
   const edit = (field: ListField, value: FormValue) => {
     markChanged(field.name);
     setForm({ ...values, [field.name]: value });

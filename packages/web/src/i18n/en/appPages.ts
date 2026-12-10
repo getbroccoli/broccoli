@@ -14,4 +14,5 @@ export const appPagesEn = {
   "appPages.discard.confirm": "Discard",
   "appPages.discard.keepEditing": "Keep editing",
   "appPages.title.edit": "Edit title",
+  "appPages.title.blank": "Untitled",
 };

@@ -57,9 +57,9 @@ export function TitleInput({ value, error, editable, disabled, save, onChange }:
           value={draft}
           disabled={disabled}
           onChange={(event) => setDraft(event.target.value)}
-          onBlur={() => commit(draft)}
+          onBlur={(event) => commit(event.currentTarget.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter") commit(draft);
+            if (event.key === "Enter") commit(event.currentTarget.value);
             if (event.key === "Escape") {
               // Escape goes back to the value without also closing the page.
               event.stopPropagation();
@@ -86,7 +86,7 @@ export function TitleInput({ value, error, editable, disabled, save, onChange }:
             "-mx-2 h-auto! justify-start! self-start px-2! py-0! text-left whitespace-normal!",
           )}
         >
-          {value}
+          {value || t("appPages.title.blank")}
         </Button>
       )}
       {save && <FieldSaveNote save={save.state} onUndo={save.onUndo} />}
