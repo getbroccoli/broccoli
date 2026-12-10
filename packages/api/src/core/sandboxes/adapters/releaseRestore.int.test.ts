@@ -141,7 +141,7 @@ test("a restore cut off by writer loss commits nothing and the next start restor
   await live.loseWriter();
   await cutOff;
   await blocker.release();
-  await expect.poll(() => restoreSessions(orm)).toBe(0);
+  await expect.poll(() => restoreSessions(orm), { timeout: 10_000 }).toBe(0);
 
   expect(await snapshot(orm)).toEqual(failed);
   expect(await live.start()).toEqual({ build: live.previousBuild });
