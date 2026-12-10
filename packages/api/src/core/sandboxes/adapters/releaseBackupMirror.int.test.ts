@@ -32,7 +32,7 @@ it("brings a backup back after the local folder is emptied", async () => {
   const { folder, mirror } = await setup();
   const releaseId = randomUUID();
   const dump = await localBackup(folder, releaseId);
-  await mirror.upload(releaseId);
+  await mirror.upload(releaseId, "release");
   await rm(join(folder, `${releaseId}.dump`));
   await rm(join(folder, `${releaseId}.json`));
 
@@ -46,13 +46,40 @@ it("brings back the copy of live saved before a revert", async () => {
   const { folder, mirror } = await setup();
   const releaseId = randomUUID();
   const undo = await localBackup(folder, releaseId, "undo-");
-  await mirror.upload(releaseId);
+  await mirror.upload(releaseId, "undo");
   await rm(join(folder, `undo-${releaseId}.dump`));
   await rm(join(folder, `undo-${releaseId}.json`));
 
   await mirror.hydrate(releaseId);
 
   expect(await readFile(join(folder, `undo-${releaseId}.dump`))).toEqual(undo);
+});
+
+it("brings a backup back on a fresh start, before the folder exists", async () => {
+  const { folder, mirror } = await setup();
+  const releaseId = randomUUID();
+  const dump = await localBackup(folder, releaseId);
+  await mirror.upload(releaseId, "release");
+  await rm(folder, { recursive: true });
+
+  await mirror.hydrate(releaseId);
+
+  expect(await readFile(join(folder, `${releaseId}.dump`))).toEqual(dump);
+});
+
+it("replaces the stored copy of live when a later revert saves it again", async () => {
+  const { folder, mirror } = await setup();
+  const releaseId = randomUUID();
+  await localBackup(folder, releaseId, "undo-");
+  await mirror.upload(releaseId, "undo");
+  const later = await localBackup(folder, releaseId, "undo-");
+  await mirror.upload(releaseId, "undo");
+  await rm(join(folder, `undo-${releaseId}.dump`));
+  await rm(join(folder, `undo-${releaseId}.json`));
+
+  await mirror.hydrate(releaseId);
+
+  expect(await readFile(join(folder, `undo-${releaseId}.dump`))).toEqual(later);
 });
 
 it("stores the dump before its record and keeps both unreadable outside the key", async () => {
@@ -65,7 +92,7 @@ it("stores the dump before its record and keeps both unreadable outside the key"
     put: (name, path, signal) => (puts.push(name), storage.put(name, path, signal)),
   };
 
-  await createReleaseBackupMirror({ folder, storage: recording, key }).upload(releaseId);
+  await createReleaseBackupMirror({ folder, storage: recording, key }).upload(releaseId, "release");
 
   expect(puts).toEqual([`${releaseId}.dump`, `${releaseId}.json`]);
   const download = join(await mkdtemp(join(tmpdir(), "release-mirror-")), "stored");
@@ -77,7 +104,7 @@ it("leaves the folder empty when the stored dump was changed", async () => {
   const { storage, folder, mirror } = await setup();
   const releaseId = randomUUID();
   await localBackup(folder, releaseId);
-  await mirror.upload(releaseId);
+  await mirror.upload(releaseId, "release");
   const forged = join(await mkdtemp(join(tmpdir(), "release-mirror-")), "forged");
   await writeFile(forged, randomBytes(1000));
   await storage.put(`${releaseId}.dump`, forged);
@@ -101,7 +128,7 @@ it("removes the stored backup", async () => {
   const { folder, mirror } = await setup();
   const releaseId = randomUUID();
   await localBackup(folder, releaseId);
-  await mirror.upload(releaseId);
+  await mirror.upload(releaseId, "release");
   await rm(join(folder, `${releaseId}.dump`));
   await rm(join(folder, `${releaseId}.json`));
 

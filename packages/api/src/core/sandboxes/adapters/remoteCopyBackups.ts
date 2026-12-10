@@ -22,12 +22,12 @@ export function withRemoteCopy(
     ...backups,
     async publish(identity) {
       const completed = await backups.publish(identity);
-      await mirror.upload(identity.releaseId, signal);
+      await mirror.upload(identity.releaseId, "release", signal);
       return completed;
     },
     async publishUndo(identity, revertRequestedAt) {
       const completed = await backups.publishUndo(identity, revertRequestedAt);
-      await mirror.upload(identity.releaseId, signal);
+      await mirror.upload(identity.releaseId, "undo", signal);
       return completed;
     },
     read: (attempt, readSignal) => hydrated(attempt, () => backups.read(attempt, readSignal)),
