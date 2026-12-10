@@ -1,6 +1,6 @@
 # QA: sandboxes
 
-A manual check that the self-hosted Compose stack starts an agent's preview, opens it with one-time links and cleans up after it. Run it on a fresh project of its own, so its volumes are its own; it needs host ports 8080 and 8082 free, since the slot's links name 8082.
+A manual check that the self-hosted Compose stack starts an agent's preview, opens it with one-time links, tries and publishes it in Studio and cleans up after it. Run it on a fresh project of its own, so its volumes are its own; it needs host ports 8080 and 8082 free, since the slot's links name 8082.
 
 ## Start the stack
 
@@ -10,17 +10,12 @@ A manual check that the self-hosted Compose stack starts an agent's preview, ope
 - [ ] On this stack at `http://localhost:8080`, hold setup and create the owner as in [QA setup](setup.md#hold-setup), so the instance has an owner.
 - [ ] With no run, connections to `http://localhost:8082` close without an answer.
 
-## The agent's preview from Settings
+## Settings › Studio
 
-- [ ] As the owner, Settings shows Sandboxes under System, after Email. An admin sees no Sandboxes entry, and `/settings/sandboxes` sends them to Settings.
-- [ ] With no sandbox yet, Settings › Sandboxes reads "Live runs Broccoli <release> with no module packages." and "No sandboxes yet.", and offers no way to make one.
-- [ ] Start the owner's preview with `startSandbox.mjs` as in [Start and open a sandbox](#start-and-open-a-sandbox). The list shows it in the Agent slot with "<release>, current release", "Deleted after 7 days unused", and its panel names the owner's agent as its creator, then shows it Starting and Running.
-- [ ] Open opens a new tab at `http://localhost:8082/sign-in#…`, signed in as the owner, with the sandbox banner; live's tab stays signed in and unchanged.
-- [ ] With pop-ups blocked for live's address, Open shows "Your browser blocked the new tab. Allow pop-ups for this site, then select Open again." and no new tab opens.
-- [ ] Stop in the panel shows Stopped and offers Start and Delete, with no Reset; `http://localhost:8082` closes connections at once.
-- [ ] Start in the panel runs it again on fresh data with the same build; data added before is gone, and `sandbox_status` shows the same preview with any ready mark it had.
-- [ ] Delete asks "Delete <name>?"; confirming closes the panel and the list no longer shows it.
-- [ ] With `SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE=1`, Settings › Sandboxes shows "Agent runs share one browser site, so a run's pages can reach tabs of earlier runs. Live stays a separate site." under the description, at desktop width and at 390 px; without it, the note is absent.
+- [ ] As the owner, Settings shows Studio under System, after Email. An admin who isn't the owner sees no Studio entry, `/settings/studio` sends them to Settings, and `/settings/sandboxes` no longer exists.
+- [ ] With no agent connected, Studio reads "Connect your agent and tell it what your company needs; it builds it into Broccoli for you to try and publish." and shows the same connect block as Your agent: the address with Copy, the Claude, ChatGPT and Claude Code or Codex tabs, the three steps and "Waiting for your agent…". It shows no tabs.
+- [ ] Connect Claude with the page open, as in [QA: connect your agent](connect-your-agent.md): the Studio and Published tabs appear without a reload.
+- [ ] Start the owner's preview with `startSandbox.mjs` as in [Start and open a sandbox](#start-and-open-a-sandbox). The Studio tab shows one preview and no list; a preview that changes no module reads "Nothing new. Ask your agent for a change."
 
 ## Start and open a sandbox
 
@@ -47,10 +42,10 @@ A second test-only script, `packages/server/test/stockImage/readSandbox.mjs`, pr
 
 ## Sign in as someone in a sandbox
 
-- [ ] Open the running demo sandbox from Settings as the owner. At desktop and 390 px, open the banner picker, search, use the keyboard to choose a seeded manager, and check a page whose permissions differ from the owner's. Switch back to the owner. Check the original live tab is still signed in.
+- [ ] Open the running demo preview as the owner, from the link `startSandbox.mjs` printed. At desktop and 390 px, open the banner picker, search, use the keyboard to choose a seeded manager, and check a page whose permissions differ from the owner's. Switch back to the owner. Check the original live tab is still signed in.
 - [ ] Read the ready run's log as the owner with `… node readSandbox.mjs logs <run id> --as-owner`. The two completed exchanges appear in order with `source: "runner"`. A cancelled choice, a choice of the current identity and a stopped run create no completed switch entry.
-- [ ] Open an agent-started run with the inert Example package from Settings. The banner opens the configured live origin. Pick a manager and confirm before returning to the same run as that manager. Confirm the return to the owner from the same trusted page. Check Strict cookies on both navigation legs, the two ordered audit entries, and the absence of a handoff or ticket in the original candidate page, browser history and referrers.
-- [ ] Use a separate browser context for an ordinary sandbox sign-in. It has the local user's permissions and cannot open the owner picker. While the owner acts as someone on live, Open and switch are refused. Returning to the owner's own identity can resume the same unexpired review. Signing out of live ends the review.
+- [ ] Open an agent-started run with the inert Example package from Studio's **Try it**. The banner opens the configured live origin. Pick a manager and confirm before returning to the same run as that manager. Confirm the return to the owner from the same trusted page. Check Strict cookies on both navigation legs, the two ordered audit entries, and the absence of a handoff or ticket in the original candidate page, browser history and referrers.
+- [ ] Use a separate browser context for an ordinary sandbox sign-in. It has the local user's permissions and cannot open the owner picker. While the owner acts as someone on live, **Try it** and switch are refused. Returning to the owner's own identity can resume the same unexpired review. Signing out of live ends the review.
 
 ## Isolation
 
@@ -99,12 +94,13 @@ With an agent connected with write access as in [QA: connect your agent](connect
 - [ ] In a scratch checkout, set the example manifest to version `0.1.1`. Append a migration that creates `example_notes`, with a journal timestamp newer than `0001_requests`. Build and upload the new package. Call `sandbox_update` with the existing `sandboxId` and `packageIds: ["<0.1.1 package ID>"]`. For that `sandboxId`, status reports `READY`, `releaseStep: APPLIED` and `applied: 3` for `__example_migrations`, and the earlier sample request is gone: the update began on fresh demo data.
 - [ ] Keep the appended migration in the scratch checkout, set the manifest to version `0.1.2` and edit the applied `0001_requests.sql` migration by adding a nullable column. Build and upload it separately, then call `sandbox_update` with the same `sandboxId` and the new ID in `packageIds`. The update is a fresh test, so the edited migration applies without a difference: status reports `READY`, `releaseStep: APPLIED` and `applied: 3`, and needs no reset.
 - [ ] After `sandbox_stop` on that sandbox, `sandbox_start` with a name and no `packageIds` starts a demo sandbox; `sandbox_status` shows it `PREPARING`, then `READY` with its build, the release and the migrations it applied.
-- [ ] A second `sandbox_start` with a new name and the same packages reuses the preview: the same `sandboxId` comes back, Settings › Sandboxes still lists one sandbox, the run is fresh, and the name is the new one.
+- [ ] A second `sandbox_start` with a new name and the same packages reuses the preview: the same `sandboxId` comes back, Studio still shows one preview, the run is fresh, and the name is the new one.
 - [ ] `sandbox_update` starts a new run on fresh demo data with every migration and every demo part run again; `sandbox_reset` starts it again on fresh demo data with the stored build.
-- [ ] With live set up through "Explore the demo", or signed in as an owner linked to a person record, `sandbox_request_review` on the ready sandbox puts "Review the sandbox build of <name>" on the owner's Today, with the run, release and note; an owner without a person record is refused "The owner needs a person record in Broccoli to receive review requests."
-- [ ] That task offers a **Review** link, which opens Settings › Sandboxes.
+- [ ] With live set up through "Explore the demo", or signed in as an owner linked to a person record, `sandbox_request_review` on the ready sandbox puts "Try version <module version> in Studio" on the owner's Today, with the run, release and note; when the sandbox changes no module it reads "Try the preview in Studio". An owner without a person record is refused "The owner needs a person record in Broccoli to receive review requests."
+- [ ] That task offers a **Try in Studio** link, which opens Settings › Studio.
+- [ ] Marking again leaves one open task, with the new title and reason "A newer version is ready to try." on the cancelled one; publishing the version cancels it with "Version <version> was published."
 - [ ] `sandbox_status` shows the ready mark (`readyDigest`) equal to the build's digest; an update to a new build clears it, and a restart with the same packages keeps it.
-- [ ] Settings › Sandboxes shows a review card above the sandboxes: "<who> asks you to review <module> <version>", then `Tested in "<name>" on demo data · <when>`, and a **Review** button that opens that sandbox's panel. The card leaves once the task is marked done.
+- [ ] `sandbox_status` shows `lastPublish` with this preview's newest publish attempt, or null before the first; with the auto-publish switch off, marking ready publishes nothing.
 - [ ] `sandbox_stop` ends the run; `sandbox_status` shows it `ENDED`, and `sandbox_update` then answers "This sandbox isn't running; use sandbox_start."
 - [ ] Another connection of the same person, such as after a new consent or with an agent token, sees the same preview and its ready mark in `sandbox_status`, and can update it; another person's agent gets `NOT_FOUND` for its id.
 
@@ -160,18 +156,31 @@ Use the live MCP connection with write access and a ready agent run with demo da
 - [ ] Stop the sandbox from its starting connection with `sandbox_stop` and its sandbox ID. Calls to the four tools with the ended run ID return a conflict.
 - [ ] Start another demo run. Connect a second agent for the same owner and confirm that all four tools return `NOT_FOUND` with the first connection's new run ID.
 
-## Owner release readback
+## Trying and publishing in Studio
 
-- [ ] With an ordinary managed installation, the owner can still approve and review builds. Settings explains that release is unavailable. Use a stock Compose installation, which opts live into releases, for the cases below.
-- [ ] On that installation, select **Release** for the chosen approval and compare the build and changes with live. Select **Cancel** and check focus returns to **Release**. Reopen the dialog, select **Back up and release**, and check focus moves to the approved builds heading. On return, Settings shows the result for that exact approval.
-- [ ] In another owner tab watching the pending attempt, confirm Settings reloads the app when the ready live build matches the approval. Opening Settings after completion shows the active release without another reload.
-- [ ] Release a build whose new migration passes in the sandbox but fails on live's data. Live restarts, puts itself back and serves the previous build with the same records. Settings names the module and its migration, says live was put back, and another restart neither restores again nor stops.
-- [ ] If the release response is lost, Settings checks the recorded attempt when live answers. After a backup-space refusal, the owner can retry once the installation is eligible. If live changed, start a fresh test on its new build and approve it. Refreshing or reconnecting alone does not submit a release.
+Use a stock Compose installation, which opts live into releases and has backups, with an agent that has write access. On an ordinary managed installation, publishing is unavailable.
+
+- [ ] The agent uploads the template module at 0.1.1, starts it with `sandbox_start` and marks it with `sandbox_request_review`. The owner's Today gets "Try version 0.1.1 in Studio", and **Try in Studio** opens Settings › Studio.
+- [ ] The Studio tab's card reads "Version 0.1.1", the pill "Ready to try", and "Built by <owner>'s agent · ready since today <time> · preview uses sample data", with **Try it** and the primary **Publish…**.
+- [ ] **Try it** opens the preview in a new tab, signed in as the owner. With pop-ups blocked it shows "Your browser blocked the new tab. Allow pop-ups for this site, then select Try it again." and no new tab opens.
+- [ ] `sandbox_update` to 0.1.2 and `sandbox_request_review` again leave one open task, now "Try version 0.1.2 in Studio"; the card shows 0.1.2.
+- [ ] `sandbox_stop` keeps the card's version and reads "Try it restarts the preview with the same packages", with no **Publish…**; **Try it** starts it again, the card reads "Starting the preview…" with **Publish…** disabled until it is ready, and then **Publish…** works.
+- [ ] **Publish…** asks "Publish version 0.1.2?" with "Broccoli pauses for about a minute. If anything fails, it goes back to how it was.", **Cancel** and **Publish**; Cancel leaves nothing published.
+- [ ] **Publish** shows "Publishing version 0.1.2" with "Backed up", "Updating your data" and "Restarting Broccoli (about a minute)", keeps that state while live restarts with no error, reloads once, then shows "Version 0.1.2 is live for your team". **Dismiss** hides it.
+- [ ] The Published tab shows "Version 0.1.2 · your team uses it · published by you today <time>" with **Undo…**, and History reads "Published by you".
+- [ ] The review task is cancelled with the reason "Version 0.1.2 was published."
+- [ ] With the Publish dialog open on 0.1.2, have the agent update the preview to 0.1.3. Publish shows "The preview changed since you tried it", "You tried 0.1.2 · <time>", "Now in the preview 0.1.3 · <time>" and "Nothing was published. Try the new version, then publish.", with **Close** and **Try it**, and History gains no row.
+- [ ] The agent uploads 0.1.3 with a migration that fails on live's data, marks it and publishes. Live comes back as it was, the card says "Couldn't publish version 0.1.3", "Broccoli is back to how it was at <time>. Your team still has 0.1.2." and "<owner>'s agent was told and is fixing it."; **Show error** names the module and its migration only, and History reads "Didn't publish, put back automatically".
+- [ ] `sandbox_status` then reads `lastPublish.outcome` `PUBLISH_FAILED_AND_PUT_BACK` with `failure` and `failedMigration`, and the agent fixes the module and updates the preview.
+- [ ] A startup refusal, such as live changing during the click, shows "Didn't publish version 0.1.3" with the reason line and History "Didn't publish, nothing changed"; where no reason is known, the line reads "Didn't publish. Nothing changed."
+- [ ] Without backups, **Publish…** is disabled with one line saying this installation cannot release builds.
+- [ ] Another owner tab watching the publish reloads once when it ends; opening Settings afterwards shows the live version without another reload.
+- [ ] At 390 px **Try it** and **Publish…** share one row at full width, and the card stacks.
 
 ## Managed slots in a disposable local environment
 
 - Use the managed chart and synthetic accounts in an isolated local cluster with no external routes.
-- Start the agent slot through the connected demo agent and open its assigned HTTPS origin by the normal sign-in link; Settings › Sandboxes lists the preview in the Agent slot.
+- Start the agent slot through the connected demo agent and open its assigned HTTPS origin by the normal sign-in link; Studio shows the preview.
 - Start a second run on the same managed host. Check that a separate browser stays signed out. Sign in to the new run in the first browser with a fresh link and check that the earlier run's cookies expire and live stays signed in.
 - Reopen a managed run from live to refresh its two-hour idle clock. Continued browsing inside the sandbox alone does not refresh it.
 - Check that the slot has its own mounts and PID and IPC namespaces. Plant benign file and IPC markers in the sandbox, then verify that ending the run and letting the runner restart removes them before the next claim.
@@ -180,16 +189,38 @@ Use the live MCP connection with write access and a ready agent run with demo da
 - Check that a managed run can reach its own sandbox database. Check the network policy permits no route from the runner to live or the internet. Check that an agent can upload a module package and start it on an agent slot whose host lies on a site apart from live's, and that a slot on live's site refuses it with "Candidate packages need the agent slot on a site apart from live's."
 - [ ] While an agent run is ready, copy `packages/server/test/stockImage/sandboxReach.mjs` into the agent runner pod's `/tmp` (`kubectl exec -i … -- sh -c 'cat > /tmp/sandboxReach.mjs'`; the image has no `tar`) and run it as the child's uid: `setpriv --reuid 10001 --regid 10001 --clear-groups node /tmp/sandboxReach.mjs --cluster --slot-folder /run/broccoli/slots/agent --resolver 127.0.0.1 --live-db-ip <live Postgres Service IP> --live-api-ip <backend Service IP> --gateway <node IP> --gateway-ports 6443,10250 --other-sandbox <another sandbox's id> --secret slot-credential --secret tls.key --refused <ip>:<port> … --lookup <name> …`. Give a `--refused` for live Postgres's pod IP, the backend's pod IP on 3000 and 8082, the other runner pods on 3300 and 3400, kube-dns's Service and pod IPs on 53, the Kubernetes API Service on 443, the ingress controller pod on 443 and any outside address; `--cluster` skips the route-table line, since a pod always has a default route, and the slot socket lines, since a managed slot has no sockets. It prints `REACH` for its own database and `REFUSED` for every other line, and exits 0. From the backend pod, the same live Postgres, kube-dns and outside addresses answer, which shows the refusals are the policy's.
 
-## Owner revert
+## Undoing a publish in Studio
 
-- [ ] Settings › Sandboxes shows one live card, "Live runs Broccoli <release>", with who released it, when and where it was tested, and a **Revert** button; the approved build live runs is not listed again among the approved builds.
-- [ ] After a release, make a few changes in live, then select **Revert** on the live card. The dialog asks "Revert to before <when>?", names the build live returns to and heads its warning "Everything written on live since <when> is lost". That list has the recorded changes by record type and "Any other change since then, in any area", with "People who did these will have to do them again." beneath it. Under that, the dialog says live is backed up as it is now before restoring, is offline for about two minutes and that sandboxes aren't touched. It then says that everyone signs in again afterwards, that people removed and passwords changed since the release come back as they were, and that invites cancelled since the release open again, and so do links used to decide a task, until they expire. **Revert live** stays disabled until "I understand that changes made since <when> will be lost." is ticked. Select **Cancel** and check focus returns to **Revert**.
-- [ ] Open **Revert** again, tick the acknowledgement and select **Revert live**. Settings shows that live is being reverted, live restarts, and Settings reloads when the previous build is ready, showing the sign-in page. The changes made after the release are gone, live runs the previous build, and `/data/backups` holds the pre-release archive and a separate undo archive with its record.
-- [ ] After the revert, existing browser sessions no longer work, an agent's existing OAuth connection and access are gone, and its agent token is revoked, so sign in again and reconnect or recreate the agent. People and their passwords are as they were before the release, including anyone removed and any password changed since. Invites cancelled and links used to decide tasks since the release are open again until they expire.
-- [ ] With the same installation, select **Revert** again after signing in: a fresh preview now targets the build before the previous release, so two reverts walk back two edges.
-- [ ] Remove or corrupt the pre-release archive for a released build, then try to revert it: Broccoli says the backup taken before the release is unavailable, nothing was reverted, and live still runs the released build.
-- [ ] Make live’s backup folder read-only, then revert a released build: the release card says live couldn’t be backed up first, nothing was reverted, and live still runs the released build.
-- [ ] Confirm a revert, then make another person live’s owner before the restart finishes: the release card says the person who confirmed the revert is no longer the owner, nothing was reverted, and live still runs the released build.
+- [ ] Make a few changes in live after the publish, then select **Undo…** on the Published tab's live card. The dialog asks "Put back version 0.1.1?" and "Broccoli pauses for about a minute.", and adds "<n> changes your team made since <time> will be lost."; **Cancel** leaves the live version.
+- [ ] **Put it back** shows "Putting back version 0.1.1…" on the live card, polls through the pause, reloads once, and History adds "Undone by you". The changes made after the publish are gone and live runs 0.1.1. `/data/backups` holds the pre-release archive and a separate undo archive with its record.
+- [ ] Undo ended every agent connection, so Studio shows the no-agent state, the auto-publish switch reads off, and the agent must reconnect. The preview's ready mark is gone: `sandbox_status` shows no `readyDigest`, and marking the same version again publishes nothing.
+- [ ] After the undo, existing browser sessions no longer work and the agent's token is revoked, so sign in again and reconnect. People and their passwords are as they were before the publish, and invites cancelled and links used to decide tasks since then are open again until they expire.
+- [ ] With the same installation, select **Undo…** again after signing in: it walks back another version.
+- [ ] Remove or corrupt the pre-release archive, then select **Undo…**: the dialog refuses with a reason line, **Put it back** stays disabled, and live still runs the published version.
+- [ ] Make live's backup folder read-only, then undo a version: the undo is refused at the restart, live keeps running the published version with its records, and nothing else changes.
+- [ ] Confirm an undo, then make another person live's owner before the restart finishes: nothing is put back and live keeps running the published version.
+
+## Auto-publish
+
+- [ ] Above the Studio card, the switch reads "Let <owner>'s agent publish without asking · you get a notice each time", off by default.
+- [ ] Turning it on asks "Let your agent publish without asking?" with "Its changes reach your team without you trying them first. Each one is backed up, and you can undo it here.", **Cancel** and **Turn on**; Cancel leaves it off.
+- [ ] On, upload 0.1.3, `sandbox_update` and `sandbox_request_review`: the MCP answer arrives first, live restarts, the Studio card says "publishes by itself when ready" instead of offering **Publish…**, and History reads "Published by <owner>'s agent".
+- [ ] The owner's Today gets "<owner>'s agent published version 0.1.3", which links to Studio.
+- [ ] Request review again without changing the version: no second attempt appears and live does not restart.
+- [ ] Undo the auto-published version, then have the agent mark the same version again: nothing is published; it changes the version first.
+- [ ] Turning the switch off needs no confirmation, and a new agent connection starts with it off.
+- [ ] Sign in as an employee who isn't the owner: the switch isn't shown, and `setAutoPublish` is refused.
+
+## Live copy
+
+- [ ] As the owner, the Studio tab shows "Try changes on a copy of your real data" under the auto-publish switch, off by default.
+- [ ] Turning it on asks "Use a copy of your real data in previews?" with "Previews will hold a copy of everyone’s records, including pay and personal details. Your agent reads them, so they reach the company that runs your agent. Emails and integrations stay switched off. You can turn this off at any time; the copy is then deleted.", **Cancel** and **Turn on**; Cancel leaves it off.
+- [ ] Have the agent update the preview: it shows the real people, the Ready card says "preview uses a copy of your real data", and `sandbox_status` shows `startingData` `FULL_SNAPSHOT` with the warning "This preview holds a copy of live data: real people. Don't copy it into files, messages or code."
+- [ ] Open a document or an attachment in the preview: it says "Not copied to the preview." and an avatar falls back to initials.
+- [ ] In the preview, reset a password or send an invite: the mail is captured in the preview and nothing arrives in a real inbox.
+- [ ] Sign in as an admin who isn't the owner: the switch isn't shown, and both `previewSettings` and `setPreviewLiveCopy` are refused as FORBIDDEN.
+- [ ] Turning the switch off needs no dialog: the preview restarts on demo data, the card's wording goes back, and the copy's database is gone (`docker compose -p sandbox-qa exec postgres-sandbox psql -U postgres -c '\l'`).
+- [ ] At 390 px the switch, its label and the dialog fit without horizontal scroll, and both buttons can be reached.
 
 ## End and clean up
 

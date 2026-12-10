@@ -16,6 +16,7 @@ A manual check of connecting a person's own agent over MCP against a development
 - [ ] "Cancel" returns to Claude Code, which reports that access was denied; nothing is connected.
 - [ ] Waiting more than ten minutes on the Allow page, then "Allow", shows "This link has expired".
 - [ ] "Not you?" signs out and shows sign-in; signing in as the other person asks them to allow the agent.
+- [ ] Before any agent connects, Settings › Studio shows the same address, Copy button, client tabs, three steps and "Waiting for your agent…" as Your agent.
 
 ## Leave and tasks
 
