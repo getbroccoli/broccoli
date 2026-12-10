@@ -9,6 +9,7 @@ import {
   documentService,
   employeeRecordType,
   expect,
+  handbookDocument,
   signedIn,
   test,
   type TestSeed,
@@ -55,6 +56,27 @@ test("access gives an admin update and delete, and Ben neither", async ({ orm, s
   expect(benAccess).toEqual(
     new Map([[review, { canUpdate: false, canDelete: false, editableFields: [] }]]),
   );
+});
+
+test("a company document's access lets only a writer on all update or delete it", async ({
+  orm,
+  seed,
+}) => {
+  const { asAna, asBen, admin } = await documentReaders(orm, seed);
+  const { id } = await documentService(orm).add(admin, handbookDocument());
+
+  const adminAccess = await reader(orm).readAccess(admin, "document", [id]);
+  const employeeAccess = await reader(orm).readAccess(asAna, "document", [id]);
+  const managerAccess = await reader(orm).readAccess(asBen, "document", [id]);
+
+  expect(adminAccess).toEqual(
+    new Map([[id, { canUpdate: true, canDelete: true, editableFields: ["name", "category"] }]]),
+  );
+  for (const access of [employeeAccess, managerAccess]) {
+    expect(access).toEqual(
+      new Map([[id, { canUpdate: false, canDelete: false, editableFields: [] }]]),
+    );
+  }
 });
 
 function reader(orm: Orm) {

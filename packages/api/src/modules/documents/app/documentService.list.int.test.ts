@@ -1,6 +1,14 @@
 import type { Connection } from "@getbroccoli/sdk/db";
 
-import { addDocuments, documentReaders, documentService, expect, test } from "#test/support";
+import {
+  ADMIN,
+  addDocuments,
+  documentReaders,
+  documentService,
+  expect,
+  handbookDocument,
+  test,
+} from "#test/support";
 
 import type { Document } from "../domain";
 
@@ -87,6 +95,34 @@ test("a page of one still pages through every reachable document and never a sen
   expect(new Set([...nodeIds(first), ...nodeIds(second)])).toEqual(
     new Set([ids.performance_review, ids.certificates]),
   );
+});
+
+test("a caller with no employee lists no company document", async ({ orm, seed }) => {
+  const { ana, admin } = await documentReaders(orm, seed);
+  const documents = documentService(orm);
+  await documents.add(admin, handbookDocument());
+  const ids = await addDocuments(orm, admin, ana, ["contract"]);
+
+  const page = await documents.list(ADMIN, {});
+
+  expect(nodeIds(page)).toEqual([ids.contract]);
+});
+
+test("the People list's pages and category filter skip company documents", async ({
+  orm,
+  seed,
+}) => {
+  const { ana, admin } = await documentReaders(orm, seed);
+  const documents = documentService(orm);
+  const ids = await addDocuments(orm, admin, ana, ["contract"]);
+  await documents.add(admin, handbookDocument());
+
+  const first = await documents.list(ADMIN, { first: 1 });
+  const byCategory = await documents.list(ADMIN, { filter: { category: "handbook" } });
+
+  expect(nodeIds(first)).toEqual([ids.contract]);
+  expect(first.pageInfo.hasNextPage).toBe(false);
+  expect(nodeIds(byCategory)).toEqual([]);
 });
 
 test("an invalid cursor is refused on after", async ({ orm, seed }) => {

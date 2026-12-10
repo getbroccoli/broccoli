@@ -136,6 +136,62 @@ test("refuses unknown_category on field category", async ({ orm, seed }) => {
   });
 });
 
+test("a company upload without employeeId answers 201 with employeeId null", async ({
+  orm,
+  seed,
+}) => {
+  const { admin } = await employees(orm, seed);
+  const browser = await serve(orm, admin);
+
+  const response = await browser.post(companyUploadPath("Employee handbook.pdf"), PDF);
+
+  expect(response.status).toBe(201);
+  expect(await response.json()).toEqual({
+    document: {
+      id: expect.any(String) as unknown,
+      employeeId: null,
+      category: "handbook",
+      name: "Employee handbook.pdf",
+      sizeBytes: PDF.length,
+      mimeType: "application/pdf",
+      addedAt: expect.any(String) as unknown,
+    },
+  });
+});
+
+test("an employee's company upload answers 403 before reading the body", async ({ orm, seed }) => {
+  const { ana } = await employees(orm, seed);
+  const browser = await serve(orm, signedIn(orm, { employeeId: ana, profiles: ["EMPLOYEE"] }));
+
+  // The body is never sent: only an answer before reading it arrives.
+  const response = await browser.postWithOpenBody(
+    companyUploadPath("Employee handbook.pdf"),
+    TWELVE_MB,
+  );
+
+  expect(response.status).toBe(403);
+  expect(await response.json()).toMatchObject({ code: "forbidden" });
+  expect(await storedFileIds(orm)).toEqual([]);
+});
+
+test("an upload with a malformed employeeId still answers 400 invalid_query", async ({
+  orm,
+  seed,
+}) => {
+  const { admin } = await employees(orm, seed);
+  const browser = await serve(orm, admin);
+
+  const response = await browser.post(uploadPath("not-a-uuid", "handbook.pdf", "handbook"), PDF);
+
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({
+    error: "The upload address is incomplete.",
+    code: "invalid_query",
+    field: "query",
+  });
+  expect(await storedFileIds(orm)).toEqual([]);
+});
+
 test("the download answers the same 404 body for a missing, an unreachable-category and an out-of-scope document", async ({
   orm,
   seed,
@@ -244,6 +300,10 @@ test("encodes a name with quotes, a semicolon and non-ASCII characters in Conten
 
 function uploadPath(employeeId: string, fileName: string, category = "contract"): string {
   return `/api/documents?${new URLSearchParams({ employeeId, category, fileName }).toString()}`;
+}
+
+function companyUploadPath(fileName: string, category = "handbook"): string {
+  return `/api/documents?${new URLSearchParams({ category, fileName }).toString()}`;
 }
 
 function contract(employeeId: string, fileName: string, bytes: Buffer) {

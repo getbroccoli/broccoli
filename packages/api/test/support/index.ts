@@ -41,6 +41,7 @@ export {
 export { taskRecordType } from "../../src/core/tasks";
 export { employeeRecordType, termsRecordType } from "../../src/modules/employees";
 export { addDocuments, CONTRACT_PDF, contractDocument, documentPeople } from "./documentService";
+export { handbookDocument } from "./documentService";
 export { documentReaders, documentRecordTypeFor, documentService } from "./documentService";
 export { acquireJobOwner, createJobRunner } from "../../src/core/jobs";
 export {
