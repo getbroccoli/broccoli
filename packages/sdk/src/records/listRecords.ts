@@ -23,6 +23,7 @@ import {
   sql,
 } from "../db";
 import { inRecordScope, type PermissionObject, type SecurityContext } from "../security";
+import { optionPosition } from "./optionPosition";
 import type {
   FieldDescription,
   FieldKind,
@@ -132,8 +133,8 @@ interface FieldValue {
   kind?: FieldKind;
   expression: SQL;
   isCustom: boolean;
-  /** A choice's options in the order they show, which its sort follows. */
-  options?: readonly { id: string }[];
+  /** A choice's options in the order they show, with their stored position when they have one. */
+  options?: readonly { id: string; position?: number }[];
 }
 
 type SortableKind = Exclude<FieldKind, "person" | "people" | "link" | "markdown">;
@@ -216,15 +217,6 @@ function sortExpression(field: FieldValue): SQL {
     return optionPosition(field.options, value);
   }
   return field.isCustom && field.kind === "text" ? sql`lower(${value})` : value;
-}
-
-/**
- * A choice's sort value: the place of the stored option id in the options as given, so reordering a
- * field in Settings reorders the records.
- */
-function optionPosition(options: readonly { id: string }[], value: SQL): SQL {
-  const positions = Object.fromEntries(options.map(({ id }, index) => [id, index]));
-  return sql`((${JSON.stringify(positions)}::jsonb ->> (${value}))::float8)`;
 }
 
 function isSortableKind(kind: FieldKind): kind is SortableKind {

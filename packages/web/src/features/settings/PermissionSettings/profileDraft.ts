@@ -199,15 +199,9 @@ function isScope(value: string): value is Scope {
   return SCOPES.includes(value as Scope);
 }
 
-/** The ticks without actions or fields the catalog no longer offers, so a save never resubmits one. */
+/** The ticks without actions the catalog no longer offers, so a save never resubmits one; a field name outside its list stays, since it came from the stored grants. */
 function offeredTicks(ticks: Ticks, object: ObjectEntry): Ticks {
   const offered = new Set(object.actions);
-  const ordinary = new Set(
-    object.fields.filter((field) => !field.sensitive).map(({ name }) => name),
-  );
-  const sensitive = new Set(
-    object.fields.filter((field) => field.sensitive).map(({ name }) => name),
-  );
   const kept: Ticks = {};
   for (const scope of SCOPES) {
     const ticked = ticks[scope];
@@ -216,16 +210,7 @@ function offeredTicks(ticks: Ticks, object: ObjectEntry): Ticks {
   const fields = SCOPES.flatMap((scope) => {
     const row = ticks.fields?.[scope];
     if (!row) return [];
-    return [
-      [
-        scope,
-        {
-          edit: row.edit === "*" ? "*" : row.edit.filter((name) => ordinary.has(name)),
-          sensitiveView: row.sensitiveView.filter((name) => sensitive.has(name)),
-          sensitiveEdit: row.sensitiveEdit.filter((name) => sensitive.has(name)),
-        },
-      ] as const,
-    ];
+    return [[scope, row] as const];
   });
   return fields.length > 0 ? { ...kept, fields: Object.fromEntries(fields) } : kept;
 }

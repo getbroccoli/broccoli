@@ -5,7 +5,7 @@ import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 
 import { createAiSettingsService } from "../core/instance";
-import { createCustomFields, type CustomFields, customFieldsManifest } from "../core/customFields";
+import { type CustomFields, customFieldsManifest } from "../core/customFields";
 import { SANDBOX_JOURNAL } from "../core/db";
 import { findPendingJobValues } from "../core/jobs";
 import type { BuiltInModuleManifest, Modules } from "../core/moduleManifest";
@@ -55,7 +55,7 @@ import { createImportServices, importsModule } from "./imports";
 import { documentsModule, createDocumentSetupService } from "./documents";
 import { mcpAgentsModule } from "./mcpAgents";
 import { modulePackageCatalog } from "./modulePackages";
-import { permissionsModule } from "./permissions";
+import { createCustomFieldsWithProfileHistory, permissionsModule } from "./permissions";
 import {
   checkManualProcesses,
   createManualProcessService,
@@ -144,7 +144,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     ...optionalModules.flatMap((module) => (module.recordTypes ? [module.recordTypes] : [])),
   ]);
   // Fails the start on a malformed declaration; `loadDeclarations` checks them against stored ones.
-  const customFields = createCustomFields({
+  const customFields = createCustomFieldsWithProfileHistory({
     ...core,
     employees,
     recordTypes,

@@ -74,7 +74,7 @@ export function createCustomFieldSettingsService({
         by: ctx.user?.userId,
       };
       try {
-        const field = await definitions.change((draft) => addField(draft, input));
+        const field = await definitions.change((draft) => addField(draft, input), ctx);
         logger.info({ ...log, fieldId: field.id, changed: FIELD_PROPERTIES }, "Added a field");
         return field;
       } catch (error) {
@@ -91,7 +91,10 @@ export function createCustomFieldSettingsService({
         by: ctx.user?.userId,
       };
       try {
-        const { field, changed } = await definitions.change((draft) => changeField(draft, input));
+        const { field, changed } = await definitions.change(
+          (draft) => changeField(draft, input),
+          ctx,
+        );
         logger.info(
           { ...log, recordType: field.recordType, changed },
           "Changed a field in Settings",
@@ -106,7 +109,7 @@ export function createCustomFieldSettingsService({
       ctx.require("MANAGE_WORKSPACE");
       const log: FieldChangeLog = { action: "delete", fieldId: id, by: ctx.user?.userId };
       try {
-        const field = await definitions.change((draft) => removeField(draft, id));
+        const field = await definitions.change((draft) => removeField(draft, id), ctx);
         logger.info({ ...log, recordType: field.recordType }, "Deleted a field in Settings");
         return { deletedId: id };
       } catch (error) {

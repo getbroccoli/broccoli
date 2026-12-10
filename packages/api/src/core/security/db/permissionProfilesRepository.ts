@@ -50,6 +50,13 @@ export interface PermissionProfileChanges {
   operationsRemoved?: string[];
 }
 
+/** A profile whose stored grants a field removal changed: its key, and its grants before and after. */
+export interface ProfileGrantsChange {
+  key: string;
+  before: StoredGrant[];
+  after: StoredGrant[];
+}
+
 /** A workspace's stored permission profiles, in Postgres. */
 export interface PermissionProfilesRepository {
   find(key: string): Promise<StoredPermissionProfile | null>;
@@ -67,10 +74,11 @@ export interface PermissionProfilesRepository {
    */
   lockForWrites(): Promise<void>;
   /**
-   * Removes these custom field ids from every stored grant's limits, dropping a grant that would
-   * then grant no field, as one save at a time does.
+   * Removes these custom field ids from every stored grant's limits, dropping an Edit that would
+   * then grant no field, as one save at a time does, and returns the profiles it changed with their
+   * grants before and after, so the caller can append their history lines.
    */
-  removeFieldNames(fieldIds: readonly string[]): Promise<void>;
+  removeFieldNames(fieldIds: readonly string[]): Promise<ProfileGrantsChange[]>;
   insert(profile: NewPermissionProfile): Promise<StoredPermissionProfile>;
   /**
    * Inserts a built-in row, or returns null when another writer inserted its key first, which is a
@@ -242,10 +250,14 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
 }
 
 /** Locks profile writes, then leaves every row without the field ids in its grants' limits. */
-async function removeFieldNames(db: Orm | Tx, fieldIds: readonly string[]): Promise<void> {
-  if (fieldIds.length === 0) return;
+async function removeFieldNames(
+  db: Orm | Tx,
+  fieldIds: readonly string[],
+): Promise<ProfileGrantsChange[]> {
+  if (fieldIds.length === 0) return [];
   const orm = ormOf(db);
   await orm.execute(sql`lock table ${permissionProfiles} in share row exclusive mode`);
+  const changed: ProfileGrantsChange[] = [];
   for (const row of await orm.select().from(permissionProfiles)) {
     if (!row.added.some((grant) => namesAny(grant, fieldIds))) continue;
     const added = row.added.flatMap((grant) => withoutFields(grant, fieldIds) ?? []);
@@ -253,7 +265,9 @@ async function removeFieldNames(db: Orm | Tx, fieldIds: readonly string[]): Prom
       .update(permissionProfiles)
       .set({ added, updatedAt: nextVersion(row.updatedAt) })
       .where(eq(permissionProfiles.key, row.key));
+    changed.push({ key: row.key, before: row.added, after: added });
   }
+  return changed;
 }
 
 /** Whether a grant names any of these fields in its limits. */
@@ -265,13 +279,21 @@ function namesAny(grant: StoredGrant, fieldIds: readonly string[]): boolean {
   return named.some((name) => fieldIds.includes(name));
 }
 
-/** The grant without these fields in its limits; null when it would then grant no field at all. */
+/**
+ * The grant without these fields in its limits: a named ordinary list left empty drops its Edit and
+ * the `fields` key, unless it still names sensitive fields; a grant left with no action is dropped.
+ */
 function withoutFields(grant: StoredGrant, fieldIds: readonly string[]): StoredGrant | null {
   const keep = (names?: readonly string[]) => names?.filter((name) => !fieldIds.includes(name));
   const fields = typeof grant.fields === "string" ? grant.fields : keep(grant.fields);
   const sensitiveFields = keep(grant.sensitiveFields);
-  if (Array.isArray(fields) && fields.length === 0 && (sensitiveFields ?? []).length === 0) {
-    return null;
+  const noOrdinaryField = Array.isArray(fields) && fields.length === 0;
+  if (noOrdinaryField && (sensitiveFields ?? []).length === 0) {
+    const actions = grant.actions.filter((action) => action !== "update");
+    if (actions.length === 0) return null;
+    const kept: StoredGrant = { ...grant, actions };
+    delete kept.fields;
+    return kept;
   }
   return {
     ...grant,

@@ -74,11 +74,15 @@ export function profileGrantCatalog(
   recordTypes: RecordTypeRegistry,
   customFields: CustomFields,
 ): PermissionCatalog {
-  return permissionCatalog(definitions, recordTypes, (recordType) =>
-    (customFields.definitions.known(recordType) ?? [])
-      .filter((field) => !field.active && !field.sensitive)
-      .map(({ id }) => id),
-  );
+  return permissionCatalog(definitions, recordTypes, (recordType) => {
+    const inactive = (customFields.definitions.known(recordType) ?? []).filter(
+      (field) => !field.active,
+    );
+    return {
+      fields: inactive.filter((field) => !field.sensitive).map(({ id }) => id),
+      sensitiveFields: inactive.filter((field) => field.sensitive).map(({ id }) => id),
+    };
+  });
 }
 
 /** The catalog's objects with their fields labelled for the editor's field list. */

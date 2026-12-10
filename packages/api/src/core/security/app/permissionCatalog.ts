@@ -3,6 +3,12 @@ import type { ProfileDefinitions, RecordAction } from "@getbroccoli/sdk/security
 
 import type { PermissionCatalog } from "../domain";
 
+/** The stored field names a grant may keep though their fields are inactive, by kind. */
+export interface StillNamedFields {
+  fields: readonly string[];
+  sensitiveFields: readonly string[];
+}
+
 /** What one permission object offers grants: its record type and the fields that type lists. */
 interface ObjectRegistration {
   recordType: RecordType;
@@ -11,14 +17,14 @@ interface ObjectRegistration {
 
 /**
  * Every object Admin grants, with its actions and the fields a grant may name: its record type's
- * editable fields now and the stored ones `stillNamed` adds, so a grant keeps a field that became
- * inactive; `act_as` is offered only on employees. Read per call, so a field made sensitive later
- * shows without a restart.
+ * editable and sensitive fields now, and the stored ones `stillNamed` adds, so a grant keeps a field
+ * that became inactive; `act_as` is offered only on employees. Read per call, so a field made
+ * sensitive later shows without a restart.
  */
 export function permissionCatalog(
   definitions: ProfileDefinitions,
   recordTypes: RecordTypeRegistry,
-  stillNamed?: (recordType: RecordType) => readonly string[],
+  stillNamed?: (recordType: RecordType) => StillNamedFields,
 ): PermissionCatalog {
   const registrations = registrationsByObject(recordTypes);
   const catalog = new Map<
@@ -31,8 +37,7 @@ export function permissionCatalog(
     const registration = registrations.get(grant.object);
     const entry = catalog.get(grant.object) ?? {
       actions: [],
-      fields: offeredFields(registration, stillNamed),
-      sensitiveFields: [...(registration?.permissions.sensitiveFields ?? [])],
+      ...offeredFields(registration, stillNamed),
     };
     for (const action of grant.actions) {
       if (action === "act_as" && grant.object !== "employee") continue;
@@ -59,13 +64,19 @@ export function registrationsByObject(
   return byObject;
 }
 
-/** The ordinary fields a grant may name: the editable ones, and the stored inactive ones still named. */
+/** The ordinary and sensitive fields a grant may name: the record type's, and the stored inactive ones still named. */
 function offeredFields(
   registration: ObjectRegistration | undefined,
-  stillNamed: ((recordType: RecordType) => readonly string[]) | undefined,
-): string[] {
-  if (!registration) return [];
-  const editable = registration.permissions.editableFields;
-  const inactive = stillNamed?.(registration.recordType) ?? [];
-  return [...editable, ...inactive.filter((id) => !editable.includes(id))];
+  stillNamed: ((recordType: RecordType) => StillNamedFields) | undefined,
+): { fields: string[]; sensitiveFields: string[] } {
+  const editable = registration?.permissions.editableFields ?? [];
+  const sensitive = registration?.permissions.sensitiveFields ?? [];
+  const inactive = registration && stillNamed ? stillNamed(registration.recordType) : null;
+  return {
+    fields: [...editable, ...(inactive?.fields ?? []).filter((id) => !editable.includes(id))],
+    sensitiveFields: [
+      ...sensitive,
+      ...(inactive?.sensitiveFields ?? []).filter((id) => !sensitive.includes(id)),
+    ],
+  };
 }

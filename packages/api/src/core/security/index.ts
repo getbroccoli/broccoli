@@ -42,6 +42,7 @@ export type {
   StoredBuiltInChanges,
   StoredGrant,
 } from "./domain";
+export type { ProfileGrantsChange } from "./db";
 export type { StoredPermissionProfile } from "./db";
 export type { StoredOperationChanges } from "./app";
 export type { RequestSecurity, SecurityResolver } from "./requestSecurity";

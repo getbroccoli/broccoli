@@ -11,7 +11,7 @@ import type {
 import type { RecordScope, SecurityContext } from "@getbroccoli/sdk/security";
 
 import { createRecordHistoryReaderService, type RecordHistoryReaderService } from "../../records";
-import type { GrantableField } from "../../security";
+import type { GrantableField, ProfileGrantsChange } from "../../security";
 import {
   createCustomFieldDefinitions,
   type CustomFieldDefinitions,
@@ -139,6 +139,7 @@ export function createCustomFields({
   recordTypes,
   modules,
   processes,
+  appendFieldNamesRemoved,
 }: {
   orm: Orm;
   transact: Transact;
@@ -150,6 +151,12 @@ export function createCustomFields({
   modules: readonly DeclaringModule[];
   /** The record fields processes still read, which must stay active. */
   processes: { fieldsInUse(tx: Tx): Promise<ProcessFieldUses[]> };
+  /** Appends the history line of each profile whose grants lose a deleted field's name, in that transaction. */
+  appendFieldNamesRemoved: (
+    ctx: SecurityContext,
+    tx: Tx,
+    changes: readonly ProfileGrantsChange[],
+  ) => Promise<void>;
 }): CustomFields {
   const declared = parseDeclarations(modules, hostsOf(recordTypes));
   refuseUngrantableSensitive(declared, recordTypes);
@@ -159,6 +166,7 @@ export function createCustomFields({
     moduleIds: modules.map(({ id }) => id),
     recordTypes,
     processes,
+    appendFieldNamesRemoved,
     transact,
   });
   const settings = createCustomFieldSettingsService({ definitions, logger });

@@ -1,4 +1,8 @@
-export { permissionCatalog, registrationsByObject } from "./permissionCatalog";
+export {
+  permissionCatalog,
+  registrationsByObject,
+  type StillNamedFields,
+} from "./permissionCatalog";
 export {
   catalogOperations,
   effectiveOperations,
