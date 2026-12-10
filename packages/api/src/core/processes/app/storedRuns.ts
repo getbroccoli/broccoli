@@ -50,7 +50,7 @@ export async function holdProcesses(
 
 /**
  * The event-started processes, with these others, before the employments, as actions' events move
- * their runs later in the transaction; actions' saves take turns on them.
+ * their runs later in the transaction; actions' saves and event starts take turns on them.
  */
 export async function holdEventProcesses(
   processes: readonly CheckedManualProcess[],
