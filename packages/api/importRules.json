@@ -161,6 +161,16 @@
       "src/core/secrets"
     ],
     "src/core/server": ["src/core/*"],
+    "src/core/composeServer": [
+      "src/core/agentAccess",
+      "src/core/auth",
+      "src/core/graphql",
+      "src/core/instance",
+      "src/core/moduleManifest",
+      "src/core/modulePackageWeb",
+      "src/core/security",
+      "src/core/webApp"
+    ],
     "src/core/serverLifecycle": [
       "src/core/customFields",
       "src/core/db",
