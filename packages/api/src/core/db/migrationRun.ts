@@ -121,14 +121,12 @@ export class MigrationRun {
         const strict = new Set(options.strictModuleJournals.map(({ moduleId }) => moduleId));
         await checkLivePackageJournals(db, journals, strict);
       }
-      const packageJournals =
-        options.freshPackageJournals && options.appliedPackageJournalsAllowed
-          ? await withoutAppliedJournals(db, journals, options.freshPackageJournals)
-          : options.freshPackageJournals;
-      const fresh = packageJournals
-        ? await freshPackageJournals(db, journals, packageJournals)
+      const fresh = options.freshPackageJournals
+        ? await freshPackageJournals(db, journals, options.freshPackageJournals, options)
         : [];
-      const ordinary = journals.filter(({ journal }) => !packageJournals?.has(journal));
+      const ordinary = journals.filter(
+        ({ journal }) => !fresh.some(({ table }) => table === journal.table),
+      );
       const counts: JournalCount[] = [];
       for (const owned of [{ moduleId: undefined, journal: CORE_JOURNAL }, ...ordinary]) {
         try {
@@ -179,35 +177,26 @@ async function checkLivePackageJournals(
   }
 }
 
-async function withoutAppliedJournals(
-  db: NodePgDatabase,
-  journals: readonly ModuleJournal[],
-  packageJournals: ReadonlySet<MigrationJournal>,
-): Promise<Set<MigrationJournal>> {
-  const fresh = new Set(packageJournals);
-  for (const { journal } of journals) {
-    if (fresh.has(journal) && (await journalExists(db, journal.table))) fresh.delete(journal);
-  }
-  return fresh;
-}
-
 /** Refuses any prior package journal before preparing a declared build. */
 async function freshPackageJournals(
   db: NodePgDatabase,
   journals: readonly ModuleJournal[],
   packageJournals: ReadonlySet<MigrationJournal>,
+  { appliedPackageJournalsAllowed }: MigrationOptions,
 ): Promise<FreshMigrationJournal[]> {
   await requireInstalledModuleJournals(db, journals);
   const fresh: FreshMigrationJournal[] = [];
   for (const { moduleId, journal } of journals) {
     if (!packageJournals.has(journal)) continue;
-    if (!journal.prepared || (await journalExists(db, journal.table))) {
+    const applied = await journalExists(db, journal.table);
+    if (!journal.prepared || (applied && !appliedPackageJournalsAllowed)) {
       throw new MigrationFailed({
         journal: journal.table,
         moduleId,
         reason: "APPLIED_MIGRATION_DIFFERS",
       });
     }
+    if (applied) continue;
     fresh.push({ moduleId, table: journal.table, prepared: journal.prepared });
   }
   return fresh;

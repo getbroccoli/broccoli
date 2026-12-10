@@ -95,6 +95,7 @@ it.each([
         [{ ...fleet, bytes }],
         databaseUrl,
         expect.any(AbortSignal),
+        "DEMO_DATA",
       );
       if (status !== null) {
         expect(proveMigrations).toHaveBeenCalledBefore(receipt);
@@ -249,6 +250,7 @@ async function runClaim(
     id: runId,
     sandboxId: "sandbox",
     name: "Demo",
+    startingData: "DEMO_DATA",
     credential,
     build: {
       release: "1.0",

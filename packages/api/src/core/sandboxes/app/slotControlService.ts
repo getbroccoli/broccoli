@@ -30,6 +30,7 @@ import {
 } from "./sandboxMigrationWitness";
 import { createRunEnding } from "./sandboxRunEnding";
 import { claimableRun, runnerMatches } from "./claimableRun";
+import { packagesOf } from "./claimedPackages";
 import { randomSecret, readSandboxSecrets } from "./sandboxSecrets";
 
 /** What live tells a slot's runner over the control channel; system context only. */
@@ -329,20 +330,6 @@ export function createSlotControlService({
       }
     },
   };
-}
-
-/** The build's packages as the runner fetches them; packages are never deleted, so each is stored. */
-async function packagesOf(
-  catalog: ModulePackageCatalog,
-  orm: Orm,
-  build: SandboxBuild,
-): Promise<ClaimedRun["packages"]> {
-  const stored = await catalog.findByDigests(orm, build.packages);
-  return build.packages.map((digest) => {
-    const found = stored.find((entry) => entry.digest === digest);
-    if (!found) throw new Error(`The build names a package that isn't stored: ${digest}`);
-    return { moduleId: found.module, version: found.version, digest };
-  });
 }
 
 function credentialHash(credential: string): string {
