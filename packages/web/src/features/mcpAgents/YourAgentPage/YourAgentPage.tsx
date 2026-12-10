@@ -8,12 +8,9 @@ import { PageHeader } from "@/shell";
 import { AgentTokensSection } from "../AgentTokens";
 import { agentAbilities } from "../agentAbilities";
 import { AgentActivity } from "./AgentActivity";
-import { ConnectAgentSteps } from "./ConnectAgentSteps";
+import { ConnectAgentBlock } from "./ConnectAgentBlock";
 import { ConnectedAgentCard } from "./ConnectedAgentCard";
-import { CopyableText } from "./CopyableText";
 import { LastEndingNote } from "./LastEndingNote";
-import { SelfHostedNote } from "./SelfHostedNote";
-import { WaitingForAgent } from "./WaitingForAgent";
 import { agentParts } from "../agentParts";
 
 /** Where a person connects their own agent, sees it connected, and disconnects it. */
@@ -26,8 +23,6 @@ export function YourAgentPage() {
   // Calls from before this moment are history, not live.
   const [openedAt] = useState(Date.now);
   const parts = agentParts.useParts();
-  // The address the browser is on: the one an agent's token is issued for.
-  const address = `${window.location.origin}/api/mcp`;
   const connection = data?.myAgentConnection;
   const ending = data?.myLastEndedAgentConnection;
   const me = data?.me;
@@ -55,15 +50,7 @@ export function YourAgentPage() {
       {data && !connection && !me?.actingAs && (
         <div className="flex flex-col gap-6">
           {ending && <LastEndingNote ending={ending} />}
-          <section aria-labelledby="your-agent-address" className="flex flex-col gap-2">
-            <span id="your-agent-address" className="text-sm font-semibold">
-              {t("mcpAgents.address.label")}
-            </span>
-            <CopyableText text={address} />
-            {data.setup.mode === "SELF_HOSTED" && <SelfHostedNote />}
-          </section>
-          <ConnectAgentSteps address={address} />
-          <WaitingForAgent />
+          <ConnectAgentBlock selfHosted={data.setup.mode === "SELF_HOSTED"} />
           <AgentActivity tokenOnly openedAt={openedAt} personName={personName} />
         </div>
       )}
