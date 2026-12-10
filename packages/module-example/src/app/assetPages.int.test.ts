@@ -4,22 +4,44 @@ import { mutationPayload } from "@getbroccoli/sdk/graphql";
 import type { Orm } from "@getbroccoli/sdk/db";
 import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 
-import { actingAs, assetPages, expect, seedAsset, seedItem, signedIn, test } from "#test/support";
+import {
+  actingAs,
+  assetPages,
+  createRecordHistoryReaderService,
+  expect,
+  seedAsset,
+  seedItem,
+  signedIn,
+  test,
+} from "#test/support";
 import { assetRepository, exampleAssets } from "../db";
 
 const RENAME = "acme.example.renameAsset";
 
-test("an asset manager renames an asset and gets its new name back", async ({ orm, seed }) => {
-  const { service, as } = assetPages(orm, seed);
+test("an asset manager can edit the asset's name and gets its new name back", async ({
+  orm,
+  seed,
+}) => {
+  const { service, as, recordTypes } = assetPages(orm, seed);
   const assetId = await seedAsset(orm, { name: "Van 1" });
+  const manager = await as("acme.example.ASSET_MANAGER");
 
-  const result = await service.call(await as("acme.example.ASSET_MANAGER"), {
+  const result = await service.call(manager, {
     action: RENAME,
     values: { assetId, name: " Van 2 " },
   });
 
   expect(result).toEqual({ name: "Van 2" });
   expect(await names(orm, assetId)).toEqual(["Van 2"]);
+  const access = await createRecordHistoryReaderService(orm, recordTypes).readAccess(
+    manager,
+    "acme.example.Asset",
+    [assetId],
+  );
+  expect(access.get(assetId)).toMatchObject({
+    canUpdate: true,
+    editableFields: expect.arrayContaining(["name"]) as unknown,
+  });
 });
 
 test("an asset manager adds an asset", async ({ orm, seed }) => {

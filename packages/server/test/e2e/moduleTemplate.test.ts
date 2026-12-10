@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, onTestFinished } from "vitest";
+import { afterAll, beforeAll, onTestFinished, vi } from "vitest";
 import { fileStorage as files } from "@getbroccoli/api/testing";
 
 import {
@@ -11,6 +11,7 @@ import {
   signInEmployee,
   test,
   TestEnv,
+  type Browser,
 } from "#test/support";
 
 let built: ReturnType<typeof buildTemplatePackage>;
@@ -21,18 +22,7 @@ beforeAll(() => {
 afterAll(() => built?.[Symbol.dispose]());
 
 test("runs the module that npm create scaffolds", async () => {
-  const env = await TestEnv.start();
-  onTestFinished(() => env.stop());
-  await env.seed.owner();
-  const orm = databaseFor(env);
-  const content = readFileSync(built.path);
-  const fileId = await files.storeFile(orm, { content, mimeType: "application/gzip" });
-  const { version } = templateManifest();
-
-  await env.restart({
-    modulePackages: [{ moduleId: "acme.parking", version, digest: built.digest, fileId }],
-  });
-
+  const { env, orm } = await startParking();
   const sam = await signInEmployee(env, "Sam");
   const response = await sam.browser.graphql("{ recordTypes { recordType } appMenu { path } }");
   expect(await response.json()).toMatchObject({
@@ -50,6 +40,130 @@ test("runs the module that npm create scaffolds", async () => {
   );
   expect(result.rows).toEqual([{ count: 1 }]);
 });
+
+test("refuses a label change from an employee who may edit only the space's description", async () => {
+  const { env, orm } = await startParking();
+  const spaceId = await seedSpace(orm);
+  const profile = await env.seed.permissionProfile({
+    label: "Parking description editor",
+    grants: [
+      { object: "acme.parking.space", actions: ["read"], scope: "all" },
+      {
+        object: "acme.parking.space",
+        actions: ["update"],
+        scope: "all",
+        fields: ["description"],
+      },
+    ],
+  });
+  const { browser } = await signInEmployee(env, "Sam", [profile.key]);
+
+  const response = await callParking(browser, "acme.parking.updateSpace", { spaceId, label: "A2" });
+
+  expect.soft(response).toMatchObject({ errors: [{ extensions: { code: "FORBIDDEN" } }] });
+  expect(await spaceValues(browser, spaceId)).toEqual({
+    label: "A1",
+    description: "Near the lift",
+  });
+});
+
+test("keeps a space's updated description when the next save renames it", async () => {
+  const { env, orm } = await startParking();
+  const spaceId = await seedSpace(orm);
+  const { browser } = await signInEmployee(env, "Sam", ["ADMIN"]);
+
+  const descriptionSave = await callParking(browser, "acme.parking.updateSpace", {
+    spaceId,
+    description: "Near the stairs",
+  });
+  const labelSave = await callParking(browser, "acme.parking.updateSpace", {
+    spaceId,
+    label: "A2",
+  });
+
+  expect(descriptionSave).toEqual({ data: { appPages: { call: { error: null } } } });
+  expect(labelSave).toEqual({ data: { appPages: { call: { error: null } } } });
+  expect(await spaceValues(browser, spaceId)).toEqual({
+    label: "A2",
+    description: "Near the stairs",
+  });
+});
+
+test("booking a space a second time today returns a conflict naming the space", async () => {
+  vi.setSystemTime(new Date("2026-12-10T12:00:00Z"));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const { env, orm } = await startParking();
+  const spaceId = await seedSpace(orm);
+  const { browser } = await signInEmployee(env, "Sam");
+  expect(await callParking(browser, "acme.parking.bookSpace", { spaceId })).toEqual({
+    data: { appPages: { call: { error: null } } },
+  });
+
+  const response = await callParking(browser, "acme.parking.bookSpace", { spaceId });
+
+  expect(response).toEqual({
+    data: {
+      appPages: {
+        call: {
+          error: {
+            __typename: "ConflictError",
+            message: "Space “A1” is already booked for today.",
+          },
+        },
+      },
+    },
+  });
+});
+
+async function startParking() {
+  const env = await TestEnv.start();
+  onTestFinished(() => env.stop());
+  await env.seed.owner();
+  const orm = databaseFor(env);
+  const content = readFileSync(built.path);
+  const fileId = await files.storeFile(orm, { content, mimeType: "application/gzip" });
+  const { version } = templateManifest();
+
+  await env.restart({
+    modulePackages: [{ moduleId: "acme.parking", version, digest: built.digest, fileId }],
+  });
+  return { env, orm };
+}
+
+async function seedSpace(orm: ReturnType<typeof databaseFor>): Promise<string> {
+  const { rows } = await orm.execute<{ id: string }>(
+    sql`insert into parking_spaces (label, description) values ('A1', 'Near the lift') returning id`,
+  );
+  return rows[0]!.id;
+}
+
+async function callParking(browser: Browser, action: string, valuesJson: Record<string, string>) {
+  const response = await browser.graphql(
+    `mutation($input: AppPageCallInput!) {
+      appPages { call(input: $input) { error { __typename ... on Error { message } } } }
+    }`,
+    { input: { action, valuesJson } },
+  );
+  return response.json();
+}
+
+async function spaceValues(browser: Browser, id: string) {
+  const response = await browser.graphql(
+    `query($id: ID!) {
+      recordsByIds(recordType: "acme.parking.Space", ids: [$id], fields: ["label", "description"]) {
+        valuesJson
+      }
+    }`,
+    { id },
+  );
+  const body = (await response.json()) as {
+    data: { recordsByIds: { valuesJson: unknown }[] };
+  };
+  expect(body).not.toHaveProperty("errors");
+  return body.data.recordsByIds[0]?.valuesJson;
+}
 
 function templateManifest(): { version: string } {
   const file = new URL("../../../create-module/template/broccoli-module.json", import.meta.url);

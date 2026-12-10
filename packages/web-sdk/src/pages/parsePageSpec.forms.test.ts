@@ -40,9 +40,64 @@ it("refuses a RecordForm hint longer than 120 characters", () => {
   );
 });
 
+it('refuses a standalone RecordForm with save "on_button" and no save binding', () => {
+  const parsed = parsePageSpec(
+    { root: "form", elements: { form: buttonSaveForm } },
+    { kind: "app" },
+  );
+
+  expect(parsed.problem).toEqual(expect.stringContaining("binds save to call"));
+});
+
+it('accepts a Dialog with a RecordForm whose "on_button" save is handled by the Dialog footer', () => {
+  const dialog = {
+    type: "Dialog",
+    props: {
+      title: "Edit job",
+      open: { $bindState: "/dialog/editJob" },
+      form: recordFormProps.state,
+    },
+    children: ["form"],
+    slots: { actions: ["submit"] },
+  };
+  const submit = {
+    type: "Button",
+    props: { label: "Save" },
+    on: {
+      press: {
+        action: "call",
+        params: {
+          name: "acme.fleet.renameJob",
+          values: { reference: { $state: "/editJob/reference" } },
+        },
+      },
+    },
+  };
+
+  const parsed = parsePageSpec(
+    { root: "dialog", elements: { dialog, form: buttonSaveForm, submit } },
+    { kind: "app" },
+  );
+
+  expect(parsed.problem).toBeNull();
+});
+
+it('refuses a RecordForm with save "as_you_go" and no change binding', () => {
+  const form = { type: "RecordForm", props: { ...recordFormProps, save: "as_you_go" } };
+
+  const parsed = parsePageSpec({ root: "form", elements: { form } }, { kind: "app" });
+
+  expect(parsed.problem).toEqual(expect.stringContaining("binds change to call"));
+});
+
 const recordFormProps = {
   recordType: "acme.fleet.Job",
   recordId: "J-1",
   fields: ["reference"],
   state: { $bindState: "/editJob" },
+};
+
+const buttonSaveForm = {
+  type: "RecordForm",
+  props: { ...recordFormProps, save: "on_button" },
 };

@@ -1,4 +1,15 @@
-import { assetPages, expect, recordsHandle, seedItem, SYSTEM, test } from "#test/support";
+import type { Orm } from "@getbroccoli/sdk/db";
+
+import {
+  assetPages,
+  expect,
+  recordsHandle,
+  seedItem,
+  signedIn,
+  SYSTEM,
+  test,
+  type TestSeed,
+} from "#test/support";
 import { itemRepository } from "../db";
 
 test("saves all four fields as one history entry", async ({ orm, seed }) => {
@@ -52,3 +63,67 @@ test("refuses a taken reference with the message under the reference field", asy
     ],
   });
 });
+
+test.for([
+  { field: "reference", changes: { reference: "C-5" } },
+  { field: "status", changes: { status: "active" } },
+])(
+  "refuses changing $field with an update grant for notes only",
+  async ({ changes }, { orm, seed }) => {
+    const { service, recordTypes } = assetPages(orm, seed);
+    const editor = await notesEditor(orm, seed);
+    const fields = { reference: "C-4", status: "planned", points: 8, notes: "Original" } as const;
+    const itemId = await seedItem(orm, fields);
+
+    await expect
+      .soft(
+        service.call(editor, {
+          action: "acme.example.saveItem",
+          values: { itemId, ...fields, ...changes },
+        }),
+      )
+      .rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    expect.soft(await itemRepository(orm).findByIds([itemId])).toMatchObject([fields]);
+    const history = await recordsHandle(orm, recordTypes).readHistory(
+      SYSTEM,
+      "acme.example.Item",
+      itemId,
+      {},
+    );
+    expect(history.edges).toEqual([]);
+  },
+);
+
+test("saves notes with an update grant for notes only", async ({ orm, seed }) => {
+  const { service } = assetPages(orm, seed);
+  const editor = await notesEditor(orm, seed);
+  const fields = { reference: "C-4", status: "planned", points: 8, notes: "Original" } as const;
+  const itemId = await seedItem(orm, fields);
+
+  const result = await service.call(editor, {
+    action: "acme.example.saveItem",
+    values: { itemId, ...fields, notes: "Revised" },
+  });
+
+  expect(result).toEqual({ reference: "C-4" });
+  expect(await itemRepository(orm).findByIds([itemId])).toMatchObject([
+    { ...fields, notes: "Revised" },
+  ]);
+});
+
+async function notesEditor(orm: Orm, seed: TestSeed) {
+  return signedIn(orm, {
+    employeeId: (await seed.employee()).id,
+    grants: [
+      { key: "item.read", object: "acme.example.item", actions: ["read"], scope: "all" },
+      {
+        key: "item.update.notes",
+        object: "acme.example.item",
+        actions: ["update"],
+        scope: "all",
+        fields: ["notes"],
+      },
+    ],
+  });
+}
