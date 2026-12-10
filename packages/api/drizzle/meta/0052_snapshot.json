@@ -2993,7 +2993,23 @@
           "notNull": true
         }
       },
-      "indexes": {},
+      "indexes": {
+        "sandboxes_one_agent_preview_per_person": {
+          "name": "sandboxes_one_agent_preview_per_person",
+          "columns": [
+            {
+              "expression": "created_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},

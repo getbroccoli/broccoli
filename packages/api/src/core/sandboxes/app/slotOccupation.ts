@@ -5,7 +5,6 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { ONE_LIVE_RUN_PER_SLOT, sandboxRepository, type StoredSandboxRun } from "../db";
 import { SANDBOX_NOT_FOUND, type SandboxSlot, SandboxSlotBusy } from "../domain";
 import type { SandboxAccess } from "./sandboxAccess";
-import { requireReusableSandbox } from "./sandboxMigrationWitness";
 import type { EndedRun, RunEnding } from "./sandboxRunEnding";
 
 /** Taking a slot for a new run: free, or by replacing exactly the run the caller confirmed. */
@@ -52,7 +51,6 @@ export function createSlotOccupation({
             const sandbox = locked.find(({ id }) => id === restarting);
             if (!sandbox) throw new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
             [previous] = await runs.findCurrentRuns([restarting]);
-            requireReusableSandbox(sandbox, previous);
             if (previous?.endedAt === null) {
               throw new ApplicationError(
                 "CONFLICT",

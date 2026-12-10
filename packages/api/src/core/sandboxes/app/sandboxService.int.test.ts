@@ -78,22 +78,6 @@ test.for(["MASKED_SNAPSHOT", "FULL_SNAPSHOT"] as const)(
   },
 );
 
-test("a second start leaves the occupied slot and its prepare job unchanged", async ({
-  live,
-  orm,
-}) => {
-  const { runId } = await live.start();
-  const runs = await orm.select().from(sandboxRuns);
-  await expect(live.start()).rejects.toMatchObject({
-    code: "CONFLICT",
-    message: "The agent slot is busy; stop its sandbox first.",
-  });
-  expect(await orm.select().from(sandboxRuns)).toEqual(runs);
-  expect(
-    (await orm.execute(sql`select data from pgboss.job where name='sandboxes.prepareRun'`)).rows,
-  ).toEqual([{ data: { runId } }]);
-});
-
 test("records the requested build, starter and encrypted sandbox secrets at start", async ({
   live,
   orm,

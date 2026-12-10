@@ -67,6 +67,7 @@ export {
 } from "./browserAdmission";
 export { earlierRunCookieExpiries, sandboxCookiePrefix } from "./sandboxCookies";
 export { inertText } from "./inertText";
+export { changedModules } from "./changedModules";
 export {
   DEFAULT_LOG_ENTRIES_PER_READ,
   fitMailPage,

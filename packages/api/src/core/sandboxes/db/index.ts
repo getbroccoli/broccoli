@@ -4,7 +4,7 @@ export { claimPackageDemo } from "./packageDemo";
 export { buildManifestInstalled } from "./buildManifestInstalled";
 export { sandboxRepository } from "./sandboxRepository";
 export { ONE_LIVE_RUN_PER_SLOT, sandboxRuns } from "./sandboxRunsTable";
-export { sandboxes } from "./sandboxesTable";
+export { ONE_PREVIEW_PER_PERSON, sandboxes } from "./sandboxesTable";
 
 // Public types.
 export type { CapturedMailRepository, MailToCapture } from "./capturedMail";

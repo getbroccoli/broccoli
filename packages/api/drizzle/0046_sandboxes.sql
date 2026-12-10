@@ -35,4 +35,5 @@ CREATE TABLE "sandbox_runs" (
 --> statement-breakpoint
 ALTER TABLE "sandbox_runs" ADD CONSTRAINT "sandbox_runs_sandbox_fk" FOREIGN KEY ("sandbox_id") REFERENCES "public"."sandboxes"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "sandbox_runs_one_live_per_slot" ON "sandbox_runs" USING btree ("slot") WHERE "sandbox_runs"."ended_at" is null;--> statement-breakpoint
-CREATE UNIQUE INDEX "sandbox_runs_one_live_per_sandbox" ON "sandbox_runs" USING btree ("sandbox_id") WHERE "sandbox_runs"."ended_at" is null;
+CREATE UNIQUE INDEX "sandbox_runs_one_live_per_sandbox" ON "sandbox_runs" USING btree ("sandbox_id") WHERE "sandbox_runs"."ended_at" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX "sandboxes_one_agent_preview_per_person" ON "sandboxes" USING btree ("created_by");

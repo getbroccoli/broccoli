@@ -74,7 +74,6 @@ export type RunMigrations = {
 export function guidanceOf(migrations: RunMigrations | null): string | null {
   if (migrations?.migrationPlanTooLarge) return PACKAGE_BUDGET_GUIDANCE.PLAN_TOO_LARGE;
   if (migrations?.packageArchivesTooLarge) return PACKAGE_BUDGET_GUIDANCE.ARCHIVES_TOO_LARGE;
-  if (migrations?.releaseStep === "APPLIED_MIGRATION_DIFFERS") return RESET_GUIDANCE;
   return migrations?.refusedPackage ? refusedPackageGuidance(migrations.refusedPackage) : null;
 }
 
@@ -91,6 +90,3 @@ function refusedPackageGuidance({
         : "";
   return `The sandbox refused the module package ${moduleId} at start (${reason}).${hint} Fix the package, upload it again and start the sandbox with it.`;
 }
-
-const RESET_GUIDANCE =
-  "This sandbox's database applied a migration this build changed or no longer has. Use sandbox_reset to replace its data using its stored starting-data choice.";

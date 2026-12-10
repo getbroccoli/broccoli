@@ -20,7 +20,7 @@ import {
 const startingData = "LIVE_SETTINGS_WITH_DEMO_PEOPLE" as const;
 
 sandboxTest(
-  "stop and start keep copied settings and sandbox records, reset copies live settings again",
+  "stop and start, like reset, copy live settings again and keep the sandbox record",
   { timeout: 90_000 },
   async ({ live, orm, seed }) => {
     const fixture = await seedLiveSettings(orm, seed);
@@ -70,19 +70,18 @@ sandboxTest(
     await service.stop(live.agent, first);
     const restarted = await service.startStored(live.agent, first);
     const restartedUrl = await prepare(restarted.runId);
-    expect(await termsName(restartedUrl)).toEqual([{ name: "North Demo Terms" }]);
-    expect(await timeOffRows(restartedUrl)).toHaveLength(1);
-    expect(await samplePeople(restartedUrl)).toEqual(firstPeople);
-    expect(reads).toBe(1);
+    expect(await termsName(restartedUrl)).toEqual([{ name: "South Demo Terms" }]);
+    expect(await timeOffRows(restartedUrl)).toEqual([]);
+    const restartedPeople = await samplePeople(restartedUrl);
+    expect(restartedPeople).toHaveLength(firstPeople.length);
+    expect(restartedPeople.filter((id) => firstPeople.includes(id))).toEqual([]);
+    expect(reads).toBe(2);
 
     const reset = await service.reset(live.agent, first);
     const resetUrl = await prepare(reset.runId);
     expect(await termsName(resetUrl)).toEqual([{ name: "South Demo Terms" }]);
     expect(await timeOffRows(resetUrl)).toEqual([]);
-    const resetPeople = await samplePeople(resetUrl);
-    expect(resetPeople).toHaveLength(firstPeople.length);
-    expect(resetPeople.filter((id) => firstPeople.includes(id))).toEqual([]);
     expect((await stored()).rows).toEqual(startedAs);
-    expect(reads).toBe(2);
+    expect(reads).toBe(3);
   },
 );

@@ -21,9 +21,11 @@ export type StoredSandboxRun = typeof sandboxRuns.$inferSelect;
  * job, report or claim never brings an ended run back.
  */
 export interface SandboxRepository {
-  insert(sandbox: StoredSandbox, run: StoredSandboxRun): Promise<void>;
+  insert(sandbox: StoredSandbox): Promise<void>;
   insertRun(run: StoredSandboxRun): Promise<void>;
   find(sandboxId: string): Promise<StoredSandbox | null>;
+  /** The person's preview: the one sandbox their agents start. */
+  findPreview(userId: string): Promise<StoredSandbox | null>;
   /** Locks the sandbox row; every change to its database, role, `preparedAt` or live run takes it first. */
   lock(sandboxId: string): Promise<StoredSandbox | null>;
   /** Locks these sandbox rows in id order, the order every lock of two sandboxes takes. */
@@ -40,6 +42,8 @@ export interface SandboxRepository {
   /** The name and email of each user who created a sandbox. */
   findCreators(userIds: readonly string[]): Promise<{ id: string; name: string; email: string }[]>;
   setBuild(sandboxId: string, build: SandboxBuild, buildDigest: string): Promise<void>;
+  /** A new start's name and starting data, when a start reuses the sandbox. */
+  setStart(sandboxId: string, start: Pick<StoredSandbox, "name" | "startingData">): Promise<void>;
   clearPreparedAt(sandboxId: string): Promise<void>;
   /** Moves `lastUsedAt` to `now` unless it is later already; takes no lock. */
   touch(sandboxId: string, now: Date): Promise<void>;
@@ -99,9 +103,8 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
   };
 
   return {
-    async insert(sandbox, run) {
+    async insert(sandbox) {
       await orm().insert(sandboxes).values(sandbox);
-      await orm().insert(sandboxRuns).values(run);
     },
     async insertRun(run) {
       await orm().insert(sandboxRuns).values(run);
@@ -165,6 +168,9 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
     async setBuild(sandboxId, build, buildDigest) {
       await orm().update(sandboxes).set({ build, buildDigest }).where(eq(sandboxes.id, sandboxId));
     },
+    async setStart(sandboxId, { name, startingData }) {
+      await orm().update(sandboxes).set({ name, startingData }).where(eq(sandboxes.id, sandboxId));
+    },
     async clearPreparedAt(sandboxId) {
       await orm().update(sandboxes).set({ preparedAt: null }).where(eq(sandboxes.id, sandboxId));
     },
@@ -200,6 +206,10 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
     },
     async find(sandboxId) {
       const [row] = await orm().select().from(sandboxes).where(eq(sandboxes.id, sandboxId));
+      return row ?? null;
+    },
+    async findPreview(userId) {
+      const [row] = await orm().select().from(sandboxes).where(eq(sandboxes.createdBy, userId));
       return row ?? null;
     },
     async lock(sandboxId) {

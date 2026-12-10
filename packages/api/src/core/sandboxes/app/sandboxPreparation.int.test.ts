@@ -147,43 +147,6 @@ test("repeating a completed prepare preserves the run, secrets and completion ti
   expect(await orm.select().from(sandboxRuns)).toEqual(runs);
 });
 
-test("a later start uses the prepared database without another prepare connection", async ({
-  live,
-  orm,
-}) => {
-  const { runId, sandboxId } = await live.start();
-  await live.prepare(runId);
-  await live.end(runId);
-  const next = await nextSandboxRun(orm, runId);
-  const databases = live.dependencies.databases;
-  const sessions: unknown[] = [];
-  const service = createSandboxService({
-    ...live.dependencies,
-    databases: {
-      ...databases,
-      allowLogin: async (id, password) => {
-        await databases.allowLogin(id, password);
-        sessions.push(
-          ...(
-            await orm.execute(
-              sql`select usename,datname from pg_stat_activity where datname=${sandboxDatabaseName(sandboxId)}`,
-            )
-          ).rows,
-        );
-      },
-    },
-    prepareLauncher: {
-      run: () => Promise.reject(new Error("Prepared sandbox ran prepare again")),
-    },
-  });
-  await service.prepareRun(SYSTEM, next);
-  expect(await state(orm, next)).toMatchObject({
-    state: "RELEASING",
-    preparedAt: expect.any(Date) as Date,
-  });
-  expect(sessions).toEqual([]);
-});
-
 test("ending a run during prepare prevents its hand-over", async ({ live, orm }) => {
   const { runId } = await live.start();
   const waiting = Promise.withResolvers<void>(),
@@ -267,37 +230,6 @@ test("fails preparation before creating a database when the volume has too littl
   await service.prepareRun(SYSTEM, runId);
   expect(await state(orm, runId)).toMatchObject({ state: "FAILED", endReason: "FAILED" });
   expect(await live.dependencies.databases.sizeBytes(sandboxId)).toBeNull();
-});
-
-test("reopens a prepared database even when the volume has no room for a new one", async ({
-  live,
-  orm,
-}) => {
-  const { runId } = await live.start();
-  await live.prepare(runId);
-  expect(await state(orm, runId)).toMatchObject({ state: "RELEASING" });
-  await live.end(runId);
-  const next = await nextSandboxRun(orm, runId);
-  const service = createSandboxService({
-    ...live.dependencies,
-    databases: { ...live.dependencies.databases, freeBytes: () => Promise.resolve(0) },
-  });
-  await service.prepareRun(SYSTEM, next);
-  expect(await state(orm, next)).toMatchObject({ state: "RELEASING" });
-});
-
-test("leaves login disabled when restarting an oversized database", async ({ live, orm }) => {
-  const { runId, sandboxId } = await live.start();
-  await live.prepare(runId);
-  expect(await state(orm, runId)).toMatchObject({ state: "RELEASING" });
-  expect(await live.dependencies.databases.sizeBytes(sandboxId)).toBeGreaterThan(1);
-  await live.end(runId);
-  await live.service.endLogin(SYSTEM, sandboxId);
-  const next = await nextSandboxRun(orm, runId);
-  const service = createSandboxService({ ...live.dependencies, sizeLimit: 1 });
-  await service.prepareRun(SYSTEM, next);
-  expect(await state(orm, next)).toMatchObject({ state: "FAILED", endReason: "FAILED" });
-  expect(await roleCanLogin(orm, sandboxId)).toBe(false);
 });
 
 async function roleCanLogin(orm: Orm, sandboxId: string) {

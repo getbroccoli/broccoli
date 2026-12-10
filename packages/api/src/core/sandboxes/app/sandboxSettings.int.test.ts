@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import type { Orm } from "@getbroccoli/sdk/db";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import { queryCounter } from "@getbroccoli/sdk/testing";
 import {
@@ -8,7 +9,9 @@ import {
   emptyEmployeeDirectory,
   expect,
   sandboxTest as test,
+  TestSeed,
   user,
+  type SandboxLive,
 } from "#test/support";
 import { createSandboxService } from "../app";
 import { sandboxRuns } from "../db";
@@ -26,6 +29,7 @@ test("stores live settings with demo people for a new agent sandbox", async ({ l
 
 test("the owner sees every stored sandbox newest first with only its public fields", async ({
   live,
+  orm,
 }) => {
   let now = new Date("2026-02-01T10:00:00Z");
   const service = createSandboxService({
@@ -39,7 +43,7 @@ test("the owner sees every stored sandbox newest first with only its public fiel
   const firstEnd = now;
   await service.stop(live.owner, first);
   now = new Date("2026-02-01T10:02:00Z");
-  const second = await service.start(live.agent, demoSandbox);
+  const second = await service.start(await otherPersonsAgent(orm, live), demoSandbox);
   const secondAt = now;
   await service.stop(live.owner, second);
   const firstSummary = {
@@ -136,13 +140,10 @@ test("overview and read require the owner's own identity", async ({ live }) => {
   }
 });
 
-test("an agent sees only the sandboxes created through its connection", async ({ live }) => {
+test("an agent sees only the sandboxes created through its connection", async ({ live, orm }) => {
   const own = await live.start();
   await live.end(own.runId);
-  const other = PrincipalSecurityContext.user(live.owner.user!, emptyEmployeeDirectory, {
-    agentConnection: { ...live.agent.agentConnection!, id: randomUUID() },
-  });
-  const foreign = await live.service.start(other, demoSandbox);
+  const foreign = await live.service.start(await otherPersonsAgent(orm, live), demoSandbox);
   expect(
     (await live.service.overview(live.agent, liveOrigin)).items.map((item) => item.id),
   ).toEqual([own.sandboxId]);
@@ -187,9 +188,9 @@ test("listing three sandboxes uses the same number of queries as listing one", a
   const first = await live.start();
   const one = await list();
   await live.end(first.runId);
-  const second = await live.start();
+  const second = await live.service.start(await otherPersonsAgent(orm, live), demoSandbox);
   await live.end(second.runId);
-  await live.start();
+  await live.service.start(await otherPersonsAgent(orm, live), demoSandbox);
   const three = await list();
   expect(one.result.items).toHaveLength(1);
   expect(three.result.items).toHaveLength(3);
@@ -217,3 +218,14 @@ test("a stored sandbox lists only its latest run and may have no run history", a
   await orm.delete(sandboxRuns).where(eq(sandboxRuns.sandboxId, ids.sandboxId));
   expect((await live.service.read(live.owner, ids.sandboxId)).run).toBeNull();
 });
+
+/** Another person's agent: each person has one preview, so more sandboxes need more people. */
+async function otherPersonsAgent(orm: Orm, live: SandboxLive) {
+  const userId = randomUUID();
+  const { connectionId } = await new TestSeed(orm).agentConnection({ userId });
+  return PrincipalSecurityContext.user(
+    { ...live.owner.user!, userId, email: `${userId}@example.com` },
+    emptyEmployeeDirectory,
+    { agentConnection: { id: connectionId, scopes: new Set(["broccoli:read", "broccoli:write"]) } },
+  );
+}

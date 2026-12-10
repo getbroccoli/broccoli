@@ -103,34 +103,41 @@ sandboxAgentTest(
   },
 );
 
-sandboxAgentTest.for(["same", "new"] as const)(
-  "returns the busy-slot message permitted for the %s connection",
-  async (connection, { env, slotAgent }) => {
+sandboxAgentTest(
+  "a second start from the same connection restarts its preview",
+  async ({ env, slotAgent }) => {
     const input = { name: "Demo", packageIds: [] };
-    const started = await callMcpTool(env, slotAgent.accessToken, "sandbox_start", input);
-    const reply = (await started.json()) as { result: { structuredContent: { runId: string } } };
-    const { runId } = reply.result.structuredContent;
-    let token = slotAgent.accessToken;
-    if (connection === "new") {
-      const clientId = await registerAgentClient(env, "Second developer client");
-      const next = await connectAgent(env, slotAgent.browser, {
-        clientId,
-        scope: "broccoli:read broccoli:write offline_access",
-      });
-      token = next.accessToken;
-    }
+    type Started = { result: { structuredContent: { sandboxId: string; runId: string } } };
+    const start = async () =>
+      (
+        (await (
+          await callMcpTool(env, slotAgent.accessToken, "sandbox_start", input)
+        ).json()) as Started
+      ).result.structuredContent;
+    const first = await start();
+    const second = await start();
+    expect(second.sandboxId).toBe(first.sandboxId);
+    expect(second.runId).not.toBe(first.runId);
+  },
+);
 
-    const refused = await callMcpTool(env, token, "sandbox_start", input);
+sandboxAgentTest(
+  "returns the busy-slot message to a new connection",
+  async ({ env, slotAgent }) => {
+    const input = { name: "Demo", packageIds: [] };
+    await callMcpTool(env, slotAgent.accessToken, "sandbox_start", input);
+    const clientId = await registerAgentClient(env, "Second developer client");
+    const next = await connectAgent(env, slotAgent.browser, {
+      clientId,
+      scope: "broccoli:read broccoli:write offline_access",
+    });
 
-    const busy = "The agent slot is busy; stop its sandbox first.";
-    const message =
-      connection === "same"
-        ? `${busy} To replace it, call sandbox_start again with replaceRunId ${runId}.`
-        : busy;
+    const refused = await callMcpTool(env, next.accessToken, "sandbox_start", input);
+
     const { result } = (await refused.json()) as { result: unknown };
     expect(result).toEqual({
       isError: true,
-      content: [{ type: "text", text: message }],
+      content: [{ type: "text", text: "The agent slot is busy; stop its sandbox first." }],
       _meta: { "broccoli/errorCode": "CONFLICT" },
     });
   },

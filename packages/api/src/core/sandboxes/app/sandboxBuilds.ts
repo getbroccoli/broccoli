@@ -1,9 +1,10 @@
-import { ApplicationError } from "@getbroccoli/sdk";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import type { StoredSandbox } from "../db";
 import {
+  changedModules,
   fixedOriginOwnSite,
   slotLabel,
   type SandboxBuild,
@@ -30,7 +31,7 @@ export interface BuildPackageEntry {
 export interface SandboxBuilds {
   /**
    * The caller's package ids as a build on live's release, digests sorted by module id; an agent
-   * builds only with packages its own connection uploaded.
+   * builds only with packages its own connection uploaded, changing one module at most.
    */
   resolve(
     tx: Tx,
@@ -75,8 +76,9 @@ export function createSandboxBuilds({
   release,
   releaseIdentity,
   packages,
+  logger,
   ...candidates
-}: { packages: ModulePackageCatalog } & CandidateSites & LiveImage): SandboxBuilds {
+}: { packages: ModulePackageCatalog; logger: Logger } & CandidateSites & LiveImage): SandboxBuilds {
   const image = { release, releaseIdentity };
   const builds: SandboxBuilds = {
     async resolve(tx, ctx, slot, packageIds) {
@@ -96,7 +98,13 @@ export function createSandboxBuilds({
       }
       const live = await effectiveLiveBuildOf(tx, image);
       const selected = await inheritedPackages(tx, packages, live.build.packages);
+      const inherited = [...selected.values()];
       for (const candidate of usable) selected.set(candidate.module, candidate);
+      const changedModuleCount = changedModules(inherited, [...selected.values()]).length;
+      if (changedModuleCount > 1) {
+        logger.info({ changedModuleCount }, "Sandbox build refused");
+        throw new ApplicationError("INVALID_INPUT", "Put all changes in one module.");
+      }
       const sorted = [...selected.values()].sort((a, b) =>
         a.module < b.module ? -1 : a.module > b.module ? 1 : 0,
       );
