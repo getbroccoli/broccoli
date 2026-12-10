@@ -135,9 +135,10 @@ async function copyFileRows(live: Client, target: Client) {
   }
 }
 
+const escape = (id: string) => Client.prototype.escapeIdentifier(id);
+
 async function scrub(target: Client) {
   const { deleteRows, nullColumns } = LIVE_COPY_SECRETS;
-  const escape = (id: string) => Client.prototype.escapeIdentifier(id);
   await target.query("BEGIN");
   try {
     await target.query(`TRUNCATE ${deleteRows.map(escape).join(", ")}`);
@@ -159,7 +160,6 @@ async function scrub(target: Client) {
 
 /** Throws while any secret-looking column outside `allowed` holds a value. */
 async function refuseSecrets(target: Client) {
-  const escape = (id: string) => Client.prototype.escapeIdentifier(id);
   const { rows } = await target.query<{
     table_schema: string;
     table_name: string;

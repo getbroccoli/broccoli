@@ -1,5 +1,6 @@
 import type { Logger } from "@getbroccoli/sdk";
 import { sql } from "drizzle-orm";
+import type { Transact } from "@getbroccoli/sdk/db";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import { todayInUtc } from "@getbroccoli/sdk/dates";
 
@@ -40,7 +41,6 @@ export async function prepareSandbox(input: PrepareSandboxInput): Promise<void> 
     input.seed ?? { startingData: "DEMO_DATA" },
     input.timeOffSeed,
   );
-  const system = PrincipalSecurityContext.system();
   const database = connectDatabase(databaseUrl, logger);
   const beforeCommit = createBeforeCommitBus();
   const transact = transactor(database.orm, createEventBus(logger), beforeCommit);
@@ -75,10 +75,7 @@ export async function prepareSandbox(input: PrepareSandboxInput): Promise<void> 
     const startDemo = importSettings
       ? await prepareSettingsDemo(importSettings)
       : await created.setupDemo.prepareStart();
-    await transact(async (tx) => {
-      await createSetupDemoService().startSandboxDemo(system, tx, ownerOf(ownerUserId), startDemo);
-      await createEmployeeSetupService().linkDemoPeopleToUsers(system, tx, sandboxEmail);
-    });
+    await startSandboxDemo(transact, ownerUserId, startDemo);
   } finally {
     try {
       await jobRunner.stop();
@@ -86,6 +83,22 @@ export async function prepareSandbox(input: PrepareSandboxInput): Promise<void> 
       await database.close();
     }
   }
+}
+
+type SandboxDemoStart = Parameters<
+  ReturnType<typeof createSetupDemoService>["startSandboxDemo"]
+>[3];
+
+async function startSandboxDemo(
+  transact: Transact,
+  ownerUserId: string,
+  startDemo: SandboxDemoStart,
+) {
+  const system = PrincipalSecurityContext.system();
+  await transact(async (tx) => {
+    await createSetupDemoService().startSandboxDemo(system, tx, ownerOf(ownerUserId), startDemo);
+    await createEmployeeSetupService().linkDemoPeopleToUsers(system, tx, sandboxEmail);
+  });
 }
 
 /** A snapshot seed keeps the copy's data; a destination with none must fail before migrating it. */
