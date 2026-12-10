@@ -254,6 +254,8 @@ async function listenSlot(
       ...(reach ? { target: reach.ingress } : { socketPath: join(slotFolder, "ingress.sock") }),
       isReady: (signal) => control.isSlotReady(system, slot, signal),
       onActivity: slotActivity(core, live, slot),
+      onConnectionReplaced: () =>
+        core.logger.info({ slot }, "Sandbox slot replaced its least recently active connection"),
     });
     signal?.throwIfAborted();
   } catch (error) {
