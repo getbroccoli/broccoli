@@ -11,6 +11,7 @@ import {
   NO_FIELD_ERRORS,
   PageCall,
   PageNotice,
+  PageTrail,
   PageView,
 } from "@/features/processes";
 import { t } from "@/i18n";
@@ -115,15 +116,17 @@ export function AppPage({ page }: Props) {
     <fieldset disabled={busy} className="min-w-0">
       {!framed && alert}
       <PageNotice value={framed && alert}>
-        <PageCall value={{ busy, refusal: failure, fieldErrors, saves, takeRefusal }}>
-          <PageView
-            spec={page.specJson}
-            state={page.stateJson}
-            focusHeading={false}
-            actions={{ kind: "app", handlers }}
-            ids={{ moduleId: page.moduleId }}
-          />
-        </PageCall>
+        <PageTrail value={trailOf(page.trailJson)}>
+          <PageCall value={{ busy, refusal: failure, fieldErrors, saves, takeRefusal }}>
+            <PageView
+              spec={page.specJson}
+              state={page.stateJson}
+              focusHeading={false}
+              actions={{ kind: "app", handlers }}
+              ids={{ moduleId: page.moduleId }}
+            />
+          </PageCall>
+        </PageTrail>
       </PageNotice>
     </fieldset>
   );
@@ -132,4 +135,14 @@ export function AppPage({ page }: Props) {
 function rootTypeOf(spec: unknown): unknown {
   const { root, elements } = (spec ?? {}) as { root?: string; elements?: Record<string, unknown> };
   return (elements?.[root ?? ""] as { type?: unknown } | undefined)?.type;
+}
+
+/** The pages above this one; a malformed answer shows none rather than a broken header. */
+function trailOf(json: unknown): { label: string; to: string }[] {
+  if (!Array.isArray(json)) return [];
+  return json.flatMap((entry: { title?: unknown; address?: unknown }) =>
+    typeof entry?.title === "string" && typeof entry.address === "string"
+      ? [{ label: entry.title, to: entry.address }]
+      : [],
+  );
 }

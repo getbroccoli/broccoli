@@ -29,32 +29,17 @@ import { ProfileMenu } from "../ProfileMenu";
 import { useInSettings } from "../useInSettings";
 import { WorkspaceMenu } from "../WorkspaceMenu";
 import { NavList, type NavItem } from "./NavList";
-
-const TERMS_ITEM: NavItem = { to: "/settings/terms", label: t("terms.title") };
-const CUSTOM_FIELDS_ITEM: NavItem = {
-  to: "/settings/custom-fields",
-  label: t("settings.customFields.title"),
-};
-const LOCATIONS_ITEM: NavItem = { to: "/settings/locations", label: t("settings.locations.title") };
-const DEPARTMENTS_ITEM: NavItem = {
-  to: "/settings/departments",
-  label: t("settings.departments.title"),
-};
-/** For holders of the operation, never while acting: the server refuses changes then. */
-const DOCUMENTS_ITEM: NavItem = {
-  to: "/settings/documents",
-  label: t("settings.documents.title"),
-};
-/** For admins, who alone change permission profiles and give them. */
-const PERMISSIONS_ITEM: NavItem = {
-  to: "/settings/permissions",
-  label: t("settings.permissions.nav"),
-};
-const EMAIL_ITEM: NavItem = { to: "/settings/email", label: t("settings.email.title") };
-/** For the owner on live, never in a sandbox. */
-const SANDBOXES_ITEM: NavItem = { to: "/settings/sandboxes", label: t("sandboxes.title") };
-/** For the owner outside the demo, whose owner exits the demo instead. */
-const WORKSPACE_ITEM: NavItem = { to: "/settings/workspace", label: t("settings.workspace.title") };
+import {
+  CUSTOM_FIELDS_ITEM,
+  DEPARTMENTS_ITEM,
+  DOCUMENTS_ITEM,
+  EMAIL_ITEM,
+  LOCATIONS_ITEM,
+  PERMISSIONS_ITEM,
+  SANDBOXES_ITEM,
+  TERMS_ITEM,
+  WORKSPACE_ITEM,
+} from "./settingsItems";
 
 type Props = {
   /** What the person's agent is doing, shown at the Your agent dot while it is connected. */

@@ -5,6 +5,7 @@ export {
   PageCall,
   type PageFieldError,
   PageNotice,
+  PageTrail,
   PageView,
 } from "./PageView";
 export { readManualProcessLayout } from "./readManualProcessLayout";
