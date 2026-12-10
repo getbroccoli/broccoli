@@ -44,19 +44,7 @@ test("runs the module that npm create scaffolds", async () => {
 test("refuses a label change from an employee who may edit only the space's description", async () => {
   const { env, orm } = await startParking();
   const spaceId = await seedSpace(orm);
-  const profile = await env.seed.permissionProfile({
-    label: "Parking description editor",
-    grants: [
-      { object: "acme.parking.space", actions: ["read"], scope: "all" },
-      {
-        object: "acme.parking.space",
-        actions: ["update"],
-        scope: "all",
-        fields: ["description"],
-      },
-    ],
-  });
-  const { browser } = await signInEmployee(env, "Sam", [profile.key]);
+  const { browser } = await signInDescriptionEditor(env);
 
   const response = await callParking(browser, "acme.parking.updateSpace", { spaceId, label: "A2" });
 
@@ -65,6 +53,40 @@ test("refuses a label change from an employee who may edit only the space's desc
     label: "A1",
     description: "Near the lift",
   });
+});
+
+test("refuses to change whether holders confirm when the rules grant has no writable fields", async () => {
+  const { env, orm } = await startParking();
+  const profile = await env.seed.permissionProfile({
+    label: "Parking rules editor",
+    grants: [{ object: "acme.parking.rules", actions: ["update"], scope: "all", fields: [] }],
+  });
+  const { browser } = await signInEmployee(env, "Sam", [profile.key]);
+  const readRules = sql`select id, name, ask_to_confirm from parking_rules`;
+  const { rows } = await orm.execute<{ id: string; ask_to_confirm: boolean }>(readRules);
+  const rules = rows[0]!;
+
+  const response = await callParking(browser, "acme.parking.saveRules", {
+    rulesId: rules.id,
+    askToConfirm: !rules.ask_to_confirm,
+  });
+
+  expect.soft(response).toMatchObject({ errors: [{ extensions: { code: "FORBIDDEN" } }] });
+  expect((await orm.execute(readRules)).rows).toEqual(rows);
+});
+
+test("refuses to assign a holder when the employee may edit only the space's description", async () => {
+  const { env, orm } = await startParking();
+  const spaceId = await seedSpace(orm);
+  const { browser, id: holder } = await signInDescriptionEditor(env);
+
+  const response = await callParking(browser, "acme.parking.assignSpace", { spaceId, holder });
+
+  expect.soft(response).toMatchObject({ errors: [{ extensions: { code: "FORBIDDEN" } }] });
+  const space = await orm.execute(sql`select holder_id from parking_spaces where id = ${spaceId}`);
+  expect(space.rows).toEqual([{ holder_id: null }]);
+  const tasks = await orm.execute(sql`select id from tasks where record_id = ${spaceId}`);
+  expect(tasks.rows).toEqual([]);
 });
 
 test("keeps a space's updated description when the next save renames it", async () => {
@@ -139,7 +161,27 @@ async function seedSpace(orm: ReturnType<typeof databaseFor>): Promise<string> {
   return rows[0]!.id;
 }
 
-async function callParking(browser: Browser, action: string, valuesJson: Record<string, string>) {
+async function signInDescriptionEditor(env: TestEnv) {
+  const profile = await env.seed.permissionProfile({
+    label: "Parking description editor",
+    grants: [
+      { object: "acme.parking.space", actions: ["read"], scope: "all" },
+      {
+        object: "acme.parking.space",
+        actions: ["update"],
+        scope: "all",
+        fields: ["description"],
+      },
+    ],
+  });
+  return signInEmployee(env, "Sam", [profile.key]);
+}
+
+async function callParking(
+  browser: Browser,
+  action: string,
+  valuesJson: Record<string, string | boolean>,
+) {
   const response = await browser.graphql(
     `mutation($input: AppPageCallInput!) {
       appPages { call(input: $input) { error { __typename ... on Error { message } } } }
