@@ -7,6 +7,7 @@ export {
   PageNotice,
   PageTrail,
   PageView,
+  type TrackedCallOutcome,
 } from "./PageView";
 export { readManualProcessLayout } from "./readManualProcessLayout";
 export { readTaskPage } from "./readTaskPage";

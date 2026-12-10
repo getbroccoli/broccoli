@@ -14,6 +14,8 @@ import { tooComplexToFormat } from "./tooComplexToFormat";
 type Props = {
   id: string;
   label: string;
+  /** A line under the label saying what to put in the editor. */
+  hint?: string;
   /** The text the editor starts from; read once, as a WYSIWYG editor owns its document. */
   defaultValue: string;
   /** Called with the Markdown only after a deliberate change, and with the original text on undo. */
@@ -23,7 +25,15 @@ type Props = {
 };
 
 /** A WYSIWYG editor for a record's Markdown, which writes Markdown and never trims what it saves. */
-export function MarkdownField({ id, label, defaultValue, onChange, error, maxLength }: Props) {
+export function MarkdownField({
+  id,
+  label,
+  hint,
+  defaultValue,
+  onChange,
+  error,
+  maxLength,
+}: Props) {
   const [initialText] = useState(defaultValue);
   const complex = tooComplexToFormat(initialText);
   const root = useRef<HTMLDivElement>(null);
@@ -88,6 +98,7 @@ export function MarkdownField({ id, label, defaultValue, onChange, error, maxLen
       : undefined;
   const shownError = error ?? lengthError;
   const labelId = `${id}-label`;
+  const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const format = editor?.action((ctx) => getGfmFormat(ctx)) ?? null;
 
@@ -98,14 +109,12 @@ export function MarkdownField({ id, label, defaultValue, onChange, error, maxLen
     view.dom.setAttribute("role", "textbox");
     view.dom.setAttribute("aria-multiline", "true");
     view.dom.setAttribute("aria-labelledby", labelId);
-    if (shownError) {
-      view.dom.setAttribute("aria-describedby", errorId);
-      view.dom.setAttribute("aria-invalid", "true");
-    } else {
-      view.dom.removeAttribute("aria-describedby");
-      view.dom.removeAttribute("aria-invalid");
-    }
-  }, [editor, shownError, labelId, errorId]);
+    const described = [hint && hintId, shownError && errorId].filter(Boolean).join(" ");
+    if (described) view.dom.setAttribute("aria-describedby", described);
+    else view.dom.removeAttribute("aria-describedby");
+    if (shownError) view.dom.setAttribute("aria-invalid", "true");
+    else view.dom.removeAttribute("aria-invalid");
+  }, [editor, hint, hintId, shownError, labelId, errorId]);
 
   useEffect(() => {
     const view = editor?.ctx.get(editorViewCtx);
@@ -130,6 +139,11 @@ export function MarkdownField({ id, label, defaultValue, onChange, error, maxLen
     return (
       <div className="flex flex-col gap-2">
         <Label id={labelId}>{label}</Label>
+        {hint && (
+          <p id={hintId} className="text-xs text-muted-foreground">
+            {hint}
+          </p>
+        )}
         <p className="text-sm text-muted-foreground">{t("markdown.tooComplex")}</p>
         <div className={`${EDITOR_CLASSES} ${MARKDOWN_STYLES} whitespace-pre-wrap break-words`}>
           {initialText}
@@ -142,6 +156,11 @@ export function MarkdownField({ id, label, defaultValue, onChange, error, maxLen
   return (
     <div className="flex flex-col gap-2">
       <Label id={labelId}>{label}</Label>
+      {hint && (
+        <p id={hintId} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      )}
       {editor && format && (
         <MarkdownToolbar id={id} editor={editor} format={format} label={label} />
       )}

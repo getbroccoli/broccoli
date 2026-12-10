@@ -16,6 +16,11 @@ interface PageHeaderProps {
   trail?: Crumb[];
   /** A tab list, under the title; it scrolls sideways when it does not fit. */
   tabs?: ReactNode;
+  /**
+   * Receives the node the heading holds for an editable title; the plain title shows while that node
+   * stays empty, so a page that draws nothing there keeps its own title.
+   */
+  titleHost?: (node: HTMLElement | null) => void;
 }
 
 /** The page card's scroll offset, so a link to an anchor lands below the sticky bar. */
@@ -26,7 +31,14 @@ const BAR_HEIGHT = "--page-header-height";
  * heading receives focus after client-side navigation (see `useFocusHeadingOnNavigation`).
  * The breadcrumbs, title and tabs stay at the top of the scrolling card; the description scrolls away.
  */
-export function PageHeader({ title, description, actions, trail = [], tabs }: PageHeaderProps) {
+export function PageHeader({
+  title,
+  description,
+  actions,
+  trail = [],
+  tabs,
+  titleHost,
+}: PageHeaderProps) {
   const sentinel = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLElement>(null);
   const [stuck, setStuck] = useState(false);
@@ -96,7 +108,8 @@ export function PageHeader({ title, description, actions, trail = [], tabs }: Pa
             tabIndex={-1}
             className="min-w-0 text-[26px] leading-tight font-semibold tracking-tight break-words outline-none"
           >
-            {title}
+            {titleHost && <span ref={titleHost} className="peer block" />}
+            <span className="peer-not-empty:hidden">{title}</span>
           </h1>
           {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
         </div>

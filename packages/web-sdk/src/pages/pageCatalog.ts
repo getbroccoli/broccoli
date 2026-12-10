@@ -66,19 +66,43 @@ const recordFieldSchema = z.object({ ...recordSchema, field: z.string().min(1) }
 export const PAGE_CATALOG = {
   Page: {
     props: z
-      .object({ title: dynamicText(z.string().min(1)), subtitle: dynamicTextSchema.optional() })
+      .object({
+        title: dynamicText(z.string().min(1)),
+        subtitle: dynamicTextSchema.optional(),
+        titleField: z.string().min(1).optional(),
+      })
       .strict(),
     takesChildren: true,
     slots: { actions: ["Button"], side: null },
     events: [],
     description:
-      "The page's frame: its title as the heading, an optional subtitle under it, then its children. Slot `actions` holds Buttons right of the title, wrapping below it on a phone. Slot `side` holds a side column beside the children from wide screens up, and above them on narrow ones.",
+      "The page's frame: its title as the heading, an optional subtitle under it, then its children. Slot `actions` holds Buttons right of the title, wrapping below it on a phone. Slot `side` holds a side column beside the children from wide screens up, and above them on narrow ones. With titleField, the RecordForm on the page that lists that field shows it as the title, edited in place and saved as that form saves; until it loads, and on a page without such a form, title shows.",
   },
   Section: {
     props: z.object({ title: z.string().min(1).optional() }).strict(),
     takesChildren: true,
     events: [],
     description: "A group of children under an optional heading.",
+  },
+  Tabs: {
+    props: z.object({}).strict(),
+    takesChildren: true,
+    events: [],
+    description:
+      "Tabs over parts of the page, one `Tab` child per tab. The open tab is in the page address as `?tab=` and its label in lowercase with dashes, so a link or a reload opens it; without one, or when that tab is hidden, the first shown tab opens. A page has at most one Tabs.",
+  },
+  Tab: {
+    props: z
+      .object({
+        label: z.string().trim().min(1).max(40),
+        count: z.boolean().optional(),
+        hideWhenEmpty: z.boolean().optional(),
+      })
+      .strict(),
+    takesChildren: true,
+    events: [],
+    description:
+      "One tab of a Tabs, with its plain `label`. With `count`, the label shows how many rows the first RecordList inside the tab has, with a + when more pages follow; with `hideWhenEmpty`, the tab is hidden while that list has no rows. Only a Tabs holds a Tab.",
   },
   Text: {
     props: z.object({ text: dynamicTextSchema }).strict(),
@@ -104,12 +128,13 @@ export const PAGE_CATALOG = {
         checkState: stateBindingSchema.optional(),
         selection: stateBindingSchema.optional(),
         selectionField: z.string().min(1).optional(),
+        empty: z.string().trim().min(1).max(80).optional(),
       })
       .strict(),
     takesChildren: false,
     events: ["select", "check"],
     description:
-      "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values.",
+      "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values. With no rows it shows one line, `empty` or \"Nothing here yet.\", without column headers.",
   },
   Progress: {
     props: z
@@ -118,7 +143,7 @@ export const PAGE_CATALOG = {
     takesChildren: false,
     events: [],
     description:
-      "One record's number field `done` as a share of its number field `total`: a bar under the label of `done`, with `done` of `total` as text. An empty or negative value counts as 0.",
+      "One record's number field `done` as a share of its number field `total`: a bar under the label of `done`, with `done` of `total` as text. An empty or negative value counts as 0. It is hidden while its total is 0.",
   },
   RecordDetail: {
     props: z.object({ ...recordSchema, fields: fieldNamesSchema }).strict(),
@@ -152,19 +177,21 @@ export const PAGE_CATALOG = {
         recordId: dynamicTextSchema.optional(),
         fields: fieldNamesSchema,
         state: stateBindingSchema,
+        save: z.enum(["as_you_go", "on_button"]).optional(),
+        hints: z.record(z.string().min(1), z.string().trim().min(1).max(120)).optional(),
       })
       .strict(),
     takesChildren: false,
-    events: ["change"],
+    events: ["change", "save"],
     description:
-      "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form a boolean, choice, number, people or link field too; it saves nothing, a step's action does. With `change` bound to `call`, each change saves at once; such a form holds exactly one field.",
+      "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form a boolean, choice, number, people or link field too; it saves nothing, a step's action does. With `change` bound to `call`, each change saves at once; such a form holds exactly one field. With save \"as_you_go\" (or no save) and change bound to call, each change saves at once: a choice, person, number or flag when it changes, Markdown when the field loses focus; the field shows Saved, or the reason and Undo. With save \"on_button\", the form shows Save and Cancel; Save fills <state> with every field and runs on.save, usually a call that receives the whole values map. Inside a Dialog the Dialog's Buttons save, and the form adds none. In a Page's side slot it shows as label and value rows. `hints` maps a field to a line shown under its label.",
   },
   InputForm: {
     props: inputFormPropsSchema,
     takesChildren: false,
     events: [],
     description:
-      "Text, email, long text and date `inputs` that read no record, each writing `<state>/<name>`; a date is `YYYY-MM-DD`. It saves nothing, a step's action does.",
+      "Text, email, long text and date `inputs` that read no record, each writing `<state>/<name>`; a date is `YYYY-MM-DD`. It saves nothing, a step's action does. An input's `hint` shows under its label.",
   },
   TaskList: {
     props: z.object({}).strict(),
@@ -189,7 +216,7 @@ export const PAGE_CATALOG = {
     takesChildren: false,
     events: ["press"],
     description:
-      'A button that runs its `on.press` binding\'s action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: "update"` with `recordId`) or add a record of that type (`access: "create"`).',
+      'A button that runs its `on.press` binding\'s action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: "update"` with `recordId`) or add a record of that type (`access: "create"`). While the call its press runs is under way, it shows a spinner.',
   },
   Dialog: {
     props: z
@@ -203,7 +230,7 @@ export const PAGE_CATALOG = {
     slots: { actions: ["Button"] },
     events: [],
     description:
-      "A form over the page, on a page with an address: its children, then Cancel and the Buttons of slot `actions`. A Button opens it with `setState` true on `open`'s state path. Closing it puts `form`'s state back as it was when it opened, and a successful `call` from it closes it.",
+      "A form over the page, on a page with an address: its children, then Cancel and the Buttons of slot `actions`. A Button opens it with `setState` true on `open`'s state path. Closing it puts `form`'s state back as it was when it opened, and a successful `call` from it closes it. A RecordForm inside saves with these Buttons, not its own.",
   },
   Attachments: {
     props: z.object({ ...recordSchema }).strict(),
@@ -264,7 +291,7 @@ export const PAGE_ACTIONS = {
 /** The name of a component the page catalog offers. */
 export type PageComponent = keyof typeof PAGE_CATALOG;
 
-/** A `RecordForm`'s props: the record type, its record, the fields it takes and the state it writes. */
+/** A `RecordForm`'s props: the record type, its record, the fields it takes, the state it writes and how it saves. */
 export type RecordFormProps = z.infer<(typeof PAGE_CATALOG)["RecordForm"]["props"]>;
 
 /** An `InputForm`'s props: its inputs, reading no record, and the state they write. */

@@ -53,7 +53,7 @@ export function AppShell({ children, agentActivity }: Props) {
         </main>
       </div>
       {/* Outside the frame, whose isolation would keep toasts under panels and dialogs. */}
-      <Toaster position="top-center" />
+      <Toaster />
     </div>
   );
 }

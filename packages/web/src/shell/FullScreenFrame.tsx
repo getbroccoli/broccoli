@@ -45,7 +45,7 @@ export function FullScreenFrame({ company, banner, backLink, children }: Props) 
           </div>
         </main>
       </div>
-      <Toaster position="top-center" />
+      <Toaster />
     </div>
   );
 }

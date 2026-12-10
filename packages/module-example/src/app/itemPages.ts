@@ -1,0 +1,147 @@
+import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
+
+const CATALOG = "^0.1.7";
+
+/** One item, found by its reference, with its date and the three fields that save on change beside, and an Edit button. */
+const itemPage: AppPageDeclaration = {
+  path: "/items/:item",
+  frame: "app",
+  params: { item: { recordType: "acme.example.Item", field: "reference" } },
+  catalog: CATALOG,
+  spec: {
+    root: "page",
+    elements: {
+      page: {
+        type: "Page",
+        props: {
+          title: { $state: "/route/item/title" },
+          subtitle: "Item",
+          titleField: "reference",
+        },
+        slots: {
+          actions: ["edit"],
+          side: ["detail", "points", "status", "assignee", "asset", "members"],
+        },
+        children: ["history"],
+      },
+      edit: {
+        type: "Button",
+        props: {
+          label: "Edit",
+          requires: {
+            recordType: "acme.example.Item",
+            recordId: { $state: "/route/item/id" },
+            access: "update",
+          },
+        },
+        on: {
+          press: {
+            action: "navigate",
+            params: {
+              page: "/items/:item/edit",
+              params: { item: { $state: "/route/item/title" } },
+            },
+          },
+        },
+        children: [],
+      },
+      detail: {
+        type: "RecordDetail",
+        props: {
+          recordType: "acme.example.Item",
+          recordId: { $state: "/route/item/id" },
+          fields: ["date"],
+        },
+        children: [],
+      },
+      history: {
+        type: "History",
+        props: {
+          recordType: "acme.example.Item",
+          recordId: { $state: "/route/item/id" },
+        },
+        children: [],
+      },
+      points: itemFieldForm("points"),
+      status: itemFieldForm("status"),
+      assignee: itemFieldForm("assignee"),
+      asset: itemFieldForm("asset"),
+      members: itemFieldForm("members"),
+    },
+  },
+};
+
+/** One field of the item in a form that saves each change as the person makes it. */
+function itemFieldForm(field: "points" | "status" | "assignee" | "asset" | "members") {
+  return {
+    type: "RecordForm",
+    props: {
+      recordType: "acme.example.Item",
+      recordId: { $state: "/route/item/id" },
+      fields: [field],
+      state: { $bindState: `/edit/${field}` },
+    },
+    on: {
+      change: {
+        action: "call",
+        params: {
+          name: "acme.example.updateItem",
+          values: {
+            itemId: { $state: "/route/item/id" },
+            [field]: { $state: `/edit/${field}/${field}` },
+          },
+        },
+      },
+    },
+    children: [],
+  };
+}
+
+/** One item's edit page: a form that saves every field at once when Save is pressed. */
+const itemEditPage: AppPageDeclaration = {
+  path: "/items/:item/edit",
+  frame: "app",
+  params: { item: { recordType: "acme.example.Item", field: "reference" } },
+  catalog: CATALOG,
+  spec: {
+    root: "page",
+    elements: {
+      page: {
+        type: "Page",
+        props: { title: "Edit item", titleField: "reference" },
+        children: ["form"],
+      },
+      form: {
+        type: "RecordForm",
+        props: {
+          recordType: "acme.example.Item",
+          recordId: { $state: "/route/item/id" },
+          fields: ["reference", "status", "points", "notes"],
+          state: { $bindState: "/edit/item" },
+          save: "on_button",
+        },
+        on: {
+          save: {
+            action: "call",
+            params: {
+              name: "acme.example.saveItem",
+              values: {
+                itemId: { $state: "/route/item/id" },
+                reference: { $state: "/edit/item/reference" },
+                status: { $state: "/edit/item/status" },
+                points: { $state: "/edit/item/points" },
+                notes: { $state: "/edit/item/notes" },
+              },
+              then: {
+                navigate: { page: "/items/:item", params: { item: { $result: "reference" } } },
+              },
+            },
+          },
+        },
+        children: [],
+      },
+    },
+  },
+};
+
+export const itemPages = [itemPage, itemEditPage];

@@ -15,6 +15,10 @@ declare module "@getbroccoli/sdk/records" {
   interface RecordTypes {
     /** A parking space; the record id is the space's. */
     "acme.parking.Space": true;
+    /** A space's booking on one day; the record id is the booking's. */
+    "acme.parking.Booking": true;
+    /** The module's one settings row. */
+    "acme.parking.Rules": true;
   }
 }
 
@@ -22,5 +26,7 @@ declare module "@getbroccoli/sdk/security" {
   interface PermissionObjects {
     /** A parking space; about nobody. */
     "acme.parking.space": true;
+    /** The module's settings; about nobody. */
+    "acme.parking.rules": true;
   }
 }

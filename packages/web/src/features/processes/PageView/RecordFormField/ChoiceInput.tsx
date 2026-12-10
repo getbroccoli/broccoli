@@ -6,12 +6,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   FieldError,
-  Label,
 } from "@getbroccoli/web-sdk/ui";
 
 import { PickerButton } from "@/features/records";
 import { t } from "@/i18n";
 
+import { describedByOf } from "../describedByOf";
+import { FieldLabel } from "../FieldLabel";
 import type { ListField } from "../listField";
 
 type Props = {
@@ -20,17 +21,19 @@ type Props = {
   value: unknown;
   /** The page action's refusal of this field's value, which it shows and which marks the field invalid. */
   error?: string;
+  /** A line under the field's label saying what to put in it. */
+  hint?: string;
   disabled: boolean;
   onChange: (value: string | null) => void;
 };
 
 /** A choice field: the field's options in a menu, with one that empties it unless it is required. */
-export function ChoiceInput({ id, field, value, error, disabled, onChange }: Props) {
+export function ChoiceInput({ id, field, value, error, hint, disabled, onChange }: Props) {
   const current = typeof value === "string" && value !== "" ? value : null;
   const picked = field.options.find((option) => option.id === current);
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor={id}>{field.label}</Label>
+      <FieldLabel htmlFor={id} label={field.label} hint={hint} />
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
@@ -41,7 +44,7 @@ export function ChoiceInput({ id, field, value, error, disabled, onChange }: Pro
               empty={!current}
               disabled={disabled}
               aria-invalid={error !== undefined}
-              aria-describedby={error ? `${id}-error` : undefined}
+              aria-describedby={describedByOf(id, hint, error)}
             />
           }
         />

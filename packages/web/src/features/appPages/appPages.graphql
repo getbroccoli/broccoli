@@ -30,6 +30,7 @@ mutation CallPageAction($input: AppPageCallInput!) {
           fields {
             field
             code
+            message
           }
         }
       }
