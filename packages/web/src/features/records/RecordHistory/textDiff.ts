@@ -28,7 +28,7 @@ export function diffSummary(
   oldValue: string | null,
   newValue: string | null,
 ): { kind: "changed" | "added" | "removed"; lines: number } {
-  const parts = diffLines(oldValue ?? "", newValue ?? "");
+  const parts = diffLines(closed(oldValue), closed(newValue));
   const count = (kind: "added" | "removed") =>
     parts.filter((part) => part[kind]).reduce((sum, part) => sum + linesOf(part.value).length, 0);
   const added = count("added");
@@ -47,7 +47,7 @@ export function diffRows(oldValue: string | null, newValue: string | null): Diff
     rows.push(...foldedRun(run, before, after));
     run = [];
   };
-  for (const part of diffLines(oldValue ?? "", newValue ?? "")) {
+  for (const part of diffLines(closed(oldValue), closed(newValue))) {
     const lines = linesOf(part.value);
     if (!part.added && !part.removed) {
       run.push(...lines);
@@ -72,6 +72,12 @@ function foldedRun(lines: string[], before: boolean, after: boolean): DiffRow[] 
     { kind: "folded", lines: lines.slice(head, lines.length - tail) },
     ...lines.slice(lines.length - tail).map(same),
   ];
+}
+
+/** A value ending in a newline, so a line appended to it is not read as that line's own change. */
+function closed(value: string | null): string {
+  const text = value ?? "";
+  return text === "" || text.endsWith("\n") ? text : `${text}\n`;
 }
 
 function linesOf(value: string): string[] {

@@ -43,6 +43,12 @@ it("counts a replacement of one line as one changed line", () => {
   expect(summary).toEqual({ kind: "changed", lines: 1 });
 });
 
+it("counts a line appended after unchanged text as one changed line", () => {
+  const summary = diffSummary("Draft", "Draft\nReview");
+
+  expect(summary).toEqual({ kind: "changed", lines: 1 });
+});
+
 it.each([
   ["Heading\nDraft", "Heading\nReady\nReview\nPublish"],
   ["Heading\nDraft\nReview\nPublish", "Heading\nReady"],
@@ -79,6 +85,15 @@ it("orders rows by line with removed rows before added rows in each change", () 
     { kind: "same", text: "Details" },
     { kind: "removed", text: "Later" },
     { kind: "added", text: "Now" },
+  ]);
+});
+
+it("keeps the original line unchanged when a line is appended", () => {
+  const rows = diffRows("Draft", "Draft\nReview");
+
+  expect(rows).toEqual([
+    { kind: "same", text: "Draft" },
+    { kind: "added", text: "Review" },
   ]);
 });
 
