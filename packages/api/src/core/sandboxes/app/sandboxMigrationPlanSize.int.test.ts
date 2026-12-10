@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { vi } from "vitest";
 import {
+  availableReleaseCapability,
   configuredCandidateAdmission,
   createSandboxService,
   demoSandbox,
@@ -206,9 +207,13 @@ test.for(["no packages", "a legacy package"] as const)(
     expect(
       await control.reportRunState(SYSTEM, next!.credential, { state: "READY", releaseIdentity }),
     ).toBe(true);
-    const approvals = createBuildApprovals({ ...live.dependencies, releaseIdentity });
+    const approvals = createBuildApprovals({
+      ...live.dependencies,
+      releaseIdentity,
+      releaseCapability: availableReleaseCapability(live.dependencies.transact),
+    });
     await expect(
-      approvals.approveBuild(live.owner, { sandboxId, runId, buildDigest: sandbox!.buildDigest }),
+      approvals.publishVersion(live.owner, { sandboxId, runId, buildDigest: sandbox!.buildDigest }),
     ).rejects.toMatchObject({
       code: "CONFLICT",
       message:

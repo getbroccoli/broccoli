@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import {
+  availableReleaseCapability,
   claimFreshPackageRun,
   configuredCandidateAdmission,
   confirmedBuild,
@@ -212,26 +213,21 @@ test.for([
         lineage === "different live image"
           ? oldBuild.releaseIdentity
           : testLiveImage.releaseIdentity,
+      releaseCapability: availableReleaseCapability(live.dependencies.transact),
     });
     const input = { sandboxId: claim.sandboxId, runId: claim.id, buildDigest: receipt.buildDigest };
 
-    const review = await approvals.approvalForSandbox(live.owner, input.sandboxId, input.runId);
-    const approve = () => approvals.approveBuild(live.owner, input);
+    const publish = () => approvals.publishVersion(live.owner, input);
     if (lineage === "current") {
       expect(await approvals.liveBuild(live.owner)).toEqual(effective);
-      expect(review?.refusal).toBeNull();
-      const approval = await approve();
-      expect(approval).toMatchObject({
+      const { attempt } = await publish();
+      expect(attempt).toMatchObject({
         baseReleasedBuildId: active.id,
         baseBuildDigest: buildDigest(effective),
         build: claim.build,
       });
-      expect(
-        (await approvals.approvalForSandbox(live.owner, input.sandboxId, input.runId))?.approval,
-      ).toEqual(approval);
     } else {
-      await expect(approve()).rejects.toMatchObject({ code: "CONFLICT" });
-      expect(review?.refusal).toEqual(expect.any(String));
+      await expect(publish()).rejects.toMatchObject({ code: "CONFLICT" });
     }
   },
 );

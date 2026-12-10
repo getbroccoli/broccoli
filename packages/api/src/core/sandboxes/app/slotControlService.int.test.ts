@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import {
+  availableReleaseCapability,
   claimFreshPackageRun,
   expect,
   sandboxTest as test,
@@ -156,9 +157,13 @@ test.for(["legacy", "acknowledged"] as const)(
     expect(await control.acknowledgeMigration(SYSTEM, next!.credential, receipt)).toBe(false);
     expect(await control.readRunSecrets(SYSTEM, next!.credential)).not.toBeNull();
     expect(await control.reportRunState(SYSTEM, next!.credential, ready)).toBe(true);
-    const approvals = createBuildApprovals({ ...live.dependencies, releaseIdentity: image });
+    const approvals = createBuildApprovals({
+      ...live.dependencies,
+      releaseIdentity: image,
+      releaseCapability: availableReleaseCapability(live.dependencies.transact),
+    });
     await expect(
-      approvals.approveBuild(live.owner, {
+      approvals.publishVersion(live.owner, {
         sandboxId: claim.sandboxId,
         runId: claim.id,
         buildDigest: receipt.buildDigest,
