@@ -4,6 +4,7 @@ import { use } from "react";
 import { PageHeader } from "@/shell";
 
 import { PageNotice } from "./pageNotice";
+import { PageTrail } from "./pageTrail";
 
 type Props = { title: string; subtitle?: string };
 
@@ -16,9 +17,10 @@ export function PagePart({ element, children, slots }: ComponentRenderProps<Prop
   const { title, subtitle } = element.props;
   const side = slots?.side;
   const notice = use(PageNotice);
+  const trail = use(PageTrail);
   return (
     <div className="flex flex-col">
-      <PageHeader title={title} description={subtitle} actions={slots?.actions} />
+      <PageHeader title={title} description={subtitle} actions={slots?.actions} trail={trail} />
       {notice}
       {side ? (
         <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
