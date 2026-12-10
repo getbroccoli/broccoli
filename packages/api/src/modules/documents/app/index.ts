@@ -1,5 +1,4 @@
 export { documentRecordType } from "./documentRecordType";
-export { employeeCategories } from "./employeeCategories";
 export { createDocumentSetupService, type DocumentSetupService } from "./documentSetupService";
 export {
   createDocumentService,

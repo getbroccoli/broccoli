@@ -14,7 +14,6 @@ import {
 } from "../domain";
 import { documentRepository, type DocumentRow } from "../db";
 import { documentAdded, documentDeleted, documentMoved, documentRenamed } from "./documentHistory";
-import { employeeCategories } from "./employeeCategories";
 import { canRead, readableDocument, refuse, requireChange, requireCreate } from "./documentAccess";
 
 /** A document's bytes, named as the browser saves them. */
@@ -58,6 +57,8 @@ export interface DocumentService {
   authorizeAdd(ctx: SecurityContext, employeeId: string, category: string): Promise<void>;
   /** Adds a checked file in one transaction with its row and its employee's history line. */
   add(ctx: SecurityContext, input: AddDocumentInput): Promise<Document>;
+  /** Every employee document category in display order, empty ones included, the same for every caller. */
+  listEmployeeCategories(): Promise<DocumentCategory[]>;
   /** Every employee category with its documents, newest first, or null when the caller may read none. */
   listFor(ctx: SecurityContext, employeeId: string): Promise<EmployeeDocuments | null>;
   rename(ctx: SecurityContext, input: RenameDocumentInput): Promise<Document>;
@@ -97,8 +98,11 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
     await employeeCategory(orm, category, logger);
   }
 
+  const listEmployeeCategories = () => documentRepository(orm).findEmployeeCategories();
+
   return {
     authorizeAdd,
+    listEmployeeCategories,
 
     add: async (ctx, { employeeId, category, fileName, name, bytes }) => {
       await authorizeAdd(ctx, employeeId, category);
@@ -154,7 +158,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
       ]);
       if (!isInRecordScope(read, employeeId)) return null;
       const [categories, rows] = await Promise.all([
-        employeeCategories(orm),
+        listEmployeeCategories(),
         documents().findByEmployee(employeeId),
       ]);
       const byCategory = new Map(categories.map((category) => [category.key, [] as Document[]]));
