@@ -79,6 +79,7 @@ export function AddDocumentDialog({ open, onOpenChange, employeeId, categories, 
       if (!refused) {
         toast.success(t("documents.add.added"));
         onAdded();
+        clear();
         onOpenChange(false);
         return;
       }
