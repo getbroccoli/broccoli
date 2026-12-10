@@ -58,6 +58,12 @@ input SetPreviewLiveCopyInput {
   on: Boolean!
 }
 
+"The preview settings after the change, or why it was refused."
+type SetPreviewLiveCopyPayload {
+  settings: PreviewSettings
+  error: SandboxError
+}
+
 type SandboxesOverview {
   "The release live runs, which every new sandbox runs."
   release: String!
@@ -319,6 +325,8 @@ type SandboxMutations {
   setAutoPublish(input: SandboxAutoPublishInput!): SandboxAutoPublishPayload!
   "Puts live back to the build and data from before this release, after the owner confirms."
   revertRelease(input: SandboxReleaseRevertInput!): SandboxReleaseRevertPayload!
+  "Turns the live copy of previews on or off, for the owner; turning off deletes every copy before it returns."
+  setPreviewLiveCopy(input: SetPreviewLiveCopyInput!): SetPreviewLiveCopyPayload!
 }
 
 input SandboxVersionPublishInput {
@@ -393,6 +401,4 @@ union SandboxError = ConflictError | InvalidInputError | NotFoundError | Unavail
 
 type Mutation {
   sandboxes: SandboxMutations!
-  "Turns the live copy of previews on or off, for the owner; turning off deletes every copy before it returns."
-  setPreviewLiveCopy(input: SetPreviewLiveCopyInput!): PreviewSettings!
 }

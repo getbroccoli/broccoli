@@ -111,8 +111,6 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
     },
     Mutation: {
       sandboxes: () => ({}),
-      setPreviewLiveCopy: (_parent, { input }, context) =>
-        service().setPreviewLiveCopy(context.getActor(), input),
     },
     SandboxBuildReleaseAttempt: {
       ...buildResolvers.SandboxBuildReleaseAttempt,
@@ -130,6 +128,11 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
     },
     SandboxMutations: {
       ...buildResolvers.SandboxMutations,
+      setPreviewLiveCopy: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["SetPreviewLiveCopyPayload"]>(
+          async () => ({ settings: await service().setPreviewLiveCopy(context.getActor(), input) }),
+          REFUSALS,
+        ),
       restartSandbox: (_parent, { input }, context) =>
         payload(async () => {
           const ctx = context.getActor();

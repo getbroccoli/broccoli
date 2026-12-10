@@ -25,7 +25,7 @@ import { createResolvers } from "./resolvers";
 
 const readSettings = "{ previewSettings { liveCopy } }";
 const setSettings = `mutation ($on: Boolean!) {
-  setPreviewLiveCopy(input: {on: $on}) { liveCopy }
+  sandboxes { setPreviewLiveCopy(input: {on: $on}) { settings { liveCopy } } }
 }`;
 const test = sandboxTest.extend<{ settings: ReturnType<typeof settingsApi> }>({
   settings: async ({ live }, use) => use(settingsApi(live)),
@@ -218,7 +218,7 @@ function settingsApi(live: SandboxLive) {
     write: (ctx: SecurityContext, on: boolean) => execute(ctx, setSettings, { on }),
     async change(ctx: SecurityContext, on: boolean) {
       expect(await execute(ctx, setSettings, { on })).toMatchObject({
-        data: { setPreviewLiveCopy: { liveCopy: on } },
+        data: { sandboxes: { setPreviewLiveCopy: { settings: { liveCopy: on } } } },
       });
     },
   };
