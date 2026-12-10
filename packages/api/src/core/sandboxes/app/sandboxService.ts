@@ -17,10 +17,12 @@ import {
   type SandboxEndReason,
   type SandboxRunState,
   type SandboxSlot,
+  type StartingData,
   type SlotSites,
 } from "../domain";
 import type {
   CandidateAdmission,
+  LiveCopier,
   ModulePackageCatalog,
   LiveSettingsSeed,
   PrepareLauncher,
@@ -40,6 +42,7 @@ import {
   RUN_IMAGE_CHANGED,
   runBuildMatchesImage,
 } from "./sandboxBuilds";
+import { createSandboxLiveCopy, type SandboxLiveCopy } from "./sandboxLiveCopy";
 import { createSandboxPreparation } from "./sandboxPreparation";
 import { createRunEnding } from "./sandboxRunEnding";
 import { createSandboxReviewService, type SandboxReviewService } from "./sandboxReviewService";
@@ -52,6 +55,7 @@ import { createSlotOccupation } from "./slotOccupation";
 export interface SandboxStatus {
   sandboxId: string;
   name: string;
+  startingData: StartingData;
   lastUsedAt: Date;
   build: { release: string; releaseIdentity?: string; packages: BuildPackageEntry[] };
   buildDigest: string;
@@ -81,7 +85,8 @@ export interface SandboxPackage extends BuildPackageEntry {
  * Live's side of sandboxes: their lifecycle, from start to delete, and the jobs that prepare,
  * stop and remove them. Each use case checks its caller's authority over the sandbox itself.
  */
-export interface SandboxService extends SandboxStarts, SandboxUpkeep, SandboxOverview {
+export interface SandboxService
+  extends SandboxStarts, SandboxUpkeep, SandboxOverview, SandboxLiveCopy {
   reviews: SandboxReviewService;
   /** The slots this installation serves. */
   composedSlots: readonly SandboxSlot[];
@@ -165,6 +170,8 @@ interface SandboxServiceDependencies {
   slotSites?: SlotSites;
   managedOrigin?: () => Promise<string | null>;
   exportLiveSettings?: () => Promise<LiveSettingsSeed>;
+  /** Copies live's database into a preview's; absent where an installation cannot. */
+  copyLive?: LiveCopier;
   /** The slots this installation serves and their runners' last contact; tests leave it out for both slots. */
   runners?: SlotRunners;
   /** The most a sandbox database may hold; tests pass a small one. */
@@ -218,6 +225,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     ...createSandboxTickets(live),
     ...createSandboxUpkeep(live),
     ...createSandboxOverview(live),
+    ...createSandboxLiveCopy(live),
     composedSlots: runners.composed,
     acceptsPackageUploads: async () =>
       admission.packageUploads !== false && (await builds.apartFromLive("AGENT")),

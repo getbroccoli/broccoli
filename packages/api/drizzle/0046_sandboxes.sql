@@ -14,6 +14,14 @@ CREATE TABLE "sandboxes" (
 	CONSTRAINT "sandboxes_starting_data_known" CHECK ("sandboxes"."starting_data" in ('DEMO_DATA', 'LIVE_SETTINGS_WITH_DEMO_PEOPLE', 'MASKED_SNAPSHOT', 'FULL_SNAPSHOT'))
 );
 --> statement-breakpoint
+CREATE TABLE "sandbox_settings" (
+	"id" boolean PRIMARY KEY DEFAULT true NOT NULL,
+	"live_copy" boolean DEFAULT false NOT NULL,
+	CONSTRAINT "sandbox_settings_singleton" CHECK ("sandbox_settings"."id")
+);
+--> statement-breakpoint
+-- The single settings row, off, so a lock on it always has a row to take.
+INSERT INTO "sandbox_settings" DEFAULT VALUES;--> statement-breakpoint
 CREATE TABLE "sandbox_runs" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"sandbox_id" uuid NOT NULL,

@@ -41,6 +41,7 @@ export {
   SANDBOX_SLOT_FOLDER,
   selfHostedSlots,
   selfHostedSandboxDatabases,
+  liveDatabaseCopy,
   SLOT_NAMES,
   startSlotRunner,
   uidChildLauncher,

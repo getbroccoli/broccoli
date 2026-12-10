@@ -8,13 +8,16 @@ import {
   type SlotSites,
   type StartingData,
   supportsSandboxPackages,
+  effectiveStartingData,
   supportsStartingData,
 } from "../domain";
-import type { LiveSettingsSeed } from "../ports";
+import type { LiveCopier, LiveSettingsSeed } from "../ports";
 
 /** Where a start's live settings come from, when this installation exports them. */
 interface SettingsSource {
   exportLiveSettings?: () => Promise<LiveSettingsSeed>;
+  /** Absent when this installation cannot copy live's database. */
+  copyLive?: LiveCopier;
 }
 
 /** Refuses a run in a slot this installation doesn't serve, which no runner would claim. */
@@ -50,12 +53,13 @@ export function requireStart(
   return { userId: ctx.user.userId, agentConnectionId: ctx.agentConnection?.id ?? null };
 }
 
-/** Refuses packages on any starting data but demo data. */
+/** Refuses packages on any starting data but demo data, or a full snapshot while live copy is on. */
 export function requireStartingDataBuild(
   startingData: StartingData,
   packages: readonly string[],
+  liveCopyOn: boolean,
 ): void {
-  if (!supportsSandboxPackages(startingData, packages)) {
+  if (!supportsSandboxPackages(startingData, packages, liveCopyOn)) {
     throw new ApplicationError(
       "UNAVAILABLE",
       "Live settings with demo people require the built-in build.",
@@ -70,13 +74,26 @@ export function requireSettingsExporter(live: SettingsSource, startingData: Star
   }
 }
 
-/** Refuses a reset that would need settings this installation cannot read or store. */
-export function requireResetStart(
+/** Refuses a start that must copy live when this installation cannot. */
+export function requireLiveCopier(live: SettingsSource, liveCopyOn: boolean): void {
+  if (liveCopyOn && !live.copyLive) {
+    throw new ApplicationError("UNAVAILABLE", "Live copy isn't available on this installation.");
+  }
+}
+
+/**
+ * Refuses a start that would need packages, settings or a copy this installation cannot use, for
+ * the starting data it would really get.
+ */
+export function requireStartable(
   live: SettingsSource,
   sandbox: { startingData: StartingData; build: { packages: readonly string[] } },
+  liveCopyOn: boolean,
 ): void {
-  requireStartingDataBuild(sandbox.startingData, sandbox.build.packages);
-  requireSettingsExporter(live, sandbox.startingData);
+  // Packages follow the stored data: a copy the switch no longer allows takes none.
+  requireStartingDataBuild(sandbox.startingData, sandbox.build.packages, liveCopyOn);
+  requireSettingsExporter(live, effectiveStartingData(sandbox.startingData, liveCopyOn));
+  requireLiveCopier(live, liveCopyOn);
 }
 
 /** Refuses an unusable slot before the operation can reserve, replace or prepare a run. */

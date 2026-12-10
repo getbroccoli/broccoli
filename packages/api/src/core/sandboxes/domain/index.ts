@@ -11,6 +11,8 @@ export {
   SANDBOX_SLOT_READOUTS,
   STARTING_DATA,
   SUPPORTED_STARTING_DATA,
+  agentMayRead,
+  effectiveStartingData,
   supportsSandboxPackages,
   supportsStartingData,
 } from "./sandboxValues";
@@ -51,11 +53,11 @@ export {
   sandboxesShownTo,
 } from "./sandboxAuthority";
 export { requireBuildOwner } from "./buildOwner";
-export {
-  guidanceOf,
 export { PreviewChangedError } from "./previewChanged";
 export { previewStateOf, type PreviewState } from "./previewState";
 export { PUBLISH_OUTCOMES, publishOutcomeOf, type PublishOutcome } from "./publishOutcome";
+export {
+  guidanceOf,
   MAX_REFUSAL_PROBLEM,
   MAX_REFUSAL_PROBLEMS,
   PACKAGE_BUDGET_GUIDANCE,

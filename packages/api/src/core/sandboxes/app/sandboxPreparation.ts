@@ -12,12 +12,14 @@ import {
   supportsStartingData,
 } from "../domain";
 import {
+  type LiveCopier,
   type LiveSettingsSeed,
   type ModulePackageCatalog,
   type PrepareLauncher,
   type SandboxDatabases,
   prepareSeedError,
 } from "../ports";
+import { copyLiveInto, copyRefusal } from "./sandboxLiveCopyPreparation";
 import type { RunEnding } from "./sandboxRunEnding";
 import { randomSecret, readSandboxSecrets, sealSandboxSecrets } from "./sandboxSecrets";
 
@@ -37,6 +39,7 @@ interface PreparationDependencies {
   databases: SandboxDatabases;
   prepareLauncher: PrepareLauncher;
   exportLiveSettings?: () => Promise<LiveSettingsSeed>;
+  copyLive?: LiveCopier;
   packages: ModulePackageCatalog;
   migrationPlanSizeLimit?: number;
   logger: Logger;
@@ -76,7 +79,7 @@ async function prepare(dependencies: PreparationDependencies, runId: string): Pr
   const { orm, transact, packages, migrationPlanSizeLimit, logger } = dependencies;
   const attempt = await beginPreparation(transact, runId);
   if (!attempt) return;
-  const { generation, build } = attempt;
+  const { generation, build, startingData } = attempt;
   let outcome: PreparationOutcome | null = "FAILED";
   let declared = false;
   try {
@@ -95,7 +98,8 @@ async function prepare(dependencies: PreparationDependencies, runId: string): Pr
     // A SQLSTATE or system code only; a message can name the sandbox server.
     logger.warn({ runId, code: errorCode(error) }, "Sandbox prepare failed");
   }
-  if (outcome) await finishPreparation(dependencies, runId, generation, { outcome, declared });
+  if (outcome)
+    await finishPreparation(dependencies, runId, generation, { outcome, declared, startingData });
 }
 
 function beginPreparation(transact: Transact, runId: string) {
@@ -109,7 +113,11 @@ function beginPreparation(transact: Transact, runId: string) {
       state: "PREPARING",
       preparationGeneration: generation,
     });
-    return { generation, build: current.current.build };
+    return {
+      generation,
+      build: current.current.build,
+      startingData: current.sandbox.startingData,
+    };
   });
 }
 
@@ -122,7 +130,16 @@ async function prepareDatabase(
   const opened = await openDatabase(dependencies, runId, generation);
   if (!opened) return null;
   if (opened === "OVER_SIZE_LIMIT") return "FAILED";
-  const seed = await readLiveSettingsSeed(dependencies, opened.sandbox.startingData);
+  const { startingData } = opened.sandbox;
+  const seed =
+    startingData === "FULL_SNAPSHOT"
+      ? undefined
+      : await readLiveSettingsSeed(dependencies, startingData);
+  const databaseUrl = databases.roleUrl(opened.sandbox.id, opened.password);
+  if (startingData === "FULL_SNAPSHOT") {
+    const copied = await copyLiveInto(dependencies, { runId, generation, databaseUrl, opened });
+    if (copied !== "COPIED") return copied;
+  }
   const stillOwns = await transact((tx) =>
     sandboxRepository(tx)
       .findRun(runId)
@@ -130,9 +147,9 @@ async function prepareDatabase(
   );
   if (!stillOwns) return null;
   const exit = await prepareLauncher.run({
-    databaseUrl: databases.roleUrl(opened.sandbox.id, opened.password),
+    databaseUrl,
     ownerUserId: opened.sandbox.createdBy,
-    ...(seed && { seed }),
+    ...(startingData === "FULL_SNAPSHOT" ? { seed: { startingData } } : seed && { seed }),
   });
   if (exit.code === 0) return "PREPARED";
   logger.warn({ runId, code: exit.code, signal: exit.signal }, "Sandbox prepare exited");
@@ -146,14 +163,22 @@ async function prepareDatabase(
 function openDatabase(dependencies: PreparationDependencies, runId: string, generation: string) {
   const { transact, databases, secretBox, logger, sizeLimit } = dependencies;
   return transact(async (tx) => {
+    // Before the sandbox lock: turning live copy off takes this row first.
+    const liveCopyOn = await sandboxRepository(tx).readLiveCopy({ lock: "share" });
     const current = await lockPreparing(tx, runId);
     if (!isCurrentPreparation(current, generation)) return null;
     const { runs, sandbox } = current;
     // A stored mode no release supports fails closed; it never becomes demo data.
-    if (!supportsStartingData(sandbox.startingData)) {
+    if (sandbox.startingData === "FULL_SNAPSHOT") {
+      const reason = await copyRefusal(dependencies, tx, sandbox.createdBy, liveCopyOn);
+      if (reason) {
+        logger.warn({ sandboxId: sandbox.id, runId, reason }, "Sandbox live copy refused");
+        throw prepareSeedError("UNSUPPORTED_STARTING_DATA");
+      }
+    } else if (!supportsStartingData(sandbox.startingData)) {
       throw prepareSeedError("UNSUPPORTED_STARTING_DATA");
     }
-    if (!supportsSandboxPackages(sandbox.startingData, sandbox.build.packages)) {
+    if (!supportsSandboxPackages(sandbox.startingData, sandbox.build.packages, liveCopyOn)) {
       throw prepareSeedError("UNSUPPORTED_STARTING_BUILD");
     }
     const sizes = { runId, sandboxId: sandbox.id, limitBytes: sizeLimit };
@@ -180,7 +205,11 @@ async function finishPreparation(
   { transact, logger, clock, ending }: PreparationDependencies,
   runId: string,
   generation: string,
-  { outcome, declared }: { outcome: PreparationOutcome; declared: boolean },
+  {
+    outcome,
+    declared,
+    startingData,
+  }: { outcome: PreparationOutcome; declared: boolean; startingData: StartingData },
 ) {
   const result = await transact(async (tx) => {
     const current = await lockPreparing(tx, runId);
@@ -204,7 +233,10 @@ async function finishPreparation(
   });
   if (typeof result === "string") {
     const migrationWitness = declared ? "PREPARED" : null;
-    logger.info({ runId, sandboxId: result, generation, migrationWitness }, "Sandbox run prepared");
+    logger.info(
+      { runId, sandboxId: result, generation, migrationWitness, startingData },
+      "Sandbox run prepared",
+    );
   } else if (result) {
     if (outcome === "PLAN_TOO_LARGE" || outcome === "ARCHIVES_TOO_LARGE")
       logger.warn({ runId, outcome }, "Sandbox build exceeds its package budget");

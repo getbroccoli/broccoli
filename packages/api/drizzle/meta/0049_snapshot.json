@@ -2933,6 +2933,38 @@
       },
       "isRLSEnabled": false
     },
+    "public.sandbox_settings": {
+      "name": "sandbox_settings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "boolean",
+          "primaryKey": true,
+          "notNull": true,
+          "default": true
+        },
+        "live_copy": {
+          "name": "live_copy",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sandbox_settings_singleton": {
+          "name": "sandbox_settings_singleton",
+          "value": "\"sandbox_settings\".\"id\""
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.sandbox_runs": {
       "name": "sandbox_runs",
       "schema": "",

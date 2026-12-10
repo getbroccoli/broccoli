@@ -20,6 +20,7 @@ import {
   migrationExitCode,
   modulePackageCatalog,
   ModulePackageRefused,
+  liveDatabaseCopy,
   reportRefusedDefinition,
   selfHostedSlots,
   startServer,
@@ -72,6 +73,7 @@ export async function startApplication(entryUrl: string) {
           prepareCommand: entryCommand("sandboxPrepare", entryUrl),
           exportLiveSettings: (orm) =>
             createLiveSettingsExporter(orm, builtInTimeOffSeed(ENABLED_MODULES)),
+          copyLive: liveDatabaseCopy(env.databaseUrl),
           publicUrl: selfHosted?.publicUrl,
           admission: configuredCandidateAdmission(deployment),
           packages: modulePackageCatalog,

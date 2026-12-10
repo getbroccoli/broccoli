@@ -21,6 +21,7 @@ import {
   MAX_GRAPHQL_RELAY_REQUEST_BYTES,
   type MailPage,
   mailPageAfter,
+  agentMayRead,
   type MailQuery,
   mailQueryParams,
   MAX_LOG_ENTRIES_PER_READ,
@@ -286,7 +287,8 @@ async function readableRun(
   const run = await repository.findRun(runId);
   const sandbox = run && (await repository.find(run.sandboxId));
   const transport = run ? readouts.transportFor(run.slot) : null;
-  if (!run || !sandbox || !transport || !isBoundTo(ctx, run, sandbox)) {
+  const liveCopyOn = await repository.readLiveCopy({ lock: "none" });
+  if (!run || !sandbox || !transport || !isBoundTo(ctx, run, sandbox, liveCopyOn)) {
     throw new ApplicationError("NOT_FOUND", RUN_NOT_FOUND);
   }
   requireReadyReadoutRun(run);
@@ -294,14 +296,19 @@ async function readableRun(
 }
 
 /**
- * An agent reads only the demo-data runs of its person's preview; a person, the runs they started
+ * An agent reads only the demo-data runs, and live-copy runs while the switch is on, of its person's preview; a person, the runs they started
  * or, as owner, any.
  */
-function isBoundTo(ctx: SecurityContext, run: StoredSandboxRun, sandbox: StoredSandbox): boolean {
+function isBoundTo(
+  ctx: SecurityContext,
+  run: StoredSandboxRun,
+  sandbox: StoredSandbox,
+  liveCopyOn: boolean,
+): boolean {
   if (ctx.agentConnection) {
     return (
       run.slot === "AGENT" &&
-      sandbox.startingData === "DEMO_DATA" &&
+      agentMayRead(sandbox.startingData, liveCopyOn) &&
       ctx.user !== null &&
       sandbox.createdBy === ctx.user.userId
     );

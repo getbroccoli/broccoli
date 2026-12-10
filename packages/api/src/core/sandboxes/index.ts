@@ -6,6 +6,7 @@ export {
   loadPackagedReleaseIdentity,
   managedRemoteBackups,
   selfHostedSandboxDatabases,
+  liveDatabaseCopy,
   stockReleaseBackup,
   unixSocketReadoutTransport,
 } from "./adapters";

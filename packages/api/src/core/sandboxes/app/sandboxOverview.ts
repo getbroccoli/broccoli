@@ -187,6 +187,7 @@ export async function statusesOf(
   return selected.map(({ sandbox, run, build }) => ({
     sandboxId: sandbox.id,
     name: sandbox.name,
+    startingData: sandbox.startingData,
     lastUsedAt: sandbox.lastUsedAt,
     build: {
       release: build.release,

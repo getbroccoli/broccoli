@@ -4,6 +4,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { sandboxRepository, type StoredSandbox, type StoredSandboxRun } from "../db";
 import {
+  agentMayRead,
   requireSandboxAction,
   requireSandboxCaller,
   SANDBOX_NOT_FOUND,
@@ -63,7 +64,8 @@ export function createSandboxAccess(orm: Orm): SandboxAccess {
     async requireAgentDemoRun(ctx, runId, checkDeadline) {
       if (!ctx.agentConnection) throw new ApplicationError("FORBIDDEN", "Connect an agent first.");
       const { run, sandbox } = await access.requireRun(ctx, runId, "READ_RUN", checkDeadline);
-      if (run.slot !== "AGENT" || sandbox.startingData !== "DEMO_DATA") {
+      const liveCopyOn = await sandboxRepository(orm).readLiveCopy({ lock: "none" });
+      if (run.slot !== "AGENT" || !agentMayRead(sandbox.startingData, liveCopyOn)) {
         throw new ApplicationError("NOT_FOUND", RUN_NOT_FOUND);
       }
       return { run, sandbox };

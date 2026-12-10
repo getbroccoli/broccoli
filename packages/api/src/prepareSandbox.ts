@@ -6,7 +6,7 @@ import { connectDatabase, createBeforeCommitBus, transactor } from "./core/db";
 import { createEventBus } from "./core/events";
 import { createSetupDemoService } from "./core/instance";
 import { createJobRunner } from "./core/jobs";
-import type { PrepareSeed } from "./core/sandboxes";
+import { claimPackageDemo, type PrepareSeed } from "./core/sandboxes";
 import { createSecretBox, ensureSecret } from "./core/secrets";
 import { createModules, type ModuleSettings, type OptionalModule } from "./modules";
 import { demoPeople, prepareDemoPeople } from "./modules/demo";
@@ -65,6 +65,11 @@ export async function prepareSandbox(input: PrepareSandboxInput): Promise<void> 
       created.manifests.flatMap(({ jobs }) => (jobs ? [jobs] : [])),
       { work: false },
     );
+    if (input.seed?.startingData === "FULL_SNAPSHOT") {
+      // The copy holds live's people and settings; only the package demo claim is made, no demo.
+      await transact((tx) => claimPackageDemo(tx));
+      return;
+    }
     const startDemo = importSettings
       ? await prepareSettingsDemo(importSettings)
       : await created.setupDemo.prepareStart();
