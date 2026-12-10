@@ -121,14 +121,12 @@ export type { SlotSite, SlotSites } from "./sandboxNames";
 export { budgetedSandboxRoom } from "./sandboxVolume";
 // The slots and their run sites, shared with the environment.
 export {
-  isPeopleSlot,
   PUBLIC_SUFFIX_SITES,
   readRunUrl,
   runHostOrigin,
   runSiteAllowed,
   runUrlsOverlap,
   SANDBOX_SLOTS,
-  SELF_HOSTED_SANDBOX_SLOTS,
   SLOT_PORTS,
 } from "../../sandboxSites";
 export {

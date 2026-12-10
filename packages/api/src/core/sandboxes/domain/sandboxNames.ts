@@ -13,8 +13,6 @@ import type { SandboxBuild } from "./sandboxValues";
 /** The names used in slot commands and paths. */
 export const SLOT_NAMES = {
   AGENT: "agent",
-  PEOPLE: "people",
-  SECOND_PEOPLE: "second-people",
 } as const;
 
 export function slotLabel(slot: SandboxSlot): string {

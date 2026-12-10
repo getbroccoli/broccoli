@@ -1,4 +1,3 @@
-import { resolve } from "node:path";
 import { z } from "zod";
 
 import { parseOrigin } from "../utils";
@@ -12,9 +11,7 @@ import {
 import {
   PUBLIC_SUFFIX_SITES,
   readRunUrl,
-  runUrlsOverlap,
   SANDBOX_SLOTS,
-  SELF_HOSTED_SANDBOX_SLOTS,
   type SandboxSlot,
   SLOT_PORTS,
 } from "./sandboxSites";
@@ -54,10 +51,6 @@ export interface SelfHostedDeployment {
    * each its own under a private public suffix.
    */
   agentSandboxSharedSite?: true;
-  /** The people slot's socket folder, as the agent slot's; unset serves no people slot. */
-  peopleSlotFolder?: string;
-  /** The people slot's run URL, as the agent slot's. */
-  peopleSandboxRunUrl?: string;
 }
 
 /** The public accounts service; dev and tests point `MANAGED_ACCOUNTS_URL` elsewhere. */
@@ -158,8 +151,6 @@ const variablesSchema = z.object({
   SELF_HOSTED_AGENT_SLOT_FOLDER: z.preprocess(blankAsUnset, z.string().optional()),
   SELF_HOSTED_AGENT_SANDBOX_RUN_URL: z.preprocess(blankAsUnset, z.string().optional()),
   SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE: z.preprocess(blankAsUnset, z.literal("1").optional()),
-  SELF_HOSTED_PEOPLE_SLOT_FOLDER: z.preprocess(blankAsUnset, z.string().optional()),
-  SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL: z.preprocess(blankAsUnset, z.string().optional()),
   BROCCOLI_AI_URL: z.preprocess(blankAsUnset, z.url({ protocol: /^https?$/ }).optional()),
   MANAGED_INSTANCE_ID: z.preprocess(blankAsUnset, z.string().optional()),
   MANAGED_ACCOUNTS_URL: z.preprocess(blankAsUnset, z.string().optional()),
@@ -195,7 +186,7 @@ const envSchema = variablesSchema
       const modeOnly = variablesSchema.keyof().options.filter((name) => name.startsWith(prefix));
       refuseSet(modeOnly, `Only for BROCCOLI_MODE=${mode}`);
     }
-    if (variables.BROCCOLI_MODE === "self_hosted") refuseSharedSlots(variables, refuse);
+    if (variables.BROCCOLI_MODE === "self_hosted") checkSelfHostedSlot(variables, refuse);
     if (variables.BROCCOLI_MODE === "managed") {
       checkManagedSandboxes(variables, refuse);
       managedBackups.checkManagedBackups(variables, refuse);
@@ -272,26 +263,23 @@ function deploymentOf(variables: EnvVariables): Deployment {
         ...(variables.SELF_HOSTED_RELEASES === "1" && { supervisedReleases: true }),
         publicUrl: variables.SELF_HOSTED_PUBLIC_URL,
         agentSlotFolder: variables.SELF_HOSTED_AGENT_SLOT_FOLDER,
-        agentSandboxRunUrl: normalizedRunUrl(variables, "SELF_HOSTED_AGENT_SANDBOX_RUN_URL"),
+        agentSandboxRunUrl: normalizedRunUrl(variables),
         ...(agentRunsNeedSharedSite(variables) && { agentSandboxSharedSite: true }),
-        peopleSlotFolder: variables.SELF_HOSTED_PEOPLE_SLOT_FOLDER,
-        peopleSandboxRunUrl: normalizedRunUrl(variables, "SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL"),
       };
   }
 }
 
-type RunUrlVariable = "SELF_HOSTED_AGENT_SANDBOX_RUN_URL" | "SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL";
-
-function normalizedRunUrl(variables: EnvVariables, name: RunUrlVariable): string | undefined {
-  const runUrl = variables[name];
-  const read = runUrl && readSlotRunUrl(variables, name, runUrl);
+function normalizedRunUrl(variables: EnvVariables): string | undefined {
+  const runUrl = variables.SELF_HOSTED_AGENT_SANDBOX_RUN_URL;
+  const read = runUrl && readSlotRunUrl(variables, runUrl);
   return read && "normalized" in read ? read.normalized : undefined;
 }
 
-/** The slot's run URL as `readRunUrl` reads it; only the agent slot's runs may share a site. */
-function readSlotRunUrl(variables: EnvVariables, name: RunUrlVariable, runUrl: string) {
-  const sharedSite = name === "SELF_HOSTED_AGENT_SANDBOX_RUN_URL" && agentRunsShareSite(variables);
-  return readRunUrl(runUrl, variables.SELF_HOSTED_PUBLIC_URL, PUBLIC_SUFFIX_SITES, { sharedSite });
+/** The slot's run URL as `readRunUrl` reads it. */
+function readSlotRunUrl(variables: EnvVariables, runUrl: string) {
+  return readRunUrl(runUrl, variables.SELF_HOSTED_PUBLIC_URL, PUBLIC_SUFFIX_SITES, {
+    sharedSite: agentRunsShareSite(variables),
+  });
 }
 
 function agentRunsShareSite(variables: EnvVariables): boolean {
@@ -312,46 +300,24 @@ function agentRunsNeedSharedSite(variables: EnvVariables): boolean {
 }
 
 /**
- * Each slot's run URL must be usable, and the slots apart from each other and from live: one socket
- * folder would let one runner claim the other slot's runs, overlapping run URLs would confuse their
- * runs' sites, and live on a slot port would get that slot's sign-in links.
+ * The slot's run URL must be usable and live must not sit on the slot's port, which would get its
+ * sign-in links.
  */
-function refuseSharedSlots(
+function checkSelfHostedSlot(
   variables: EnvVariables,
   refuse: (name: string, message: string) => void,
 ): void {
-  for (const name of [
-    "SELF_HOSTED_AGENT_SANDBOX_RUN_URL",
-    "SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL",
-  ] as const) {
-    const runUrl = variables[name];
-    if (runUrl === undefined) continue;
-    const read = readSlotRunUrl(variables, name, runUrl);
-    if ("problem" in read) refuse(name, read.problem);
+  const runUrl = variables.SELF_HOSTED_AGENT_SANDBOX_RUN_URL;
+  if (runUrl !== undefined) {
+    const read = readSlotRunUrl(variables, runUrl);
+    if ("problem" in read) refuse("SELF_HOSTED_AGENT_SANDBOX_RUN_URL", read.problem);
   }
   if (agentRunsShareSite(variables) && variables.SELF_HOSTED_AGENT_SANDBOX_RUN_URL === undefined) {
     refuse("SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE", "Needs SELF_HOSTED_AGENT_SANDBOX_RUN_URL");
   }
-  const {
-    SELF_HOSTED_AGENT_SLOT_FOLDER: agentFolder,
-    SELF_HOSTED_PEOPLE_SLOT_FOLDER: peopleFolder,
-  } = variables;
-  if (agentFolder && peopleFolder && resolve(agentFolder) === resolve(peopleFolder)) {
-    refuse("SELF_HOSTED_PEOPLE_SLOT_FOLDER", "Must differ from SELF_HOSTED_AGENT_SLOT_FOLDER");
-  }
   const publicUrl = variables.SELF_HOSTED_PUBLIC_URL;
-  const slotPorts: readonly number[] = SELF_HOSTED_SANDBOX_SLOTS.map((slot) => SLOT_PORTS[slot]);
-  if (publicUrl && slotPorts.includes(Number(new URL(publicUrl).port))) {
-    const ports = `${SLOT_PORTS.PEOPLE} or ${SLOT_PORTS.AGENT}`;
-    refuse("SELF_HOSTED_PUBLIC_URL", `Must not use a sandbox slot's port (${ports})`);
-  }
-  const agentRunUrl = normalizedRunUrl(variables, "SELF_HOSTED_AGENT_SANDBOX_RUN_URL");
-  const peopleRunUrl = normalizedRunUrl(variables, "SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL");
-  if (agentRunUrl && peopleRunUrl && runUrlsOverlap(agentRunUrl, peopleRunUrl)) {
-    refuse(
-      "SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL",
-      "Must not overlap SELF_HOSTED_AGENT_SANDBOX_RUN_URL",
-    );
+  if (publicUrl && Number(new URL(publicUrl).port) === SLOT_PORTS.AGENT) {
+    refuse("SELF_HOSTED_PUBLIC_URL", `Must not use the agent slot's port (${SLOT_PORTS.AGENT})`);
   }
 }
 

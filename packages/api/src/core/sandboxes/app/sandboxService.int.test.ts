@@ -61,15 +61,6 @@ test("refuses a start while acting as someone else", async ({ live }) => {
   });
 });
 
-test("reserves the people slot for a person session", async ({ live }) => {
-  await expect(
-    live.service.start(live.agent, { ...demoSandbox, slot: "PEOPLE" }),
-  ).rejects.toMatchObject({
-    code: "FORBIDDEN",
-    message: "Only people can start a sandbox in the people slot.",
-  });
-});
-
 test.for(["MASKED_SNAPSHOT", "FULL_SNAPSHOT"] as const)(
   "refuses %s as starting data",
   async (startingData, { live, orm }) => {

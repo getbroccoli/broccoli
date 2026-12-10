@@ -54,7 +54,6 @@ export { managedSlotsConfiguration, SANDBOX_SLOT_FOLDER } from "./managedSlotSet
 export { selfHostedSlots } from "./selfHostedSlots";
 export {
   buildDigest,
-  isPeopleSlot,
   DEFAULT_LOG_ENTRIES_PER_READ,
   failedMigration,
   RELEASE_FAILURES,
@@ -80,7 +79,6 @@ export {
   SANDBOX_RUN_STATES,
   SANDBOX_SLOT_READOUTS,
   SANDBOX_SLOTS,
-  SELF_HOSTED_SANDBOX_SLOTS,
   SLOT_NAMES,
   SANDBOX_TICKET_LIFETIME_MS,
   sandboxDatabaseName,

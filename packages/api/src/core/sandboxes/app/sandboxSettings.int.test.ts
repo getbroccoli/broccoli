@@ -13,18 +13,16 @@ import {
 import { createSandboxService } from "../app";
 import { sandboxRuns } from "../db";
 
-const people = { ...demoSandbox, name: "People demo", slot: "PEOPLE" } as const;
 const liveOrigin = () => Promise.resolve("https://hr.example.com");
 
-test.for(["PEOPLE", "AGENT"] as const)(
-  "stores live settings with demo people for a new %s sandbox",
-  async (slot, { live }) => {
-    const caller = slot === "PEOPLE" ? live.owner : live.agent;
-    const startingData = "LIVE_SETTINGS_WITH_DEMO_PEOPLE";
-    const { sandboxId } = await live.service.start(caller, { ...demoSandbox, startingData, slot });
-    expect(await live.service.read(caller, sandboxId)).toMatchObject({ slot, startingData });
-  },
-);
+test("stores live settings with demo people for a new agent sandbox", async ({ live }) => {
+  const startingData = "LIVE_SETTINGS_WITH_DEMO_PEOPLE";
+  const { sandboxId } = await live.service.start(live.agent, { ...demoSandbox, startingData });
+  expect(await live.service.read(live.agent, sandboxId)).toMatchObject({
+    slot: "AGENT",
+    startingData,
+  });
+});
 
 test("the owner sees every stored sandbox newest first with only its public fields", async ({
   live,
@@ -33,33 +31,35 @@ test("the owner sees every stored sandbox newest first with only its public fiel
   const service = createSandboxService({
     ...live.dependencies,
     clock: () => now,
-    runners: { composed: ["AGENT", "PEOPLE"], lastContactAt: () => now },
+    runners: { composed: ["AGENT"], lastContactAt: () => now },
   });
-  const first = await service.start(live.owner, people);
+  const first = await service.start(live.agent, { ...demoSandbox, name: "First demo" });
   const firstAt = now;
+  now = new Date("2026-02-01T10:01:00Z");
+  const firstEnd = now;
+  await service.stop(live.owner, first);
+  now = new Date("2026-02-01T10:02:00Z");
+  const second = await service.start(live.agent, demoSandbox);
+  const secondAt = now;
+  await service.stop(live.owner, second);
   const firstSummary = {
     id: first.sandboxId,
-    name: people.name,
-    slot: people.slot,
-    startingData: people.startingData,
+    name: "First demo",
+    slot: "AGENT",
+    startingData: demoSandbox.startingData,
     packages: [],
     release: live.dependencies.release,
     createdBy: "User",
-    createdByAgent: false,
+    createdByAgent: true,
     lastUsedAt: firstAt,
     run: {
       id: first.runId,
-      state: "PREPARING",
-      endReason: null,
+      state: "ENDED",
+      endReason: "STOPPED_BY_PERSON",
       startedAt: firstAt,
-      endedAt: null,
+      endedAt: firstEnd,
     },
   };
-  now = new Date("2026-02-01T10:01:00Z");
-  const second = await service.start(live.agent, demoSandbox);
-  const secondAt = now;
-  now = new Date("2026-02-01T10:02:00Z");
-  await service.stop(live.owner, second);
   const secondSummary = {
     id: second.sandboxId,
     name: demoSandbox.name,
@@ -87,12 +87,6 @@ test("the owner sees every stored sandbox newest first with only its public fiel
         readout: "SLOT_FREE",
         sharedSite: false,
       },
-      {
-        slot: "PEOPLE",
-        url: "https://hr.example.com:8081",
-        readout: "SLOT_BUSY",
-        sharedSite: false,
-      },
     ],
     items: [secondSummary, firstSummary],
     packages: [],
@@ -100,28 +94,10 @@ test("the owner sees every stored sandbox newest first with only its public fiel
   expect(await service.read(live.owner, second.sandboxId)).toEqual(secondSummary);
 });
 
-test("the overview lists slots when live uses an unconfigured slot's port", async ({ live }) => {
-  const now = new Date("2026-02-01T10:00:00Z");
-  const service = createSandboxService({
-    ...live.dependencies,
-    clock: () => now,
-    runners: { composed: ["PEOPLE"], lastContactAt: () => now },
-  });
-
-  const { slots } = await service.overview(live.owner, () =>
-    Promise.resolve("https://hr.example.com:8082"),
-  );
-
-  expect(slots).toMatchObject([
-    { slot: "AGENT", readout: "SLOT_NOT_SET_UP" },
-    { slot: "PEOPLE", url: "https://hr.example.com:8081" },
-  ]);
-});
-
 test("a creator without a name is listed by email", async ({ live, orm }) => {
   const { userId, email } = live.owner.user!;
   await orm.update(user).set({ name: "" }).where(eq(user.id, userId));
-  const { sandboxId } = await live.service.start(live.owner, people);
+  const { sandboxId } = await live.service.start(live.agent, demoSandbox);
 
   const { items } = await live.service.overview(live.owner, liveOrigin);
   const stored = await live.service.read(live.owner, sandboxId);
@@ -167,43 +143,37 @@ test("an agent sees only the sandboxes created through its connection", async ({
     agentConnection: { ...live.agent.agentConnection!, id: randomUUID() },
   });
   const foreign = await live.service.start(other, demoSandbox);
-  const person = await live.service.start(live.owner, people);
   expect(
     (await live.service.overview(live.agent, liveOrigin)).items.map((item) => item.id),
   ).toEqual([own.sandboxId]);
   expect((await live.service.read(live.agent, own.sandboxId)).id).toBe(own.sandboxId);
-  for (const { sandboxId } of [foreign, person]) {
-    await expect(live.service.read(live.agent, sandboxId)).rejects.toMatchObject({
-      code: "NOT_FOUND",
-      message: "This sandbox doesn't exist.",
-    });
-  }
+  await expect(live.service.read(live.agent, foreign.sandboxId)).rejects.toMatchObject({
+    code: "NOT_FOUND",
+    message: "This sandbox doesn't exist.",
+  });
 });
 
-test("overview advertises each configured run URL pattern", async ({ live }) => {
+test("overview advertises the configured run URL pattern", async ({ live }) => {
   const slotSites = {
-    PEOPLE: { runUrl: "https://*.people-sbx.example" },
     AGENT: { runUrl: "https://*.agent-sbx.example" },
   };
   const service = createSandboxService({
     ...live.dependencies,
     slotSites,
-    runners: { composed: ["AGENT", "PEOPLE"], lastContactAt: () => null },
+    runners: { composed: ["AGENT"], lastContactAt: () => null },
   });
   expect((await service.overview(live.owner, liveOrigin)).slots).toMatchObject([
     { slot: "AGENT", url: slotSites.AGENT.runUrl },
-    { slot: "PEOPLE", url: slotSites.PEOPLE.runUrl },
   ]);
 });
 
-test("overview says which slots' runs share one site", async ({ live }) => {
+test("overview says whether the slot's runs share one site", async ({ live }) => {
   const service = createSandboxService({
     ...live.dependencies,
     slotSites: { AGENT: { runUrl: "https://*.agent-sbx.example", sharedSite: true } },
   });
   expect((await service.overview(live.owner, liveOrigin)).slots).toMatchObject([
     { slot: "AGENT", sharedSite: true },
-    { slot: "PEOPLE", sharedSite: false },
   ]);
 });
 
@@ -217,8 +187,9 @@ test("listing three sandboxes uses the same number of queries as listing one", a
   const first = await live.start();
   const one = await list();
   await live.end(first.runId);
+  const second = await live.start();
+  await live.end(second.runId);
   await live.start();
-  await live.service.start(live.owner, people);
   const three = await list();
   expect(one.result.items).toHaveLength(1);
   expect(three.result.items).toHaveLength(3);

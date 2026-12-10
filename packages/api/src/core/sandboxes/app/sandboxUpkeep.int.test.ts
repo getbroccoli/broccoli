@@ -78,7 +78,7 @@ test("retention removes an unused agent sandbox, its runs and database", async (
   await service.endLogin(SYSTEM, sandboxId);
 });
 
-test.for(["live", "recent", "people", "exactly seven days"] as const)(
+test.for(["live", "recent", "exactly seven days"] as const)(
   "retention keeps a %s sandbox",
   async (kind, { live, orm }) => {
     const { sandboxId, runId } = await live.start();
@@ -87,7 +87,7 @@ test.for(["live", "recent", "people", "exactly seven days"] as const)(
       kind === "recent" ? 6 * day : kind === "exactly seven days" ? 7 * day : 7 * day + minute;
     await orm
       .update(sandboxes)
-      .set({ lastUsedAt: new Date(+now - age), slot: kind === "people" ? "PEOPLE" : "AGENT" })
+      .set({ lastUsedAt: new Date(+now - age) })
       .where(eq(sandboxes.id, sandboxId));
     const before = await orm.select().from(sandboxes);
     const runs = await orm.select().from(sandboxRuns);

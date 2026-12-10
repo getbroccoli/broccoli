@@ -89,7 +89,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
   const { orm, transact, secretBox, jobs, clock, ending, access, builds, occupation } = live;
   return {
     async start(ctx, { name, slot, startingData, packageIds, replaceRunId }) {
-      const { userId, agentConnectionId } = requireStart(ctx, { slot, startingData });
+      const { userId, agentConnectionId } = requireStart(ctx, { startingData });
       requireStartingDataBuild(startingData, packageIds);
       requireSettingsExporter(live, startingData);
       const sandboxName = parseSandboxName(name);

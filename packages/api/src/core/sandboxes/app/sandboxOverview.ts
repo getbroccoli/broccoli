@@ -112,7 +112,6 @@ export function createSandboxOverview(live: OverviewDependencies): SandboxOvervi
       const slots: SandboxSlotStatus[] = [];
       for (const slot of SANDBOX_SLOTS) {
         const composed = runners.composed.includes(slot);
-        if (slot === "SECOND_PEOPLE" && !composed) continue;
         const url = availableSlotUrl(slot, origin, slotSites);
         const readout = slotReadout({
           composed: composed && url !== null,

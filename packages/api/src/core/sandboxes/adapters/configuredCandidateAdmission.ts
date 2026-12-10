@@ -14,14 +14,7 @@ export function configuredCandidateAdmission(deployment: Deployment): CandidateA
     // eslint-disable-next-line @typescript-eslint/require-await -- refusals reject, as callers await them.
     requireAdmitted: async (slot) => {
       if (deployment.mode === "managed") return;
-      const runUrl =
-        deployment.mode === "self_hosted"
-          ? {
-              AGENT: deployment.agentSandboxRunUrl,
-              PEOPLE: deployment.peopleSandboxRunUrl,
-              SECOND_PEOPLE: undefined,
-            }[slot]
-          : undefined;
+      const runUrl = deployment.mode === "self_hosted" ? deployment.agentSandboxRunUrl : undefined;
       if (runUrl === undefined) {
         const variable = `SELF_HOSTED_${slot}_SANDBOX_RUN_URL`;
         throw new ApplicationError(

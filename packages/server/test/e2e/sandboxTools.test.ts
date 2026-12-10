@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { selfHostedSlots } from "@getbroccoli/api";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { unixSocketControlTransport } from "@getbroccoli/api/testing";
@@ -14,8 +13,6 @@ import {
   registerAgentClient,
   sandboxAgentTest,
   sandboxRuns,
-  tempSandboxFolder,
-  TEST_OWNER,
   test,
   type TestEnv,
 } from "#test/support";
@@ -52,31 +49,6 @@ test("only the module guide is offered without an agent slot", async ({ env }) =
 test("the upload route is absent without an agent slot", async ({ env }) => {
   expect((await fetch(env.url + "/api/module-packages", { method: "POST" })).status).toBe(404);
 });
-
-sandboxAgentTest(
-  "a people-only installation offers the module guide and has no package upload route",
-  async ({ env, live }) => {
-    const sandboxSlots = selfHostedSlots({
-      slots: [{ slot: "PEOPLE", slotFolder: await tempSandboxFolder(), port: 0 }],
-      release: live.dependencies.release,
-      packages: live.dependencies.packages,
-      admission: live.dependencies.admission,
-      prepareCommand: [process.execPath, "-e", "process.exit(0)"],
-    });
-    await env.restart({ sandboxSlots });
-    const { browser } = await env.signIn(TEST_OWNER);
-    const clientId = await registerAgentClient(env, "Sandbox developer");
-    const { accessToken } = await connectAgent(env, browser, {
-      clientId,
-      scope: "broccoli:read broccoli:write offline_access",
-    });
-
-    expect((await sandboxTools(env, accessToken)).map(({ name }) => name)).toEqual([
-      "sandbox_module_guide",
-    ]);
-    expect((await fetch(env.url + "/api/module-packages", { method: "POST" })).status).toBe(404);
-  },
-);
 
 sandboxAgentTest(
   "the agent slot offers sandbox actions and explains how to upload",

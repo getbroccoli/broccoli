@@ -13,12 +13,8 @@ import { SLOT_NAMES, type SandboxSlot } from "./domain";
 export interface SlotPreparation {
   /** Whether a slot this installation lacks can be asked for. */
   canPrepare(slot: SandboxSlot): boolean;
-  /** Whether this process asked for the slot already; a restart with the slot ends the wait. */
-  isBeingPrepared(slot: SandboxSlot): boolean;
   /** Asks for the slot; repeating it is safe. */
   prepare(slot: SandboxSlot): Promise<void>;
-  /** Asks for the slot, then tells the caller to retry once it is ready. */
-  prepareThenAskToRetry(slot: SandboxSlot): Promise<never>;
 }
 
 interface PreparationDependencies {
@@ -34,18 +30,14 @@ interface PreparationDependencies {
 
 const PREPARATION_TIMEOUT_MS = 20_000;
 
-/** The slots a person's or an agent's new sandbox needs; the second people slot is set up by hand. */
-const PREPARABLE_SLOTS: readonly SandboxSlot[] = ["PEOPLE", "AGENT"];
-
 export function createSlotPreparation(deps: PreparationDependencies): SlotPreparation {
   const { accountsOrigin, instanceId, credential, composed, logger } = deps;
   const send = deps.fetch ?? fetch;
   const asked = new Set<SandboxSlot>();
   const refused = () =>
     new ApplicationError("UNAVAILABLE", "A sandbox could not be prepared. Try again.");
-  const preparation: SlotPreparation = {
-    canPrepare: (slot) => PREPARABLE_SLOTS.includes(slot) && !composed.includes(slot),
-    isBeingPrepared: (slot) => asked.has(slot),
+  return {
+    canPrepare: (slot) => !composed.includes(slot),
     async prepare(slot) {
       if (composed.includes(slot) || asked.has(slot)) return;
       const token = await credential();
@@ -77,15 +69,7 @@ export function createSlotPreparation(deps: PreparationDependencies): SlotPrepar
       if (status !== 202) throw refused();
       asked.add(slot);
     },
-    async prepareThenAskToRetry(slot) {
-      await preparation.prepare(slot);
-      throw new ApplicationError(
-        "UNAVAILABLE",
-        "Preparing a place to run the sandbox. This takes about a minute. Try again shortly.",
-      );
-    },
   };
-  return preparation;
 }
 
 /** The preparation a managed instance offers when its deployment allows slot requests. */

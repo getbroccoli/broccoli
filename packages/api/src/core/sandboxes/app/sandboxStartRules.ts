@@ -3,9 +3,7 @@ import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/s
 
 import {
   configuredSlotUrl,
-  isPeopleSlot,
   SLOT_NAMES,
-  slotLabel,
   type SandboxSlot,
   type SlotSites,
   type StartingData,
@@ -27,25 +25,19 @@ export function requireComposed(composedSlots: readonly SandboxSlot[], slot: San
 }
 
 /**
- * Who may start in the slot: people in the people slot from their own session, agents with write
- * scope in the agent slot; both on either supported starting data.
+ * Who may start in the slot: agents with write scope in the agent slot, on either supported starting
+ * data.
  */
 export function requireStart(
   ctx: SecurityContext,
-  { slot, startingData }: { slot: SandboxSlot; startingData: StartingData },
+  { startingData }: { startingData: StartingData },
 ): { userId: string; agentConnectionId: string | null } {
   ctx.requireOwnIdentity();
   ctx.require("DEVELOP_MODULES");
   if (!ctx.user) {
     throw new ApplicationError("FORBIDDEN", "Only the owner can develop modules.");
   }
-  if (isPeopleSlot(slot) && ctx.agentConnection) {
-    throw new ApplicationError(
-      "FORBIDDEN",
-      `Only people can start a sandbox in the ${slotLabel(slot)} slot.`,
-    );
-  }
-  if (slot === "AGENT" && !ctx.agentConnection) {
+  if (!ctx.agentConnection) {
     throw new ApplicationError("FORBIDDEN", "Only an agent can start a sandbox in the agent slot.");
   }
   requireAgentWriteScope(ctx);

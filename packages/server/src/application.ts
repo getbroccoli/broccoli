@@ -57,14 +57,6 @@ export async function startApplication(entryUrl: string) {
                   sharedSite: selfHosted.agentSandboxSharedSite === true,
                 },
         },
-        {
-          slot: "PEOPLE" as const,
-          slotFolder: selfHosted.peopleSlotFolder,
-          site:
-            selfHosted.peopleSandboxRunUrl === undefined
-              ? undefined
-              : { runUrl: selfHosted.peopleSandboxRunUrl },
-        },
       ].flatMap(({ slotFolder, ...setup }) =>
         slotFolder === undefined ? [] : [{ ...setup, slotFolder }],
       )

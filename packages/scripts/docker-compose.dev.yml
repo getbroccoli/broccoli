@@ -24,9 +24,6 @@ services:
   sandbox-agent-slot:
     profiles: [self-host]
 
-  sandbox-people-slot:
-    profiles: [self-host]
-
   postgres:
     volumes:
       - dev-postgres-data:/var/lib/postgresql

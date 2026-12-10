@@ -120,7 +120,7 @@ if (command === "health" && args.length === 0) {
   );
 } else {
   process.stderr.write(
-    "Usage: node sandboxRunner.js agent|people [--managed --database-host <IP>] or second-people --managed --database-host <IP> or health\n",
+    "Usage: node sandboxRunner.js agent [--managed --database-host <IP>] or health\n",
   );
   process.exitCode = 2;
 }
@@ -133,7 +133,7 @@ function runnerOptionsOf(
     (slot) => SLOT_NAMES[slot] === command,
   );
   if (!slot) return null;
-  if (args.length === 0 && slot !== "SECOND_PEOPLE") return { slot };
+  if (args.length === 0) return { slot };
   const [managed, flag, databaseHost] = args;
   if (
     args.length !== 3 ||

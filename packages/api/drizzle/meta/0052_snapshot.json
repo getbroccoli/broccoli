@@ -3001,7 +3001,7 @@
       "checkConstraints": {
         "sandboxes_slot_known": {
           "name": "sandboxes_slot_known",
-          "value": "\"sandboxes\".\"slot\" in ('AGENT', 'PEOPLE', 'SECOND_PEOPLE')"
+          "value": "\"sandboxes\".\"slot\" in ('AGENT')"
         },
         "sandboxes_starting_data_known": {
           "name": "sandboxes_starting_data_known",
@@ -3168,7 +3168,7 @@
       "checkConstraints": {
         "sandbox_runs_slot_known": {
           "name": "sandbox_runs_slot_known",
-          "value": "\"sandbox_runs\".\"slot\" in ('AGENT', 'PEOPLE', 'SECOND_PEOPLE')"
+          "value": "\"sandbox_runs\".\"slot\" in ('AGENT')"
         },
         "sandbox_runs_state_known": {
           "name": "sandbox_runs_state_known",

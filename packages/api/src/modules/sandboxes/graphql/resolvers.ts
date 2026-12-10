@@ -1,4 +1,4 @@
-import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import { ApplicationError } from "@getbroccoli/sdk";
 import { mutationPayload } from "@getbroccoli/sdk/graphql";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 import type { Task } from "@getbroccoli/sdk/tasks";
@@ -10,15 +10,12 @@ import {
   type ResolversTypes,
 } from "../../../core/graphql";
 import {
-  isPeopleSlot,
   requireSandboxCaller,
   type BuildApprovals,
   type SandboxesOverview,
   SANDBOX_REVIEW_RECORD_TYPE,
-  SELF_HOSTED_SANDBOX_SLOTS,
+  SANDBOX_SLOTS,
   type SandboxService,
-  type SandboxSlot,
-  type SlotPreparation,
   slotOrigin,
 } from "../../../core/sandboxes";
 import type { TaskService } from "../../../core/tasks";
@@ -29,13 +26,11 @@ const LIVE_ONLY = "Sandboxes run only on live.";
 
 /** Live's sandboxes as Settings reaches them; null in a sandbox, which has none. */
 export type SandboxesOfLive = {
-  /** Null where live serves no slot: the owner then sees both slots not set up. */
+  /** Null where live serves no slot: the owner then sees its slot not set up. */
   service: SandboxService | null;
   /** Live's release, which every new sandbox runs. */
   release: string;
   approvals: BuildApprovals;
-  /** Where live has no slot yet but can have one made when its first sandbox is created. */
-  preparation?: SlotPreparation;
 } | null;
 
 export interface SandboxesOverviewParent {
@@ -93,11 +88,7 @@ export function createResolvers(
     },
     SandboxesOverview: {
       ...buildResolvers.SandboxesOverview,
-      slots: async (overview) =>
-        (await overview.lifecycle()).slots.map((slot) => ({
-          ...slot,
-          readout: readoutWithPreparation(slot.slot, slot.readout, live?.preparation),
-        })),
+      slots: async (overview) => (await overview.lifecycle()).slots,
       items: async (overview) => (await overview.lifecycle()).items,
       packages: async (overview) => (await overview.lifecycle()).packages,
       reviewRequests: async (overview, _args, context) =>
@@ -108,27 +99,6 @@ export function createResolvers(
     },
     SandboxMutations: {
       ...buildResolvers.SandboxMutations,
-      createSandbox: (_parent, { input }, context) =>
-        payload(async () => {
-          const ctx = context.getActor();
-          const slot = input.slot ?? "PEOPLE";
-          requireSandboxCaller(ctx);
-          if (!isPeopleSlot(slot)) {
-            throw invalidInput([{ field: "slot", code: "invalid" }]);
-          }
-          if (live?.preparation?.canPrepare(slot)) {
-            requireSandboxCaller(ctx);
-            return await live.preparation.prepareThenAskToRetry(slot);
-          }
-          const { sandboxId } = await service().start(ctx, {
-            name: input.name,
-            startingData: input.startingData,
-            packageIds: input.packageIds ?? [],
-            replaceRunId: input.replaceRunId ?? undefined,
-            slot,
-          });
-          return changed(ctx, sandboxId);
-        }),
       restartSandbox: (_parent, { input }, context) =>
         payload(async () => {
           const ctx = context.getActor();
@@ -171,24 +141,12 @@ export function createResolvers(
   };
 }
 
-/** A slot this installation lacks reads as preparable once it can ask for one. */
-function readoutWithPreparation(
-  slot: SandboxSlot,
-  readout: ResolversTypes["SandboxSlotReadout"],
-  preparation: SlotPreparation | undefined,
-): ResolversTypes["SandboxSlotReadout"] {
-  if (readout !== "SLOT_NOT_SET_UP" || !preparation?.canPrepare(slot)) return readout;
-  return preparation.isBeingPrepared(slot)
-    ? "SLOT_BEING_PREPARED"
-    : "SLOT_PREPARED_ON_FIRST_SANDBOX";
-}
-
 /** The overview where live serves no slot, behind the same owner gate as the service's. */
 function notSetUp(ctx: SecurityContext, release: string, origin: string) {
   requireSandboxCaller(ctx);
   return {
     release,
-    slots: SELF_HOSTED_SANDBOX_SLOTS.map((slot) => ({
+    slots: SANDBOX_SLOTS.map((slot) => ({
       slot,
       url: slotOrigin(origin, slot),
       readout: "SLOT_NOT_SET_UP" as const,

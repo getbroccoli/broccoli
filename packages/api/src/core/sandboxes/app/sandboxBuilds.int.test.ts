@@ -214,56 +214,6 @@ test.for(["legacy", "acknowledged"])(
   },
 );
 
-test("a people build with a package requires the people slot's run sites", async ({
-  live,
-  orm,
-}) => {
-  const { packageId } = await storeExample(orm, live);
-  const before = await sandboxStateSnapshot(orm);
-  const service = createSandboxService({
-    ...live.dependencies,
-    admission: configuredCandidateAdmission({
-      mode: "self_hosted",
-      agentSandboxRunUrl: "https://*.agent.example",
-    }),
-  });
-  await expect(
-    service.start(live.owner, {
-      ...demoSandbox,
-      slot: "PEOPLE",
-      packageIds: [packageId],
-    }),
-  ).rejects.toMatchObject({
-    code: "UNAVAILABLE",
-    message:
-      "Candidate packages need the people slot's own run sites. Set SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL to an HTTPS wildcard under a public suffix you control, such as https://*.acme-sandbox.example.",
-  });
-  expect(await sandboxStateSnapshot(orm)).toEqual(before);
-});
-
-test("the owner starts a people build with the selected package on its own run sites", async ({
-  live,
-  orm,
-}) => {
-  const { packageId, module, version, digest } = await storeExample(orm, live);
-  const service = createSandboxService({
-    ...live.dependencies,
-    admission: configuredCandidateAdmission({
-      mode: "self_hosted",
-      peopleSandboxRunUrl: "https://*.people.example",
-    }),
-  });
-  const run = await service.start(live.owner, {
-    ...demoSandbox,
-    slot: "PEOPLE",
-    packageIds: [packageId],
-  });
-  expect(run.state).toBe("PREPARING");
-  expect((await service.read(live.owner, run.sandboxId)).packages).toEqual([
-    { module, version, digest },
-  ]);
-});
-
 test.for(["start", "update"] as const)(
   "%s allows changes in exactly one module",
   async (action, { live }) => {

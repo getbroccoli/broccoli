@@ -239,41 +239,12 @@ sandboxAgentTest(
   },
 );
 
-sandboxAgentTest(
-  "creating a sandbox from unavailable data returns its reason",
-  async ({ slotAgent: { browser } }) => {
-    const response = await browser.graphql(
-      `mutation($input: CreateSandboxInput!) { sandboxes { createSandbox(input: $input) { sandbox { id } ${error} } } }`,
-      {
-        input: { name: "Demo", startingData: "FULL_SNAPSHOT" },
-      },
-    );
-    expect(await response.json()).toMatchObject({
-      data: {
-        sandboxes: {
-          createSandbox: {
-            sandbox: null,
-            error: {
-              __typename: "UnavailableError",
-              message:
-                "Only demo data or live settings with demo people are available as starting data.",
-            },
-          },
-        },
-      },
-    });
-  },
-);
-
 async function expectEmptyOverview(browser: Browser) {
   expect(await (await browser.graphql(overview)).json()).toEqual({
     data: {
       sandboxes: {
         release: "1.0",
-        slots: [
-          { slot: "AGENT", readout: "SLOT_NOT_SET_UP" },
-          { slot: "PEOPLE", readout: "SLOT_NOT_SET_UP" },
-        ],
+        slots: [{ slot: "AGENT", readout: "SLOT_NOT_SET_UP" }],
         items: [],
         packages: [],
       },
@@ -289,7 +260,6 @@ async function expectUnavailableWrites(browser: Browser) {
 function mutations() {
   const id = JSON.stringify(randomUUID());
   return [
-    `createSandbox(input:{name:"Demo",startingData:DEMO_DATA})`,
     `restartSandbox(input:{id:${id}})`,
     `resetSandbox(id:${id})`,
     `stopSandbox(id:${id})`,

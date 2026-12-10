@@ -12,7 +12,7 @@ import {
   type RunMigrations,
   SANDBOX_DATABASE_SIZE_LIMIT,
   SANDBOX_NOT_FOUND,
-  SELF_HOSTED_SANDBOX_SLOTS,
+  SANDBOX_SLOTS,
   type SandboxEndReason,
   type SandboxRunState,
   type SandboxSlot,
@@ -135,9 +135,9 @@ export interface SandboxService extends SandboxStarts, SandboxUpkeep, SandboxOve
   endLogin(ctx: SecurityContext, sandboxId: string): Promise<void>;
 }
 
-/** Without the slots' runners given, both slots count as served and their runners as silent. */
+/** Without the slots' runners given, the agent slot counts as served and its runner as silent. */
 const DEFAULT_RUNNERS: SlotRunners = {
-  composed: SELF_HOSTED_SANDBOX_SLOTS,
+  composed: SANDBOX_SLOTS,
   lastContactAt: () => null,
 };
 

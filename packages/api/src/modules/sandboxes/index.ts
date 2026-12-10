@@ -9,12 +9,11 @@ import {
   type ModulePackageCatalog,
   type ReleaseCapability,
   type SandboxService,
-  managedSlotPreparation,
 } from "../../core/sandboxes";
 import type { TaskService } from "../../core/tasks";
 import { createResolvers, type SandboxesOfLive } from "./graphql";
 
-/** Settings › Sandboxes: the owner lists, creates, opens, restarts, resets, stops and deletes live's sandboxes. */
+/** Settings › Sandboxes: the owner lists, opens, restarts, resets, stops and deletes live's sandboxes. */
 export function sandboxesModule(
   core: ModuleDependencies,
   {
@@ -34,13 +33,11 @@ export function sandboxesModule(
   },
   packages: ModulePackageCatalog,
 ): BuiltInModuleManifest {
-  const preparation = managedSlotPreparation(core, deployment, sandboxes?.composedSlots ?? []);
   const live: SandboxesOfLive =
     deployment.mode === "sandbox"
       ? null
       : {
           service: sandboxes ?? null,
-          preparation,
           release,
           approvals: createBuildApprovals({
             ...core,

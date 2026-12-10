@@ -65,17 +65,6 @@ it("requests secrets and starts a demo build without its own site", async () => 
   expect(start).toHaveBeenCalledTimes(1);
 });
 
-it("refuses a claim for the other slot before launch", async () => {
-  const { requests, start, retired } = await runClaim(
-    { ownSite: false, origin: null, packages: [] },
-    { slot: "PEOPLE" },
-  );
-  await retired;
-
-  expect(requests).toContainEqual(startFailed);
-  expect(start).not.toHaveBeenCalled();
-});
-
 it.each([
   { outcome: "acknowledged", verified: true, status: 200, starts: 1 },
   { outcome: "refused", verified: true, status: 401, starts: 0 },

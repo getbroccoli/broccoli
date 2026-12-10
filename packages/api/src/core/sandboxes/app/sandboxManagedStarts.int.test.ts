@@ -14,64 +14,43 @@ import { configuredSlotUrl, type SlotSites } from "../domain";
 
 const sites = {
   AGENT: { fixedOrigin: "https://agent.example.com" },
-  PEOPLE: { fixedOrigin: "https://people.example.com" },
 };
 const sitesApartFromLive = {
   AGENT: { fixedOrigin: "https://agent.sandboxes.example.org" },
-  PEOPLE: { fixedOrigin: "https://people.sandboxes.example.org" },
 };
 const liveOrigin = "https://live.example.com";
 
-test.for(["AGENT", "PEOPLE"] as const)(
-  "refuses a new %s run when the assigned live origin equals its fixed origin",
-  async (slot, { live, orm }) => {
-    const service = managedService(live, () => Promise.resolve(sites[slot].fixedOrigin));
-    const caller = slot === "AGENT" ? live.agent : live.owner;
-
-    await expect(service.start(caller, { ...demoSandbox, slot })).rejects.toMatchObject({
-      code: "UNAVAILABLE",
-    });
-    expect(await orm.select({ id: sandboxRuns.id }).from(sandboxRuns)).toEqual([]);
-  },
-);
-
-test.for(["AGENT", "PEOPLE"] as const)(
-  "refuses to restart a stored %s sandbox after its fixed origin becomes live",
-  async (slot, { live, orm }) => {
-    let assigned = liveOrigin;
-    const service = managedService(live, () => Promise.resolve(assigned));
-    const caller = slot === "AGENT" ? live.agent : live.owner;
-    const first = await service.start(caller, { ...demoSandbox, slot });
-    await service.stop(caller, { sandboxId: first.sandboxId });
-    assigned = sites[slot].fixedOrigin;
-
-    await expect(service.startStored(caller, { sandboxId: first.sandboxId })).rejects.toMatchObject(
-      {
-        code: "UNAVAILABLE",
-      },
-    );
-    expect(await orm.select({ id: sandboxRuns.id }).from(sandboxRuns)).toEqual([
-      { id: first.runId },
-    ]);
-  },
-);
-
-test("the owner can use the people slot when the agent slot shares live's origin", async ({
+test("refuses a new agent run when the assigned live origin equals its fixed origin", async ({
   live,
+  orm,
 }) => {
-  const assigned = () => Promise.resolve(sites.AGENT.fixedOrigin);
-  const service = managedService(live, assigned);
-  const run = await service.start(live.owner, { ...demoSandbox, slot: "PEOPLE" });
-  expect(run.state).toBe("PREPARING");
+  const service = managedService(live, () => Promise.resolve(sites.AGENT.fixedOrigin));
 
-  const { slots } = await service.overview(live.owner, assigned);
-  expect(slots).toMatchObject([
-    { slot: "AGENT", readout: "SLOT_NOT_SET_UP" },
-    { slot: "PEOPLE", url: sites.PEOPLE.fixedOrigin, readout: "SLOT_BUSY" },
-  ]);
+  await expect(service.start(live.agent, demoSandbox)).rejects.toMatchObject({
+    code: "UNAVAILABLE",
+  });
+  expect(await orm.select({ id: sandboxRuns.id }).from(sandboxRuns)).toEqual([]);
 });
 
-test("removing the agent slot prevents an update from replacing its live run", async ({
+test("refuses to restart a stored agent sandbox after its fixed origin becomes live", async ({
+  live,
+  orm,
+}) => {
+  let assigned = liveOrigin;
+  const service = managedService(live, () => Promise.resolve(assigned));
+  const first = await service.start(live.agent, demoSandbox);
+  await service.stop(live.agent, { sandboxId: first.sandboxId });
+  assigned = sites.AGENT.fixedOrigin;
+
+  await expect(
+    service.startStored(live.agent, { sandboxId: first.sandboxId }),
+  ).rejects.toMatchObject({
+    code: "UNAVAILABLE",
+  });
+  expect(await orm.select({ id: sandboxRuns.id }).from(sandboxRuns)).toEqual([{ id: first.runId }]);
+});
+
+test("an installation without the agent slot refuses an update of its live run", async ({
   live,
   orm,
 }) => {
@@ -80,8 +59,8 @@ test("removing the agent slot prevents an update from replacing its live run", a
   const service = createSandboxService({
     ...live.dependencies,
     managedOrigin: () => Promise.resolve(liveOrigin),
-    slotSites: { PEOPLE: sites.PEOPLE },
-    runners: { composed: ["PEOPLE"], lastContactAt: () => null },
+    slotSites: {},
+    runners: { composed: [], lastContactAt: () => null },
   });
 
   await expect(service.update(live.agent, { sandboxId, packageIds: [] })).rejects.toMatchObject({
@@ -122,46 +101,37 @@ test("a managed overview lists a stored upload", async ({ live }) => {
   expect(packages).toMatchObject([{ id }]);
 });
 
-test.for([
-  ["AGENT", "agent"],
-  ["PEOPLE", "people"],
-] as const)(
-  "refuses a managed %s candidate on live's site and then permits a demo",
-  async ([slot, label], { live, orm }) => {
-    const { id } = await storedCandidate(live);
-    const service = managedService(live, () => Promise.resolve(liveOrigin));
-    const caller = slot === "AGENT" ? live.agent : live.owner;
+test("refuses a managed agent candidate on live's site and then permits a demo", async ({
+  live,
+  orm,
+}) => {
+  const { id } = await storedCandidate(live);
+  const service = managedService(live, () => Promise.resolve(liveOrigin));
 
-    await expect(
-      service.start(caller, { ...demoSandbox, slot, packageIds: [id] }),
-    ).rejects.toMatchObject({
-      code: "UNAVAILABLE",
-      message: `Candidate packages need the ${label} slot on a site apart from live's.`,
-    });
-    expect(await orm.select({ id: sandboxRuns.id }).from(sandboxRuns)).toEqual([]);
-    expect((await service.start(caller, { ...demoSandbox, slot })).state).toBe("PREPARING");
-  },
-);
+  await expect(
+    service.start(live.agent, { ...demoSandbox, packageIds: [id] }),
+  ).rejects.toMatchObject({
+    code: "UNAVAILABLE",
+    message: "Candidate packages need the agent slot on a site apart from live's.",
+  });
+  expect(await orm.select({ id: sandboxRuns.id }).from(sandboxRuns)).toEqual([]);
+  expect((await service.start(live.agent, demoSandbox)).state).toBe("PREPARING");
+});
 
-test.for(["AGENT", "PEOPLE"] as const)(
-  "starts a managed %s candidate on a site apart from live's",
-  async (slot, { live }) => {
-    const { id } = await storedCandidate(live);
-    const service = managedService(live, () => Promise.resolve(liveOrigin), sitesApartFromLive);
-    const caller = slot === "AGENT" ? live.agent : live.owner;
+test("starts a managed agent candidate on a site apart from live's", async ({ live }) => {
+  const { id } = await storedCandidate(live);
+  const service = managedService(live, () => Promise.resolve(liveOrigin), sitesApartFromLive);
 
-    const run = await service.start(caller, { ...demoSandbox, slot, packageIds: [id] });
+  const run = await service.start(live.agent, { ...demoSandbox, packageIds: [id] });
 
-    expect(run.state).toBe("PREPARING");
-  },
-);
+  expect(run.state).toBe("PREPARING");
+});
 
 test("refuses to reset a stored candidate once its slot shares live's site", async ({ live }) => {
   const { id } = await storedCandidate(live);
   const assigned = () => Promise.resolve(liveOrigin);
   const { sandboxId } = await managedService(live, assigned, sitesApartFromLive).start(live.agent, {
     ...demoSandbox,
-    slot: "AGENT",
     packageIds: [id],
   });
 
@@ -190,6 +160,6 @@ function managedService(
       mailRelayUrl: "https://mail.example.com",
     }),
     clock: () => now,
-    runners: { composed: ["AGENT", "PEOPLE"], lastContactAt: () => now },
+    runners: { composed: ["AGENT"], lastContactAt: () => now },
   });
 }
