@@ -5,8 +5,7 @@ import {
   StudioDocument,
   StudioRestartPreviewDocument,
 } from "@/__generated__/graphql";
-import { t } from "@/i18n";
-
+import { mutationFailureText } from "./mutationFailureText";
 import { useOpenPreview } from "./useOpenPreview";
 
 type Preview = NonNullable<NonNullable<StudioQuery["sandboxes"]>["preview"]>;
@@ -33,14 +32,6 @@ export function useTryPreview() {
   return {
     tryIt,
     opening: opened.opening || restarting.loading,
-    error: opened.error ?? failureText(restarting),
+    error: opened.error ?? mutationFailureText(restarting),
   };
-}
-
-function failureText(state: {
-  payloadError: { message: string } | null;
-  error: Error | undefined;
-}): string | null {
-  if (state.payloadError) return state.payloadError.message;
-  return state.error ? t("studio.actionFailed") : null;
 }

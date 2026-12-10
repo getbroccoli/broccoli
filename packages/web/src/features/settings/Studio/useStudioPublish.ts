@@ -6,9 +6,7 @@ import {
   type StudioPublishVersionMutation,
   StudioPublishVersionDocument,
 } from "@/__generated__/graphql";
-import { t } from "@/i18n";
-
-import { isAuthorityRefusal } from "./authorityRefusal";
+import { mutationFailureText } from "./mutationFailureText";
 
 /** The preview values the card showed: Publish sends these, never what a later read says. */
 export type PublishValues = {
@@ -54,14 +52,11 @@ export function useStudioPublish() {
     }
   };
 
-  return { confirm, lost, pending: state.loading, error: failureText(state), reset: state.reset };
-}
-
-function failureText(state: {
-  payloadError: { message: string } | null;
-  error: Error | undefined;
-}): string | null {
-  if (isAuthorityRefusal(state.error)) return t("studio.ownerOnly");
-  if (state.payloadError) return state.payloadError.message;
-  return state.error ? t("studio.actionFailed") : null;
+  return {
+    confirm,
+    lost,
+    pending: state.loading,
+    error: mutationFailureText(state),
+    reset: state.reset,
+  };
 }

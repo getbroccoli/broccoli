@@ -2,9 +2,7 @@ import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { useState } from "react";
 
 import { StudioDocument, StudioUndoReleaseDocument } from "@/__generated__/graphql";
-import { t } from "@/i18n";
-
-import { isAuthorityRefusal } from "./authorityRefusal";
+import { mutationFailureText } from "./mutationFailureText";
 
 /** What Undo puts back: the live release, its evidence, and the version before it when the read knows it. */
 export type UndoValues = {
@@ -33,14 +31,11 @@ export function useStudioUndo() {
     }
   };
 
-  return { confirm, lost, pending: state.loading, error: failureText(state), reset: state.reset };
-}
-
-function failureText(state: {
-  payloadError: { message: string } | null;
-  error: Error | undefined;
-}): string | null {
-  if (isAuthorityRefusal(state.error)) return t("studio.ownerOnly");
-  if (state.payloadError) return state.payloadError.message;
-  return state.error ? t("studio.actionFailed") : null;
+  return {
+    confirm,
+    lost,
+    pending: state.loading,
+    error: mutationFailureText(state),
+    reset: state.reset,
+  };
 }
