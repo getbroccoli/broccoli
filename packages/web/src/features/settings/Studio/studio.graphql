@@ -1,7 +1,8 @@
-query Studio {
+query Studio($after: String) {
   me {
     id
     isOwner
+    email
     employee {
       id
       firstName
@@ -55,7 +56,7 @@ query Studio {
         revertedAt
       }
     }
-    publishAttempts(first: 20) {
+    publishAttempts(first: 20, after: $after) {
       edges {
         node {
           id
@@ -113,5 +114,124 @@ query Studio {
       }
     }
     releaseRefusal
+  }
+}
+
+query StudioPreview {
+  sandboxes {
+    preview {
+      id
+      version
+      readyAt
+      sandbox {
+        id
+        lastUsedAt
+      }
+    }
+  }
+}
+
+query StudioRevertPreview($releaseId: ID!) {
+  sandboxes {
+    revertPreview(releaseId: $releaseId) {
+      release {
+        id
+      }
+      previousBuild {
+        release
+        packages {
+          module
+          version
+          digest
+        }
+      }
+      evidence
+      changes {
+        recordType
+        created
+        updated
+        deleted
+        createdThenDeleted
+      }
+      refusal
+    }
+  }
+}
+
+mutation StudioRestartPreview($input: RestartSandboxInput!) {
+  sandboxes {
+    restartSandbox(input: $input) {
+      sandbox {
+        id
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation StudioOpenPreview($id: ID!) {
+  sandboxes {
+    openSandbox(id: $id) {
+      url
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation StudioPublishVersion($input: SandboxVersionPublishInput!) {
+  sandboxes {
+    publishVersion(input: $input) {
+      attempt {
+        id
+        outcome
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation StudioSetAutoPublish($input: SandboxAutoPublishInput!) {
+  sandboxes {
+    setAutoPublish(input: $input) {
+      autoPublish
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation StudioUndoRelease($input: SandboxReleaseRevertInput!) {
+  sandboxes {
+    revertRelease(input: $input) {
+      attempt {
+        id
+        outcome
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
   }
 }

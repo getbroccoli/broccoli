@@ -166,6 +166,7 @@
       "src/features/actingAs",
       "src/features/demo",
       "src/features/employees",
+      "src/features/mcpAgents",
       "src/features/records",
       "src/features/termsDisplay",
       "src/i18n",

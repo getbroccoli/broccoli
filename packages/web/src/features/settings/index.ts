@@ -15,7 +15,7 @@ export {
   testPermissionsSearch,
 } from "./PermissionSettings";
 export { readAllowedSettingsPaths } from "./readAllowedSettingsPaths";
-export { SandboxPanel, SandboxSettings } from "./SandboxSettings";
+export { DEFAULT_STUDIO_SEARCH, StudioPage, studioSearch } from "./Studio";
 export { TermsSettings, TermsStack } from "./TermsSettings";
 export { WorkspaceSettings } from "./WorkspaceSettings";
 export { termsSettingsParts } from "./TermsSettings/termsSettingsParts";

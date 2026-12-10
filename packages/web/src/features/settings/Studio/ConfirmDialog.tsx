@@ -19,7 +19,7 @@ type Props = {
   description: string;
   confirmLabel: string;
   destructive?: boolean;
-  /** Blocks the confirm action, such as until the owner acknowledges the change. */
+  /** Blocks the confirm action, such as while what it changes cannot be read yet. */
   confirmDisabled?: boolean;
   pending: boolean;
   /** Why the last change failed; shown here once this confirmation failed. */
@@ -32,8 +32,8 @@ type Props = {
   onConfirm: () => Promise<boolean>;
 };
 
-/** Asks the owner to confirm a change that can't be undone. */
-export function ConfirmSandboxDialog({
+/** Asks the owner to confirm a Studio change that can't be undone. */
+export function ConfirmDialog({
   open,
   onOpenChange,
   title,
@@ -75,7 +75,7 @@ export function ConfirmSandboxDialog({
         )}
         <AlertDialogFooter>
           {note && <p className="mr-auto text-[12.5px] text-muted-foreground">{note}</p>}
-          <AlertDialogCancel disabled={pending}>{t("sandboxes.confirm.cancel")}</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{t("studio.confirm.cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant={destructive ? "destructive" : "default"}
             disabled={pending || confirmDisabled}

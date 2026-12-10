@@ -13,6 +13,14 @@ export function releaseMoment(value: string, now: Date, style: "short" | "long")
   return `${DAY.format(moment)} ${time}`;
 }
 
+/** A History row's moment: today's keeps its time, as that is what tells the newest rows apart. */
+export function historyMoment(value: string, now: Date): string {
+  const moment = new Date(value);
+  return calendarDaysAgo(moment, now) === 0
+    ? t("studio.moment.today", { time: TIME.format(moment) })
+    : DAY.format(moment);
+}
+
 /** How many local calendar days ago a moment fell, so a time of day never changes the count. */
 function calendarDaysAgo(moment: Date, now: Date): number {
   const momentDay = Date.UTC(moment.getFullYear(), moment.getMonth(), moment.getDate());

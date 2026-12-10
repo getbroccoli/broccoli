@@ -1,16 +1,16 @@
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { useState } from "react";
 
-import { OpenSandboxDocument } from "@/__generated__/graphql";
+import { StudioOpenPreviewDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 /**
- * Opens a running sandbox in a new tab with a one-time sign-in link. The tab opens first, from the
- * click, so a blocked pop-up mints no link; the sandbox gets no opener and no referrer, and the link
+ * Opens a running preview in a new tab with a one-time sign-in link. The tab opens first, from the
+ * click, so a blocked pop-up mints no link; the preview gets no opener and no referrer, and the link
  * never enters this page's history.
  */
-export function useOpenSandbox() {
-  const [openSandbox, opening] = usePayloadMutation(OpenSandboxDocument);
+export function useOpenPreview() {
+  const [openPreview, opening] = usePayloadMutation(StudioOpenPreviewDocument);
   const [blocked, setBlocked] = useState(false);
 
   const open = async (id: string) => {
@@ -18,13 +18,13 @@ export function useOpenSandbox() {
     setBlocked(!tab);
     if (!tab) return;
     tab.opener = null;
-    const opened = await openSandbox({ variables: { id } }).catch(() => null);
+    const opened = await openPreview({ variables: { id } }).catch(() => null);
     if (opened?.url) goWithoutReferrer(tab, opened.url);
     else tab.close();
   };
 
-  const failed = opening.payloadError?.message ?? (opening.error && t("sandboxes.actionFailed"));
-  const error = blocked ? t("sandboxes.openBlocked") : failed || null;
+  const failed = opening.payloadError?.message ?? (opening.error && t("studio.actionFailed"));
+  const error = blocked ? t("studio.openBlocked") : failed || null;
   return { open, opening: opening.loading, error };
 }
 

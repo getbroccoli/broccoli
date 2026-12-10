@@ -46,8 +46,8 @@ const PERMISSIONS_ITEM: NavItem = {
   label: t("settings.permissions.nav"),
 };
 const EMAIL_ITEM: NavItem = { to: "/settings/email", label: t("settings.email.title") };
-/** For the owner on live, never in a sandbox. */
-const SANDBOXES_ITEM: NavItem = { to: "/settings/sandboxes", label: t("sandboxes.title") };
+/** For the owner, who alone tries their agent's preview and publishes it; never in a sandbox. */
+const STUDIO_ITEM: NavItem = { to: "/settings/studio", label: t("studio.title") };
 /** For the owner outside the demo, whose owner exits the demo instead. */
 const WORKSPACE_ITEM: NavItem = { to: "/settings/workspace", label: t("settings.workspace.title") };
 
@@ -113,9 +113,7 @@ export function LeftNav({ agentActivity }: Props) {
   const systemItems = managesWorkspace
     ? [
         EMAIL_ITEM,
-        ...(me.operations.includes("DEVELOP_MODULES") && mode !== "SANDBOX"
-          ? [SANDBOXES_ITEM]
-          : []),
+        ...(session?.isOwner && mode !== "SANDBOX" ? [STUDIO_ITEM] : []),
         ...(me.operations.includes("RESET_WORKSPACE") && demoPresent === false
           ? [WORKSPACE_ITEM]
           : []),

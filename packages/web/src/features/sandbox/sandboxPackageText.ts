@@ -13,5 +13,5 @@ export function packageNotice(moduleId: string, packages: readonly ModulePackage
 export function bannerBuild(release: string, packages: readonly ModulePackage[]): string {
   if (packages.length === 0) return release;
   const named = packages.map(({ id, version }) => `${id} ${version}`).join(", ");
-  return t("sandboxes.build.withPackages", { release, packages: named });
+  return t("sandbox.build.withPackages", { release, packages: named });
 }
