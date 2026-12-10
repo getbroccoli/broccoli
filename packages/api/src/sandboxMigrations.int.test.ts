@@ -1,8 +1,16 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
 import { sql } from "drizzle-orm";
-import { expect, migrationPackage, prepareClaimedPackageMigrations, test } from "#test/support";
+import {
+  expect,
+  migrationPackage,
+  prepareClaimedPackageMigrations,
+  sandboxRows,
+  test,
+  testSandboxDatabases,
+} from "#test/support";
 import { MigrationFailed, MigrationRun, type PreparedMigration } from "./core/db";
+import { liveDatabaseCopy } from "./core/sandboxes";
 import { applySandboxPackageMigrations } from "./sandboxMigrations";
 
 const first = {
@@ -72,6 +80,42 @@ test("fresh preparation refuses a declared journal already applied by an ordinar
   await migrateOrdinary();
   expect((await orm.execute(steps)).rows).toEqual([{ step: 4 }, { step: 5 }]);
   expect((await orm.execute(journal)).rows).toEqual(before);
+});
+
+test("preparation of a live copy applies only the pending package migration", async ({
+  orm,
+  databaseUrl,
+}) => {
+  await orm.execute(createSteps);
+  await new MigrationRun({ connectionString: databaseUrl }).apply([
+    { moduleId: first.definition.id, journal: first.migrations },
+  ]);
+  const databases = testSandboxDatabases(databaseUrl);
+  const id = randomUUID();
+  const password = randomBytes(32).toString("base64url");
+  await databases.create(id, password);
+  await databases.allowLogin(id, password);
+  const targetUrl = databases.roleUrl(id, password);
+  await liveDatabaseCopy(databaseUrl)!({ targetUrl, signal: new AbortController().signal });
+
+  const updated = {
+    ...first,
+    migrations: {
+      ...first.migrations,
+      prepared: [...first.migrations.prepared, migration(3, [4])],
+    },
+  };
+  const preparation = {
+    databaseUrl: targetUrl,
+    modules: [],
+    input: Readable.from([Buffer.from(JSON.stringify([updated]))]),
+    startingData: "FULL_SNAPSHOT" as const,
+  };
+  await applySandboxPackageMigrations(preparation);
+
+  expect(
+    await sandboxRows(targetUrl, "select step from preparation_steps order by ordinal"),
+  ).toEqual([{ step: 1 }, { step: 2 }, { step: 3 }, { step: 4 }]);
 });
 
 const createSteps = sql`create table preparation_steps (

@@ -1,7 +1,15 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { inspect } from "node:util";
 import { sql } from "drizzle-orm";
-import { expect, sandboxRows, sandboxTest, testSandboxDatabases } from "#test/support";
+import { Client } from "pg";
+import {
+  expect,
+  expectBlockedBy,
+  sandboxRows,
+  sandboxTest,
+  testSandboxDatabases,
+} from "#test/support";
+import { LiveCopyFailure } from "../ports";
 import { liveDatabaseCopy } from "./liveDatabaseCopy";
 
 const test = sandboxTest.extend<{ targetUrl: string }>({
@@ -207,6 +215,44 @@ test("a live copy keeps the migration journal", async ({ databaseUrl, targetUrl 
   await liveDatabaseCopy(databaseUrl)!({ targetUrl, signal: new AbortController().signal });
 
   expect(await sandboxRows(targetUrl, journal)).toEqual(await sandboxRows(databaseUrl, journal));
+});
+
+test("force-dropping the target during a dump fails the copy without an uncaught error", async ({
+  orm,
+  databaseUrl,
+  targetUrl,
+}) => {
+  const abort = new AbortController();
+  const blocker = new Client({ connectionString: databaseUrl });
+  const uncaught: Error[] = [];
+  const targetName = blocker.escapeIdentifier(new URL(targetUrl).pathname.slice(1));
+  await blocker.connect();
+  process.setUncaughtExceptionCaptureCallback((error) => uncaught.push(error));
+  try {
+    await blocker.query("begin");
+    await blocker.query("lock table files in access exclusive mode");
+    const { rows } = await blocker.query<{ pid: number }>("select pg_backend_pid() as pid");
+    const copy = liveDatabaseCopy(databaseUrl)!({ targetUrl, signal: abort.signal });
+    const failure = copy.then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    try {
+      // The dump waits on this lock after the copy has connected to its target.
+      await expectBlockedBy(orm, rows[0]!.pid);
+      await sandboxRows(databaseUrl, `drop database ${targetName} with (force)`);
+      await blocker.query("rollback");
+
+      expect(await failure).toBeInstanceOf(LiveCopyFailure);
+      expect(uncaught).toEqual([]);
+    } finally {
+      abort.abort();
+      await failure;
+    }
+  } finally {
+    process.setUncaughtExceptionCaptureCallback(null);
+    await blocker.end();
+  }
 });
 
 test("a live copy excludes the job schema", async ({ live, databaseUrl, targetUrl }) => {
