@@ -19,6 +19,7 @@ import {
   type SandboxRunState,
   type SandboxSlot,
   type SitePolicy,
+  type StartingData,
 } from "../domain";
 import type { ModulePackageCatalog, SandboxDatabases } from "../ports";
 import { runBuildMatchesImage } from "./sandboxBuilds";
@@ -84,6 +85,8 @@ export interface ClaimedRun {
   sandboxId: string;
   name: string;
   build: SandboxBuild;
+  /** FULL_SNAPSHOT: the run's database is a copy of live, so its package journals may be applied. */
+  startingData?: StartingData;
   credential: string;
   /** CHECK_PACKAGES: only check the build's package definitions while live prepares the run. */
   purpose: "CHECK_PACKAGES" | "SERVE";
@@ -191,6 +194,7 @@ export function createSlotControlService({
         sandboxId: sandbox.id,
         name: sandbox.name,
         build: run.build,
+        startingData: sandbox.startingData,
         credential,
         purpose: run.state === "PREPARING" ? "CHECK_PACKAGES" : "SERVE",
         migrationWitness: witness && {

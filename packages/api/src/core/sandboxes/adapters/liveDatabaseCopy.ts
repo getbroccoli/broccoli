@@ -41,6 +41,9 @@ export function liveDatabaseCopy(liveUrl: string): LiveCopier | undefined {
     }
     const live = new Client({ connectionString: liveUrl });
     const target = new Client({ connectionString: targetUrl });
+    // A force-dropped database ends an idle client with an error event; the copy fails by its step.
+    live.on("error", () => undefined);
+    target.on("error", () => undefined);
     const pipeSections = (sections: string[], snapshot: string, name: LiveCopyStep) =>
       step(name, () =>
         pipeDump(

@@ -44,6 +44,8 @@ export interface MigrationOptions {
   strictModuleJournals?: readonly { moduleId: string }[];
   /** Trusted preparation applies these prepared package journals once, from an absent history. */
   freshPackageJournals?: ReadonlySet<MigrationJournal>;
+  /** A fresh package journal whose table exists is migrated as an ordinary journal. */
+  appliedPackageJournalsAllowed?: boolean;
   /** Loss of the live writer cancels supervised startup. */
   signal?: AbortSignal;
 }
@@ -119,7 +121,10 @@ export class MigrationRun {
         const strict = new Set(options.strictModuleJournals.map(({ moduleId }) => moduleId));
         await checkLivePackageJournals(db, journals, strict);
       }
-      const packageJournals = options.freshPackageJournals;
+      const packageJournals =
+        options.freshPackageJournals && options.appliedPackageJournalsAllowed
+          ? await withoutAppliedJournals(db, journals, options.freshPackageJournals)
+          : options.freshPackageJournals;
       const fresh = packageJournals
         ? await freshPackageJournals(db, journals, packageJournals)
         : [];
@@ -172,6 +177,18 @@ async function checkLivePackageJournals(
       );
     }
   }
+}
+
+async function withoutAppliedJournals(
+  db: NodePgDatabase,
+  journals: readonly ModuleJournal[],
+  packageJournals: ReadonlySet<MigrationJournal>,
+): Promise<Set<MigrationJournal>> {
+  const fresh = new Set(packageJournals);
+  for (const { journal } of journals) {
+    if (fresh.has(journal) && (await journalExists(db, journal.table))) fresh.delete(journal);
+  }
+  return fresh;
 }
 
 /** Refuses any prior package journal before preparing a declared build. */
