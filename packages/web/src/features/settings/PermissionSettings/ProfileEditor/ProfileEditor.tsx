@@ -9,7 +9,6 @@ import { PageHeader } from "@/shell";
 
 import type { PermissionProfile } from "../../cache";
 import { useUnsavedChanges } from "../../useUnsavedChanges";
-import { BackToProfiles } from "../BackToProfiles";
 import { PROFILE_DESCRIPTION } from "../permissionProfileDescription";
 import { changedCount, codeTicksOfProfile, ticksOfProfile } from "../profileDraft";
 import type { Ticks } from "../profileGrid";
@@ -20,7 +19,8 @@ import { useRiskySave } from "../useRiskySave";
 import { WhoHasIt } from "../WhoHasIt";
 import { ObjectBrowser } from "./ObjectBrowser";
 import type { ChangeTicks } from "./ObjectPanel";
-import { ProfileHeader } from "./ProfileHeader";
+import { ProfileActions } from "./ProfileActions";
+import { ProfileKind } from "./ProfileKind";
 import { ProfileNameFields } from "./ProfileNameFields";
 
 type ProfileTab = "permissions" | "who";
@@ -82,20 +82,7 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
   const onPermissionsTab = tab === "permissions";
 
   return (
-    <section aria-labelledby="permission-profile-title" className="flex flex-col gap-4">
-      <BackToProfiles />
-
-      <ProfileHeader
-        label={name}
-        builtIn={builtIn}
-        description={description}
-        renamable={Boolean(stored) && !builtIn && onPermissionsTab}
-        onPermissionsTab={onPermissionsTab}
-        busy={busy}
-        onRename={() => setRenaming(true)}
-        onCancel={close}
-      />
-
+    <section className="flex flex-col gap-4">
       {failure && (
         <p role="alert" className="text-sm text-destructive">
           {failure}
@@ -110,6 +97,22 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
       >
         <PageHeader
           title={name}
+          description={
+            <>
+              <ProfileKind builtIn={builtIn} />
+              {description}
+            </>
+          }
+          actions={
+            onPermissionsTab && (
+              <ProfileActions
+                renamable={Boolean(stored) && !builtIn}
+                busy={busy}
+                onRename={() => setRenaming(true)}
+                onCancel={close}
+              />
+            )
+          }
           trail={[
             { label: t("settings.title"), to: "/settings" },
             { label: t("settings.permissions.nav"), to: "/settings/permissions" },

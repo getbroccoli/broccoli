@@ -7,7 +7,11 @@ import { t } from "@/i18n";
 export function TasksCrumb() {
   return (
     <nav aria-label={t("shell.breadcrumb")} className="text-[13px] text-muted-foreground">
-      <Link to="/tasks" className="inline-flex items-center gap-1 hover:text-foreground">
+      <Link
+        to="/tasks"
+        activeOptions={{ exact: true }}
+        className="inline-flex items-center gap-1 hover:text-foreground"
+      >
         <CaretLeft aria-hidden size={12} weight="bold" className="md:hidden" />
         {t("tasks.title")}
         <span aria-hidden className="max-md:hidden">

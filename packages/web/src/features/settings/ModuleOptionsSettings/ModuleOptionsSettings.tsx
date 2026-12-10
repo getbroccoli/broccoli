@@ -21,12 +21,9 @@ export function ModuleOptionsSettings({ moduleId }: Props) {
   const moduleOptions = data?.moduleOptions.find(({ id }) => id === moduleId);
 
   return (
-    <section aria-labelledby="module-options-title" className="flex max-w-2xl flex-col gap-4">
+    <section className="flex max-w-2xl flex-col gap-4">
       {moduleOptions ? (
         <>
-          <h2 id="module-options-title" className="text-lg font-semibold break-words">
-            {moduleOptions.label}
-          </h2>
           {/* A new form per module, so its draft starts from that module's values. */}
           <ModuleOptionsForm key={moduleOptions.id} moduleOptions={moduleOptions} />
           <RecordHistory

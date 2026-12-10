@@ -14,11 +14,8 @@ export function DocumentCategorySettings() {
   });
 
   return (
-    <section aria-labelledby="document-category-settings-title" className="flex flex-col gap-6">
+    <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h2 id="document-category-settings-title" className="text-lg font-semibold">
-          {t("settings.documents.title")}
-        </h2>
         <p className="max-w-[62ch] text-sm text-muted-foreground">
           {t("settings.documents.description")}
         </p>

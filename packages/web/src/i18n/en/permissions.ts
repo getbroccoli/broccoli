@@ -1,8 +1,6 @@
 /** English copy under `settings.permissions.*`: the profiles list, the editor and who holds a profile. */
 export const permissionsEn = {
   "settings.permissions.nav": "Permissions",
-  "settings.permissions.heading": "Permissions",
-  "settings.permissions.back": "Permissions",
   "settings.permissions.title": "Profiles",
   "settings.permissions.description":
     "What each profile lets people do, and who holds it. Everyone has Employee.",

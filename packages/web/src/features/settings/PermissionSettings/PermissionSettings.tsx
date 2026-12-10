@@ -38,12 +38,9 @@ export function PermissionSettings() {
     void navigate({ search: (previous) => ({ ...previous, tab: value }) });
 
   return (
-    <section aria-labelledby="permission-settings-title" className="flex flex-col gap-4">
+    <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h2 id="permission-settings-title" className="text-lg font-semibold">
-            {t("settings.permissions.heading")}
-          </h2>
           <p className="max-w-[62ch] text-sm text-muted-foreground">
             {t("settings.permissions.description")}
           </p>

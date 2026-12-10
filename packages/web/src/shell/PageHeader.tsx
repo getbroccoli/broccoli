@@ -69,6 +69,7 @@ export function PageHeader({ title, description, actions, trail = [], tabs }: Pa
           <nav aria-label={t("shell.breadcrumb")} className="text-[13px] text-muted-foreground">
             <Link
               to={parent.to}
+              activeOptions={{ exact: true }}
               className="inline-flex items-center gap-1 hover:text-foreground md:hidden"
             >
               <CaretLeft aria-hidden size={12} weight="bold" />
@@ -77,7 +78,11 @@ export function PageHeader({ title, description, actions, trail = [], tabs }: Pa
             <ol className="hidden flex-wrap items-center gap-1.5 md:flex">
               {trail.map((crumb) => (
                 <li key={crumb.to} className="flex items-center gap-1.5">
-                  <Link to={crumb.to} className="hover:text-foreground">
+                  <Link
+                    to={crumb.to}
+                    activeOptions={{ exact: true }}
+                    className="hover:text-foreground"
+                  >
                     {crumb.label}
                   </Link>
                   <span aria-hidden>›</span>
