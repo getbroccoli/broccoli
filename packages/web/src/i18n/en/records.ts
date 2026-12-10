@@ -43,6 +43,8 @@ export const recordsEn = {
   "records.history.deletedUntitled": "removed this record",
   "records.history.showChanges": "Show the changes",
   "records.history.hideChanges": "Hide the changes",
+  "records.history.addedLine": "Added:",
+  "records.history.removedLine": "Removed:",
   "records.history.lineChanged": "1 line changed",
   "records.history.linesChanged": "{count} lines changed",
   "records.history.lineAdded": "1 line added",

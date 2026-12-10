@@ -2,20 +2,23 @@ import { useState } from "react";
 import { Markdown } from "@getbroccoli/web-sdk/markdown";
 import { Button, cn } from "@getbroccoli/web-sdk/ui";
 
-import { t } from "@/i18n";
+import { type MessageKey, t } from "@/i18n";
 
 import { type DiffRow, diffRows } from "./textDiff";
 
 type Props = {
   oldValue: string | null;
   newValue: string | null;
+  /** Whether a line renders as Markdown; other text shows as it is, with no links. */
+  markdown: boolean;
 };
 
 /**
  * A change as lines, removed before added within each change and long unchanged runs folded; each
- * line renders as Markdown, so a link reads as its text and a heading as a heading.
+ * line of a Markdown field renders as Markdown, so a link reads as its text and a heading as a
+ * heading.
  */
-export function TextDiff({ oldValue, newValue }: Props) {
+export function TextDiff({ oldValue, newValue, markdown }: Props) {
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
   const rows = shownRows(diffRows(oldValue, newValue), expanded);
 
@@ -38,7 +41,12 @@ export function TextDiff({ oldValue, newValue }: Props) {
               {GUTTERS[row.kind]}
             </span>
             <div className="min-w-0 max-w-[70ch] max-sm:max-w-none">
-              <Markdown text={row.text} />
+              {row.kind !== "same" && <span className="sr-only">{t(ANNOUNCEMENTS[row.kind])}</span>}
+              {markdown ? (
+                <Markdown text={row.text} />
+              ) : (
+                <p className="whitespace-pre-wrap break-words">{row.text}</p>
+              )}
             </div>
           </div>
         ),
@@ -65,3 +73,9 @@ const TINTS = { added: "bg-green-500/10", removed: "bg-destructive/10", same: ""
 
 /** Each line's sign, a space where unchanged, so the text of every line starts at the same place. */
 const GUTTERS = { added: "+", removed: "−", same: " " } as const;
+
+/** What a screen reader hears before a changed line, since the gutter's sign is hidden from it. */
+const ANNOUNCEMENTS = {
+  added: "records.history.addedLine",
+  removed: "records.history.removedLine",
+} as const satisfies Record<string, MessageKey>;

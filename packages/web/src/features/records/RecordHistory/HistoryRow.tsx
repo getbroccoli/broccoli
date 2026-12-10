@@ -89,7 +89,11 @@ export function HistoryRow({ line, description, tag = null }: Props) {
         open &&
         (longChange ? (
           <div className="px-12 pb-3">
-            <TextDiff oldValue={longChange.oldValue} newValue={longChange.newValue} />
+            <TextDiff
+              oldValue={longChange.oldValue}
+              newValue={longChange.newValue}
+              markdown={longChange.markdown ?? false}
+            />
           </div>
         ) : (
           <dl className="grid grid-cols-[10rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 px-12 pb-3 text-[13px]">
@@ -100,7 +104,11 @@ export function HistoryRow({ line, description, tag = null }: Props) {
                   <dt className="text-muted-foreground">{fieldLabel(description, change.field)}</dt>
                   <dd className="min-w-0 break-words">
                     {long ? (
-                      <TextDiff oldValue={long.oldValue} newValue={long.newValue} />
+                      <TextDiff
+                        oldValue={long.oldValue}
+                        newValue={long.newValue}
+                        markdown={long.markdown}
+                      />
                     ) : (
                       <ChangeValues {...shownValues(change, description)} />
                     )}
