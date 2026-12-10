@@ -219,8 +219,8 @@ function fieldForRules(input: CustomFieldCreateInput): {
 } {
   return {
     type: input.type,
-    label: input.label,
-    options: (input.options ?? []).map(({ label }) => ({ label, active: true })),
+    label: input.label.trim(),
+    options: (input.options ?? []).map(({ label }) => ({ label: label.trim(), active: true })),
   };
 }
 

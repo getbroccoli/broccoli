@@ -61,6 +61,8 @@ export const settingsCustomFieldsEn = {
   "settings.customFields.options.taken": "Two options have the same label.",
   "settings.customFields.options.required": "Add at least one active option.",
   "settings.customFields.options.tooMany": "A field takes at most 100 options.",
+  "settings.customFields.options.tooLong": "Keep each option label to 80 characters.",
+  "settings.customFields.options.invalid": "An option label can't hold that character.",
   "settings.customFields.options.removed":
     "A saved option can't be removed. Make it inactive instead.",
   "settings.customFields.listSwitch.employee": "Show as a column in the people list",
@@ -73,7 +75,7 @@ export const settingsCustomFieldsEn = {
   "settings.customFields.sensitiveWho": "Who sees it",
   "settings.customFields.sensitiveCheckbox": "{profile}, {column}",
   "settings.customFields.sensitiveOwnerNote":
-    "The owner sees it only through a profile ticked here.",
+    "The owner's own profile never changes, so the owner sees it only through a profile the owner holds.",
   "settings.customFields.sensitiveNoView": "Has no View on {record}",
   "settings.customFields.sensitiveInactive":
     "An inactive field can't be given to a profile. Make it active first.",

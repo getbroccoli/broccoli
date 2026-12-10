@@ -72,6 +72,8 @@ const FIELD_MESSAGES: Partial<Record<string, MessageKey>> = {
   "options:taken": "settings.customFields.options.taken",
   "options:required": "settings.customFields.options.required",
   "options:too_many": "settings.customFields.options.tooMany",
+  "options:too_long": "settings.customFields.options.tooLong",
+  "options:invalid": "settings.customFields.options.invalid",
   "options:removed": "settings.customFields.options.removed",
   "recordType:too_many": "settings.customFields.recordTooMany",
 };

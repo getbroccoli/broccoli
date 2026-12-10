@@ -23,7 +23,7 @@ export function optionIds(labels: readonly string[], takenIds: readonly string[]
   });
 }
 
-/** Every rule a field added in Settings must pass; `otherLabels` are the record type's other fields, the field itself left out. */
+/** Every rule a field added in Settings must pass, its option labels under the same label rules; `otherLabels` are the record type's other fields, the field itself left out. */
 export function settingsFieldErrors(
   field: {
     type: CustomFieldType;
@@ -36,10 +36,7 @@ export function settingsFieldErrors(
   if (field.type !== "choice") {
     return field.options.length > 0 ? [...errors, OPTIONS_INVALID] : errors;
   }
-  if (field.options.length > OPTION_LIMIT) errors.push(OPTIONS_TOO_MANY);
-  if (hasRepeatedLabel(field.options)) errors.push(OPTIONS_TAKEN);
-  if (!field.options.some(({ active }) => active)) errors.push(OPTIONS_REQUIRED);
-  return errors;
+  return [...errors, ...optionErrors(field.options)];
 }
 
 /** The refusal of a field past the 100th on one record type. */
@@ -60,9 +57,22 @@ const LABEL_LIMIT = 80;
 
 const OPTIONS_INVALID: FieldError = { field: "options", code: "invalid" };
 const OPTIONS_TOO_MANY: FieldError = { field: "options", code: "too_many" };
+const OPTIONS_TOO_LONG: FieldError = { field: "options", code: "too_long" };
 const OPTIONS_TAKEN: FieldError = { field: "options", code: "taken" };
 const OPTIONS_REQUIRED: FieldError = { field: "options", code: "required" };
 const RECORD_TYPE_TOO_MANY: FieldError = { field: "recordType", code: "too_many" };
+
+/** The choice's own rules: its count, its labels' rules and at least one option active. */
+function optionErrors(options: readonly { label: string; active: boolean }[]): FieldError[] {
+  const labels = options.map(({ label }) => label.trim());
+  const errors: FieldError[] = [];
+  if (labels.length > OPTION_LIMIT) errors.push(OPTIONS_TOO_MANY);
+  if (labels.includes("") || !options.some(({ active }) => active)) errors.push(OPTIONS_REQUIRED);
+  if (labels.some((label) => label.length > LABEL_LIMIT)) errors.push(OPTIONS_TOO_LONG);
+  if (labels.some((label) => label.includes("\u0000"))) errors.push(OPTIONS_INVALID);
+  if (hasRepeatedLabel(labels)) errors.push(OPTIONS_TAKEN);
+  return errors;
+}
 
 function labelErrors(rawLabel: string, otherLabels: readonly string[]): FieldError[] {
   const label = rawLabel.trim();
@@ -79,14 +89,8 @@ function sameLabel(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.toLowerCase();
 }
 
-function hasRepeatedLabel(options: readonly { label: string }[]): boolean {
-  const labels = new Set<string>();
-  for (const { label } of options) {
-    const folded = label.toLowerCase();
-    if (labels.has(folded)) return true;
-    labels.add(folded);
-  }
-  return false;
+function hasRepeatedLabel(labels: readonly string[]): boolean {
+  return new Set(labels.map((label) => label.toLowerCase())).size < labels.length;
 }
 
 /** A label's words in camel case: split on anything but a letter or digit, the first word lowercase. */
