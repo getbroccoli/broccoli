@@ -1,10 +1,13 @@
 import { z } from "zod";
 
-/** The kinds of input an `InputForm` takes: a line of text, an email address, a longer text or a date. */
-const INPUT_KINDS = ["text", "email", "long_text", "date"] as const;
+/**
+ * The kinds of input an `InputForm` takes: a line of text, an email address, a longer text or a
+ * date. An object, not a list, so its declared type keeps this order from build to build.
+ */
+const INPUT_KINDS = { text: "text", email: "email", long_text: "long_text", date: "date" } as const;
 
 /** The kind of an `InputForm`'s input. */
-export type InputKind = (typeof INPUT_KINDS)[number];
+export type InputKind = keyof typeof INPUT_KINDS;
 
 /** Most characters each kind of input holds: a name, an address as email allows, a few paragraphs, a `YYYY-MM-DD` day. */
 export const MAX_INPUT_LENGTHS = {
