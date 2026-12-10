@@ -200,11 +200,8 @@ export { importSourceValues } from "./importSourceValues";
 
 export { createSetupOwner, finishSelfHostedSetup } from "./finishSelfHostedSetup";
 
-export {
-  EXAMPLE_RECORD,
-  EXAMPLE_REGISTRATION,
-  READABLE_EXAMPLE_REGISTRATION,
-} from "./exampleRecord";
+export { EXAMPLE_RECORD, EXAMPLE_REGISTRATION } from "./exampleRecord";
+export { READABLE_EXAMPLE_REGISTRATION } from "./exampleRecord";
 export { employeeHistoryOf, expectHistoryReplaysTo } from "./employeeHistory";
 export { noEmployeeHandOff } from "./returnedScreenRun";
 export { selectionTask } from "./selectionTask";
