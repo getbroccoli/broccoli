@@ -204,21 +204,21 @@ test("a coordinator renames an asset from its title", async ({ env }) => {
   };
   const spec = data.appPage.specJson;
   expect(spec.elements[spec.root]).toMatchObject({ props: { titleField: "name" } });
-  expect(Object.values(spec.elements)).toContainEqual(
-    expect.objectContaining({
-      type: "RecordForm",
-      props: expect.objectContaining({ fields: ["name"] }),
-      on: expect.objectContaining({
-        change: expect.objectContaining({
-          action: "call",
-          params: expect.objectContaining({
-            name: "acme.example.renameAsset",
-            then: { navigate: { page: "/assets/:asset", params: { asset: { $result: "name" } } } },
-          }),
-        }),
-      }),
-    }),
+  const elements = Object.values(spec.elements) as { type: string; props: { fields?: string[] } }[];
+  const titleForm = elements.find(
+    ({ type, props }) => type === "RecordForm" && props.fields?.join() === "name",
   );
+  expect(titleForm).toMatchObject({
+    on: {
+      change: {
+        action: "call",
+        params: {
+          name: "acme.example.renameAsset",
+          then: { navigate: { page: "/assets/:asset", params: { asset: { $result: "name" } } } },
+        },
+      },
+    },
+  });
   const saved = await browser.graphql(
     `mutation($input:AppPageCallInput!){appPages{call(input:$input){resultJson error{__typename}}}}`,
     { input: { action: "acme.example.renameAsset", valuesJson: { assetId, name: "Truck" } } },

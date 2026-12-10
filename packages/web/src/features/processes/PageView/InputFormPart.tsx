@@ -1,11 +1,12 @@
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
-import { useId } from "react";
+import { use, useId } from "react";
 import { DatePicker, FieldError, Input, Label } from "@getbroccoli/web-sdk/ui";
 import { type InputFormProps, MAX_INPUT_LENGTHS } from "@getbroccoli/web-sdk/pages";
 
 import { t } from "@/i18n";
 
 import { fieldErrorText } from "./fieldErrorText";
+import { PageCall } from "./pageCall";
 import { useFieldErrors } from "./useFieldErrors";
 
 /** Each input's text, as the form writes it into its state. */
@@ -21,7 +22,7 @@ type Props = Pick<InputFormProps, "inputs"> & { state?: FormValues };
 export function InputFormPart({ element, bindings }: ComponentRenderProps<Props>) {
   const { inputs, state } = element.props;
   const [form, setForm] = useBoundProp<FormValues | undefined>(state, bindings?.state);
-  const { errorOf, markChanged } = useFieldErrors();
+  const { errorOf, markChanged } = useFieldErrors(use(PageCall).fieldErrors);
   // Per form, so two forms on a page with an input of the same name keep their labels apart.
   const formId = useId();
   const edit = (name: string, value: string) => {

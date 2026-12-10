@@ -4,6 +4,7 @@ import { use, useEffect, useRef } from "react";
 
 import { t } from "@/i18n";
 
+import { InDialog } from "./inDialog";
 import { PageCall } from "./pageCall";
 
 type Props = { title: string; open?: boolean; form?: unknown };
@@ -48,7 +49,9 @@ export function DialogPart({ element, bindings, children, slots }: ComponentRend
         <DialogTitle className="text-lg">{title}</DialogTitle>
         {/* A portal puts the dialog outside the page's fieldset, so it disables its own controls. */}
         <fieldset disabled={busy} className="contents">
-          <div className="flex min-w-0 flex-col gap-4">{children}</div>
+          <div className="flex min-w-0 flex-col gap-4">
+            <InDialog value>{children}</InDialog>
+          </div>
           {refusal && (
             <p
               role="alert"

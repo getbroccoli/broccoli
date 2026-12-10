@@ -7,4 +7,10 @@ export const appPagesEn = {
   "appPages.field.saving": "Saving",
   "appPages.field.saved": "Saved",
   "appPages.field.undo": "Undo",
+  "appPages.form.save": "Save",
+  "appPages.form.cancel": "Cancel",
+  "appPages.discard.title": "Discard your changes?",
+  "appPages.discard.detail": "Your changes won't be saved.",
+  "appPages.discard.confirm": "Discard",
+  "appPages.discard.keepEditing": "Keep editing",
 };

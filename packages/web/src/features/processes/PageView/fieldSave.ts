@@ -50,6 +50,7 @@ function endedSave(
   event: Extract<FieldSaveEvent, { type: "saved" | "refused" | "untracked" }>,
 ): FieldSave {
   if (event.type === "saved") return { status: "saved", call: event.call };
-  if (event.type === "refused") return { status: "refused", call: event.call, reason: event.reason };
+  if (event.type === "refused")
+    return { status: "refused", call: event.call, reason: event.reason };
   return { status: "idle" };
 }
