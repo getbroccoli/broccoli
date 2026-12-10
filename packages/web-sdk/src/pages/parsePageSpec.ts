@@ -16,6 +16,7 @@ import {
   type PagePropsOf,
 } from "./pageCatalog";
 import { childKeysOf, isServerFilledPath } from "./pageState";
+import { tabsProblem } from "./tabsProblem";
 
 /** A page's spec, every element a catalog component with checked props, its children filled. */
 export interface PageSpec {
@@ -299,6 +300,8 @@ function nestingProblem(root: string, elements: Record<string, PageElement>): st
 
 /** json-render's own structural check, for any rule of its own the checks above do not repeat. */
 function structuralProblem(spec: PageSpec): string | null {
+  const tabsIssue = tabsProblem(spec.elements);
+  if (tabsIssue) return tabsIssue;
   const issue = validateSpec(spec).issues.find(({ severity }) => severity === "error");
   if (!issue) return null;
   const where = issue.elementKey === undefined ? "" : `element ${issue.elementKey} `;

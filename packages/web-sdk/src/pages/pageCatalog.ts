@@ -84,6 +84,26 @@ export const PAGE_CATALOG = {
     events: [],
     description: "A group of children under an optional heading.",
   },
+  Tabs: {
+    props: z.object({}).strict(),
+    takesChildren: true,
+    events: [],
+    description:
+      "Tabs over parts of the page, one `Tab` child per tab. The open tab is in the page address as `?tab=` and its label in lowercase with dashes, so a link or a reload opens it; without one, or when that tab is hidden, the first shown tab opens. A page has at most one Tabs.",
+  },
+  Tab: {
+    props: z
+      .object({
+        label: z.string().trim().min(1).max(40),
+        count: z.boolean().optional(),
+        hideWhenEmpty: z.boolean().optional(),
+      })
+      .strict(),
+    takesChildren: true,
+    events: [],
+    description:
+      "One tab of a Tabs, with its plain `label`. With `count`, the label shows how many rows the first RecordList inside the tab has, with a + when more pages follow; with `hideWhenEmpty`, the tab is hidden while that list has no rows. Only a Tabs holds a Tab.",
+  },
   Text: {
     props: z.object({ text: dynamicTextSchema }).strict(),
     takesChildren: false,
@@ -108,12 +128,13 @@ export const PAGE_CATALOG = {
         checkState: stateBindingSchema.optional(),
         selection: stateBindingSchema.optional(),
         selectionField: z.string().min(1).optional(),
+        empty: z.string().trim().min(1).max(80).optional(),
       })
       .strict(),
     takesChildren: false,
     events: ["select", "check"],
     description:
-      "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values.",
+      "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values. With no rows it shows one line, `empty` or \"Nothing here yet.\", without column headers.",
   },
   Progress: {
     props: z
@@ -122,7 +143,7 @@ export const PAGE_CATALOG = {
     takesChildren: false,
     events: [],
     description:
-      "One record's number field `done` as a share of its number field `total`: a bar under the label of `done`, with `done` of `total` as text. An empty or negative value counts as 0.",
+      "One record's number field `done` as a share of its number field `total`: a bar under the label of `done`, with `done` of `total` as text. An empty or negative value counts as 0. It is hidden while its total is 0.",
   },
   RecordDetail: {
     props: z.object({ ...recordSchema, fields: fieldNamesSchema }).strict(),
