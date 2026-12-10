@@ -7,13 +7,16 @@ import {
   claimFreshPackageRun,
   emptyEmployeeDirectory,
   expect,
+  migrationPackage,
   type SandboxLive,
   sandboxTest as test,
+  storedCandidate,
   SYSTEM,
   testLiveImage,
 } from "#test/support";
-import { sandboxes, sandboxRuns } from "../db";
+import { moduleBuilds, sandboxes, sandboxRuns } from "../db";
 import { createBuildApprovals } from "./buildApprovals";
+import type { ReleaseCapability } from "./buildReleasePreflight";
 
 const now = new Date("2026-12-10T12:00:00Z");
 const { releaseIdentity } = testLiveImage;
@@ -41,6 +44,41 @@ test("publishes the ready mark through the owner's enabled connection", async ({
       phase: "RELEASE_REQUESTED",
     },
   ]);
+});
+
+test("turning auto-publish off during preflight leaves no publish attempt", async ({
+  live,
+  orm,
+}) => {
+  const { input } = await markedPreview(live);
+  const publishing = autoPublishing(live, async () => {
+    await publishing.setAutoPublish(live.owner, { on: false });
+    return null;
+  });
+  await publishing.setAutoPublish(live.owner, { on: true });
+
+  await publishing.publishMarked(live.agent, input);
+
+  expect(await publishing.autoPublish(live.owner)).toBe(false);
+  expect(await orm.select({ id: moduleBuilds.id }).from(moduleBuilds)).toEqual([]);
+});
+
+test("skips auto-publish when a replacement build is marked ready after the review", async ({
+  live,
+  orm,
+}) => {
+  const { input } = await markedPreview(live);
+  const publishing = autoPublishing(live);
+  await publishing.setAutoPublish(live.owner, { on: true });
+  const candidate = await storedCandidate(live, migrationPackage("acme.notes"));
+  const { input: replacement } = await markedPreview(live, candidate);
+  expect(replacement.sandboxId).toBe(input.sandboxId);
+  expect(replacement.runId).not.toBe(input.runId);
+  expect(replacement.buildDigest).not.toBe(input.buildDigest);
+
+  await publishing.publishMarked(live.agent, input);
+
+  expect(await orm.select({ id: moduleBuilds.id }).from(moduleBuilds)).toEqual([]);
 });
 
 test("marking the same digest again leaves one publish attempt", async ({ live, orm }) => {
@@ -78,7 +116,7 @@ test("another person's agent cannot auto-publish its own marked preview", async 
   orm,
   seed,
 }) => {
-  const { claim } = await markedPreview(live);
+  const { claim, input } = await markedPreview(live);
   const publishing = autoPublishing(live);
   await publishing.setAutoPublish(live.owner, { on: true });
   const person = await seed.user({ email: "avery.stone@example.com", name: "Avery Stone" });
@@ -97,7 +135,7 @@ test("another person's agent cannot auto-publish its own marked preview", async 
     .set({ startedBy: person.id, viaAgentConnection: connectionId })
     .where(eq(sandboxRuns.id, claim.id));
 
-  await publishing.publishMarked(agent, { sandboxId: claim.sandboxId });
+  await publishing.publishMarked(agent, input);
 
   expect((await orm.execute(sql`select id from module_builds`)).rows).toEqual([]);
 });
@@ -139,17 +177,20 @@ test.for(["an agent", "a non-owner"] as const)(
   },
 );
 
-function autoPublishing(live: SandboxLive) {
+function autoPublishing(live: SandboxLive, refusal?: ReleaseCapability["refusal"]) {
+  const releaseCapability = availableReleaseCapability(live.dependencies.transact);
   return createBuildApprovals({
     ...live.dependencies,
     releaseIdentity,
-    releaseCapability: availableReleaseCapability(live.dependencies.transact),
+    releaseCapability: { ...releaseCapability, refusal: refusal ?? releaseCapability.refusal },
     clock: () => now,
   });
 }
 
-async function markedPreview(live: SandboxLive) {
-  const { claim, service, control, receipt } = await claimFreshPackageRun(live, releaseIdentity);
+async function markedPreview(live: SandboxLive, candidate?: { id: string; digest: string }) {
+  const { claim, service, control, receipt } = await claimFreshPackageRun(live, releaseIdentity, {
+    candidate,
+  });
   await control.acknowledgeMigration(SYSTEM, claim.credential, receipt);
   await control.reportRunState(SYSTEM, claim.credential, { state: "READY", releaseIdentity });
   const input = { sandboxId: claim.sandboxId, runId: claim.id, buildDigest: receipt.buildDigest };
