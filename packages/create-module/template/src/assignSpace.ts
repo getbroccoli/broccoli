@@ -34,12 +34,7 @@ export function assignSpace(employees: Employees) {
           .set({ holderId: holder, assignedById: ctx.user?.employeeId ?? null })
           .where(eq(parkingSpaces.id, space.id));
         // Starts the confirm-space process once the change commits.
-        if (holder) {
-          tx.publish("acme.parking.space_assigned", {
-            spaceId: space.id,
-            byEmployeeId: ctx.user?.employeeId ?? null,
-          });
-        }
+        if (holder) tx.publish("acme.parking.space_assigned", { spaceId: space.id });
       },
     } satisfies PageActionRegistration<AssignSpaceParams>,
   };
