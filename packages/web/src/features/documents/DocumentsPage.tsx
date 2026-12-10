@@ -49,37 +49,35 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
   const shown = shownDocumentsTab(search.tab, available);
 
   const title = t("documents.page.title");
-  return shown === null ? (
-    <>
-      {header(null)}
-      <TableState icon={File} title={t("documents.list.empty")} />
-    </>
-  ) : (
-    // The tab list sits in the page header, so the tabs wrap the header too.
+  // One tree for every branch, so the page header keeps the same element when the tabs go away.
+  return (
     <Tabs
       value={shown}
       onValueChange={(tab: DocumentsTab) => writeSearch({ tab, after: undefined }, false)}
       className="gap-0"
     >
       {header(
-        <TabsList aria-label={title}>
-          {listsCompany && (
-            <TabsTab value="company" className="pt-2">
-              {t("documents.page.company")}
-            </TabsTab>
-          )}
-          {available.includes("mine") && (
-            <TabsTab value="mine" className="pt-2">
-              {t("documents.page.mine")}
-            </TabsTab>
-          )}
-          {listsPeople && (
-            <TabsTab value="people" className="pt-2">
-              {t("documents.page.people")}
-            </TabsTab>
-          )}
-        </TabsList>,
+        shown === null ? null : (
+          <TabsList aria-label={title}>
+            {listsCompany && (
+              <TabsTab value="company" className="pt-2">
+                {t("documents.page.company")}
+              </TabsTab>
+            )}
+            {available.includes("mine") && (
+              <TabsTab value="mine" className="pt-2">
+                {t("documents.page.mine")}
+              </TabsTab>
+            )}
+            {listsPeople && (
+              <TabsTab value="people" className="pt-2">
+                {t("documents.page.people")}
+              </TabsTab>
+            )}
+          </TabsList>
+        ),
       )}
+      {shown === null && <TableState icon={File} title={t("documents.list.empty")} />}
       <TabsPanel value="company">{listsCompany && <CompanyDocuments />}</TabsPanel>
       <TabsPanel value="mine">
         {viewer.employee && <EmployeeDocuments employeeId={viewer.employee.id} />}
