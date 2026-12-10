@@ -52,7 +52,7 @@ import {
 } from "./employees";
 import { externalAgentsModule } from "./externalAgents";
 import { createImportServices, importsModule } from "./imports";
-import { documentsModule } from "./documents";
+import { documentsModule, createDocumentSetupService } from "./documents";
 import { mcpAgentsModule } from "./mcpAgents";
 import { modulePackageCatalog } from "./modulePackages";
 import { permissionsModule } from "./permissions";
@@ -93,12 +93,12 @@ export { createOptionalModules };
 export type { ResetPart } from "./optionalModule";
 
 const employeeSetup = createEmployeeSetupService();
+const documentSetup = createDocumentSetupService();
 
 /** Every module of the API, each given only the dependencies it uses. */
 // eslint-disable-next-line broccoli/max-lines-per-function -- the composition root: one line per module's wiring.
 export function createModules(core: ModuleDependencies, settings: ModuleSettings): Modules {
-  const { deployment, brandLookupUrl, slack, openRouter, broccoliAiUrl, resendApiUrl, modules } =
-    settings;
+  const { deployment, brandLookupUrl, slack, openRouter, broccoliAiUrl, resendApiUrl } = settings;
   // Built once: the Slack module serves it and the import reads Slack through it.
   const slackConnection = createSlack({ ...core, slack });
   const aiSettings = createAiSettingsService({ ...core, deployment, openRouter, broccoliAiUrl });
@@ -116,18 +116,16 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   });
   // Built below; a call reaches it only once the start finished.
   const setFields: CustomFields["setFields"] = (...args) => customFields.setFields(...args);
-  // The modules built into the API that an optional module may depend on, by id.
-  const builtIns = { employees, bankHolidays, approvals, tasks };
-  // What every optional module gets, beside the exports of the modules it depends on.
+  // What every optional module gets, beside the built-in modules it may depend on by id.
   const shared: Omit<OptionalModuleDependencies, "options"> = {
     ...core,
-    ...builtIns,
+    ...{ employees, bankHolidays, approvals, tasks },
     records: createRecordsHandle(core.orm, () => allRecordTypes, attachmentDeps(core), setFields),
     decisions: aiSettings.decisions,
     perRequest,
     readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
   };
-  const ordered = orderOptionalModules(modules);
+  const ordered = orderOptionalModules(settings.modules);
   const { created, moduleOptions, packageDemo } = createOptionalModules(core, ordered, shared);
   const agentAccess = createAgentAccess(core, ordered, created);
   const optionalModules = [...created.values()];
@@ -224,6 +222,8 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     await processes.lockProcesses(ctx, tx);
     // Then the tasks: a task change can create tasks for employees before it commits.
     await tasks.lockTasks(ctx, tx);
+    // Then the documents: one keeps its employee from going, and its bytes go with its row.
+    await documentSetup.deleteAll(ctx, tx);
     // Employees next: their assignments, allowances and ledger lines point at the policies.
     await employeeSetup.deleteAllEmployees(ctx, tx);
     for (const reset of resets) await reset.reset(ctx, tx);

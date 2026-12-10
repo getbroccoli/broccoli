@@ -10,7 +10,7 @@ import { createResolvers } from "./graphql";
 import { documentsRouter } from "./http";
 
 // Public values.
-export { createDocumentService, documentRecordType } from "./app";
+export { createDocumentService, createDocumentSetupService, documentRecordType } from "./app";
 
 // Public types.
 export type { Document, DocumentCategory } from "./domain";
@@ -19,6 +19,7 @@ export type {
   DocumentDownload,
   DocumentService,
   DocumentServiceDependencies,
+  DocumentSetupService,
   EmployeeDocuments,
   MoveDocumentInput,
   RenameDocumentInput,

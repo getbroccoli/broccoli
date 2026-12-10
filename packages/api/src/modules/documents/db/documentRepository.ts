@@ -40,6 +40,8 @@ export interface DocumentRepository {
   ): Promise<DocumentRow | null>;
   /** Deletes the row and returns it as it was; null when it is gone. */
   delete(id: string): Promise<DocumentRow | null>;
+  /** Deletes every document and returns their file ids, so their bytes go with the rows. */
+  deleteAll(): Promise<string[]>;
   /** Every employee document category in display order. */
   findEmployeeCategories(): Promise<DocumentCategory[]>;
   findCategory(key: string): Promise<StoredDocumentCategory | null>;
@@ -86,6 +88,11 @@ export function documentRepository(db: Orm | Tx): DocumentRepository {
       const [row] = await orm().delete(documents).where(eq(documents.id, id)).returning();
       return row ?? null;
     },
+
+    deleteAll: async () =>
+      (await orm().delete(documents).returning({ fileId: documents.fileId })).map(
+        ({ fileId }) => fileId,
+      ),
 
     findEmployeeCategories: () =>
       orm()
