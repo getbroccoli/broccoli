@@ -100,7 +100,7 @@ Better Auth owns authentication and database-backed sessions. HttpOnly cookies c
 
 ## 7. Permissions and audit
 
-Every use case checks its security context. Grants apply to a record’s subject, with scope enforced before counting or pagination. Employees owns reporting lines. Core resolves whether a write is direct, requires approval or is refused. Acting as another employee is session-scoped, rechecked on each request and attributed to the signed-in user. [Permissions](permissions.md)
+Every use case checks its security context. Grants apply to a record’s subject, with scope enforced before counting or pagination. A record type may mark a property of its records sensitive, such as a document's category: such a record is reached only by a grant naming its value, so no wildcard and no automatic self-access opens it, and a list filters on the value before its limit. Employees owns reporting lines. Core resolves whether a write is direct, requires approval or is refused. Acting as another employee is session-scoped, rechecked on each request and attributed to the signed-in user. [Permissions](permissions.md)
 
 A use case appends record history in the same transaction as the change, with its author, cause, optional reason and field changes. Ordinary deletion preserves history. The separate security audit for reads and refusals is planned.
 

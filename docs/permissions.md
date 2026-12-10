@@ -9,7 +9,7 @@ Who may do what in Broccoli. Use cases ask their security context; nothing else 
 - **Action** (`create`, `read`, `update`, `delete`, `act_as`): what can be done to one record of an object; `act_as` uses Broccoli as that employee (see [Acting as](#acting-as)).
 - **Subject**: whom a record is about, which scopes are measured against. An employee is their own subject; a time off request's subject is the requester. A record about nobody is **public**: every read grant on its object reaches it, whatever its scope, and only grants on `all` write it. Subjects are employees today; a later kind, such as a legal entity, is fixed in core and resolved where scopes resolve, without changing a contract.
 - **Scope** (`self`, `direct_reports`, `all_reports`, `managers`, `all`): which subjects a grant reaches, relative to the caller's employee: the caller, people they manage directly, everyone below them in the reporting line, everyone above them in it, or everyone. Neither report scope includes the caller.
-- **Grant** (`{ key, object, actions, scope, fields?, sensitiveFields? }`): actions on one object within one scope. `fields` limits the write actions; `"*"` means every ordinary editable field, but on `self` and `managers` never the reporting line (`managerId`) or the invite address (`email`). `sensitiveFields` names the sensitive custom fields the grant reaches: `read` reads them, `update` writes them; `"*"` never reaches one. `key` is stable, so later stored changes can name a built-in grant.
+- **Grant** (`{ key, object, actions, scope, fields?, sensitiveFields?, onlyRecords? }`): actions on one object within one scope. `fields` limits the write actions; `"*"` means every ordinary editable field, but on `self` and `managers` never the reporting line (`managerId`) or the invite address (`email`). `sensitiveFields` names the sensitive custom fields the grant reaches: `read` reads them, `update` writes them; `"*"` never reaches one. `onlyRecords` narrows the grant to records whose registered property holds one of its values, one property per grant: only such a grant reaches a sensitive record (see [Sensitive records](#sensitive-records)). `key` is stable, so later stored changes can name a built-in grant.
 - **Operation** (`MANAGE_WORKSPACE`, `RESET_WORKSPACE`, `DEVELOP_MODULES`, `MANAGE_PERMISSIONS`, `MANAGE_MODULE_OPTIONS`, and module operations such as `employees.MANAGE_TERMS` and `timeOff.MANAGE_SETTINGS`): something done outside any record, named by a plain string. `MANAGE_WORKSPACE` covers the company, email, locations, departments, invites, imports, Slack, AI and sandboxes, and time off setup and reset; `MANAGE_PERMISSIONS` edits Employee, Admin and custom profiles, and gives any profile to a person, themselves included; `MANAGE_MODULE_OPTIONS` changes every module's options in Settings; `employees.MANAGE_TERMS` changes terms and working weeks and publishes them; `timeOff.MANAGE_SETTINGS` changes time off types, policies and a person's own time off rules. A module operation is keyed `<module id>.<NAME>` and belongs to its module, which declares it. `RESET_WORKSPACE` and `DEVELOP_MODULES` reset the workspace and start sandboxes, and only the owner holds them.
 
 ## Profiles
@@ -26,6 +26,7 @@ A module adds grants to the built-in profiles in its manifest, as `permissions.g
 - a key outside the module's `<module id>.` prefix, or one the profile, Admin or the owner already has;
 - `fields` or `sensitiveFields` naming anything but the module's own custom fields, `"*"` included;
 - `sensitiveFields` with `update` but not `read`, so whoever writes a sensitive field reads it too;
+- `onlyRecords`, which only core registers: a module may never narrow records, so the start refuses a grant that carries it;
 - an action and scope the profile's built-in grants on that object do not already reach (`all` reaches every scope, `all_reports` also `direct_reports`), so a module never gives employees writes on everyone. A module's own objects, named `<module id>.<name>` (`acme.example.item`), are exempt: it owns them, and no built-in grant holds anything on them.
 
 `OWNER` holds the assembled Admin grants plus the grants modules add to `OWNER` itself.
@@ -114,9 +115,18 @@ A sensitive custom field is read only through read grants naming it whose scopes
 - `EMPLOYEE`, `ADMIN` and `OWNER` are built in: defined in code and changed by releases, with Employee's and Admin's stored edits applying over code's. Module profiles come with the build's modules.
 - A custom profile reaches a sensitive field only through a grant that names it in `sensitiveFields`, chosen in the editor's field list: View reads it, Edit writes it. `"*"` never reaches one, so a field made sensitive later reaches no profile until someone names it there, and a profile saved before the field existed never widens. The list shows each sensitive field's label to a holder of `MANAGE_PERMISSIONS`, never its values. Settings › Custom fields names the field on the profiles ticked under Who sees it; turning Sensitive off or deleting the field is refused while a profile names it.
 
+## Sensitive records
+
+A record type may register a property that makes one of its records sensitive, such as a document's category: a document in a sensitive category is a sensitive record. A grant reaches a sensitive record only by naming its value in `onlyRecords`, never through a wildcard: `all` and Admin's ordinary grants reach no sensitive record, and a person's own file is no exception. A grant without `onlyRecords` reaches every record that is not sensitive, and none that is.
+
+- **Reach is scope and value.** A value's reach is the subjects its grant's scope contains, and only grants naming the value count, so reach is scope and value together: `recordValueScope` answers it, shaped as `recordScope`. A narrowed grant counts in no check that does not name a value, `recordScope` and everything built on it included, so a record type whose property nothing names fails closed.
+- **One property, one list.** A grant counts for a value only when `onlyRecords` has exactly one key, that key is the property the type registers, and its value is a list holding the value. Another key, several keys, a value that is not a list and an empty list count as nothing.
+- **Acting.** While acting as someone, a `self` grant narrowed by `onlyRecords` reaches nothing, as a `self` grant on a sensitive field does: a manager acting as a report opens none of that report's own records.
+- **Stored narrowing is closed.** A stored grant whose `onlyRecords` is malformed, names an unknown property or names no value the type has reaches nothing, and the rest of its profile keeps working; stored grants are not refused when they load. The editor saves no `onlyRecords` yet, so only a hand-edited row holds one.
+
 ## How a check resolves
 
-For an action on a record, the caller's grants for that object that list the action and whose scope contains the record's subject are combined: allowed if any matches, and the writable fields are the union of their `fields`; on `self` and `managers`, `"*"` leaves out the reporting line and the invite address. An update that sends any other field is refused as a whole, naming each such field. For an operation, the profile holds it or not. A person without `MANAGE_WORKSPACE` who holds `MANAGE_PERMISSIONS`, `employees.MANAGE_TERMS` or a module's settings operation still gets the workspace menu's Settings; its menu holds only what they may open — Terms, the module settings they hold, module options and Permissions — and any other settings page redirects to the first one they may open. Permissions drops while acting as someone. Broccoli itself (system) passes every check; the setup holder and the owner's external agent have no profile.
+For an action on a record, the caller's grants for that object that list the action and whose scope contains the record's subject are combined: allowed if any matches, and the writable fields are the union of their `fields`; on `self` and `managers`, `"*"` leaves out the reporting line and the invite address. A grant carrying `onlyRecords` is left out of these checks: it reaches records only through `recordValueScope`. An update that sends any other field is refused as a whole, naming each such field. For an operation, the profile holds it or not. A person without `MANAGE_WORKSPACE` who holds `MANAGE_PERMISSIONS`, `employees.MANAGE_TERMS` or a module's settings operation still gets the workspace menu's Settings; its menu holds only what they may open — Terms, the module settings they hold, module options and Permissions — and any other settings page redirects to the first one they may open. Permissions drops while acting as someone. Broccoli itself (system) passes every check; the setup holder and the owner's external agent have no profile.
 
 `SecurityContext` answers in one call:
 
@@ -124,6 +134,7 @@ For an action on a record, the caller's grants for that object that list the act
 - `recordScope(object, action)`: the subjects the caller's grants reach, as `"none"`, `"all"` or a list; read once per request. It never refuses.
 - `requireInScope(object, action, subject)` and `requireWrite(object, subjects, fields, { sensitiveFields?, directory? })`; a `directory` reads the reporting line again, such as after a lock.
 - `sensitiveFieldScope(object, action, field)`: the subjects whose sensitive field the caller's grants naming it reach, shaped as `recordScope`.
+- `recordValueScope(object, action, { property, value, sensitive })`: the subjects whose records with that value the caller's grants naming it reach, shaped as `recordScope` (see [Sensitive records](#sensitive-records)).
 - `recordAccess(object, subjects)`, which `AnyRecord.access` shows so the web app offers only what the caller may do.
 - `requireEveryRecord(object, action)`: creating a record tied to nobody yet, and ids that name no record, such as a deleted one's history.
 
@@ -145,11 +156,21 @@ A record's attachments add no grant, profile or operation. Listing them and open
 
 ## Documents
 
-An employee's documents add one object, `document`, whose subject is the employee they are about. Admin holds `document.manage.all` for create, read, update and delete on `all`, and Owner inherits it. Employee holds no document grant, and the editor offers `document` to no custom profile, so only Admin and Owner reach documents until a later slice adds the category limits a narrower grant needs.
+An employee's documents add one object, `document`, whose subject is the employee they are about and whose sensitive records are the documents in a sensitive category. Reach is the employee's scope and the category's value together, through `onlyRecords: { category: [...] }`.
 
-Adding a document needs create in scope of its employee. Opening, renaming, moving and deleting one needs read, update or delete in scope of the employee stored on the document, never an employee id from the request. A download answers 404 for every document the caller may not open, an unknown or malformed id included and with the same body, so a caller learns nothing about a document they cannot read.
+- `document.manage.all`: Admin's create, read, update and delete on `all`, every field, with no `onlyRecords`. It reaches every ordinary category and no sensitive one.
+- `document.manage.sensitive`: Admin's same actions and scope, narrowed to the sensitive categories, Right to work, Identity, Fit notes and Disciplinary and grievance. Owner inherits both with Admin's grants.
+- `document.read.self`: Employee's read on `self`, narrowed to the categories a person's own file usually holds: Contract, Payslips, Fit notes, Certificates and training, Performance review, Other, and the company categories Policies and Handbook, which hold no document yet.
+- `document.read.reports`: Employee's read on `all_reports`, narrowed to Certificates and training and Performance review, so a manager reads a report's certificates and reviews, never their pay, fit notes or disciplinary record.
+- No add grant: only Admin's create writes a document.
 
-A change reaches the employee's history as the fields `document` and `documentCategory`, hidden from a reader who may not read the document.
+Adding a document needs create reach for its employee and its category. Opening, renaming, moving and deleting one needs read, update or delete reach for the employee stored on the document, never an employee id from the request; a move needs update reach in the category it leaves and the one it enters. A category the caller's grants do not name reaches nothing, and a document in it is answered as missing: a download answers 404 with the same body as an unknown or malformed id, so a caller learns nothing about a document they cannot read.
+
+A deleted document's id stays readable to a caller whose read reaches every employee category, so its history values stay shown, and the id reads as missing for anyone narrower. While acting as someone, a narrowed `self` grant reaches nothing, so an admin acting as Ana opens none of her documents.
+
+A change reaches the employee's history as the fields `document` and `documentCategory`, whose values are the document's id and whose labels are its name and its category; a reader who may not read the document sees the line with both values hidden.
+
+The editor offers `document` to no profile and saves no `onlyRecords`, so no custom profile holds a document grant until a later release adds category rows to the editor; the permission catalog keeps the object out.
 
 ## Acting as
 
