@@ -37,8 +37,12 @@ test("runs the module that npm create scaffolds", async () => {
   const response = await sam.browser.graphql("{ recordTypes { recordType } appMenu { path } }");
   expect(await response.json()).toMatchObject({
     data: {
-      recordTypes: expect.arrayContaining([{ recordType: "acme.parking.Space" }]) as unknown,
-      appMenu: [{ path: "/spaces" }],
+      recordTypes: expect.arrayContaining([
+        { recordType: "acme.parking.Space" },
+        { recordType: "acme.parking.Booking" },
+        { recordType: "acme.parking.Rules" },
+      ]) as unknown,
+      appMenu: [{ path: "/spaces" }, { path: "/parking-rules" }],
     },
   });
   const result = await orm.execute(
