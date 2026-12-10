@@ -176,23 +176,40 @@ test("follows a newly released build with the same packages and ready mark", asy
   });
 });
 
-test("restarts a preview ended by undo on live's restored baseline", async ({ live, orm }) => {
+test("keeps a running preview when its live baseline is unknown", async ({ live, orm }) => {
+  const { sandboxId, runId } = await live.start();
+  const repository = sandboxRepository(orm);
+  expect(await repository.findLiveRun(sandboxId)).toMatchObject({ baseBuildDigest: null });
+
+  await live.service.followLive(SYSTEM);
+  await live.service.followLive(SYSTEM);
+
+  expect(await repository.findLiveRun(sandboxId)).toMatchObject({ id: runId });
+});
+
+test("restarts a preview ended by undo when its baseline already matches live", async ({
+  live,
+  orm,
+}) => {
+  const restored = await seedBuildApproval(orm, [], confirmedBuild());
   const { claim, service } = await previewBeforeRelease(live);
   const repository = sandboxRepository(orm);
+  const baseline = {
+    baseReleasedBuildId: restored.id,
+    baseBuildDigest: restored.buildDigest,
+  };
+  expect(await repository.findLiveRun(claim.sandboxId)).toMatchObject(baseline);
   await live.end(claim.id);
   await orm
     .update(sandboxRuns)
-    .set({
-      endReason: "LIVE_REVERTED",
-      baseReleasedBuildId: "10000000-0000-4000-8000-000000000001",
-    })
+    .set({ endReason: "LIVE_REVERTED" })
     .where(eq(sandboxRuns.id, claim.id));
 
   await service.followLive(SYSTEM);
 
   expect(await repository.findLiveRun(claim.sandboxId)).toMatchObject({
     state: "PREPARING",
-    baseReleasedBuildId: null,
+    ...baseline,
     build: claim.build,
   });
 });
