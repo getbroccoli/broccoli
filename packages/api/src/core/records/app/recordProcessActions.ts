@@ -33,9 +33,7 @@ export function recordProcessActions({
             takesWritableCustomFields(registrationOf(recordTypes, type as RecordType)),
           ),
         recordId: z.string().min(1),
-        values: z
-          .record(z.string(), z.string().nullable())
-          .refine((values) => Object.keys(values).length > 0),
+        values: z.record(z.string(), z.string().nullable()),
       }),
       customFieldsOf,
       async run(_ctx, tx, { params, author, cause }) {

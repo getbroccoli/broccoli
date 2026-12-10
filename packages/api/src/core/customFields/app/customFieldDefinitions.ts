@@ -149,9 +149,10 @@ async function storeChange<Result>(
   const decided = await change(draftOf(dependencies, tx, stored));
   signal?.throwIfAborted();
   await refuseLosses(dependencies, tx, stored, decided.next);
-  for (const field of stored) {
-    if (!decided.next.some(({ id }) => id === field.id)) await definitions.delete(field.id);
-  }
+  const removed = stored.filter((field) => !decided.next.some(({ id }) => id === field.id));
+  for (const field of removed) await definitions.delete(field.id);
+  // A field that is gone leaves no name behind, so a later field with its label reaches no grant.
+  await permissionProfilesRepository(tx).removeFieldNames(removed.map(({ id }) => id));
   await definitions.save(decided.next);
   signal?.throwIfAborted();
   return decided;

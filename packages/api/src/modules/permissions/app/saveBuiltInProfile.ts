@@ -1,6 +1,6 @@
 import { invalidInput } from "@getbroccoli/sdk";
 import type { Transact } from "@getbroccoli/sdk/db";
-import type { FieldChange, RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { FieldChange } from "@getbroccoli/sdk/records";
 import type {
   Operation,
   ProfileDefinition,
@@ -15,7 +15,6 @@ import {
   effectiveGrants,
   effectiveOperations,
   parseCustomGrants,
-  permissionCatalog,
   type PermissionCatalog,
   permissionProfileRepository,
   permissionProfilesRepository,
@@ -52,11 +51,11 @@ interface BuiltInProfileSaveInput {
   operations?: unknown;
 }
 
-/** What saving a built-in profile needs: the transaction and the profiles code defines. */
+/** What saving a built-in profile needs: the transaction, the profiles code defines, and what a grant may name. */
 interface BuiltInSaveDeps {
   transact: Transact;
   definitions: ProfileDefinitions;
-  recordTypes: () => RecordTypeRegistry;
+  catalog: PermissionCatalog;
 }
 
 /** What a built-in row stores: the code grant keys and operations it drops and the ones it adds. */
@@ -76,14 +75,13 @@ const NO_CHANGES: StoredBuiltInChanges & StoredOperationChanges = {
 /** Saves Employee or Admin within code's metadata, storing its grant changes and recording them. */
 export async function saveBuiltInProfile(
   ctx: SecurityContext,
-  { transact, definitions, recordTypes }: BuiltInSaveDeps,
+  { transact, definitions, catalog: grantCatalog }: BuiltInSaveDeps,
   key: BuiltInProfileKey,
   input: BuiltInProfileSaveInput,
 ): Promise<EditableProfile> {
   const definition = definitions[key];
   assertBuiltInMetadata(key, definition, input);
   const label = input.label.trim();
-  const grantCatalog = permissionCatalog(definitions, recordTypes());
   const operationCatalog = catalogOperations(definitions);
   const updatedAt = parseUpdatedAt(input.updatedAt);
   return transact(async (tx) => {

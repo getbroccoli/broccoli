@@ -129,7 +129,8 @@ input CustomFieldOptionInput {
   "Absent for a new option."
   id: ID
   label: String!
-  active: Boolean = true
+  "A new option is active; an existing one keeps its flag."
+  active: Boolean
 }
 
 input CustomFieldDeleteInput {
