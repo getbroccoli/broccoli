@@ -82,9 +82,9 @@ Keep the package running as in "Run a package on the stock image", and stop it o
 
 On a stack with an agent slot, as in [QA: sandboxes](sandboxes.md#start-the-stack), connect an agent with write access as in [QA: connect your agent](connect-your-agent.md). Build the example module first.
 
-- [ ] Its instructions name `sandbox_submit_candidate` and `sandbox_start`; an agent connected to a Broccoli without an agent slot has no `sandbox_` tools but the module guide.
-- [ ] On a managed installation without an agent slot yet, the agent lists the same `sandbox_` tools; its first sandbox call answers that it is preparing, with a delay, and the same call after the delay works without reconnecting the agent.
-- [ ] With the agent slot on live's site, `sandbox_submit_candidate` refuses: "This Broccoli runs uploaded module packages only in a sandbox on a host of its own; its owner can give the agent sandbox one."
+- [ ] Its instructions name `sandbox_submit_candidate` and `sandbox_start`; an agent connected to a Broccoli that has no agent slot and cannot ask for one has no `sandbox_` tools but the module guide.
+- [ ] On a managed installation without an agent slot yet, the agent lists the same `sandbox_` tools; `sandbox_start` answers that it is preparing, with a delay, and the same call after the delay starts the sandbox without reconnecting the agent.
+- [ ] With the agent slot on live's site, `sandbox_submit_candidate` refuses: "Candidate packages need the agent slot on a site apart from live's; its owner can move it."
 - [ ] `sandbox_submit_candidate` answers an upload link for ten minutes and a command; run from `packages/module-example`, the command answers 201 with a `packageId`, `acme.example`, `0.1.0` and the digest the build printed.
 - [ ] Running the same command again answers 401 "This upload link has expired or was already used."; a new link with the same package answers 200 with the same `packageId`.
 - [ ] Uploading with `-H 'content-encoding: gzip'` answers 415 "Upload the package as it is, without a content encoding.", and a file over 16 MiB answers 413 "This package is larger than 16 MiB.", each without storing anything.

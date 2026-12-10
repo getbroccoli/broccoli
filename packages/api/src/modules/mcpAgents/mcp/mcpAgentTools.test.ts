@@ -64,17 +64,15 @@ it("lists every sandbox tool before the first sandbox, and answers sandbox_start
   expect(started.structuredContent).toMatchObject({ state: "PREPARING", retryAfterSeconds: 30 });
 });
 
-it("answers another sandbox tool before the first sandbox by asking for the slot", async () => {
+it("answers a tool for a running sandbox before the first sandbox by pointing to sandbox_start", async () => {
   const prepare = vi.fn(() => Promise.resolve());
   const client = await agentBeforeTheFirstSandbox(prepare);
 
   const answered = await client.callTool({ name: "sandbox_status", arguments: {} });
 
-  expect(prepare).toHaveBeenCalledWith("AGENT");
+  expect(prepare).not.toHaveBeenCalled();
   expect(answered.isError).toBe(true);
-  expect(JSON.stringify(answered.content)).toContain(
-    "Call sandbox_status again with the same arguments in about 30 seconds.",
-  );
+  expect(JSON.stringify(answered.content)).toContain("start one with sandbox_start");
 });
 
 /** An agent with write scope, connected to an installation that can only ask for its agent slot. */

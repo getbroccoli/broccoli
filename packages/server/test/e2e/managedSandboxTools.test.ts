@@ -39,7 +39,7 @@ test("a managed agent slot on live's site lists candidate upload and refuses it 
     result: { isError?: boolean; content: { text: string }[] };
   };
   expect(result.isError).toBe(true);
-  expect(result.content[0]?.text).toContain("on a host of its own");
+  expect(result.content[0]?.text).toContain("on a site apart from live's");
 });
 
 async function agentToolsWithSlotAt(fixedOrigin: string) {

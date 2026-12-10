@@ -81,7 +81,10 @@ export function registerSandboxTools(
   registerLiveTools(server, caller, tools, run);
 }
 
-/** Before the agent slot exists: every sandbox tool asks for it and tells the agent to call again. */
+/**
+ * Before the agent slot exists: starting a sandbox or uploading a package asks for it and tells the
+ * agent to call again; no run exists yet for the other tools to act on.
+ */
 function registerSlotRequests(
   server: McpServer,
   ctx: AgentCaller["ctx"],
@@ -95,7 +98,7 @@ function registerSlotRequests(
   ][] = Object.entries(SANDBOX_TOOL_DEFINITIONS);
   for (const [tool, definition] of definitions) {
     server.registerTool(tool, definition, () =>
-      run({ tool, answer: () => askForSlot(preparation, ctx, tool) }),
+      run({ tool, answer: () => answerBeforeSlot(preparation, ctx, tool) }),
     );
   }
 }
@@ -123,13 +126,7 @@ function registerLiveTools(
     }),
   );
   server.registerTool("sandbox_update", SANDBOX_UPDATE, (input) =>
-    run({
-      tool: "sandbox_update",
-      answer: async () => {
-        if (input.packageIds.length > 0) await requireUploadsAccepted(sandboxes);
-        return sandboxes.update(ctx, input);
-      },
-    }),
+    run({ tool: "sandbox_update", answer: () => sandboxes.update(ctx, input) }),
   );
   server.registerTool("sandbox_reset", SANDBOX_RESET, (input) =>
     run({ tool: "sandbox_reset", answer: () => sandboxes.reset(ctx, input) }),
@@ -170,10 +167,7 @@ function registerRunTools(
 ): void {
   const collected = (): SandboxReadoutService => {
     if (readouts) return readouts;
-    throw new ApplicationError(
-      "UNAVAILABLE",
-      "This Broccoli does not collect this sandbox output.",
-    );
+    throw new ApplicationError("UNAVAILABLE", "This Broccoli does not collect sandbox output.");
   };
   server.registerTool("sandbox_sign_in_as", SANDBOX_SIGN_IN_AS, (input) =>
     run({
@@ -243,24 +237,36 @@ function refuseSampleOwner(personName: string, demoOwnerName: string): void {
 
 const PREPARING_RETRY_SECONDS = 30;
 
+const SLOT_REQUESTING_TOOLS = new Set(["sandbox_start", "sandbox_submit_candidate"]);
+
 /** Asks for the agent slot, and tells the agent to call `tool` again once it is ready. */
-async function askForSlot(preparation: SlotPreparation, ctx: AgentCaller["ctx"], tool: string) {
+async function answerBeforeSlot(
+  preparation: SlotPreparation,
+  ctx: AgentCaller["ctx"],
+  tool: string,
+) {
+  if (!SLOT_REQUESTING_TOOLS.has(tool)) {
+    throw new ApplicationError(
+      "UNAVAILABLE",
+      "No sandbox has run here yet: start one with sandbox_start.",
+    );
+  }
   ctx.requireOwnIdentity();
   ctx.require("DEVELOP_MODULES");
   requireAgentWriteScope(ctx);
   await preparation.prepare("AGENT");
   const message = `Preparing a place to run your sandbox. Call ${tool} again with the same arguments in about ${PREPARING_RETRY_SECONDS} seconds.`;
-  // Only sandbox_start's answer has room for the wait; any other tool refuses with it.
+  // Only sandbox_start's answer has room for the wait; sandbox_submit_candidate refuses with it.
   if (tool !== "sandbox_start") throw new ApplicationError("UNAVAILABLE", message);
   return { state: "PREPARING" as const, retryAfterSeconds: PREPARING_RETRY_SECONDS, message };
 }
 
-/** Refuses uploaded packages while the agent slot shares live's site, naming the way out. */
+/** Refuses an upload while the agent slot shares live's site. */
 async function requireUploadsAccepted(sandboxes: SandboxService): Promise<void> {
   if (await sandboxes.acceptsPackageUploads()) return;
   throw new ApplicationError(
     "UNAVAILABLE",
-    "This Broccoli runs uploaded module packages only in a sandbox on a host of its own; its owner can give the agent sandbox one.",
+    "Candidate packages need the agent slot on a site apart from live's; its owner can move it.",
   );
 }
 
@@ -282,7 +288,6 @@ async function startOf(
     startingData?: SupportedStartingData;
   },
 ) {
-  if (packageIds?.length) await requireUploadsAccepted(sandboxes);
   if (sandboxId !== undefined) {
     if (name !== undefined) throw invalidInput([{ field: "name", code: "not_with_sandbox_id" }]);
     if (startingData !== undefined) {
