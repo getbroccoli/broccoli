@@ -45,6 +45,17 @@ type Query {
   sandboxes: SandboxesOverview!
   "One stored sandbox, for the owner; null when it doesn't exist."
   storedSandbox(id: ID!): StoredSandbox
+  "Company-wide settings of every preview, for the owner."
+  previewSettings: PreviewSettings!
+}
+
+type PreviewSettings {
+  "Whether every fresh preview starts from a copy of live's data, without secrets."
+  liveCopy: Boolean!
+}
+
+input SetPreviewLiveCopyInput {
+  on: Boolean!
 }
 
 type SandboxesOverview {
@@ -63,14 +74,62 @@ type SandboxesOverview {
   verifiedLiveBuild: SandboxBuildContents
   "The confirmed release that supplied live's current packages. Use liveBuild for the build running now."
   activeRelease: SandboxBuildReleaseAttempt
-  "Builds previously approved by an owner."
-  approvedBuilds(first: Int, after: String): ApprovedSandboxBuildConnection!
   "An installation or current live build issue that blocks a new release attempt."
   releaseRefusal: String
-  "The release attempt for this approval, or the pending or latest attempt when no approval is given."
-  releaseAttempt(approvedBuildId: ID): SandboxBuildReleaseAttempt
   "What reverting this release would lose; it changes nothing."
   revertPreview(releaseId: ID!): SandboxReleaseRevertPreview!
+  "The agent preview Studio offers to try and publish; null when no agent made one."
+  preview: SandboxPreview
+  "The newest publish attempt, whatever its outcome; null before the first."
+  lastPublishAttempt: SandboxBuildReleaseAttempt
+  "Every publish attempt, newest first."
+  publishAttempts(first: Int, after: String): SandboxBuildReleaseAttemptConnection!
+  "Whether the owner's current agent connection publishes by itself when it marks its preview ready."
+  autoPublish: Boolean!
+}
+
+"The agent preview Studio offers to try and publish."
+type SandboxPreview {
+  "The sandbox's id."
+  id: ID!
+  sandbox: StoredSandbox!
+  "Whose agent made it, such as Avery Stone."
+  agentOfName: String!
+  "The run Publish sends; null while no run is live."
+  runId: ID
+  buildDigest: String!
+  "The one module this preview changes against live, and its version; null when it changes none."
+  module: String
+  version: String
+  "Whether the agent marked this digest ready."
+  markedReady: Boolean!
+  state: SandboxPreviewState!
+  "When the live run became ready; null while none is."
+  readyAt: DateTime
+}
+
+enum SandboxPreviewState {
+  "A live run differs from live by one module; Try it and Publish work."
+  PREVIEW_READY_TO_PUBLISH
+  "A run is being prepared."
+  PREVIEW_STARTING
+  "Live changed; the preview restarts on live's new release."
+  PREVIEW_CATCHING_UP_WITH_LIVE
+  "The run failed; the agent fixes it."
+  PREVIEW_RUN_FAILED
+  "No run is live; Try it starts one."
+  PREVIEW_STOPPED
+  "It runs what live runs; nothing to publish."
+  PREVIEW_SAME_AS_LIVE
+}
+
+enum SandboxPublishOutcome {
+  PUBLISH_IN_PROGRESS
+  PUBLISHED
+  PUBLISH_UNDO_IN_PROGRESS
+  PUBLISH_UNDONE
+  PUBLISH_FAILED_AND_PUT_BACK
+  PUBLISH_REFUSED_NOTHING_CHANGED
 }
 
 "A task asking the owner to review a sandbox's build."
@@ -85,25 +144,6 @@ type SandboxBuildContents {
   release: String!
   releaseIdentity: String
   packages: [SandboxBuildPackage!]!
-}
-
-type ApprovedSandboxBuild {
-  id: ID!
-  build: SandboxBuildContents!
-  buildDigest: String!
-  "The source sandbox run for this approval."
-  testedInRun: ID!
-  sandboxName: String!
-  startingData: StartingData!
-  startedByAgent: Boolean!
-  approvedBy: String!
-  "Whether the signed-in person approved this build."
-  approvedByViewer: Boolean!
-  approvedAt: DateTime!
-  "Whether live can start a new release attempt for this approval."
-  canRelease: Boolean!
-  "The recorded release attempt for this approval, if any."
-  releaseAttempt: SandboxBuildReleaseAttempt
 }
 
 enum SandboxBuildReleasePhase {
@@ -174,10 +214,20 @@ type SandboxReleaseRevertPreview {
   refusal: String
 }
 
-"A persisted attempt to release an approved build."
+"One attempt to publish a version, from the click or the agent's mark to its outcome."
 type SandboxBuildReleaseAttempt {
   id: ID!
-  approval: ApprovedSandboxBuild!
+  "The preview it came from; null once that preview is deleted."
+  sandbox: StoredSandbox
+  build: SandboxBuildContents!
+  buildDigest: String!
+  module: String!
+  version: String!
+  outcome: SandboxPublishOutcome!
+  "Whether the owner's agent published it without asking."
+  requestedByAgent: Boolean!
+  "Whether the signed-in owner requested it themselves."
+  requestedByViewer: Boolean!
   phase: SandboxBuildReleasePhase!
   "An owner-facing reason when the release was refused before activation."
   refusal: SandboxBuildReleaseRefusal
@@ -192,23 +242,14 @@ type SandboxBuildReleaseAttempt {
   revert: SandboxReleaseRevert
 }
 
-type ApprovedSandboxBuildEdge {
+type SandboxBuildReleaseAttemptEdge {
   cursor: String!
-  node: ApprovedSandboxBuild!
+  node: SandboxBuildReleaseAttempt!
 }
 
-type ApprovedSandboxBuildConnection {
-  edges: [ApprovedSandboxBuildEdge!]!
+type SandboxBuildReleaseAttemptConnection {
+  edges: [SandboxBuildReleaseAttemptEdge!]!
   pageInfo: PageInfo!
-}
-
-type SandboxBuildApproval {
-  runId: ID!
-  build: SandboxBuildContents!
-  buildDigest: String!
-  startedByAgent: Boolean!
-  refusal: String
-  approval: ApprovedSandboxBuild
 }
 
 "A stored module package a sandbox may run."
@@ -256,7 +297,6 @@ type StoredSandbox {
   lastUsedAt: DateTime!
   "Its latest run; null before any."
   run: SandboxRun
-  buildApproval: SandboxBuildApproval
 }
 
 type SandboxRun {
@@ -283,36 +323,46 @@ type SandboxMutations {
   deleteSandbox(id: ID!): DeleteSandboxPayload!
   "A one-time sign-in link to the running sandbox, as yourself."
   openSandbox(id: ID!): OpenSandboxPayload!
-  approveBuild(input: SandboxBuildApproveInput!): SandboxBuildApprovePayload!
-  "Requests release of this exact approved build."
-  releaseBuild(input: SandboxBuildReleaseInput!): SandboxBuildReleasePayload!
+  "Publishes the exact preview run and digest the owner tried: approves and releases in one step."
+  publishVersion(input: SandboxVersionPublishInput!): SandboxVersionPublishPayload!
+  "Turns publishing by the owner's agent on or off; on stays with the current agent connection."
+  setAutoPublish(input: SandboxAutoPublishInput!): SandboxAutoPublishPayload!
   "Puts live back to the build and data from before this release, after the owner confirms."
   revertRelease(input: SandboxReleaseRevertInput!): SandboxReleaseRevertPayload!
 }
 
-input SandboxBuildApproveInput {
+input SandboxVersionPublishInput {
   sandboxId: ID!
   runId: ID!
   buildDigest: String!
 }
 
-type SandboxBuildApprovePayload {
-  approvedSandboxBuild: ApprovedSandboxBuild
-  error: SandboxBuildApproveError
-}
-
-union SandboxBuildApproveError = ConflictError | NotFoundError | UnavailableError
-
-input SandboxBuildReleaseInput {
-  approvedBuildId: ID!
-}
-
-type SandboxBuildReleasePayload {
+type SandboxVersionPublishPayload {
   attempt: SandboxBuildReleaseAttempt
-  error: SandboxBuildReleaseError
+  error: SandboxVersionPublishError
 }
 
-union SandboxBuildReleaseError = ConflictError | NotFoundError | UnavailableError
+union SandboxVersionPublishError =
+  | SandboxPreviewChangedError
+  | ConflictError
+  | NotFoundError
+  | UnavailableError
+
+"The preview's run or digest changed since the caller saw it; nothing was published."
+type SandboxPreviewChangedError implements Error {
+  message: String!
+}
+
+input SandboxAutoPublishInput {
+  on: Boolean!
+}
+
+type SandboxAutoPublishPayload {
+  autoPublish: Boolean
+  error: SandboxAutoPublishError
+}
+
+union SandboxAutoPublishError = ConflictError
 
 input SandboxReleaseRevertInput {
   releaseId: ID!
@@ -353,4 +403,6 @@ union SandboxError = ConflictError | InvalidInputError | NotFoundError | Unavail
 
 type Mutation {
   sandboxes: SandboxMutations!
+  "Turns the live copy of previews on or off, for the owner; turning off deletes every copy before it returns."
+  setPreviewLiveCopy(input: SetPreviewLiveCopyInput!): PreviewSettings!
 }
