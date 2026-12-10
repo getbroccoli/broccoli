@@ -15,6 +15,7 @@ import {
 import { createSandboxService } from "../app";
 import { sandboxRepository, sandboxes, sandboxRuns } from "../db";
 import { sandboxDatabaseName } from "../domain";
+import { createBuildApprovals } from "./buildApprovals";
 
 const now = new Date("2026-01-15T10:00:00Z");
 const minute = 60_000;
@@ -222,6 +223,29 @@ test("leaves a stopped preview stopped when live changes", async ({ live, orm })
   await service.followLive(SYSTEM);
 
   expect(await sandboxRepository(orm).findLiveRun(claim.sandboxId)).toBeNull();
+});
+
+test("restarts a stopped preview on the current live release when the owner tries it", async ({
+  live,
+  orm,
+}) => {
+  const { claim, service, control } = await previewBeforeRelease(live);
+  const { sandboxId } = claim;
+  const { releaseIdentity } = testLiveImage;
+  const approvals = createBuildApprovals({ ...live.dependencies, ...testLiveImage });
+  await service.stop(live.owner, { sandboxId });
+  await seedBuildApproval(orm, claim.build.packages, confirmedBuild());
+
+  const { runId } = await service.startStored(live.owner, { sandboxId });
+  await service.prepareRun(SYSTEM, runId);
+  const restarted = await control.claim(SYSTEM, "AGENT", releaseIdentity);
+  expect(restarted?.id).toBe(runId);
+  await control.reportRunState(SYSTEM, restarted!.credential, { state: "READY", releaseIdentity });
+
+  expect(await approvals.previewFacts(live.owner, sandboxId)).toMatchObject({
+    runId,
+    state: "PREVIEW_SAME_AS_LIVE",
+  });
 });
 
 test("leaves the run created by a concurrent agent update in place", async ({ live, orm }) => {
