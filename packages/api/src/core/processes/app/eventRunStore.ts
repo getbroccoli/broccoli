@@ -94,11 +94,11 @@ async function startEventRunsIn(
 ): Promise<EventRunOutcome[]> {
   if (starts.length === 0) return [];
   const { actions, page } = openingOf(process);
-  // Every event process first when actions open the run, as an answer whose actions run takes them;
-  // then the process, then employments, its tasks and runs, in the order a reset and a task's answer
-  // take them, so neither answers nor other events change the runs until these commit; a
-  // reused definition comes without the lock.
-  if (actions.length > 0) await holdEventProcesses(dependencies.processes, tx);
+  // Every event process, as this or a later start's actions may start their runs; then the process,
+  // employments, its tasks and runs: the order a reset and a task's answer take them, so neither
+  // answers nor other events change the runs until these commit; a reused definition comes without
+  // the lock.
+  await holdEventProcesses(dependencies.processes, tx);
   const definition = await retainDefinition(tx, process);
   await processRepository(tx).lockProcess(definition.processId);
   await dependencies.employees.trusted(tx).holdWrites();
