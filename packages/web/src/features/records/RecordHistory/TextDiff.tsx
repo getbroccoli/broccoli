@@ -40,7 +40,7 @@ export function TextDiff({ oldValue, newValue, markdown }: Props) {
             <span aria-hidden className="w-3 shrink-0 text-muted-foreground select-none">
               {GUTTERS[row.kind]}
             </span>
-            <div className="min-w-0 max-w-[70ch] max-sm:max-w-none">
+            <div className="min-w-0 max-w-[70ch] break-words max-sm:max-w-none">
               {row.kind !== "same" && <span className="sr-only">{t(ANNOUNCEMENTS[row.kind])}</span>}
               {markdown ? (
                 <Markdown text={row.text} />
