@@ -13,9 +13,7 @@ import {
 const fields =
   "id name slot startingData release createdBy createdByAgent lastUsedAt packages { module version digest } run { id state endReason startedAt endedAt }";
 const error = "error { __typename ... on Error { message } }";
-const restart = `mutation($input: RestartSandboxInput!) { sandboxes { restartSandbox(input: $input) { sandbox { ${fields} } ${error} } } }`;
 const stop = `mutation($id: ID!) { sandboxes { stopSandbox(id: $id) { sandbox { run { id state endReason endedAt } } ${error} } } }`;
-const reset = `mutation($id: ID!) { sandboxes { resetSandbox(id: $id) { sandbox { ${fields} } ${error} } } }`;
 const remove = `mutation($id: ID!) { sandboxes { deleteSandbox(id: $id) { sandboxId ${error} } } }`;
 const open = `mutation($id: ID!) { sandboxes { openSandbox(id: $id) { url ${error} } } }`;
 const stored = `query($id: ID!) { storedSandbox(id: $id) { ${fields} } }`;
@@ -117,26 +115,6 @@ test("the owner can stop and delete an agent's sandbox", async ({ browser, live 
   expect(await (await browser.graphql(stored, { id })).json()).toEqual({
     data: { storedSandbox: null },
   });
-});
-
-test("restarting or resetting an agent's sandbox returns a GraphQL permission error", async ({
-  browser,
-  live,
-}) => {
-  const { sandboxId: id } = await live.start();
-  for (const [query, variables] of [
-    [restart, { input: { id } }],
-    [reset, { id }],
-  ] as const) {
-    expect(await (await browser.graphql(query, variables)).json()).toMatchObject({
-      errors: [
-        {
-          extensions: { code: "FORBIDDEN" },
-          message: "This is an agent's sandbox; only that agent restarts or changes it.",
-        },
-      ],
-    });
-  }
 });
 
 test("Act as blocks opening and stopping a sandbox", async ({ browser, env, live }) => {

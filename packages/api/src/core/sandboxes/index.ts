@@ -67,6 +67,8 @@ export {
   MAX_LOG_ENTRIES_PER_READ,
   MAX_MAILS_PER_READ,
   requireSandboxAction,
+  OWNER_RESTART_REFUSAL,
+  requireBuildOwner,
   requireSandboxCaller,
   SandboxMigrationProofFailed,
   SandboxSlotBusy,

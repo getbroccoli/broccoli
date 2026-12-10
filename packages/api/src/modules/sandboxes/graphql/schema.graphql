@@ -252,6 +252,8 @@ type StoredSandbox {
   releaseIdentity: String
   "The module packages its build runs on top of the release."
   packages: [SandboxBuildPackage!]!
+  "The build digest its agent marked ready; null until then, and again after a new build starts."
+  readyDigest: String
   "The name of the person who created it, themselves or through their agent."
   createdBy: String!
   createdByAgent: Boolean!
@@ -269,20 +271,16 @@ type SandboxRun {
   endedAt: DateTime
 }
 
-"A new run of a stored sandbox, on its kept database."
+"A new run of a stored sandbox with its packages, on a fresh database."
 input RestartSandboxInput {
   id: ID!
-  "The module packages to run. Empty selects only built-ins. Omission or null keeps the stored packages."
-  packageIds: [ID!]
   "The run that holds the slot now, which this run replaces."
   replaceRunId: ID
 }
 
 type SandboxMutations {
-  "Starts a stored agent sandbox again on its kept database."
+  "Starts the owner's stored agent preview again with the same packages, on a fresh database."
   restartSandbox(input: RestartSandboxInput!): SandboxPayload!
-  "Erases an agent sandbox's data and starts it again on a fresh database. It keeps its name and module packages and may use the current live Broccoli release."
-  resetSandbox(id: ID!): SandboxPayload!
   "Stops the sandbox's run; a stopped sandbox stays stopped."
   stopSandbox(id: ID!): SandboxPayload!
   "Deletes the sandbox and its database."

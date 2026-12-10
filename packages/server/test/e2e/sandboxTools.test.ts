@@ -122,47 +122,6 @@ sandboxAgentTest(
 );
 
 sandboxAgentTest(
-  "returns the busy-slot message to a new connection",
-  async ({ env, slotAgent }) => {
-    const input = { name: "Demo", packageIds: [] };
-    await callMcpTool(env, slotAgent.accessToken, "sandbox_start", input);
-    const clientId = await registerAgentClient(env, "Second developer client");
-    const next = await connectAgent(env, slotAgent.browser, {
-      clientId,
-      scope: "broccoli:read broccoli:write offline_access",
-    });
-
-    const refused = await callMcpTool(env, next.accessToken, "sandbox_start", input);
-
-    const { result } = (await refused.json()) as { result: unknown };
-    expect(result).toEqual({
-      isError: true,
-      content: [{ type: "text", text: "The agent slot is busy; stop its sandbox first." }],
-      _meta: { "broccoli/errorCode": "CONFLICT" },
-    });
-  },
-);
-
-readyAgentTest(
-  "the four access tools hide a ready run from a second connection",
-  async ({ env, slotAgent, runId }) => {
-    const clientId = await registerAgentClient(env, "Second developer client");
-    const { accessToken } = await connectAgent(env, slotAgent.browser, {
-      clientId,
-      scope: "broccoli:read broccoli:write offline_access",
-    });
-    for (const [name, input] of Object.entries(accessInputs)) {
-      const response = await callMcpTool(env, accessToken, name, { runId, ...input });
-      const { result } = (await response.json()) as {
-        result: { isError?: boolean; _meta?: Record<string, string> };
-      };
-      expect(result.isError, name).toBe(true);
-      expect(result._meta?.["broccoli/errorCode"], name).toBe("NOT_FOUND");
-    }
-  },
-);
-
-sandboxAgentTest(
   "the four access tools refuse a ready live-settings run",
   async ({ env, slotAgent, orm, live }) => {
     const started = await callMcpTool(env, slotAgent.accessToken, "sandbox_start", {

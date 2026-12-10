@@ -10,6 +10,8 @@ import {
   type ResolversTypes,
 } from "../../../core/graphql";
 import {
+  OWNER_RESTART_REFUSAL,
+  requireBuildOwner,
   requireSandboxCaller,
   type BuildApprovals,
   type SandboxesOverview,
@@ -102,18 +104,13 @@ export function createResolvers(
       restartSandbox: (_parent, { input }, context) =>
         payload(async () => {
           const ctx = context.getActor();
+          // Settings restarts as the owner; an agent restarts its preview through its own tools.
+          requireBuildOwner(ctx, OWNER_RESTART_REFUSAL);
           await service().startStored(ctx, {
             sandboxId: input.id,
-            packageIds: input.packageIds ?? undefined,
             replaceRunId: input.replaceRunId ?? undefined,
           });
           return changed(ctx, input.id);
-        }),
-      resetSandbox: (_parent, { id }, context) =>
-        payload(async () => {
-          const ctx = context.getActor();
-          await service().reset(ctx, { sandboxId: id });
-          return changed(ctx, id);
         }),
       stopSandbox: (_parent, { id }, context) =>
         payload(async () => {

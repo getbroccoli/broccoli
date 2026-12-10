@@ -17,11 +17,10 @@ import {
   sandboxRepository,
   type StoredSandboxRun,
 } from "../db";
-import { SANDBOX_NOT_FOUND, type SandboxBuild } from "../domain";
+import { requireBuildOwner, SANDBOX_NOT_FOUND, type SandboxBuild } from "../domain";
 import type { CatalogPackage, ModulePackageCatalog } from "../ports";
 import { BUILD_CHANGED, buildApprovalRefusal } from "./buildApprovalRefusal";
 import { effectiveLiveBuildOf, type LiveImage } from "./buildBaseline";
-import { requireBuildOwner } from "./buildOwner";
 import { readReleasePreflight, type ReleaseCapability } from "./buildReleasePreflight";
 import {
   type BuildReleaseReadback,

@@ -5,6 +5,7 @@ CREATE TABLE "sandboxes" (
 	"slot" text NOT NULL,
 	"build" jsonb NOT NULL,
 	"build_digest" text NOT NULL,
+	"ready_digest" text,
 	"starting_data" text NOT NULL,
 	"secrets" text NOT NULL,
 	"prepared_at" timestamp with time zone,

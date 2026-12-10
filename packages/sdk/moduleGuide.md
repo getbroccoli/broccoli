@@ -36,7 +36,7 @@ A module states the versions it accepts as semver ranges in its manifest: `sdk` 
    3. After each fix, build, upload and `sandbox_update`.
    4. Commit each version that works.
 6. **Check the whole flow** as each kind of demo person: every page, button, process step and email in the design that a demo person reaches; see "Test by eye".
-7. **Ask for review** with `sandbox_request_review`. Its `note` says what the module does, what you checked and what is left. You can't approve or release it yourself.
+7. **Ask for review** with `sandbox_request_review`. It marks the running build ready: the mark, `readyDigest` in `sandbox_status`, stays through restarts with the same packages, and an update to new packages clears it. Its `note` says what the module does, what you checked and what is left. You can't approve or release it yourself.
 
 ## Your module's folder
 
@@ -72,10 +72,10 @@ When your Broccoli has an agent slot, its sandbox tools run the package on demo 
 
 1. `sandbox_submit_candidate` gives a one-time upload link for ten minutes and the shell command that uses it. Run the command from the module's folder; it answers with the package's `packageId`, or refuses a package that breaks a rule; see "Debugging". Never put the package's bytes in a tool call.
 2. `sandbox_start` with a `name` and the `packageIds` starts your preview with demo data and those packages. You have one preview: the first start makes it, and a later start reuses it, replacing its running run. Each package's demo part runs after its migrations, so its screens open with the rows it wrote. The packages may change one module of live's build; a build that changes more is refused with "Put all changes in one module." If the slot is busy, the refusal names the running run; pass it as `replaceRunId` to replace exactly that run.
-3. `sandbox_status` shows the build, the run's state, its `runId` and the migrations the sandbox applied, with what to do next. Wait until the run is ready. On an installation's first sandbox, `sandbox_start` may answer that it is preparing, with no `runId`.
+3. `sandbox_status` shows the build, its ready mark, the run's state, its `runId` and the migrations the sandbox applied, with what to do next. Wait until the run is ready. On an installation's first sandbox, `sandbox_start` may answer that it is preparing, with no `runId`.
 4. `sandbox_update` restarts the running sandbox with new packages on fresh demo data. Every migration and every package's demo part run again, so you may edit a migration you already tried. The one-module rule of `sandbox_start` applies.
 5. `sandbox_reset` starts the sandbox again on fresh demo data with its build.
-6. `sandbox_stop` stops a run; the next start begins on fresh data. A run nobody uses for two hours stops, and a stopped sandbox nobody uses for a week is deleted.
+6. `sandbox_stop` stops a run; the next start begins on fresh data. A new connection of yours, such as after you reconnect, reaches the same preview and its ready mark; upload its packages again before an update. A run nobody uses for two hours stops, and a stopped sandbox nobody uses for a week is deleted.
 
 ## Test by eye
 

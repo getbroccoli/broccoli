@@ -2968,6 +2968,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "ready_digest": {
+          "name": "ready_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "starting_data": {
           "name": "starting_data",
           "type": "text",

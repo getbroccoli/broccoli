@@ -261,7 +261,6 @@ function mutations() {
   const id = JSON.stringify(randomUUID());
   return [
     `restartSandbox(input:{id:${id}})`,
-    `resetSandbox(id:${id})`,
     `stopSandbox(id:${id})`,
     `openSandbox(id:${id})`,
     `deleteSandbox(id:${id})`,

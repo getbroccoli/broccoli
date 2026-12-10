@@ -13,6 +13,7 @@ import {
   SANDBOX_DATABASE_SIZE_LIMIT,
   SANDBOX_NOT_FOUND,
   SANDBOX_SLOTS,
+  sandboxesShownTo,
   type SandboxEndReason,
   type SandboxRunState,
   type SandboxSlot,
@@ -54,6 +55,8 @@ export interface SandboxStatus {
   lastUsedAt: Date;
   build: { release: string; releaseIdentity?: string; packages: BuildPackageEntry[] };
   buildDigest: string;
+  /** The build digest the agent marked ready; null until it does, and after a new build. */
+  readyDigest: string | null;
   run: {
     runId: string;
     state: SandboxRunState;
@@ -93,7 +96,10 @@ export interface SandboxService extends SandboxStarts, SandboxUpkeep, SandboxOve
     ctx: SecurityContext,
     input: { sandboxId?: string },
   ): Promise<{ sandboxes: SandboxStatus[] }>;
-  /** In the caller's transaction: the ready run and the build to review, from live's rows only. */
+  /**
+   * In the caller's transaction: marks the ready run's build ready and returns it with the build to
+   * review, from live's rows only.
+   */
   requestReview(
     ctx: SecurityContext,
     tx: Tx,
@@ -235,10 +241,9 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     async status(ctx, { sandboxId }) {
       requireSandboxCaller(ctx);
       const runs = sandboxRepository(orm);
-      const createdVia = ctx.agentConnection?.id;
-      const shown = await runs.listSandboxes({ createdVia, sandboxId });
+      const shown = await runs.listSandboxes({ ...sandboxesShownTo(ctx), sandboxId });
       if (sandboxId !== undefined && shown.length === 0) throw notFound();
-      if (sandboxId !== undefined && createdVia) await runs.touch(sandboxId, clock());
+      if (sandboxId !== undefined && ctx.agentConnection) await runs.touch(sandboxId, clock());
       return { sandboxes: await statusesOf(live, shown) };
     },
 
@@ -248,7 +253,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       const sandbox = await runs.lock(sandboxId);
       if (!sandbox) throw notFound();
       const current = await runs.findLiveRun(sandboxId);
-      requireSandboxAction(ctx, await access.ownershipOf(tx, sandbox, current), "REQUEST_REVIEW");
+      requireSandboxAction(ctx, sandbox, "REQUEST_REVIEW");
       if (current?.state !== "READY") {
         throw new ApplicationError(
           "CONFLICT",
@@ -259,6 +264,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
         throw new ApplicationError("CONFLICT", RUN_IMAGE_CHANGED);
       }
       await runs.touch(sandboxId, clock());
+      await runs.setReadyDigest(sandboxId, current.buildDigest);
       return {
         runId: current.id,
         buildDigest: current.buildDigest,

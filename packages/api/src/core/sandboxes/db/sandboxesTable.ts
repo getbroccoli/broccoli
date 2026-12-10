@@ -23,6 +23,8 @@ export const sandboxes = pgTable(
     slot: text("slot", { enum: SANDBOX_SLOTS }).notNull(),
     build: jsonb("build").$type<SandboxBuild>().notNull(),
     buildDigest: text("build_digest").notNull(),
+    /** The build digest the agent marked ready; a start of another digest clears it. */
+    readyDigest: text("ready_digest"),
     startingData: text("starting_data", { enum: STARTING_DATA }).notNull(),
     /** Live's SecretBox of `{ databasePassword, sandboxKey }`. */
     secrets: text("secrets").notNull(),

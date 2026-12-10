@@ -41,7 +41,7 @@ export function createSandboxReviewService({
 }): SandboxReviewService {
   return {
     async requestReview(ctx, { sandboxId, note }) {
-      const { taskId, runId } = await transact(async (tx) => {
+      const { taskId, runId, buildDigest } = await transact(async (tx) => {
         const reviewed = await sandboxes.requestReview(ctx, tx, { sandboxId });
         const ownerEmployeeId = await directoryOf(tx).ownersEmployeeId();
         if (!ownerEmployeeId) {
@@ -59,8 +59,9 @@ export function createSandboxReviewService({
           record: { recordType: SANDBOX_REVIEW_RECORD_TYPE, recordId: sandboxId },
           cause: { kind: "SANDBOX_REVIEW_REQUESTED", ref: reviewed.runId },
         });
-        return { taskId: task.id, runId: reviewed.runId };
+        return { taskId: task.id, runId: reviewed.runId, buildDigest: reviewed.buildDigest };
       });
+      logger.info({ sandboxId, buildDigest }, "Sandbox marked ready");
       logger.info({ taskId, sandboxId, runId }, "Sandbox review requested");
       return { taskId };
     },

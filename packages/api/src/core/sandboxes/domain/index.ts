@@ -43,11 +43,14 @@ export {
   type ReleaseRevertRefusal,
 } from "./releaseRevert";
 export {
+  OWNER_RESTART_REFUSAL,
   requireSandboxAction,
   requireSandboxCaller,
   SANDBOX_ACTIONS,
   SANDBOX_NOT_FOUND,
+  sandboxesShownTo,
 } from "./sandboxAuthority";
+export { requireBuildOwner } from "./buildOwner";
 export {
   guidanceOf,
   MAX_REFUSAL_PROBLEM,
@@ -160,7 +163,7 @@ export type {
 export type { SandboxTicket } from "./sandboxTicket";
 export type { AdmissionDecision, BrowserAdmission, BrowserRequest } from "./browserAdmission";
 export type { RunSites, SandboxSlot, SitePolicy } from "../../sandboxSites";
-export type { SandboxAction, SandboxOwnership } from "./sandboxAuthority";
+export type { SandboxAction } from "./sandboxAuthority";
 export type { PackageBudgetRefusal, ReportedMigrations, RunMigrations } from "./runMigrations";
 export {
   migrationLaunchGeneration,

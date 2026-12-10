@@ -2,7 +2,7 @@ import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { sandboxRepository, type StoredSandbox } from "../db";
+import { sandboxRepository, type StoredSandbox, type StoredSandboxRun } from "../db";
 import {
   guidanceOf,
   configuredSlotUrl,
@@ -10,6 +10,8 @@ import {
   runsShareOneSite,
   SANDBOX_NOT_FOUND,
   SANDBOX_SLOTS,
+  sandboxesShownTo,
+  type SandboxBuild,
   type SandboxEndReason,
   type SandboxRunState,
   type SandboxSlot,
@@ -71,6 +73,8 @@ export interface SandboxSummary {
   release: string;
   releaseIdentity?: string;
   packages: BuildPackageEntry[];
+  /** The build digest the agent marked ready, or null. */
+  readyDigest: string | null;
   /** The creator's name, or their email when they have none. */
   createdBy: string;
   createdByAgent: boolean;
@@ -126,7 +130,7 @@ export function createSandboxOverview(live: OverviewDependencies): SandboxOvervi
           sharedSite: runsShareOneSite(slotSites[slot]),
         });
       }
-      const shown = await runs.listSandboxes({ createdVia: ctx.agentConnection?.id });
+      const shown = await runs.listSandboxes(sandboxesShownTo(ctx));
       const offered = await live.listPackages(ctx);
       return {
         release,
@@ -139,9 +143,8 @@ export function createSandboxOverview(live: OverviewDependencies): SandboxOvervi
     async read(ctx, sandboxId) {
       requireSandboxCaller(ctx);
       const id = parseUuid(sandboxId);
-      const createdVia = ctx.agentConnection?.id;
       const shown = id
-        ? await sandboxRepository(orm).listSandboxes({ createdVia, sandboxId: id })
+        ? await sandboxRepository(orm).listSandboxes({ ...sandboxesShownTo(ctx), sandboxId: id })
         : [];
       const [summary] = await summariesOf(live, shown);
       if (!summary) throw new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
@@ -191,24 +194,31 @@ export async function statusesOf(
       packages: build.packages.map((digest) => entries.find((entry) => entry.digest === digest)!),
     },
     buildDigest: run?.buildDigest ?? sandbox.buildDigest,
-    run: run
-      ? {
-          runId: run.id,
-          state: run.state,
-          endReason: run.endReason,
-          startedAt: run.startedAt,
-          endedAt: run.endedAt,
-          migrations:
-            run.migrations?.migrationPlanTooLarge || run.migrations?.packageArchivesTooLarge
-              ? { releaseStep: run.migrations.releaseStep }
-              : run.migrations,
-          guidance:
-            run.state === "READY" && !runBuildMatchesImage(build, releaseIdentity)
-              ? RUN_IMAGE_CHANGED
-              : guidanceOf(run.migrations),
-        }
-      : null,
+    readyDigest: sandbox.readyDigest,
+    run: run ? runStatusOf(run, build, releaseIdentity) : null,
   }));
+}
+
+function runStatusOf(
+  run: StoredSandboxRun,
+  build: SandboxBuild,
+  releaseIdentity: string | undefined,
+): NonNullable<SandboxStatus["run"]> {
+  return {
+    runId: run.id,
+    state: run.state,
+    endReason: run.endReason,
+    startedAt: run.startedAt,
+    endedAt: run.endedAt,
+    migrations:
+      run.migrations?.migrationPlanTooLarge || run.migrations?.packageArchivesTooLarge
+        ? { releaseStep: run.migrations.releaseStep }
+        : run.migrations,
+    guidance:
+      run.state === "READY" && !runBuildMatchesImage(build, releaseIdentity)
+        ? RUN_IMAGE_CHANGED
+        : guidanceOf(run.migrations),
+  };
 }
 
 async function summariesOf(
@@ -230,6 +240,7 @@ async function summariesOf(
       release: build.release,
       releaseIdentity: build.releaseIdentity,
       packages: build.packages,
+      readyDigest: sandbox.readyDigest,
       createdBy: personName(creator),
       createdByAgent: sandbox.slot === "AGENT",
       lastUsedAt: sandbox.lastUsedAt,

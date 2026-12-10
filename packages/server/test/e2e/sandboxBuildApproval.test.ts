@@ -156,7 +156,7 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
   const expected = {
     data: {
       sandboxes: {
-        slots: [{ readout: "SLOT_NOT_SET_UP" }, { readout: "SLOT_NOT_SET_UP" }],
+        slots: [{ readout: "SLOT_NOT_SET_UP" }],
         approvedBuilds: { edges: [{ node: approved }] },
       },
     },

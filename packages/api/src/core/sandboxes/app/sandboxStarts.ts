@@ -151,6 +151,8 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         await startRunIn(live, tx, next);
         return next;
       });
+      if (!ctx.agentConnection)
+        live.logger.info({ sandboxId, runId: run.id }, "Sandbox restarted by owner");
       return startedOf(run);
     },
 
@@ -199,7 +201,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
             requireResetStart(live, sandbox);
             const [tested] = await runs.findCurrentRuns([sandboxId]);
             const current = tested?.endedAt === null ? tested : null;
-            requireSandboxAction(ctx, await access.ownershipOf(tx, sandbox, current), "RESET");
+            requireSandboxAction(ctx, sandbox, "RESET");
             const selected = await builds.stored(tx, sandbox, tested);
             const differentBuild =
               buildDigest(selected.build) !== buildDigest(snapshot.selected.build);
@@ -260,14 +262,16 @@ function notRunning(): ApplicationError {
 
 /** Sets the sandbox's build and use, inserts the run and queues its prepare on a fresh database. */
 async function startRunIn(
-  { jobs, clock }: StartsDependencies,
+  { jobs, clock, logger }: StartsDependencies,
   tx: Tx,
   run: StoredSandboxRun,
 ): Promise<void> {
   const runs = sandboxRepository(tx);
   // Committed with the new run, so its prepare drops and recreates the database.
   await runs.clearPreparedAt(run.sandboxId);
-  await runs.setBuild(run.sandboxId, run.build, run.buildDigest);
+  if (await runs.setBuild(run.sandboxId, run.build, run.buildDigest)) {
+    logger.info({ sandboxId: run.sandboxId }, "Sandbox ready mark cleared");
+  }
   await runs.touch(run.sandboxId, clock());
   await runs.insertRun(run);
   await jobs.send(tx, "sandboxes.prepareRun", { runId: run.id });
@@ -327,6 +331,7 @@ function newSandbox(
     ...start,
     id: randomUUID(),
     buildDigest: buildDigest(start.build),
+    readyDigest: null,
     secrets: sealSandboxSecrets(secretBox, secrets),
     preparedAt: null,
     lastUsedAt: clock(),

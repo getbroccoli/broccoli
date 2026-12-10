@@ -119,7 +119,7 @@ const BUILD_PACKAGE = z.object({ module: z.string(), version: z.string(), digest
 export const SANDBOX_STATUS = {
   title: "Sandbox status",
   description:
-    "Your sandboxes, or the one named: the build, the newest run's state, and the migration counts reported by the sandbox, with what to do next when its run needs it.",
+    "Your preview, or the one named: the build, its ready mark, the newest run's state, and the migration counts reported by the sandbox, with what to do next when its run needs it.",
   inputSchema: { sandboxId: SANDBOX_ID.optional() },
   outputSchema: {
     sandboxes: z.array(
@@ -129,6 +129,12 @@ export const SANDBOX_STATUS = {
         lastUsedAt: z.string(),
         build: z.object({ release: z.string(), packages: z.array(BUILD_PACKAGE) }),
         buildDigest: z.string(),
+        readyDigest: z
+          .string()
+          .nullable()
+          .describe(
+            "The build digest you marked ready with sandbox_request_review; null once a new build starts.",
+          ),
         run: z
           .object({
             runId: z.string(),
@@ -158,7 +164,7 @@ export const SANDBOX_STATUS = {
 export const SANDBOX_REQUEST_REVIEW = {
   title: "Ask for review",
   description:
-    "Asks the owner to review the build running in your ready sandbox: a task on their Today. You can't approve or release it yourself.",
+    "Marks the build running in your ready preview as ready and asks the owner to review it: a task on their Today. The mark stays through restarts with the same packages and shows in sandbox_status. You can't approve or release it yourself.",
   inputSchema: { sandboxId: SANDBOX_ID, note: z.string().max(MAX_NOTE_LENGTH).optional() },
   outputSchema: { taskId: z.string() },
   annotations: CHANGES_THINGS,

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
 import { user } from "../../auth";
 
@@ -30,18 +30,15 @@ export interface SandboxRepository {
   lock(sandboxId: string): Promise<StoredSandbox | null>;
   /** Locks these sandbox rows in id order, the order every lock of two sandboxes takes. */
   lockInOrder(sandboxIds: readonly string[]): Promise<StoredSandbox[]>;
-  /** The agent connection of the sandbox's first run; null when a person started it. */
-  findCreatorConnection(sandboxId: string): Promise<string | null>;
-  /**
-   * Every sandbox, or only the agent-slot ones this connection created, newest use first; only
-   * `sandboxId` when given.
-   */
-  listSandboxes(filter: { createdVia?: string; sandboxId?: string }): Promise<StoredSandbox[]>;
+  /** Every sandbox, or only this person's agent-slot preview, newest use first; only `sandboxId` when given. */
+  listSandboxes(filter: { createdBy?: string; sandboxId?: string }): Promise<StoredSandbox[]>;
   /** Each sandbox's live run, else its most recent one; sandboxes without runs are missing. */
   findCurrentRuns(sandboxIds: readonly string[]): Promise<StoredSandboxRun[]>;
   /** The name and email of each user who created a sandbox. */
   findCreators(userIds: readonly string[]): Promise<{ id: string; name: string; email: string }[]>;
-  setBuild(sandboxId: string, build: SandboxBuild, buildDigest: string): Promise<void>;
+  /** Sets the build and clears a ready mark of another digest; true when it cleared one. */
+  setBuild(sandboxId: string, build: SandboxBuild, buildDigest: string): Promise<boolean>;
+  setReadyDigest(sandboxId: string, readyDigest: string): Promise<void>;
   /** A new start's name and starting data, when a start reuses the sandbox. */
   setStart(sandboxId: string, start: Pick<StoredSandbox, "name" | "startingData">): Promise<void>;
   clearPreparedAt(sandboxId: string): Promise<void>;
@@ -118,28 +115,16 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
         .orderBy(asc(sandboxes.id))
         .for("update");
     },
-    async findCreatorConnection(sandboxId) {
-      const [first] = await orm()
-        .select({ via: sandboxRuns.viaAgentConnection })
-        .from(sandboxRuns)
-        .where(eq(sandboxRuns.sandboxId, sandboxId))
-        .orderBy(asc(sandboxRuns.startedAt), asc(sandboxRuns.id))
-        .limit(1);
-      return first?.via ?? null;
-    },
-    async listSandboxes({ createdVia, sandboxId }) {
-      const firstRunVia = sql`(select ${sandboxRuns.viaAgentConnection} from ${sandboxRuns}
-        where ${sandboxRuns.sandboxId} = ${sandboxes.id}
-        order by ${sandboxRuns.startedAt}, ${sandboxRuns.id} limit 1)`;
+    async listSandboxes({ createdBy, sandboxId }) {
       return orm()
         .select()
         .from(sandboxes)
         .where(
           and(
             sandboxId === undefined ? undefined : eq(sandboxes.id, sandboxId),
-            createdVia === undefined
+            createdBy === undefined
               ? undefined
-              : and(eq(sandboxes.slot, "AGENT"), sql`${firstRunVia} = ${createdVia}`),
+              : and(eq(sandboxes.slot, "AGENT"), eq(sandboxes.createdBy, createdBy)),
           ),
         )
         .orderBy(desc(sandboxes.lastUsedAt), asc(sandboxes.id));
@@ -167,6 +152,15 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
     },
     async setBuild(sandboxId, build, buildDigest) {
       await orm().update(sandboxes).set({ build, buildDigest }).where(eq(sandboxes.id, sandboxId));
+      const cleared = await orm()
+        .update(sandboxes)
+        .set({ readyDigest: null })
+        .where(and(eq(sandboxes.id, sandboxId), ne(sandboxes.readyDigest, buildDigest)))
+        .returning({ id: sandboxes.id });
+      return cleared.length > 0;
+    },
+    async setReadyDigest(sandboxId, readyDigest) {
+      await orm().update(sandboxes).set({ readyDigest }).where(eq(sandboxes.id, sandboxId));
     },
     async setStart(sandboxId, { name, startingData }) {
       await orm().update(sandboxes).set({ name, startingData }).where(eq(sandboxes.id, sandboxId));
