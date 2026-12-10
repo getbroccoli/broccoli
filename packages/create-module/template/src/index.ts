@@ -8,10 +8,10 @@ import type { ModuleGrant } from "@getbroccoli/sdk/security";
 
 import manifest from "../broccoli-module.json" with { type: "json" };
 import { assignSpace, spaceAssigned } from "./assignSpace";
+import { bookSpace } from "./bookSpace";
 import { confirmSpacePage, confirmSpaceProcess } from "./confirmSpace";
 import { parkingDemo } from "./demo";
 import { parkingMigrations } from "./migrations";
-import { parkingPages } from "./parkingPages";
 import { PARKING_BOOKING_TYPE, parkingBookingRecordType } from "./parkingBookingRecordType";
 import {
   PARKING_RULES,
@@ -19,11 +19,12 @@ import {
   parkingRulesRecordType,
 } from "./parkingRulesRecordType";
 import { PARKING_SPACE, PARKING_SPACE_TYPE, parkingSpaceRecordType } from "./parkingRecordType";
+import { rulesPage } from "./rulesPage";
 import { saveRules } from "./saveRules";
-import { bookSpace } from "./bookSpace";
 import { spaceActions } from "./spaceActions";
 import { spaceProblemEmail } from "./spaceProblemEmail";
 import { spacesAgentTool } from "./spacesAgentTool";
+import { spacesPages } from "./spacesPages";
 
 /** Everyone reads the spaces, which a space's bookings follow, and the rules; admins and the owner change them through their automatic grants. */
 const parkingGrants = [
@@ -50,7 +51,7 @@ type ParkingDependencies = Pick<ModuleDependencies, "orm"> & {
   logger?: Logger;
 };
 
-/** Parking: spaces, their bookings, the module's rules, its pages, the holder's confirmation, its email, an agent tool and demo rows. */
+/** Parking: spaces, their bookings, the module's rules, its three pages, the holder's confirmation, its email, an agent tool and demo rows. */
 export const parkingModule = defineModule({
   id: manifest.id,
   version: manifest.version,
@@ -64,7 +65,7 @@ export const parkingModule = defineModule({
       [PARKING_RULES_TYPE]: parkingRulesRecordType(orm),
     },
     grants: parkingGrants,
-    appPages: parkingPages,
+    appPages: [...spacesPages, rulesPage],
     pageActions: {
       ...assignSpace(employees, records),
       ...spaceActions(records, logger),

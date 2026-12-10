@@ -56,9 +56,9 @@ pnpm package
 
 The template is a working parking module:
 
-- A table of parking spaces, with its migration and demo rows.
-- A record type, so lists, filters and forms work.
-- Two app pages: a list in the menu, and a page per space whose form assigns it through a page action.
+- The module's tables, with their migration and demo rows.
+- The record types, so lists, filters and forms work.
+- Three app pages: the spaces list, with a filter and a "New space" dialog; a page per space, with its tabs and its holder; and the parking rules, saved with a button.
 - A process that asks the new holder to confirm the space, and emails the assigner about a problem.
 - An agent tool.
 
@@ -169,7 +169,7 @@ A module declares its options in `create`'s `options`, `ModuleOptionsContributio
 
 ## Pages in the main layout
 
-An app page is a page spec with its own address, shown in the main layout, with an optional menu entry and no process. `create` returns them as `appPages`, `AppPageDeclaration` from `@getbroccoli/sdk/module`; Broccoli checks them at start and refuses to start on a bad one. The template's `src/parkingPages.ts` holds two whole pages, and `src/assignSpace.ts` the page action their form calls.
+An app page is a page spec with its own address, shown in the main layout, with an optional menu entry and no process. `create` returns them as `appPages`, `AppPageDeclaration` from `@getbroccoli/sdk/module`; Broccoli checks them at start and refuses to start on a bad one. The template's `src/spacesPages.ts` and `src/rulesPage.ts` hold three whole pages, and `src/spaceActions.ts`, `src/assignSpace.ts`, `src/bookSpace.ts` and `src/saveRules.ts` the page actions they call.
 
 ```json
 {
