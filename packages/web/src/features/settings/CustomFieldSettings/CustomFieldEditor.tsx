@@ -19,6 +19,7 @@ import {
   customFieldDraftOf,
   customFieldUpdateInput,
   NEW_CUSTOM_FIELD_DRAFT,
+  NO_SENSITIVE_FIELD_CHOICE,
   sameDraft,
   sameProfileChoices,
 } from "./customFieldDraft";
@@ -26,6 +27,7 @@ import { type CustomFieldRecord, fieldTypeName, recordCopy } from "./customField
 import { FieldDrawerHeader } from "./FieldDrawerHeader";
 import { CustomFieldForm } from "./CustomFieldForm";
 import {
+  conflictMessage,
   footerErrorMessage,
   labelErrorMessage,
   optionsErrorMessage,
@@ -109,7 +111,7 @@ export function CustomFieldEditor({
       : offered.map((profile) => ({
           key: profile.key,
           label: profile.label,
-          choice: draft.profiles[profile.key] ?? NO_CHOICE,
+          choice: draft.profiles[profile.key] ?? NO_SENSITIVE_FIELD_CHOICE,
           viewsRecords: profileViewsObject(profile, objects, record.permissionObject!),
         }));
   // A save in flight keeps the drawer open, so its refusal still shows.
@@ -256,10 +258,3 @@ function otherFieldWithLabel(
   ].find(({ label: other }) => other.trim().toLowerCase() === label.toLowerCase());
   return taken?.label ?? null;
 }
-
-function conflictMessage(error: CustomFieldSaveError | null): string | null {
-  return error?.__typename === "ConflictError" ? (error.message ?? null) : null;
-}
-
-/** The choice a profile holds before an admin ticks it. */
-const NO_CHOICE: SensitiveFieldChoice = { view: false, edit: false };

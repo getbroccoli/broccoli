@@ -23,6 +23,7 @@ import {
   customFieldUpdateInput,
   type DrawerSaveStep,
   drawerSaveSteps,
+  NO_SENSITIVE_FIELD_CHOICE,
   restoreSteps,
   type SavedCustomField,
 } from "./customFieldDraft";
@@ -239,7 +240,11 @@ export function useFieldSave({
           fieldId,
         );
         if (!held.view && !held.edit) continue;
-        const step = { kind: "profile" as const, key: profile.key, choice: NO_CHOICE };
+        const step = {
+          kind: "profile" as const,
+          key: profile.key,
+          choice: NO_SENSITIVE_FIELD_CHOICE,
+        };
         try {
           await steps.choice(step, fieldId, objects);
           done.push(step);
@@ -271,9 +276,6 @@ export function useFieldSave({
     profileMessage,
   };
 }
-
-/** No profile ticks a field it is losing. */
-const NO_CHOICE: SensitiveFieldChoice = { view: false, edit: false };
 
 /** A profile step that would send nothing, with the profile the drawer names. */
 class NothingSent extends Error {

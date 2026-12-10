@@ -222,7 +222,7 @@ Phone 390 px:
 Boundary checks:
 
 - [ ] Edit Salary band and untick HR's View: its Edit clears with it. Save, and Ana's view of Carl has no Salary band after a reload, while HR's History has a line.
-- [ ] With B3 stored, turn Sensitive off and Save: it is refused, the drawer stays open, and the field stays sensitive, while HR's tick was saved as removed, so nobody sees the value. Turn Sensitive back on, tick HR again and Save to restore it; the drawer saves the profiles first, so a refused change fails closed.
+- [ ] With B3 stored, turn Sensitive off and Save: it is refused with "Records or their history hold values of this field, so it stays sensitive.", the drawer stays open, and the field stays sensitive; close and reopen it, and HR's View and Edit are still ticked while Permissions › HR reads "All fields + 1 sensitive", so Ana still sees the value.
 - [ ] Add "Pay grade" (sensitive, HR ticked, no value), then untick HR and turn Sensitive off in the same save: it saves, and the row has no badge.
 - [ ] Add the ordinary field "Shirt size" and give it a value on Carl, then turn Sensitive on with no tick: Ana's and Priya's views of Carl lose the value, while Carl still sees it on his own record, and the earlier History line hides its value for them.
 - [ ] Adding a field on Tasks shows no Sensitive switch, and its row has no badge.

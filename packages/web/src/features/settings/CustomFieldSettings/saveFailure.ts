@@ -25,6 +25,11 @@ export function optionsErrorMessage(
   return refusedMessage(error, "options", params);
 }
 
+/** The server's own words for a refusal that names no field, such as a field whose values keep it sensitive. */
+export function conflictMessage(error: CustomFieldSaveError | null): string | null {
+  return error?.__typename === "ConflictError" ? (error.message ?? null) : null;
+}
+
 /**
  * The footer's message: the record's field limit, a conflict, or a failure with no field named.
  * A refusal shown under its own field stays there.
@@ -35,6 +40,8 @@ export function footerErrorMessage(
   params: Params,
 ): string | null {
   if (!error) return failure ? t("settings.customFields.failed") : null;
+  const conflict = conflictMessage(error);
+  if (conflict) return conflict;
   const refused = error.fields?.[0];
   if (!refused) return t("settings.customFields.failed");
   if (refused.field === "label" || refused.field === "options") return null;

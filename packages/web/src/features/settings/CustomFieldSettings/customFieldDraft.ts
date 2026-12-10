@@ -39,6 +39,9 @@ export type SavedCustomField = {
 export type DrawerSaveStep =
   { kind: "field" } | { kind: "profile"; key: string; choice: SensitiveFieldChoice };
 
+/** The choice of a profile that does not name the field. */
+export const NO_SENSITIVE_FIELD_CHOICE: SensitiveFieldChoice = { view: false, edit: false };
+
 /** The draft of a new field. */
 export const NEW_CUSTOM_FIELD_DRAFT: CustomFieldDraft = {
   type: "TEXT",
@@ -193,7 +196,13 @@ export function restoreSteps(
   return done
     .flatMap((step) =>
       step.kind === "profile"
-        ? [{ kind: "profile" as const, key: step.key, choice: saved[step.key] ?? NO_CHOICE }]
+        ? [
+            {
+              kind: "profile" as const,
+              key: step.key,
+              choice: saved[step.key] ?? NO_SENSITIVE_FIELD_CHOICE,
+            },
+          ]
         : [],
     )
     .reverse();
@@ -210,16 +219,15 @@ function profileStepsOf(
     ...Object.keys(before).filter((key) => !(key in draft.profiles)),
   ];
   return keys.flatMap((key) => {
-    const choice = draft.sensitive ? (draft.profiles[key] ?? NO_CHOICE) : NO_CHOICE;
-    const held = before[key] ?? NO_CHOICE;
+    const choice = draft.sensitive
+      ? (draft.profiles[key] ?? NO_SENSITIVE_FIELD_CHOICE)
+      : NO_SENSITIVE_FIELD_CHOICE;
+    const held = before[key] ?? NO_SENSITIVE_FIELD_CHOICE;
     return choice.view === held.view && choice.edit === held.edit
       ? []
       : [{ kind: "profile" as const, key, choice }];
   });
 }
-
-/** No profile ticks a field it has not been given. */
-const NO_CHOICE: SensitiveFieldChoice = { view: false, edit: false };
 
 /** Whether the saved options and the draft's are the same options in the same order. */
 function sameOptions(
