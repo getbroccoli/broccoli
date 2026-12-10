@@ -5,9 +5,11 @@ import { type PersonOption, personName } from "@/features/employees";
 import { t } from "@/i18n";
 
 import type { ListField } from "./listField";
+import { fieldErrorText } from "./fieldErrorText";
 import { idOf } from "./idOf";
 import { RecordFormField, type FormValue } from "./RecordFormField";
 import { RecordUnavailable } from "./RecordUnavailable";
+import { useFieldErrors } from "./useFieldErrors";
 import { usePageRecord } from "./usePageRecord";
 
 /** Each field's value, as the form writes it into its state. */
@@ -26,6 +28,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const { recordType, recordId, fields, state } = element.props;
   const [form, setForm] = useBoundProp<FormValues | undefined>(state, bindings?.state);
   const change = on("change");
+  const { errorOf, markChanged } = useFieldErrors();
   const id = idOf(recordId);
   // Blank only for a form the page declares without a record, never one whose binding is unset.
   const blankWithoutId = !Object.hasOwn(element.props, "recordId");
@@ -59,25 +62,36 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     );
   };
   const edit = (name: string, value: FormValue) => {
+    markChanged(name);
     setForm({ ...values, [name]: value });
     change.emit();
   };
   return (
     <div className="grid gap-4">
-      {record.fields.map((field) => (
-        <RecordFormField
-          // The record's id, so another record starts a new editor with its own text.
-          key={`${id}-${field.name}`}
-          id={`${formId}-${field.name}`}
-          field={field}
-          value={values[field.name] ?? null}
-          shown={nameOf}
-          personOf={personOf}
-          disabled={change.bound && !record.canUpdate}
-          onChange={(value) => edit(field.name, value)}
-          onPersonPicked={(person) => setPicked((names) => new Map(names).set(person.id, person))}
-        />
-      ))}
+      {record.fields.map((field) => {
+        const error = errorOf(field.name);
+        return (
+          <RecordFormField
+            // The record's id, so another record starts a new editor with its own text.
+            key={`${id}-${field.name}`}
+            id={`${formId}-${field.name}`}
+            field={field}
+            value={values[field.name] ?? null}
+            error={
+              error &&
+              fieldErrorText(error.code, {
+                choice: field.kind === "CHOICE",
+                value: values[field.name] ?? null,
+              })
+            }
+            shown={nameOf}
+            personOf={personOf}
+            disabled={change.bound && !record.canUpdate}
+            onChange={(value) => edit(field.name, value)}
+            onPersonPicked={(person) => setPicked((names) => new Map(names).set(person.id, person))}
+          />
+        );
+      })}
     </div>
   );
 }

@@ -17,6 +17,8 @@ type Props = {
   id: string;
   field: ListField;
   value: FormValue;
+  /** The page action's refusal of this field's value, which it shows under the field. */
+  error?: string;
   /** A person's name by id, or how their name reads while unknown. */
   shown: (id: string) => string;
   /** A person's photo and names by id, when the page knows them. */
@@ -33,6 +35,7 @@ export function RecordFormField({
   id,
   field,
   value,
+  error,
   shown,
   personOf,
   disabled,
@@ -46,6 +49,7 @@ export function RecordFormField({
           id={id}
           field={field}
           value={typeof value === "string" ? value : null}
+          error={error}
           shown={shown}
           disabled={disabled}
           onPick={(person) => {
@@ -60,6 +64,7 @@ export function RecordFormField({
           id={id}
           field={field}
           value={Array.isArray(value) ? value : []}
+          error={error}
           shown={shown}
           personOf={personOf}
           disabled={disabled}
@@ -75,6 +80,7 @@ export function RecordFormField({
             label={field.label}
             recordType={field.to}
             value={typeof value === "string" ? value : null}
+            error={error}
             disabled={disabled}
             onChange={onChange}
           />
@@ -86,6 +92,7 @@ export function RecordFormField({
           id={id}
           field={field}
           value={value}
+          error={error}
           disabled={disabled}
           onChange={onChange}
         />
@@ -96,17 +103,32 @@ export function RecordFormField({
           id={id}
           field={field}
           checked={value === true}
+          error={error}
           disabled={disabled}
           onChange={onChange}
         />
       );
     case "CHOICE":
       return (
-        <ChoiceInput id={id} field={field} value={value} disabled={disabled} onChange={onChange} />
+        <ChoiceInput
+          id={id}
+          field={field}
+          value={value}
+          error={error}
+          disabled={disabled}
+          onChange={onChange}
+        />
       );
     case "NUMBER":
       return (
-        <NumberInput id={id} field={field} value={value} disabled={disabled} onChange={onChange} />
+        <NumberInput
+          id={id}
+          field={field}
+          value={value}
+          error={error}
+          disabled={disabled}
+          onChange={onChange}
+        />
       );
     default:
       return null;

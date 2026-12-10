@@ -7,18 +7,21 @@ type Props = {
   id: string;
   field: ListField;
   value: unknown;
+  /** The page action's refusal of this field's value, which the Markdown field shows and links. */
+  error?: string;
   disabled: boolean;
   onChange: (value: string) => void;
 };
 
 /** A Markdown field's text, which a viewer without access reads without editing. */
-export function MarkdownInput({ id, field, value, disabled, onChange }: Props) {
+export function MarkdownInput({ id, field, value, error, disabled, onChange }: Props) {
   const editor = (
     <MarkdownField
       id={id}
       label={field.label}
       defaultValue={typeof value === "string" ? value : ""}
       maxLength={MAX_MARKDOWN_LENGTH}
+      error={error}
       onChange={onChange}
     />
   );

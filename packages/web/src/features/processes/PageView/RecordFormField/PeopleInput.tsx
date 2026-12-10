@@ -1,6 +1,12 @@
 import { X } from "@phosphor-icons/react";
 import { Avatar } from "@getbroccoli/web-sdk/people";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@getbroccoli/web-sdk/ui";
+import {
+  Button,
+  FieldError,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 
 import { EmployeeSearch, type PersonOption, personName } from "@/features/employees";
@@ -24,6 +30,8 @@ type Props = {
   shown: (id: string) => string;
   /** A person's photo and names by id, when the page knows them. */
   personOf: (id: string) => PersonShown | undefined;
+  /** The page action's refusal of this field's value, which it shows and which marks the field invalid. */
+  error?: string;
   /** A viewer without the record's update right keeps its people and cannot change them. */
   disabled: boolean;
   onChange: (value: readonly string[]) => void;
@@ -38,6 +46,7 @@ export function PeopleInput({
   value,
   shown,
   personOf,
+  error,
   disabled,
   onChange,
   onPersonPicked,
@@ -48,7 +57,13 @@ export function PeopleInput({
       <span id={`${id}-label`} className="text-sm text-muted-foreground">
         {field.label}
       </span>
-      <div role="group" aria-labelledby={`${id}-label`} className="grid gap-1">
+      <div
+        role="group"
+        aria-labelledby={`${id}-label`}
+        aria-invalid={error !== undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className="grid gap-1"
+      >
         {value.length === 0 ? (
           <span className="text-sm text-muted-foreground">{t("processes.form.none")}</span>
         ) : (
@@ -116,6 +131,7 @@ export function PeopleInput({
           </Popover>
         )}
       </div>
+      <FieldError id={`${id}-error`} message={error} />
     </div>
   );
 }
