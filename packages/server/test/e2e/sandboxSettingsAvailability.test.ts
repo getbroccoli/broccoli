@@ -40,7 +40,10 @@ test("only the signed-in owner reaches the publish history without configured sl
       sandboxes: {
         publishVersion: {
           attempt: null,
-          error: { __typename: "NotFoundError", message: "This sandbox doesn't exist." },
+          error: {
+            __typename: "UnavailableError",
+            message: "This installation cannot release builds.",
+          },
         },
       },
     },
@@ -78,7 +81,7 @@ test("a managed owner cannot publish a version", async () => {
 
   const published = await browser.graphql(
     `mutation($input: SandboxVersionPublishInput!) { sandboxes { publishVersion(input: $input) {
-      attempt { id } error { __typename message }
+      attempt { id } error { __typename ... on Error { message } }
     } } }`,
     { input },
   );
