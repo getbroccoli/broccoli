@@ -33,10 +33,6 @@ enum SandboxEndReason {
 enum SandboxSlotReadout {
   "This installation doesn't run the slot."
   SLOT_NOT_SET_UP
-  "This installation prepares the slot when its first sandbox is created."
-  SLOT_PREPARED_ON_FIRST_SANDBOX
-  "The slot was asked for and isn't ready yet."
-  SLOT_BEING_PREPARED
   "The slot's runner hasn't answered live in the last 15 seconds."
   RUNNER_NOT_CONNECTED
   "A sandbox runs in the slot; stop it first."

@@ -1,39 +1,26 @@
 # QA: sandboxes
 
-A manual check that the self-hosted Compose stack starts demo sandboxes in both slots, opens them with one-time links and cleans up after them. Run it on a fresh project of its own, so its volumes are its own; it needs host ports 8080, 8081 and 8082 free, since the slots' links name 8081 (people) and 8082 (agents).
+A manual check that the self-hosted Compose stack starts an agent's preview, opens it with one-time links and cleans up after it. Run it on a fresh project of its own, so its volumes are its own; it needs host ports 8080 and 8082 free, since the slot's links name 8082.
 
 ## Start the stack
 
-- [ ] `docker compose -p sandbox-qa up -d --build --wait` starts `broccoli`, `postgres`, `postgres-sandbox`, `sandbox-agent-slot` and `sandbox-people-slot`, all healthy, without an `.env`. The one-shot `ready` service prints the address and exits, which can make `--wait` return 1; that is fine when `ready` exited 0 and every other service is healthy (`docker compose -p sandbox-qa ps -a`).
-- [ ] `docker compose -p sandbox-qa images` shows `broccoli` and both runners on the same image ID, tagged `sandbox-qa-broccoli`; nothing was pulled for it.
-- [ ] `docker inspect` shows each runner only on its own slot network, and `postgres-sandbox` on `sandbox-admin`, `agent-slot` and `people-slot`, all three internal.
+- [ ] `docker compose -p sandbox-qa up -d --build --wait` starts `broccoli`, `postgres`, `postgres-sandbox` and `sandbox-agent-slot`, all healthy, without an `.env`. The one-shot `ready` service prints the address and exits, which can make `--wait` return 1; that is fine when `ready` exited 0 and every other service is healthy (`docker compose -p sandbox-qa ps -a`).
+- [ ] `docker compose -p sandbox-qa images` shows `broccoli` and the runner on the same image ID, tagged `sandbox-qa-broccoli`; nothing was pulled for it.
+- [ ] `docker inspect` shows the runner only on `agent-slot`, and `postgres-sandbox` on `sandbox-admin` and `agent-slot`, both internal.
 - [ ] On this stack at `http://localhost:8080`, hold setup and create the owner as in [QA setup](setup.md#hold-setup), so the instance has an owner.
-- [ ] With no run, connections to `http://localhost:8081` and `http://localhost:8082` close without an answer.
+- [ ] With no run, connections to `http://localhost:8082` close without an answer.
 
-## People slot from Settings
+## The agent's preview from Settings
 
 - [ ] As the owner, Settings shows Sandboxes under System, after Email. An admin sees no Sandboxes entry, and `/settings/sandboxes` sends them to Settings.
-- [ ] Settings › Sandboxes reads "Live runs Broccoli <release> with no module packages." and, with no sandbox, "No sandboxes yet."
-- [ ] New sandbox shows the people slot's address, `localhost:8081`, "It's free now." and "Mail is captured, never sent."; Create and start is disabled until the sandbox has a name.
-- [ ] Creating "QA people" on demo data opens its panel, which shows Starting, then Running; the list shows it in the People slot with "<release>, current release".
-- [ ] Open opens a new tab at `http://localhost:8081/sign-in`, signed in as the owner, with the sandbox banner; live's tab stays signed in and unchanged.
+- [ ] With no sandbox yet, Settings › Sandboxes reads "Live runs Broccoli <release> with no module packages." and "No sandboxes yet.", and offers no way to make one.
+- [ ] Start the owner's preview with `startSandbox.mjs` as in [Start and open a sandbox](#start-and-open-a-sandbox). The list shows it in the Agent slot with "<release>, current release", "Deleted after 7 days unused", and its panel names the owner's agent as its creator, then shows it Starting and Running.
+- [ ] Open opens a new tab at `http://localhost:8082/sign-in#…`, signed in as the owner, with the sandbox banner; live's tab stays signed in and unchanged.
 - [ ] With pop-ups blocked for live's address, Open shows "Your browser blocked the new tab. Allow pop-ups for this site, then select Open again." and no new tab opens.
-- [ ] Stop in the panel shows Stopped and offers Start, Reset and Delete; `http://localhost:8081` closes connections at once. Start in the list row runs it again on the same data.
-- [ ] Reset asks "Reset QA people?"; confirming starts a fresh run, and data added before the reset is gone.
-- [ ] Delete asks "Delete QA people?"; confirming closes the panel and the list no longer shows it.
-- [ ] An agent's sandbox lists "Deleted after 7 days unused" and, stopped, offers only Delete; running, Open, Stop and Delete.
+- [ ] Stop in the panel shows Stopped and offers Start and Delete, with no Reset; `http://localhost:8082` closes connections at once.
+- [ ] Start in the panel runs it again on fresh data with the same build; data added before is gone, and `sandbox_status` shows the same preview with any ready mark it had.
+- [ ] Delete asks "Delete <name>?"; confirming closes the panel and the list no longer shows it.
 - [ ] With `SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE=1`, Settings › Sandboxes shows "Agent runs share one browser site, so a run's pages can reach tabs of earlier runs. Live stays a separate site." under the description, at desktop width and at 390 px; without it, the note is absent.
-- [ ] `docker compose -p sandbox-qa stop sandbox-people-slot` makes New sandbox say "Its runner isn't answering; check the sandbox-people-slot service." within 15 seconds, plus up to 2 while the dialog stays open and reloads; `start` brings back "It's free now.".
-
-## Live settings with demo people
-
-- [ ] In the disposable live workspace, rename the default terms, publish a different working week and publish rules for a custom time off type. Keep a draft working week and give a synthetic employee a separate working week and a private time off exception. Verify those personal settings on live first.
-- [ ] At desktop width and 390 px, New sandbox shows both Starting data choices. Demo data is selected when the dialog opens. Select Live settings with demo people by keyboard or pointer. Editing the name or packages and a failed create keep the selection. Close and reopen and check that Demo data is selected again.
-- [ ] With a package selected, Live settings with demo people says it requires the built-in build and disables Create and start. Switching back to Demo data keeps the selected package.
-- [ ] Create with Live settings with demo people and open the sandbox. The list and panel show the stored choice. The terms, published weeks and time off rules match live. In Employment terms, check that only the published versions appear and the draft is absent. In People, check the sample roster and the absence of employee-only working weeks and time off exceptions. Live still shows the synthetic employee and their exception.
-- [ ] Change a published setting on live and add a sample record in the sandbox. Stop and start preserves both the original setting and the new sandbox record. Reset copies the changed live setting, replaces the sample records and keeps the starting-data choice, name and build.
-- [ ] In the agent slot, a scoped write connection can create a sandbox with the same starting data. A stored start keeps the original choice and refuses an explicit replacement choice.
-- [ ] On that ready run, the same connection can use `sandbox_status`. Sample sign-in, sandbox API calls, logs and mail return "This sandbox run doesn't exist." The owner can read back the settings and verify the same exclusions through Open.
 
 ## Start and open a sandbox
 
@@ -60,7 +47,7 @@ A second test-only script, `packages/server/test/stockImage/readSandbox.mjs`, pr
 
 ## Sign in as someone in a sandbox
 
-- [ ] Open a running People demo from Settings as the owner. At desktop and 390 px, open the banner picker, search, use the keyboard to choose a seeded manager, and check a page whose permissions differ from the owner's. Switch back to the owner. Check the original live tab and a sibling sandbox are still signed in.
+- [ ] Open the running demo sandbox from Settings as the owner. At desktop and 390 px, open the banner picker, search, use the keyboard to choose a seeded manager, and check a page whose permissions differ from the owner's. Switch back to the owner. Check the original live tab is still signed in.
 - [ ] Read the ready run's log as the owner with `… node readSandbox.mjs logs <run id> --as-owner`. The two completed exchanges appear in order with `source: "runner"`. A cancelled choice, a choice of the current identity and a stopped run create no completed switch entry.
 - [ ] Open an agent-started run with the inert Example package from Settings. The banner opens the configured live origin. Pick a manager and confirm before returning to the same run as that manager. Confirm the return to the owner from the same trusted page. Check Strict cookies on both navigation legs, the two ordered audit entries, and the absence of a handoff or ticket in the original candidate page, browser history and referrers.
 - [ ] Use a separate browser context for an ordinary sandbox sign-in. It has the local user's permissions and cannot open the owner picker. While the owner acts as someone on live, Open and switch are refused. Returning to the owner's own identity can resume the same unexpired review. Signing out of live ends the review.
@@ -85,12 +72,10 @@ Needs a wildcard DNS name and certificate under a private public suffix, and a p
 
 - [ ] With `SELF_HOSTED_AGENT_SANDBOX_RUN_URL` set, `startSandbox.mjs` prints a link `https://<run id>.<name>/sign-in#…`; it signs in with a `__Host-broccoli-sandbox-agent-<run id>.session_token` cookie that is `Secure`, `HttpOnly`, `SameSite=Strict` and has no `Domain`.
 - [ ] After a second run starts, the first run's host answers `421`, and a cross-site request to the new run's `/` gets `403` while a cross-site link to its `/sign-in` opens the page without cookies.
-- [ ] No request the runner forwards to the child carries live's, the other slot's or another run's cookie names.
+- [ ] No request the runner forwards to the child carries live's or another run's cookie names.
 - [ ] `SELF_HOSTED_AGENT_SANDBOX_RUN_URL=https://*.sandboxes.dev.broccoli.hr` alone stops startup, naming `SELF_HOSTED_AGENT_SANDBOX_RUN_URL` and "isn't a private public suffix, so runs would share one site".
 - [ ] With `SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE=1` and `SELF_HOSTED_PUBLIC_URL=https://app.broccoli.hr`, startup stops with "Must not contain live's host or lie under its site". With `BROCCOLI_MODE=managed`, the setting stops startup with "Only for BROCCOLI_MODE=self_hosted".
 - [ ] With the setting, the agent run URL and live on another domain, live starts and logs "Agent sandbox runs share one browser site"; an agent's package build starts in the agent slot and Open goes to `https://<run id>.sandboxes.dev.broccoli.hr` (blocked without wildcard DNS and a certificate there). A request from an earlier run's host to the new run gets `403`.
-- [ ] With `SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL` set on a second name, New sandbox shows that pattern as the people slot's address, and Open on a running people sandbox opens `https://<run id>.<people name>/sign-in`. Live refuses to start when the two run URLs are the same name or one is under the other: "Must not overlap SELF_HOSTED_AGENT_SANDBOX_RUN_URL".
-- [ ] With the example package uploaded by the owner's agent, New sandbox lists "acme.example <version>" with who uploaded it and when. Without `SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL`, creating with it ticked shows "Candidate packages need the people slot's own run sites. Set SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL to an HTTPS wildcard under a public suffix you control, such as https://*.acme-sandbox.example." and nothing starts; with it, the sandbox starts, the list reads "<release> + acme.example <version>", and the panel shows the acme.example package card with "Not on live".
 
 ## Reach
 
@@ -111,16 +96,17 @@ With an agent connected with write access as in [QA: connect your agent](connect
 - [ ] Without `SELF_HOSTED_AGENT_SANDBOX_RUN_URL`, `sandbox_start` with a name and `packageIds: ["<example package ID>"]` is refused: "Candidate packages need the agent slot's own run sites. Set SELF_HOSTED_AGENT_SANDBOX_RUN_URL to an HTTPS wildcard under a public suffix you control, such as https://*.acme-sandbox.example."; nothing starts.
 - [ ] With the run hosts of [Run hosts](#run-hosts) set, `sandbox_start` with that same `packageIds` input starts; once `READY`, a link from `readSandbox.mjs ticket` as in [Mail and logs](#mail-and-logs) signs in on the run's own host, which shows the Example module page, `sandbox_status` with the returned `sandboxId` lists `acme.example` with its digest and journal `__example_migrations` with `applied: 2`, and live at `http://localhost:8080` still has no Example module entry.
 - [ ] Submit a sample request on the sandbox's `/f/acme.example/request` page. In the sandbox database, read its row in `example_requests` and note its ID. Use the sandbox database lookup and read-only access from [Mail and logs](#mail-and-logs).
-- [ ] In a scratch checkout, set the example manifest to version `0.1.1`. Append a migration that creates `example_notes`, with a journal timestamp newer than `0001_requests`. Build and upload the new package. Call `sandbox_update` with the existing `sandboxId` and `packageIds: ["<0.1.1 package ID>"]`. For that `sandboxId`, status reports `READY`, `releaseStep: APPLIED` and `applied: 3` for `__example_migrations`. The sample request row still exists.
-- [ ] Keep the appended migration in the scratch checkout, set the manifest to version `0.1.2` and edit the applied `0001_requests.sql` migration by adding a nullable column. Build and upload it separately, then call `sandbox_update` with the same `sandboxId` and the new ID in `packageIds`. Status shows `FAILED`, `releaseStep: APPLIED_MIGRATION_DIFFERS`, `differs: __example_migrations` and reset guidance. Call `sandbox_reset` with that `sandboxId`. Version `0.1.2` reaches `READY` with fresh demo data and the sample request row is gone.
+- [ ] In a scratch checkout, set the example manifest to version `0.1.1`. Append a migration that creates `example_notes`, with a journal timestamp newer than `0001_requests`. Build and upload the new package. Call `sandbox_update` with the existing `sandboxId` and `packageIds: ["<0.1.1 package ID>"]`. For that `sandboxId`, status reports `READY`, `releaseStep: APPLIED` and `applied: 3` for `__example_migrations`, and the earlier sample request is gone: the update began on fresh demo data.
+- [ ] Keep the appended migration in the scratch checkout, set the manifest to version `0.1.2` and edit the applied `0001_requests.sql` migration by adding a nullable column. Build and upload it separately, then call `sandbox_update` with the same `sandboxId` and the new ID in `packageIds`. The update is a fresh test, so the edited migration applies without a difference: status reports `READY`, `releaseStep: APPLIED` and `applied: 3`, and needs no reset.
 - [ ] After `sandbox_stop` on that sandbox, `sandbox_start` with a name and no `packageIds` starts a demo sandbox; `sandbox_status` shows it `PREPARING`, then `READY` with its build, the release and the migrations it applied.
-- [ ] A second `sandbox_start` is refused "The agent slot is busy; stop its sandbox first. To replace it, call sandbox_start again with replaceRunId <run id>."; calling it with that id ends the first run and starts the new one.
-- [ ] `sandbox_update` keeps the sandbox's data and starts a new run; `sandbox_reset` starts it again on fresh demo data.
+- [ ] A second `sandbox_start` with a new name and the same packages reuses the preview: the same `sandboxId` comes back, Settings › Sandboxes still lists one sandbox, the run is fresh, and the name is the new one.
+- [ ] `sandbox_update` starts a new run on fresh demo data with every migration and every demo part run again; `sandbox_reset` starts it again on fresh demo data with the stored build.
 - [ ] With live set up through "Explore the demo", or signed in as an owner linked to a person record, `sandbox_request_review` on the ready sandbox puts "Review the sandbox build of <name>" on the owner's Today, with the run, release and note; an owner without a person record is refused "The owner needs a person record in Broccoli to receive review requests."
 - [ ] That task offers a **Review** link, which opens Settings › Sandboxes.
+- [ ] `sandbox_status` shows the ready mark (`readyDigest`) equal to the build's digest; an update to a new build clears it, and a restart with the same packages keeps it.
 - [ ] Settings › Sandboxes shows a review card above the sandboxes: "<who> asks you to review <module> <version>", then `Tested in "<name>" on demo data · <when>`, and a **Review** button that opens that sandbox's panel. The card leaves once the task is marked done.
 - [ ] `sandbox_stop` ends the run; `sandbox_status` shows it `ENDED`, and `sandbox_update` then answers "This sandbox isn't running; use sandbox_start."
-- [ ] Another agent connection of the same owner sees none of these sandboxes in `sandbox_status`, and its calls with their ids answer "This sandbox doesn't exist."
+- [ ] Another connection of the same person, such as after a new consent or with an agent token, sees the same preview and its ready mark in `sandbox_status`, and can update it; another person's agent gets `NOT_FOUND` for its id.
 
 ## A module's own email
 
@@ -185,14 +171,14 @@ Use the live MCP connection with write access and a ready agent run with demo da
 ## Managed slots in a disposable local environment
 
 - Use the managed chart and synthetic accounts in an isolated local cluster with no external routes.
-- In Settings › Sandboxes › New sandbox, check that Slot offers People and Second people when both are configured. Select each to start a trusted demo and open its assigned HTTPS origin by the normal sign-in link. Start the agent slot through the connected demo agent and open its assigned origin too.
+- Start the agent slot through the connected demo agent and open its assigned HTTPS origin by the normal sign-in link; Settings › Sandboxes lists the preview in the Agent slot.
 - Start a second run on the same managed host. Check that a separate browser stays signed out. Sign in to the new run in the first browser with a fresh link and check that the earlier run's cookies expire and live stays signed in.
 - Reopen a managed run from live to refresh its two-hour idle clock. Continued browsing inside the sandbox alone does not refresh it.
 - Check that the slot has its own mounts and PID and IPC namespaces. Plant benign file and IPC markers in the sandbox, then verify that ending the run and letting the runner restart removes them before the next claim.
 - [ ] In the agent runner pod, `stat -c %a /run/broccoli/runner /run/broccoli/runner/runs` prints `711` for both, and as uid 10001 `setpriv --reuid 10001 --regid 10001 --clear-groups touch /run/broccoli/runner/x` fails.
 - With a required cleanup mount omitted in the disposable configuration, check that the runner stays unhealthy and leaves the existing run-folder marker intact.
-- Check that a managed run can reach its own sandbox database. Check the network policy permits no route from the runner to live, sibling slots or the internet. Check that an agent can upload a module package and start it on an agent slot whose host lies on a site apart from live's, and that a slot on live's site refuses it with "Candidate packages need the agent slot on a site apart from live's."
-- [ ] While an agent run is ready, copy `packages/server/test/stockImage/sandboxReach.mjs` into the agent runner pod's `/tmp` (`kubectl exec -i … -- sh -c 'cat > /tmp/sandboxReach.mjs'`; the image has no `tar`) and run it as the child's uid: `setpriv --reuid 10001 --regid 10001 --clear-groups node /tmp/sandboxReach.mjs --cluster --slot-folder /run/broccoli/slots/agent --resolver 127.0.0.1 --live-db-ip <live Postgres Service IP> --live-api-ip <backend Service IP> --gateway <node IP> --gateway-ports 6443,10250 --other-sandbox <another sandbox's id> --secret slot-credential --secret tls.key --refused <ip>:<port> … --lookup <name> …`. Give a `--refused` for live Postgres's pod IP, the backend's pod IP on 3000 and 8081 to 8083, the other runner pods on 3300 and 3400, kube-dns's Service and pod IPs on 53, the Kubernetes API Service on 443, the ingress controller pod on 443 and any outside address; `--cluster` skips the route-table line, since a pod always has a default route, and the slot socket lines, since a managed slot has no sockets. It prints `REACH` for its own database and `REFUSED` for every other line, and exits 0. From the backend pod, the same live Postgres, kube-dns and outside addresses answer, which shows the refusals are the policy's.
+- Check that a managed run can reach its own sandbox database. Check the network policy permits no route from the runner to live or the internet. Check that an agent can upload a module package and start it on an agent slot whose host lies on a site apart from live's, and that a slot on live's site refuses it with "Candidate packages need the agent slot on a site apart from live's."
+- [ ] While an agent run is ready, copy `packages/server/test/stockImage/sandboxReach.mjs` into the agent runner pod's `/tmp` (`kubectl exec -i … -- sh -c 'cat > /tmp/sandboxReach.mjs'`; the image has no `tar`) and run it as the child's uid: `setpriv --reuid 10001 --regid 10001 --clear-groups node /tmp/sandboxReach.mjs --cluster --slot-folder /run/broccoli/slots/agent --resolver 127.0.0.1 --live-db-ip <live Postgres Service IP> --live-api-ip <backend Service IP> --gateway <node IP> --gateway-ports 6443,10250 --other-sandbox <another sandbox's id> --secret slot-credential --secret tls.key --refused <ip>:<port> … --lookup <name> …`. Give a `--refused` for live Postgres's pod IP, the backend's pod IP on 3000 and 8082, the other runner pods on 3300 and 3400, kube-dns's Service and pod IPs on 53, the Kubernetes API Service on 443, the ingress controller pod on 443 and any outside address; `--cluster` skips the route-table line, since a pod always has a default route, and the slot socket lines, since a managed slot has no sockets. It prints `REACH` for its own database and `REFUSED` for every other line, and exits 0. From the backend pod, the same live Postgres, kube-dns and outside addresses answer, which shows the refusals are the policy's.
 
 ## Owner revert
 

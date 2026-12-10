@@ -91,3 +91,5 @@ On a stack with an agent slot, as in [QA: sandboxes](sandboxes.md#start-the-stac
 - [ ] A text file answers 400 "This package isn't a valid module package: …", and a copy of the example module with `sdk` `^9.0.0` answers 400 "This package needs SDK ^9.0.0, but Broccoli runs <SDK version>."
 - [ ] Ending the agent's connection in Settings before running a new link's command answers 401 with the link refusal.
 - [ ] The server log has "Module package stored" with the package's id and digest, and no ticket, link or archive content.
+- [ ] `sandbox_update` with the example package on the running sandbox starts a fresh run on fresh demo data: `sandbox_status` shows every migration and every demo part applied again, with no reset advice.
+- [ ] `sandbox_update` naming the example package and one that changes a different module is refused "Put all changes in one module."; the running sandbox keeps its run.
