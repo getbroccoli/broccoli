@@ -17,12 +17,6 @@ const REFUSALS = {
 
 export type UploadRefusalReason = keyof typeof REFUSALS;
 
-/** Every answer about a file, upload or refusal, is never cached. */
-export const noStore: express.RequestHandler = (_request, response, next) => {
-  response.set("Cache-Control", "no-store");
-  next();
-};
-
 /**
  * Refuses a declared body over the limit before the parser reads it, so an unfinished request
  * still gets its 413; the parser alone would drain the request first.
