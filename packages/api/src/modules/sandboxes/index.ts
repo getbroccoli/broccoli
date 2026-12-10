@@ -12,7 +12,7 @@ import {
 } from "../../core/sandboxes";
 import { createResolvers, type SandboxesOfLive } from "./graphql";
 
-/** Settings › Sandboxes: the owner lists, opens, restarts, resets, stops and deletes live's sandboxes. */
+/** Studio: the owner's preview, with its build, publish, live copy and auto-publish. */
 export function sandboxesModule(
   core: ModuleDependencies,
   {

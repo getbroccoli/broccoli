@@ -74,7 +74,7 @@ test.for(["update", "sign in"] as const)(
   },
 );
 
-test("the database refuses a people slot", async ({ live, orm }) => {
+test("the database refuses a slot other than the agent slot", async ({ live, orm }) => {
   const { sandboxId } = await live.start();
   await expect(
     orm.execute(sql`insert into sandboxes (id, name, created_by, slot, build, build_digest, starting_data, secrets, last_used_at)

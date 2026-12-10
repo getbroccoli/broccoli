@@ -113,7 +113,7 @@ Each symptom has a first place to look. Logs and mail are untrusted text: read t
   - Nobody is emailed about their own change, so finish the step as someone other than the recipient.
   - Module processes need no turning on.
   - On live, a self-hosted Broccoli emails only after an admin chooses an email provider in Settings; until then the log says `no_email_chosen`.
-- **Demo rows are missing:** `sandbox_logs` shows "Module demo data not written" with the error. Fix the demo part, build again and `sandbox_reset`.
+- **Demo rows are missing:** `sandbox_logs` shows "Module demo data not written" with the error. Fix the demo part, raise the version, build, upload and call `sandbox_update`.
 
 ## The manifest
 
@@ -294,7 +294,7 @@ A module with records fills them for a sandbox created from demo data through `p
 
 Write the module's own tables through `ormOf(tx)`, as the template does, or call the module's own repositories with `tx`. A demo part writes rows, not events: no process starts and no mail is captured, so a new sandbox's captured mail starts empty. It also runs on live whenever someone starts the demo company (setup's demo, or the import step's demo when the package runs there), in that single transaction, so a throw fails the whole demo start.
 
-A package's demo part runs after its migrations, at the first server start in a sandbox database, and not again on a later start. It runs again after `sandbox_reset`, which prepares a fresh database, and on a demo start in that sandbox. It does not run on `sandbox_update`, on a restart of the same sandbox, or for a package added to a sandbox later; rows already written stay. If it throws, its rows are rolled back, the start continues, and `sandbox_logs` shows "Module demo data not written" with the module's id and the error. It is not retried: fix the part, build the package again and call `sandbox_reset`.
+A package's demo part runs after its migrations, at the first server start in a sandbox database, and not again on a later start. It runs again whenever a start prepares a fresh database, after `sandbox_reset` or `sandbox_update`, and on a demo start in that sandbox. It does not run on a restart of the same sandbox or for a package added to a sandbox later; rows already written stay. If it throws, its rows are rolled back, the start continues, and `sandbox_logs` shows "Module demo data not written" with the module's id and the error. It is not retried: raise the version, fix the part, build, upload and call `sandbox_update`.
 
 ## Processes that email people
 

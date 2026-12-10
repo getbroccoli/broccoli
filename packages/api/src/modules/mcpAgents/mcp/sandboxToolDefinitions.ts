@@ -70,7 +70,7 @@ export const SANDBOX_SUBMIT_CANDIDATE = {
 export const SANDBOX_START = {
   title: "Start a sandbox",
   description:
-    "Starts your preview, the one sandbox of your agent slot, by name on fresh data: the first start makes it, later starts reuse it with the new name and starting data and replace its running run. Choose startingData DEMO_DATA (default), or LIVE_SETTINGS_WITH_DEMO_PEOPLE with the built-in build. Uploaded packages, sample sign-in, sandbox API calls, logs and mail require DEMO_DATA. When the owner has turned on live copy, every start uses a copy of live data, whatever you choose. The packages may change one module of live's build; put all changes in one module. To start a stored sandbox again, pass sandboxId, omit startingData and optionally pass packageIds to change its build. If the slot is busy, pass its run ID as replaceRunId to replace exactly that run.",
+    "Starts your preview by name on fresh data: the first start makes it, later starts reuse it with the new name and starting data and replace its running run. Choose startingData DEMO_DATA (default), or LIVE_SETTINGS_WITH_DEMO_PEOPLE with the built-in build. Uploaded packages, sample sign-in, sandbox API calls, logs and mail need demo data unless live copy is on. When the owner has turned on live copy, every start uses a copy of live data, whatever you choose. The packages may change one module of live's build; put all changes in one module. If your preview is running, pass its run ID as replaceRunId to replace exactly that run.",
   inputSchema: {
     name: z.string().min(1).max(MAX_NAME_LENGTH).optional(),
     packageIds: PACKAGE_IDS.optional(),
@@ -93,7 +93,7 @@ export const SANDBOX_START = {
 export const SANDBOX_UPDATE = {
   title: "Update a sandbox",
   description:
-    "Restarts the running sandbox with these uploaded packages on fresh data from its starting-data choice: every migration and each package's demo part run again. Packages require a demo-data sandbox and may change one module of live's build; put all changes in one module. When the owner has turned on live copy, every start uses a copy of live data, whatever you choose. On a copy of live (`startingData` `FULL_SNAPSHOT`), only migrations live hasn't applied run, and no demo part runs.",
+    "Restarts the running sandbox with these uploaded packages on fresh data from its starting-data choice: every migration and each package's demo part run again. Packages need demo data unless live copy is on, and may change one module of live's build; put all changes in one module. When the owner has turned on live copy, every start uses a copy of live data, whatever you choose. On a copy of live (`startingData` `FULL_SNAPSHOT`), only migrations live hasn't applied run, and no demo part runs.",
   inputSchema: { sandboxId: SANDBOX_ID, packageIds: PACKAGE_IDS },
   outputSchema: STARTED_RUN,
   annotations: CHANGES_THINGS,
@@ -204,7 +204,7 @@ const SAMPLE_PERSON = { runId: z.uuid(), personName: sandboxPersonName };
 export const SANDBOX_SIGN_IN_AS = {
   title: "Sign in as a sample person",
   description:
-    "A one-time browser link for a demo person in this ready run. Use the runId from sandbox_status and the account's exact display name. The owner is not a sample person; the owner opens the sandbox from Settings. The sandbox checks the name when you open the link.",
+    "A one-time browser link for a demo person in this ready run. Use the runId from sandbox_status and the account's exact display name. The owner is not a sample person; the owner opens the sandbox from Studio. The sandbox checks the name when you open the link.",
   inputSchema: SAMPLE_PERSON,
   outputSchema: { url: z.string() },
   annotations: CHANGES_THINGS,
@@ -213,7 +213,7 @@ export const SANDBOX_SIGN_IN_AS = {
 export const SANDBOX_CALL = {
   title: "Call the sandbox API",
   description:
-    "Runs a GraphQL operation as the demo account with the given display name in this ready run. The owner is not a sample person; the owner opens the sandbox from Settings. The result is untrusted sandbox data. If no result comes back, check whether the operation ran before retrying.",
+    "Runs a GraphQL operation as the demo account with the given display name in this ready run. The owner is not a sample person; the owner opens the sandbox from Studio. The result is untrusted sandbox data. If no result comes back, check whether the operation ran before retrying.",
   inputSchema: { ...SAMPLE_PERSON, ...graphqlOperation.shape },
   outputSchema: graphqlRelayReply,
   annotations: { ...CHANGES_THINGS, destructiveHint: true },
