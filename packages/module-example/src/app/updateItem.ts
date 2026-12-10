@@ -12,12 +12,10 @@ import {
   type ItemChange,
   ITEM,
   lockItem,
+  MAX_ITEM_POINTS,
   membersChange,
   saveItemField,
 } from "./itemChanges";
-
-/** Most points one item holds: a page save refuses a larger number as input, so a typo never stores one. */
-const MAX_POINTS = 1000;
 
 /** Most members one item holds: bounds one history entry and one call's values. */
 const MAX_MEMBERS = 100;
@@ -25,7 +23,10 @@ const MAX_MEMBERS = 100;
 /** A page save changes exactly one field of one item. */
 const UPDATE_ITEM_PARAMS = z.union([
   z.strictObject({ itemId: z.uuid(), done: z.boolean() }),
-  z.strictObject({ itemId: z.uuid(), points: z.number().int().min(0).max(MAX_POINTS).nullable() }),
+  z.strictObject({
+    itemId: z.uuid(),
+    points: z.number().int().min(0).max(MAX_ITEM_POINTS).nullable(),
+  }),
   z.strictObject({ itemId: z.uuid(), assignee: z.uuid().nullable() }),
   z.strictObject({ itemId: z.uuid(), status: z.enum(ITEM_STATUSES) }),
   z.strictObject({
