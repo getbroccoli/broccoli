@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { inspect } from "node:util";
 import { sql } from "drizzle-orm";
 import { expect, sandboxRows, sandboxTest, testSandboxDatabases } from "#test/support";
 import { liveDatabaseCopy } from "./liveDatabaseCopy";
@@ -237,12 +238,12 @@ test("the final scan refuses a populated unlisted secret without returning its v
   targetUrl,
 }) => {
   const value = "synthetic-credential-for-avery";
-  await orm.execute(sql`alter table employees add column service_credential text`);
   await orm.execute(sql`alter table instance add column document_secret text`);
   await orm.execute(sql`update instance set document_secret = ${value}`);
 
   const copy = liveDatabaseCopy(databaseUrl)!({ targetUrl, signal: new AbortController().signal });
 
-  await expect(copy).rejects.toThrow(/CHECK/);
-  await expect(copy).rejects.not.toThrow(value);
+  await expect(copy).rejects.toMatchObject({ step: "CHECK" });
+  const error: unknown = await copy.catch((failure: unknown) => failure);
+  expect(inspect(error)).not.toContain(value);
 });
