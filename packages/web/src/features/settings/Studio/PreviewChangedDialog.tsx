@@ -42,7 +42,6 @@ export function PreviewChangedDialog({ tried, onClose }: Props) {
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("studio.changed.title")}</DialogTitle>
-          <DialogDescription>{t("studio.changed.description")}</DialogDescription>
         </DialogHeader>
         <dl className="divide-y rounded-xl border text-sm">
           <div className="flex items-center justify-between gap-3 px-3 py-2">
@@ -56,6 +55,7 @@ export function PreviewChangedDialog({ tried, onClose }: Props) {
             <dd>{now ?? "…"}</dd>
           </div>
         </dl>
+        <DialogDescription>{t("studio.changed.description")}</DialogDescription>
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {t("studio.actionFailed")}

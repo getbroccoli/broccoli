@@ -14,9 +14,12 @@ const DISMISSED_KEY = "studio.dismissedAttempt";
  * `lostPublish` is a publish request whose response never came; the page waits 30 s for its attempt to appear.
  */
 export function useStudioPolling(lostPublish: object | null = null) {
-  const { data, previousData, error, startPolling, stopPolling } = useQuery(StudioDocument, {
-    fetchPolicy: "cache-and-network",
-  });
+  const { data, previousData, error, refetch, startPolling, stopPolling } = useQuery(
+    StudioDocument,
+    {
+      fetchPolicy: "cache-and-network",
+    },
+  );
   const shown = data ?? previousData;
   const overview = shown?.sandboxes;
   const attempt = overview?.lastPublishAttempt ?? null;
@@ -38,6 +41,8 @@ export function useStudioPolling(lostPublish: object | null = null) {
     data: shown,
     dismissedAttemptId: dismissed,
     dismiss,
+    error,
+    refetch,
     unreachable: Boolean(error) && isPublishing(attempt),
   };
 }

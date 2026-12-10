@@ -1,4 +1,4 @@
-import { Skeleton, Tabs, TabsList, TabsPanel, TabsTab } from "@getbroccoli/web-sdk/ui";
+import { Button, Skeleton, Tabs, TabsList, TabsPanel, TabsTab } from "@getbroccoli/web-sdk/ui";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -20,7 +20,7 @@ import { useStudioPolling } from "./useStudioPolling";
 export function StudioPage() {
   const publish = useStudioPublish();
   const undo = useStudioUndo();
-  const { data, dismissedAttemptId, dismiss, unreachable } = useStudioPolling(
+  const { data, dismissedAttemptId, dismiss, error, refetch, unreachable } = useStudioPolling(
     publish.lost ?? undo.lost,
   );
   const { tab } = useSearch({ from: "/_authenticated/settings/studio" });
@@ -109,6 +109,13 @@ export function StudioPage() {
         ) : (
           <ConnectAgentBlock selfHosted={data.setup.mode === "SELF_HOSTED"} />
         )
+      ) : error ? (
+        <div role="alert" className="flex flex-col items-start gap-3">
+          <p className="text-sm text-destructive">{t("studio.loadFailed")}</p>
+          <Button type="button" variant="outline" onClick={() => void refetch()}>
+            {t("studio.retry")}
+          </Button>
+        </div>
       ) : (
         <Skeleton className="h-40 rounded-xl" />
       )}

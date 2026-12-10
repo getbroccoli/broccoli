@@ -1,3 +1,4 @@
+import { CircleNotch } from "@phosphor-icons/react";
 import { Button, cn } from "@getbroccoli/web-sdk/ui";
 
 import type { StudioQuery } from "@/__generated__/graphql";
@@ -61,9 +62,18 @@ export function PreviewCard({
             )}
           </div>
           <p className="text-sm text-muted-foreground wrap-anywhere">
-            {lineOf(card, agent, autoPublish, liveVersion ?? "", attempt)}
+            {lineOf(card, agent, liveVersion ?? "", attempt)}
             {suffixOf(card, autoPublish) && ` · ${suffixOf(card, autoPublish)}`}
           </p>
+          {(card.kind === "starting" || card.kind === "catchingUp") && (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <CircleNotch size={16} className="shrink-0 animate-spin text-blue-600" />
+              {card.kind === "starting" ? t("studio.card.starting") : card.message}
+            </p>
+          )}
+          {card.kind === "failed" && (
+            <p className="text-sm text-muted-foreground wrap-anywhere">{card.message}</p>
+          )}
           {card.kind === "didntPublish" && (
             <p className="text-sm wrap-anywhere">
               {t("studio.card.didntPublish.told", {
@@ -121,9 +131,6 @@ export function PreviewCard({
           </div>
         )}
       </div>
-      {card.kind === "starting" && card.publishNote && (
-        <p className="text-xs text-muted-foreground">{card.publishNote}</p>
-      )}
       {card.kind === "publishing" && attempt && (
         <PublishSteps attempt={attempt} reachable={!unreachable} />
       )}
@@ -150,7 +157,6 @@ function titleOf(card: StudioCard): string {
 function lineOf(
   card: StudioCard,
   agent: string,
-  autoPublish: boolean,
   liveVersion: string,
   attempt: Attempt | null,
 ): string {
@@ -169,9 +175,8 @@ function lineOf(
     case "starting":
       return t("studio.card.fromAgent", { agent });
     case "catchingUp":
-      return `${t("studio.card.fromAgent", { agent })} · ${card.message ?? ""}`;
     case "failed":
-      return `${t("studio.card.fromAgent", { agent })} · ${card.message ?? ""}`;
+      return t("studio.card.fromAgent", { agent });
     case "publishing":
       return attempt?.requestedByViewer
         ? t("studio.card.publishing.byYou", { time })
