@@ -86,6 +86,21 @@ export const EMPLOYEE_DESCRIPTION = {
       format: (value) => SIGN_IN_LABELS[value] ?? value,
       historyOnly: true,
     },
+    // A document's history line holds its id as the value and its name or category as the label.
+    {
+      key: "document",
+      label: t("people.panel.history.document"),
+      editor: "text",
+      format: (value) => value,
+      historyOnly: true,
+    },
+    {
+      key: "documentCategory",
+      label: t("people.panel.history.documentCategory"),
+      editor: "text",
+      format: (value) => value,
+      historyOnly: true,
+    },
   ],
 } satisfies RecordDescription;
 

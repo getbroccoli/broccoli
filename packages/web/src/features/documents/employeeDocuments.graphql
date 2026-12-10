@@ -1,0 +1,101 @@
+# A document as the Documents section and its preview sheet show it; every change's payload
+# selects it too.
+fragment DocumentRow on Document {
+  id
+  name
+  category {
+    key
+    name
+  }
+  sizeBytes
+  mimeType
+  opensInline
+  url
+  addedBy {
+    id
+    firstName
+    lastName
+  }
+  addedAt
+  access {
+    canUpdate
+    canDelete
+  }
+}
+
+query EmployeeDocuments($id: ID!) {
+  employee(id: $id) {
+    id
+    firstName
+    documents {
+      canAdd
+      categories {
+        category {
+          key
+          name
+        }
+        documents {
+          ...DocumentRow @unmask
+        }
+      }
+    }
+  }
+}
+
+mutation RenameDocument($input: RenameDocumentInput!) {
+  documents {
+    renameDocument(input: $input) {
+      document {
+        ...DocumentRow @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation MoveDocument($input: MoveDocumentInput!) {
+  documents {
+    moveDocument(input: $input) {
+      document {
+        ...DocumentRow @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation DeleteDocument($input: DeleteDocumentInput!) {
+  documents {
+    deleteDocument(input: $input) {
+      deletedDocumentId
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}

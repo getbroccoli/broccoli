@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { RecordAttachmentDeleteDocument } from "../../__generated__/graphql";
 import { t } from "../../copy";
 import { usePayloadMutation } from "../../data";
-import { dayMonthYear } from "../../format";
+import { byteSizeText, dayMonthYear } from "../../format";
 import { RECORD_HISTORY_QUERY } from "../recordHistoryQuery";
 import {
   AlertDialog,
@@ -205,11 +205,6 @@ async function uploadFile(
   if (response.ok) return null;
   const body = (await response.json().catch(() => null)) as { code?: string } | null;
   return body?.code ?? "";
-}
-
-/** A file's size as a short label, in bytes below a kilobyte and in megabytes above. */
-function byteSizeText(sizeBytes: number): string {
-  return sizeBytes < 1024 ? `${sizeBytes} B` : `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 /** Who added a file and when, in one sentence. */

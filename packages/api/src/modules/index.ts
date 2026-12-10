@@ -52,6 +52,7 @@ import {
 } from "./employees";
 import { externalAgentsModule } from "./externalAgents";
 import { createImportServices, importsModule } from "./imports";
+import { documentsModule, createDocumentSetupService } from "./documents";
 import { mcpAgentsModule } from "./mcpAgents";
 import { modulePackageCatalog } from "./modulePackages";
 import { permissionsModule } from "./permissions";
@@ -91,13 +92,13 @@ export type { OptionalModule, OptionalModuleContribution, OptionalModuleDependen
 export { createOptionalModules };
 export type { ResetPart } from "./optionalModule";
 
-const employeeSetup = createEmployeeSetupService();
+// Both setup services hold no dependency; a workspace reset and the sandbox lookup use them.
+const setup = { employee: createEmployeeSetupService(), document: createDocumentSetupService() };
 
 /** Every module of the API, each given only the dependencies it uses. */
 // eslint-disable-next-line broccoli/max-lines-per-function -- the composition root: one line per module's wiring.
 export function createModules(core: ModuleDependencies, settings: ModuleSettings): Modules {
-  const { deployment, brandLookupUrl, slack, openRouter, broccoliAiUrl, resendApiUrl, modules } =
-    settings;
+  const { deployment, brandLookupUrl, slack, openRouter, broccoliAiUrl, resendApiUrl } = settings;
   // Built once: the Slack module serves it and the import reads Slack through it.
   const slackConnection = createSlack({ ...core, slack });
   const aiSettings = createAiSettingsService({ ...core, deployment, openRouter, broccoliAiUrl });
@@ -115,18 +116,16 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   });
   // Built below; a call reaches it only once the start finished.
   const setFields: CustomFields["setFields"] = (...args) => customFields.setFields(...args);
-  // The modules built into the API that an optional module may depend on, by id.
-  const builtIns = { employees, bankHolidays, approvals, tasks };
-  // What every optional module gets, beside the exports of the modules it depends on.
+  // What every optional module gets, beside the built-in modules it may depend on by id.
   const shared: Omit<OptionalModuleDependencies, "options"> = {
     ...core,
-    ...builtIns,
+    ...{ employees, bankHolidays, approvals, tasks },
     records: createRecordsHandle(core.orm, () => allRecordTypes, attachmentDeps(core), setFields),
     decisions: aiSettings.decisions,
     perRequest,
     readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
   };
-  const ordered = orderOptionalModules(modules);
+  const ordered = orderOptionalModules(settings.modules);
   const { created, moduleOptions, packageDemo } = createOptionalModules(core, ordered, shared);
   const agentAccess = createAgentAccess(core, ordered, created);
   const optionalModules = [...created.values()];
@@ -216,15 +215,17 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     recordTypes: () => allRecordTypes,
   });
   // Every path that clears the people resets modules, processes and tasks too, back to a fresh workspace.
-  const deleteAllEmployees: typeof employeeSetup.deleteAllEmployees = async (ctx, tx) => {
+  const deleteAllEmployees: typeof setup.employee.deleteAllEmployees = async (ctx, tx) => {
     // Modules' locks first: turning time off on holds its policies while its allowances wait on employee rows.
     for (const reset of resets) await reset.lock?.(ctx, tx);
     // Then the processes: a run's start locks its process before it creates tasks.
     await processes.lockProcesses(ctx, tx);
     // Then the tasks: a task change can create tasks for employees before it commits.
     await tasks.lockTasks(ctx, tx);
+    // Then the documents: one keeps its employee from going, and its bytes go with its row.
+    await setup.document.deleteAll(ctx, tx);
     // Employees next: their assignments, allowances and ledger lines point at the policies.
-    await employeeSetup.deleteAllEmployees(ctx, tx);
+    await setup.employee.deleteAllEmployees(ctx, tx);
     for (const reset of resets) await reset.reset(ctx, tx);
     await processes.resetProcesses(ctx, tx);
     await tasks.resetTasks(ctx, tx);
@@ -276,6 +277,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       profiles,
       recordTypes: () => allRecordTypes,
     }),
+    documentsModule({ ...core, employees }),
     companyModule(company),
     demoModule({ orm: core.orm, transact: core.transact, deleteAllEmployees }),
     slackModule(slackConnection),
@@ -310,7 +312,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     addApprovedPeople: importServices.addApprovedPeople,
     agentAccess: { connections: agentAccess.connections, tokens: agentAccess.tokens },
     employeeDirectory: employeeDirectory(core.orm),
-    findSandboxSampleUserId: (tx, name) => employeeSetup.findSandboxSampleUserId(system, tx, name),
+    findSandboxSampleUserId: (tx, name) => setup.employee.findSandboxSampleUserId(system, tx, name),
     profiles,
     passwordResetEmail: mail.passwordResetEmail,
     // Only a sandbox database holds the sandbox's own tables, right after core's.

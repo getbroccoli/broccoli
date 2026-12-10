@@ -89,7 +89,7 @@ export function RemoveEmployeeDialog({ open, onOpenChange, employee, onRemoved }
         />
         {failed && (
           <p role="alert" className="text-sm text-destructive">
-            {t("people.panel.remove.failed")}
+            {payloadError?.message ?? t("people.panel.remove.failed")}
           </p>
         )}
         <AlertDialogFooter>

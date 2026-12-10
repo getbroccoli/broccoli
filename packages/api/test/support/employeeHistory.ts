@@ -7,6 +7,11 @@ import { OWNER } from "./testSecurityContext";
 import { employeeServices } from "./services";
 import { recordHistory } from "./statelessServices";
 
+/** The employee's history lines, in the order they were recorded. */
+export async function employeeHistoryOf(orm: Orm, employeeId: string) {
+  return (await recordHistory.read(orm, "employee", employeeId, {})).edges.map(({ node }) => node);
+}
+
 /** Replaying every change must reconstruct the stored employee, or empty fields after deletion. */
 export async function expectHistoryReplaysTo(orm: Orm, employeeId: string): Promise<void> {
   const lines: HistoryLine[] = [];

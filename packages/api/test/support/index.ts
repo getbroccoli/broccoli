@@ -39,6 +39,8 @@ export {
 } from "./manualProcessFixtures";
 export { taskRecordType } from "../../src/core/tasks";
 export { employeeRecordType, termsRecordType } from "../../src/modules/employees";
+export { documentRecordType } from "../../src/modules/documents";
+export { CONTRACT_PDF, contractDocument, documentPeople, documentService } from "./documentService";
 export { acquireJobOwner, createJobRunner } from "../../src/core/jobs";
 export {
   jobAdmissionState,
@@ -201,7 +203,7 @@ export {
   EXAMPLE_REGISTRATION,
   READABLE_EXAMPLE_REGISTRATION,
 } from "./exampleRecord";
-export { expectHistoryReplaysTo } from "./employeeHistory";
+export { employeeHistoryOf, expectHistoryReplaysTo } from "./employeeHistory";
 export { noEmployeeHandOff } from "./returnedScreenRun";
 export { selectionTask } from "./selectionTask";
 export { eventPageProcess } from "./eventPageProcess";

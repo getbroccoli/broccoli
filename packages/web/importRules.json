@@ -96,10 +96,12 @@
       "src/lib/postJson",
       "src/lib/useSessionChange"
     ],
+    "src/features/documents": ["src/__generated__", "src/i18n"],
     "src/features/employees": [
       "src/__generated__",
       "src/apollo",
       "src/features/actingAs",
+      "src/features/documents",
       "src/features/invites",
       "src/features/records",
       "src/features/termsDisplay",

@@ -1,7 +1,22 @@
 // Public values.
 export { createFileStorageService } from "./app";
-export { checkUploadedFileContent, MAX_UPLOADED_FILE_BYTES, parseUploadedFileName } from "./domain";
-export { readUploadedFileBody, sendDownload, sendFile, uploadedFileBodyErrors } from "./http";
+export {
+  checkUploadedFileContent,
+  MAX_UPLOADED_FILE_BYTES,
+  parseUploadedFileName,
+  sanitiseFileName,
+} from "./domain";
+export {
+  fileRequestRefusals,
+  noStore,
+  queryTextOf,
+  readUploadedFileBody,
+  refuseOversizedBody,
+  sendDownload,
+  sendFile,
+  uploadedFileBodyErrors,
+  uploadRateLimit,
+} from "./http";
 export { createUploadTicketSigner } from "./tickets";
 export { files } from "./db";
 

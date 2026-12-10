@@ -138,7 +138,7 @@ export function createResolvers(
       delete: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["EmployeeDeletePayload"]>(
           () => services.deleteEmployee(context.getActor(), input),
-          ["INVALID_INPUT", "NOT_FOUND"],
+          ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
         ),
       setManagers: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["EmployeeSetManagersPayload"]>(

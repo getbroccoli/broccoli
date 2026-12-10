@@ -2,6 +2,7 @@ import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import type { ResetPart } from "../../src/modules";
+import { createDocumentSetupService } from "../../src/modules/documents";
 import { processService } from "./processService";
 import { employeeSetup } from "./statelessServices";
 import { taskService } from "./taskService";
@@ -13,10 +14,12 @@ export function deleteAllEmployees(
 ) {
   const tasks = taskService(orm);
   const processes = processService(orm);
+  const documents = createDocumentSetupService();
   return async (ctx: SecurityContext, tx: Tx) => {
     for (const part of resetParts) await part.lock?.(ctx, tx);
     await processes.lockProcesses(ctx, tx);
     await tasks.lockTasks(ctx, tx);
+    await documents.deleteAll(ctx, tx);
     await employeeSetup.deleteAllEmployees(ctx, tx);
     for (const part of resetParts) await part.reset(ctx, tx);
     await processes.resetProcesses(ctx, tx);

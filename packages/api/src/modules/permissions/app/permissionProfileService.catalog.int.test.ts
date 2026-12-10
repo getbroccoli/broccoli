@@ -86,3 +86,27 @@ test("still refuses a submitted grant on an object outside the catalog", async (
   const profile = (await service.readProfiles(ADMIN)).find(({ key: k }) => k === key)!;
   expect(profile.grants).toEqual(stored.grants);
 });
+
+test("refuses saving a profile with a document grant", async ({ orm, seed }) => {
+  const service = permissionProfileService(orm);
+  const { key } = await seed.permissionProfile({
+    label: "HR",
+    grants: [{ object: "employee", actions: ["read"], scope: "all" }],
+  });
+  const stored = (await service.readProfiles(ADMIN)).find(({ key: k }) => k === key)!;
+
+  await expect(
+    service.saveProfile(ADMIN, {
+      key,
+      updatedAt: stored.updatedAt,
+      label: "HR",
+      grants: [{ object: "document", actions: ["read"], scope: "all" }],
+    }),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "grants.0.object", code: "invalid" }],
+  });
+
+  const profile = (await service.readProfiles(ADMIN)).find(({ key: k }) => k === key)!;
+  expect(profile.grants).toEqual(stored.grants);
+});

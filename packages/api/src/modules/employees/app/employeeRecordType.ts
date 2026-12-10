@@ -54,7 +54,7 @@ export function employeeRecordType(orm: Orm): RecordTypeRegistration {
       return new Map(employees.map((employee) => [employee.id, employee]));
     },
     permissions: { object: "employee", editableFields: EDITABLE_FIELDS },
-    references: { manager: "employee" },
+    references: { manager: "employee", document: "document", documentCategory: "document" },
     customFields: {
       label: "People",
       builtInFields: BUILT_IN_FIELDS,

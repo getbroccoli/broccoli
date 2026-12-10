@@ -39,6 +39,21 @@ it("gives ADMIN and OWNER the MANAGE_PERMISSIONS operation and not EMPLOYEE", ()
   expect(PERMISSION_PROFILES.EMPLOYEE.operations).not.toContain("MANAGE_PERMISSIONS");
 });
 
+it("Admin and Owner hold document.manage.all; Employee holds no document grant", () => {
+  const manageAll = {
+    key: "document.manage.all",
+    object: "document",
+    actions: ["create", "read", "update", "delete"],
+    scope: "all",
+    fields: "*",
+  };
+  expect(PERMISSION_PROFILES.ADMIN.grants).toContainEqual(manageAll);
+  expect(PERMISSION_PROFILES.OWNER.grants).toContainEqual(manageAll);
+  expect(PERMISSION_PROFILES.EMPLOYEE.grants.filter(({ object }) => object === "document")).toEqual(
+    [],
+  );
+});
+
 const moduleProfile = { builtIn: false, grants: [], operations: [] };
 const definitions = {
   ...PERMISSION_PROFILES,

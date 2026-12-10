@@ -1,0 +1,88 @@
+extend type Employee {
+  "The employee's documents by category; null when the caller may read none of them."
+  documents: EmployeeDocuments
+}
+
+"An employee's documents by category, and whether the caller may add one."
+type EmployeeDocuments {
+  "Every employee document category in display order, each with its documents, newest first; empty ones too."
+  categories: [EmployeeDocumentCategory!]!
+  "Whether the caller may add a document for this employee."
+  canAdd: Boolean!
+}
+
+"One employee document category and the documents in it."
+type EmployeeDocumentCategory {
+  category: DocumentCategory!
+  documents: [Document!]!
+}
+
+"A place an employee's document belongs, such as Contract."
+type DocumentCategory {
+  key: ID!
+  name: String!
+}
+
+"A file kept about an employee in a document category."
+type Document implements AnyRecord {
+  id: ID!
+  name: String!
+  category: DocumentCategory!
+  sizeBytes: Int!
+  mimeType: String!
+  "True for PDF, PNG and JPEG, which the preview shows inline; the rest download."
+  opensInline: Boolean!
+  "Where the browser opens or downloads it: /api/documents/<id>."
+  url: String!
+  "Who added it; null once that employee is deleted."
+  addedBy: Employee
+  addedAt: DateTime!
+  "Changes to this document, newest first."
+  history("Page size, 1 to 10000." first: Int = 50, after: String): RecordChangeConnection!
+  "What the signed-in user may do to this document."
+  access: RecordAccess!
+}
+
+type DocumentsMutation {
+  renameDocument(input: RenameDocumentInput!): RenameDocumentPayload!
+  moveDocument(input: MoveDocumentInput!): MoveDocumentPayload!
+  deleteDocument(input: DeleteDocumentInput!): DeleteDocumentPayload!
+}
+
+extend type Mutation {
+  documents: DocumentsMutation!
+}
+
+input RenameDocumentInput {
+  id: ID!
+  name: String!
+}
+
+input MoveDocumentInput {
+  id: ID!
+  category: ID!
+}
+
+input DeleteDocumentInput {
+  id: ID!
+}
+
+"The document after a change, or why it was refused."
+type RenameDocumentPayload {
+  document: Document
+  error: DocumentError
+}
+
+"The document after a change, or why it was refused."
+type MoveDocumentPayload {
+  document: Document
+  error: DocumentError
+}
+
+"The deleted document's id, or why it was refused."
+type DeleteDocumentPayload {
+  deletedDocumentId: ID
+  error: DocumentError
+}
+
+union DocumentError = InvalidInputError | NotFoundError

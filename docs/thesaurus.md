@@ -50,6 +50,8 @@ The words Broccoli's code and docs use, and what each one means. Only Broccoli's
 - **Setup review step**: the setup page after the import step, "Review your people", where the owner sees every import employee, settles what its records disagree on, fixes values, leaves some out, and approves. Only the web app knows it: the instance stays at the `import` setup step until setup approve.
 - **Data folder**: `DATA_DIR`, the folder for files that must survive restarts, such as `secrets/`.
 - **File**: bytes with a MIME type that a module stores in the `files` table, such as the company logo. The module that references it decides who may see it.
+- **Document**: a file kept about an employee in a document category, with a name the admin may change; opened and changed by the `document` grant. Not "file", which is the stored bytes.
+- **Document category**: where a document belongs, such as Contract; seeded with stable keys, each an employee's or the company's.
 - **Record attachment**: a file attached to a module's record, which the record's read right opens and its update right adds and deletes; its history keeps the name after the file is deleted. Not "document", which belongs to Employee documents.
 - **Primitive**: one of the four building blocks every HR feature is made of: records, tasks, calendar and processes.
 - **Record**: a module's main entity, such as an employee or the company.
