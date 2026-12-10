@@ -136,6 +136,16 @@ export function startOrder<Module extends OrderedModule>(
       );
     }
   });
+  const ordered = dependencyOrder(modules, byId);
+  checkJournalTables(ordered);
+  return ordered;
+}
+
+/** The modules, each after the modules it depends on; refuses modules in a cycle. */
+function dependencyOrder<Module extends OrderedModule>(
+  modules: readonly Module[],
+  byId: ReadonlyMap<string, Module>,
+): Module[] {
   const ordered: Module[] = [];
   const visiting: string[] = [];
   const visit = (module: Module) => {
@@ -154,7 +164,6 @@ export function startOrder<Module extends OrderedModule>(
     ordered.push(module);
   };
   modules.forEach(visit);
-  checkJournalTables(ordered);
   return ordered;
 }
 

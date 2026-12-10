@@ -214,6 +214,32 @@ it("refuses two modules whose journal tables Postgres names alike", async () => 
   expect(await journalTable(url, first)).toBeNull();
 });
 
+it("refuses a malformed record port and a misnamed email template in one start", async () => {
+  const { url } = await emptyDatabase();
+  const port = { list: async () => [], read: async () => null, title: "name" };
+  const fleet = defineModule({
+    id: "fleet",
+    version: "0.1.0",
+    sdkRange: timeOffModule.sdkRange,
+    dependsOn: [],
+    create: () =>
+      ({
+        name: "fleet",
+        recordTypes: { "fleet.Job": { port } },
+        emailTemplates: { "tasks.task_assigned": { recordType: "fleet.Job" } },
+      }) as never,
+  });
+
+  const startup = startWith(url, [{ definition: fleet }]);
+
+  await expect(startup).rejects.toEqual(
+    new Error(
+      "Module fleet: record type fleet.Job port must describe its fields.\n" +
+        "Module fleet: notification email template tasks.task_assigned must be named fleet.<name>, starting with its module id.",
+    ),
+  );
+});
+
 async function journalTable(url: string, table: string) {
   const database = connectDatabase(url, createLogger("silent"));
   try {

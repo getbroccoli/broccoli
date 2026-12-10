@@ -87,16 +87,21 @@ export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage
       ) ?? [];
     // A binding names the module's other pages, so it is checked once every page passed.
     problems.throwIfAny();
-    const paramsByPath = new Map(pages.map((page) => [page.path, paramNamesOf(page.segments)]));
-    const actions = module.pageActions ?? {};
-    checkEach(pages, (page) => {
-      const reason = bindingsProblem(page.spec, paramsByPath, (name) =>
-        Object.hasOwn(actions, name),
-      );
-      if (reason) throw refuse(`page ${page.path} ${reason}`);
-    });
+    checkBindings(pages, module.pageActions ?? {}, refuse);
     return pages;
   }).flat();
+}
+
+function checkBindings(
+  pages: readonly CheckedAppPage[],
+  actions: Readonly<Record<string, unknown>>,
+  refuse: (reason: string) => Error,
+): void {
+  const paramsByPath = new Map(pages.map((page) => [page.path, paramNamesOf(page.segments)]));
+  checkEach(pages, (page) => {
+    const reason = bindingsProblem(page.spec, paramsByPath, (name) => Object.hasOwn(actions, name));
+    if (reason) throw refuse(`page ${page.path} ${reason}`);
+  });
 }
 
 function checkedPage(

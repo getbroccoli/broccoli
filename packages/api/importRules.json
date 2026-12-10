@@ -14,7 +14,8 @@
       "src/modules/modulePackages",
       "src/prepareSandbox",
       "src/sandboxMigrations",
-      "src/sandboxSeed"
+      "src/sandboxSeed",
+      "src/utils"
     ],
     "src/configureDevelopmentMail": [
       "src/core/db",
@@ -83,7 +84,8 @@
       "src/core/files/tickets",
       "src/core/modulePackageWeb",
       "src/core/sandboxes",
-      "src/modules/optionalModule"
+      "src/modules/optionalModule",
+      "src/utils"
     ],
     "src/modules/optionalModule": [
       "src/core/db",
@@ -158,7 +160,8 @@
       "src/core/instance",
       "src/core/records",
       "src/core/sandboxes",
-      "src/core/security"
+      "src/core/security",
+      "src/utils"
     ],
     "src/core/graphql": ["src/core/logger", "src/core/security", "src/resolvers.gen"],
     "src/resolvers.gen": [],
@@ -279,10 +282,21 @@
       "src/core/moduleManifest",
       "src/core/pagination",
       "src/core/records",
-      "src/core/tasks"
+      "src/core/tasks",
+      "src/utils"
     ],
-    "src/core/customFields": ["src/core/graphql", "src/core/records", "src/core/security"],
-    "src/core/moduleOptions": ["src/core/graphql", "src/core/moduleManifest", "src/core/records"],
+    "src/core/customFields": [
+      "src/core/graphql",
+      "src/core/records",
+      "src/core/security",
+      "src/utils"
+    ],
+    "src/core/moduleOptions": [
+      "src/core/graphql",
+      "src/core/moduleManifest",
+      "src/core/records",
+      "src/utils"
+    ],
     "src/core/modulePackageWeb": ["src/core/moduleManifest"],
     "src/core/webApp": ["src/core/moduleManifest", "src/core/modulePackageWeb"]
   },

@@ -84,10 +84,6 @@ export function checkManualProcesses(
     const attachmentsOn = (recordType: string) => reachedOf(recordType)?.attachments === true;
     const takesCustomFields = (recordType: string) =>
       reachedOf(recordType)?.customFields !== undefined;
-    // A type without processes has no readEmployees, so a custom assignee field would pass
-    // startup and fail at run time; only a type that processes reach may name one.
-    const takesProcessCustomFields = (recordType: string) =>
-      takesCustomFields(recordType) && reachedOf(recordType)?.processes !== undefined;
     const employeeFieldsOf = (recordType: string) =>
       reachedOf(recordType)?.processes?.employeeFields ?? [];
     const problems = collectProblems();
@@ -101,7 +97,10 @@ export function checkManualProcesses(
       pageIds,
       portOf,
       employeeFieldsOf,
-      takesCustomFields: takesProcessCustomFields,
+      // A type without processes has no readEmployees, so a custom assignee field would pass
+      // startup and fail at run time; only a type that processes reach may name one.
+      takesCustomFields: (recordType: string) =>
+        takesCustomFields(recordType) && reachedOf(recordType)?.processes !== undefined,
       actions,
       triggeringEvents,
     };
@@ -121,13 +120,9 @@ export function checkManualProcesses(
     );
     // The steps read the pages, so they are checked once every declaration passed.
     problems.throwIfAny();
-    return checkEach(module.processes ?? [], (declaration) => {
-      const checked = checkedSteps(declaration.steps, pages, portOf);
-      if (typeof checked === "string") throw refuse(`process ${declaration.key} ${checked}`);
-      const publicProblem = publicPagesProblem(declaration, pages);
-      if (publicProblem) throw refuse(`process ${declaration.key} ${publicProblem}`);
-      return checkedProcessOf(module.id, declaration, checked);
-    });
+    return checkEach(module.processes ?? [], (declaration) =>
+      checkedProcessOf(module.id, declaration, pages, portOf, refuse),
+    );
   }).flat();
 }
 
@@ -140,12 +135,19 @@ function declarationProblem(process: ProcessDeclaration, reach: ProcessReach): s
   return reason && `process ${process.key} ${reason}`;
 }
 
+/** The process with its steps checked against the module's pages; refuses steps a run cannot follow. */
 function checkedProcessOf(
   moduleId: string,
   declaration: ProcessDeclaration,
-  steps: CheckedStep[],
+  pages: ReadonlyMap<string, CheckedPageStep["page"]>,
+  portOf: PortOf,
+  refuse: (reason: string) => Error,
 ): CheckedManualProcess {
   const { key, trigger, subject } = declaration;
+  const steps = checkedSteps(declaration.steps, pages, portOf);
+  if (typeof steps === "string") throw refuse(`process ${key} ${steps}`);
+  const publicProblem = publicPagesProblem(declaration, pages);
+  if (publicProblem) throw refuse(`process ${key} ${publicProblem}`);
   const manual = trigger.kind === "manual";
   return {
     moduleId,
