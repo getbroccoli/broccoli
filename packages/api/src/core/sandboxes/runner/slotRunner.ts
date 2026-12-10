@@ -19,6 +19,7 @@ import {
 } from "./childLauncher";
 import { connectRunBrowser } from "./connectRunBrowser";
 import { MANAGED_RUNS_FOLDER } from "./managedResidue";
+import { startPackageCheck } from "./packageCheck";
 import { failureOf, readReleaseStep } from "./releaseStepFile";
 import { fetchRunPackages, lacksOwnSite } from "./runPackages";
 import { type Send, sleep, superviseChild, watchRunEnd } from "./runSupervision";
@@ -28,6 +29,8 @@ import { type ProveMigrations, witnessLaunch } from "./witnessLaunch";
 
 /** How often an idle runner asks live for a run: a started sandbox opens within seconds. */
 const CLAIM_INTERVAL_MS = 2_000;
+/** A package check only loads module definitions; one stuck longer ends with the container. */
+const PACKAGE_CHECK_DEADLINE_MS = 60_000;
 export type SlotRunnerOptions = {
   slot: SandboxSlot;
   /** The trusted runner's own packaged image identity. */
@@ -229,6 +232,38 @@ export async function startSlotRunner(
     // The child may still run, so its folder stays: both end with the container once the runner retires.
   };
 
+  /**
+   * Reports a package check's outcome at once. Only a refused package fails the run: a check that
+   * ends otherwise, or not by its deadline, reports nothing, as the full start checks again. Its
+   * folder and any child still running end with the container once the runner retires.
+   */
+  const checkPackages = async (run: ClaimedRun): Promise<void> => {
+    const exit = await Promise.race([
+      startPackageCheck(run, options, { control, runsFolder, signal: halt.signal }),
+      halted,
+      sleep(PACKAGE_CHECK_DEADLINE_MS, halt.signal).then(() => null),
+    ]).catch(() => null);
+    if (exit === "halted" || halt.signal.aborted) return;
+    const releaseStep = exit && (await readReleaseStep(join(runsFolder, run.id)));
+    if (exit?.code === 0) {
+      await send({
+        method: "POST",
+        path: "/v1/run/state",
+        credential: run.credential,
+        body: { state: "PACKAGES_CHECKED" },
+      });
+    } else if (releaseStep?.refusedPackage) {
+      const { moduleId, reason } = releaseStep.refusedPackage;
+      logger.warn({ runId: run.id, moduleId, reason }, "Sandbox package check refused a package");
+      await reportFailure(run, "START_FAILED", releaseStep);
+    } else {
+      logger.warn(
+        { runId: run.id, code: exit?.code, signal: exit?.signal },
+        "Sandbox package check did not finish",
+      );
+    }
+  };
+
   const abandonRun = () => {
     halt.abort();
     void endpoints.stop().catch(() => {});
@@ -262,6 +297,8 @@ export async function startSlotRunner(
         } else if (lacksOwnSite(run)) {
           logger.warn({ runId: run.id }, "Sandbox package build has no site of its own");
           await reportFailure(run, "START_FAILED");
+        } else if (run.purpose === "CHECK_PACKAGES") {
+          await checkPackages(run);
         } else {
           await serveRun(run);
         }

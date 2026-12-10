@@ -6,7 +6,6 @@ import * as managedBackups from "./managedBackupEnv";
 import {
   checkManagedSandboxes,
   managedSandboxEnv,
-  managedSandboxVariableNames,
   managedSandboxVariables,
   type ManagedSandboxEnv,
 } from "./managedSandboxEnv";
@@ -90,6 +89,8 @@ export interface SandboxDeployment {
   slot: SandboxSlot;
   /** The run's own HTTPS origin; unset takes it from each request on the slot port. */
   publicUrl?: string;
+  /** Only checks the selected packages' definitions, then exits, before preparation ends. */
+  checkPackages?: true;
 }
 
 export interface Env {
@@ -127,24 +128,6 @@ const DEFAULT_MAIL_RELAY_URL = "https://integrations.dev.getbroccoli.com/mail";
 function blankAsUnset(value: unknown): unknown {
   return typeof value === "string" && value.trim() === "" ? undefined : value;
 }
-
-const MANAGED_VARIABLES = [
-  "MANAGED_INSTANCE_ID",
-  "MANAGED_ACCOUNTS_URL",
-  "MANAGED_MAIL_RELAY_URL",
-  ...managedSandboxVariableNames,
-  ...managedBackups.managedBackupVariableNames,
-] as const;
-
-const SELF_HOSTED_VARIABLES = [
-  "SELF_HOSTED_RELEASES",
-  "SELF_HOSTED_PUBLIC_URL",
-  "SELF_HOSTED_AGENT_SLOT_FOLDER",
-  "SELF_HOSTED_AGENT_SANDBOX_RUN_URL",
-  "SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE",
-  "SELF_HOSTED_PEOPLE_SLOT_FOLDER",
-  "SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL",
-] as const;
 
 const SANDBOX_VARIABLES = [
   "SANDBOX_ID",
@@ -193,6 +176,7 @@ const variablesSchema = z.object({
   SANDBOX_RELEASE: z.preprocess(blankAsUnset, z.string().optional()),
   SANDBOX_SLOT: z.preprocess(blankAsUnset, z.enum(SANDBOX_SLOTS).optional()),
   SANDBOX_PUBLIC_URL: z.preprocess(blankAsUnset, z.url({ protocol: /^https$/ }).optional()),
+  SANDBOX_CHECK_PACKAGES: z.preprocess(blankAsUnset, z.literal("1").optional()),
 });
 
 const envSchema = variablesSchema
@@ -205,14 +189,11 @@ const envSchema = variablesSchema
         if (variables[name] !== undefined) refuse(name, message);
       }
     };
-    if (variables.BROCCOLI_MODE !== "sandbox") {
-      refuseSet([...SANDBOX_VARIABLES, "SANDBOX_PUBLIC_URL"], "Only for BROCCOLI_MODE=sandbox");
-    }
-    if (variables.BROCCOLI_MODE !== "managed") {
-      refuseSet(MANAGED_VARIABLES, "Only for BROCCOLI_MODE=managed");
-    }
-    if (variables.BROCCOLI_MODE !== "self_hosted") {
-      refuseSet(SELF_HOSTED_VARIABLES, "Only for BROCCOLI_MODE=self_hosted");
+    for (const mode of MODES) {
+      if (variables.BROCCOLI_MODE === mode) continue;
+      const prefix = `${mode.toUpperCase()}_`;
+      const modeOnly = variablesSchema.keyof().options.filter((name) => name.startsWith(prefix));
+      refuseSet(modeOnly, `Only for BROCCOLI_MODE=${mode}`);
     }
     if (variables.BROCCOLI_MODE === "self_hosted") refuseSharedSlots(variables, refuse);
     if (variables.BROCCOLI_MODE === "managed") {
@@ -283,6 +264,7 @@ function deploymentOf(variables: EnvVariables): Deployment {
         release: variables.SANDBOX_RELEASE!,
         slot: variables.SANDBOX_SLOT!,
         publicUrl: variables.SANDBOX_PUBLIC_URL && parseOrigin(variables.SANDBOX_PUBLIC_URL)!,
+        ...(variables.SANDBOX_CHECK_PACKAGES && { checkPackages: true as const }),
       };
     case "self_hosted":
       return {

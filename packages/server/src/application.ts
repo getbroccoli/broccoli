@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   acquireJobOwner,
+  checkModules,
   configuredCandidateAdmission,
   createLiveSettingsExporter,
   createLogger,
@@ -84,54 +85,58 @@ export async function startApplication(entryUrl: string) {
           packages: modulePackageCatalog,
         });
   let removeLiveStaging: (() => Promise<void>) | undefined;
-  const server = await startServer(
-    env,
-    logger,
-    async (core, releaseStartup) => {
-      const loaded = releaseStartup?.build
-        ? await loadStoredBuildPackages({ ...core, digests: releaseStartup.build.packages })
-        : deployment.mode === "sandbox"
-          ? await loadSandboxPackages({ deployment, dataDir: env.dataDir, logger })
-          : await loadLiveBuildPackages({ ...core, release, releaseIdentity });
-      if (deployment.mode !== "sandbox") removeLiveStaging = loaded.removeStaging;
-      return createModules(core, {
-        deployment,
-        brandLookupUrl: env.brandLookupUrl,
-        slack:
-          env.slackRelayUrl === null
-            ? null
-            : { relayUrl: env.slackRelayUrl, apiUrl: "https://slack.com/api" },
-        openRouter: { url: "https://openrouter.ai/api", key: env.openRouterKey },
-        broccoliAiUrl: env.broccoliAiUrl,
-        resendApiUrl: "https://api.resend.com",
-        modules: [...optionalModules(ENABLED_MODULES), ...loaded.modules],
-        sandboxes: sandboxSlots?.sandboxes(core),
-        sandboxReadouts: sandboxSlots?.readouts(core),
-        release,
-        releaseIdentity,
-        releaseCapability: releaseStartup?.capability,
-      });
-    },
-    {
-      slots: sandboxSlots?.slots,
-      afterStop: cleanLiveStaging,
-      supervisedJobs: supervisedRelease
-        ? {
-            liveRelease: async () => {
-              if (!releaseIdentity) throw new Error("Supervised release requires a packaged image");
-              const owner = await acquireJobOwner(env.databaseUrl, {
-                unsupportedVersion: "ordinary",
-              });
-              if (!owner) {
-                logger.info("Supervised release unavailable for this PostgreSQL version");
-                return;
-              }
-              return { owner, image: { release, releaseIdentity } };
-            },
-          }
-        : undefined,
-    },
-  ).catch(async (error: unknown) => {
+  const composeModules: Parameters<typeof startServer>[2] = async (core, releaseStartup) => {
+    const loaded = releaseStartup?.build
+      ? await loadStoredBuildPackages({ ...core, digests: releaseStartup.build.packages })
+      : deployment.mode === "sandbox"
+        ? await loadSandboxPackages({ deployment, dataDir: env.dataDir, logger })
+        : await loadLiveBuildPackages({ ...core, release, releaseIdentity });
+    if (deployment.mode !== "sandbox") removeLiveStaging = loaded.removeStaging;
+    return createModules(core, {
+      deployment,
+      brandLookupUrl: env.brandLookupUrl,
+      slack:
+        env.slackRelayUrl === null
+          ? null
+          : { relayUrl: env.slackRelayUrl, apiUrl: "https://slack.com/api" },
+      openRouter: { url: "https://openrouter.ai/api", key: env.openRouterKey },
+      broccoliAiUrl: env.broccoliAiUrl,
+      resendApiUrl: "https://api.resend.com",
+      modules: [...optionalModules(ENABLED_MODULES), ...loaded.modules],
+      sandboxes: sandboxSlots?.sandboxes(core),
+      sandboxReadouts: sandboxSlots?.readouts(core),
+      release,
+      releaseIdentity,
+      releaseCapability: releaseStartup?.capability,
+    });
+  };
+  if (deployment.mode === "sandbox" && deployment.checkPackages) {
+    await checkModules(env, logger, composeModules).catch(async (error: unknown) => {
+      await reportRefusedDefinition(env.dataDir, error, logger);
+      return stopOnFailedStart(error, logger);
+    });
+    // Ends even when a module leaves a timer or socket open.
+    process.exit();
+  }
+  const server = await startServer(env, logger, composeModules, {
+    slots: sandboxSlots?.slots,
+    afterStop: cleanLiveStaging,
+    supervisedJobs: supervisedRelease
+      ? {
+          liveRelease: async () => {
+            if (!releaseIdentity) throw new Error("Supervised release requires a packaged image");
+            const owner = await acquireJobOwner(env.databaseUrl, {
+              unsupportedVersion: "ordinary",
+            });
+            if (!owner) {
+              logger.info("Supervised release unavailable for this PostgreSQL version");
+              return;
+            }
+            return { owner, image: { release, releaseIdentity } };
+          },
+        }
+      : undefined,
+  }).catch(async (error: unknown) => {
     await cleanLiveStaging();
     if (deployment.mode === "sandbox") await reportRefusedDefinition(env.dataDir, error, logger);
     return stopOnFailedStart(error, logger);

@@ -79,6 +79,11 @@ export interface SandboxRepository {
     credentialHash: string,
     options: { exact: boolean; witness?: MigrationWitness },
   ): Promise<{ run: StoredSandboxRun; sandbox: StoredSandbox } | null>;
+  /** Gives a live PREPARING run that holds no credential yet one, for a package check. */
+  claimPackageCheck(
+    runId: string,
+    credentialHash: string,
+  ): Promise<{ run: StoredSandboxRun; sandbox: StoredSandbox } | null>;
   /** The live run holding this credential hash, with its sandbox. */
   findByCredential(
     credentialHash: string,
@@ -246,7 +251,13 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
     async moveRun(runId, from, to, migrations, attestedReleaseIdentity) {
       const moved = await orm()
         .update(sandboxRuns)
-        .set({ state: to, migrations, attestedReleaseIdentity })
+        .set({
+          state: to,
+          migrations,
+          attestedReleaseIdentity,
+          // A preparing run's only credential is a package check's, which ends with preparation.
+          credentialHash: from.includes("PREPARING") ? null : undefined,
+        })
         .where(
           and(
             eq(sandboxRuns.id, runId),
@@ -278,6 +289,21 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
             eq(sandboxRuns.id, runId),
             isNull(sandboxRuns.endedAt),
             inArray(sandboxRuns.state, ["RELEASING", "READY"]),
+          ),
+        )
+        .returning();
+      return withSandbox(run);
+    },
+    async claimPackageCheck(runId, credentialHash) {
+      const [run] = await orm()
+        .update(sandboxRuns)
+        .set({ credentialHash })
+        .where(
+          and(
+            eq(sandboxRuns.id, runId),
+            isNull(sandboxRuns.endedAt),
+            eq(sandboxRuns.state, "PREPARING"),
+            isNull(sandboxRuns.credentialHash),
           ),
         )
         .returning();

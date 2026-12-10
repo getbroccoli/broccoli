@@ -1,6 +1,7 @@
 {
   "elements": {
     "src/index": [
+      "src/core/checkModules",
       "src/core/db",
       "src/core/env",
       "src/core/events",
@@ -150,6 +151,14 @@
     "src/integrations/mail": ["src/utils"],
     "src/integrations/slack": ["src/utils"],
     "src/utils": [],
+    "src/core/checkModules": [
+      "src/core/db",
+      "src/core/env",
+      "src/core/events",
+      "src/core/jobs",
+      "src/core/moduleManifest",
+      "src/core/secrets"
+    ],
     "src/core/server": ["src/core/*"],
     "src/core/serverLifecycle": [
       "src/core/customFields",

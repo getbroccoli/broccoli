@@ -55,10 +55,13 @@ export interface SlotControlService {
   reportRunState(
     ctx: SecurityContext,
     credential: string,
-    report: (
-      { state: "READY"; releaseIdentity?: string } | { state: "FAILED"; failure: SandboxRunFailure }
-    ) &
-      ReportedMigrations,
+    report:
+      | ((
+          | { state: "READY"; releaseIdentity?: string }
+          | { state: "FAILED"; failure: SandboxRunFailure }
+        ) &
+          ReportedMigrations)
+      | { state: "PACKAGES_CHECKED" },
   ): Promise<boolean>;
   /**
    * The stored bytes of a package in the run's own build, rechecking the run is live once they are
@@ -82,6 +85,8 @@ export interface ClaimedRun {
   name: string;
   build: SandboxBuild;
   credential: string;
+  /** CHECK_PACKAGES: only check the build's package definitions while live prepares the run. */
+  purpose: "CHECK_PACKAGES" | "SERVE";
   migrationWitness?: MigrationClaim;
   /** Live’s absolute deadline for the trusted first handover. */
   migrationWitnessExpiresAt?: number;
@@ -187,6 +192,7 @@ export function createSlotControlService({
         name: sandbox.name,
         build: run.build,
         credential,
+        purpose: run.state === "PREPARING" ? "CHECK_PACKAGES" : "SERVE",
         migrationWitness: witness && {
           preparationGeneration: witness.preparationGeneration,
           launchGeneration: witness.launchGeneration,
@@ -200,9 +206,8 @@ export function createSlotControlService({
 
     async readRunSecrets(ctx, credential) {
       const found = await runOf(ctx, credential);
-      if (!found) {
-        return null;
-      }
+      // A package check never reaches the database.
+      if (!found || found.run.state === "PREPARING") return null;
       const { databasePassword, sandboxKey } = readSandboxSecrets(secretBox, found.sandbox.secrets);
       return { databaseUrl: databases.roleUrl(found.sandbox.id, databasePassword), sandboxKey };
     },
@@ -226,17 +231,18 @@ export function createSlotControlService({
     async reportRunState(ctx, credential, report) {
       const hash = credentialHash(credential);
       const found = await runByHash(ctx, hash);
-      if (!found) {
-        return false;
+      if (!found) return false;
+      if (report.state === "PACKAGES_CHECKED") {
+        logger.info({ runId: found.run.id }, "Sandbox packages checked");
+        return true;
       }
       const { id: runId, sandboxId, slot } = found.run;
       const { journals, differs, refusedPackage } = report;
       if (
         report.state === "READY" &&
         !runnerMatches(found.run.build, releaseIdentity, report.releaseIdentity)
-      ) {
+      )
         return false;
-      }
       const result = await transact(async (tx) => {
         const runs = sandboxRepository(tx);
         await runs.lock(sandboxId);

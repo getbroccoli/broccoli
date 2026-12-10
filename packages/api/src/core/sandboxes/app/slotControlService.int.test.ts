@@ -1,5 +1,11 @@
 import { eq } from "drizzle-orm";
-import { claimFreshPackageRun, expect, sandboxTest as test, SYSTEM } from "#test/support";
+import {
+  claimFreshPackageRun,
+  expect,
+  sandboxTest as test,
+  startPackageRun,
+  SYSTEM,
+} from "#test/support";
 import { createBuildApprovals, createSlotControlService } from "../app";
 import { sandboxRepository, sandboxRuns } from "../db";
 import { PUBLIC_SUFFIX_SITES } from "../domain";
@@ -38,6 +44,7 @@ test("claims a port-mode run without a dedicated origin", async ({ live }) => {
     id: runId,
     origin: null,
     ownSite: false,
+    purpose: "SERVE",
   });
 });
 
@@ -179,4 +186,70 @@ test("refuses an expired migration receipt while its credential is current", asy
   expect(await control.readRunState(SYSTEM, claim.credential)).toEqual({ state: "RELEASING" });
   expect(await control.acknowledgeMigration(SYSTEM, claim.credential, receipt)).toBe(false);
   expect((await runs.findRun(receipt.runId))!.migrationWitness).toEqual(before);
+});
+
+const runState = async (orm: Parameters<typeof sandboxRepository>[0], runId: string) =>
+  (await sandboxRepository(orm).findRun(runId))?.state;
+
+test("a preparing run with packages is claimed for a package check", async ({ live, orm }) => {
+  const { control, runId } = await startPackageRun(live, image);
+  const claim = await control.claim(SYSTEM, "AGENT", image);
+  expect(claim).toMatchObject({ id: runId, purpose: "CHECK_PACKAGES" });
+  expect(claim!.migrationWitness).toBeUndefined();
+  expect(await runState(orm, runId)).toBe("PREPARING");
+});
+
+test("a preparing run without packages is not claimed", async ({ live }) => {
+  await live.start();
+  expect(await live.control.claim(SYSTEM, "AGENT")).toBeNull();
+});
+
+test("a preparing run already claimed for a check is not claimed again", async ({ live }) => {
+  const { control } = await startPackageRun(live, image);
+  await control.claim(SYSTEM, "AGENT", image);
+  expect(await control.claim(SYSTEM, "AGENT", image)).toBeNull();
+});
+
+test("a package check credential gets no run secrets", async ({ live }) => {
+  const { control } = await startPackageRun(live, image);
+  const claim = await control.claim(SYSTEM, "AGENT", image);
+  expect(await control.readRunSecrets(SYSTEM, claim!.credential)).toBeNull();
+});
+
+test("a prepared run drops its check credential and gets its first witness", async ({ live }) => {
+  const { control, service, runId } = await startPackageRun(live, image);
+  const check = await control.claim(SYSTEM, "AGENT", image);
+  await service.prepareRun(SYSTEM, runId);
+  expect(await control.readRunSecrets(SYSTEM, check!.credential)).toBeNull();
+  const serve = await control.claim(SYSTEM, "AGENT", image);
+  expect(serve).toMatchObject({ id: runId, purpose: "SERVE" });
+  expect(serve!.migrationWitness).toBeDefined();
+});
+
+test("a checked report keeps the run preparing", async ({ live, orm }) => {
+  const { control, runId } = await startPackageRun(live, image);
+  const claim = await control.claim(SYSTEM, "AGENT", image);
+  const checked = { state: "PACKAGES_CHECKED" } as const;
+  expect(await control.reportRunState(SYSTEM, claim!.credential, checked)).toBe(true);
+  expect(await control.reportRunState(SYSTEM, "not-the-credential", checked)).toBe(false);
+  expect(await runState(orm, runId)).toBe("PREPARING");
+});
+
+test("a failed check ends the run with the refused package", async ({ live }) => {
+  const { control, service, runId } = await startPackageRun(live, image);
+  const claim = await control.claim(SYSTEM, "AGENT", image);
+  const refusedPackage = { moduleId: "acme.example", reason: "PACKAGE_FILE_MISSING" };
+  expect(
+    await control.reportRunState(SYSTEM, claim!.credential, {
+      state: "FAILED",
+      failure: "START_FAILED",
+      refusedPackage,
+    }),
+  ).toBe(true);
+  const { sandboxes } = await service.status(live.agent, { sandboxId: claim!.sandboxId });
+  expect(sandboxes[0]?.run).toMatchObject({
+    runId,
+    state: "FAILED",
+    migrations: { releaseStep: "START_FAILED", refusedPackage },
+  });
 });

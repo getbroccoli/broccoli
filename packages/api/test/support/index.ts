@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- the one door to the test helpers: a line per export, which a split would only move. */
 export { expect } from "vitest";
 export { checkManualProcesses, createManualProcessService } from "../../src/core/processes";
 export { checkAppPages, createAppPageService } from "../../src/core/appPages";
@@ -254,6 +255,7 @@ export { assembleProfiles, readProfileDefinitions } from "../../src/core/securit
 export { EMPLOYEE_GRID, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT } from "./builtInProfiles";
 export {
   claimFreshPackageRun,
+  startPackageRun,
   readyManagedPackageRun,
   storedCandidate,
   demoSandbox,

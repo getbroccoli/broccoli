@@ -33,9 +33,6 @@ export const managedSandboxVariables = {
       .optional(),
   ),
 };
-export const managedSandboxVariableNames = Object.keys(
-  managedSandboxVariables,
-) as (keyof typeof managedSandboxVariables)[];
 
 export function checkManagedSandboxes(
   variables: ManagedSandboxVariables,
