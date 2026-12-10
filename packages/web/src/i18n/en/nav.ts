@@ -5,6 +5,7 @@ export const navEn = {
   "nav.tasks": "Tasks",
   "nav.tasksNeedYou": "{count} need you",
   "nav.people": "People",
+  "nav.documents": "Documents",
   "nav.yourAgent": "Your agent",
   "nav.agentConnected": "Connected",
   "nav.myProfile": "My profile",

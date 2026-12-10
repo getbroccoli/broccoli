@@ -32,6 +32,7 @@
       "src/features/ai",
       "src/features/appPages",
       "src/features/auth",
+      "src/features/documents",
       "src/features/employees",
       "src/features/imports",
       "src/features/invites",
@@ -96,7 +97,7 @@
       "src/lib/postJson",
       "src/lib/useSessionChange"
     ],
-    "src/features/documents": ["src/__generated__", "src/i18n"],
+    "src/features/documents": ["src/__generated__", "src/i18n", "src/lib/listPage"],
     "src/features/employees": [
       "src/__generated__",
       "src/apollo",
