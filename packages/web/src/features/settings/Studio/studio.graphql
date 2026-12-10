@@ -1,0 +1,117 @@
+query Studio {
+  me {
+    id
+    isOwner
+    employee {
+      id
+      firstName
+      lastName
+    }
+  }
+  setup {
+    id
+    mode
+  }
+  myAgentConnection {
+    id
+  }
+  sandboxes {
+    preview {
+      id
+      sandbox {
+        id
+        lastUsedAt
+      }
+      agentOfName
+      runId
+      buildDigest
+      module
+      version
+      markedReady
+      state
+      readyAt
+    }
+    lastPublishAttempt {
+      id
+      module
+      version
+      outcome
+      phase
+      refusal
+      failure
+      failedMigration {
+        moduleId
+        migrations
+      }
+      requestedBy
+      requestedByAgent
+      requestedByViewer
+      requestedAt
+      releasedAt
+      revert {
+        requestedBy
+        requestedAt
+        refusal
+        revertedAt
+      }
+    }
+    publishAttempts(first: 20) {
+      edges {
+        node {
+          id
+          module
+          version
+          outcome
+          phase
+          refusal
+          failure
+          failedMigration {
+            moduleId
+            migrations
+          }
+          requestedBy
+          requestedByAgent
+          requestedByViewer
+          requestedAt
+          releasedAt
+          revert {
+            requestedBy
+            requestedAt
+            refusal
+            revertedAt
+          }
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+    autoPublish
+    activeRelease {
+      id
+      module
+      version
+      outcome
+      phase
+      refusal
+      failure
+      failedMigration {
+        moduleId
+        migrations
+      }
+      requestedBy
+      requestedByAgent
+      requestedByViewer
+      requestedAt
+      releasedAt
+      revert {
+        requestedBy
+        requestedAt
+        refusal
+        revertedAt
+      }
+    }
+    releaseRefusal
+  }
+}
