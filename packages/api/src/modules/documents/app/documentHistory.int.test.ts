@@ -1,10 +1,13 @@
+import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 import type { Orm } from "@getbroccoli/sdk/db";
 
 import {
+  addDocuments,
   contractDocument,
   createRecordHistoryReaderService,
   documentPeople,
-  documentRecordType,
+  documentReaders,
+  documentRecordTypeFor,
   documentService,
   employeeHistoryOf,
   employeeRecordType,
@@ -12,6 +15,11 @@ import {
   signedIn,
   test,
 } from "#test/support";
+
+/** Admin's grant on every ordinary document category, without the sensitive one. */
+const MANAGE_ALL_ONLY = PERMISSION_PROFILES.ADMIN.grants.filter(
+  ({ key }) => key === "document.manage.all",
+);
 
 test("rename and move write one history line each and change updated_at", async ({ orm, seed }) => {
   const { ana, admin } = await documentPeople(orm, seed);
@@ -104,6 +112,88 @@ test("a reader without document read sees the history lines with hidden values; 
   ]);
 });
 
+test("Ben reads the history values of Ana's performance review but sees Hidden for her fit note", async ({
+  orm,
+  seed,
+}) => {
+  const { ana, asBen, admin } = await documentReaders(orm, seed);
+  const ids = await addDocuments(orm, admin, ana, ["performance_review", "fit_notes"]);
+
+  const [fitNoteLine, reviewLine] = await historyReader(orm).hideOutOfScopeReferences(
+    asBen,
+    await employeeHistoryOf(orm, ana),
+  );
+
+  expect(reviewLine!.changes).toMatchObject([
+    { field: "document", newValue: ids.performance_review, newLabel: "performance_review.pdf" },
+    { field: "documentCategory", newValue: ids.performance_review, newLabel: "Performance review" },
+  ]);
+  expect(fitNoteLine!.changes).toEqual(ADDED_AND_HIDDEN);
+});
+
+test("Ana sees Hidden for her disciplinary note's lines", async ({ orm, seed }) => {
+  const { ana, asAna, admin } = await documentReaders(orm, seed);
+  const ids = await addDocuments(orm, admin, ana, ["contract", "disciplinary"]);
+
+  const [disciplinaryLine, contractLine] = await historyReader(orm).hideOutOfScopeReferences(
+    asAna,
+    await employeeHistoryOf(orm, ana),
+  );
+
+  expect(contractLine!.changes).toMatchObject([
+    { field: "document", newValue: ids.contract, newLabel: "contract.pdf" },
+    { field: "documentCategory", newValue: ids.contract, newLabel: "Contract" },
+  ]);
+  expect(disciplinaryLine!.changes).toEqual(ADDED_AND_HIDDEN);
+});
+
+test("after a delete, only a reader of every category sees the values", async ({ orm, seed }) => {
+  const { ana, asBen, admin } = await documentReaders(orm, seed);
+  const ids = await addDocuments(orm, admin, ana, ["performance_review"]);
+  await documentService(orm).delete(admin, ids.performance_review!);
+  const lines = await employeeHistoryOf(orm, ana);
+  const reader = historyReader(orm);
+
+  const [benDelete] = await reader.hideOutOfScopeReferences(asBen, lines);
+  const [adminDelete] = await reader.hideOutOfScopeReferences(admin, lines);
+
+  expect(benDelete!.changes).toEqual(DELETED_AND_HIDDEN);
+  expect(adminDelete!.changes).toMatchObject([
+    { field: "document", oldValue: ids.performance_review, oldLabel: "performance_review.pdf" },
+    { field: "documentCategory", oldValue: ids.performance_review, oldLabel: "Performance review" },
+  ]);
+});
+
+test("a profile holding only document.manage.all sees Hidden for a deleted fit note", async ({
+  orm,
+  seed,
+}) => {
+  const { ana, chris, admin } = await documentReaders(orm, seed);
+  const ids = await addDocuments(orm, admin, ana, ["fit_notes"]);
+  await documentService(orm).delete(admin, ids.fit_notes!);
+  const manageAll = signedIn(orm, {
+    employeeId: chris,
+    grants: MANAGE_ALL_ONLY,
+  });
+
+  const [deleteLine] = await historyReader(orm).hideOutOfScopeReferences(
+    manageAll,
+    await employeeHistoryOf(orm, ana),
+  );
+
+  expect(deleteLine!.changes).toEqual(DELETED_AND_HIDDEN);
+});
+
+const ADDED_AND_HIDDEN = [
+  hiddenChange("document", { oldHidden: false, newHidden: true }),
+  hiddenChange("documentCategory", { oldHidden: false, newHidden: true }),
+];
+
+const DELETED_AND_HIDDEN = [
+  hiddenChange("document", { oldHidden: true, newHidden: false }),
+  hiddenChange("documentCategory", { oldHidden: true, newHidden: false }),
+];
+
 /** A hidden history change: both sides null, with the side that held an id marked hidden. */
 function hiddenChange(field: string, hidden: { oldHidden: boolean; newHidden: boolean }) {
   return { field, oldValue: null, newValue: null, oldLabel: null, newLabel: null, ...hidden };
@@ -112,6 +202,6 @@ function hiddenChange(field: string, hidden: { oldHidden: boolean; newHidden: bo
 function historyReader(orm: Orm) {
   return createRecordHistoryReaderService(orm, {
     employee: employeeRecordType(orm),
-    document: documentRecordType(orm),
+    document: documentRecordTypeFor(orm),
   });
 }

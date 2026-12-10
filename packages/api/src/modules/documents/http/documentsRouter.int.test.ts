@@ -136,19 +136,24 @@ test("refuses unknown_category on field category", async ({ orm, seed }) => {
   });
 });
 
-test("answers 404 not_found for a download without read, for an unknown id and for a malformed id, with the same body", async ({
+test("the download answers the same 404 body for a missing, an unreachable-category and an out-of-scope document", async ({
   orm,
   seed,
 }) => {
-  const { ana, admin } = await employees(orm, seed);
-  const { id } = await documentService(orm).add(admin, contract(ana, "contract.pdf", PDF));
-  const employee = await serve(orm, signedIn(orm, { employeeId: ana, profiles: ["EMPLOYEE"] }));
-  const adminBrowser = await serve(orm, admin);
+  const { ana, ben, admin } = await employees(orm, seed);
+  const documents = documentService(orm);
+  const disciplinary = await documents.add(admin, {
+    ...contract(ana, "warning.pdf", PDF),
+    category: "disciplinary",
+  });
+  const bens = await documents.add(admin, contract(ben, "contract.pdf", PDF));
+  const browser = await serve(orm, signedIn(orm, { employeeId: ana, profiles: ["EMPLOYEE"] }));
 
   const responses = [
-    await employee.get(`/api/documents/${id}`),
-    await adminBrowser.get("/api/documents/00000000-0000-4000-8000-000000000001"),
-    await adminBrowser.get("/api/documents/not-a-document"),
+    await browser.get("/api/documents/00000000-0000-4000-8000-000000000001"),
+    await browser.get("/api/documents/not-a-document"),
+    await browser.get(`/api/documents/${disciplinary.id}`),
+    await browser.get(`/api/documents/${bens.id}`),
   ];
 
   for (const response of responses) {
