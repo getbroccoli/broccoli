@@ -78,39 +78,6 @@ it("keeps stored field limits when another object's grid changes", () => {
   ]);
 });
 
-it("leaves a stored field the catalog no longer lists out of the save", () => {
-  const profile = {
-    ...HR,
-    grants: [
-      {
-        key: "custom.view",
-        object: "employee",
-        actions: ["read"],
-        scope: "all_reports",
-        fields: null,
-        sensitiveFields: ["example.gone"],
-      },
-      {
-        key: "custom.edit",
-        object: "employee",
-        actions: ["update"],
-        scope: "all_reports",
-        fields: ["jobTitle", "example.retired"],
-        sensitiveFields: null,
-      },
-    ],
-  };
-  const objects = [EMPLOYEE_OBJECT, WORKING_PATTERN_OBJECT];
-  const ticks = ticksOfProfile(profile, objects);
-  ticks.working_pattern = toggleTick(ticks.working_pattern!, "all", "read", true);
-
-  expect(grantInputsOf(objects, ticks, profile)).toEqual([
-    { object: "employee", actions: ["read"], scope: "all_reports" },
-    { object: "employee", actions: ["update"], scope: "all_reports", fields: ["jobTitle"] },
-    { object: "working_pattern", actions: ["read"], scope: "all" },
-  ]);
-});
-
 it("counts a change of fields alone as a change", () => {
   const objects = [EMPLOYEE_OBJECT];
   const ticks = ticksOfProfile(HR, objects);

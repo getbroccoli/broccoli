@@ -11,6 +11,8 @@ export type SensitiveProfileRow = {
   choice: SensitiveFieldChoice;
   /** Whether the profile views the record type, so the field may be named on its rows. */
   viewsRecords: boolean;
+  /** A deactivated profile still naming the field, so it can be unticked; it gives nothing meanwhile. */
+  deactivated: boolean;
 };
 
 type Props = {
@@ -40,6 +42,11 @@ export function SensitiveFieldList({ rows, recordLabel, disabled, inactive, onCh
           <div key={row.key} className={LINE}>
             <span className="min-w-0">
               <span className="block truncate">{row.label}</span>
+              {row.deactivated && (
+                <span className="block text-xs text-muted-foreground">
+                  {t("settings.permissions.status.deactivated")}
+                </span>
+              )}
               {!row.viewsRecords && (
                 <span className="block text-xs text-muted-foreground">
                   {t("settings.customFields.sensitiveNoView", { record: recordLabel })}

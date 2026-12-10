@@ -23,6 +23,7 @@ import {
   sql,
 } from "../db";
 import { inRecordScope, type PermissionObject, type SecurityContext } from "../security";
+import { optionPosition } from "./optionPosition";
 import type {
   FieldDescription,
   FieldKind,
@@ -45,7 +46,7 @@ export function listRecords<Table extends PgTable>(
   const sortField = fieldOrder && sortFieldOf(source, customFields, fieldOrder.field);
   const descending = fieldOrder?.direction === "DESC";
   const sort: KeysetColumn[] = sortField
-    ? nullsLast(sortField.expression, descending, sql`${EMPTY_VALUE[sortField.kind]}`)
+    ? nullsLast(sortField.expression, descending, sql`${sortField.empty}`)
     : [];
   const order = keysetOrder(
     [...sort, { expression: sql`${title}`, descending: false }],
@@ -55,7 +56,7 @@ export function listRecords<Table extends PgTable>(
   const keysetValues: Record<string, z.ZodType<readonly unknown[]>> = {
     title: z.tuple([keysetText, z.uuid()]),
     ...(sortField && {
-      [sortField.name]: z.tuple([z.boolean(), CURSOR_VALUE[sortField.kind], keysetText, z.uuid()]),
+      [sortField.name]: z.tuple([z.boolean(), sortField.cursor, keysetText, z.uuid()]),
     }),
   };
   return paginate(
@@ -119,6 +120,10 @@ interface SortField {
   name: string;
   kind: SortableKind;
   expression: SQL;
+  /** What an empty value sorts and pages as, under its null flag. */
+  empty: unknown;
+  /** A cursor's sort value, checked before it reaches a comparison of that type. */
+  cursor: z.ZodType;
   /** A custom field's values sit in the JSONB column, which a module's `toRecord` does not read. */
   isCustom: boolean;
 }
@@ -128,6 +133,8 @@ interface FieldValue {
   kind?: FieldKind;
   expression: SQL;
   isCustom: boolean;
+  /** A choice's options in the order they show, with their stored position when they have one. */
+  options?: readonly { id: string; position?: number }[];
 }
 
 type SortableKind = Exclude<FieldKind, "person" | "people" | "link" | "markdown">;
@@ -146,6 +153,9 @@ const EMPTY_VALUE: Record<SortableKind, unknown> = {
   date: "0001-01-01",
   boolean: false,
 };
+
+/** A choice's stand-in for an empty value: the first option's position, since a choice sorts by position. */
+const FIRST_OPTION_POSITION = 0;
 
 /** A cursor's sort value by kind, checked before it reaches a comparison of that type. */
 const CURSOR_VALUE: Record<SortableKind, z.ZodType> = {
@@ -170,12 +180,12 @@ function sortValueSql(sortField: SortField | undefined): SQL<unknown> {
 
 /** A record's sort values for the field's null flag and value, an empty one as its stand-in. */
 function cursorValues(
-  { name, kind, isCustom }: SortField,
+  { name, kind, isCustom, empty }: SortField,
   record: PortRecord,
   sortValue: unknown,
 ): unknown[] {
   const value = (isCustom || kind === "number" ? sortValue : record.values[name]) ?? null;
-  return [value === null, value ?? EMPTY_VALUE[kind]];
+  return [value === null, value ?? empty];
 }
 
 function sortFieldOf<Table extends PgTable>(
@@ -188,12 +198,25 @@ function sortFieldOf<Table extends PgTable>(
   if (!field.kind || !isSortableKind(field.kind)) {
     throw new Error(`Field ${name} cannot be sorted.`);
   }
+  // A custom choice sorts as its options show, and a custom text ignoring case, as People does.
+  const byOption = field.kind === "choice" && field.options !== undefined;
   return {
     name,
     kind: field.kind,
-    expression: valueExpression(field),
+    expression: sortExpression(field),
+    empty: byOption ? FIRST_OPTION_POSITION : EMPTY_VALUE[field.kind],
+    cursor: byOption ? z.number() : CURSOR_VALUE[field.kind],
     isCustom: field.isCustom,
   };
+}
+
+/** A field's values as the order compares them. */
+function sortExpression(field: FieldValue): SQL {
+  const value = valueExpression(field);
+  if (field.kind === "choice" && field.options !== undefined) {
+    return optionPosition(field.options, value);
+  }
+  return field.isCustom && field.kind === "text" ? sql`lower(${value})` : value;
 }
 
 function isSortableKind(kind: FieldKind): kind is SortableKind {
@@ -264,5 +287,6 @@ function fieldValueOf<Table extends PgTable>(
     kind: custom.kind,
     expression: custom.kind === "boolean" ? sql`(${text})::boolean` : text,
     isCustom: true,
+    ...(custom.options && { options: custom.options }),
   };
 }

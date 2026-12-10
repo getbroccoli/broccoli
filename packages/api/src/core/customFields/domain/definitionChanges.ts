@@ -1,5 +1,4 @@
-import type { CustomField } from "./customField";
-import { refusal } from "./customField";
+import { type CustomField, refusal, SETTINGS_MODULE } from "./customField";
 
 /** A load the stored definitions refuse: it would lose data. Starting again does not help. */
 export class CustomFieldDefinitionsRefused extends Error {
@@ -71,8 +70,9 @@ export interface ProcessFieldUses {
 }
 
 /**
- * Throws `CustomFieldDefinitionsRefused` for the first field a process uses that a record type it
- * runs on would not offer after this load, built in or as an active custom field of that kind.
+ * Throws `CustomFieldDefinitionsRefused` for the first field a process uses that the build no
+ * longer offers it after this load: a record type's date or employee field that is gone, or a
+ * custom field it does not declare, or declares sensitive or inactive.
  */
 export function checkFieldsInUse(input: {
   declared: readonly CustomField[];
@@ -83,7 +83,7 @@ export function checkFieldsInUse(input: {
 }): void {
   const declaredById = new Map(input.declared.map((field) => [field.id, field]));
   const storedById = new Map(input.stored.map((field) => [field.id, field]));
-  for (const { processKey, recordTypes, ...used } of input.uses) {
+  for (const { processKey, recordTypes, customFields, ...used } of input.uses) {
     for (const recordType of recordTypes) {
       const offered = input.offered(recordType);
       if (!offered) continue;
@@ -104,7 +104,35 @@ export function checkFieldsInUse(input: {
         );
       }
     }
+    for (const id of customFields) {
+      const problem = customFieldProblem(id, processKey, declaredById, storedById);
+      if (problem) refuse(problem, problem.reason);
+    }
   }
+}
+
+/** The custom field a process uses that the build would not offer it, with the reason, or null. */
+function customFieldProblem(
+  id: string,
+  processKey: string,
+  declaredById: ReadonlyMap<string, CustomField>,
+  storedById: ReadonlyMap<string, CustomField>,
+): { module: string; id: string; reason: string } | null {
+  const declaredField = declaredById.get(id);
+  const field = declaredField ?? storedById.get(id);
+  const module = field?.module ?? id.split(".")[0]!;
+  // The Settings path refuses a change to a field a process uses, at the time of that change.
+  if (module === SETTINGS_MODULE) return null;
+  if (!field) {
+    return { module, id, reason: `is used by process ${processKey} but no module declares it` };
+  }
+  if (declaredField?.sensitive) {
+    return { module, id, reason: `is sensitive, so process ${processKey} cannot use it` };
+  }
+  if (!declaredField?.active) {
+    return { module, id, reason: `must stay active while process ${processKey} uses it` };
+  }
+  return null;
 }
 
 function refuse({ module, id }: Pick<CustomField, "module" | "id">, reason: string): never {

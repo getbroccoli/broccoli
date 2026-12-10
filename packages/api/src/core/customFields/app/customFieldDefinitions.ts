@@ -5,9 +5,10 @@ import type {
   RecordTypeRegistration,
   RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
+import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { createRecordHistoryService, moduleOfRecordType } from "../../records";
-import { permissionProfilesRepository } from "../../security";
+import { permissionProfilesRepository, type ProfileGrantsChange } from "../../security";
 import { customFieldDefinitionRepository } from "../db";
 import {
   byPosition,
@@ -79,6 +80,7 @@ export interface CustomFieldDefinitions {
     change: (
       draft: DefinitionDraft,
     ) => DefinitionChange<Result> | Promise<DefinitionChange<Result>>,
+    ctx: SecurityContext,
   ) => Promise<Result>;
   /** The record type's active fields, in position order. */
   served: (recordType: RecordType) => readonly CustomField[];
@@ -97,6 +99,12 @@ interface DefinitionDependencies {
   recordTypes: RecordTypeRegistry;
   /** The record fields processes still read, which must stay active. */
   processes: { fieldsInUse(tx: Tx): Promise<ProcessFieldUses[]> };
+  /** Appends the history line of each profile whose grants lose a deleted field's name, in that transaction. */
+  appendFieldNamesRemoved: (
+    ctx: SecurityContext,
+    tx: Tx,
+    changes: readonly ProfileGrantsChange[],
+  ) => Promise<void>;
   transact: Transact;
 }
 
@@ -113,9 +121,10 @@ export function createCustomFieldDefinitions(
     change: (
       draft: DefinitionDraft,
     ) => DefinitionChange<Result> | Promise<DefinitionChange<Result>>,
+    ctx: SecurityContext,
     signal?: AbortSignal,
   ): Promise<Result> => {
-    const decided = await transact((tx) => storeChange(dependencies, tx, change, signal));
+    const decided = await transact((tx) => storeChange(dependencies, tx, change, ctx, signal));
     known = decided.next;
     served = decided.next.filter((field) => isServed(field) && field.active).toSorted(byPosition);
     return decided.result;
@@ -124,11 +133,12 @@ export function createCustomFieldDefinitions(
     load: async (signal) => {
       await apply(
         ({ stored }) => ({ next: withDeclared(stored, declared), result: undefined }),
+        PrincipalSecurityContext.system(),
         signal,
       );
       return served;
     },
-    change: (change) => apply(change),
+    change: (change, ctx) => apply(change, ctx),
     served: (recordType) => served.filter((field) => field.recordType === recordType),
     known: (recordType) => known?.filter((field) => field.recordType === recordType) ?? null,
     records: () => Promise.resolve(recordsOf(known ?? [], recordTypes, isServed)),
@@ -140,6 +150,7 @@ async function storeChange<Result>(
   dependencies: DefinitionDependencies,
   tx: Tx,
   change: (draft: DefinitionDraft) => DefinitionChange<Result> | Promise<DefinitionChange<Result>>,
+  ctx: SecurityContext,
   signal?: AbortSignal,
 ): Promise<DefinitionChange<Result>> {
   const definitions = customFieldDefinitionRepository(tx);
@@ -149,9 +160,13 @@ async function storeChange<Result>(
   const decided = await change(draftOf(dependencies, tx, stored));
   signal?.throwIfAborted();
   await refuseLosses(dependencies, tx, stored, decided.next);
-  for (const field of stored) {
-    if (!decided.next.some(({ id }) => id === field.id)) await definitions.delete(field.id);
-  }
+  const removed = stored.filter((field) => !decided.next.some(({ id }) => id === field.id));
+  for (const field of removed) await definitions.delete(field.id);
+  // A field that is gone leaves no name behind, so a later field with its label reaches no grant.
+  const changed = await permissionProfilesRepository(tx).removeFieldNames(
+    removed.map(({ id }) => id),
+  );
+  if (changed.length > 0) await dependencies.appendFieldNamesRemoved(ctx, tx, changed);
   await definitions.save(decided.next);
   signal?.throwIfAborted();
   return decided;

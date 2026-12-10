@@ -28,6 +28,22 @@ it("keeps an entry named __proto__ inside an object param as its own entry", () 
   expect(Object.entries(resolved as object)).toEqual([["__proto__", "2027-03-01"]]);
 });
 
+it("leaves out an entry of an object param whose step was never visited", () => {
+  const values = { "custom.warrantyEnd": { $step: "warranty.values.warrantyEnd" } };
+
+  expect(resolvedParam(values, {}, "asset-1")).toEqual({});
+});
+
+it("leaves out an entry of an object param whose page value is empty", () => {
+  const values = { "custom.warrantyEnd": { $step: "warranty.values.warrantyEnd" } };
+
+  expect(resolvedParam(values, { warranty: { warrantyEnd: null } }, "asset-1")).toEqual({});
+});
+
+it("keeps a literal null entry of an object param", () => {
+  expect(resolvedParam({ "custom.size": null }, {}, "asset-1")).toEqual({ "custom.size": null });
+});
+
 it("finds the record type of a list selection a reference inside an object param reads", () => {
   const values = { "custom.asset": { $step: "pick.values.asset" } };
 
@@ -55,6 +71,25 @@ it("keeps the schema check of an object param holding literals only", () => {
   );
 });
 
+it("checks the literal entries of an object param that also holds references", () => {
+  const values = {
+    "custom.warrantyEnd": { $step: "warranty.values.warrantyEnd" },
+    "custom.year": 2027,
+  };
+
+  expect(problemOf(values)).toBe(
+    "gives action records.setFields param values a value its schema refuses",
+  );
+});
+
+it("refuses a reference nested in an object where the param's schema expects a string", () => {
+  const values = { "custom.warrantyEnd": null };
+
+  expect(problemOf(values, { id: { $run: "subject" } })).toBe(
+    "gives action records.setFields param recordId a value its schema refuses",
+  );
+});
+
 const setFields = {
   params: z.strictObject({
     recordType: z.string(),
@@ -77,14 +112,14 @@ const pick = {
   values: { asset: { path: "/list/selected", recordType: "acme.example.Asset", selected: true } },
 } as unknown as CheckedPageStep;
 
-function problemOf(values: unknown): string | null {
+function problemOf(values: unknown, recordId: unknown = { $run: "subject" }): string | null {
   const save: ActionStepDeclaration = {
     key: "save",
     kind: "action",
     after: [{ step: "warranty", when: { result: "save" } }],
     action: {
       name: "records.setFields",
-      params: { recordType: "acme.example.Asset", recordId: { $run: "subject" }, values },
+      params: { recordType: "acme.example.Asset", recordId, values },
     },
   };
   return actionProblem(save, [warranty, save], { "records.setFields": setFields });

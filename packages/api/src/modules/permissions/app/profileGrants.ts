@@ -8,6 +8,7 @@ import {
   catalogOperations,
   customProfileKey,
   type DeclaredOperation,
+  permissionCatalog,
   registrationsByObject,
   type PermissionCatalog,
   type StoredGrant,
@@ -62,6 +63,26 @@ function moduleOf(key: string): string | null {
 /** The submitted or copied grants as stored ones, each with its generated key. */
 export function grantsToStore(grants: readonly ProfileGrant[]): StoredGrant[] {
   return grants.map((grant) => ({ ...grant, key: customProfileKey(randomUUID()) }));
+}
+
+/**
+ * The catalog a profile save is checked against: what the grid offers, and the stored fields a grant
+ * may keep naming though they are inactive, so a save neither loses them nor fails on them.
+ */
+export function profileGrantCatalog(
+  definitions: ProfileDefinitions,
+  recordTypes: RecordTypeRegistry,
+  customFields: CustomFields,
+): PermissionCatalog {
+  return permissionCatalog(definitions, recordTypes, (recordType) => {
+    const inactive = (customFields.definitions.known(recordType) ?? []).filter(
+      (field) => !field.active,
+    );
+    return {
+      fields: inactive.filter((field) => !field.sensitive).map(({ id }) => id),
+      sensitiveFields: inactive.filter((field) => field.sensitive).map(({ id }) => id),
+    };
+  });
 }
 
 /** The catalog's objects with their fields labelled for the editor's field list. */

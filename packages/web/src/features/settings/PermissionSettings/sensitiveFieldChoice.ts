@@ -1,4 +1,5 @@
 import {
+  coveringScopes,
   isCovered,
   type RowFields,
   rowFieldsOf,
@@ -21,9 +22,9 @@ export function sensitiveFieldChoiceOf(ticks: Ticks, fieldId: string): Sensitive
 
 /**
  * The ticks with the field named where the choice reaches: View on every viewing row only while
- * no row names it yet, Edit on every row that edits, whose View name it folds into that Edit. A
- * kept View adds no row, so a choice never widens the reach a profile already has. View off takes
- * Edit off too.
+ * no row names it yet, Edit on the editing rows that already read it, whose View name it folds
+ * into that Edit. A kept View adds no row, so a choice never widens the reach a profile already
+ * has. View off takes Edit off too.
  */
 export function withSensitiveFieldChoice(
   ticks: Ticks,
@@ -35,10 +36,9 @@ export function withSensitiveFieldChoice(
   const viewed = held.view ? ticks : withView(ticks, fieldId);
   if (choice.edit === held.edit) return viewed;
   if (!choice.edit) return withoutEdit(viewed, fieldId);
-  return SCOPES.filter((scope) => (viewed[scope] ?? []).includes("update")).reduce(
-    (next, scope) => withEdit(next, scope, fieldId),
-    viewed,
-  );
+  return SCOPES.filter((scope) => (viewed[scope] ?? []).includes("update"))
+    .filter((scope) => readsField(viewed, scope, fieldId))
+    .reduce((next, scope) => withEdit(next, scope, fieldId), viewed);
 }
 
 /** Whether the grid offers the field a choice: some row views the object, its own tick or covered. */
@@ -104,6 +104,16 @@ function withEdit(ticks: Ticks, scope: Scope, fieldId: string): Ticks {
       },
     },
   };
+}
+
+/**
+ * Whether the row reads the field: its own View names it, or a wider row's does, so the row's
+ * Edit reaches no one the named View does not.
+ */
+function readsField(ticks: Ticks, scope: Scope, fieldId: string): boolean {
+  return [scope, ...coveringScopes(scope)].some((row) =>
+    rowFieldsOf(ticks, row).sensitiveView.includes(fieldId),
+  );
 }
 
 /** The row's fields with the field named once. */

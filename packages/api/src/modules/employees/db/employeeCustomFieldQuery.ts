@@ -2,6 +2,7 @@ import { type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { type KeysetColumn, nullsLast } from "@getbroccoli/sdk/db";
+import { optionPosition } from "@getbroccoli/sdk/records";
 import { inRecordScope, type RecordScope } from "@getbroccoli/sdk/security";
 
 import type { CustomField, CustomFieldCondition } from "../../../core/customFields";
@@ -47,7 +48,7 @@ export function customFieldSortColumns(
     case "boolean":
       return nullsLast(sql`(${jsonOf(field)})::boolean`, descending, sql`false`);
     case "choice":
-      return nullsLast(optionPosition(field, text), descending, sql`0::float8`);
+      return nullsLast(optionPosition(field.options, text), descending, sql`0::float8`);
     case "date":
       // "YYYY-MM-DD" sorts as the date does.
       return nullsLast(text, descending);
@@ -70,12 +71,6 @@ function textOf(field: CustomField): SQL {
 function isEmpty(field: CustomField): SQL {
   if (field.type !== "person") return sql`${jsonOf(field)} is null`;
   return sql`not exists (select 1 from ${personTable} where ${person.id} = ${textOf(field)}::uuid)`;
-}
-
-// One bound value however many options a field has, as a cursor's page repeats it per column.
-function optionPosition(field: CustomField, text: SQL): SQL {
-  const positions = Object.fromEntries(field.options.map(({ id, position }) => [id, position]));
-  return sql`((${JSON.stringify(positions)}::jsonb ->> ${text})::float8)`;
 }
 
 function readablePersonName(text: SQL, scope: RecordScope): SQL {

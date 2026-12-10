@@ -24,12 +24,11 @@ export function actionProblem(
       return `gives action ${action.name} param ${name}, which the action does not take`;
     }
     const references = referencesIn(value);
-    if (references.length > 0) {
-      for (const reference of stepReferencesOf(references)) {
-        const reason = referenceProblem(reference, steps, actions);
-        if (reason) return reason;
-      }
-    } else if (shape && !shape[name]!.safeParse(value).success) {
+    for (const reference of stepReferencesOf(references)) {
+      const reason = referenceProblem(reference, steps, actions);
+      if (reason) return reason;
+    }
+    if (shape && !paramFits(shape[name]!, value, references.length > 0)) {
       return `gives action ${action.name} param ${name} a value its schema refuses`;
     }
   }
@@ -101,12 +100,13 @@ export function resolvedParam(
   subjectId: string,
 ): unknown {
   if (!isRecord(param) || isReference(param)) return resolvedValue(param, latestValues, subjectId);
-  // Entries, not assignments, so an entry named `__proto__` stays an own property.
+  // Entries, not assignments, so an entry named `__proto__` stays an own property. A reference that
+  // resolves to nothing is left out, keeping the stored value; only a literal null clears one.
   return Object.fromEntries(
-    Object.entries(param).map(([name, value]) => [
-      name,
-      resolvedValue(value, latestValues, subjectId),
-    ]),
+    Object.entries(param).flatMap(([name, value]) => {
+      const resolved = resolvedValue(value, latestValues, subjectId);
+      return isReference(value) && resolved === null ? [] : [[name, resolved]];
+    }),
   );
 }
 
@@ -144,6 +144,20 @@ export function missingFormValue(
     }
   }
   return null;
+}
+
+/**
+ * Whether the param fits its schema: whole when it holds no reference; with one, its literal entries
+ * must fit the schema's entry type, and a param that is itself a reference stays unchecked.
+ */
+function paramFits(schema: z.ZodType, param: unknown, holdsReferences: boolean): boolean {
+  if (!holdsReferences) return schema.safeParse(param).success;
+  if (isReference(param)) return true;
+  const literals = isRecord(param)
+    ? Object.fromEntries(Object.entries(param).filter(([, entry]) => !isReference(entry)))
+    : param;
+  const forLiterals = schema instanceof z.ZodObject ? schema.partial() : schema;
+  return forLiterals.safeParse(literals).success;
 }
 
 /** The `$step` reference texts among these reference values. */

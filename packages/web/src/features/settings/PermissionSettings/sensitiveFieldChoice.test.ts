@@ -100,6 +100,27 @@ it("unticking Edit keeps View where it was", () => {
   ]);
 });
 
+it("ticking Edit leaves an edit row wider than every row whose View names the field", () => {
+  const ticks: Ticks = {
+    direct_reports: ["read"],
+    all: ["read", "update"],
+    fields: { direct_reports: { edit: "*", sensitiveView: [salaryBand], sensitiveEdit: [] } },
+  };
+
+  const chosen = withSensitiveFieldChoice(ticks, salaryBand, { view: true, edit: true });
+
+  expect(grantsOf("employee", chosen)).toEqual([
+    {
+      object: "employee",
+      actions: ["read"],
+      scope: "direct_reports",
+      sensitiveFields: [salaryBand],
+    },
+    { object: "employee", actions: ["read"], scope: "all" },
+    { object: "employee", actions: ["update"], scope: "all", fields: "*" },
+  ]);
+});
+
 it("a profile without View on the object is not offered", () => {
   expect(offersSensitiveFieldChoice({ all: ["create"] })).toBe(false);
   expect(offersSensitiveFieldChoice({ self: ["read"] })).toBe(true);

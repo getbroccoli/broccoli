@@ -202,7 +202,7 @@ A field added in Settings can be sensitive: only the permission profiles ticked 
 
 1. Create Ana, Priya and Carl as [QA setup](setup.md) shows under Add employees, invite Ana and Priya and join as each in its own browser, as [Permissions](permissions.md) setup does; the owner stays signed in in its own.
 2. In Permissions, open New profile and call it HR; on People tick View and Edit on the Everyone row, and save. Then give HR to Ana from the Access section of her panel.
-3. As the owner, open Settings › Custom fields › People and add "Salary band" (Text). Turn Sensitive on: Who sees it lists Employee, Admin and HR under "The owner sees it only through a profile ticked here."; tick HR's View and Edit, where ticking Edit ticks View too, and Save.
+3. As the owner, open Settings › Custom fields › People and add "Salary band" (Text). Turn Sensitive on: Who sees it lists Employee, Admin and HR under "The owner's own profile never changes, so the owner sees it only through a profile the owner holds."; tick HR's View and Edit, where ticking Edit ticks View too, and Save.
 
 Desktop 1280 px:
 

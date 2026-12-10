@@ -11,6 +11,7 @@ import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { NotNull } from 'drizzle-orm';
 import { PgJsonbBuilderInitial } from 'drizzle-orm/pg-core';
 import { PgTable } from 'drizzle-orm/pg-core';
+import { SQL } from 'drizzle-orm';
 
 // @public
 export type AuthorKind = "SIGNED_IN_USER" | "CONNECTED_AGENT" | "BROCCOLI_ITSELF" | "SETUP_HOLDER" | "EXTERNAL_AGENT" | "PUBLIC_VISITOR";
@@ -119,6 +120,12 @@ export interface HistoryLine {
 
 // @public
 export function listRecords<Table extends PgTable>(ctx: SecurityContext, input: RecordListArgs, source: RecordListSource<Table>): Promise<Connection<PortRecord>>;
+
+// @public
+export function optionPosition(options: readonly {
+    id: string;
+    position?: number;
+}[], value: SQL): SQL;
 
 // @public
 export function parseRecordType(publicId: string): RecordType | null;

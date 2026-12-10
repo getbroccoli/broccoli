@@ -1,6 +1,11 @@
-import { customFieldSettingsService, employeeServices } from "@getbroccoli/api/testing";
+import {
+  customFieldSettingsService,
+  employeeServices,
+  permissionProfileService,
+  readProfileDefinitions,
+} from "@getbroccoli/api/testing";
 import type { Orm } from "@getbroccoli/sdk/db";
-import type { Grant } from "@getbroccoli/sdk/security";
+import { type Grant, PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 
 import { ADMIN, expect, loadedExampleFields, signedIn, test } from "#test/support";
 
@@ -70,6 +75,63 @@ test("refuses sorting by an inactive Settings field", async ({ orm }) => {
   });
 });
 
+test("saves a profile whose Edit names an inactive field, and the field edits again once active", async ({
+  orm,
+  seed,
+}) => {
+  const alice = await seed.employee({ firstName: "Alice" });
+  const bob = await seed.employee({ firstName: "Bob" });
+  const { customFields, settings, employees } = await withTShirtSize(orm);
+  const profiles = permissionProfileService(orm, { customFields });
+  const hr = await profiles.createProfile(ADMIN, { label: "HR", grants: [hrEdit] });
+  await settings.updateCustomField(ADMIN, { id: medium.fieldId, active: false });
+
+  await profiles.saveProfile(ADMIN, {
+    key: hr.key,
+    updatedAt: hr.updatedAt,
+    label: "HR",
+    grants: [hrEdit],
+  });
+
+  await settings.updateCustomField(ADMIN, { id: medium.fieldId, active: true });
+  const ctx = await holding(orm, alice.id, ["EMPLOYEE", hr.key]);
+  await employees.updateEmployee(ctx, { id: bob.id, fields: [medium] });
+  expect(await sizeOf(customFields, bob.id)).toBe("m");
+});
+
+test("removes a deleted field from every stored profile grant", async ({ orm }) => {
+  const { customFields, settings } = await withTShirtSize(orm);
+  const profiles = permissionProfileService(orm, { customFields });
+  const hr = await profiles.createProfile(ADMIN, { label: "HR", grants: [hrEdit] });
+
+  await settings.deleteCustomField(ADMIN, { id: medium.fieldId });
+
+  const stored = (await profiles.readProfiles(ADMIN)).find(({ key }) => key === hr.key)!;
+  expect(stored.grants).toMatchObject([{ fields: ["jobTitle"] }]);
+});
+
+test("a field created again with a deleted field's label reaches no holder of the old grant", async ({
+  orm,
+  seed,
+}) => {
+  const alice = await seed.employee({ firstName: "Alice" });
+  const bob = await seed.employee({ firstName: "Bob" });
+  const { customFields, settings, employees } = await withTShirtSize(orm);
+  const profiles = permissionProfileService(orm, { customFields });
+  const hr = await profiles.createProfile(ADMIN, { label: "HR", grants: [hrEdit] });
+  await settings.deleteCustomField(ADMIN, { id: medium.fieldId });
+
+  await settings.createCustomField(ADMIN, tShirtSize);
+
+  const ctx = await holding(orm, alice.id, ["EMPLOYEE", hr.key]);
+  await expect(
+    employees.updateEmployee(ctx, { id: bob.id, fields: [medium] }),
+  ).rejects.toMatchObject({
+    code: "FORBIDDEN",
+    message: "You cannot change some of these fields.",
+  });
+});
+
 const editor: Grant = {
   key: "custom.editor",
   object: "employee",
@@ -79,15 +141,25 @@ const editor: Grant = {
 
 const medium = { fieldId: "custom.tShirtSize", valueJson: "m" };
 
+const tShirtSize = {
+  recordType: "employee",
+  type: "choice" as const,
+  label: "T-shirt size",
+  options: [{ label: "S" }, { label: "M" }, { label: "L" }],
+};
+
+/** HR's grant: Edit on every person's job title and T-shirt size. */
+const hrEdit = {
+  object: "employee" as const,
+  actions: ["read" as const, "update" as const],
+  scope: "all" as const,
+  fields: ["jobTitle", "custom.tShirtSize"],
+};
+
 async function withTShirtSize(orm: Orm) {
   const customFields = await loadedExampleFields(orm);
   const settings = customFieldSettingsService(orm, customFields);
-  await settings.createCustomField(ADMIN, {
-    recordType: "employee",
-    type: "choice",
-    label: "T-shirt size",
-    options: [{ label: "S" }, { label: "M" }, { label: "L" }],
-  });
+  await settings.createCustomField(ADMIN, tShirtSize);
   return { customFields, settings, employees: employeeServices(orm, { customFields }) };
 }
 
@@ -97,4 +169,10 @@ async function sizeOf(
 ) {
   const values = (await customFields.readValues(ADMIN, "employee", [employeeId])).get(employeeId)!;
   return values.find(({ field }) => field.id === "custom.tShirtSize")?.value;
+}
+
+/** A signed-in employee holding these profiles as stored now; grants load per request. */
+async function holding(orm: Orm, employeeId: string, profiles: string[]) {
+  const definitions = await readProfileDefinitions(orm, PERMISSION_PROFILES);
+  return signedIn(orm, { employeeId, profiles, definitions });
 }

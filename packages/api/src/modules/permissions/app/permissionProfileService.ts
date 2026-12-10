@@ -23,6 +23,7 @@ import {
   grantsToStore,
   operationCatalog,
   permissionObjects,
+  profileGrantCatalog,
   type OperationCatalogEntry,
   type PermissionObjectCatalogEntry,
 } from "./profileGrants";
@@ -161,7 +162,7 @@ export function createPermissionProfileService({
       const profile = await logProfileChange(logger, "create", key, async () => {
         const label = input.label.trim();
         assertProfileLabelAvailable(definitions, label);
-        const grantCatalog = permissionCatalog(definitions, recordTypes());
+        const grantCatalog = profileGrantCatalog(definitions, recordTypes(), customFields);
         const added =
           input.grants === undefined
             ? []
@@ -195,7 +196,16 @@ export function createPermissionProfileService({
       const { key } = input;
       return logProfileChange(logger, "save", key, async () => {
         if (key === "EMPLOYEE" || key === "ADMIN") {
-          return saveBuiltInProfile(ctx, { transact, definitions, recordTypes }, key, input);
+          return saveBuiltInProfile(
+            ctx,
+            {
+              transact,
+              definitions,
+              catalog: profileGrantCatalog(definitions, recordTypes(), customFields),
+            },
+            key,
+            input,
+          );
         }
         if (Object.hasOwn(definitions, key)) {
           throw invalidInput([{ field: "key", code: "not_allowed" }]);
@@ -203,7 +213,7 @@ export function createPermissionProfileService({
         const stored = await readCustomProfile(definitions, key, () => repository.find(key));
         const label = input.label.trim();
         assertProfileLabelAvailable(definitions, label);
-        const grantCatalog = permissionCatalog(definitions, recordTypes());
+        const grantCatalog = profileGrantCatalog(definitions, recordTypes(), customFields);
         const changes = {
           label,
           ...storedCustomProfileChanges(

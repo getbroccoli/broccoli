@@ -12,7 +12,7 @@ import { createPermissionProfileService, permissionProfileRecordType } from "./a
 import { createResolvers } from "./graphql";
 
 // Public values.
-export { createPermissionProfileService } from "./app";
+export { createCustomFieldsWithProfileHistory, createPermissionProfileService } from "./app";
 
 /** The workspace's permission profiles and the advanced editor's grid over them. */
 export function permissionsModule({

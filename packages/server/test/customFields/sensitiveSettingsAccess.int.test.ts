@@ -2,8 +2,10 @@ import {
   actingAs,
   customFieldSettingsService,
   customFieldsService,
+  permissionProfileService,
 } from "@getbroccoli/api/testing";
 import { assetRecordType } from "@getbroccoli/module-example";
+import type { Orm } from "@getbroccoli/sdk/db";
 import { PERMISSION_PROFILES, type ProfileDefinition } from "@getbroccoli/sdk/security";
 
 import { ADMIN, expect, loadedExampleFields, signedIn, test } from "#test/support";
@@ -88,6 +90,22 @@ test.for(["createCustomField", "updateCustomField"])(
   },
 );
 
+test("turns a field ordinary once a deactivated profile no longer names it", async ({ orm }) => {
+  const { settings, id } = await salaryBandForFormerHr(orm);
+
+  const ordinary = await settings.updateCustomField(ADMIN, { id, sensitive: false });
+
+  expect(ordinary.sensitive).toBe(false);
+});
+
+test("deletes a field once a deactivated profile no longer names it", async ({ orm }) => {
+  const { settings, id } = await salaryBandForFormerHr(orm);
+
+  const deleted = await settings.deleteCustomField(ADMIN, { id });
+
+  expect(deleted).toEqual({ deletedId: id });
+});
+
 const salaryBand = { recordType: "employee", type: "text" as const, label: "Salary band" };
 
 const badge = { recordType: "employee", type: "text" as const, label: "Badge colour" };
@@ -109,3 +127,35 @@ const settingsEditor: ProfileDefinition = {
 
 /** The example module's assets, a record type with a record port. */
 const ASSET = "acme.example.Asset";
+
+/** HR's grant: View and Edit on every person, naming the sensitive field. */
+function hrGrant(fieldId: string) {
+  return {
+    object: "employee" as const,
+    actions: ["read" as const, "update" as const],
+    scope: "all" as const,
+    fields: "*" as const,
+    sensitiveFields: [fieldId],
+  };
+}
+
+/** A sensitive "Salary band" that HR named, then HR deactivated and saved without the field. */
+async function salaryBandForFormerHr(orm: Orm) {
+  const customFields = await loadedExampleFields(orm);
+  const settings = customFieldSettingsService(orm, customFields);
+  const profiles = permissionProfileService(orm, { customFields });
+  const { id } = await settings.createCustomField(ADMIN, { ...salaryBand, sensitive: true });
+  const hr = await profiles.createProfile(ADMIN, { label: "HR", grants: [hrGrant(id)] });
+  const inactive = await profiles.setProfileActive(ADMIN, {
+    key: hr.key,
+    active: false,
+    updatedAt: hr.updatedAt,
+  });
+  await profiles.saveProfile(ADMIN, {
+    key: hr.key,
+    updatedAt: inactive.updatedAt,
+    label: "HR",
+    grants: [{ object: "employee", actions: ["read", "update"], scope: "all", fields: "*" }],
+  });
+  return { settings, id };
+}

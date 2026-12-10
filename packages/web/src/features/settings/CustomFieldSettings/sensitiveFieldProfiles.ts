@@ -10,15 +10,22 @@ import {
 
 type Objects = PermissionSettingsQuery["permissionProfiles"]["objects"];
 
-/** The profiles the drawer offers a sensitive field to: Employee, Admin and the active custom ones. */
+/**
+ * The drawer's profiles, in their order: Employee, Admin, every active custom profile, and a
+ * deactivated one that still names the field, so an admin can untick it there.
+ */
 export function sensitiveFieldProfiles(
   profiles: readonly PermissionProfile[],
+  objects: Objects,
+  object: string,
+  fieldId: string | null,
 ): readonly PermissionProfile[] {
   return profiles.filter(
     (profile) =>
       profile.key === "EMPLOYEE" ||
       profile.key === "ADMIN" ||
-      (profile.active && isCustomProfile(profile)),
+      (isCustomProfile(profile) &&
+        (profile.active || namesField(profile, objects, object, fieldId))),
   );
 }
 
@@ -44,4 +51,16 @@ export function profileViewsObject(
   object: string,
 ): boolean {
   return offersSensitiveFieldChoice(ticksOfProfile(profile, objects)[object] ?? {});
+}
+
+/** Whether the profile names the field in its View or Edit on the object; a field not saved yet has no name. */
+function namesField(
+  profile: PermissionProfile,
+  objects: Objects,
+  object: string,
+  fieldId: string | null,
+): boolean {
+  if (fieldId === null) return false;
+  const choice = sensitiveFieldChoiceOf(ticksOfProfile(profile, objects)[object] ?? {}, fieldId);
+  return choice.view || choice.edit;
 }

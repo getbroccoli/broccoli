@@ -66,7 +66,10 @@ export function CustomFieldEditor({
   refetchSettings,
   onClose,
 }: Props) {
-  const offered = record.permissionObject === null ? [] : sensitiveFieldProfiles(profiles);
+  const offered =
+    record.permissionObject === null
+      ? []
+      : sensitiveFieldProfiles(profiles, objects, record.permissionObject, saved?.id ?? null);
   const [savedProfiles] = useState<Record<string, SensitiveFieldChoice>>(() =>
     saved && record.permissionObject !== null
       ? sensitiveChoicesOf(offered, objects, record.permissionObject, saved.id)
@@ -113,6 +116,7 @@ export function CustomFieldEditor({
           label: profile.label,
           choice: draft.profiles[profile.key] ?? NO_SENSITIVE_FIELD_CHOICE,
           viewsRecords: profileViewsObject(profile, objects, record.permissionObject!),
+          deactivated: !profile.active,
         }));
   // A save in flight keeps the drawer open, so its refusal still shows.
   const close = () => !busy && onClose();

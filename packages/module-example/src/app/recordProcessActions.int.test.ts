@@ -39,6 +39,20 @@ test("stores a person's value on the asset, caused by the process step", async (
   ]);
 });
 
+test("writes nothing and adds no history line for empty values", async ({ orm }) => {
+  const { action, as } = await warrantyAction(orm);
+  const asset = await seedAsset(orm, { name: "Asset 1" });
+  await save(orm, action, as("acme.example.ASSET_MANAGER"), asset, {
+    "custom.warrantyEnd": "2027-03-01",
+  });
+  const history = await historyOf(orm, asset);
+
+  await save(orm, action, as("acme.example.ASSET_MANAGER"), asset, {});
+
+  expect(await fieldsOf(orm, asset)).toEqual({ "custom.warrantyEnd": "2027-03-01" });
+  expect(await historyOf(orm, asset)).toEqual(history);
+});
+
 test("refuses a coordinator who reads assets but cannot update them", async ({ orm }) => {
   const { action, as } = await warrantyAction(orm);
   const asset = await seedAsset(orm, { name: "Asset 1" });
@@ -163,16 +177,12 @@ test("refuses an inactive option and stores nothing", async ({ orm }) => {
   expect(await historyOf(orm, asset)).toEqual([]);
 });
 
-test.for([
-  ["a record type that takes no custom fields", { recordType: "acme.example.Item" }],
-  ["no values", { values: {} }],
-] as const)("refuses params naming %s", async ([, change], { orm }) => {
+test("refuses params naming a record type that takes no custom fields", async ({ orm }) => {
   const { action } = await warrantyAction(orm);
   const params = {
-    recordType: ASSET_TYPE,
+    recordType: "acme.example.Item",
     recordId: "01900000-0000-7000-8000-000000000000",
     values: { "custom.warrantyEnd": "2027-03-01" },
-    ...change,
   };
 
   expect(action.params.safeParse(params).success).toBe(false);
