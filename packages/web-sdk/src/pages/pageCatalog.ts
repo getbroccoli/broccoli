@@ -178,19 +178,20 @@ export const PAGE_CATALOG = {
         fields: fieldNamesSchema,
         state: stateBindingSchema,
         save: z.enum(["as_you_go", "on_button"]).optional(),
+        hints: z.record(z.string().min(1), z.string().trim().min(1).max(120)).optional(),
       })
       .strict(),
     takesChildren: false,
     events: ["change", "save"],
     description:
-      "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form a boolean, choice, number, people or link field too; it saves nothing, a step's action does. With `change` bound to `call`, each change saves at once; such a form holds exactly one field. With save \"as_you_go\" (or no save) and change bound to call, each change saves at once: a choice, person, number or flag when it changes, Markdown when the field loses focus; the field shows Saved, or the reason and Undo. With save \"on_button\", the form shows Save and Cancel; Save fills <state> with every field and runs on.save, usually a call that receives the whole values map. Inside a Dialog the Dialog's Buttons save, and the form adds none. In a Page's side slot it shows as label and value rows.",
+      "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form a boolean, choice, number, people or link field too; it saves nothing, a step's action does. With `change` bound to `call`, each change saves at once; such a form holds exactly one field. With save \"as_you_go\" (or no save) and change bound to call, each change saves at once: a choice, person, number or flag when it changes, Markdown when the field loses focus; the field shows Saved, or the reason and Undo. With save \"on_button\", the form shows Save and Cancel; Save fills <state> with every field and runs on.save, usually a call that receives the whole values map. Inside a Dialog the Dialog's Buttons save, and the form adds none. In a Page's side slot it shows as label and value rows. `hints` maps a field to a line shown under its label.",
   },
   InputForm: {
     props: inputFormPropsSchema,
     takesChildren: false,
     events: [],
     description:
-      "Text, email, long text and date `inputs` that read no record, each writing `<state>/<name>`; a date is `YYYY-MM-DD`. It saves nothing, a step's action does.",
+      "Text, email, long text and date `inputs` that read no record, each writing `<state>/<name>`; a date is `YYYY-MM-DD`. It saves nothing, a step's action does. An input's `hint` shows under its label.",
   },
   TaskList: {
     props: z.object({}).strict(),

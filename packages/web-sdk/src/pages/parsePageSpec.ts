@@ -203,7 +203,11 @@ function formOrCheckProblem(
   bindings: Record<string, PageActionBinding>,
 ): string | null {
   if (type === "RecordForm") {
-    const { fields, save } = props as PagePropsOf<"RecordForm">;
+    const { fields, hints, save } = props as PagePropsOf<"RecordForm">;
+    const hinted = Object.keys(hints ?? {}).find((name) => !fields.includes(name));
+    if (hinted !== undefined) {
+      return `gives a hint for ${hinted}, which is not one of its fields.`;
+    }
     if (save === "on_button" && bindings.change)
       return 'A RecordForm with save "on_button" saves with its Save button, so it binds save, not change.';
     if (save !== "on_button" && bindings.save)

@@ -8,6 +8,7 @@ import { cn } from "./class-names";
 import { formatCalendarDate } from "../format";
 
 type Props = {
+  id?: string;
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
@@ -15,6 +16,7 @@ type Props = {
   /** The earliest `YYYY-MM-DD` date that can be picked. */
   fromDate?: string;
   "aria-label"?: string;
+  "aria-describedby"?: string;
   "aria-invalid"?: boolean;
 };
 
@@ -23,12 +25,14 @@ type Props = {
  * opens the `Calendar` in a popover, in place of the native `<input type=date>`.
  */
 export function DatePicker({
+  id,
   value,
   onChange,
   placeholder,
   autoFocus,
   fromDate,
   "aria-label": label,
+  "aria-describedby": describedBy,
   "aria-invalid": invalid,
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -39,9 +43,11 @@ export function DatePicker({
       <PopoverTrigger
         render={
           <Button
+            id={id}
             type="button"
             // The label alone would hide the chosen date from screen readers.
             aria-label={label && `${label}: ${shown}`}
+            aria-describedby={describedBy}
             aria-invalid={invalid}
             variant="outline"
             autoFocus={autoFocus}

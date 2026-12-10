@@ -278,10 +278,11 @@ export const PAGE_CATALOG: {
                 as_you_go: "as_you_go";
                 on_button: "on_button";
             }>>;
+            hints: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly ["change", "save"];
-        readonly description: "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form a boolean, choice, number, people or link field too; it saves nothing, a step's action does. With `change` bound to `call`, each change saves at once; such a form holds exactly one field. With save \"as_you_go\" (or no save) and change bound to call, each change saves at once: a choice, person, number or flag when it changes, Markdown when the field loses focus; the field shows Saved, or the reason and Undo. With save \"on_button\", the form shows Save and Cancel; Save fills <state> with every field and runs on.save, usually a call that receives the whole values map. Inside a Dialog the Dialog's Buttons save, and the form adds none. In a Page's side slot it shows as label and value rows.";
+        readonly description: "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form a boolean, choice, number, people or link field too; it saves nothing, a step's action does. With `change` bound to `call`, each change saves at once; such a form holds exactly one field. With save \"as_you_go\" (or no save) and change bound to call, each change saves at once: a choice, person, number or flag when it changes, Markdown when the field loses focus; the field shows Saved, or the reason and Undo. With save \"on_button\", the form shows Save and Cancel; Save fills <state> with every field and runs on.save, usually a call that receives the whole values map. Inside a Dialog the Dialog's Buttons save, and the form adds none. In a Page's side slot it shows as label and value rows. `hints` maps a field to a line shown under its label.";
     };
     readonly InputForm: {
         readonly props: z.ZodObject<{
@@ -294,6 +295,7 @@ export const PAGE_CATALOG: {
                     readonly long_text: "long_text";
                     readonly date: "date";
                 }>;
+                hint: z.ZodOptional<z.ZodString>;
                 required: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strict>>;
             state: z.ZodObject<{
@@ -302,7 +304,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly [];
-        readonly description: "Text, email, long text and date `inputs` that read no record, each writing `<state>/<name>`; a date is `YYYY-MM-DD`. It saves nothing, a step's action does.";
+        readonly description: "Text, email, long text and date `inputs` that read no record, each writing `<state>/<name>`; a date is `YYYY-MM-DD`. It saves nothing, a step's action does. An input's `hint` shows under its label.";
     };
     readonly TaskList: {
         readonly props: z.ZodObject<{}, z.core.$strict>;

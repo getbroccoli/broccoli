@@ -29,6 +29,7 @@ type Props = {
 type Props_2 = {
     id: string;
     label: string;
+    hint?: string;
     defaultValue: string;
     onChange: (text: string) => void;
     error?: string;

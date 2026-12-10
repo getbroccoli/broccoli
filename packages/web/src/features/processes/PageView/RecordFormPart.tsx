@@ -34,6 +34,7 @@ type Props = {
   fields: string[];
   state?: FormValues;
   save?: "as_you_go" | "on_button";
+  hints?: Record<string, string>;
 };
 
 /**
@@ -47,7 +48,7 @@ type Props = {
  * the page's heading instead of the body; in the side slot the fields read as label and value rows.
  */
 export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<Props>) {
-  const { recordType, recordId, fields, state, save: saveMode } = element.props;
+  const { recordType, recordId, fields, state, save: saveMode, hints } = element.props;
   const [form, setForm] = useBoundProp<FormValues | undefined>(state, bindings?.state);
   const pageTitle = use(PageTitle);
   const inSide = use(PageSide);
@@ -150,6 +151,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
               field={field}
               value={values[field.name] ?? null}
               error={errorTextOf(field)}
+              hint={hints?.[field.name]}
               shown={nameOf}
               personOf={personOf}
               disabled={(asYouGo || withButtons) && (!record.canUpdate || locked)}

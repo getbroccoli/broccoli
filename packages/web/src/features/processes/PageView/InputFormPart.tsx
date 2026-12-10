@@ -1,11 +1,13 @@
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
 import { use, useId } from "react";
-import { DatePicker, FieldError, Input, Label } from "@getbroccoli/web-sdk/ui";
+import { DatePicker, FieldError, Input } from "@getbroccoli/web-sdk/ui";
 import { type InputFormProps, MAX_INPUT_LENGTHS } from "@getbroccoli/web-sdk/pages";
 
 import { t } from "@/i18n";
 
 import { fieldErrorText } from "./fieldErrorText";
+import { describedByOf } from "./describedByOf";
+import { FieldLabel } from "./FieldLabel";
 import { PageCall } from "./pageCall";
 import { useFieldErrors } from "./useFieldErrors";
 
@@ -31,7 +33,7 @@ export function InputFormPart({ element, bindings }: ComponentRenderProps<Props>
   };
   return (
     <div className="grid gap-4">
-      {inputs.map(({ name, label, kind, required }) => {
+      {inputs.map(({ name, label, kind, hint, required }) => {
         const id = `${formId}-${name}`;
         const value = form?.[name] ?? "";
         const error = errorOf(name);
@@ -43,29 +45,34 @@ export function InputFormPart({ element, bindings }: ComponentRenderProps<Props>
           maxLength: MAX_INPUT_LENGTHS[kind],
           value,
           "aria-invalid": message !== undefined,
-          "aria-describedby": message ? `${id}-error` : undefined,
+          "aria-describedby": describedByOf(id, hint, message),
           onChange: (event: { target: { value: string } }) => edit(name, event.target.value),
         };
+        const control =
+          kind === "date" ? (
+            <DatePicker
+              id={id}
+              value={value}
+              onChange={(value) => edit(name, value)}
+              placeholder={t("processes.form.pickDate")}
+              aria-label={label}
+              aria-describedby={describedByOf(id, hint, message)}
+              aria-invalid={message !== undefined}
+            />
+          ) : kind === "long_text" ? (
+            <textarea {...common} rows={5} className={TEXTAREA_CLASSES} />
+          ) : (
+            <Input
+              {...common}
+              type={kind === "email" ? "email" : "text"}
+              autoComplete={kind === "email" ? "email" : undefined}
+            />
+          );
         return (
           <div key={name} className="grid gap-1.5">
-            <Label htmlFor={kind === "date" ? undefined : id}>{label}</Label>
-            {kind === "date" ? (
-              <DatePicker
-                value={value}
-                onChange={(value) => edit(name, value)}
-                placeholder={t("processes.form.pickDate")}
-                aria-label={label}
-                aria-invalid={message !== undefined}
-              />
-            ) : kind === "long_text" ? (
-              <textarea {...common} rows={5} className={TEXTAREA_CLASSES} />
-            ) : (
-              <Input
-                {...common}
-                type={kind === "email" ? "email" : "text"}
-                autoComplete={kind === "email" ? "email" : undefined}
-              />
-            )}
+            <FieldLabel htmlFor={id} label={label} hint={hint} />
+            {/* Long text fills the form; every other input stays short from `sm` up. */}
+            {kind === "long_text" ? control : <div className="sm:max-w-sm">{control}</div>}
             <FieldError id={`${id}-error`} message={message} />
           </div>
         );

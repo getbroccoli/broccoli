@@ -277,12 +277,14 @@ type Props_2 = {
 
 // @public (undocumented)
 type Props_3 = {
+    id?: string;
     value: string;
     onChange: (value: string) => void;
     placeholder: string;
     autoFocus?: boolean;
     fromDate?: string;
     "aria-label"?: string;
+    "aria-describedby"?: string;
     "aria-invalid"?: boolean;
 };
 
