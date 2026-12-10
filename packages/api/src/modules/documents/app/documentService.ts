@@ -14,6 +14,7 @@ import {
 } from "../domain";
 import { documentRepository, type DocumentRow } from "../db";
 import { documentAdded, documentDeleted, documentMoved, documentRenamed } from "./documentHistory";
+import { employeeCategories } from "./employeeCategories";
 import { canRead, readableDocument, refuse, requireChange, requireCreate } from "./documentAccess";
 
 /** A document's bytes, named as the browser saves them. */
@@ -153,7 +154,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
       ]);
       if (!isInRecordScope(read, employeeId)) return null;
       const [categories, rows] = await Promise.all([
-        documents().findEmployeeCategories(),
+        employeeCategories(orm),
         documents().findByEmployee(employeeId),
       ]);
       const byCategory = new Map(categories.map((category) => [category.key, [] as Document[]]));

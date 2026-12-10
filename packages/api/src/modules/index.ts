@@ -52,7 +52,7 @@ import {
 } from "./employees";
 import { externalAgentsModule } from "./externalAgents";
 import { createImportServices, importsModule } from "./imports";
-import { documentRecordType } from "./documents";
+import { documentsModule } from "./documents";
 import { mcpAgentsModule } from "./mcpAgents";
 import { modulePackageCatalog } from "./modulePackages";
 import { permissionsModule } from "./permissions";
@@ -143,7 +143,6 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   // The record types a process may run on, registered by the modules that own them.
   const recordTypes = collectRegistrations<RecordTypeRegistration>("record type", [
     { employee: employeeRecordType(core.orm), task: taskRecordType(core.orm) },
-    { document: documentRecordType(core.orm) },
     ...optionalModules.flatMap((module) => (module.recordTypes ? [module.recordTypes] : [])),
   ]);
   // Fails the start on a malformed declaration; `loadDeclarations` checks them against stored ones.
@@ -278,6 +277,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       profiles,
       recordTypes: () => allRecordTypes,
     }),
+    documentsModule(core),
     companyModule(company),
     demoModule({ orm: core.orm, transact: core.transact, deleteAllEmployees }),
     slackModule(slackConnection),

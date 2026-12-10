@@ -1,24 +1,22 @@
 import express from "express";
-import { rateLimit } from "express-rate-limit";
 import { ApplicationError } from "@getbroccoli/sdk";
 import type { Logger } from "@getbroccoli/sdk";
-import { requireSignedIn, type SecurityContext } from "@getbroccoli/sdk/security";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 import type { RecordAttachment, RecordType } from "@getbroccoli/sdk/records";
 
 import type { AgentSecurityResolver } from "../../agentAccess";
 import {
-  MAX_UPLOADED_FILE_BYTES,
+  noStore,
   parseUploadedFileName,
   readUploadedFileBody,
+  refuseOversizedBody,
   sendDownload,
   uploadedFileBodyErrors,
+  uploadRateLimit,
 } from "../../files";
-import type { SecurityResolver } from "../../security";
+import { asBrowserUser, type SecurityResolver } from "../../security";
 import { AttachmentLinkRefused, type RecordAttachmentService } from "../app";
 import type { AttachmentTicket } from "../domain";
-
-/** Far more than one person adds by hand in a minute. */
-const UPLOADS_PER_PERSON_PER_MINUTE = 30;
 
 /** The route paths under the `/api` the server mounts this router at. */
 const ROUTE = "/record-attachments";
@@ -26,15 +24,12 @@ const BY_LINK_ROUTE = `${ROUTE}/by-link`;
 
 /** How a refused upload answers: its status and its sentence. */
 const REFUSALS = {
-  too_large: [413, "This file is larger than 10 MB."],
-  encoded_body: [415, "Upload the file without compression."],
   unsupported_file: [400, "This file type is not accepted."],
   file_content_mismatch: [400, "The file content does not match its type."],
   empty_file: [400, "This file is empty."],
   invalid_name: [400, "Choose a file with a name."],
   forbidden: [403, "You cannot change attachments on this record."],
   not_found: [404, "Record not found."],
-  rate_limited: [429, "Too many uploads. Try again later."],
   unauthenticated: [401, "Sign in to continue."],
   LINK_REFUSED: [401, "This upload link has expired or was already used."],
 } as const satisfies Record<string, readonly [number, string]>;
@@ -108,20 +103,6 @@ export function recordAttachmentsRouter(
     );
 }
 
-const noStore: express.RequestHandler = (_request, response, next) => {
-  response.set("Cache-Control", "no-store");
-  next();
-};
-
-/** The browser's session, before any query or body is read; a cross-origin page has none. */
-function asBrowserUser(resolveSecurity: SecurityResolver): express.RequestHandler {
-  return async (request, response, next) => {
-    const { security } = await resolveSecurity(request.headers);
-    response.locals.ctx = requireSignedIn(security);
-    next();
-  };
-}
-
 /** The upload's record, and its file's sanitised name and extension, all from the query. */
 const parseUploadQuery: express.RequestHandler = (request, response, next) => {
   const recordType = textOf(request.query.recordType);
@@ -140,31 +121,6 @@ function authorizeBrowserUpload(attachments: RecordAttachmentService): express.R
   return async (_request, response, next) => {
     const { ctx, upload } = response.locals as BrowserUploadLocals;
     await attachments.authorizeAdd(ctx, upload.recordType, upload.recordId);
-    next();
-  };
-}
-
-/** A rate-limit token per person, after the session and query, before the right is checked. */
-function uploadRateLimit(logger: Logger): express.RequestHandler {
-  return rateLimit({
-    windowMs: 60_000,
-    limit: UPLOADS_PER_PERSON_PER_MINUTE,
-    keyGenerator: (_request, response) => userOf(response).userId,
-    handler: (_request, response) => refuse(response, logger, "rate_limited"),
-  });
-}
-
-/**
- * Refuses a declared body over the limit before the parser reads it, so an unfinished request
- * still gets its 413; the parser alone would drain the request first.
- */
-function refuseOversizedBody(logger: Logger): express.RequestHandler {
-  return (request, response, next) => {
-    const length = Number(request.headers["content-length"]);
-    if (Number.isFinite(length) && length > MAX_UPLOADED_FILE_BYTES) {
-      refuse(response, logger, "too_large");
-      return;
-    }
     next();
   };
 }
@@ -275,11 +231,6 @@ function refuse(
 /** The upload answer: the fields a browser shows, its `addedAt` as JSON's ISO string. */
 function answerOf({ id, name, sizeBytes, mimeType, url, addedAt }: RecordAttachment) {
   return { id, name, sizeBytes, mimeType, url, addedAt };
-}
-
-/** The upload caller, which the session or ticket step set before the rate limiter runs. */
-function userOf(response: express.Response): { userId: string } {
-  return (response.locals.ctx as SecurityContext | undefined)?.user ?? { userId: "setup" };
 }
 
 function textOf(value: unknown): string | undefined {

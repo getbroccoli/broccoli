@@ -6,7 +6,15 @@ export {
   parseUploadedFileName,
   sanitiseFileName,
 } from "./domain";
-export { readUploadedFileBody, sendDownload, sendFile, uploadedFileBodyErrors } from "./http";
+export {
+  noStore,
+  readUploadedFileBody,
+  refuseOversizedBody,
+  sendDownload,
+  sendFile,
+  uploadedFileBodyErrors,
+  uploadRateLimit,
+} from "./http";
 export { createUploadTicketSigner } from "./tickets";
 export { files } from "./db";
 

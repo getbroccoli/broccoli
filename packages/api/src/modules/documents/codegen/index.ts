@@ -1,0 +1,8 @@
+/** Resolver parent types for codegen; paths are relative to `src/resolvers.gen.ts`. */
+export const codegenMappers = {
+  // A mutation namespace holds no data; its field resolves to an empty object.
+  DocumentsMutation: "Record<PropertyKey, never>",
+  Document: "./modules/documents/domain#Document as DocumentModel",
+  DocumentCategory: "./modules/documents/domain#DocumentCategory as DocumentCategoryModel",
+  EmployeeDocuments: "./modules/documents/app#EmployeeDocuments as EmployeeDocumentsModel",
+};

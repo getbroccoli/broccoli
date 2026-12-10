@@ -2,6 +2,7 @@ import express from "express";
 import type { Logger } from "@getbroccoli/sdk";
 
 import { MAX_UPLOADED_FILE_BYTES } from "../domain";
+import { refuseUpload } from "./uploadRefusals";
 
 /**
  * Reads an uploaded file's body exactly as sent, up to the limit, with no content encoding. The
@@ -23,11 +24,11 @@ export function uploadedFileBodyErrors(logger: Logger): express.ErrorRequestHand
     }
     const type = (error as { type?: unknown }).type;
     if (type === "entity.too.large") {
-      refuseUploadedFileBody(response, logger, 413, "too_large", UPLOADED_FILE_TOO_LARGE);
+      refuseUpload(response, logger, "too_large");
       return;
     }
     if (type === "encoding.unsupported") {
-      refuseUploadedFileBody(response, logger, 415, "encoded_body", UPLOADED_FILE_ENCODED);
+      refuseUpload(response, logger, "encoded_body");
       return;
     }
     if (type === "request.aborted") {
@@ -35,18 +36,4 @@ export function uploadedFileBodyErrors(logger: Logger): express.ErrorRequestHand
     }
     next(error);
   };
-}
-
-const UPLOADED_FILE_TOO_LARGE = "This file is larger than 10 MB.";
-const UPLOADED_FILE_ENCODED = "Upload the file without compression.";
-
-function refuseUploadedFileBody(
-  response: express.Response,
-  logger: Logger,
-  status: 413 | 415,
-  code: string,
-  message: string,
-): void {
-  logger.warn({ reason: code }, "Uploaded file body refused");
-  response.status(status).json({ error: message, code });
 }

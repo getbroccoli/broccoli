@@ -1,4 +1,5 @@
 // Public values.
+export { asBrowserUser } from "./asBrowserUser";
 export {
   catalogOperations,
   effectiveOperations,
