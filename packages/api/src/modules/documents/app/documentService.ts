@@ -1,10 +1,10 @@
 import { ApplicationError, invalidInput, parseUuid, type Logger } from "@getbroccoli/sdk";
 import { isForeignKeyViolation, type Orm, type Transact, type Tx } from "@getbroccoli/sdk/db";
 import { createRecordHistoryService } from "../../../core/records";
+import type { Employees } from "@getbroccoli/sdk/employees";
 import type { FileStorageService, StoredFile, UploadedFile } from "../../../core/files";
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
-import { employeeRepository } from "../../employees/db";
 import {
   checkDocumentType,
   documentNameOf,
@@ -78,6 +78,8 @@ export interface DocumentServiceDependencies {
   orm: Orm;
   transact: Transact;
   logger: Logger;
+  /** The employees handle: an add is checked against an employee the caller may read. */
+  employees: Employees;
   files: Pick<FileStorageService, "storeFile" | "deleteFiles" | "readFile">;
   clock?: () => Date;
 }
@@ -86,7 +88,7 @@ const DOCUMENT_NOT_FOUND = "Document not found.";
 const EMPLOYEE_NOT_FOUND = "Employee not found.";
 
 export function createDocumentService(dependencies: DocumentServiceDependencies): DocumentService {
-  const { orm, transact, logger, files, clock = () => new Date() } = dependencies;
+  const { orm, transact, logger, employees, files, clock = () => new Date() } = dependencies;
   const history = createRecordHistoryService();
 
   async function authorizeAdd(
@@ -96,7 +98,7 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
   ): Promise<void> {
     const employee = parseUuid(employeeId);
     await requireCreate(ctx, employeeId, logger);
-    if (!employee || !(await employeeRepository(orm).findById(employee))) {
+    if (!employee || (await employees.read(ctx, [employee])).size === 0) {
       throw refuse(logger, "NOT_FOUND", EMPLOYEE_NOT_FOUND, { employeeId });
     }
     await employeeCategory(orm, category, logger);

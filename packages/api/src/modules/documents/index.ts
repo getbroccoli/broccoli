@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 
+import type { Employees } from "@getbroccoli/sdk/employees";
 import { readSdl } from "@getbroccoli/sdk/graphql";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 
@@ -14,7 +15,9 @@ export { createDocumentService, createDocumentSetupService, documentRecordType }
 
 /** An employee's documents: their files, categories and the history lines of changing them. */
 export function documentsModule(
-  dependencies: Pick<ModuleDependencies, "orm" | "transact" | "logger">,
+  dependencies: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
+    employees: Employees;
+  },
 ): BuiltInModuleManifest {
   const documents = createDocumentService({
     ...dependencies,
@@ -23,7 +26,7 @@ export function documentsModule(
   return {
     name: "documents",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
-    resolvers: createResolvers(documents, dependencies.orm),
+    resolvers: createResolvers(documents, dependencies.orm, dependencies.employees),
     recordTypes: { document: documentRecordType(dependencies.orm) },
     router: (resolveSecurity) => documentsRouter(documents, resolveSecurity, dependencies.logger),
   };

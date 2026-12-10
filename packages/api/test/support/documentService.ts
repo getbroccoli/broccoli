@@ -2,6 +2,7 @@ import type { Orm } from "@getbroccoli/sdk/db";
 
 import { createLogger } from "../../src/core/logger";
 import { createDocumentService } from "../../src/modules/documents";
+import { createEmployeesHandle } from "../../src/modules/employees";
 import { signedIn } from "./signedIn";
 import { fileStorage } from "./statelessServices";
 import { testTransactor } from "./testTransactor";
@@ -35,6 +36,7 @@ export function documentService(orm: Orm, clock?: () => Date) {
     orm,
     transact: testTransactor(orm),
     logger: createLogger("silent"),
+    employees: createEmployeesHandle({ orm }),
     files: fileStorage,
     clock,
   });
