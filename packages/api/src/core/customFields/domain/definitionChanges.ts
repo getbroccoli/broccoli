@@ -1,5 +1,4 @@
-import type { CustomField } from "./customField";
-import { refusal } from "./customField";
+import { type CustomField, refusal, SETTINGS_MODULE } from "./customField";
 
 /** A load the stored definitions refuse: it would lose data. Starting again does not help. */
 export class CustomFieldDefinitionsRefused extends Error {
@@ -119,9 +118,11 @@ function customFieldProblem(
   declaredById: ReadonlyMap<string, CustomField>,
   storedById: ReadonlyMap<string, CustomField>,
 ): { module: string; id: string; reason: string } | null {
-  const field = declaredById.get(id) ?? storedById.get(id);
   const declaredField = declaredById.get(id);
+  const field = declaredField ?? storedById.get(id);
   const module = field?.module ?? id.split(".")[0]!;
+  // The Settings path refuses a change to a field a process uses, at the time of that change.
+  if (module === SETTINGS_MODULE) return null;
   if (!field) {
     return { module, id, reason: `is used by process ${processKey} but no module declares it` };
   }
