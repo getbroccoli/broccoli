@@ -83,7 +83,7 @@ Tests in your folder cannot show a page. Look at each one in the sandbox, as its
 
 1. `sandbox_sign_in_as` with the ready run's `runId` and a demo person's exact display name gives a one-time link.
 2. Open the link in your own browser, such as your browser tool or a headless browser you drive; fetching it shows no page.
-3. Open each page of the module and take a screenshot. Compare it with the design: the menu entry, the rows, the buttons, and what this person may and may not do. A screen that differs is a bug to fix.
+3. Open each page of the module and take a screenshot. Compare it with the design: the menu entry, the rows, the buttons, and what this person may and may not do. A screen that differs is a bug to fix. Compare it with the matching page of the template too: list, record or settings.
 4. Do the flow: press the buttons, fill the forms, and finish the process steps that land on this person's Today.
 5. Repeat as each kind of person:
    - managers, such as Priya Shah and Daniel Okafor;
@@ -260,6 +260,16 @@ A page action, in `pageActions` by its full name `<module id>.<name>`, is `PageA
 - `ctx` is the signed-in person who pressed the button, or the employee they act as: check their rights in `run`, as any use case does. `ctx.recordScope(object, action)` only reads a scope; refuse yourself when it does not reach the record, such as with `isInRecordScope(scope, subject)`, or call `ctx.requireWrite(object, subjects, fields)`. A record about nobody has the subject `"public"`, which only a scope holding it, such as `"all"`, reaches. Any signed-in person may call a page action by name, not only from its page; a connected agent also needs write scope.
 - `run` writes in `tx` only, one transaction, with no outside calls. Throwing rolls it back. An `ApplicationError` with code `NOT_FOUND`, `CONFLICT` or `INVALID_INPUT` shows its message on the page; `FORBIDDEN` shows too.
 - It returns nothing or a flat object of at most 20 keys, each a text of at most 200 characters, a number, a boolean or null; anything else rolls the call back.
+
+## Page patterns
+
+- Show no slugs or ids in forms or lists; people pick records by name.
+- Never repeat the title in a label: the page says "Parking space", not "Space label".
+- One main action per page, in the header's actions; other actions are secondary.
+- Empty parts stay small: give a `RecordList` an `empty` line; `Progress` hides itself at 0.
+- Pick a save mode per form. A Save button when saving starts something (a process, an email, an approval) or the fields only make sense together; saves as you go otherwise. Never add a Button that saves what a form beside it saves as you go.
+- Use only house parts from the catalog; Tabs need two tabs or more.
+- The template's three pages show each pattern: copy them.
 
 ## Keeping history
 
