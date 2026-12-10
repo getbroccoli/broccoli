@@ -5,11 +5,11 @@ CREATE TABLE "document_categories" (
 	"sensitive" boolean DEFAULT false NOT NULL,
 	"approval_process_key" text,
 	"position" integer NOT NULL,
-	CONSTRAINT "document_categories_name_unique" UNIQUE("name"),
 	CONSTRAINT "document_categories_kind_known" CHECK ("document_categories"."kind" in ('EMPLOYEE_DOCUMENTS', 'COMPANY_DOCUMENTS')),
 	CONSTRAINT "document_categories_approval_known" CHECK ("document_categories"."approval_process_key" is null or "document_categories"."approval_process_key" in ('manager_approval', 'owner_approval'))
 );
 --> statement-breakpoint
+CREATE UNIQUE INDEX "document_categories_name_unique" ON "document_categories" USING btree (lower(btrim("name")));--> statement-breakpoint
 CREATE TABLE "documents" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"employee_id" uuid,
