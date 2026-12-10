@@ -15,6 +15,7 @@ import {
   startServer,
   SYSTEM,
   TEST_OWNER,
+  type SandboxLive,
   type TestEnv,
   testLiveImage,
   waitForStartup,
@@ -86,7 +87,48 @@ test("answers the agent's review request before live stops for auto-publish", as
   publishing,
   orm,
 }) => {
-  const { browser, input, url, stopped } = publishing;
+  await requestAgentReview(env, live, publishing);
+
+  await publishing.stopped;
+  expect(
+    (
+      await orm.execute(sql`
+    select phase, requested_by_agent from module_builds where tested_in_run = ${publishing.input.runId}
+  `)
+    ).rows,
+  ).toEqual([{ phase: "RELEASE_REQUESTED", requested_by_agent: true }]);
+});
+
+test("the owner can read an agent's auto-publish task in Needs you", async ({
+  env,
+  live,
+  publishing,
+}) => {
+  await requestAgentReview(env, live, publishing);
+  await publishing.stopped;
+  const { browser } = await env.signIn(TEST_OWNER);
+
+  const tasks = await browser.graphql("{ myTasks { needsYou { type title } } }");
+
+  expect(await tasks.json()).toEqual({
+    data: {
+      myTasks: {
+        needsYou: [
+          {
+            type: "SANDBOX_VERSION_PUBLISHED_TO_DO",
+            title: "Avery Stone's agent published version 0.1.0",
+          },
+        ],
+      },
+    },
+  });
+});
+
+async function requestAgentReview(
+  env: TestEnv,
+  live: SandboxLive,
+  { browser, input, url }: Awaited<ReturnType<typeof startPublishing>>,
+) {
   await env.changeUserName(TEST_OWNER.email, "Avery Stone");
   await env.seed.employee({
     userId: live.owner.user!.userId,
@@ -111,25 +153,11 @@ test("answers the agent's review request before live stops for auto-publish", as
     sandboxId: input.sandboxId,
   });
 
-  expect(await response.json()).toMatchObject({
-    result: { structuredContent: { taskId: expect.any(String) as string } },
-  });
-  await stopped;
-  expect(
-    (
-      await orm.execute(sql`
-    select phase, requested_by_agent from module_builds where tested_in_run = ${input.runId}
-  `)
-    ).rows,
-  ).toEqual([{ phase: "RELEASE_REQUESTED", requested_by_agent: true }]);
-  expect(
-    (
-      await orm.execute(sql`
-    select title from tasks where record_id = ${input.sandboxId} and status = 'to_do'
-  `)
-    ).rows,
-  ).toEqual([{ title: "Avery Stone's agent published version 0.1.0" }]);
-});
+  const { result } = (await response.json()) as {
+    result: { structuredContent: { taskId: string } };
+  };
+  expect(result.structuredContent).toEqual({ taskId: expect.any(String) as string });
+}
 
 async function startPublishing(
   env: TestEnv,
