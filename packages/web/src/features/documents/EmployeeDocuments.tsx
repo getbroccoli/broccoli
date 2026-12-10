@@ -1,4 +1,4 @@
-import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
+import { byteSizeText, formatCalendarDate } from "@getbroccoli/web-sdk/format";
 import { useCache, useQuery } from "@getbroccoli/web-sdk/data";
 import { Button } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
@@ -130,9 +130,4 @@ export function EmployeeDocuments({ employeeId }: { employeeId: string }) {
       )}
     </section>
   );
-}
-
-/** A document's size as a short label, in bytes below a kilobyte and in megabytes above. */
-function byteSizeText(sizeBytes: number): string {
-  return sizeBytes < 1024 ? `${sizeBytes} B` : `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
 }

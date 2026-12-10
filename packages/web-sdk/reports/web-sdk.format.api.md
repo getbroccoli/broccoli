@@ -11,6 +11,9 @@ export function addDays(day: string, days: number): string;
 export function bookingDates(from: string, until: string): string;
 
 // @public
+export function byteSizeText(sizeBytes: number): string;
+
+// @public
 export function calendarDayOf(date: Date, timeZone?: string): string;
 
 // @public
