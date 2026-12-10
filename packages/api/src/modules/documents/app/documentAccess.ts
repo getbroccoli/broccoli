@@ -10,10 +10,14 @@ const CHANGE_REFUSAL = "You cannot change this employee's documents.";
 /** A document row whose employee this build's service handles; every row it reads has one. */
 type EmployeeDocumentRow = DocumentRow & { employeeId: string };
 
+/** Why a document request was refused. */
+type RefusalCode = "FORBIDDEN" | "INVALID_INPUT" | "NOT_FOUND";
+
 /** The identifiers a refusal names: ids only, never a name or a document's content (RULE31). */
 interface RefusalIds {
   documentId?: string;
   employeeId?: string;
+  field?: string;
 }
 
 /** The document when the caller may read it; null for a missing, malformed or unreadable one. */
@@ -70,14 +74,14 @@ export async function requireChange(
 }
 
 /** Logs a refusal with its identifiers, never a name or a document's content. */
-export function logRefusal(logger: Logger, code: "FORBIDDEN" | "NOT_FOUND", ids: RefusalIds): void {
+export function logRefusal(logger: Logger, code: RefusalCode, ids: RefusalIds): void {
   logger.warn({ reason: code, ...ids }, "Document refused");
 }
 
 /** The refusal a caller sees, logged with the identifiers it named. */
 export function refuse(
   logger: Logger,
-  code: "FORBIDDEN" | "NOT_FOUND",
+  code: RefusalCode,
   message: string,
   ids: RefusalIds,
 ): ApplicationError {

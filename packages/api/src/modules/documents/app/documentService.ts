@@ -297,7 +297,7 @@ async function insertDocument(
 async function employeeCategory(orm: Orm, key: string, logger: Logger) {
   const category = await documentRepository(orm).findCategory(key);
   if (!category || category.kind !== "EMPLOYEE_DOCUMENTS") {
-    logger.warn({ reason: "INVALID_INPUT", field: "category" }, "Document refused");
+    logRefusal(logger, "INVALID_INPUT", { field: "category" });
     throw invalidInput([{ field: "category", code: "unknown_category" }]);
   }
   return category;
@@ -313,7 +313,7 @@ function checkedDocument(fileName: unknown, bytes: Buffer, logger: Logger): Uplo
     return checkDocumentType(fileName, bytes);
   } catch (error) {
     if (error instanceof ApplicationError && error.fieldErrors.length > 0) {
-      logger.warn({ reason: error.code, field: error.fieldErrors[0]!.field }, "Document refused");
+      logRefusal(logger, "INVALID_INPUT", { field: error.fieldErrors[0]!.field });
     }
     throw error;
   }
