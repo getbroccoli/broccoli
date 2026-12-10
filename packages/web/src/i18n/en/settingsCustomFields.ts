@@ -66,6 +66,21 @@ export const settingsCustomFieldsEn = {
   "settings.customFields.listSwitch.employee": "Show as a column in the people list",
   "settings.customFields.listSwitch.task": "Show as a column in the task list",
   "settings.customFields.listSwitchHint": "People can sort the list by it.",
+  "settings.customFields.sensitiveHint":
+    "Only the profiles ticked below see it. All fields doesn't reach it.",
+  "settings.customFields.sensitiveReadOnly":
+    "Only an admin who can manage permissions can change this.",
+  "settings.customFields.sensitiveWho": "Who sees it",
+  "settings.customFields.sensitiveCheckbox": "{profile}, {column}",
+  "settings.customFields.sensitiveOwnerNote":
+    "The owner sees it only through a profile ticked here.",
+  "settings.customFields.sensitiveNoView": "Has no View on {record}",
+  "settings.customFields.sensitiveInactive":
+    "An inactive field can't be given to a profile. Make it active first.",
+  "settings.customFields.sensitiveNotSaved":
+    "The field is saved, but these profiles are not: {profiles}. Tick them again and save.",
+  "settings.customFields.sensitiveReopen":
+    "A profile changed while you were editing. Close and reopen this field to try again.",
   "settings.customFields.saveLine.employee":
     "Saving adds {label} to every person, empty until someone fills it in.",
   "settings.customFields.saveLine.task":

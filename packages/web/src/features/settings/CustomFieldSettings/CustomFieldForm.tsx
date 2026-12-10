@@ -2,10 +2,12 @@ import { Input, Label } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 
+import type { SensitiveFieldChoice } from "../PermissionSettings/sensitiveFieldChoice";
 import { type CustomFieldRecord, fieldTypeName, recordCopy } from "./customFieldDisplay";
 import { OptionList } from "./CustomFieldOptions";
 import { SwitchRow } from "./CustomFieldSwitch";
 import type { CustomFieldDraft } from "./customFieldDraft";
+import { SensitiveFieldList, type SensitiveProfileRow } from "./SensitiveFieldList";
 
 /** The types the Type select offers, in the order the board lists them. */
 const FIELD_TYPES = ["TEXT", "NUMBER", "DATE", "BOOLEAN", "CHOICE", "PERSON"] as const;
@@ -22,9 +24,14 @@ type Props = {
   labelNote: string | null;
   optionsError: string | null;
   activeError: string | null;
+  /** Whether the caller may make the field sensitive and choose its profiles. */
+  canManageSensitive: boolean;
+  /** The profiles the drawer offers the field to, when it can be sensitive. */
+  sensitiveProfiles: readonly SensitiveProfileRow[];
+  onProfileChange: (key: string, choice: SensitiveFieldChoice) => void;
 };
 
-/** A field's editable parts: label, type, options, list column, position and activity. */
+/** A field's editable parts: label, type, options, list column, sensitive and its profiles, position and activity. */
 export function CustomFieldForm({
   record,
   draft,
@@ -35,6 +42,9 @@ export function CustomFieldForm({
   labelNote,
   optionsError,
   activeError,
+  canManageSensitive,
+  sensitiveProfiles,
+  onProfileChange,
 }: Props) {
   const copy = recordCopy(record.recordType);
   const change = (edits: Partial<CustomFieldDraft>) => onChange({ ...draft, ...edits });
@@ -105,6 +115,32 @@ export function CustomFieldForm({
           disabled={disabled}
           onChange={(inList) => change({ inList })}
         />
+      )}
+
+      {record.permissionObject !== null && (
+        <div className="flex flex-col gap-5 border-t border-border pt-6">
+          <SwitchRow
+            id="custom-field-sensitive"
+            label={t("settings.permissions.fields.sensitiveBadge")}
+            hint={t(
+              canManageSensitive
+                ? "settings.customFields.sensitiveHint"
+                : "settings.customFields.sensitiveReadOnly",
+            )}
+            checked={draft.sensitive}
+            disabled={disabled || !canManageSensitive}
+            onChange={(sensitive) => change({ sensitive })}
+          />
+          {draft.sensitive && canManageSensitive && (
+            <SensitiveFieldList
+              rows={sensitiveProfiles}
+              recordLabel={record.label}
+              disabled={disabled || !draft.active}
+              inactive={!draft.active}
+              onChange={onProfileChange}
+            />
+          )}
+        </div>
       )}
 
       {saved && (

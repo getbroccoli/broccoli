@@ -1,5 +1,5 @@
 import { useQuery } from "@apollo/client/react";
-import { useSearch } from "@tanstack/react-router";
+import { useRouteContext, useSearch } from "@tanstack/react-router";
 import { X } from "@phosphor-icons/react";
 import {
   Button,
@@ -10,7 +10,11 @@ import {
   Skeleton,
 } from "@getbroccoli/web-sdk/ui";
 
-import { CustomFieldRecordsDocument, ModuleOptionsSettingsDocument } from "@/__generated__/graphql";
+import {
+  CustomFieldRecordsDocument,
+  ModuleOptionsSettingsDocument,
+  PermissionSettingsDocument,
+} from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { CUSTOM_FIELD_SHEET, CustomFieldEditor } from "./CustomFieldEditor";
@@ -30,6 +34,14 @@ export function CustomFieldStack({ fieldId, onClose }: Props) {
   const modules =
     useQuery(ModuleOptionsSettingsDocument, { fetchPolicy: "cache-first" }).data?.moduleOptions ??
     [];
+  const { me } = useRouteContext({ from: "/_authenticated" });
+  const canManageSensitive = me.operations.includes("MANAGE_PERMISSIONS") && !me.actingAs;
+  // The field's profiles come with the drawer, so a save never starts from an empty catalog.
+  const permissionSettings = useQuery(PermissionSettingsDocument, {
+    skip: !canManageSensitive,
+    fetchPolicy: "cache-and-network",
+  });
+  const settings = permissionSettings.data?.permissionProfiles ?? null;
   const records = data?.customFieldRecords ?? [];
   const record = chosenRecord(records, recordType);
   const field =
@@ -40,13 +52,42 @@ export function CustomFieldStack({ fieldId, onClose }: Props) {
     ? records.find(({ fields }) => fields.some(({ id }) => id === field.id))
     : null;
   const shownRecord = fieldRecord ?? record;
+  // A module field needs no permission settings; a Settings field waits for them, so the switch
+  // and its profile list open with the grants they really hold.
+  const settingsField = fieldId === null || field?.addedInSettings === true;
+  const waiting =
+    settingsField && canManageSensitive && settings === null && !permissionSettings.error;
+  const failed =
+    error ?? (settingsField && canManageSensitive ? permissionSettings.error : undefined);
+  const refetchSettings = async () =>
+    (await permissionSettings.refetch()).data?.permissionProfiles ?? null;
 
-  if (data && shownRecord && (fieldId === null || field)) {
+  if (data && shownRecord && (fieldId === null || field) && !waiting) {
     if (fieldId === null) {
-      return <CustomFieldEditor key="new" record={shownRecord} field={null} onClose={onClose} />;
+      return (
+        <CustomFieldEditor
+          key="new"
+          record={shownRecord}
+          field={null}
+          canManageSensitive={canManageSensitive}
+          profiles={settings?.profiles ?? []}
+          objects={settings?.objects ?? []}
+          refetchSettings={refetchSettings}
+          onClose={onClose}
+        />
+      );
     }
     return field?.addedInSettings ? (
-      <CustomFieldEditor key={field.id} record={shownRecord} field={field} onClose={onClose} />
+      <CustomFieldEditor
+        key={field.id}
+        record={shownRecord}
+        field={field}
+        canManageSensitive={canManageSensitive}
+        profiles={settings?.profiles ?? []}
+        objects={settings?.objects ?? []}
+        refetchSettings={refetchSettings}
+        onClose={onClose}
+      />
     ) : (
       field && (
         <ModuleFieldDrawer record={shownRecord} field={field} modules={modules} onClose={onClose} />
@@ -59,9 +100,10 @@ export function CustomFieldStack({ fieldId, onClose }: Props) {
         <div className="flex flex-col gap-4 p-6">
           <div className="flex items-center justify-between">
             <SheetTitle className="text-base">
-              {loading ? <Skeleton className="h-6 w-48" /> : null}
+              {loading || waiting ? <Skeleton className="h-6 w-48" /> : null}
               {!loading &&
-                t(error ? "settings.customFields.loadFailed" : "settings.customFields.notFound")}
+                !waiting &&
+                t(failed ? "settings.customFields.loadFailed" : "settings.customFields.notFound")}
             </SheetTitle>
             <SheetClose
               render={
@@ -71,17 +113,20 @@ export function CustomFieldStack({ fieldId, onClose }: Props) {
               <X />
             </SheetClose>
           </div>
-          {!loading && error && (
+          {!loading && !waiting && failed && (
             <Button
               variant="outline"
               size="sm"
               className="self-start"
-              onClick={() => void refetch()}
+              onClick={() => {
+                void refetch();
+                if (settingsField && canManageSensitive) void permissionSettings.refetch();
+              }}
             >
               {t("settings.customFields.retry")}
             </Button>
           )}
-          {loading && <Skeleton className="h-40 w-full" />}
+          {(loading || waiting) && <Skeleton className="h-40 w-full" />}
         </div>
       </SheetContent>
     </Sheet>

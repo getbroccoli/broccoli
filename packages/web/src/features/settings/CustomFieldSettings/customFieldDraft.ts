@@ -5,6 +5,8 @@ import type {
   CustomFieldUpdateInput,
 } from "@/__generated__/graphql";
 
+import type { SensitiveFieldChoice } from "../PermissionSettings/sensitiveFieldChoice";
+
 /** One option as the drawers edit it: its id is null until the field is saved. */
 export type CustomFieldOptionDraft = { id: string | null; label: string; active: boolean };
 
@@ -15,6 +17,9 @@ export type CustomFieldDraft = {
   position: number | null;
   inList: boolean;
   active: boolean;
+  sensitive: boolean;
+  /** The sensitive choice of each profile the drawer lists, by its key. */
+  profiles: Record<string, SensitiveFieldChoice>;
   options: CustomFieldOptionDraft[];
 };
 
@@ -26,8 +31,13 @@ export type SavedCustomField = {
   position: number;
   inList: boolean;
   active: boolean;
+  sensitive: boolean;
   options: readonly { id: string; label: string; active: boolean }[];
 };
+
+/** One save the drawer runs, in order: the field, or one profile's new choice. */
+export type DrawerSaveStep =
+  { kind: "field" } | { kind: "profile"; key: string; choice: SensitiveFieldChoice };
 
 /** The draft of a new field. */
 export const NEW_CUSTOM_FIELD_DRAFT: CustomFieldDraft = {
@@ -36,17 +46,24 @@ export const NEW_CUSTOM_FIELD_DRAFT: CustomFieldDraft = {
   position: null,
   inList: false,
   active: true,
+  sensitive: false,
+  profiles: {},
   options: [],
 };
 
-/** The draft of a saved field, with its options as they stand. */
-export function customFieldDraftOf(saved: SavedCustomField): CustomFieldDraft {
+/** The draft of a saved field, with its options and the profiles' choices as they stand. */
+export function customFieldDraftOf(
+  saved: SavedCustomField,
+  profiles: Record<string, SensitiveFieldChoice> = {},
+): CustomFieldDraft {
   return {
     type: saved.type,
     label: saved.label,
     position: saved.position,
     inList: saved.inList,
     active: saved.active,
+    sensitive: saved.sensitive,
+    profiles: { ...profiles },
     options: saved.options.map(({ id, label, active }) => ({ id, label, active })),
   };
 }
@@ -62,6 +79,7 @@ export function customFieldCreateInput(
     type: draft.type as CustomFieldType,
     label: draft.label,
     inList: draft.inList,
+    ...(draft.sensitive && { sensitive: true }),
     ...(draft.type === "CHOICE" && {
       options: draft.options.map(({ label }) => ({ label })),
     }),
@@ -91,6 +109,10 @@ export function customFieldUpdateInput(
     changes.active = draft.active;
     changed = true;
   }
+  if (draft.sensitive !== saved.sensitive) {
+    changes.sensitive = draft.sensitive;
+    changed = true;
+  }
   if (!sameOptions(saved.options, draft.options)) {
     changes.options = draft.options.map((option): CustomFieldOptionInput =>
       option.id === null
@@ -115,9 +137,72 @@ export function sameDraft(left: CustomFieldDraft, right: CustomFieldDraft): bool
     left.position === right.position &&
     left.inList === right.inList &&
     left.active === right.active &&
+    left.sensitive === right.sensitive &&
+    sameProfileChoices(left.profiles, right.profiles) &&
     sameOptions(left.options, right.options)
   );
 }
+
+/** Whether two lists of profile choices tick the same field the same way. */
+export function sameProfileChoices(
+  left: Record<string, SensitiveFieldChoice>,
+  right: Record<string, SensitiveFieldChoice>,
+): boolean {
+  const keys = Object.keys(left);
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every((key) => {
+      const choice = right[key];
+      const held = left[key];
+      return (
+        choice !== undefined &&
+        held !== undefined &&
+        choice.view === held.view &&
+        choice.edit === held.edit
+      );
+    })
+  );
+}
+
+/**
+ * The saves the drawer runs: the field when it changed or is new, and each profile whose choice
+ * changed. A partial failure then leaves the field named by no more profiles than before, so the
+ * order runs from sensitive to ordinary, profiles first, and every other change the field first.
+ */
+export function drawerSaveSteps(
+  saved: { field: SavedCustomField; profiles: Record<string, SensitiveFieldChoice> } | null,
+  draft: CustomFieldDraft,
+): DrawerSaveStep[] {
+  const fieldStep: DrawerSaveStep[] =
+    saved === null || customFieldUpdateInput(saved.field, draft) !== null
+      ? [{ kind: "field" }]
+      : [];
+  const profileSteps = profileStepsOf(saved, draft);
+  const losesSensitive = saved !== null && saved.field.sensitive && !draft.sensitive;
+  return losesSensitive ? [...profileSteps, ...fieldStep] : [...fieldStep, ...profileSteps];
+}
+
+/** The profiles whose choice changed, in the order the drawer lists them. */
+function profileStepsOf(
+  saved: { field: SavedCustomField; profiles: Record<string, SensitiveFieldChoice> } | null,
+  draft: CustomFieldDraft,
+): DrawerSaveStep[] {
+  const before = saved?.profiles ?? {};
+  const keys = [
+    ...Object.keys(draft.profiles),
+    ...Object.keys(before).filter((key) => !(key in draft.profiles)),
+  ];
+  return keys.flatMap((key) => {
+    const choice = draft.sensitive ? (draft.profiles[key] ?? NO_CHOICE) : NO_CHOICE;
+    const held = before[key] ?? NO_CHOICE;
+    return choice.view === held.view && choice.edit === held.edit
+      ? []
+      : [{ kind: "profile" as const, key, choice }];
+  });
+}
+
+/** No profile ticks a field it has not been given. */
+const NO_CHOICE: SensitiveFieldChoice = { view: false, edit: false };
 
 /** Whether the saved options and the draft's are the same options in the same order. */
 function sameOptions(
