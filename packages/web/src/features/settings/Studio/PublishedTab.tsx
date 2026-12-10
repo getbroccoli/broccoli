@@ -75,7 +75,7 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
             ) : (
               <span className="text-muted-foreground">
                 {t("studio.published.uses")} · {publishedBy(live)}{" "}
-                {releaseMoment(live.releasedAt ?? live.requestedAt, now, "short")}
+                {releaseMoment(live.releasedAt ?? live.requestedAt, now)}
               </span>
             )}
           </p>

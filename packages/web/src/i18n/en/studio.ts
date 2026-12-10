@@ -39,11 +39,11 @@ export const studioEn = {
   "studio.card.published.title": "Version {version} is live for your team",
   "studio.card.published.line": "{who} at {time}",
   "studio.card.published.changedMind": "Changed your mind?",
-  "studio.card.didntPublish.title": "Couldn't publish version {version}",
-  "studio.card.didntPublish.line":
+  "studio.card.failedAndPutBack.title": "Couldn't publish version {version}",
+  "studio.card.failedAndPutBack.line":
     "Broccoli is back to how it was at {time}. Your team still has {live}.",
-  "studio.card.didntPublish.lineNoLive": "Broccoli is back to how it was at {time}.",
-  "studio.card.didntPublish.told": "{agent} was told and is fixing it.",
+  "studio.card.failedAndPutBack.lineNoLive": "Broccoli is back to how it was at {time}.",
+  "studio.card.failedAndPutBack.told": "{agent} was told and is fixing it.",
   "studio.card.refused.title": "Didn't publish version {version}",
   "studio.steps.backup": "Backed up",
   "studio.steps.update": "Updating your data",

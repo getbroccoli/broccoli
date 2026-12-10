@@ -7,6 +7,7 @@ import { t } from "@/i18n";
 
 import { rememberAutoPublish } from "./cache";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { mutationFailureText } from "./mutationFailureText";
 
 type Props = {
   /** The owner's name, whose agent the switch lets publish. */
@@ -27,7 +28,7 @@ export function AutoPublishSwitch({ personName, autoPublish }: Props) {
   const label = t("studio.autoPublish.label", {
     agent: t("studio.card.agentOf", { name: personName }),
   });
-  const failure = state.payloadError?.message ?? (state.error ? t("studio.actionFailed") : null);
+  const failure = mutationFailureText(state);
 
   const turnOn = async () => {
     const done = await setAutoPublish({ variables: { input: { on: true } } }).then(

@@ -4,12 +4,12 @@ import { t } from "@/i18n";
 export const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 /** A moment as a card says it: "today 09:40", "Thu 15:52" or "27 Nov 15:52", in the browser's time zone. */
-export function releaseMoment(value: string, now: Date, style: "short" | "long"): string {
+export function releaseMoment(value: string, now: Date): string {
   const moment = new Date(value);
   const time = TIME.format(moment);
   const daysAgo = calendarDaysAgo(moment, now);
   if (daysAgo === 0) return t("studio.moment.today", { time });
-  if (daysAgo > 0 && daysAgo <= RECENT_DAYS) return `${WEEKDAY[style].format(moment)} ${time}`;
+  if (daysAgo > 0 && daysAgo <= RECENT_DAYS) return `${WEEKDAY.format(moment)} ${time}`;
   return `${DAY.format(moment)} ${time}`;
 }
 
@@ -33,9 +33,6 @@ const RECENT_DAYS = 6;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const WEEKDAY = {
-  short: new Intl.DateTimeFormat("en-GB", { weekday: "short" }),
-  long: new Intl.DateTimeFormat("en-GB", { weekday: "long" }),
-};
+const WEEKDAY = new Intl.DateTimeFormat("en-GB", { weekday: "short" });
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });

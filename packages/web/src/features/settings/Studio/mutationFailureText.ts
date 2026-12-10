@@ -1,6 +1,5 @@
+import { applicationErrorOf } from "@/apollo";
 import { t } from "@/i18n";
-
-import { isAuthorityRefusal } from "./authorityRefusal";
 
 /** Why a Studio mutation failed, in the words the owner reads: a refusal, Broccoli's message, or the generic line. */
 export function mutationFailureText(state: {
@@ -10,4 +9,10 @@ export function mutationFailureText(state: {
   if (isAuthorityRefusal(state.error)) return t("studio.ownerOnly");
   if (state.payloadError) return state.payloadError.message;
   return state.error ? t("studio.actionFailed") : null;
+}
+
+/** Whether Broccoli refused the caller itself, rather than the change it asked for. */
+function isAuthorityRefusal(error: unknown): boolean {
+  const code = applicationErrorOf(error)?.code;
+  return code === "FORBIDDEN" || code === "UNAUTHENTICATED";
 }

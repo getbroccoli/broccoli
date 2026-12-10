@@ -22,7 +22,7 @@ export type StudioCard = {
     | "failed"
     | "publishing"
     | "published"
-    | "didntPublish"
+    | "failedAndPutBack"
     | "refused";
   version: string | null;
   agentName: string | null;
@@ -110,10 +110,10 @@ function attemptCard(attempt: Attempt, now: Date): StudioCard | null {
       return {
         ...card,
         kind: "published",
-        time: releaseMoment(attempt.releasedAt ?? attempt.requestedAt, now, "short"),
+        time: releaseMoment(attempt.releasedAt ?? attempt.requestedAt, now),
       };
     case "PUBLISH_FAILED_AND_PUT_BACK":
-      return { ...card, kind: "didntPublish" };
+      return { ...card, kind: "failedAndPutBack" };
     case "PUBLISH_REFUSED_NOTHING_CHANGED":
       return { ...card, kind: "refused", message: refusalText(attempt.refusal) };
     default:
@@ -139,7 +139,6 @@ function previewCard({ preview, autoPublish, releaseRefusal }: Overview, now: Da
         kind: "starting",
         tryIt: "disabled",
         publish: "disabled",
-        publishNote: t("studio.card.starting"),
       };
     case "PREVIEW_STOPPED":
       return { ...card, kind: "stopped", tryIt: "enabled" };
@@ -169,7 +168,7 @@ function markedReady(
   const ready: StudioCard = {
     ...card,
     kind: "ready",
-    time: releaseMoment(preview.readyAt ?? preview.sandbox.lastUsedAt, now, "short"),
+    time: releaseMoment(preview.readyAt ?? preview.sandbox.lastUsedAt, now),
     tryIt: "enabled",
     publish: "enabled",
     dataText: dataTextOf(preview.sandbox.startingData),

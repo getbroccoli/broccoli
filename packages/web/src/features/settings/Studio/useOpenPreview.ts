@@ -4,6 +4,8 @@ import { useState } from "react";
 import { StudioOpenPreviewDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { mutationFailureText } from "./mutationFailureText";
+
 /**
  * Opens a running preview in a new tab with a one-time sign-in link. The tab opens first, from the
  * click, so a blocked pop-up mints no link; the preview gets no opener and no referrer, and the link
@@ -23,8 +25,7 @@ export function useOpenPreview() {
     else tab.close();
   };
 
-  const failed = opening.payloadError?.message ?? (opening.error && t("studio.actionFailed"));
-  const error = blocked ? t("studio.openBlocked") : failed || null;
+  const error = blocked ? t("studio.openBlocked") : mutationFailureText(opening);
   return { open, opening: opening.loading, error };
 }
 

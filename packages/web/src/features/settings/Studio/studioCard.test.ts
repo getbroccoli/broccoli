@@ -80,7 +80,6 @@ describe("studioCard", () => {
     const card = studioCard(overview, now);
 
     expect(card).toMatchObject({ kind: "starting", publish: "disabled" });
-    expect(card.publishNote).toBe("Starting the preview…");
   });
 
   it("disables both actions while the preview catches up with live", () => {
@@ -125,7 +124,7 @@ describe("studioCard", () => {
 
     const card = studioCard(overview, now);
 
-    expect(card).toMatchObject({ kind: "didntPublish", version: "0.1.2", time: "16:31" });
+    expect(card).toMatchObject({ kind: "failedAndPutBack", version: "0.1.2", time: "16:31" });
   });
 
   it("uses the startup refusal to explain why nothing changed", () => {

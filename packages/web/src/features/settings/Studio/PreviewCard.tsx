@@ -18,7 +18,7 @@ type Props = {
   autoPublish: boolean;
   /** The version the team uses now, for the line after a failed publish. */
   liveVersion: string | null;
-  /** False while Broccoli cannot be read mid-restart. */
+  /** Whether Broccoli cannot be read mid-restart. */
   unreachable: boolean;
   busy: boolean;
   onTryIt: () => void;
@@ -74,14 +74,12 @@ export function PreviewCard({
           {card.kind === "failed" && (
             <p className="text-sm text-muted-foreground wrap-anywhere">{card.message}</p>
           )}
-          {card.kind === "didntPublish" && (
+          {card.kind === "failedAndPutBack" && (
             <p className="text-sm wrap-anywhere">
-              {t("studio.card.didntPublish.told", {
-                agent: card.agentName ? t("studio.card.agentOf", { name: card.agentName }) : "",
-              })}
+              {t("studio.card.failedAndPutBack.told", { agent })}
             </p>
           )}
-          {failure && (card.kind === "didntPublish" || card.kind === "refused") && (
+          {failure && (card.kind === "failedAndPutBack" || card.kind === "refused") && (
             <details className="text-sm text-muted-foreground">
               <summary className="cursor-pointer underline underline-offset-2">
                 {t("studio.card.showError")}
@@ -145,8 +143,8 @@ function titleOf(card: StudioCard): string {
       return t("studio.card.publishing.title", { version });
     case "published":
       return t("studio.card.published.title", { version });
-    case "didntPublish":
-      return t("studio.card.didntPublish.title", { version });
+    case "failedAndPutBack":
+      return t("studio.card.failedAndPutBack.title", { version });
     case "refused":
       return t("studio.card.refused.title", { version });
     default:
@@ -186,10 +184,10 @@ function lineOf(
         who: attempt ? historyOutcome(attempt) : "",
         time: attempt ? TIME.format(new Date(attempt.releasedAt ?? attempt.requestedAt)) : "",
       });
-    case "didntPublish":
+    case "failedAndPutBack":
       return liveVersion
-        ? t("studio.card.didntPublish.line", { time, live: liveVersion })
-        : t("studio.card.didntPublish.lineNoLive", { time });
+        ? t("studio.card.failedAndPutBack.line", { time, live: liveVersion })
+        : t("studio.card.failedAndPutBack.lineNoLive", { time });
     default:
       return card.message ?? "";
   }
@@ -216,13 +214,13 @@ function pillToneOf(kind: StudioCard["kind"]): string {
 
 function toneOf(kind: StudioCard["kind"]): string {
   if (kind === "published") return "border-emerald-200 bg-emerald-50";
-  if (kind === "didntPublish" || kind === "refused") return "border-red-200 bg-red-50";
+  if (kind === "failedAndPutBack" || kind === "refused") return "border-red-200 bg-red-50";
   return "bg-card";
 }
 
 function actionsOf(card: StudioCard): "both" | "dismiss" | null {
   if (card.tryIt !== "hidden") return "both";
-  if (card.kind === "published" || card.kind === "didntPublish" || card.kind === "refused") {
+  if (card.kind === "published" || card.kind === "failedAndPutBack" || card.kind === "refused") {
     return "dismiss";
   }
   return null;

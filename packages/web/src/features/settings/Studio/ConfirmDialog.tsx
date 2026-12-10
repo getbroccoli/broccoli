@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,15 +24,12 @@ type Props = {
   pending: boolean;
   /** Why the last change failed; shown here once this confirmation failed. */
   error?: string;
-  /** What comes next, shown on the footer's left so the confirm stays the main action. */
-  note?: string;
   children?: ReactNode;
-  returnFocus?: RefObject<HTMLElement | null>;
   /** Resolves true once done, which closes the dialog. */
   onConfirm: () => Promise<boolean>;
 };
 
-/** Asks the owner to confirm a Studio change that can't be undone. */
+/** Asks the owner to confirm a Studio change before Broccoli makes it. */
 export function ConfirmDialog({
   open,
   onOpenChange,
@@ -43,9 +40,7 @@ export function ConfirmDialog({
   confirmDisabled,
   pending,
   error,
-  note,
   children,
-  returnFocus,
   onConfirm,
 }: Props) {
   const [failed, setFailed] = useState(false);
@@ -56,7 +51,6 @@ export function ConfirmDialog({
   return (
     <AlertDialog open={open} onOpenChange={(nextOpen) => !pending && change(nextOpen)}>
       <AlertDialogContent
-        finalFocus={returnFocus}
         className={
           children
             ? "max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto sm:!max-w-lg"
@@ -74,7 +68,6 @@ export function ConfirmDialog({
           </p>
         )}
         <AlertDialogFooter>
-          {note && <p className="mr-auto text-[12.5px] text-muted-foreground">{note}</p>}
           <AlertDialogCancel disabled={pending}>{t("studio.confirm.cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant={destructive ? "destructive" : "default"}
