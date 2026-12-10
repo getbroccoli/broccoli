@@ -11,8 +11,10 @@ import { forgetHistoryLines } from "./cache";
 import { DocumentMenu } from "./DocumentMenu";
 import { DocumentPreview } from "./DocumentPreview";
 
+type Props = { employeeId: string };
+
 /** The Documents section of one employee's overview: every category, Add document, a row's preview. */
-export function EmployeeDocuments({ employeeId }: { employeeId: string }) {
+export function EmployeeDocuments({ employeeId }: Props) {
   const cache = useCache();
   const { data, error, refetch } = useQuery(EmployeeDocumentsDocument, {
     variables: { id: employeeId },

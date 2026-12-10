@@ -1,3 +1,4 @@
+import { X } from "@phosphor-icons/react";
 import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
 import {
   Button,
@@ -7,7 +8,6 @@ import {
   SheetContent,
   SheetTitle,
 } from "@getbroccoli/web-sdk/ui";
-import { XIcon } from "lucide-react";
 
 import { t } from "@/i18n";
 
@@ -54,7 +54,7 @@ export function DocumentPreview({
               <Button variant="ghost" size="icon-sm" aria-label={t("documents.preview.close")} />
             }
           >
-            <XIcon />
+            <X />
           </SheetClose>
         </header>
         <div className="flex min-h-0 flex-1 flex-col">
