@@ -12,6 +12,7 @@ import {
   type SandboxLive,
   sandboxTest as test,
   seedBuildApproval,
+  storeExamplePackage,
   storedCandidate,
   SYSTEM,
   testLiveImage,
@@ -22,7 +23,7 @@ import { createBuildApprovals } from "./buildApprovals";
 import { createSandboxService } from "./sandboxService";
 
 test.for(["start", "update", "explicit restart"])(
-  "%s overlays an agent's own candidate and retains other connections' active modules in module order",
+  "%s overlays an agent's own candidate, retains other connections' active modules in module order and refuses another person's package",
   async (operation, { live, orm }) => {
     const { first, last, active, replacement } = await activePackages(live);
     const service = sandboxService(live);
@@ -30,8 +31,15 @@ test.for(["start", "update", "explicit restart"])(
     const inherited = { ...testLiveImage, packages: [first.digest, last.digest] };
     const baseline = { baseReleasedBuildId: active.id, baseBuildDigest: buildDigest(inherited) };
     const runs = sandboxRepository(orm);
+    const { bytes, digest, version } = migrationPackage("acme.foreign");
+    const foreign = await storeExamplePackage(orm, live, {
+      bytes,
+      digest,
+      version,
+      submittedBy: randomUUID(),
+    });
     await expect(
-      service.start(live.agent, { ...demoSandbox, packageIds: [last.id] }),
+      service.start(live.agent, { ...demoSandbox, packageIds: [foreign.packageId] }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
     let selected;
     if (operation === "start") selected = await service.start(live.agent, input);
