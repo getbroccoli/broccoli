@@ -86,6 +86,12 @@ export const sharedEn = {
   "attachments.more": "Show more",
   "attachments.loadMoreFailed": "More attachments could not be loaded. Try again.",
   "attachments.add": "Add file",
+  "attachments.uploading": "Uploading {name}",
+  "attachments.cancel": "Cancel",
+  "attachments.cancelFile": "Cancel upload of {name}",
+  "attachments.retry": "Retry",
+  "attachments.retryFile": "Retry upload of {name}",
+  "attachments.dismiss": "Dismiss",
   "attachments.delete": "Delete",
   "attachments.deleteFile": "Delete {name}",
   "attachments.deleteTitle": "Delete this file?",
@@ -107,4 +113,6 @@ export const sharedEn = {
   "attachments.encodedBody": "Upload the file without compression.",
   "attachments.rateLimited": "Too many uploads. Try again later.",
   "attachments.uploadFailed": "The file could not be uploaded.",
+  "attachments.refreshFailed":
+    "The file was saved, but the list could not refresh. Reload the page to see it.",
 } as const;
