@@ -114,7 +114,7 @@ export function stockReleaseBackup({
 }
 
 /** The trusted stock connection uses the isolated Compose network and no TLS override. */
-function directPostgresEnvironment(connection: string): NodeJS.ProcessEnv | undefined {
+export function directPostgresEnvironment(connection: string): NodeJS.ProcessEnv | undefined {
   if (process.env.PGSSLMODE && process.env.PGSSLMODE !== "disable") return;
   try {
     const url = new URL(connection);
@@ -173,7 +173,7 @@ async function backupVolumeIsPersistent(dataDir: string) {
   }
 }
 
-async function toolIs18(tool: string) {
+export async function toolIs18(tool: string) {
   const output = await run(tool, ["--version"], {
     env: { LC_ALL: "C" },
     maxBuffer: 1024,
@@ -182,23 +182,24 @@ async function toolIs18(tool: string) {
   return /\(PostgreSQL\) 18\./.test(output?.stdout ?? "");
 }
 
-function runTool(
+/** A PostgreSQL client tool, started: its process, and the promise of its clean exit. */
+export function startTool(
   tool: string,
   args: string[],
   env: NodeJS.ProcessEnv | undefined,
   ownerLost: AbortSignal,
-  output: number | "ignore" = "ignore",
+  stdio: readonly ["ignore" | "pipe" | number, "ignore" | "pipe" | number] = ["ignore", "ignore"],
 ) {
-  return new Promise<void>((resolve, reject) => {
-    if (!env) return reject(new Error("Unsupported backup connection"));
-    const deadline = AbortSignal.any([ownerLost, AbortSignal.timeout(BACKUP_TIMEOUT_MS)]);
-    if (deadline.aborted) return reject(new Error("PostgreSQL backup tool cancelled"));
-    const child = spawn(tool, args, {
-      env,
-      signal: deadline,
-      killSignal: "SIGKILL",
-      stdio: ["ignore", output, "ignore"],
-    });
+  if (!env) throw new Error("Unsupported backup connection");
+  const deadline = AbortSignal.any([ownerLost, AbortSignal.timeout(BACKUP_TIMEOUT_MS)]);
+  if (deadline.aborted) throw new Error("PostgreSQL backup tool cancelled");
+  const child = spawn(tool, args, {
+    env,
+    signal: deadline,
+    killSignal: "SIGKILL",
+    stdio: [stdio[0], stdio[1], "ignore"],
+  });
+  const done = new Promise<void>((resolve, reject) => {
     let failed = false;
     // Keep the archive file open until the child and its stdio have closed.
     child.once("error", () => {
@@ -206,9 +207,20 @@ function runTool(
     });
     child.once("close", (status) => {
       if (status === 0 && !failed && !deadline.aborted) resolve();
-      else reject(new Error("PostgreSQL backup tool failed"));
+      else reject(Object.assign(new Error("PostgreSQL backup tool failed"), { exitCode: status }));
     });
   });
+  return { child, done };
+}
+
+async function runTool(
+  tool: string,
+  args: string[],
+  env: NodeJS.ProcessEnv | undefined,
+  ownerLost: AbortSignal,
+  output: number | "ignore" = "ignore",
+) {
+  await startTool(tool, args, env, ownerLost, ["ignore", output]).done;
 }
 
 const stockDatabase = z.object({ supported: z.boolean(), bytes: z.string().regex(/^[0-9]+$/) });
