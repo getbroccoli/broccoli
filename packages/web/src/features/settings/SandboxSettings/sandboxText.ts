@@ -6,7 +6,6 @@ import type {
   SandboxReleaseRevertRefusal,
   SandboxRevertPreviewQuery,
   SandboxRunState,
-  SandboxSlot,
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
@@ -71,25 +70,18 @@ export function creatorName({
   return createdByAgent ? t("sandboxes.panel.agentOf", { person: createdBy }) : createdBy;
 }
 
-/** What the owner may do with a sandbox; only agents start, restart or reset in the agent slot. */
-export type SandboxAction = "open" | "start" | "stop" | "reset" | "delete";
+/** What the owner may do with a sandbox: open it while it runs and stop it, but only an agent starts its preview. */
+export type SandboxAction = "open" | "start" | "stop" | "delete";
 
-export function sandboxActions(slot: SandboxSlot, state: SandboxState): SandboxAction[] {
-  const people = slot !== "AGENT";
+export function sandboxActions(state: SandboxState): SandboxAction[] {
   switch (state) {
     case "running":
-      return people ? ["open", "stop", "reset", "delete"] : ["open", "stop", "delete"];
+      return ["open", "stop", "delete"];
     case "starting":
       return ["stop", "delete"];
     default:
-      return people ? ["start", "reset", "delete"] : ["delete"];
+      return ["start", "delete"];
   }
-}
-
-/** The slot's address as people type it: host and port, no scheme. */
-export function slotHost(url: string): string {
-  // URL encodes a run URL's leading wildcard as %2A; show it as configured.
-  return new URL(url).host.replace(/^%2A\./, "*.");
 }
 
 export const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });

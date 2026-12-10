@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Button } from "@getbroccoli/web-sdk/ui";
 
-import type { SandboxSlot, StartingData } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { ConfirmSandboxDialog } from "./ConfirmSandboxDialog";
@@ -9,16 +8,16 @@ import { sandboxActions, type SandboxState } from "./sandboxText";
 import type { useSandboxChanges } from "./useSandboxChanges";
 
 type Props = {
-  sandbox: { id: string; name: string; slot: SandboxSlot; startingData: StartingData };
+  sandbox: { id: string; name: string };
   state: SandboxState;
   changes: ReturnType<typeof useSandboxChanges>;
   onDeleted: () => void;
 };
 
-/** The panel's Start, Reset, Stop and Delete, as the sandbox's slot and state allow. */
+/** The panel's Start, Stop and Delete, as the sandbox's state allows. */
 export function SandboxActions({ sandbox, state, changes, onDeleted }: Props) {
-  const [confirming, setConfirming] = useState<"reset" | "delete" | null>(null);
-  const allowed = sandboxActions(sandbox.slot, state);
+  const [confirming, setConfirming] = useState(false);
+  const allowed = sandboxActions(state);
   const { id, name } = sandbox;
 
   return (
@@ -31,11 +30,6 @@ export function SandboxActions({ sandbox, state, changes, onDeleted }: Props) {
           onClick={() => void changes.start(id)}
         >
           {t("sandboxes.start")}
-        </Button>
-      )}
-      {allowed.includes("reset") && (
-        <Button type="button" variant="outline" size="sm" onClick={() => setConfirming("reset")}>
-          {t("sandboxes.reset")}
         </Button>
       )}
       {allowed.includes("stop") && (
@@ -54,27 +48,13 @@ export function SandboxActions({ sandbox, state, changes, onDeleted }: Props) {
         variant="outline"
         size="sm"
         className="text-destructive"
-        onClick={() => setConfirming("delete")}
+        onClick={() => setConfirming(true)}
       >
         {t("sandboxes.delete")}
       </Button>
       <ConfirmSandboxDialog
-        open={confirming === "reset"}
-        onOpenChange={(open) => setConfirming(open ? "reset" : null)}
-        title={t("sandboxes.resetDialog.title", { name })}
-        description={t(
-          sandbox.startingData === "LIVE_SETTINGS_WITH_DEMO_PEOPLE"
-            ? "sandboxes.resetDialog.liveSettingsDescription"
-            : "sandboxes.resetDialog.description",
-        )}
-        confirmLabel={t("sandboxes.reset")}
-        pending={changes.changing}
-        error={changes.error}
-        onConfirm={() => changes.reset(id)}
-      />
-      <ConfirmSandboxDialog
-        open={confirming === "delete"}
-        onOpenChange={(open) => setConfirming(open ? "delete" : null)}
+        open={confirming}
+        onOpenChange={setConfirming}
         title={t("sandboxes.deleteDialog.title", { name })}
         description={t("sandboxes.deleteDialog.description")}
         confirmLabel={t("sandboxes.delete")}

@@ -179,67 +179,9 @@ mutation ApproveSandboxBuild($input: SandboxBuildApproveInput!) {
   }
 }
 
-mutation CreateSandbox($input: CreateSandboxInput!) {
-  sandboxes {
-    createSandbox(input: $input) {
-      sandbox {
-        id
-        lastUsedAt
-        release
-        releaseIdentity
-        packages {
-          module
-          version
-          digest
-        }
-        run {
-          id
-          state
-          endReason
-        }
-      }
-      error {
-        __typename
-        ... on Error {
-          message
-        }
-      }
-    }
-  }
-}
-
 mutation RestartSandbox($input: RestartSandboxInput!) {
   sandboxes {
     restartSandbox(input: $input) {
-      sandbox {
-        id
-        lastUsedAt
-        release
-        releaseIdentity
-        packages {
-          module
-          version
-          digest
-        }
-        run {
-          id
-          state
-          endReason
-        }
-      }
-      error {
-        __typename
-        ... on Error {
-          message
-        }
-      }
-    }
-  }
-}
-
-mutation ResetSandbox($id: ID!) {
-  sandboxes {
-    resetSandbox(id: $id) {
       sandbox {
         id
         lastUsedAt

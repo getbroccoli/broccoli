@@ -10,9 +10,9 @@ import {
   releaseStatusText,
   revertChangeLines,
   revertProgress,
+  sandboxActions,
   selectReleaseAttempt,
   shouldPollReleaseStatus,
-  slotHost,
   watchReleaseAttempt,
 } from "./sandboxText";
 
@@ -42,12 +42,11 @@ const attempt = {
   },
 };
 
-it("shows the wildcard and port of a run site", () => {
-  expect(slotHost("https://*.pages.dev:8443")).toBe("*.pages.dev:8443");
-});
-
-it("shows the host and port of a local slot", () => {
-  expect(slotHost("http://localhost:8081")).toBe("localhost:8081");
+it("offers Start and Delete on a stopped or failed agent sandbox, and only Stop while it starts", () => {
+  expect(sandboxActions("running")).toEqual(["open", "stop", "delete"]);
+  expect(sandboxActions("starting")).toEqual(["stop", "delete"]);
+  expect(sandboxActions("stopped")).toEqual(["start", "delete"]);
+  expect(sandboxActions("failed")).toEqual(["start", "delete"]);
 });
 
 it("reloads only the active release with its exact live image and ordered packages", () => {

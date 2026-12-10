@@ -7,7 +7,6 @@ export const sandboxesEn = {
     "Agent runs share one browser site, so a run's pages can reach tabs of earlier runs. Live stays a separate site.",
   "sandboxes.liveRuns": "Live runs {release} with no module packages.",
   "sandboxes.release": "Broccoli {release}",
-  "sandboxes.new": "New sandbox",
   "sandboxes.yours": "Your sandboxes",
   "sandboxes.empty": "No sandboxes yet.",
   "sandboxes.loadFailed": "Couldn't load your sandboxes.",
@@ -26,8 +25,6 @@ export const sandboxesEn = {
   "sandboxes.build.withPackages": "{release} + {packages}",
   "sandboxes.retention": "Deleted after 7 days unused",
   "sandboxes.slot.AGENT": "Agent",
-  "sandboxes.slot.PEOPLE": "People",
-  "sandboxes.slot.SECOND_PEOPLE": "Second people",
   "sandboxes.startingData.DEMO_DATA": "Demo data",
   "sandboxes.startingData.LIVE_SETTINGS_WITH_DEMO_PEOPLE": "Live settings with demo people",
   "sandboxes.startingData.MASKED_SNAPSHOT": "Masked snapshot",
@@ -43,46 +40,11 @@ export const sandboxesEn = {
   "sandboxes.open": "Open",
   "sandboxes.stop": "Stop",
   "sandboxes.start": "Start",
-  "sandboxes.reset": "Reset",
   "sandboxes.delete": "Delete",
   "sandboxes.close": "Close",
   "sandboxes.openBlocked":
     "Your browser blocked the new tab. Allow pop-ups for this site, then select Open again.",
   "sandboxes.actionFailed": "That didn't work. Try again.",
-  "sandboxes.dialog.title": "New sandbox",
-  "sandboxes.dialog.description":
-    "Runs apart from live, with its own database. Nothing you do there reaches live.",
-  "sandboxes.dialog.name": "Name",
-  "sandboxes.dialog.build": "Build",
-  "sandboxes.dialog.buildSentence":
-    "Broccoli {release}, the release live runs, with Time off built in.",
-  "sandboxes.dialog.buildSentenceWithPackages":
-    "Broccoli {release}, the release live runs, with Time off built in. Add module packages:",
-  "sandboxes.dialog.uploadedBy": "· uploaded by {who} {when}",
-  "sandboxes.dialog.startingData": "Starting data",
-  "sandboxes.dialog.startingDataHint.DEMO_DATA": "The demo company. Nothing comes from live.",
-  "sandboxes.dialog.startingDataHint.LIVE_SETTINGS_WITH_DEMO_PEOPLE":
-    "Your terms, working weeks and time off types, with sample people.",
-  "sandboxes.dialog.incompatibleStartingData":
-    "Live settings with demo people require the built-in build.",
-  "sandboxes.dialog.slotNote": "Runs in the people slot at {host}.",
-  "sandboxes.dialog.slot": "Slot",
-  "sandboxes.dialog.secondPeopleSlotNote": "Runs in the second people slot at {host}.",
-  "sandboxes.dialog.peopleSlot": "people slot",
-  "sandboxes.dialog.signedIn":
-    "You'll be signed in as yourself, and can switch to anyone in the sandbox.",
-  "sandboxes.dialog.footer": "Starting takes about a minute. Mail is captured, never sent.",
-  "sandboxes.dialog.cancel": "Cancel",
-  "sandboxes.dialog.create": "Create and start",
-  "sandboxes.readout.SLOT_FREE": "It's free now.",
-  "sandboxes.readout.SLOT_BUSY": "It's busy: stop its sandbox first.",
-  "sandboxes.readout.RUNNER_NOT_CONNECTED": "Its runner isn't answering. Try again later.",
-  "sandboxes.readout.SLOT_PREPARED_ON_FIRST_SANDBOX":
-    "This installation prepares a place to run it first, which takes about a minute longer.",
-  "sandboxes.readout.SLOT_BEING_PREPARED": "This installation is preparing a place to run it.",
-  "sandboxes.dialog.preparing":
-    "Preparing a place to run your sandbox. It starts by itself when ready; keep this open.",
-  "sandboxes.readout.SLOT_NOT_SET_UP": "This installation has no people slot.",
   "sandboxes.panel.subtitle": "{slot} slot · {startingData} · created by {who}",
   "sandboxes.panel.agentOf": "{person}'s agent",
   "sandboxes.panel.build": "Build",
@@ -94,11 +56,6 @@ export const sandboxesEn = {
   "sandboxes.deleteDialog.title": "Delete {name}?",
   "sandboxes.deleteDialog.description":
     "This deletes the sandbox and its database. Live isn't affected.",
-  "sandboxes.resetDialog.title": "Reset {name}?",
-  "sandboxes.resetDialog.description":
-    "This erases its data and starts it again from fresh demo data. It keeps its name and module packages and may use the current live release.",
-  "sandboxes.resetDialog.liveSettingsDescription":
-    "This erases its data, copies the current live settings and adds new demo people. Its name and build stay the same.",
   "sandboxes.approval.heading": "Approve this build",
   "sandboxes.approval.action": "Approve build",
   "sandboxes.approval.unapproved":

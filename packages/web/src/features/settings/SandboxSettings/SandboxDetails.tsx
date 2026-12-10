@@ -21,7 +21,7 @@ type Props = {
   onRefresh: () => Promise<StoredSandboxQuery["storedSandbox"] | undefined>;
 };
 
-/** The panel's content for a sandbox: its header, build, and the actions its slot and state allow. */
+/** The panel's content for a sandbox: its header, build, and the actions its state allows. */
 export function SandboxDetails({ sandbox, onDeleted, reviewStatus, onRefresh }: Props) {
   const state = sandboxState(sandbox.run);
   const settings = useQuery(SandboxSettingsDocument, { fetchPolicy: "cache-first" }).data
@@ -47,7 +47,7 @@ export function SandboxDetails({ sandbox, onDeleted, reviewStatus, onRefresh }: 
           <p className="text-sm text-muted-foreground">
             {t("sandboxes.panel.subtitle", {
               slot: t(`sandboxes.slot.${sandbox.slot}`),
-              // The subtitle reads as one sentence: "People slot · demo data · created by …".
+              // The subtitle reads as one sentence: "Agent slot · demo data · created by …".
               startingData: t(`sandboxes.startingData.${sandbox.startingData}`).toLowerCase(),
               who: creator,
             })}

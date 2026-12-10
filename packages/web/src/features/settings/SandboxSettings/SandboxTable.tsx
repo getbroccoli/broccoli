@@ -67,7 +67,7 @@ export function SandboxTable({ overview }: Props) {
             <tbody>
               {overview.items.map((sandbox) => {
                 const state = sandboxState(sandbox.run);
-                const actions = sandboxActions(sandbox.slot, state);
+                const actions = sandboxActions(state);
                 return (
                   <tr key={sandbox.id} className="border-t border-border">
                     <th scope="row" className="px-4 py-3 text-left font-normal">
@@ -120,7 +120,7 @@ export function SandboxTable({ overview }: Props) {
   );
 }
 
-/** The row's one action: Open while it runs, Start for a stopped people sandbox. */
+/** The row's one action: Open while it runs, Start for a stopped agent sandbox. */
 function RowAction(props: {
   actions: SandboxAction[];
   busy: boolean;

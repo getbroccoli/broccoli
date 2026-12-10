@@ -32,7 +32,7 @@ type Props = {
   onConfirm: () => Promise<boolean>;
 };
 
-/** Asks the owner to confirm a reset or a delete, which can't be undone. */
+/** Asks the owner to confirm a change that can't be undone. */
 export function ConfirmSandboxDialog({
   open,
   onOpenChange,
