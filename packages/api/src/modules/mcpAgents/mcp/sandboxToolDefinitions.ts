@@ -162,7 +162,7 @@ export const SANDBOX_STATUS = {
           })
           .nullable()
           .describe(
-            "What became of the newest attempt to publish this preview's version; null before any. After asking for review, read it. On PUBLISH_FAILED_AND_PUT_BACK, fix the module and update the preview.",
+            "The newest publish attempt from this preview, possibly of an older build: it's about your build only when its buildDigest equals readyDigest. Null before any. After asking for review, read it. On PUBLISH_FAILED_AND_PUT_BACK, fix the module and update the preview.",
           ),
         run: z
           .object({
@@ -193,7 +193,7 @@ export const SANDBOX_STATUS = {
 export const SANDBOX_REQUEST_REVIEW = {
   title: "Ask for review",
   description:
-    "Marks the build running in your ready preview as ready and asks the owner to review it: a task on their Today. The mark stays through restarts with the same packages and shows in sandbox_status. You can't publish it yourself. Afterwards read lastPublish in sandbox_status.",
+    "Marks the build running in your ready preview as ready and asks the owner to review it: a task on their Today. The mark stays through restarts with the same packages and shows in sandbox_status. If the owner turned on auto-publish for this connection, this call also publishes the build to live and restarts Broccoli. Afterwards read lastPublish in sandbox_status.",
   inputSchema: { sandboxId: SANDBOX_ID, note: z.string().max(MAX_NOTE_LENGTH).optional() },
   outputSchema: { taskId: z.string() },
   annotations: CHANGES_THINGS,
