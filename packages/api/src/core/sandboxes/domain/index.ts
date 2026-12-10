@@ -53,6 +53,9 @@ export {
 export { requireBuildOwner } from "./buildOwner";
 export {
   guidanceOf,
+export { PreviewChangedError } from "./previewChanged";
+export { previewStateOf, type PreviewState } from "./previewState";
+export { PUBLISH_OUTCOMES, publishOutcomeOf, type PublishOutcome } from "./publishOutcome";
   MAX_REFUSAL_PROBLEM,
   MAX_REFUSAL_PROBLEMS,
   PACKAGE_BUDGET_GUIDANCE,

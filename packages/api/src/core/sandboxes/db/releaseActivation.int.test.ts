@@ -255,6 +255,8 @@ async function requestRelease(orm: Orm, order: bigint | null) {
     releaseRequestedBy: OWNER.user!.userId,
     releaseRequestedAt: date,
     phase: "RELEASE_REQUESTED",
+    module: "acme.example",
+    version: "0.1.0",
   });
   return {
     selection: { request, previous: previous?.receipt ?? null, image, historyCutoff: 0n },

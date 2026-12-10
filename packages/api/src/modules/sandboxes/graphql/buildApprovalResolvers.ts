@@ -6,14 +6,15 @@ import { type GraphqlContext, mutationPayload } from "@getbroccoli/sdk/graphql";
 import { perRequest, type ResolversTypes, stopAfterReleaseResponse } from "../../../core/graphql";
 import {
   type BuildApprovals,
-  canStartReleaseAttempt,
   failedMigration,
   type ModuleBuild,
+  PreviewChangedError,
+  publishOutcomeOf,
   RELEASE_FAILURES,
   releaseRevert,
+  requireBuildOwner,
   type ReleaseRevertPreview,
   type SandboxBuild,
-  type SandboxRunState,
 } from "../../../core/sandboxes";
 
 const REFUSALS = ["CONFLICT", "NOT_FOUND", "UNAVAILABLE"] as const;
@@ -45,74 +46,46 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
         const { confirmed } = (await request(context).overview.load("live")).readback;
         return confirmed?.phase === "RELEASED" ? releaseAttemptOf(confirmed) : null;
       },
-      approvedBuilds: async (
+      lastPublishAttempt: async (_parent: unknown, _args: unknown, context: GraphqlContext) =>
+        releaseAttemptOf((await request(context).overview.load("attempt")).readback.attempt),
+      publishAttempts: async (
         _parent: unknown,
         { first, after }: { first?: number | null; after?: string | null },
         context: GraphqlContext,
-      ) => (await request(context).overview.load({ first: first ?? undefined, after })).page!,
+      ) => {
+        const { page } = await request(context).overview.load({ first: first ?? undefined, after });
+        return {
+          ...page!,
+          edges: page!.edges.map((edge) => ({ ...edge, node: releaseAttemptOf(edge.node)! })),
+        };
+      },
+      autoPublish: (_parent: unknown, _args: unknown, context: GraphqlContext) => {
+        requireBuildOwner(context.getActor(), "Only the owner can review publishing.");
+        return false;
+      },
       releaseRefusal: async (_parent: unknown, _args: unknown, context: GraphqlContext) =>
         (await request(context).overview.load("eligibility")).readback.refusal,
-      releaseAttempt: async (
-        _parent: unknown,
-        { approvedBuildId }: { approvedBuildId?: string | null },
-        context: GraphqlContext,
-      ) => {
-        return releaseAttemptOf(
-          approvedBuildId == null
-            ? (await request(context).overview.load("attempt")).readback.attempt
-            : await service().releaseAttempt(context.getActor(), approvedBuildId),
-        );
-      },
       revertPreview: async (
         _parent: unknown,
         { releaseId }: { releaseId: string },
         context: GraphqlContext,
       ) => service().revertPreview(context.getActor(), releaseId),
     },
-    StoredSandbox: {
-      buildApproval: async (
-        { id, run }: { id: string; run?: { id: string; state: SandboxRunState } | null },
-        _args: unknown,
-        context: GraphqlContext,
-      ) => {
-        const runId = run?.state === "PREPARING" ? null : (run?.id ?? null);
-        const value = await service().approvalForSandbox(context.getActor(), id, runId);
-        // Reclaim can return a previously approved run to RELEASING.
-        if (!value || (value.run.state === "RELEASING" && !value.approval)) return null;
-        return {
-          runId: value.run.id,
-          build: value.run.build,
-          buildDigest: value.run.buildDigest,
-          startedByAgent: value.run.viaAgentConnection !== null,
-          refusal: value.refusal,
-          approval: value.approval,
-        };
-      },
-    },
     SandboxBuildContents: {
       packages: ({ packages }: SandboxBuild, _args: unknown, context: GraphqlContext) =>
         Promise.all(packages.map((digest) => request(context).packages.load(digest))),
     },
-    ApprovedSandboxBuild: {
-      approvedBy: ({ approvedBy }: ModuleBuild, _args: unknown, context: GraphqlContext) =>
-        displayName(approvedBy, context),
-      approvedByViewer: ({ approvedBy }: ModuleBuild, _args: unknown, context: GraphqlContext) =>
-        approvedBy === context.getActor().user?.userId,
-      canRelease: async (approval: ModuleBuild, _args: unknown, context: GraphqlContext) => {
-        if (!canStartReleaseAttempt(approval)) return false;
-        const { overview, pageReadbacks } = request(context);
-        const snapshot =
-          pageReadbacks.get(approval) ?? (await overview.load("eligibility")).readback;
-        return snapshot.canRequest(approval);
-      },
-      releaseAttempt: releaseAttemptOf,
-    },
     SandboxBuildReleaseAttempt: {
       requestedBy: (
-        { requestedBy }: Pick<NonNullable<ReturnType<typeof releaseAttemptOf>>, "requestedBy">,
+        { requestedBy }: Pick<ReleaseAttemptParent, "requestedBy">,
         _args: unknown,
         context: GraphqlContext,
       ) => displayName(requestedBy, context),
+      requestedByViewer: (
+        { requestedBy }: Pick<ReleaseAttemptParent, "requestedBy">,
+        _args: unknown,
+        context: GraphqlContext,
+      ) => requestedBy === context.getActor().user?.userId,
     },
     SandboxReleaseRevertPreview: {
       release: (preview: ReleaseRevertPreview) => {
@@ -122,34 +95,40 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
       },
     },
     SandboxMutations: {
-      approveBuild: (
+      publishVersion: async (
         _parent: unknown,
-        { input }: { input: Parameters<BuildApprovals["approveBuild"]>[1] },
+        { input }: { input: Parameters<BuildApprovals["publishVersion"]>[1] },
         context: GraphqlContext,
-      ) =>
-        mutationPayload<ResolversTypes["SandboxBuildApprovePayload"]>(
-          async () => ({
-            approvedSandboxBuild: await service().approveBuild(context.getActor(), input),
-          }),
-          REFUSALS,
-        ),
-      releaseBuild: (
-        _parent: unknown,
-        { input }: { input: Parameters<BuildApprovals["releaseBuild"]>[1] },
-        context: GraphqlContext,
-      ) =>
-        mutationPayload<ResolversTypes["SandboxBuildReleasePayload"]>(async () => {
-          const result = await service().releaseBuild(context.getActor(), input);
-          const attempt = releaseAttemptOf(result.attempt);
-          if (!attempt) throw new Error("Release request has no persisted attempt");
-          if (result.created) {
-            stopAfterReleaseResponse(context, {
-              buildId: attempt.approval.id,
-              releaseId: attempt.id,
-            });
-          }
-          return { attempt };
-        }, REFUSALS),
+      ) => {
+        try {
+          return await mutationPayload<ResolversTypes["SandboxVersionPublishPayload"]>(async () => {
+            const result = await service().publishVersion(context.getActor(), input);
+            const attempt = releaseAttemptOf(result.attempt);
+            if (!attempt) throw new Error("Publish request has no persisted attempt");
+            if (result.created) {
+              stopAfterReleaseResponse(context, {
+                buildId: attempt.buildId,
+                releaseId: attempt.id,
+              });
+            }
+            return { attempt };
+          }, REFUSALS);
+        } catch (error) {
+          if (!(error instanceof PreviewChangedError)) throw error;
+          return {
+            error: { __typename: "SandboxPreviewChangedError" as const, message: error.message },
+          };
+        }
+      },
+      setAutoPublish: (_parent: unknown, _args: unknown, context: GraphqlContext) => {
+        requireBuildOwner(context.getActor(), "Only the owner can change publishing.");
+        return {
+          error: {
+            __typename: "ConflictError" as const,
+            message: "Publishing by the agent isn’t available yet.",
+          },
+        };
+      },
       revertRelease: (
         _parent: unknown,
         { input }: { input: Parameters<BuildApprovals["revertRelease"]>[1] },
@@ -161,7 +140,7 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
           if (!attempt) throw new Error("Revert request has no persisted release attempt");
           if (result.created) {
             stopAfterReleaseResponse(context, {
-              buildId: attempt.approval.id,
+              buildId: attempt.buildId,
               releaseId: attempt.id,
             });
           }
@@ -210,6 +189,9 @@ function approvalRequest(service: () => BuildApprovals) {
   });
 }
 
+/** A publish attempt as its fields resolve it. */
+export type ReleaseAttemptParent = NonNullable<ReturnType<typeof releaseAttemptOf>>;
+
 function releaseAttemptOf(approval: ModuleBuild | null) {
   if (
     !approval?.releaseId ||
@@ -227,7 +209,17 @@ function releaseAttemptOf(approval: ModuleBuild | null) {
   const failed = phase === "RELEASE_FAILED" ? releaseFailureReadout(approval) : null;
   return {
     id: approval.releaseId,
-    approval,
+    buildId: approval.id,
+    build: approval.build,
+    sandboxRunId: approval.testedInRun,
+    buildDigest: approval.buildDigest,
+    module: approval.module,
+    version: approval.version,
+    outcome: publishOutcomeOf({
+      phase,
+      revert: releaseRevert.safeParse(approval.revert).data ?? null,
+    }),
+    requestedByAgent: approval.requestedByAgent,
     phase,
     refusal,
     failure: failed?.failure ?? null,

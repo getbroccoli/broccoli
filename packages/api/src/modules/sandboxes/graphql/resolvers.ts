@@ -45,6 +45,10 @@ export function createResolvers(
   tasks: Pick<TaskService, "listMyOpenTasksOnRecords">,
 ): Resolvers {
   const buildResolvers = buildApprovalResolvers(live?.approvals);
+  const approvalsOf = (): BuildApprovals => {
+    if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
+    return live.approvals;
+  };
   const service = (): SandboxService => {
     if (!live?.service) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
     return live.service;
@@ -73,6 +77,7 @@ export function createResolvers(
         requireSandboxCaller(context.getActor());
         return { release: live.release, lifecycle: () => lifecycle(context).get() };
       },
+      previewSettings: (_parent, _args, context) => service().previewSettings(context.getActor()),
       storedSandbox: async (_parent, { id }, context) => {
         if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
         const ctx = context.getActor();
@@ -93,11 +98,43 @@ export function createResolvers(
       slots: async (overview) => (await overview.lifecycle()).slots,
       items: async (overview) => (await overview.lifecycle()).items,
       packages: async (overview) => (await overview.lifecycle()).packages,
+      preview: async (overview, _args, context) => {
+        const ctx = context.getActor();
+        const { items } = await overview.lifecycle();
+        const sandbox = items.find((item) => item.createdByAgent);
+        if (!sandbox) return null;
+        const facts = await approvalsOf().previewFacts(ctx, sandbox.id);
+        return {
+          id: sandbox.id,
+          sandbox,
+          agentOfName: sandbox.createdBy,
+          ...facts,
+          markedReady: sandbox.readyDigest === facts.buildDigest,
+          // shortcut: no ready timestamp is stored, so it stays null until one is.
+          readyAt: null,
+        };
+      },
       reviewRequests: async (overview, _args, context) =>
         reviewRequestsOf(await overview.lifecycle(), context.getActor(), tasks),
     },
     Mutation: {
       sandboxes: () => ({}),
+      setPreviewLiveCopy: (_parent, { input }, context) =>
+        service().setPreviewLiveCopy(context.getActor(), input),
+    },
+    SandboxBuildReleaseAttempt: {
+      ...buildResolvers.SandboxBuildReleaseAttempt,
+      sandbox: async ({ sandboxRunId }, _args, context) => {
+        const ctx = context.getActor();
+        const id = await approvalsOf().sandboxIdOfRun(ctx, sandboxRunId);
+        if (!id || !live?.service) return null;
+        try {
+          return await live.service.read(ctx, id);
+        } catch (error) {
+          if (error instanceof ApplicationError && error.code === "NOT_FOUND") return null;
+          throw error;
+        }
+      },
     },
     SandboxMutations: {
       ...buildResolvers.SandboxMutations,

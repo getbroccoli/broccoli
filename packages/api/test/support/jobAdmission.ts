@@ -27,11 +27,13 @@ export async function seedReleaseAttempt(
   await orm.execute(sql`
     insert into module_builds (id, release_id, build, build_digest, base_build_digest,
       tested_in_run, sandbox_name, starting_data, started_by_agent, approved_by, approved_at,
-      release_requested_by, release_requested_at, phase, activation_order, released_at)
+      release_requested_by, release_requested_at, phase, activation_order, released_at,
+      module, version)
     values (${id}, ${releaseId}, ${JSON.stringify(build)}::jsonb, ${digest},
       ${buildDigest({ ...build, packages: [] })}, ${randomUUID()}, ${demoSandbox.name},
       ${demoSandbox.startingData}, true, ${userId}, ${date}, ${userId}, ${date},
-      ${phase}, ${activationOrder.toString()}::bigint, ${phase === "RELEASED" ? date : null})`);
+      ${phase}, ${activationOrder.toString()}::bigint, ${phase === "RELEASED" ? date : null},
+      'acme.example', '0.1.0')`);
   return { approvedBuildId: id, releaseId, activationOrder, buildDigest: digest };
 }
 
