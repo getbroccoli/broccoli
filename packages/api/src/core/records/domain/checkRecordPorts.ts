@@ -116,6 +116,9 @@ function invalidField(
   if (field.options && field.kind !== "choice") {
     return "has options, which only a choice field has";
   }
+  if (field.required && field.kind === "choice" && !field.options?.length) {
+    return "is required, which needs options";
+  }
   if (field.to !== undefined && field.kind !== "link") {
     return "has to, which only a link field has";
   }
