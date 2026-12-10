@@ -7,6 +7,7 @@ import {
   customFieldUpdateInput,
   drawerSaveSteps,
   NEW_CUSTOM_FIELD_DRAFT,
+  restoreSteps,
 } from "./customFieldDraft";
 
 it("starts editing from the saved field", () => {
@@ -148,6 +149,30 @@ it("saves a new sensitive field before profiles name it", () => {
   expect(drawerSaveSteps(null, draft)).toEqual([
     { kind: "field" },
     { kind: "profile", key: "EMPLOYEE", choice: { view: true, edit: true } },
+  ]);
+});
+
+it("puts back the saved choices of the profiles already saved, last first", () => {
+  const profiles = { HR: { view: true, edit: true }, EMPLOYEE: { view: true, edit: false } };
+  const done = [
+    { kind: "profile" as const, key: "HR", choice: { view: false, edit: false } },
+    { kind: "profile" as const, key: "EMPLOYEE", choice: { view: false, edit: false } },
+  ];
+
+  expect(restoreSteps(done, profiles)).toEqual([
+    { kind: "profile", key: "EMPLOYEE", choice: { view: true, edit: false } },
+    { kind: "profile", key: "HR", choice: { view: true, edit: true } },
+  ]);
+});
+
+it("restores no field step, and a profile saved without a choice to none", () => {
+  const done = [
+    { kind: "field" as const },
+    { kind: "profile" as const, key: "HR", choice: { view: true, edit: false } },
+  ];
+
+  expect(restoreSteps(done, {})).toEqual([
+    { kind: "profile", key: "HR", choice: { view: false, edit: false } },
   ]);
 });
 

@@ -56,6 +56,50 @@ it("unticking View clears Edit too", () => {
   expect(sensitiveFieldChoiceOf(chosen, salaryBand)).toEqual({ view: false, edit: false });
 });
 
+it("ticking Edit keeps View on the rows that named it, not every viewing row", () => {
+  const ticks: Ticks = {
+    direct_reports: ["read", "update"],
+    all: ["read"],
+    fields: { direct_reports: { edit: "*", sensitiveView: [salaryBand], sensitiveEdit: [] } },
+  };
+
+  const chosen = withSensitiveFieldChoice(ticks, salaryBand, { view: true, edit: true });
+
+  expect(grantsOf("employee", chosen)).toEqual([
+    {
+      object: "employee",
+      actions: ["read", "update"],
+      scope: "direct_reports",
+      fields: "*",
+      sensitiveFields: [salaryBand],
+    },
+    { object: "employee", actions: ["read"], scope: "all" },
+  ]);
+});
+
+it("unticking Edit keeps View where it was", () => {
+  const ticks: Ticks = {
+    direct_reports: ["read", "update"],
+    all: ["read"],
+    fields: {
+      direct_reports: { edit: "*", sensitiveView: [salaryBand], sensitiveEdit: [salaryBand] },
+    },
+  };
+
+  const chosen = withSensitiveFieldChoice(ticks, salaryBand, { view: true, edit: false });
+
+  expect(grantsOf("employee", chosen)).toEqual([
+    {
+      object: "employee",
+      actions: ["read"],
+      scope: "direct_reports",
+      sensitiveFields: [salaryBand],
+    },
+    { object: "employee", actions: ["update"], scope: "direct_reports", fields: "*" },
+    { object: "employee", actions: ["read"], scope: "all" },
+  ]);
+});
+
 it("a profile without View on the object is not offered", () => {
   expect(offersSensitiveFieldChoice({ all: ["create"] })).toBe(false);
   expect(offersSensitiveFieldChoice({ self: ["read"] })).toBe(true);

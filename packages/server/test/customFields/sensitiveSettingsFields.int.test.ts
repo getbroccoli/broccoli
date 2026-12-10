@@ -109,6 +109,25 @@ test("refuses to make a field sensitive while a stored grant already names it", 
   );
 });
 
+test("refuses to create a sensitive field whose id a stored grant already names", async ({
+  orm,
+  seed,
+}) => {
+  const customFields = await loadedExampleFields(orm);
+  const settings = customFieldSettingsService(orm, customFields);
+  await seed.permissionProfile({ label: "HR", grants: [hrGrant("custom.salaryBand")] });
+  const stored = await storedDefinitions(orm);
+
+  await expect(
+    settings.createCustomField(ADMIN, { ...salaryBand, sensitive: true }),
+  ).rejects.toMatchObject(hrStillNames);
+
+  expect(await storedDefinitions(orm)).toEqual(stored);
+  expect(customFields.activeFields("employee").map((field) => field.id)).not.toContain(
+    "custom.salaryBand",
+  );
+});
+
 test("stores nothing after a refused sensitive change", async ({ orm }) => {
   const customFields = await loadedExampleFields(orm);
   const settings = customFieldSettingsService(orm, customFields);
