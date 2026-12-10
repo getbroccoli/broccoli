@@ -1,7 +1,9 @@
 import "./registrations";
 
+import type { Logger } from "@getbroccoli/sdk";
 import { defineModule, type ModuleDependencies } from "@getbroccoli/sdk/module";
 import type { Employees } from "@getbroccoli/sdk/employees";
+import type { Records } from "@getbroccoli/sdk/records";
 import type { ModuleGrant } from "@getbroccoli/sdk/security";
 
 import manifest from "../broccoli-module.json" with { type: "json" };
@@ -17,6 +19,9 @@ import {
   parkingRulesRecordType,
 } from "./parkingRulesRecordType";
 import { PARKING_SPACE, PARKING_SPACE_TYPE, parkingSpaceRecordType } from "./parkingRecordType";
+import { saveRules } from "./saveRules";
+import { bookSpace } from "./bookSpace";
+import { spaceActions } from "./spaceActions";
 import { spaceProblemEmail } from "./spaceProblemEmail";
 import { spacesAgentTool } from "./spacesAgentTool";
 
@@ -39,7 +44,11 @@ const parkingGrants = [
 ] satisfies readonly ModuleGrant[];
 
 /** What the module takes from Broccoli: only the handles it uses. */
-type ParkingDependencies = Pick<ModuleDependencies, "orm"> & { employees: Employees };
+type ParkingDependencies = Pick<ModuleDependencies, "orm"> & {
+  employees: Employees;
+  records: Records;
+  logger?: Logger;
+};
 
 /** Parking: spaces, their bookings, the module's rules, its pages, the holder's confirmation, its email, an agent tool and demo rows. */
 export const parkingModule = defineModule({
@@ -47,7 +56,7 @@ export const parkingModule = defineModule({
   version: manifest.version,
   sdkRange: manifest.sdk,
   dependsOn: manifest.dependsOn,
-  create: ({ orm, employees }: ParkingDependencies) => ({
+  create: ({ orm, employees, records, logger }: ParkingDependencies) => ({
     name: manifest.id,
     recordTypes: {
       [PARKING_SPACE_TYPE]: parkingSpaceRecordType(orm),
@@ -56,7 +65,12 @@ export const parkingModule = defineModule({
     },
     grants: parkingGrants,
     appPages: parkingPages,
-    pageActions: assignSpace(employees),
+    pageActions: {
+      ...assignSpace(employees, records),
+      ...spaceActions(records, logger),
+      ...bookSpace(records, logger),
+      ...saveRules(logger),
+    },
     triggeringEvents: { "acme.parking.space_assigned": spaceAssigned },
     processes: [confirmSpaceProcess],
     pages: [confirmSpacePage],
