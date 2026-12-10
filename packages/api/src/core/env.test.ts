@@ -339,3 +339,13 @@ it("normalizes sibling private suffixes for the agent and people slots", () => {
     peopleSandboxRunUrl: "https://*.fr.eu.org",
   });
 });
+
+it("reads the configured Broccoli version", () => {
+  const env = loadEnv({ ...DATABASE, BROCCOLI_VERSION: "0.1.42+abc1234" });
+  expect(env.version).toBe("0.1.42+abc1234");
+});
+
+it.each([undefined, "", "  "])("leaves the Broccoli version unset for %j", (value) => {
+  const env = loadEnv({ ...DATABASE, BROCCOLI_VERSION: value });
+  expect(env.version).toBeUndefined();
+});
