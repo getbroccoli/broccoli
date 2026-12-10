@@ -79,6 +79,8 @@ type CustomFieldRecord {
   module: String!
   "Whether its records have a list that can show fields as columns."
   hasList: Boolean!
+  "The permission object grants name for its records' sensitive fields; null when its fields can't be sensitive."
+  permissionObject: ID
   "Its own fields, as the record port describes them."
   builtInFields: [FieldDescriptionInfo!]!
   "Module fields and fields added in Settings, in position order."
@@ -105,6 +107,8 @@ input CustomFieldCreateInput {
   type: CustomFieldType!
   label: String!
   inList: Boolean = false
+  "Needs MANAGE_PERMISSIONS too; refused on a record type whose `permissionObject` is null."
+  sensitive: Boolean = false
   "A choice's options in order; none for other types."
   options: [CustomFieldOptionInput!]
 }
@@ -114,6 +118,8 @@ input CustomFieldUpdateInput {
   label: String
   position: Float
   inList: Boolean
+  "Needs MANAGE_PERMISSIONS too; refused on a record type whose `permissionObject` is null."
+  sensitive: Boolean
   active: Boolean
   "Every option in its new order: existing ones by id, new ones without. Leaving out an existing option is refused."
   options: [CustomFieldOptionInput!]

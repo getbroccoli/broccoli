@@ -198,7 +198,40 @@ No screen builds a process, so this adds one in the development database (`docke
 
 ## Sensitive fields
 
-Add the sensitive Salary and National Insurance number fields and the example module's grants: in `packages/server/src/modules.ts`, import `EXAMPLE_FIELDS`, `EXAMPLE_SALARY`, `EXAMPLE_NATIONAL_INSURANCE` and `EXAMPLE_GRANTS` too and return `exampleFieldsModule([...EXAMPLE_FIELDS, EXAMPLE_SALARY, EXAMPLE_NATIONAL_INSURANCE], EXAMPLE_GRANTS)`, then restart with `pnpm dev`, keeping the database. The grants let admins read and change Salary, and managers read their reports' Salary. No grant names the National Insurance number, so only a custom profile naming it reaches it.
+A field added in Settings can be sensitive: only the permission profiles ticked under Who sees it read or change it, and All fields never reaches it.
+
+1. Create Ana, Priya and Carl as [QA setup](setup.md) shows under Add employees, invite Ana and Priya and join as each in its own browser, as [Permissions](permissions.md) setup does; the owner stays signed in in its own.
+2. In Permissions, open New profile and call it HR; on People tick View and Edit on the Everyone row, and save. Then give HR to Ana from the Access section of her panel.
+3. As the owner, open Settings › Custom fields › People and add "Salary band" (Text). Turn Sensitive on: Who sees it lists Employee, Admin and HR under "The owner sees it only through a profile ticked here."; tick HR's View and Edit, where ticking Edit ticks View too, and Save.
+
+Desktop 1280 px:
+
+- [ ] Save toasts "Salary band added.", and its row shows the "Sensitive" badge.
+- [ ] Reopening it shows Sensitive on, HR's View and Edit ticked, and the same list.
+- [ ] In Permissions › HR › People, Fields shows Salary band with its badge beside it, View and Edit ticked on Everyone, and HR's History has one new line.
+- [ ] Signed in as Ana, Carl's panel shows Salary band in Custom fields; set it to B3 and Save, and the panel and History show the value.
+- [ ] Signed in as Priya, Carl's and Ana's panels have no Salary band, People has no Salary band column, and a URL with a filter or sort on the field is refused.
+- [ ] Signed in as Priya, Carl's History shows the Salary band line with its value hidden.
+- [ ] As the owner, who holds no HR, Carl's panel has no Salary band.
+
+Phone 390 px:
+
+- [ ] The add and edit drawers fill the width, the Sensitive switch and the Who sees it list stay readable, every tick is reachable by touch, and Save stays visible in the footer.
+- [ ] Ana sees Salary band on Carl's panel, and Priya's view of it has none.
+
+Boundary checks:
+
+- [ ] Edit Salary band and untick HR's View: its Edit clears with it. Save, and Ana's view of Carl has no Salary band after a reload, while HR's History has a line.
+- [ ] With B3 stored, turn Sensitive off and Save: it is refused with "Records or their history hold values of this field, so it stays sensitive.", the drawer stays open, and the field stays sensitive; close and reopen it, and HR's View and Edit are still ticked while Permissions › HR reads "All fields + 1 sensitive", so Ana still sees the value.
+- [ ] Add "Pay grade" (sensitive, HR ticked, no value), then untick HR and turn Sensitive off in the same save: it saves, and the row has no badge.
+- [ ] Add the ordinary field "Shirt size" and give it a value on Carl, then turn Sensitive on with no tick: Ana's and Priya's views of Carl lose the value, while Carl still sees it on his own record, and the earlier History line hides its value for them.
+- [ ] Adding a field on Tasks shows no Sensitive switch, and its row has no badge.
+- [ ] Create a profile with only Workspace settings ticked under Allowed and give it to Priya, as [Permissions](permissions.md) does: Salary band's Sensitive switch is disabled and reads "Only an admin who can manage permissions can change this.", its row keeps the badge, and the drawer shows no Who sees it list. Remove the profile from Priya afterwards.
+- [ ] As the owner acting as Priya, Priya's view has no Salary band, and her History hides its value.
+- [ ] Switch Salary band's Active off and open it: Who sees it is disabled and reads "An inactive field can't be given to a profile. Make it active first.".
+- [ ] With Salary band inactive, open HR in Permissions, change another field's tick and Save: the save stores no name for Salary band, and making it active again does not bring it back; only ticking it under Who sees it again gives it to HR. This is expected: the catalog leaves an inactive field out, so a save drops the name.
+
+The example module's own sensitive fields still come from its code and grants. Add the sensitive Salary and National Insurance number fields and the module's grants: in `packages/server/src/modules.ts`, import `EXAMPLE_FIELDS`, `EXAMPLE_SALARY`, `EXAMPLE_NATIONAL_INSURANCE` and `EXAMPLE_GRANTS` too and return `exampleFieldsModule([...EXAMPLE_FIELDS, EXAMPLE_SALARY, EXAMPLE_NATIONAL_INSURANCE], EXAMPLE_GRANTS)`, then restart with `pnpm dev`, keeping the database. The grants let admins read and change Salary, and managers read their reports' Salary. No grant names the National Insurance number, so only a permission profile naming it reaches it, and a Settings change never reaches a module's field.
 
 - [ ] As the owner, open a person who reports to a manager able to sign in, not the owner's own person: Custom fields show Salary after Badge name. Set it to 60000 with a change reason and Save: the panel and History show the value and the reason. The checks below mean this person's Salary.
 - [ ] Signed in as an employee who is not an admin and has no reports, not acting, their own Salary shows read-only; a colleague's panel has no Salary.

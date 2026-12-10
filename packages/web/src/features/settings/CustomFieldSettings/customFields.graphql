@@ -7,6 +7,7 @@ fragment CustomFieldFields on CustomField {
   inList
   active
   addedInSettings
+  sensitive
   options {
     id
     label
@@ -20,6 +21,7 @@ query CustomFieldRecords {
     label
     module
     hasList
+    permissionObject
     builtInFields {
       name
       label

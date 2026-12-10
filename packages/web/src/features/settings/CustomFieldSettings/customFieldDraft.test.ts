@@ -5,7 +5,9 @@ import {
   customFieldCreateInput,
   customFieldDraftOf,
   customFieldUpdateInput,
+  drawerSaveSteps,
   NEW_CUSTOM_FIELD_DRAFT,
+  restoreSteps,
 } from "./customFieldDraft";
 
 it("starts editing from the saved field", () => {
@@ -15,6 +17,8 @@ it("starts editing from the saved field", () => {
     position: 70,
     inList: true,
     active: true,
+    sensitive: false,
+    profiles: {},
     options: [
       { id: "s", label: "S", active: true },
       { id: "m", label: "M", active: true },
@@ -104,12 +108,82 @@ it("sends every option in its new order, existing ones by id and a new one witho
   });
 });
 
+it("sends sensitive only when it changed", () => {
+  const draft = customFieldDraftOf(saved);
+
+  expect(customFieldUpdateInput(saved, { ...draft, sensitive: true })).toEqual({
+    id: saved.id,
+    sensitive: true,
+  });
+  expect(customFieldUpdateInput(saved, { ...draft, label: "Size" })).toEqual({
+    id: saved.id,
+    label: "Size",
+  });
+  expect(customFieldCreateInput("employee", { ...newDraft, sensitive: true })).toEqual({
+    recordType: "employee",
+    type: "TEXT",
+    label: "Customer",
+    inList: false,
+    sensitive: true,
+  });
+});
+
+it("orders saves so profiles lose the field before it stops being sensitive", () => {
+  const field = { ...saved, sensitive: true };
+  const profiles = { EMPLOYEE: { view: true, edit: false } };
+  const draft = { ...customFieldDraftOf(field, profiles), sensitive: false };
+
+  expect(drawerSaveSteps({ field, profiles }, draft)).toEqual([
+    { kind: "profile", key: "EMPLOYEE", choice: { view: false, edit: false } },
+    { kind: "field" },
+  ]);
+});
+
+it("saves a new sensitive field before profiles name it", () => {
+  const draft = {
+    ...newDraft,
+    sensitive: true,
+    profiles: { EMPLOYEE: { view: true, edit: true } },
+  };
+
+  expect(drawerSaveSteps(null, draft)).toEqual([
+    { kind: "field" },
+    { kind: "profile", key: "EMPLOYEE", choice: { view: true, edit: true } },
+  ]);
+});
+
+it("puts back the saved choices of the profiles already saved, last first", () => {
+  const profiles = { HR: { view: true, edit: true }, EMPLOYEE: { view: true, edit: false } };
+  const done = [
+    { kind: "profile" as const, key: "HR", choice: { view: false, edit: false } },
+    { kind: "profile" as const, key: "EMPLOYEE", choice: { view: false, edit: false } },
+  ];
+
+  expect(restoreSteps(done, profiles)).toEqual([
+    { kind: "profile", key: "EMPLOYEE", choice: { view: true, edit: false } },
+    { kind: "profile", key: "HR", choice: { view: true, edit: true } },
+  ]);
+});
+
+it("restores no field step, and a profile saved without a choice to none", () => {
+  const done = [
+    { kind: "field" as const },
+    { kind: "profile" as const, key: "HR", choice: { view: true, edit: false } },
+  ];
+
+  expect(restoreSteps(done, {})).toEqual([
+    { kind: "profile", key: "HR", choice: { view: false, edit: false } },
+  ]);
+});
+
 const newDraft = {
   type: "TEXT",
   label: "Customer",
   position: null,
   inList: false,
   active: true,
+  sensitive: false,
+  profiles: {},
   options: [],
 };
 
@@ -120,6 +194,7 @@ const saved = {
   position: 70,
   inList: true,
   active: true,
+  sensitive: false,
   options: [
     { id: "s", label: "S", active: true },
     { id: "m", label: "M", active: true },

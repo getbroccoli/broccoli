@@ -178,6 +178,36 @@ test("an admin lists record types, then creates, updates and deletes a field", a
   });
 });
 
+test("an admin adds a sensitive field to people and is refused one on tasks", async ({ env }) => {
+  const admin = await signInAdmin(env);
+
+  const created = await admin.graphql(create, {
+    input: { recordType: "employee", type: "TEXT", label: "Salary band", sensitive: true },
+  });
+  expect(await created.json()).toMatchObject({
+    data: { customFields: { create: { field: { id: "custom.salaryBand" }, error: null } } },
+  });
+
+  const records = await admin.graphql(`{
+    customFieldRecords { recordType permissionObject fields { sensitive } }
+  }`);
+  expect(await records.json()).toMatchObject({
+    data: {
+      customFieldRecords: expect.arrayContaining([
+        { recordType: "employee", permissionObject: "employee", fields: [{ sensitive: true }] },
+        { recordType: "task", permissionObject: null, fields: [] },
+      ]) as unknown,
+    },
+  });
+
+  const refused = await admin.graphql(create, {
+    input: { recordType: "task", type: "TEXT", label: "Customer", sensitive: true },
+  });
+  expect(await refused.json()).toMatchObject({
+    data: { customFields: { create: { field: null, error: { fields: [sensitiveNotAllowed] } } } },
+  });
+});
+
 test.for(["customFieldRecords", "create", "update", "delete"])(
   "refuses %s to an employee",
   async (operation, { env }) => {
@@ -288,6 +318,8 @@ const readTask = `query Task($id: ID!) {
     history { edges { node { changes { field oldValue newValue } } } }
   }
 }`;
+
+const sensitiveNotAllowed = { field: "sensitive", code: "not_allowed" };
 
 const tShirtSize = {
   recordType: "employee",

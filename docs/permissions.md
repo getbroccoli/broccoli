@@ -111,7 +111,7 @@ A sensitive custom field is read only through read grants naming it whose scopes
 - A manager is not a profile. Having reports gives the report-scoped grants at once; losing them takes the rights away.
 - Apart from `OWNER`, which the start gives the assembled Admin grants, profiles do not extend each other: a person who needs two sets of rights holds two profiles. A module therefore adds a grant to `ADMIN` or `OWNER`, never both, as they share keys.
 - `EMPLOYEE`, `ADMIN` and `OWNER` are built in: defined in code and changed by releases, with Employee's and Admin's stored edits applying over code's. Module profiles come with the build's modules.
-- A custom profile reaches a sensitive field only through a grant that names it in `sensitiveFields`, chosen in the editor's field list: View reads it, Edit writes it. `"*"` never reaches one, so a field made sensitive later reaches no profile until someone names it there, and a profile saved before the field existed never widens. The list shows each sensitive field's label to a holder of `MANAGE_PERMISSIONS`, never its values.
+- A custom profile reaches a sensitive field only through a grant that names it in `sensitiveFields`, chosen in the editor's field list: View reads it, Edit writes it. `"*"` never reaches one, so a field made sensitive later reaches no profile until someone names it there, and a profile saved before the field existed never widens. The list shows each sensitive field's label to a holder of `MANAGE_PERMISSIONS`, never its values. Settings › Custom fields names the field on the profiles ticked under Who sees it; turning Sensitive off or deleting the field is refused while a profile names it.
 
 ## How a check resolves
 

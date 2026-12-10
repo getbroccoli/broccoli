@@ -37,6 +37,7 @@ export function createResolvers(customFields: CustomFields): Resolvers {
               type: input.type.toLowerCase() as CustomFieldType,
               label: input.label,
               inList: input.inList ?? undefined,
+              sensitive: input.sensitive ?? false,
               options: input.options?.map(({ label }) => ({ label })),
             }),
           }),
@@ -50,6 +51,7 @@ export function createResolvers(customFields: CustomFields): Resolvers {
               label: input.label ?? undefined,
               position: input.position ?? undefined,
               inList: input.inList ?? undefined,
+              sensitive: input.sensitive ?? undefined,
               active: input.active ?? undefined,
               options: input.options?.map(({ id, label, active }) => ({
                 id: id ?? undefined,

@@ -143,6 +143,11 @@ function FieldRow({ row, record, modules }: RowProps) {
               {t("settings.customFields.inactive")}
             </CustomFieldPill>
           )}
+          {field?.sensitive && (
+            <CustomFieldPill variant="sensitive">
+              {t("settings.permissions.fields.sensitiveBadge")}
+            </CustomFieldPill>
+          )}
         </span>
         <span className="block text-[13px] text-muted-foreground md:hidden">
           {[type, field?.inList && t("settings.customFields.inList.suffix")]

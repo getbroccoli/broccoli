@@ -1,7 +1,30 @@
 import { expect, it } from "vitest";
 
 import type { CustomField } from "../domain";
-import { settingsFieldAfter } from "./settingsFieldDefinition";
+import type { CustomFieldRecord } from "./customFieldDefinitions";
+import { settingsFieldAfter, settingsFieldDefinition } from "./settingsFieldDefinition";
+
+it("stores a sensitive field when asked", () => {
+  const field = settingsFieldDefinition(
+    { recordType: "employee", type: "text", label: "Salary band", sensitive: true },
+    people,
+    [],
+  );
+
+  expect(field.sensitive).toBe(true);
+});
+
+it("changes sensitive when an update sends it", () => {
+  expect(settingsFieldAfter(tShirtSize, { id: tShirtSize.id, sensitive: true }).sensitive).toBe(
+    true,
+  );
+});
+
+it("keeps sensitive when an update leaves it out", () => {
+  const sensitive = { ...tShirtSize, sensitive: true };
+
+  expect(settingsFieldAfter(sensitive, { id: tShirtSize.id, label: "Size" }).sensitive).toBe(true);
+});
 
 it("refuses an update naming an option id the field does not have", () => {
   expect(() =>
@@ -49,4 +72,14 @@ const tShirtSize: CustomField = {
   sensitive: false,
   active: true,
   options: [{ id: "s", label: "S", position: 1, active: true }],
+};
+
+const people: CustomFieldRecord = {
+  recordType: "employee",
+  label: "People",
+  module: "broccoli",
+  hasList: true,
+  permissionObject: "employee",
+  builtInFields: [],
+  fields: [],
 };
