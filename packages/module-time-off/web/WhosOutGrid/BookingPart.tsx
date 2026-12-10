@@ -26,7 +26,7 @@ export function BookingPart({ timeOff, part, onOpen }: Props) {
   // A request waiting for approval is hatched in its type's colour; only who may read it sees it.
   const style = !colour
     ? undefined
-    : timeOff.status === "REQUESTED"
+    : timeOff.status === "PENDING_APPROVAL"
       ? {
           background: `repeating-linear-gradient(45deg, ${colour} 0 3px, transparent 3px 6px)`,
           boxShadow: `inset 0 0 0 1.5px ${colour}`,

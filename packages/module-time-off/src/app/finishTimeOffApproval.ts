@@ -15,7 +15,7 @@ export async function finishApproval(
 ): Promise<void> {
   const repository = timeOffRequestRepository(tx);
   const [stored] = await repository.findByIds([finished.recordId]);
-  if (stored?.status !== "requested") {
+  if (stored?.status !== "pending_approval") {
     dependencies.logger.info(
       { timeOffId: finished.recordId, runId: finished.runId },
       "Approval finished for time off no longer waiting",
@@ -37,7 +37,7 @@ export async function finishApproval(
   await repository.decide(stored.id, { status, ...decision });
   await appendStatusChange(dependencies.records, SYSTEM, tx, {
     id: stored.id,
-    from: "requested",
+    from: "pending_approval",
     to: status,
     cause: { kind: "PROCESS_RUN", ref: finished.runId },
     decision: finished.outcome ? decision : undefined,

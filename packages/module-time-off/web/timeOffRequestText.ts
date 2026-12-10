@@ -26,7 +26,7 @@ export interface RequestEnding {
  */
 export function statusLabel(status: TimeOffStatus, ending: RequestEnding): string {
   switch (status) {
-    case "REQUESTED":
+    case "PENDING_APPROVAL":
       return t("timeOff.waiting");
     case "APPROVED":
       return t("timeOff.status.approved");
@@ -81,7 +81,7 @@ export function decisionLine(
   decision: { decidedByName: string | null; decidedAt: string } | null,
   requestedAt: string,
 ): string {
-  if (status === "REQUESTED") {
+  if (status === "PENDING_APPROVAL") {
     return t("timeOff.decision.waitingSince", { date: weekdayDayAt(requestedAt) });
   }
   if (status === "CANCELLED" || !decision) {

@@ -137,7 +137,9 @@ test("refuses a canceller deleted since signing in and leaves the request waitin
 
   await expect(cancel).rejects.toBeInstanceOf(ApplicationError);
   await expect(cancel).rejects.toMatchObject({ code: "FORBIDDEN" });
-  expect(await orm.select().from(timeOff)).toMatchObject([{ id: request.id, status: "requested" }]);
+  expect(await orm.select().from(timeOff)).toMatchObject([
+    { id: request.id, status: "pending_approval" },
+  ]);
   expect(await tasks.readTask(manager, task.id)).toMatchObject({ status: "to_do" });
 });
 

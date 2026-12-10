@@ -30,7 +30,7 @@ export async function cancelTimeOff(
     const canceller = await readCanceller(dependencies, ctx, tx);
     // The approval's task and run next, as approving takes them before the person.
     const approvalRunId =
-      read.status === "requested"
+      read.status === "pending_approval"
         ? await withdrawApproval(dependencies, ctx, tx, { read, canceller })
         : null;
     await lockStillAsRead(dependencies, ctx, tx, { read, deleteScope });
@@ -86,7 +86,7 @@ function logCancelled(
     ensured,
   }: { read: StoredTimeOff; approvalRunId: string | null; ensured: object | null },
 ): void {
-  if (read.status === "requested" && !approvalRunId) {
+  if (read.status === "pending_approval" && !approvalRunId) {
     logger.warn({ timeOffId: read.id }, "Cancelled time off without an approval in progress");
   }
   logger.info(
@@ -182,7 +182,7 @@ async function lockStillAsRead(
   // cascade, and the canceller with them in one id-ordered lock, as storing them takes a key share.
   const canceller = ctx.user?.employeeId;
   const locked =
-    read.status === "requested" ||
+    read.status === "pending_approval" ||
     (await lockPerson(dependencies, tx, read.employeeId, canceller ? [canceller] : []));
   const found = locked ? await timeOffRepository(tx).lockTimeOff(read.id) : null;
   if (!found) throw new ApplicationError("NOT_FOUND", NO_TIME_OFF);

@@ -19,7 +19,9 @@ export const timeOff = pgTable(
       .references(() => timeOffTypes.id),
     note: text("note"),
     /** Where it stands, never what waits on it; never deleted to cancel. */
-    status: text("status", { enum: ["requested", "approved", "rejected", "cancelled"] }).notNull(),
+    status: text("status", {
+      enum: ["pending_approval", "approved", "rejected", "cancelled"],
+    }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     /**
      * The employee who booked or requested it, as whom the user acted then; null when nobody's

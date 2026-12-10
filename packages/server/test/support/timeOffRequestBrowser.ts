@@ -62,7 +62,7 @@ export async function submitRequest(
     data: { timeOff: { requestTimeOff: { timeOff: { id: string } } } };
   };
   expect(body).toMatchObject({
-    data: { timeOff: { requestTimeOff: { error: null, timeOff: { status: "REQUESTED" } } } },
+    data: { timeOff: { requestTimeOff: { error: null, timeOff: { status: "PENDING_APPROVAL" } } } },
   });
   return body.data.timeOff.requestTimeOff.timeOff.id;
 }

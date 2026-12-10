@@ -56,7 +56,7 @@ it("includes a colleague's bookings when their status is hidden", () => {
   });
 });
 
-it.each(["REQUESTED", "REJECTED", "CANCELLED"] as const)(
+it.each(["PENDING_APPROVAL", "REJECTED", "CANCELLED"] as const)(
   "leaves status %s out of both lists",
   (status) => {
     const current = { ...booking("2026-11-26", "2026-11-27", "2026-11-28"), status };

@@ -88,7 +88,7 @@ export const REQUEST_LEAVE = {
   },
   outputSchema: {
     outcome: z.enum([
-      "WAITING_FOR_APPROVAL",
+      "PENDING_APPROVAL",
       "BOOKED",
       "ENDED_WITH_NO_DECISION",
       "REJECTED_BY_APPROVER",

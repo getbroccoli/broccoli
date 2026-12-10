@@ -19,7 +19,7 @@ it.each([
 });
 
 it.each([
-  ["REQUESTED", false, null, "Waiting for approval"],
+  ["PENDING_APPROVAL", false, null, "Waiting for approval"],
   ["APPROVED", true, null, "Approved"],
   ["REJECTED", true, null, "Rejected"],
   ["CANCELLED", true, "the_person", "Cancelled"],
@@ -64,13 +64,13 @@ it.each([
 );
 
 it("shows when a request started waiting for approval", () => {
-  expect(decisionLine("REQUESTED", null, requestedAt)).toBe(
+  expect(decisionLine("PENDING_APPROVAL", null, requestedAt)).toBe(
     "Waiting for approval since Thu 26 Nov.",
   );
 });
 
 it("shows the London date for a request made after local midnight in summer", () => {
-  expect(decisionLine("REQUESTED", null, "2026-07-01T23:30:00Z")).toBe(
+  expect(decisionLine("PENDING_APPROVAL", null, "2026-07-01T23:30:00Z")).toBe(
     "Waiting for approval since Thu 2 Jul.",
   );
 });

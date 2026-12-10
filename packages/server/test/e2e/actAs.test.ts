@@ -249,7 +249,7 @@ test("the self-hosted demo owner sees an unjoined employee's tasks and requests 
   expect(await requests.json()).toEqual({
     data: {
       me: { actingAs: null, isOwner: true },
-      employee: { timeOffRequests: [{ id, status: "REQUESTED" }] },
+      employee: { timeOffRequests: [{ id, status: "PENDING_APPROVAL" }] },
     },
   });
 });

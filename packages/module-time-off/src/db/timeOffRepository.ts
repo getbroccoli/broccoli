@@ -11,7 +11,7 @@ import { DAY_COLUMNS, groupDays, TIME_OFF_COLUMNS } from "./timeOffRows";
 export type TimeOffStatus = (typeof timeOff.$inferSelect)["status"];
 
 /** Time off that holds its days: approved, or requested and waiting for approval. */
-export const HELD: readonly TimeOffStatus[] = ["approved", "requested"];
+export const HELD: readonly TimeOffStatus[] = ["approved", "pending_approval"];
 
 /** A day of time off that has not been cancelled. */
 export interface BookedDay {
@@ -64,7 +64,7 @@ export interface TimeOffRepository {
   insertTimeOff(input: {
     employeeId: string;
     timeOffTypeId: string;
-    status: "approved" | "requested";
+    status: "approved" | "pending_approval";
     note: string | null;
     createdByEmployeeId: string | null;
     days: readonly { date: CalendarDate; dayPart: DayPart }[];
@@ -151,7 +151,11 @@ export function timeOffRepository(tx: Orm | Tx): TimeOffRepository {
     async insertTimeOff({ days, status, ...input }) {
       const [saved] = await ormOf(tx)
         .insert(timeOff)
-        .values({ ...input, status, requestedAt: status === "requested" ? sql`now()` : null })
+        .values({
+          ...input,
+          status,
+          requestedAt: status === "pending_approval" ? sql`now()` : null,
+        })
         .returning({ id: timeOff.id, createdAt: timeOff.createdAt });
       await ormOf(tx)
         .insert(timeOffDays)

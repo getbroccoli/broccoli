@@ -3,11 +3,11 @@ import { calendarDate } from "#test/support";
 import { cancelRefusal } from "../domain";
 
 it.each([
-  ["requested", "2026-11-25", true, null],
+  ["pending_approval", "2026-11-25", true, null],
   ["approved", "2026-11-27", true, null],
   ["approved", "2026-11-26", true, "time_off_has_started"],
   ["approved", "2026-11-25", true, "time_off_has_started"],
-  ["requested", "2026-11-27", false, "time_off_was_booked_by_someone_else"],
+  ["pending_approval", "2026-11-27", false, "time_off_was_booked_by_someone_else"],
   ["approved", "2026-11-27", false, "time_off_was_booked_by_someone_else"],
   ["rejected", "2026-11-25", false, "time_off_was_rejected"],
   ["cancelled", "2026-11-25", false, "time_off_is_already_cancelled"],
@@ -27,7 +27,7 @@ it.each([
 );
 
 it.each([
-  ["requested", null],
+  ["pending_approval", null],
   ["approved", null],
   ["rejected", "time_off_was_rejected"],
   ["cancelled", "time_off_is_already_cancelled"],

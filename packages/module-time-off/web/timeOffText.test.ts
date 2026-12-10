@@ -134,7 +134,7 @@ it.each([
     startDate: "2026-12-07",
     endDate: "2026-12-09",
     cost: 2.5,
-    status: "REQUESTED",
+    status: "PENDING_APPROVAL",
     expected: "Annual leave · 7–9 Dec · 2.5 days · Waiting for approval",
   },
   {
@@ -227,7 +227,7 @@ it("counts a person with morning and afternoon bookings on the same date only on
   expect(offCounts(people)).toEqual(new Map([["2026-12-07", 2]]));
 });
 
-it.each(["REQUESTED", "REJECTED", "CANCELLED"] as const)(
+it.each(["PENDING_APPROVAL", "REJECTED", "CANCELLED"] as const)(
   "excludes %s time off from the daily count",
   (status) => {
     expect(
@@ -237,8 +237,8 @@ it.each(["REQUESTED", "REJECTED", "CANCELLED"] as const)(
 );
 
 it.each([
-  ["REQUESTED", true, "Withdraw request", "Request withdrawn."],
-  ["REQUESTED", false, "Cancel request", "Request cancelled."],
+  ["PENDING_APPROVAL", true, "Withdraw request", "Request withdrawn."],
+  ["PENDING_APPROVAL", false, "Cancel request", "Request cancelled."],
   ["APPROVED", true, "Cancel time off", "Time off cancelled."],
   ["APPROVED", false, "Cancel time off", "Time off cancelled."],
 ] as const)(

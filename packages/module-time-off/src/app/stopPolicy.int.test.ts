@@ -82,7 +82,7 @@ test("publishing a stop from today leaves the type not offered from today", asyn
   ).toMatchObject([{ endDate: "2026-11-05" }]);
 });
 
-test.for(["approved", "requested"] as const)(
+test.for(["approved", "pending_approval"] as const)(
   "%s time off on the stop date refuses publication and leaves everything unchanged",
   async (status, { orm, seed, transact }) => {
     const employee = await seed.employee({ startDate: "2025-01-01" });

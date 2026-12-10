@@ -224,7 +224,7 @@ test("matches the approval emails to their jobs", async ({ running, prepared }) 
   }>(
     `mutation { timeOff {requestTimeOff(input:{employeeId:"${priya.id}", timeOffTypeId:"${annual.timeOffType.id}",startDate:"${date}",endDate:"${date}",halfDays:[]}) {timeOff {id status} error { __typename }}}}`,
   );
-  expect(requestTimeOff).toMatchObject({ timeOff: { status: "REQUESTED" }, error: null });
+  expect(requestTimeOff).toMatchObject({ timeOff: { status: "PENDING_APPROVAL" }, error: null });
   const assigned = await captured("task_assigned", "oliver.bennett@example.com");
   const tasks = await oliver.query<{
     employee: { timeOffRequests: { id: string; myOpenTasks: { id: string }[] }[] };

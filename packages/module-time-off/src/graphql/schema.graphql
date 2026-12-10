@@ -497,7 +497,7 @@ type TimeOff implements AnyRecord {
 "Where time off stands."
 enum TimeOffStatus {
   "Asked for and waiting for approval; its days are held."
-  REQUESTED
+  PENDING_APPROVAL
   APPROVED
   REJECTED
   CANCELLED

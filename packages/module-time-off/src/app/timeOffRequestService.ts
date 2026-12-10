@@ -198,7 +198,7 @@ function saveRequest(
       }
       const result = await saveTimeOff(dependencies.records, ctx, tx, booking, {
         days,
-        status: "requested",
+        status: "pending_approval",
       });
       approvalAsked = true;
       await dependencies.approvals.trusted(tx).requestApproval({

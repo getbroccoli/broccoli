@@ -63,7 +63,7 @@ test("approval charges the eight days the employee still works after their week 
   );
   const { employeeId } = input;
   const employeeIds = [employeeId];
-  expect(request).toMatchObject({ status: "requested", cost: 10 });
+  expect(request).toMatchObject({ status: "pending_approval", cost: 10 });
   const waiting = (await timeOff.readTimeOffTypes(requester, { employeeIds })).get(employeeId);
   expect(waiting).toMatchObject([{ waiting: 10, used: 0, remaining: 20 }]);
   const allowanceId = waiting![0]!.allowanceId!;
@@ -162,7 +162,7 @@ test("keeps the task open when employment ends before the last requested day", a
   expect(await orm.select().from(timeOff)).toMatchObject([
     {
       id: request.id,
-      status: "requested",
+      status: "pending_approval",
       decidedAt: null,
       decidedByEmployeeId: null,
     },
@@ -225,7 +225,7 @@ test("can request another day while the manager approves the previous request", 
       { status: "approved" },
     ]);
     expect(await orm.select().from(timeOff).where(eq(timeOff.id, next.id))).toMatchObject([
-      { status: "requested" },
+      { status: "pending_approval" },
     ]);
     previous = next.id;
   }

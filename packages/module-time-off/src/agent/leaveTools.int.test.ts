@@ -78,7 +78,7 @@ test("requestLeave sends the manager a task with the requester's name and a link
 
   const [task] = (await tasks.listMyTasks(manager)).needsYou;
   expect(request).toEqual({
-    outcome: "WAITING_FOR_APPROVAL",
+    outcome: "PENDING_APPROVAL",
     totalDays: 2.5,
     timeOffId: task!.record!.recordId,
   });
