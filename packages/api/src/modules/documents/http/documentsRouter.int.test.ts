@@ -238,7 +238,7 @@ test("encodes a name with quotes, a semicolon and non-ASCII characters in Conten
 });
 
 function uploadPath(employeeId: string, fileName: string, category = "contract"): string {
-  return `/api/documents?${new URLSearchParams({ employeeId, category, fileName })}`;
+  return `/api/documents?${new URLSearchParams({ employeeId, category, fileName }).toString()}`;
 }
 
 function contract(employeeId: string, fileName: string, bytes: Buffer) {

@@ -279,7 +279,7 @@ test("a cross-origin upload is refused", async ({ env }) => {
 });
 
 function uploadPath(employeeId: string, fileName: string, category = "contract"): string {
-  return `/api/documents?${new URLSearchParams({ employeeId, category, fileName })}`;
+  return `/api/documents?${new URLSearchParams({ employeeId, category, fileName }).toString()}`;
 }
 
 async function upload(browser: Browser, employeeId: string, fileName: string): Promise<string> {
