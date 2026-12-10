@@ -123,18 +123,19 @@ test("Ben adds Ana Silva contract.pdf to Ana's Contract, it downloads inline wit
   expect(files.rows).toEqual([]);
   expect((await ben.browser.get(`/api/documents/${document.id}`)).status).toBe(404);
 
+  // A deleted document is gone to Admin, so its history labels stay hidden; only the owner sees them.
   const history = await ben.browser.graphql(HISTORY, { id: ana.id });
   expect(await history.json()).toEqual({
     data: {
       recordHistory: {
         edges: [
           [
-            { field: "document", oldLabel: "Ana Silva contract.pdf", newLabel: null },
-            { field: "documentCategory", oldLabel: "Contract", newLabel: null },
+            { field: "document", oldLabel: null, newLabel: null },
+            { field: "documentCategory", oldLabel: null, newLabel: null },
           ],
           [
-            { field: "document", oldLabel: null, newLabel: "Ana Silva contract.pdf" },
-            { field: "documentCategory", oldLabel: null, newLabel: "Contract" },
+            { field: "document", oldLabel: null, newLabel: null },
+            { field: "documentCategory", oldLabel: null, newLabel: null },
           ],
         ].map((changes) => ({
           node: { operation: "UPDATED", author: { email: "ben@example.com" }, changes },
