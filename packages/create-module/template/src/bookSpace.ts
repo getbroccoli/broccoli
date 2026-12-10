@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ApplicationError, invalidInput, type Logger } from "@getbroccoli/sdk";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
 import { isUniqueViolation, ormOf } from "@getbroccoli/sdk/db";
 import { todayInUtc } from "@getbroccoli/sdk/dates";
 import type { PageActionRegistration } from "@getbroccoli/sdk/module";
@@ -37,13 +37,10 @@ export function bookSpace(records: Records, logger?: Logger) {
           logger?.info({ spaceId, bookingId: booking!.id }, "Parking space booked");
         } catch (error) {
           if (!isUniqueViolation(error, "parking_bookings_space_day_unique")) throw error;
-          throw invalidInput([
-            {
-              field: "spaceId",
-              code: "booked",
-              message: `Space “${space.label}” is already booked for today.`,
-            },
-          ]);
+          throw new ApplicationError(
+            "CONFLICT",
+            `Space “${space.label}” is already booked for today.`,
+          );
         }
         return { message: `Space “${space.label}” booked for today` };
       },

@@ -45,6 +45,11 @@ export function saveItem(records: Records, logger?: Logger) {
           await requireFreeReference(tx, item.id, edits.reference);
         const changes = changesOf(item, edits);
         if (changes.length === 0) return { reference: item.reference };
+        await ctx.requireWrite(
+          ITEM,
+          [item.assigneeId ?? "public"],
+          changes.map(({ field }) => field),
+        );
         await saveItemField(tx, records, ctx, {
           itemId: item.id,
           changes,

@@ -6,7 +6,7 @@ import type { FieldChange, Records } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { requireRight } from "./parkingRights";
-import { PARKING_SPACE, PARKING_SPACE_TYPE, spacesByIds } from "./parkingRecordType";
+import { PARKING_SPACE, PARKING_SPACE_TYPE } from "./parkingRecordType";
 import { parkingSpaces } from "./parkingSpaces";
 
 const SPACE_LABEL_INDEX = "parking_spaces_label_unique";
@@ -46,7 +46,7 @@ export function spaceActions(records: Records, logger?: Logger) {
       params: UPDATE_SPACE_PARAMS,
       run: async (ctx, tx, params: UpdateSpaceParams) => {
         await requireRight(ctx, PARKING_SPACE, "update", "You can't change parking spaces.");
-        const [space] = await spacesByIds(tx, [params.spaceId]);
+        const [space] = await lockSpace(tx, params.spaceId);
         if (!space) throw new ApplicationError("NOT_FOUND", "There is no such parking space.");
         const next = {
           label: params.label ?? space.label,
@@ -61,8 +61,15 @@ export function spaceActions(records: Records, logger?: Logger) {
             : [{ field, oldValue: space[field], newValue: next[field] }],
         );
         if (changes.length > 0) {
+          await ctx.requireWrite(
+            PARKING_SPACE,
+            ["public"],
+            changes.map(({ field }) => field),
+          );
+          // Only the changed fields, so a save of one cannot undo another's.
+          const set = Object.fromEntries(changes.map(({ field, newValue }) => [field, newValue]));
           await savingLabel(next.label, () =>
-            ormOf(tx).update(parkingSpaces).set(next).where(eq(parkingSpaces.id, space.id)),
+            ormOf(tx).update(parkingSpaces).set(set).where(eq(parkingSpaces.id, space.id)),
           );
           await appendSpaceHistory(records, ctx, tx, space.id, changes);
           logger?.info({ spaceId: space.id }, "Parking space changed");
@@ -71,6 +78,11 @@ export function spaceActions(records: Records, logger?: Logger) {
       },
     } satisfies PageActionRegistration<UpdateSpaceParams>,
   };
+}
+
+/** Reads the space with the given id and holds it until the transaction ends, so saves of it queue. */
+async function lockSpace(tx: Tx, id: string) {
+  return ormOf(tx).select().from(parkingSpaces).where(eq(parkingSpaces.id, id)).for("update");
 }
 
 /** Adds one line to the space's history. */
