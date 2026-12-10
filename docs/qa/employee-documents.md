@@ -1,6 +1,6 @@
 # QA: an employee's documents
 
-A manual check that an admin adds, opens, renames, moves and deletes an employee's documents, that a person reads their own, that a manager reads only the categories their grants name, that a file over 10 MB and a refused type come back as a field error, and that nobody reaches a document their grants do not name. It runs on an employee's panel and on the Documents page. Check at 1280 px, repeat the page and panel steps at 390 px, and save evidence for both.
+A manual check that an admin adds, opens, renames, moves and deletes an employee's documents and the company's, that a person reads their own and the company's, that a manager reads only the categories their grants name, that a file over 10 MB and a refused type come back as a field error, and that nobody reaches a document their grants do not name. It runs on an employee's panel and on the Documents page. Check at 1280 px, repeat the page and panel steps at 390 px, and save evidence for both.
 
 ## Setup
 
@@ -116,12 +116,35 @@ Add one document to each of Ana's Contract, Payslips, Fit notes, Performance rev
 - [ ] Next page and First page page through Chris's 51 notes.
 - [ ] Previewing, renaming, moving and deleting from People work: rename Chris's performance review, move it to Other and delete one of his notes; the list updates each time.
 
+## As Priya, the Company tab
+
+- [ ] Documents shows **Company** first, with Policies and Handbook, both "None", and Add document.
+- [ ] Add document: drop `Employee handbook.pdf`; Name fills with "Employee handbook.pdf"; choose Handbook; Add. Toast "Document added."; it lists at the top of Handbook with size and date.
+- [ ] Previewing it shows the PDF inline, with "Handbook" and "Added by Priya Shah on <today>".
+- [ ] DevTools Network: the file's response has `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Disposition: inline; …`.
+
+## As Ana, the Company tab
+
+- [ ] `/documents` shows **Company** first, then My documents. Handbook lists "Employee handbook.pdf"; Policies is empty.
+- [ ] There is no Add document and no row menu, because she may only read it.
+- [ ] Clicking the row opens the preview; the PDF shows inline. Download saves "Employee handbook.pdf".
+- [ ] Her own panel's Documents section has no handbook.
+
+## As Priya, the company document
+
+- [ ] Rename it "Handbook 2027"; move it to Policies, then back to Handbook; each change shows without a reload.
+- [ ] Open its history from the preview, if offered: added, renamed, moved, moved.
+- [ ] Ana's panel Overview has no handbook; Documents → People lists no handbook, with and without a search or the category filter; Ana's History tab has no handbook line.
+- [ ] Delete it; the confirmation names no employee; toast "Document deleted."; Ana's Company tab is empty after a reload, and its old URL answers 404.
+
 ## At 390 px
 
 - [ ] The Documents page's tabs, filters and table fit without sideways scrolling, and the preview sheet is full width.
 - [ ] On an employee's panel at 390 px, the Documents section, its row menu and Add document fit without sideways scrolling.
 - [ ] The dialog's file picker opens the system picker; Category and Name fit; field errors wrap.
 - [ ] The preview sheet fills the width; the PDF shows (iOS Safari may show the first page only: note it) and Download is reachable.
+- [ ] Repeat the Company tab's add, open and delete at 390 px: the tabs fit or scroll and the category cards stack.
+- [ ] On the Company tab at 390 px, Add document and the row menu stay reachable, and the preview opens full width.
 
 ## Boundary checks over HTTP
 
@@ -139,7 +162,11 @@ Copy each document's id from the Network tab and each browser's cookie from its 
 - [ ] `curl -i -b <Ana cookie> -X POST --data-binary @plan.pdf "$URL/api/documents?employeeId=<Ana id>&category=fit_notes&fileName=a.pdf"` answers 403 before the upload finishes (Ana has no create grant).
 - [ ] `curl -i -b <Ben cookie> "$URL/api/documents/not-a-document"` answers 404, with the same body.
 - [ ] `curl -i -b <Priya cookie> "$URL/api/documents/<Ana payslip id>?employeeId=<Chris id>"` answers the same document; the query is ignored.
-- [ ] As Priya, `category=policies` answers 400 `unknown_category`; `employeeId=<random uuid>` answers 404.
+- [ ] As Priya, `employeeId=<Ana id>&category=policies` answers 400 `unknown_category`; `employeeId=<random uuid>&category=contract` answers 404.
+- [ ] `curl -i -b <Ana cookie> -X POST --data-binary @plan.pdf "$URL/api/documents?category=handbook&fileName=a.pdf"` answers 403 before the upload finishes (Ana has no create grant).
+- [ ] `curl -i -b <Priya cookie> -X POST --data-binary @plan.pdf "$URL/api/documents?category=contract&fileName=a.pdf"` (no `employeeId`) answers 400 `unknown_category`.
+- [ ] `curl -i -b <Priya cookie> -X POST --data-binary @plan.pdf "$URL/api/documents?employeeId=<Ana id>&category=handbook&fileName=a.pdf"` answers 400 `unknown_category`.
+- [ ] `curl -i -b <Ana cookie> "$URL/api/documents/<handbook id>"` answers 200; with no cookie 401; with Ben acting as Ana 404; with an agent-token bearer 401.
 - [ ] As Priya, `fileName=a%22%3B%20filename%3Devil.pdf` uploads; the download's `Content-Disposition` is one well-formed header.
 
 ## Boundary checks over GraphQL
@@ -152,3 +179,5 @@ Post each query to `/api/graphql` with a cookie, as [QA setup](setup.md#name-the
 - [ ] As Ben, `{ employee(id: "<Ana id>") { history(first: 50) { edges { node { changes { field oldHidden newHidden } } } } } }`: the fit note's `document` and `documentCategory` changes are hidden, the performance review's are not.
 - [ ] As Ben, `{ recordHistory(recordType: "DOCUMENT", recordId: "<Ana fit note id>") { edges { node { id } } } }` answers `FORBIDDEN`.
 - [ ] As Ben, `{ employee(id: "<Ana id>") { documents { categories { documents { name access { canUpdate canDelete } } } } } }` gives the performance review `canUpdate: false` and `canDelete: false`.
+- [ ] As Ana, `mutation { documents { renameDocument(input: { id: "<handbook id>", name: "x" }) { document { id } } } }` answers a top-level `FORBIDDEN`; `moveDocument(input: { id: "<handbook id>", category: "policies" })` and `deleteDocument(input: { id: "<handbook id>" })` answer it too.
+- [ ] As Ana, `{ companyDocuments { canAdd categories { category { key name } documents { name employee { id } access { canUpdate canDelete } } } } }` gives `canAdd: false`, categories `policies` and `handbook`, and the handbook with `employee: null`, `canUpdate: false` and `canDelete: false`.
