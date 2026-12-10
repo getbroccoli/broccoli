@@ -14,16 +14,17 @@ test("reads adjacent activation orders above the safe integer range without losi
 }) => {
   const orders = [2n ** 53n, 2n ** 53n + 1n];
   const builds = orders.map((order) => ({
-    ...approval({ phase: "RELEASED", releaseId: randomUUID() }),
+    ...publishRow({ phase: "RELEASED", releaseId: randomUUID() }),
     activationOrder: sql`${order}::bigint`,
   }));
   await orm.insert(moduleBuilds).values(builds);
 
-  const repository = moduleBuildsRepository(orm);
   const stored = await Promise.all(
-    builds.map(({ testedInRun }) => repository.approvalForRun(testedInRun)),
+    builds.map(({ testedInRun }) =>
+      orm.select().from(moduleBuilds).where(eq(moduleBuilds.testedInRun, testedInRun)),
+    ),
   );
-  expect(stored.map((row) => row?.activationOrder)).toEqual(orders);
+  expect(stored.map(([row]) => row?.activationOrder)).toEqual(orders);
 });
 
 test.for([
@@ -67,15 +68,13 @@ test.for([
 test("allows inserting a requested build after an activated build is marked released", async ({
   orm,
 }) => {
-  const active = approval({ phase: "RELEASE_ACTIVATED", releaseId: randomUUID() });
+  const active = publishRow({ phase: "RELEASE_ACTIVATED", releaseId: randomUUID() });
   await orm
     .insert(moduleBuilds)
     .values([
-      approval({}),
-      approval({}),
-      approval({ phase: "RELEASE_REFUSED" }),
-      approval({ phase: "RELEASE_FAILED" }),
-      approval({ phase: "RELEASED", releaseId: randomUUID(), activationOrder: 1n }),
+      publishRow({ phase: "RELEASE_REFUSED" }),
+      publishRow({ phase: "RELEASE_FAILED" }),
+      publishRow({ phase: "RELEASED", releaseId: randomUUID(), activationOrder: 1n }),
       active,
     ]);
   await orm
@@ -83,77 +82,31 @@ test("allows inserting a requested build after an activated build is marked rele
     .set({ phase: "RELEASED", activationOrder: 2n })
     .where(eq(moduleBuilds.id, active.id));
 
-  const next = approval({ phase: "RELEASE_REQUESTED", releaseId: randomUUID() });
+  const next = publishRow({ phase: "RELEASE_REQUESTED", releaseId: randomUUID() });
   const rows = await orm.insert(moduleBuilds).values(next).returning({ id: moduleBuilds.id });
   expect(rows).toEqual([{ id: next.id }]);
 });
 
-test("records a release request without accepting activation or completion fields", async ({
-  orm,
-  transact,
-}) => {
+test("stores a new attempt from the same run after startup refuses the first", async ({ orm }) => {
   const repository = moduleBuildsRepository(orm);
-  const approved = await repository.approve(approval({}));
-  const request = {
-    releaseId: randomUUID(),
-    releaseRequestedBy: OWNER.user!.userId,
-    releaseRequestedAt: new Date("2026-12-07T12:00:00Z"),
-    activationOrder: 1n,
-    releasedAt: new Date("2026-12-07T13:00:00Z"),
-  };
+  const first = publishRow({ phase: "RELEASE_REFUSED", releaseId: randomUUID() });
+  await orm.insert(moduleBuilds).values(first);
 
-  const attempt = await transact(async (tx) => {
-    const releases = moduleBuildsRepository(tx);
-    await releases.lockReleases();
-    return releases.requestRelease(approved.id, null, request);
+  const next = await repository.insertPublishAttempt({
+    ...publishRow({ releaseId: randomUUID() }),
+    testedInRun: first.testedInRun,
   });
 
-  expect(attempt).toEqual({
-    ...approved,
-    ...request,
-    phase: "RELEASE_REQUESTED",
-    activationOrder: null,
-    releasedAt: null,
-  });
-  expect(await repository.findApproval(approved.id)).toEqual(attempt);
-});
-
-test("preserves a replacement refusal when a request waiting on the row matches the prior release ID", async ({
-  orm,
-  transact,
-}) => {
-  const repository = moduleBuildsRepository(orm);
-  const priorId = randomUUID();
-  const refused = await repository.approve(
-    approval({ phase: "RELEASE_REFUSED", releaseId: priorId }),
-  );
-  const replacementId = randomUUID();
-  const wait = lockWait(orm);
-  const holder = wait.beforeCommit(transact)((tx) =>
-    ormOf(tx)
-      .update(moduleBuilds)
-      .set({ releaseId: replacementId })
-      .where(eq(moduleBuilds.id, refused.id)),
-  );
-
-  const [replacement, retry] = await wait.during(holder, () =>
-    transact(async (tx) => {
-      const releases = moduleBuildsRepository(tx);
-      await releases.lockReleases();
-      return releases.requestRelease(refused.id, priorId, {
-        releaseId: randomUUID(),
-        releaseRequestedBy: OWNER.user!.userId,
-        releaseRequestedAt: new Date("2026-12-07T12:00:00Z"),
-      });
-    }),
-  );
-
-  expect(replacement.status).toBe("fulfilled");
-  expect(retry).toEqual({ status: "fulfilled", value: null });
-  expect(await repository.findApproval(refused.id)).toEqual({
-    ...refused,
-    releaseId: replacementId,
-  });
+  expect(
+    await orm
+      .select({ id: moduleBuilds.id, phase: moduleBuilds.phase })
+      .from(moduleBuilds)
+      .where(eq(moduleBuilds.testedInRun, first.testedInRun))
+      .orderBy(moduleBuilds.phase),
+  ).toEqual([
+    { id: first.id, phase: "RELEASE_REFUSED" },
+    { id: next.id, phase: "RELEASE_REQUESTED" },
+  ]);
 });
 
 async function expectConflict(
@@ -165,10 +118,10 @@ async function expectConflict(
 ) {
   const wait = lockWait(orm);
   const hold = wait.beforeCommit(transact);
-  const holder = hold((tx) => ormOf(tx).insert(moduleBuilds).values(approval(first)));
+  const holder = hold((tx) => ormOf(tx).insert(moduleBuilds).values(publishRow(first)));
   const [winner, contender] = await wait.during(holder, () =>
     orm.insert(moduleBuilds).values({
-      ...approval(second, "sha256:" + "3".repeat(64)),
+      ...publishRow(second, "sha256:" + "3".repeat(64)),
       sandboxName: "Second sandbox",
     }),
   );
@@ -180,7 +133,7 @@ async function expectConflict(
   ).toBe(true);
 }
 
-function approval(release: Release, packageDigest = "sha256:" + "2".repeat(64)) {
+function publishRow(release: Release, packageDigest = "sha256:" + "2".repeat(64)) {
   const build = {
     release: "1.0",
     releaseIdentity: "sha256:" + "1".repeat(64),
@@ -197,6 +150,11 @@ function approval(release: Release, packageDigest = "sha256:" + "2".repeat(64)) 
     startedByAgent: true,
     approvedBy: OWNER.user!.userId,
     approvedAt: new Date("2026-01-02T00:00:00Z"),
+    releaseRequestedBy: OWNER.user!.userId,
+    releaseRequestedAt: new Date("2026-01-02T00:00:00Z"),
+    module: "acme.example",
+    version: "0.1.2",
+    requestedByAgent: false,
     ...release,
   };
 }

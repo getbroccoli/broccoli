@@ -1,19 +1,21 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { sql, type Orm } from "@getbroccoli/sdk/db";
 
 import {
   addFailedStartResidue,
+  demoSandbox,
   expect,
   holdTableLock,
   liveState,
   liveWithRequestedRelease,
+  OWNER,
   RESTORE_FAILED_MIGRATION,
   seedRequestedRelease,
   snapshot,
   tableExists,
   test,
 } from "#test/support";
-import { moduleBuildsRepository } from "../db";
+import { moduleBuildsRepository, sandboxes } from "../db";
 
 test("a start after a failed release puts back live's data and its previous build", async ({
   orm,
@@ -146,6 +148,56 @@ test("a restore cut off by writer loss commits nothing and the next start restor
   expect(await snapshot(orm)).toEqual(failed);
   expect(await live.start()).toEqual({ build: live.previousBuild });
   expect(await liveState(orm)).toEqual(before);
+});
+
+test("undo clears the ready mark of the undone digest and keeps another digest's mark", async ({
+  orm,
+  databaseUrl,
+  transact,
+}) => {
+  const live = await liveWithRequestedRelease(orm, databaseUrl);
+  const undone = live.pending.buildDigest;
+  const other = live.pending.baseBuildDigest;
+  const sandbox = {
+    name: demoSandbox.name,
+    slot: demoSandbox.slot,
+    startingData: demoSandbox.startingData,
+    secrets: "sealed",
+    lastUsedAt: new Date("2026-01-01T10:00:00Z"),
+  };
+  await orm.insert(sandboxes).values([
+    {
+      ...sandbox,
+      id: randomUUID(),
+      createdBy: OWNER.user!.userId,
+      build: live.pending.build,
+      buildDigest: undone,
+      readyDigest: undone,
+    },
+    {
+      ...sandbox,
+      id: randomUUID(),
+      createdBy: randomUUID(),
+      build: live.previousBuild,
+      buildDigest: other,
+      readyDigest: other,
+    },
+  ]);
+  await live.confirm(await live.activate());
+  await live.requestRevert(transact, live.pending.releaseId!);
+
+  await live.start();
+
+  expect(
+    await orm
+      .select({ build: sandboxes.buildDigest, ready: sandboxes.readyDigest })
+      .from(sandboxes),
+  ).toEqual(
+    expect.arrayContaining([
+      { build: undone, ready: null },
+      { build: other, ready: other },
+    ]),
+  );
 });
 
 async function columnDefaults(orm: Orm, table: string) {

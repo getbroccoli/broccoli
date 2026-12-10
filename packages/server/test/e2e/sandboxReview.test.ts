@@ -41,7 +41,7 @@ test("a review appears in the owner's tasks with the build, literal note and run
             id: result.structuredContent.taskId,
             type: "SANDBOX_REVIEW_TO_DO",
             status: "TO_DO",
-            title: "Review the sandbox build of Review demo",
+            title: "Try the preview in Studio",
             assignee: { id },
             description: [
               `Broccoli ${stored!.build.release}`,

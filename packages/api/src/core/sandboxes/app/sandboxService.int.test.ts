@@ -5,6 +5,8 @@ import { sql } from "drizzle-orm";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import {
   ADMIN,
+  confirmedBuild,
+  seedBuildApproval,
   UploadLinkRefused,
   lockWait,
   modulePackages,
@@ -233,13 +235,6 @@ test("only the owner can open a ready sandbox", async ({ live }) => {
   ).rejects.toMatchObject({ code: "FORBIDDEN", message: "Only the owner can develop modules." });
 });
 
-async function expectNoUpload(live: SandboxLive) {
-  const { orm } = live.dependencies;
-  expect(await storedFileIds(orm)).toEqual([]);
-  expect(await orm.select().from(modulePackages)).toEqual([]);
-  expect((await orm.execute(sql`select jti from managed_ticket`)).rows).toEqual([]);
-}
-
 test("a ticket that expires while storage waits for its connection is refused", async ({
   live,
   orm,
@@ -276,3 +271,59 @@ test("storage refuses a different connection's ticket before reading the package
   ).rejects.toBeInstanceOf(UploadLinkRefused);
   await expectNoUpload(live);
 });
+
+test("shows the failed migration from the preview’s publish attempt", async ({ live, orm }) => {
+  const { sandboxId, runId } = await live.start();
+  const failedMigration = {
+    moduleId: "acme.example",
+    journal: "example_migrations",
+    migrations: ["0002_notes"],
+    sqlState: "23505",
+  };
+  const version = { module: "acme.example", version: "0.1.2" };
+  const failed = await seedBuildApproval(orm, [], {
+    ...confirmedBuild(),
+    ...version,
+    testedInRun: runId,
+    phase: "RELEASE_FAILED",
+    failure: "MIGRATION_FAILED",
+    failedMigration,
+    releasedAt: null,
+  });
+
+  const status = await live.service.status(live.agent, { sandboxId });
+
+  expect(status.sandboxes[0]?.lastPublish).toMatchObject({
+    outcome: "PUBLISH_FAILED_AND_PUT_BACK",
+    buildDigest: failed.buildDigest,
+    ...version,
+    failure: "MIGRATION_FAILED",
+    failedMigration: { moduleId: failedMigration.moduleId, migrations: failedMigration.migrations },
+  });
+});
+
+test("shows no publish outcome when the only attempt is from another person's preview", async ({
+  live,
+  orm,
+  seed,
+}) => {
+  const other = await seed.user({ email: "avery.stone@example.com", name: "Avery Stone" });
+  const foreign = await live.start();
+  await live.end(foreign.runId);
+  await orm.execute(
+    sql`update sandboxes set created_by = ${other.id} where id = ${foreign.sandboxId}`,
+  );
+  await seedBuildApproval(orm, [], { ...confirmedBuild(), testedInRun: foreign.runId });
+  const { sandboxId } = await live.start();
+
+  const status = await live.service.status(live.agent, { sandboxId });
+
+  expect(status.sandboxes[0]?.lastPublish).toBeNull();
+});
+
+async function expectNoUpload(live: SandboxLive) {
+  const { orm } = live.dependencies;
+  expect(await storedFileIds(orm)).toEqual([]);
+  expect(await orm.select().from(modulePackages)).toEqual([]);
+  expect((await orm.execute(sql`select jti from managed_ticket`)).rows).toEqual([]);
+}

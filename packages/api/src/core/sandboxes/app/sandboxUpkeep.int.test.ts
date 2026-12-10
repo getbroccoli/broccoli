@@ -1,7 +1,19 @@
 import { eq, sql } from "drizzle-orm";
-import { demoSandbox, expect, sandboxTest as test, SYSTEM } from "#test/support";
+import {
+  claimFreshPackageRun,
+  confirmedBuild,
+  configuredCandidateAdmission,
+  demoSandbox,
+  expect,
+  lockWait,
+  type SandboxLive,
+  sandboxTest as test,
+  seedBuildApproval,
+  SYSTEM,
+  testLiveImage,
+} from "#test/support";
 import { createSandboxService } from "../app";
-import { sandboxes, sandboxRuns } from "../db";
+import { sandboxRepository, sandboxes, sandboxRuns } from "../db";
 import { sandboxDatabaseName } from "../domain";
 
 const now = new Date("2026-01-15T10:00:00Z");
@@ -142,3 +154,93 @@ test("leaves a preparing run alone even when its database is oversized", async (
     { state: "PREPARING", endedAt: null },
   ]);
 });
+
+test("follows a newly released build with the same packages and ready mark", async ({
+  live,
+  orm,
+}) => {
+  const { claim, service, receipt } = await previewBeforeRelease(live);
+  const release = await seedBuildApproval(orm, claim.build.packages, confirmedBuild());
+
+  await service.followLive(SYSTEM);
+
+  const run = await sandboxRepository(orm).findLiveRun(claim.sandboxId);
+  expect(run?.id).not.toBe(claim.id);
+  expect(run).toMatchObject({
+    baseReleasedBuildId: release.id,
+    baseBuildDigest: release.buildDigest,
+    build: claim.build,
+  });
+  expect(await sandboxRepository(orm).find(claim.sandboxId)).toMatchObject({
+    readyDigest: receipt.buildDigest,
+  });
+});
+
+test("restarts a preview ended by undo on live's restored baseline", async ({ live, orm }) => {
+  const { claim, service } = await previewBeforeRelease(live);
+  const repository = sandboxRepository(orm);
+  await live.end(claim.id);
+  await orm
+    .update(sandboxRuns)
+    .set({
+      endReason: "LIVE_REVERTED",
+      baseReleasedBuildId: "10000000-0000-4000-8000-000000000001",
+    })
+    .where(eq(sandboxRuns.id, claim.id));
+
+  await service.followLive(SYSTEM);
+
+  expect(await repository.findLiveRun(claim.sandboxId)).toMatchObject({
+    state: "PREPARING",
+    baseReleasedBuildId: null,
+    build: claim.build,
+  });
+});
+
+test("leaves a stopped preview stopped when live changes", async ({ live, orm }) => {
+  const { claim, service } = await previewBeforeRelease(live);
+  await live.end(claim.id);
+  await seedBuildApproval(orm, claim.build.packages, confirmedBuild());
+
+  await service.followLive(SYSTEM);
+
+  expect(await sandboxRepository(orm).findLiveRun(claim.sandboxId)).toBeNull();
+});
+
+test("leaves the run created by a concurrent agent update in place", async ({ live, orm }) => {
+  const { claim, service } = await previewBeforeRelease(live);
+  await seedBuildApproval(orm, claim.build.packages, confirmedBuild());
+  const followLive = service.followLive.bind(service);
+  const wait = lockWait(orm);
+  const updating = createSandboxService({
+    ...live.dependencies,
+    ...testLiveImage,
+    admission: configuredCandidateAdmission({
+      mode: "self_hosted",
+      publicUrl: "https://live.test",
+      agentSandboxRunUrl: "https://*.pages.dev",
+    }),
+    transact: wait.beforeCommit(live.dependencies.transact),
+  });
+  const update = updating.update(live.agent, { sandboxId: claim.sandboxId, packageIds: [] });
+
+  const [, follow] = await wait.during(update, () => followLive(SYSTEM));
+
+  const { runId } = await update;
+  expect(follow.status).toBe("fulfilled");
+  expect(await sandboxRepository(orm).findLiveRun(claim.sandboxId)).toMatchObject({ id: runId });
+});
+
+async function previewBeforeRelease(live: SandboxLive) {
+  const preview = await claimFreshPackageRun(live, testLiveImage.releaseIdentity);
+  const { service, claim, control, receipt } = preview;
+  await control.acknowledgeMigration(SYSTEM, claim.credential, receipt);
+  await control.reportRunState(SYSTEM, claim.credential, {
+    state: "READY",
+    releaseIdentity: testLiveImage.releaseIdentity,
+  });
+  await live.dependencies.transact((tx) =>
+    service.requestReview(live.agent, tx, { sandboxId: claim.sandboxId }),
+  );
+  return preview;
+}
