@@ -8,5 +8,17 @@ export const TabRows = createContext<{
   report(list: object, count: ListCount): void;
 } | null>(null);
 
+/** The counts after a tab reports: the same object when the tab already holds this count. */
+export function nextTabCounts(
+  counts: Record<string, ListCount>,
+  slug: string,
+  count: ListCount,
+): Record<string, ListCount> {
+  const held = counts[slug];
+  return held?.rows === count.rows && held.more === count.more
+    ? counts
+    : { ...counts, [slug]: count };
+}
+
 /** Where a tab sends its first list's count, by the tab's slug: the Tabs holds the counts. */
 export const TabCounts = createContext<(slug: string, count: ListCount) => void>(() => {});

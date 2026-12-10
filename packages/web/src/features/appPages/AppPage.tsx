@@ -70,16 +70,24 @@ export function AppPage({ page }: Props) {
   }, []);
 
   /** Opens the page the params address; false when they address none. */
-  const moveTo = (params: Record<string, unknown>) => {
+  const moveTo = (params: Record<string, unknown>, beforeMoving?: () => void) => {
     const address = addressOf(String(params.page), params.params as Record<string, unknown>);
-    if (address) void navigate({ href: address });
+    if (address) {
+      beforeMoving?.();
+      void navigate({ href: address });
+    }
     return address !== null;
   };
-  /** Opens the page the call's `then` addresses with its result; false when it addresses none. */
-  const moveAfter = (resultJson: unknown, then: unknown) => {
+  /** Opens the page the call's `then` addresses with its result, toasting first when asked; false when it addresses none. */
+  const moveAfter = (resultJson: unknown, then: unknown, options: { toast: boolean }) => {
     const next = (then as { navigate?: Record<string, unknown> } | undefined)?.navigate;
     const params = next && withResult(next.params as Record<string, unknown>, resultJson);
-    return next !== undefined && moveTo({ ...next, params });
+    return (
+      next !== undefined &&
+      moveTo({ ...next, params }, () => {
+        if (options.toast) toast.success(savedToastOf(resultJson));
+      })
+    );
   };
   /** Reads the page again after a call saved and kept the viewer here. */
   const refreshAfter = async (options: { toast: boolean }, resultJson: unknown) => {
@@ -103,7 +111,7 @@ export function AppPage({ page }: Props) {
       return left.current ? null : refusedOutcome(error);
     }
     if (left.current) return null;
-    if (!moveAfter(resultJson, then)) await refreshAfter(options, resultJson);
+    if (!moveAfter(resultJson, then, options)) await refreshAfter(options, resultJson);
     return { status: "saved" };
   };
   /**
@@ -139,7 +147,7 @@ export function AppPage({ page }: Props) {
       void call({ variables: { input: { action: String(name), valuesJson: values } } })
         .then(async ({ resultJson }) => {
           // A result that addresses no page still saved, so the page says so where it is.
-          if (left.current || moveAfter(resultJson, then)) return;
+          if (left.current || moveAfter(resultJson, then, { toast: true })) return;
           setSaves((count) => count + 1);
           await refreshAfter({ toast: true }, resultJson);
         })

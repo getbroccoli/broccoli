@@ -178,9 +178,9 @@ const SHOWN_FIELD_KINDS = {
   RecordList: { kind: "boolean", refusal: "a check, which is not a boolean" },
 } as const;
 
-/** Why a form cannot edit its fields: one absent, of a kind a form of this page's kind does not take, or a Markdown field saved on change. */
+/** Why a form cannot edit its fields: one absent, of a kind a form of this page's kind does not take. */
 function recordFormProblem(
-  { props, on }: Extract<PageElement, { type: "RecordForm" }>,
+  { props }: Extract<PageElement, { type: "RecordForm" }>,
   kind: PageKind,
   portOf: PortOf,
   titleField: string | undefined,
@@ -195,12 +195,7 @@ function recordFormProblem(
     return field.kind === "text" ? name !== titleField : !kinds.includes(field.kind);
   });
   if (other) return `shows field ${other} in a form, which is ${refusal}`;
-  // A Markdown editor changes on every keystroke, so saving on change would save each one.
-  const markdown =
-    kind === "app" && on?.change
-      ? fields.find((name) => described.find((field) => field.name === name)!.kind === "markdown")
-      : undefined;
-  return markdown ? `saves field ${markdown} in a form on change, which is a Markdown field` : null;
+  return null;
 }
 
 /** The field kinds a form of this page's kind takes, and how it refuses another. */

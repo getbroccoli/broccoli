@@ -84,6 +84,7 @@ export function parsePageSpec(input: unknown, { kind }: { kind: PageKind }): Pag
     repeatedChild(parsed) ??
     slotProblem(parsed) ??
     nestingProblem(root, parsed) ??
+    unboundSaveProblem(parsed) ??
     structuralProblem(spec);
   return problem ? refused(problem) : { spec, problem: null };
 }
@@ -300,6 +301,26 @@ function nestingProblem(root: string, elements: Record<string, PageElement>): st
     return null;
   };
   return walk(root, []);
+}
+
+/** The first RecordForm outside a Dialog that saves with a button and binds no save: its Save would do nothing. */
+function unboundSaveProblem(elements: Record<string, PageElement>): string | null {
+  const inDialogs = new Set(
+    Object.values(elements).flatMap((element) =>
+      element.type === "Dialog" ? childKeysOf(element) : [],
+    ),
+  );
+  for (const [key, element] of Object.entries(elements)) {
+    if (
+      element.type === "RecordForm" &&
+      element.props.save === "on_button" &&
+      !element.on?.save &&
+      !inDialogs.has(key)
+    ) {
+      return `element ${key} is a RecordForm with save "on_button", which binds save to call.`;
+    }
+  }
+  return null;
 }
 
 /** json-render's own structural check, for any rule of its own the checks above do not repeat. */
