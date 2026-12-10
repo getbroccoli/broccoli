@@ -142,6 +142,14 @@ A write checks its write grant, and its result shows the record only when the ca
 
 A record's attachments add no grant, profile or operation. Listing them and opening a file need read on the record, by the same rule as its history; adding and deleting need update on the record. A grant that limits update to some fields still reaches attachments, because an attachment is not a field. Someone who may not read the record gets nothing, not even whether a file exists. A type with no editable field can never report update, so nobody adds or deletes its files.
 
+## Documents
+
+An employee's documents add one object, `document`, whose subject is the employee they are about. Admin holds `document.manage.all` for create, read, update and delete on `all`, and Owner inherits it. Employee holds no document grant, and the editor offers `document` to no custom profile, so only Admin and Owner reach documents until a later slice adds the category limits a narrower grant needs.
+
+Adding a document needs create in scope of its employee. Opening, renaming, moving and deleting one needs read, update or delete in scope of the employee stored on the document, never an employee id from the request. A download answers 404 for every document the caller may not open, an unknown or malformed id included and with the same body, so a caller learns nothing about a document they cannot read.
+
+A change reaches the employee's history as the fields `document` and `documentCategory`, hidden from a reader who may not read the document.
+
 ## Acting as
 
 A signed-in user acts as another employee in their browser session (`POST /api/auth/act-as`, `ActingAsService`): every request then runs with that employee's live profiles, records and tasks, and `ctx.actor` holds the signed-in user. Whom they may act as is one rule, for the profile's menu, the start and every request while acting:

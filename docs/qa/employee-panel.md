@@ -15,6 +15,7 @@ A manual check of opening a person from People, their tabs, editing them in plac
 - [ ] Choosing History adds `?tab=history` to the URL; reloading keeps History open; Overview removes it again. Closing the panel leaves no tab in the People URL.
 - [ ] Close (×), Escape and the browser Back button close the panel and return to the same list.
 - [ ] Reloading `/people/<id>` opens the panel again; an unknown id shows "This person doesn’t exist." with Back to People.
+- [ ] The Documents section on Overview is checked in [employee documents](employee-documents.md).
 
 ## Edit in place
 
