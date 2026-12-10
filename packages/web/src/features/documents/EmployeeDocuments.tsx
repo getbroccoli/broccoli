@@ -1,4 +1,4 @@
-import { byteSizeText, formatCalendarDate } from "@getbroccoli/web-sdk/format";
+import { byteSizeText } from "@getbroccoli/web-sdk/format";
 import { useCache, useQuery } from "@getbroccoli/web-sdk/data";
 import { Button } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
@@ -8,6 +8,7 @@ import { t } from "@/i18n";
 
 import { AddDocumentDialog } from "./AddDocumentDialog";
 import { forgetHistoryLines } from "./cache";
+import { documentAddedOn } from "./documentAddedOn";
 import { DocumentMenu } from "./DocumentMenu";
 import { DocumentPreview } from "./DocumentPreview";
 
@@ -95,7 +96,7 @@ export function EmployeeDocuments({ employeeId }: Props) {
                       {byteSizeText(document.sizeBytes)}
                     </span>
                     <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                      {formatCalendarDate(document.addedAt.slice(0, 10))}
+                      {documentAddedOn(document.addedAt)}
                     </span>
                     <DocumentMenu
                       employeeId={employeeId}

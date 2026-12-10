@@ -1,5 +1,4 @@
 import { X } from "@phosphor-icons/react";
-import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
 import {
   Button,
   buttonVariants,
@@ -12,6 +11,7 @@ import {
 import { t } from "@/i18n";
 
 import { type DocumentCategoryChoice, type DocumentRow } from "./cache";
+import { documentAddedOn } from "./documentAddedOn";
 import { DocumentMenu } from "./DocumentMenu";
 
 type Props = {
@@ -96,7 +96,7 @@ export function DocumentPreview({
 
 /** Who added the document and on which day, in one sentence. */
 function addedText(document: DocumentRow): string {
-  const date = formatCalendarDate(document.addedAt.slice(0, 10)) ?? "";
+  const date = documentAddedOn(document.addedAt) ?? "";
   const { addedBy } = document;
   return addedBy
     ? t("documents.preview.addedBy", {
