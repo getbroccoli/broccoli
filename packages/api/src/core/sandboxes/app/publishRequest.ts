@@ -216,19 +216,23 @@ export function createPublisher({
       if (isUniqueViolation(error, ONE_RELEASE_IN_PROGRESS)) throw conflict(RELEASE_IN_PROGRESS);
       throw error;
     });
-    const { attempt } = result;
-    if (!result.created) {
-      logger.info(
-        { buildId: attempt.id, sandboxId: input.sandboxId },
-        "Version publish already pending",
-      );
-      return result;
-    }
-    const { sandboxId, runId } = input;
-    logger.info(
-      { buildId: attempt.id, releaseId: attempt.releaseId, sandboxId, runId, byAgent },
-      "Version publish requested",
-    );
+    logPublish(logger, input, result, byAgent);
     return result;
   };
+}
+
+function logPublish(
+  logger: Logger,
+  { sandboxId, runId }: VersionPublishInput,
+  { attempt, created }: { attempt: { id: string; releaseId: string | null }; created: boolean },
+  byAgent: boolean,
+) {
+  if (!created) {
+    logger.info({ buildId: attempt.id, sandboxId }, "Version publish already pending");
+    return;
+  }
+  logger.info(
+    { buildId: attempt.id, releaseId: attempt.releaseId, sandboxId, runId, byAgent },
+    "Version publish requested",
+  );
 }

@@ -109,7 +109,7 @@ test.for(["stored restart", "reset"])(
 );
 
 test.for(["startStored", "reset"] as const)(
-  "%s retains the tested selection and baseline only until its predecessor changes",
+  "%s retains the tested selection and takes live's current baseline after live changes",
   async (operation, { live, orm }) => {
     const { active, replacement, last } = await activePackages(live);
     const service = sandboxService(live);
@@ -126,21 +126,21 @@ test.for(["startStored", "reset"] as const)(
       baseBuildDigest: buildDigest({ ...testLiveImage, packages: active.build.packages }),
     });
     await live.end(current.runId);
-    await seedBuildApproval(orm, active.build.packages, {
+    const newer = await seedBuildApproval(orm, active.build.packages, {
       ...confirmedBuild(2n),
       build: active.build,
     });
 
-    const stale = await service[operation](live.agent, initial);
-    expect(await sandboxRepository(orm).findRun(stale.runId)).toMatchObject({
+    const later = await service[operation](live.agent, initial);
+    expect(await sandboxRepository(orm).findRun(later.runId)).toMatchObject({
       build: retained,
-      baseReleasedBuildId: null,
-      baseBuildDigest: null,
+      baseReleasedBuildId: newer.id,
+      baseBuildDigest: buildDigest({ ...testLiveImage, packages: active.build.packages }),
     });
   },
 );
 
-test("reset drops stale lineage committed under its sandbox lock even when the tested bytes match", async ({
+test("reset takes the baseline live committed under its sandbox lock", async ({
   live,
   orm,
   transact,
@@ -160,12 +160,12 @@ test("reset drops stale lineage committed under its sandbox lock even when the t
   });
 
   const [committed, reset] = await wait.during(change, () => service.reset(live.agent, initial));
-  expect(committed.status).toBe("fulfilled");
+  if (committed.status === "rejected") throw committed.reason;
   if (reset.status === "rejected") throw reset.reason;
   expect(await sandboxRepository(orm).findRun(reset.value.runId)).toMatchObject({
     build: { ...testLiveImage, packages: active.build.packages },
-    baseReleasedBuildId: null,
-    baseBuildDigest: null,
+    baseReleasedBuildId: committed.value.id,
+    baseBuildDigest: buildDigest({ ...testLiveImage, packages: active.build.packages }),
   });
 });
 

@@ -67,7 +67,7 @@ async function dropCopies(live: StartsDependencies & { databases: SandboxDatabas
       // Under the lock, as every drop is; should the commit fail, the sandbox stays a copy.
       await databases.drop(sandboxId);
       if (!current) return { ended, next: null };
-      const selected = await builds.stored(tx, sandbox, current);
+      const selected = await builds.stored(tx, sandbox);
       const starter = { startedBy: sandbox.createdBy, viaAgentConnection: null };
       const next = newRun(sandbox, selected, starter, clock());
       await startRunIn(live, tx, next, "DEMO_DATA");

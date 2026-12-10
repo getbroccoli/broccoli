@@ -4,6 +4,9 @@ import { generateId } from "better-auth";
 
 import { oauthClient, oauthConsent, user } from "../../src/core/auth";
 
+/** The scopes of a connection that can read and write. */
+export const WRITE_SCOPES = ["broccoli:read", "broccoli:write"];
+
 /**
  * A person's agent connection as Allow leaves it: a registered client and the person's consent,
  * with the user row added when the test's security context has none.

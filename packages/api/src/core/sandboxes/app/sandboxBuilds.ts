@@ -17,7 +17,6 @@ import {
   effectiveLiveBuildOf,
   keepsActiveModules,
   type LiveImage,
-  matchesBaseline,
 } from "./buildBaseline";
 
 /** A module package of a build, as live stored it. */
@@ -40,15 +39,10 @@ export interface SandboxBuilds {
     packageIds: readonly string[],
   ): Promise<SelectedBuild>;
   /**
-   * Reuses the stored packages and retains their baseline only if it still matches live; with
-   * `rebase`, takes live's current baseline whenever the packages keep live's active modules.
+   * Reuses the stored packages on live's current baseline whenever they keep live's active
+   * modules, as every start prepares a fresh database on the current image.
    */
-  stored(
-    db: Orm | Tx,
-    sandbox: Pick<StoredSandbox, "slot" | "build">,
-    tested: BuildBaseline | undefined,
-    rebase?: boolean,
-  ): Promise<SelectedBuild>;
+  stored(db: Orm | Tx, sandbox: Pick<StoredSandbox, "slot" | "build">): Promise<SelectedBuild>;
   /** The packages of these digests in their order, named from live's stored rows. */
   entriesOf(db: Orm | Tx, digests: readonly string[]): Promise<BuildPackageEntry[]>;
   /** False for a fixed slot origin on live's site, or before live has its origin; such a slot refuses candidates. */
@@ -118,17 +112,20 @@ export function createSandboxBuilds({
       };
     },
 
-    async stored(db, { slot, build }, tested, rebase = false) {
+    async stored(db, { slot, build }) {
       if (build.packages.length > 0) await requireAdmitted(candidates, slot);
       const live = await effectiveLiveBuildOf(db, image);
-      const baseline =
-        (rebase || (tested && matchesBaseline(tested, live.baseline))) &&
-        (await keepsActivePackages(db, packages, build.packages, live.build.packages))
-          ? live.baseline
-          : {
-              baseReleasedBuildId: null,
-              baseBuildDigest: null,
-            };
+      const baseline = (await keepsActivePackages(
+        db,
+        packages,
+        build.packages,
+        live.build.packages,
+      ))
+        ? live.baseline
+        : {
+            baseReleasedBuildId: null,
+            baseBuildDigest: null,
+          };
       const selected =
         releaseIdentity === undefined ? build : { ...image, packages: build.packages };
       return { build: selected, baseline };
