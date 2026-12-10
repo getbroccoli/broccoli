@@ -14,6 +14,9 @@ import { documentsRouter } from "./http";
 export {
   createDocumentAccess,
   type DocumentAccess,
+  createDocumentCategoryService,
+  type DocumentCategoryService,
+  type DocumentCategorySetting,
   createDocumentService,
   createDocumentSetupService,
   documentRecordType,
