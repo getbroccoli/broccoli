@@ -86,7 +86,7 @@ test("refuses an assignee who asks to list assets", async ({ env }) => {
   });
 });
 
-test("an admin may delete items and assets and update only the item's assignee, read in the same query", async ({
+test("reports that an admin may delete both records and edit the item's assignee and notes and the asset's name", async ({
   env,
 }) => {
   const { admin, own, asset } = await exampleItems(env);
@@ -101,7 +101,7 @@ test("an admin may delete items and assets and update only the item's assignee, 
   );
 
   const itemAccess = { canUpdate: true, canDelete: true, editableFields: ["assignee", "notes"] };
-  const assetAccess = { canUpdate: false, canDelete: true, editableFields: [] };
+  const assetAccess = { canUpdate: true, canDelete: true, editableFields: ["name"] };
   expect(await response.json()).toEqual({
     data: {
       items: [{ id: own, recordType: "acme.example.Item", access: itemAccess }],

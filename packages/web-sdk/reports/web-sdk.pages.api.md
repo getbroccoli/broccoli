@@ -93,6 +93,7 @@ export const PAGE_CATALOG: {
             }, z.core.$strict>, z.ZodObject<{
                 $index: z.ZodLiteral<true>;
             }, z.core.$strict>]>>;
+            titleField: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>;
         readonly takesChildren: true;
         readonly slots: {
@@ -100,7 +101,7 @@ export const PAGE_CATALOG: {
             readonly side: null;
         };
         readonly events: readonly [];
-        readonly description: "The page's frame: its title as the heading, an optional subtitle under it, then its children. Slot `actions` holds Buttons right of the title, wrapping below it on a phone. Slot `side` holds a side column beside the children from wide screens up, and above them on narrow ones.";
+        readonly description: "The page's frame: its title as the heading, an optional subtitle under it, then its children. Slot `actions` holds Buttons right of the title, wrapping below it on a phone. Slot `side` holds a side column beside the children from wide screens up, and above them on narrow ones. With titleField, the RecordForm on the page that lists that field shows it as the title, edited in place and saved as that form saves; until it loads, and on a page without such a form, title shows.";
     };
     readonly Section: {
         readonly props: z.ZodObject<{
@@ -109,6 +110,22 @@ export const PAGE_CATALOG: {
         readonly takesChildren: true;
         readonly events: readonly [];
         readonly description: "A group of children under an optional heading.";
+    };
+    readonly Tabs: {
+        readonly props: z.ZodObject<{}, z.core.$strict>;
+        readonly takesChildren: true;
+        readonly events: readonly [];
+        readonly description: "Tabs over parts of the page, one `Tab` child per tab. The open tab is in the page address as `?tab=` and its label in lowercase with dashes, so a link or a reload opens it; without one, or when that tab is hidden, the first shown tab opens. A page has at most one Tabs.";
+    };
+    readonly Tab: {
+        readonly props: z.ZodObject<{
+            label: z.ZodString;
+            count: z.ZodOptional<z.ZodBoolean>;
+            hideWhenEmpty: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strict>;
+        readonly takesChildren: true;
+        readonly events: readonly [];
+        readonly description: "One tab of a Tabs, with its plain `label`. With `count`, the label shows how many rows the first RecordList inside the tab has, with a + when more pages follow; with `hideWhenEmpty`, the tab is hidden while that list has no rows. Only a Tabs holds a Tab.";
     };
     readonly Text: {
         readonly props: z.ZodObject<{
@@ -156,10 +173,11 @@ export const PAGE_CATALOG: {
                 $bindState: z.ZodString;
             }, z.core.$strict>>;
             selectionField: z.ZodOptional<z.ZodString>;
+            empty: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly ["select", "check"];
-        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values.";
+        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values. With no rows it shows one line, `empty` or \"Nothing here yet.\", without column headers.";
     };
     readonly Progress: {
         readonly props: z.ZodObject<{
@@ -176,7 +194,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly [];
-        readonly description: "One record's number field `done` as a share of its number field `total`: a bar under the label of `done`, with `done` of `total` as text. An empty or negative value counts as 0.";
+        readonly description: "One record's number field `done` as a share of its number field `total`: a bar under the label of `done`, with `done` of `total` as text. An empty or negative value counts as 0. It is hidden while its total is 0.";
     };
     readonly RecordDetail: {
         readonly props: z.ZodObject<{
@@ -256,10 +274,15 @@ export const PAGE_CATALOG: {
             state: z.ZodObject<{
                 $bindState: z.ZodString;
             }, z.core.$strict>;
+            save: z.ZodOptional<z.ZodEnum<{
+                as_you_go: "as_you_go";
+                on_button: "on_button";
+            }>>;
+            hints: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
         }, z.core.$strict>;
         readonly takesChildren: false;
-        readonly events: readonly ["change"];
-        readonly description: "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form a boolean, choice, number, people or link field too; it saves nothing, a step's action does. With `change` bound to `call`, each change saves at once; such a form holds exactly one field.";
+        readonly events: readonly ["change", "save"];
+        readonly description: "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form a boolean, choice, number, people or link field too; it saves nothing, a step's action does. With `change` bound to `call`, each change saves at once; such a form holds exactly one field. With save \"as_you_go\" (or no save) and change bound to call, each change saves at once: a choice, person, number or flag when it changes, Markdown when the field loses focus; the field shows Saved, or the reason and Undo. With save \"on_button\", the form shows Save and Cancel; Save fills <state> with every field and runs on.save, usually a call that receives the whole values map. Inside a Dialog the Dialog's Buttons save, and the form adds none. In a Page's side slot it shows as label and value rows. `hints` maps a field to a line shown under its label.";
     };
     readonly InputForm: {
         readonly props: z.ZodObject<{
@@ -272,6 +295,7 @@ export const PAGE_CATALOG: {
                     readonly long_text: "long_text";
                     readonly date: "date";
                 }>;
+                hint: z.ZodOptional<z.ZodString>;
                 required: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strict>>;
             state: z.ZodObject<{
@@ -280,7 +304,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly [];
-        readonly description: "Text, email, long text and date `inputs` that read no record, each writing `<state>/<name>`; a date is `YYYY-MM-DD`. It saves nothing, a step's action does.";
+        readonly description: "Text, email, long text and date `inputs` that read no record, each writing `<state>/<name>`; a date is `YYYY-MM-DD`. It saves nothing, a step's action does. An input's `hint` shows under its label.";
     };
     readonly TaskList: {
         readonly props: z.ZodObject<{}, z.core.$strict>;
@@ -312,7 +336,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly ["press"];
-        readonly description: "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: \"update\"` with `recordId`) or add a record of that type (`access: \"create\"`).";
+        readonly description: "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: \"update\"` with `recordId`) or add a record of that type (`access: \"create\"`). While the call its press runs is under way, it shows a spinner.";
     };
     readonly Dialog: {
         readonly props: z.ZodObject<{
@@ -335,7 +359,7 @@ export const PAGE_CATALOG: {
             readonly actions: readonly ["Button"];
         };
         readonly events: readonly [];
-        readonly description: "A form over the page, on a page with an address: its children, then Cancel and the Buttons of slot `actions`. A Button opens it with `setState` true on `open`'s state path. Closing it puts `form`'s state back as it was when it opened, and a successful `call` from it closes it.";
+        readonly description: "A form over the page, on a page with an address: its children, then Cancel and the Buttons of slot `actions`. A Button opens it with `setState` true on `open`'s state path. Closing it puts `form`'s state back as it was when it opened, and a successful `call` from it closes it. A RecordForm inside saves with these Buttons, not its own.";
     };
     readonly Attachments: {
         readonly props: z.ZodObject<{
@@ -493,6 +517,9 @@ export type RecordListProps = z.infer<(typeof PAGE_CATALOG)["RecordList"]["props
 
 // @public
 export function stateValueAt(state: unknown, path: string): unknown;
+
+// @public
+export function tabSlugOf(label: string): string;
 
 // (No @packageDocumentation comment for this package)
 

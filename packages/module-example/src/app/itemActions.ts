@@ -6,10 +6,13 @@ import type { Records } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { itemRepository } from "../db";
-import { assigneeChange, ITEM, lockItem, saveItemField } from "./itemChanges";
-
-/** Most characters notes hold, as the page catalog's `MAX_MARKDOWN_LENGTH` caps a Markdown field. */
-const MAX_NOTES_LENGTH = 20_000;
+import {
+  assigneeChange,
+  ITEM,
+  lockItem,
+  MAX_ITEM_NOTES_LENGTH,
+  saveItemField,
+} from "./itemChanges";
 
 export function itemActions(
   employees: Employees,
@@ -50,7 +53,7 @@ export function itemActions(
         // First, so a person who may not update items learns nothing of the item.
         mayUpdate(author);
         const item = await lockItem(tx, params.itemId);
-        if (params.notes !== null && params.notes.length > MAX_NOTES_LENGTH) {
+        if (params.notes !== null && params.notes.length > MAX_ITEM_NOTES_LENGTH) {
           throw invalidInput([{ field: "notes", code: "too_long" }]);
         }
         // Empty or blank notes keep no text; anything else is stored exactly as sent.

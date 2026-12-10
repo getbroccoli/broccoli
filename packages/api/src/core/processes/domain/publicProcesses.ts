@@ -140,6 +140,8 @@ const READS_NOTHING: { [Component in PageComponent]: (props: PagePropsOf<Compone
   {
     Page: () => true,
     Section: () => true,
+    Tabs: () => true,
+    Tab: () => true,
     Text: () => true,
     Button: (props) => !props.requires,
     RecordForm: () => false,

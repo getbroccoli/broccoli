@@ -16,6 +16,7 @@ import {
   type PagePropsOf,
 } from "./pageCatalog";
 import { childKeysOf, isServerFilledPath } from "./pageState";
+import { tabsProblem } from "./tabsProblem";
 
 /** A page's spec, every element a catalog component with checked props, its children filled. */
 export interface PageSpec {
@@ -83,6 +84,7 @@ export function parsePageSpec(input: unknown, { kind }: { kind: PageKind }): Pag
     repeatedChild(parsed) ??
     slotProblem(parsed) ??
     nestingProblem(root, parsed) ??
+    unboundSaveProblem(parsed) ??
     structuralProblem(spec);
   return problem ? refused(problem) : { spec, problem: null };
 }
@@ -202,7 +204,17 @@ function formOrCheckProblem(
   bindings: Record<string, PageActionBinding>,
 ): string | null {
   if (type === "RecordForm") {
-    const { fields } = props as PagePropsOf<"RecordForm">;
+    const { fields, hints, save } = props as PagePropsOf<"RecordForm">;
+    const hinted = Object.keys(hints ?? {}).find((name) => !fields.includes(name));
+    if (hinted !== undefined) {
+      return `gives a hint for ${hinted}, which is not one of its fields.`;
+    }
+    if (save === "on_button" && bindings.change)
+      return 'A RecordForm with save "on_button" saves with its Save button, so it binds save, not change.';
+    if (save !== "on_button" && bindings.save)
+      return 'A RecordForm binds save only with save "on_button".';
+    if (save === "as_you_go" && !bindings.change)
+      return 'A RecordForm with save "as_you_go" binds change to call.';
     return bindings.change && fields.length > 1
       ? "saves each change, so it holds one field."
       : null;
@@ -291,8 +303,30 @@ function nestingProblem(root: string, elements: Record<string, PageElement>): st
   return walk(root, []);
 }
 
+/** The first RecordForm outside a Dialog that saves with a button and binds no save: its Save would do nothing. */
+function unboundSaveProblem(elements: Record<string, PageElement>): string | null {
+  const inDialogs = new Set(
+    Object.values(elements).flatMap((element) =>
+      element.type === "Dialog" ? childKeysOf(element) : [],
+    ),
+  );
+  for (const [key, element] of Object.entries(elements)) {
+    if (
+      element.type === "RecordForm" &&
+      element.props.save === "on_button" &&
+      !element.on?.save &&
+      !inDialogs.has(key)
+    ) {
+      return `element ${key} is a RecordForm with save "on_button", which binds save to call.`;
+    }
+  }
+  return null;
+}
+
 /** json-render's own structural check, for any rule of its own the checks above do not repeat. */
 function structuralProblem(spec: PageSpec): string | null {
+  const tabsIssue = tabsProblem(spec.elements);
+  if (tabsIssue) return tabsIssue;
   const issue = validateSpec(spec).issues.find(({ severity }) => severity === "error");
   if (!issue) return null;
   const where = issue.elementKey === undefined ? "" : `element ${issue.elementKey} `;

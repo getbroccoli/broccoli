@@ -34,6 +34,7 @@ export const inputFormPropsSchema = z
             name: z.string().regex(/^[A-Za-z][A-Za-z0-9]*$/),
             label: z.string().min(1),
             kind: z.enum(INPUT_KINDS),
+            hint: z.string().trim().min(1).max(120).optional(),
             required: z.boolean().optional(),
           })
           .strict(),

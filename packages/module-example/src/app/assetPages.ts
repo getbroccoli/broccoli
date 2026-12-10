@@ -115,8 +115,8 @@ const newAssetPage: AppPageDeclaration = {
 };
 
 /**
- * One asset, found by its name: its items, and beside them its details and a form that renames it. Save has no
- * `requires`, so a Coordinator, who may not change assets, sees the refusal.
+ * One asset, found by its name: its items, and beside them its details and a title that saves as you go. A
+ * Coordinator, who may not change assets, sees the refusal.
  */
 const assetPage: AppPageDeclaration = {
   path: "/assets/:asset",
@@ -128,8 +128,8 @@ const assetPage: AppPageDeclaration = {
     elements: {
       page: {
         type: "Page",
-        props: { title: { $state: "/route/asset/title" }, subtitle: "Asset" },
-        slots: { side: ["facts", "details"] },
+        props: { title: { $state: "/route/asset/title" }, subtitle: "Asset", titleField: "name" },
+        slots: { side: ["facts", "title"] },
         children: ["items"],
       },
       items: {
@@ -170,78 +170,33 @@ const assetPage: AppPageDeclaration = {
         },
         children: [],
       },
-      details: { type: "Section", props: { title: "Details" }, children: ["form", "save"] },
-      form: NAME_FORM,
-      save: saveName("acme.example.renameAsset", { assetId: { $state: "/route/asset/id" } }),
-    },
-  },
-};
-
-/** One item, found by its reference, with its date and the three fields that save on change beside. */
-const itemPage: AppPageDeclaration = {
-  path: "/items/:item",
-  frame: "app",
-  params: { item: { recordType: "acme.example.Item", field: "reference" } },
-  catalog: CATALOG,
-  spec: {
-    root: "page",
-    elements: {
-      page: {
-        type: "Page",
-        props: { title: { $state: "/route/item/title" }, subtitle: "Item" },
-        slots: { side: ["detail", "points", "status", "assignee", "asset", "members"] },
-        children: ["history"],
-      },
-      detail: {
-        type: "RecordDetail",
+      title: {
+        type: "RecordForm",
         props: {
-          recordType: "acme.example.Item",
-          recordId: { $state: "/route/item/id" },
-          fields: ["date"],
+          recordType: "acme.example.Asset",
+          recordId: { $state: "/route/asset/id" },
+          fields: ["name"],
+          state: { $bindState: "/edit/title" },
         },
-        children: [],
-      },
-      history: {
-        type: "History",
-        props: {
-          recordType: "acme.example.Item",
-          recordId: { $state: "/route/item/id" },
-        },
-        children: [],
-      },
-      points: itemFieldForm("points"),
-      status: itemFieldForm("status"),
-      assignee: itemFieldForm("assignee"),
-      asset: itemFieldForm("asset"),
-      members: itemFieldForm("members"),
-    },
-  },
-};
-
-/** One field of the item in a form that saves each change as the person makes it. */
-function itemFieldForm(field: "points" | "status" | "assignee" | "asset" | "members") {
-  return {
-    type: "RecordForm",
-    props: {
-      recordType: "acme.example.Item",
-      recordId: { $state: "/route/item/id" },
-      fields: [field],
-      state: { $bindState: `/edit/${field}` },
-    },
-    on: {
-      change: {
-        action: "call",
-        params: {
-          name: "acme.example.updateItem",
-          values: {
-            itemId: { $state: "/route/item/id" },
-            [field]: { $state: `/edit/${field}/${field}` },
+        on: {
+          change: {
+            action: "call",
+            params: {
+              name: "acme.example.renameAsset",
+              values: {
+                assetId: { $state: "/route/asset/id" },
+                name: { $state: "/edit/title/name" },
+              },
+              then: {
+                navigate: { page: "/assets/:asset", params: { asset: { $result: "name" } } },
+              },
+            },
           },
         },
+        children: [],
       },
     },
-    children: [],
-  };
-}
+  },
+};
 
-export const assetPages = [assetsPage, newAssetPage, assetPage, itemPage];
+export const assetPages = [assetsPage, newAssetPage, assetPage];

@@ -31,6 +31,7 @@ export interface FieldError {
     code: string;
     // (undocumented)
     field: string;
+    message?: string;
 }
 
 // @public

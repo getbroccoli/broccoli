@@ -11,6 +11,12 @@ import { ASSET } from "./assetRecordType";
 export const ITEM = "acme.example.item";
 const ITEM_RECORD = "acme.example.Item";
 
+/** Most points one item holds: a page save refuses a larger number as input, so a typo never stores one. */
+export const MAX_ITEM_POINTS = 1000;
+
+/** Most characters an item's notes hold, as the page catalog caps a Markdown field. */
+export const MAX_ITEM_NOTES_LENGTH = 20_000;
+
 /** One item change still to make: the field's history lines and the write that stores its values. */
 export interface ItemChange {
   changes: FieldChange[];

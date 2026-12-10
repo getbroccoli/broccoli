@@ -2,6 +2,7 @@ import { createStateStore, JSONUIProvider, Renderer } from "@json-render/react";
 import { type PageSpec, parsePageSpec } from "@getbroccoli/web-sdk/pages";
 import { useEffect, useRef, useState } from "react";
 
+import { PageSpec as PageSpecContext } from "./pageSpec";
 import { PAGE_REGISTRY } from "./pageRegistry";
 import { PageSpecRefusal } from "./pageSpecRefusal";
 
@@ -55,9 +56,11 @@ export function CheckedPage({ spec, state, focusHeading, actions }: Props) {
       : actions.handlers;
   return (
     <div ref={container} className="contents">
-      <JSONUIProvider registry={PAGE_REGISTRY} store={store} handlers={handlers}>
-        <Renderer spec={parsed.spec} registry={PAGE_REGISTRY} />
-      </JSONUIProvider>
+      <PageSpecContext value={parsed.spec}>
+        <JSONUIProvider registry={PAGE_REGISTRY} store={store} handlers={handlers}>
+          <Renderer spec={parsed.spec} registry={PAGE_REGISTRY} />
+        </JSONUIProvider>
+      </PageSpecContext>
     </div>
   );
 }

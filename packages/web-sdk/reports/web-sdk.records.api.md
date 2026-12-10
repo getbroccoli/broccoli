@@ -19,7 +19,7 @@ type Props = {
 export const RECORD_HISTORY_QUERY = "RecordHistory";
 
 // @public
-export function RecordAttachments(input: Props): JSX.Element | null;
+export function RecordAttachments(input: Props): JSX.Element;
 
 // @public
 export function useRecordAttachments(recordType: string, recordId: string): {

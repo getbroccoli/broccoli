@@ -1,6 +1,9 @@
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import { cn } from "./class-names";
 
+/** How a tab strip looks: the underline of settings screens, or the segmented strip of a filter. */
+type TabsVariant = "underline" | "segmented";
+
 function Tabs({ className, ...props }: TabsPrimitive.Root.Props) {
   return (
     <TabsPrimitive.Root
@@ -11,22 +14,37 @@ function Tabs({ className, ...props }: TabsPrimitive.Root.Props) {
   );
 }
 
-function TabsList({ className, ...props }: TabsPrimitive.List.Props) {
+function TabsList({
+  variant = "underline",
+  className,
+  ...props
+}: TabsPrimitive.List.Props & { variant?: TabsVariant }) {
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
-      className={cn("flex gap-6 border-b border-border", className)}
+      className={cn(
+        variant === "segmented"
+          ? "inline-flex h-8 max-w-full overflow-x-auto rounded-[10px] bg-muted p-[3px]"
+          : "flex gap-6 border-b border-border",
+        className,
+      )}
       {...props}
     />
   );
 }
 
-function TabsTab({ className, ...props }: TabsPrimitive.Tab.Props) {
+function TabsTab({
+  variant = "underline",
+  className,
+  ...props
+}: TabsPrimitive.Tab.Props & { variant?: TabsVariant }) {
   return (
     <TabsPrimitive.Tab
       data-slot="tabs-tab"
       className={cn(
-        "-mb-px border-b-2 border-transparent pb-2 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50 data-active:border-primary data-active:text-foreground",
+        variant === "segmented"
+          ? "rounded-lg px-1.5 text-sm font-medium text-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-active:bg-background data-active:shadow-xs"
+          : "-mb-px border-b-2 border-transparent pb-2 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50 data-active:border-primary data-active:text-foreground",
         className,
       )}
       {...props}

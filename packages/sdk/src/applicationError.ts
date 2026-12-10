@@ -9,10 +9,15 @@ export type ApplicationErrorCode =
   /** Nothing the caller may see has this id. */
   | "NOT_FOUND";
 
-/** Why one input field was refused, such as `{ field: "email", code: "taken" }`. */
+/**
+ * Why one input field was refused, such as
+ * `{ field: "reference", code: "taken", message: "Another item has this reference." }`.
+ */
 export interface FieldError {
   field: string;
   code: string;
+  /** What to do, in the person's words, shown under the field; without it the page shows a generic text by `code`. */
+  message?: string;
 }
 
 /**

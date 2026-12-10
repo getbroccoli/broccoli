@@ -56,9 +56,9 @@ pnpm package
 
 The template is a working parking module:
 
-- A table of parking spaces, with its migration and demo rows.
-- A record type, so lists, filters and forms work.
-- Two app pages: a list in the menu, and a page per space whose form assigns it through a page action.
+- The module's tables, with their migration and demo rows.
+- The record types, so lists, filters and forms work.
+- Three app pages: the spaces list, with a filter and a "New space" dialog; a page per space, with its tabs and its holder; and the parking rules, saved with a button.
 - A process that asks the new holder to confirm the space, and emails the assigner about a problem.
 - An agent tool.
 
@@ -83,7 +83,7 @@ Tests in your folder cannot show a page. Look at each one in the sandbox, as its
 
 1. `sandbox_sign_in_as` with the ready run's `runId` and a demo person's exact display name gives a one-time link.
 2. Open the link in your own browser, such as your browser tool or a headless browser you drive; fetching it shows no page.
-3. Open each page of the module and take a screenshot. Compare it with the design: the menu entry, the rows, the buttons, and what this person may and may not do. A screen that differs is a bug to fix.
+3. Open each page of the module and take a screenshot. Compare it with the design: the menu entry, the rows, the buttons, and what this person may and may not do. A screen that differs is a bug to fix. Compare it with the matching page of the template too: list, record or settings.
 4. Do the flow: press the buttons, fill the forms, and finish the process steps that land on this person's Today.
 5. Repeat as each kind of person:
    - managers, such as Priya Shah and Daniel Okafor;
@@ -170,7 +170,7 @@ A module declares its options in `create`'s `options`, `ModuleOptionsContributio
 
 ## Pages in the main layout
 
-An app page is a page spec with its own address, shown in the main layout, with an optional menu entry and no process. `create` returns them as `appPages`, `AppPageDeclaration` from `@getbroccoli/sdk/module`; Broccoli checks them at start and refuses to start on a bad one. The template's `src/parkingPages.ts` holds two whole pages, and `src/assignSpace.ts` the page action their form calls.
+An app page is a page spec with its own address, shown in the main layout, with an optional menu entry and no process. `create` returns them as `appPages`, `AppPageDeclaration` from `@getbroccoli/sdk/module`; Broccoli checks them at start and refuses to start on a bad one. The template's `src/spacesPages.ts` and `src/rulesPage.ts` hold three whole pages, and `src/spaceActions.ts`, `src/assignSpace.ts`, `src/bookSpace.ts` and `src/saveRules.ts` the page actions they call.
 
 ```json
 {
@@ -214,7 +214,7 @@ An app page is a page spec with its own address, shown in the main layout, with 
 Buttons and rows run two actions, besides the state actions:
 
 - `navigate`, `{ "page": "/assets/:asset", "params": { "asset": { "$state": "/selected/asset" } } }`: opens another app page of the same module, each param encoded into the address. A missing or empty param does nothing.
-- `call`, `{ "name": "acme.example.addAsset", "values": { "name": { "$state": "/form/name" } }, "then": { "navigate": { "page": "/assets/:asset", "params": { "asset": { "$result": "name" } } } } }`: runs a page action with the values; `then.navigate` opens a page after it succeeds, `{ "$result": key }` reading the page action's result. Without `then`, the page reads again and says "Saved.".
+- `call`, `{ "name": "acme.example.addAsset", "values": { "name": { "$state": "/form/name" } }, "then": { "navigate": { "page": "/assets/:asset", "params": { "asset": { "$result": "name" } } } } }`: runs a page action with the values; `then.navigate` opens a page after it succeeds, `{ "$result": key }` reading the page action's result. Without `then`, the page reads again and shows the result's `message` as a toast, or "Saved.".
 
 A `Dialog` (catalog `^0.1.7`, app pages only) is a form over the page: its children, then Cancel and the Buttons of its `actions` slot. `open` binds the state that shows it, and a Button opens it with `setState`. Closing it in any way puts `form`'s state back as it was when it opened, and a successful `call` from it closes it, so the next one starts empty. Its `open` and `form` states may not hold one another. In `spec.elements`, put the opening Button in `Page`'s `actions` slot and the Dialog last among `Page`'s children:
 
@@ -230,7 +230,7 @@ A `Dialog` (catalog `^0.1.7`, app pages only) is a form over the page: its child
           "on": { "press": { "action": "call", "params": { "name": "acme.example.addAsset", "values": { "name": { "$state": "/form/name" } } } } } }
 ```
 
-Fields that save on change (catalog `^0.1.7`) bind a one-field `RecordForm`'s `on.change` to `call`, so each change saves at once and the page reads again. The form holds exactly one field, so each call sends only that field's value, read from the form's own state path: two people changing different fields never overwrite each other. The page action takes exactly one field, its params a `z.union` of one `z.strictObject` per field, so a refused value names its field (a union of plain `z.object` branches names `valuesJson`); it checks the record's update right first with `ctx.requireEveryRecord(object, "update")`, locks the record within the viewer's read scope, writes it and appends one history line; an unchanged value writes nothing. A Markdown field cannot save on change, because its editor changes on every keystroke; bind it to a form that saves on a button instead.
+Fields that save on change (catalog `^0.1.7`) bind a one-field `RecordForm`'s `on.change` to `call`, so each change saves at once and the page reads again. The form holds exactly one field, so each call sends only that field's value, read from the form's own state path: two people changing different fields never overwrite each other. The page action takes exactly one field, its params a `z.union` of one `z.strictObject` per field, so a refused value names its field (a union of plain `z.object` branches names `valuesJson`); it checks the record's update right first with `ctx.requireEveryRecord(object, "update")`, locks the record within the viewer's read scope, writes it and appends one history line; an unchanged value writes nothing. A Markdown field bound this way saves once, when the editor loses focus, not on every keystroke.
 
 ```json
 "points": { "type": "RecordForm",
@@ -261,6 +261,16 @@ A page action, in `pageActions` by its full name `<module id>.<name>`, is `PageA
 - `ctx` is the signed-in person who pressed the button, or the employee they act as: check their rights in `run`, as any use case does. `ctx.recordScope(object, action)` only reads a scope; refuse yourself when it does not reach the record, such as with `isInRecordScope(scope, subject)`, or call `ctx.requireWrite(object, subjects, fields)`. A record about nobody has the subject `"public"`, which only a scope holding it, such as `"all"`, reaches. Any signed-in person may call a page action by name, not only from its page; a connected agent also needs write scope.
 - `run` writes in `tx` only, one transaction, with no outside calls. Throwing rolls it back. An `ApplicationError` with code `NOT_FOUND`, `CONFLICT` or `INVALID_INPUT` shows its message on the page; `FORBIDDEN` shows too.
 - It returns nothing or a flat object of at most 20 keys, each a text of at most 200 characters, a number, a boolean or null; anything else rolls the call back.
+
+## Page patterns
+
+- Show no slugs or ids in forms or lists; people pick records by name.
+- Never repeat the title in a label: the page says "Parking space", not "Space label".
+- One main action per page, in the header's actions; other actions are secondary.
+- Empty parts stay small: give a `RecordList` an `empty` line; `Progress` hides itself at 0.
+- Pick a save mode per form. A Save button when saving starts something (a process, an email, an approval) or the fields only make sense together; saves as you go otherwise. Never add a Button that saves what a form beside it saves as you go.
+- Use only house parts from the catalog; Tabs need two tabs or more.
+- The template's three pages show each pattern: copy them.
 
 ## Keeping history
 

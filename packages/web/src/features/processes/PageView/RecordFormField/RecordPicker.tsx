@@ -18,6 +18,8 @@ import { PickerButton } from "@/features/records";
 import { t } from "@/i18n";
 
 import { LinkedTitle } from "../LinkedTitle";
+import { describedByOf } from "../describedByOf";
+import { FieldLabel } from "../FieldLabel";
 
 type Props = {
   id: string;
@@ -28,13 +30,24 @@ type Props = {
   value: string | null;
   /** The page action's refusal of this field's value, which it shows and which marks the field invalid. */
   error?: string;
+  /** A line under the field's label saying what to put in it. */
+  hint?: string;
   /** A viewer without the record's update right keeps its link and cannot change it. */
   disabled: boolean;
   onChange: (value: string | null) => void;
 };
 
 /** A record link: the picked record's title, picked from a search of the linked record type. */
-export function RecordPicker({ id, label, recordType, value, error, disabled, onChange }: Props) {
+export function RecordPicker({
+  id,
+  label,
+  recordType,
+  value,
+  error,
+  hint,
+  disabled,
+  onChange,
+}: Props) {
   const [open, setOpen] = useState(false);
   // The picked record's title, so the button shows it before the page reads the record again.
   const [picked, setPicked] = useState<{ id: string; title: string } | null>(null);
@@ -65,9 +78,7 @@ export function RecordPicker({ id, label, recordType, value, error, disabled, on
   };
   return (
     <div className="grid gap-1.5">
-      <label htmlFor={id} className="text-sm text-muted-foreground">
-        {label}
-      </label>
+      <FieldLabel htmlFor={id} label={label} hint={hint} />
       <Popover
         open={open}
         onOpenChange={(next) => {
@@ -93,7 +104,7 @@ export function RecordPicker({ id, label, recordType, value, error, disabled, on
               empty={!value}
               disabled={disabled}
               aria-invalid={error !== undefined}
-              aria-describedby={error ? `${id}-error` : undefined}
+              aria-describedby={describedByOf(id, hint, error)}
             />
           }
         />

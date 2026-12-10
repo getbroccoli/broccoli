@@ -1,6 +1,7 @@
 // Public values.
 export { PAGE_ACTIONS, PAGE_CATALOG, PAGE_CATALOG_VERSION } from "./pageCatalog";
 export { parsePageSpec } from "./parsePageSpec";
+export { tabSlugOf } from "./tabSlugOf";
 export { inputStateOf, longestInputStateOf, pageInputsOf, stateValueAt } from "./pageState";
 export { MAX_INPUT_LENGTHS } from "./inputForm";
 export { MAX_MARKDOWN_LENGTH } from "./markdownLength";

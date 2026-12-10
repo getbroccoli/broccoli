@@ -14,6 +14,8 @@ import { RecordFormPart } from "./RecordFormPart";
 import { RecordListPart } from "./RecordListPart";
 import { SectionPart } from "./SectionPart";
 import { StatusPart } from "./StatusPart";
+import { TabPart } from "./TabPart";
+import { TabsPart } from "./TabsPart";
 import { TaskListPart } from "./TaskListPart";
 import { TextPart } from "./TextPart";
 
@@ -21,6 +23,8 @@ import { TextPart } from "./TextPart";
 export const PAGE_REGISTRY: ComponentRegistry = {
   Page: PagePart,
   Section: SectionPart,
+  Tabs: TabsPart,
+  Tab: TabPart,
   Text: TextPart,
   RecordList: RecordListPart,
   Progress: ProgressPart,
