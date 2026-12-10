@@ -1,25 +1,10 @@
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
-import {
-  type Connection,
-  isUniqueViolation,
-  type Orm,
-  type PageArgs,
-  type Transact,
-  type Tx,
-} from "@getbroccoli/sdk/db";
+import { type Connection, type Orm, type PageArgs, type Transact } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
+import { type ModuleBuild, sandboxRepository } from "../db";
 import {
-  type ModuleBuild,
-  moduleBuildsRepository,
-  ONE_RELEASE_IN_PROGRESS,
-  sandboxRepository,
-} from "../db";
-import {
-  changedModules,
-  PreviewChangedError,
   type PreviewState,
   previewStateOf,
   requireBuildOwner,
@@ -27,9 +12,9 @@ import {
   type SandboxBuild,
 } from "../domain";
 import type { CatalogPackage, ModulePackageCatalog } from "../ports";
-import { buildApprovalRefusal } from "./buildApprovalRefusal";
+import { type AutoPublish, createAutoPublish } from "./autoPublish";
 import { effectiveLiveBuildOf, type LiveImage } from "./buildBaseline";
-import { readReleasePreflight, type ReleaseCapability } from "./buildReleasePreflight";
+import type { ReleaseCapability } from "./buildReleasePreflight";
 import {
   type BuildReleaseReadback,
   type BuildReleaseReadbackOptions,
@@ -41,6 +26,7 @@ import {
   type ReleaseRevertInput,
   type ReleaseRevertPreview,
 } from "./buildRevert";
+import { changedVersions, createPublisher } from "./publishRequest";
 
 const identifier = z.uuid();
 
@@ -51,7 +37,7 @@ export interface VersionPublishInput {
 }
 
 /** Owners publish the exact preview they tried and undo a publish in a supported live installation. */
-export interface BuildApprovals {
+export interface BuildApprovals extends AutoPublish {
   /** Approves and requests the release of the run's version in one step; a repeat returns the pending attempt. */
   publishVersion(
     ctx: SecurityContext,
@@ -109,39 +95,27 @@ export function createBuildApprovals({
 }): BuildApprovals {
   const image = { release, releaseIdentity };
   const revert = createBuildRevert({ orm, transact, image, releaseCapability, logger, clock });
+  const publish = createPublisher({
+    transact,
+    logger,
+    image,
+    releaseCapability,
+    packages,
+    clock,
+  });
+  const autoPublishing = createAutoPublish({
+    orm,
+    transact,
+    logger,
+    clock,
+    publish: (owner, input) => publish(owner, input, true),
+  });
+
   return {
-    async publishVersion(ctx, input) {
-      const owner = requireBuildOwner(ctx, "Only the owner can publish a version.");
-      const { sandboxId } = input;
-      if (!identifier.safeParse(sandboxId).success)
-        throw new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
-      const preflight = await readReleasePreflight(releaseIdentity, releaseCapability);
-      const releaseTransact = releaseCapability ? releaseCapability.transact : transact;
-      const result = await releaseTransact(async (tx) => {
-        return requestPublish(tx, { owner, input, preflight, image, packages, clock });
-      }).catch((error: unknown) => {
-        const code = refusalCodeOf(error);
-        if (code) logger.warn({ ...input, code, byAgent: false }, "Version publish refused");
-        if (isUniqueViolation(error, ONE_RELEASE_IN_PROGRESS)) throw conflict(RELEASE_IN_PROGRESS);
-        throw error;
-      });
-      const { attempt } = result;
-      if (result.created) {
-        logger.info(
-          {
-            buildId: attempt.id,
-            releaseId: attempt.releaseId,
-            sandboxId,
-            runId: input.runId,
-            byAgent: false,
-          },
-          "Version publish requested",
-        );
-      } else {
-        logger.info({ buildId: attempt.id, sandboxId }, "Version publish already pending");
-      }
-      return result;
-    },
+    publishVersion: async (ctx, input) =>
+      publish(requireBuildOwner(ctx, "Only the owner can publish a version."), input, false),
+
+    ...autoPublishing,
 
     revertPreview: revert.preview,
 
@@ -202,108 +176,3 @@ export function createBuildApprovals({
     },
   };
 }
-
-interface PublishRequest {
-  owner: { userId: string };
-  input: VersionPublishInput;
-  preflight: Awaited<ReturnType<typeof readReleasePreflight>>;
-  image: LiveImage;
-  packages: ModulePackageCatalog;
-  clock: () => Date;
-}
-
-/** One release transaction: records the attempt for the previewed run, or returns the pending one. */
-async function requestPublish(
-  tx: Tx,
-  { owner, input, preflight, image, packages, clock }: PublishRequest,
-) {
-  const { sandboxId } = input;
-  const releases = moduleBuildsRepository(tx);
-  await releases.lockReleases();
-  const pending = await releases.pendingRelease();
-  if (pending?.testedInRun === input.runId && pending.buildDigest === input.buildDigest) {
-    return { attempt: pending, created: false };
-  }
-  if ("error" in preflight) throw preflight.error;
-  if (preflight.refusal !== null) throw new ApplicationError("UNAVAILABLE", preflight.refusal);
-  const sandboxes = sandboxRepository(tx);
-  const sandbox = await sandboxes.lock(sandboxId);
-  if (!sandbox) throw new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
-  const run = await sandboxes.findLiveRun(sandbox.id);
-  if (!run || run.id !== input.runId || run.buildDigest !== input.buildDigest) {
-    throw new PreviewChangedError();
-  }
-  const live = await effectiveLiveBuildOf(tx, image);
-  const refusal = await buildApprovalRefusal(tx, packages, run, live);
-  if (refusal) throw conflict(refusal);
-  if (pending || (await releases.pendingRevert())) throw conflict(RELEASE_IN_PROGRESS);
-  const { module, version } = await changedVersion(tx, packages, run.build, live.build);
-  const now = clock();
-  const attempt = await releases.insertPublishAttempt({
-    id: randomUUID(),
-    build: { ...run.build, releaseIdentity: run.build.releaseIdentity! },
-    buildDigest: run.buildDigest,
-    testedInRun: run.id,
-    sandboxName: sandbox.name,
-    startingData: sandbox.startingData,
-    startedByAgent: run.viaAgentConnection !== null,
-    approvedBy: owner.userId,
-    approvedAt: now,
-    baseReleasedBuildId: run.baseReleasedBuildId,
-    baseBuildDigest: run.baseBuildDigest!,
-    module,
-    version,
-    requestedByAgent: false,
-    releaseId: randomUUID(),
-    releaseRequestedBy: owner.userId,
-    releaseRequestedAt: now,
-  });
-  tx.publish("sandboxes.version_publish_requested", {
-    buildId: attempt.id,
-    sandboxId: sandbox.id,
-    byAgent: false,
-  });
-  return { attempt, created: true };
-}
-
-function conflict(message: string) {
-  return new ApplicationError("CONFLICT", message);
-}
-
-/** The modules the build changes against live, each with its version in the build. */
-async function changedVersions(
-  db: Orm | Tx,
-  catalog: ModulePackageCatalog,
-  build: SandboxBuild,
-  live: SandboxBuild,
-) {
-  const rows = await catalog.findByDigests(db, [...build.packages, ...live.packages]);
-  const entry = (digest: string) => rows.find((row) => row.digest === digest)!;
-  return changedModules(live.packages.map(entry), build.packages.map(entry)).map((module) => ({
-    module,
-    version: rows.find((row) => build.packages.includes(row.digest) && row.module === module)!
-      .version,
-  }));
-}
-
-async function changedVersion(
-  tx: Tx,
-  catalog: ModulePackageCatalog,
-  build: SandboxBuild,
-  live: SandboxBuild,
-) {
-  const [changed, ...others] = await changedVersions(tx, catalog, build, live);
-  if (!changed || others.length > 0) throw conflict(NOT_ONE_MODULE);
-  return changed;
-}
-
-function refusalCodeOf(error: unknown) {
-  if (error instanceof PreviewChangedError) return error.code;
-  return error instanceof ApplicationError &&
-    (error.code === "CONFLICT" || error.code === "UNAVAILABLE")
-    ? error.code
-    : null;
-}
-
-const NOT_ONE_MODULE = "This preview doesn’t change exactly one module.";
-const RELEASE_IN_PROGRESS = "Another build is being released.";

@@ -9,6 +9,7 @@ import {
   agentResourceMetadataOf,
   type AgentSecurityResolver,
 } from "../../../core/agentAccess";
+import { afterResponse } from "../../../core/graphql";
 import type { McpAgentToolService } from "../app";
 import {
   type CalledTool,
@@ -46,6 +47,16 @@ const INSTRUCTIONS = [
   "Begin every answer that uses Broccoli with 🥦.",
 ];
 
+interface McpAgentRouterOptions {
+  requestLiveRestart?: (request: { buildId: string; releaseId: string }) => void | Promise<void>;
+  tools: McpAgentToolService;
+  toolParts: readonly ModuleToolPart[];
+  activity: AgentActivityService;
+  logger: Logger;
+  /** The sandbox tools where live has an agent slot or can ask for one. */
+  sandboxes?: SandboxTools;
+}
+
 /**
  * `POST /api/mcp`: the MCP server people's own agents call, stateless, by the agent's bearer
  * token alone, acting as the person. A cookie never counts here. Answers are never cached.
@@ -54,21 +65,9 @@ const INSTRUCTIONS = [
 export function mcpAgentRouter(
   publicOrigin: (request: express.Request) => Promise<string>,
   resolveAgentSecurity: AgentSecurityResolver,
-  {
-    tools,
-    toolParts,
-    activity,
-    logger,
-    sandboxes,
-  }: {
-    tools: McpAgentToolService;
-    toolParts: readonly ModuleToolPart[];
-    activity: AgentActivityService;
-    logger: Logger;
-    /** The sandbox tools where live has an agent slot or can ask for one. */
-    sandboxes?: SandboxTools;
-  },
+  options: McpAgentRouterOptions,
 ): express.Router {
+  const { toolParts, activity, logger, sandboxes } = options;
   const perPerson = rateLimit({
     windowMs: 60_000,
     limit: CALLS_PER_PERSON_PER_MINUTE,
@@ -97,7 +96,7 @@ export function mcpAgentRouter(
       refuseBatches,
       asAgent(publicOrigin, resolveAgentSecurity, { activity, logger, offered }),
       perPerson,
-      answerWithTools({ tools, toolParts, activity, logger, sandboxes, offered }),
+      answerWithTools({ ...options, offered }),
     )
     .get("/module-guide", (_request, response) => {
       response.set("Cache-Control", "no-store").type("text/markdown").send(MODULE_GUIDE);
@@ -123,6 +122,7 @@ interface ToolAnswer {
   logger: Logger;
   sandboxes?: SandboxTools;
   offered: OfferedTools;
+  requestLiveRestart?: (request: { buildId: string; releaseId: string }) => void | Promise<void>;
 }
 
 /**
@@ -138,9 +138,14 @@ async function answerCall({
   response,
   activity,
   offered,
+  requestLiveRestart,
   ...registered
 }: ToolAnswer & { request: express.Request; response: express.Response }): Promise<void> {
-  const caller = agentOf(response);
+  const caller = {
+    ...agentOf(response),
+    restartLive: (release: { buildId: string; releaseId: string }) =>
+      afterResponse(response, () => void requestLiveRestart?.(release)),
+  };
   const instructions = instructionsOf(
     registered.toolParts,
     registered.sandboxes !== undefined,

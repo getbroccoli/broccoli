@@ -252,7 +252,7 @@ export async function startServer(
       if (module.router) {
         app.use(
           "/api",
-          module.router(resolveSecurity, deployment.publicOrigin, resolveAgentSecurity),
+          module.router(resolveSecurity, deployment.publicOrigin, resolveAgentSecurity, stop),
         );
       }
     }

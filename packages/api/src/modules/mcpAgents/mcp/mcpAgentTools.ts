@@ -41,6 +41,8 @@ export interface AgentCaller {
   origin: string;
   /** The token's areas; null for an OAuth connection, which reaches every area. */
   reach: ReadonlySet<string> | null;
+  /** Restarts live once this call's response is sent, for a release the call requested. */
+  restartLive?: (request: { buildId: string; releaseId: string }) => void;
 }
 
 /** The card a chat app shows for a task to decide; read once, shipped next to this file. */

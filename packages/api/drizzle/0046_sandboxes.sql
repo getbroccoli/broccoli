@@ -22,6 +22,12 @@ CREATE TABLE "sandbox_settings" (
 --> statement-breakpoint
 -- The single settings row, off, so a lock on it always has a row to take.
 INSERT INTO "sandbox_settings" DEFAULT VALUES;--> statement-breakpoint
+CREATE TABLE "sandbox_auto_publish" (
+	"user_id" text PRIMARY KEY NOT NULL,
+	"agent_connection_id" text NOT NULL,
+	"turned_on_at" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "sandbox_runs" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"sandbox_id" uuid NOT NULL,

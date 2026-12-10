@@ -12,7 +12,6 @@ import {
   publishOutcomeOf,
   RELEASE_FAILURES,
   releaseRevert,
-  requireBuildOwner,
   type ReleaseRevertPreview,
   type SandboxBuild,
 } from "../../../core/sandboxes";
@@ -59,10 +58,8 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
           edges: page!.edges.map((edge) => ({ ...edge, node: releaseAttemptOf(edge.node)! })),
         };
       },
-      autoPublish: (_parent: unknown, _args: unknown, context: GraphqlContext) => {
-        requireBuildOwner(context.getActor(), "Only the owner can review publishing.");
-        return false;
-      },
+      autoPublish: (_parent: unknown, _args: unknown, context: GraphqlContext) =>
+        service().autoPublish(context.getActor()),
       releaseRefusal: async (_parent: unknown, _args: unknown, context: GraphqlContext) =>
         (await request(context).overview.load("eligibility")).readback.refusal,
       revertPreview: async (
@@ -120,15 +117,15 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
           };
         }
       },
-      setAutoPublish: (_parent: unknown, _args: unknown, context: GraphqlContext) => {
-        requireBuildOwner(context.getActor(), "Only the owner can change publishing.");
-        return {
-          error: {
-            __typename: "ConflictError" as const,
-            message: "Publishing by the agent isn’t available yet.",
-          },
-        };
-      },
+      setAutoPublish: (
+        _parent: unknown,
+        { input }: { input: { on: boolean } },
+        context: GraphqlContext,
+      ) =>
+        mutationPayload<ResolversTypes["SandboxAutoPublishPayload"]>(
+          async () => ({ autoPublish: await service().setAutoPublish(context.getActor(), input) }),
+          ["CONFLICT"],
+        ),
       revertRelease: (
         _parent: unknown,
         { input }: { input: Parameters<BuildApprovals["revertRelease"]>[1] },
