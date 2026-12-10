@@ -111,6 +111,22 @@ export const PAGE_CATALOG: {
         readonly events: readonly [];
         readonly description: "A group of children under an optional heading.";
     };
+    readonly Tabs: {
+        readonly props: z.ZodObject<{}, z.core.$strict>;
+        readonly takesChildren: true;
+        readonly events: readonly [];
+        readonly description: "Tabs over parts of the page, one `Tab` child per tab. The open tab is in the page address as `?tab=` and its label in lowercase with dashes, so a link or a reload opens it; without one, or when that tab is hidden, the first shown tab opens. A page has at most one Tabs.";
+    };
+    readonly Tab: {
+        readonly props: z.ZodObject<{
+            label: z.ZodString;
+            count: z.ZodOptional<z.ZodBoolean>;
+            hideWhenEmpty: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strict>;
+        readonly takesChildren: true;
+        readonly events: readonly [];
+        readonly description: "One tab of a Tabs, with its plain `label`. With `count`, the label shows how many rows the first RecordList inside the tab has, with a + when more pages follow; with `hideWhenEmpty`, the tab is hidden while that list has no rows. Only a Tabs holds a Tab.";
+    };
     readonly Text: {
         readonly props: z.ZodObject<{
             text: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
@@ -157,10 +173,11 @@ export const PAGE_CATALOG: {
                 $bindState: z.ZodString;
             }, z.core.$strict>>;
             selectionField: z.ZodOptional<z.ZodString>;
+            empty: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly ["select", "check"];
-        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values.";
+        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values. With no rows it shows one line, `empty` or \"Nothing here yet.\", without column headers.";
     };
     readonly Progress: {
         readonly props: z.ZodObject<{
@@ -177,7 +194,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly [];
-        readonly description: "One record's number field `done` as a share of its number field `total`: a bar under the label of `done`, with `done` of `total` as text. An empty or negative value counts as 0.";
+        readonly description: "One record's number field `done` as a share of its number field `total`: a bar under the label of `done`, with `done` of `total` as text. An empty or negative value counts as 0. It is hidden while its total is 0.";
     };
     readonly RecordDetail: {
         readonly props: z.ZodObject<{
@@ -498,6 +515,9 @@ export type RecordListProps = z.infer<(typeof PAGE_CATALOG)["RecordList"]["props
 
 // @public
 export function stateValueAt(state: unknown, path: string): unknown;
+
+// @public
+export function tabSlugOf(label: string): string;
 
 // (No @packageDocumentation comment for this package)
 

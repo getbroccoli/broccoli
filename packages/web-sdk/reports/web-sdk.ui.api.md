@@ -376,13 +376,20 @@ interface TableStateProps {
 export function Tabs(input: Tabs_2.Root.Props): JSX.Element;
 
 // @public (undocumented)
-export function TabsList(input: Tabs_2.List.Props): JSX.Element;
+export function TabsList(input: Tabs_2.List.Props & {
+    variant?: TabsVariant;
+}): JSX.Element;
 
 // @public (undocumented)
 export function TabsPanel(input: Tabs_2.Panel.Props): JSX.Element;
 
 // @public (undocumented)
-export function TabsTab(input: Tabs_2.Tab.Props): JSX.Element;
+export function TabsTab(input: Tabs_2.Tab.Props & {
+    variant?: TabsVariant;
+}): JSX.Element;
+
+// @public
+type TabsVariant = "underline" | "segmented";
 
 // @public (undocumented)
 export const Toaster: (input: ToasterProps) => JSX.Element;
