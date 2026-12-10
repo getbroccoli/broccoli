@@ -20,7 +20,7 @@ import type { ModuleOptionsService } from "../../core/moduleOptions";
 import type { TaskService } from "../../core/tasks";
 import { employeeDirectory } from "../employees";
 import { createModulePackageService } from "../modulePackages";
-import { createMcpAgentToolService, createSandboxReviewService } from "./app";
+import { closeReviewOnPublish, createMcpAgentToolService, createSandboxReviewService } from "./app";
 import { createResolvers } from "./graphql";
 import { mcpAgentRouter, type ModuleToolPart } from "./mcp";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
@@ -36,7 +36,10 @@ type McpAgentsDependencies = Pick<
   toolParts: readonly ModuleToolPart[];
   /** The caller's tokens, for their list, options, creation and revocation. */
   agentTokens: AgentTokenService;
-  tasks: Pick<TaskService, "listMyTasks" | "issueDecisionToken" | "markDone" | "createTask">;
+  tasks: Pick<
+    TaskService,
+    "listMyTasks" | "issueDecisionToken" | "markDone" | "createTask" | "cancelOpenOnRecord"
+  >;
   moduleOptions: Pick<ModuleOptionsService, "list" | "update">;
   /** Live's sandboxes; the sandbox tools are offered with an agent slot, or one it can prepare. */
   sandboxSettings: {
@@ -70,6 +73,7 @@ export function mcpAgentsModule(dependencies: McpAgentsDependencies): BuiltInMod
         logger,
         sandboxes: sandboxTools,
       }),
+    eventsBeforeCommit: closeReviewOnPublish(dependencies),
     jobs: deleteOldAgentActivityJob({ activity, logger }),
   };
 }

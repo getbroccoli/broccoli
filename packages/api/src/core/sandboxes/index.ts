@@ -155,7 +155,7 @@ export {
   type LiveSettingsSeed,
   type PrepareSeed,
 } from "./ports";
-export type { ModuleBuild } from "./db";
+export { moduleBuildsRepository, type ModuleBuild } from "./db";
 export { reconcileReleaseForJobAdmission, type JobAdmissionRelease } from "./db";
 export {
   activateRequestedRelease,

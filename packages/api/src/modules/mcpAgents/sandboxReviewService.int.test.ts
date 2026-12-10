@@ -77,7 +77,8 @@ test("publishing cancels the open review task in the publish transaction", async
 
   await review.publish();
 
-  expect(seen).toEqual(["cancelled"]);
+  // The cancel publishes its own status change, which the handlers see in a second round.
+  expect(new Set(seen)).toEqual(new Set(["cancelled"]));
   expect(await review.tasks.readTask(review.owner, taskId)).toMatchObject({
     status: "cancelled",
     cancelReason: "Version 0.1.0 was published.",

@@ -6,6 +6,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { sandboxRepository } from "../db";
 import {
+  changedModules,
   type PublishOutcome,
   requireSandboxAction,
   requireSandboxCaller,
@@ -30,6 +31,7 @@ import type {
   SandboxDatabases,
   SlotReadouts,
 } from "../ports";
+import { effectiveLiveBuildOf, LiveBuildRefused } from "./buildBaseline";
 import { createSandboxAccess } from "./sandboxAccess";
 import {
   createSandboxOverview,
@@ -131,6 +133,8 @@ export interface SandboxService
     buildDigest: string;
     name: string;
     build: { release: string; packages: BuildPackageEntry[] };
+    /** The version the build changes live to, when it changes exactly one module. */
+    version: string | null;
   }>;
   /** A one-time sign-in link to the sandbox's ready run, as the caller. */
   openTicket(
@@ -212,6 +216,20 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
   const sizeLimit = dependencies.sizeLimit ?? SANDBOX_DATABASE_SIZE_LIMIT;
   const ending = createRunEnding({ transact, jobs, logger, clock });
   const access = createSandboxAccess(orm);
+  /** The one version the build changes against live, or null: none, several or live in flux. */
+  const changedVersionOf = async (tx: Tx, entries: BuildPackageEntry[]) => {
+    try {
+      const live = await effectiveLiveBuildOf(tx, dependencies);
+      const liveEntries = await builds.entriesOf(tx, live.build.packages);
+      const changed = changedModules(liveEntries, entries);
+      return changed.length === 1
+        ? (entries.find(({ module }) => module === changed[0])?.version ?? null)
+        : null;
+    } catch (error) {
+      if (error instanceof LiveBuildRefused) return null;
+      throw error;
+    }
+  };
   const builds = createSandboxBuilds(dependencies);
   const occupation = createSlotOccupation({ orm, transact, ending, access });
   const listPackages = async (ctx: SecurityContext) => {
@@ -292,14 +310,16 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       }
       await runs.touch(sandboxId, clock());
       await runs.setReadyDigest(sandboxId, current.buildDigest);
+      const entries = await builds.entriesOf(tx, current.build.packages);
       return {
         runId: current.id,
         buildDigest: current.buildDigest,
         name: sandbox.name,
         build: {
           release: current.build.release,
-          packages: await builds.entriesOf(tx, current.build.packages),
+          packages: entries,
         },
+        version: await changedVersionOf(tx, entries),
       };
     },
 
