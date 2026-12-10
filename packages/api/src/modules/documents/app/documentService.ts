@@ -191,9 +191,8 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
       const updatedAt = clock();
       const renamed = await transact(async (tx) => {
         const updated = await documentRepository(tx).update(row.id, { name: newName, updatedAt });
-        if (!updated) {
+        if (!updated)
           throw refuseDocument(logger, "NOT_FOUND", DOCUMENT_NOT_FOUND, { documentId: row.id });
-        }
         await appendDocumentChange(ctx, tx, row, documentRenamed(row, newName));
         return documentOf(updated);
       });
@@ -215,9 +214,8 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
         const updated = await withoutVanishedCategory(logger, () =>
           documentRepository(tx).update(row.id, { category, updatedAt }),
         );
-        if (!updated) {
+        if (!updated)
           throw refuseDocument(logger, "NOT_FOUND", DOCUMENT_NOT_FOUND, { documentId: row.id });
-        }
         await appendDocumentChange(ctx, tx, row, changes);
         return documentOf(updated);
       });
@@ -239,9 +237,8 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
       const categoryNameOfRow = await categoryName(orm, row.category);
       await transact(async (tx) => {
         const deleted = await documentRepository(tx).delete(row.id);
-        if (!deleted) {
+        if (!deleted)
           throw refuseDocument(logger, "NOT_FOUND", DOCUMENT_NOT_FOUND, { documentId: row.id });
-        }
         await files.deleteFiles(tx, [deleted.fileId]);
         await appendDocumentChange(ctx, tx, row, documentDeleted(row, categoryNameOfRow));
       });
