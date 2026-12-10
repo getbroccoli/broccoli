@@ -35,9 +35,12 @@ jobs:
     # Only the run for main's current commit publishes, so an older run finishing late never tags
     # an older version latest. A skipped run's version is published only if main still has it.
     if: needs.main.outputs.head == github.event.workflow_run.head_sha
-    # GitHub-hosted, not the shared self-hosted runner: the npm token stays on a machine no other
-    # job uses, and it is discarded afterwards.
+    # npm trusts this workflow (trusted publishing): the job proves who it is with a GitHub OIDC
+    # token, so no npm token is stored. npm accepts that only from a GitHub-hosted runner.
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
     container:
       image: node:24.21.0-bookworm
     steps:
@@ -49,11 +52,6 @@ jobs:
           standalone: true
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo build --filter @getbroccoli/sdk --filter @getbroccoli/web-sdk
-      # The user config reads the token from the environment, so it is never written to disk.
-      - run: |
-          echo '//registry.npmjs.org/:_authToken=${NPM_TOKEN}' > "$RUNNER_TEMP/npmrc"
-          pnpm publish --recursive --no-git-checks \
-            --filter @getbroccoli/sdk --filter @getbroccoli/web-sdk --filter @getbroccoli/create-module
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-          npm_config_userconfig: ${{ runner.temp }}/npmrc
+      - run: >-
+          pnpm publish --recursive --no-git-checks
+          --filter @getbroccoli/sdk --filter @getbroccoli/web-sdk --filter @getbroccoli/create-module
