@@ -17,9 +17,8 @@ describe("studioCard", () => {
   });
 
   it("shows nothing new when the preview matches live", () => {
-    const overview = studioOverview({
-      preview: preview({ state: "PREVIEW_SAME_AS_LIVE", module: null, version: null }),
-    });
+    const sameAsLive = preview({ state: "PREVIEW_SAME_AS_LIVE", module: null, version: null });
+    const overview = studioOverview({ preview: sameAsLive });
 
     const card = studioCard(overview, now);
 
@@ -30,9 +29,7 @@ describe("studioCard", () => {
   });
 
   it("offers only Try it while the agent is working on an unmarked preview", () => {
-    const overview = studioOverview({
-      preview: preview({ markedReady: false }),
-    });
+    const overview = studioOverview({ preview: preview({ markedReady: false }) });
 
     const card = studioCard(overview, now);
 
@@ -63,9 +60,8 @@ describe("studioCard", () => {
   });
 
   it("offers Try it to restart a stopped preview", () => {
-    const overview = studioOverview({
-      preview: preview({ state: "PREVIEW_STOPPED", runId: null, readyAt: null }),
-    });
+    const stopped = preview({ state: "PREVIEW_STOPPED", runId: null, readyAt: null });
+    const overview = studioOverview({ preview: stopped });
 
     const card = studioCard(overview, now);
 
@@ -73,9 +69,8 @@ describe("studioCard", () => {
   });
 
   it("disables Publish while the preview is starting", () => {
-    const overview = studioOverview({
-      preview: preview({ state: "PREVIEW_STARTING", readyAt: null }),
-    });
+    const starting = preview({ state: "PREVIEW_STARTING", readyAt: null });
+    const overview = studioOverview({ preview: starting });
 
     const card = studioCard(overview, now);
 
@@ -87,9 +82,8 @@ describe("studioCard", () => {
   });
 
   it("disables both actions while the preview catches up with live", () => {
-    const overview = studioOverview({
-      preview: preview({ state: "PREVIEW_CATCHING_UP_WITH_LIVE", readyAt: null }),
-    });
+    const catchingUp = preview({ state: "PREVIEW_CATCHING_UP_WITH_LIVE", readyAt: null });
+    const overview = studioOverview({ preview: catchingUp });
 
     const card = studioCard(overview, now);
 
@@ -101,9 +95,8 @@ describe("studioCard", () => {
   });
 
   it("hides both actions when the preview stops working", () => {
-    const overview = studioOverview({
-      preview: preview({ state: "PREVIEW_RUN_FAILED", runId: null, readyAt: null }),
-    });
+    const failed = preview({ state: "PREVIEW_RUN_FAILED", runId: null, readyAt: null });
+    const overview = studioOverview({ preview: failed });
 
     const card = studioCard(overview, now);
 
@@ -130,9 +123,7 @@ describe("studioCard", () => {
   });
 
   it("uses the time publishing started when live was put back after a failure", () => {
-    const overview = studioOverview({
-      lastPublishAttempt: failedAttempt(),
-    });
+    const overview = studioOverview({ lastPublishAttempt: failedAttempt() });
 
     const card = studioCard(overview, now);
 
@@ -201,38 +192,31 @@ describe("studioCard", () => {
 });
 
 describe("publishSteps", () => {
-  it("starts with the backup step when publishing is requested", () => {
-    const requested = attempt();
+  it.each([
+    ["backs up first", "RELEASE_REQUESTED", true, ["active", "pending", "pending"]],
+    ["updates data after backup", "RELEASE_ACTIVATED", true, ["done", "active", "pending"]],
+    ["shows the restart when offline", "RELEASE_ACTIVATED", false, ["done", "done", "active"]],
+  ] as const)("%s", (_name, phase, reachable, expected) => {
+    const publishing = attempt({ phase });
 
-    const steps = publishSteps(requested, true);
+    const steps = publishSteps(publishing, reachable);
 
-    expect(steps).toEqual(["active", "pending", "pending"]);
-  });
-
-  it("marks the backup done when the data update starts", () => {
-    const activated = attempt({ phase: "RELEASE_ACTIVATED" });
-
-    const steps = publishSteps(activated, true);
-
-    expect(steps).toEqual(["done", "active", "pending"]);
-  });
-
-  it("shows the restart step when the API goes away during publishing", () => {
-    const activated = attempt({ phase: "RELEASE_ACTIVATED" });
-
-    const steps = publishSteps(activated, false);
-
-    expect(steps).toEqual(["done", "done", "active"]);
+    expect(steps).toEqual(expected);
   });
 });
 
 describe("historyOutcome", () => {
-  it("credits the owner for a version they published", () => {
-    const published = publishedAttempt();
+  it.each([
+    ["credits the owner", publishedAttempt, "Published by you"],
+    ["records an automatic undo", failedAttempt, "Didn't publish, put back automatically"],
+    ["records a refusal", refusedAttempt, "Didn't publish, nothing changed"],
+    ["records the owner's undo", undoneAttempt, "Undone by you"],
+  ] as const)("%s", (_name, givenAttempt, expected) => {
+    const release = givenAttempt();
 
-    const outcome = historyOutcome(published);
+    const outcome = historyOutcome(release);
 
-    expect(outcome).toBe("Published by you");
+    expect(outcome).toBe(expected);
   });
 
   it("credits the named agent when it publishes for the owner", () => {
@@ -247,36 +231,30 @@ describe("historyOutcome", () => {
 
     expect(outcome).toBe("Published by Morgan Reed's agent");
   });
-
-  it("records when Broccoli puts live back automatically", () => {
-    const failed = failedAttempt();
-
-    const outcome = historyOutcome(failed);
-
-    expect(outcome).toBe("Didn't publish, put back automatically");
-  });
-
-  it("records when a refusal leaves live as it was", () => {
-    const refused = refusedAttempt();
-
-    const outcome = historyOutcome(refused);
-
-    expect(outcome).toBe("Didn't publish, nothing changed");
-  });
-
-  it("records when the owner undoes a published version", () => {
-    const undone = undoneAttempt();
-
-    const outcome = historyOutcome(undone);
-
-    expect(outcome).toBe("Undone by you");
-  });
 });
 
 describe("shouldReload", () => {
   it("reloads when the publish being watched completes", () => {
     const previous = attempt({ phase: "RELEASE_ACTIVATED" });
     const next = publishedAttempt();
+
+    const reload = shouldReload(previous, next);
+
+    expect(reload).toBe(true);
+  });
+
+  it("reloads when the undo being watched completes", () => {
+    const next = undoneAttempt();
+    const previous = attempt({
+      ...publishedAttempt(),
+      outcome: "PUBLISH_UNDO_IN_PROGRESS",
+      revert: {
+        requestedBy: "Avery Stone",
+        requestedAt: now.toISOString(),
+        refusal: null,
+        revertedAt: null,
+      },
+    });
 
     const reload = shouldReload(previous, next);
 
@@ -292,54 +270,14 @@ describe("shouldReload", () => {
     expect(reload).toBe(false);
   });
 
-  it("keeps the failure on the page after live was put back automatically", () => {
-    const previous = attempt({ phase: "RELEASE_ACTIVATED" });
-    const next = failedAttempt();
-
-    const reload = shouldReload(previous, next);
-
-    expect(reload).toBe(false);
-  });
-
-  it("keeps the same page after another read of the published result", () => {
-    const previous = publishedAttempt();
-    const next = publishedAttempt();
-
-    const reload = shouldReload(previous, next);
-
-    expect(reload).toBe(false);
-  });
-
-  it("keeps the same page when opening Studio on an already published result", () => {
-    const next = publishedAttempt();
-
-    const reload = shouldReload(null, next);
-
-    expect(reload).toBe(false);
-  });
-
-  it("reloads when the undo being watched completes", () => {
-    const next = undoneAttempt();
-    const previous = attempt({
-      phase: "RELEASED",
-      outcome: "PUBLISH_UNDO_IN_PROGRESS",
-      releasedAt: publishedAttempt().releasedAt,
-      revert: {
-        requestedBy: "Avery Stone",
-        requestedAt: now.toISOString(),
-        refusal: null,
-        revertedAt: null,
-      },
-    });
-
-    const reload = shouldReload(previous, next);
-
-    expect(reload).toBe(true);
-  });
-
-  it("keeps the same page after another read of the undone result", () => {
-    const previous = undoneAttempt();
-    const next = undoneAttempt();
+  it.each([
+    ["the first read of a published result", () => null, publishedAttempt],
+    ["a repeated read of a published result", publishedAttempt, publishedAttempt],
+    ["a repeated read of an undone result", undoneAttempt, undoneAttempt],
+    ["an automatic put-back", attempt, failedAttempt],
+  ] as const)("keeps the page on %s", (_name, previousAttempt, nextAttempt) => {
+    const previous = previousAttempt();
+    const next = nextAttempt();
 
     const reload = shouldReload(previous, next);
 
