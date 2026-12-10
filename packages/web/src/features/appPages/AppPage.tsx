@@ -23,6 +23,7 @@ import { t } from "@/i18n";
 import { addressOf, withResult } from "./addressOf";
 import { formFieldNamesOf } from "./formFieldNamesOf";
 import { refreshPage } from "./refreshPage";
+import { savedToastOf } from "./savedToastOf";
 import { refusalOf } from "./refusalOf";
 
 type Props = { page: NonNullable<AppPageQuery["appPage"]> };
@@ -81,12 +82,12 @@ export function AppPage({ page }: Props) {
     return next !== undefined && moveTo({ ...next, params });
   };
   /** Reads the page again after a call saved and kept the viewer here. */
-  const refreshAfter = async (options: { toast: boolean }) => {
+  const refreshAfter = async (options: { toast: boolean }, resultJson: unknown) => {
     await refreshPage(router, apolloClient).catch((error: unknown) => {
       // Only its name: an error's text may carry record values.
       console.error("Page failed to refresh after a call", (error as Error).name);
     });
-    if (options.toast) toast(t("appPages.saved"));
+    if (options.toast) toast.success(savedToastOf(resultJson));
   };
   /** A call a part follows on its own: the page stays usable, and several may run at once. */
   const callTracked = async (
@@ -102,7 +103,7 @@ export function AppPage({ page }: Props) {
       return left.current ? null : refusedOutcome(error);
     }
     if (left.current) return null;
-    if (!moveAfter(resultJson, then)) await refreshAfter(options);
+    if (!moveAfter(resultJson, then)) await refreshAfter(options, resultJson);
     return { status: "saved" };
   };
   /**
@@ -140,7 +141,7 @@ export function AppPage({ page }: Props) {
           // A result that addresses no page still saved, so the page says so where it is.
           if (left.current || moveAfter(resultJson, then)) return;
           setSaves((count) => count + 1);
-          await refreshAfter({ toast: true });
+          await refreshAfter({ toast: true }, resultJson);
         })
         // A failure shows through `payloadError` or `error`.
         .catch(() => undefined)
