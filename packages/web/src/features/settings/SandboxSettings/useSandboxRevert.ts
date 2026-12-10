@@ -8,16 +8,15 @@ import {
   type SandboxBuildContentsFragment,
   type SandboxBuildReleaseAttemptFragment,
 } from "@/__generated__/graphql";
+import { applicationErrorOf } from "@/apollo";
 import { t } from "@/i18n";
 
 import { buildText, isPendingRevert, revertProgress } from "./sandboxText";
-import { isAuthorityRefusal } from "./useSandboxRelease";
 import { useDiscoveryWindow, useStatusPolling } from "./useStatusPolling";
 
 /** The preview the owner confirmed, kept until live runs the previous build again. */
 export type RevertRequest = {
   releaseId: string;
-  approvedBuildId: string;
   evidence: string;
   previousBuild: SandboxBuildContentsFragment;
 };
@@ -38,18 +37,17 @@ export function useSandboxRevert(
   return { ...request, reverting: watching && progress === "reverting" ? watching : null };
 }
 
+function isAuthorityRefusal(error: unknown) {
+  const code = applicationErrorOf(error)?.code;
+  return code === "FORBIDDEN" || code === "UNAUTHENTICATED";
+}
+
 function useRevertRequest() {
   const [watching, setWatching] = useState<RevertWatch | null>(null);
   const [request, mutation] = usePayloadMutation(RevertSandboxReleaseDocument);
-  const confirm = async ({
-    releaseId,
-    approvedBuildId,
-    evidence,
-    previousBuild,
-  }: RevertRequest) => {
+  const confirm = async ({ releaseId, evidence, previousBuild }: RevertRequest) => {
     const watch = {
       releaseId,
-      approvedBuildId,
       evidence,
       previousBuild,
       previous: buildText(previousBuild.release, previousBuild.packages),
@@ -83,12 +81,9 @@ function useRevertReadback(
   watching: RevertWatch | null,
   pending: SandboxBuildReleaseAttemptFragment | null,
 ): RevertProgress {
-  const approvedBuildId = watching?.approvedBuildId ?? pending?.approval.id ?? null;
   const status = useQuery(
     SandboxRevertReadbackDocument,
-    approvedBuildId === null
-      ? skipToken
-      : { variables: { approvedBuildId }, fetchPolicy: "no-cache" },
+    watching === null && pending === null ? skipToken : { fetchPolicy: "no-cache" },
   );
   const readback = status.data?.sandboxes;
   const watch =
@@ -97,7 +92,7 @@ function useRevertReadback(
     watch !== null &&
     !status.loading &&
     !status.error &&
-    (readback?.releaseAttempt?.revert ?? null) === null;
+    (readback?.lastPublishAttempt?.revert ?? null) === null;
   const discovering = useDiscoveryWindow(watching !== null && invisible ? watching : null);
   const progress = watch ? revertProgress(readback, watch, { discovering }) : "reverting";
   useStatusPolling(

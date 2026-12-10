@@ -19,7 +19,7 @@ type Props = {
 /** What live runs now, from the release that put it there, with the way back. */
 export function LiveBuildCard({ release, liveBuild, disabled, onRevert }: Props) {
   const now = new Date();
-  const approvedOn = release.approval.build;
+  const approvedOn = release.build;
   return (
     <div className="flex items-center gap-4 rounded-xl border border-border px-5 py-4">
       <span aria-hidden className="size-2 shrink-0 rounded-full bg-green-600" />
@@ -34,7 +34,7 @@ export function LiveBuildCard({ release, liveBuild, disabled, onRevert }: Props)
             {t("sandboxes.releaseRequest.released", {
               who: release.requestedBy,
               when: releaseMoment(release.releasedAt, now, "short"),
-              sandbox: release.approval.sandboxName,
+              sandbox: release.sandbox?.name ?? "",
             })}
           </p>
         )}

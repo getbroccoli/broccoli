@@ -52,7 +52,6 @@ export function RevertReleaseDialog({
     if (!served || served.refusal !== null) return false;
     return onConfirm({
       releaseId: served.release.id,
-      approvedBuildId: served.release.approval.id,
       evidence: served.evidence,
       previousBuild: served.previousBuild,
     });

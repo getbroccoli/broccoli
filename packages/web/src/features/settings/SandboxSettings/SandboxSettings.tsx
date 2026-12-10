@@ -5,7 +5,6 @@ import { Button, Skeleton } from "@getbroccoli/web-sdk/ui";
 import { SandboxSettingsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { ApprovedBuilds } from "./ApprovedBuilds";
 import { BoldPart } from "./BoldPart";
 import { SandboxReviewRequests } from "./SandboxReviewRequests";
 import { SandboxTable } from "./SandboxTable";
@@ -57,7 +56,6 @@ export function SandboxSettings() {
         )}
       </div>
       <SandboxReviewRequests />
-      <ApprovedBuilds />
       {overview ? (
         <SandboxTable overview={overview} />
       ) : error ? (

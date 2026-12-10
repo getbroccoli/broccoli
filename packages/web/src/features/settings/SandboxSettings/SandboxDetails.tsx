@@ -6,7 +6,6 @@ import { SandboxSettingsDocument, type StoredSandboxQuery } from "@/__generated_
 import { t } from "@/i18n";
 
 import { PanelCloseButton } from "./PanelCloseButton";
-import { type ApprovalReviewStatus, BuildApproval } from "./BuildApproval";
 import { releaseMoment, shortDigest } from "./sandboxCardText";
 import { SandboxActions } from "./SandboxActions";
 import { SandboxStateLabel } from "./SandboxStateLabel";
@@ -17,12 +16,10 @@ import { useSandboxChanges } from "./useSandboxChanges";
 type Props = {
   sandbox: NonNullable<StoredSandboxQuery["storedSandbox"]>;
   onDeleted: () => void;
-  reviewStatus: ApprovalReviewStatus;
-  onRefresh: () => Promise<StoredSandboxQuery["storedSandbox"] | undefined>;
 };
 
 /** The panel's content for a sandbox: its header, build, and the actions its state allows. */
-export function SandboxDetails({ sandbox, onDeleted, reviewStatus, onRefresh }: Props) {
+export function SandboxDetails({ sandbox, onDeleted }: Props) {
   const state = sandboxState(sandbox.run);
   const settings = useQuery(SandboxSettingsDocument, { fetchPolicy: "cache-first" }).data
     ?.sandboxes;
@@ -101,12 +98,6 @@ export function SandboxDetails({ sandbox, onDeleted, reviewStatus, onRefresh }: 
             ))}
           </div>
         </section>
-        <BuildApproval
-          key={sandbox.id}
-          sandbox={sandbox}
-          reviewStatus={reviewStatus}
-          onRefresh={onRefresh}
-        />
       </div>
       <footer className="flex items-center justify-between gap-2 border-t border-border px-6 py-3">
         <SandboxActions sandbox={sandbox} state={state} changes={changes} onDeleted={onDeleted} />

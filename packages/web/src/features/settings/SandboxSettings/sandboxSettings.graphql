@@ -27,13 +27,13 @@ query SandboxSettings {
       id
       requestedBy
       releasedAt
-      approval {
+      sandbox {
         id
-        sandboxName
-        build {
-          release
-          releaseIdentity
-        }
+        name
+      }
+      build {
+        release
+        releaseIdentity
       }
     }
     items {
@@ -68,37 +68,6 @@ query SandboxSettings {
   }
 }
 
-query SandboxApprovals($first: Int = 20, $after: String) {
-  sandboxes {
-    activeRelease {
-      ...SandboxBuildReleaseAttempt @unmask
-    }
-    liveBuild: verifiedLiveBuild {
-      ...SandboxBuildContents @unmask
-    }
-    releaseRefusal
-    releaseAttempt {
-      ...SandboxBuildReleaseAttempt @unmask
-    }
-    approvedBuilds(first: $first, after: $after) {
-      edges {
-        node {
-          ...ApprovedSandboxBuild @unmask
-          canRelease
-          releaseAttempt {
-            id
-            phase
-          }
-        }
-      }
-      pageInfo {
-        endCursor
-        hasNextPage
-      }
-    }
-  }
-}
-
 query StoredSandbox($id: ID!) {
   storedSandbox(id: $id) {
     id
@@ -120,18 +89,6 @@ query StoredSandbox($id: ID!) {
       state
       endReason
     }
-    buildApproval {
-      runId
-      buildDigest
-      build {
-        ...SandboxBuildContents @unmask
-      }
-      startedByAgent
-      refusal
-      approval {
-        id
-      }
-    }
   }
 }
 
@@ -142,40 +99,6 @@ fragment SandboxBuildContents on SandboxBuildContents {
     module
     version
     digest
-  }
-}
-
-fragment ApprovedSandboxBuild on ApprovedSandboxBuild {
-  id
-  build {
-    ...SandboxBuildContents @unmask
-  }
-  sandboxName
-  approvedBy
-  approvedByViewer
-  approvedAt
-}
-
-mutation ApproveSandboxBuild($input: SandboxBuildApproveInput!) {
-  sandboxes {
-    approveBuild(input: $input) {
-      approvedSandboxBuild {
-        ...ApprovedSandboxBuild @unmask
-        testedInRun
-        buildDigest
-        canRelease
-        releaseAttempt {
-          id
-          phase
-        }
-      }
-      error {
-        __typename
-        ... on Error {
-          message
-        }
-      }
-    }
   }
 }
 
@@ -281,51 +204,16 @@ fragment SandboxBuildReleaseAttempt on SandboxBuildReleaseAttempt {
     refusal
     revertedAt
   }
-  approval {
-    ...ApprovedSandboxBuild @unmask
+  sandbox {
+    id
+    name
   }
-}
-
-mutation ReleaseSandboxBuild($input: SandboxBuildReleaseInput!) {
-  sandboxes {
-    releaseBuild(input: $input) {
-      attempt {
-        id
-        phase
-        approval {
-          id
-        }
-      }
-      error {
-        __typename
-        ... on Error {
-          message
-        }
-      }
-    }
+  build {
+    ...SandboxBuildContents @unmask
   }
-}
-
-query SandboxReleaseStatus($approvedBuildId: ID!) {
-  sandboxes {
-    releaseAttempt(approvedBuildId: $approvedBuildId) {
-      ...SandboxBuildReleaseAttempt @unmask
-    }
-  }
-}
-
-query SandboxReleaseReadiness {
-  sandboxes {
-    activeRelease {
-      id
-    }
-    liveBuild: verifiedLiveBuild {
-      releaseIdentity
-      packages {
-        digest
-      }
-    }
-  }
+  module
+  version
+  outcome
 }
 
 mutation RevertSandboxRelease($input: SandboxReleaseRevertInput!) {
@@ -366,12 +254,12 @@ query SandboxRevertPreview($releaseId: ID!) {
   }
 }
 
-query SandboxRevertReadback($approvedBuildId: ID!) {
+query SandboxRevertReadback {
   sandboxes {
     activeRelease {
       id
     }
-    releaseAttempt(approvedBuildId: $approvedBuildId) {
+    lastPublishAttempt {
       ...SandboxBuildReleaseAttempt @unmask
     }
     liveBuild: verifiedLiveBuild {
