@@ -41,14 +41,14 @@ const MAX_RETAINED_VALUE_BYTES = 128 * 1024;
 
 /** The action steps a result runs, in order, and the page step after them; null when the run ends. */
 export function actionsAfter(
-  run: ScreenRun,
+  stepsByKey: ReadonlyMap<string, CheckedStep>,
   nextKey: string | null,
 ): { steps: CheckedActionStep[]; next: CheckedPageStep | null } {
   const steps: CheckedActionStep[] = [];
   let key = nextKey;
   // Startup refuses loops of action steps, so this reaches a page step or the end.
   while (key !== null) {
-    const step = run.steps.get(key)!;
+    const step = stepsByKey.get(key)!;
     if (!isActionStep(step)) return { steps, next: step };
     steps.push(step);
     key = step.next;
@@ -125,7 +125,7 @@ export function planResult(
 ): PlannedResult {
   const visit = openVisitOf(run);
   if (!Object.hasOwn(visit.step.next, given.result)) return { outcome: "result_not_offered" };
-  const actions = actionsAfter(run, visit.step.next[given.result]!);
+  const actions = actionsAfter(run.steps, visit.step.next[given.result]!);
   const saving = actions.steps.length > 0 || actions.next?.assignee != null;
   const read = valuesOf(visit.step, given.state, canonicalId, saving);
   if ("refused" in read) return read.refused;

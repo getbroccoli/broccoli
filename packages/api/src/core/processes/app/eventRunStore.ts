@@ -11,16 +11,24 @@ import {
   pageTaskVisitRepository,
   processRepository,
 } from "../db";
-import type { CheckedManualProcess, CheckedPageStep, TriggerEvent } from "../domain";
+import {
+  actionsAfter,
+  type CheckedManualProcess,
+  type CheckedPageStep,
+  type RegisteredActions,
+  type TriggerEvent,
+} from "../domain";
 import type { PeoplePort } from "../ports";
 import { createPageTask, pageAssignee, type PageTaskRun } from "./pageTasks";
+import { createScreenRunActions } from "./screenRunActions";
 import { retainDefinition, subjectOf } from "./storedRuns";
 
 /** Stores the runs events start, whose pages go to people as tasks. */
 export interface EventRunStore {
   /**
    * Trusted, in the events' transaction, for each start in order: starts a run of the event process
-   * about the record, its first page a task for its assignee; or, with a run in progress, gives its
+   * about the record, which runs the actions it opens on as Broccoli, then gives its first page to
+   * its assignee as a task, or finishes without one; or, with a run in progress, gives its
    * open page to whoever the step's rule names now, cancelling the task of the one it named before,
    * and the run when it names nobody; a run of an older version is replaced. Returns what each did.
    */
@@ -44,6 +52,7 @@ export interface EventRunStart {
 
 export type EventRunOutcome =
   | { outcome: "run_started"; runId: string; taskId: string }
+  | { outcome: "run_finished"; runId: string }
   | { outcome: "no_assignee" }
   | { outcome: "assignee_kept"; runId: string }
   | { outcome: "assignee_changed"; runId: string; taskId: string }
@@ -51,6 +60,7 @@ export type EventRunOutcome =
   | { outcome: "run_replaced"; replacedRunId: string; runId: string | null; taskId: string | null };
 
 export interface EventRunStoreDependencies {
+  actions: RegisteredActions;
   employees: Employees;
   tasks: TaskService;
   people: PeoplePort;
@@ -93,24 +103,29 @@ async function startEventRunsIn(
     starts[0]!.recordType,
     starts.map(({ recordId }) => recordId),
   );
+  const { actions, page } = openingOf(process);
+  const firstPage = page && { visit: actions.length + 1, stepKey: page.key };
   const outcomes: EventRunOutcome[] = [];
   for (const start of starts) {
     const current = open.get(start.recordId) ?? null;
     const outcome = await startEventRunIn(dependencies, tx, process, definition, start, current);
     outcomes.push(outcome);
     // A later event about the same record finds the run as this one left it.
-    const left = openAfter(outcome, current, process.steps[0]!.key);
+    const left = openAfter(outcome, current, firstPage);
     if (left) open.set(start.recordId, left);
     else open.delete(start.recordId);
   }
   return outcomes;
 }
 
-/** The record's run in progress and its open visit after an event's outcome; null for none. */
+/**
+ * The record's run in progress and its open visit after an event's outcome, a started run's being
+ * its first page; null for none.
+ */
 function openAfter(
   outcome: EventRunOutcome,
   current: OpenRun | null,
-  firstStepKey: string,
+  firstPage: { visit: number; stepKey: string } | null,
 ): OpenRun | null {
   switch (outcome.outcome) {
     case "assignee_kept":
@@ -118,15 +133,21 @@ function openAfter(
     case "assignee_changed":
       return { ...current!, taskId: outcome.taskId };
     case "run_started":
-      return { id: outcome.runId, visit: 1, stepKey: firstStepKey, taskId: outcome.taskId };
+      return { id: outcome.runId, ...firstPage!, taskId: outcome.taskId };
     case "run_replaced":
-      return outcome.runId
-        ? { id: outcome.runId, visit: 1, stepKey: firstStepKey, taskId: outcome.taskId }
-        : null;
+      return outcome.taskId ? { id: outcome.runId!, ...firstPage!, taskId: outcome.taskId } : null;
+    case "run_finished":
     case "no_assignee":
     case "run_cancelled":
       return null;
   }
+}
+
+/** The action steps an event's run opens on, in order, and the page step after them; null for none. */
+function openingOf(process: CheckedManualProcess) {
+  const steps = new Map(process.steps.map((step) => [step.key, step]));
+  const { steps: actions, next: page } = actionsAfter(steps, process.steps[0]!.key);
+  return { actions, page };
 }
 
 async function startEventRunIn(
@@ -184,12 +205,16 @@ async function replaceRun(
     reason,
   );
   const started = await insertEventRun(dependencies, tx, process, definition, start);
-  const runId = started.outcome === "run_started" ? started.runId : null;
+  const runId = started.outcome === "no_assignee" ? null : started.runId;
   const taskId = started.outcome === "run_started" ? started.taskId : null;
   return { outcome: "run_replaced", replacedRunId: current.id, runId, taskId };
 }
 
-/** Starts the run about the record, its first page a task for its assignee; none for nobody. */
+/**
+ * Starts the run about the record: runs the actions it opens on as Broccoli, then gives its first
+ * page to the page's assignee as a task, or finishes without a page. None when the page's rule,
+ * read before the actions run, names nobody.
+ */
 async function insertEventRun(
   dependencies: EventRunStoreDependencies,
   tx: Tx,
@@ -199,11 +224,11 @@ async function insertEventRun(
 ): Promise<EventRunOutcome> {
   const { now } = dependencies;
   const runs = manualRunRepository(tx);
-  const step = process.steps[0] as CheckedPageStep;
+  const { actions, page } = openingOf(process);
   const subject = await subjectOf(dependencies, tx, start);
   const run = { id: start.id, ...subject };
-  const assigneeEmployeeId = await pageAssignee(dependencies, tx, step.assignee!, run);
-  if (!assigneeEmployeeId) return { outcome: "no_assignee" };
+  const assigneeEmployeeId = page && (await pageAssignee(dependencies, tx, page.assignee!, run));
+  if (page && !assigneeEmployeeId) return { outcome: "no_assignee" };
   await runs.insertRun({
     ...run,
     processId: definition.processId,
@@ -212,15 +237,31 @@ async function insertEventRun(
     triggerEvent: start.triggerEvent,
     startKey: start.startKey,
   });
+  await createScreenRunActions(dependencies).runActions(
+    tx,
+    PrincipalSecurityContext.system(),
+    {
+      screenRunId: start.id,
+      subjectId: start.recordId,
+      latestValues: {},
+      actions: actions.map((step, index) => ({ visit: index + 1, step })),
+    },
+    { ...run, triggerEvent: start.triggerEvent },
+  );
+  if (!page) {
+    await runs.finishRun(start.id, now());
+    return { outcome: "run_finished", runId: start.id };
+  }
   const processKey = `${process.moduleId}/${process.key}`;
   const taskId = await createPageTask(dependencies, tx, {
     run,
     processKey,
-    step,
-    assigneeEmployeeId,
+    step: page,
+    assigneeEmployeeId: assigneeEmployeeId!,
   });
+  const visit = actions.length + 1;
   await runs.insertVisits(start.id, [
-    { visit: 1, stepKey: step.key, result: null, values: {}, visitedAt: now(), taskId },
+    { visit, stepKey: page.key, result: null, values: {}, visitedAt: now(), taskId },
   ]);
   return { outcome: "run_started", runId: start.id, taskId };
 }

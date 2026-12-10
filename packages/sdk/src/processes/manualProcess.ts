@@ -30,7 +30,10 @@ export interface EventProcessDeclaration {
   trigger: EventProcessTrigger;
   /** The record type the event is about, which each run is about. */
   subject: { recordType: string };
-  /** The first step, a page step, opens when the run starts. */
+  /**
+   * The first step starts each run: action steps first run as Broccoli, then the first page step
+   * opens as a task, or the run ends.
+   */
   steps: readonly (PageStepDeclaration | ActionStepDeclaration)[];
 }
 

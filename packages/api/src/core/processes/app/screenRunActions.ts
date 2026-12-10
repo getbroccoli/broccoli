@@ -35,10 +35,16 @@ export interface ScreenRunActions {
   runActions(
     tx: Tx,
     ctx: SecurityContext,
-    change: PlannedChange,
+    change: ActionsToRun,
     run: ProcessActionRun,
   ): Promise<Map<number, string>>;
 }
+
+/** The part of a change its actions read: the run, its subject, its values and the actions by visit. */
+export type ActionsToRun = Pick<
+  PlannedChange,
+  "screenRunId" | "subjectId" | "actions" | "latestValues"
+>;
 
 export interface ScreenRunActionsDependencies {
   actions: RegisteredActions;
@@ -64,7 +70,7 @@ async function runActions(
   dependencies: ScreenRunActionsDependencies,
   tx: Tx,
   ctx: SecurityContext,
-  change: PlannedChange,
+  change: ActionsToRun,
   run: ProcessActionRun,
 ): Promise<Map<number, string>> {
   const { now } = dependencies;

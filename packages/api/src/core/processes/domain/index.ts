@@ -81,7 +81,7 @@ export {
   UNREACHED,
 } from "./checkPageSpec";
 export { bindingsOf, type ValueBindings } from "./pageSteps";
-export { handOffAtStart, openVisitOf, planResult } from "./plannedChange";
+export { actionsAfter, handOffAtStart, openVisitOf, planResult } from "./plannedChange";
 export {
   createScreenRuns,
   currentPageState,

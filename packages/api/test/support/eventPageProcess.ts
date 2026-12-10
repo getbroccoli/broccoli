@@ -1,5 +1,6 @@
 import { sql, type Orm } from "@getbroccoli/sdk/db";
 import type { PublishedEvent } from "@getbroccoli/sdk/events";
+import type { ProcessActionRun } from "@getbroccoli/sdk/processes";
 import { z } from "zod";
 import { resultPage } from "./manualProcessFixtures";
 import { SYSTEM } from "./testSecurityContext";
@@ -8,10 +9,36 @@ import { taskService } from "./services";
 import { testTransactor } from "./testTransactor";
 import type { TestSeed } from "./testSeed";
 
-export async function eventPageProcess(orm: Orm, seed: TestSeed) {
+export async function eventPageProcess(
+  orm: Orm,
+  seed: TestSeed,
+  order: "page then action" | "action only" | "action then page" = "page then action",
+) {
   const subject = (await seed.employee()).id;
   const manager = await screenRunPerson(orm, seed);
-  const actionEvents: unknown[] = [];
+  const actionRuns: ProcessActionRun[] = [];
+  function steps(results: string[]) {
+    const observe = {
+      kind: "action",
+      key: "observe",
+      action: { name: "test.observe", params: {} },
+    } as const;
+    const review = {
+      kind: "page",
+      key: "review",
+      page: "review",
+      assignee: { kind: "record_employee", field: "manager" },
+      results,
+    } as const;
+    switch (order) {
+      case "action only":
+        return [observe];
+      case "action then page":
+        return [observe, { ...review, after: ["observe"] }];
+      case "page then action":
+        return [review, { ...observe, after: ["review"] }];
+    }
+  }
   const build = (results: string[]) =>
     screenRunProcess(orm, manager, {
       pages: [resultPage("review", "done")],
@@ -19,7 +46,7 @@ export async function eventPageProcess(orm: Orm, seed: TestSeed) {
         "test.observe": {
           params: z.object({}),
           run: (_system, _tx, { run }) => {
-            actionEvents.push(run.triggerEvent);
+            actionRuns.push(run);
             return Promise.resolve();
           },
         },
@@ -29,21 +56,7 @@ export async function eventPageProcess(orm: Orm, seed: TestSeed) {
           key: "review",
           trigger: { kind: "on_event", event: "example.happened" },
           subject: { recordType: "example" },
-          steps: [
-            {
-              kind: "page",
-              key: "review",
-              page: "review",
-              assignee: { kind: "record_employee", field: "manager" },
-              results,
-            },
-            {
-              kind: "action",
-              key: "observe",
-              after: ["review"],
-              action: { name: "test.observe", params: {} },
-            },
-          ],
+          steps: steps(results),
         },
       ],
       triggeringEvents: {
@@ -63,7 +76,7 @@ export async function eventPageProcess(orm: Orm, seed: TestSeed) {
   });
   return {
     subject,
-    actionEvents,
+    actionRuns,
     build,
     manager,
     service,

@@ -198,7 +198,7 @@ function processProblem(process: ProcessDeclaration, reach: ProcessReach): strin
   const problem = triggerProblem(process, reach.triggeringEvents);
   if (problem) return problem;
   if (steps.length === 0) return "has no steps";
-  const graphProblem = stepGraphProblem(steps);
+  const graphProblem = stepGraphProblem(steps, trigger.kind);
   if (graphProblem) return graphProblem;
   for (const step of steps) {
     if (step.kind === "page" && !reach.pageIds.has(step.page)) {
