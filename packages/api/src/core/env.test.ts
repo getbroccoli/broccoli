@@ -128,12 +128,8 @@ it("reads the model key when self-hosted", () => {
 });
 
 it("refuses an OpenRouter key when managed", () => {
-  expect(() =>
-    loadEnv({
-      ...MANAGED,
-      OPENROUTER_API_KEY: "test-model-key",
-    }),
-  ).toThrow("Only for BROCCOLI_MODE=self_hosted");
+  const read = () => loadEnv({ ...MANAGED, OPENROUTER_API_KEY: "test-model-key" });
+  expect(read).toThrow("Only for BROCCOLI_MODE=self_hosted");
 });
 
 it("reads the self-hosted public URL", () => {
@@ -151,11 +147,7 @@ it.each([
 });
 
 it("uses the configured accounts origin", () => {
-  const env = loadEnv({
-    ...MANAGED,
-    MANAGED_ACCOUNTS_URL: "https://accounts.example.com/",
-  });
-
+  const env = loadEnv({ ...MANAGED, MANAGED_ACCOUNTS_URL: "https://accounts.example.com/" });
   expect(env.deployment).toMatchObject({ accountsOrigin: "https://accounts.example.com" });
 });
 
@@ -174,11 +166,7 @@ it("defaults the accounts origin and the mail relay when managed", () => {
 });
 
 it("reads the mail relay URL when managed", () => {
-  const env = loadEnv({
-    ...MANAGED,
-    MANAGED_MAIL_RELAY_URL: "https://relay.example.com/mail",
-  });
-
+  const env = loadEnv({ ...MANAGED, MANAGED_MAIL_RELAY_URL: "https://relay.example.com/mail" });
   expect(env.deployment).toMatchObject({ mailRelayUrl: "https://relay.example.com/mail" });
 });
 
@@ -340,12 +328,11 @@ it("normalizes sibling private suffixes for the agent and people slots", () => {
   });
 });
 
-it("reads the configured Broccoli version", () => {
-  const env = loadEnv({ ...DATABASE, BROCCOLI_VERSION: "0.1.42+abc1234" });
-  expect(env.version).toBe("0.1.42+abc1234");
-});
-
-it.each([undefined, "", "  "])("leaves the Broccoli version unset for %j", (value) => {
-  const env = loadEnv({ ...DATABASE, BROCCOLI_VERSION: value });
-  expect(env.version).toBeUndefined();
+it.each([
+  ["0.1.42+abc1234", "0.1.42+abc1234"],
+  [undefined, undefined],
+  ["", undefined],
+  ["  ", undefined],
+])("reads BROCCOLI_VERSION %j as %j", (value, expected) => {
+  expect(loadEnv({ ...DATABASE, BROCCOLI_VERSION: value }).version).toBe(expected);
 });

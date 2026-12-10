@@ -298,6 +298,7 @@ export {
 } from "./releaseRestoreFixture";
 export { sandboxRows, sandboxRunState, sandboxStateSnapshot } from "./sandboxRows";
 export { storeExamplePackage } from "./examplePackage";
+export { uploadTicket } from "./modulePackageUpload";
 export { createMailSettingsService } from "../../src/core/instance";
 export { createCaptureMailer } from "../../src/integrations/mail";
 export type { SandboxLive } from "./sandboxes";
