@@ -1,12 +1,9 @@
-import { randomUUID } from "node:crypto";
-
 import type { Orm } from "@getbroccoli/sdk/db";
-import { PERMISSION_PROFILES, type SecurityContext } from "@getbroccoli/sdk/security";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { createLogger } from "../../src/core/logger";
 import {
   createDocumentAccess,
-  createDocumentCategoryService,
   createDocumentService,
   documentRecordType,
 } from "../../src/modules/documents";
@@ -57,17 +54,6 @@ export function documentService(orm: Orm, clock?: () => Date) {
     employees: createEmployeesHandle({ orm }),
     files: fileStorage,
     clock,
-  });
-}
-
-/** The document category service with test defaults; pass `newId` to fix the id in a new category's key. */
-export function documentCategoryService(orm: Orm, newId: () => string = randomUUID) {
-  return createDocumentCategoryService({
-    orm,
-    transact: testTransactor(orm),
-    logger: createLogger("silent"),
-    profiles: PERMISSION_PROFILES,
-    newId,
   });
 }
 

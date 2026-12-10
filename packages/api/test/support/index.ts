@@ -38,16 +38,13 @@ export {
   jobStep,
   selectedJob,
 } from "./manualProcessFixtures";
+export { addDocuments, CONTRACT_PDF, contractDocument, documentPeople } from "./documentService";
+export { documentRecordTypeFor, documentReaders, documentService } from "./documentService";
+export { documentCategoryService, hrHolder } from "./documentCategory";
+export { VISA_CATEGORY_ID, VISA_CATEGORY_KEY } from "./documentCategory";
 export { taskRecordType } from "../../src/core/tasks";
 export { employeeRecordType, termsRecordType } from "../../src/modules/employees";
-export { addDocuments, CONTRACT_PDF, contractDocument, documentPeople } from "./documentService";
 export { handbookDocument } from "./documentService";
-export {
-  documentCategoryService,
-  documentReaders,
-  documentRecordTypeFor,
-  documentService,
-} from "./documentService";
 export { acquireJobOwner, createJobRunner } from "../../src/core/jobs";
 export {
   jobAdmissionState,
@@ -241,12 +238,8 @@ export { DecisionsError, type Answers, type Decisions } from "@getbroccoli/sdk/a
 
 export { seedWorkingPattern, seedTermsWeek, seedOwnWeek } from "./seedWorkingPattern";
 
-export {
-  setUpEmploymentTerms,
-  readTermsSettings,
-  saveTermsWeek,
-  saveTermsRules,
-} from "./employmentTermsGraphql";
+export { setUpEmploymentTerms, readTermsSettings } from "./employmentTermsGraphql";
+export { saveTermsWeek, saveTermsRules } from "./employmentTermsGraphql";
 export { hostileText, storedTextSnapshot } from "./hostileText";
 export { storedTextProbe, type StoredTextProbe } from "./storedTextProbe";
 export { seedPagingBoundary } from "./pagingBoundary";
@@ -296,11 +289,8 @@ export { buildApproval, buildApprovalDependencies, testedBuild } from "./buildAp
 export { availableReleaseCapability, confirmedBuild } from "./sandboxBuildApproval";
 export { seedBuildApproval, seedRequestedRelease, testLiveImage } from "./sandboxBuildApproval";
 export { holdTableLock, liveState, PG_RESTORE, snapshot, tableExists } from "./liveDatabaseState";
-export {
-  addFailedStartResidue,
-  liveWithRequestedRelease,
-  RESTORE_FAILED_MIGRATION,
-} from "./releaseRestoreFixture";
+export { addFailedStartResidue, liveWithRequestedRelease } from "./releaseRestoreFixture";
+export { RESTORE_FAILED_MIGRATION } from "./releaseRestoreFixture";
 export { sandboxRows, sandboxRunState, sandboxStateSnapshot } from "./sandboxRows";
 export { storeExamplePackage } from "./examplePackage";
 export { createMailSettingsService } from "../../src/core/instance";

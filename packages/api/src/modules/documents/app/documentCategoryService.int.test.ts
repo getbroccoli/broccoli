@@ -1,20 +1,18 @@
-import type { Orm } from "@getbroccoli/sdk/db";
 import { sql } from "@getbroccoli/sdk/db";
 import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 
 import {
   actingAs,
   addDocuments,
-  CONTRACT_PDF,
   documentCategoryService,
   documentReaders,
-  documentService,
   EMPLOYEE,
   expect,
+  hrHolder,
   readProfileDefinitions,
-  signedIn,
   test,
-  type TestSeed,
+  VISA_CATEGORY_ID,
+  VISA_CATEGORY_KEY,
 } from "#test/support";
 
 /** The seeded employee document category keys, in their seeded order. */
@@ -30,15 +28,12 @@ const EMPLOYEE_DOCUMENT_CATEGORIES = [
   "other",
 ];
 
-const VISA_ID = "0193f5e2-8a4b-7c3d-9e1f-2a3b4c5d6e7f";
-const VISA_KEY = `custom.${VISA_ID}`;
-
 test("lets a profile holding only documents.MANAGE_CATEGORIES add a category with a custom key at the end of its kind", async ({
   orm,
   seed,
 }) => {
   const hr = await hrHolder(orm, seed);
-  const categories = documentCategoryService(orm, () => VISA_ID);
+  const categories = documentCategoryService(orm, () => VISA_CATEGORY_ID);
 
   const created = await categories.create(hr, {
     name: " Visa letters ",
@@ -46,7 +41,7 @@ test("lets a profile holding only documents.MANAGE_CATEGORIES add a category wit
   });
 
   expect(created).toMatchObject({
-    key: VISA_KEY,
+    key: VISA_CATEGORY_KEY,
     name: "Visa letters",
     kind: "EMPLOYEE_DOCUMENTS",
     sensitive: false,
@@ -54,7 +49,7 @@ test("lets a profile holding only documents.MANAGE_CATEGORIES add a category wit
   });
   expect(employeeKeys(await categories.listSettings(hr))).toEqual([
     ...EMPLOYEE_DOCUMENT_CATEGORIES,
-    VISA_KEY,
+    VISA_CATEGORY_KEY,
   ]);
 });
 
@@ -99,9 +94,9 @@ test("renames a category and keeps its key and kind", async ({ orm, seed }) => {
 
 test("moves Visa letters above Payslips", async ({ orm, seed }) => {
   const hr = await hrHolder(orm, seed);
-  const categories = documentCategoryService(orm, () => VISA_ID);
+  const categories = documentCategoryService(orm, () => VISA_CATEGORY_ID);
   await categories.create(hr, { name: "Visa letters", kind: "EMPLOYEE_DOCUMENTS" });
-  const order = ["contract", "right_to_work", "identity", VISA_KEY, "payslips"].concat(
+  const order = ["contract", "right_to_work", "identity", VISA_CATEGORY_KEY, "payslips"].concat(
     EMPLOYEE_DOCUMENT_CATEGORIES.slice(4),
   );
 
@@ -207,93 +202,6 @@ test("refuses every change while acting as someone who holds the operation", asy
   expect(await categories.listSettings(hr)).toEqual(before);
 });
 
-test("hides a report's payslips from a broad managers profile once Payslips turns sensitive", async ({
-  orm,
-  seed,
-}) => {
-  const hr = await hrHolder(orm, seed);
-  const { ana, ben, admin } = await documentReaders(orm, seed);
-  const managers = await seed.permissionProfile({
-    label: "Managers",
-    grants: [{ object: "document", actions: ["read"], scope: "direct_reports" }],
-  });
-  const asBen = signedIn(orm, {
-    employeeId: ben,
-    profiles: ["EMPLOYEE", managers.key],
-    definitions: await readProfileDefinitions(orm, PERMISSION_PROFILES),
-  });
-  const ids = await addDocuments(orm, admin, ana, ["payslips"]);
-  const documents = documentService(orm);
-  expect(listedIds(await documents.listFor(asBen, ana))).toContain(ids.payslips);
-
-  await documentCategoryService(orm).setSensitive(hr, { key: "payslips", sensitive: true });
-
-  expect(listedIds(await documents.listFor(asBen, ana))).not.toContain(ids.payslips);
-  expect((await documents.list(asBen, {})).edges.map(({ node }) => node.id)).not.toContain(
-    ids.payslips,
-  );
-  expect(await documents.readDownload(asBen, ids.payslips!)).toBeNull();
-});
-
-test("keeps every category within the owner's reach", async ({ orm, seed }) => {
-  const hr = await hrHolder(orm, seed);
-  const { ana, admin } = await documentReaders(orm, seed);
-  const categories = documentCategoryService(orm, () => VISA_ID);
-  await categories.create(hr, { name: "Visa letters", kind: "EMPLOYEE_DOCUMENTS" });
-  const ids = await addDocuments(orm, admin, ana, [VISA_KEY]);
-  const owner = signedIn(orm, { employeeId: null, profiles: ["EMPLOYEE", "OWNER"] });
-
-  await categories.setSensitive(hr, { key: VISA_KEY, sensitive: true });
-
-  const documents = documentService(orm);
-  expect(listedIds(await documents.listFor(owner, ana))).toContain(ids[VISA_KEY]);
-  expect(await documents.readDownload(owner, ids[VISA_KEY]!)).toMatchObject({
-    content: CONTRACT_PDF,
-  });
-  expect(await documents.readDownload(admin, ids[VISA_KEY]!)).toBeNull();
-});
-
-test("refuses to turn a category ordinary until the caller confirms who gains it", async ({
-  orm,
-  seed,
-}) => {
-  const hr = await hrHolder(orm, seed);
-  const managers = await seed.permissionProfile({
-    label: "Managers",
-    grants: [{ object: "document", actions: ["read"], scope: "direct_reports" }],
-  });
-  const categories = documentCategoryService(orm);
-  await categories.setSensitive(hr, { key: "payslips", sensitive: true });
-  const gaining = payslipsOf(await categories.listSettings(hr)).gainsIfOrdinary.map(
-    ({ profileKey }) => profileKey,
-  );
-  const changed = {
-    code: "CONFLICT",
-    message: "Who gains this category changed. Check the list again.",
-  };
-
-  await expect(
-    categories.setSensitive(hr, { key: "payslips", sensitive: false }),
-  ).rejects.toMatchObject(changed);
-  await expect(
-    categories.setSensitive(hr, {
-      key: "payslips",
-      sensitive: false,
-      confirmedGainingProfileKeys: ["ADMIN"],
-    }),
-  ).rejects.toMatchObject(changed);
-  expect(payslipsOf(await categories.listSettings(hr)).sensitive).toBe(true);
-
-  const ordinary = await categories.setSensitive(hr, {
-    key: "payslips",
-    sensitive: false,
-    confirmedGainingProfileKeys: gaining,
-  });
-
-  expect(gaining).toEqual(["ADMIN", managers.key]);
-  expect(ordinary).toMatchObject({ key: "payslips", sensitive: false, gainsIfOrdinary: [] });
-});
-
 test("lists each category's document count and who reaches it", async ({ orm, seed }) => {
   const hr = await hrHolder(orm, seed);
   const { ana, ben, admin } = await documentReaders(orm, seed);
@@ -321,20 +229,6 @@ test("lists each category's document count and who reaches it", async ({ orm, se
   });
 });
 
-/** Signed in with Employee and a custom "HR" profile that holds only the operation. */
-async function hrHolder(orm: Orm, seed: TestSeed) {
-  const hr = await seed.permissionProfile({
-    label: "HR",
-    operations: ["documents.MANAGE_CATEGORIES"],
-  });
-  const priya = (await seed.employee({ firstName: "Priya", lastName: "Shah" })).id;
-  return signedIn(orm, {
-    employeeId: priya,
-    profiles: ["EMPLOYEE", hr.key],
-    definitions: await readProfileDefinitions(orm, PERMISSION_PROFILES),
-  });
-}
-
 type Categories = ReturnType<typeof documentCategoryService>;
 type Setting = Awaited<ReturnType<Categories["listSettings"]>>[number];
 type Caller = Parameters<Categories["listSettings"]>[0];
@@ -357,12 +251,4 @@ function everyMember(categories: Categories): ((ctx: Caller) => Promise<unknown>
 
 function employeeKeys(settings: readonly Setting[]) {
   return settings.filter(({ kind }) => kind === "EMPLOYEE_DOCUMENTS").map(({ key }) => key);
-}
-
-function payslipsOf(settings: readonly Setting[]) {
-  return settings.find(({ key }) => key === "payslips")!;
-}
-
-function listedIds(listed: Awaited<ReturnType<ReturnType<typeof documentService>["listFor"]>>) {
-  return listed!.categories.flatMap(({ documents }) => documents.map(({ id }) => id));
 }

@@ -72,6 +72,7 @@ const WITH_MANAGERS: ProfileDefinitions = {
   },
 };
 
-function nameError(code: string) {
+/** Matches the refusal of a name for the given reason. */
+function nameError(code: string): unknown {
   return expect.objectContaining({ code: "INVALID_INPUT", fieldErrors: [{ field: "name", code }] });
 }
