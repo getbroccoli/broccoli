@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
-import { Button } from "@getbroccoli/web-sdk/ui";
+import { Button, buttonVariants } from "@getbroccoli/web-sdk/ui";
+import { Link } from "@tanstack/react-router";
 
 import { ApproveSandboxBuildDocument, type StoredSandboxQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
@@ -8,6 +9,7 @@ import { t } from "@/i18n";
 import { BuildContents } from "./BuildContents";
 import { rememberSandboxApproval } from "./cache";
 import { ConfirmSandboxDialog } from "./ConfirmSandboxDialog";
+import { ReleaseSteps } from "./ReleaseSteps";
 import { shortRunId } from "./sandboxCardText";
 import { buildText } from "./sandboxText";
 
@@ -82,7 +84,10 @@ export function BuildApproval({ sandbox, reviewStatus, onRefresh }: Props) {
   return (
     <section className="flex items-center gap-4 rounded-xl border border-border bg-muted/30 px-5 py-4">
       <div className="flex flex-1 flex-col gap-2">
-        <h3 className="font-medium">{t("sandboxes.approval.heading")}</h3>
+        <h3 className="font-medium">
+          {t(approval?.approval ? "sandboxes.approval.ship" : "sandboxes.approval.heading")}
+        </h3>
+        {approval?.approval && <ReleaseSteps />}
         {(ready || approval?.approval) && (
           <p className="text-sm text-muted-foreground">{approvalText(sandbox, approval)}</p>
         )}
@@ -97,6 +102,12 @@ export function BuildApproval({ sandbox, reviewStatus, onRefresh }: Props) {
           </Button>
         )}
       </div>
+      {approval?.approval && (
+        // The release dialog lives with the approved builds on the list behind this panel.
+        <Link to="/settings/sandboxes" className={`${buttonVariants()} shrink-0`}>
+          {t("sandboxes.releaseRequest.open")}
+        </Link>
+      )}
       {candidate && (
         <Button
           ref={trigger}

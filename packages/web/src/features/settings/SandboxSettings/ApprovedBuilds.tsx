@@ -70,9 +70,6 @@ export function ApprovedBuilds() {
           </Button>
         </div>
       )}
-      {data?.sandboxes.releaseRefusal && approvals?.edges.length ? (
-        <p className="text-sm text-muted-foreground">{data.sandboxes.releaseRefusal}</p>
-      ) : null}
       {activeRelease && liveBuild && (
         <LiveBuildCard
           release={activeRelease}
@@ -85,13 +82,16 @@ export function ApprovedBuilds() {
           }}
         />
       )}
-      {listedApprovals(approvals?.edges ?? [], activeRelease).map(({ node }) => {
+      {listedApprovals(approvals?.edges ?? [], activeRelease).map(({ node }, index) => {
         const releasable = !failed && node.canRelease ? (liveBuild ?? null) : null;
         return (
           <ApprovedBuildCard
             key={node.id}
             approval={node}
             releasable={releasable}
+            refusal={index === 0 ? data?.sandboxes.releaseRefusal : null}
+            checking={loading}
+            onCheckAgain={() => void refresh().catch(() => undefined)}
             busy={release.busy}
             disabled={release.busy || Boolean(revert.reverting)}
             onRelease={(trigger) => {
