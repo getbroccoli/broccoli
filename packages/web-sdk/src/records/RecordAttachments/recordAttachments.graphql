@@ -8,6 +8,7 @@ query RecordAttachments($recordType: String!, $recordId: ID!, $after: String) {
           name
           sizeBytes
           mimeType
+          opensInline
           url
           addedBy {
             kind

@@ -3,6 +3,7 @@ import { mutationPayload } from "@getbroccoli/sdk/graphql";
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { Employee, Employees } from "@getbroccoli/sdk/employees";
 
+import { opensInline } from "../../../core/files";
 import { perRequest, type Resolvers, type ResolversTypes } from "../../../core/graphql";
 import { createRecordHistoryReaderService } from "../../../core/records";
 import {
@@ -11,7 +12,6 @@ import {
   type DocumentCategoryService,
   type DocumentService,
 } from "../app";
-import { opensInline } from "../domain";
 import { documentUrl } from "../http";
 import { documentCategoryResolvers } from "./categoryResolvers";
 

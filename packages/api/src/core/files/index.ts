@@ -3,6 +3,7 @@ export { createFileStorageService } from "./app";
 export {
   checkUploadedFileContent,
   MAX_UPLOADED_FILE_BYTES,
+  opensInline,
   parseUploadedFileName,
   sanitiseFileName,
 } from "./domain";

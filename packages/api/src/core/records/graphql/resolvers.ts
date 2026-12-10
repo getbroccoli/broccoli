@@ -10,6 +10,7 @@ import {
   type RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
 
+import { opensInline } from "../../files";
 import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
 import type {
   LoadedRecord,
@@ -126,6 +127,7 @@ export function createResolvers(
         }),
     },
     RecordAttachment: {
+      opensInline: ({ mimeType }) => opensInline(mimeType),
       record: (attachment, _args, context) => records(context).load(attachment),
     },
     RecordAttachmentDeletePayload: {
