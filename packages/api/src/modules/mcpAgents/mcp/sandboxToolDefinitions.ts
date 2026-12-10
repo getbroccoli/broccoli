@@ -19,30 +19,25 @@ import type { AgentToolDefinition } from "./mcpAgentToolDefinitions";
 /** The area a token reaches to call any sandbox tool. */
 export const SANDBOX_TOOL_AREA = "sandboxes";
 
-/** The sandbox tools, offered only where live has an agent slot; every one needs write scope. */
+/**
+ * The sandbox tools, offered where live has an agent slot or can ask for one; every one needs write
+ * scope. The list never changes with the slot's state, since agents keep the list they first read.
+ */
 export const SANDBOX_TOOLS = {
+  sandbox_submit_candidate: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
   sandbox_start: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
   sandbox_update: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
   sandbox_reset: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
   sandbox_stop: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
   sandbox_status: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
   sandbox_request_review: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
-} satisfies Record<string, AgentToolDefinition>;
-
-/** The upload tool, offered only where a build's package uploads are allowed. */
-export const SANDBOX_UPLOAD_TOOLS = {
-  sandbox_submit_candidate: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
-} satisfies Record<string, AgentToolDefinition>;
-
-/** Run tools also need the agent slot's readout transport. */
-export const SANDBOX_RUN_TOOLS = {
   sandbox_sign_in_as: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
   sandbox_call: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
   sandbox_logs: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
   sandbox_mail: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
 } satisfies Record<string, AgentToolDefinition>;
 
-/** The agent's upload instruction, where its slot offers package uploads. */
+/** The agent's sandbox instruction, wherever the sandbox tools are offered. */
 export const SANDBOX_INSTRUCTION =
   "To try a module, upload it with sandbox_submit_candidate, then run it with sandbox_start.";
 
@@ -83,8 +78,8 @@ export const SANDBOX_START = {
   },
   outputSchema: {
     ...STARTED_RUN,
-    // On the first sandbox of an installation that has no agent slot yet there is no run:
-    // state is PREPARING, and the agent calls again after retryAfterSeconds.
+    // Before the installation has an agent slot there is no run: state is PREPARING, and the
+    // agent calls again after retryAfterSeconds.
     sandboxId: z.string().optional(),
     runId: z.string().optional(),
     retryAfterSeconds: z.number().optional(),
@@ -100,18 +95,6 @@ export const SANDBOX_UPDATE = {
   inputSchema: { sandboxId: SANDBOX_ID, packageIds: PACKAGE_IDS },
   outputSchema: STARTED_RUN,
   annotations: CHANGES_THINGS,
-};
-
-export const SANDBOX_DEMO_START = {
-  ...SANDBOX_START,
-  description:
-    "Start a new demo sandbox on live's release with a name, or restart a stored sandbox with sandboxId. Omit packageIds. If the slot is busy, pass its run id as replaceRunId to replace it.",
-};
-
-export const SANDBOX_DEMO_UPDATE = {
-  ...SANDBOX_UPDATE,
-  description:
-    "Switch the running sandbox to live's release and keep its data. Pass an empty packageIds list.",
 };
 
 export const SANDBOX_RESET = {

@@ -68,11 +68,11 @@ Server code, under `src/`, imports only `@getbroccoli/sdk`, `@getbroccoli/sdk/<s
 
 ## Run it in your sandbox
 
-When your Broccoli has an agent slot, its sandbox tools run the package on demo data without touching live's data. Packages run only where the owner gave each run its own host; without it, `sandbox_start` refuses them. When `sandbox_submit_candidate` is not listed, this Broccoli takes no packages: tell the person.
+When your Broccoli has an agent slot, its sandbox tools run the package on demo data without touching live's data. Packages run only where the owner gave each run its own host; without it, the tools refuse them. While the sandbox is being prepared, `sandbox_start` answers that it is preparing and `sandbox_submit_candidate` refuses saying so, each with a delay: call it again with the same arguments after the delay. Any other refusal names its reason: tell the person.
 
 1. `sandbox_submit_candidate` gives a one-time upload link for ten minutes and the shell command that uses it. Run the command from the module's folder; it answers with the package's `packageId`, or refuses a package that breaks a rule; see "Debugging". Never put the package's bytes in a tool call.
 2. `sandbox_start` with a `name` and the `packageIds` starts a new sandbox with demo data and those packages. Each package's demo part runs once here, after its migrations, so its screens open with the rows it wrote. If the slot is busy, the refusal names the running run; pass it as `replaceRunId` to replace exactly that run.
-3. `sandbox_status` shows the build, the run's state, its `runId` and the migrations the sandbox applied, with what to do next. Wait until the run is ready. On an installation's first sandbox, `sandbox_start` may answer that it is preparing, with no `runId` and a delay: call it again with the same arguments after that delay.
+3. `sandbox_status` shows the build, the run's state, its `runId` and the migrations the sandbox applied, with what to do next. Wait until the run is ready. On an installation's first sandbox, `sandbox_start` may answer that it is preparing, with no `runId`.
 4. `sandbox_update` swaps the running sandbox's build for new packages and keeps its data. Only new migrations run, and no package's demo part does.
 5. `sandbox_reset` erases the sandbox's data and starts it again with its build, for example after you changed a migration it already applied. Every package's demo part runs again.
 6. `sandbox_stop` stops a run and keeps its data. A run nobody uses for two hours stops, and a stopped sandbox nobody uses for a week is deleted.

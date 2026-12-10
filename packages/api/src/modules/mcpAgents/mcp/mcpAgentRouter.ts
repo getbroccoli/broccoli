@@ -27,14 +27,8 @@ import {
 } from "./mcpAgentTools";
 import type { AgentToolDefinition } from "./mcpAgentToolDefinitions";
 import { modulePackageUploadHandlers } from "./modulePackageUpload";
-import {
-  SANDBOX_INSTRUCTION,
-  SANDBOX_RUN_TOOLS,
-  SANDBOX_TOOLS,
-  SANDBOX_TOOL_AREA,
-  SANDBOX_UPLOAD_TOOLS,
-} from "./sandboxToolDefinitions";
-import { type SandboxTools, withUploadsAccepted } from "./sandboxTools";
+import { SANDBOX_INSTRUCTION, SANDBOX_TOOLS, SANDBOX_TOOL_AREA } from "./sandboxToolDefinitions";
+import type { SandboxTools } from "./sandboxTools";
 import { MODULE_GUIDE } from "./moduleGuide";
 
 /** Small enough to refuse anything but a tool call. */
@@ -71,7 +65,7 @@ export function mcpAgentRouter(
     toolParts: readonly ModuleToolPart[];
     activity: AgentActivityService;
     logger: Logger;
-    /** The sandbox tools when live has an agent slot. */
+    /** The sandbox tools where live has an agent slot or can ask for one. */
     sandboxes?: SandboxTools;
   },
 ): express.Router {
@@ -80,6 +74,7 @@ export function mcpAgentRouter(
     limit: CALLS_PER_PERSON_PER_MINUTE,
     keyGenerator: (_request, response) => agentOf(response).ctx.user!.userId,
   });
+  const offered = offeredTools(toolParts, sandboxes);
   const router = express.Router();
   if (sandboxes?.packages) {
     router.post(
@@ -100,10 +95,9 @@ export function mcpAgentRouter(
       }),
       express.json({ limit: MAX_BODY_BYTES }),
       refuseBatches,
-      servingTools(toolParts, sandboxes),
-      asAgent(publicOrigin, resolveAgentSecurity, { activity, logger }),
+      asAgent(publicOrigin, resolveAgentSecurity, { activity, logger, offered }),
       perPerson,
-      answerWithTools({ tools, toolParts, activity, logger }),
+      answerWithTools({ tools, toolParts, activity, logger, sandboxes, offered }),
     )
     .get("/module-guide", (_request, response) => {
       response.set("Cache-Control", "no-store").type("text/markdown").send(MODULE_GUIDE);
@@ -127,29 +121,9 @@ interface ToolAnswer {
   toolParts: readonly ModuleToolPart[];
   activity: AgentActivityService;
   logger: Logger;
+  sandboxes?: SandboxTools;
+  offered: OfferedTools;
 }
-
-type ServedTools = { sandboxes: SandboxTools | undefined; offered: OfferedTools };
-
-/** Settles the tools this call is offered: upload only while the agent slot can run what is uploaded. */
-function servingTools(
-  toolParts: readonly ModuleToolPart[],
-  all?: SandboxTools,
-): express.RequestHandler {
-  const offered = offeredTools(toolParts, all);
-  return async (_request, response, next) => {
-    const sandboxes = await withUploadsAccepted(all);
-    const served = {
-      sandboxes,
-      offered: sandboxes === all ? offered : offeredTools(toolParts, sandboxes),
-    };
-    (response.locals as { served: ServedTools }).served = served;
-    next();
-  };
-}
-
-const servedOf = (response: express.Response) =>
-  (response.locals as { served: ServedTools }).served;
 
 /**
  * Answers the call with a fresh MCP server holding the tools, acting as the call's person. A tool
@@ -163,14 +137,13 @@ async function answerCall({
   request,
   response,
   activity,
-  ...answer
+  offered,
+  ...registered
 }: ToolAnswer & { request: express.Request; response: express.Response }): Promise<void> {
   const caller = agentOf(response);
-  const { sandboxes, offered } = servedOf(response);
-  const registered = { ...answer, sandboxes };
   const instructions = instructionsOf(
     registered.toolParts,
-    sandboxes?.packages !== undefined,
+    registered.sandboxes !== undefined,
     caller.reach,
   );
   let recorded = false;
@@ -258,7 +231,11 @@ const refuseBatches: express.RequestHandler = (request, response, next) => {
 function asAgent(
   publicOrigin: (request: express.Request) => Promise<string>,
   resolveAgentSecurity: AgentSecurityResolver,
-  { activity, logger }: { activity: AgentActivityService; logger: Logger },
+  {
+    activity,
+    logger,
+    offered,
+  }: { activity: AgentActivityService; logger: Logger; offered: OfferedTools },
 ): express.RequestHandler {
   return async (request, response, next) => {
     const origin = await publicOrigin(request);
@@ -270,7 +247,7 @@ function asAgent(
       refuseAgentCall(response, 401, `Bearer ${error}${metadata}`);
       return;
     }
-    const tool = toolCalledBy(request.body, servedOf(response).offered);
+    const tool = toolCalledBy(request.body, offered);
     const { security: ctx, clientId } = agent;
     const refusal = {
       ctx,
@@ -327,8 +304,6 @@ function offeredTools(
   const offered: OfferedTools = {
     ...MCP_AGENT_TOOLS,
     ...(sandboxes ? SANDBOX_TOOLS : {}),
-    ...(sandboxes?.packages ? SANDBOX_UPLOAD_TOOLS : {}),
-    ...(sandboxes?.readouts ? SANDBOX_RUN_TOOLS : {}),
   };
   for (const { module, part } of toolParts) {
     for (const [name, { scope }] of Object.entries(part.scopes)) {
@@ -343,12 +318,12 @@ function offeredTools(
 /** What the agent reads when it connects: Broccoli's lines, then the lines of the modules it reaches. */
 function instructionsOf(
   toolParts: readonly ModuleToolPart[],
-  withPackageUpload: boolean,
+  withSandboxes: boolean,
   reach: ReadonlySet<string> | null,
 ): string {
   return [
     ...INSTRUCTIONS,
-    ...(withPackageUpload && reaches(SANDBOX_TOOL_AREA, reach) ? [SANDBOX_INSTRUCTION] : []),
+    ...(withSandboxes && reaches(SANDBOX_TOOL_AREA, reach) ? [SANDBOX_INSTRUCTION] : []),
     ...toolParts.flatMap(({ module, part }) =>
       reach === null || reach.has(module) ? (part.instruction ?? []) : [],
     ),

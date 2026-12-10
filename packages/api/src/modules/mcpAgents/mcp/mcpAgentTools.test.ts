@@ -36,8 +36,47 @@ it("refuses a module's tool that it gave no scope, which no scope check would gu
   ).toThrow("The agent tool unscoped has no scope");
 });
 
-it("offers only sandbox_start before the first sandbox, and answers it with a preparing state", async () => {
+const SANDBOX_TOOL_NAMES = [
+  "sandbox_call",
+  "sandbox_logs",
+  "sandbox_mail",
+  "sandbox_request_review",
+  "sandbox_reset",
+  "sandbox_sign_in_as",
+  "sandbox_start",
+  "sandbox_status",
+  "sandbox_stop",
+  "sandbox_submit_candidate",
+  "sandbox_update",
+];
+
+it("lists every sandbox tool before the first sandbox, and answers sandbox_start with a preparing state", async () => {
   const prepare = vi.fn(() => Promise.resolve());
+  const client = await agentBeforeTheFirstSandbox(prepare);
+
+  const names = (await client.listTools()).tools.map(({ name }) => name);
+  const started = await client.callTool({ name: "sandbox_start", arguments: { name: "Demo" } });
+
+  expect(
+    names.filter((name) => name.startsWith("sandbox_") && name !== "sandbox_module_guide").sort(),
+  ).toEqual(SANDBOX_TOOL_NAMES);
+  expect(prepare).toHaveBeenCalledWith("AGENT");
+  expect(started.structuredContent).toMatchObject({ state: "PREPARING", retryAfterSeconds: 30 });
+});
+
+it("answers a tool for a running sandbox before the first sandbox by pointing to sandbox_start", async () => {
+  const prepare = vi.fn(() => Promise.resolve());
+  const client = await agentBeforeTheFirstSandbox(prepare);
+
+  const answered = await client.callTool({ name: "sandbox_status", arguments: {} });
+
+  expect(prepare).not.toHaveBeenCalled();
+  expect(answered.isError).toBe(true);
+  expect(JSON.stringify(answered.content)).toContain("start one with sandbox_start");
+});
+
+/** An agent with write scope, connected to an installation that can only ask for its agent slot. */
+async function agentBeforeTheFirstSandbox(prepare: () => Promise<void>): Promise<Client> {
   const server = new McpServer({ name: "test", version: "1" });
   const ctx = {
     requireOwnIdentity: () => undefined,
@@ -58,12 +97,5 @@ it("offers only sandbox_start before the first sandbox, and answers it with a pr
   const [serverEnd, clientEnd] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "agent", version: "1" });
   await Promise.all([server.connect(serverEnd), client.connect(clientEnd)]);
-
-  const names = (await client.listTools()).tools.map(({ name }) => name);
-  const started = await client.callTool({ name: "sandbox_start", arguments: { name: "Demo" } });
-
-  expect(names).toContain("sandbox_start");
-  expect(names).not.toContain("sandbox_status");
-  expect(prepare).toHaveBeenCalledWith("AGENT");
-  expect(started.structuredContent).toMatchObject({ state: "PREPARING", retryAfterSeconds: 30 });
-});
+  return client;
+}
