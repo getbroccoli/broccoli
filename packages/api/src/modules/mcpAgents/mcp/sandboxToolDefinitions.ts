@@ -93,7 +93,7 @@ export const SANDBOX_START = {
 export const SANDBOX_UPDATE = {
   title: "Update a sandbox",
   description:
-    "Restarts the running sandbox with these uploaded packages on fresh data from its starting-data choice: every migration and each package's demo part run again. Packages require a demo-data sandbox and may change one module of live's build; put all changes in one module. When the owner has turned on live copy, every start uses a copy of live data, whatever you choose.",
+    "Restarts the running sandbox with these uploaded packages on fresh data from its starting-data choice: every migration and each package's demo part run again. Packages require a demo-data sandbox and may change one module of live's build; put all changes in one module. When the owner has turned on live copy, every start uses a copy of live data, whatever you choose. On a copy of live (`startingData` `FULL_SNAPSHOT`), only migrations live hasn't applied run, and no demo part runs.",
   inputSchema: { sandboxId: SANDBOX_ID, packageIds: PACKAGE_IDS },
   outputSchema: STARTED_RUN,
   annotations: CHANGES_THINGS,
@@ -162,7 +162,7 @@ export const SANDBOX_STATUS = {
           })
           .nullable()
           .describe(
-            "The newest publish attempt from this preview, possibly of an older build: it's about your build only when its buildDigest equals readyDigest. Null before any. After asking for review, read it. On PUBLISH_FAILED_AND_PUT_BACK, fix the module and update the preview.",
+            "The newest publish attempt from this preview, possibly of an older build: it's about your current build only when its buildDigest equals this sandbox's buildDigest. Null before any. After asking for review, read it. On PUBLISH_FAILED_AND_PUT_BACK, fix the module and update the preview.",
           ),
         run: z
           .object({
