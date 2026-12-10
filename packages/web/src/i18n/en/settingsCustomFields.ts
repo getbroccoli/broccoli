@@ -85,6 +85,8 @@ export const settingsCustomFieldsEn = {
     "Nothing about the field changed yet. These profiles were not saved: {profiles}.",
   "settings.customFields.sensitiveInactiveStep":
     "Profile {profile} is deactivated, or the field is inactive. Make the field active, or activate the profile.",
+  "settings.customFields.sensitiveEditNeedsView":
+    "{profile} can't edit this field yet: its Edit rows are wider than the rows that view it. Give View and Edit on the same rows in Permissions.",
   "settings.customFields.sensitiveReopen":
     "A profile changed while you were editing. Close and reopen this field to try again.",
   "settings.customFields.saveLine.employee":

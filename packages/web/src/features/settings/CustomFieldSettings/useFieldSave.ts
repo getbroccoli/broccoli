@@ -27,7 +27,7 @@ import {
   restoreSteps,
   type SavedCustomField,
 } from "./customFieldDraft";
-import type { CustomFieldSaveError } from "./saveFailure";
+import { unsentProfileMessage, type CustomFieldSaveError } from "./saveFailure";
 
 type Field = CustomFieldRecordsQuery["customFieldRecords"][number]["fields"][number];
 type FieldRecord = CustomFieldRecordsQuery["customFieldRecords"][number];
@@ -168,7 +168,11 @@ export function useFieldSave({
     /** One profile's choice; a profile the drawer no longer lists sends nothing. */
     async choice(step: ProfileStep, fieldId: string | null, catalog: Objects): Promise<void> {
       const profile = profiles.find(({ key }) => key === step.key);
-      if (!profile) throw new NothingSent(steps.labelOf(step.key));
+      if (!profile) {
+        throw new NothingSent(
+          t("settings.customFields.sensitiveInactiveStep", { profile: steps.labelOf(step.key) }),
+        );
+      }
       await steps.saveChoice(profile, step.choice, fieldId, catalog);
     },
 
@@ -187,7 +191,7 @@ export function useFieldSave({
         [object]: withSensitiveFieldChoice(ticks[object] ?? {}, fieldId, choice),
       };
       const grants = grantInputsOf(catalog, granted, profile);
-      if (!grants) throw new NothingSent(profile.label);
+      if (!grants) throw new NothingSent(unsentProfileMessage(profile, draft.active));
       await saveProfile({
         variables: {
           input: {
@@ -213,9 +217,7 @@ export function useFieldSave({
 
     /** What the drawer says about a refused profile step and the profiles it left unsaved. */
     refusal(failure: unknown, unsaved: string, fieldSaved: boolean): string {
-      if (failure instanceof NothingSent) {
-        return t("settings.customFields.sensitiveInactiveStep", { profile: failure.profile });
-      }
+      if (failure instanceof NothingSent) return failure.message;
       if (conflictOf(failure)) return t("settings.customFields.sensitiveReopen");
       return fieldSaved
         ? t("settings.customFields.sensitiveNotSaved", { profiles: unsaved })
@@ -277,12 +279,8 @@ export function useFieldSave({
   };
 }
 
-/** A profile step that would send nothing, with the profile the drawer names. */
-class NothingSent extends Error {
-  constructor(readonly profile: string) {
-    super(`No change to send for profile ${profile}`);
-  }
-}
+/** A profile step that would send nothing, with what the drawer says about it. */
+class NothingSent extends Error {}
 
 /** Whether the profile changed before this save, so the drawer must read it again. */
 function conflictOf(failure: unknown): boolean {

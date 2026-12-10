@@ -31,6 +31,21 @@ export function conflictMessage(error: CustomFieldSaveError | null): string | nu
 }
 
 /**
+ * Why a profile step the drawer ticks sends nothing: an active profile on an active field has
+ * Edit rows wider than the rows that view it; a deactivated profile or an inactive field keeps
+ * the message that names both.
+ */
+export function unsentProfileMessage(
+  profile: { label: string; active: boolean },
+  fieldActive: boolean,
+): string {
+  if (!profile.active || !fieldActive) {
+    return t("settings.customFields.sensitiveInactiveStep", { profile: profile.label });
+  }
+  return t("settings.customFields.sensitiveEditNeedsView", { profile: profile.label });
+}
+
+/**
  * The footer's message: the record's field limit, a conflict, or a failure with no field named.
  * A refusal shown under its own field stays there.
  */
