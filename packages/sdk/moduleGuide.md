@@ -59,7 +59,7 @@ Server code, under `src/`, imports only `@getbroccoli/sdk`, `@getbroccoli/sdk/<s
 
 ## Run it in your sandbox
 
-When your Broccoli has an agent slot, its sandbox tools run the package on demo data without touching live's data. Packages run only where the owner gave each run its own host; without it, the tools refuse them. A sandbox tool may answer that it is preparing, with a delay: call it again with the same arguments after the delay. A tool that refuses names the reason: tell the person.
+When your Broccoli has an agent slot, its sandbox tools run the package on demo data without touching live's data. Packages run only where the owner gave each run its own host; without it, the tools refuse them. While the sandbox is being prepared, `sandbox_start` answers that it is preparing and `sandbox_submit_candidate` refuses saying so, each with a delay: call it again with the same arguments after the delay. Any other refusal names its reason: tell the person.
 
 1. `sandbox_submit_candidate` gives a one-time upload link for ten minutes and the shell command that uses it. Run the command from the module's folder; it answers with the package's `packageId`, or refuses a package that breaks a rule; see "Debugging". Never put the package's bytes in a tool call.
 2. `sandbox_start` with a `name` and the `packageIds` starts a new sandbox with demo data and those packages. Each package's demo part runs once here, after its migrations, so its screens open with the rows it wrote. If the slot is busy, the refusal names the running run; pass it as `replaceRunId` to replace exactly that run.
