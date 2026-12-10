@@ -87,6 +87,16 @@ export interface SecurityContext {
     fieldId: string,
   ): Promise<RecordScope>;
 
+  /**
+   * The subjects whose records with this registered property value the caller's grants reach for the
+   * action; a grant narrowed by `onlyRecords` reaches only the values it names.
+   */
+  recordValueScope(
+    object: PermissionObject,
+    action: RecordAction,
+    record: RecordValue,
+  ): Promise<RecordScope>;
+
   /** Refuses with FORBIDDEN unless the record of this subject is in scope for the action. */
   requireInScope(object: PermissionObject, action: RecordAction, subject: Subject): Promise<void>;
 
@@ -123,6 +133,16 @@ export interface RecordAccess {
   canDelete: boolean;
   /** Every ordinary editable field, or the fields it lets one change; empty unless `canUpdate`. */
   writableFields: WritableFields;
+}
+
+/** One registered property of a record, which grants narrow their reach by. */
+export interface RecordValue {
+  /** The registered property's id, such as a document's `category`. */
+  property: string;
+  /** Its value on the record, such as a category key. */
+  value: string;
+  /** Whether the record is sensitive, which only a grant naming its value reaches. */
+  sensitive: boolean;
 }
 
 /**

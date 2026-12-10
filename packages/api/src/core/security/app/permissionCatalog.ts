@@ -32,7 +32,8 @@ export function permissionCatalog(
     { actions: RecordAction[]; fields: string[]; sensitiveFields: string[] }
   >();
   for (const grant of definitions.ADMIN.grants) {
-    // shortcut: no custom profile holds a document grant until sensitive categories make one safe.
+    // shortcut: the editor cannot show or save onlyRecords, so no custom profile or built-in edit
+    // holds a document grant.
     if (grant.object === "document") continue;
     const registration = registrations.get(grant.object);
     const entry = catalog.get(grant.object) ?? {

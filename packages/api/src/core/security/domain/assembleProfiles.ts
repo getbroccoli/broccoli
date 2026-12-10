@@ -197,6 +197,7 @@ function checkGrant(
         (held) =>
           held.object === grant.object &&
           held.actions.includes(action) &&
+          held.onlyRecords === undefined &&
           COVERED[held.scope].includes(grant.scope),
       ),
   );

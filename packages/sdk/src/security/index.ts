@@ -33,6 +33,7 @@ export type {
   ProfileDefinitions,
   PublicVisitor,
   RecordAccess,
+  RecordValue,
   SecurityContext,
   SignedInUser,
 } from "./securityContext";
