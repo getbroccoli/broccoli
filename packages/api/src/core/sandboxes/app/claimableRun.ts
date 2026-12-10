@@ -1,11 +1,14 @@
 import type { Logger } from "@getbroccoli/sdk";
 
-import type { sandboxRepository } from "../db";
+import type { sandboxRepository, StoredSandboxRun } from "../db";
 import { SandboxRunnerImageMismatch, type SandboxBuild, type SandboxSlot } from "../domain";
 import { runBuildMatchesImage } from "./sandboxBuilds";
 import type { RunEnding } from "./sandboxRunEnding";
 
-/** The slot's releasing or ready run, if its image still matches live and the claiming runner. */
+/**
+ * The slot's releasing or ready run, or a preparing run with packages no runner has checked yet, if
+ * its image still matches live and the claiming runner.
+ */
 export async function claimableRun(
   {
     runs,
@@ -22,7 +25,7 @@ export async function claimableRun(
   runnerIdentity: string | undefined,
 ) {
   const current = await runs.findSlotRun(slot);
-  if (current?.state !== "READY" && current?.state !== "RELEASING") return null;
+  if (!current || !(isServable(current) || awaitsPackageCheck(current))) return null;
   if (!runBuildMatchesImage(current.build, releaseIdentity)) {
     logger.warn({ runId: current.id, slot }, "Sandbox run image no longer matches live");
     await ending.end(current.id, "FAILED", ["RELEASING", "READY"]);
@@ -35,6 +38,12 @@ export async function claimableRun(
   }
   return current;
 }
+
+const isServable = (run: StoredSandboxRun) => run.state === "READY" || run.state === "RELEASING";
+
+/** A preparing run whose packages a runner can check while live prepares its database. */
+const awaitsPackageCheck = (run: StoredSandboxRun) =>
+  run.state === "PREPARING" && run.build.packages.length > 0 && run.credentialHash === null;
 
 /** Legacy runs lack approval evidence. A package run still requires matching entrypoints. */
 export function runnerMatches(

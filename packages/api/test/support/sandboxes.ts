@@ -250,7 +250,8 @@ export async function readyManagedPackageRun(env: TestEnv, releaseIdentity: stri
   return { sandboxId: claim.sandboxId, runId: claim.id, buildDigest: receipt.buildDigest };
 }
 
-export async function claimFreshPackageRun(
+/** Starts an agent sandbox with a stored candidate package on its own run host; the run is still preparing. */
+export async function startPackageRun(
   live: SandboxLive,
   releaseIdentity: string,
   options: { candidate?: { id: string; digest: string }; clock?: () => Date } = {},
@@ -268,13 +269,27 @@ export async function claimFreshPackageRun(
     }),
   });
   const { runId } = await service.start(live.agent, { ...demoSandbox, packageIds: [candidate.id] });
-  await service.prepareRun(SYSTEM, runId);
-  const [prepared] = await deps.orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, runId));
   const control = createSlotControlService({
     ...deps,
     clock: options.clock,
     runHosts: { liveUrl, runUrl, sites: PUBLIC_SUFFIX_SITES, sharedSite: false },
   });
+  return { service, control, runId, candidate };
+}
+
+export async function claimFreshPackageRun(
+  live: SandboxLive,
+  releaseIdentity: string,
+  options: { candidate?: { id: string; digest: string }; clock?: () => Date } = {},
+) {
+  const deps = { ...live.dependencies, releaseIdentity };
+  const { service, control, runId, candidate } = await startPackageRun(
+    live,
+    releaseIdentity,
+    options,
+  );
+  await service.prepareRun(SYSTEM, runId);
+  const [prepared] = await deps.orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, runId));
   const claim = await control.claim(SYSTEM, "AGENT", releaseIdentity);
   if (!claim?.migrationWitness) throw new Error("Missing first-claim migration witness");
   expect(claim.ownSite).toBe(true);

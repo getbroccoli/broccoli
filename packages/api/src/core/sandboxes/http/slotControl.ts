@@ -29,6 +29,7 @@ const claimReport = z.object({ releaseIdentity: z.string().regex(RELEASE_IDENTIT
 const stateReport = z.discriminatedUnion("state", [
   reportedMigrations.extend({ ...claimReport.shape, state: z.literal("READY") }),
   reportedMigrations.extend({ state: z.literal("FAILED"), failure: z.enum(SANDBOX_RUN_FAILURES) }),
+  z.object({ state: z.literal("PACKAGES_CHECKED") }),
 ]);
 
 /** A credential that names nothing, the same answer whether it is missing, unknown or revoked. */

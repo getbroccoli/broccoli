@@ -255,6 +255,7 @@ async function runClaim(
   await writeFile(join(slotFolder, "slot-credential"), "slot-credential", { mode: 0o600 });
   let claim: ClaimedRun | null = {
     slot: options.slot ?? "AGENT",
+    purpose: "SERVE",
     ...fields,
     id: runId,
     sandboxId: "sandbox",
@@ -300,9 +301,8 @@ async function runClaim(
             request.credential === credential ? ((await options.heartbeat?.()) ?? 200) : 401;
           return { status, body: status === 200 ? { state: "RELEASING" } : {} };
         }
-        if (request.path === "/v1/run/migration-witness" && options.receipt) {
+        if (request.path === "/v1/run/migration-witness" && options.receipt)
           return { status: await options.receipt(), body: {} };
-        }
         const body = request.path === "/v1/run/secrets" ? { databaseUrl, sandboxKey: "key" } : {};
         return { status: 200, body };
       },
