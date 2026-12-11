@@ -1,6 +1,6 @@
 ---
 name: broccoli-module
-version: 3
+version: 4
 description: Use when building, changing, debugging or packing a Broccoli module, and running it in a sandbox through Broccoli's MCP sandbox tools.
 ---
 
@@ -21,7 +21,7 @@ A module states the versions it accepts as semver ranges in its manifest: `sdk` 
 2. **Design on what Broccoli has.** Build on Broccoli's features instead of rebuilding them:
    - People: employees, their managers and job titles, through the `employees` handle; a record's `person` and `people` fields.
    - Records: each change becomes a history line; custom fields add fields to other modules' records. See "Keeping history".
-   - Approvals: ready-made processes ask the manager of the person a request is about, or the owner, through the `approvals` handle.
+   - Approvals: ready-made processes ask the manager of the person a request is about, or the owner, through the `approvals` handle. See `node_modules/@getbroccoli/sdk/recipes/approvalRequest.md`.
    - Tasks: a process page given to a person becomes a task in their inbox; the `tasks` handle reads people's open tasks on records.
    - Processes: manual ones a person starts on a page, and event ones an event starts, which may run action steps before any page, such as an email. See "Processes that email people".
    - Pages in the main layout from the page catalog, settings admins change, permission profiles, files on records, agent tools, bank holidays and demo data.
@@ -37,6 +37,11 @@ A module states the versions it accepts as semver ranges in its manifest: `sdk` 
    4. Commit each version that works.
 6. **Check the whole flow** as each kind of demo person: every page, button, process step and email in the design that a demo person reaches; see "Test by eye".
 7. **Ask for review** with `sandbox_request_review`. It marks the running build ready: the mark, `readyDigest` in `sandbox_status`, stays through restarts with the same packages, and an update to new packages clears it. Its `note` says what the module does, what you checked and what is left. You can't publish it: the person previews it and publishes it in Studio. After they publish, read `lastPublish` in `sandbox_status`: on `PUBLISH_FAILED_AND_PUT_BACK`, fix the module and `sandbox_update` the preview, then ask for review again.
+
+### Talking to the owner
+
+- Plain words only: say what the person sees and does, never ids, package names, table names or file paths.
+- One question at a time, each with a suggested answer, such as "Should a manager approve every request, or only ones over a cost? I suggest every request."
 
 ## Your module's folder
 
@@ -526,6 +531,7 @@ Migrations only add: a new table, or a new nullable column. Never drop or rename
 Short recipes with working code, beside this guide in the SDK package. They assume an issue record type with a record port, built like the template's parking space: `ISSUE`, `ISSUE_TYPE` and `issuesByIds` in `src/issueRecordType.ts`.
 
 - `node_modules/@getbroccoli/sdk/recipes/numberedRecords.md`: each new record takes the next company-wide number, such as `ISSUE-42`.
+- `node_modules/@getbroccoli/sdk/recipes/approvalRequest.md`: someone asks a manager to approve a record, and the decision writes itself onto it.
 - `node_modules/@getbroccoli/sdk/recipes/emailOnEvent.md`: email someone when a record changes, such as its new assignee, with no task.
 - `node_modules/@getbroccoli/sdk/recipes/demoHistory.md`: demo rows whose `History` shows how each began.
 
