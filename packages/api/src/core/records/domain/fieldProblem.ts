@@ -1,10 +1,24 @@
-import type { FieldDescription } from "@getbroccoli/sdk/records";
+import type { FieldDescription, FieldKind } from "@getbroccoli/sdk/records";
+
+// A module is plain JavaScript at run time, so a kind outside the type can still arrive.
+const KINDS: Record<FieldKind, true> = {
+  text: true,
+  number: true,
+  date: true,
+  boolean: true,
+  choice: true,
+  person: true,
+  people: true,
+  link: true,
+  markdown: true,
+};
 
 /** Why a field cannot be drawn or ordered, or null when it can. */
 export function fieldProblem(
   field: FieldDescription,
   reaches: (to: string | undefined) => boolean,
 ): string | null {
+  if (!Object.hasOwn(KINDS, field.kind)) return `has kind ${field.kind}, which is not a field kind`;
   if (field.options && field.kind !== "choice") {
     return "has options, which only a choice field has";
   }
