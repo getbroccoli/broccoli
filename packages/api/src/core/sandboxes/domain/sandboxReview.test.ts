@@ -29,6 +29,7 @@ it.each([
   "/\t/elsewhere.example.com/x",
   "/\n/elsewhere.example.com/x",
   "/\r/elsewhere.example.com/x",
+  "//[",
   `/${"a".repeat(MAX_REVIEW_RETURN_PATH_LENGTH)}`,
 ])("returns to the preview's start for the unsafe path %j", (value) => {
   expect(safeReviewReturnPath(value)).toBe("/");

@@ -6,6 +6,7 @@ export function sameOriginPath(value: string): string {
   const stays =
     value.startsWith("/") &&
     !hasControlCharacter(value) &&
+    URL.canParse(value, "http://x") &&
     new URL(value, "http://x").origin === "http://x";
   return stays ? value : "/";
 }

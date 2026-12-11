@@ -121,6 +121,7 @@ export function safeReviewReturnPath(value: string): string {
     value.startsWith("/") &&
     !hasControlCharacter(value) &&
     value.length <= MAX_REVIEW_RETURN_PATH_LENGTH &&
+    URL.canParse(value, "http://x") &&
     new URL(value, "http://x").origin === "http://x";
   return sameOriginPath ? value : REVIEW_RETURN_PATH_DEFAULT;
 }

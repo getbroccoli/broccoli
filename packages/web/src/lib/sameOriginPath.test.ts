@@ -12,6 +12,7 @@ it.each([
   ["a tab", "/\t/elsewhere.example.com/x"],
   ["a newline", "/\n/elsewhere.example.com/x"],
   ["a carriage return", "/\r/elsewhere.example.com/x"],
+  ["a host a URL cannot parse", "//["],
 ])("returns to the start for %s", (_kind, value) => {
   expect(sameOriginPath(value)).toBe("/");
 });
