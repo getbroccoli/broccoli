@@ -84,5 +84,9 @@ export interface RunOutcome {
   comment: string | null;
   /** Who gave it; null once they are removed. */
   byEmployeeId: string | null;
+  /**
+   * When it was given: the moment of the change it caused for a record's history, whose line
+   * shares that moment, else when its step finished.
+   */
   at: Date;
 }
