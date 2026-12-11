@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import type { RecordListTypeQuery } from "@/__generated__/graphql";
 
-import { textValueOf } from "./listField";
+import { textValueOf, hasValue } from "./listField";
 
 type Field = RecordListTypeQuery["recordTypes"][number]["fields"][number];
 
@@ -31,6 +31,14 @@ it("shows another year's date with its year", () => {
 
 it("shows stored text that is no day as it is", () => {
   expect(textValueOf(fieldOf({ kind: "DATE" }), "TBD", today)).toBe("TBD");
+});
+
+it.each([undefined, null, "", " ", []])("counts no value: %j", (value) => {
+  expect(hasValue(value)).toBe(false);
+});
+
+it.each(["None", "0", 0, false, true, ["employee"]])("counts a value: %j", (value) => {
+  expect(hasValue(value)).toBe(true);
 });
 
 function fieldOf(field: Partial<Field> & Pick<Field, "kind">): Field {
