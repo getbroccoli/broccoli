@@ -15,6 +15,7 @@ import {
   startServer,
   SYSTEM,
   TEST_OWNER,
+  type Browser,
   type SandboxLive,
   type TestEnv,
   testLiveImage,
@@ -43,9 +44,13 @@ const test = sandboxAgentTest.extend<{ publishing: Awaited<ReturnType<typeof sta
 });
 
 test("answers the owner's publish request with a pending attempt before live stops", async ({
+  env,
+  live,
   publishing,
   orm,
 }) => {
+  // The owner publishes the version their agent marked ready, so the agent asks for review first.
+  await requestAgentReview(env, live, publishing, { autoPublish: false });
   const { browser, input, stopped } = publishing;
 
   const response = await browser.graphql(
@@ -87,7 +92,7 @@ test("answers the agent's review request before live stops for auto-publish", as
   publishing,
   orm,
 }) => {
-  await requestAgentReview(env, live, publishing);
+  await requestAgentReview(env, live, publishing, { autoPublish: true });
 
   await publishing.stopped;
   expect(
@@ -104,7 +109,7 @@ test("the owner can read an agent's auto-publish task in Needs you", async ({
   live,
   publishing,
 }) => {
-  await requestAgentReview(env, live, publishing);
+  await requestAgentReview(env, live, publishing, { autoPublish: true });
   await publishing.stopped;
   const { browser } = await env.signIn(TEST_OWNER);
 
@@ -128,6 +133,7 @@ async function requestAgentReview(
   env: TestEnv,
   live: SandboxLive,
   { browser, input, url }: Awaited<ReturnType<typeof startPublishing>>,
+  { autoPublish }: { autoPublish: boolean },
 ) {
   await env.changeUserName(TEST_OWNER.email, "Avery Stone");
   await env.seed.employee({
@@ -142,12 +148,7 @@ async function requestAgentReview(
     clientId,
     scope: "broccoli:read broccoli:write offline_access",
   });
-  const switchResponse = await browser.graphql(`mutation {
-    sandboxes { setAutoPublish(input: {on: true}) { autoPublish error { __typename } } }
-  }`);
-  expect(await switchResponse.json()).toEqual({
-    data: { sandboxes: { setAutoPublish: { autoPublish: true, error: null } } },
-  });
+  if (autoPublish) await turnOnAutoPublish(browser);
 
   const response = await callMcpTool(agentHost, accessToken, "sandbox_request_review", {
     sandboxId: input.sandboxId,
@@ -157,6 +158,15 @@ async function requestAgentReview(
     result: { structuredContent: { taskId: string } };
   };
   expect(result.structuredContent).toEqual({ taskId: expect.any(String) as string });
+}
+
+async function turnOnAutoPublish(browser: Browser) {
+  const switchResponse = await browser.graphql(`mutation {
+    sandboxes { setAutoPublish(input: {on: true}) { autoPublish error { __typename } } }
+  }`);
+  expect(await switchResponse.json()).toEqual({
+    data: { sandboxes: { setAutoPublish: { autoPublish: true, error: null } } },
+  });
 }
 
 async function startPublishing(
