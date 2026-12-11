@@ -22,7 +22,7 @@ export type PageRecord =
 /**
  * Reads the named fields of one record through the record port, as the viewer: refused without a
  * read grant on its type, missing when the viewer cannot read the record, and without an id
- * missing too, or ready with no values when `blankWithoutId`, as a form for a new record starts.
+ * missing too, or ready with each field's default when `blankWithoutId`, as a form for a new record starts.
  */
 export function usePageRecord(
   recordType: string,
@@ -49,7 +49,7 @@ export function usePageRecord(
   if (!type) return { status: "refused" };
   if (!recordId)
     return blankWithoutId
-      ? { status: "ready", type, fields, values: {}, labels, canUpdate: false }
+      ? { status: "ready", type, fields, values: defaultsOf(fields), labels, canUpdate: false }
       : { status: "missing" };
   if (records.error && !records.data) {
     return { status: "failed", retry: () => void records.refetch() };
@@ -64,4 +64,11 @@ export function usePageRecord(
     labels,
     canUpdate: record?.access.canUpdate ?? false,
   };
+}
+
+/** What a blank form starts with: each field's default, where it has one. */
+function defaultsOf(fields: readonly { name: string; default?: string | null }[]) {
+  return Object.fromEntries(
+    fields.flatMap((field) => (field.default ? [[field.name, field.default]] : [])),
+  );
 }

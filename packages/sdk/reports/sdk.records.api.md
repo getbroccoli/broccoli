@@ -46,6 +46,7 @@ export interface FieldChange {
 
 // @public
 export interface FieldDescription {
+    default?: string;
     // (undocumented)
     filterable?: boolean;
     // (undocumented)

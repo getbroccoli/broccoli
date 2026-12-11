@@ -1,6 +1,6 @@
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
 import { cn } from "@getbroccoli/web-sdk/ui";
-import { type FocusEvent, use, useId, useLayoutEffect, useState } from "react";
+import { type FocusEvent, use, useEffect, useId, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { type PersonOption, personName } from "@/features/employees";
@@ -78,6 +78,12 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     // Picks belong to the record they were made for: another record starts with none, before it paints.
     return () => setForm(undefined);
   }, [id, setForm]);
+  // A blank form's state holds the defaults it shows, so a create action gets them without an edit.
+  const defaults = blankWithoutId && record.status === "ready" ? record.values : {};
+  const seed = form === undefined && Object.keys(defaults).length > 0;
+  useEffect(() => {
+    if (seed && record.status === "ready") setForm(startValuesOf(record, fields));
+  }, [seed, record, fields, setForm]);
   if (record.status !== "ready") return <RecordUnavailable record={record} />;
   const start = startValuesOf(record, fields);
   const values = form ?? start;
@@ -127,10 +133,10 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     const error = errorOf(field.name);
     return error && describe(field)(error);
   };
-  // The page draws this field as its title, so the form leaves it out; a dialog's form keeps it.
+  // The page draws this text field as its title, so the form leaves it out; a dialog's form keeps it.
   const titleField = inDialog
     ? undefined
-    : record.fields.find((field) => field.name === pageTitle?.field);
+    : record.fields.find((field) => field.name === pageTitle?.field && field.kind === "TEXT");
   return (
     <div className={cn("grid gap-4", inSide && SIDE_ROW_CLASSES)}>
       {titleField &&

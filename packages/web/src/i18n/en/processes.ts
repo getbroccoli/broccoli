@@ -29,6 +29,7 @@ export const processesEn = {
   "processes.list.loadFailed": "The list could not load.",
   "processes.list.retry": "Try again",
   "processes.form.none": "None",
+  "processes.form.clearDate": "Clear {field}",
   "processes.form.nameLoading": "Loading…",
   "processes.form.nameUnknown": "Name unavailable",
   "processes.form.add": "Add",

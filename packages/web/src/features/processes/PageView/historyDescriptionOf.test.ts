@@ -16,6 +16,7 @@ const type = {
       kind: "CHOICE",
       to: null,
       required: false,
+      default: null,
       options: [{ id: "in_progress", label: "In progress" }],
     },
   ],
@@ -45,6 +46,14 @@ it.for([
   { kind: "BOOLEAN", stored: "pending", shown: "pending" },
   { kind: "TEXT", stored: "JOB-14", shown: "JOB-14" },
 ] as const)("shows a stored $kind value of $stored as $shown", ({ kind, stored, shown }) => {
-  const field = { name: "value", label: "Value", kind, to: null, required: false, options: [] };
+  const field = {
+    name: "value",
+    label: "Value",
+    kind,
+    to: null,
+    required: false,
+    default: null,
+    options: [],
+  };
   expect(historyDescriptionOf({ ...type, fields: [field] }).fields[0]!.format(stored)).toBe(shown);
 });

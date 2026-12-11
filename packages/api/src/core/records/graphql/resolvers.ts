@@ -12,6 +12,7 @@ import {
 
 import { opensInline } from "../../files";
 import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
+import { authorResolvers } from "./authorResolvers";
 import type {
   LoadedRecord,
   RecordAttachmentService,
@@ -43,13 +44,6 @@ export function createResolvers(
     attachments: RecordAttachmentService;
   },
 ): Resolvers {
-  const authorEmails = perRequest(
-    () =>
-      new DataLoader<string, string | null>(async (userIds) => {
-        const emails = await reader.readAuthorEmails(userIds);
-        return userIds.map((userId) => emails.get(userId) ?? null);
-      }),
-  );
   const records = perRequest(
     (context) =>
       new DataLoader<RecordKey, LoadedRecord | null, string>(
@@ -75,6 +69,7 @@ export function createResolvers(
   const access = accessLoader(reader);
   const histories = historyLoader(reader);
   return {
+    ...authorResolvers(reader),
     ...accessResolvers(registry, access),
     Query: {
       recordHistory: (_parent, { recordType, recordId, first, after, ...filter }, context) =>
@@ -146,6 +141,7 @@ export function createResolvers(
       kind: ({ kind }) => FIELD_KINDS[kind],
       options: ({ options }) => [...(options ?? [])],
       required: ({ required }) => required ?? false,
+      default: (field) => field.default ?? null,
       to: ({ to }) => to ?? null,
       filterable: ({ filterable }) => filterable ?? false,
       sortable: ({ sortable }) => sortable ?? false,
@@ -167,11 +163,6 @@ export function createResolvers(
     AnyRecord: {
       // A module names its GraphQL type in its registration; core cannot list them statically.
       __resolveType: (record) => record.__typename as AnyRecordTypeName,
-    },
-    RecordChangeAuthor: {
-      userId: (author) => (isUser(author.kind) ? author.id : null),
-      email: (author, _args, context) =>
-        isUser(author.kind) && author.id ? authorEmails(context).load(author.id) : null,
     },
   };
 }
@@ -345,8 +336,3 @@ type AnyRecordTypeName = Extract<
   Awaited<ReturnType<NonNullable<NonNullable<Resolvers["AnyRecord"]>["__resolveType"]>>>,
   string
 >;
-
-/** A person made the change, in the browser or through their connected agent. */
-function isUser(kind: string): boolean {
-  return kind === "SIGNED_IN_USER" || kind === "CONNECTED_AGENT";
-}

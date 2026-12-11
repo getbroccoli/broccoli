@@ -1,0 +1,76 @@
+import { expect, it } from "vitest";
+import type { FieldDescription } from "@getbroccoli/sdk/records";
+
+import { fieldProblem } from "./fieldProblem";
+
+const reachable = () => true;
+const stage = {
+  name: "stage",
+  label: "Stage",
+  kind: "choice",
+  options: [{ id: "planned", label: "Planned" }],
+} as const;
+
+it.for<{ field: FieldDescription; problem: string }>([
+  {
+    field: { name: "reference", label: "Reference", kind: "text", to: "acme.fleet.Truck" },
+    problem: "has to, which only a link field has",
+  },
+  {
+    field: { name: "members", label: "Members", kind: "people", to: "acme.fleet.Truck" },
+    problem: "has to, which only a link field has",
+  },
+  {
+    field: { name: "driver", label: "Driver", kind: "person", sortable: true },
+    problem: "is sortable, which a person or link field cannot be",
+  },
+  {
+    field: { name: "truck", label: "Truck", kind: "link", to: "acme.fleet.Truck", sortable: true },
+    problem: "is sortable, which a person or link field cannot be",
+  },
+  {
+    field: { name: "notes", label: "Notes", kind: "markdown", sortable: true },
+    problem: "is sortable, which a Markdown or people field cannot be",
+  },
+  {
+    field: { name: "notes", label: "Notes", kind: "markdown", filterable: true },
+    problem: "is filterable, which a Markdown or people field cannot be",
+  },
+  {
+    field: { name: "members", label: "Members", kind: "people", sortable: true },
+    problem: "is sortable, which a Markdown or people field cannot be",
+  },
+  {
+    field: { name: "members", label: "Members", kind: "people", filterable: true },
+    problem: "is filterable, which a Markdown or people field cannot be",
+  },
+  {
+    field: { name: "date", label: "Date", kind: "date", options: stage.options },
+    problem: "has options, which only a choice field has",
+  },
+  {
+    field: { name: "members", label: "Members", kind: "people", options: stage.options },
+    problem: "has options, which only a choice field has",
+  },
+  {
+    field: { name: "stage", label: "Stage", kind: "choice", required: true },
+    problem: "is required, which needs options",
+  },
+  {
+    field: { name: "notes", label: "Notes", kind: "text", default: "None" },
+    problem: "has a default, which only a choice field has",
+  },
+  {
+    field: { ...stage, default: "active" },
+    problem: "has default active, which is not one of its option ids",
+  },
+])("refuses the $field.kind field $field.name: $problem", ({ field, problem }) => {
+  expect(fieldProblem(field, reachable)).toBe(problem);
+});
+
+it.for<FieldDescription>([
+  { name: "members", label: "Members", kind: "people" },
+  { ...stage, default: "planned" },
+])("accepts the $kind field $name", (field) => {
+  expect(fieldProblem(field, reachable)).toBeNull();
+});

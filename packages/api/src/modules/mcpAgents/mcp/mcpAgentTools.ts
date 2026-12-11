@@ -25,7 +25,7 @@ import {
   UPDATE_MODULE_OPTIONS,
   WHO_AM_I,
 } from "./mcpAgentToolDefinitions";
-import { MODULE_GUIDE } from "./moduleGuide";
+import { moduleGuideStart } from "./moduleGuide";
 import { SANDBOX_TOOL_AREA } from "./sandboxToolDefinitions";
 import { registerSandboxTools, type SandboxTools } from "./sandboxTools";
 
@@ -97,7 +97,10 @@ function registerBuiltInTools(
     );
   if (reaches(MCP_AGENT_TOOLS.sandbox_module_guide.area, reach))
     server.registerTool("sandbox_module_guide", SANDBOX_MODULE_GUIDE, () =>
-      run({ tool: "sandbox_module_guide", answer: () => Promise.resolve({ guide: MODULE_GUIDE }) }),
+      run({
+        tool: "sandbox_module_guide",
+        answer: () => Promise.resolve({ guide: moduleGuideStart(origin) }),
+      }),
     );
   if (reaches(MCP_AGENT_TOOLS.find_people.area, reach))
     server.registerTool("find_people", FIND_PEOPLE, (input) =>

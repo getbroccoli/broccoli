@@ -7,7 +7,7 @@ import {
   test,
 } from "#test/support";
 
-test("a read-only agent receives the same module guide as the public Markdown route", async ({
+test("a read-only agent receives the start of the public Markdown guide and its address", async ({
   env,
 }) => {
   const { browser } = await env.signInAsOwner();
@@ -25,8 +25,13 @@ test("a read-only agent receives the same module guide as the public Markdown ro
   expect(page.headers.get("cache-control")).toBe("no-store");
   const guide = await page.text();
   expect(guide.trim().length).toBeGreaterThan(0);
+  expect(guide).toContain("\n## Your module's folder");
   expect(tool.status).toBe(200);
-  expect(await tool.json()).toMatchObject({ result: { structuredContent: { guide } } });
+  const answer = (await tool.json()) as { result: { structuredContent: { guide: string } } };
+  const start = answer.result.structuredContent.guide;
+  expect(guide).toContain(start.split("\n## The whole guide")[0]);
+  expect(start).toContain(`${env.url}/api/module-guide`);
+  expect(start).not.toContain("\n## Your module's folder");
 });
 
 test("the module guide tool refuses a token without broccoli:read", async ({ env }) => {

@@ -49,6 +49,8 @@ type RecordChangeAuthor {
   userId: ID
   "That user's current email; null when they no longer exist or for anyone else."
   email: String
+  "That user's own name; null when they no longer exist or for anyone else."
+  name: String
 }
 
 enum RecordChangeAuthorKind {
@@ -261,6 +263,8 @@ type FieldDescriptionInfo {
   options: [FieldOption!]!
   "A choice field a person never empties: a form offers no None."
   required: Boolean!
+  "The option id a blank form starts a choice field with; null when none."
+  default: String
   "The record type a link field points at; null for other kinds."
   to: ID
   filterable: Boolean!

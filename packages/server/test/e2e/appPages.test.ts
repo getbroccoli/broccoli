@@ -140,13 +140,13 @@ exampleTest("Ben reads his agent's change above his own change on the item", asy
         edges: [
           {
             node: {
-              author: { kind: "CONNECTED_AGENT", email: "ben@example.com" },
+              author: { kind: "CONNECTED_AGENT", email: "ben@example.com", name: "User" },
               changes: [{ field: "status", newValue: "done" }],
             },
           },
           {
             node: {
-              author: { kind: "SIGNED_IN_USER", email: "ben@example.com" },
+              author: { kind: "SIGNED_IN_USER", email: "ben@example.com", name: "User" },
               changes: [{ field: "status", newValue: "active" }],
             },
           },
@@ -155,6 +155,54 @@ exampleTest("Ben reads his agent's change above his own change on the item", asy
     },
   });
 });
+
+exampleTest(
+  "Ben's change has a null author name when his stored name is empty",
+  async ({ env }) => {
+    const { orm, admin: ben, other } = await exampleItems(env);
+    const response = await ben.browser.graphql("{ me { id email } }");
+    const {
+      data: { me },
+    } = (await response.json()) as { data: { me: { id: string; email: string } } };
+    await env.changeUserName(me.email, "");
+    const person = PrincipalSecurityContext.user(
+      {
+        userId: me.id,
+        email: me.email,
+        isOwner: false,
+        employeeId: ben.id,
+        permissionProfiles: ["ADMIN"],
+      },
+      employeeDirectory(orm),
+    );
+    const records = recordsHandle(orm);
+    await testTransactor(orm)((tx) =>
+      records.trusted(tx).appendHistory(person, {
+        recordType: "acme.example.Item",
+        operation: "UPDATED",
+        cause: { kind: "EDITED_DIRECTLY" },
+        records: [
+          {
+            recordId: other,
+            changes: [{ field: "status", oldValue: "planned", newValue: "active" }],
+          },
+        ],
+      }),
+    );
+
+    const history = await itemHistory(ben.browser, other);
+
+    expect(history).toMatchObject({
+      data: {
+        recordHistory: {
+          edges: [
+            { node: { author: { kind: "SIGNED_IN_USER", email: "ben@example.com", name: null } } },
+          ],
+        },
+      },
+    });
+  },
+);
 
 exampleTest("Sam cannot open Ben's item page or read its history", async ({ env }) => {
   const { sam, other } = await exampleItems(env);
@@ -167,7 +215,7 @@ exampleTest("Sam cannot open Ben's item page or read its history", async ({ env 
 
 async function itemHistory(browser: Browser, id: string) {
   const response = await browser.graphql(
-    `query History($id: ID!) { recordHistory(recordType:"acme.example.Item",recordId:$id){edges{node{author{kind email} changes{field newValue}}}} }`,
+    `query History($id: ID!) { recordHistory(recordType:"acme.example.Item",recordId:$id){edges{node{author{kind email name} changes{field newValue}}}} }`,
     { id },
   );
   return response.json();

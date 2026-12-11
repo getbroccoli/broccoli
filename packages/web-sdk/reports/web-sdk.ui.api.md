@@ -286,6 +286,7 @@ type Props_3 = {
     onChange: (value: string) => void;
     placeholder: string;
     autoFocus?: boolean;
+    disabled?: boolean;
     fromDate?: string;
     "aria-label"?: string;
     "aria-describedby"?: string;

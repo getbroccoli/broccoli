@@ -16,4 +16,4 @@ export {
   type StoredRecordAttachment,
 } from "./recordAttachmentRepository";
 export { recordAttachments } from "./recordAttachmentsTable";
-export { findUserEmails } from "./findUserEmails";
+export { type Author, findAuthors } from "./findAuthors";

@@ -1,10 +1,10 @@
 import type {
-  FieldDescription,
   RecordPort,
   RecordTypeRegistration,
   RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
 import { checkEach, isNamespacedBy, moduleProblem } from "../../../utils";
+import { fieldProblem } from "./fieldProblem";
 import { portReferences } from "./withPortReferences";
 
 /** A module as the port check reads it: its id, the modules it depends on and its record types. */
@@ -100,40 +100,10 @@ function checkPort(
   for (const field of port.fields) {
     if (names.has(field.name)) throw refuse(`has two fields named ${field.name}`);
     names.add(field.name);
-    const fieldReason = invalidField(field, reaches);
+    const fieldReason = fieldProblem(field, reaches);
     if (fieldReason) throw refuse(`field ${field.name} ${fieldReason}`);
   }
   if (!port.fields.some((field) => field.name === port.title && field.kind === "text")) {
     throw refuse(`names title ${port.title}, which is not one of its text fields`);
   }
-}
-
-/** Why a field cannot be drawn or ordered, or null when it can. */
-function invalidField(
-  field: FieldDescription,
-  reaches: (to: string | undefined) => boolean,
-): string | null {
-  if (field.options && field.kind !== "choice") {
-    return "has options, which only a choice field has";
-  }
-  if (field.required && field.kind === "choice" && !field.options?.length) {
-    return "is required, which needs options";
-  }
-  if (field.to !== undefined && field.kind !== "link") {
-    return "has to, which only a link field has";
-  }
-  if (field.sortable && (field.kind === "person" || field.kind === "link")) {
-    return "is sortable, which a person or link field cannot be";
-  }
-  if (
-    (field.kind === "markdown" || field.kind === "people") &&
-    (field.sortable || field.filterable)
-  ) {
-    const flag = field.sortable ? "sortable" : "filterable";
-    return `is ${flag}, which a Markdown or people field cannot be`;
-  }
-  if (field.kind === "link" && !reaches(field.to)) {
-    return "must link to a record type with a port of this module or one it depends on";
-  }
-  return null;
 }
