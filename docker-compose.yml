@@ -150,6 +150,7 @@ services:
   postgres-test:
     image: postgres:18-alpine
     profiles: [test]
+    networks: [test]
     environment:
       POSTGRES_USER: broccoli
       # Published on 127.0.0.1 only.
@@ -176,8 +177,9 @@ services:
   # Throwaway S3-compatible storage for release backup tests.
   # Start it with `docker compose up -d --wait s3-test`.
   s3-test:
-    image: zenko/cloudserver:latest
+    image: zenko/cloudserver@sha256:b53e57829cf7df357323e60a19c9f98d2218f1b7ccb1d7cea5761a5a227a9ee3
     profiles: [test]
+    networks: [test]
     environment:
       SCALITY_ACCESS_KEY_ID: test-key
       SCALITY_SECRET_ACCESS_KEY: test-secret
@@ -196,6 +198,8 @@ services:
       retries: 30
 
 networks:
+  # The test services share no network with live, so a test container cannot reach its database.
+  test:
   sandbox-admin:
     internal: true
   agent-slot:

@@ -44,10 +44,10 @@ Turbo reuses the results of unchanged tasks from every worktree of this reposito
 Both need Postgres, and the release backup tests an S3-compatible server. Start this checkout's throwaway instances, run the tests, and stop them when you are done:
 
 ```sh
-docker compose up -d --wait postgres-test s3-test
+docker compose -p broccoli-test up -d --wait postgres-test s3-test
 pnpm test:integration
 pnpm test:e2e
-docker compose rm --stop --force postgres-test s3-test
+docker compose -p broccoli-test rm --stop --force postgres-test s3-test
 ```
 
 Property tests run many random cases, so they run only during development, never in `pnpm check` or CI:
@@ -62,7 +62,7 @@ Load tests fill Postgres with a large workspace, such as the daily allowance job
 pnpm --filter "@getbroccoli/*" --no-bail test:load
 ```
 
-Each checkout gets its own container on a free port, so worktrees can run the tests at the same time. The data lives in memory; removing the container discards it, including databases left by an interrupted run. To use another Postgres server, set `TEST_DATABASE_URL` to an admin connection URL; the tests create and drop only databases named `broccoli_test_*`.
+Each checkout gets its own container on a free port, so worktrees can run the tests at the same time. The `-p broccoli-test` project and its `test` network keep these containers off a running stack's database network. The data lives in memory; removing the container discards it, including databases left by an interrupted run. To use another Postgres server, set `TEST_DATABASE_URL` to an admin connection URL; the tests create and drop only databases named `broccoli_test_*`.
 
 ## Evals
 
@@ -71,7 +71,7 @@ An eval checks one of the product's AI decisions against the real model, such as
 Run the evals when you change the model, a question or what is sent to the model, and paste the summary into the pull request:
 
 ```sh
-docker compose up -d --wait postgres-test
+docker compose -p broccoli-test up -d --wait postgres-test
 EVAL_OPEN_ROUTER_KEY=… pnpm --filter "@getbroccoli/*" --no-bail eval
 EVAL_OPEN_ROUTER_KEY=… pnpm --filter @getbroccoli/api eval -t simple   # one case
 ```
