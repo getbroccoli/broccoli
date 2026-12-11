@@ -3,10 +3,14 @@ import { Button } from "@getbroccoli/web-sdk/ui";
 import { ConnectAgentBlock } from "@/features/mcpAgents";
 import { t } from "@/i18n";
 
+import { GroupLabel } from "./GroupLabel";
+import { ReadyPill } from "./ReadyPill";
 import { StudioAsks } from "./StudioAsks";
 
+type Props = { selfHosted: boolean };
+
 /** Studio before the owner's agent connects: what the agent builds, and how to connect it. */
-export function StudioIntro({ selfHosted }: { selfHosted: boolean }) {
+export function StudioIntro({ selfHosted }: Props) {
   return (
     <div className="grid max-w-[1100px] grid-cols-1 items-start gap-10 min-[1000px]:grid-cols-[minmax(0,1fr)_480px] min-[1000px]:gap-14">
       <div className="flex flex-col pt-2">
@@ -16,10 +20,10 @@ export function StudioIntro({ selfHosted }: { selfHosted: boolean }) {
         <p className="mt-2.5 mb-6 max-w-[480px] text-[15px] leading-[22px] text-muted-foreground">
           {t("studio.intro.description")}
         </p>
-        <Label>{t("studio.intro.asks")}</Label>
+        <GroupLabel>{t("studio.intro.asks")}</GroupLabel>
         <StudioAsks copyable={false} />
         <div className="mt-6" />
-        <Label>{t("studio.intro.youGet")}</Label>
+        <GroupLabel>{t("studio.intro.youGet")}</GroupLabel>
         {/* An example of the card the agent's work arrives as; its buttons only show the shape. */}
         <div aria-hidden className="rounded-[14px] border bg-background px-[18px] py-4 shadow-xs">
           <div className="flex items-center gap-2.5">
@@ -48,29 +52,5 @@ export function StudioIntro({ selfHosted }: { selfHosted: boolean }) {
         <ConnectAgentBlock selfHosted={selfHosted} />
       </section>
     </div>
-  );
-}
-
-/** A small uppercase heading over a group. */
-export function Label({ children }: { children: string }) {
-  return (
-    <p className="mb-2.5 text-[11px] font-semibold tracking-[.06em] text-muted-foreground uppercase">
-      {children}
-    </p>
-  );
-}
-
-/** The ready card's pill; also on the examples of it. */
-export function ReadyPill({ ghost = false }: { ghost?: boolean }) {
-  return (
-    <span
-      className={
-        ghost
-          ? "rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
-          : "rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-800"
-      }
-    >
-      {t("studio.card.ready.pill")}
-    </span>
   );
 }

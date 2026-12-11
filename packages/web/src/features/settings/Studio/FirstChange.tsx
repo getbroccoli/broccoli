@@ -1,6 +1,7 @@
 import { t } from "@/i18n";
 
-import { Label, ReadyPill } from "./StudioIntro";
+import { GroupLabel } from "./GroupLabel";
+import { ReadyPill } from "./ReadyPill";
 import { StudioAsks } from "./StudioAsks";
 
 type Props = {
@@ -26,7 +27,7 @@ export function FirstChange({ personName, title }: Props) {
         <StudioAsks copyable />
       </div>
       <div aria-hidden className="flex flex-col pt-1.5">
-        <Label>{t("studio.first.showsUp")}</Label>
+        <GroupLabel>{t("studio.first.showsUp")}</GroupLabel>
         <div className="rounded-[14px] border-[1.5px] border-dashed border-emerald-200 bg-background/55 px-[18px] py-4">
           <div className="flex items-center gap-2.5">
             <span className="text-base font-semibold text-muted-foreground/70">

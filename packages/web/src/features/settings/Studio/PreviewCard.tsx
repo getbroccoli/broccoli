@@ -1,4 +1,4 @@
-import { Check, CircleNotch } from "@phosphor-icons/react";
+import { CircleNotch } from "@phosphor-icons/react";
 import { Button, cn } from "@getbroccoli/web-sdk/ui";
 
 import type { StudioQuery } from "@/__generated__/graphql";
@@ -6,9 +6,9 @@ import { t } from "@/i18n";
 
 import { TIME } from "./moment";
 import { PublishSteps } from "./PublishSteps";
-import { Label } from "./StudioIntro";
 import { releaseFailureText } from "./releaseFailureText";
 import { historyOutcome, type StudioCard } from "./studioCard";
+import { WhatItAdds } from "./WhatItAdds";
 
 type Attempt = NonNullable<NonNullable<StudioQuery["sandboxes"]>["lastPublishAttempt"]>;
 
@@ -139,27 +139,6 @@ export function PreviewCard({
         <PublishSteps attempt={attempt} reachable={!unreachable} />
       )}
     </section>
-  );
-}
-
-/** The agent's note on the version, a line per thing it adds; a leading list mark is dropped. */
-function WhatItAdds({ note }: { note: string }) {
-  const lines = note
-    .split("\n")
-    .map((line) => line.replace(/^\s*[-*•]\s*/, "").trim())
-    .filter(Boolean);
-  return (
-    <div className="mt-2 border-t pt-4">
-      <Label>{t("studio.card.adds")}</Label>
-      <ul className="flex flex-col gap-2 text-sm">
-        {lines.map((line, index) => (
-          <li key={index} className="flex items-start gap-2.5 wrap-anywhere">
-            <Check size={16} weight="bold" aria-hidden className="mt-0.5 shrink-0 text-brand" />
-            {line}
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
