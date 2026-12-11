@@ -28,15 +28,15 @@ A module states the versions it accepts as semver ranges in its manifest: `sdk` 
 
    Write a short design: records and their fields, pages and who sees them, processes and their emails, permissions, agent tools and demo rows. Name the Broccoli features it uses. When the person asks for something Broccoli does not offer, say so and propose the nearest design on what it has. The person approves the design before you build.
 
-3. **Scaffold** from the template; see "Start from the template".
+3. **Start your preview, then scaffold.** Before you write code, call `sandbox_start` with a `name` and no packages, so Studio shows the owner that you are working. Then scaffold from the template; see "Start from the template".
 4. **Build** the whole design, replacing the template's parking parts, until `pnpm typecheck` passes and `pnpm package` prints the package's path and digest.
 5. **Run it:**
-   1. Upload the package and run it with `sandbox_start`; see "Run it in your sandbox".
+   1. Upload the package and run it in your preview with `sandbox_update`, or `sandbox_start` once the preview stopped; see "Run it in your sandbox".
    2. Test it by eye, and debug with the recipes in "Debugging".
    3. After each fix, raise the module's version, build, upload and `sandbox_update`.
    4. Commit each version that works.
 6. **Check the whole flow** as each kind of demo person: every page, button, process step and email in the design that a demo person reaches; see "Test by eye".
-7. **Ask for review** with `sandbox_request_review`. It marks the running build ready: the mark, `readyDigest` in `sandbox_status`, stays through restarts with the same packages, and an update to new packages clears it. Its `note` says what the module does, what you checked and what is left. You can't publish it: the person previews it and publishes it in Studio. After they publish, read `lastPublish` in `sandbox_status`: on `PUBLISH_FAILED_AND_PUT_BACK`, fix the module and `sandbox_update` the preview, then ask for review again.
+7. **Ask for review** with `sandbox_request_review`. It marks the running build ready: the mark, `readyDigest` in `sandbox_status`, stays through restarts with the same packages, and an update to new packages clears it. Its `note` follows `node_modules/@getbroccoli/sdk/releaseTemplate.md`: what the module does, its key pages and its tables. In your chat reply to the person, say what you checked and what is left for them to check, and end with the `studioUrl` the tool returns: open it, press Preview, try it, then Publish. You can't publish it: the person previews it and publishes it in Studio. After they publish, read `lastPublish` in `sandbox_status`: on `PUBLISH_FAILED_AND_PUT_BACK`, fix the module and `sandbox_update` the preview, then ask for review again.
 
 ## Your module's folder
 
@@ -93,7 +93,7 @@ Tests in your folder cannot show a page. Start the preview with `startingData: "
 
 On a `FULL_SNAPSHOT` run, take no screenshots; it holds real people. Its people are your company's, not the demo people named here.
 
-Demo people are employees and managers; none is an admin, and `sandbox_sign_in_as` and `sandbox_call` refuse the owner. So a flow only admins start, such as the template's space assignment, can't be checked by eye. Where it fits the design, let an employee or a manager start the main flow. Admin-only screens and flows and the module's agent tools are for the person to check in review; list them in the review note.
+Demo people are employees and managers; none is an admin, and `sandbox_sign_in_as` and `sandbox_call` refuse the owner. So a flow only admins start, such as the template's space assignment, can't be checked by eye. Where it fits the design, let an employee or a manager start the main flow. Admin-only screens and flows and the module's agent tools are for the person to check in review; list them in your chat reply when you ask for review.
 
 ## Debugging
 
@@ -276,6 +276,7 @@ A page action, in `pageActions` by its full name `<module id>.<name>`, is `PageA
 - Empty parts stay small: give a `RecordList` an `empty` line; `Progress` hides itself at 0.
 - Pick a save mode per form. A Save button when saving starts something (a process, an email, an approval) or the fields only make sense together; saves as you go otherwise. Never add a Button that saves what a form beside it saves as you go.
 - Use only house parts from the catalog; Tabs need two tabs or more.
+- A record page with history shows it as the second tab, after the main details tab, as the template's space page does.
 - The template's three pages show each pattern: copy them.
 - A create dialog asks for everything in one blank `RecordForm` (no `recordId`): the title, pickers and other fields, dates too from catalog `^0.1.16`. The form takes its fields from `recordTypes`, which lists a type only to someone with a read grant on it, so the person needs that as well as the grant the action checks. Its button sends the form's values:
 
