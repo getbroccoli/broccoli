@@ -13,9 +13,7 @@ it("shows a money field with its currency", () => {
 });
 
 it("shows a money field's pence", () => {
-  expect(textValueOf(fieldOf({ kind: "NUMBER", currency: "GBP" }), "137.5", today)).toBe(
-    "£137.50",
-  );
+  expect(textValueOf(fieldOf({ kind: "NUMBER", currency: "GBP" }), "137.5", today)).toBe("£137.50");
 });
 
 it("shows a plain number with grouping and at most two decimals", () => {

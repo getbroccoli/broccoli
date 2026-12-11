@@ -19,10 +19,7 @@ export function TaskStatus({ task }: Props) {
   if (outcome) return <StatusPill tone={outcomeTone(outcome.code)}>{outcome.label}</StatusPill>;
   return (
     <span className="flex items-center gap-1.5 text-xs whitespace-nowrap">
-      <span
-        aria-hidden
-        className={cn("size-2 shrink-0 rounded-full", TONE_DOT[task.status])}
-      />
+      <span aria-hidden className={cn("size-2 shrink-0 rounded-full", TONE_DOT[task.status])} />
       {t(`tasks.status.${task.status}`)}
     </span>
   );

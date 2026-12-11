@@ -60,7 +60,7 @@ it.for([
     currency: null,
     options: [],
   };
-  expect(
-    historyDescriptionOf({ ...type, fields: [field] }, today).fields[0]!.format(stored),
-  ).toBe(shown);
+  expect(historyDescriptionOf({ ...type, fields: [field] }, today).fields[0]!.format(stored)).toBe(
+    shown,
+  );
 });
