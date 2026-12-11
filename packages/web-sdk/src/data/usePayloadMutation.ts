@@ -61,11 +61,9 @@ export function usePayloadMutation<Data, Variables extends OperationVariables>(
       const { payload, error } = payloadOf(data);
       if (error) {
         // The document's generated type describes the error `payloadOf` read from its data.
-        const failure = error as unknown as PayloadErrorOf<Data>;
-        if (thisRun === latestRun.current) {
-          setPayloadError(failure);
-        }
-        throw new PayloadFailure(failure);
+        if (thisRun === latestRun.current)
+          setPayloadError(error as unknown as PayloadErrorOf<Data>);
+        throw new PayloadFailure(error);
       }
       if (refetch) {
         await refetchCurrent(
