@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { noteSections } from "./noteSections";
 
-describe("noteSections", () => {
-  it("reads a note in the release template as a summary and labelled lists", () => {
-    const note = `Tracks IT and office requests as numbered issues, grouped into projects.
+const templateNote = `Tracks IT and office requests as numbered issues, grouped into projects.
 
 ## Key pages
 - Issues: list with filters › issue (details, history)
@@ -14,7 +12,9 @@ describe("noteSections", () => {
 - Issue: number, title, status
 `;
 
-    const sections = noteSections(note);
+describe("noteSections", () => {
+  it("reads a note in the release template as a summary and labelled lists", () => {
+    const sections = noteSections(templateNote);
 
     expect(sections).toEqual([
       {
@@ -67,5 +67,42 @@ describe("noteSections", () => {
       { kind: "list", label: "Tables", items: [] },
       { kind: "text", text: "No new tables." },
     ]);
+  });
+
+  it("ends a paragraph at a blank line", () => {
+    const note = "Tracks requests.\n\nSends a reminder each Monday.\n\n## Tables\n- Request";
+
+    const sections = noteSections(note);
+
+    expect(sections).toEqual([
+      { kind: "text", text: "Tracks requests." },
+      { kind: "text", text: "Sends a reminder each Monday." },
+      { kind: "list", label: "Tables", items: ["Request"] },
+    ]);
+  });
+
+  it("joins a line right after an item onto that item", () => {
+    const note = "## Tables\n- Issue: number,\n  title, status\n- Project: name";
+
+    const sections = noteSections(note);
+
+    expect(sections).toEqual([
+      { kind: "list", label: "Tables", items: ["Issue: number, title, status", "Project: name"] },
+    ]);
+  });
+
+  it("reads a line starting with a minus sign as text, not an item", () => {
+    const sections = noteSections("## Key pages\n- Expenses\n\n-5% fee on late claims");
+
+    expect(sections).toEqual([
+      { kind: "list", label: "Key pages", items: ["Expenses"] },
+      { kind: "text", text: "-5% fee on late claims" },
+    ]);
+  });
+
+  it("reads Windows line endings like plain newlines", () => {
+    const sections = noteSections(templateNote.replaceAll("\n", "\r\n"));
+
+    expect(sections).toEqual(noteSections(templateNote));
   });
 });
