@@ -158,7 +158,7 @@ export function CreateAgentTokenDialog({ open, onOpenChange, options }: Props) {
               )}
             </div>
             <DialogFooter>
-              <DialogClose render={<Button type="button" variant="outline" />}>
+              <DialogClose render={<Button type="button" variant="ghost" />}>
                 {t("mcpAgents.tokens.cancel")}
               </DialogClose>
               <Button type="submit" disabled={!canCreate}>

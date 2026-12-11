@@ -58,7 +58,7 @@ export function DocumentFieldDialog({
             </p>
           )}
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" disabled={loading} />}>
+            <DialogClose render={<Button type="button" variant="ghost" disabled={loading} />}>
               {t("documents.add.cancel")}
             </DialogClose>
             <Button type="submit" disabled={loading}>

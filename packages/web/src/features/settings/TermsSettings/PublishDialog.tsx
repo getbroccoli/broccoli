@@ -159,8 +159,8 @@ export function PublishDialog({ terms, open, onClose, publish, publishing }: Pro
             <Skeleton className="h-24 w-full" />
           )}
         </div>
-        <DialogFooter className="items-center sm:justify-between">
-          <p className="text-[13px] text-muted-foreground">
+        <DialogFooter>
+          <p className="min-w-48 flex-1 text-[13px] text-muted-foreground">
             {startDate &&
               (ticked.length === 0
                 ? t("terms.publish.footerNobody")
@@ -171,8 +171,8 @@ export function PublishDialog({ terms, open, onClose, publish, publishing }: Pro
                       date: longDate(startDate),
                     }))}
           </p>
-          <div className="flex gap-2">
-            <DialogClose render={<Button type="button" variant="outline" disabled={publishing} />}>
+          <div className="ml-auto flex gap-2">
+            <DialogClose render={<Button type="button" variant="ghost" disabled={publishing} />}>
               {t("terms.edit.cancel")}
             </DialogClose>
             <Button

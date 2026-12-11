@@ -58,7 +58,7 @@ export function DeleteDocumentCategoryDialog({ category, onClose, onStale }: Pro
             </p>
           )}
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />}>
+            <DialogClose render={<Button type="button" variant="ghost" />}>
               {t("settings.documents.cancel")}
             </DialogClose>
             <Button

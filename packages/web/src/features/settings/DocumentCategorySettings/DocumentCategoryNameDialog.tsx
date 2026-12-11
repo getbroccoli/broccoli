@@ -76,7 +76,7 @@ export function DocumentCategoryNameDialog({ category, kind, onClose }: Props) {
           </DialogHeader>
           <NameField value={name} onChange={setName} error={error} />
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />}>
+            <DialogClose render={<Button type="button" variant="ghost" />}>
               {t("settings.documents.cancel")}
             </DialogClose>
             <Button type="submit" disabled={saving.loading}>

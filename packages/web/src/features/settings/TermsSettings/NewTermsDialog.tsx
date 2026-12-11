@@ -103,7 +103,7 @@ export function NewTermsDialog({
           <DialogFooter className="items-center sm:justify-between">
             <p className="text-[13px] text-muted-foreground">{t("terms.new.note")}</p>
             <div className="flex gap-2">
-              <DialogClose render={<Button type="button" variant="outline" />}>
+              <DialogClose render={<Button type="button" variant="ghost" />}>
                 {t("terms.cancel")}
               </DialogClose>
               <Button type="submit" disabled={creation.loading}>

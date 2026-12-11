@@ -87,7 +87,7 @@ export function TermsNameDialog({ action, onClose, terms }: Props) {
             error={failed ? nameError(code, name, termsNames) : null}
           />
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />}>
+            <DialogClose render={<Button type="button" variant="ghost" />}>
               {t("terms.cancel")}
             </DialogClose>
             <Button type="submit" disabled={saving.loading}>

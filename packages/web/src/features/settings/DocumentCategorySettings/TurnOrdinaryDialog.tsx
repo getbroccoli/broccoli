@@ -77,7 +77,7 @@ export function TurnOrdinaryDialog({ category, onClose, onStale }: Props) {
             </p>
           )}
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />}>
+            <DialogClose render={<Button type="button" variant="ghost" />}>
               {t("settings.documents.cancel")}
             </DialogClose>
             <Button type="button" disabled={changing.loading} onClick={() => void makeOrdinary()}>

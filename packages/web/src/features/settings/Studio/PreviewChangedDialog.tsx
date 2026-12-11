@@ -62,7 +62,7 @@ export function PreviewChangedDialog({ tried, onClose }: Props) {
           </p>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="ghost" onClick={onClose}>
             {t("studio.changed.close")}
           </Button>
           <Button

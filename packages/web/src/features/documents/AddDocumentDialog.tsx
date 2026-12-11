@@ -184,7 +184,7 @@ export function AddDocumentDialog({ open, onOpenChange, employee, categories, on
             </p>
           )}
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" disabled={uploading} />}>
+            <DialogClose render={<Button type="button" variant="ghost" disabled={uploading} />}>
               {t("documents.add.cancel")}
             </DialogClose>
             <Button type="submit" disabled={!file || uploading}>

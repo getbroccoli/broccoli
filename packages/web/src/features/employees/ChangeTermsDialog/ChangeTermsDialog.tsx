@@ -151,7 +151,7 @@ export function ChangeTermsDialog({ employeeIds, open, onOpenChange, onChanged }
               })}
           </p>
           <div className="flex gap-2">
-            <Button variant="outline" disabled={loading} onClick={close}>
+            <Button variant="ghost" disabled={loading} onClick={close}>
               {t("changeTerms.cancel")}
             </Button>
             <Button
