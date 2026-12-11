@@ -111,6 +111,23 @@ it("a refresh that finds no ready run closes open browser connections", async ()
   expect(socket.destroyed).toBe(true);
 });
 
+it("a refresh that cannot read readiness closes open browser connections", async () => {
+  const failure = new Error("Database unavailable");
+  let isReady = () => Promise.resolve(true);
+  const { browser, relay } = await slotWithEchoRunner({ isReady: () => isReady() });
+  await relay.refresh();
+  const socket = browser();
+  socket.write("a");
+  await once(socket, "data");
+  const closed = once(socket, "close");
+
+  isReady = () => Promise.reject(failure);
+  await expect(relay.refresh()).rejects.toBe(failure);
+
+  await closed;
+  expect(await buffer(browser())).toHaveLength(0);
+});
+
 it("records activity on an open connection at most once per minute", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   onTestFinished(() => {

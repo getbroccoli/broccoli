@@ -19,7 +19,7 @@ interface ChildSupervision {
   run: ClaimedRun;
   releaseIdentity?: string;
   serving: { ready: boolean };
-  /** Lets browsers in, once live has the run as ready. */
+  /** Lets browsers in; live's slot port keeps them out until it has the run as ready. */
   openIngress: () => void;
   /** What the child wrote of its release step, sent with the ready report. */
   releaseStep: () => Promise<ReportedMigrations>;
@@ -55,6 +55,8 @@ export async function superviseChild({
       const report = await releaseStep();
       const endedBeforeReport = endOf();
       if (endedBeforeReport) return endedBeforeReport;
+      // Before reporting, so a browser live admits on READY never meets a closed ingress.
+      openIngress();
       const response = await send({
         method: "POST",
         path: "/v1/run/state",
@@ -67,7 +69,6 @@ export async function superviseChild({
       if (endedBeforeIngress) return endedBeforeIngress;
       if (response?.status === 200) {
         serving.ready = true;
-        openIngress();
         logger.info({ runId }, "Sandbox child ready");
       }
     }

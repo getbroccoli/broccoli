@@ -164,6 +164,8 @@ export function selfHostedSlots({
             await ingresses.get(slot)?.refresh(startup);
           },
           "sandboxes.run_claimed": async ({ slot }) => {
+            // A claim starts a new child, so nothing passes on the old decision while live rereads.
+            ingresses.get(slot)?.close();
             await ingresses.get(slot)?.refresh(startup);
           },
           "sandboxes.run_ended": ({ slot, runId }) => {

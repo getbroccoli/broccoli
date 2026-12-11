@@ -1,5 +1,6 @@
 import { mkdir, readFile } from "node:fs/promises";
-import { createServer, type AddressInfo } from "node:net";
+import { randomInt } from "node:crypto";
+import { createServer } from "node:net";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { onTestFinished, expect } from "vitest";
@@ -107,16 +108,20 @@ export async function waitForRun(live: SandboxLive, runId: string, state: "READY
     .toBe(state);
 }
 
+/**
+ * A port nothing listens on, below the default ephemeral ports, so an outbound connection or
+ * `listen(0)` doesn't take it before the caller's server binds it; another worker rarely picks it too.
+ */
 export async function freePort() {
-  const server = createServer();
-  await new Promise<void>((resolve, reject) =>
-    server.once("error", reject).listen(0, "127.0.0.1", resolve),
-  );
-  const { port } = server.address() as AddressInfo;
-  await new Promise<void>((resolve, reject) =>
-    server.close((error) => (error ? reject(error) : resolve())),
-  );
-  return port;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const port = randomInt(FIRST_FREE_PORT, FIRST_EPHEMERAL_PORT);
+    // Checked after the probe, which a concurrent call may have overtaken.
+    if ((await canListen(port)) && !handedOutPorts.has(port)) {
+      handedOutPorts.add(port);
+      return port;
+    }
+  }
+  throw new Error("No free port found");
 }
 
 export async function demoPerson(
@@ -146,4 +151,21 @@ export async function demoPerson(
     return response.data;
   }
   return { id: person!.id, query };
+}
+
+/** Where Linux's default ephemeral ports start; macOS's start higher, at 49152. */
+const FIRST_EPHEMERAL_PORT = 32_768;
+/** The lowest port handed out, clear of the fixed ports of common development services. */
+const FIRST_FREE_PORT = 20_000;
+/** Ports this worker already gave out, which a test may not have bound yet. */
+const handedOutPorts = new Set<number>();
+
+/** Probes every interface, which also covers a server bound to loopback only. */
+async function canListen(port: number) {
+  const server = createServer();
+  const listening = await new Promise<boolean>((resolve) =>
+    server.once("error", () => resolve(false)).listen(port, () => resolve(true)),
+  );
+  if (listening) await new Promise((resolve) => server.close(resolve));
+  return listening;
 }

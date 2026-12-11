@@ -1,6 +1,6 @@
 import { access } from "node:fs/promises";
 import { once } from "node:events";
-import { connect, createServer, type AddressInfo, type Socket } from "node:net";
+import { connect, createServer, type AddressInfo } from "node:net";
 import { join } from "node:path";
 import { buffer } from "node:stream/consumers";
 import { onTestFinished } from "vitest";
@@ -11,6 +11,7 @@ import {
   sandboxTest,
   expect,
   freePort,
+  listenForEcho,
   preparedSandboxTest as test,
   startTestBroccoliServer,
   SYSTEM,
@@ -193,19 +194,3 @@ sandboxTest("an occupied slot port leaves its control socket closed", async ({ l
     code: expect.stringMatching(/ENOENT|ECONNREFUSED/) as string,
   });
 });
-
-async function listenForEcho(socketPath: string) {
-  const peers: Socket[] = [];
-  const server = createServer({ allowHalfOpen: true }, (socket) => {
-    peers.push(socket);
-    socket.pipe(socket, { end: false });
-  });
-  server.listen(socketPath);
-  await once(server, "listening");
-  onTestFinished(async () => {
-    const closed = once(server, "close");
-    server.close();
-    for (const peer of peers) peer.destroy();
-    await closed;
-  });
-}
