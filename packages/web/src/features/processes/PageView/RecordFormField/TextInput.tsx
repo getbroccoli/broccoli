@@ -44,10 +44,8 @@ export function TextInput({ id, field, value, error, hint, disabled, onChange }:
         onKeyDown={(event) => {
           // A key that picks an input method's candidate edits the draft, not the field.
           if (event.nativeEvent.isComposing) return;
-          if (event.key === "Enter") {
-            event.preventDefault();
-            commit();
-          }
+          // In a Dialog, Enter goes on to press its primary action with the committed text.
+          if (event.key === "Enter") commit();
           if (event.key === "Escape") {
             // Escape goes back to the value without also closing the page.
             event.stopPropagation();
