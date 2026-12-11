@@ -8,6 +8,12 @@ test("names the person who marked the task done in the subject", () => {
   );
 });
 
+test("names the decision and its outcome in the subject", () => {
+  expect(TASK_DONE_TEMPLATE.render({ ...values, outcome: "Rejected" }).subject).toBe(
+    "Mia Chen decided: Rejected · Book the team offsite",
+  );
+});
+
 test("shows who marked the task done and on which London day", () => {
   const email = TASK_DONE_TEMPLATE.render(values);
   expect(email.blocks).not.toContainEqual({
@@ -53,6 +59,7 @@ test("shows the result and comment when the task has a result", () => {
 
 const values = {
   result: null,
+  outcome: null,
   recipientEmail: "sam@example.com",
   linkOrigin: "https://broccoli.example.com",
   companyName: "Acme Corp",
