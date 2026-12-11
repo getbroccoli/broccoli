@@ -26,7 +26,8 @@ test("a read-only agent receives the start of the public Markdown guide and its 
   const guide = await page.text();
   expect(guide.trim().length).toBeGreaterThan(0);
   expect(tool.status).toBe(200);
-  const start: string = (await tool.json()).result.structuredContent.guide;
+  const answer = (await tool.json()) as { result: { structuredContent: { guide: string } } };
+  const start = answer.result.structuredContent.guide;
   expect(guide).toContain(start.split("\n## The whole guide")[0]);
   expect(start).toContain(`${env.url}/api/module-guide`);
 });
