@@ -1,5 +1,5 @@
 import { useViewer } from "@getbroccoli/web-sdk/people";
-import { useQuery } from "@getbroccoli/web-sdk/data";
+import { useQuery, useRefetchOnFocus } from "@getbroccoli/web-sdk/data";
 import { WorkspaceMenuDocument } from "@getbroccoli/web-sdk/graphql";
 import { CalendarPlus, CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { useNavigate, useSearch } from "@getbroccoli/web-sdk/router";
@@ -32,10 +32,11 @@ export function TimeOffPage() {
   const me = useViewer();
   const range = monthRange(month);
   // A decision in Tasks changes the month without a write here, so revisits read it again.
-  const { data, error, refetch } = useQuery(WhosOutDocument, {
+  const { data, error, refetch, observable } = useQuery(WhosOutDocument, {
     variables: range,
     fetchPolicy: "cache-and-network",
   });
+  useRefetchOnFocus(observable);
   const buttons = headerButtons(
     data?.employees.edges.map(({ node }) => node) ?? [],
     me.employee?.id ?? null,
