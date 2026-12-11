@@ -3,6 +3,7 @@ import { and, count, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from "d
 
 import {
   afterKeyset,
+  anyOf,
   isForeignKeyViolation,
   isUniqueViolation,
   type Orm,
@@ -69,6 +70,8 @@ export interface EmployeeRepository {
   linkNewUsersToDemo(emailOf: (userId: string) => string): Promise<void>;
   /** The employee linked to this user, or null. */
   findByUserId(userId: string): Promise<Employee | null>;
+  /** The employees linked to these users that exist. */
+  findByUserIds(userIds: readonly string[]): Promise<Employee[]>;
   /** The employees among these ids that exist. */
   findByIds(ids: readonly string[]): Promise<Employee[]>;
   /**
@@ -238,6 +241,12 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
         .where(eq(employees.userId, userId));
       return employee ?? null;
     },
+
+    findByUserIds: (userIds) =>
+      orm()
+        .select(EMPLOYEE_COLUMNS)
+        .from(employees)
+        .where(anyOf(employees.userId, userIds)),
 
     deleteAll: async (keptUserId): Promise<void> => {
       // Holds back concurrent inserts and updates until the caller commits, so none lands between

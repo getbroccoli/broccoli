@@ -140,13 +140,13 @@ exampleTest("Ben reads his agent's change above his own change on the item", asy
         edges: [
           {
             node: {
-              author: { kind: "CONNECTED_AGENT", email: "ben@example.com", name: "User" },
+              author: { kind: "CONNECTED_AGENT", email: "ben@example.com", name: "Ben Okafor" },
               changes: [{ field: "status", newValue: "done" }],
             },
           },
           {
             node: {
-              author: { kind: "SIGNED_IN_USER", email: "ben@example.com", name: "User" },
+              author: { kind: "SIGNED_IN_USER", email: "ben@example.com", name: "Ben Okafor" },
               changes: [{ field: "status", newValue: "active" }],
             },
           },
@@ -157,7 +157,7 @@ exampleTest("Ben reads his agent's change above his own change on the item", asy
 });
 
 exampleTest(
-  "Ben's change has a null author name when his stored name is empty",
+  "Ben's change names him by his employee name when his stored name is empty",
   async ({ env }) => {
     const { orm, admin: ben, other } = await exampleItems(env);
     const response = await ben.browser.graphql("{ me { id email } }");
@@ -196,7 +196,9 @@ exampleTest(
       data: {
         recordHistory: {
           edges: [
-            { node: { author: { kind: "SIGNED_IN_USER", email: "ben@example.com", name: null } } },
+            {
+              node: { author: { kind: "SIGNED_IN_USER", email: "ben@example.com", name: "Ben Okafor" } },
+            },
           ],
         },
       },

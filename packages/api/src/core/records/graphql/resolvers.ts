@@ -12,7 +12,7 @@ import {
 
 import { opensInline } from "../../files";
 import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
-import { authorResolvers } from "./authorResolvers";
+import { authorResolvers, type ReadEmployeeNamesByUser } from "./authorResolvers";
 import type {
   LoadedRecord,
   RecordAttachmentService,
@@ -37,11 +37,13 @@ export function createResolvers(
     cloner,
     port,
     attachments,
+    readEmployeeNamesByUser,
   }: {
     reader: RecordHistoryReaderService;
     cloner: RecordCloneService;
     port: RecordPortService;
     attachments: RecordAttachmentService;
+    readEmployeeNamesByUser: ReadEmployeeNamesByUser;
   },
 ): Resolvers {
   const records = perRequest(
@@ -69,7 +71,7 @@ export function createResolvers(
   const access = accessLoader(reader);
   const histories = historyLoader(reader);
   return {
-    ...authorResolvers(reader),
+    ...authorResolvers(reader, readEmployeeNamesByUser),
     ...accessResolvers(registry, access),
     Query: {
       recordHistory: (_parent, { recordType, recordId, first, after, ...filter }, context) =>

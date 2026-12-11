@@ -43,6 +43,7 @@ import {
   createEmployeeSetupService,
   createEmployeesHandle,
   createPeopleAdapter,
+  createRecordAuthorNames,
   createSandboxPeopleService,
   createWorkingCalendarsAdapter,
   EMPLOYEE_TRIGGERING_EVENTS,
@@ -307,7 +308,16 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   problems.throwIfAny();
   const sandboxPeople = createSandboxPeopleService(core.orm, profiles);
   return {
-    manifests: [...manifests, recordsManifest(core, allRecordTypes, attachmentDeps(core)), pages],
+    manifests: [
+      ...manifests,
+      recordsManifest(
+        core,
+        allRecordTypes,
+        attachmentDeps(core),
+        createRecordAuthorNames({ orm: core.orm }),
+      ),
+      pages,
+    ],
     sandboxPeople: (query) => sandboxPeople.readPeople(system, query),
     setupDemo: { prepareStart: importServices.prepareDemoStart, deleteAllEmployees },
     addApprovedPeople: importServices.addApprovedPeople,
