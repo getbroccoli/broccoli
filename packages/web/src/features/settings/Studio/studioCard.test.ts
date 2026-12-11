@@ -56,6 +56,24 @@ describe("studioCard", () => {
     expect(card).toMatchObject({ kind: "working", openPreview: "hidden", publish: "hidden" });
   });
 
+  it("shows nothing new when Broccoli or the owner restarted an unmarked preview that matches live", () => {
+    const restarted = preview({
+      state: "PREVIEW_SAME_AS_LIVE",
+      module: null,
+      version: null,
+      markedReady: false,
+      startedByAgent: false,
+    });
+    const overview = studioOverview({ preview: restarted });
+
+    const card = studioCard(overview, now);
+
+    expect(card).toMatchObject({
+      kind: "none",
+      message: "Ask it for the next change",
+    });
+  });
+
   it("uses the last preview activity when there is no ready time", () => {
     const overview = studioOverview({ preview: preview({ markedReady: false, readyAt: null }) });
 

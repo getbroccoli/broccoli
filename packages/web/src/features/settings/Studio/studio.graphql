@@ -30,6 +30,7 @@ query Studio($after: String) {
       module
       version
       markedReady
+      startedByAgent
       note
       state
       readyAt

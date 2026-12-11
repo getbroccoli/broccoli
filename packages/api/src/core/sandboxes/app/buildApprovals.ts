@@ -64,6 +64,7 @@ export interface BuildApprovals {
     module: string | null;
     version: string | null;
     state: PreviewState;
+    startedByAgent: boolean;
   }>;
   /** The sandbox a run belonged to, or null once it is deleted. */
   sandboxIdOfRun(ctx: SecurityContext, runId: string): Promise<string | null>;
@@ -140,6 +141,7 @@ export function createBuildApprovals({
           liveBuild: live,
           changedModules: changed.map(({ module }) => module),
         }),
+        startedByAgent: (run?.viaAgentConnection ?? null) !== null,
       };
     },
 

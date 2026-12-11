@@ -36,6 +36,7 @@ export function preview(
     module: "acme.expenses",
     version: "0.1.2",
     markedReady: true,
+    startedByAgent: true,
     note: null,
     state: "PREVIEW_READY_TO_PUBLISH",
     readyAt: new Date(2026, 11, 10, 16, 20).toISOString(),

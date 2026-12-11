@@ -105,8 +105,11 @@ function rebuildingLive(preview: Preview): boolean {
 
 function previewCard({ preview, releaseRefusal }: Overview, now: Date): StudioCard {
   if (!preview) return { ...base, kind: "none", message: t("studio.card.nothingYet") };
-  // An unmarked preview on live's build is the agent's first start, before its code runs.
-  if (preview.state === "PREVIEW_SAME_AS_LIVE" && preview.markedReady) {
+  // An agent's unmarked run on live's build is its first start, before its code runs.
+  if (
+    preview.state === "PREVIEW_SAME_AS_LIVE" &&
+    (preview.markedReady || !preview.startedByAgent)
+  ) {
     return { ...base, kind: "none", message: t("studio.card.nothingNew") };
   }
   const card = {
