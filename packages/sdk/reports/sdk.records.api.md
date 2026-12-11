@@ -46,6 +46,7 @@ export interface FieldChange {
 
 // @public
 export interface FieldDescription {
+    currency?: string;
     default?: string;
     // (undocumented)
     filterable?: boolean;
@@ -54,10 +55,7 @@ export interface FieldDescription {
     // (undocumented)
     label: string;
     name: string;
-    options?: readonly {
-        id: string;
-        label: string;
-    }[];
+    options?: readonly FieldOption[];
     required?: boolean;
     // (undocumented)
     sortable?: boolean;
@@ -66,6 +64,18 @@ export interface FieldDescription {
 
 // @public
 export type FieldKind = "text" | "number" | "date" | "boolean" | "choice" | "person" | "people" | "link" | "markdown";
+
+// @public
+export interface FieldOption {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    label: string;
+    tone?: FieldOptionTone;
+}
+
+// @public
+export type FieldOptionTone = "POSITIVE" | "NEGATIVE" | "PENDING" | "NEUTRAL";
 
 // @public
 export interface HistoryAppend {
