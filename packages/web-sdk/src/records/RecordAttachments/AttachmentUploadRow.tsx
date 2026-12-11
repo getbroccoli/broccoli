@@ -31,9 +31,7 @@ export function AttachmentUploadRow({ row, onCancel, onRetry, onDismiss }: Props
             {t("attachments.uploadingPercent", { percent: String(row.percent) })}
           </p>
         ) : (
-          <p className="text-[12.5px] text-destructive">
-            {attachmentUploadErrorText(row.failure)}
-          </p>
+          <p className="text-[12.5px] text-destructive">{attachmentUploadErrorText(row.failure)}</p>
         )}
       </div>
       {row.failure === null ? (

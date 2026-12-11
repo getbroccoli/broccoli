@@ -7,9 +7,9 @@ export function addressOf(
   page: string,
   params: Readonly<Record<string, unknown>> = {},
 ): string | null {
-  const segments = page.split("/").map((segment) =>
-    segment.startsWith(":") ? segmentOf(params[segment.slice(1)]) : segment,
-  );
+  const segments = page
+    .split("/")
+    .map((segment) => (segment.startsWith(":") ? segmentOf(params[segment.slice(1)]) : segment));
   return segments.includes(null) ? null : segments.join("/");
 }
 
