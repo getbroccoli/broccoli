@@ -6,7 +6,7 @@ import { ipKeyGenerator } from "express-rate-limit";
 export type ClientAddressMode = "self_hosted" | "managed" | "sandbox";
 
 /** The header the managed ingress sets to the client's address, replacing any value sent. */
-export const MANAGED_CLIENT_ADDRESS = "X-Broccoli-Client-Addr";
+const MANAGED_CLIENT_ADDRESS = "X-Broccoli-Client-Addr";
 
 /** A count key for a client address, IPv6 counted per /64; null when there is no usable address. */
 export function addressKey(address: string | undefined): string | null {

@@ -7,8 +7,7 @@ import { CreateBucketCommand, S3Client } from "@aws-sdk/client-s3";
 
 const execFileAsync = promisify(execFile);
 const REPOSITORY_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
-const COMPOSE_PROJECT = "broccoli-test";
-const START_COMMAND = `docker compose -p ${COMPOSE_PROJECT} up -d --wait s3-test`;
+const START_COMMAND = "docker compose up -d --wait s3-test";
 
 /** A fresh bucket on TEST_S3_ENDPOINT, or else this checkout's throwaway S3 server, with the credentials that reach it. */
 export async function createTestBucket() {
@@ -34,7 +33,7 @@ async function composeAddress(): Promise<string> {
   try {
     const { stdout } = await execFileAsync(
       "docker",
-      ["compose", "-p", COMPOSE_PROJECT, "--profile", "test", "port", "s3-test", "8000"],
+      ["compose", "--profile", "test", "port", "s3-test", "8000"],
       { cwd: REPOSITORY_ROOT },
     );
     const address = stdout.trim();

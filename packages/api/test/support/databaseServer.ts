@@ -6,8 +6,7 @@ const execFileAsync = promisify(execFile);
 
 const REPOSITORY_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 const COMPOSE_SERVICE = "postgres-test";
-const COMPOSE_PROJECT = "broccoli-test";
-const START_COMMAND = `docker compose -p ${COMPOSE_PROJECT} up -d --wait postgres-test`;
+const START_COMMAND = "docker compose up -d --wait postgres-test";
 
 /**
  * Admin URL of the Postgres server that hosts the test databases: TEST_DATABASE_URL
@@ -27,7 +26,7 @@ async function findComposePostgresAddress(): Promise<string> {
   try {
     const { stdout } = await execFileAsync(
       "docker",
-      ["compose", "-p", COMPOSE_PROJECT, "--profile", "test", "port", COMPOSE_SERVICE, "5432"],
+      ["compose", "--profile", "test", "port", COMPOSE_SERVICE, "5432"],
       { cwd: REPOSITORY_ROOT },
     );
     const address = stdout.trim();

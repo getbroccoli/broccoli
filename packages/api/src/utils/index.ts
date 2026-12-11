@@ -1,6 +1,6 @@
 // Public values.
 export { AnswerTooLargeError, fetchBytes } from "./fetchBytes";
-export { addressKey, managedClientAddressKey, MANAGED_CLIENT_ADDRESS } from "./clientAddress";
+export { addressKey, managedClientAddressKey } from "./clientAddress";
 export { fetchJson, readText } from "./fetchJson";
 export { normalizeImage } from "./normalizeImage";
 export { parseRasterImage } from "./rasterImage";

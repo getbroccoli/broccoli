@@ -8,7 +8,7 @@ const PASSWORD_ATTEMPTS_PER_MINUTE = 10;
 /** Password attempts a whole managed instance may make when its ingress names no client. */
 const MANAGED_PASSWORD_ATTEMPTS_PER_MINUTE = 300;
 const WINDOW_MS = 60_000;
-/** The header the managed ingress sets to the client's address, replacing any value sent. */
+/** The count every managed request shares when the ingress names no address. */
 const UNKNOWN_ADDRESS = "instance";
 
 /** The endpoints that take or set a password, which no forwarded header may exempt from a count. */

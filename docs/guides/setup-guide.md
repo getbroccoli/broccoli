@@ -30,7 +30,7 @@ Each run then opens at `https://<run id>.<name>`. A ready run keeps the host it 
 
 # Reverse proxy
 
-When a reverse proxy serves Broccoli, set `SELF_HOSTED_TRUSTED_PROXY` to the proxy's addresses, such as `loopback` for nginx on the same host, so sign-in limits count each visitor and links Broccoli emails use the address the proxy reports. Leave it unset when browsers reach Broccoli directly, so a forwarded header never counts.
+When a reverse proxy serves Broccoli, set `SELF_HOSTED_TRUSTED_PROXY` to the address Broccoli sees the proxy connect from, or its CIDR, so sign-in limits count each visitor and links Broccoli emails use the address the proxy reports. On the Compose stack that address is the Compose network's gateway, which `docker network inspect <project>_default` shows, not `loopback`. The proxy must set `X-Forwarded-For` from the connection rather than pass a client's value on, for nginx `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, and set `X-Forwarded-Proto` and `Host` too. Leave the setting unset when browsers reach Broccoli directly, so a forwarded header never counts.
 
 # Updating page behind a proxy
 

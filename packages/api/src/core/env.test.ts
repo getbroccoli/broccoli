@@ -136,8 +136,14 @@ it("reads the self-hosted public URL", () => {
 });
 
 it("reads a trusted proxy for a self-hosted instance", () => {
-  const env = loadEnv({ ...DATABASE, SELF_HOSTED_TRUSTED_PROXY: "loopback" });
-  expect(env.deployment).toMatchObject({ trustedProxy: "loopback" });
+  const env = loadEnv({ ...DATABASE, SELF_HOSTED_TRUSTED_PROXY: "loopback,10.0.0.0/8" });
+  expect(env.deployment).toMatchObject({ trustedProxy: "loopback,10.0.0.0/8" });
+});
+
+it.each(["1", "true", "loopback/8", "10.0.0.0/99"])("refuses the trusted proxy %s", (value) => {
+  expect(() => loadEnv({ ...DATABASE, SELF_HOSTED_TRUSTED_PROXY: value })).toThrow(
+    "SELF_HOSTED_TRUSTED_PROXY",
+  );
 });
 
 it.each([

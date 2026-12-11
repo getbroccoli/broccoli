@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { z } from "zod";
 
 import { parseOrigin } from "../utils";
@@ -126,6 +127,20 @@ function blankAsUnset(value: unknown): unknown {
   return typeof value === "string" && value.trim() === "" ? undefined : value;
 }
 
+/** Express proxy names, addresses and CIDRs, so a bare number or typo is refused here. */
+function isTrustedProxy(value: string): boolean {
+  const presets = new Set(["loopback", "linklocal", "uniquelocal"]);
+  return value.split(",").every((part) => {
+    const token = part.trim();
+    if (presets.has(token)) return true;
+    const [address, prefix] = token.split("/");
+    const family = address === undefined ? 0 : isIP(address);
+    if (family === 0) return false;
+    if (prefix === undefined) return true;
+    return /^\d{1,3}$/.test(prefix) && Number(prefix) <= (family === 4 ? 32 : 128);
+  });
+}
+
 const SANDBOX_VARIABLES = [
   "SANDBOX_ID",
   "SANDBOX_RUN_ID",
@@ -153,7 +168,17 @@ const variablesSchema = z.object({
   DATA_DIR: z.preprocess(blankAsUnset, z.string().default("/data")),
   SELF_HOSTED_RELEASES: z.preprocess(blankAsUnset, z.literal("1").optional()),
   SELF_HOSTED_PUBLIC_URL: z.preprocess(blankAsUnset, z.url({ protocol: /^https?$/ }).optional()),
-  SELF_HOSTED_TRUSTED_PROXY: z.preprocess(blankAsUnset, z.string().optional()),
+  SELF_HOSTED_TRUSTED_PROXY: z.preprocess(
+    blankAsUnset,
+    z
+      .string()
+      .trim()
+      .refine(
+        isTrustedProxy,
+        "Must list proxy addresses, CIDRs or loopback, linklocal, uniquelocal",
+      )
+      .optional(),
+  ),
   SELF_HOSTED_AGENT_SLOT_FOLDER: z.preprocess(blankAsUnset, z.string().optional()),
   SELF_HOSTED_AGENT_SANDBOX_RUN_URL: z.preprocess(blankAsUnset, z.string().optional()),
   SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE: z.preprocess(blankAsUnset, z.literal("1").optional()),
