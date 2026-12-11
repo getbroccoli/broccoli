@@ -14,6 +14,18 @@ export type HistoryLine = RecordHistoryQuery["recordHistory"]["edges"][number]["
 
 type FieldChange = HistoryLine["changes"][number];
 
+/** The part of a line's cause history reads: what kind it is, and the process run behind it. */
+type Cause = {
+  kind: string;
+  processRun?: {
+    processName: string;
+    outcome?: {
+      label: string;
+      decidedBy?: { firstName: string; lastName: string } | null;
+    } | null;
+  } | null;
+};
+
 /** Lines in a page of history; the first page is the one a record's panel caches. */
 export const HISTORY_PAGE_SIZE = 50;
 
@@ -198,22 +210,6 @@ export function initialsOfName(name: string): string {
     : (words[0] ?? "").slice(0, 2).toUpperCase();
 }
 
-/** The part of a line's cause the row reads: what kind it is, and the process run behind it. */
-type Cause = {
-  kind: string;
-  processRun?: {
-    processName: string;
-    outcome?: {
-      label: string;
-      decidedBy?: { firstName: string; lastName: string } | null;
-    } | null;
-  } | null;
-};
-
-function nameOf({ firstName, lastName }: { firstName: string; lastName: string }): string {
-  return `${firstName} ${lastName}`;
-}
-
 /** How modules' causes of history lines read, by cause, whether the build runs them or not. */
 export const historyCauses = extensionPoint<HistoryCausesPart>("history causes");
 
@@ -257,4 +253,8 @@ function dayLabel(day: string, today: string, yesterday: string): string {
     year: day.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
     timeZone: "UTC",
   }).format(utcDay(day));
+}
+
+function nameOf({ firstName, lastName }: { firstName: string; lastName: string }): string {
+  return `${firstName} ${lastName}`;
 }
