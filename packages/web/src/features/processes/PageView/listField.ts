@@ -40,6 +40,16 @@ export function textValueOf(field: ListField, value: string, today: string): str
   }
 }
 
+/**
+ * Whether a value shows: anything but nothing, a blank text or an empty list, so a value of 0 or
+ * "No" shows as a value.
+ */
+export function hasValue(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value === "string") return value.trim() !== "";
+  return !Array.isArray(value) || value.length > 0;
+}
+
 /** "Fri 11 Dec" for a day of `today`'s year, "11 Dec 2025" for another's. */
 function dateTextOf(value: string, today: string): string {
   return value.slice(0, 4) === today.slice(0, 4) ? weekdayDay(value) : dayMonthYear(value);
