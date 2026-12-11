@@ -16,7 +16,7 @@ A manual check that the self-hosted Compose stack starts an agent's preview, ope
 - [ ] With no agent connected, Studio shows "Your agent builds Broccoli around your company", and three prompts under "Try asking". On the right, "Connect your agent" with "Takes about 2 minutes." shows the same connect block as Your agent: the address with Copy, the Claude, ChatGPT and Claude Code or Codex tabs, the three steps and "Waiting for your agent…". It shows no tabs and no breadcrumb. Below 1000 px the two columns stack.
 - [ ] Connect Claude with the page open, as in [QA: connect your agent](connect-your-agent.md): the Studio and Published tabs appear without a reload.
 - [ ] Start the owner's preview with `startSandbox.mjs` as in [Start and open a sandbox](#start-and-open-a-sandbox). The Studio tab shows one preview and no list.
-- [ ] Before the first change, the Studio tab shows "<owner>’s agent is connected", "Ask it for your first change", the three prompts each with a Copy button, and "What happens next" with three numbered steps: "Your agent builds it", "You preview it" and "You publish it"; after a publish with nothing new it reads "Ask it for the next change".
+- [ ] Before the first change, the Studio tab shows "<owner>’s agent is connected", "Ask it for your first change", the three prompts each with a Copy button, and "What happens next" with three numbered steps: "Your agent builds it", "You preview it" and "You publish it".
 
 ## Start and open a sandbox
 

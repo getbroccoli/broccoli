@@ -121,20 +121,22 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
         </p>
       )}
       {live && (
-        <section className="flex flex-col gap-2">
-          <h3 className="text-[11px] font-medium tracking-wider text-destructive uppercase">
+        <section
+          aria-labelledby="studio-danger-zone-title"
+          className="flex flex-col gap-3 rounded-xl border border-destructive/30 p-4"
+        >
+          <h3 id="studio-danger-zone-title" className="text-sm font-semibold text-destructive">
             {t("studio.undo.danger")}
           </h3>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
-              <p className="font-semibold wrap-anywhere">
+              <p className="font-medium wrap-anywhere">
                 {t("studio.undo.heading", { version: live.version })}
               </p>
               <p className="text-muted-foreground">{t("studio.undo.explain")}</p>
             </div>
             <Button
-              variant="outline"
-              className="border-destructive/40 text-destructive hover:text-destructive"
+              variant="destructive"
               disabled={live.outcome === "PUBLISH_UNDO_IN_PROGRESS"}
               onClick={onUndo}
             >

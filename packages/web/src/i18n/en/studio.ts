@@ -102,7 +102,7 @@ export const studioEn = {
   "studio.undo.danger": "Danger zone",
   "studio.undo.heading": "Undo version {version}",
   "studio.undo.explain":
-    "Puts back the version before it. Broccoli pauses for about a minute, and changes your team made since are lost.",
+    "Puts Broccoli back to how it was before this publish. Broccoli pauses for about a minute, and changes your team made since are lost.",
   "studio.undo.title": "Put back version {previous}?",
   "studio.undo.takeBack": "Take back version {version}?",
   "studio.undo.description": "Broccoli pauses for about a minute.",

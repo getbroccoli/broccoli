@@ -29,7 +29,11 @@ export function FirstChange({ personName, title }: Props) {
       </div>
       <div className="flex flex-col pt-1.5">
         <GroupLabel>{t("studio.next.heading")}</GroupLabel>
-        <ol className="flex flex-col gap-4 text-sm">
+        <ol
+          role="list"
+          aria-label={t("studio.next.heading")}
+          className="flex flex-col gap-4 text-sm"
+        >
           {NEXT_STEPS.map((step, index) => (
             <li key={step} className="flex gap-3">
               <span
