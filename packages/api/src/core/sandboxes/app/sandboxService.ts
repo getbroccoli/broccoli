@@ -46,9 +46,10 @@ import {
 } from "./sandboxBuilds";
 import { createSandboxFollowLive, type SandboxFollowLive } from "./sandboxFollowLive";
 import { createSandboxPreparation } from "./sandboxPreparation";
-import { createRunEnding } from "./sandboxRunEnding";
+import { createRunEnding, type EndedRun } from "./sandboxRunEnding";
 import { createSandboxReviewService, type SandboxReviewService } from "./sandboxReviewService";
-import { createSandboxStarts, type SandboxStarts } from "./sandboxStarts";
+import { copyRefusal } from "./sandboxLiveCopyPreparation";
+import { createSandboxStarts, restartOnLiveCopy, type SandboxStarts } from "./sandboxStarts";
 import { createSandboxTickets } from "./sandboxTickets";
 import { createSandboxUpkeep, type SandboxUpkeep } from "./sandboxUpkeep";
 import { createSlotOccupation } from "./slotOccupation";
@@ -132,6 +133,8 @@ export interface SandboxService
     build: { release: string; packages: BuildPackageEntry[] };
     /** The version the build changes live to, when it changes exactly one module. */
     version: string | null;
+    /** The preview's restart on a copy of live, when the review made one, with the run it ended. */
+    restart: { ended: EndedRun | null } | null;
   }>;
   /** A one-time sign-in link to the sandbox's ready run, as the caller. */
   openTicket(
@@ -290,18 +293,27 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       if (!runBuildMatchesImage(current.build, dependencies.releaseIdentity)) {
         throw new ApplicationError("CONFLICT", RUN_IMAGE_CHANGED);
       }
+      // The owner reviews on their own data, where this installation can copy it.
+      const restart =
+        sandbox.startingData !== "FULL_SNAPSHOT" &&
+        (await copyRefusal(dependencies, tx, sandbox.createdBy)) === null
+          ? await restartOnLiveCopy(live, ctx, tx, { sandbox, runId: current.id })
+          : null;
+      const reviewed = restart?.run ?? current;
       const now = clock();
       await runs.touch(sandboxId, now);
+      // After the restart, so the mark names the build of the run the owner opens.
       await runs.setReady(sandboxId, {
-        readyDigest: current.buildDigest,
+        readyDigest: reviewed.buildDigest,
         readyNote: note ?? null,
         readyAt: now,
       });
       const entries = await builds.entriesOf(tx, current.build.packages);
       const change = await changedVersionOf(tx, dependencies, packages, current.build);
       return {
-        runId: current.id,
-        buildDigest: current.buildDigest,
+        runId: reviewed.id,
+        restart: restart && { ended: restart.ended },
+        buildDigest: reviewed.buildDigest,
         name: sandbox.name,
         build: {
           release: current.build.release,

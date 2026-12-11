@@ -130,6 +130,20 @@ it("refuses duplicate field names", () => {
   );
 });
 
+it("refuses a field of a kind Broccoli doesn't know", () => {
+  const contact = {
+    name: "contact",
+    label: "Contact",
+    kind: "email",
+  } as unknown as FieldDescription;
+
+  expect(() => checkRecordPorts([fleet({ [job]: jobWith(contact) })])).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job field contact has kind email, which is not a field kind.",
+    ),
+  );
+});
+
 it.for([
   { reason: "absent", to: undefined },
   { reason: "unregistered", to: "acme.fleet.Missing" },

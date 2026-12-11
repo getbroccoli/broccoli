@@ -157,22 +157,17 @@ test("a live copy keeps the instance but clears its credentials", async ({
   ]);
 });
 
-test("a live copy keeps employees, history, and file references with empty bytes", async ({
+test("a live copy keeps employees, history, and a document's file with empty bytes", async ({
   orm,
   seed,
   databaseUrl,
   targetUrl,
 }) => {
-  const avatar = await seed.file({ mimeType: "image/png", content: Buffer.from("sample avatar") });
   const file = await seed.file({
     mimeType: "application/pdf",
     content: Buffer.from("sample document"),
   });
-  const person = await seed.employee({
-    firstName: "Avery",
-    lastName: "Stone",
-    avatarFileId: avatar,
-  });
+  const person = await seed.employee({ firstName: "Avery", lastName: "Stone" });
   await orm.execute(sql`
     insert into record_history (record_type, record_id, operation, author_kind, cause_kind, changes)
     values ('employee', ${person.id}, 'CREATED', 'SYSTEM', 'ADDED_FROM_IMPORT', '[]')
@@ -188,27 +183,63 @@ test("a live copy keeps employees, history, and file references with empty bytes
     await sandboxRows(
       targetUrl,
       `
-    select employees.first_name, employees.last_name, files.id, octet_length(files.content) as bytes
-    from employees join files on files.id = employees.avatar_file_id
-    where employees.id = $1
+    select employees.first_name, employees.last_name, file_id, octet_length(files.content) as bytes
+    from documents join files on files.id = documents.file_id
+    join employees on employees.id = documents.employee_id where employee_id = $1
   `,
       [person.id],
     ),
-  ).toEqual([{ first_name: "Avery", last_name: "Stone", id: avatar, bytes: 0 }]);
-  expect(
-    await sandboxRows(
-      targetUrl,
-      `
-    select file_id, octet_length(files.content) as bytes
-    from documents join files on files.id = documents.file_id where employee_id = $1
-  `,
-      [person.id],
-    ),
-  ).toEqual([{ file_id: file, bytes: 0 }]);
+  ).toEqual([{ first_name: "Avery", last_name: "Stone", file_id: file, bytes: 0 }]);
   const history = "select * from record_history where record_id = $1";
   const original = await sandboxRows(databaseUrl, history, [person.id]);
   expect(original).toHaveLength(1);
   expect(await sandboxRows(targetUrl, history, [person.id])).toEqual(original);
+});
+
+test("a live copy keeps an image's bytes", async ({ seed, databaseUrl, targetUrl }) => {
+  const content = Buffer.from("sample avatar");
+  const avatar = await seed.file({ mimeType: "image/png", content });
+  const person = await seed.employee({
+    firstName: "Avery",
+    lastName: "Stone",
+    avatarFileId: avatar,
+  });
+
+  await liveDatabaseCopy(databaseUrl)!({ targetUrl, signal: new AbortController().signal });
+
+  expect(
+    await sandboxRows(
+      targetUrl,
+      "select files.content from employees join files on files.id = employees.avatar_file_id where employees.id = $1",
+      [person.id],
+    ),
+  ).toEqual([{ content }]);
+});
+
+test("a live copy skips an image too big for its size cap and keeps older ones that fit", async ({
+  orm,
+  databaseUrl,
+  targetUrl,
+}) => {
+  await orm.execute(sql`
+    insert into files (content, mime_type, created_at) values
+      ('\\x01020304', 'image/png', '2026-03-01'),
+      (decode(repeat('ab', 20), 'hex'), 'image/png', '2026-02-01'),
+      ('\\x0102030405', 'image/png', '2026-01-01')
+  `);
+
+  const copied = await liveDatabaseCopy(databaseUrl, { imageBytesCap: 10 })!({
+    targetUrl,
+    signal: new AbortController().signal,
+  });
+
+  expect(copied.imagesSkipped).toBe(1);
+  expect(
+    await sandboxRows(
+      targetUrl,
+      "select octet_length(content) as bytes from files order by created_at desc",
+    ),
+  ).toEqual([{ bytes: 4 }, { bytes: 0 }, { bytes: 5 }]);
 });
 
 test("a live copy keeps the migration journal", async ({ databaseUrl, targetUrl }) => {

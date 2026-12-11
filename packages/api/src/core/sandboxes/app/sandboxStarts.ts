@@ -25,7 +25,7 @@ import type { LiveCopier, LiveSettingsSeed, ModulePackageCatalog } from "../port
 import type { SandboxAccess } from "./sandboxAccess";
 import type { SandboxBuilds } from "./sandboxBuilds";
 import { requireStartable, requireStart, requireUsableSlot } from "./sandboxStartRules";
-import type { RunEnding } from "./sandboxRunEnding";
+import type { EndedRun, RunEnding } from "./sandboxRunEnding";
 import { newRun, newSandbox, starterOf } from "./sandboxRunValues";
 import type { SlotOccupation } from "./slotOccupation";
 
@@ -273,6 +273,27 @@ function notFound(): ApplicationError {
 
 function notRunning(): ApplicationError {
   return new ApplicationError("CONFLICT", "This sandbox isn't running; use sandbox_start.");
+}
+
+/**
+ * In the caller's transaction, under the sandbox's lock, replaces its live run with one of the same
+ * build on a fresh copy of live. Returns the new run and the ended one, to log after commit.
+ */
+export async function restartOnLiveCopy(
+  live: StartsDependencies,
+  ctx: SecurityContext,
+  tx: Tx,
+  { sandbox, runId }: { sandbox: StoredSandbox; runId: string },
+): Promise<{ run: StoredSandboxRun; ended: EndedRun | null }> {
+  await sandboxRepository(tx).setStart(sandbox.id, {
+    name: sandbox.name,
+    startingData: "FULL_SNAPSHOT",
+  });
+  const selected = await live.builds.stored(tx, sandbox);
+  const run = newRun(sandbox, selected, starterOf(ctx, sandbox), live.clock());
+  const ended = await live.ending.endIn(tx, { runId, reason: "SLOT_TAKEN" });
+  await startRunIn(live, tx, run);
+  return { run, ended };
 }
 
 /** Sets the sandbox's build and use, inserts the run and queues its prepare on a fresh database. */

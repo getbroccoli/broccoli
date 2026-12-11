@@ -8,6 +8,9 @@ import { PG_DUMP, PG_RESTORE } from "./postgresTools";
 import { directPostgresEnvironment, startTool, toolIs18 } from "./stockReleasePreflight";
 
 const FILE_BATCH = 5_000;
+const IMAGE_BATCH = 100;
+/** A tenth of a preview database's size limit, so avatars and logos rarely push a copy over it. */
+const IMAGE_BYTES_CAP = 100 * 1024 ** 2;
 const DUMP_ARGS = [
   "--no-password",
   "--format=custom",
@@ -30,15 +33,16 @@ const RESTORE_ARGS = [
  * Undefined when live's connection cannot be used by the PostgreSQL client tools.
  * A failure carries its step and exit code only: tool output and SQL errors can hold live's rows.
  */
-export function liveDatabaseCopy(liveUrl: string): LiveCopier | undefined {
+export function liveDatabaseCopy(
+  liveUrl: string,
+  { imageBytesCap = IMAGE_BYTES_CAP }: { imageBytesCap?: number } = {},
+): LiveCopier | undefined {
   const liveEnv = directPostgresEnvironment(liveUrl);
   if (!liveEnv) return undefined;
   return async ({ targetUrl, signal }) => {
     const targetEnv = directPostgresEnvironment(targetUrl);
-    if (!targetEnv) throw new LiveCopyFailure("DUMP");
-    if (!(await Promise.all([PG_DUMP, PG_RESTORE].map(toolIs18))).every(Boolean)) {
-      throw new LiveCopyFailure("DUMP");
-    }
+    const toolsReady = (await Promise.all([PG_DUMP, PG_RESTORE].map(toolIs18))).every(Boolean);
+    if (!targetEnv || !toolsReady) throw new LiveCopyFailure("DUMP");
     const live = new Client({ connectionString: liveUrl });
     const target = new Client({ connectionString: targetUrl });
     // A force-dropped database ends an idle client with an error event; the copy fails by its step.
@@ -63,7 +67,10 @@ export function liveDatabaseCopy(liveUrl: string): LiveCopier | undefined {
         return rows[0]!.id;
       });
       await pipeSections(["pre-data", "data"], snapshot, "DUMP");
-      await step("FILES", () => copyFileRows(live, target));
+      const imagesSkipped = await step("FILES", async () => {
+        await copyFileRows(live, target);
+        return copyImageBytes(live, target, imageBytesCap);
+      });
       await pipeSections(["post-data"], snapshot, "POST_DATA");
       await live.query("COMMIT").catch(() => undefined);
       await step("SCRUB", () => scrub(target));
@@ -71,7 +78,7 @@ export function liveDatabaseCopy(liveUrl: string): LiveCopier | undefined {
       const { rows } = await target.query<{ bytes: string }>(
         "SELECT pg_database_size(current_database()) AS bytes",
       );
-      return { bytes: Number(rows[0]!.bytes) };
+      return { bytes: Number(rows[0]!.bytes), imagesSkipped };
     } finally {
       await Promise.all([live.end().catch(() => undefined), target.end().catch(() => undefined)]);
     }
@@ -120,7 +127,6 @@ async function pipeDump(
   if (failed) throw failed.reason;
 }
 
-// shortcut: file bytes stay behind for size, copy them when previews need real files
 /** Copies each file's row without its bytes, read in the same snapshot as the dump. */
 async function copyFileRows(live: Client, target: Client) {
   const { rows } = await live.query<{ id: string; mime_type: string; created_at: Date }>(
@@ -133,6 +139,35 @@ async function copyFileRows(live: Client, target: Client) {
       [batch.map((r) => r.id), batch.map((r) => r.mime_type), batch.map((r) => r.created_at)],
     );
   }
+}
+
+/**
+ * Copies images' bytes, newest first, each that still fits under the cap, so avatars and logos show;
+ * every other file keeps empty bytes. Returns the images skipped.
+ */
+async function copyImageBytes(live: Client, target: Client, cap: number): Promise<number> {
+  const { rows } = await live.query<{ id: string; size: number }>(
+    `SELECT id, octet_length(content) AS size FROM files
+     WHERE mime_type LIKE 'image/%' ORDER BY created_at DESC, id`,
+  );
+  let room = cap;
+  const ids: string[] = [];
+  for (const { id, size } of rows) {
+    if (size > room) continue;
+    room -= size;
+    ids.push(id);
+  }
+  for (let from = 0; from < ids.length; from += IMAGE_BATCH) {
+    const batch = await live.query<{ id: string; content: Buffer }>(
+      "SELECT id, content FROM files WHERE id = ANY($1::uuid[])",
+      [ids.slice(from, from + IMAGE_BATCH)],
+    );
+    await target.query(
+      "UPDATE files SET content = f.content FROM unnest($1::uuid[], $2::bytea[]) AS f(id, content) WHERE files.id = f.id",
+      [batch.rows.map((r) => r.id), batch.rows.map((r) => r.content)],
+    );
+  }
+  return rows.length - ids.length;
 }
 
 const escape = (id: string) => Client.prototype.escapeIdentifier(id);

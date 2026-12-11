@@ -84,7 +84,7 @@ async function sandboxClient(
   ctx: SecurityContext,
   sandboxes = createSandboxService({
     ...live.dependencies,
-    copyLive: () => Promise.resolve({ bytes: 0 }),
+    copyLive: () => Promise.resolve({ bytes: 0, imagesSkipped: 0 }),
   }),
 ) {
   const core = live.dependencies;
