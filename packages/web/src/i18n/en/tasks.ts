@@ -18,7 +18,7 @@ export const tasksEn = {
   "tasks.type.MANUAL_TO_DO": "To-do",
   "tasks.type.PROCESS_STEP_TO_DO": "To-do",
   "tasks.type.PROCESS_PAGE_TO_DO": "Page",
-  "tasks.type.SANDBOX_REVIEW_TO_DO": "Try in Studio",
+  "tasks.type.SANDBOX_REVIEW_TO_DO": "Preview in Studio",
   "tasks.status.TO_DO": "To do",
   "tasks.status.DONE": "Done",
   "tasks.status.CANCELLED": "Cancelled",

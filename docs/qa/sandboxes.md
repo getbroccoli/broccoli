@@ -13,16 +13,17 @@ A manual check that the self-hosted Compose stack starts an agent's preview, ope
 ## Settings › Studio
 
 - [ ] As the owner, Settings shows Studio under System, after Email. An admin who isn't the owner sees no Studio entry, `/settings/studio` sends them to Settings, and `/settings/sandboxes` no longer exists.
-- [ ] With no agent connected, Studio reads "Connect your agent and tell it what your company needs; it builds it into Broccoli for you to try and publish." and shows the same connect block as Your agent: the address with Copy, the Claude, ChatGPT and Claude Code or Codex tabs, the three steps and "Waiting for your agent…". It shows no tabs.
+- [ ] With no agent connected, Studio shows "Your agent builds Broccoli around your company", three prompts under "Try asking", a "You get" example and "Your team sees nothing until you publish. Undo puts it back." On the right, "Connect your agent" with "Takes about 2 minutes." shows the same connect block as Your agent: the address with Copy, the Claude, ChatGPT and Claude Code or Codex tabs, the three steps and "Waiting for your agent…". It shows no tabs and no breadcrumb. Below 1000 px the two columns stack.
 - [ ] Connect Claude with the page open, as in [QA: connect your agent](connect-your-agent.md): the Studio and Published tabs appear without a reload.
-- [ ] Start the owner's preview with `startSandbox.mjs` as in [Start and open a sandbox](#start-and-open-a-sandbox). The Studio tab shows one preview and no list; a preview that changes no module reads "Nothing new. Ask your agent for a change."
+- [ ] Start the owner's preview with `startSandbox.mjs` as in [Start and open a sandbox](#start-and-open-a-sandbox). The Studio tab shows one preview and no list.
+- [ ] Before the first change, the Studio tab shows "<owner>’s agent is connected", "Ask it for your first change", the three prompts each with a Copy button, and a faded "It shows up here" card; after a publish with nothing new it reads "Ask it for the next change".
 
 ## Start and open a sandbox
 
 A test-only script, `packages/server/test/stockImage/startSandbox.mjs`, starts a sandbox as the owner with an agent connection it seeds, waits until it is ready and prints its one link. It needs `SELF_HOSTED_PUBLIC_URL=http://localhost:8080` in its container.
 
 - [ ] `docker compose -p sandbox-qa run --rm -e SELF_HOSTED_PUBLIC_URL=http://localhost:8080 -v "$PWD/packages/server/test/stockImage/startSandbox.mjs:/app/server/startSandbox.mjs:ro" broccoli node startSandbox.mjs` prints the run id, then one link `http://localhost:8082/sign-in#…`.
-- [ ] Opening the link signs in to the sandbox as the demo company's owner, Oliver Bennett; the address bar keeps only `/sign-in` until the app opens, and the banner reads `Sandbox "<name>" · Broccoli <release> · nothing here reaches live`, then `Signed in as Oliver Bennett, Owner`, on every page.
+- [ ] Opening the link signs in to the sandbox as the demo company's owner, Oliver Bennett; the address bar keeps only `/sign-in` until the app opens, and the amber banner reads **Preview** · `Broccoli <release> · your team doesn’t see this` (with packages: `<module>, version <version>` for each), then `Viewing as Oliver Bennett (Owner)` and **Back to Broccoli**, on every page.
 - [ ] Inside the sandbox, the workspace menu button beside the company logo shows a **Sandbox** pill; on live the button shows none.
 - [ ] Opening the same link again shows "This sign-in link has expired or was already used. Open the sandbox again from Broccoli."
 - [ ] Live at `http://localhost:8080` is still signed in as the owner, and its People list is unchanged.
@@ -44,8 +45,8 @@ A second test-only script, `packages/server/test/stockImage/readSandbox.mjs`, pr
 
 - [ ] Open the running demo preview as the owner, from the link `startSandbox.mjs` printed. At desktop and 390 px, open the banner picker, search, use the keyboard to choose a seeded manager, and check a page whose permissions differ from the owner's. Switch back to the owner. Check the original live tab is still signed in.
 - [ ] Read the ready run's log as the owner with `… node readSandbox.mjs logs <run id> --as-owner`. The two completed exchanges appear in order with `source: "runner"`. A cancelled choice, a choice of the current identity and a stopped run create no completed switch entry.
-- [ ] Open an agent-started run with the inert Example package from Studio's **Try it**. The banner opens the configured live origin. Pick a manager and confirm before returning to the same run as that manager. Confirm the return to the owner from the same trusted page. Check Strict cookies on both navigation legs, the two ordered audit entries, and the absence of a handoff or ticket in the original candidate page, browser history and referrers.
-- [ ] Use a separate browser context for an ordinary sandbox sign-in. It has the local user's permissions and cannot open the owner picker. While the owner acts as someone on live, **Try it** and switch are refused. Returning to the owner's own identity can resume the same unexpired review. Signing out of live ends the review.
+- [ ] Open an agent-started run with the inert Example package from Studio's **Preview**. The banner opens the configured live origin. Pick a manager and confirm before returning to the same run as that manager. Confirm the return to the owner from the same trusted page. Check Strict cookies on both navigation legs, the two ordered audit entries, and the absence of a handoff or ticket in the original candidate page, browser history and referrers.
+- [ ] Use a separate browser context for an ordinary sandbox sign-in. It has the local user's permissions and cannot open the owner picker. While the owner acts as someone on live, **Preview** and switch are refused. Returning to the owner's own identity can resume the same unexpired review. Signing out of live ends the review.
 
 ## Isolation
 
@@ -97,11 +98,11 @@ With an agent connected with write access as in [QA: connect your agent](connect
 - [ ] A second `sandbox_start` with a new name and the same packages reuses the preview: the same `sandboxId` comes back, Studio still shows one preview, the run is fresh, and the name is the new one.
 - [ ] `sandbox_start` with `startingData: "LIVE_SETTINGS_WITH_DEMO_PEOPLE"` and no `packageIds` starts the built-in build on live's published people and time-off settings with the demo company's people, and its sample sign-in, API, logs and mail tools answer "This sandbox run doesn't exist."; the same start with `packageIds` is refused "Live settings with demo people require the built-in build."
 - [ ] `sandbox_update` starts a new run on fresh demo data with every migration and every demo part run again; `sandbox_reset` starts it again on fresh demo data with the stored build.
-- [ ] With live set up through "Explore the demo", or signed in as an owner linked to a person record, `sandbox_request_review` on the ready sandbox puts "Try version <module version> in Studio" on the owner's Today, with the run, release and note; when the sandbox changes no module it reads "Try the preview in Studio". An owner without a person record is refused "The owner needs a person record in Broccoli to receive review requests."
-- [ ] That task offers a **Try in Studio** link, which opens Settings › Studio.
-- [ ] Marking again leaves one open task, with the new title and reason "A newer version is ready to try." on the cancelled one; publishing the version cancels it with "Version <version> was published."
-- [ ] `sandbox_status` shows the ready mark (`readyDigest`) equal to the build's digest; an update to a new build clears it, and a restart with the same packages keeps it.
-- [ ] `sandbox_status` shows `lastPublish` with this preview's newest publish attempt, or null before the first; with the auto-publish switch off, marking ready publishes nothing.
+- [ ] With live set up through "Explore the demo", or signed in as an owner linked to a person record, `sandbox_request_review` on the ready sandbox puts "Preview version <module version> in Studio" on the owner's Today, with the run, release and note; when the sandbox changes no module it reads "Open the preview in Studio". An owner without a person record is refused "The owner needs a person record in Broccoli to receive review requests."
+- [ ] That task offers a **Preview in Studio** link, which opens Settings › Studio.
+- [ ] Marking again leaves one open task, with the new title and reason "A newer version is ready to preview." on the cancelled one; publishing the version cancels it with "Version <version> was published."
+- [ ] `sandbox_status` shows the ready mark (`readyDigest`) equal to the build's digest; Studio lists the `note` passed to `sandbox_request_review` under "What it adds"; an update to a new build clears it, and a restart with the same packages keeps it.
+- [ ] `sandbox_status` shows `lastPublish` with this preview's newest publish attempt, or null before the first; marking ready never publishes.
 - [ ] `sandbox_stop` ends the run; `sandbox_status` shows it `ENDED`, and `sandbox_update` then answers "This sandbox isn't running; use sandbox_start."
 - [ ] Another connection of the same person, such as after a new consent or with an agent token, sees the same preview and its ready mark in `sandbox_status`, and can update it; another person's agent gets `NOT_FOUND` for its id.
 
@@ -157,26 +158,27 @@ Use the live MCP connection with write access and a ready agent run with demo da
 - [ ] Stop the sandbox from its starting connection with `sandbox_stop` and its sandbox ID. Calls to the four tools with the ended run ID return a conflict.
 - [ ] Start another demo run. Connect a second agent for the same owner and confirm that all four tools return `NOT_FOUND` with the first connection's new run ID.
 
-## Trying and publishing in Studio
+## Previewing and publishing in Studio
 
 Use a stock Compose installation, which opts live into releases and has backups, with an agent that has write access. On an ordinary managed installation, publishing is unavailable.
 
-- [ ] The agent uploads the template module at 0.1.1, starts it with `sandbox_start` and marks it with `sandbox_request_review`. The owner's Today gets "Try version 0.1.1 in Studio", and **Try in Studio** opens Settings › Studio.
-- [ ] The Studio tab's card reads "Version 0.1.1", the pill "Ready to try", and "Built by <owner>'s agent · ready since today <time> · preview uses sample data", with **Try it** and the primary **Publish…**.
-- [ ] **Try it** opens the preview in a new tab, signed in as the owner. With pop-ups blocked it shows "Your browser blocked the new tab. Allow pop-ups for this site, then select Try it again." and no new tab opens.
-- [ ] `sandbox_update` to 0.1.2 and `sandbox_request_review` again leave one open task, now "Try version 0.1.2 in Studio"; the card shows 0.1.2.
-- [ ] `sandbox_stop` keeps the card's version and reads "Try it restarts the preview with the same packages", with no **Publish…**; **Try it** starts it again, the card reads "Starting the preview…" with **Publish…** disabled until it is ready, and then **Publish…** works.
+- [ ] The agent uploads the template module at 0.1.1, starts it with `sandbox_start` and marks it with `sandbox_request_review`. The owner's Today gets "Preview version 0.1.1 in Studio", and **Preview in Studio** opens Settings › Studio.
+- [ ] The Studio tab's card is titled with the module, with the pill "Ready to preview", "Version 0.1.1 · built by <owner>'s agent · <time>", the agent's note as a checked list under "What it adds", and "The preview uses a copy of your company’s data. Your team sees nothing until you publish.", with the primary **Preview** and **Publish…**. Below it: "Open the preview, then tell your agent what to change. Publish when you’re happy."
+- [ ] **Preview** opens the preview in a new tab, signed in as the owner. With pop-ups blocked it shows "Your browser blocked the new tab. Allow pop-ups for this site, then select Preview again." and no new tab opens.
+- [ ] `sandbox_update` to 0.1.2 and `sandbox_request_review` again leave one open task, now "Preview version 0.1.2 in Studio"; the card shows 0.1.2.
+- [ ] `sandbox_stop` keeps the card's version and reads "Preview restarts it with the same packages", with no **Publish…**; **Preview** starts it again, the card reads "Starting the preview…" with **Publish…** disabled until it is ready, and then **Publish…** works.
 - [ ] **Publish…** asks "Publish version 0.1.2?" with "Broccoli pauses for about a minute. If anything fails, it goes back to how it was.", **Cancel** and **Publish**; Cancel leaves nothing published.
 - [ ] **Publish** shows "Publishing version 0.1.2" with "Backed up", "Updating your data" and "Restarting Broccoli (about a minute)", keeps that state while live restarts with no error, reloads once, then shows "Version 0.1.2 is live for your team". **Dismiss** hides it.
 - [ ] The Published tab shows "Version 0.1.2 · your team uses it · published by you today <time>" with **Undo…**, and History reads "Published by you".
 - [ ] The review task is cancelled with the reason "Version 0.1.2 was published."
-- [ ] With the Publish dialog open on 0.1.2, have the agent update the preview to 0.1.3. Publish shows "The preview changed since you tried it", "You tried 0.1.2 · <time>", "Now in the preview 0.1.3 · <time>" and "Nothing was published. Try the new version, then publish.", with **Close** and **Try it**, and History gains no row.
+- [ ] With the Publish dialog open on 0.1.2, have the agent update the preview to 0.1.3. Publish shows "The preview changed since you tried it", "You tried 0.1.2 · <time>", "Now in the preview 0.1.3 · <time>" and "Nothing was published. Preview the new version, then publish.", with **Close** and **Preview**, and History gains no row.
 - [ ] The agent uploads 0.1.3 with a migration that fails on live's data, marks it and publishes. Live comes back as it was, the card says "Couldn't publish version 0.1.3", "Broccoli is back to how it was at <time>. Your team still has 0.1.2." and "<owner>'s agent was told and is fixing it."; **Show error** names the module and its migration only, and History reads "Didn't publish, put back automatically".
 - [ ] `sandbox_status` then reads `lastPublish.outcome` `PUBLISH_FAILED_AND_PUT_BACK` with `failure` and `failedMigration`, and the agent fixes the module and updates the preview.
 - [ ] A startup refusal, such as live changing during the click, shows "Didn't publish version 0.1.3" with the reason line and History "Didn't publish, nothing changed"; where no reason is known, the line reads "Didn't publish. Nothing changed."
 - [ ] Without backups, **Publish…** is disabled with one line saying this installation cannot release builds.
 - [ ] Another owner tab watching the publish reloads once when it ends; opening Settings afterwards shows the live version without another reload.
-- [ ] At 390 px **Try it** and **Publish…** share one row at full width, and the card stacks.
+- [ ] In the open preview, the owner's banner shows **Publish…**; it opens live's Studio with the Publish dialog for the ready version. A person who isn't the owner, or the owner viewing as someone else, sees no **Publish…**.
+- [ ] At 390 px **Preview** and **Publish…** share one row at full width, and the card stacks.
 
 ## Managed slots in a disposable local environment
 
@@ -194,34 +196,22 @@ Use a stock Compose installation, which opts live into releases and has backups,
 
 - [ ] Make a few changes in live after the publish, then select **Undo…** on the Published tab's live card. The dialog asks "Put back version 0.1.1?" and "Broccoli pauses for about a minute.", and adds "<n> changes your team made since <time> will be lost."; **Cancel** leaves the live version.
 - [ ] **Put it back** shows "Putting back version 0.1.1…" on the live card, polls through the pause, reloads once, and History adds "Undone by you". The changes made after the publish are gone and live runs 0.1.1. `/data/backups` holds the pre-release archive and a separate undo archive with its record.
-- [ ] Undo ended every agent connection, so Studio shows the no-agent state, the auto-publish switch reads off, and the agent must reconnect. The preview's ready mark is gone: `sandbox_status` shows no `readyDigest`, and marking the same version again publishes nothing.
+- [ ] Undo ended every agent connection, so Studio shows the no-agent state and the agent must reconnect.
 - [ ] After the undo, existing browser sessions no longer work and the agent's token is revoked, so sign in again and reconnect. People and their passwords are as they were before the publish, and invites cancelled and links used to decide tasks since then are open again until they expire.
 - [ ] With the same installation, select **Undo…** again after signing in: it walks back another version.
 - [ ] Remove or corrupt the pre-release archive, then select **Undo…**: the dialog refuses with a reason line, **Put it back** stays disabled, and live still runs the published version.
 - [ ] Make live's backup folder read-only, then undo a version: the undo is refused at the restart, live keeps running the published version with its records, and nothing else changes.
 - [ ] Confirm an undo, then make another person live's owner before the restart finishes: nothing is put back and live keeps running the published version.
 
-## Auto-publish
-
-- [ ] Above the Studio card, the switch reads "Let <owner>'s agent publish without asking · you get a notice each time", off by default.
-- [ ] Turning it on asks "Let your agent publish without asking?" with "Its changes reach your team without you trying them first. Each one is backed up, and you can undo it here.", **Cancel** and **Turn on**; Cancel leaves it off.
-- [ ] On, upload 0.1.3, `sandbox_update` and `sandbox_request_review`: the MCP answer arrives first, live restarts, the Studio card says "publishes by itself when ready" instead of offering **Publish…**, and History reads "Published by <owner>'s agent".
-- [ ] The owner's Today gets "<owner>'s agent published version 0.1.3", which links to Studio.
-- [ ] Request review again without changing the version: no second attempt appears and live does not restart.
-- [ ] Undo the auto-published version, then have the agent mark the same version again: nothing is published; it changes the version first.
-- [ ] Turning the switch off needs no confirmation, and a new agent connection starts with it off.
-- [ ] Sign in as an employee who isn't the owner: the switch isn't shown, and `setAutoPublish` is refused.
-
 ## Live copy
 
-- [ ] As the owner, the Studio tab shows "Try changes on a copy of your real data" under the auto-publish switch, off by default.
-- [ ] Turning it on asks "Use a copy of your real data in previews?" with "Previews will hold a copy of everyone’s records, including pay and personal details. Your agent reads them, so they reach the company that runs your agent. Emails and integrations stay switched off. You can turn this off at any time; the copy is then deleted.", **Cancel** and **Turn on**; Cancel leaves it off.
-- [ ] Have the agent update the preview: it shows the real people, the Ready card says "preview uses a copy of your real data", and `sandbox_status` shows `startingData` `FULL_SNAPSHOT` with the warning "This preview holds a copy of live data: real people. Don't copy it into files, messages or code."
+- [ ] Studio shows no live copy or auto-publish switch.
+- [ ] Have the owner's agent start the preview without `startingData`: it shows the real people, the Ready card says "The preview uses a copy of your company’s data.", and `sandbox_status` shows `startingData` `FULL_SNAPSHOT` with the warning "This preview holds a copy of live data: real people. Don't copy it into files, messages or code."
 - [ ] Open a document or an attachment in the preview: it says "Not copied to the preview." and an avatar falls back to initials.
 - [ ] In the preview, reset a password or send an invite: the mail is captured in the preview and nothing arrives in a real inbox.
-- [ ] Sign in as an admin who isn't the owner: the switch isn't shown, and both `previewSettings` and `setPreviewLiveCopy` are refused as FORBIDDEN.
-- [ ] Turning the switch off needs no dialog: the preview restarts on demo data, the card's wording goes back, and the copy's database is gone (`docker compose -p sandbox-qa exec postgres-sandbox psql -U postgres -c '\l'`).
-- [ ] At 390 px the switch, its label and the dialog fit without horizontal scroll, and both buttons can be reached.
+- [ ] An agent of a person who isn't the owner starts on demo data by default, and `startingData` `FULL_SNAPSHOT` is refused with "Only the owner's agent can start a sandbox on a copy of live."
+- [ ] Starting with `startingData` `DEMO_DATA` restarts the preview on demo data, the card says "The preview uses sample data.", and the copy's database is gone (`docker compose -p sandbox-qa exec postgres-sandbox psql -U postgres -c '\l'`).
+- [ ] The Allow page for a new agent says "Your agent sees your company’s data that you can read in Broccoli, including in previews."
 
 ## End and clean up
 
