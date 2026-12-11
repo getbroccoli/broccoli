@@ -1,6 +1,5 @@
 /** English copy under `appPages.*`. */
 export const appPagesEn = {
-  "appPages.checkBelow": "Check the values below.",
   "appPages.checkValues": "Check the values and try again.",
   "appPages.saveFailed": "This could not be saved. Try again.",
   "appPages.field.undo": "Undo",
