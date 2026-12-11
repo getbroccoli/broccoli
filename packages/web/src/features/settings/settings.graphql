@@ -16,6 +16,7 @@ mutation SaveMailSettings($input: MailSettingsInput!) {
       setup {
         id
         passwordResetByEmail
+        inviteDelivery
         mail {
           id
           source
