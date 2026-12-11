@@ -13,6 +13,7 @@ type Props = {
   onChange: (value: string) => void;
   placeholder: string;
   autoFocus?: boolean;
+  disabled?: boolean;
   /** The earliest `YYYY-MM-DD` date that can be picked. */
   fromDate?: string;
   "aria-label"?: string;
@@ -30,6 +31,7 @@ export function DatePicker({
   onChange,
   placeholder,
   autoFocus,
+  disabled,
   fromDate,
   "aria-label": label,
   "aria-describedby": describedBy,
@@ -51,6 +53,7 @@ export function DatePicker({
             aria-invalid={invalid}
             variant="outline"
             autoFocus={autoFocus}
+            disabled={disabled}
             className={cn(
               "min-w-0 flex-1 justify-start gap-2 font-normal",
               !selected && "text-muted-foreground",

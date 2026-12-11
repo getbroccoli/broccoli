@@ -178,7 +178,10 @@ const SHOWN_FIELD_KINDS = {
   RecordList: { kind: "boolean", refusal: "a check, which is not a boolean" },
 } as const;
 
-/** Why a form cannot edit its fields: one absent, of a kind a form of this page's kind does not take. */
+/**
+ * Why a form cannot edit its fields: one absent, or on a process page one neither a person nor a
+ * Markdown field; an app page's form edits every kind.
+ */
 function recordFormProblem(
   { props }: Extract<PageElement, { type: "RecordForm" }>,
   kind: PageKind,
@@ -187,25 +190,16 @@ function recordFormProblem(
 ): string | null {
   const { recordType, fields } = props;
   const problem = recordFieldsProblem(recordType, fields, portOf);
-  if (problem) return problem;
+  if (problem || kind === "app") return problem;
   const described = portOf(recordType)!.fields;
-  const { kinds, refusal } = formFieldKinds(kind);
   const other = fields.find((name) => {
     const field = described.find((describedField) => describedField.name === name)!;
-    return field.kind === "text" && name === titleField ? false : !kinds.includes(field.kind);
+    if (field.kind === "text" && name === titleField) return false;
+    return field.kind !== "person" && field.kind !== "markdown";
   });
-  if (other) return `shows field ${other} in a form, which is ${refusal}`;
+  if (other)
+    return `shows field ${other} in a form, which is neither a person nor a Markdown field`;
   return null;
-}
-
-/** The field kinds a form of this page's kind takes, and how it refuses another. */
-function formFieldKinds(kind: PageKind): { kinds: readonly FieldKind[]; refusal: string } {
-  return kind === "app"
-    ? {
-        kinds: ["text", "person", "boolean", "choice", "number", "markdown", "people", "link"],
-        refusal: "not a text, person, boolean, choice, number, Markdown, people or link field",
-      }
-    : { kinds: ["person", "markdown"], refusal: "neither a person nor a Markdown field" };
 }
 
 /** Why the fields cannot be read, or one is not of the one kind the element shows; null when all are. */

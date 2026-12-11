@@ -301,12 +301,9 @@ it.each([
   "members",
   "reference",
   "notes",
+  "date",
 ])("accepts %s in an app page form", (field) => {
   expect(refusal(fleetPages([jobForm(field)]))).toBeNull();
-});
-
-it("refuses a date in an app page form", () => {
-  expect(refusal(fleetPages([jobForm("date")]))).toContain("field date");
 });
 
 it("accepts an app page form that binds a Markdown field's change to call", () => {

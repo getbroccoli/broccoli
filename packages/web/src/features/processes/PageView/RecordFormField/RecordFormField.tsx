@@ -7,6 +7,7 @@ import type { ListField } from "../listField";
 import { PageSide } from "../pageSide";
 import { BooleanInput } from "./BooleanInput";
 import { ChoiceInput } from "./ChoiceInput";
+import { DateInput } from "./DateInput";
 import { MarkdownInput } from "./MarkdownInput";
 import { NumberInput } from "./NumberInput";
 import { type PersonShown, PeopleInput } from "./PeopleInput";
@@ -128,6 +129,17 @@ const CONTROL_OF: Partial<Record<ListField["kind"], (props: Props) => ReactNode>
       id={id}
       field={field}
       value={value}
+      error={error}
+      hint={hint}
+      disabled={disabled}
+      onChange={onChange}
+    />
+  ),
+  DATE: ({ id, field, value, error, hint, disabled, onChange }) => (
+    <DateInput
+      id={id}
+      field={field}
+      value={typeof value === "string" ? value : null}
       error={error}
       hint={hint}
       disabled={disabled}

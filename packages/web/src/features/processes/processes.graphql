@@ -73,6 +73,7 @@ query RecordListType {
       kind
       to
       required
+      default
       options {
         id
         label

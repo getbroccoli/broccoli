@@ -184,6 +184,8 @@ export interface FieldDescription {
   options?: readonly { id: string; label: string }[];
   /** A choice field, with options, that a person never empties: a form's menu offers no None; the action that saves it takes `z.enum` of the option ids, so the page shows a refused value under the field. */
   required?: boolean;
+  /** A choice field's option id a blank form starts with; the module's own create writes it too when given none. */
+  default?: string;
   /** A link field's record type, exactly as registered: one with a port, of this module or a module it depends on. */
   to?: string;
   filterable?: boolean;

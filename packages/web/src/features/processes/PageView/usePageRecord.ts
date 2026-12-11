@@ -49,7 +49,7 @@ export function usePageRecord(
   if (!type) return { status: "refused" };
   if (!recordId)
     return blankWithoutId
-      ? { status: "ready", type, fields, values: {}, labels, canUpdate: false }
+      ? { status: "ready", type, fields, values: defaultsOf(fields), labels, canUpdate: false }
       : { status: "missing" };
   if (records.error && !records.data) {
     return { status: "failed", retry: () => void records.refetch() };
@@ -64,4 +64,11 @@ export function usePageRecord(
     labels,
     canUpdate: record?.access.canUpdate ?? false,
   };
+}
+
+/** What a blank form starts with: each field's default, where it has one. */
+function defaultsOf(fields: readonly { name: string; default?: string | null }[]) {
+  return Object.fromEntries(
+    fields.flatMap((field) => (field.default ? [[field.name, field.default]] : [])),
+  );
 }
