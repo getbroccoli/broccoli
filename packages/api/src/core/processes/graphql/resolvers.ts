@@ -19,6 +19,10 @@ export function createResolvers(
     manualRun: new DataLoader((ids: readonly string[]) =>
       Promise.all(ids.map((id) => manualProcesses.readManualProcessRun(context.getActor(), id))),
     ),
+    runCause: new DataLoader(async (runIds: readonly string[]) => {
+      const causes = await processes.readRunCauses(runIds);
+      return runIds.map((id) => causes.get(id) ?? null);
+    }),
   }));
   return {
     Query: {
@@ -89,6 +93,12 @@ export function createResolvers(
     },
     TaskProcessRun: {
       status: ({ status }) => toEnum(status),
+    },
+    RecordChangeCause: {
+      processRun: (cause, _args, context) =>
+        cause.kind === "PROCESS_RUN" && cause.ref
+          ? loaders(context).runCause.load(cause.ref)
+          : null,
     },
     ProcessRunOutcome: {
       decidedAt: ({ at }) => at,

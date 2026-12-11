@@ -1,8 +1,10 @@
-import { ApplicationError } from "@getbroccoli/sdk";
+import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import { type CalendarDate, laterOf } from "@getbroccoli/sdk/dates";
 import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
 import type { PublishedEvent } from "@getbroccoli/sdk/events";
 import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
+
+import type { TaskResult } from "@getbroccoli/sdk/tasks";
 
 import { resultLabel, type Task, type TaskService } from "../../tasks";
 import { processRepository, runStepRepository } from "../db";
@@ -13,10 +15,11 @@ import {
   outcomeOf,
   PROCESS_CANCELLED,
   type ProcessRun,
+  type RunStep,
   type StepStatus,
   SUBJECT_REMOVED,
 } from "../domain";
-import type { StepProgress } from "./processViews";
+import type { RunCause, RunOutcome, StepProgress } from "./processViews";
 import type { RunEndings } from "./runEndings";
 import type { RunStarter } from "./runStarter";
 import type { StepStarter } from "./stepStarter";
@@ -42,6 +45,11 @@ export interface RunLifecycleService {
    * "Rejected" for its Reject button; empty when its step gives no outcome.
    */
   readOutcomeLabels(db: Orm | Tx, taskId: string): Promise<Map<string, string>>;
+  /**
+   * Trusted, for history: how each of these runs reads as the cause of a change, by run id — its
+   * process's name and its outcome; for a record whose history the caller may already read.
+   */
+  readRunCauses(runIds: readonly string[]): Promise<Map<string, RunCause>>;
   /**
    * The locked run, cancelled and saved when its subject or a waiting step's assignee is gone;
    * else as it was. The run cancels itself, so Broccoli is the author. The caller holds the run's
@@ -167,6 +175,43 @@ export function createRunLifecycleService({
       return new Map(Object.entries(rule.labels));
     },
 
+    async readRunCauses(runIds) {
+      const ids = runIds.flatMap((runId) => {
+        const id = parseUuid(runId);
+        return id ? [id] : [];
+      });
+      if (ids.length === 0) return new Map();
+      return transact(async (tx) => {
+        const runs = await processRepository(tx).readRunsWithSteps(ids);
+        const processOf = byIds(
+          await processRepository(tx).findProcessesByIds([
+            ...new Set(runs.map(({ processId }) => processId)),
+          ]),
+        );
+        const ruleOf = await runEndings.readOutcomeRules(tx, runs.map(versionIdOf));
+        const stepOf = new Map(
+          runs.map((run) => [run.id, outcomeOf(ruleOf.get(versionIdOf(run))!, run)]),
+        );
+        const taskIds = [...stepOf.values()].flatMap((step) =>
+          step?.taskId ? [step.taskId] : [],
+        );
+        const taskOf = byIds(
+          taskIds.length > 0 ? await tasks.readTasksInTransaction(tx, taskIds) : [],
+        );
+        return new Map(
+          runs.flatMap((run) => {
+            const process = processOf.get(run.processId);
+            if (!process) return [];
+            const rule = ruleOf.get(versionIdOf(run));
+            const step = stepOf.get(run.id);
+            const task = step?.taskId ? taskOf.get(step.taskId) : undefined;
+            const outcome = step && rule ? outcomeView(step, rule, task) : null;
+            return [[run.id, { processName: process.name, outcome }]];
+          }),
+        );
+      });
+    },
+
     async cancelIfCannotRun(tx, run) {
       if (run.status !== "in_progress") return run;
       const removal = await removalOf(starter, tx, run);
@@ -282,14 +327,25 @@ function progressOf(
     doneSteps: counted.filter(({ status }) => status === "step_completed").length,
     totalSteps: counted.length,
     decidesOutcome: decides,
-    outcome: given && {
-      ...given.result,
-      label: Object.hasOwn(rule!.labels, given.result.code)
-        ? rule!.labels[given.result.code]!
-        : resultLabel(task.resultForm!, given.result.code),
-      byEmployeeId: task.doneByEmployeeId,
-      at: given.finishedAt!,
-    },
+    outcome: given && outcomeView(given, rule!, task),
+  };
+}
+
+/** An outcome step's result as an outcome, labelled by its run's choices; no task when its step had none. */
+function outcomeView(
+  given: RunStep & { result: TaskResult },
+  rule: OutcomeRule,
+  task: Task | undefined,
+): RunOutcome {
+  return {
+    ...given.result,
+    label: Object.hasOwn(rule.labels, given.result.code)
+      ? rule.labels[given.result.code]!
+      : task
+        ? resultLabel(task.resultForm!, given.result.code)
+        : given.result.code,
+    byEmployeeId: task?.doneByEmployeeId ?? null,
+    at: given.finishedAt!,
   };
 }
 

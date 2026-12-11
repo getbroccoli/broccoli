@@ -64,6 +64,11 @@ export interface ProcessService {
    */
   readOutcomeLabels(db: Orm | Tx, taskId: string): Promise<Map<string, string>>;
   /**
+   * Trusted, for history: how each of these runs reads as the cause of a change, by run id — its
+   * process's name and its outcome; for a record whose history the caller may already read.
+   */
+  readRunCauses: RunLifecycleService["readRunCauses"];
+  /**
    * Broccoli's daily pass: starts the runs whose record date has come and cancels runs in
    * progress that can no longer run. One run per transaction, so one failure stops no other.
    */
@@ -206,6 +211,8 @@ export function createProcessService(dependencies: ProcessServiceDependencies): 
     readStepProgress: (ctx, taskIds) => lifecycle.readStepProgress(ctx, taskIds),
 
     readOutcomeLabels: (db, taskId) => lifecycle.readOutcomeLabels(db, taskId),
+
+    readRunCauses: (runIds) => lifecycle.readRunCauses(runIds),
 
     startDueRuns: (ctx, day) => dueRuns.startDueRuns(ctx, day),
 
