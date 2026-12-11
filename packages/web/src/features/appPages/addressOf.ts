@@ -7,13 +7,43 @@ export function addressOf(
   page: string,
   params: Readonly<Record<string, unknown>> = {},
 ): string | null {
-  const segments = page.split("/").map((segment) => {
-    if (!segment.startsWith(":")) return segment;
-    const value = params[segment.slice(1)];
-    const text = typeof value === "string" || typeof value === "number" ? String(value) : "";
-    return ["", ".", ".."].includes(text) ? null : encodeURIComponent(text);
-  });
+  const segments = page.split("/").map((segment) =>
+    segment.startsWith(":") ? segmentOf(params[segment.slice(1)]) : segment,
+  );
   return segments.includes(null) ? null : segments.join("/");
+}
+
+/**
+ * The current address with each path segment that reads `from` swapped for `to`, encoded, so a page
+ * whose address was built from a field stays open after a save renames it; null when no segment
+ * reads `from`, nothing changed, or `to` is no usable segment (as `addressOf` refuses).
+ */
+export function renamedAddress(address: string, from: unknown, to: unknown): string | null {
+  const old = textOf(from);
+  const next = segmentOf(to);
+  if (old === "" || next === null || old === textOf(to)) return null;
+  const segments = address.split("/");
+  const renamed = segments.map((segment) => (decodedOf(segment) === old ? next : segment));
+  return renamed.some((segment, index) => segment !== segments[index]) ? renamed.join("/") : null;
+}
+
+/** A param's value as a path segment, encoded; null for one the browser would read as a step in the path. */
+function segmentOf(value: unknown): string | null {
+  const text = textOf(value);
+  return ["", ".", ".."].includes(text) ? null : encodeURIComponent(text);
+}
+
+function textOf(value: unknown): string {
+  return typeof value === "string" || typeof value === "number" ? String(value) : "";
+}
+
+/** A segment as text; one that is not valid percent-encoding reads as itself. */
+function decodedOf(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
 }
 
 /** A `then.navigate`'s params with each `{ "$result": key }` read from the action's result. */

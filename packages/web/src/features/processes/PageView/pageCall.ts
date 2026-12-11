@@ -24,7 +24,14 @@ export type PageCallState = {
    * Runs `emit` and follows the `call` it starts without disabling the page or filling its alert;
    * null when `emit` started no call, or the viewer left before it ended. A refusal resolves, never rejects.
    */
-  callFrom: (emit: () => void, options: { toast: boolean }) => Promise<TrackedCallOutcome | null>;
+  callFrom: (emit: () => void, options: CallOptions) => Promise<TrackedCallOutcome | null>;
+};
+
+/** How a tracked call ends: whether it toasts, and the field value it changes, if one. */
+export type CallOptions = {
+  toast: boolean;
+  /** A page whose address reads `from` follows the saved value to `to`. */
+  change?: { from: unknown; to: unknown };
 };
 
 /** No field errors, as one value, so a form sees a refused call that named no field. */

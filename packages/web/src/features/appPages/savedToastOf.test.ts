@@ -9,19 +9,19 @@ describe("savedToastOf", () => {
     );
   });
 
-  it("uses the default message when there is no result", () => {
-    expect(savedToastOf(null)).toBe("Saved.");
+  it("shows no toast when there is no result", () => {
+    expect(savedToastOf(null)).toBeNull();
   });
 
-  it("uses the default message when the result has no message", () => {
-    expect(savedToastOf({ label: "A10" })).toBe("Saved.");
+  it("shows no toast when the result has no message", () => {
+    expect(savedToastOf({ label: "A10" })).toBeNull();
   });
 
-  it("uses the default message when the result's message is a number", () => {
-    expect(savedToastOf({ message: 42 })).toBe("Saved.");
+  it("shows no toast when the result's message is a number", () => {
+    expect(savedToastOf({ message: 42 })).toBeNull();
   });
 
-  it("uses the default message when the result's message is empty", () => {
-    expect(savedToastOf({ message: "" })).toBe("Saved.");
+  it("shows no toast when the result's message is empty", () => {
+    expect(savedToastOf({ message: "" })).toBeNull();
   });
 });

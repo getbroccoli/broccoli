@@ -100,9 +100,10 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const describe = (field: ListField) => (error: PageFieldError) =>
     fieldErrorText(error, { choice: field.kind === "CHOICE", value: values[field.name] ?? null });
   // A saved field shows the record's text again, so a draft never writes over a newer value.
-  const saveAsYouGo = (field: ListField) =>
+  const saveAsYouGo = (field: ListField, value: FormValue | undefined) =>
     fieldSave.start(
       () => change.emit(),
+      { from: start[field.name], to: value },
       describe(field),
       () => setForm(undefined),
     );
@@ -110,7 +111,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     markChanged(field.name);
     setForm({ ...values, [field.name]: value });
     // Markdown saves once focus leaves it, not on each key.
-    if (asYouGo && field.kind !== "MARKDOWN") saveAsYouGo(field);
+    if (asYouGo && field.kind !== "MARKDOWN") saveAsYouGo(field, value);
   };
   const undo = (field: ListField) => {
     setForm({ ...values, [field.name]: start[field.name] ?? null });
@@ -126,7 +127,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     if (field.kind !== "MARKDOWN" || event.currentTarget.contains(event.relatedTarget)) return;
     // A save on its way, or the record's own text, needs no save.
     if (fieldSave.save.status === "saving" || values[field.name] === start[field.name]) return;
-    saveAsYouGo(field);
+    saveAsYouGo(field, values[field.name]);
   };
   const errorTextOf = (field: ListField) => {
     if (asYouGo && fieldSave.save.status === "refused") return fieldSave.save.reason;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addressOf, withResult } from "./addressOf";
+import { addressOf, renamedAddress, withResult } from "./addressOf";
 
 describe("addressOf", () => {
   it("keeps a page without params as it is", () => {
@@ -26,6 +26,44 @@ describe("addressOf", () => {
     { asset: ".." },
   ])("moves nowhere without a usable param: %o", (params) => {
     expect(addressOf("/assets/:asset", params)).toBeNull();
+  });
+});
+
+describe("renamedAddress", () => {
+  it("replaces a segment that decodes to the old value", () => {
+    expect(renamedAddress("/projects/Mobile%20app", "Mobile app", "Mobile app 2")).toBe(
+      "/projects/Mobile%20app%202",
+    );
+  });
+
+  it.each([
+    ["a/b", "/projects/a%2Fb"],
+    ["50%", "/projects/50%25"],
+  ])("encodes the new value %s", (to, address) => {
+    expect(renamedAddress("/projects/Mobile%20app", "Mobile app", to)).toBe(address);
+  });
+
+  it("renames a segment built from a number", () => {
+    expect(renamedAddress("/items/12", 12, 13)).toBe("/items/13");
+  });
+
+  it("moves nowhere when no segment reads the old value", () => {
+    expect(renamedAddress("/projects/Other", "Mobile app", "Mobile app 2")).toBeNull();
+  });
+
+  it("moves nowhere when the value is unchanged", () => {
+    expect(renamedAddress("/projects/Mobile%20app", "Mobile app", "Mobile app")).toBeNull();
+  });
+
+  it.each(["", ".", "..", null, { id: "1" }])(
+    "moves nowhere with an unusable new value: %o",
+    (to) => {
+      expect(renamedAddress("/projects/Mobile%20app", "Mobile app", to)).toBeNull();
+    },
+  );
+
+  it.each([null, undefined, ""])("moves nowhere without an old value: %o", (from) => {
+    expect(renamedAddress(`/projects/${from}`, from, "Mobile app")).toBeNull();
   });
 });
 

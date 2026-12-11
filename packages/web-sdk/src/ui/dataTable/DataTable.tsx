@@ -205,7 +205,7 @@ export function DataTable<Row, SortKey extends string>({
             </TableBody>
           )}
         </table>
-        {!rows && !notice && <TableSkeleton />}
+        {!rows && !notice && <TableSkeleton columns={columns.length} />}
         {placeholder}
       </div>
       {(summary || showPager) && (

@@ -128,7 +128,7 @@ const assetPage: AppPageDeclaration = {
     elements: {
       page: {
         type: "Page",
-        props: { title: { $state: "/route/asset/title" }, subtitle: "Asset", titleField: "name" },
+        props: { title: { $state: "/route/asset/title" }, titleField: "name" },
         slots: { side: ["facts", "title"] },
         children: ["items"],
       },

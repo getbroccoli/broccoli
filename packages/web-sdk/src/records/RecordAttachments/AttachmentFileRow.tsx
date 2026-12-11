@@ -1,3 +1,5 @@
+import { File as FileIcon } from "@phosphor-icons/react";
+
 import { addedText } from "./addedText";
 import type { RecordAttachmentsQuery } from "../../__generated__/graphql";
 import { t } from "../../copy";
@@ -17,19 +19,21 @@ type Props = {
 /** A stored attachment as a list row; its name opens the preview. */
 export function AttachmentFileRow({ file, canChange, onOpen, onDelete }: Props) {
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3">
-      <button
-        type="button"
-        title={file.name}
-        onClick={onOpen}
-        className="min-w-0 max-w-full truncate text-left font-medium underline underline-offset-4"
-      >
-        {file.name}
-      </button>
-      <span className="shrink-0 text-muted-foreground">{byteSizeText(file.sizeBytes)}</span>
-      <span className="min-w-0 flex-1 truncate text-muted-foreground">
-        {addedText(file.addedBy, file.addedAt)}
-      </span>
+    <li className="flex items-center gap-2.5 px-3 py-2.5">
+      <FileMark />
+      <div className="min-w-0 flex-1">
+        <button
+          type="button"
+          title={file.name}
+          onClick={onOpen}
+          className="block max-w-full truncate text-left font-medium underline-offset-4 hover:underline"
+        >
+          {file.name}
+        </button>
+        <p className="truncate text-[12.5px] text-muted-foreground">
+          {byteSizeText(file.sizeBytes)} · {addedText(file.addedBy, file.addedAt)}
+        </p>
+      </div>
       {canChange && (
         <Button
           type="button"
@@ -42,5 +46,14 @@ export function AttachmentFileRow({ file, canChange, onOpen, onDelete }: Props) 
         </Button>
       )}
     </li>
+  );
+}
+
+/** The file icon on a muted square that starts each attachment row, stored or uploading. */
+export function FileMark() {
+  return (
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+      <FileIcon aria-hidden size={16} />
+    </span>
   );
 }
