@@ -18,4 +18,4 @@ A task is work asked of one person, its assignee: by a person who asked (`manual
 
 ## My tasks
 
-`TaskService.listMyTasks` groups the caller's tasks by where the ball is: **Needs you** (tasks they hold to do, by due date), **Waiting on others** (open tasks they asked someone else for) and **Resolved recently** (done or cancelled in the last 14 days, newest first).
+`TaskService.listMyTasks` groups the caller's tasks by where the ball is: **Needs you** (tasks they hold to do, by due date), **Waiting on others** (open tasks they asked someone else for) and **Completed** (done or cancelled in the last 14 days, newest first).

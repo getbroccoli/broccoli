@@ -1,6 +1,6 @@
 import type { Task } from "./task";
 
-/** How long a done or cancelled task stays in Resolved recently. */
+/** How long a done or cancelled task stays in Completed. */
 export const RESOLVED_RECENTLY_DAYS = 14;
 
 /** A person's tasks by where the ball is. */
@@ -13,7 +13,7 @@ export interface MyTasks {
   resolvedRecently: Task[];
 }
 
-/** The earliest close a task may have to stay in Resolved recently. */
+/** The earliest close a task may have to stay in Completed. */
 export function resolvedRecentlySince(now: Date): Date {
   return new Date(now.getTime() - RESOLVED_RECENTLY_DAYS * 24 * 60 * 60 * 1000);
 }

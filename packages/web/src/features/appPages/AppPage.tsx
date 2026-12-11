@@ -12,6 +12,7 @@ import {
 } from "@/__generated__/graphql";
 import {
   type AppPageHandlers,
+  type CallOptions,
   NO_FIELD_ERRORS,
   PageCall,
   PageNotice,
@@ -21,7 +22,7 @@ import {
 } from "@/features/processes";
 import { t } from "@/i18n";
 
-import { addressOf, withResult } from "./addressOf";
+import { addressOf, renamedAddress, withResult } from "./addressOf";
 import { formFieldNamesOf } from "./formFieldNamesOf";
 import { refreshPage } from "./refreshPage";
 import { savedToastOf } from "./savedToastOf";
@@ -86,22 +87,30 @@ export function AppPage({ page }: Props) {
     return (
       next !== undefined &&
       moveTo({ ...next, params }, () => {
-        if (options.toast) toast.success(savedToastOf(resultJson));
+        if (options.toast) toastSaved(resultJson);
       })
     );
   };
-  /** Reads the page again after a call saved and kept the viewer here. */
-  const refreshAfter = async (options: { toast: boolean }, resultJson: unknown) => {
+  /**
+   * Reads the page again after a call saved and kept the viewer here; a page whose address read the
+   * value the call changed moves to the new address first, as the old one now finds nothing.
+   */
+  const refreshAfter = async (options: CallOptions, resultJson: unknown) => {
+    const { pathname, searchStr, hash } = router.state.location;
+    const renamed =
+      options.change && renamedAddress(pathname, options.change.from, options.change.to);
+    if (renamed)
+      await navigate({ href: `${renamed}${searchStr}${hash ? `#${hash}` : ""}`, replace: true });
     await refreshPage(router, apolloClient).catch((error: unknown) => {
       // Only its name: an error's text may carry record values.
       console.error("Page failed to refresh after a call", (error as Error).name);
     });
-    if (options.toast) toast.success(savedToastOf(resultJson));
+    if (options.toast) toastSaved(resultJson);
   };
   /** A call a part follows on its own: the page stays usable, and several may run at once. */
   const callTracked = async (
     { name, values, then }: Record<string, unknown>,
-    options: { toast: boolean },
+    options: CallOptions,
   ): Promise<TrackedCallOutcome | null> => {
     let resultJson: unknown;
     try {
@@ -119,8 +128,8 @@ export function AppPage({ page }: Props) {
    * Follows the call `emit` starts. json-render 0.23 runs the `call` handler inside `emit()`, so the
    * handler finds `tracking` set; were an upgrade to await first, this resolves null and the part shows no outcome.
    */
-  const callFrom = (emit: () => void, options: { toast: boolean }) => {
-    const request: TrackedRequest = { toast: options.toast };
+  const callFrom = (emit: () => void, options: CallOptions) => {
+    const request: TrackedRequest = { ...options };
     tracking.current = request;
     try {
       emit();
@@ -201,8 +210,14 @@ function rootTypeOf(spec: unknown): unknown {
   return (elements?.[root ?? ""] as { type?: unknown } | undefined)?.type;
 }
 
-/** A call `callFrom` follows: whether it toasts, and its outcome once the `call` handler took it. */
-type TrackedRequest = { toast: boolean; outcome?: Promise<TrackedCallOutcome | null> };
+/** A call `callFrom` follows: how it ends, and its outcome once the `call` handler took it. */
+type TrackedRequest = CallOptions & { outcome?: Promise<TrackedCallOutcome | null> };
+
+/** The result's own message as a toast; a call without one saves quietly. */
+function toastSaved(resultJson: unknown) {
+  const message = savedToastOf(resultJson);
+  if (message) toast.success(message);
+}
 
 /** A tracked call's refusal: why, as the page would say it, and the fields it named. */
 function refusedOutcome(error: unknown): TrackedCallOutcome {

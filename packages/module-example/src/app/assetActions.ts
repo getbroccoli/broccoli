@@ -22,7 +22,8 @@ export function assetActions(records: Records) {
       run: async (ctx, tx, { name }) => {
         await requireAssetRight(ctx, "create");
         const asset = await savingName(() => assetRepository(tx).insert(name));
-        return { name: asset.name };
+        // A page that stays put after the call shows the message as a toast.
+        return { name: asset.name, message: "Asset added" };
       },
     } satisfies PageActionRegistration<{ name: string }>,
     "acme.example.renameAsset": {

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { nextFieldSave, reasonUnder, SAVED_FOR_MS } from "./fieldSave";
+import { nextFieldSave, reasonUnder } from "./fieldSave";
 
 it.each([{ type: "saved" }, { type: "refused", reason: "Taken" }, { type: "untracked" }] as const)(
   "a late $type outcome of an older call changes nothing",
@@ -9,11 +9,6 @@ it.each([{ type: "saved" }, { type: "refused", reason: "Taken" }, { type: "untra
     expect(nextFieldSave(saving, { ...event, call: 1 })).toEqual(saving);
   },
 );
-
-it("faded of an older call keeps a newer save", () => {
-  const saved = { status: "saved", call: 2 } as const;
-  expect(nextFieldSave(saved, { type: "faded", call: 1 })).toEqual(saved);
-});
 
 it("undone clears a refusal", () => {
   expect(
@@ -34,8 +29,10 @@ it("untracked returns a saving call to idle", () => {
   });
 });
 
-it("shows Saved for two seconds", () => {
-  expect(SAVED_FOR_MS).toBe(2000);
+it("saved returns a saving call to idle", () => {
+  expect(nextFieldSave({ status: "saving", call: 1 }, { type: "saved", call: 1 })).toEqual({
+    status: "idle",
+  });
 });
 
 const refusal = {

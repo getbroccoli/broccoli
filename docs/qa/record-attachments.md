@@ -53,7 +53,7 @@ cp diagram.png scan.pdf
 ## As Ana, a coordinator
 
 - [ ] Items lists I-1 and I-2. Picking I-1 opens the Item page, whose Attachments section below the item's details shows "No attachments yet" and **Add file**.
-- [ ] **Add file**, choose `plan.pdf`: it appears with its name, its size, and "Added by her email address on today".
+- [ ] **Add file**, choose `plan.pdf`: while it uploads, its row shows a file mark, the name, "Uploading <n>%", × to cancel and a thin bar along the bottom. Then the toast "File added" shows at the top centre, and the row shows the name over "<size> · Added by her email address on today".
 - [ ] `recordHistory(recordType: "acme.example.Item", recordId: "<I-1 id>")` has one new line: operation `UPDATED`, cause `EDITED_DIRECTLY`, change `attachments` from null to `plan.pdf`, author Ana.
 - [ ] **Add file**, choose `large.pdf`: the toast reads "This file is larger than 10 MB."; the list still shows only `plan.pdf`.
 - [ ] **Add file**, choose `diagram.svg`: the toast reads "This file type is not accepted."; nothing is added.

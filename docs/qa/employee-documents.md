@@ -76,7 +76,7 @@ printf 'PK\003\004' > notes.docx
 ## As Priya, an admin
 
 - [ ] Ana's panel Overview shows "Documents" with "Add document" and every employee category, each "None".
-- [ ] Add document: drop `Ana Silva contract.pdf`; Name fills with "Ana Silva contract.pdf"; choose Contract; Add. Toast "Document added."; it lists under Contract with size and date.
+- [ ] Add document: drop `Ana Silva contract.pdf`; Name fills with "Ana Silva contract.pdf"; choose Contract; Add. Toast "Document added"; it lists under Contract with size and date.
 - [ ] Clicking the row opens the preview sheet; the PDF shows inline; below it "Contract" and "Added by Priya Shah on <today>".
 - [ ] DevTools Network: the PDF response has `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox; frame-ancestors 'self'`, `Content-Disposition: inline; …`.
 - [ ] Add `large.pdf`: a field error "This file is larger than 10 MB." under File, before upload; nothing listed.
@@ -86,7 +86,7 @@ printf 'PK\003\004' > notes.docx
 - [ ] Add `notes.docx`; the preview shows "This type cannot be shown here. Download it to open it." and a Download button that saves `notes.docx`.
 - [ ] Rename the contract to "Contract 2026"; the row and preview update; Download of it saves "Contract 2026.pdf".
 - [ ] Move it to Other; it lists under Other.
-- [ ] Delete it; the confirmation names it and Ana; toast "Document deleted."; it is gone.
+- [ ] Delete it; the confirmation names it and Ana; toast "Document deleted"; it is gone.
 - [ ] Ana's History tab: lines "set Document … Document category …", "changed Document", "changed Document category", and the delete line keep "Contract 2026", "Other" and Priya as author.
 - [ ] Opening the deleted document's old URL in a new tab answers 404.
 - [ ] Removing Ana while she has `diagram.png` shows "Delete this employee's documents first." and keeps her.
@@ -119,7 +119,7 @@ Add one document to each of Ana's Contract, Payslips, Fit notes, Performance rev
 ## As Priya, the Company tab
 
 - [ ] Documents shows **Company** first, with Policies and Handbook, both "None", and Add document.
-- [ ] Add document: drop `Employee handbook.pdf`; Name fills with "Employee handbook.pdf"; choose Handbook; Add. Toast "Document added."; it lists at the top of Handbook with size and date.
+- [ ] Add document: drop `Employee handbook.pdf`; Name fills with "Employee handbook.pdf"; choose Handbook; Add. Toast "Document added"; it lists at the top of Handbook with size and date.
 - [ ] Previewing it shows the PDF inline, with "Handbook" and "Added by Priya Shah on <today>".
 - [ ] DevTools Network: the file's response has `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Disposition: inline; …`.
 
@@ -135,7 +135,7 @@ Add one document to each of Ana's Contract, Payslips, Fit notes, Performance rev
 - [ ] Rename it "Handbook 2027"; move it to Policies, then back to Handbook; each change shows without a reload.
 - [ ] Open its history from the preview, if offered: added, renamed, moved, moved.
 - [ ] Ana's panel Overview has no handbook; Documents → People lists no handbook, with and without a search or the category filter; Ana's History tab has no handbook line.
-- [ ] Delete it; the confirmation names no employee; toast "Document deleted."; Ana's Company tab is empty after a reload, and its old URL answers 404.
+- [ ] Delete it; the confirmation names no employee; toast "Document deleted"; Ana's Company tab is empty after a reload, and its old URL answers 404.
 
 ## At 390 px
 
@@ -198,13 +198,13 @@ As Chris, who holds only the categories operation:
 - [ ] The page reads "Documents" over "The categories documents belong in, and who reaches each one.", with Employee documents and Company documents, a "New category" button each, and "Owner reaches every category." below them.
 - [ ] Employee documents lists Contract, Right to work, Identity, Payslips, Fit notes, Certificates and training, Performance review, Disciplinary and grievance and Other, each reading "No approval" but Certificates and training's "Manager approval".
 - [ ] Contract shows 1 document and "Admin · Employee: own"; Right to work shows the Sensitive badge and "Admin"; Certificates and training shows "Admin · Employee: own, all reports"; Company documents lists Policies and Handbook, each "Admin · Employee: own".
-- [ ] New category in Employee documents, named "Visa letters": the toast reads "Visa letters added." and it lists last with 0 documents and "Admin".
+- [ ] New category in Employee documents, named "Visa letters": the toast reads "Visa letters added" and it lists last with 0 documents and "Admin".
 - [ ] New category named " payslips ": "Another category already has this name." shows under Name, and nothing is added.
 - [ ] Rename "Visa letters" from its ⋯ menu: the row reads "Visa and residence letters" and keeps its place.
 - [ ] Move it up until it sits above Payslips; reloading the page keeps the order.
 - [ ] As Priya, Ana's panel lists "Visa and residence letters" above Payslips.
 - [ ] Contract's ⋯ menu shows Delete disabled with "Delete or move this category's documents first.", where an empty category's Delete is enabled.
-- [ ] Delete "Visa and residence letters": the dialog "Delete Visa and residence letters?" reads "It has no documents. Deleting it cannot be undone.", Delete toasts "Visa and residence letters deleted." and the row is gone.
+- [ ] Delete "Visa and residence letters": the dialog "Delete Visa and residence letters?" reads "It has no documents. Deleting it cannot be undone.", Delete toasts "Visa and residence letters deleted" and the row is gone.
 - [ ] Make Payslips sensitive from its ⋯ menu: the toast reads "Payslips is now sensitive.", its badge shows, and its line reads "Employee: own".
 - [ ] As Priya, an admin and not the owner, Ana's panel no longer lists Payslips, the payslip's URL copied from its preview sheet answers 404 in a new tab, and Ana's History shows the payslip's lines with Hidden values.
 - [ ] As the owner, Ana's panel still lists the payslip, and as Ana her own payslip lists.

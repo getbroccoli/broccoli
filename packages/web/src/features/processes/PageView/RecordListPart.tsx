@@ -1,5 +1,5 @@
 import { useQuery } from "@apollo/client/react";
-import { CaretRight, LockSimple, WarningCircle } from "@phosphor-icons/react";
+import { CaretRight, LockSimple, Tray, WarningCircle } from "@phosphor-icons/react";
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
 import { portFilterOf, type RecordListProps } from "@getbroccoli/web-sdk/pages";
 import { Button, cn, DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sdk/ui";
@@ -177,7 +177,9 @@ export function RecordListPart({ element, bindings, on }: ComponentRenderProps<R
   );
   if (!fold)
     return noRows ? (
-      <p className="text-sm text-muted-foreground">{empty ?? t("processes.list.empty")}</p>
+      <div className="rounded-xl border border-border bg-card">
+        <TableState icon={Tray} title={empty ?? t("processes.list.empty")} />
+      </div>
     ) : (
       list
     );

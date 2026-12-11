@@ -89,8 +89,8 @@ export function TitleInput({ value, error, editable, disabled, save, onChange }:
           {value || t("appPages.title.blank")}
         </Button>
       )}
-      {save && <FieldSaveNote save={save.state} onUndo={save.onUndo} />}
       <FieldError id={`${id}-error`} message={error} />
+      {save && <FieldSaveNote save={save.state} onUndo={save.onUndo} />}
     </div>
   );
 }

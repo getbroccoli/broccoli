@@ -96,6 +96,6 @@ export const termsEn = {
     "{locations} starts new people here. Choose other terms for it in Settings › Locations first.",
   "terms.delete.locations":
     "{locations} start new people here. Choose other terms for them in Settings › Locations first.",
-  "terms.delete.done": "{name} deleted.",
+  "terms.delete.done": "{name} deleted",
   "terms.delete.failed": "The terms could not be deleted. Try again.",
 } as const;

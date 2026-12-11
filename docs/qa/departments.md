@@ -32,7 +32,7 @@ update employees set department_id = null where email = 'priya.shah@example.com'
 
 - [ ] Clicking a row, or its name with the keyboard, opens the department over the table at `/settings/departments/<id>`: a header tile with a colour square in the department's colour, its name and "1 person", Name with the helper "People's history keeps the old name after a rename.", and the footer.
 - [ ] With nothing changed there is no save line and Save is disabled.
-- [ ] Renaming to "Engineering & Platform" shows "Saving renames Engineering to Engineering & Platform."; Save closes the stack, toasts "Engineering & Platform saved." and the table shows the new name.
+- [ ] Renaming to "Engineering & Platform" shows "Saving renames Engineering to Engineering & Platform."; Save closes the stack, toasts "Engineering & Platform saved" and the table shows the new name.
 - [ ] A blank name shows "Enter a name."
 - [ ] An unknown id, such as `/settings/departments/00000000-0000-4000-8000-000000000001`, says "This department could not be found."
 - [ ] At phone width the stack is full screen with its footer at the bottom.
@@ -40,13 +40,13 @@ update employees set department_id = null where email = 'priya.shah@example.com'
 ## New department
 
 - [ ] "New department" opens an empty stack titled "New department", with a building icon in place of the colour square, no rename helper, and no save line until a name is typed.
-- [ ] Typing "Finance" shows "Saving adds Finance."; Save adds it to the table with "0" people and toasts "Finance added."
+- [ ] Typing "Finance" shows "Saving adds Finance."; Save adds it to the table with "0" people and toasts "Finance added"
 - [ ] Opening "New department" again and typing "engineering" is refused on Save with "There is already a department called engineering.", and the stack stays open.
 
 ## Leaving and deleting
 
 - [ ] Closing with ×, Cancel or Escape after a change asks "Discard 1 unsaved change?"; "Keep editing" stays, "Discard" closes without saving.
-- [ ] "Delete department" shows only on a department with nobody in it; it removes it, closes the stack and toasts "Finance deleted."
+- [ ] "Delete department" shows only on a department with nobody in it; it removes it, closes the stack and toasts "Finance deleted"
 - [ ] With a person in it, its row shows "1" in People and its header "1 person"; it shows "A department can be deleted once nobody is in it." instead of the button.
 - [ ] Setting the last person's department to null in the database and reopening it offers "Delete department".
 

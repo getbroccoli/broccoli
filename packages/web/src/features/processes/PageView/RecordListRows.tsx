@@ -49,7 +49,7 @@ export function RecordListRows({
   );
   return (
     <section className={cn("overflow-hidden rounded-xl border border-border bg-card", className)}>
-      {!rows && !notice && <TableSkeleton />}
+      {!rows && !notice && <TableSkeleton columns={1} />}
       {placeholder}
       {rows && !placeholder && (
         <ul

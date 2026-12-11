@@ -43,24 +43,22 @@ export function TableState({
   );
 }
 
-const SKELETON_BAR_WIDTHS = ["max-w-[55%]", "max-w-[70%]", "max-w-[40%]", "max-w-[85%]"];
-
-/** Placeholder rows while the first page loads. */
-export function TableSkeleton() {
+/** Placeholder rows while the first page loads: one bar per column, each column's bar its own width. */
+export function TableSkeleton({ columns = 3 }: { columns?: number }) {
   return (
     <div role="status" className="motion-reduce:[&_*]:animate-none">
       <span className="sr-only">{t("table.loading")}</span>
-      {Array.from({ length: 8 }, (_, index) => (
+      {Array.from({ length: 8 }, (_, row) => (
         <div
-          key={index}
+          key={row}
           aria-hidden
           className="flex items-center gap-3 border-b border-border/40 px-3 py-3 last:border-0"
         >
-          <Skeleton className="size-6 shrink-0 rounded-full" />
-          <Skeleton
-            className={cn("h-3.5 flex-1", SKELETON_BAR_WIDTHS[index % SKELETON_BAR_WIDTHS.length])}
-          />
-          <Skeleton className="h-3.5 flex-1 max-w-[30%]" />
+          {Array.from({ length: columns }, (_, column) => (
+            <div key={column} className="flex-1">
+              <Skeleton className="h-3.5" style={{ width: `${40 + ((column * 17) % 45)}%` }} />
+            </div>
+          ))}
         </div>
       ))}
     </div>

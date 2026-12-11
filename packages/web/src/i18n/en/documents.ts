@@ -31,7 +31,7 @@ export const documentsEn = {
   "documents.add.name": "Name",
   "documents.add.submit": "Add",
   "documents.add.cancel": "Cancel",
-  "documents.add.added": "Document added.",
+  "documents.add.added": "Document added",
   "documents.rename.title": "Rename document",
   "documents.rename.submit": "Save",
   "documents.move.title": "Move to category",
@@ -42,7 +42,7 @@ export const documentsEn = {
   "documents.delete.companyBody":
     "The file is deleted for good. Its history keeps its name and category.",
   "documents.delete.confirm": "Delete",
-  "documents.delete.deleted": "Document deleted.",
+  "documents.delete.deleted": "Document deleted",
   "documents.preview.addedBy": "Added by {name} on {date}",
   "documents.preview.addedOn": "Added on {date}",
   "documents.preview.close": "Close",
