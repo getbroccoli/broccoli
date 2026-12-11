@@ -52,10 +52,13 @@ export function PreviewCard({
             {pillOf(card) && (
               <span
                 className={cn(
-                  "rounded-full px-2.5 py-0.5 text-xs font-medium",
+                  "flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
                   pillToneOf(card.kind),
                 )}
               >
+                {card.kind === "working" && (
+                  <CircleNotch size={12} aria-hidden className="animate-spin" />
+                )}
                 {pillOf(card)}
               </span>
             )}
