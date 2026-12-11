@@ -29,14 +29,14 @@ const RELEASE_PHASES = [
   "RELEASE_REVERTED",
 ] as const;
 
-/** Approval and its optional release. Sandbox deletion leaves the tested-run provenance intact. */
+/** One publish attempt and its release. Sandbox deletion leaves the tested-run provenance intact. */
 export const moduleBuilds = pgTable(
   "module_builds",
   {
     id: uuid("id").primaryKey(),
     build: jsonb("build").$type<SandboxBuild & { releaseIdentity: string }>().notNull(),
     buildDigest: text("build_digest").notNull(),
-    testedInRun: uuid("tested_in_run").notNull().unique(),
+    testedInRun: uuid("tested_in_run").notNull(),
     sandboxName: text("sandbox_name").notNull(),
     startingData: text("starting_data", { enum: STARTING_DATA }).notNull(),
     startedByAgent: boolean("started_by_agent").notNull(),
@@ -44,6 +44,9 @@ export const moduleBuilds = pgTable(
     approvedAt: timestamp("approved_at", { withTimezone: true }).notNull(),
     baseReleasedBuildId: uuid("base_released_build_id"),
     baseBuildDigest: text("base_build_digest").notNull(),
+    module: text("module").notNull(),
+    version: text("version").notNull(),
+    requestedByAgent: boolean("requested_by_agent").notNull().default(false),
     releaseId: uuid("release_id").unique(),
     releaseRequestedBy: text("release_requested_by"),
     releaseRequestedAt: timestamp("release_requested_at", { withTimezone: true }),

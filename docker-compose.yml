@@ -42,22 +42,17 @@ services:
       SELF_HOSTED_AGENT_SANDBOX_RUN_URL: ${SELF_HOSTED_AGENT_SANDBOX_RUN_URL:-}
       # 1 lets agent runs share one site under a domain you own that serves nothing else.
       SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE: ${SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE:-}
-      # The people slot, where the owner starts sandboxes from Settings; the same rules, on port 8081.
-      SELF_HOSTED_PEOPLE_SLOT_FOLDER: /run/broccoli/slots/people
-      SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL: ${SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL:-}
     volumes:
       # Secrets such as the session signing key; back it up with the database.
       - broccoli-data:/data
       - agent-slot-sockets:/run/broccoli/slots/agent
-      - people-slot-sockets:/run/broccoli/slots/people
       - sandbox-postgres-admin:/run/broccoli/sandbox-postgres:ro
       # Only to measure the free room a new sandbox database needs.
       - postgres-sandbox-data:/run/broccoli/sandbox-postgres-data:ro
     ports:
       # HOST_WEB_PORT=0 picks a free port, so worktrees run side by side.
       - ${HOST_WEB_PORT:-8080}:3000
-      # The people slot's and the agent slot's sandboxes; their sign-in links name these ports.
-      - 8081:8081
+      # The agent slot's sandboxes; their sign-in links name this port.
       - 8082:8082
     networks: [default, sandbox-admin]
     depends_on:
@@ -109,7 +104,7 @@ services:
     volumes:
       - postgres-sandbox-data:/var/lib/postgresql
       - sandbox-postgres-admin:/run/sandbox-postgres
-    networks: [sandbox-admin, agent-slot, people-slot]
+    networks: [sandbox-admin, agent-slot]
     healthcheck:
       test: [CMD-SHELL, pg_isready -U postgres -d postgres]
       interval: 2s
@@ -149,14 +144,6 @@ services:
       postgres-sandbox:
         condition: service_healthy
     restart: unless-stopped
-
-  # The people slot's runner: the agent slot's, with its own sockets and network.
-  sandbox-people-slot:
-    <<: *sandboxSlotRunner
-    command: [node, dist/sandboxRunner.js, people]
-    volumes:
-      - people-slot-sockets:/run/broccoli/slots/people
-    networks: [people-slot]
 
   # Throwaway Postgres for end-to-end tests: data on tmpfs, durability off.
   # Start it with `docker compose up -d --wait postgres-test`.
@@ -213,8 +200,6 @@ networks:
     internal: true
   agent-slot:
     internal: true
-  people-slot:
-    internal: true
 
 volumes:
   broccoli-data:
@@ -222,4 +207,3 @@ volumes:
   postgres-sandbox-data:
   sandbox-postgres-admin:
   agent-slot-sockets:
-  people-slot-sockets:

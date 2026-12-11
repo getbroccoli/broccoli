@@ -6,26 +6,31 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { sandboxRepository } from "../db";
 import {
+  type PublishOutcome,
   requireSandboxAction,
   requireSandboxCaller,
   runOrigin,
   type RunMigrations,
   SANDBOX_DATABASE_SIZE_LIMIT,
   SANDBOX_NOT_FOUND,
-  SELF_HOSTED_SANDBOX_SLOTS,
+  SANDBOX_SLOTS,
+  sandboxesShownTo,
   type SandboxEndReason,
   type SandboxRunState,
   type SandboxSlot,
+  type StartingData,
   type SlotSites,
 } from "../domain";
 import type {
   CandidateAdmission,
+  LiveCopier,
   ModulePackageCatalog,
   LiveSettingsSeed,
   PrepareLauncher,
   SandboxDatabases,
   SlotReadouts,
 } from "../ports";
+import { changedVersionOf } from "./changedVersion";
 import { createSandboxAccess } from "./sandboxAccess";
 import {
   createSandboxOverview,
@@ -39,6 +44,8 @@ import {
   RUN_IMAGE_CHANGED,
   runBuildMatchesImage,
 } from "./sandboxBuilds";
+import { createSandboxFollowLive, type SandboxFollowLive } from "./sandboxFollowLive";
+import { createSandboxLiveCopy, type SandboxLiveCopy } from "./sandboxLiveCopy";
 import { createSandboxPreparation } from "./sandboxPreparation";
 import { createRunEnding } from "./sandboxRunEnding";
 import { createSandboxReviewService, type SandboxReviewService } from "./sandboxReviewService";
@@ -47,13 +54,31 @@ import { createSandboxTickets } from "./sandboxTickets";
 import { createSandboxUpkeep, type SandboxUpkeep } from "./sandboxUpkeep";
 import { createSlotOccupation } from "./slotOccupation";
 
+/** What became of the newest attempt to publish a preview's version, for its agent. */
+export interface LastPublish {
+  outcome: PublishOutcome;
+  module: string;
+  version: string;
+  buildDigest: string;
+  failure: string | null;
+  failedMigration: { moduleId: string | null; migrations: string[] } | null;
+  refusal: string | null;
+  requestedByAgent: boolean;
+  requestedAt: Date | null;
+}
+
 /** A sandbox as `status` shows it; `run` is its newest run. */
 export interface SandboxStatus {
   sandboxId: string;
   name: string;
+  startingData: StartingData;
   lastUsedAt: Date;
   build: { release: string; releaseIdentity?: string; packages: BuildPackageEntry[] };
   buildDigest: string;
+  /** The build digest the agent marked ready; null until it does, and after a new build. */
+  readyDigest: string | null;
+  /** The newest attempt to publish this preview's version; null before any. */
+  lastPublish: LastPublish | null;
   run: {
     runId: string;
     state: SandboxRunState;
@@ -78,7 +103,8 @@ export interface SandboxPackage extends BuildPackageEntry {
  * Live's side of sandboxes: their lifecycle, from start to delete, and the jobs that prepare,
  * stop and remove them. Each use case checks its caller's authority over the sandbox itself.
  */
-export interface SandboxService extends SandboxStarts, SandboxUpkeep, SandboxOverview {
+export interface SandboxService
+  extends SandboxStarts, SandboxUpkeep, SandboxFollowLive, SandboxOverview, SandboxLiveCopy {
   reviews: SandboxReviewService;
   /** The slots this installation serves. */
   composedSlots: readonly SandboxSlot[];
@@ -93,7 +119,10 @@ export interface SandboxService extends SandboxStarts, SandboxUpkeep, SandboxOve
     ctx: SecurityContext,
     input: { sandboxId?: string },
   ): Promise<{ sandboxes: SandboxStatus[] }>;
-  /** In the caller's transaction: the ready run and the build to review, from live's rows only. */
+  /**
+   * In the caller's transaction: marks the ready run's build ready and returns it with the build to
+   * review, from live's rows only.
+   */
   requestReview(
     ctx: SecurityContext,
     tx: Tx,
@@ -103,6 +132,8 @@ export interface SandboxService extends SandboxStarts, SandboxUpkeep, SandboxOve
     buildDigest: string;
     name: string;
     build: { release: string; packages: BuildPackageEntry[] };
+    /** The version the build changes live to, when it changes exactly one module. */
+    version: string | null;
   }>;
   /** A one-time sign-in link to the sandbox's ready run, as the caller. */
   openTicket(
@@ -135,9 +166,9 @@ export interface SandboxService extends SandboxStarts, SandboxUpkeep, SandboxOve
   endLogin(ctx: SecurityContext, sandboxId: string): Promise<void>;
 }
 
-/** Without the slots' runners given, both slots count as served and their runners as silent. */
+/** Without the slots' runners given, the agent slot counts as served and its runner as silent. */
 const DEFAULT_RUNNERS: SlotRunners = {
-  composed: SELF_HOSTED_SANDBOX_SLOTS,
+  composed: SANDBOX_SLOTS,
   lastContactAt: () => null,
 };
 
@@ -159,6 +190,8 @@ interface SandboxServiceDependencies {
   slotSites?: SlotSites;
   managedOrigin?: () => Promise<string | null>;
   exportLiveSettings?: () => Promise<LiveSettingsSeed>;
+  /** Copies live's database into a preview's; absent where an installation cannot. */
+  copyLive?: LiveCopier;
   /** The slots this installation serves and their runners' last contact; tests leave it out for both slots. */
   runners?: SlotRunners;
   /** The most a sandbox database may hold; tests pass a small one. */
@@ -206,12 +239,15 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     listPackages,
   };
   const preparation = createSandboxPreparation(live);
+  const starts = createSandboxStarts(live);
 
   return {
-    ...createSandboxStarts(live),
+    ...starts,
     ...createSandboxTickets(live),
     ...createSandboxUpkeep(live),
+    ...createSandboxFollowLive({ ...live, starts }),
     ...createSandboxOverview(live),
+    ...createSandboxLiveCopy(live),
     composedSlots: runners.composed,
     acceptsPackageUploads: async () =>
       admission.packageUploads !== false && (await builds.apartFromLive("AGENT")),
@@ -235,10 +271,9 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     async status(ctx, { sandboxId }) {
       requireSandboxCaller(ctx);
       const runs = sandboxRepository(orm);
-      const createdVia = ctx.agentConnection?.id;
-      const shown = await runs.listSandboxes({ createdVia, sandboxId });
+      const shown = await runs.listSandboxes({ ...sandboxesShownTo(ctx), sandboxId });
       if (sandboxId !== undefined && shown.length === 0) throw notFound();
-      if (sandboxId !== undefined && createdVia) await runs.touch(sandboxId, clock());
+      if (sandboxId !== undefined && ctx.agentConnection) await runs.touch(sandboxId, clock());
       return { sandboxes: await statusesOf(live, shown) };
     },
 
@@ -248,7 +283,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       const sandbox = await runs.lock(sandboxId);
       if (!sandbox) throw notFound();
       const current = await runs.findLiveRun(sandboxId);
-      requireSandboxAction(ctx, await access.ownershipOf(tx, sandbox, current), "REQUEST_REVIEW");
+      requireSandboxAction(ctx, sandbox, "REQUEST_REVIEW");
       if (current?.state !== "READY") {
         throw new ApplicationError(
           "CONFLICT",
@@ -259,14 +294,18 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
         throw new ApplicationError("CONFLICT", RUN_IMAGE_CHANGED);
       }
       await runs.touch(sandboxId, clock());
+      await runs.setReadyDigest(sandboxId, current.buildDigest);
+      const entries = await builds.entriesOf(tx, current.build.packages);
+      const change = await changedVersionOf(tx, dependencies, packages, current.build);
       return {
         runId: current.id,
         buildDigest: current.buildDigest,
         name: sandbox.name,
         build: {
           release: current.build.release,
-          packages: await builds.entriesOf(tx, current.build.packages),
+          packages: entries,
         },
+        version: change?.version ?? null,
       };
     },
 

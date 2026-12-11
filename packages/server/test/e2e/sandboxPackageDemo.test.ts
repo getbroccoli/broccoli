@@ -15,12 +15,9 @@ import {
 sandboxTest(
   "a new sandbox shows the package's demo items assigned to demo people",
   async ({ live }) => {
-    const prepared = await prepareSandbox(live, "PEOPLE");
+    const prepared = await prepareSandbox(live);
 
-    const host = await sandboxHost(live, prepared, {
-      slot: "PEOPLE",
-      modules: await withExample(),
-    });
+    const host = await sandboxHost(live, prepared, { modules: await withExample() });
 
     expect(await demoCounts(host.databaseUrl)).toMatchObject({ items: 4, byDemoPeople: 4 });
   },
@@ -29,13 +26,13 @@ sandboxTest(
 sandboxTest(
   "starting the same sandbox database again writes no demo data twice",
   async ({ live }) => {
-    const prepared = await prepareSandbox(live, "PEOPLE");
+    const prepared = await prepareSandbox(live);
     const modules = await withExample();
-    const first = await sandboxHost(live, prepared, { slot: "PEOPLE", modules });
+    const first = await sandboxHost(live, prepared, { modules });
     const before = await demoCounts(first.databaseUrl);
     await first.stop();
 
-    const second = await sandboxHost(live, prepared, { slot: "PEOPLE", modules });
+    const second = await sandboxHost(live, prepared, { modules });
 
     expect(await demoCounts(second.databaseUrl)).toEqual(before);
   },

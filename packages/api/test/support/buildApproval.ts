@@ -25,6 +25,8 @@ export function buildApproval(build: SandboxBuild & { releaseIdentity: string } 
     startedByAgent: true,
     approvedAt: new Date("2026-11-30T00:00:00Z"),
     approvedBy: OWNER.user!.userId,
+    module: "acme.example",
+    version: "0.1.0",
   };
 }
 

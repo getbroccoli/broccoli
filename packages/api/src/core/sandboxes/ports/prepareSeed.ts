@@ -6,6 +6,7 @@ export const MAX_PREPARE_SEED_BYTES = 8 * 1024 * 1024;
 const settingsPart = z.record(z.string(), z.unknown());
 const prepareSeed = z.discriminatedUnion("startingData", [
   z.strictObject({ startingData: z.literal("DEMO_DATA") }),
+  z.strictObject({ startingData: z.literal("FULL_SNAPSHOT") }),
   z.strictObject({
     startingData: z.literal("LIVE_SETTINGS_WITH_DEMO_PEOPLE"),
     employees: settingsPart,

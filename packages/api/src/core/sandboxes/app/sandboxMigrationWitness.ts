@@ -1,7 +1,6 @@
-import { ApplicationError } from "@getbroccoli/sdk";
 import type { Transact } from "@getbroccoli/sdk/db";
 
-import { sandboxRepository, type StoredSandbox, type StoredSandboxRun } from "../db";
+import { sandboxRepository, type StoredSandboxRun } from "../db";
 import {
   migrationLaunchGeneration,
   MIGRATION_WITNESS_TTL_MS,
@@ -62,16 +61,6 @@ export async function claimRunWithWitness(
   });
   if (result?.ended) ending.logEnded([result.ended]);
   return result?.claimed ?? null;
-}
-
-/** A claimed first handover may already have changed the prepared database. */
-export function requireReusableSandbox(sandbox: StoredSandbox, run?: StoredSandboxRun | null) {
-  if (sandbox.preparedAt && run && firstHandoverUncertain(run)) {
-    throw new ApplicationError(
-      "CONFLICT",
-      "This sandbox did not finish its first package startup. Reset it before starting or updating it again. Reset replaces its data with fresh demo data.",
-    );
-  }
 }
 
 /** A genuine READY survives credential rotation and termination without attesting a new claim. */

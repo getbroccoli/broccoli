@@ -187,30 +187,6 @@ test("refuses a revert while another build's release is pending", async ({ orm, 
   expect(await moduleBuildsRepository(orm).findApproval(second.id)).toEqual(second);
 });
 
-test("refuses a release request while a revert is pending", async ({ orm, transact }) => {
-  const { second } = await liveWithTwoReleases(orm);
-  const approved = await seedBuildApproval(
-    orm,
-    [firstPackage, secondPackage, "sha256:" + "c".repeat(64)],
-    {
-      baseReleasedBuildId: second.id,
-      baseBuildDigest: second.buildDigest,
-    },
-  );
-  const service = reverts(orm, transact);
-  const { evidence } = await service.revertPreview(OWNER, second.releaseId!);
-  await service.revertRelease(OWNER, {
-    releaseId: second.releaseId!,
-    evidence,
-    acknowledged: true,
-  });
-
-  await expect(service.releaseBuild(OWNER, { approvedBuildId: approved.id })).rejects.toMatchObject(
-    { code: "CONFLICT", message: inProgress },
-  );
-  expect(await moduleBuildsRepository(orm).findApproval(approved.id)).toEqual(approved);
-});
-
 test("refuses a release built on a different image than live runs", async ({ orm, transact }) => {
   const { second } = await liveWithTwoReleases(orm);
   const service = createBuildApprovals({

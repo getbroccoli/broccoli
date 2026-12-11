@@ -1,8 +1,21 @@
 import { eq, sql } from "drizzle-orm";
-import { demoSandbox, expect, sandboxTest as test, SYSTEM } from "#test/support";
+import {
+  claimFreshPackageRun,
+  confirmedBuild,
+  configuredCandidateAdmission,
+  demoSandbox,
+  expect,
+  lockWait,
+  type SandboxLive,
+  sandboxTest as test,
+  seedBuildApproval,
+  SYSTEM,
+  testLiveImage,
+} from "#test/support";
 import { createSandboxService } from "../app";
-import { sandboxes, sandboxRuns } from "../db";
+import { sandboxRepository, sandboxes, sandboxRuns } from "../db";
 import { sandboxDatabaseName } from "../domain";
+import { createBuildApprovals } from "./buildApprovals";
 
 const now = new Date("2026-01-15T10:00:00Z");
 const minute = 60_000;
@@ -78,7 +91,7 @@ test("retention removes an unused agent sandbox, its runs and database", async (
   await service.endLogin(SYSTEM, sandboxId);
 });
 
-test.for(["live", "recent", "people", "exactly seven days"] as const)(
+test.for(["live", "recent", "exactly seven days"] as const)(
   "retention keeps a %s sandbox",
   async (kind, { live, orm }) => {
     const { sandboxId, runId } = await live.start();
@@ -87,7 +100,7 @@ test.for(["live", "recent", "people", "exactly seven days"] as const)(
       kind === "recent" ? 6 * day : kind === "exactly seven days" ? 7 * day : 7 * day + minute;
     await orm
       .update(sandboxes)
-      .set({ lastUsedAt: new Date(+now - age), slot: kind === "people" ? "PEOPLE" : "AGENT" })
+      .set({ lastUsedAt: new Date(+now - age) })
       .where(eq(sandboxes.id, sandboxId));
     const before = await orm.select().from(sandboxes);
     const runs = await orm.select().from(sandboxRuns);
@@ -142,3 +155,133 @@ test("leaves a preparing run alone even when its database is oversized", async (
     { state: "PREPARING", endedAt: null },
   ]);
 });
+
+test("follows a newly released build with the same packages and ready mark", async ({
+  live,
+  orm,
+}) => {
+  const { claim, service, receipt } = await previewBeforeRelease(live);
+  const release = await seedBuildApproval(orm, claim.build.packages, confirmedBuild());
+
+  await service.followLive(SYSTEM);
+
+  const run = await sandboxRepository(orm).findLiveRun(claim.sandboxId);
+  expect(run?.id).not.toBe(claim.id);
+  expect(run).toMatchObject({
+    baseReleasedBuildId: release.id,
+    baseBuildDigest: release.buildDigest,
+    build: claim.build,
+  });
+  expect(await sandboxRepository(orm).find(claim.sandboxId)).toMatchObject({
+    readyDigest: receipt.buildDigest,
+  });
+});
+
+test("keeps a running preview when its live baseline is unknown", async ({ live, orm }) => {
+  const { sandboxId, runId } = await live.start();
+  const repository = sandboxRepository(orm);
+  expect(await repository.findLiveRun(sandboxId)).toMatchObject({ baseBuildDigest: null });
+
+  await live.service.followLive(SYSTEM);
+  await live.service.followLive(SYSTEM);
+
+  expect(await repository.findLiveRun(sandboxId)).toMatchObject({ id: runId });
+});
+
+test("restarts a preview ended by undo when its baseline already matches live", async ({
+  live,
+  orm,
+}) => {
+  const restored = await seedBuildApproval(orm, [], confirmedBuild());
+  const { claim, service } = await previewBeforeRelease(live);
+  const repository = sandboxRepository(orm);
+  const baseline = {
+    baseReleasedBuildId: restored.id,
+    baseBuildDigest: restored.buildDigest,
+  };
+  expect(await repository.findLiveRun(claim.sandboxId)).toMatchObject(baseline);
+  await live.end(claim.id);
+  await orm
+    .update(sandboxRuns)
+    .set({ endReason: "LIVE_REVERTED" })
+    .where(eq(sandboxRuns.id, claim.id));
+
+  await service.followLive(SYSTEM);
+
+  expect(await repository.findLiveRun(claim.sandboxId)).toMatchObject({
+    state: "PREPARING",
+    ...baseline,
+    build: claim.build,
+  });
+});
+
+test("leaves a stopped preview stopped when live changes", async ({ live, orm }) => {
+  const { claim, service } = await previewBeforeRelease(live);
+  await live.end(claim.id);
+  await seedBuildApproval(orm, claim.build.packages, confirmedBuild());
+
+  await service.followLive(SYSTEM);
+
+  expect(await sandboxRepository(orm).findLiveRun(claim.sandboxId)).toBeNull();
+});
+
+test("restarts a stopped preview on the current live release when the owner tries it", async ({
+  live,
+  orm,
+}) => {
+  const { claim, service, control } = await previewBeforeRelease(live);
+  const { sandboxId } = claim;
+  const { releaseIdentity } = testLiveImage;
+  const approvals = createBuildApprovals({ ...live.dependencies, ...testLiveImage });
+  await service.stop(live.owner, { sandboxId });
+  await seedBuildApproval(orm, claim.build.packages, confirmedBuild());
+
+  const { runId } = await service.startStored(live.owner, { sandboxId });
+  await service.prepareRun(SYSTEM, runId);
+  const restarted = await control.claim(SYSTEM, "AGENT", releaseIdentity);
+  expect(restarted?.id).toBe(runId);
+  await control.reportRunState(SYSTEM, restarted!.credential, { state: "READY", releaseIdentity });
+
+  expect(await approvals.previewFacts(live.owner, sandboxId)).toMatchObject({
+    runId,
+    state: "PREVIEW_SAME_AS_LIVE",
+  });
+});
+
+test("leaves the run created by a concurrent agent update in place", async ({ live, orm }) => {
+  const { claim, service } = await previewBeforeRelease(live);
+  await seedBuildApproval(orm, claim.build.packages, confirmedBuild());
+  const followLive = service.followLive.bind(service);
+  const wait = lockWait(orm);
+  const updating = createSandboxService({
+    ...live.dependencies,
+    ...testLiveImage,
+    admission: configuredCandidateAdmission({
+      mode: "self_hosted",
+      publicUrl: "https://live.test",
+      agentSandboxRunUrl: "https://*.pages.dev",
+    }),
+    transact: wait.beforeCommit(live.dependencies.transact),
+  });
+  const update = updating.update(live.agent, { sandboxId: claim.sandboxId, packageIds: [] });
+
+  const [, follow] = await wait.during(update, () => followLive(SYSTEM));
+
+  const { runId } = await update;
+  expect(follow.status).toBe("fulfilled");
+  expect(await sandboxRepository(orm).findLiveRun(claim.sandboxId)).toMatchObject({ id: runId });
+});
+
+async function previewBeforeRelease(live: SandboxLive) {
+  const preview = await claimFreshPackageRun(live, testLiveImage.releaseIdentity);
+  const { service, claim, control, receipt } = preview;
+  await control.acknowledgeMigration(SYSTEM, claim.credential, receipt);
+  await control.reportRunState(SYSTEM, claim.credential, {
+    state: "READY",
+    releaseIdentity: testLiveImage.releaseIdentity,
+  });
+  await live.dependencies.transact((tx) =>
+    service.requestReview(live.agent, tx, { sandboxId: claim.sandboxId }),
+  );
+  return preview;
+}

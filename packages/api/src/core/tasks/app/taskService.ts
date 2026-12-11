@@ -37,6 +37,17 @@ export interface TaskService extends Tasks {
     tx: Tx,
     input: { taskIds: readonly string[]; reason: string; cause: TaskCause },
   ): Promise<void>;
+  /** Trusted, for features: cancels the open tasks of one type on a record in `tx`, as `cancelInTransaction` does. */
+  cancelOpenOnRecord(
+    ctx: SecurityContext,
+    tx: Tx,
+    input: {
+      type: string;
+      record: { recordType: string; recordId: string };
+      reason: string;
+      cause: TaskCause;
+    },
+  ): Promise<void>;
   /**
    * Trusted, for processes: locks these tasks in id order until `tx` ends, before what a task's
    * change locks after it, such as its run.
@@ -109,6 +120,18 @@ export function createTaskService({
   logger,
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger">): TaskService {
   const historyReader = createRecordHistoryReaderService(orm, { task: taskRecordType(orm) });
+  const cancelInTransaction: TaskService["cancelInTransaction"] = async (
+    ctx,
+    tx,
+    { taskIds, reason, cause },
+  ) => {
+    const tasks = taskRepository(tx);
+    for (const task of await tasks.lockByIds(taskIds)) {
+      if (task.status === "done" || task.status === "cancelled") continue;
+      const saved = await tasks.saveStatus(task.cancel(requireText(reason, "reason"), new Date()));
+      await appendStatusChange(ctx, tx, task, saved, cause);
+    }
+  };
   return {
     async createTask(ctx, tx, task) {
       const [created] = await createTasks(ctx, tx, [task]);
@@ -119,15 +142,19 @@ export function createTaskService({
 
     readTasksInTransaction: (tx, taskIds) => taskRepository(tx).findByIds(taskIds),
 
-    async cancelInTransaction(ctx, tx, { taskIds, reason, cause }) {
-      const tasks = taskRepository(tx);
-      for (const task of await tasks.lockByIds(taskIds)) {
-        if (task.status === "done" || task.status === "cancelled") continue;
-        const saved = await tasks.saveStatus(
-          task.cancel(requireText(reason, "reason"), new Date()),
-        );
-        await appendStatusChange(ctx, tx, task, saved, cause);
-      }
+    cancelInTransaction,
+
+    async cancelOpenOnRecord(ctx, tx, { type, record, reason, cause }) {
+      const open = await taskRepository(tx).listOpenOnRecord(
+        type,
+        record.recordType,
+        record.recordId,
+      );
+      await cancelInTransaction(ctx, tx, {
+        taskIds: open.map((task) => task.id),
+        reason,
+        cause,
+      });
     },
 
     async lockInTransaction(tx, taskIds) {

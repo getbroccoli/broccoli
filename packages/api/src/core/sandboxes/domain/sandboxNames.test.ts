@@ -15,29 +15,19 @@ it("uses the slot port on live's host without a run URL", () => {
   );
 });
 
-const peopleRun = { id: "current", slot: "PEOPLE" } as const;
-const fixedOrigin = "https://people.example.com:8443";
+const agentRun = { id: "current", slot: "AGENT" } as const;
+const fixedOrigin = "https://agent.example.com:8443";
 
 it("uses the configured fixed origin unchanged for the selected slot", () => {
   expect(
-    runOrigin(peopleRun, "https://live.example.com", {
-      AGENT: { fixedOrigin: "https://agent.example.com" },
-      PEOPLE: { fixedOrigin },
+    runOrigin(agentRun, "https://live.example.com", {
+      AGENT: { fixedOrigin },
     }),
   ).toBe(fixedOrigin);
 });
 
 it("refuses a fixed slot origin shared with live", () => {
-  expect(() => runOrigin(peopleRun, fixedOrigin, { PEOPLE: { fixedOrigin } })).toThrow(
+  expect(() => runOrigin(agentRun, fixedOrigin, { AGENT: { fixedOrigin } })).toThrow(
     expect.objectContaining({ code: "UNAVAILABLE" }),
   );
-});
-
-it("refuses a fixed slot origin shared with a sibling slot", () => {
-  expect(() =>
-    runOrigin(peopleRun, "https://live.example.com", {
-      PEOPLE: { fixedOrigin },
-      AGENT: { fixedOrigin },
-    }),
-  ).toThrow(expect.objectContaining({ code: "UNAVAILABLE" }));
 });

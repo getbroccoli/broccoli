@@ -79,7 +79,7 @@ if (command === "health" && args.length === 0) {
           },
         }),
     launcher: uidChildLauncher([process.execPath, ...process.execArgv, entryFile("main")]),
-    proveMigrations: (packages, databaseUrl, signal) =>
+    proveMigrations: (packages, databaseUrl, signal, startingData) =>
       proveSandboxMigrations(
         [
           process.execPath,
@@ -90,6 +90,7 @@ if (command === "health" && args.length === 0) {
         packages,
         databaseUrl,
         signal,
+        startingData,
       ),
     childPort: CHILD_PORT,
     childCommandEnv: Object.fromEntries(
@@ -120,7 +121,7 @@ if (command === "health" && args.length === 0) {
   );
 } else {
   process.stderr.write(
-    "Usage: node sandboxRunner.js agent|people [--managed --database-host <IP>] or second-people --managed --database-host <IP> or health\n",
+    "Usage: node sandboxRunner.js agent [--managed --database-host <IP>] or health\n",
   );
   process.exitCode = 2;
 }
@@ -133,7 +134,7 @@ function runnerOptionsOf(
     (slot) => SLOT_NAMES[slot] === command,
   );
   if (!slot) return null;
-  if (args.length === 0 && slot !== "SECOND_PEOPLE") return { slot };
+  if (args.length === 0) return { slot };
   const [managed, flag, databaseHost] = args;
   if (
     args.length !== 3 ||

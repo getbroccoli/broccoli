@@ -1,7 +1,11 @@
 import { spawn } from "node:child_process";
 
 import { APPLIED_MIGRATION_DIFFERS_EXIT_CODE, MigrationRun, SANDBOX_JOURNAL } from "./core/db";
-import { SANDBOX_CHILD_UID, SandboxMigrationProofFailed } from "./core/sandboxes";
+import {
+  SANDBOX_CHILD_UID,
+  SandboxMigrationProofFailed,
+  type StartingData,
+} from "./core/sandboxes";
 import {
   encodeMigrationPlan,
   prepareClaimedPackageMigrations,
@@ -17,6 +21,7 @@ export async function proveSandboxMigrations(
   packages: Packages,
   databaseUrl: string,
   signal: AbortSignal,
+  startingData?: StartingData,
 ): Promise<boolean> {
   signal.throwIfAborted();
   const declared = prepareClaimedPackageMigrations(packages);
@@ -26,7 +31,7 @@ export async function proveSandboxMigrations(
   const child = spawn(executable!, args, {
     uid: SANDBOX_CHILD_UID,
     gid: SANDBOX_CHILD_UID,
-    env: { DATABASE_URL: databaseUrl },
+    env: { DATABASE_URL: databaseUrl, ...(startingData && { STARTING_DATA: startingData }) },
     stdio: ["pipe", "ignore", "ignore", "ipc"],
   });
   const cancel = () => {
@@ -59,10 +64,12 @@ export async function applySandboxPackageMigrations({
   databaseUrl,
   modules,
   input,
+  startingData,
 }: {
   databaseUrl: string;
   modules: readonly OptionalModule[];
   input: AsyncIterable<Buffer>;
+  startingData?: StartingData;
 }): Promise<void> {
   const declared = await readMigrationPlan(input);
   const freshPackageJournals = new Set(
@@ -80,5 +87,7 @@ export async function applySandboxPackageMigrations({
   }).apply([SANDBOX_JOURNAL, ...migrations], {
     checkLineage: true,
     freshPackageJournals,
+    // A copy of live holds the applied journals: lineage checks them and only new entries run.
+    appliedPackageJournalsAllowed: startingData === "FULL_SNAPSHOT",
   });
 }

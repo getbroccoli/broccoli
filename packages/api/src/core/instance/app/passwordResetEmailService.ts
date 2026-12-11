@@ -6,7 +6,7 @@ import type { SecretBox } from "@getbroccoli/sdk/module";
 import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { MailRefusedError } from "../../../integrations/mail";
-import { readPasswordUserEmail } from "../db";
+import { readPasswordUserEmail, readUserEmail } from "../db";
 import type { MailSettingsService } from "./mailSettingsService";
 import { PASSWORD_RESET_TEMPLATE } from "./passwordReset.email";
 
@@ -40,6 +40,7 @@ export function createPasswordResetEmailService({
   secretBox,
   mailSettings,
   logger,
+  anyUser = false,
 }: {
   orm: Orm;
   transact: Transact;
@@ -47,9 +48,12 @@ export function createPasswordResetEmailService({
   secretBox: SecretBox;
   mailSettings: MailSettingsService;
   logger: Logger;
+  /** A sandbox has no password sign-in and a copy no accounts, so its reset mail needs only the user. */
+  anyUser?: boolean;
 }): PasswordResetEmailService {
   // The job runs on its own.
   const system = PrincipalSecurityContext.system();
+  const readEmail = anyUser ? readUserEmail : readPasswordUserEmail;
   return {
     queue: async (ctx, user, token) => {
       ctx.require("MANAGE_WORKSPACE");
@@ -57,7 +61,7 @@ export function createPasswordResetEmailService({
         return;
       }
       // Without a password the user, such as the demo's owner, would gain one through the reset.
-      if ((await readPasswordUserEmail(orm, user.id)) === null) {
+      if ((await readEmail(orm, user.id)) === null) {
         return;
       }
       await transact((tx) =>
@@ -72,7 +76,7 @@ export function createPasswordResetEmailService({
     jobs: {
       "instance.sendPasswordResetEmail": {
         run: async ({ userId, encryptedToken }) => {
-          const email = await readPasswordUserEmail(orm, userId);
+          const email = await readEmail(orm, userId);
           const saved = await mailSettings.readMailer(system);
           if (email === null || saved === null) {
             logger.info({ userId }, "Password reset email dropped: no password or no email");

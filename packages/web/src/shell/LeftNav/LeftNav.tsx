@@ -37,7 +37,7 @@ import {
   EMAIL_ITEM,
   LOCATIONS_ITEM,
   PERMISSIONS_ITEM,
-  SANDBOXES_ITEM,
+  STUDIO_ITEM,
   TERMS_ITEM,
   WORKSPACE_ITEM,
 } from "./settingsItems";
@@ -107,9 +107,7 @@ export function LeftNav({ agentActivity }: Props) {
   const systemItems = managesWorkspace
     ? [
         EMAIL_ITEM,
-        ...(me.operations.includes("DEVELOP_MODULES") && mode !== "SANDBOX"
-          ? [SANDBOXES_ITEM]
-          : []),
+        ...(session?.isOwner && mode !== "SANDBOX" ? [STUDIO_ITEM] : []),
         ...(me.operations.includes("RESET_WORKSPACE") && demoPresent === false
           ? [WORKSPACE_ITEM]
           : []),

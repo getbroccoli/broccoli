@@ -9,6 +9,7 @@ const AGENT_CONNECTION_QUERIES = new Set([
   "LeftNavAgentConnection",
   "AgentCallBubbles",
   "AgentTokens",
+  "Studio",
 ]);
 
 /**

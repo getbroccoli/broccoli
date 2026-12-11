@@ -34,9 +34,8 @@ if (!["mail", "logs", "ticket"].includes(command) || !runId || (command === "tic
   process.exit(2);
 }
 const env = loadEnv();
-const { agentSlotFolder, peopleSlotFolder, publicUrl } =
-  env.deployment.mode === "self_hosted" ? env.deployment : {};
-if ((!agentSlotFolder && !peopleSlotFolder) || !publicUrl) {
+const { agentSlotFolder, publicUrl } = env.deployment.mode === "self_hosted" ? env.deployment : {};
+if (!agentSlotFolder || !publicUrl) {
   process.stderr.write("Run it in live's container with SELF_HOSTED_PUBLIC_URL set.\n");
   process.exit(2);
 }
@@ -85,10 +84,7 @@ try {
 /** Live's readout service for the configured slots; nothing here listens or works jobs. */
 function readouts() {
   const slot = selfHostedSlots({
-    slots: [
-      ...(agentSlotFolder ? [{ slot: "AGENT", slotFolder: agentSlotFolder }] : []),
-      ...(peopleSlotFolder ? [{ slot: "PEOPLE", slotFolder: peopleSlotFolder }] : []),
-    ],
+    slots: [{ slot: "AGENT", slotFolder: agentSlotFolder }],
     release: "qa",
     prepareCommand: [],
     admission: configuredCandidateAdmission(env.deployment),
@@ -105,10 +101,7 @@ function sandboxes() {
     databases: selfHostedSandboxDatabases(),
     prepareLauncher: { run: () => Promise.reject(new Error("Not prepared here")) },
     // Links name the run's own host when the agent slot has a run URL.
-    runUrls: {
-      AGENT: env.deployment.agentSandboxRunUrl,
-      PEOPLE: env.deployment.peopleSandboxRunUrl,
-    },
+    runUrls: { AGENT: env.deployment.agentSandboxRunUrl },
     admission: configuredCandidateAdmission(env.deployment),
     packages: modulePackageCatalog,
   });

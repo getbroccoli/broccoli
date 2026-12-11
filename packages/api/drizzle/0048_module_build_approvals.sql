@@ -10,7 +10,9 @@ CREATE TABLE "module_builds" (
 	"approved_at" timestamp with time zone NOT NULL,
 	"base_released_build_id" uuid,
 	"base_build_digest" text NOT NULL,
-	CONSTRAINT "module_builds_tested_in_run_unique" UNIQUE("tested_in_run")
+	"module" text NOT NULL,
+	"version" text NOT NULL,
+	"requested_by_agent" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
 ALTER TABLE "sandbox_runs" ADD COLUMN "base_released_build_id" uuid;--> statement-breakpoint

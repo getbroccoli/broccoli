@@ -45,7 +45,7 @@ export interface TestBroccoliServerOptions {
   /** Starts a managed instance; unset is self-hosted. */
   managed?: { instanceId: string; accountsUrl: string; mailRelayUrl?: string };
   sandbox?: {
-    slot?: "AGENT" | "PEOPLE";
+    slot?: "AGENT";
     sandboxId: string;
     runId: string;
     readoutToken: string;

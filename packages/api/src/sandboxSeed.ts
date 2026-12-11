@@ -70,7 +70,7 @@ export function prepareSettingsImport(
   seed: PrepareSeed,
   timeOff?: TimeOffSeedPart,
 ): SettingsImport | undefined {
-  if (seed.startingData === "DEMO_DATA") return undefined;
+  if (seed.startingData === "DEMO_DATA" || seed.startingData === "FULL_SNAPSHOT") return undefined;
   try {
     if (
       seed.startingData !== "LIVE_SETTINGS_WITH_DEMO_PEOPLE" ||

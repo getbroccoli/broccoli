@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import {
+  availableReleaseCapability,
   claimFreshPackageRun,
   configuredCandidateAdmission,
   confirmedBuild,
@@ -11,6 +12,7 @@ import {
   type SandboxLive,
   sandboxTest as test,
   seedBuildApproval,
+  storeExamplePackage,
   storedCandidate,
   SYSTEM,
   testLiveImage,
@@ -21,7 +23,7 @@ import { createBuildApprovals } from "./buildApprovals";
 import { createSandboxService } from "./sandboxService";
 
 test.for(["start", "update", "explicit restart"])(
-  "%s overlays an agent's own candidate and retains other connections' active modules in module order",
+  "%s overlays an agent's own candidate, retains other connections' active modules in module order and refuses another person's package",
   async (operation, { live, orm }) => {
     const { first, last, active, replacement } = await activePackages(live);
     const service = sandboxService(live);
@@ -29,8 +31,15 @@ test.for(["start", "update", "explicit restart"])(
     const inherited = { ...testLiveImage, packages: [first.digest, last.digest] };
     const baseline = { baseReleasedBuildId: active.id, baseBuildDigest: buildDigest(inherited) };
     const runs = sandboxRepository(orm);
+    const { bytes, digest, version } = migrationPackage("acme.foreign");
+    const foreign = await storeExamplePackage(orm, live, {
+      bytes,
+      digest,
+      version,
+      submittedBy: randomUUID(),
+    });
     await expect(
-      service.start(live.agent, { ...demoSandbox, packageIds: [last.id] }),
+      service.start(live.agent, { ...demoSandbox, packageIds: [foreign.packageId] }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
     let selected;
     if (operation === "start") selected = await service.start(live.agent, input);
@@ -100,7 +109,7 @@ test.for(["stored restart", "reset"])(
 );
 
 test.for(["startStored", "reset"] as const)(
-  "%s retains the tested selection and baseline only until its predecessor changes",
+  "%s retains the tested selection and takes live's current baseline after live changes",
   async (operation, { live, orm }) => {
     const { active, replacement, last } = await activePackages(live);
     const service = sandboxService(live);
@@ -117,21 +126,21 @@ test.for(["startStored", "reset"] as const)(
       baseBuildDigest: buildDigest({ ...testLiveImage, packages: active.build.packages }),
     });
     await live.end(current.runId);
-    await seedBuildApproval(orm, active.build.packages, {
+    const newer = await seedBuildApproval(orm, active.build.packages, {
       ...confirmedBuild(2n),
       build: active.build,
     });
 
-    const stale = await service[operation](live.agent, initial);
-    expect(await sandboxRepository(orm).findRun(stale.runId)).toMatchObject({
+    const later = await service[operation](live.agent, initial);
+    expect(await sandboxRepository(orm).findRun(later.runId)).toMatchObject({
       build: retained,
-      baseReleasedBuildId: null,
-      baseBuildDigest: null,
+      baseReleasedBuildId: newer.id,
+      baseBuildDigest: buildDigest({ ...testLiveImage, packages: active.build.packages }),
     });
   },
 );
 
-test("reset drops stale lineage committed under its sandbox lock even when the tested bytes match", async ({
+test("reset takes the baseline live committed under its sandbox lock", async ({
   live,
   orm,
   transact,
@@ -151,12 +160,12 @@ test("reset drops stale lineage committed under its sandbox lock even when the t
   });
 
   const [committed, reset] = await wait.during(change, () => service.reset(live.agent, initial));
-  expect(committed.status).toBe("fulfilled");
+  if (committed.status === "rejected") throw committed.reason;
   if (reset.status === "rejected") throw reset.reason;
   expect(await sandboxRepository(orm).findRun(reset.value.runId)).toMatchObject({
     build: { ...testLiveImage, packages: active.build.packages },
-    baseReleasedBuildId: null,
-    baseBuildDigest: null,
+    baseReleasedBuildId: committed.value.id,
+    baseBuildDigest: buildDigest({ ...testLiveImage, packages: active.build.packages }),
   });
 });
 
@@ -179,7 +188,7 @@ test.for([
       build: oldBuild,
     });
     const effective = { ...testLiveImage, packages: oldBuild.packages };
-    const { claim, control, receipt } = await claimFreshPackageRun(
+    const { claim, service, control, receipt } = await claimFreshPackageRun(
       live,
       testLiveImage.releaseIdentity,
     );
@@ -212,26 +221,22 @@ test.for([
         lineage === "different live image"
           ? oldBuild.releaseIdentity
           : testLiveImage.releaseIdentity,
+      releaseCapability: availableReleaseCapability(live.dependencies.transact),
     });
     const input = { sandboxId: claim.sandboxId, runId: claim.id, buildDigest: receipt.buildDigest };
+    await live.dependencies.transact((tx) => service.requestReview(live.agent, tx, input));
 
-    const review = await approvals.approvalForSandbox(live.owner, input.sandboxId, input.runId);
-    const approve = () => approvals.approveBuild(live.owner, input);
+    const publish = () => approvals.publishVersion(live.owner, input);
     if (lineage === "current") {
       expect(await approvals.liveBuild(live.owner)).toEqual(effective);
-      expect(review?.refusal).toBeNull();
-      const approval = await approve();
-      expect(approval).toMatchObject({
+      const { attempt } = await publish();
+      expect(attempt).toMatchObject({
         baseReleasedBuildId: active.id,
         baseBuildDigest: buildDigest(effective),
         build: claim.build,
       });
-      expect(
-        (await approvals.approvalForSandbox(live.owner, input.sandboxId, input.runId))?.approval,
-      ).toEqual(approval);
     } else {
-      await expect(approve()).rejects.toMatchObject({ code: "CONFLICT" });
-      expect(review?.refusal).toEqual(expect.any(String));
+      await expect(publish()).rejects.toMatchObject({ code: "CONFLICT" });
     }
   },
 );

@@ -11,6 +11,15 @@ export function sendFile(file: StoredFile | null, response: express.Response): v
     response.sendStatus(404);
     return;
   }
+  // Only a preview's copy of live holds empty files: their bytes stay behind.
+  if (file.content.length === 0) {
+    response
+      .status(404)
+      .type("text/plain")
+      .set("Cache-Control", "no-store")
+      .send("Not copied to the preview.");
+    return;
+  }
   response
     .type(file.mimeType)
     .set({

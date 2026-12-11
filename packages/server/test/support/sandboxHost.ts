@@ -34,16 +34,16 @@ export const preparedSandboxTest = sandboxTest.extend<{
   },
 });
 
-/** The run URL the in-process PEOPLE slot serves in these tests; nothing reaches the wildcard. */
-export const peopleSlotRunUrl = "https://*.pages.dev";
+/** The run URL the in-process agent slot serves in these tests; nothing reaches the wildcard. */
+export const sandboxRunUrl = "https://*.pages.dev";
 
-/** Settings' signed-in owner behind a server that serves the PEOPLE slot in-process. */
+/** Settings' signed-in owner behind a server that serves the agent slot in-process. */
 export const sandboxSettingsTest = sandboxAgentTest.extend<{ browser: Browser }>({
   browser: async ({ env, live }, use) => {
     const admission = configuredCandidateAdmission({
       mode: "self_hosted",
       publicUrl: "https://live.test",
-      peopleSandboxRunUrl: peopleSlotRunUrl,
+      agentSandboxRunUrl: sandboxRunUrl,
     });
     const composition = selfHostedSlots({
       slots: [],
@@ -60,7 +60,7 @@ export const sandboxSettingsTest = sandboxAgentTest.extend<{ browser: Browser }>
             ...live.dependencies,
             transact: core.transact,
             admission,
-            slotSites: { PEOPLE: { runUrl: peopleSlotRunUrl } },
+            slotSites: { AGENT: { runUrl: sandboxRunUrl } },
           }),
         // The fixture runs preparation explicitly on the test database.
         slots: (core) => ({ ...composition.slots(core), jobs: {} }),
@@ -80,15 +80,13 @@ export async function sandboxHost(
   live: SandboxLive,
   prepared: Awaited<ReturnType<typeof prepare>>,
   options: {
-    slot?: "AGENT" | "PEOPLE";
     clock?: () => Date;
     resendApiUrl?: string;
     publicUrl?: string;
     modules?: TestBroccoliServerOptions["modules"];
   } = {},
 ) {
-  const slot = options.slot ?? "AGENT";
-  const run = await live.control.claim(SYSTEM, slot);
+  const run = await live.control.claim(SYSTEM, "AGENT");
   assert(run);
   const secrets = await live.control.readRunSecrets(SYSTEM, run.credential);
   assert(secrets);
@@ -100,7 +98,7 @@ export async function sandboxHost(
     dataDir,
     sandbox: {
       ...prepared,
-      slot,
+      slot: "AGENT",
       readoutToken,
       name: demoSandbox.name,
       release: live.dependencies.release,
@@ -135,14 +133,9 @@ export async function sandboxGraphql(url: string, query: string, cookie?: string
 
 export async function prepare(
   live: SandboxLive,
-  slot: "AGENT" | "PEOPLE" = "AGENT",
   startingData: "DEMO_DATA" | "LIVE_SETTINGS_WITH_DEMO_PEOPLE" = "DEMO_DATA",
 ) {
-  const ids = await live.service.start(slot === "AGENT" ? live.agent : live.owner, {
-    ...demoSandbox,
-    slot,
-    startingData,
-  });
+  const ids = await live.service.start(live.agent, { ...demoSandbox, startingData });
   const service = createSandboxService({
     ...live.dependencies,
     exportLiveSettings: createLiveSettingsExporter(live.dependencies.orm, timeOffSandboxSeed),

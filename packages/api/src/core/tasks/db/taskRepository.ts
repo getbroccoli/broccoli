@@ -40,6 +40,8 @@ export interface TaskRepository {
     recordType: string,
     recordIds: readonly string[],
   ): Promise<Task[]>;
+  /** The open tasks of one type on one record, whoever holds them. */
+  listOpenOnRecord(type: string, recordType: string, recordId: string): Promise<Task[]>;
 }
 
 export function taskRepository(db: Orm | Tx): TaskRepository {
@@ -163,6 +165,21 @@ export function taskRepository(db: Orm | Tx): TaskRepository {
           ),
         )
         .orderBy(asc(tasks.dueDate), asc(tasks.id));
+      return rows.map(toTask);
+    },
+
+    async listOpenOnRecord(type, recordType, recordId) {
+      const rows = await orm
+        .select(TASK_COLUMNS)
+        .from(tasks)
+        .where(
+          and(
+            eq(tasks.type, type),
+            eq(tasks.recordType, recordType),
+            eq(tasks.recordId, recordId),
+            eq(tasks.status, "to_do"),
+          ),
+        );
       return rows.map(toTask);
     },
   };

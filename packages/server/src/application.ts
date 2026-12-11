@@ -20,6 +20,7 @@ import {
   migrationExitCode,
   modulePackageCatalog,
   ModulePackageRefused,
+  liveDatabaseCopy,
   reportRefusedDefinition,
   selfHostedSlots,
   startServer,
@@ -37,7 +38,7 @@ export async function startApplication(entryUrl: string) {
   if (selfHosted?.agentSandboxSharedSite) {
     logger.warn({ slot: "AGENT" }, "Agent sandbox runs share one browser site");
   }
-  const release = releaseVersion(entryUrl);
+  const release = releaseVersion(entryUrl, env.version);
   const releaseIdentity = loadPackagedReleaseIdentity(entryUrl, env.webDir);
   const canRelease =
     selfHosted?.supervisedReleases === true ||
@@ -57,14 +58,6 @@ export async function startApplication(entryUrl: string) {
                   sharedSite: selfHosted.agentSandboxSharedSite === true,
                 },
         },
-        {
-          slot: "PEOPLE" as const,
-          slotFolder: selfHosted.peopleSlotFolder,
-          site:
-            selfHosted.peopleSandboxRunUrl === undefined
-              ? undefined
-              : { runUrl: selfHosted.peopleSandboxRunUrl },
-        },
       ].flatMap(({ slotFolder, ...setup }) =>
         slotFolder === undefined ? [] : [{ ...setup, slotFolder }],
       )
@@ -80,6 +73,7 @@ export async function startApplication(entryUrl: string) {
           prepareCommand: entryCommand("sandboxPrepare", entryUrl),
           exportLiveSettings: (orm) =>
             createLiveSettingsExporter(orm, builtInTimeOffSeed(ENABLED_MODULES)),
+          copyLive: liveDatabaseCopy(env.databaseUrl),
           publicUrl: selfHosted?.publicUrl,
           admission: configuredCandidateAdmission(deployment),
           packages: modulePackageCatalog,
@@ -188,8 +182,9 @@ function stopOnFailedStart(error: unknown, logger: ReturnType<typeof createLogge
   return undefined;
 }
 
-/** This package's version, which new sandboxes record as their release. */
-function releaseVersion(entryUrl: string): string {
+/** This package's version, which new sandboxes record as their release; `override` when given. */
+function releaseVersion(entryUrl: string, override?: string): string {
+  if (override !== undefined) return override;
   const manifest = readFileSync(new URL("../package.json", entryUrl), "utf8");
   return (JSON.parse(manifest) as { version: string }).version;
 }

@@ -10,7 +10,6 @@ it("expires only legacy and earlier agent-run cookies", () => {
     earlier,
     "__Host-" + earlier,
     `broccoli-sandbox-agent-${current}.session_token`,
-    `broccoli-sandbox-people-${old}.session_token`,
     "better-auth.session_token",
     "__Host-better-auth.session_token",
     "theme",

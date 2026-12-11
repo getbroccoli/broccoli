@@ -52,10 +52,10 @@ test("admission sees a release requested while its repeatable-read owner waits f
       await lock.execute(sql`
         insert into module_builds (id, tested_in_run, build, build_digest, base_build_digest,
           sandbox_name, starting_data, started_by_agent, approved_by, approved_at,
-          release_id, release_requested_by, release_requested_at, phase)
+          release_id, release_requested_by, release_requested_at, phase, module, version)
         values (${b.id}, ${b.testedInRun}, ${JSON.stringify(b.build)}::jsonb, ${b.buildDigest}, ${b.baseBuildDigest},
           ${b.sandboxName}, ${b.startingData}, ${b.startedByAgent}, ${b.approvedBy}, ${b.approvedAt},
-          uuidv7(), ${b.approvedBy}, now(), 'RELEASE_REQUESTED')`);
+          uuidv7(), ${b.approvedBy}, now(), 'RELEASE_REQUESTED', 'acme.example', '0.1.0')`);
     });
     await expect(starting).rejects.toMatchObject({
       message: "A live release needs recovery before job admission.",

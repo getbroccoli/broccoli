@@ -1,4 +1,6 @@
 import type { Logger } from "@getbroccoli/sdk";
+import { sql } from "drizzle-orm";
+import type { Transact } from "@getbroccoli/sdk/db";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import { todayInUtc } from "@getbroccoli/sdk/dates";
 
@@ -6,7 +8,7 @@ import { connectDatabase, createBeforeCommitBus, transactor } from "./core/db";
 import { createEventBus } from "./core/events";
 import { createSetupDemoService } from "./core/instance";
 import { createJobRunner } from "./core/jobs";
-import type { PrepareSeed } from "./core/sandboxes";
+import { claimPackageDemo, prepareSeedError, type PrepareSeed } from "./core/sandboxes";
 import { createSecretBox, ensureSecret } from "./core/secrets";
 import { createModules, type ModuleSettings, type OptionalModule } from "./modules";
 import { demoPeople, prepareDemoPeople } from "./modules/demo";
@@ -39,12 +41,12 @@ export async function prepareSandbox(input: PrepareSandboxInput): Promise<void> 
     input.seed ?? { startingData: "DEMO_DATA" },
     input.timeOffSeed,
   );
-  const system = PrincipalSecurityContext.system();
   const database = connectDatabase(databaseUrl, logger);
   const beforeCommit = createBeforeCommitBus();
   const transact = transactor(database.orm, createEventBus(logger), beforeCommit);
   const jobRunner = createJobRunner(databaseUrl, logger);
   try {
+    if (input.seed?.startingData === "FULL_SNAPSHOT") await requireCopiedData(database.orm);
     const created = createModules(
       {
         dataDir,
@@ -65,13 +67,15 @@ export async function prepareSandbox(input: PrepareSandboxInput): Promise<void> 
       created.manifests.flatMap(({ jobs }) => (jobs ? [jobs] : [])),
       { work: false },
     );
+    if (input.seed?.startingData === "FULL_SNAPSHOT") {
+      // The copy holds live's people and settings; only the package demo claim is made, no demo.
+      await transact((tx) => claimPackageDemo(tx));
+      return;
+    }
     const startDemo = importSettings
       ? await prepareSettingsDemo(importSettings)
       : await created.setupDemo.prepareStart();
-    await transact(async (tx) => {
-      await createSetupDemoService().startSandboxDemo(system, tx, ownerOf(ownerUserId), startDemo);
-      await createEmployeeSetupService().linkDemoPeopleToUsers(system, tx, sandboxEmail);
-    });
+    await startSandboxDemo(transact, ownerUserId, startDemo);
   } finally {
     try {
       await jobRunner.stop();
@@ -79,6 +83,30 @@ export async function prepareSandbox(input: PrepareSandboxInput): Promise<void> 
       await database.close();
     }
   }
+}
+
+type SandboxDemoStart = Parameters<
+  ReturnType<typeof createSetupDemoService>["startSandboxDemo"]
+>[3];
+
+async function startSandboxDemo(
+  transact: Transact,
+  ownerUserId: string,
+  startDemo: SandboxDemoStart,
+) {
+  const system = PrincipalSecurityContext.system();
+  await transact(async (tx) => {
+    await createSetupDemoService().startSandboxDemo(system, tx, ownerOf(ownerUserId), startDemo);
+    await createEmployeeSetupService().linkDemoPeopleToUsers(system, tx, sandboxEmail);
+  });
+}
+
+/** A snapshot seed keeps the copy's data; a destination with none must fail before migrating it. */
+async function requireCopiedData(orm: ReturnType<typeof connectDatabase>["orm"]): Promise<void> {
+  const { rows } = await orm.execute(
+    sql`select to_regclass('public.employees') is not null as found`,
+  );
+  if (!rows[0]?.found) throw prepareSeedError("SEED_SOURCE_FAILED");
 }
 
 async function prepareSettingsDemo(importSettings: SettingsImport) {

@@ -1,8 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
   expect,
-  sandboxTest,
-  prepareSandbox,
   preparedSandboxTest as test,
   sandboxGraphql,
   sandboxHost,
@@ -121,28 +119,6 @@ test("the HTTPS run cookie signs in the owner and is restricted to that host", a
   expect(attributes.some((value) => /^domain=/i.test(value))).toBe(false);
   expect(await sandboxGraphql(host.url, "{ me { id } }", cookie)).toEqual({
     data: { me: { id: live.owner.user!.userId } },
-  });
-});
-
-sandboxTest("a people-slot ticket signs the owner in to the people sandbox", async ({ live }) => {
-  const ids = await prepareSandbox(live, "PEOPLE");
-  const host = await sandboxHost(live, ids, { slot: "PEOPLE" });
-  const link = new URL(
-    (
-      await live.service.openTicket(live.owner, ids, () =>
-        Promise.resolve("https://hr.example.com"),
-      )
-    ).url,
-  );
-  expect(link.origin + link.pathname).toBe("https://hr.example.com:8081/sign-in");
-  const response = await sandboxSignIn(host.url, link.hash.slice(1));
-  expect(response.status).toBe(303);
-  const cookie = response.headers
-    .getSetCookie()
-    .map((value) => value.split(";")[0])
-    .join("; ");
-  expect(await sandboxGraphql(host.url, "{ me { id isOwner } }", cookie)).toEqual({
-    data: { me: { id: live.owner.user!.userId, isOwner: true } },
   });
 });
 

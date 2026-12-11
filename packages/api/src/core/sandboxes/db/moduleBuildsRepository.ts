@@ -3,15 +3,24 @@ import { ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
 
 import type { ReleaseBackupRow, ReleaseRevert } from "../domain";
 import { moduleBuilds, type ModuleBuild } from "./moduleBuildsTable";
+import { sandboxRuns } from "./sandboxRunsTable";
 
-/** Stored approvals and their durable release state. */
+/** Stored publish attempts and their durable release state. */
 export interface ModuleBuildsRepository {
-  approvalForRun(runId: string): Promise<ModuleBuild | null>;
   findApproval(id: string): Promise<ModuleBuild | null>;
   /** The release attempt with this release ID, which owners see as its operation ID. */
   findRelease(releaseId: string): Promise<ModuleBuild | null>;
-  approve(approval: typeof moduleBuilds.$inferInsert): Promise<ModuleBuild>;
+  /** Stores one pending attempt; the one-release-in-progress index refuses a second. */
+  insertPublishAttempt(
+    attempt: Omit<typeof moduleBuilds.$inferInsert, "phase">,
+  ): Promise<ModuleBuild>;
   approvals(limit: number, after?: Pick<ModuleBuild, "approvedAt" | "id">): Promise<ModuleBuild[]>;
+  /** Each sandbox's newest attempt, from any of its runs; sandboxes without one are missing. */
+  latestForSandboxes(
+    sandboxIds: readonly string[],
+  ): Promise<{ sandboxId: string; attempt: ModuleBuild }[]>;
+  /** The newest attempt to publish this build digest, from any sandbox. */
+  latestOfDigest(buildDigest: string): Promise<ModuleBuild | null>;
   latestActivation(): Promise<ModuleBuild | null>;
   pendingRelease(): Promise<ModuleBuild | null>;
   /** A confirmed release whose revert was requested and has neither been refused nor reverted. */
@@ -22,23 +31,11 @@ export interface ModuleBuildsRepository {
 interface TransactionalModuleBuildsRepository extends ModuleBuildsRepository {
   /** Call before any read in a fresh transaction. Waiters then read the latest committed release state. */
   lockReleases(): Promise<void>;
-  /** Requires this transaction's release lock. Null expects no attempt; an ID expects exactly that refusal. */
-  requestRelease(
-    id: string,
-    refusedReleaseId: string | null,
-    request: ReleaseRequest,
-  ): Promise<ModuleBuild | null>;
   /** Requires this transaction's release lock; replaces no pending request. */
   requestRevert(id: string, revert: ReleaseRevert): Promise<ModuleBuild | null>;
   /** Requires this transaction's release lock; records the refusal on the still-pending revert only. */
   refuseRevert(id: string, revert: ReleaseRevert): Promise<ModuleBuild | null>;
 }
-
-type ReleaseRequest = {
-  releaseId: string;
-  releaseRequestedBy: string;
-  releaseRequestedAt: Date;
-};
 
 export function moduleBuildsRepository(db: Tx): TransactionalModuleBuildsRepository;
 export function moduleBuildsRepository(db: Orm | Tx): ModuleBuildsRepository;
@@ -46,10 +43,6 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
   const orm = ormOf(db);
   const select = () => orm.select().from(moduleBuilds);
   return {
-    async approvalForRun(runId: string) {
-      const [row] = await select().where(eq(moduleBuilds.testedInRun, runId));
-      return row ?? null;
-    },
     async findApproval(id) {
       const [row] = await select().where(eq(moduleBuilds.id, id));
       return row ?? null;
@@ -58,8 +51,11 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
       const [row] = await select().where(eq(moduleBuilds.releaseId, releaseId));
       return row ?? null;
     },
-    async approve(approval: typeof moduleBuilds.$inferInsert) {
-      const [row] = await orm.insert(moduleBuilds).values(approval).returning();
+    async insertPublishAttempt(attempt) {
+      const [row] = await orm
+        .insert(moduleBuilds)
+        .values({ ...attempt, phase: "RELEASE_REQUESTED" })
+        .returning();
       return row!;
     },
     async approvals(limit: number, after?: Pick<ModuleBuild, "approvedAt" | "id">) {
@@ -73,6 +69,25 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
         )
         .orderBy(desc(moduleBuilds.approvedAt), desc(moduleBuilds.id))
         .limit(limit);
+    },
+    async latestForSandboxes(sandboxIds) {
+      if (sandboxIds.length === 0) return [];
+      return orm
+        .selectDistinctOn([sandboxRuns.sandboxId], {
+          sandboxId: sandboxRuns.sandboxId,
+          attempt: moduleBuilds,
+        })
+        .from(moduleBuilds)
+        .innerJoin(sandboxRuns, eq(sandboxRuns.id, moduleBuilds.testedInRun))
+        .where(inArray(sandboxRuns.sandboxId, [...sandboxIds]))
+        .orderBy(sandboxRuns.sandboxId, desc(moduleBuilds.approvedAt), desc(moduleBuilds.id));
+    },
+    async latestOfDigest(buildDigest) {
+      const [row] = await select()
+        .where(eq(moduleBuilds.buildDigest, buildDigest))
+        .orderBy(desc(moduleBuilds.approvedAt), desc(moduleBuilds.id))
+        .limit(1);
+      return row ?? null;
     },
     async lockReleases() {
       await orm.execute(sql`set transaction isolation level read committed`);
@@ -121,38 +136,6 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
         )
         .orderBy(desc(moduleBuilds.releaseRequestedAt), desc(moduleBuilds.id))
         .limit(1);
-      return row ?? null;
-    },
-    async requestRelease(
-      id,
-      refusedReleaseId,
-      { releaseId, releaseRequestedBy, releaseRequestedAt },
-    ) {
-      const from =
-        refusedReleaseId === null
-          ? and(isNull(moduleBuilds.phase), isNull(moduleBuilds.releaseId))
-          : and(
-              eq(moduleBuilds.phase, "RELEASE_REFUSED"),
-              eq(moduleBuilds.releaseId, refusedReleaseId),
-            );
-      const [row] = await orm
-        .update(moduleBuilds)
-        .set({
-          releaseId,
-          releaseRequestedBy,
-          releaseRequestedAt,
-          phase: "RELEASE_REQUESTED",
-          failure: null,
-        })
-        .where(
-          and(
-            eq(moduleBuilds.id, id),
-            from,
-            isNull(moduleBuilds.activationOrder),
-            isNull(moduleBuilds.releasedAt),
-          ),
-        )
-        .returning();
       return row ?? null;
     },
     async requestRevert(id, revert) {

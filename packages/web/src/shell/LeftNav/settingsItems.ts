@@ -26,8 +26,8 @@ export const PERMISSIONS_ITEM: NavItem = {
   label: t("settings.permissions.nav"),
 };
 export const EMAIL_ITEM: NavItem = { to: "/settings/email", label: t("settings.email.title") };
-/** For the owner on live, never in a sandbox. */
-export const SANDBOXES_ITEM: NavItem = { to: "/settings/sandboxes", label: t("sandboxes.title") };
+/** For the owner, who alone tries their agent's preview and publishes it; never in a sandbox. */
+export const STUDIO_ITEM: NavItem = { to: "/settings/studio", label: t("studio.title") };
 /** For the owner outside the demo, whose owner exits the demo instead. */
 export const WORKSPACE_ITEM: NavItem = {
   to: "/settings/workspace",
@@ -43,6 +43,6 @@ export const BUILT_IN_SETTINGS_ITEMS: NavItem[] = [
   DOCUMENTS_ITEM,
   PERMISSIONS_ITEM,
   EMAIL_ITEM,
-  SANDBOXES_ITEM,
+  STUDIO_ITEM,
   WORKSPACE_ITEM,
 ];

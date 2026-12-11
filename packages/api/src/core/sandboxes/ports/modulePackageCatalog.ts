@@ -14,7 +14,11 @@ export interface CatalogPackage {
 
 /** The stored module packages sandboxes build with, read in the caller's `db` or `tx`. */
 export interface ModulePackageCatalog {
-  findByIds(db: Orm | Tx, packageIds: readonly string[]): Promise<CatalogPackage[]>;
+  /** With the person who uploaded each: a package belongs to the person, not to one connection. */
+  findByIds(
+    db: Orm | Tx,
+    packageIds: readonly string[],
+  ): Promise<(CatalogPackage & { uploadedBy: string })[]>;
   /** One digest may have rows from several connections; each is returned. */
   findByDigests(db: Orm | Tx, digests: readonly string[]): Promise<CatalogPackage[]>;
   /** The stored bytes of the package with `digest`, or null when none is stored. */

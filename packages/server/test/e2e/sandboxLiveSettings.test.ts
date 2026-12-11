@@ -225,7 +225,7 @@ test("reads Employees and Time off in the same read-only settings snapshot", asy
 });
 
 sandboxTest(
-  "restart and update retain local edits, reset refreshes settings on the selected build",
+  "restart, update and reset each copy live settings again on the selected build",
   {
     timeout: 90_000,
   },
@@ -251,30 +251,28 @@ sandboxTest(
     const firstUrl = await prepare(first.runId);
     expect(await names(firstUrl)).toEqual([{ name: "Terms A" }]);
     expect(await sandboxRows(firstUrl, "select id from time_off_policy_assignments")).toEqual([]);
-    await sandboxRows(firstUrl, "insert into terms(name) values ('Local edit')");
-    await orm.execute(sql`update terms set name='Terms B' where id=${termsId}`);
-    await service.stop(live.agent, first);
-    const restarted = await service.startStored(live.agent, first);
-    const kept = [{ name: "Local edit" }, { name: "Terms A" }];
-    expect(await names(await prepare(restarted.runId))).toEqual(kept);
-    const updated = await service.update(live.agent, {
-      sandboxId: first.sandboxId,
-      packageIds: [],
-    });
-    expect(await names(await prepare(updated.runId))).toEqual(kept);
-    expect(reads).toBe(1);
-    const reset = await service.reset(live.agent, first);
-    const resetUrl = await prepare(reset.runId);
-    expect(await names(resetUrl)).toEqual([{ name: "Terms B" }]);
+    const restarts = [
+      () => service.stop(live.agent, first).then(() => service.startStored(live.agent, first)),
+      () => service.update(live.agent, { sandboxId: first.sandboxId, packageIds: [] }),
+      () => service.reset(live.agent, first),
+    ];
+    let url = firstUrl;
+    for (const [i, restart] of restarts.entries()) {
+      await sandboxRows(url, "insert into terms(name) values ('Local edit')");
+      const name = `Terms ${i + 2}`;
+      await orm.execute(sql`update terms set name=${name} where id=${termsId}`);
+      url = await prepare((await restart()).runId);
+      expect(await names(url)).toEqual([{ name }]);
+      expect(reads).toBe(i + 2);
+    }
     expect(
-      await sandboxRows(resetUrl, "select count(*)::int as n from employees where is_demo"),
+      await sandboxRows(url, "select count(*)::int as n from employees where is_demo"),
     ).toEqual([{ n: 40 }]);
     expect(await service.read(live.agent, first.sandboxId)).toMatchObject({
       name: demoSandbox.name,
       startingData,
       packages: [],
     });
-    expect(reads).toBe(2);
   },
 );
 

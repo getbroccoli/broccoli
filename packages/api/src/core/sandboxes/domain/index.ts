@@ -8,13 +8,13 @@ export {
   SandboxMigrationProofFailed,
   SandboxRunnerImageMismatch,
   SANDBOX_RUN_STATES,
-  SANDBOX_SLOT_READOUTS,
   STARTING_DATA,
   SUPPORTED_STARTING_DATA,
+  agentMayRead,
+  effectiveStartingData,
   supportsSandboxPackages,
   supportsStartingData,
 } from "./sandboxValues";
-export { RUNNER_CONTACT_WITHIN_MS, slotReadout } from "./slotReadout";
 export { packagedReleaseIdentity, RELEASE_IDENTITY } from "./releaseIdentity";
 export {
   backupIdentity,
@@ -43,11 +43,17 @@ export {
   type ReleaseRevertRefusal,
 } from "./releaseRevert";
 export {
+  OWNER_RESTART_REFUSAL,
   requireSandboxAction,
   requireSandboxCaller,
   SANDBOX_ACTIONS,
   SANDBOX_NOT_FOUND,
+  sandboxesShownTo,
 } from "./sandboxAuthority";
+export { requireBuildOwner } from "./buildOwner";
+export { PreviewChangedError } from "./previewChanged";
+export { previewStateOf, type PreviewState } from "./previewState";
+export { PUBLISH_OUTCOMES, publishOutcomeOf, type PublishOutcome } from "./publishOutcome";
 export {
   guidanceOf,
   MAX_REFUSAL_PROBLEM,
@@ -67,6 +73,7 @@ export {
 } from "./browserAdmission";
 export { earlierRunCookieExpiries, sandboxCookiePrefix } from "./sandboxCookies";
 export { inertText } from "./inertText";
+export { changedModules } from "./changedModules";
 export {
   DEFAULT_LOG_ENTRIES_PER_READ,
   fitMailPage,
@@ -111,7 +118,6 @@ export {
   configuredSlotUrl,
   fixedOriginOwnSite,
   runOrigin,
-  runsShareOneSite,
   sandboxDatabaseName,
   SLOT_NAMES,
   slotLabel,
@@ -121,14 +127,12 @@ export type { SlotSite, SlotSites } from "./sandboxNames";
 export { budgetedSandboxRoom } from "./sandboxVolume";
 // The slots and their run sites, shared with the environment.
 export {
-  isPeopleSlot,
   PUBLIC_SUFFIX_SITES,
   readRunUrl,
   runHostOrigin,
   runSiteAllowed,
   runUrlsOverlap,
   SANDBOX_SLOTS,
-  SELF_HOSTED_SANDBOX_SLOTS,
   SLOT_PORTS,
 } from "../../sandboxSites";
 export {
@@ -145,7 +149,6 @@ export type {
   SandboxEndReason,
   SandboxRunFailure,
   SandboxRunState,
-  SandboxSlotReadout,
   StartingData,
   SupportedStartingData,
 } from "./sandboxValues";
@@ -161,7 +164,7 @@ export type {
 export type { SandboxTicket } from "./sandboxTicket";
 export type { AdmissionDecision, BrowserAdmission, BrowserRequest } from "./browserAdmission";
 export type { RunSites, SandboxSlot, SitePolicy } from "../../sandboxSites";
-export type { SandboxAction, SandboxOwnership } from "./sandboxAuthority";
+export type { SandboxAction } from "./sandboxAuthority";
 export type { PackageBudgetRefusal, ReportedMigrations, RunMigrations } from "./runMigrations";
 export {
   migrationLaunchGeneration,

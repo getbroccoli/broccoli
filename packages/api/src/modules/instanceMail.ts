@@ -18,6 +18,10 @@ export function createInstanceMail(
   });
   return {
     mailSettings,
-    passwordResetEmail: createPasswordResetEmailService({ ...core, mailSettings }),
+    passwordResetEmail: createPasswordResetEmailService({
+      ...core,
+      mailSettings,
+      anyUser: deployment.mode === "sandbox",
+    }),
   };
 }

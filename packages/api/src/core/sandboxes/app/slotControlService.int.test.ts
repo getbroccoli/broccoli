@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import {
+  availableReleaseCapability,
   claimFreshPackageRun,
   expect,
   sandboxTest as test,
@@ -116,7 +117,7 @@ test("refuses a receipt for different run facts", async ({ live, orm }) => {
 });
 
 test.for(["before ACK", "after ACK"])(
-  "an interrupted first fresh claim cannot hand over the run on retry (%s)",
+  "an interrupted first fresh claim cannot hand over the run on retry, and a restart starts fresh (%s)",
   async (stage, { live }) => {
     const { control, claim, receipt, service } = await claimFreshPackageRun(live, image);
     const { sandboxId } = claim;
@@ -133,10 +134,9 @@ test.for(["before ACK", "after ACK"])(
       state: "FAILED",
       migrations: { releaseStep: "START_FAILED" },
     });
-    await expect(service.startStored(live.agent, { sandboxId })).rejects.toMatchObject({
-      code: "CONFLICT",
-      message: expect.stringMatching(/\breset\b/i) as string,
-    });
+    const restarted = await service.startStored(live.agent, { sandboxId });
+    expect(restarted).toMatchObject({ sandboxId, state: "PREPARING" });
+    expect(restarted.runId).not.toBe(claim.id);
   },
 );
 
@@ -157,9 +157,13 @@ test.for(["legacy", "acknowledged"] as const)(
     expect(await control.acknowledgeMigration(SYSTEM, next!.credential, receipt)).toBe(false);
     expect(await control.readRunSecrets(SYSTEM, next!.credential)).not.toBeNull();
     expect(await control.reportRunState(SYSTEM, next!.credential, ready)).toBe(true);
-    const approvals = createBuildApprovals({ ...live.dependencies, releaseIdentity: image });
+    const approvals = createBuildApprovals({
+      ...live.dependencies,
+      releaseIdentity: image,
+      releaseCapability: availableReleaseCapability(live.dependencies.transact),
+    });
     await expect(
-      approvals.approveBuild(live.owner, {
+      approvals.publishVersion(live.owner, {
         sandboxId: claim.sandboxId,
         runId: claim.id,
         buildDigest: receipt.buildDigest,

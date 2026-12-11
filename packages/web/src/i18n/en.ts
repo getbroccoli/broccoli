@@ -19,12 +19,12 @@ import { processesEn } from "./en/processes";
 import { publicProcessesEn } from "./en/publicProcesses";
 import { recordsEn } from "./en/records";
 import { sandboxEn } from "./en/sandbox";
-import { sandboxesEn } from "./en/sandboxes";
 import { settingsEn } from "./en/settings";
 import { settingsCustomFieldsEn } from "./en/settingsCustomFields";
 import { settingsDocumentsEn } from "./en/settingsDocuments";
 import { setupEn } from "./en/setup";
 import { setupWhoEn } from "./en/setupWho";
+import { studioEn } from "./en/studio";
 import { tasksEn } from "./en/tasks";
 import { termsEn } from "./en/terms";
 import { testPermissionsEn } from "./en/testPermissions";
@@ -46,7 +46,7 @@ export const en = {
   ...navEn,
   ...demoEn,
   ...sandboxEn,
-  ...sandboxesEn,
+  ...studioEn,
   ...peopleEn,
   ...documentsEn,
   ...invitesEn,

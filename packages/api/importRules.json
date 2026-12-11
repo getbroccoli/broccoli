@@ -213,6 +213,7 @@
     ],
     "src/core/auth": [],
     "src/core/sandboxes": [
+      "src/core/agentAccess",
       "src/core/auth",
       "src/core/db",
       "src/core/env",

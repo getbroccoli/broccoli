@@ -24,7 +24,6 @@ const builtInOnly = {
 const dedicatedSites = configuredCandidateAdmission({
   mode: "self_hosted",
   publicUrl: "https://live.test",
-  peopleSandboxRunUrl: "https://*.people.test",
   agentSandboxRunUrl: "https://*.runs.test",
 });
 
@@ -34,24 +33,22 @@ beforeAll(() => {
   example = { bytes: readFileSync(base.path), digest: base.digest };
 }, 60_000);
 
-test.for(["PEOPLE", "AGENT"] as const)(
-  "a dedicated %s slot refuses an uploaded build with live settings",
-  async (slot, { live, orm }) => {
-    const { packageId } = await storeExamplePackage(orm, live, { ...example, version: "0.1.0" });
-    const service = createSandboxService({ ...live.dependencies, admission: dedicatedSites });
-    const caller = slot === "PEOPLE" ? live.owner : live.agent;
-    const before = await sandboxStateSnapshot(orm);
-    await expect(
-      service.start(caller, {
-        ...demoSandbox,
-        slot,
-        startingData: settingsMode,
-        packageIds: [packageId],
-      }),
-    ).rejects.toMatchObject(builtInOnly);
-    expect(await sandboxStateSnapshot(orm)).toEqual(before);
-  },
-);
+test("a dedicated agent slot refuses an uploaded build with live settings", async ({
+  live,
+  orm,
+}) => {
+  const { packageId } = await storeExamplePackage(orm, live, { ...example, version: "0.1.0" });
+  const service = createSandboxService({ ...live.dependencies, admission: dedicatedSites });
+  const before = await sandboxStateSnapshot(orm);
+  await expect(
+    service.start(live.agent, {
+      ...demoSandbox,
+      startingData: settingsMode,
+      packageIds: [packageId],
+    }),
+  ).rejects.toMatchObject(builtInOnly);
+  expect(await sandboxStateSnapshot(orm)).toEqual(before);
+});
 
 test.for(["explicit start", "inherited start", "update", "reset"] as const)(
   "a packaged %s leaves the stored live-settings sandbox and its queue unchanged",

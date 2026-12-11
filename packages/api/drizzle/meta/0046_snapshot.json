@@ -2749,6 +2749,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "ready_digest": {
+          "name": "ready_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "starting_data": {
           "name": "starting_data",
           "type": "text",
@@ -2774,7 +2780,23 @@
           "notNull": true
         }
       },
-      "indexes": {},
+      "indexes": {
+        "sandboxes_one_agent_preview_per_person": {
+          "name": "sandboxes_one_agent_preview_per_person",
+          "columns": [
+            {
+              "expression": "created_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
@@ -2782,13 +2804,76 @@
       "checkConstraints": {
         "sandboxes_slot_known": {
           "name": "sandboxes_slot_known",
-          "value": "\"sandboxes\".\"slot\" in ('AGENT', 'PEOPLE', 'SECOND_PEOPLE')"
+          "value": "\"sandboxes\".\"slot\" in ('AGENT')"
         },
         "sandboxes_starting_data_known": {
           "name": "sandboxes_starting_data_known",
           "value": "\"sandboxes\".\"starting_data\" in ('DEMO_DATA', 'LIVE_SETTINGS_WITH_DEMO_PEOPLE', 'MASKED_SNAPSHOT', 'FULL_SNAPSHOT')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.sandbox_settings": {
+      "name": "sandbox_settings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "boolean",
+          "primaryKey": true,
+          "notNull": true,
+          "default": true
+        },
+        "live_copy": {
+          "name": "live_copy",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sandbox_settings_singleton": {
+          "name": "sandbox_settings_singleton",
+          "value": "\"sandbox_settings\".\"id\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sandbox_auto_publish": {
+      "name": "sandbox_auto_publish",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "agent_connection_id": {
+          "name": "agent_connection_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "turned_on_at": {
+          "name": "turned_on_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.sandbox_runs": {
@@ -2925,7 +3010,7 @@
       "checkConstraints": {
         "sandbox_runs_slot_known": {
           "name": "sandbox_runs_slot_known",
-          "value": "\"sandbox_runs\".\"slot\" in ('AGENT', 'PEOPLE', 'SECOND_PEOPLE')"
+          "value": "\"sandbox_runs\".\"slot\" in ('AGENT')"
         },
         "sandbox_runs_state_known": {
           "name": "sandbox_runs_state_known",

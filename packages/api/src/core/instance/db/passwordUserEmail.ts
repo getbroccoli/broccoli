@@ -12,3 +12,9 @@ export async function readPasswordUserEmail(db: Orm | Tx, userId: string): Promi
     .where(eq(user.id, userId));
   return row?.email ?? null;
 }
+
+/** The sign-in email of `userId`, with or without a password account. */
+export async function readUserEmail(db: Orm | Tx, userId: string): Promise<string | null> {
+  const [row] = await ormOf(db).select({ email: user.email }).from(user).where(eq(user.id, userId));
+  return row?.email ?? null;
+}

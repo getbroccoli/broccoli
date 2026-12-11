@@ -14,8 +14,9 @@ export function sandboxJobs({
 }): JobHandlers {
   return {
     "sandboxes.prepareRun": {
-      // Prepare applies every migration and writes the demo company.
-      expireInSeconds: 600,
+      // Prepare applies every migration and writes the demo company, and a live copy can run as
+      // long as the 15-minute backup tool: pg-boss must not retry it and drop the database.
+      expireInSeconds: 1_200,
       run: ({ runId }) => sandboxes.prepareRun(PrincipalSecurityContext.system(), runId),
       onFailed: ({ runId }) => {
         logger.error({ runId }, "Sandbox run not prepared: every attempt failed");
@@ -42,6 +43,15 @@ export function sandboxJobs({
       run: ({ sandboxId }) => sandboxes.endLogin(PrincipalSecurityContext.system(), sandboxId),
       onFailed: ({ sandboxId }) => {
         logger.error({ sandboxId }, "Sandbox login not ended: every attempt failed");
+        return Promise.resolve();
+      },
+    },
+    "sandboxes.followLive": {
+      // Every minute: a preview never stays on an old live baseline for long.
+      schedule: { cron: "* * * * *", timeZone: "UTC", payload: {} },
+      run: () => sandboxes.followLive(PrincipalSecurityContext.system()),
+      onFailed: () => {
+        logger.error("Previews not moved to live's build: every attempt failed");
         return Promise.resolve();
       },
     },

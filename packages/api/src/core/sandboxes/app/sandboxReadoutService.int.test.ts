@@ -80,18 +80,12 @@ test.for(["a 404", "a closed connection"])(
   },
 );
 
-test("hides an agent's run from another connection of the same owner", async ({
-  live,
-  seed,
-  runId,
-}) => {
-  const { connectionId } = await seed.agentConnection({ userId: live.owner.user!.userId });
-  const other = PrincipalSecurityContext.user(live.owner.user!, emptyEmployeeDirectory, {
-    agentConnection: { id: connectionId, scopes: new Set(["broccoli:read"]) },
+test("a reconnected agent can read its person's run logs", async ({ live, runId }) => {
+  const agent = PrincipalSecurityContext.user(live.owner.user!, emptyEmployeeDirectory, {
+    agentConnection: { ...live.agent.agentConnection!, id: randomUUID() },
   });
-  const { service, calls } = recordedReadout(live);
-  await expect(service.readMail(other, { ...read, runId })).rejects.toMatchObject(missing);
-  expect(calls).toEqual([]);
+  const service = readout(live, { get: () => Promise.resolve({ status: 200, body: logsPage }) });
+  expect(await service.readLogs(agent, { ...logQuery, runId })).toMatchObject(logsPage);
 });
 
 test("refuses a read while acting as someone else", async ({ live, runId }) => {

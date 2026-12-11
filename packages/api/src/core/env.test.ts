@@ -11,8 +11,6 @@ const MANAGED = {
 
 const managedSlotUrls = {
   MANAGED_AGENT_SANDBOX_URL: "https://Agent.example.com:443/",
-  MANAGED_PEOPLE_SANDBOX_URL: "https://people.example.com:8443",
-  MANAGED_SECOND_PEOPLE_SANDBOX_URL: "https://second.example.com",
 };
 
 const sandboxSettings = {
@@ -128,12 +126,8 @@ it("reads the model key when self-hosted", () => {
 });
 
 it("refuses an OpenRouter key when managed", () => {
-  expect(() =>
-    loadEnv({
-      ...MANAGED,
-      OPENROUTER_API_KEY: "test-model-key",
-    }),
-  ).toThrow("Only for BROCCOLI_MODE=self_hosted");
+  const read = () => loadEnv({ ...MANAGED, OPENROUTER_API_KEY: "test-model-key" });
+  expect(read).toThrow("Only for BROCCOLI_MODE=self_hosted");
 });
 
 it("reads the self-hosted public URL", () => {
@@ -151,11 +145,7 @@ it.each([
 });
 
 it("uses the configured accounts origin", () => {
-  const env = loadEnv({
-    ...MANAGED,
-    MANAGED_ACCOUNTS_URL: "https://accounts.example.com/",
-  });
-
+  const env = loadEnv({ ...MANAGED, MANAGED_ACCOUNTS_URL: "https://accounts.example.com/" });
   expect(env.deployment).toMatchObject({ accountsOrigin: "https://accounts.example.com" });
 });
 
@@ -174,11 +164,7 @@ it("defaults the accounts origin and the mail relay when managed", () => {
 });
 
 it("reads the mail relay URL when managed", () => {
-  const env = loadEnv({
-    ...MANAGED,
-    MANAGED_MAIL_RELAY_URL: "https://relay.example.com/mail",
-  });
-
+  const env = loadEnv({ ...MANAGED, MANAGED_MAIL_RELAY_URL: "https://relay.example.com/mail" });
   expect(env.deployment).toMatchObject({ mailRelayUrl: "https://relay.example.com/mail" });
 });
 
@@ -200,11 +186,11 @@ it("refuses an accounts URL with a path", () => {
   ).toThrow(/MANAGED_ACCOUNTS_URL/);
 });
 
-it.each([8081, 8082])("refuses a self-hosted public URL on sandbox slot port %i", (port) => {
+it("refuses a self-hosted public URL on the agent slot's port", () => {
   const read = () =>
-    loadEnv({ ...DATABASE, SELF_HOSTED_PUBLIC_URL: `https://broccoli.example.com:${port}` });
+    loadEnv({ ...DATABASE, SELF_HOSTED_PUBLIC_URL: "https://broccoli.example.com:8082" });
   expect(read).toThrow("SELF_HOSTED_PUBLIC_URL");
-  expect(read).toThrow("Must not use a sandbox slot's port (8081 or 8082)");
+  expect(read).toThrow("Must not use the agent slot's port (8082)");
 });
 
 it.each(["https://broccoli.example.com", "https://broccoli.example.com:8443"])(
@@ -267,30 +253,8 @@ it("stores the sandbox public origin without a trailing slash", () => {
     loadEnv({ ...sandboxEnv, SANDBOX_PUBLIC_URL: "https://current.runs.test/" }).deployment,
   ).toMatchObject({ publicUrl: "https://current.runs.test" });
 });
-it.each(["/run/broccoli/slots/agent", "/run/broccoli/slots/agent/"])(
-  "refuses %s as the people folder when it names the agent folder",
-  (peopleFolder) => {
-    const read = () =>
-      loadEnv({
-        ...DATABASE,
-        SELF_HOSTED_AGENT_SLOT_FOLDER: "/run/broccoli/slots/agent",
-        SELF_HOSTED_PEOPLE_SLOT_FOLDER: peopleFolder,
-      });
-    expect(read).toThrow("SELF_HOSTED_PEOPLE_SLOT_FOLDER");
-    expect(read).toThrow("Must differ from SELF_HOSTED_AGENT_SLOT_FOLDER");
-  },
-);
-
-it("reads the people slot folder", () => {
-  expect(
-    loadEnv({ ...DATABASE, SELF_HOSTED_PEOPLE_SLOT_FOLDER: "/slots/people" }).deployment,
-  ).toMatchObject({ peopleSlotFolder: "/slots/people" });
-});
-
 it.each([
   ["SELF_HOSTED_RELEASES", "1"],
-  ["SELF_HOSTED_PEOPLE_SLOT_FOLDER", "/slots/people"],
-  ["SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL", "https://*.pages.dev"],
   ["SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE", "1"],
 ])("reserves %s for self-hosted mode", (variable, value) => {
   for (const env of [MANAGED, sandboxEnv]) {
@@ -300,42 +264,23 @@ it.each([
   }
 });
 
-it("names the people run URL and its site problem at startup", () => {
-  const read = () =>
-    loadEnv({
-      ...DATABASE,
-      SELF_HOSTED_PUBLIC_URL: "https://live.test",
-      SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL: "http://*.pages.dev",
-    });
-  expect(read).toThrow("SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL");
-  expect(read).toThrow("Must be https");
-});
-
-it.each(["https://*.eu.org:8443", "https://*.de.eu.org"])(
-  "refuses a people run URL %s that overlaps the agent run URL",
-  (people) => {
-    const read = () =>
-      loadEnv({
-        ...DATABASE,
-        SELF_HOSTED_PUBLIC_URL: "https://live.test",
-        SELF_HOSTED_AGENT_SANDBOX_RUN_URL: "https://*.eu.org",
-        SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL: people,
-      });
-    expect(read).toThrow("SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL");
-    expect(read).toThrow("Must not overlap SELF_HOSTED_AGENT_SANDBOX_RUN_URL");
-  },
-);
-
-it("normalizes sibling private suffixes for the agent and people slots", () => {
+it("normalizes a private suffix for the agent slot", () => {
   expect(
     loadEnv({
       ...DATABASE,
       SELF_HOSTED_PUBLIC_URL: "https://live.test",
-      SELF_HOSTED_AGENT_SANDBOX_RUN_URL: "https://*.de.eu.org",
-      SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL: "https://*.FR.EU.ORG:443/",
+      SELF_HOSTED_AGENT_SANDBOX_RUN_URL: "https://*.FR.EU.ORG:443/",
     }).deployment,
   ).toMatchObject({
-    agentSandboxRunUrl: "https://*.de.eu.org",
-    peopleSandboxRunUrl: "https://*.fr.eu.org",
+    agentSandboxRunUrl: "https://*.fr.eu.org",
   });
+});
+
+it.each([
+  ["0.1.42+abc1234", "0.1.42+abc1234"],
+  [undefined, undefined],
+  ["", undefined],
+  ["  ", undefined],
+])("reads BROCCOLI_VERSION %j as %j", (value, expected) => {
+  expect(loadEnv({ ...DATABASE, BROCCOLI_VERSION: value }).version).toBe(expected);
 });

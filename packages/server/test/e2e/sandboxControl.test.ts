@@ -72,25 +72,22 @@ test("a run credential reads only its own sandbox secrets", async ({ live, orm }
   const second = await channel.claim(slot);
   const current = await read(second!.credential);
   expect(current.status).toBe(200);
-  for (const [sandboxId, response] of [
-    [run.sandboxId, first],
-    [next.sandboxId, current],
-  ] as const) {
-    const [row] = await orm
-      .select({ secrets: sandboxes.secrets })
-      .from(sandboxes)
-      .where(eq(sandboxes.id, sandboxId));
-    const saved = JSON.parse(live.dependencies.secretBox.decrypt(row!.secrets)) as {
-      databasePassword: string;
-      sandboxKey: string;
-    };
-    const returned = response.body as { databaseUrl: string; sandboxKey: string };
-    expect(
-      returned.databaseUrl ===
-        live.dependencies.databases.roleUrl(sandboxId, saved.databasePassword),
-    ).toBe(true);
-    expect(returned.sandboxKey === saved.sandboxKey).toBe(true);
-  }
+  const [row] = await orm
+    .select({ secrets: sandboxes.secrets })
+    .from(sandboxes)
+    .where(eq(sandboxes.id, next.sandboxId));
+  const saved = JSON.parse(live.dependencies.secretBox.decrypt(row!.secrets)) as {
+    databasePassword: string;
+    sandboxKey: string;
+  };
+  const returned = current.body as { databaseUrl: string; sandboxKey: string };
+  expect(
+    returned.databaseUrl ===
+      live.dependencies.databases.roleUrl(next.sandboxId, saved.databasePassword),
+  ).toBe(true);
+  expect(returned.sandboxKey === saved.sandboxKey).toBe(true);
+  // The fresh database of the restarted preview gets a new password.
+  expect((first.body as { databaseUrl: string }).databaseUrl === returned.databaseUrl).toBe(false);
   expect(await read(run.credential)).toEqual({ status: 401, body: {} });
 });
 
@@ -266,31 +263,6 @@ test.for(["end", "update", "replace"] as const)(
     }
   },
 );
-
-test("a changed applied migration appears in status with the reset guidance", async ({ live }) => {
-  const { report, run } = await claimPrepared(live);
-  const journals = [{ journal: "core", applied: 2 }];
-  const response = await report({
-    state: "FAILED",
-    failure: "APPLIED_MIGRATION_DIFFERS",
-    journals,
-    differs: "core",
-  });
-  expect(response.status).toBe(200);
-  expect(await live.service.status(live.agent, { sandboxId: run.sandboxId })).toMatchObject({
-    sandboxes: [
-      {
-        run: {
-          runId: run.id,
-          state: "FAILED",
-          migrations: { releaseStep: "APPLIED_MIGRATION_DIFFERS", journals, differs: "core" },
-          guidance:
-            "This sandbox's database applied a migration this build changed or no longer has. Use sandbox_reset to replace its data using its stored starting-data choice.",
-        },
-      },
-    ],
-  });
-});
 
 function postControlBody(socketPath: string, path: string, credential: string, body: string) {
   return new Promise<number | undefined>((resolve, reject) => {

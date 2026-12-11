@@ -5,7 +5,7 @@ import type { Orm } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 import type { z } from "zod";
 
-import { sandboxRepository, type StoredSandboxRun } from "../db";
+import { sandboxRepository, type StoredSandbox, type StoredSandboxRun } from "../db";
 import {
   type CapturedMail,
   type GraphqlDeadline,
@@ -21,6 +21,7 @@ import {
   MAX_GRAPHQL_RELAY_REQUEST_BYTES,
   type MailPage,
   mailPageAfter,
+  agentMayRead,
   type MailQuery,
   mailQueryParams,
   MAX_LOG_ENTRIES_PER_READ,
@@ -284,21 +285,33 @@ async function readableRun(
   if (!UUID.test(runId)) throw new ApplicationError("NOT_FOUND", RUN_NOT_FOUND);
   const repository = sandboxRepository(orm);
   const run = await repository.findRun(runId);
+  const sandbox = run && (await repository.find(run.sandboxId));
   const transport = run ? readouts.transportFor(run.slot) : null;
-  if (!run || !transport || !isBoundTo(ctx, run)) {
-    throw new ApplicationError("NOT_FOUND", RUN_NOT_FOUND);
-  }
-  if (ctx.agentConnection && (await repository.find(run.sandboxId))?.startingData !== "DEMO_DATA") {
+  const liveCopyOn = await repository.readLiveCopy({ lock: "none" });
+  if (!run || !sandbox || !transport || !isBoundTo(ctx, run, sandbox, liveCopyOn)) {
     throw new ApplicationError("NOT_FOUND", RUN_NOT_FOUND);
   }
   requireReadyReadoutRun(run);
   return { run, transport };
 }
 
-/** An agent reads only the runs its own connection started; a person, theirs or, as owner, any. */
-function isBoundTo(ctx: SecurityContext, run: StoredSandboxRun): boolean {
+/**
+ * An agent reads only the demo-data runs, and live-copy runs while the switch is on, of its person's preview; a person, the runs they started
+ * or, as owner, any.
+ */
+function isBoundTo(
+  ctx: SecurityContext,
+  run: StoredSandboxRun,
+  sandbox: StoredSandbox,
+  liveCopyOn: boolean,
+): boolean {
   if (ctx.agentConnection) {
-    return run.slot === "AGENT" && run.viaAgentConnection === ctx.agentConnection.id;
+    return (
+      run.slot === "AGENT" &&
+      agentMayRead(sandbox.startingData, liveCopyOn) &&
+      ctx.user !== null &&
+      sandbox.createdBy === ctx.user.userId
+    );
   }
   return ctx.user !== null && (ctx.user.userId === run.startedBy || ctx.user.isOwner);
 }

@@ -1,9 +1,10 @@
-import { ApplicationError } from "@getbroccoli/sdk";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import type { StoredSandbox } from "../db";
 import {
+  changedModules,
   fixedOriginOwnSite,
   slotLabel,
   type SandboxBuild,
@@ -16,7 +17,6 @@ import {
   effectiveLiveBuildOf,
   keepsActiveModules,
   type LiveImage,
-  matchesBaseline,
 } from "./buildBaseline";
 
 /** A module package of a build, as live stored it. */
@@ -30,7 +30,7 @@ export interface BuildPackageEntry {
 export interface SandboxBuilds {
   /**
    * The caller's package ids as a build on live's release, digests sorted by module id; an agent
-   * builds only with packages its own connection uploaded.
+   * builds only with packages its own connection uploaded, changing one module at most.
    */
   resolve(
     tx: Tx,
@@ -38,12 +38,11 @@ export interface SandboxBuilds {
     slot: SandboxSlot,
     packageIds: readonly string[],
   ): Promise<SelectedBuild>;
-  /** Reuses the stored packages and retains their baseline only if it still matches live. */
-  stored(
-    db: Orm | Tx,
-    sandbox: Pick<StoredSandbox, "slot" | "build">,
-    tested: BuildBaseline | undefined,
-  ): Promise<SelectedBuild>;
+  /**
+   * Reuses the stored packages on live's current baseline whenever they keep live's active
+   * modules, as every start prepares a fresh database on the current image.
+   */
+  stored(db: Orm | Tx, sandbox: Pick<StoredSandbox, "slot" | "build">): Promise<SelectedBuild>;
   /** The packages of these digests in their order, named from live's stored rows. */
   entriesOf(db: Orm | Tx, digests: readonly string[]): Promise<BuildPackageEntry[]>;
   /** False for a fixed slot origin on live's site, or before live has its origin; such a slot refuses candidates. */
@@ -75,8 +74,9 @@ export function createSandboxBuilds({
   release,
   releaseIdentity,
   packages,
+  logger,
   ...candidates
-}: { packages: ModulePackageCatalog } & CandidateSites & LiveImage): SandboxBuilds {
+}: { packages: ModulePackageCatalog; logger: Logger } & CandidateSites & LiveImage): SandboxBuilds {
   const image = { release, releaseIdentity };
   const builds: SandboxBuilds = {
     async resolve(tx, ctx, slot, packageIds) {
@@ -84,8 +84,7 @@ export function createSandboxBuilds({
       if (ids.length > 0 && candidates.admission.packageUploads === false)
         await requireAdmitted(candidates, slot);
       const usable = (await packages.findByIds(tx, ids)).filter(
-        ({ viaAgentConnection }) =>
-          !ctx.agentConnection || viaAgentConnection === ctx.agentConnection.id,
+        ({ uploadedBy }) => !ctx.agentConnection || uploadedBy === ctx.user?.userId,
       );
       if (usable.length !== ids.length) {
         throw new ApplicationError("NOT_FOUND", "Upload this package first.");
@@ -96,7 +95,13 @@ export function createSandboxBuilds({
       }
       const live = await effectiveLiveBuildOf(tx, image);
       const selected = await inheritedPackages(tx, packages, live.build.packages);
+      const inherited = [...selected.values()];
       for (const candidate of usable) selected.set(candidate.module, candidate);
+      const changedModuleCount = changedModules(inherited, [...selected.values()]).length;
+      if (changedModuleCount > 1) {
+        logger.info({ changedModuleCount }, "Sandbox build refused");
+        throw new ApplicationError("INVALID_INPUT", "Put all changes in one module.");
+      }
       const sorted = [...selected.values()].sort((a, b) =>
         a.module < b.module ? -1 : a.module > b.module ? 1 : 0,
       );
@@ -107,18 +112,20 @@ export function createSandboxBuilds({
       };
     },
 
-    async stored(db, { slot, build }, tested) {
+    async stored(db, { slot, build }) {
       if (build.packages.length > 0) await requireAdmitted(candidates, slot);
       const live = await effectiveLiveBuildOf(db, image);
-      const baseline =
-        tested &&
-        matchesBaseline(tested, live.baseline) &&
-        (await keepsActivePackages(db, packages, build.packages, live.build.packages))
-          ? live.baseline
-          : {
-              baseReleasedBuildId: null,
-              baseBuildDigest: null,
-            };
+      const baseline = (await keepsActivePackages(
+        db,
+        packages,
+        build.packages,
+        live.build.packages,
+      ))
+        ? live.baseline
+        : {
+            baseReleasedBuildId: null,
+            baseBuildDigest: null,
+          };
       const selected =
         releaseIdentity === undefined ? build : { ...image, packages: build.packages };
       return { build: selected, baseline };

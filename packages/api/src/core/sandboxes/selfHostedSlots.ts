@@ -31,6 +31,7 @@ import {
 } from "./http";
 import type {
   CandidateAdmission,
+  LiveCopier,
   LiveSettingsSeed,
   ModulePackageCatalog,
   ReadoutTransport,
@@ -80,6 +81,8 @@ interface SelfHostedSlotOptions {
   prepareCommand: readonly string[];
   /** Reads live's allowed settings for a fresh live-settings sandbox. */
   exportLiveSettings?: (orm: Orm) => () => Promise<LiveSettingsSeed>;
+  /** Copies live's data into a sandbox; absent when live can't run the Postgres tools. */
+  copyLive?: LiveCopier;
   /** Live's configured address, which a run URL needs. */
   publicUrl?: string;
   /** Whether a build may name module packages. */
@@ -87,6 +90,16 @@ interface SelfHostedSlotOptions {
   /** The stored module packages builds name. */
   packages: ModulePackageCatalog;
   databases?: SandboxDatabases;
+}
+
+/** Makes the value once per set of core dependencies. */
+function memoizedByCore<T extends object>(make: (core: ModuleDependencies) => T) {
+  const made = new WeakMap<ModuleDependencies, T>();
+  return (core: ModuleDependencies): T => {
+    const value = made.get(core) ?? make(core);
+    made.set(core, value);
+    return value;
+  };
 }
 
 /**
@@ -99,6 +112,7 @@ export function selfHostedSlots({
   releaseIdentity,
   prepareCommand,
   exportLiveSettings,
+  copyLive,
   publicUrl,
   admission,
   packages,
@@ -107,39 +121,31 @@ export function selfHostedSlots({
   const slotSites: SlotSites = Object.fromEntries(slots.map(({ slot, site }) => [slot, site]));
   const managedOriginOf = createManagedOriginReader(slotSites);
   const transports = slotTransports(slots);
-  const services = new WeakMap<ModuleDependencies, SandboxService>();
   // When each slot's runner last called live; a restart forgets it until the next call.
   const contacts = new Map<SandboxSlot, Date>();
-  const sandboxesOf = (core: ModuleDependencies) => {
-    const built =
-      services.get(core) ??
-      createSandboxService({
-        ...core,
-        release,
-        releaseIdentity,
-        databases,
-        prepareLauncher: createProcessPrepareLauncher({ command: prepareCommand }),
-        slotSites,
-        managedOrigin: managedOriginOf && (() => managedOriginOf(core)),
-        exportLiveSettings: exportLiveSettings?.(core.orm),
-        runners: {
-          composed: slots.map(({ slot }) => slot),
-          lastContactAt: (slot) => contacts.get(slot) ?? null,
-        },
-        admission,
-        packages,
-        readouts: transports,
-      });
-    services.set(core, built);
-    return built;
-  };
-  const readouts = new WeakMap<ModuleDependencies, SandboxReadoutService>();
-  const readoutsOf = (core: ModuleDependencies) => {
-    const built =
-      readouts.get(core) ?? createSandboxReadoutService({ ...core, readouts: transports });
-    readouts.set(core, built);
-    return built;
-  };
+  const sandboxesOf = memoizedByCore((core) =>
+    createSandboxService({
+      ...core,
+      release,
+      releaseIdentity,
+      databases,
+      prepareLauncher: createProcessPrepareLauncher({ command: prepareCommand }),
+      slotSites,
+      managedOrigin: managedOriginOf && (() => managedOriginOf(core)),
+      exportLiveSettings: exportLiveSettings?.(core.orm),
+      copyLive,
+      runners: {
+        composed: slots.map(({ slot }) => slot),
+        lastContactAt: (slot) => contacts.get(slot) ?? null,
+      },
+      admission,
+      packages,
+      readouts: transports,
+    }),
+  );
+  const readoutsOf = memoizedByCore((core) =>
+    createSandboxReadoutService({ ...core, readouts: transports }),
+  );
   return {
     sandboxes: sandboxesOf,
     readouts: readoutsOf,

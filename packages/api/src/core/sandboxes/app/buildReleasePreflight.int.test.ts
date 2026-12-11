@@ -1,16 +1,16 @@
+import { sql, type Orm } from "@getbroccoli/sdk/db";
 import { vi } from "vitest";
 import {
-  buildApproval,
-  buildApprovalDependencies,
+  claimFreshPackageRun,
   expect,
-  OWNER,
-  test,
-  testedBuild,
+  type SandboxLive,
+  sandboxTest as test,
+  SYSTEM,
+  testLiveImage,
 } from "#test/support";
-import { moduleBuildsRepository } from "../db";
 import { createBuildApprovals } from "./buildApprovals";
 
-const image = testedBuild.releaseIdentity;
+const { releaseIdentity: image } = testLiveImage;
 const available = { refusal: () => Promise.resolve(null), readBackup: () => Promise.resolve(null) };
 const unavailable = "This installation cannot release builds.";
 
@@ -27,57 +27,53 @@ test.for([
   ],
   ["missing image", undefined, available, unavailable],
 ] as const)(
-  "preserves the approval with %s",
-  async ([, releaseIdentity, releaseCapability, message], { orm, transact }) => {
-    const repository = moduleBuildsRepository(orm);
-    const approval = await repository.approve(buildApproval());
-    const approvals = createBuildApprovals({
-      ...buildApprovalDependencies(orm, transact),
+  "writes no attempt with %s",
+  async ([, releaseIdentity, releaseCapability, message], { live, orm }) => {
+    const { input } = await readyPreview(live);
+    const publishing = createBuildApprovals({
+      ...live.dependencies,
       releaseIdentity,
-      releaseCapability: releaseCapability && { ...releaseCapability, transact },
+      releaseCapability: releaseCapability && {
+        ...releaseCapability,
+        transact: live.dependencies.transact,
+      },
     });
 
-    await expect(
-      approvals.releaseBuild(OWNER, { approvedBuildId: approval.id }),
-    ).rejects.toMatchObject({
+    await expect(publishing.publishVersion(live.owner, input)).rejects.toMatchObject({
       code: "UNAVAILABLE",
       message,
     });
-    expect(await repository.findApproval(approval.id)).toEqual(approval);
+    expect(await attempts(orm)).toEqual([]);
   },
 );
 
-test("refuses a matching build with a malformed live image before checking capability", async ({
-  orm,
-  transact,
-}) => {
-  const repository = moduleBuildsRepository(orm);
-  const releaseIdentity = "sha256:too-short";
-  const approval = await repository.approve(buildApproval({ ...testedBuild, releaseIdentity }));
+test("refuses a malformed live image before checking capability", async ({ live, orm }) => {
+  const { input } = await readyPreview(live);
   const refusal = vi.fn(available.refusal);
-  const approvals = createBuildApprovals({
-    ...buildApprovalDependencies(orm, transact),
-    releaseIdentity,
-    releaseCapability: { transact, refusal, readBackup: () => Promise.resolve(null) },
+  const publishing = createBuildApprovals({
+    ...live.dependencies,
+    releaseIdentity: "sha256:too-short",
+    releaseCapability: {
+      transact: live.dependencies.transact,
+      refusal,
+      readBackup: () => Promise.resolve(null),
+    },
   });
 
-  await expect(
-    approvals.releaseBuild(OWNER, { approvedBuildId: approval.id }),
-  ).rejects.toMatchObject({
+  await expect(publishing.publishVersion(live.owner, input)).rejects.toMatchObject({
     code: "UNAVAILABLE",
     message: unavailable,
   });
   expect(refusal).not.toHaveBeenCalled();
-  expect(await repository.findApproval(approval.id)).toEqual(approval);
+  expect(await attempts(orm)).toEqual([]);
 });
 
 test("returns the committed attempt when the first request’s preflight rejects", async ({
+  live,
   orm,
-  transact,
 }) => {
-  const repository = moduleBuildsRepository(orm);
-  const approval = await repository.approve(buildApproval());
-  const input = { approvedBuildId: approval.id };
+  const input = await markedPreview(live);
+  const { transact } = live.dependencies;
   const entered = Promise.withResolvers<void>();
   const resume = Promise.withResolvers<void>();
   const refusal = async () => {
@@ -85,11 +81,11 @@ test("returns the committed attempt when the first request’s preflight rejects
     await resume.promise;
     throw new Error("Preflight failed");
   };
-  const deps = { ...buildApprovalDependencies(orm, transact), releaseIdentity: image };
+  const deps = { ...live.dependencies, releaseIdentity: image };
   const first = createBuildApprovals({
     ...deps,
     releaseCapability: { transact, refusal, readBackup: () => Promise.resolve(null) },
-  }).releaseBuild(OWNER, input);
+  }).publishVersion(live.owner, input);
   const second = createBuildApprovals({ ...deps, releaseCapability: { ...available, transact } });
   try {
     await Promise.race([
@@ -98,37 +94,52 @@ test("returns the committed attempt when the first request’s preflight rejects
         throw new Error("First request skipped preflight");
       }),
     ]);
-    const winner = await second.releaseBuild(OWNER, input);
+    const winner = await second.publishVersion(live.owner, input);
     expect(winner.created).toBe(true);
     expect(winner.attempt.phase).toBe("RELEASE_REQUESTED");
     resume.resolve();
     await expect(first).resolves.toEqual({ attempt: winner.attempt, created: false });
-    expect(await repository.findApproval(approval.id)).toEqual(winner.attempt);
+    expect(await attempts(orm)).toEqual([{ id: winner.attempt.id }]);
   } finally {
     resume.resolve();
     await Promise.allSettled([first]);
   }
 });
 
-test("propagates an unexpected preflight error and preserves the approval", async ({
-  orm,
-  transact,
-}) => {
-  const repository = moduleBuildsRepository(orm);
-  const approval = await repository.approve(buildApproval());
+test("propagates an unexpected preflight error and writes no attempt", async ({ live, orm }) => {
+  const { input } = await readyPreview(live);
   const failure = new Error("Preflight failed");
-  const approvals = createBuildApprovals({
-    ...buildApprovalDependencies(orm, transact),
+  const publishing = createBuildApprovals({
+    ...live.dependencies,
     releaseIdentity: image,
     releaseCapability: {
-      transact,
+      transact: live.dependencies.transact,
       refusal: () => Promise.reject(failure),
       readBackup: () => Promise.resolve(null),
     },
   });
 
-  await expect(approvals.releaseBuild(OWNER, { approvedBuildId: approval.id })).rejects.toBe(
-    failure,
-  );
-  expect(await repository.findApproval(approval.id)).toEqual(approval);
+  await expect(publishing.publishVersion(live.owner, input)).rejects.toBe(failure);
+  expect(await attempts(orm)).toEqual([]);
 });
+
+async function attempts(orm: Orm) {
+  return (await orm.execute(sql`select id from module_builds`)).rows;
+}
+
+async function readyPreview(live: SandboxLive) {
+  const { claim, service, control, receipt } = await claimFreshPackageRun(live, image);
+  await control.acknowledgeMigration(SYSTEM, claim.credential, receipt);
+  await control.reportRunState(SYSTEM, claim.credential, {
+    state: "READY",
+    releaseIdentity: image,
+  });
+  const input = { sandboxId: claim.sandboxId, runId: claim.id, buildDigest: receipt.buildDigest };
+  return { input, service };
+}
+
+async function markedPreview(live: SandboxLive) {
+  const { input, service } = await readyPreview(live);
+  await live.dependencies.transact((tx) => service.requestReview(live.agent, tx, input));
+  return input;
+}

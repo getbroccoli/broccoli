@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { vi } from "vitest";
 import {
+  availableReleaseCapability,
   configuredCandidateAdmission,
   createSandboxService,
   demoSandbox,
@@ -26,41 +27,30 @@ const runHosts = {
   sharedSite: false,
 };
 
-test("Reset preserves the READY sandbox one byte over budget and accepts its exact inherited plan size", async ({
+test("Reset refuses the READY sandbox's build one byte over budget and accepts its exact plan size", async ({
   live,
   orm,
 }) => {
   const first = migrationPackage("acme.first");
-  const second = migrationPackage("acme.second", "none");
-  const plan = prepareClaimedPackageMigrations([first, second]);
-  expect(plan).toHaveLength(2);
+  const plan = prepareClaimedPackageMigrations([first]);
+  expect(plan).toHaveLength(1);
   const bytes = Buffer.byteLength(JSON.stringify(plan), "utf8");
   const storedFirst = await storedCandidate(live, first);
-  const storedSecond = await storedCandidate(live, second);
   const service = serviceWithLimit(live, bytes);
   const { sandboxId, runId } = await service.start(live.agent, {
     ...demoSandbox,
-    packageIds: [storedSecond.id, storedFirst.id],
+    packageIds: [storedFirst.id],
   });
   await service.prepareRun(SYSTEM, runId);
   const status = () => service.status(live.agent, { sandboxId });
   expect((await status()).sandboxes[0]).toMatchObject({
-    build: { packages: [{ digest: first.digest }, { digest: second.digest }] },
+    build: { packages: [{ digest: first.digest }] },
     run: { runId, state: "RELEASING" },
-  });
-
-  await service.stop(live.owner, { sandboxId });
-  const limited = serviceWithLimit(live, bytes - 1);
-  const reused = await limited.startStored(live.agent, { sandboxId });
-  await limited.prepareRun(SYSTEM, reused.runId);
-  expect((await status()).sandboxes[0]?.run).toMatchObject({
-    runId: reused.runId,
-    state: "RELEASING",
   });
 
   const control = slotControl(live);
   const claim = await control.claim(SYSTEM, "AGENT", releaseIdentity);
-  expect(claim?.id).toBe(reused.runId);
+  expect(claim?.id).toBe(runId);
   expect(
     await control.reportRunState(SYSTEM, claim!.credential, { state: "READY", releaseIdentity }),
   ).toBe(true);
@@ -70,6 +60,7 @@ test("Reset preserves the READY sandbox one byte over budget and accepts its exa
   const jobs = () => orm.execute(sql`select id from pgboss.job order by id`).then((r) => r.rows);
   const queued = await jobs();
 
+  const limited = serviceWithLimit(live, bytes - 1);
   await expect(limited.reset(live.agent, { sandboxId })).rejects.toMatchObject({
     code: "CONFLICT",
     message: expect.stringMatching(
@@ -78,14 +69,14 @@ test("Reset preserves the READY sandbox one byte over budget and accepts its exa
   });
   expect(await control.readRunState(SYSTEM, claim!.credential)).toEqual({ state: "READY" });
   expect((await stored.find(sandboxId))?.preparedAt).toEqual(preparedAt);
-  expect(await orm.$count(sandboxRuns)).toBe(2);
+  expect(await orm.$count(sandboxRuns)).toBe(1);
   expect(await jobs()).toEqual(queued);
 
   const reset = await service.reset(live.agent, { sandboxId });
-  expect(reset.runId).not.toBe(reused.runId);
+  expect(reset.runId).not.toBe(runId);
   await service.prepareRun(SYSTEM, reset.runId);
   expect((await status()).sandboxes[0]).toMatchObject({
-    build: { packages: [{ digest: first.digest }, { digest: second.digest }] },
+    build: { packages: [{ digest: first.digest }] },
     run: { runId: reset.runId, state: "RELEASING" },
   });
 });
@@ -97,7 +88,7 @@ test("Reset refuses the over-budget build an update commits while Reset waits fo
   const first = migrationPackage("acme.first", "none");
   const limit = Buffer.byteLength(JSON.stringify(prepareClaimedPackageMigrations([first])));
   const original = await storedCandidate(live, first);
-  const added = await storedCandidate(live, migrationPackage("acme.second"));
+  const added = await storedCandidate(live, migrationPackage("acme.first"));
   const service = serviceWithLimit(live, limit);
   const { sandboxId, runId } = await service.start(live.agent, {
     ...demoSandbox,
@@ -117,7 +108,7 @@ test("Reset refuses the over-budget build an update commits while Reset waits fo
   const latch = lockWait(orm);
   const updater = serviceWithLimit(live, limit, latch.beforeCommit(transact));
   const [winner, reset] = await latch.during(
-    updater.update(live.agent, { sandboxId, packageIds: [added.id, original.id] }),
+    updater.update(live.agent, { sandboxId, packageIds: [added.id] }),
     () => {
       // The update has already enqueued its work and still holds the sandbox lock.
       enqueue.mockClear();
@@ -134,12 +125,15 @@ test("Reset refuses the over-budget build an update commits while Reset waits fo
       ) as string,
     },
   });
-  const digests = [original.digest, added.digest];
+  const digests = [added.digest];
   expect(inspection.mock.calls.map(([, build]) => build.packages)).toEqual([
     [original.digest],
     digests,
   ]);
-  expect(await runs.find(sandboxId)).toMatchObject({ preparedAt, build: { packages: digests } });
+  expect(await runs.find(sandboxId)).toMatchObject({
+    preparedAt: null,
+    build: { packages: digests },
+  });
   expect(await runs.findLiveRun(sandboxId)).toMatchObject({
     id: winner.value.runId,
     state: "PREPARING",
@@ -182,14 +176,13 @@ test("a new Start defers an oversized plan refusal to preparation before opening
   expect(launch).not.toHaveBeenCalled();
 });
 
-test.for(["no packages", "legacy package last"] as const)(
+test.for(["no packages", "a legacy package"] as const)(
   "a fresh build with %s can prepare below the smallest encoded plan size",
   async (kind, { live }) => {
     const packageIds: string[] = [];
-    if (kind === "legacy package last") {
-      const first = await storedCandidate(live, migrationPackage("acme.first"));
-      const last = await storedCandidate(live, migrationPackage("acme.last", "legacy"));
-      packageIds.push(first.id, last.id);
+    if (kind === "a legacy package") {
+      const legacy = await storedCandidate(live, migrationPackage("acme.legacy", "legacy"));
+      packageIds.push(legacy.id);
     }
     const service = serviceWithLimit(live, 1);
     const { sandboxId, runId } = await service.start(live.agent, { ...demoSandbox, packageIds });
@@ -214,9 +207,13 @@ test.for(["no packages", "legacy package last"] as const)(
     expect(
       await control.reportRunState(SYSTEM, next!.credential, { state: "READY", releaseIdentity }),
     ).toBe(true);
-    const approvals = createBuildApprovals({ ...live.dependencies, releaseIdentity });
+    const approvals = createBuildApprovals({
+      ...live.dependencies,
+      releaseIdentity,
+      releaseCapability: availableReleaseCapability(live.dependencies.transact),
+    });
     await expect(
-      approvals.approveBuild(live.owner, { sandboxId, runId, buildDigest: sandbox!.buildDigest }),
+      approvals.publishVersion(live.owner, { sandboxId, runId, buildDigest: sandbox!.buildDigest }),
     ).rejects.toMatchObject({
       code: "CONFLICT",
       message:

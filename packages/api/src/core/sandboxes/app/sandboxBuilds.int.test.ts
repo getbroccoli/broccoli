@@ -14,6 +14,8 @@ import {
   sandboxTest as test,
   sandboxStateSnapshot,
   storeExamplePackage,
+  storedCandidate,
+  migrationPackage,
   SYSTEM,
   type SandboxLive,
 } from "#test/support";
@@ -24,7 +26,6 @@ import { sandboxes } from "../db";
 import { sandboxDatabaseName } from "../domain";
 
 const image = "sha256:" + "1".repeat(64);
-const resetRequired = { code: "CONFLICT", message: expect.stringMatching(/\breset\b/i) as string };
 const startFailed = { state: "FAILED", failure: "START_FAILED" } as const;
 const marker = "select to_regclass('reset_marker') as marker";
 
@@ -43,7 +44,7 @@ test.for(["missing", "foreign"] as const)(
     const id =
       which === "missing"
         ? randomUUID()
-        : (await storeExample(orm, live, { connection: randomUUID() })).packageId;
+        : (await storeExample(orm, live, { submittedBy: randomUUID() })).packageId;
     await expect(
       live.service.start(live.agent, { ...demoSandbox, packageIds: [id] }),
     ).rejects.toMatchObject({
@@ -150,19 +151,8 @@ test("starts, updates, resets and restarts a demo build without checking candida
   expect(live.admissionCalls).toBe(0);
 });
 
-test("update refuses to replace a fresh claim before first READY", async ({ live, orm }) => {
-  const { claim, service, control } = await claimFreshPackageRun(live, image);
-  const input = { sandboxId: claim.sandboxId, packageIds: [] };
-  const secrets = await control.readRunSecrets(SYSTEM, claim.credential);
-  const before = await sandboxStateSnapshot(orm);
-  await expect(service.update(live.agent, input)).rejects.toMatchObject(resetRequired);
-  expect(await sandboxStateSnapshot(orm)).toEqual(before);
-  expect(await control.readRunSecrets(SYSTEM, claim.credential)).toEqual(secrets);
-  expect(await sandboxRows(secrets!.databaseUrl, "select 1 as value")).toEqual([{ value: 1 }]);
-});
-
 test.for(["Stop", "failure", "failure after ACK"])(
-  "%s before first READY keeps the package database until an explicit Reset",
+  "%s before first READY disables the package login until a fresh start",
   async (ending, { live, orm, databaseUrl }) => {
     const { claim, service, control, receipt } = await claimFreshPackageRun(live, image);
     const { sandboxId, credential } = claim;
@@ -174,32 +164,16 @@ test.for(["Stop", "failure", "failure after ACK"])(
     if (ending === "Stop") await service.stop(live.owner, { sandboxId });
     else expect(await control.reportRunState(SYSTEM, credential, startFailed)).toBe(true);
     await service.endLogin(SYSTEM, sandboxId);
-    const occupant = ending === "Stop" ? await live.start() : undefined;
     const name = sandboxDatabaseName(sandboxId);
     const login = () =>
       orm.execute(sql`select rolcanlogin from pg_roles where rolname=${name}`).then((r) => r.rows);
-    expect(await login()).toEqual([{ rolcanlogin: false }]);
-    const before = await sandboxStateSnapshot(orm);
-    await expect
-      .soft(service.update(live.agent, { sandboxId, packageIds: [] }))
-      .rejects.toMatchObject(resetRequired);
-    await expect(
-      service.startStored(live.agent, {
-        sandboxId,
-        replaceRunId: occupant?.runId,
-        ...(ending === "failure" ? { packageIds: [] } : {}),
-      }),
-    ).rejects.toMatchObject(resetRequired);
-    expect(await sandboxStateSnapshot(orm)).toEqual(before);
-
     expect(await login()).toEqual([{ rolcanlogin: false }]);
     // The test database administrator can inspect the fixture while the sandbox login is disabled.
     const inspection = new URL(databaseUrl);
     inspection.pathname = "/" + name;
     expect(await sandboxRows(inspection.href, marker)).toEqual([{ marker: "reset_marker" }]);
 
-    if (occupant) await live.service.stop(live.owner, { sandboxId: occupant.sandboxId });
-    const next = await service.reset(live.agent, { sandboxId });
+    const next = await service.startStored(live.agent, { sandboxId });
     expect(next.runId).not.toBe(claim.id);
     await service.prepareRun(SYSTEM, next.runId);
     const fresh = await control.claim(SYSTEM, "AGENT", image);
@@ -212,7 +186,7 @@ test.for(["Stop", "failure", "failure after ACK"])(
 );
 
 test.for(["legacy", "acknowledged"])(
-  "a stored start keeps the %s package database after READY and exact reclaim",
+  "a stored start replaces the %s package database after READY and exact reclaim",
   async (kind, { live }) => {
     const { claim, service, control, receipt } = await claimFreshPackageRun(live, image);
     const { sandboxId, credential } = claim;
@@ -232,66 +206,47 @@ test.for(["legacy", "acknowledged"])(
     await service.prepareRun(SYSTEM, next.runId);
     const restarted = await control.claim(SYSTEM, "AGENT", image);
     expect(restarted?.id).toBe(next.runId);
-    expect(restarted!.migrationWitness).toBeUndefined();
-    const reused = await control.readRunSecrets(SYSTEM, restarted!.credential);
-    expect(await sandboxRows(reused!.databaseUrl, marker)).toEqual([{ marker: "reset_marker" }]);
+    expect(restarted!.migrationWitness!.preparationGeneration).not.toBe(
+      receipt.preparationGeneration,
+    );
+    const fresh = await control.readRunSecrets(SYSTEM, restarted!.credential);
+    expect(await sandboxRows(fresh!.databaseUrl, marker)).toEqual([{ marker: null }]);
   },
 );
 
-test("a people build with a package requires the people slot's run sites", async ({
-  live,
-  orm,
-}) => {
-  const { packageId } = await storeExample(orm, live);
-  const before = await sandboxStateSnapshot(orm);
-  const service = createSandboxService({
-    ...live.dependencies,
-    admission: configuredCandidateAdmission({
-      mode: "self_hosted",
-      agentSandboxRunUrl: "https://*.agent.example",
-    }),
-  });
-  await expect(
-    service.start(live.owner, {
-      ...demoSandbox,
-      slot: "PEOPLE",
-      packageIds: [packageId],
-    }),
-  ).rejects.toMatchObject({
-    code: "UNAVAILABLE",
-    message:
-      "Candidate packages need the people slot's own run sites. Set SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL to an HTTPS wildcard under a public suffix you control, such as https://*.acme-sandbox.example.",
-  });
-  expect(await sandboxStateSnapshot(orm)).toEqual(before);
-});
-
-test("the owner starts a people build with the selected package on its own run sites", async ({
-  live,
-  orm,
-}) => {
-  const { packageId, module, version, digest } = await storeExample(orm, live);
-  const service = createSandboxService({
-    ...live.dependencies,
-    admission: configuredCandidateAdmission({
-      mode: "self_hosted",
-      peopleSandboxRunUrl: "https://*.people.example",
-    }),
-  });
-  const run = await service.start(live.owner, {
-    ...demoSandbox,
-    slot: "PEOPLE",
-    packageIds: [packageId],
-  });
-  expect(run.state).toBe("PREPARING");
-  expect((await service.read(live.owner, run.sandboxId)).packages).toEqual([
-    { module, version, digest },
-  ]);
-});
+test.for(["start", "update"] as const)(
+  "%s allows changes in exactly one module",
+  async (action, { live }) => {
+    const first = await storedCandidate(live);
+    const second = await storedCandidate(live, migrationPackage("acme.notes"));
+    const service = createSandboxService({
+      ...live.dependencies,
+      admission: configuredCandidateAdmission({
+        mode: "self_hosted",
+        publicUrl: "https://live.test",
+        agentSandboxRunUrl: "https://*.pages.dev",
+      }),
+    });
+    const sandboxId = action === "update" ? (await live.start()).sandboxId : "";
+    const submit = (packageIds: string[]) =>
+      action === "update"
+        ? service.update(live.agent, { sandboxId, packageIds })
+        : service.start(live.agent, { ...demoSandbox, packageIds });
+    await expect(submit([first.id, second.id])).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+      message: "Put all changes in one module.",
+    });
+    const accepted = await submit([first.id]);
+    expect(await service.read(live.owner, accepted.sandboxId)).toMatchObject({
+      packages: [{ digest: first.digest }],
+    });
+  },
+);
 
 async function storeExample(
   orm: Orm,
   live: SandboxLive,
-  options: { connection?: string; next?: boolean } = {},
+  options: { connection?: string; submittedBy?: string; next?: boolean } = {},
 ) {
   const { bytes, digest } = options.next ? nextExample : example;
   const version = options.next ? "0.1.1" : "0.1.0";
@@ -300,6 +255,7 @@ async function storeExample(
     digest,
     version,
     ...(options.connection && { connection: options.connection }),
+    ...(options.submittedBy && { submittedBy: options.submittedBy }),
     ...(options.next && { submittedAt: new Date("2026-01-02T00:00:00Z") }),
   });
 }

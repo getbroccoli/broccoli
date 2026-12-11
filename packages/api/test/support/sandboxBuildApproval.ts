@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
+import { ormOf, type Orm, type Transact, type Tx } from "@getbroccoli/sdk/db";
 
-import { type ModuleBuild, moduleBuildsRepository } from "../../src/core/sandboxes/db";
+import { type ModuleBuild, moduleBuilds } from "../../src/core/sandboxes/db";
 import {
   type BackupIdentity,
   buildDigest,
@@ -15,17 +15,21 @@ export const testLiveImage = {
   releaseIdentity: testedBuild.releaseIdentity,
 };
 
-export function seedBuildApproval(
+export async function seedBuildApproval(
   db: Orm | Tx,
   packages: readonly string[],
   fields: Partial<ModuleBuild> = {},
 ) {
   const build = fields.build ?? { ...testLiveImage, packages };
-  return moduleBuildsRepository(db).approve({
-    ...buildApproval(build),
-    approvedAt: new Date("2026-01-01T10:00:00Z"),
-    ...fields,
-  });
+  const [row] = await ormOf(db)
+    .insert(moduleBuilds)
+    .values({
+      ...buildApproval(build),
+      approvedAt: new Date("2026-01-01T10:00:00Z"),
+      ...fields,
+    })
+    .returning();
+  return row!;
 }
 
 /** A release of a new approval on top of `previous`, or of the image's built-in build, adding `packages`. */

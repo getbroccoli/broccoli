@@ -13,3 +13,4 @@ export { managedRemoteBackups } from "./managedRemoteBackups";
 export { withRemoteCopy } from "./remoteCopyBackups";
 export { createReleaseBackups } from "./releaseBackups";
 export { PG_RESTORE } from "./postgresTools";
+export { liveDatabaseCopy } from "./liveDatabaseCopy";

@@ -1,7 +1,6 @@
-import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import { ApplicationError } from "@getbroccoli/sdk";
 import { mutationPayload } from "@getbroccoli/sdk/graphql";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
-import type { Task } from "@getbroccoli/sdk/tasks";
 
 import {
   graphqlBrowserSession,
@@ -10,18 +9,13 @@ import {
   type ResolversTypes,
 } from "../../../core/graphql";
 import {
-  isPeopleSlot,
+  OWNER_RESTART_REFUSAL,
+  requireBuildOwner,
   requireSandboxCaller,
   type BuildApprovals,
   type SandboxesOverview,
-  SANDBOX_REVIEW_RECORD_TYPE,
-  SELF_HOSTED_SANDBOX_SLOTS,
   type SandboxService,
-  type SandboxSlot,
-  type SlotPreparation,
-  slotOrigin,
 } from "../../../core/sandboxes";
-import type { TaskService } from "../../../core/tasks";
 import { buildApprovalResolvers } from "./buildApprovalResolvers";
 
 const REFUSALS = ["CONFLICT", "INVALID_INPUT", "NOT_FOUND", "UNAVAILABLE"] as const;
@@ -29,25 +23,23 @@ const LIVE_ONLY = "Sandboxes run only on live.";
 
 /** Live's sandboxes as Settings reaches them; null in a sandbox, which has none. */
 export type SandboxesOfLive = {
-  /** Null where live serves no slot: the owner then sees both slots not set up. */
+  /** Null where live serves no slot: the owner then sees its slot not set up. */
   service: SandboxService | null;
   /** Live's release, which every new sandbox runs. */
   release: string;
   approvals: BuildApprovals;
-  /** Where live has no slot yet but can have one made when its first sandbox is created. */
-  preparation?: SlotPreparation;
 } | null;
 
 export interface SandboxesOverviewParent {
-  release: string;
   lifecycle(): Promise<SandboxesOverview>;
 }
 
-export function createResolvers(
-  live: SandboxesOfLive,
-  tasks: Pick<TaskService, "listMyOpenTasksOnRecords">,
-): Resolvers {
+export function createResolvers(live: SandboxesOfLive): Resolvers {
   const buildResolvers = buildApprovalResolvers(live?.approvals);
+  const approvalsOf = (): BuildApprovals => {
+    if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
+    return live.approvals;
+  };
   const service = (): SandboxService => {
     if (!live?.service) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
     return live.service;
@@ -62,8 +54,9 @@ export function createResolvers(
     const load = async () => {
       if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
       const ctx = context.getActor();
-      if (live.service) return live.service.overview(ctx, context.publicOrigin);
-      return notSetUp(ctx, live.release, await context.publicOrigin());
+      if (live.service) return live.service.overview(ctx);
+      requireSandboxCaller(ctx);
+      return { items: [] };
     };
     return { get: () => (overview ??= load()) };
   });
@@ -74,15 +67,42 @@ export function createResolvers(
       sandboxes: (_parent, _args, context) => {
         if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
         requireSandboxCaller(context.getActor());
-        return { release: live.release, lifecycle: () => lifecycle(context).get() };
+        return { lifecycle: () => lifecycle(context).get() };
       },
-      storedSandbox: async (_parent, { id }, context) => {
+      previewSettings: (_parent, _args, context) => {
         if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
         const ctx = context.getActor();
-        if (!live.service) {
-          requireSandboxCaller(ctx);
-          return null;
-        }
+        return live.service ? live.service.previewSettings(ctx) : slotlessPreviewSettings(ctx);
+      },
+    },
+    SandboxesOverview: {
+      ...buildResolvers.SandboxesOverview,
+      preview: async (overview, _args, context) => {
+        const ctx = context.getActor();
+        const { items } = await overview.lifecycle();
+        const sandbox = items.find((item) => item.createdByAgent);
+        if (!sandbox) return null;
+        const facts = await approvalsOf().previewFacts(ctx, sandbox.id);
+        return {
+          id: sandbox.id,
+          sandbox,
+          agentOfName: sandbox.createdBy,
+          ...facts,
+          markedReady: sandbox.readyDigest === facts.buildDigest,
+          // shortcut: no ready timestamp is stored, so it stays null until one is.
+          readyAt: null,
+        };
+      },
+    },
+    Mutation: {
+      sandboxes: () => ({}),
+    },
+    SandboxBuildReleaseAttempt: {
+      ...buildResolvers.SandboxBuildReleaseAttempt,
+      sandbox: async ({ sandboxRunId }, _args, context) => {
+        const ctx = context.getActor();
+        const id = await approvalsOf().sandboxIdOfRun(ctx, sandboxRunId);
+        if (!id || !live?.service) return null;
         try {
           return await live.service.read(ctx, id);
         } catch (error) {
@@ -91,71 +111,24 @@ export function createResolvers(
         }
       },
     },
-    SandboxesOverview: {
-      ...buildResolvers.SandboxesOverview,
-      slots: async (overview) =>
-        (await overview.lifecycle()).slots.map((slot) => ({
-          ...slot,
-          readout: readoutWithPreparation(slot.slot, slot.readout, live?.preparation),
-        })),
-      items: async (overview) => (await overview.lifecycle()).items,
-      packages: async (overview) => (await overview.lifecycle()).packages,
-      reviewRequests: async (overview, _args, context) =>
-        reviewRequestsOf(await overview.lifecycle(), context.getActor(), tasks),
-    },
-    Mutation: {
-      sandboxes: () => ({}),
-    },
     SandboxMutations: {
       ...buildResolvers.SandboxMutations,
-      createSandbox: (_parent, { input }, context) =>
-        payload(async () => {
-          const ctx = context.getActor();
-          const slot = input.slot ?? "PEOPLE";
-          requireSandboxCaller(ctx);
-          if (!isPeopleSlot(slot)) {
-            throw invalidInput([{ field: "slot", code: "invalid" }]);
-          }
-          if (live?.preparation?.canPrepare(slot)) {
-            requireSandboxCaller(ctx);
-            return await live.preparation.prepareThenAskToRetry(slot);
-          }
-          const { sandboxId } = await service().start(ctx, {
-            name: input.name,
-            startingData: input.startingData,
-            packageIds: input.packageIds ?? [],
-            replaceRunId: input.replaceRunId ?? undefined,
-            slot,
-          });
-          return changed(ctx, sandboxId);
-        }),
+      setPreviewLiveCopy: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["SetPreviewLiveCopyPayload"]>(
+          async () => ({ settings: await service().setPreviewLiveCopy(context.getActor(), input) }),
+          REFUSALS,
+        ),
       restartSandbox: (_parent, { input }, context) =>
         payload(async () => {
           const ctx = context.getActor();
+          // Settings restarts as the owner; an agent restarts its preview through its own tools.
+          requireBuildOwner(ctx, OWNER_RESTART_REFUSAL);
           await service().startStored(ctx, {
             sandboxId: input.id,
-            packageIds: input.packageIds ?? undefined,
             replaceRunId: input.replaceRunId ?? undefined,
           });
           return changed(ctx, input.id);
         }),
-      resetSandbox: (_parent, { id }, context) =>
-        payload(async () => {
-          const ctx = context.getActor();
-          await service().reset(ctx, { sandboxId: id });
-          return changed(ctx, id);
-        }),
-      stopSandbox: (_parent, { id }, context) =>
-        payload(async () => {
-          const ctx = context.getActor();
-          await service().stop(ctx, { sandboxId: id });
-          return changed(ctx, id);
-        }),
-      deleteSandbox: (_parent, { id }, context) =>
-        mutationPayload<ResolversTypes["DeleteSandboxPayload"]>(async () => {
-          await service().delete(context.getActor(), { sandboxId: id });
-          return { sandboxId: id };
-        }, REFUSALS),
       openSandbox: (_parent, { id }, context) =>
         mutationPayload<ResolversTypes["OpenSandboxPayload"]>(() => {
           const browser = graphqlBrowserSession(context);
@@ -171,58 +144,8 @@ export function createResolvers(
   };
 }
 
-/** A slot this installation lacks reads as preparable once it can ask for one. */
-function readoutWithPreparation(
-  slot: SandboxSlot,
-  readout: ResolversTypes["SandboxSlotReadout"],
-  preparation: SlotPreparation | undefined,
-): ResolversTypes["SandboxSlotReadout"] {
-  if (readout !== "SLOT_NOT_SET_UP" || !preparation?.canPrepare(slot)) return readout;
-  return preparation.isBeingPrepared(slot)
-    ? "SLOT_BEING_PREPARED"
-    : "SLOT_PREPARED_ON_FIRST_SANDBOX";
-}
-
-/** The overview where live serves no slot, behind the same owner gate as the service's. */
-function notSetUp(ctx: SecurityContext, release: string, origin: string) {
-  requireSandboxCaller(ctx);
-  return {
-    release,
-    slots: SELF_HOSTED_SANDBOX_SLOTS.map((slot) => ({
-      slot,
-      url: slotOrigin(origin, slot),
-      readout: "SLOT_NOT_SET_UP" as const,
-      sharedSite: false,
-    })),
-    items: [],
-    packages: [],
-  };
-}
-
-/** One review request per sandbox that has an open task for the caller, newest first. */
-async function reviewRequestsOf(
-  { items }: SandboxesOverview,
-  ctx: SecurityContext,
-  tasks: Pick<TaskService, "listMyOpenTasksOnRecords">,
-) {
-  if (items.length === 0) return [];
-  const open = await tasks.listMyOpenTasksOnRecords(
-    ctx,
-    SANDBOX_REVIEW_RECORD_TYPE,
-    items.map(({ id }) => id),
-  );
-  return items
-    .flatMap((sandbox) => {
-      const task = newestTask(open.get(sandbox.id) ?? []);
-      return task ? [{ id: task.id, sandbox, requestedAt: task.createdAt }] : [];
-    })
-    .sort((left, right) => right.requestedAt.getTime() - left.requestedAt.getTime());
-}
-
-/** The task that asked for review last, when a sandbox has several. */
-function newestTask(tasks: readonly Task[]): Task | undefined {
-  return tasks.reduce<Task | undefined>(
-    (newest, task) => (!newest || task.createdAt > newest.createdAt ? task : newest),
-    undefined,
-  );
+/** Live without a slot holds no copy, so the owner reads it off; the service's own owner gate refuses the rest. */
+function slotlessPreviewSettings(ctx: SecurityContext) {
+  requireBuildOwner(ctx, "Only the owner can change how previews use live data.");
+  return { liveCopy: false };
 }

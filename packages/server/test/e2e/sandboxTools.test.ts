@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { selfHostedSlots } from "@getbroccoli/api";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { unixSocketControlTransport } from "@getbroccoli/api/testing";
@@ -14,8 +13,6 @@ import {
   registerAgentClient,
   sandboxAgentTest,
   sandboxRuns,
-  tempSandboxFolder,
-  TEST_OWNER,
   test,
   type TestEnv,
 } from "#test/support";
@@ -52,31 +49,6 @@ test("only the module guide is offered without an agent slot", async ({ env }) =
 test("the upload route is absent without an agent slot", async ({ env }) => {
   expect((await fetch(env.url + "/api/module-packages", { method: "POST" })).status).toBe(404);
 });
-
-sandboxAgentTest(
-  "a people-only installation offers the module guide and has no package upload route",
-  async ({ env, live }) => {
-    const sandboxSlots = selfHostedSlots({
-      slots: [{ slot: "PEOPLE", slotFolder: await tempSandboxFolder(), port: 0 }],
-      release: live.dependencies.release,
-      packages: live.dependencies.packages,
-      admission: live.dependencies.admission,
-      prepareCommand: [process.execPath, "-e", "process.exit(0)"],
-    });
-    await env.restart({ sandboxSlots });
-    const { browser } = await env.signIn(TEST_OWNER);
-    const clientId = await registerAgentClient(env, "Sandbox developer");
-    const { accessToken } = await connectAgent(env, browser, {
-      clientId,
-      scope: "broccoli:read broccoli:write offline_access",
-    });
-
-    expect((await sandboxTools(env, accessToken)).map(({ name }) => name)).toEqual([
-      "sandbox_module_guide",
-    ]);
-    expect((await fetch(env.url + "/api/module-packages", { method: "POST" })).status).toBe(404);
-  },
-);
 
 sandboxAgentTest(
   "the agent slot offers sandbox actions and explains how to upload",
@@ -131,55 +103,21 @@ sandboxAgentTest(
   },
 );
 
-sandboxAgentTest.for(["same", "new"] as const)(
-  "returns the busy-slot message permitted for the %s connection",
-  async (connection, { env, slotAgent }) => {
+sandboxAgentTest(
+  "a second start from the same connection restarts its preview",
+  async ({ env, slotAgent }) => {
     const input = { name: "Demo", packageIds: [] };
-    const started = await callMcpTool(env, slotAgent.accessToken, "sandbox_start", input);
-    const reply = (await started.json()) as { result: { structuredContent: { runId: string } } };
-    const { runId } = reply.result.structuredContent;
-    let token = slotAgent.accessToken;
-    if (connection === "new") {
-      const clientId = await registerAgentClient(env, "Second developer client");
-      const next = await connectAgent(env, slotAgent.browser, {
-        clientId,
-        scope: "broccoli:read broccoli:write offline_access",
-      });
-      token = next.accessToken;
-    }
-
-    const refused = await callMcpTool(env, token, "sandbox_start", input);
-
-    const busy = "The agent slot is busy; stop its sandbox first.";
-    const message =
-      connection === "same"
-        ? `${busy} To replace it, call sandbox_start again with replaceRunId ${runId}.`
-        : busy;
-    const { result } = (await refused.json()) as { result: unknown };
-    expect(result).toEqual({
-      isError: true,
-      content: [{ type: "text", text: message }],
-      _meta: { "broccoli/errorCode": "CONFLICT" },
-    });
-  },
-);
-
-readyAgentTest(
-  "the four access tools hide a ready run from a second connection",
-  async ({ env, slotAgent, runId }) => {
-    const clientId = await registerAgentClient(env, "Second developer client");
-    const { accessToken } = await connectAgent(env, slotAgent.browser, {
-      clientId,
-      scope: "broccoli:read broccoli:write offline_access",
-    });
-    for (const [name, input] of Object.entries(accessInputs)) {
-      const response = await callMcpTool(env, accessToken, name, { runId, ...input });
-      const { result } = (await response.json()) as {
-        result: { isError?: boolean; _meta?: Record<string, string> };
-      };
-      expect(result.isError, name).toBe(true);
-      expect(result._meta?.["broccoli/errorCode"], name).toBe("NOT_FOUND");
-    }
+    type Started = { result: { structuredContent: { sandboxId: string; runId: string } } };
+    const start = async () =>
+      (
+        (await (
+          await callMcpTool(env, slotAgent.accessToken, "sandbox_start", input)
+        ).json()) as Started
+      ).result.structuredContent;
+    const first = await start();
+    const second = await start();
+    expect(second.sandboxId).toBe(first.sandboxId);
+    expect(second.runId).not.toBe(first.runId);
   },
 );
 

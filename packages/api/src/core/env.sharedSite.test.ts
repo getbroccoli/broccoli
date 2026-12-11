@@ -50,16 +50,3 @@ it("refuses SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE without an agent run URL", () 
   expect(read).toThrow("SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE");
   expect(read).toThrow("Needs SELF_HOSTED_AGENT_SANDBOX_RUN_URL");
 });
-
-it("keeps the people run URL on a site of its own when agent runs share one", () => {
-  const read = () =>
-    loadEnv({
-      ...sharedRunUrl,
-      SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE: "1",
-      SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL: "https://*.people.broccoli.hr",
-    });
-  expect(read).toThrow("SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL");
-  expect(read).toThrow(
-    "people.broccoli.hr isn't a private public suffix, so runs would share one site",
-  );
-});

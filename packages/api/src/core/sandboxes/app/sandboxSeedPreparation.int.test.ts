@@ -41,7 +41,7 @@ test.for(["free", "occupied"] as const)(
   },
 );
 
-test("without an exporter a prepared sandbox can restart but refuses reset", async ({
+test("without an exporter a prepared live-settings sandbox refuses reset and restart", async ({
   live,
   orm,
 }) => {
@@ -51,47 +51,37 @@ test("without an exporter a prepared sandbox can restart but refuses reset", asy
   });
   const first = await prepare.start(live.agent, { ...demoSandbox, startingData });
   await prepare.prepareRun(SYSTEM, first.runId);
-  const marker = (await state(orm, first.runId))!.preparedAt;
-  expect(marker).toBeInstanceOf(Date);
+  expect((await state(orm, first.runId))!.preparedAt).toBeInstanceOf(Date);
 
   const service = createSandboxService({ ...live.dependencies, exportLiveSettings: undefined });
+  const refused = {
+    code: "UNAVAILABLE",
+    message: "Live settings are unavailable as starting data.",
+  };
   const before = await sandboxStateSnapshot(orm);
-  await expect(service.reset(live.agent, first)).rejects.toMatchObject({
+  await expect(service.reset(live.agent, first)).rejects.toMatchObject(refused);
+  expect(await sandboxStateSnapshot(orm)).toEqual(before);
+  await service.stop(live.agent, first);
+  const stopped = await sandboxStateSnapshot(orm);
+  await expect(service.startStored(live.agent, first)).rejects.toMatchObject(refused);
+  expect(await sandboxStateSnapshot(orm)).toEqual(stopped);
+});
+
+test("without an exporter update cannot replace the run of a live-settings sandbox", async ({
+  live,
+  orm,
+}) => {
+  const first = await live.service.start(live.agent, { ...demoSandbox, startingData });
+  const service = createSandboxService({ ...live.dependencies, exportLiveSettings: undefined });
+  const before = await sandboxStateSnapshot(orm);
+  await expect(
+    service.update(live.agent, { sandboxId: first.sandboxId, packageIds: [] }),
+  ).rejects.toMatchObject({
     code: "UNAVAILABLE",
     message: "Live settings are unavailable as starting data.",
   });
   expect(await sandboxStateSnapshot(orm)).toEqual(before);
-  await service.stop(live.agent, first);
-  const next = await service.startStored(live.agent, first);
-  await service.prepareRun(SYSTEM, next.runId);
-  expect(await state(orm, next.runId)).toMatchObject({ state: "RELEASING", preparedAt: marker });
 });
-
-test.for(["startStored", "update"] as const)(
-  "without an exporter %s cannot replace a run for an unprepared live-settings sandbox",
-  async (action, { live, orm }) => {
-    const first = await live.service.start(live.agent, { ...demoSandbox, startingData });
-    const service = createSandboxService({ ...live.dependencies, exportLiveSettings: undefined });
-    let occupant = first;
-    if (action === "startStored") {
-      await live.service.stop(live.agent, first);
-      occupant = await live.start();
-    }
-    const before = await sandboxStateSnapshot(orm);
-    const attempt =
-      action === "update"
-        ? service.update(live.agent, { sandboxId: first.sandboxId, packageIds: [] })
-        : service.startStored(live.agent, {
-            sandboxId: first.sandboxId,
-            replaceRunId: occupant.runId,
-          });
-    await expect(attempt).rejects.toMatchObject({
-      code: "UNAVAILABLE",
-      message: "Live settings are unavailable as starting data.",
-    });
-    expect(await sandboxStateSnapshot(orm)).toEqual(before);
-  },
-);
 
 test.for(["opening the database", "exporting settings"] as const)(
   "a late failure while %s leaves the newer preparation of the same run in control",

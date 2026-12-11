@@ -13,8 +13,8 @@ type Props = {
 };
 
 /**
- * The next step on a task the viewer holds: its page when a process gives one, the Sandboxes page
- * for a sandbox review, Answer in its panel when it asks for a result, else Mark done.
+ * The next step on a task the viewer holds: its page when a process gives one, Studio for a preview
+ * review, Answer in its panel when it asks for a result, else Mark done.
  */
 export function TaskAction({ task, onDone }: Props) {
   const actions = useTaskActions();
@@ -30,11 +30,12 @@ export function TaskAction({ task, onDone }: Props) {
       </Link>
     );
   }
-  // A sandbox review has no page of its own: the build it asks about is on the Sandboxes page.
-  if (task.type === "SANDBOX_REVIEW_TO_DO") {
+  // A preview task has no page of its own: it opens Studio, to try the version or to see it live.
+  if (task.type === "SANDBOX_REVIEW_TO_DO" || task.type === "SANDBOX_VERSION_PUBLISHED_TO_DO") {
+    const published = task.type === "SANDBOX_VERSION_PUBLISHED_TO_DO";
     return (
-      <Link to="/settings/sandboxes" className={buttonVariants({ size: "xs", variant: "outline" })}>
-        {t("tasks.review")}
+      <Link to="/settings/studio" className={buttonVariants({ size: "xs", variant: "outline" })}>
+        {t(published ? "tasks.openStudio" : "tasks.tryInStudio")}
       </Link>
     );
   }

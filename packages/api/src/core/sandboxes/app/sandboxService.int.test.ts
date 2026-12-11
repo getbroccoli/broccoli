@@ -5,10 +5,9 @@ import { sql } from "drizzle-orm";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import {
   ADMIN,
-  agentConnectionService,
-  createModulePackageService,
+  confirmedBuild,
+  seedBuildApproval,
   UploadLinkRefused,
-  fileStorage,
   lockWait,
   modulePackages,
   storedFileIds,
@@ -19,6 +18,7 @@ import {
   sandboxTest as test,
   SYSTEM,
   TEST_SECRET_BOX,
+  uploadTicket,
 } from "#test/support";
 // eslint-disable-next-line boundaries/no-unknown-dependencies -- Package the trusted Example fixture used by sandbox integration tests.
 import { buildExampleVersion } from "../../../../../module-example/test/support/buildExampleVersion";
@@ -61,15 +61,6 @@ test("refuses a start while acting as someone else", async ({ live }) => {
   });
 });
 
-test("reserves the people slot for a person session", async ({ live }) => {
-  await expect(
-    live.service.start(live.agent, { ...demoSandbox, slot: "PEOPLE" }),
-  ).rejects.toMatchObject({
-    code: "FORBIDDEN",
-    message: "Only people can start a sandbox in the people slot.",
-  });
-});
-
 test.for(["MASKED_SNAPSHOT", "FULL_SNAPSHOT"] as const)(
   "refuses %s as starting data",
   async (startingData, { live, orm }) => {
@@ -86,22 +77,6 @@ test.for(["MASKED_SNAPSHOT", "FULL_SNAPSHOT"] as const)(
     ).toEqual([]);
   },
 );
-
-test("a second start leaves the occupied slot and its prepare job unchanged", async ({
-  live,
-  orm,
-}) => {
-  const { runId } = await live.start();
-  const runs = await orm.select().from(sandboxRuns);
-  await expect(live.start()).rejects.toMatchObject({
-    code: "CONFLICT",
-    message: "The agent slot is busy; stop its sandbox first.",
-  });
-  expect(await orm.select().from(sandboxRuns)).toEqual(runs);
-  expect(
-    (await orm.execute(sql`select data from pgboss.job where name='sandboxes.prepareRun'`)).rows,
-  ).toEqual([{ data: { runId } }]);
-});
 
 test("records the requested build, starter and encrypted sandbox secrets at start", async ({
   live,
@@ -124,6 +99,7 @@ test("records the requested build, starter and encrypted sandbox secrets at star
       createdBy: userId,
       build,
       buildDigest: digest,
+      readyDigest: null,
       preparedAt: null,
       lastUsedAt: now,
       secrets: sandbox!.secrets,
@@ -173,6 +149,7 @@ test("stores only the sandbox fields needed between runs", async ({ orm }) => {
     "last_used_at",
     "name",
     "prepared_at",
+    "ready_digest",
     "secrets",
     "slot",
     "starting_data",
@@ -258,37 +235,6 @@ test("only the owner can open a ready sandbox", async ({ live }) => {
   ).rejects.toMatchObject({ code: "FORBIDDEN", message: "Only the owner can develop modules." });
 });
 
-async function uploadTicket(live: SandboxLive, clock = () => new Date()) {
-  const { orm } = live.dependencies;
-  const connectionId = live.agent.agentConnection!.id;
-  const { rows } = await orm.execute<{ client_id: string }>(sql`
-    update oauth_consent set scopes = array['broccoli:read','broccoli:write']
-    where id = ${connectionId} returning client_id`);
-  const service = createModulePackageService({
-    ...live.dependencies,
-    files: fileStorage,
-    connections: agentConnectionService(orm),
-    uploadKey: () => Promise.resolve(Buffer.alloc(32, 1).toString("base64url")),
-    clock,
-  });
-  const link = await service.issueUploadLink(live.agent, {
-    origin: "http://localhost",
-    clientId: rows[0]!.client_id,
-  });
-  const token = /\\n' '([^']+)' \| curl/.exec(link.command)?.[1];
-  if (!token) throw new Error("Missing upload ticket");
-  const ticket = await service.readUploadTicket(token);
-  if (!ticket) throw new Error("Expected a valid upload ticket");
-  return { service, ticket };
-}
-
-async function expectNoUpload(live: SandboxLive) {
-  const { orm } = live.dependencies;
-  expect(await storedFileIds(orm)).toEqual([]);
-  expect(await orm.select().from(modulePackages)).toEqual([]);
-  expect((await orm.execute(sql`select jti from managed_ticket`)).rows).toEqual([]);
-}
-
 test("a ticket that expires while storage waits for its connection is refused", async ({
   live,
   orm,
@@ -325,3 +271,59 @@ test("storage refuses a different connection's ticket before reading the package
   ).rejects.toBeInstanceOf(UploadLinkRefused);
   await expectNoUpload(live);
 });
+
+test("shows the failed migration from the preview’s publish attempt", async ({ live, orm }) => {
+  const { sandboxId, runId } = await live.start();
+  const failedMigration = {
+    moduleId: "acme.example",
+    journal: "example_migrations",
+    migrations: ["0002_notes"],
+    sqlState: "23505",
+  };
+  const version = { module: "acme.example", version: "0.1.2" };
+  const failed = await seedBuildApproval(orm, [], {
+    ...confirmedBuild(),
+    ...version,
+    testedInRun: runId,
+    phase: "RELEASE_FAILED",
+    failure: "MIGRATION_FAILED",
+    failedMigration,
+    releasedAt: null,
+  });
+
+  const status = await live.service.status(live.agent, { sandboxId });
+
+  expect(status.sandboxes[0]?.lastPublish).toMatchObject({
+    outcome: "PUBLISH_FAILED_AND_PUT_BACK",
+    buildDigest: failed.buildDigest,
+    ...version,
+    failure: "MIGRATION_FAILED",
+    failedMigration: { moduleId: failedMigration.moduleId, migrations: failedMigration.migrations },
+  });
+});
+
+test("shows no publish outcome when the only attempt is from another person's preview", async ({
+  live,
+  orm,
+  seed,
+}) => {
+  const other = await seed.user({ email: "avery.stone@example.com", name: "Avery Stone" });
+  const foreign = await live.start();
+  await live.end(foreign.runId);
+  await orm.execute(
+    sql`update sandboxes set created_by = ${other.id} where id = ${foreign.sandboxId}`,
+  );
+  const { sandboxId } = await live.start();
+  await seedBuildApproval(orm, [], { ...confirmedBuild(), testedInRun: foreign.runId });
+
+  const status = await live.service.status(live.agent, { sandboxId });
+
+  expect(status.sandboxes[0]?.lastPublish).toBeNull();
+});
+
+async function expectNoUpload(live: SandboxLive) {
+  const { orm } = live.dependencies;
+  expect(await storedFileIds(orm)).toEqual([]);
+  expect(await orm.select().from(modulePackages)).toEqual([]);
+  expect((await orm.execute(sql`select jti from managed_ticket`)).rows).toEqual([]);
+}

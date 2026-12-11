@@ -1,58 +1,47 @@
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
-import {
-  type Connection,
-  isUniqueViolation,
-  type Orm,
-  type PageArgs,
-  type Transact,
-} from "@getbroccoli/sdk/db";
+import { type Connection, type Orm, type PageArgs, type Transact } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
+import { type ModuleBuild, sandboxRepository } from "../db";
 import {
-  type ModuleBuild,
-  moduleBuildsRepository,
-  ONE_RELEASE_IN_PROGRESS,
-  sandboxRepository,
-  type StoredSandboxRun,
-} from "../db";
-import { SANDBOX_NOT_FOUND, type SandboxBuild } from "../domain";
+  type PreviewState,
+  previewStateOf,
+  requireBuildOwner,
+  SANDBOX_NOT_FOUND,
+  type SandboxBuild,
+} from "../domain";
 import type { CatalogPackage, ModulePackageCatalog } from "../ports";
-import { BUILD_CHANGED, buildApprovalRefusal } from "./buildApprovalRefusal";
+import { type AutoPublish, createAutoPublish } from "./autoPublish";
 import { effectiveLiveBuildOf, type LiveImage } from "./buildBaseline";
-import { requireBuildOwner } from "./buildOwner";
-import { readReleasePreflight, type ReleaseCapability } from "./buildReleasePreflight";
+import type { ReleaseCapability } from "./buildReleasePreflight";
 import {
   type BuildReleaseReadback,
   type BuildReleaseReadbackOptions,
-  canStartReleaseAttempt,
-  readApprovalPage,
   readBuildRelease,
-  readBuildReleaseAttempt,
-  releaseTargetRefusal,
+  readPublishAttemptPage,
 } from "./buildReleaseReadback";
 import {
   createBuildRevert,
   type ReleaseRevertInput,
   type ReleaseRevertPreview,
 } from "./buildRevert";
+import { changedVersions, createPublisher, onlyChange } from "./publishRequest";
 
 const identifier = z.uuid();
 
-export interface BuildApprovalInput {
+export interface VersionPublishInput {
   sandboxId: string;
   runId: string;
   buildDigest: string;
 }
 
-/** Owners retain tested builds and can request release in a supported live installation. */
-export interface BuildApprovals {
-  approveBuild(ctx: SecurityContext, input: BuildApprovalInput): Promise<ModuleBuild>;
-  /** Records intent. Requesting a refused approval again can create a fresh attempt. */
-  releaseBuild(
+/** Owners publish the exact preview they tried and undo a publish in a supported live installation. */
+export interface BuildApprovals extends AutoPublish {
+  /** Approves and requests the release of the run's version in one step; a repeat returns the pending attempt. */
+  publishVersion(
     ctx: SecurityContext,
-    input: { approvedBuildId: string },
+    input: VersionPublishInput,
   ): Promise<{ attempt: ModuleBuild; created: boolean }>;
   /** What live would lose by reverting this release; it changes nothing. */
   revertPreview(ctx: SecurityContext, releaseId: string): Promise<ReleaseRevertPreview>;
@@ -61,21 +50,24 @@ export interface BuildApprovals {
     ctx: SecurityContext,
     input: ReleaseRevertInput,
   ): Promise<{ release: ModuleBuild; created: boolean }>;
-  approvalForSandbox(
-    ctx: SecurityContext,
-    sandboxId: string,
-    expectedRunId?: string | null,
-  ): Promise<{
-    run: StoredSandboxRun;
-    approval: ModuleBuild | null;
-    refusal: string | null;
-  } | null>;
   liveBuild(ctx: SecurityContext): Promise<SandboxBuild>;
   releaseReadback(
     ctx: SecurityContext,
     options?: BuildReleaseReadbackOptions,
   ): Promise<BuildReleaseReadback>;
-  releaseAttempt(ctx: SecurityContext, approvedBuildId: string): Promise<ModuleBuild | null>;
+  /** What a preview changes against live and its state, for the owner's Studio. */
+  previewFacts(
+    ctx: SecurityContext,
+    sandboxId: string,
+  ): Promise<{
+    runId: string | null;
+    buildDigest: string;
+    module: string | null;
+    version: string | null;
+    state: PreviewState;
+  }>;
+  /** The sandbox a run belonged to, or null once it is deleted. */
+  sandboxIdOfRun(ctx: SecurityContext, runId: string): Promise<string | null>;
   approvals(ctx: SecurityContext, page: PageArgs): Promise<Connection<ModuleBuild>>;
   packageEntries(ctx: SecurityContext, digests: readonly string[]): Promise<CatalogPackage[]>;
   people(
@@ -103,123 +95,32 @@ export function createBuildApprovals({
 }): BuildApprovals {
   const image = { release, releaseIdentity };
   const revert = createBuildRevert({ orm, transact, image, releaseCapability, logger, clock });
+  const publish = createPublisher({
+    orm,
+    transact,
+    logger,
+    image,
+    releaseCapability,
+    packages,
+    clock,
+  });
+  const autoPublishing = createAutoPublish({
+    orm,
+    transact,
+    logger,
+    clock,
+    publish,
+  });
+
   return {
-    async approveBuild(ctx, input) {
-      const owner = requireBuildOwner(ctx, "Only the owner can approve a build.");
-      if (!identifier.safeParse(input.sandboxId).success)
-        throw new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
-      const result = await transact(async (tx) => {
-        // Start, end, Ready and approval all hold the sandbox lock.
-        const sandboxes = sandboxRepository(tx);
-        const sandbox = await sandboxes.lock(input.sandboxId);
-        if (!sandbox) throw new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
-        const run = await sandboxes.findLiveRun(sandbox.id);
-        if (!run || run.id !== input.runId || run.buildDigest !== input.buildDigest)
-          throw conflict(BUILD_CHANGED);
-        const live = await effectiveLiveBuildOf(tx, image);
-        const refusal = await buildApprovalRefusal(tx, packages, run, live);
-        if (refusal) throw conflict(refusal);
-        const identity = run.build.releaseIdentity;
-        if (!identity || !run.baseBuildDigest) {
-          throw conflict(BUILD_CHANGED);
-        }
-        const approvals = moduleBuildsRepository(tx);
-        const existing = await approvals.approvalForRun(run.id);
-        if (existing) return { approval: existing, created: false };
-        const approval = await approvals.approve({
-          id: randomUUID(),
-          build: { ...run.build, releaseIdentity: identity },
-          buildDigest: run.buildDigest,
-          testedInRun: run.id,
-          sandboxName: sandbox.name,
-          startingData: sandbox.startingData,
-          startedByAgent: run.viaAgentConnection !== null,
-          approvedBy: owner.userId,
-          approvedAt: clock(),
-          baseReleasedBuildId: run.baseReleasedBuildId,
-          baseBuildDigest: run.baseBuildDigest,
-        });
-        return { approval, created: true };
-      });
-      if (result.created) {
-        logger.info(
-          { buildId: result.approval.id, runId: input.runId, sandboxId: input.sandboxId },
-          "Sandbox build approved",
-        );
-      }
-      return result.approval;
-    },
+    publishVersion: async (ctx, input) =>
+      publish(requireBuildOwner(ctx, "Only the owner can publish a version."), input, null),
 
-    async releaseBuild(ctx, input) {
-      const owner = requireBuildOwner(ctx, "Only the owner can release a build.");
-      const buildId = parseApprovalId(input.approvedBuildId);
-      const seen = await moduleBuildsRepository(orm).findApproval(buildId);
-      if (!seen) throw approvalNotFound();
-
-      const preflight = await readReleasePreflight(
-        releaseIdentity,
-        hasDurableAttempt(seen) ? undefined : releaseCapability,
-      );
-
-      const releaseTransact = releaseCapability ? releaseCapability.transact : transact;
-      const result = await releaseTransact(async (tx) => {
-        const releases = moduleBuildsRepository(tx);
-        await releases.lockReleases();
-        const approved = await releases.findApproval(buildId);
-        if (!approved) throw approvalNotFound();
-        if (hasDurableAttempt(approved)) return { attempt: approved, created: false };
-        if ("error" in preflight) throw preflight.error;
-        if (approved.phase !== seen.phase || approved.releaseId !== seen.releaseId) {
-          throw conflict(ATTEMPT_CHANGED);
-        }
-        if (preflight.refusal !== null) {
-          throw new ApplicationError("UNAVAILABLE", preflight.refusal);
-        }
-        if (!canStartReleaseAttempt(approved)) throw conflict(ATTEMPT_CHANGED);
-        const targetRefusal = releaseTargetRefusal(approved, await effectiveLiveBuildOf(tx, image));
-        if (targetRefusal) throw conflict(targetRefusal);
-        if (await releases.pendingRelease()) throw conflict(RELEASE_IN_PROGRESS);
-        if (await releases.pendingRevert()) throw conflict(RELEASE_IN_PROGRESS);
-
-        const attempt = await releases.requestRelease(buildId, approved.releaseId, {
-          releaseId: randomUUID(),
-          releaseRequestedBy: owner.userId,
-          releaseRequestedAt: clock(),
-        });
-        if (!attempt) throw conflict(ATTEMPT_CHANGED);
-        return { attempt, created: true };
-      }).catch((error: unknown) => {
-        if (isUniqueViolation(error, ONE_RELEASE_IN_PROGRESS)) throw conflict(RELEASE_IN_PROGRESS);
-        if (error instanceof ApplicationError && error.code === "UNAVAILABLE") {
-          logger.warn({ buildId, outcome: error.code }, "Build release request refused");
-        }
-        throw error;
-      });
-      if (result.created) {
-        logger.info({ buildId, releaseId: result.attempt.releaseId }, "Build release requested");
-      }
-      return result;
-    },
+    ...autoPublishing,
 
     revertPreview: revert.preview,
 
     revertRelease: revert.request,
-
-    async approvalForSandbox(ctx, sandboxId, expectedRunId) {
-      requireBuildOwner(ctx, "Only the owner can review build approvals.");
-      if (expectedRunId === null) return null;
-      const runs = sandboxRepository(orm);
-      const run =
-        expectedRunId === undefined
-          ? (await runs.findCurrentRuns([sandboxId]))[0]
-          : await runs.findRun(expectedRunId);
-      if (!run?.build.releaseIdentity || run.sandboxId !== sandboxId) return null;
-      const [approval, live] = await Promise.all([
-        moduleBuildsRepository(orm).approvalForRun(run.id),
-        effectiveLiveBuildOf(orm, image),
-      ]);
-      return { run, approval, refusal: await buildApprovalRefusal(orm, packages, run, live) };
-    },
 
     async liveBuild(ctx) {
       requireBuildOwner(ctx, "Only the owner can review the live build.");
@@ -231,14 +132,38 @@ export function createBuildApprovals({
       return readBuildRelease({ orm, image, releaseCapability, logger }, options);
     },
 
-    async releaseAttempt(ctx, approvedBuildId) {
-      requireBuildOwner(ctx, "Only the owner can review build releases.");
-      return readBuildReleaseAttempt(orm, parseApprovalId(approvedBuildId));
+    async previewFacts(ctx, sandboxId) {
+      requireBuildOwner(ctx, "Only the owner can review previews.");
+      const sandboxes = sandboxRepository(orm);
+      const sandbox = await sandboxes.find(sandboxId);
+      if (!sandbox) throw new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
+      const [run] = await sandboxes.findCurrentRuns([sandboxId]);
+      const live = await effectiveLiveBuildOf(orm, image);
+      const changed = run ? await changedVersions(orm, packages, run.build, live.build) : [];
+      const only = onlyChange(changed);
+      return {
+        runId: run && !run.endedAt ? run.id : null,
+        buildDigest: run?.buildDigest ?? sandbox.buildDigest,
+        module: only?.module ?? null,
+        version: only?.version ?? null,
+        state: previewStateOf({
+          run: run ?? null,
+          liveBuild: live,
+          changedModules: changed.map(({ module }) => module),
+        }),
+      };
+    },
+
+    async sandboxIdOfRun(ctx, runId) {
+      requireBuildOwner(ctx, "Only the owner can review publish attempts.");
+      if (!identifier.safeParse(runId).success) return null;
+      const run = await sandboxRepository(orm).findRun(runId);
+      return run?.sandboxId ?? null;
     },
 
     approvals(ctx, page) {
       requireBuildOwner(ctx, "Only the owner can review build approvals.");
-      return readApprovalPage(orm, page);
+      return readPublishAttemptPage(orm, page);
     },
 
     packageEntries(ctx, digests) {
@@ -252,29 +177,3 @@ export function createBuildApprovals({
     },
   };
 }
-
-function conflict(message: string) {
-  return new ApplicationError("CONFLICT", message);
-}
-
-function approvalNotFound() {
-  return new ApplicationError("NOT_FOUND", "This approval doesn't exist.");
-}
-
-function parseApprovalId(value: string) {
-  const id = identifier.safeParse(value);
-  if (!id.success) throw approvalNotFound();
-  return id.data;
-}
-
-function hasDurableAttempt(build: ModuleBuild) {
-  return (
-    build.phase === "RELEASE_REQUESTED" ||
-    build.phase === "RELEASE_ACTIVATED" ||
-    build.phase === "RELEASED" ||
-    (build.phase === "RELEASE_FAILED" && build.activationOrder !== null)
-  );
-}
-
-const ATTEMPT_CHANGED = "This release attempt changed. Review its status before trying again.";
-const RELEASE_IN_PROGRESS = "Another build is being released.";

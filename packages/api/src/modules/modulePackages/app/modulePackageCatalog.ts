@@ -10,7 +10,11 @@ const files = createFileStorageService();
 
 /** The module packages sandboxes build with. */
 export const modulePackageCatalog: ModulePackageCatalog = {
-  findByIds: async (db, ids) => (await modulePackageRepository(db).findByIds(ids)).map(catalogOf),
+  findByIds: async (db, ids) =>
+    (await modulePackageRepository(db).findByIds(ids)).map((row) => ({
+      ...catalogOf(row),
+      uploadedBy: row.submittedBy,
+    })),
   findByDigests: async (db, digests) =>
     (await modulePackageRepository(db).findByDigests(digests)).map(catalogOf),
   readBytes: async (db, digest) => {

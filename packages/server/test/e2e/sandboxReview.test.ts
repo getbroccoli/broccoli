@@ -41,7 +41,7 @@ test("a review appears in the owner's tasks with the build, literal note and run
             id: result.structuredContent.taskId,
             type: "SANDBOX_REVIEW_TO_DO",
             status: "TO_DO",
-            title: "Review the sandbox build of Review demo",
+            title: "Try the preview in Studio",
             assignee: { id },
             description: [
               `Broccoli ${stored!.build.release}`,
@@ -92,49 +92,6 @@ test.for(["preparing", "ended", "owner without a person record"] as const)(
   },
 );
 
-test("an open review request shows on the owner's sandboxes overview with its sandbox", async ({
-  env,
-  slotAgent,
-  live,
-}) => {
-  await env.seed.employee({ userId: slotAgent.user.id });
-  const run = await startDemo(env, slotAgent.accessToken);
-  await ready(live, run.runId);
-
-  const taskId = await requestReview(env, slotAgent.accessToken, run.sandboxId);
-
-  const overview = await slotAgent.browser.graphql(reviewRequests);
-  expect(await overview.json()).toEqual({
-    data: {
-      sandboxes: {
-        reviewRequests: [
-          { id: taskId, requestedAt: expect.any(String) as string, sandbox: { id: run.sandboxId } },
-        ],
-      },
-    },
-  });
-});
-
-test("a review request leaves the sandboxes overview once its task is done", async ({
-  env,
-  slotAgent,
-  live,
-}) => {
-  await env.seed.employee({ userId: slotAgent.user.id });
-  const run = await startDemo(env, slotAgent.accessToken);
-  await ready(live, run.runId);
-  const taskId = await requestReview(env, slotAgent.accessToken, run.sandboxId);
-
-  const done = await slotAgent.browser.graphql(
-    `mutation($id: ID!) { tasks { markDone(input: {id: $id}) { error { __typename } } } }`,
-    { id: taskId },
-  );
-
-  expect(await done.json()).toEqual({ data: { tasks: { markDone: { error: null } } } });
-  const overview = await slotAgent.browser.graphql(reviewRequests);
-  expect(await overview.json()).toEqual({ data: { sandboxes: { reviewRequests: [] } } });
-});
-
 async function startDemo(env: TestEnv, token: string) {
   const response = await callMcpTool(env, token, "sandbox_start", {
     name: "Review demo",
@@ -157,14 +114,4 @@ async function ready(live: SandboxLive, runId: string) {
       journals: [{ journal: "release_journal", applied: 12 }],
     }),
   ).toBe(true);
-}
-
-const reviewRequests = "{ sandboxes { reviewRequests { id requestedAt sandbox { id } } } }";
-
-async function requestReview(env: TestEnv, token: string, sandboxId: string) {
-  const response = await callMcpTool(env, token, "sandbox_request_review", { sandboxId });
-  const { result } = (await response.json()) as {
-    result: { structuredContent: { taskId: string } };
-  };
-  return result.structuredContent.taskId;
 }

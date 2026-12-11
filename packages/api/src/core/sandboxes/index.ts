@@ -6,6 +6,7 @@ export {
   loadPackagedReleaseIdentity,
   managedRemoteBackups,
   selfHostedSandboxDatabases,
+  liveDatabaseCopy,
   stockReleaseBackup,
   unixSocketReadoutTransport,
 } from "./adapters";
@@ -13,7 +14,6 @@ export {
   createSandboxReadoutService,
   createBuildApprovals,
   type BuildApprovals,
-  canStartReleaseAttempt,
   prepareSupervisedBuild,
   retainReleaseBackups,
   createSandboxService,
@@ -54,10 +54,13 @@ export { managedSlotsConfiguration, SANDBOX_SLOT_FOLDER } from "./managedSlotSet
 export { selfHostedSlots } from "./selfHostedSlots";
 export {
   buildDigest,
-  isPeopleSlot,
   DEFAULT_LOG_ENTRIES_PER_READ,
   failedMigration,
   RELEASE_FAILURES,
+  PreviewChangedError,
+  previewStateOf,
+  PUBLISH_OUTCOMES,
+  publishOutcomeOf,
   releaseFailureOf,
   releaseRevert,
   graphqlOperation,
@@ -68,6 +71,8 @@ export {
   MAX_LOG_ENTRIES_PER_READ,
   MAX_MAILS_PER_READ,
   requireSandboxAction,
+  OWNER_RESTART_REFUSAL,
+  requireBuildOwner,
   requireSandboxCaller,
   SandboxMigrationProofFailed,
   SandboxSlotBusy,
@@ -78,9 +83,7 @@ export {
   SANDBOX_ROLE_CONNECTION_LIMIT,
   SANDBOX_RUN_FAILURES,
   SANDBOX_RUN_STATES,
-  SANDBOX_SLOT_READOUTS,
   SANDBOX_SLOTS,
-  SELF_HOSTED_SANDBOX_SLOTS,
   SLOT_NAMES,
   SANDBOX_TICKET_LIFETIME_MS,
   sandboxDatabaseName,
@@ -105,7 +108,6 @@ export type {
   SandboxReadoutService,
   SandboxService,
   SandboxesOverview,
-  SandboxSlotStatus,
   SandboxStatus,
   SandboxSummary,
   SlotControlService,
@@ -120,6 +122,8 @@ export type {
   LogLevelLabel,
   LogPage,
   MailPage,
+  PreviewState,
+  PublishOutcome,
   SandboxBuild,
   SandboxEndReason,
   SandboxRunFailure,
@@ -149,7 +153,7 @@ export {
   type LiveSettingsSeed,
   type PrepareSeed,
 } from "./ports";
-export type { ModuleBuild } from "./db";
+export { type ModuleBuild } from "./db";
 export { reconcileReleaseForJobAdmission, type JobAdmissionRelease } from "./db";
 export {
   activateRequestedRelease,

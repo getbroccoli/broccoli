@@ -17,12 +17,31 @@ export function supportsStartingData(mode: StartingData): mode is SupportedStart
   return SUPPORTED_STARTING_DATA.some((supported) => supported === mode);
 }
 
-/** Uploaded packages may run only on demo data. */
+/** An agent reads demo data, and a full snapshot only while the owner keeps live copy on. */
+export function agentMayRead(startingData: StartingData, liveCopyOn: boolean): boolean {
+  return startingData === "DEMO_DATA" || (startingData === "FULL_SNAPSHOT" && liveCopyOn);
+}
+
+/** Live copy on makes every start a copy; turning it off sends a copy back to demo data. */
+export function effectiveStartingData(
+  startingData: StartingData,
+  liveCopyOn: boolean,
+): StartingData {
+  if (liveCopyOn) return "FULL_SNAPSHOT";
+  return startingData === "FULL_SNAPSHOT" ? "DEMO_DATA" : startingData;
+}
+
+/** Uploaded packages may run on demo data, and on a full snapshot while live copy is on. */
 export function supportsSandboxPackages(
   startingData: StartingData,
   packages: readonly string[],
+  liveCopyOn: boolean,
 ): boolean {
-  return packages.length === 0 || startingData === "DEMO_DATA";
+  return (
+    packages.length === 0 ||
+    startingData === "DEMO_DATA" ||
+    (startingData === "FULL_SNAPSHOT" && liveCopyOn)
+  );
 }
 
 /** A run's life: live prepares its database, hands it to the runner, the child serves it, then it ends. */
@@ -36,6 +55,7 @@ export const SANDBOX_END_REASONS = [
   "SLOT_TAKEN",
   "FAILED",
   "LIVE_REVERTED",
+  "LIVE_COPY_TURNED_OFF",
 ] as const;
 export type SandboxEndReason = (typeof SANDBOX_END_REASONS)[number];
 
@@ -66,14 +86,3 @@ export interface SandboxBuild {
 export const SANDBOX_ROLE_CONNECTION_LIMIT = 10;
 
 export const SANDBOX_DATABASE_SIZE_LIMIT = 1024 ** 3;
-
-/** Why a slot can or can't take a new sandbox now, as live sees it. */
-export const SANDBOX_SLOT_READOUTS = [
-  "SLOT_NOT_SET_UP",
-  "SLOT_PREPARED_ON_FIRST_SANDBOX",
-  "SLOT_BEING_PREPARED",
-  "RUNNER_NOT_CONNECTED",
-  "SLOT_BUSY",
-  "SLOT_FREE",
-] as const;
-export type SandboxSlotReadout = (typeof SANDBOX_SLOT_READOUTS)[number];

@@ -10,10 +10,10 @@ import {
   type BackupIdentity,
   isPendingRevert,
   type ReleaseRevert,
+  requireBuildOwner,
   type SandboxBuild,
 } from "../domain";
 import type { LiveImage } from "./buildBaseline";
-import { requireBuildOwner } from "./buildOwner";
 import {
   readReleasePreflight,
   type ReleaseCapability,

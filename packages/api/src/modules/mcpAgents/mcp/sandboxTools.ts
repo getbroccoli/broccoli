@@ -15,7 +15,9 @@ import {
 import type { ModulePackageService } from "../../modulePackages";
 import type { SandboxReviewService } from "../app";
 import type { AgentCaller } from "./mcpAgentTools";
+import { registerSandboxRunTools } from "./sandboxRunTools";
 import {
+  LIVE_COPY_WARNING,
   SANDBOX_CALL,
   SANDBOX_LOGS,
   SANDBOX_MAIL,
@@ -150,89 +152,18 @@ function registerLiveTools(
     }),
   );
   server.registerTool("sandbox_request_review", SANDBOX_REQUEST_REVIEW, (input) =>
-    run({ tool: "sandbox_request_review", answer: () => review.requestReview(ctx, input) }),
-  );
-  registerRunTools(server, caller, { sandboxes, readouts, demoOwnerName }, run);
-}
-
-function registerRunTools(
-  server: McpServer,
-  { ctx, origin }: AgentCaller,
-  {
-    sandboxes,
-    readouts,
-    demoOwnerName,
-  }: { sandboxes: SandboxService; readouts?: SandboxReadoutService; demoOwnerName: string },
-  run: AgentToolRun,
-): void {
-  const collected = (): SandboxReadoutService => {
-    if (readouts) return readouts;
-    throw new ApplicationError("UNAVAILABLE", "This Broccoli does not collect sandbox output.");
-  };
-  server.registerTool("sandbox_sign_in_as", SANDBOX_SIGN_IN_AS, (input) =>
     run({
-      tool: "sandbox_sign_in_as",
-      answer: () => {
-        collected();
-        refuseSampleOwner(input.personName, demoOwnerName);
-        return sandboxes.openSampleTicket(ctx, input, () => Promise.resolve(origin));
+      tool: "sandbox_request_review",
+      answer: async () => {
+        const { taskId, published } = await review.requestReview(ctx, input);
+        if (published) {
+          caller.restartLive?.(published);
+        }
+        return { taskId };
       },
     }),
   );
-  server.registerTool("sandbox_call", SANDBOX_CALL, (input, { signal }) =>
-    run({
-      tool: "sandbox_call",
-      answer: () => {
-        refuseSampleOwner(input.personName, demoOwnerName);
-        return collected().callGraphql(ctx, input, sandboxes.sampleTicket, signal);
-      },
-    }),
-  );
-  server.registerTool(
-    "sandbox_logs",
-    SANDBOX_LOGS,
-    ({ since, before, minLevel, ...input }, { signal }) =>
-      run({
-        tool: "sandbox_logs",
-        answer: async () => {
-          const page = await collected().readLogs(
-            ctx,
-            {
-              ...input,
-              since: since === undefined ? null : new Date(since),
-              before: before ?? null,
-              minLevel: minLevel ?? null,
-            },
-            signal,
-          );
-          const entries = page.entries.map(({ seq, at, stream, level, text, truncated }) => ({
-            seq,
-            at,
-            stream,
-            level,
-            text,
-            truncated,
-          }));
-          return { ...page, entries };
-        },
-        countOf: ({ entries }) => entries.length,
-      }),
-  );
-  server.registerTool("sandbox_mail", SANDBOX_MAIL, ({ before, ...input }, { signal }) =>
-    run({
-      tool: "sandbox_mail",
-      answer: () => collected().readMail(ctx, { ...input, before: before ?? null }, signal),
-      countOf: ({ mail }) => mail.length,
-    }),
-  );
-}
-
-/** The sandbox excludes the demo owner from sample people, so a ticket naming them only fails on open. */
-function refuseSampleOwner(personName: string, demoOwnerName: string): void {
-  // shortcut: name match covers the stock demo owner only; a starting-data mode with another owner still gets the sandbox's refusal.
-  if (personName === demoOwnerName) {
-    throw invalidInput([{ field: "personName", code: "owner_not_sample" }]);
-  }
+  registerSandboxRunTools(server, caller, { sandboxes, readouts, demoOwnerName }, run);
 }
 
 const PREPARING_RETRY_SECONDS = 30;
@@ -325,7 +256,12 @@ function statusAnswerOf(status: SandboxStatus) {
   const { run } = status;
   return {
     ...status,
+    ...(status.startingData === "FULL_SNAPSHOT" && { warning: LIVE_COPY_WARNING }),
     lastUsedAt: status.lastUsedAt.toISOString(),
+    lastPublish: status.lastPublish && {
+      ...status.lastPublish,
+      requestedAt: status.lastPublish.requestedAt?.toISOString() ?? null,
+    },
     run: run && {
       ...run,
       startedAt: run.startedAt.toISOString(),

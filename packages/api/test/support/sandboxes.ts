@@ -29,7 +29,7 @@ import { test } from "./fixture";
 import { domainEvents } from "./domainEvents";
 import { createTestDatabase } from "./testDatabases";
 import { connectDatabase } from "../../src/core/db";
-import { seedAgentConnection } from "./seedAgentConnection";
+import { WRITE_SCOPES, seedAgentConnection } from "./seedAgentConnection";
 import { emptyEmployeeDirectory, SYSTEM } from "./testSecurityContext";
 import { migrationPackage } from "./migrationPackage";
 import { fileStorage, owners } from "./statelessServices";
@@ -141,12 +141,12 @@ export function testSandboxDatabases(databaseServerUrl: string): SandboxDatabase
 
 async function sandboxLive(orm: Orm, databaseUrl: string, owner: SecurityContext) {
   const { transact, events } = domainEvents(orm);
-  const { connectionId } = await seedAgentConnection(orm, { userId: owner.user!.userId });
+  const { userId } = owner.user!;
+  const { connectionId } = await seedAgentConnection(orm, { userId, scopes: WRITE_SCOPES });
   const agent = PrincipalSecurityContext.user(owner.user!, emptyEmployeeDirectory, {
-    agentConnection: { id: connectionId, scopes: new Set(["broccoli:read", "broccoli:write"]) },
+    agentConnection: { id: connectionId, scopes: new Set(WRITE_SCOPES) },
   });
   const logger = createLogger("silent");
-  const databases = testSandboxDatabases(databaseUrl);
   const runner = createJobRunner(databaseUrl, logger);
   onTestFinished(() => runner.stop());
   let admissionCalls = 0;
@@ -163,7 +163,7 @@ async function sandboxLive(orm: Orm, databaseUrl: string, owner: SecurityContext
     orm,
     transact,
     jobs: runner.queue,
-    databases,
+    databases: testSandboxDatabases(databaseUrl),
     secretBox: TEST_SECRET_BOX,
     logger,
     release: "1.0",

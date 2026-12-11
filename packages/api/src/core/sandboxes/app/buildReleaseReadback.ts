@@ -26,7 +26,6 @@ export interface BuildReleaseReadback {
   attempt: ModuleBuild | null;
   refusal: string | null;
   pages: (Connection<ModuleBuild> | Error)[];
-  canRequest(approval: ModuleBuild): boolean;
 }
 
 export interface BuildReleaseReadbackOptions {
@@ -49,7 +48,6 @@ export async function readBuildRelease(
     : { refusal: null };
   const {
     latest,
-    pending,
     attempt,
     pages: history,
   } = await readReleaseOverview(orm, {
@@ -73,17 +71,10 @@ export async function readBuildRelease(
     attempt,
     refusal,
     pages: history,
-    canRequest: (approval) =>
-      eligibility &&
-      refusal === null &&
-      pending === null &&
-      !(live instanceof LiveBuildRefused) &&
-      canStartReleaseAttempt(approval) &&
-      releaseTargetRefusal(approval, live) === null,
   };
 }
 
-export function readApprovalPage(orm: Orm, page: PageArgs) {
+export function readPublishAttemptPage(orm: Orm, page: PageArgs) {
   return paginate(page, {
     order: { field: "APPROVED_AT", direction: "DESC" },
     keysetValues: { APPROVED_AT: z.tuple([z.iso.datetime(), z.uuid()]) },
@@ -95,15 +86,6 @@ export function readApprovalPage(orm: Orm, page: PageArgs) {
       return rows.map((node) => ({ node, values: [node.approvedAt.toISOString(), node.id] }));
     },
   });
-}
-
-export function canStartReleaseAttempt(approval: ModuleBuild): boolean {
-  return (
-    approval.activationOrder === null &&
-    approval.releasedAt === null &&
-    ((approval.phase === null && approval.releaseId === null) ||
-      (approval.phase === "RELEASE_REFUSED" && approval.releaseId !== null))
-  );
 }
 
 export function releaseTargetRefusal(
@@ -123,14 +105,6 @@ export function releaseTargetRefusal(
   return null;
 }
 
-export async function readBuildReleaseAttempt(
-  orm: Orm,
-  approvedBuildId: string,
-): Promise<ModuleBuild | null> {
-  const approval = await moduleBuildsRepository(orm).findApproval(approvedBuildId);
-  return approval?.releaseId && approval.phase ? approval : null;
-}
-
 function projectOverview(image: LiveImage, latest: ModuleBuild | null) {
   try {
     return projectEffectiveLiveBuild(image, latest);
@@ -142,7 +116,7 @@ function projectOverview(image: LiveImage, latest: ModuleBuild | null) {
 
 async function pageOrInputError(orm: Orm, page: PageArgs) {
   try {
-    return await readApprovalPage(orm, page);
+    return await readPublishAttemptPage(orm, page);
   } catch (error) {
     if (error instanceof ApplicationError && error.code === "INVALID_INPUT") return error;
     throw error;

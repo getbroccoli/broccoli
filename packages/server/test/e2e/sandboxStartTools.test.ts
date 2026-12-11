@@ -1,4 +1,15 @@
-import { callMcpMethod, callMcpTool, expect, sandboxAgentTest } from "#test/support";
+import {
+  callMcpMethod,
+  callMcpTool,
+  connectAgent,
+  expect,
+  registerAgentClient,
+  sandboxAgentTest,
+  sandboxExampleArchive,
+  sandboxSettingsTest,
+  uploadLink,
+  uploadPackage,
+} from "#test/support";
 
 sandboxAgentTest(
   "a name alone starts a demo sandbox with an empty build",
@@ -23,6 +34,57 @@ sandboxAgentTest(
       result: {
         structuredContent: {
           sandboxes: [{ sandboxId, name: "Demo", build: { packages: [] } }],
+        },
+      },
+    });
+  },
+);
+
+sandboxSettingsTest(
+  "a new connection for the same person can restart the preview with its existing package",
+  async ({ env, browser }) => {
+    const clientId = await registerAgentClient(env, "Sandbox developer");
+    const consent = { clientId, scope: "broccoli:read broccoli:write offline_access" };
+    const first = await connectAgent(env, browser, consent);
+    const {
+      entry: { moduleId, digest, version },
+      bytes,
+    } = sandboxExampleArchive();
+    const { url, ticket } = await uploadLink(env, first.accessToken);
+    const uploaded = await uploadPackage(url, ticket, bytes);
+    expect(uploaded.status).toBe(201);
+    const { packageId } = (await uploaded.json()) as { packageId: string };
+    const input = { name: "Package preview", packageIds: [packageId] };
+    const started = await callMcpTool(env, first.accessToken, "sandbox_start", input);
+    const { result } = (await started.json()) as {
+      result: { structuredContent: { sandboxId: string; state: string } };
+    };
+    expect(result.structuredContent).toEqual({
+      sandboxId: expect.any(String) as string,
+      runId: expect.any(String) as string,
+      state: "PREPARING",
+    });
+    const { sandboxId } = result.structuredContent;
+    const disconnected = await browser.graphql(
+      "mutation { mcpAgents { disconnect { endedAgentConnection { id } } } }",
+    );
+    expect(await disconnected.json()).toEqual({
+      data: {
+        mcpAgents: { disconnect: { endedAgentConnection: { id: expect.any(String) as string } } },
+      },
+    });
+    const second = await connectAgent(env, browser, consent);
+
+    const restarted = await callMcpTool(env, second.accessToken, "sandbox_start", input);
+
+    expect(await restarted.json()).toMatchObject({
+      result: { structuredContent: { sandboxId, state: "PREPARING" } },
+    });
+    const status = await callMcpTool(env, second.accessToken, "sandbox_status", { sandboxId });
+    expect(await status.json()).toMatchObject({
+      result: {
+        structuredContent: {
+          sandboxes: [{ sandboxId, build: { packages: [{ module: moduleId, digest, version }] } }],
         },
       },
     });
@@ -100,9 +162,6 @@ sandboxAgentTest(
       expect(body.error?.code === -32602 || body.result?.isError === true).toBe(true);
       expect(body.error?.message ?? body.result?.content?.[0]?.text).toContain("startingData");
     }
-    expect(
-      (await live.service.overview(live.owner, () => Promise.resolve("https://hr.example.com")))
-        .items,
-    ).toEqual([]);
+    expect((await live.service.overview(live.owner)).items).toEqual([]);
   },
 );

@@ -1,0 +1,257 @@
+query Studio($after: String) {
+  me {
+    id
+    isOwner
+    email
+    employee {
+      id
+      firstName
+      lastName
+    }
+  }
+  setup {
+    id
+    mode
+  }
+  myAgentConnection {
+    id
+  }
+  previewSettings {
+    liveCopy
+  }
+  sandboxes {
+    preview {
+      id
+      sandbox {
+        id
+        lastUsedAt
+        startingData
+      }
+      agentOfName
+      runId
+      buildDigest
+      module
+      version
+      markedReady
+      state
+      readyAt
+    }
+    lastPublishAttempt {
+      id
+      module
+      version
+      outcome
+      phase
+      refusal
+      failure
+      failedMigration {
+        moduleId
+        migrations
+      }
+      requestedBy
+      requestedByAgent
+      requestedByViewer
+      requestedAt
+      releasedAt
+      revert {
+        requestedBy
+        requestedAt
+        refusal
+        revertedAt
+      }
+    }
+    publishAttempts(first: 20, after: $after) {
+      edges {
+        node {
+          id
+          module
+          version
+          outcome
+          phase
+          refusal
+          failure
+          failedMigration {
+            moduleId
+            migrations
+          }
+          requestedBy
+          requestedByAgent
+          requestedByViewer
+          requestedAt
+          releasedAt
+          revert {
+            requestedBy
+            requestedAt
+            refusal
+            revertedAt
+          }
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+    autoPublish
+    activeRelease {
+      id
+      module
+      version
+      outcome
+      phase
+      refusal
+      failure
+      failedMigration {
+        moduleId
+        migrations
+      }
+      requestedBy
+      requestedByAgent
+      requestedByViewer
+      requestedAt
+      releasedAt
+      revert {
+        requestedBy
+        requestedAt
+        refusal
+        revertedAt
+      }
+    }
+    releaseRefusal
+  }
+}
+
+query StudioPreview {
+  sandboxes {
+    preview {
+      id
+      version
+      readyAt
+      sandbox {
+        id
+        lastUsedAt
+      }
+    }
+  }
+}
+
+query StudioRevertPreview($releaseId: ID!) {
+  sandboxes {
+    revertPreview(releaseId: $releaseId) {
+      release {
+        id
+      }
+      previousBuild {
+        release
+        packages {
+          module
+          version
+          digest
+        }
+      }
+      evidence
+      changes {
+        recordType
+        created
+        updated
+        deleted
+        createdThenDeleted
+      }
+      refusal
+    }
+  }
+}
+
+mutation StudioRestartPreview($input: RestartSandboxInput!) {
+  sandboxes {
+    restartSandbox(input: $input) {
+      sandbox {
+        id
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation StudioOpenPreview($id: ID!) {
+  sandboxes {
+    openSandbox(id: $id) {
+      url
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation StudioPublishVersion($input: SandboxVersionPublishInput!) {
+  sandboxes {
+    publishVersion(input: $input) {
+      attempt {
+        id
+        outcome
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation StudioSetAutoPublish($input: SandboxAutoPublishInput!) {
+  sandboxes {
+    setAutoPublish(input: $input) {
+      autoPublish
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation StudioSetPreviewLiveCopy($input: SetPreviewLiveCopyInput!) {
+  sandboxes {
+    setPreviewLiveCopy(input: $input) {
+      settings {
+        liveCopy
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation StudioUndoRelease($input: SandboxReleaseRevertInput!) {
+  sandboxes {
+    revertRelease(input: $input) {
+      attempt {
+        id
+        outcome
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}

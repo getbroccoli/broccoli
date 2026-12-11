@@ -19,6 +19,7 @@ import {
   type SandboxRunState,
   type SandboxSlot,
   type SitePolicy,
+  type StartingData,
 } from "../domain";
 import type { ModulePackageCatalog, SandboxDatabases } from "../ports";
 import { runBuildMatchesImage } from "./sandboxBuilds";
@@ -29,6 +30,7 @@ import {
 } from "./sandboxMigrationWitness";
 import { createRunEnding } from "./sandboxRunEnding";
 import { claimableRun, runnerMatches } from "./claimableRun";
+import { packagesOf } from "./claimedPackages";
 import { randomSecret, readSandboxSecrets } from "./sandboxSecrets";
 
 /** What live tells a slot's runner over the control channel; system context only. */
@@ -84,6 +86,8 @@ export interface ClaimedRun {
   sandboxId: string;
   name: string;
   build: SandboxBuild;
+  /** FULL_SNAPSHOT: the run's database is a copy of live, so its package journals may be applied. */
+  startingData?: StartingData;
   credential: string;
   /** CHECK_PACKAGES: only check the build's package definitions while live prepares the run. */
   purpose: "CHECK_PACKAGES" | "SERVE";
@@ -191,6 +195,7 @@ export function createSlotControlService({
         sandboxId: sandbox.id,
         name: sandbox.name,
         build: run.build,
+        startingData: sandbox.startingData,
         credential,
         purpose: run.state === "PREPARING" ? "CHECK_PACKAGES" : "SERVE",
         migrationWitness: witness && {
@@ -325,20 +330,6 @@ export function createSlotControlService({
       }
     },
   };
-}
-
-/** The build's packages as the runner fetches them; packages are never deleted, so each is stored. */
-async function packagesOf(
-  catalog: ModulePackageCatalog,
-  orm: Orm,
-  build: SandboxBuild,
-): Promise<ClaimedRun["packages"]> {
-  const stored = await catalog.findByDigests(orm, build.packages);
-  return build.packages.map((digest) => {
-    const found = stored.find((entry) => entry.digest === digest);
-    if (!found) throw new Error(`The build names a package that isn't stored: ${digest}`);
-    return { moduleId: found.module, version: found.version, digest };
-  });
 }
 
 function credentialHash(credential: string): string {

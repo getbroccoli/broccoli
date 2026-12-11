@@ -29,7 +29,6 @@ test("a managed instance with release backups can release", async ({ orm, transa
         readBackup: () => Promise.resolve(null),
         transact,
       },
-      tasks: { listMyOpenTasksOnRecords: () => Promise.resolve(new Map()) },
     },
     modulePackageCatalog,
   );

@@ -185,4 +185,6 @@ enum RecordChangeCauseKind {
 extend enum TaskType {
   "The owner's task to review the build an agent ran in its sandbox; the owner marks it done."
   SANDBOX_REVIEW_TO_DO
+  "The owner's task to look at a version an agent published from its sandbox; the owner marks it done."
+  SANDBOX_VERSION_PUBLISHED_TO_DO
 }

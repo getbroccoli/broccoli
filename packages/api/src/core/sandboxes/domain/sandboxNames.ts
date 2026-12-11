@@ -13,8 +13,6 @@ import type { SandboxBuild } from "./sandboxValues";
 /** The names used in slot commands and paths. */
 export const SLOT_NAMES = {
   AGENT: "agent",
-  PEOPLE: "people",
-  SECOND_PEOPLE: "second-people",
 } as const;
 
 export function slotLabel(slot: SandboxSlot): string {
@@ -24,11 +22,6 @@ export function slotLabel(slot: SandboxSlot): string {
 /** Configuration for a slot's per-run hosts or its fixed HTTPS origin. */
 export type SlotSite = { runUrl: string; sharedSite?: boolean } | { fixedOrigin: string };
 export type SlotSites = Partial<Record<SandboxSlot, SlotSite>>;
-
-/** Whether the slot's runs share one site under its run URL's registrable domain. */
-export function runsShareOneSite(site: SlotSite | undefined): boolean {
-  return site !== undefined && "runUrl" in site && site.sharedSite === true;
-}
 
 const SANDBOX_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

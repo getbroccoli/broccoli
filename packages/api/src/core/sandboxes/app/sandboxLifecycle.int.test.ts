@@ -1,18 +1,22 @@
+import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import {
+  claimFreshPackageRun,
+  storedCandidate,
+  storeExamplePackage,
   demoSandbox,
-  emptyEmployeeDirectory,
   expect,
   sandboxRows,
   sandboxTest as test,
   SYSTEM,
-  type SandboxLive,
 } from "#test/support";
+// eslint-disable-next-line boundaries/no-unknown-dependencies -- Exercise an edit to Example’s applied migration with its test packager.
+import { buildExampleVersion } from "../../../../../module-example/test/support/buildExampleVersion";
 import { createSandboxService } from "../app";
 import { sandboxes, sandboxRuns } from "../db";
-import { buildDigest, SandboxSlotBusy } from "../domain";
+
+import { hasCurrentMigrationWitness } from "./sandboxMigrationWitness";
 
 const busy = { code: "CONFLICT", message: "The agent slot is busy; stop its sandbox first." };
 
@@ -53,18 +57,6 @@ test("a stopped sandbox must be started before an update", async ({ live }) => {
   });
 });
 
-test("only the connection that can stop the run sees its id in a busy response", async ({
-  live,
-}) => {
-  const { runId } = await live.start();
-  const own = live.start();
-  await expect(own).rejects.toBeInstanceOf(SandboxSlotBusy);
-  await expect(own).rejects.toMatchObject({ ...busy, runningRunId: runId });
-  const denied = live.service.start(newConnection(live), demoSandbox);
-  await expect(denied).rejects.toBeInstanceOf(SandboxSlotBusy);
-  await expect(denied).rejects.toMatchObject({ ...busy, runningRunId: null });
-});
-
 test.for(["wrong", "stale"] as const)(
   "a %s replacement id leaves the occupied slot unchanged",
   async (which, { live, orm }) => {
@@ -75,13 +67,14 @@ test.for(["wrong", "stale"] as const)(
     }
     const replaceRunId = which === "stale" ? first.runId : randomUUID();
     const before = await orm.select().from(sandboxRuns).orderBy(sandboxRuns.id);
+    const stored = await orm.select().from(sandboxes).orderBy(sandboxes.id);
     const jobs = () => orm.execute(sql`select id from pgboss.job order by id`).then((r) => r.rows);
     const queued = await jobs();
     await expect(
       live.service.start(live.agent, { ...demoSandbox, replaceRunId }),
     ).rejects.toMatchObject(busy);
     expect(await orm.select().from(sandboxRuns).orderBy(sandboxRuns.id)).toEqual(before);
-    expect(await orm.select({ id: sandboxes.id }).from(sandboxes)).toHaveLength(before.length);
+    expect(await orm.select().from(sandboxes).orderBy(sandboxes.id)).toEqual(stored);
     expect(await jobs()).toEqual(queued);
   },
 );
@@ -137,31 +130,74 @@ test("rolling back a replacement preserves the occupant and all queued work", as
   expect(live.events).toEqual([]);
 });
 
-test.for(["startStored", "update"] as const)(
-  "%s keeps the prepared database",
+test.for(["update", "owner restart"] as const)(
+  "%s prepares fresh migration evidence for the same build",
   async (action, { live, orm }) => {
-    const first = await live.start();
-    await live.prepare(first.runId);
-    const [before] = await orm.select().from(sandboxes);
-    if (action === "startStored") await live.end(first.runId);
-    const service = createSandboxService({
-      ...live.dependencies,
-      prepareLauncher: { run: () => Promise.reject(new Error("Already prepared")) },
+    const image = "sha256:" + "1".repeat(64);
+    const candidate = await storedCandidate(live);
+    const { claim, service, control, receipt } = await claimFreshPackageRun(live, image, {
+      candidate,
     });
-    const next = await service[action](live.agent, { sandboxId: first.sandboxId, packageIds: [] });
-    await service.prepareRun(SYSTEM, next.runId);
-    expect(await live.control.claim(SYSTEM, "AGENT")).toMatchObject({ id: next.runId });
-    expect(await orm.select({ preparedAt: sandboxes.preparedAt }).from(sandboxes)).toEqual([
-      { preparedAt: before!.preparedAt },
-    ]);
-    expect(
-      await orm
-        .select({ reason: sandboxRuns.endReason })
-        .from(sandboxRuns)
-        .where(eq(sandboxRuns.id, first.runId)),
-    ).toEqual([{ reason: action === "update" ? "SLOT_TAKEN" : "STOPPED_BY_PERSON" }]);
+    const input = { sandboxId: claim.sandboxId };
+    let generation = receipt.preparationGeneration;
+    await control.acknowledgeMigration(SYSTEM, claim.credential, receipt);
+    await control.reportRunState(SYSTEM, claim.credential, {
+      state: "READY",
+      releaseIdentity: image,
+    });
+    if (action === "owner restart") await service.stop(live.owner, input);
+
+    for (let attempt = 0; attempt < (action === "update" ? 2 : 1); attempt++) {
+      const next =
+        action === "update"
+          ? await service.update(live.agent, { ...input, packageIds: [candidate.id] })
+          : await service.startStored(live.owner, input);
+      await service.prepareRun(SYSTEM, next.runId);
+      const run = () => orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, next.runId));
+      const [prepared] = await run();
+      expect(prepared!.migrationWitness).toMatchObject({ state: "PREPARED" });
+      const fresh = await control.claim(SYSTEM, "AGENT", image);
+      expect(fresh!.migrationWitness!.preparationGeneration).not.toBe(generation);
+      generation = fresh!.migrationWitness!.preparationGeneration;
+      expect(
+        await control.acknowledgeMigration(SYSTEM, fresh!.credential, {
+          ...receipt,
+          ...fresh!.migrationWitness,
+          runId: next.runId,
+        }),
+      ).toBe(true);
+      const [acknowledged] = await run();
+      expect(acknowledged!.buildDigest).toBe(receipt.buildDigest);
+      expect(hasCurrentMigrationWitness(acknowledged!)).toBe(true);
+      await control.reportRunState(SYSTEM, fresh!.credential, {
+        state: "READY",
+        releaseIdentity: image,
+      });
+      expect(await service.status(live.agent, input)).toMatchObject({
+        sandboxes: [{ run: { runId: next.runId } }],
+      });
+    }
   },
 );
+
+test("a second start overwrites the person's preview name and starting data", async ({
+  live,
+  orm,
+}) => {
+  const first = await live.start();
+  const next = await live.service.start(live.agent, {
+    ...demoSandbox,
+    name: "Avery Stone",
+    startingData: "LIVE_SETTINGS_WITH_DEMO_PEOPLE",
+  });
+  expect(next.sandboxId).toBe(first.sandboxId);
+  expect(next.runId).not.toBe(first.runId);
+  expect(
+    await orm.select().from(sandboxes).where(eq(sandboxes.createdBy, live.owner.user!.userId)),
+  ).toMatchObject([
+    { id: first.sandboxId, name: "Avery Stone", startingData: "LIVE_SETTINGS_WITH_DEMO_PEOPLE" },
+  ]);
+});
 
 test("reset recreates the demo database and keeps the selected release", async ({ live, orm }) => {
   const first = await live.start();
@@ -208,46 +244,6 @@ test("status shows the live run even when an ended run started later", async ({ 
   });
 });
 
-test("the owner sees the latest run and may open its ready sandbox", async ({ live, orm }) => {
-  const first = await live.start();
-  await live.end(first.runId);
-  const next = await live.service.startStored(live.agent, { sandboxId: first.sandboxId });
-  await live.prepare(next.runId);
-  const claimed = await live.control.claim(SYSTEM, "AGENT");
-  await live.control.reportRunState(SYSTEM, claimed!.credential, { state: "READY", journals: [] });
-  const [row] = await orm.select().from(sandboxes);
-  const [run] = await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, next.runId));
-  const build = { release: live.dependencies.release, packages: [] };
-  expect(await live.service.status(live.owner, {})).toEqual({
-    sandboxes: [
-      {
-        sandboxId: first.sandboxId,
-        name: demoSandbox.name,
-        lastUsedAt: row!.lastUsedAt,
-        build,
-        buildDigest: buildDigest(build),
-        run: {
-          runId: next.runId,
-          state: "READY",
-          endReason: null,
-          startedAt: run!.startedAt,
-          endedAt: null,
-          migrations: { releaseStep: "APPLIED", journals: [] },
-          guidance: null,
-        },
-      },
-    ],
-  });
-  expect(
-    (
-      await live.service.openTicket(live.owner, { sandboxId: first.sandboxId }, () =>
-        Promise.resolve("https://hr.example.com"),
-      )
-    ).url,
-  ).toContain("/sign-in#");
-  expect(await live.service.status(newConnection(live), {})).toEqual({ sandboxes: [] });
-});
-
 test("a repeated owner stop leaves the ended run and its jobs unchanged", async ({ live, orm }) => {
   const { sandboxId } = await live.start();
   await live.service.stop(live.owner, { sandboxId });
@@ -260,8 +256,38 @@ test("a repeated owner stop leaves the ended run and its jobs unchanged", async 
   ).toEqual([{ data: { sandboxId } }]);
 });
 
-function newConnection(live: SandboxLive) {
-  return PrincipalSecurityContext.user(live.owner.user!, emptyEmployeeDirectory, {
-    agentConnection: { ...live.agent.agentConnection!, id: randomUUID() },
+test("an update with an edited migration prepares the new package without a reset", async ({
+  live,
+  orm,
+}) => {
+  using original = buildExampleVersion({ version: "0.1.0" });
+  using edited = buildExampleVersion({ version: "0.1.1", editAppliedMigration: true });
+  const first = await storeExamplePackage(orm, live, {
+    bytes: readFileSync(original.path),
+    digest: original.digest,
+    version: "0.1.0",
   });
-}
+  const changed = await storeExamplePackage(orm, live, {
+    bytes: readFileSync(edited.path),
+    digest: edited.digest,
+    version: "0.1.1",
+  });
+  const image = "sha256:" + "1".repeat(64);
+  const { claim, service, control } = await claimFreshPackageRun(live, image, {
+    candidate: { id: first.packageId, digest: first.digest },
+  });
+  const next = await service.update(live.agent, {
+    sandboxId: claim.sandboxId,
+    packageIds: [changed.packageId],
+  });
+  await service.prepareRun(SYSTEM, next.runId);
+  const fresh = await control.claim(SYSTEM, "AGENT", image);
+  expect(fresh).toMatchObject({
+    id: next.runId,
+    build: { packages: [edited.digest] },
+    migrationWitness: { preparationGeneration: expect.any(String) as string },
+  });
+  expect(fresh!.migrationWitness!.preparationGeneration).not.toBe(
+    claim.migrationWitness!.preparationGeneration,
+  );
+}, 60_000);

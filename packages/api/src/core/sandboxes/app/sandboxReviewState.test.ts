@@ -2,7 +2,7 @@ import { assert, expect, it } from "vitest";
 import { createSandboxReviewState, type ReviewRun } from "./sandboxReviewState";
 
 const run: ReviewRun = {
-  slot: "PEOPLE",
+  slot: "AGENT",
   sandboxId: "sandbox-a",
   runId: "run-a",
   credentialHash: "generation-a",
@@ -152,7 +152,6 @@ it.each(["CANDIDATE", "DEMO"] as const)("limits inline selection by build mode (
 });
 
 it.each([
-  { ...run, slot: "AGENT" as const },
   { ...run, sandboxId: "sandbox-b" },
   { ...run, runId: "run-b" },
   { ...run, credentialHash: "generation-b" },
