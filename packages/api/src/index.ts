@@ -6,6 +6,7 @@ export {
   connectDatabase,
   MigrationFailed,
   migrationExitCode,
+  sqlStateOf,
   transactor,
 } from "./core/db";
 export { createEventBus } from "./core/events";

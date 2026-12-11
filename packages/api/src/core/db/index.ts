@@ -3,6 +3,7 @@ export { connectDatabase, readOnlySnapshot } from "./database";
 export { databaseFailureOf } from "./databaseFailure";
 export { migrateBeforeServing } from "./migrateBeforeServing";
 export { APPLIED_MIGRATION_DIFFERS_EXIT_CODE, migrationExitCode } from "./migrationExitCode";
+export { sqlStateOf } from "./migrationFailure";
 export {
   CORE_JOURNAL,
   CORE_JOURNAL_TABLE,
