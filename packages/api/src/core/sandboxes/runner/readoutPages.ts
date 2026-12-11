@@ -98,8 +98,8 @@ function reviewCheckSignal(signal: AbortSignal): AbortSignal {
 }
 
 function itemCountOf(page: LogPage | MailPage | ReviewPeoplePage | ReviewAppMenuPage): number {
+  if ("paths" in page) return page.paths.length;
   if ("entries" in page) return page.entries.length;
   if ("mail" in page) return page.mail.length;
-  if ("people" in page) return page.people.length;
-  return page.paths.length;
+  return page.people.length;
 }

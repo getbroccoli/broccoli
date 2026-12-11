@@ -8,6 +8,7 @@ import {
   createBuildApprovals,
   type ModulePackageCatalog,
   type ReleaseCapability,
+  type SandboxReadoutService,
   type SandboxService,
 } from "../../core/sandboxes";
 import { type CreatorNames, createResolvers, type SandboxesOfLive } from "./graphql";
@@ -18,12 +19,14 @@ export function sandboxesModule(
   {
     deployment,
     sandboxes,
+    sandboxReadouts,
     release,
     releaseIdentity,
     releaseCapability,
   }: {
     deployment: Deployment;
     sandboxes?: SandboxService;
+    sandboxReadouts?: SandboxReadoutService;
     release: string;
     releaseIdentity?: string;
     releaseCapability?: ReleaseCapability;
@@ -46,6 +49,8 @@ export function sandboxesModule(
             releaseIdentity,
             releaseCapability,
             packages,
+            liveMenuPaths: appMenuPaths,
+            readouts: sandboxReadouts,
           }),
         };
   return {

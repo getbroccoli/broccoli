@@ -29,6 +29,7 @@ query Studio($after: String) {
       buildDigest
       module
       version
+      menuLabel
       markedReady
       note
       state

@@ -57,6 +57,8 @@ type SandboxPreview {
   "The one module this preview changes against live, and its version; null when it changes none."
   module: String
   version: String
+  "The module's menu label in the preview's build, where the publish dialog names what the team gets."
+  menuLabel: String
   "Whether the agent marked this digest ready."
   markedReady: Boolean!
   "What the agent said the version adds when it marked it ready; null when not marked or said nothing."

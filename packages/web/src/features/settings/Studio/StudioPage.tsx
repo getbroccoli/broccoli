@@ -144,7 +144,9 @@ export function StudioPage() {
         title={t("studio.publish.title")}
         description={publishDescription(
           company?.name ?? t("workspace.name"),
-          moduleMenuEntryOf({ pages, processes }, publishing?.module ?? null)?.label ?? null,
+          publishing?.menuLabel ??
+            moduleMenuEntryOf({ pages, processes }, publishing?.module ?? null)?.label ??
+            null,
         )}
         confirmLabel={t("studio.publish.confirm")}
         pending={publish.pending}
@@ -170,7 +172,7 @@ export function StudioPage() {
   );
 }
 
-/** What publishing gives the team: the module's menu label when live's menu shows it, else the version. */
+/** What publishing gives the team: the preview's menu label, else live's, else the version. */
 function publishDescription(company: string, moduleLabel: string | null): string {
   return moduleLabel
     ? t("studio.publish.description", { company, module: moduleLabel })

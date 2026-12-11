@@ -313,7 +313,10 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   return {
     manifests: [...manifests, recordsManifest(core, allRecordTypes, attachmentDeps(core)), pages],
     sandboxPeople: (query) => sandboxPeople.readPeople(system, query),
-    sandboxAppMenu: () => ({ paths: appMenuPaths }),
+    sandboxAppMenu: () => ({
+      paths: appMenuPaths,
+      entries: appMenu.map(({ label, moduleId, path }) => ({ label, moduleId, path })),
+    }),
     setupDemo: { prepareStart: importServices.prepareDemoStart, deleteAllEmployees },
     addApprovedPeople: importServices.addApprovedPeople,
     agentAccess: { connections: agentAccess.connections, tokens: agentAccess.tokens },

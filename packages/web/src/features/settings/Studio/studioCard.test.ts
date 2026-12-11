@@ -311,6 +311,7 @@ function preview(overrides: Partial<Preview> = {}, data: StartingData = "DEMO_DA
     buildDigest: digest,
     module: "acme.expenses",
     version: "0.1.2",
+    menuLabel: null,
     markedReady: true,
     note: null,
     state: "PREVIEW_READY_TO_PUBLISH",
