@@ -13,38 +13,49 @@ type Props = {
 /** The agent's release note on the version: a summary, then its key pages and tables. */
 export function WhatItAdds({ note }: Props) {
   return (
-    <div className="mt-2 flex flex-col gap-3 border-t pt-4">
+    <div className="mt-2 border-t pt-4">
       <GroupLabel>{t("studio.card.adds")}</GroupLabel>
-      {runsOf(noteBlocks(note)).map((run, index) => (
-        <NoteRun key={index} run={run} />
-      ))}
+      <div className="flex flex-col gap-4">
+        {sectionsOf(noteBlocks(note)).map((section, index) => (
+          <NoteSection key={index} section={section} />
+        ))}
+      </div>
     </div>
   );
 }
 
-function NoteRun({ run }: { run: NoteBlock[] }) {
-  const [first] = run;
-  if (first!.kind === "label") return <GroupLabel>{first!.text}</GroupLabel>;
+function NoteSection({ section }: { section: NoteBlock[] }) {
+  const [first, ...rest] = section;
   if (first!.kind === "text") return <p className="text-sm wrap-anywhere">{first!.text}</p>;
+  if (first!.kind === "check") return <Checks items={section} />;
+  return (
+    <div>
+      <GroupLabel>{first!.text}</GroupLabel>
+      {rest.length > 0 && <Checks items={rest} />}
+    </div>
+  );
+}
+
+function Checks({ items }: { items: NoteBlock[] }) {
   return (
     <ul className="flex flex-col gap-2 text-sm">
-      {run.map((block, index) => (
+      {items.map((item, index) => (
         <li key={index} className="flex items-start gap-2.5 wrap-anywhere">
           <Check size={16} weight="bold" aria-hidden className="mt-0.5 shrink-0 text-brand" />
-          {block.text}
+          {item.text}
         </li>
       ))}
     </ul>
   );
 }
 
-/** Consecutive checks share one list; every other block stands alone. */
-function runsOf(blocks: NoteBlock[]): NoteBlock[][] {
-  const runs: NoteBlock[][] = [];
+/** A label and the checks after it form one section; text stands alone. */
+function sectionsOf(blocks: NoteBlock[]): NoteBlock[][] {
+  const sections: NoteBlock[][] = [];
   for (const block of blocks) {
-    const last = runs.at(-1);
-    if (block.kind === "check" && last?.[0]!.kind === "check") last.push(block);
-    else runs.push([block]);
+    const last = sections.at(-1);
+    if (block.kind === "check" && last && last.at(-1)!.kind !== "text") last.push(block);
+    else sections.push([block]);
   }
-  return runs;
+  return sections;
 }
