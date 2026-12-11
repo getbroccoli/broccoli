@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import type { StartingData, StudioQuery } from "@/__generated__/graphql";
-
 import { studioCard } from "./studioCard";
 import {
   attempt,
   failedAttempt,
   now,
+  preview,
   publishedAttempt,
   refusedAttempt,
+  studioOverview,
 } from "./publishAttempt.testFixtures";
 
 describe("studioCard", () => {
@@ -37,6 +37,20 @@ describe("studioCard", () => {
 
   it("hides both actions while the agent is working on an unmarked preview", () => {
     const overview = studioOverview({ preview: preview({ markedReady: false }) });
+
+    const card = studioCard(overview, now);
+
+    expect(card).toMatchObject({ kind: "working", openPreview: "hidden", publish: "hidden" });
+  });
+
+  it("shows the agent working on an unmarked preview that still matches live", () => {
+    const sameAsLive = preview({
+      state: "PREVIEW_SAME_AS_LIVE",
+      module: null,
+      version: null,
+      markedReady: false,
+    });
+    const overview = studioOverview({ preview: sameAsLive });
 
     const card = studioCard(overview, now);
 
@@ -255,43 +269,3 @@ describe("studioCard", () => {
     expect(card).toMatchObject({ kind: "published" });
   });
 });
-
-type Overview = NonNullable<StudioQuery["sandboxes"]>;
-type Preview = NonNullable<Overview["preview"]>;
-
-const digest = "sha256:" + "a".repeat(64);
-
-function studioOverview(overrides: Partial<Overview> = {}): Overview {
-  return {
-    preview: null,
-    lastPublishAttempt: null,
-    publishAttempts: {
-      edges: [],
-      pageInfo: { hasNextPage: false, endCursor: null },
-    },
-    activeRelease: null,
-    releaseRefusal: null,
-    ...overrides,
-  };
-}
-
-function preview(overrides: Partial<Preview> = {}, data: StartingData = "DEMO_DATA"): Preview {
-  return {
-    id: "preview",
-    sandbox: {
-      id: "preview",
-      lastUsedAt: new Date(2026, 11, 10, 16, 2).toISOString(),
-      startingData: data,
-    },
-    agentOfName: "Avery Stone",
-    runId: "run",
-    buildDigest: digest,
-    module: "acme.expenses",
-    version: "0.1.2",
-    markedReady: true,
-    note: null,
-    state: "PREVIEW_READY_TO_PUBLISH",
-    readyAt: new Date(2026, 11, 10, 16, 20).toISOString(),
-    ...overrides,
-  };
-}
