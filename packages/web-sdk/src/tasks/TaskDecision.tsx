@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import type { RefetchQuery } from "../data";
 import type { TaskResultInput } from "../graphql";
-import { useAppTaskActions, type TaskDecisionForm } from "./taskActions";
+import { useAppTaskActions, type TaskDecisionForm, type MarkDoneOutcome } from "./taskActions";
 import { TaskResultButtons } from "./TaskResultButtons";
 import { TaskResultForm } from "./TaskResultForm";
 
@@ -14,7 +14,7 @@ type Props = {
    * Runs once the decision is made, or refused because the task changed meanwhile; after a failure
    * that may not have reached the API, the form stays, with its comment, to try again.
    */
-  onSettled: () => void;
+  onSettled: (outcome: Exclude<MarkDoneOutcome, "FAILED">) => void;
 };
 
 /**
@@ -26,7 +26,9 @@ export function TaskDecision({ task, refetch, onSettled }: Props) {
   const [chosenCode, setChosenCode] = useState<string | null>(null);
   const form = task.resultForm;
   const finish = (result: TaskResultInput) =>
-    void actions.markDone(task.id, result).then((outcome) => outcome !== "FAILED" && onSettled());
+    void actions
+      .markDone(task.id, result)
+      .then((outcome) => outcome !== "FAILED" && onSettled(outcome));
 
   return (
     <div className="flex flex-col gap-3">

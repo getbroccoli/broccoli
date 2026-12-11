@@ -27,7 +27,7 @@ type Props = {
         resultForm: TaskDecisionForm;
     };
     refetch: RefetchQuery[];
-    onSettled: () => void;
+    onSettled: (outcome: Exclude<MarkDoneOutcome, "FAILED">) => void;
 };
 
 // @public (undocumented)
