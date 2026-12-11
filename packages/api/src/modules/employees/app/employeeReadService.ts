@@ -21,6 +21,7 @@ import { createRecordHistoryReaderService } from "../../../core/records";
 import {
   type EmployeeCustomQuery,
   employeeRepository,
+  findEmployeeNamesByUserIds,
   employeeSortValues,
   employmentRepository,
 } from "../db";
@@ -60,6 +61,14 @@ export interface EmployeeReadService {
   ) => Promise<Map<string, Employee>>;
   /** How many people the instance has, for counts shown beside assignments; needs a read of every employee. */
   countPeople: (ctx: SecurityContext) => Promise<number>;
+  /**
+   * The full name of each user's linked employee, by user id, for naming who did something;
+   * users without one are left out.
+   */
+  readEmployeeNamesByUserIds: (
+    ctx: SecurityContext,
+    userIds: readonly string[],
+  ) => Promise<Map<string, string>>;
   /** Each employee's start date, by the id asked for; left out when the caller may not read the employee. */
   readStartDates: (
     ctx: SecurityContext,
@@ -94,6 +103,11 @@ export function createEmployeeReadService({
       await ctx.requireInScope("employee", "read", employeeId);
       return employees.findById(employeeId);
     },
+    async readEmployeeNamesByUserIds(ctx, userIds) {
+      if (!ctx.user) throw new ApplicationError("UNAUTHENTICATED", "Sign in to do this.");
+      return findEmployeeNamesByUserIds(orm, userIds);
+    },
+
     async readMyEmployee(ctx) {
       const employeeId = ctx.user?.employeeId;
       return employeeId ? employees.findById(employeeId) : null;

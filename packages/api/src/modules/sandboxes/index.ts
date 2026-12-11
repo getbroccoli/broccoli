@@ -10,7 +10,7 @@ import {
   type ReleaseCapability,
   type SandboxService,
 } from "../../core/sandboxes";
-import { createResolvers, type SandboxesOfLive } from "./graphql";
+import { type CreatorNames, createResolvers, type SandboxesOfLive } from "./graphql";
 
 /** Studio: the owner's preview, with its build, publish, live copy and auto-publish. */
 export function sandboxesModule(
@@ -30,6 +30,7 @@ export function sandboxesModule(
   },
   packages: ModulePackageCatalog,
   appMenuPaths: readonly string[],
+  creatorNames: CreatorNames,
 ): BuiltInModuleManifest {
   const live: SandboxesOfLive =
     deployment.mode === "sandbox"
@@ -38,6 +39,7 @@ export function sandboxesModule(
           service: sandboxes ?? null,
           release,
           appMenuPaths,
+          creatorNames,
           approvals: createBuildApprovals({
             ...core,
             release,

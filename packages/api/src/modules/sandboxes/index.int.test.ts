@@ -32,6 +32,7 @@ test("a managed instance with release backups can release", async ({ orm, transa
     },
     modulePackageCatalog,
     [],
+    () => Promise.resolve(new Map<string, string>()),
   );
   type Resolve = (parent: unknown, args: unknown, context: unknown) => unknown;
   const { Query, SandboxesOverview } = resolvers as unknown as {

@@ -40,6 +40,7 @@ import { createOptionalModules, moduleDeclarationsOf } from "./createOptionalMod
 import { createDemoFillService, DEMO_OWNER_NAME, demoModule } from "./demo";
 import {
   createEmployeeInviteService,
+  createEmployeeReadService,
   createEmployeeSetupService,
   createEmployeesHandle,
   createPeopleAdapter,
@@ -93,6 +94,7 @@ export { createOptionalModules };
 const setup = { employee: createEmployeeSetupService(), document: createDocumentSetupService() };
 
 /** Every module of the API, each given only the dependencies it uses. */
+/* eslint-disable max-lines -- the composition root: one line per module's wiring. */
 // eslint-disable-next-line broccoli/max-lines-per-function -- the composition root: one line per module's wiring.
 export function createModules(core: ModuleDependencies, settings: ModuleSettings): Modules {
   const { deployment, brandLookupUrl, slack, openRouter, broccoliAiUrl, resendApiUrl } = settings;
@@ -106,6 +108,8 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   });
   // Other modules read, set up and lock employees through this handle.
   const employees = createEmployeesHandle(core);
+  const employeeNamesByUserIds = createEmployeeReadService({ orm: core.orm })
+    .readEmployeeNamesByUserIds;
   const tasks = createTaskService(core);
   // Approvals cancel through processes, which first need the record types the modules register.
   const approvals = createApprovalService({
@@ -292,7 +296,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       sandboxSettings: settings,
       demoOwnerName: DEMO_OWNER_NAME,
     }),
-    sandboxesModule(core, settings, modulePackageCatalog, appMenuPaths),
+    sandboxesModule(core, settings, modulePackageCatalog, appMenuPaths, employeeNamesByUserIds),
     ...optionalModules,
     tasksModule({ ...core, tasks, customFields }),
     processesModule({ logger: core.logger, processes, manualProcesses, tasks }),
