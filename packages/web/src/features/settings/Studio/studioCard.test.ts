@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { StartingData, StudioQuery } from "@/__generated__/graphql";
 
-import { noteLines, studioCard } from "./studioCard";
+import { studioCard } from "./studioCard";
 import {
   attempt,
   failedAttempt,
@@ -171,28 +171,42 @@ describe("studioCard", () => {
     expect(card).toMatchObject({ kind: "ready", version: "0.1.3" });
   });
 
-  it("shows the working card while the agent builds the next change after publishing", () => {
-    const overview = studioOverview({
-      preview: preview({ module: null, version: null, markedReady: false, readyAt: null }),
-      lastPublishAttempt: publishedAttempt(),
-    });
-
-    const card = studioCard(overview, now);
-
-    expect(card.kind).toBe("working");
-  });
-
-  it.each(["PREVIEW_STARTING", "PREVIEW_STOPPED", "PREVIEW_CATCHING_UP_WITH_LIVE"] as const)(
-    "shows the working card for an unmarked %s preview",
-    (state) => {
-      const unmarked = preview({ state, markedReady: false, readyAt: null, note: null });
-      const overview = studioOverview({ preview: unmarked });
+  it.each([
+    ["PREVIEW_READY_TO_PUBLISH", true, "ready"],
+    ["PREVIEW_READY_TO_PUBLISH", false, "working"],
+    ["PREVIEW_STARTING", true, "published"],
+    ["PREVIEW_CATCHING_UP_WITH_LIVE", true, "published"],
+  ] as const)(
+    "after publishing, a %s preview of several modules marked ready %s shows the %s card",
+    (state, markedReady, kind) => {
+      const overview = studioOverview({
+        preview: preview({ state, module: null, version: null, markedReady }),
+        lastPublishAttempt: publishedAttempt(),
+      });
 
       const card = studioCard(overview, now);
 
-      expect(card).toMatchObject({ kind: "working", openPreview: "hidden", publish: "hidden" });
+      expect(card.kind).toBe(kind);
     },
   );
+
+  it.each([
+    ["PREVIEW_STARTING", null],
+    ["PREVIEW_STOPPED", "The preview stopped while your agent was away. Ask it to carry on."],
+    ["PREVIEW_CATCHING_UP_WITH_LIVE", null],
+  ] as const)("shows the working card for an unmarked %s preview", (state, message) => {
+    const unmarked = preview({ state, markedReady: false, readyAt: null, note: null });
+    const overview = studioOverview({ preview: unmarked });
+
+    const card = studioCard(overview, now);
+
+    expect(card).toMatchObject({
+      kind: "working",
+      message,
+      openPreview: "hidden",
+      publish: "hidden",
+    });
+  });
 
   it("uses the time publishing started when live was put back after a failure", () => {
     const overview = studioOverview({ lastPublishAttempt: failedAttempt() });
@@ -239,20 +253,6 @@ describe("studioCard", () => {
     const card = studioCard(overview, now, "attempt-1");
 
     expect(card).toMatchObject({ kind: "published" });
-  });
-});
-
-describe("noteLines", () => {
-  it("drops leading list markers and blank lines", () => {
-    const lines = noteLines("- Adds X\n\n* Adds Y\n• Adds Z");
-
-    expect(lines).toEqual(["Adds X", "Adds Y", "Adds Z"]);
-  });
-
-  it("keeps a minus sign that starts the text", () => {
-    const lines = noteLines("-5% variance is now flagged");
-
-    expect(lines).toEqual(["-5% variance is now flagged"]);
   });
 });
 

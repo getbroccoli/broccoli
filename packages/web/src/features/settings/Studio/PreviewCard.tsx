@@ -125,7 +125,7 @@ export function PreviewCard({
       )}
       {card.kind === "working" && (
         <p className="mt-2 border-t pt-4 text-sm text-muted-foreground">
-          {t("studio.card.working.next")}
+          {card.message ?? t("studio.card.working.next")}
         </p>
       )}
       {card.kind === "ready" && card.dataText && (
@@ -150,10 +150,10 @@ function titleOf(card: StudioCard): string {
     case "working":
       return t("studio.card.working.title");
     default:
-      // A first preview can start before the agent has written a module.
+      // A preview that changes several modules names none.
       return (
         card.module ??
-        (card.version ? t("studio.card.version", { version }) : t("studio.card.working.title"))
+        (card.version ? t("studio.card.version", { version }) : t("studio.card.changes"))
       );
   }
 }
@@ -198,7 +198,7 @@ function lineOf(
 
 function pillOf(card: StudioCard): string | null {
   if (card.kind === "ready") return t("studio.card.ready.pill");
-  if (card.kind === "working") return t("studio.card.working.pill");
+  if (card.kind === "working") return card.message ? null : t("studio.card.working.pill");
   if (card.kind === "failed") return t("studio.card.failed.pill");
   if (card.kind === "published") return t("studio.card.live.pill");
   return null;

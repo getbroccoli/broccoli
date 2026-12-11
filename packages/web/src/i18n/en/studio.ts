@@ -47,6 +47,9 @@ export const studioEn = {
     "Open the preview, then tell your agent what to change. Publish when you’re happy.",
   "studio.card.working.title": "Your agent is building",
   "studio.card.working.pill": "Agent is working",
+  "studio.card.working.stopped":
+    "The preview stopped while your agent was away. Ask it to carry on.",
+  "studio.card.changes": "Your agent’s changes",
   "studio.card.working.next": "Your agent sends you a link when it’s ready to try.",
   "studio.card.working": "{agent} · last change {time}",
   "studio.card.stopped": "Version {version} · Preview restarts it with the same packages",
@@ -102,7 +105,7 @@ export const studioEn = {
   "studio.undo.danger": "Danger zone",
   "studio.undo.heading": "Undo version {version}",
   "studio.undo.explain":
-    "Puts Broccoli back to how it was before this publish. Broccoli pauses for about a minute, and changes your team made since are lost.",
+    "Puts Broccoli back to how it was before this publish. Broccoli pauses for about a minute, and changes your team made since then are lost.",
   "studio.undo.title": "Put back version {previous}?",
   "studio.undo.takeBack": "Take back version {version}?",
   "studio.undo.description": "Broccoli pauses for about a minute.",

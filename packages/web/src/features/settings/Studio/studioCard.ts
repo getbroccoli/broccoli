@@ -78,8 +78,8 @@ function attemptCard(attempt: Attempt, preview: Preview | null, now: Date): Stud
     case "PUBLISH_IN_PROGRESS":
       return { ...card, kind: "publishing" };
     case "PUBLISHED":
-      // Live until the agent's next change shows: the preview then changes something, or is being rebuilt.
-      if (preview && (preview.version !== null || !preview.markedReady)) return null;
+      // Live until the agent's next change shows: a preview that changes something, is being rebuilt or is ready.
+      if (preview && !rebuildingLive(preview)) return null;
       return {
         ...card,
         kind: "published",
@@ -96,6 +96,13 @@ function attemptCard(attempt: Attempt, preview: Preview | null, now: Date): Stud
   }
 }
 
+/** A marked preview that carries live's packages while it restarts or catches up after a publish. */
+function rebuildingLive(preview: Preview): boolean {
+  return (
+    preview.version === null && preview.markedReady && preview.state !== "PREVIEW_READY_TO_PUBLISH"
+  );
+}
+
 function previewCard({ preview, releaseRefusal }: Overview, now: Date): StudioCard {
   if (!preview) return { ...base, kind: "none", message: t("studio.card.nothingYet") };
   if (preview.state === "PREVIEW_SAME_AS_LIVE") {
@@ -110,7 +117,8 @@ function previewCard({ preview, releaseRefusal }: Overview, now: Date): StudioCa
   };
   // The owner waits for the agent's link rather than opening a half-built preview.
   if (!preview.markedReady && preview.state !== "PREVIEW_RUN_FAILED") {
-    return { ...card, kind: "working" };
+    const stopped = preview.state === "PREVIEW_STOPPED";
+    return { ...card, kind: "working", message: stopped ? t("studio.card.working.stopped") : null };
   }
   switch (preview.state) {
     case "PREVIEW_STARTING":
@@ -177,11 +185,3 @@ const base: StudioCard = {
   publishNote: null,
   attemptId: null,
 };
-
-/** The agent's note as the things it adds, a line each, without a leading list mark. */
-export function noteLines(note: string): string[] {
-  return note
-    .split("\n")
-    .map((line) => line.replace(/^\s*[-*•]\s+/, "").trim())
-    .filter(Boolean);
-}
