@@ -181,16 +181,29 @@ export interface FieldDescription {
   label: string;
   kind: FieldKind;
   /** A choice field's options. */
-  options?: readonly { id: string; label: string }[];
+  options?: readonly FieldOption[];
   /** A choice field, with options, that a person never empties: a form's menu offers no None; the action that saves it takes `z.enum` of the option ids, so the page shows a refused value under the field. */
   required?: boolean;
   /** A choice field's option id a blank form starts with; the module's own create writes it too when given none. */
   default?: string;
+  /** A number field's money as an ISO 4217 currency code, such as `GBP`: screens show its value formatted as money. */
+  currency?: string;
   /** A link field's record type, exactly as registered: one with a port, of this module or a module it depends on. */
   to?: string;
   filterable?: boolean;
   sortable?: boolean;
 }
+
+/** One value a choice field offers. */
+export interface FieldOption {
+  id: string;
+  label: string;
+  /** How screens show the option in colour; one without a tone reads as plain text. */
+  tone?: FieldOptionTone;
+}
+
+/** How a choice option reads in colour: positive green, negative red, pending amber, neutral grey. */
+export type FieldOptionTone = "POSITIVE" | "NEGATIVE" | "PENDING" | "NEUTRAL";
 
 /**
  * How a field's value is stored and shown: a person holds an employee id, people hold several (an

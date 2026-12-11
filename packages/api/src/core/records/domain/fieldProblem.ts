@@ -17,6 +17,9 @@ export function fieldProblem(
   if (field.default !== undefined && !field.options?.some(({ id }) => id === field.default)) {
     return `has default ${field.default}, which is not one of its option ids`;
   }
+  if (field.currency !== undefined && field.kind !== "number") {
+    return "has currency, which only a number field has";
+  }
   if (field.to !== undefined && field.kind !== "link") {
     return "has to, which only a link field has";
   }

@@ -144,6 +144,7 @@ export function createResolvers(
       options: ({ options }) => [...(options ?? [])],
       required: ({ required }) => required ?? false,
       default: (field) => field.default ?? null,
+      currency: (field) => field.currency ?? null,
       to: ({ to }) => to ?? null,
       filterable: ({ filterable }) => filterable ?? false,
       sortable: ({ sortable }) => sortable ?? false,
