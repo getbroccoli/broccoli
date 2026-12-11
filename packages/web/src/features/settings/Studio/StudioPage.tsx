@@ -18,8 +18,8 @@ import { useStudioUndo } from "./useStudioUndo";
 import { useStudioPolling } from "./useStudioPolling";
 
 /**
- * Studio: the owner previews their agent's work, publishes it, and undoes a publish. `?publish=true`,
- * from the preview's own Publish…, opens the publish dialog for the ready version.
+ * Studio: the owner previews their agent's work, publishes it, and undoes a publish. `?publish=<run>`,
+ * from the preview's own Publish…, opens the publish dialog when that run is still the ready one.
  */
 export function StudioPage() {
   const publish = useStudioPublish();
@@ -54,12 +54,13 @@ export function StudioPage() {
     if (outcome === "changed") setTried(publishing);
     return true;
   };
-  // `?publish=true` opens the dialog once, on Studio's first read; the card shows why when it cannot.
+  // `?publish` opens the dialog once, on Studio's first read; the card shows what changed when it cannot.
   const [publishAskHandled, setPublishAskHandled] = useState(false);
   if (publishAsked && overview && !publishAskHandled) {
     setPublishAskHandled(true);
     const values = publishValuesOf(overview);
-    if (values && studioCard(overview, new Date()).publish === "enabled") setPublishing(values);
+    const card = studioCard(overview, new Date(), dismissedAttemptId);
+    if (values?.runId === publishAsked && card.publish === "enabled") setPublishing(values);
   }
   useEffect(() => {
     if (!publishAskHandled) return;

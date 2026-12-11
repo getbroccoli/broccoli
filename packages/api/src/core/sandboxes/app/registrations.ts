@@ -14,9 +14,6 @@ declare module "@getbroccoli/sdk/events" {
     "sandboxes.version_publish_requested": {
       buildId: string;
       sandboxId: string;
-      sandboxName: string;
-      approvedBy: string;
-      module: string;
       version: string;
     };
   }

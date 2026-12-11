@@ -41,14 +41,15 @@ export interface SandboxStarts {
   /**
    * A fresh run of the person's preview, made on their first start and reused with the new name and
    * starting data after; `replaceRunId` ends exactly that run in the slot first, and the preview's
-   * own live run is replaced without it.
+   * own live run is replaced without it. Without `startingData`, the owner starts on a copy of live
+   * where this installation can copy it, and everyone else on demo data.
    */
   start(
     ctx: SecurityContext,
     input: {
       name: string;
       slot: SandboxSlot;
-      startingData: StartingData;
+      startingData?: StartingData;
       packageIds: readonly string[];
       replaceRunId?: string;
     },
@@ -98,7 +99,9 @@ export interface StartsDependencies {
 export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
   const { orm, transact, clock, ending, access, builds, occupation } = live;
   return {
-    async start(ctx, { name, slot, startingData, packageIds, replaceRunId }) {
+    async start(ctx, { name, slot, packageIds, replaceRunId, ...input }) {
+      const startingData =
+        input.startingData ?? (ctx.user?.isOwner && live.copyLive ? "FULL_SNAPSHOT" : "DEMO_DATA");
       const { userId } = requireStart(ctx, { startingData });
       const requested = { startingData, build: { packages: packageIds } };
       requireStartable(live, requested);

@@ -158,6 +158,8 @@ test("undo clears the ready mark of the undone digest and keeps another digest's
   const live = await liveWithRequestedRelease(orm, databaseUrl);
   const undone = live.pending.buildDigest;
   const other = live.pending.baseBuildDigest;
+  const otherNote = "Updates the leave calendar.";
+  const otherReadyAt = new Date("2026-01-01T10:02:00Z");
   const sandbox = {
     name: demoSandbox.name,
     slot: demoSandbox.slot,
@@ -173,6 +175,8 @@ test("undo clears the ready mark of the undone digest and keeps another digest's
       build: live.pending.build,
       buildDigest: undone,
       readyDigest: undone,
+      readyNote: "Adds an expense approval step.",
+      readyAt: new Date("2026-01-01T10:01:00Z"),
     },
     {
       ...sandbox,
@@ -181,6 +185,8 @@ test("undo clears the ready mark of the undone digest and keeps another digest's
       build: live.previousBuild,
       buildDigest: other,
       readyDigest: other,
+      readyNote: otherNote,
+      readyAt: otherReadyAt,
     },
   ]);
   await live.confirm(await live.activate());
@@ -190,12 +196,17 @@ test("undo clears the ready mark of the undone digest and keeps another digest's
 
   expect(
     await orm
-      .select({ build: sandboxes.buildDigest, ready: sandboxes.readyDigest })
+      .select({
+        build: sandboxes.buildDigest,
+        ready: sandboxes.readyDigest,
+        readyNote: sandboxes.readyNote,
+        readyAt: sandboxes.readyAt,
+      })
       .from(sandboxes),
   ).toEqual(
     expect.arrayContaining([
-      { build: undone, ready: null },
-      { build: other, ready: other },
+      { build: undone, ready: null, readyNote: null, readyAt: null },
+      { build: other, ready: other, readyNote: otherNote, readyAt: otherReadyAt },
     ]),
   );
 });

@@ -1,10 +1,5 @@
 // Public values.
-export {
-  afterResponse,
-  graphqlBrowserSession,
-  startGraphqlApi,
-  stopAfterReleaseResponse,
-} from "./apollo";
+export { graphqlBrowserSession, startGraphqlApi, stopAfterReleaseResponse } from "./apollo";
 export { perRequest } from "./perRequest";
 export { DateScalar, DateTimeScalar } from "./scalars";
 

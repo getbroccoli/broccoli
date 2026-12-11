@@ -54,9 +54,6 @@ export async function requestPublish(
   tx.publish("sandboxes.version_publish_requested", {
     buildId: attempt.id,
     sandboxId: sandbox.id,
-    sandboxName: sandbox.name,
-    approvedBy: owner.userId,
-    module,
     version,
   });
   return { attempt, created: true };

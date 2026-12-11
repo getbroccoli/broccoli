@@ -51,6 +51,10 @@ test("answers the owner's publish request with a pending attempt before live sto
   // The owner publishes the version their agent marked ready, so the agent asks for review first.
   await requestAgentReview(env, live, publishing);
   const { browser, input, stopped } = publishing;
+  expect(
+    (await orm.execute(sql`select id from module_builds where tested_in_run = ${input.runId}`))
+      .rows,
+  ).toEqual([]);
 
   const response = await browser.graphql(
     `mutation ($input: SandboxVersionPublishInput!) {

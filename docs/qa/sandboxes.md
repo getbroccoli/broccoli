@@ -87,7 +87,7 @@ A third test-only script, `packages/server/test/stockImage/sandboxReach.mjs`, ch
 
 ## The agent loop
 
-With an agent connected with write access as in [QA: connect your agent](connect-your-agent.md), and the example module uploaded as in [QA: module packages](module-packages.md#upload-a-package-as-an-agent):
+With an agent connected with write access as in [QA: connect your agent](connect-your-agent.md), and the example module uploaded as in [QA: module packages](module-packages.md#upload-a-package-as-an-agent). An owner's agent starts on a copy of live by default, so the starts in this section and the next two pass `startingData: "DEMO_DATA"` unless they name another:
 
 - [ ] Without `SELF_HOSTED_AGENT_SANDBOX_RUN_URL`, `sandbox_start` with a name and `packageIds: ["<example package ID>"]` is refused: "Candidate packages need the agent slot's own run sites. Set SELF_HOSTED_AGENT_SANDBOX_RUN_URL to an HTTPS wildcard under a public suffix you control, such as https://*.acme-sandbox.example."; nothing starts.
 - [ ] With the run hosts of [Run hosts](#run-hosts) set, `sandbox_start` with that same `packageIds` input starts; once `READY`, a link from `readSandbox.mjs ticket` as in [Mail and logs](#mail-and-logs) signs in on the run's own host, which shows the Example module page, `sandbox_status` with the returned `sandboxId` lists `acme.example` with its digest and journal `__example_migrations` with `applied: 2`, and live at `http://localhost:8080` still has no Example module entry.
@@ -172,7 +172,7 @@ Use a stock Compose installation, which opts live into releases and has backups,
 - [ ] The Published tab shows "Version 0.1.2 · your team uses it · published by you today <time>" with **Undo…**, and History reads "Published by you".
 - [ ] The review task is cancelled with the reason "Version 0.1.2 was published."
 - [ ] With the Publish dialog open on 0.1.2, have the agent update the preview to 0.1.3. Publish shows "The preview changed since you tried it", "You tried 0.1.2 · <time>", "Now in the preview 0.1.3 · <time>" and "Nothing was published. Preview the new version, then publish.", with **Close** and **Preview**, and History gains no row.
-- [ ] The agent uploads 0.1.3 with a migration that fails on live's data, marks it and publishes. Live comes back as it was, the card says "Couldn't publish version 0.1.3", "Broccoli is back to how it was at <time>. Your team still has 0.1.2." and "<owner>'s agent was told and is fixing it."; **Show error** names the module and its migration only, and History reads "Didn't publish, put back automatically".
+- [ ] The agent uploads 0.1.3 with a migration that fails on live's data and marks it; publish it from Studio. Live comes back as it was, the card says "Couldn't publish version 0.1.3", "Broccoli is back to how it was at <time>. Your team still has 0.1.2." and "<owner>'s agent was told and is fixing it."; **Show error** names the module and its migration only, and History reads "Didn't publish, put back automatically".
 - [ ] `sandbox_status` then reads `lastPublish.outcome` `PUBLISH_FAILED_AND_PUT_BACK` with `failure` and `failedMigration`, and the agent fixes the module and updates the preview.
 - [ ] A startup refusal, such as live changing during the click, shows "Didn't publish version 0.1.3" with the reason line and History "Didn't publish, nothing changed"; where no reason is known, the line reads "Didn't publish. Nothing changed."
 - [ ] Without backups, **Publish…** is disabled with one line saying this installation cannot release builds.
@@ -209,6 +209,7 @@ Use a stock Compose installation, which opts live into releases and has backups,
 - [ ] Have the owner's agent start the preview without `startingData`: it shows the real people, the Ready card says "The preview uses a copy of your company’s data.", and `sandbox_status` shows `startingData` `FULL_SNAPSHOT` with the warning "This preview holds a copy of live data: real people. Don't copy it into files, messages or code."
 - [ ] Open a document or an attachment in the preview: it says "Not copied to the preview." and an avatar falls back to initials.
 - [ ] In the preview, reset a password or send an invite: the mail is captured in the preview and nothing arrives in a real inbox.
+- [ ] Where live can't be copied, such as a live database URL with connection options, the owner's agent starts on demo data by default.
 - [ ] An agent of a person who isn't the owner starts on demo data by default, and `startingData` `FULL_SNAPSHOT` is refused with "Only the owner's agent can start a sandbox on a copy of live."
 - [ ] Starting with `startingData` `DEMO_DATA` restarts the preview on demo data, the card says "The preview uses sample data.", and the copy's database is gone (`docker compose -p sandbox-qa exec postgres-sandbox psql -U postgres -c '\l'`).
 - [ ] The Allow page for a new agent says "Your agent sees your company’s data that you can read in Broccoli, including in previews."

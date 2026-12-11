@@ -35,6 +35,19 @@ sandboxTest("sandbox_start defaults to a full snapshot for the owner's agent", a
 });
 
 sandboxTest(
+  "sandbox_start defaults to demo data for the owner's agent when live can't be copied",
+  async ({ live }) => {
+    const agent = await sandboxClient(live, live.agent, live.service);
+
+    const started = await agent.callTool({ name: "sandbox_start", arguments: { name: "Preview" } });
+
+    expect(started.structuredContent).toMatchObject({ sandboxId: expect.any(String) as string });
+    const { sandboxId } = started.structuredContent as { sandboxId: string };
+    expect((await live.service.read(live.owner, sandboxId)).startingData).toBe("DEMO_DATA");
+  },
+);
+
+sandboxTest(
   "sandbox_start defaults to demo data for a non-owner's agent",
   async ({ live, orm, seed }) => {
     const developer = await seed.user({ email: "developer@example.com" });
@@ -66,13 +79,16 @@ sandboxTest(
   },
 );
 
-async function sandboxClient(live: SandboxLive, ctx: SecurityContext) {
+async function sandboxClient(
+  live: SandboxLive,
+  ctx: SecurityContext,
+  sandboxes = createSandboxService({
+    ...live.dependencies,
+    copyLive: () => Promise.resolve({ bytes: 0 }),
+  }),
+) {
   const core = live.dependencies;
   const tasks = taskService(core.orm);
-  const sandboxes = createSandboxService({
-    ...core,
-    copyLive: () => Promise.resolve({ bytes: 0 }),
-  });
   const server = new McpServer({ name: "Broccoli", version: "1" });
   registerMcpAgentTools(
     server,

@@ -225,7 +225,7 @@ async function startOf(
   return sandboxes.start(ctx, {
     name,
     slot: "AGENT",
-    startingData: startingData ?? (ctx.user?.isOwner ? "FULL_SNAPSHOT" : "DEMO_DATA"),
+    startingData,
     packageIds: packageIds ?? [],
     replaceRunId,
   });

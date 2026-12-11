@@ -108,7 +108,7 @@ export function SandboxBanner({ release, subject }: Props) {
         subject?.isOwner &&
         (status.kind === "CANDIDATE" || status.userId === status.ownerId) && (
           <a
-            href={`${status.liveOrigin}/settings/studio?publish=true`}
+            href={`${status.liveOrigin}/settings/studio?publish=${encodeURIComponent(status.runId)}`}
             rel="noreferrer"
             className="inline-flex h-[30px] items-center rounded-lg bg-foreground px-3 font-medium text-background hover:opacity-90"
           >

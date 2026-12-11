@@ -171,7 +171,7 @@ function lineOf(
     case "working":
       return t("studio.card.working", { agent, time });
     case "stopped":
-      return t("studio.card.stopped");
+      return t("studio.card.stopped", { version: card.version ?? "" });
     case "starting":
       return t("studio.card.fromAgent", { agent });
     case "catchingUp":

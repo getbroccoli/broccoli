@@ -18,9 +18,10 @@ export interface SandboxPeoplePage {
 
 export type ReviewStatus =
   | { kind: "UNAVAILABLE" }
-  | { kind: "CANDIDATE"; url: string; liveOrigin: string }
+  | { kind: "CANDIDATE"; runId: string; url: string; liveOrigin: string }
   | {
       kind: "DEMO";
+      runId: string;
       ownerId: string;
       userId: string;
       person: ReviewPerson | null;

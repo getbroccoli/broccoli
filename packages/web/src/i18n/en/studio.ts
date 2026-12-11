@@ -44,7 +44,7 @@ export const studioEn = {
     "Open the preview, then tell your agent what to change. Publish when you’re happy.",
   "studio.card.working.pill": "Agent is working",
   "studio.card.working": "{agent} · last change {time}",
-  "studio.card.stopped": "Preview restarts it with the same packages",
+  "studio.card.stopped": "Version {version} · Preview restarts it with the same packages",
   "studio.card.failed.pill": "Agent is fixing it",
   "studio.card.fromAgent": "from {agent}",
   "studio.card.preview": "Preview",
