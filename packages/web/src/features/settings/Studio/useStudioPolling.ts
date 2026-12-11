@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { StudioDocument, type StudioQuery } from "@/__generated__/graphql";
 
-import { isPublishing, needsPolling, shouldReload } from "./studioCard";
+import { isPublishing, shouldReload } from "./publishAttempt";
+import { needsPolling } from "./studioCard";
 import { useDiscoveryWindow, useStatusPolling } from "./useStatusPolling";
 
 const DISMISSED_KEY = "studio.dismissedAttempt";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { historyOutcome, publishSteps, shouldReload } from "./studioCard";
+import { historyOutcome, publishSteps, shouldReload } from "./publishAttempt";
 import {
   attempt,
   failedAttempt,
@@ -8,7 +8,7 @@ import {
   publishedAttempt,
   refusedAttempt,
   type Attempt,
-} from "./studioCard.testFixtures";
+} from "./publishAttempt.testFixtures";
 
 describe("publishSteps", () => {
   it.each([

@@ -6,7 +6,8 @@ import { t } from "@/i18n";
 
 import { PublishSteps } from "./PublishSteps";
 import { releaseFailureText } from "./releaseFailureText";
-import { publishedBy, type StudioCard } from "./studioCard";
+import { publishedBy } from "./publishAttempt";
+import type { StudioCard } from "./studioCard";
 import { WhatItAdds } from "./WhatItAdds";
 
 type Attempt = NonNullable<NonNullable<StudioQuery["sandboxes"]>["lastPublishAttempt"]>;

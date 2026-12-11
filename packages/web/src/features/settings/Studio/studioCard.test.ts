@@ -9,7 +9,7 @@ import {
   now,
   publishedAttempt,
   refusedAttempt,
-} from "./studioCard.testFixtures";
+} from "./publishAttempt.testFixtures";
 
 describe("studioCard", () => {
   it("shows nothing to publish before the agent makes a preview", () => {

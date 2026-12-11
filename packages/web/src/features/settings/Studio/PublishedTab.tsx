@@ -6,7 +6,7 @@ import { StudioDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { historyMoment, releaseMoment } from "./moment";
-import { historyOutcome, isPublishing, publishedBy } from "./studioCard";
+import { historyOutcome, isPublishing, publishedBy } from "./publishAttempt";
 
 type Props = {
   /** The version a pending Undo puts back, when this page watched the owner confirm it. */

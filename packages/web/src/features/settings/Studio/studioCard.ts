@@ -2,13 +2,13 @@ import type { StartingData, StudioQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { releaseMoment, TIME } from "./moment";
+import { isPublishing } from "./publishAttempt";
 
 type Overview = NonNullable<StudioQuery["sandboxes"]>;
 type Preview = NonNullable<Overview["preview"]>;
 type Attempt = NonNullable<Overview["lastPublishAttempt"]>;
 
 export type ButtonState = "enabled" | "disabled" | "hidden";
-export type StepState = "pending" | "active" | "done";
 
 /** What the Studio tab's card shows: its state, its lines and which buttons it offers. */
 export type StudioCard = {
@@ -56,37 +56,6 @@ export function studioCard(
   return shown ?? previewCard(overview, now);
 }
 
-/** The three steps of a publish: back up, update data, restart. A lost connection means the restart. */
-export function publishSteps(
-  attempt: Attempt,
-  reachable: boolean,
-): [StepState, StepState, StepState] {
-  if (!reachable) return ["done", "done", "active"];
-  if (attempt.phase === "RELEASE_REQUESTED") return ["active", "pending", "pending"];
-  if (attempt.phase === "RELEASE_ACTIVATED") return ["done", "active", "pending"];
-  return ["done", "done", "done"];
-}
-
-/** The history line of a publish attempt. */
-export function historyOutcome(attempt: Attempt): string {
-  if (attempt.outcome !== "PUBLISHED") return t(`studio.history.${attempt.outcome}`);
-  if (attempt.requestedByViewer) return t("studio.history.PUBLISHED.viewer");
-  return t("studio.history.PUBLISHED.person", { name: attempt.requestedBy });
-}
-
-/** Who published a version: the owner as "you", else by name. */
-export function publishedBy(attempt: Attempt): string {
-  if (attempt.requestedByViewer) return t("studio.published.byYou");
-  return t("studio.published.by", { name: attempt.requestedBy });
-}
-
-/** Whether a publish or undo is under way, so the page rereads often and a lost connection is no error. */
-export function isPublishing(attempt: Attempt | null): boolean {
-  return (
-    attempt?.outcome === "PUBLISH_IN_PROGRESS" || attempt?.outcome === "PUBLISH_UNDO_IN_PROGRESS"
-  );
-}
-
 /** Whether something changes by itself soon: a publish, an undo, or a preview starting or catching up. */
 export function needsPolling({ lastPublishAttempt, preview }: Overview): boolean {
   const state = preview?.state;
@@ -95,15 +64,6 @@ export function needsPolling({ lastPublishAttempt, preview }: Overview): boolean
     state === "PREVIEW_STARTING" ||
     state === "PREVIEW_CATCHING_UP_WITH_LIVE"
   );
-}
-
-/** Whether the page reloads: the publish or undo it watched has just finished, so menus and pages changed. */
-export function shouldReload(previous: Attempt | null | undefined, next: Attempt | null): boolean {
-  if (!previous || previous.id !== next?.id) return false;
-  const publishDone = previous.outcome === "PUBLISH_IN_PROGRESS" && next.outcome === "PUBLISHED";
-  const undoDone =
-    previous.outcome === "PUBLISH_UNDO_IN_PROGRESS" && next.outcome === "PUBLISH_UNDONE";
-  return publishDone || undoDone;
 }
 
 function attemptCard(attempt: Attempt, preview: Preview | null, now: Date): StudioCard | null {
