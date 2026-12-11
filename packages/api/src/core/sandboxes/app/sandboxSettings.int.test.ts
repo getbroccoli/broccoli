@@ -41,7 +41,8 @@ test("the owner sees every stored sandbox newest first with only its public fiel
   const firstEnd = now;
   await service.stop(live.owner, first);
   now = new Date("2026-02-01T10:02:00Z");
-  const second = await service.start(await otherPersonsAgent(orm, live), demoSandbox);
+  const secondAgent = await otherPersonsAgent(orm, live);
+  const second = await service.start(secondAgent, demoSandbox);
   const secondAt = now;
   await service.stop(live.owner, second);
   const firstSummary = {
@@ -55,6 +56,7 @@ test("the owner sees every stored sandbox newest first with only its public fiel
     readyAt: null,
     release: live.dependencies.release,
     createdBy: "User",
+    createdByUserId: live.owner.user!.userId,
     createdByAgent: true,
     lastUsedAt: firstAt,
     run: {
@@ -76,6 +78,7 @@ test("the owner sees every stored sandbox newest first with only its public fiel
     readyAt: null,
     release: live.dependencies.release,
     createdBy: "User",
+    createdByUserId: secondAgent.user!.userId,
     createdByAgent: true,
     lastUsedAt: secondAt,
     run: {
