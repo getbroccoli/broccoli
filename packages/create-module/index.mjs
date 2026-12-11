@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Copies the module template into a folder: `npm create @getbroccoli/module <folder>`.
-import { copyFileSync, cpSync, lstatSync, readdirSync, statSync } from "node:fs";
+import { constants, copyFileSync, cpSync, lstatSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,11 +22,14 @@ const clashes = readdirSync(template, { recursive: true })
 if (clashes.length > 0) {
   fail(`${folder} already holds ${clashes.join(", ")}, which the template would overwrite.`);
 }
+// A file that appears after the check above still stops the copy instead of being overwritten.
 cpSync(template, folder, {
   recursive: true,
+  force: false,
+  errorOnExist: true,
   filter: (source) => source !== join(template, IGNORE_FILE),
 });
-copyFileSync(join(template, IGNORE_FILE), join(folder, ".gitignore"));
+copyFileSync(join(template, IGNORE_FILE), join(folder, ".gitignore"), constants.COPYFILE_EXCL);
 console.log(`Created ${folder}. Next: cd ${folder} && pnpm install && pnpm package`);
 
 /** The entry at `path` itself, a link included, or undefined when nothing is there. */
