@@ -192,9 +192,7 @@ export function createRunLifecycleService({
         const stepOf = new Map(
           runs.map((run) => [run.id, outcomeOf(ruleOf.get(versionIdOf(run))!, run)]),
         );
-        const taskIds = [...stepOf.values()].flatMap((step) =>
-          step?.taskId ? [step.taskId] : [],
-        );
+        const taskIds = [...stepOf.values()].flatMap((step) => (step?.taskId ? [step.taskId] : []));
         const taskOf = byIds(
           taskIds.length > 0 ? await tasks.readTasksInTransaction(tx, taskIds) : [],
         );

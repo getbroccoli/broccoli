@@ -243,10 +243,7 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
     },
 
     findByUserIds: (userIds) =>
-      orm()
-        .select(EMPLOYEE_COLUMNS)
-        .from(employees)
-        .where(anyOf(employees.userId, userIds)),
+      orm().select(EMPLOYEE_COLUMNS).from(employees).where(anyOf(employees.userId, userIds)),
 
     deleteAll: async (keptUserId): Promise<void> => {
       // Holds back concurrent inserts and updates until the caller commits, so none lands between

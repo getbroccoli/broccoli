@@ -25,9 +25,9 @@ it("names a cause a module added, whether the build runs the module or not", () 
 });
 
 it("names a process-run cause by its run's process", () => {
-  expect(
-    causeLabel({ kind: "PROCESS_RUN", processRun: { processName: "Manager approval" } }),
-  ).toBe("Manager approval");
+  expect(causeLabel({ kind: "PROCESS_RUN", processRun: { processName: "Manager approval" } })).toBe(
+    "Manager approval",
+  );
 });
 
 it("keeps a process-run cause's words when its run is unknown", () => {

@@ -197,7 +197,9 @@ exampleTest(
         recordHistory: {
           edges: [
             {
-              node: { author: { kind: "SIGNED_IN_USER", email: "ben@example.com", name: "Ben Okafor" } },
+              node: {
+                author: { kind: "SIGNED_IN_USER", email: "ben@example.com", name: "Ben Okafor" },
+              },
             },
           ],
         },
