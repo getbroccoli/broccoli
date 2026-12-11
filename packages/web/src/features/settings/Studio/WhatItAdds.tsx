@@ -3,7 +3,7 @@ import { Check } from "@phosphor-icons/react";
 import { t } from "@/i18n";
 
 import { GroupLabel } from "./GroupLabel";
-import { noteLines } from "./studioCard";
+import { noteLines } from "./noteLines";
 
 type Props = {
   /** The agent's note, a line per thing it adds. */

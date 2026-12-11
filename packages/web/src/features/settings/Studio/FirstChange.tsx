@@ -1,7 +1,6 @@
 import { t } from "@/i18n";
 
 import { GroupLabel } from "./GroupLabel";
-import { ReadyPill } from "./ReadyPill";
 import { StudioAsks } from "./StudioAsks";
 
 type Props = {
@@ -11,7 +10,9 @@ type Props = {
   title: string;
 };
 
-/** Studio with the agent connected and nothing to preview: changes to ask for, and where they arrive. */
+const NEXT_STEPS = ["build", "preview", "publish"] as const;
+
+/** Studio with the agent connected and nothing to preview: changes to ask for, and what happens next. */
 export function FirstChange({ personName, title }: Props) {
   return (
     <section className="grid grid-cols-1 items-start gap-8 rounded-2xl border border-emerald-100 bg-emerald-50/50 px-5 py-6 sm:px-8 sm:py-7 min-[1000px]:grid-cols-[minmax(0,1fr)_380px] min-[1000px]:gap-12">
@@ -26,24 +27,28 @@ export function FirstChange({ personName, title }: Props) {
         </p>
         <StudioAsks copyable />
       </div>
-      <div aria-hidden className="flex flex-col pt-1.5">
-        <GroupLabel>{t("studio.first.showsUp")}</GroupLabel>
-        <div className="rounded-[14px] border-[1.5px] border-dashed border-emerald-200 bg-background/55 px-[18px] py-4">
-          <div className="flex items-center gap-2.5">
-            <span className="text-base font-semibold text-muted-foreground/70">
-              {t("studio.card.version", { version: "0.1.0" })}
-            </span>
-            <ReadyPill ghost />
-          </div>
-          <div className="mt-2 mb-4 h-2.5 w-3/5 rounded bg-muted" />
-          <div className="flex gap-2">
-            <span className="h-9 w-[68px] rounded-[10px] border" />
-            <span className="h-9 w-[88px] rounded-[10px] bg-muted" />
-          </div>
-        </div>
-        <p className="mt-3 text-[13px] leading-[18px] text-muted-foreground">
-          {t("studio.first.safe")}
-        </p>
+      <div className="flex flex-col pt-1.5">
+        <GroupLabel>{t("studio.next.heading")}</GroupLabel>
+        <ol
+          role="list"
+          aria-label={t("studio.next.heading")}
+          className="flex flex-col gap-4 text-sm"
+        >
+          {NEXT_STEPS.map((step, index) => (
+            <li key={step} className="flex gap-3">
+              <span
+                aria-hidden
+                className="flex size-6 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-background text-xs font-semibold text-emerald-800"
+              >
+                {index + 1}
+              </span>
+              <div>
+                <p className="font-semibold">{t(`studio.next.${step}.title`)}</p>
+                <p className="text-muted-foreground">{t(`studio.next.${step}.description`)}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );

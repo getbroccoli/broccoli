@@ -17,7 +17,7 @@ type Props = {
 };
 
 /**
- * The window-sized frame of a page shown without the app's menu: the company's logo and name, a
+ * The full-height frame of a page shown without the app's menu: the company's logo and name, a
  * way back, and the page on a card that owns its own scroll. Phone first, and reads no session.
  */
 export function FullScreenFrame({ company, banner, backLink, children }: Props) {
@@ -26,7 +26,7 @@ export function FullScreenFrame({ company, banner, backLink, children }: Props) 
   const name = company?.name ?? t("workspace.name");
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex h-full flex-col">
       {banner}
       <div className="surface-grain flex min-h-0 w-full flex-1 flex-col bg-app-backdrop">
         <header className="flex shrink-0 items-center gap-3 px-3 py-2 md:px-4 md:py-3">

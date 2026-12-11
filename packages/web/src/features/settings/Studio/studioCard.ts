@@ -2,13 +2,13 @@ import type { StartingData, StudioQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { releaseMoment, TIME } from "./moment";
+import { isPublishing } from "./publishAttempt";
 
 type Overview = NonNullable<StudioQuery["sandboxes"]>;
 type Preview = NonNullable<Overview["preview"]>;
 type Attempt = NonNullable<Overview["lastPublishAttempt"]>;
 
 export type ButtonState = "enabled" | "disabled" | "hidden";
-export type StepState = "pending" | "active" | "done";
 
 /** What the Studio tab's card shows: its state, its lines and which buttons it offers. */
 export type StudioCard = {
@@ -49,33 +49,11 @@ export function studioCard(
   dismissedAttemptId: string | null = null,
 ): StudioCard {
   const { lastPublishAttempt: attempt } = overview;
-  const shown = attempt && attempt.id !== dismissedAttemptId ? attemptCard(attempt, now) : null;
+  const shown =
+    attempt && attempt.id !== dismissedAttemptId
+      ? attemptCard(attempt, overview.preview, now)
+      : null;
   return shown ?? previewCard(overview, now);
-}
-
-/** The three steps of a publish: back up, update data, restart. A lost connection means the restart. */
-export function publishSteps(
-  attempt: Attempt,
-  reachable: boolean,
-): [StepState, StepState, StepState] {
-  if (!reachable) return ["done", "done", "active"];
-  if (attempt.phase === "RELEASE_REQUESTED") return ["active", "pending", "pending"];
-  if (attempt.phase === "RELEASE_ACTIVATED") return ["done", "active", "pending"];
-  return ["done", "done", "done"];
-}
-
-/** The history line of a publish attempt. */
-export function historyOutcome(attempt: Attempt): string {
-  if (attempt.outcome !== "PUBLISHED") return t(`studio.history.${attempt.outcome}`);
-  if (attempt.requestedByViewer) return t("studio.history.PUBLISHED.viewer");
-  return t("studio.history.PUBLISHED.person", { name: attempt.requestedBy });
-}
-
-/** Whether a publish or undo is under way, so the page rereads often and a lost connection is no error. */
-export function isPublishing(attempt: Attempt | null): boolean {
-  return (
-    attempt?.outcome === "PUBLISH_IN_PROGRESS" || attempt?.outcome === "PUBLISH_UNDO_IN_PROGRESS"
-  );
 }
 
 /** Whether something changes by itself soon: a publish, an undo, or a preview starting or catching up. */
@@ -88,16 +66,7 @@ export function needsPolling({ lastPublishAttempt, preview }: Overview): boolean
   );
 }
 
-/** Whether the page reloads: the publish or undo it watched has just finished, so menus and pages changed. */
-export function shouldReload(previous: Attempt | null | undefined, next: Attempt | null): boolean {
-  if (!previous || previous.id !== next?.id) return false;
-  const publishDone = previous.outcome === "PUBLISH_IN_PROGRESS" && next.outcome === "PUBLISHED";
-  const undoDone =
-    previous.outcome === "PUBLISH_UNDO_IN_PROGRESS" && next.outcome === "PUBLISH_UNDONE";
-  return publishDone || undoDone;
-}
-
-function attemptCard(attempt: Attempt, now: Date): StudioCard | null {
+function attemptCard(attempt: Attempt, preview: Preview | null, now: Date): StudioCard | null {
   const card = {
     ...base,
     version: attempt.version,
@@ -109,9 +78,13 @@ function attemptCard(attempt: Attempt, now: Date): StudioCard | null {
     case "PUBLISH_IN_PROGRESS":
       return { ...card, kind: "publishing" };
     case "PUBLISHED":
+      // Live until the agent's next change shows: a preview that changes something, is being rebuilt or is ready.
+      if (preview && !rebuildingLive(preview)) return null;
       return {
         ...card,
         kind: "published",
+        module: attempt.module,
+        note: preview?.note ?? null,
         time: releaseMoment(attempt.releasedAt ?? attempt.requestedAt, now),
       };
     case "PUBLISH_FAILED_AND_PUT_BACK":
@@ -121,6 +94,13 @@ function attemptCard(attempt: Attempt, now: Date): StudioCard | null {
     default:
       return null;
   }
+}
+
+/** A marked preview that carries live's packages while it restarts or catches up after a publish. */
+function rebuildingLive(preview: Preview): boolean {
+  return (
+    preview.version === null && preview.markedReady && preview.state !== "PREVIEW_READY_TO_PUBLISH"
+  );
 }
 
 function previewCard({ preview, releaseRefusal }: Overview, now: Date): StudioCard {
@@ -135,6 +115,11 @@ function previewCard({ preview, releaseRefusal }: Overview, now: Date): StudioCa
     module: preview.module,
     time: TIME.format(new Date(preview.readyAt ?? preview.sandbox.lastUsedAt)),
   };
+  // The owner waits for the agent's link rather than opening a half-built preview.
+  if (!preview.markedReady && preview.state !== "PREVIEW_RUN_FAILED") {
+    const stopped = preview.state === "PREVIEW_STOPPED";
+    return { ...card, kind: "working", message: stopped ? t("studio.card.working.stopped") : null };
+  }
   switch (preview.state) {
     case "PREVIEW_STARTING":
       return {
@@ -156,17 +141,16 @@ function previewCard({ preview, releaseRefusal }: Overview, now: Date): StudioCa
     case "PREVIEW_RUN_FAILED":
       return { ...card, kind: "failed", message: t("studio.card.failed") };
     default:
-      return markedReady(preview, card, now, releaseRefusal);
+      return readyCard(preview, card, now, releaseRefusal);
   }
 }
 
-function markedReady(
+function readyCard(
   preview: Preview,
   card: StudioCard,
   now: Date,
   releaseRefusal: string | null,
 ): StudioCard {
-  if (!preview.markedReady) return { ...card, kind: "working", openPreview: "enabled" };
   const ready: StudioCard = {
     ...card,
     kind: "ready",
@@ -201,11 +185,3 @@ const base: StudioCard = {
   publishNote: null,
   attemptId: null,
 };
-
-/** The agent's note as the things it adds, a line each, without a leading list mark. */
-export function noteLines(note: string): string[] {
-  return note
-    .split("\n")
-    .map((line) => line.replace(/^\s*[-*•]\s+/, "").trim())
-    .filter(Boolean);
-}

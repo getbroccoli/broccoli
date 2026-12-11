@@ -3,7 +3,7 @@ import { CheckCircle, Circle, CircleNotch } from "@phosphor-icons/react";
 import type { StudioQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { publishSteps } from "./studioCard";
+import { publishSteps } from "./publishAttempt";
 
 type Attempt = NonNullable<NonNullable<StudioQuery["sandboxes"]>["lastPublishAttempt"]>;
 
