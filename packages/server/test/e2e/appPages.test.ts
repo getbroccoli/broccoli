@@ -17,7 +17,7 @@ exampleTest("the menu has Assets, and the assets page opens by its address", asy
   const { browser } = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
 
   expect(await appMenu(browser)).toEqual([
-    { id: "/assets", path: "/assets", label: "Assets", position: 20 },
+    { id: "/assets", path: "/assets", label: "Assets", position: 20, moduleId: "acme.example" },
   ]);
   expect(await appPage(browser, "/assets")).toMatchObject({
     id: "/assets",
@@ -222,7 +222,7 @@ async function itemHistory(browser: Browser, id: string) {
 }
 
 async function appMenu(browser: Browser) {
-  const response = await browser.graphql("{ appMenu { id path label position } }");
+  const response = await browser.graphql("{ appMenu { id path label position moduleId } }");
   const body = (await response.json()) as { data: { appMenu: unknown[] } };
   expect(body).not.toHaveProperty("errors");
   return body.data.appMenu;
