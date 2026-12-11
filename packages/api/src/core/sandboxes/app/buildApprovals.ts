@@ -141,7 +141,7 @@ export function createBuildApprovals({
           liveBuild: live,
           changedModules: changed.map(({ module }) => module),
         }),
-        startedByAgent: (run?.viaAgentConnection ?? null) !== null,
+        startedByAgent: !!run?.viaAgentConnection,
       };
     },
 
