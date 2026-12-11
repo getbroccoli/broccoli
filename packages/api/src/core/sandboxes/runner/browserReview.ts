@@ -145,7 +145,7 @@ async function respond(input: ReviewRequest) {
   };
   if (path === "/api/sandbox-review/redeem") {
     const body = await readBody(request, z.strictObject({ handoff: reviewHandle }), deadline);
-    const cookies = await exchange.swap(
+    const swapped = await exchange.swap(
       {
         kind: "HANDOFF",
         ...body,
@@ -155,7 +155,7 @@ async function respond(input: ReviewRequest) {
       swap,
       origin,
     );
-    return send(response, 204, undefined, cookies);
+    return send(response, 200, { returnPath: swapped.returnPath ?? null }, swapped.cookies);
   }
   if (path === "/api/sandbox-review/switch" && !run.candidate && current) {
     const body = await readBody(request, z.strictObject({ targetUserId: reviewTarget }), deadline);
@@ -163,12 +163,12 @@ async function respond(input: ReviewRequest) {
       await readStatus(input);
       return send(response, 204);
     }
-    const cookies = await exchange.swap(
+    const swapped = await exchange.swap(
       { kind: "DEMO", reviewId: current.binding.reviewId, ...body },
       swap,
       origin,
     );
-    return send(response, 204, undefined, cookies);
+    return send(response, 204, undefined, swapped.cookies);
   }
   throw new ReviewRefused(404);
 }

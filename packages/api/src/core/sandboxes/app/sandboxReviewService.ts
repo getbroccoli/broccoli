@@ -1,12 +1,9 @@
-import { createHash } from "node:crypto";
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { SecretBox } from "@getbroccoli/sdk/module";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { browserSessionRepository } from "../../auth";
-import { createInstanceService } from "../../instance";
-import { sandboxRepository, type StoredSandboxRun } from "../db";
+import { sandboxRepository } from "../db";
 import {
   REFUSAL_LOG_INTERVAL_MS,
   REVIEW_BOOTSTRAP_PATH,
@@ -14,18 +11,26 @@ import {
   reviewPeoplePage,
   reviewPeopleParams,
   runOrigin,
+  safeReviewReturnPath,
   signSandboxTicket,
   type ReviewChoice,
   type ReviewExchangeReply,
   type ReviewPeoplePage,
   type ReviewPeopleQuery,
-  type SandboxSlot,
   type SlotSites,
 } from "../domain";
 import type { SlotReadouts } from "../ports";
 import { createSandboxAccess } from "./sandboxAccess";
+import {
+  credentialDigest,
+  ownerOf,
+  readyRunOf,
+  REOPEN,
+  reviewAuthority,
+} from "./sandboxReviewAuthority";
+import type { ReviewAuthority, ReviewControl } from "./sandboxReviewAuthority";
 import { RUN_IMAGE_CHANGED, runBuildMatchesImage } from "./sandboxBuilds";
-import { createSandboxReviewState, type ReviewRun, type SandboxReview } from "./sandboxReviewState";
+import { createSandboxReviewState } from "./sandboxReviewState";
 import { readSandboxSecrets } from "./sandboxSecrets";
 
 /** Owner browser reviews of an exact ready run, with each control decision rechecked on live. */
@@ -40,7 +45,7 @@ export interface SandboxReviewService {
   /** The handoff URL that switches a candidate run to the confirmed target; null if the view moved. */
   confirm(
     ctx: SecurityContext,
-    input: BrowserReview & { targetUserId: string; revision: string },
+    input: BrowserReview & { targetUserId: string; revision: string; returnPath: string },
   ): Promise<{ url: string } | null>;
   /** Whether the runner's review and its owner's live session are still valid. */
   check(ctx: SecurityContext, input: ReviewControl & { reviewId: string }): Promise<boolean>;
@@ -75,11 +80,6 @@ interface BrowserOpen {
 interface BrowserReview {
   runId: string;
   sessionId: string | null;
-}
-
-interface ReviewControl {
-  slot: SandboxSlot;
-  credential: string;
 }
 
 export function createSandboxReviewService(dependencies: {
@@ -162,10 +162,16 @@ export function createSandboxReviewService(dependencies: {
         display: review.display,
       };
     },
-    async confirm(ctx, { runId, sessionId, targetUserId, revision }) {
+    async confirm(ctx, { runId, sessionId, targetUserId, revision, returnPath }) {
       const review = await current.candidate(ctx, { runId, sessionId });
       if (!review) return refused("CONFIRM", runId);
-      const handoff = state.confirm(review.run, review.id, targetUserId, revision);
+      const handoff = state.confirm(
+        review.run,
+        review.id,
+        targetUserId,
+        revision,
+        safeReviewReturnPath(returnPath),
+      );
       return handoff ? handoffUrl(review.origin, handoff) : refused("CONFIRM_PENDING", runId);
     },
     revokeRun: (runId) => state.revokeRun(runId),
@@ -175,7 +181,7 @@ export function createSandboxReviewService(dependencies: {
 function reviewControl(
   { orm, clock, secretBox }: { orm: Orm; clock: () => Date; secretBox: SecretBox },
   state: ReturnType<typeof createSandboxReviewState>,
-  current: ReturnType<typeof reviewAuthority>,
+  current: ReviewAuthority,
   refused: (stage: string, runId?: string) => null,
 ): Pick<SandboxReviewService, "check" | "exchange" | "complete"> {
   const runs = sandboxRepository(orm);
@@ -212,6 +218,7 @@ function reviewControl(
         targetUserId: operation.targetUserId,
         kind: operation.kind,
         liveOrigin: review.liveOrigin ?? null,
+        returnPath: operation.returnPath,
         expiresAt: review.expiresAt.toISOString(),
         ticket: signSandboxTicket(
           { sandboxId: run.key.sandboxId, runId: run.key.runId, userId: operation.targetUserId },
@@ -241,80 +248,6 @@ function reviewControl(
   };
 }
 
-function reviewAuthority(
-  orm: Orm,
-  clock: () => Date,
-  state: ReturnType<typeof createSandboxReviewState>,
-) {
-  const instances = createInstanceService();
-  const sessions = browserSessionRepository(orm);
-  const runs = sandboxRepository(orm);
-  const session = async (ownerId: string, sessionId: string | null) => {
-    if (sessionId === null) return null;
-    const [instance, browser] = await Promise.all([
-      instances.readInstance(orm),
-      sessions.find(sessionId),
-    ]);
-    const now = clock();
-    const deadline = instance.demoDeadlineOf(ownerId);
-    return instance.ownerUserId === ownerId &&
-      browser?.userId === ownerId &&
-      browser.actingAsEmployeeId === null &&
-      browser.expiresAt > now &&
-      (!deadline || deadline > now)
-      ? browser
-      : null;
-  };
-  const valid = async (review: SandboxReview) => {
-    if (!(await session(review.ownerId, review.sessionId))) return false;
-    const ready = readyRunOf(await runs.findRun(review.run.runId));
-    return ready !== null && state.findReview(ready, review.id) !== null;
-  };
-  return {
-    session,
-    valid,
-    async candidate(ctx: SecurityContext, { runId, sessionId }: BrowserReview, reviewId?: string) {
-      if (!ownerOf(ctx) || !sessionId) return null;
-      const ready = readyRunOf(await runs.findRun(runId));
-      const review = ready && state.findForSession(ready, sessionId);
-      if (review?.mode !== "CANDIDATE" || (reviewId && review.id !== reviewId)) return null;
-      return (await valid(review)) ? review : null;
-    },
-    async controlRun(ctx: SecurityContext, { slot, credential }: ReviewControl) {
-      ctx.requireSystem();
-      const credentialHash = credentialDigest(credential);
-      const found = await runs.findByCredential(credentialHash);
-      const key = readyRunOf(found?.run ?? null);
-      return key?.slot === slot ? { key } : null;
-    },
-  };
-}
-
-function credentialDigest(credential: string) {
-  return createHash("sha256").update(credential).digest("hex");
-}
-
-function ownerOf(ctx: SecurityContext): string {
-  ctx.requireOwnIdentity();
-  ctx.require("DEVELOP_MODULES");
-  if (ctx.isSystem || ctx.agentConnection || !ctx.user?.isOwner) {
-    throw new ApplicationError("FORBIDDEN", REOPEN);
-  }
-  return ctx.user.userId;
-}
-
-function readyRunOf(run: StoredSandboxRun | null): ReviewRun | null {
-  if (run?.state !== "READY" || run.endedAt || !run.credentialHash) return null;
-  return {
-    slot: run.slot,
-    sandboxId: run.sandboxId,
-    runId: run.id,
-    credentialHash: run.credentialHash,
-  };
-}
-
 function handoffUrl(origin: string, handoff: string) {
   return { url: `${origin}${REVIEW_BOOTSTRAP_PATH}#${handoff}` };
 }
-
-const REOPEN = "Open the sandbox again from Broccoli.";
