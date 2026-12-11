@@ -181,8 +181,6 @@ async function answerBeforeSlot(
   requireAgentWriteScope(ctx);
   await preparation.prepare("AGENT");
   const message = `Preparing a place to run your sandbox. Call ${tool} again with the same arguments in about ${PREPARING_RETRY_SECONDS} seconds.`;
-  // Only sandbox_start's answer has room for the wait; sandbox_submit_candidate refuses with it.
-  if (tool !== "sandbox_start") throw new ApplicationError("UNAVAILABLE", message);
   return { state: "PREPARING" as const, retryAfterSeconds: PREPARING_RETRY_SECONDS, message };
 }
 

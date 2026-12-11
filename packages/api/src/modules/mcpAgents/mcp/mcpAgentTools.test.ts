@@ -64,6 +64,17 @@ it("lists every sandbox tool before the first sandbox, and answers sandbox_start
   expect(started.structuredContent).toMatchObject({ state: "PREPARING", retryAfterSeconds: 30 });
 });
 
+it("answers sandbox_submit_candidate before the first sandbox with a preparing state, not an error", async () => {
+  const prepare = vi.fn(() => Promise.resolve());
+  const client = await agentBeforeTheFirstSandbox(prepare);
+
+  const answered = await client.callTool({ name: "sandbox_submit_candidate", arguments: {} });
+
+  expect(prepare).toHaveBeenCalledWith("AGENT");
+  expect(answered.isError).toBeFalsy();
+  expect(answered.structuredContent).toMatchObject({ state: "PREPARING", retryAfterSeconds: 30 });
+});
+
 it("answers a tool for a running sandbox before the first sandbox by pointing to sandbox_start", async () => {
   const prepare = vi.fn(() => Promise.resolve());
   const client = await agentBeforeTheFirstSandbox(prepare);

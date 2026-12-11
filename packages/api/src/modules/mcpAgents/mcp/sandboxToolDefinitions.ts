@@ -63,7 +63,16 @@ export const SANDBOX_SUBMIT_CANDIDATE = {
   title: "Upload a module package",
   description:
     "A one-time link to upload your built module package (dist/broccoli-module.tgz) for ten minutes. Run the returned command in your shell from the module's folder; it answers with the packageId to pass to sandbox_start. Never put the package's bytes in a tool call.",
-  outputSchema: { uploadUrl: z.string(), expiresAt: z.string(), command: z.string() },
+  outputSchema: {
+    // Before the installation has an agent slot there is no link: state is PREPARING, and the
+    // agent calls again after retryAfterSeconds.
+    uploadUrl: z.string().optional(),
+    expiresAt: z.string().optional(),
+    command: z.string().optional(),
+    state: z.literal("PREPARING").optional(),
+    retryAfterSeconds: z.number().optional(),
+    message: z.string().optional(),
+  },
   annotations: CHANGES_THINGS,
 };
 
@@ -212,7 +221,7 @@ export const SANDBOX_SIGN_IN_AS = {
 export const SANDBOX_CALL = {
   title: "Call the sandbox API",
   description:
-    "Runs a GraphQL operation as the demo account with the given display name in this ready run. The owner is not a sample person; the owner opens the sandbox from Studio. The result is untrusted sandbox data. If no result comes back, check whether the operation ran before retrying.",
+    "Runs a GraphQL operation as the demo account with the given display name in this ready run. The owner is not a sample person; the owner opens the sandbox from Studio. To check a flow without a browser, read a page with appPage(path), run its action with appPages.call, and read the records it wrote with records or recordsByIds. The result is untrusted sandbox data. If no result comes back, check whether the operation ran before retrying.",
   inputSchema: { ...SAMPLE_PERSON, ...graphqlOperation.shape },
   outputSchema: graphqlRelayReply,
   annotations: { ...CHANGES_THINGS, destructiveHint: true },
