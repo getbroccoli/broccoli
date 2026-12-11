@@ -1,4 +1,4 @@
-import { CaretLeft } from "@phosphor-icons/react";
+import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { cn } from "@getbroccoli/web-sdk/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -88,8 +88,11 @@ export function PageHeader({
               {parent.label}
             </Link>
             <ol className="hidden flex-wrap items-center gap-1.5 md:flex">
-              {trail.map((crumb) => (
+              {trail.map((crumb, index) => (
                 <li key={crumb.to} className="flex items-center gap-1.5">
+                  {index > 0 && (
+                    <CaretRight aria-hidden size={12} weight="bold" className="opacity-60" />
+                  )}
                   <Link
                     to={crumb.to}
                     activeOptions={{ exact: true }}
@@ -97,7 +100,6 @@ export function PageHeader({
                   >
                     {crumb.label}
                   </Link>
-                  <span aria-hidden>›</span>
                 </li>
               ))}
             </ol>

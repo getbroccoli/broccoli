@@ -3,6 +3,7 @@ import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import { parseProcessDefinition, type TriggeringEvents } from "../domain";
 import { createDueRunService } from "./dueRunService";
+import { createRunCauseReader } from "./runCauses";
 import { createEventRunService } from "./eventRunService";
 import type { RegisteredActions } from "../domain";
 import type { ProcessServiceDependencies } from "./processService";
@@ -26,9 +27,10 @@ export function createRunServices(
   const starter = createRunStarter({ people, recordTypes, steps, runEndings });
   const reader = createRunReader({ ...shared, stepStarter: steps });
   const lifecycle = createRunLifecycleService({ ...shared, starter, steps, runEndings });
+  const causes = createRunCauseReader({ ...shared, runEndings });
   const dueRuns = createDueRunService({ ...shared, starter, lifecycle });
   const eventRuns = createEventRunService({ ...shared, starter });
-  return { definitionOf, starter, reader, lifecycle, dueRuns, eventRuns };
+  return { definitionOf, starter, reader, lifecycle, causes, dueRuns, eventRuns };
 }
 
 /** The process capabilities of the record types that registered them, by type. */

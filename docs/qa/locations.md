@@ -18,7 +18,7 @@ A manual check of managing locations and their terms in Settings, against a deve
 
 - [ ] Clicking a row, or its name with the keyboard, opens the location over the table at `/settings/locations/<id>`: a header with its name and "<count> people · England and Wales", Name, Terms, and the footer.
 - [ ] With nothing changed there is no save line and Save is disabled.
-- [ ] Renaming to "London office" shows "Saving renames London to London office."; Save closes the stack, toasts "London office saved." and the table shows the new name.
+- [ ] Renaming to "London office" shows "Saving renames London to London office."; Save closes the stack, toasts "London office saved" and the table shows the new name.
 - [ ] A blank name shows "Enter a name."; another location's name shows "There is already a location called …".
 - [ ] An unknown id, such as `/settings/locations/00000000-0000-4000-8000-000000000001`, says "This location could not be found."
 - [ ] At phone width the stack is full screen with its footer at the bottom.
@@ -37,13 +37,13 @@ Add a second set of terms first: in the database, or by finishing setup with tim
 ## New location
 
 - [ ] "New location" opens an empty stack titled "New location", with the default terms picked and no save line until a name is typed.
-- [ ] Typing "Leeds" shows "Saving adds Leeds. New people there start on England and Wales."; Save adds it to the table with "0" people and toasts "Leeds added."
+- [ ] Typing "Leeds" shows "Saving adds Leeds. New people there start on England and Wales."; Save adds it to the table with "0" people and toasts "Leeds added"
 - [ ] Picking Scotland before saving adds Leeds on Scotland.
 
 ## Leaving and deleting
 
 - [ ] Closing with ×, Cancel or Escape after a change asks "Discard 1 unsaved change?"; "Keep editing" stays, "Discard" closes without saving.
-- [ ] "Delete location" shows only on a location with nobody in it; it removes it, closes the stack and toasts "Leeds deleted."
+- [ ] "Delete location" shows only on a location with nobody in it; it removes it, closes the stack and toasts "Leeds deleted"
 - [ ] A location with people shows "A location can be deleted once nobody is in it." instead.
 - [ ] Moving the last person out of a location on their panel and reopening it offers "Delete location".
 

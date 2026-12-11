@@ -35,6 +35,12 @@ export function formatDayCount(days: number): string;
 export function formatDays(days: number): string;
 
 // @public
+export function formatMoney(value: number, currency: string): string;
+
+// @public
+export function formatNumber(value: number): string;
+
+// @public
 export function utcDay(day: string): Date;
 
 // @public

@@ -6,10 +6,14 @@ import { Button, cn } from "@getbroccoli/web-sdk/ui";
 import { t } from "@/i18n";
 
 import {
+  authorInitials,
   authorName,
   causeLabel,
+  decisionOf,
   fieldLabel,
   type HistoryLine,
+  initialsOfName,
+  isPersonAuthor,
   longChangeOf,
   shownValues,
   summaryOf,
@@ -29,13 +33,20 @@ type Props = {
 export function HistoryRow({ line, description, tag = null }: Props) {
   const [open, setOpen] = useState(false);
   const summary = summaryOf(line, description);
+  const decision = decisionOf(line);
   const longChange = summary.kind === "changed" && summary.diff ? summary : null;
   const expandable =
-    summary.kind === "updatedMany" || summary.kind === "created" || longChange !== null;
+    decision !== null ||
+    summary.kind === "updatedMany" ||
+    summary.kind === "created" ||
+    longChange !== null;
   const { me } = useRouteContext({ from: "/_authenticated" });
   const author = authorName(line.author, me.id);
-  const byPerson = line.author.kind === "SIGNED_IN_USER" || line.author.kind === "CONNECTED_AGENT";
-  const cause = causeLabel(line.cause.kind);
+  // A decision names the person who gave it in place of Broccoli, which wrote the change.
+  const decider = decision?.decidedBy ?? null;
+  const byPerson = isPersonAuthor(line.author) || decider !== null;
+  const initials = decider ? initialsOfName(decider) : authorInitials(line.author, me.id);
+  const cause = causeLabel(line.cause);
 
   return (
     <li className="border-b border-border/60 last:border-b-0">
@@ -48,10 +59,19 @@ export function HistoryRow({ line, description, tag = null }: Props) {
             byPerson ? "avatar-tint text-white" : "bg-brand-soft text-brand-deep",
           )}
         >
-          {byPerson ? (line.author.email ?? author).slice(0, 2).toUpperCase() : author.charAt(0)}
+          {initials}
         </span>
         <p className="min-w-48 flex-1 break-words">
-          <span className="font-medium">{author}</span> <SummaryText summary={summary} />
+          {decision ? (
+            <>
+              <span className="font-medium">{decider ?? author}</span>{" "}
+              {t("records.history.decided", { outcome: decision.label })}
+            </>
+          ) : (
+            <>
+              <span className="font-medium">{author}</span> <SummaryText summary={summary} />
+            </>
+          )}
           {line.reason && <span className="text-muted-foreground"> · “{line.reason}”</span>}
         </p>
         {[tag, cause].map(

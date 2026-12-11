@@ -18,7 +18,7 @@ export function PickButton({ title, onPick, children, className }: Props) {
       type="button"
       onClick={onPick}
       className={cn(
-        "-mx-1 flex min-h-6 w-full min-w-0 items-center rounded-md px-1 text-left outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50",
+        "-mx-1 flex min-h-6 w-full min-w-0 cursor-pointer items-center rounded-md px-1 text-left outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50",
         className,
       )}
     >

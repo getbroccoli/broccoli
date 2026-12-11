@@ -52,7 +52,7 @@ test("an asset manager adds an asset", async ({ orm, seed }) => {
     values: { name: "Crane" },
   });
 
-  expect(result).toEqual({ name: "Crane" });
+  expect(result).toEqual({ name: "Crane", message: "Asset added" });
 });
 
 test("a taken name is a conflict", async ({ orm, seed }) => {

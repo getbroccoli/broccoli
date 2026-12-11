@@ -17,28 +17,32 @@ const type = {
       to: null,
       required: false,
       default: null,
-      options: [{ id: "in_progress", label: "In progress" }],
+      currency: null,
+      options: [{ id: "in_progress", label: "In progress", tone: null }],
     },
   ],
 } satisfies RecordListTypeQuery["recordTypes"][number];
 
+const today = "2026-12-11";
+
 it("describes the title and port fields used by history", () => {
-  expect(historyDescriptionOf(type)).toMatchObject({
+  expect(historyDescriptionOf(type, today)).toMatchObject({
     titleField: "reference",
     fields: [{ key: "status", label: "Item status", editor: "text" }],
   });
 });
 
 it("shows a choice's label", () => {
-  expect(historyDescriptionOf(type).fields[0]!.format("in_progress")).toBe("In progress");
+  expect(historyDescriptionOf(type, today).fields[0]!.format("in_progress")).toBe("In progress");
 });
 
 it("shows the stored id for an unknown choice", () => {
-  expect(historyDescriptionOf(type).fields[0]!.format("retired")).toBe("retired");
+  expect(historyDescriptionOf(type, today).fields[0]!.format("retired")).toBe("retired");
 });
 
 it.for([
-  { kind: "DATE", stored: "2026-12-08", shown: "08/12/2026" },
+  { kind: "DATE", stored: "2026-12-08", shown: "Tue 8 Dec" },
+  { kind: "DATE", stored: "2025-12-08", shown: "8 Dec 2025" },
   { kind: "DATE", stored: "TBD", shown: "TBD" },
   { kind: "DATE", stored: "2026-02-30", shown: "2026-02-30" },
   { kind: "BOOLEAN", stored: "true", shown: "Yes" },
@@ -53,7 +57,10 @@ it.for([
     to: null,
     required: false,
     default: null,
+    currency: null,
     options: [],
   };
-  expect(historyDescriptionOf({ ...type, fields: [field] }).fields[0]!.format(stored)).toBe(shown);
+  expect(historyDescriptionOf({ ...type, fields: [field] }, today).fields[0]!.format(stored)).toBe(
+    shown,
+  );
 });

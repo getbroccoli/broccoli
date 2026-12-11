@@ -16,7 +16,7 @@ type Props = {
 };
 
 /**
- * The window-sized app frame: navigation above or beside the Canvas, a card that
+ * The full-height app frame: navigation above or beside the Canvas, a card that
  * owns its own scroll. The document itself never scrolls.
  */
 export function AppShell({ children, agentActivity }: Props) {
@@ -26,7 +26,7 @@ export function AppShell({ children, agentActivity }: Props) {
   useLiveAgentConnection();
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex h-full flex-col">
       <ActingAsBanner />
       <div
         className={cn(

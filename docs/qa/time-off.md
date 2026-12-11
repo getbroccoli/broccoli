@@ -70,7 +70,7 @@ Add two people with `example.com` addresses (demo people can't be invited), make
 ## Withdraw and cancel
 
 - [ ] As the employee, Withdraw request on a waiting request asks "Withdraw this request?"; confirming shows "Request withdrawn.", removes the hatched bar, drops the waiting line and shows the Requests row "Withdrawn".
-- [ ] As the manager: the task is in Resolved recently, Cancelled, reading "<name> withdrew this request.".
+- [ ] As the manager: the task is in Completed, Cancelled, reading "<name> withdrew this request.".
 - [ ] As the owner, Cancel request on another waiting request: the row reads "Cancelled"; the manager's task reads "This request was cancelled." (an owner linked to an employee is named instead).
 - [ ] As the employee, approved leave that starts tomorrow or later shows Cancel time off; cancelling gives the days back and the row reads "Cancelled".
 - [ ] As the employee, approved leave that started today or earlier, and time off the owner booked for them, show no Cancel.

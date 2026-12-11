@@ -13,9 +13,8 @@ import { t } from "@/i18n";
 
 import { historyMoment, releaseMoment } from "./moment";
 import { type ModuleMenu, type ModuleMenuEntry, moduleMenuEntryOf } from "./moduleMenu";
-import { historyOutcome, isPublishing } from "./studioCard";
+import { historyOutcome, isPublishing, publishedBy } from "./publishAttempt";
 
-type LiveRelease = NonNullable<NonNullable<StudioQuery["sandboxes"]>["activeRelease"]>;
 type HistoryNode = NonNullable<
   StudioQuery["sandboxes"]
 >["publishAttempts"]["edges"][number]["node"];
@@ -26,7 +25,7 @@ type Props = {
   onUndo: () => void;
 };
 
-/** The Published tab: the version the team uses, and the publishes since. */
+/** The Published tab: the version the team uses, the publishes since, and Undo at the bottom. */
 export function PublishedTab({ undoPrevious, onUndo }: Props) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
@@ -75,7 +74,7 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
   return (
     <div className="flex flex-col gap-6">
       {live ? (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-5">
+        <section className="rounded-xl border bg-card p-5">
           <p className="text-sm wrap-anywhere">
             <span className="font-semibold">
               {t("studio.card.version", { version: live.version })}
@@ -139,6 +138,31 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
           {t("studio.history.pageFailed")}
         </p>
       )}
+      {live && (
+        <section
+          aria-labelledby="studio-danger-zone-title"
+          className="flex flex-col gap-3 rounded-xl border border-destructive/30 p-4"
+        >
+          <h3 id="studio-danger-zone-title" className="text-sm font-semibold text-destructive">
+            {t("studio.undo.danger")}
+          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
+              <p className="font-medium wrap-anywhere">
+                {t("studio.undo.heading", { version: live.version })}
+              </p>
+              <p className="text-muted-foreground">{t("studio.undo.explain")}</p>
+            </div>
+            <Button
+              variant="destructive"
+              disabled={live.outcome === "PUBLISH_UNDO_IN_PROGRESS"}
+              onClick={onUndo}
+            >
+              {t("studio.undo.action")}
+            </Button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -190,8 +214,3 @@ function OpenMenuEntry({ entry }: { entry: ModuleMenuEntry | null }) {
   );
 }
 
-/** Who published the live version: the owner as "you", else by name. */
-function publishedBy(live: LiveRelease): string {
-  if (live.requestedByViewer) return t("studio.published.byYou");
-  return t("studio.published.by", { name: live.requestedBy });
-}

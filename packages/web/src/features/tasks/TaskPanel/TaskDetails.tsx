@@ -20,7 +20,16 @@ import type { TaskCustomFieldsFragment } from "@/__generated__/graphql";
 
 import { taskDescriptionWith } from "../taskDescription";
 import { TaskStatus } from "../TaskStatus";
-import { formatTaskDay, isOpen, personName, resultText, type TaskRow } from "../taskText";
+import {
+  formatTaskDay,
+  isOpen,
+  type Outcome,
+  outcomeText,
+  personName,
+  resultText,
+  taskOutcome,
+  type TaskRow,
+} from "../taskText";
 import { useTaskActions } from "../useTaskActions";
 import { DeleteTaskDialog } from "./DeleteTaskDialog";
 import { PanelCloseButton } from "./PanelCloseButton";
@@ -46,6 +55,7 @@ export function TaskDetails({ task, onDeleted }: Props) {
   const canDelete = asked && isOpen(task) && task.type === "MANUAL_TO_DO";
   const canFinish = holds && task.status === "TO_DO";
   const decides = task.processRun?.decidesOutcome ?? false;
+  const outcome = taskOutcome(task);
   const form = task.resultForm;
 
   return (
@@ -67,7 +77,7 @@ export function TaskDetails({ task, onDeleted }: Props) {
           <TasksCrumb />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <SheetTitle className="text-lg">{task.title}</SheetTitle>
-            <TaskStatus status={task.status} />
+            <TaskStatus task={task} />
           </div>
           {task.subject && (
             <p className="truncate text-[13px] text-muted-foreground">
@@ -76,9 +86,7 @@ export function TaskDetails({ task, onDeleted }: Props) {
           )}
           {/* Clamped so a long comment never pushes the body away; history keeps it whole. */}
           {task.result && (
-            <p className="line-clamp-2 text-[13px] break-words">
-              {t("tasks.panel.result", { result: resultText(task.result) })}
-            </p>
+            <p className="line-clamp-2 text-[13px] break-words">{resultLine(task, outcome)}</p>
           )}
         </div>
         {canFinish && !form && (
@@ -148,7 +156,10 @@ export function TaskDetails({ task, onDeleted }: Props) {
           <RecordHistory
             recordType="TASK"
             recordId={task.id}
-            description={taskDescriptionWith(task.fields.map(({ field }) => field))}
+            description={taskDescriptionWith(
+              decides,
+              task.fields.map(({ field }) => field),
+            )}
           />
         </div>
         <aside className="flex flex-col gap-6 self-start rounded-xl bg-muted/50 p-4 text-sm">
@@ -200,6 +211,13 @@ export function TaskDetails({ task, onDeleted }: Props) {
       />
     </div>
   );
+}
+
+/** What a finished task gave, as its header says it: its outcome, or its result as its form labels it. */
+function resultLine(task: TaskRow, outcome: Outcome | null): string {
+  return outcome
+    ? outcomeText(outcome)
+    : t("tasks.panel.result", { result: resultText(task.result!) });
 }
 
 /** Who learns of it once done: the asker, who sees a decision with its comment, or nobody. */

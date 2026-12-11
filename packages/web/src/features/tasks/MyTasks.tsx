@@ -1,5 +1,6 @@
 import { useQuery } from "@apollo/client/react";
-import { CheckSquare, ClipboardText, WarningCircle } from "@phosphor-icons/react";
+import { useState } from "react";
+import { CaretRight, Check, CheckSquare, WarningCircle } from "@phosphor-icons/react";
 import { Link, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { Avatar } from "@getbroccoli/web-sdk/people";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
@@ -9,18 +10,34 @@ import { MyTasksDocument, type MyTasksQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { TaskAction } from "./TaskAction";
-import { dueText, isLate, isOpen, needsYou, taskFact, taskSource, type TaskRow } from "./taskText";
+import { OutcomeDot } from "./OutcomeDot";
+import {
+  dueText,
+  isLate,
+  isOpen,
+  needsYou,
+  outcomeTone,
+  taskFact,
+  taskOutcome,
+  taskSource,
+  taskTypeLabel,
+  type TaskRow,
+} from "./taskText";
 
 type Group = keyof Omit<MyTasksQuery["myTasks"], "__typename">;
 type Row = { group: Group; task: TaskRow };
 
 const GROUPS: Group[] = ["needsYou", "waitingOnOthers", "resolvedRecently"];
 
-/** My tasks: one table grouped by where the ball is, each row opening its task. */
+/**
+ * My tasks: the open ones in one table grouped by where the ball is, each row opening its task, or a
+ * line saying none is open; the completed ones wait folded under it.
+ */
 export function MyTasks() {
   const { me } = useRouteContext({ from: "/_authenticated" });
   const viewerId = me.employee?.id ?? null;
   const navigate = useNavigate();
+  const [completedShown, setCompletedShown] = useState(false);
   const { data, error, loading, refetch } = useQuery(MyTasksDocument, {
     fetchPolicy: "cache-and-network",
   });
@@ -33,33 +50,37 @@ export function MyTasks() {
       id: "task",
       header: t("tasks.column.task"),
       className: "min-w-[50vw] sm:min-w-72",
-      cell: ({ task }) => (
-        <div className="flex items-center gap-3 py-0.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-foreground/75">
-            <CheckSquare size={16} aria-hidden />
-          </span>
-          <div className="grid min-w-0 gap-0.5">
-            <Link
-              to="/tasks/$taskId"
-              params={{ taskId: task.id }}
-              className={cn(
-                "truncate text-[13.5px] font-medium hover:underline",
-                !isOpen(task) && "text-muted-foreground",
-              )}
-            >
-              {task.title}
-            </Link>
-            <span className="truncate text-xs text-muted-foreground">
-              {taskFact(task, viewerId)}
+      cell: ({ task }) => {
+        const outcome = taskOutcome(task);
+        return (
+          <div className="flex items-center gap-3 py-0.5">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-foreground/75">
+              <CheckSquare size={16} aria-hidden />
             </span>
+            <div className="grid min-w-0 gap-0.5">
+              <Link
+                to="/tasks/$taskId"
+                params={{ taskId: task.id }}
+                className={cn(
+                  "truncate text-[13.5px] font-medium hover:underline",
+                  !isOpen(task) && "text-muted-foreground",
+                )}
+              >
+                {task.title}
+              </Link>
+              <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                {outcome && <OutcomeDot tone={outcomeTone(outcome.code)} />}
+                <span className="truncate">{taskFact(task, viewerId)}</span>
+              </span>
+            </div>
           </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       id: "type",
       header: t("tasks.column.type"),
-      cell: ({ task }) => t(`tasks.type.${task.type}`),
+      cell: ({ task }) => taskTypeLabel(task),
     },
     {
       id: "from",
@@ -101,19 +122,20 @@ export function MyTasks() {
     },
   ];
 
-  return (
+  // Grouped, unless it shows the completed ones under their own fold.
+  const table = (shown: Row[] | undefined, grouped = true) => (
     <DataTable
       columns={columns}
-      rows={rows}
+      rows={shown}
       getRowId={({ task }) => task.id}
-      groupOf={({ group }) => t(`tasks.group.${group}`)}
+      groupOf={grouped ? ({ group }) => t(`tasks.group.${group}`) : undefined}
       sort={NO_SORT}
       onSortChange={() => {}}
       isLoading={loading && Boolean(data)}
       onRowClick={({ task }) =>
         void navigate({ to: "/tasks/$taskId", params: { taskId: task.id } })
       }
-      emptyState={<TableState icon={ClipboardText} title={t("tasks.empty")} />}
+      emptyState={null}
       notice={
         error && !data ? (
           <TableState
@@ -129,6 +151,38 @@ export function MyTasks() {
         ) : undefined
       }
     />
+  );
+  if (!rows) return table(rows);
+  const open = rows.filter(({ group }) => group !== "resolvedRecently");
+  const completed = rows.filter(({ group }) => group === "resolvedRecently");
+  return (
+    <div className="grid gap-2">
+      {open.length > 0 ? (
+        table(open)
+      ) : (
+        <section className="rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+          <TableState icon={Check} title={t("tasks.caughtUp")} />
+        </section>
+      )}
+      {completed.length > 0 && (
+        <>
+          <Button
+            variant="ghost"
+            aria-expanded={completedShown}
+            onClick={() => setCompletedShown(!completedShown)}
+            className="h-auto min-h-11 w-full justify-start md:min-h-8 md:w-fit"
+          >
+            <CaretRight
+              className={cn("transition-transform", completedShown && "rotate-90")}
+              aria-hidden
+            />
+            {t("tasks.group.resolvedRecently")}
+            <span className="text-muted-foreground tabular-nums">{completed.length}</span>
+          </Button>
+          {completedShown && table(completed, false)}
+        </>
+      )}
+    </div>
   );
 }
 

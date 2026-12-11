@@ -5,6 +5,13 @@ import { t } from "@/i18n";
 
 export type TaskRow = TaskFieldsFragment;
 type Person = NonNullable<TaskRow["askedBy"]>;
+type ProcessRun = NonNullable<TaskRow["processRun"]>;
+
+/** A decision task's outcome as its run gave it. */
+export type Outcome = NonNullable<ProcessRun["outcome"]>;
+
+/** How an outcome reads in colour. */
+export type OutcomeTone = "POSITIVE" | "NEGATIVE" | "NEUTRAL";
 
 /** "Tue 10 Nov", from a `YYYY-MM-DD` calendar date or an ISO date-time. */
 export function formatTaskDay(value: string): string {
@@ -34,8 +41,38 @@ export function isOpen(task: TaskRow): boolean {
   return task.status === "TO_DO";
 }
 
+/**
+ * What a done task's run decided: the outcome that ends the task as its result. Null for every
+ * other task, including a decision task whose run ended without one.
+ */
+export function taskOutcome(task: TaskRow): Outcome | null {
+  const run = task.processRun;
+  return task.status === "DONE" && run?.decidesOutcome ? run.outcome : null;
+}
+
+/** An approval's codes read in colour: approved positive, rejected negative, anything else neutral. */
+export function outcomeTone(code: string): OutcomeTone {
+  if (code === "approved") return "POSITIVE";
+  if (code === "rejected") return "NEGATIVE";
+  return "NEUTRAL";
+}
+
+/** "Rejected: Over budget for this quarter.", the line under a decision task's title. */
+export function outcomeText(outcome: Outcome): string {
+  return outcome.comment === null
+    ? outcome.label
+    : t("tasks.outcomeWithComment", { outcome: outcome.label, comment: outcome.comment });
+}
+
+/** A step that decides an outcome asks its assignee for a decision; every other task is its own type. */
+export function taskTypeLabel(task: TaskRow): string {
+  return task.processRun?.decidesOutcome ? t("tasks.type.decision") : t(`tasks.type.${task.type}`);
+}
+
 /** The one fact that decides a task, under its title; for your own to-do, what is asked, as Due has the date. */
 export function taskFact(task: TaskRow, viewerId: string | null): string {
+  const outcome = taskOutcome(task);
+  if (outcome) return outcomeFact(outcome, viewerId);
   if (task.status === "DONE") {
     const date = formatTaskDay(task.doneAt!);
     return task.doneBy?.id === viewerId
@@ -99,6 +136,16 @@ function progressDetail(task: TaskRow, viewerId: string | null): string {
 
 export function personName(person: Person | null): string {
   return person ? `${person.firstName} ${person.lastName}` : "";
+}
+
+/** "Rejected by Mark Davies · Fri 11 Dec", or "Rejected by you", for a decision the viewer did not give. */
+function outcomeFact(outcome: Outcome, viewerId: string | null): string {
+  const date = formatTaskDay(outcome.decidedAt);
+  const { label, decidedBy } = outcome;
+  if (!decidedBy) return t("tasks.fact.decided", { outcome: label, date });
+  return decidedBy.id === viewerId
+    ? t("tasks.fact.decidedByYou", { outcome: label, date })
+    : t("tasks.fact.decidedBy", { outcome: label, name: personName(decidedBy), date });
 }
 
 const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", {

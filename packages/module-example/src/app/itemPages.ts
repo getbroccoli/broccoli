@@ -15,7 +15,6 @@ const itemPage: AppPageDeclaration = {
         type: "Page",
         props: {
           title: { $state: "/route/item/title" },
-          subtitle: "Item",
           titleField: "reference",
         },
         slots: {

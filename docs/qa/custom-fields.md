@@ -22,7 +22,7 @@ Admins add, change and switch off a record's own custom fields in Settings › C
 
 - [ ] "Add field" opens the drawer "New custom field" with the note "On People · on each person's panel. Chosen in the record list; fixed once saved.", Label, Type Text with "You can't change the type once saved.", and Save disabled.
 - [ ] Label "T-shirt size", Type Choice and options S, M and L, with "Show as a column in the people list" on, shows the footer "Saving adds T-shirt size to every person, empty until someone fills it in.".
-- [ ] Save toasts "T-shirt size added." and adds the row "T-shirt size · Choice · 3 options · Shown · Settings" in its A–Z place, the count line reading "8 built-in · 1 custom".
+- [ ] Save toasts "T-shirt size added" and adds the row "T-shirt size · Choice · 3 options · Shown · Settings" in its A–Z place, the count line reading "8 built-in · 1 custom".
 - [ ] Adding "t-shirt size" again, with an option S, shows "There is already a field called t-shirt size on people." under Label, with a red border, and Save stores nothing. Saving a Choice without an active option also reads "Add at least one active option." beside Options.
 - [ ] Add "Badge name" (Text), "Contract renewal" (Date), "Laptop returned" (Yes/no) and "Desk number" (Text): the rows sort A–Z, the count line reads "8 built-in · 5 custom", and "Hide records without custom fields" leaves only People, "5 custom".
 
@@ -35,7 +35,7 @@ Admins add, change and switch off a record's own custom fields in Settings › C
 ### Changing a field
 
 - [ ] Opening T-shirt size shows its label in the header with "Choice · on people · added in Settings", the hint "Renaming keeps every value and its history.", Type "Choice" with "Fixed once saved.", the list switch on, Position "10" and Active on.
-- [ ] Rename it "Tee size", set Position to 1, add option XL with "+ Add option" and make S inactive: Save toasts "Tee size saved.", the list shows "Tee size · Choice · 4 options" in its A–Z place, and the panel shows it first.
+- [ ] Rename it "Tee size", set Position to 1, add option XL with "+ Add option" and make S inactive: Save toasts "Tee size saved", the list shows "Tee size · Choice · 4 options" in its A–Z place, and the panel shows it first.
 - [ ] The person keeps the S they had: the panel shows S, and its picker offers M, L, XL and "Clear value" only.
 
 ### Making a field inactive
@@ -70,7 +70,7 @@ That sets the same value when setup has already linked them, so run it before th
 ### Deleting a field
 
 - [ ] "Delete field" on Tee size shows "Records or their history hold values of this field. Make it inactive instead." beside it, with a "Make inactive" button; the field stays.
-- [ ] "Delete field" on Desk number, which nobody filled in, toasts "Desk number deleted." and the row goes.
+- [ ] "Delete field" on Desk number, which nobody filled in, toasts "Desk number deleted" and the row goes.
 - [ ] An unknown field id, such as `/settings/custom-fields/custom.nothing`, says "This field could not be found.".
 
 ### A module's field
@@ -206,7 +206,7 @@ A field added in Settings can be sensitive: only the permission profiles ticked 
 
 Desktop 1280 px:
 
-- [ ] Save toasts "Salary band added.", and its row shows the "Sensitive" badge.
+- [ ] Save toasts "Salary band added", and its row shows the "Sensitive" badge.
 - [ ] Reopening it shows Sensitive on, HR's View and Edit ticked, and the same list.
 - [ ] In Permissions › HR › People, Fields shows Salary band with its badge beside it, View and Edit ticked on Everyone, and HR's History has one new line.
 - [ ] Signed in as Ana, Carl's panel shows Salary band in Custom fields; set it to B3 and Save, and the panel and History show the value.

@@ -9,8 +9,10 @@ export interface TaskDoneValues {
   title: string;
   doneByName: string;
   doneAt: Date;
-  /** What its assignee gave, as people read it ("Reject — Clashes with the release week."). */
+  /** What its assignee gave, as people read it ("Rejected — Clashes with the release week."). */
   result: string | null;
+  /** The outcome its run gave the result, such as "Rejected"; null when its step gives none. */
+  outcome: string | null;
 }
 
 export const TASK_DONE_TEMPLATE: EmailTemplate<TaskDoneValues & TaskEmailContext> = {
@@ -21,6 +23,7 @@ export const TASK_DONE_TEMPLATE: EmailTemplate<TaskDoneValues & TaskEmailContext
     doneByName,
     doneAt,
     result,
+    outcome,
     recipientEmail,
     linkOrigin,
     companyName,
@@ -29,7 +32,10 @@ export const TASK_DONE_TEMPLATE: EmailTemplate<TaskDoneValues & TaskEmailContext
     const resultLine =
       result === null ? [] : [{ type: "paragraph" as const, text: `Result: ${result}` }];
     return {
-      subject: `${doneByName} marked done: ${title}`,
+      subject:
+        outcome === null
+          ? `${doneByName} marked done: ${title}`
+          : `${doneByName} decided: ${outcome} · ${title}`,
       blocks: [
         { type: "company", name: companyName },
         { type: "heading", text: title },

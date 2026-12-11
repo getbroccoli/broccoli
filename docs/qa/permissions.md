@@ -39,7 +39,7 @@ A manual check of permission profiles in Settings, built-in and custom, and of g
 ## Saving
 
 - [ ] Saving a new profile with a blank name says "Enter a name." and adds nothing.
-- [ ] With the new profile still open, name it "HR", describe it "Hires and manages people.", tick Direct reports › View, Edit and Delete on Profiles, then Everyone › View (which greys Direct reports › View), then "Save changes" toasts "HR added." and returns to the list, where HR sits in the custom rows with "Custom", its description, the coverage "People" and People 1.
+- [ ] With the new profile still open, name it "HR", describe it "Hires and manages people.", tick Direct reports › View, Edit and Delete on Profiles, then Everyone › View (which greys Direct reports › View), then "Save changes" toasts "HR added" and returns to the list, where HR sits in the custom rows with "Custom", its description, the coverage "People" and People 1.
 - [ ] Reopening HR at `/settings/permissions/custom.<id>` shows Everyone › View ticked and Direct reports › View grey, checked and disabled, so the covered tick was not saved (the History line names only the wider scope), while Direct reports › Edit and Delete stay ticked; the Profiles item in the left list reads "Everyone +1", and the History below the panel reads "You added HR with 1 field: Name".
 - [ ] A second profile called "hr" says "There is already a profile called hr."
 - [ ] "‹ Permissions" or Cancel after a change asks "Discard N unsaved changes?"; "Keep editing" stays on the page, "Discard" leaves without saving.
@@ -71,21 +71,21 @@ Create a second custom profile "Reviewers" with Everyone › View on Profiles, o
 ## Duplicating and deleting
 
 - [ ] HR's ⋯ menu offers Duplicate and Delete; Delete is disabled and reads "Remove it from 1 person first", visibly and when reached with the keyboard or a touch.
-- [ ] Duplicate on HR adds "HR copy" to the custom rows with 0 People, the coverage "People" and HR's description, and toasts "HR copy added."; opening it shows the same grid as HR, and its History reads "You added HR copy with 1 field: Name".
+- [ ] Duplicate on HR adds "HR copy" to the custom rows with 0 People, the coverage "People" and HR's description, and toasts "HR copy added"; opening it shows the same grid as HR, and its History reads "You added HR copy with 1 field: Name".
 - [ ] Duplicate on HR again adds "HR copy 2", so a taken copy name gets the next number.
 - [ ] Duplicate on Admin adds "Admin copy" to the custom rows with 0 People; its coverage names the groups its grants reach and its operations, whereas Admin's own row reads "Everything, and workspace settings".
 - [ ] Built-in rows offer Duplicate but no Delete; Admin also offers Deactivate, while custom rows offer Duplicate, Deactivate and Delete.
 - [ ] With two owner tabs, load "HR copy 2" at 0 People in the first and, after reloading the second, give it to Ana there; Delete from the first without reloading says "Remove it from 1 person first", keeps the profile and refreshes its People to 1. Removing it from Ana in the second tab returns it to 0.
-- [ ] After reloading the list, Delete on the unused "HR copy 2" toasts "HR copy 2 deleted.", removes it from the list and from the loaded picker.
+- [ ] After reloading the list, Delete on the unused "HR copy 2" toasts "HR copy 2 deleted", removes it from the list and from the loaded picker.
 - [ ] Giving HR to Ben as well, then reloading, makes its People 2 and its Delete read "Remove it from 2 people first"; removing HR from Ben returns it to 1.
 - [ ] At desktop width, keyboard focus reaches HR's "More actions for HR" button and Duplicate does not open HR's editor. At phone width the row menu and its disabled reason stay reachable inside the screen, and the table scrolls sideways in its box.
 
 ## Renaming and history
 
-- [ ] Renaming HR to "People ops" with Rename in the header and saving toasts "People ops saved."; the list and the picker show People ops, Ana still holds it with People 1, and its URL keeps the same `custom.<id>`.
+- [ ] Renaming HR to "People ops" with Rename in the header and saving toasts "People ops saved"; the list and the picker show People ops, Ana still holds it with People 1, and its URL keeps the same `custom.<id>`.
 - [ ] People ops' History shows "You changed name HR → People ops" under Today, and no permissions line.
 - [ ] Removing People ops from Ana, then reloading the list, makes its People 0, and Ana's own History records "changed permissions Employee, People ops → Employee".
-- [ ] Delete on People ops at 0 toasts "People ops deleted." and removes it from the list and the picker.
+- [ ] Delete on People ops at 0 toasts "People ops deleted" and removes it from the list and the picker.
 - [ ] At desktop width, History sits below the panel; at phone width the header, panel and History are usable.
 
 ## Fields
@@ -116,7 +116,7 @@ Run this after Fields, where Ana holds HR. Remove it first, so the checks below 
 - [ ] On Ana's panel, untick HR and save, so she holds Employee only.
 - [ ] As the owner, open Settings › Permissions: Employee and Admin open, while Owner and any module profile the build loads do not.
 - [ ] Open Employee: the badge reads "Built-in", there is no "Shown:" line, no Rename and no Name or Description input, and the only tab is Permissions, with no "Who has it"; no row shows "Edited".
-- [ ] Untick All reports › Edit on Profiles: All reports shows "Edited" with "Reset to built-in". Save changes, which toasts "Employee saved."; reloading Employee still shows Edited on All reports.
+- [ ] Untick All reports › Edit on Profiles: All reports shows "Edited" with "Reset to built-in". Save changes, which toasts "Employee saved"; reloading Employee still shows Edited on All reports.
 - [ ] As Ana, open Carl and then Ben: Job title and name can't be changed; her own name still can.
 - [ ] As the owner, press "Reset to built-in" on All reports and Save changes: Edited is gone, and as Ana Carl's Job title can be changed again.
 - [ ] Narrow instead: keep All reports › Edit ticked, open its Fields, untick every ordinary field but Job title, and save. As Ana, Carl's Job title can be changed while his first name can't.
@@ -147,7 +147,7 @@ Run this after Built-in profiles, where Ana holds HR.
 
 Run this after Deactivating, where Ana holds Employee and HR. Signed in as the owner, open Settings › Permissions.
 
-- [ ] "New profile" called "Time off coordinator", with only Time off settings ticked before saving, toasts "Time off coordinator added." and lands on the list, where its row reads "Custom", 0 People and "Time off settings".
+- [ ] "New profile" called "Time off coordinator", with only Time off settings ticked before saving, toasts "Time off coordinator added" and lands on the list, where its row reads "Custom", 0 People and "Time off settings".
 - [ ] Reopening it ticks only Time off settings; its panel captions "Time off" over the title "Time off settings", and its description reads "Set up time off types, policies and bank holidays. Declared by Time off as timeOff.MANAGE_SETTINGS." under the "Allowed" checkbox. Its History shows one line, "You added Time off coordinator with 1 field: Name".
 - [ ] The left list's last group, Documents, offers Document categories, whose description reads "Add, rename, reorder and delete document categories, and choose which are sensitive. Declared by Documents as documents.MANAGE_CATEGORIES.", and Admin's Allowed list ticks it.
 - [ ] Selecting Permissions under Workspace shows the caption "Workspace" and the description "Edit profiles and give them to people. Holders can give themselves anything, so this asks for confirmation."

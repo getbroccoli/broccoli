@@ -30,6 +30,8 @@ export type { RecordListSource } from "./listRecords";
 export type {
   FieldDescription,
   FieldKind,
+  FieldOption,
+  FieldOptionTone,
   PortRecord,
   RecordCondition,
   RecordCustomFields,

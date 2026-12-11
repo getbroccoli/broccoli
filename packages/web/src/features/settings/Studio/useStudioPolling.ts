@@ -10,7 +10,8 @@ import {
 } from "@/__generated__/graphql";
 
 import { type LiveRelease, liveReleaseChanged } from "./liveRelease";
-import { isPublishing, needsPolling, shouldReload } from "./studioCard";
+import { isPublishing, shouldReload } from "./publishAttempt";
+import { needsPolling } from "./studioCard";
 import { useDiscoveryWindow, useStatusPolling } from "./useStatusPolling";
 
 const DISMISSED_KEY = "studio.dismissedAttempt";

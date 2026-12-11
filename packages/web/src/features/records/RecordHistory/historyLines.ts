@@ -14,6 +14,20 @@ export type HistoryLine = RecordHistoryQuery["recordHistory"]["edges"][number]["
 
 type FieldChange = HistoryLine["changes"][number];
 
+/** The part of a line's cause history reads: what kind it is, and the process run behind it. */
+type Cause = {
+  kind: string;
+  processRun?: {
+    processName: string;
+    outcome?: {
+      label: string;
+      /** When the run gave it, which the change it caused shares. */
+      decidedAt: string;
+      decidedBy?: { firstName: string; lastName: string } | null;
+    } | null;
+  } | null;
+};
+
 /** Lines in a page of history; the first page is the one a record's panel caches. */
 export const HISTORY_PAGE_SIZE = 50;
 
@@ -74,7 +88,10 @@ export function fieldLabel(description: RecordDescription, key: string): string 
 const CUSTOM_FIELD_KEY = "fields.";
 
 /** What a line changed, with field labels and values as the record type shows them. */
-export function summaryOf(line: HistoryLine, description: RecordDescription): Summary {
+export function summaryOf(
+  line: Pick<HistoryLine, "operation" | "occurredAt" | "changes"> & { cause: Cause },
+  description: RecordDescription,
+): Summary {
   const labelOf = (key: string) => fieldLabel(description, key);
   const labels = line.changes.map(({ field }) => labelOf(field));
   const titleChange = line.changes.find(({ field }) => field === description.titleField);
@@ -149,12 +166,54 @@ export function shownValues(
 }
 
 /** Why a change happened, in words; null for a direct edit, the usual case. */
-export function causeLabel(kind: string): string | null {
-  if (kind === "EDITED_DIRECTLY") return null;
-  const known = KNOWN_CAUSES[kind];
+export function causeLabel(cause: Cause): string | null {
+  if (cause.kind === "EDITED_DIRECTLY") return null;
+  if (cause.kind === "PROCESS_RUN" && cause.processRun) return cause.processRun.processName;
+  const known = KNOWN_CAUSES[cause.kind];
   if (known) return t(known);
-  const fromModule = historyCauses.allParts().find((causes) => Object.hasOwn(causes, kind));
-  return fromModule?.[kind] ?? sentenceCase(kind);
+  const fromModule = historyCauses.allParts().find((causes) => Object.hasOwn(causes, cause.kind));
+  return fromModule?.[cause.kind] ?? sentenceCase(cause.kind);
+}
+
+/** A decision a history line shows: who gave it and the outcome its run gave; null when none was given. */
+export type Decision = {
+  /** Null once the person who decided is removed. */
+  decidedBy: string | null;
+  label: string;
+};
+
+/**
+ * The decision a history line shows: who gave it and the outcome its run gave; null unless this
+ * line is the change the outcome caused, which is the one written when it was given.
+ */
+export function decisionOf(line: { occurredAt: string; cause: Cause }): Decision | null {
+  const outcome = line.cause.processRun?.outcome;
+  // The run's other changes, such as the task it created, were written before its outcome was given.
+  if (!outcome || outcome.decidedAt !== line.occurredAt) return null;
+  return {
+    decidedBy: outcome.decidedBy ? nameOf(outcome.decidedBy) : null,
+    label: outcome.label,
+  };
+}
+
+/** Whether a person made the change, in the browser or through their connected agent. */
+export function isPersonAuthor(author: HistoryLine["author"]): boolean {
+  return author.kind === "SIGNED_IN_USER" || author.kind === "CONNECTED_AGENT";
+}
+
+/** The initials a line's avatar shows: up to two of the author's own name, else of their email. */
+export function authorInitials(author: HistoryLine["author"], readerId: string): string {
+  if (!isPersonAuthor(author)) return authorName(author, readerId).charAt(0);
+  const own = initialsOfName(author.name ?? author.email ?? "");
+  return own || authorName(author, readerId).slice(0, 2).toUpperCase();
+}
+
+/** Up to two initials of a name, such as "AL" for "Avery Lee". */
+export function initialsOfName(name: string): string {
+  const words = name.split(/\s+/).filter(Boolean);
+  return words.length > 1
+    ? `${words[0]![0]}${words.at(-1)![0]}`.toUpperCase()
+    : (words[0] ?? "").slice(0, 2).toUpperCase();
 }
 
 /** How modules' causes of history lines read, by cause, whether the build runs them or not. */
@@ -200,4 +259,8 @@ function dayLabel(day: string, today: string, yesterday: string): string {
     year: day.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
     timeZone: "UTC",
   }).format(utcDay(day));
+}
+
+function nameOf({ firstName, lastName }: { firstName: string; lastName: string }): string {
+  return `${firstName} ${lastName}`;
 }

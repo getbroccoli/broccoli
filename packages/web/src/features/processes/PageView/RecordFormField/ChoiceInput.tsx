@@ -31,6 +31,8 @@ type Props = {
 export function ChoiceInput({ id, field, value, error, hint, disabled, onChange }: Props) {
   const current = typeof value === "string" && value !== "" ? value : null;
   const picked = field.options.find((option) => option.id === current);
+  // A required choice asks for one; an optional one says it may be left empty.
+  const emptyText = t(field.required ? "processes.form.choose" : "processes.form.none");
   return (
     <div className="grid gap-1.5">
       <FieldLabel htmlFor={id} label={field.label} hint={hint} />
@@ -40,7 +42,7 @@ export function ChoiceInput({ id, field, value, error, hint, disabled, onChange 
             <PickerButton
               id={id}
               label={field.label}
-              shown={picked?.label ?? current ?? t("processes.form.none")}
+              shown={picked?.label ?? current ?? emptyText}
               empty={!current}
               disabled={disabled}
               aria-invalid={error !== undefined}

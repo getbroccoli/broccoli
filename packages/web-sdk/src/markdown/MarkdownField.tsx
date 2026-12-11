@@ -145,7 +145,9 @@ export function MarkdownField({
           </p>
         )}
         <p className="text-sm text-muted-foreground">{t("markdown.tooComplex")}</p>
-        <div className={`${EDITOR_CLASSES} ${MARKDOWN_STYLES} whitespace-pre-wrap break-words`}>
+        <div
+          className={`${EDITOR_BOX} px-3 py-2 ${MARKDOWN_STYLES} whitespace-pre-wrap break-words`}
+        >
           {initialText}
         </div>
         <FieldError id={errorId} message={shownError} />
@@ -164,16 +166,25 @@ export function MarkdownField({
       {editor && format && (
         <MarkdownToolbar id={id} editor={editor} format={format} label={label} />
       )}
-      <div id={id} ref={root} className={`${EDITOR_CLASSES} ${MARKDOWN_STYLES}`} />
+      <div id={id} ref={root} className={`${EDITOR_BOX} ${EDITOR_FILLS_BOX} ${MARKDOWN_STYLES}`} />
       <FieldError id={errorId} message={shownError} />
     </div>
   );
 }
 
 /** The editor's box: the text box's border and ring, tall enough to type a description in. */
-const EDITOR_CLASSES = [
-  "min-h-40 rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none",
+const EDITOR_BOX = [
+  "flex min-h-40 flex-col rounded-lg border border-input bg-transparent text-sm outline-none",
   "focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50",
-  "[&_.ProseMirror]:relative [&_.ProseMirror]:break-words [&_.ProseMirror]:whitespace-pre-wrap",
-  "[&_.ProseMirror]:outline-none",
+].join(" ");
+
+/**
+ * The editable fills the box, its padding included, so a click anywhere inside the border lands in
+ * it and puts the cursor where it was clicked. Milkdown wraps the editable in its own container,
+ * which fills the box too.
+ */
+const EDITOR_FILLS_BOX = [
+  "[&_.milkdown]:flex [&_.milkdown]:flex-1 [&_.milkdown]:flex-col",
+  "[&_.ProseMirror]:relative [&_.ProseMirror]:flex-1 [&_.ProseMirror]:px-3 [&_.ProseMirror]:py-2",
+  "[&_.ProseMirror]:break-words [&_.ProseMirror]:whitespace-pre-wrap [&_.ProseMirror]:outline-none",
 ].join(" ");

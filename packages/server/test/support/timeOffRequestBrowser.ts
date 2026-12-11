@@ -16,13 +16,19 @@ export async function signInEmployee(
   env: TestEnv,
   firstName: string,
   permissionProfiles: string[] = [],
+  lastName?: string,
 ) {
   const credentials = {
     email: firstName.toLowerCase() + "@example.com",
     password: TEST_OWNER.password,
   };
   const user = await env.seed.user({ ...credentials, permissionProfiles });
-  const employee = await env.seed.employee({ firstName, userId: user.id, startDate: "2025-01-01" });
+  const employee = await env.seed.employee({
+    firstName,
+    ...(lastName === undefined ? {} : { lastName }),
+    userId: user.id,
+    startDate: "2025-01-01",
+  });
   const { browser } = await env.signIn(credentials);
   return { id: employee.id, browser };
 }

@@ -40,6 +40,19 @@ test("rejecting an approval delivers the outcome and decider to the feature befo
   ]);
 });
 
+test("writes the decision to the task's history as its outcome", async ({ orm, seed }) => {
+  const { sam, manager } = await approvalParticipants(orm, seed);
+  const { transact, approvals, tasks } = observeApprovals(orm);
+  await transact((tx) => approvals.trusted(tx).requestApproval(approvalRequest(sam.id)));
+  const {
+    needsYou: [task],
+  } = await tasks.listMyTasks(manager);
+
+  const { historyLine } = await tasks.markDone(manager, task!.id, { result: rejection });
+
+  expect(historyLine.reason).toBe("Rejected — Clashes with the release week.");
+});
+
 test("rolls back the decision when the feature cannot finish the approval", async ({
   orm,
   seed,

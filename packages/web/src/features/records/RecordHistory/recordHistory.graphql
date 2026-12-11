@@ -39,6 +39,18 @@ fragment RecordHistory_line on RecordChange {
   }
   cause {
     kind
+    processRun {
+      processName
+      outcome {
+        label
+        decidedAt
+        decidedBy {
+          id
+          firstName
+          lastName
+        }
+      }
+    }
   }
   reason
   changes {

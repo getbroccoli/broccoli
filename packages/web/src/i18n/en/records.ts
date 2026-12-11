@@ -33,6 +33,7 @@ export const recordsEn = {
   "records.history.changed": "changed {field}",
   "records.history.set": "set {field} to",
   "records.history.cleared": "cleared {field}",
+  "records.history.decided": "decided: {outcome}",
   "records.history.updatedMany": "updated {count} fields:",
   "records.history.created": "added {title} with {count} fields:",
   "records.history.createdOne": "added {title} with 1 field:",

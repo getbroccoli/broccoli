@@ -1,6 +1,7 @@
 export { ManualProcessPage } from "./ManualProcessPage";
 export {
   type AppPageHandlers,
+  type CallOptions,
   NO_FIELD_ERRORS,
   PageCall,
   type PageFieldError,

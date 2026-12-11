@@ -26,7 +26,8 @@ export function BodyRow<Row>({ row, columns, comfortable, onRowClick, leading }:
       onClick={onRowClick && ((event) => openRow(event, () => onRowClick(row)))}
       className={cn(
         "group/row hover:bg-row-hover",
-        onRowClick && "cursor-pointer",
+        // The hand covers the row's buttons too, as a button's own cursor would hide it.
+        onRowClick && "cursor-pointer [&_button:not(:disabled)]:cursor-pointer",
         comfortable ? "h-[60px] border-border" : "border-border/40",
       )}
     >

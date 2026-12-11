@@ -115,7 +115,6 @@ export function StudioPage() {
                 dismissedAttemptId={dismissedAttemptId}
                 unreachable={unreachable}
                 onPublish={openPublish}
-                onUndo={openUndo}
                 onDismiss={() => {
                   if (overview.lastPublishAttempt) dismiss(overview.lastPublishAttempt.id);
                 }}

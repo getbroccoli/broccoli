@@ -13,12 +13,13 @@ A manual check that a module's app pages open at their own addresses in the main
 - [ ] The page's heading is "Assets" with "What we look after." under it, and "New asset" right of the title.
 - [ ] The table lists the assets by name; picking Asset 1 opens `/assets/Asset%201`, titled "Asset 1", with its items in the main column and its points in the side column.
 - [ ] Picking an item row opens `/items/<reference>`, titled with the reference, showing its date, status and assignee.
+- [ ] Typing `/items/I-5`, whose date, asset and assignee are empty, opens its page with no details block at all: no label stands above nothing.
 - [ ] "New asset" opens a dialog over the page, titled "New asset", with the name field focused and Cancel then Save at the bottom right.
-- [ ] Entering `Truck-12` and Save closes the dialog and says "Saved."; the address stays `/assets` and Truck-12 is in the list. "New asset" has focus again.
+- [ ] Entering `Truck-12` and Save closes the dialog and says "Asset added" at the top centre; the address stays `/assets` and Truck-12 is in the list. "New asset" has focus again.
 - [ ] Cancel and Save are the same height. Typing `Truck-20` in the name field and pressing Enter saves it as Save does.
 - [ ] "New asset" again shows an empty field. Typing a name, then Cancel, adds nothing; the same with Escape and with ×. Each time, reopening shows an empty field.
 - [ ] Saving `Truck-12` again shows "An asset with this name already exists." inside the dialog only, not under the page header; the dialog stays open with the name; Cancel closes it and the message is gone.
-- [ ] Saving an empty name shows "Fill this in." under Name and "Check the values below." inside the dialog, and changes nothing.
+- [ ] Saving an empty name shows "Fill this in." under Name and no line above the buttons, and changes nothing.
 - [ ] While Save is on its way, Save and Cancel are disabled and Escape leaves the dialog open.
 - [ ] Typing `/assets/new` opens the page that adds an asset; entering `Truck-13` and Save opens `/assets/Truck-13`, titled "Truck-13".
 - [ ] Clicking the title of Truck-12, typing `Truck-14` and pressing Enter opens `/assets/Truck-14`, titled "Truck-14"; `/assets/Truck-12` now shows not found.
@@ -61,13 +62,14 @@ Run Reassign on one of Ben's items as Ben, then open `/items/<reference>`.
 
 On the same stack, seed the asset with eight items C-1 to C-8 as [a checklist](manual-processes.md#a-checklist-as-ben) seeds it. Check at 1440 and 390 px.
 
-- [ ] As Ben at `/assets/<asset>`: each row starts with a checkbox, then Reference, Points, Status and Assignee. Ticking C-4 disables the page briefly, says "Saved.", and the box stays ticked after the page reads again; the click does not open the item.
-- [ ] At `/items/C-5`: changing Points to 3 and pressing Enter says "Saved."; Escape on an edit puts the value back. Picking Samuel as Assignee says "Saved.". Setting Status to Active says "Saved.".
-- [ ] Rewriting the save's request to send `""` as `status` (simulated) shows "Choose one of the options." under Status and "Check the values below." at the top, marks the Status button `aria-invalid="true"` and leaves the status; picking Active says "Saved." and clears the error.
+- [ ] As Ben at `/assets/<asset>`: each row starts with a checkbox, then Reference, Points, Status and Assignee. Ticking C-4 disables the page briefly, shows no toast, and the box stays ticked after the page reads again; the click does not open the item.
+- [ ] At `/items/C-5`: changing Points to 3 and pressing Enter saves with no toast and no "Saved" under the field; Escape on an edit puts the value back. Picking Samuel as Assignee and setting Status to Active save the same way.
+- [ ] With an item whose Status is empty (simulated in the database), the status button reads "Choose…" and its menu offers no "None"; picking one saves as usual.
+- [ ] Rewriting the save's request to send `""` as `status` (simulated) shows "Choose one of the options." under Status, marks the Status button `aria-invalid="true"`, shows no line at the top and leaves the status; picking Active saves and clears the error.
 - [ ] Sending `lost` as `status` (simulated) shows "Choose one of the options." under Status and leaves the status.
 - [ ] Rewriting the save to send `{ itemId, done: "x" }` (simulated) shows "The input is invalid." at the top, with no field marked.
-- [ ] At `/items/C-5`, Members shows none. Adding Samuel, then the owner, says "Saved." each time and each row shows an avatar and the name; Samuel is gone from the Add search once added. Removing Samuel says "Saved.".
-- [ ] At `/items/C-5`, opening Asset and typing part of another asset's name lists it; picking it says "Saved." and the button shows its name. Picking "None" says "Saved.".
+- [ ] At `/items/C-5`, Members shows none. Adding Samuel, then the owner, saves each time and each row shows an avatar and the name; Samuel is gone from the Add search once added. Removing Samuel saves too.
+- [ ] At `/items/C-5`, opening Asset and typing part of another asset's name lists it; picking it saves and the button shows its name. Picking "None" saves too.
 - [ ] Reloading keeps every value, the members and the asset too. The `/assets/<asset>` list shows C-5 under the asset it now belongs to. `recordHistory` for C-4 and C-5 from the [browser's GraphQL console request](module-records.md#setup) shows the lines with Ben as their author, the member additions, the removal and the asset among them.
 - [ ] Tab reaches the row's checkbox, Add, each member's remove button and the asset picker; Space ticks the box, Enter picks, Escape closes without a change. Each control has its field's label for a screen reader.
 - [ ] As Samuel at `/items/<his item>`: the values, members and asset show, every control is disabled, with no Add and no remove button and the asset picker stays shut, and the network panel shows no mutation.
@@ -77,7 +79,7 @@ On the same stack, seed the asset with eight items C-1 to C-8 as [a checklist](m
 
 On the same stack, at 1440 and 390 px.
 
-- [ ] As the owner, open an asset. The title shows the asset's name. Click it, change it, press Enter: a spinner, then "Saved" for two seconds; the address shows the new name; no toast.
+- [ ] As the owner, open an asset. The title shows the asset's name. Click it, change it, press Enter: nothing under the title; the page stays on the asset and the address shows the new name; no toast.
 - [ ] While the title saves, the item list and buttons stay usable.
 - [ ] Rename the asset to another asset's name: the reason shows under the title with "Undo"; Undo puts the old name back, with no call.
 - [ ] Click the title, type, press Esc: the old name is back and nothing saved.
@@ -85,7 +87,7 @@ On the same stack, at 1440 and 390 px.
 - [ ] Edit item notes in the side panel: nothing saves while typing; leaving the field saves once.
 - [ ] Press "Edit" on an item. Save is disabled. Change the points: Save enables. Press Cancel: the old points are back.
 - [ ] Change the reference to another item's reference and press Save: "Another item has this reference." under the title; other values kept.
-- [ ] Fix it and press Save: spinner, "Saved." toast, the item page opens with the new reference; history shows one entry with every changed field.
+- [ ] Fix it and press Save: spinner, no toast, the item page opens with the new reference; history shows one entry with every changed field.
 - [ ] Change a field and click a menu entry: "Discard your changes?". "Keep editing" stays; "Discard" leaves. Reload with a change: the browser asks.
 - [ ] As Samuel, an employee, open the edit page: fields disabled, no buttons; the asset title is plain text.
 - [ ] At 390 px: the side rows come first and fit; Save and Cancel fit on one line; the title input does not overflow.

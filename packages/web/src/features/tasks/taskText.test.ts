@@ -5,9 +5,12 @@ import {
   dueText,
   formatTaskDay,
   isLate,
+  outcomeText,
+  outcomeTone,
   processRunDetail,
   taskFact,
   taskSource,
+  taskTypeLabel,
   type TaskRow,
 } from "./taskText";
 
@@ -75,6 +78,26 @@ it("names the person who completed a task for someone else", () => {
   const task = taskWith({ status: "DONE", doneAt: completedAt, doneBy: assignee });
 
   expect(taskFact(task, asker.id)).toBe("Done by Mia Park · Tue 10 Nov");
+});
+
+it("says how a decision task ended and who decided it", () => {
+  const task = taskWith({
+    status: "DONE",
+    doneAt: completedAt,
+    doneBy: assignee,
+    processRun: runWith({ ...finishedRun, outcome }),
+  });
+
+  expect(taskFact(task, asker.id)).toBe("Approved by Mia Park · Fri 27 Nov");
+});
+
+it("says you decided a decision task you asked for and decided", () => {
+  const task = taskWith({
+    status: "DONE",
+    processRun: runWith({ ...finishedRun, outcome: { ...outcome, decidedBy: asker } }),
+  });
+
+  expect(taskFact(task, asker.id)).toBe("Approved by you · Fri 27 Nov");
 });
 
 it("shows why a task was cancelled", () => {
@@ -198,6 +221,37 @@ it("shows the end day for a finished run without an outcome", () => {
   });
 
   expect(processRunDetail(task, asker.id)).toBe("On Fri 27 Nov");
+});
+
+it("shows a decision's outcome before its comment", () => {
+  expect(outcomeText({ ...outcome, comment: "Over budget for this quarter." })).toBe(
+    "Approved: Over budget for this quarter.",
+  );
+});
+
+it("shows a decision's outcome alone when it has no comment", () => {
+  expect(outcomeText(outcome)).toBe("Approved");
+});
+
+it.each([
+  { code: "approved", tone: "POSITIVE" },
+  { code: "rejected", tone: "NEGATIVE" },
+  { code: "needs_more", tone: "NEUTRAL" },
+] as const)("tones the $code outcome $tone", ({ code, tone }) => {
+  expect(outcomeTone(code)).toBe(tone);
+});
+
+it("labels a step that decides an outcome as a decision", () => {
+  const task = taskWith({
+    type: "PROCESS_STEP_TO_DO",
+    processRun: runWith({ decidesOutcome: true }),
+  });
+
+  expect(taskTypeLabel(task)).toBe("Decision");
+});
+
+it("labels a task that decides no outcome by its type", () => {
+  expect(taskTypeLabel(taskWith({ type: "PROCESS_STEP_TO_DO" }))).toBe("To-do");
 });
 
 it("counts a task to do that you hold in needs you", () => {

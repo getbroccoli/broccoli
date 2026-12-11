@@ -67,10 +67,11 @@ The words Broccoli's code and docs use, and what each one means. Only Broccoli's
 - **Today**: the home page, where a person lands after setup and after signing in. It shows the tasks that need them, who is out today and in the next two weeks, their own time off, and who starts or has a work anniversary soon.
 - **Your team**: on Today, the person's manager, everyone sharing that manager, and their direct reports.
 - **Task**: work asked of one person, its assignee, by its asker or a process step. To do, Done or Cancelled; only its assignee and its asker see it.
+- **Decision**: a task whose step gives its process run its outcome, such as an approval. Its type reads "Decision", and once done it ends as that outcome ("Approved", "Rejected") rather than as done.
 - **Assignee**: the person who does a task. Not "holder", which is the setup holder. Code: `assignee_employee_id`.
 - **Asker**: the person who asked for a task; none on a process step's task. Code: `asked_by_employee_id`.
 - **Subject**: the employee a record is about, which permission scopes are measured against (see [permissions](permissions.md)). A task's subject is shown and gives them no access. Code: `subject_employee_id`.
-- **Record** (of a task or process run): the record it acts on, of any type, such as a time off request. Code: `record_type`, `record_id`. **My tasks** is the Tasks page: Needs you, Waiting on others and Resolved recently.
+- **Record** (of a task or process run): the record it acts on, of any type, such as a time off request. Code: `record_type`, `record_id`. **My tasks** is the Tasks page: Needs you, Waiting on others and Completed.
 - **Record port**: what a module's record type offers so Broccoli lists and reads its records without knowing its tables: field descriptions, a page and a read by ids, each returning only what the caller may read. Screens read through it; changes stay the module's own actions. Clients name a record type without a dot in capitals (`EMPLOYEE`, `TIME_OFF`) and a namespaced one in its exact case (`acme.example.Item`).
 - **Module package**: one file holding a module's manifest, built server and web code and migrations, as a gzip-compressed tar whose SHA-256 digest identifies the build. The module guide, which Broccoli serves at `/api/module-guide`, builds one; the [example module README](../packages/module-example/README.md#module-package) has the format.
 - **Web entry**: a module package's built browser code, `web/index.js`, whose default export is its web module; the web app loads it before it starts.

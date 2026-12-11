@@ -3,7 +3,7 @@ process.env.TZ = "America/Los_Angeles";
 import { expect, it } from "vitest";
 import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
 
-import { groupByDay, longChangeOf, summaryOf } from "./historyLines";
+import { groupByDay, type HistoryLine, longChangeOf, summaryOf } from "./historyLines";
 import type { RecordDescription } from "../recordDescription";
 
 it("groups consecutive lines by day without changing their order", () => {
@@ -299,12 +299,12 @@ it("counts a long change's lines the way its diff reads", () => {
   });
 });
 
-const line: Parameters<typeof summaryOf>[0] = {
+const line: HistoryLine = {
   id: "history-line",
   operation: "UPDATED",
   occurredAt: "2026-10-23T12:00:00Z",
   author: { kind: "SIGNED_IN_USER", userId: "avery", email: "avery@example.com", name: null },
-  cause: { kind: "EDITED_DIRECTLY" },
+  cause: { kind: "EDITED_DIRECTLY", processRun: null },
   reason: null,
   changes: [
     change({
