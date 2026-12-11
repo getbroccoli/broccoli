@@ -56,8 +56,9 @@ it("reads no decision for a process run that gave no outcome", () => {
 });
 
 it("reads no decision for a change no process run caused", () => {
-  expect(decisionOf({ occurredAt: "2026-12-11T10:00:00.453Z", cause: { kind: "EDITED_DIRECTLY" } }))
-    .toBeNull();
+  expect(
+    decisionOf({ occurredAt: "2026-12-11T10:00:00.453Z", cause: { kind: "EDITED_DIRECTLY" } }),
+  ).toBeNull();
 });
 
 it("leaves the decider empty once the person who decided is removed", () => {
