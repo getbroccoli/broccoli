@@ -34,6 +34,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   );
 }
 
+/** Three fixed widths, so dialogs of one kind match: a question, a form, a wide form or table. */
 const DIALOG_WIDTHS = {
   s: "sm:max-w-[440px]",
   m: "sm:max-w-[560px]",
