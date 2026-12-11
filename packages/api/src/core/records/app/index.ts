@@ -1,4 +1,5 @@
 export {
+  type Author,
   createRecordHistoryReaderService,
   type LoadedRecord,
   type RecordHistoryReaderService,

@@ -303,7 +303,7 @@ const line: Parameters<typeof summaryOf>[0] = {
   id: "history-line",
   operation: "UPDATED",
   occurredAt: "2026-10-23T12:00:00Z",
-  author: { kind: "SIGNED_IN_USER", userId: "avery", email: "avery@example.com" },
+  author: { kind: "SIGNED_IN_USER", userId: "avery", email: "avery@example.com", name: null },
   cause: { kind: "EDITED_DIRECTLY" },
   reason: null,
   changes: [

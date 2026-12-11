@@ -214,6 +214,44 @@ it("refuses a required choice field without options", () => {
   );
 });
 
+it("refuses a default on a text field", () => {
+  const notes = { name: "notes", label: "Notes", kind: "text", default: "None" } as const;
+
+  expect(() => checkRecordPorts([fleet({ [job]: jobWith(notes) })])).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job field notes has a default, which only a choice field has.",
+    ),
+  );
+});
+
+it("refuses a choice field whose default is not one of its options", () => {
+  const stage = {
+    name: "stage",
+    label: "Stage",
+    kind: "choice",
+    options: [{ id: "planned", label: "Planned" }],
+    default: "active",
+  } as const;
+
+  expect(() => checkRecordPorts([fleet({ [job]: jobWith(stage) })])).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job field stage has default active, which is not one of its options.",
+    ),
+  );
+});
+
+it("accepts a choice field whose default is one of its options", () => {
+  const stage = {
+    name: "stage",
+    label: "Stage",
+    kind: "choice",
+    options: [{ id: "planned", label: "Planned" }],
+    default: "planned",
+  } as const;
+
+  expect(() => checkRecordPorts([fleet({ [job]: jobWith(stage) })])).not.toThrow();
+});
+
 it("accepts a people field", () => {
   const members = { name: "members", label: "Members", kind: "people" } as const;
 

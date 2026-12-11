@@ -140,13 +140,13 @@ exampleTest("Ben reads his agent's change above his own change on the item", asy
         edges: [
           {
             node: {
-              author: { kind: "CONNECTED_AGENT", email: "ben@example.com" },
+              author: { kind: "CONNECTED_AGENT", email: "ben@example.com", name: "User" },
               changes: [{ field: "status", newValue: "done" }],
             },
           },
           {
             node: {
-              author: { kind: "SIGNED_IN_USER", email: "ben@example.com" },
+              author: { kind: "SIGNED_IN_USER", email: "ben@example.com", name: "User" },
               changes: [{ field: "status", newValue: "active" }],
             },
           },
@@ -167,7 +167,7 @@ exampleTest("Sam cannot open Ben's item page or read its history", async ({ env 
 
 async function itemHistory(browser: Browser, id: string) {
   const response = await browser.graphql(
-    `query History($id: ID!) { recordHistory(recordType:"acme.example.Item",recordId:$id){edges{node{author{kind email} changes{field newValue}}}} }`,
+    `query History($id: ID!) { recordHistory(recordType:"acme.example.Item",recordId:$id){edges{node{author{kind email name} changes{field newValue}}}} }`,
     { id },
   );
   return response.json();

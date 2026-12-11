@@ -3,6 +3,7 @@ import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import { type GraphqlContext, mutationPayload } from "@getbroccoli/sdk/graphql";
 import type { Connection } from "@getbroccoli/sdk/db";
 import {
+  type HistoryAuthor,
   type HistoryLine,
   parseRecordType,
   publicRecordType,
@@ -13,6 +14,7 @@ import {
 import { opensInline } from "../../files";
 import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
 import type {
+  Author,
   LoadedRecord,
   RecordAttachmentService,
   RecordCloneService,
@@ -43,13 +45,15 @@ export function createResolvers(
     attachments: RecordAttachmentService;
   },
 ): Resolvers {
-  const authorEmails = perRequest(
+  const authors = perRequest(
     () =>
-      new DataLoader<string, string | null>(async (userIds) => {
-        const emails = await reader.readAuthorEmails(userIds);
-        return userIds.map((userId) => emails.get(userId) ?? null);
+      new DataLoader<string, Author | null>(async (userIds) => {
+        const found = await reader.readAuthors(userIds);
+        return userIds.map((userId) => found.get(userId) ?? null);
       }),
   );
+  const authorOf = (author: HistoryAuthor, context: GraphqlContext) =>
+    isUser(author.kind) && author.id ? authors(context).load(author.id) : null;
   const records = perRequest(
     (context) =>
       new DataLoader<RecordKey, LoadedRecord | null, string>(
@@ -146,6 +150,7 @@ export function createResolvers(
       kind: ({ kind }) => FIELD_KINDS[kind],
       options: ({ options }) => [...(options ?? [])],
       required: ({ required }) => required ?? false,
+      default: (field) => field.default ?? null,
       to: ({ to }) => to ?? null,
       filterable: ({ filterable }) => filterable ?? false,
       sortable: ({ sortable }) => sortable ?? false,
@@ -170,8 +175,8 @@ export function createResolvers(
     },
     RecordChangeAuthor: {
       userId: (author) => (isUser(author.kind) ? author.id : null),
-      email: (author, _args, context) =>
-        isUser(author.kind) && author.id ? authorEmails(context).load(author.id) : null,
+      email: async (author, _args, context) => (await authorOf(author, context))?.email ?? null,
+      name: async (author, _args, context) => (await authorOf(author, context))?.name ?? null,
     },
   };
 }

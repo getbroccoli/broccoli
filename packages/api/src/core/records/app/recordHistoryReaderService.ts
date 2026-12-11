@@ -15,7 +15,9 @@ import type {
   RecordTypeRegistration,
   RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
-import { findUserEmails } from "../db";
+import { type Author, findAuthors } from "../db";
+
+export type { Author };
 import {
   type GuardedFieldChange,
   readableAmong,
@@ -68,7 +70,7 @@ export interface RecordHistoryReaderService {
     ids: readonly string[],
   ) => Promise<string[]>;
   /** The current email of each author among these users who still exists, by user id. */
-  readAuthorEmails: (userIds: readonly string[]) => Promise<Map<string, string>>;
+  readAuthors: (userIds: readonly string[]) => Promise<Map<string, Author>>;
   /** What the caller may do to each of these records, by id, as `AnyRecord.access` shows it. */
   readAccess: (
     ctx: SecurityContext,
@@ -219,7 +221,7 @@ export function createRecordHistoryReaderService(
       const isReadable = await readableAmong(ctx, requireRegistration(recordType), ids);
       return ids.filter(isReadable);
     },
-    readAuthorEmails: (userIds) => findUserEmails(orm, userIds),
+    readAuthors: (userIds) => findAuthors(orm, userIds),
     readAccess: async (ctx, recordType, recordIds) => {
       const registration = requireRegistration(recordType);
       if ("readableIds" in registration) {

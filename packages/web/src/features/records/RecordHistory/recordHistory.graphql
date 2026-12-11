@@ -35,6 +35,7 @@ fragment RecordHistory_line on RecordChange {
     kind
     userId
     email
+    name
   }
   cause {
     kind

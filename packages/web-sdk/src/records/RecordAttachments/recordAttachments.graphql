@@ -13,6 +13,7 @@ query RecordAttachments($recordType: String!, $recordId: ID!, $after: String) {
           addedBy {
             kind
             email
+            name
           }
           addedAt
         }
