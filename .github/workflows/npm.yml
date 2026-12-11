@@ -52,6 +52,13 @@ jobs:
           standalone: true
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo build --filter @getbroccoli/sdk --filter @getbroccoli/web-sdk
-      - run: >-
-          pnpm publish --recursive --no-git-checks
-          --filter @getbroccoli/sdk --filter @getbroccoli/web-sdk --filter @getbroccoli/create-module
+      # npm logs each package's provenance in Sigstore's transparency log, which sometimes answers
+      # 500. A retry is safe: packages already published are skipped.
+      - run: |
+          for attempt in 1 2 3; do
+            pnpm publish --recursive --no-git-checks \
+              --filter @getbroccoli/sdk --filter @getbroccoli/web-sdk --filter @getbroccoli/create-module \
+              && exit 0
+            sleep 30
+          done
+          exit 1
