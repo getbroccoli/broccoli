@@ -359,7 +359,7 @@ export const PAGE_CATALOG: {
             readonly actions: readonly ["Button"];
         };
         readonly events: readonly [];
-        readonly description: "A form over the page, on a page with an address: its children, then Cancel and the Buttons of slot `actions`; Enter in a one-line field presses the first primary Button of `actions`. A Button opens it with `setState` true on `open`'s state path. Closing it puts `form`'s state back as it was when it opened, and a successful `call` from it closes it. A RecordForm inside saves with these Buttons, not its own.";
+        readonly description: "A form over the page, on a page with an address: its children, then Cancel and the Buttons of slot `actions`; Enter in a one-line text field presses the first primary Button of `actions`. A Button opens it with `setState` true on `open`'s state path. Closing it puts `form`'s state back as it was when it opened, and a successful `call` from it closes it. A RecordForm inside saves with these Buttons, not its own.";
     };
     readonly Attachments: {
         readonly props: z.ZodObject<{
