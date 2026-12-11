@@ -72,8 +72,9 @@ export function createSandboxReviewService({
       });
       logger.info({ sandboxId, buildDigest }, "Sandbox marked ready");
       if (restart?.ended) logger.info(restart.ended, "Sandbox run ended");
-      logger.info({ taskId, sandboxId, runId }, "Sandbox review requested");
-      return { taskId, restartingOnLiveCopy: restart !== null };
+      const restartingOnLiveCopy = restart !== null;
+      logger.info({ taskId, sandboxId, runId, restartingOnLiveCopy }, "Sandbox review requested");
+      return { taskId, restartingOnLiveCopy };
     },
   };
 }

@@ -134,7 +134,7 @@ export interface SandboxService
     /** The version the build changes live to, when it changes exactly one module. */
     version: string | null;
     /** The preview's restart on a copy of live, when the review made one, with the run it ended. */
-    restart: { runId: string; ended: EndedRun | null } | null;
+    restart: { ended: EndedRun | null } | null;
   }>;
   /** A one-time sign-in link to the sandbox's ready run, as the caller. */
   openTicket(
@@ -312,7 +312,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       const change = await changedVersionOf(tx, dependencies, packages, current.build);
       return {
         runId: reviewed.id,
-        restart: restart && { runId: restart.run.id, ended: restart.ended },
+        restart: restart && { ended: restart.ended },
         buildDigest: reviewed.buildDigest,
         name: sandbox.name,
         build: {
