@@ -13,3 +13,20 @@ const require = createRequire(import.meta.url);
 export const MODULE_GUIDE = readFileSync(require.resolve("@getbroccoli/sdk/moduleGuide.md"), "utf8")
   .replaceAll("{{sdkVersion}}", SDK_VERSION)
   .replaceAll("{{webSdkVersion}}", WEB_SDK_VERSION);
+
+// The tool's part ends where the folder section starts; a guide without it does not start the build.
+const START_END = MODULE_GUIDE.indexOf("\n## Your module's folder");
+if (START_END < 0) throw new Error("The module guide has no section Your module's folder");
+
+/**
+ * What `sandbox_module_guide` answers: the guide up to its folder section, the versions and the
+ * workflow, then where the whole guide is; agents' harnesses cut a long tool result.
+ */
+export function moduleGuideStart(origin: string): string {
+  return `${MODULE_GUIDE.slice(0, START_END)}
+
+## The whole guide
+
+This is only the guide's start. Before you build, download the whole guide from ${origin}/api/module-guide into a local file and read it whole; keep it as a skill.
+`;
+}
