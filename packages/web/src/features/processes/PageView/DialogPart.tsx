@@ -18,7 +18,7 @@ type Props = { title: string; open?: boolean; form?: unknown };
 
 /**
  * A form over the page while its `open` state is true: its children, why the last call was refused,
- * then Cancel and the `actions` slot's buttons; Enter in a field presses its first primary button.
+ * then Cancel and the `actions` slot's buttons; Enter in a field presses its first primary action.
  * Closing puts its `form` state back as it was on opening, and a call that succeeds while it is
  * open closes it. While a call runs, it neither takes input nor closes.
  */
@@ -56,23 +56,23 @@ export function DialogPart({ element, bindings, children, slots }: ComponentRend
         {/* A portal puts the dialog outside the page's fieldset, so it disables its own controls. */}
         <form onSubmit={(event) => event.preventDefault()} className="contents">
           <fieldset disabled={busy} className="contents">
-            <InDialog value>
+            <InDialog value="body">
               <div className="flex min-w-0 flex-col gap-4">{children}</div>
-              {refusal && (
-                <p
-                  role="alert"
-                  className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
-                >
-                  {refusal}
-                </p>
-              )}
-              <DialogFooter>
-                <Button type="button" variant="ghost" onClick={dismiss}>
-                  {t("processes.page.dialogCancel")}
-                </Button>
-                {slots?.actions}
-              </DialogFooter>
             </InDialog>
+            {refusal && (
+              <p
+                role="alert"
+                className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
+              >
+                {refusal}
+              </p>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={dismiss}>
+                {t("processes.page.dialogCancel")}
+              </Button>
+              <InDialog value="actions">{slots?.actions}</InDialog>
+            </DialogFooter>
           </fieldset>
         </form>
       </DialogContent>

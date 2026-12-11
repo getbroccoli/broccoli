@@ -35,15 +35,16 @@ function AlertDialogContent({
   size = "s",
   ...props
 }: AlertDialogPrimitive.Popup.Props & {
-  /** s: a confirmation; m: a confirmation that lists what it changes. */
-  size?: "s" | "m" | "l";
+  /** s: a confirmation; m: a confirmation that lists what it changes; default and sm: old names of s. */
+  size?: "s" | "m" | "l" | "default" | "sm";
 }) {
+  const width = DIALOG_WIDTHS[size === "default" || size === "sm" ? "s" : size];
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Popup
         data-slot="alert-dialog-content"
-        className={cn("group/alert-dialog-content", DIALOG_FRAME, DIALOG_WIDTHS[size], className)}
+        className={cn("group/alert-dialog-content", DIALOG_FRAME, width, className)}
         {...props}
       />
     </AlertDialogPortal>

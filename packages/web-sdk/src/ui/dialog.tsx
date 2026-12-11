@@ -45,9 +45,9 @@ const DIALOG_WIDTHS = {
 const DIALOG_FRAME =
   "fixed top-1/2 left-1/2 z-50 grid max-h-[86vh] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl bg-popover px-8 py-7 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
 const DIALOG_HEADER =
-  "sticky top-0 z-10 -mx-8 -mt-7 mb-3 border-b bg-popover px-8 py-5 group-data-[close]/dialog-content:pr-16";
+  "sticky top-0 z-20 -mx-8 -mt-7 mb-3 border-b bg-popover px-8 py-5 group-data-[close]/dialog-content:pr-16";
 const DIALOG_FOOTER =
-  "sticky bottom-0 z-10 -mx-8 -mb-7 mt-3 flex flex-wrap items-center justify-end gap-2 border-t bg-popover px-7 py-5";
+  "sticky bottom-0 z-20 -mx-8 -mb-7 mt-3 flex flex-wrap items-center justify-end gap-2 border-t bg-popover px-7 py-5";
 const DIALOG_TITLE = "font-heading text-[19px] leading-tight font-medium";
 
 function DialogContent({
@@ -76,7 +76,7 @@ function DialogContent({
           <DialogPrimitive.Close
             data-slot="dialog-close"
             render={
-              <Button variant="ghost" className="absolute top-4 right-5 z-20" size="icon-sm" />
+              <Button variant="ghost" className="absolute top-4 right-5 z-30" size="icon-sm" />
             }
           >
             <XIcon />
