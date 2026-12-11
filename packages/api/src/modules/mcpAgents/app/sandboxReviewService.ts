@@ -42,7 +42,7 @@ export function createSandboxReviewService({
   return {
     async requestReview(ctx, { sandboxId, note }) {
       const { taskId, runId, buildDigest } = await transact(async (tx) => {
-        const reviewed = await sandboxes.requestReview(ctx, tx, { sandboxId, note: note ?? null });
+        const reviewed = await sandboxes.requestReview(ctx, tx, { sandboxId, note });
         const ownerEmployeeId = await directoryOf(tx).ownersEmployeeId();
         if (!ownerEmployeeId) {
           throw new ApplicationError(

@@ -14,14 +14,14 @@ type Preview = NonNullable<NonNullable<StudioQuery["sandboxes"]>["preview"]>;
 const RELOAD_STUDIO = { refetch: [StudioDocument] };
 
 /**
- * Try it: a running preview opens in a new tab; a stopped one starts again with the same packages,
- * and the owner selects Try it once more when it is ready, as the tab must come from their click.
+ * Preview: a running preview opens in a new tab; a stopped one starts again with the same packages,
+ * and the owner selects Preview once more when it is ready, as the tab must come from their click.
  */
-export function useTryPreview() {
+export function usePreview() {
   const opened = useOpenPreview();
   const [restart, restarting] = usePayloadMutation(StudioRestartPreviewDocument, RELOAD_STUDIO);
 
-  const tryIt = async (preview: Preview) => {
+  const openPreview = async (preview: Preview) => {
     if (preview.state !== "PREVIEW_STOPPED") {
       await opened.open(preview.sandbox.id);
       return;
@@ -30,7 +30,7 @@ export function useTryPreview() {
   };
 
   return {
-    tryIt,
+    openPreview,
     opening: opened.opening || restarting.loading,
     error: opened.error ?? mutationFailureText(restarting),
   };

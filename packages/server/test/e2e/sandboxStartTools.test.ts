@@ -12,10 +12,11 @@ import {
 } from "#test/support";
 
 sandboxAgentTest(
-  "a name alone starts a demo sandbox with an empty build",
+  "an explicit demo start with no packages uses an empty build",
   async ({ env, slotAgent, live }) => {
     const response = await callMcpTool(env, slotAgent.accessToken, "sandbox_start", {
       name: "Demo",
+      startingData: "DEMO_DATA",
     });
     const { result } = (await response.json()) as {
       result: { structuredContent: { sandboxId: string; runId: string; state: string } };
@@ -54,7 +55,7 @@ sandboxSettingsTest(
     const uploaded = await uploadPackage(url, ticket, bytes);
     expect(uploaded.status).toBe(201);
     const { packageId } = (await uploaded.json()) as { packageId: string };
-    const input = { name: "Package preview", packageIds: [packageId] };
+    const input = { name: "Package preview", packageIds: [packageId], startingData: "DEMO_DATA" };
     const started = await callMcpTool(env, first.accessToken, "sandbox_start", input);
     const { result } = (await started.json()) as {
       result: { structuredContent: { sandboxId: string; state: string } };
@@ -133,7 +134,7 @@ sandboxAgentTest.for(["DEMO_DATA", "LIVE_SETTINGS_WITH_DEMO_PEOPLE"] as const)(
 );
 
 sandboxAgentTest(
-  "sandbox_start advertises and enforces the two supported choices",
+  "sandbox_start advertises and enforces the three supported choices",
   async ({ env, slotAgent, live }) => {
     const response = await callMcpMethod(env, slotAgent.accessToken, "tools/list");
     const { result } = (await response.json()) as {
@@ -147,10 +148,10 @@ sandboxAgentTest(
     const schema = result.tools.find(({ name }) => name === "sandbox_start")!.inputSchema;
     expect(schema.properties.startingData).toMatchObject({
       type: "string",
-      enum: ["DEMO_DATA", "LIVE_SETTINGS_WITH_DEMO_PEOPLE"],
+      enum: ["DEMO_DATA", "LIVE_SETTINGS_WITH_DEMO_PEOPLE", "FULL_SNAPSHOT"],
     });
     expect(schema.required ?? []).not.toContain("startingData");
-    for (const startingData of [null, "MASKED_SNAPSHOT", "FULL_SNAPSHOT", "unknown"]) {
+    for (const startingData of [null, "MASKED_SNAPSHOT", "unknown"]) {
       const refused = await callMcpTool(env, slotAgent.accessToken, "sandbox_start", {
         name: "Refused",
         startingData,

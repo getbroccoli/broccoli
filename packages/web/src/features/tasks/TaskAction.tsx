@@ -30,12 +30,11 @@ export function TaskAction({ task, onDone }: Props) {
       </Link>
     );
   }
-  // A preview task has no page of its own: it opens Studio, to try the version or to see it live.
-  if (task.type === "SANDBOX_REVIEW_TO_DO" || task.type === "SANDBOX_VERSION_PUBLISHED_TO_DO") {
-    const published = task.type === "SANDBOX_VERSION_PUBLISHED_TO_DO";
+  // A preview task has no page of its own: it opens Studio, to preview the version.
+  if (task.type === "SANDBOX_REVIEW_TO_DO") {
     return (
       <Link to="/settings/studio" className={buttonVariants({ size: "xs", variant: "outline" })}>
-        {t(published ? "tasks.openStudio" : "tasks.tryInStudio")}
+        {t("tasks.previewInStudio")}
       </Link>
     );
   }

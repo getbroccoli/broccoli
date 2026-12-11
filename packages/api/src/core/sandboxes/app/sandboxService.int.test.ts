@@ -61,22 +61,20 @@ test("refuses a start while acting as someone else", async ({ live }) => {
   });
 });
 
-test.for(["MASKED_SNAPSHOT", "FULL_SNAPSHOT"] as const)(
-  "refuses %s as starting data",
-  async (startingData, { live, orm }) => {
-    await expect(
-      live.service.start(live.agent, { ...demoSandbox, startingData }),
-    ).rejects.toMatchObject({
-      code: "UNAVAILABLE",
-      message: "Only demo data or live settings with demo people are available as starting data.",
-    });
-    expect(await orm.select().from(sandboxes)).toEqual([]);
-    expect(await orm.select().from(sandboxRuns)).toEqual([]);
-    expect(
-      (await orm.execute(sql`select id from pgboss.job where name='sandboxes.prepareRun'`)).rows,
-    ).toEqual([]);
-  },
-);
+test("refuses MASKED_SNAPSHOT as starting data", async ({ live, orm }) => {
+  await expect(
+    live.service.start(live.agent, { ...demoSandbox, startingData: "MASKED_SNAPSHOT" }),
+  ).rejects.toMatchObject({
+    code: "UNAVAILABLE",
+    message:
+      "Only demo data, live settings with demo people or a copy of live are available as starting data.",
+  });
+  expect(await orm.select().from(sandboxes)).toEqual([]);
+  expect(await orm.select().from(sandboxRuns)).toEqual([]);
+  expect(
+    (await orm.execute(sql`select id from pgboss.job where name='sandboxes.prepareRun'`)).rows,
+  ).toEqual([]);
+});
 
 test("records the requested build, starter and encrypted sandbox secrets at start", async ({
   live,
@@ -100,6 +98,8 @@ test("records the requested build, starter and encrypted sandbox secrets at star
       build,
       buildDigest: digest,
       readyDigest: null,
+      readyNote: null,
+      readyAt: null,
       preparedAt: null,
       lastUsedAt: now,
       secrets: sandbox!.secrets,
@@ -149,7 +149,9 @@ test("stores only the sandbox fields needed between runs", async ({ orm }) => {
     "last_used_at",
     "name",
     "prepared_at",
+    "ready_at",
     "ready_digest",
+    "ready_note",
     "secrets",
     "slot",
     "starting_data",

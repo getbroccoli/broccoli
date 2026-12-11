@@ -5,8 +5,12 @@ import {
   StudioDocument,
   type StudioPublishVersionMutation,
   StudioPublishVersionDocument,
+  type StudioQuery,
 } from "@/__generated__/graphql";
+import { TIME } from "./moment";
 import { mutationFailureText } from "./mutationFailureText";
+
+type Overview = NonNullable<StudioQuery["sandboxes"]>;
 
 /** The preview values the card showed: Publish sends these, never what a later read says. */
 export type PublishValues = {
@@ -16,6 +20,18 @@ export type PublishValues = {
   version: string;
   time: string;
 };
+
+/** What Publish sends for the preview's running version; none without a run and a version. */
+export function publishValuesOf({ preview }: Overview): PublishValues | null {
+  if (!preview?.runId || !preview.version) return null;
+  return {
+    sandboxId: preview.sandbox.id,
+    runId: preview.runId,
+    buildDigest: preview.buildDigest,
+    version: preview.version,
+    time: TIME.format(new Date(preview.readyAt ?? preview.sandbox.lastUsedAt)),
+  };
+}
 
 /** Whether Publish reached Broccoli, found the preview changed, or failed. */
 export type PublishOutcome = "published" | "changed" | "failed";

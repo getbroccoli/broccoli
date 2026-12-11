@@ -31,7 +31,10 @@ export type StudioCard = {
   message: string | null;
   /** The ready card's words for the data the preview runs on: sample, or a copy of live's. */
   dataText: string | null;
-  tryIt: ButtonState;
+  /** The module the preview changes, and what the agent said the version adds. */
+  module: string | null;
+  note: string | null;
+  openPreview: ButtonState;
   publish: ButtonState;
   /** The line beside Publish: why it is disabled, or why it is gone. */
   publishNote: string | null;
@@ -65,8 +68,7 @@ export function publishSteps(
 export function historyOutcome(attempt: Attempt): string {
   if (attempt.outcome !== "PUBLISHED") return t(`studio.history.${attempt.outcome}`);
   if (attempt.requestedByViewer) return t("studio.history.PUBLISHED.viewer");
-  const key = attempt.requestedByAgent ? "agent" : "person";
-  return t(`studio.history.PUBLISHED.${key}`, { name: attempt.requestedBy });
+  return t("studio.history.PUBLISHED.person", { name: attempt.requestedBy });
 }
 
 /** Whether a publish or undo is under way, so the page rereads often and a lost connection is no error. */
@@ -121,7 +123,7 @@ function attemptCard(attempt: Attempt, now: Date): StudioCard | null {
   }
 }
 
-function previewCard({ preview, autoPublish, releaseRefusal }: Overview, now: Date): StudioCard {
+function previewCard({ preview, releaseRefusal }: Overview, now: Date): StudioCard {
   if (!preview) return { ...base, kind: "none", message: t("studio.card.nothingYet") };
   if (preview.state === "PREVIEW_SAME_AS_LIVE") {
     return { ...base, kind: "none", message: t("studio.card.nothingNew") };
@@ -130,6 +132,7 @@ function previewCard({ preview, autoPublish, releaseRefusal }: Overview, now: Da
     ...base,
     version: preview.version,
     agentName: preview.agentOfName,
+    module: preview.module,
     time: TIME.format(new Date(preview.readyAt ?? preview.sandbox.lastUsedAt)),
   };
   switch (preview.state) {
@@ -137,23 +140,23 @@ function previewCard({ preview, autoPublish, releaseRefusal }: Overview, now: Da
       return {
         ...card,
         kind: "starting",
-        tryIt: "disabled",
+        openPreview: "disabled",
         publish: "disabled",
       };
     case "PREVIEW_STOPPED":
-      return { ...card, kind: "stopped", tryIt: "enabled" };
+      return { ...card, kind: "stopped", openPreview: "enabled" };
     case "PREVIEW_CATCHING_UP_WITH_LIVE":
       return {
         ...card,
         kind: "catchingUp",
         message: t("studio.card.catchingUp"),
-        tryIt: "disabled",
+        openPreview: "disabled",
         publish: "disabled",
       };
     case "PREVIEW_RUN_FAILED":
       return { ...card, kind: "failed", message: t("studio.card.failed") };
     default:
-      return markedReady(preview, card, now, autoPublish, releaseRefusal);
+      return markedReady(preview, card, now, releaseRefusal);
   }
 }
 
@@ -161,23 +164,19 @@ function markedReady(
   preview: Preview,
   card: StudioCard,
   now: Date,
-  autoPublish: boolean,
   releaseRefusal: string | null,
 ): StudioCard {
-  if (!preview.markedReady) return { ...card, kind: "working", tryIt: "enabled" };
+  if (!preview.markedReady) return { ...card, kind: "working", openPreview: "enabled" };
   const ready: StudioCard = {
     ...card,
     kind: "ready",
     time: releaseMoment(preview.readyAt ?? preview.sandbox.lastUsedAt, now),
-    tryIt: "enabled",
+    openPreview: "enabled",
     publish: "enabled",
     dataText: dataTextOf(preview.sandbox.startingData),
+    note: preview.note,
   };
-  if (releaseRefusal) return { ...ready, publish: "disabled", publishNote: releaseRefusal };
-  if (autoPublish) {
-    return { ...ready, publish: "hidden", publishNote: t("studio.card.autoPublish") };
-  }
-  return ready;
+  return releaseRefusal ? { ...ready, publish: "disabled", publishNote: releaseRefusal } : ready;
 }
 
 function refusalText(refusal: Attempt["refusal"]): string {
@@ -195,7 +194,9 @@ const base: StudioCard = {
   time: null,
   message: null,
   dataText: null,
-  tryIt: "hidden",
+  module: null,
+  note: null,
+  openPreview: "hidden",
   publish: "hidden",
   publishNote: null,
   attemptId: null,

@@ -17,10 +17,12 @@ it("shows no package notice on a page of a module that is not packaged", () => {
   expect(packageNotice("acme.other", packages)).toBeNull();
 });
 
-it("names the release and every package with its version in the banner", () => {
-  expect(bannerBuild("0.9.2", packages)).toBe("0.9.2 + acme.expenses 0.1.1, acme.fleet 2.0.0");
+it("names each package and version in the banner", () => {
+  expect(bannerBuild("0.9.2", packages)).toBe(
+    "acme.expenses, version 0.1.1 · acme.fleet, version 2.0.0",
+  );
 });
 
-it("names only the release in the banner when no package is loaded", () => {
-  expect(bannerBuild("0.9.2", [])).toBe("0.9.2");
+it("names the Broccoli release in the banner when no package is loaded", () => {
+  expect(bannerBuild("0.9.2", [])).toBe("Broccoli 0.9.2");
 });

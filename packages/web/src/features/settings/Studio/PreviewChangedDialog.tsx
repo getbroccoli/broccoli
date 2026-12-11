@@ -73,7 +73,7 @@ export function PreviewChangedDialog({ tried, onClose }: Props) {
               void opened.open(preview.sandbox.id);
             }}
           >
-            {t("studio.card.tryIt")}
+            {t("studio.card.preview")}
           </Button>
         </DialogFooter>
       </DialogContent>

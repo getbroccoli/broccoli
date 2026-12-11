@@ -15,7 +15,7 @@ import {
   tableExists,
   test,
 } from "#test/support";
-import { moduleBuildsRepository, sandboxRepository, sandboxes } from "../db";
+import { moduleBuildsRepository, sandboxes } from "../db";
 
 test("a start after a failed release puts back live's data and its previous build", async ({
   orm,
@@ -148,23 +148,6 @@ test("a restore cut off by writer loss commits nothing and the next start restor
   expect(await snapshot(orm)).toEqual(failed);
   expect(await live.start()).toEqual({ build: live.previousBuild });
   expect(await liveState(orm)).toEqual(before);
-});
-
-test("undo keeps live copy off after the owner turns it off", async ({
-  orm,
-  databaseUrl,
-  transact,
-}) => {
-  const live = await liveWithRequestedRelease(orm, databaseUrl);
-  const repository = sandboxRepository(orm);
-  await repository.setLiveCopy(true);
-  await live.confirm(await live.activate());
-  await repository.setLiveCopy(false);
-  await live.requestRevert(transact, live.pending.releaseId!);
-
-  await live.start();
-
-  expect(await repository.readLiveCopy({ lock: "none" })).toBe(false);
 });
 
 test("undo clears the ready mark of the undone digest and keeps another digest's mark", async ({

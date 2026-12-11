@@ -19,3 +19,15 @@ it("opens Studio for an unknown tab", () => {
 
   expect(search).toEqual({ tab: "studio" });
 });
+
+it("opens the publish dialog when publish is true", () => {
+  const search = studioSearch.parse({ publish: true });
+
+  expect(search.publish).toBe(true);
+});
+
+it("drops a non-boolean publish value", () => {
+  const search = studioSearch.parse({ publish: "true" });
+
+  expect(search.publish).toBeUndefined();
+});

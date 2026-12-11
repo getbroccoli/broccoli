@@ -41,7 +41,7 @@ test("a review appears in the owner's tasks with the build, literal note and run
             id: result.structuredContent.taskId,
             type: "SANDBOX_REVIEW_TO_DO",
             status: "TO_DO",
-            title: "Try the preview in Studio",
+            title: "Open the preview in Studio",
             assignee: { id },
             description: [
               `Broccoli ${stored!.build.release}`,
@@ -95,6 +95,7 @@ test.for(["preparing", "ended", "owner without a person record"] as const)(
 async function startDemo(env: TestEnv, token: string) {
   const response = await callMcpTool(env, token, "sandbox_start", {
     name: "Review demo",
+    startingData: "DEMO_DATA",
     packageIds: [],
   });
   const { result } = (await response.json()) as {

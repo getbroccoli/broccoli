@@ -124,7 +124,7 @@ export interface SandboxService
   requestReview(
     ctx: SecurityContext,
     tx: Tx,
-    input: { sandboxId: string; note: string | null },
+    input: { sandboxId: string; note?: string },
   ): Promise<{
     runId: string;
     buildDigest: string;
@@ -292,7 +292,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       }
       const now = clock();
       await runs.touch(sandboxId, now);
-      await runs.setReady(sandboxId, { digest: current.buildDigest, note, at: now });
+      await runs.setReady(sandboxId, { digest: current.buildDigest, note: note ?? null, at: now });
       const entries = await builds.entriesOf(tx, current.build.packages);
       const change = await changedVersionOf(tx, dependencies, packages, current.build);
       return {

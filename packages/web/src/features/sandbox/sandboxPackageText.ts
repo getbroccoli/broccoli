@@ -9,9 +9,10 @@ export function packageNotice(moduleId: string, packages: readonly ModulePackage
   return t("sandbox.package.notice", { module: found.id, version: found.version });
 }
 
-/** The banner's build: the release, then every package this start loaded with its version. */
+/** What the banner says the preview is: every package this start loaded, or else the release. */
 export function bannerBuild(release: string, packages: readonly ModulePackage[]): string {
-  if (packages.length === 0) return release;
-  const named = packages.map(({ id, version }) => `${id} ${version}`).join(", ");
-  return t("sandbox.build.withPackages", { release, packages: named });
+  if (packages.length === 0) return t("sandbox.banner.release", { release });
+  return packages
+    .map(({ id, version }) => t("sandbox.build.package", { module: id, version }))
+    .join(" · ");
 }

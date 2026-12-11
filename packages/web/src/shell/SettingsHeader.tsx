@@ -11,8 +11,8 @@ import { PageHeader } from "./PageHeader";
 const MODULES_PATH = "/settings/modules/";
 
 /**
- * The Settings header: the open section's name under a `Settings` crumb. An item page opens as a
- * sheet over its section, so it shows its section's header and no trail of its own.
+ * The Settings header: the open section's name. An item page opens as a sheet over its section, so
+ * it shows its section's header.
  */
 export function SettingsHeader() {
   const pathname = useLocation({ select: ({ pathname }) => pathname.replace(/\/+$/, "") });
@@ -25,9 +25,5 @@ export function SettingsHeader() {
     modules?.find(({ id }) => pathname.startsWith(`${MODULES_PATH}${id}`))?.label;
   // A permission profile's page shows its own header, which carries its tabs.
   if (pathname.startsWith("/settings/permissions/")) return null;
-  return section ? (
-    <PageHeader title={section} trail={[{ label: t("settings.title"), to: "/settings" }]} />
-  ) : (
-    <PageHeader title={t("settings.title")} />
-  );
+  return section ? <PageHeader title={section} /> : <PageHeader title={t("settings.title")} />;
 }

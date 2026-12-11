@@ -16,10 +16,13 @@ import {
 } from "./reviewApi";
 import { bannerBuild } from "./sandboxPackageText";
 
-type Props = { name: string; release: string; subject: SessionQuery["me"] };
+type Props = { release: string; subject: SessionQuery["me"] };
 
-/** Across the top of every page of a sandbox: that it is one, its name and its build. */
-export function SandboxBanner({ name, release, subject }: Props) {
+/**
+ * Across the top of every page of a preview: what it previews, who it is viewed as, and for the owner
+ * viewing as themselves, Publish… back in live Studio.
+ */
+export function SandboxBanner({ release, subject }: Props) {
   const [review, setReview] = useState<ReviewStatus>({ kind: "UNAVAILABLE" });
   const [reopen, setReopen] = useState(false);
   const subjectId = subject?.id;
@@ -57,12 +60,14 @@ export function SandboxBanner({ name, release, subject }: Props) {
   return (
     <section
       aria-label={t("sandbox.banner.label")}
-      className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-amber-300 px-4 py-1.5 text-[12.5px] text-amber-950"
+      className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 bg-amber-300 px-4 py-1.5 text-[13px] text-amber-950"
     >
-      <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-1">
+      <div className="flex min-w-0 items-center gap-x-2">
         <Cube aria-hidden className="size-4 shrink-0" />
         <span className="max-w-full truncate">
-          {t("sandbox.banner.summary", { name, build: bannerBuild(release, readModulePackages()) })}
+          <b className="font-semibold">{t("sandbox.banner.label")}</b>
+          {" · "}
+          {t("sandbox.banner.summary", { build: bannerBuild(release, readModulePackages()) })}
         </span>
       </div>
       {subject && (
@@ -71,7 +76,7 @@ export function SandboxBanner({ name, release, subject }: Props) {
         </span>
       )}
       {subject && (
-        <p role="status" className="min-w-0 truncate font-medium">
+        <p role="status" className="min-w-0 truncate">
           {t("sandbox.review.subject", {
             name: subjectName,
             label: person?.label ?? t(`sandbox.review.${label}`),
@@ -91,11 +96,25 @@ export function SandboxBanner({ name, release, subject }: Props) {
           {t("sandbox.review.choose")}
         </a>
       )}
+      <span aria-hidden className="flex-1" />
       {status.kind !== "UNAVAILABLE" && status.liveOrigin && (
         <a href={status.liveOrigin} rel="noreferrer" className="underline underline-offset-2">
           {t("sandbox.review.back")}
         </a>
       )}
+      {/* Studio refuses anyone but the owner, so only the owner viewing as themselves gets it. */}
+      {status.kind === "DEMO" &&
+        status.liveOrigin &&
+        subject?.isOwner &&
+        status.userId === status.ownerId && (
+          <a
+            href={`${status.liveOrigin}/settings/studio?publish=true`}
+            rel="noreferrer"
+            className="inline-flex h-[30px] items-center rounded-lg bg-foreground px-3 font-medium text-background hover:opacity-90"
+          >
+            {t("sandbox.banner.publish")}
+          </a>
+        )}
     </section>
   );
 }

@@ -158,7 +158,7 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
       await orm().update(sandboxes).set({ build, buildDigest }).where(eq(sandboxes.id, sandboxId));
       const cleared = await orm()
         .update(sandboxes)
-        .set({ readyDigest: null })
+        .set({ readyDigest: null, readyNote: null, readyAt: null })
         .where(and(eq(sandboxes.id, sandboxId), ne(sandboxes.readyDigest, buildDigest)))
         .returning({ id: sandboxes.id });
       return cleared.length > 0;
