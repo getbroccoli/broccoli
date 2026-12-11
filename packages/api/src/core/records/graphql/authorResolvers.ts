@@ -3,7 +3,7 @@ import type { GraphqlContext } from "@getbroccoli/sdk/graphql";
 import type { HistoryAuthor } from "@getbroccoli/sdk/records";
 
 import { perRequest, type Resolvers } from "../../graphql";
-import type { Author, RecordHistoryReaderService } from "../app";
+import type { RecordHistoryReaderService } from "../app";
 
 /** Who made a change: a person's id, email and own name, each read once per request. */
 export function authorResolvers(
@@ -11,7 +11,7 @@ export function authorResolvers(
 ): Pick<Resolvers, "RecordChangeAuthor"> {
   const authors = perRequest(
     () =>
-      new DataLoader<string, Author | null>(async (userIds) => {
+      new DataLoader(async (userIds: readonly string[]) => {
         const found = await reader.readAuthors(userIds);
         return userIds.map((userId) => found.get(userId) ?? null);
       }),
@@ -22,7 +22,9 @@ export function authorResolvers(
     RecordChangeAuthor: {
       userId: (author) => (isUser(author.kind) ? author.id : null),
       email: async (author, _args, context) => (await authorOf(author, context))?.email ?? null,
-      name: async (author, _args, context) => (await authorOf(author, context))?.name ?? null,
+      // Setup makes the owner with an empty name, so the email shows instead.
+      name: async (author, _args, context) =>
+        (await authorOf(author, context))?.name.trim() || null,
     },
   };
 }
