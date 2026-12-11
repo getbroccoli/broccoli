@@ -201,9 +201,9 @@ export const SANDBOX_STATUS = {
 export const SANDBOX_REQUEST_REVIEW = {
   title: "Ask for review",
   description:
-    "Marks the build running in your ready preview as ready and asks the owner to review it: a task on their Today. Pass an optional note: what the version adds, one short line per item, which Studio lists for the owner. The mark stays through restarts with the same packages and shows in sandbox_status. A preview on other data restarts on a copy of live, so the owner reviews on their own data; restartingOnLiveCopy says so. You never publish: tell the owner to open Preview in Studio, try it and press Publish there. Afterwards read lastPublish in sandbox_status.",
+    "Marks the build running in your ready preview as ready and asks the owner to review it: a task on their Today. Pass a release note in the form the module guide's release note section gives; Studio shows it to the owner. The mark stays through restarts with the same packages and shows in sandbox_status. A preview on other data restarts on a copy of live, so the owner reviews on their own data; restartingOnLiveCopy says so. You never publish: end your reply to the owner with studioUrl and ask them to try the preview there and press Publish. Afterwards read lastPublish in sandbox_status.",
   inputSchema: { sandboxId: SANDBOX_ID, note: z.string().max(MAX_NOTE_LENGTH).optional() },
-  outputSchema: { taskId: z.string(), restartingOnLiveCopy: z.boolean() },
+  outputSchema: { taskId: z.string(), restartingOnLiveCopy: z.boolean(), studioUrl: z.string() },
   annotations: CHANGES_THINGS,
 };
 
