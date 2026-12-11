@@ -22,7 +22,7 @@ Admins add, change and switch off a record's own custom fields in Settings › C
 
 - [ ] "Add field" opens the drawer "New custom field" with the note "On People · on each person's panel. Chosen in the record list; fixed once saved.", Label, Type Text with "You can't change the type once saved.", and Save disabled.
 - [ ] Label "T-shirt size", Type Choice and options S, M and L, with "Show as a column in the people list" on, shows the footer "Saving adds T-shirt size to every person, empty until someone fills it in.".
-- [ ] Save toasts "T-shirt size added." and adds the row "T-shirt size · Choice · 3 options · Shown · Settings" in its A–Z place, the count line reading "8 built-in · 1 custom".
+- [ ] Save toasts "T-shirt size added" and adds the row "T-shirt size · Choice · 3 options · Shown · Settings" in its A–Z place, the count line reading "8 built-in · 1 custom".
 - [ ] Adding "t-shirt size" again, with an option S, shows "There is already a field called t-shirt size on people." under Label, with a red border, and Save stores nothing. Saving a Choice without an active option also reads "Add at least one active option." beside Options.
 - [ ] Add "Badge name" (Text), "Contract renewal" (Date), "Laptop returned" (Yes/no) and "Desk number" (Text): the rows sort A–Z, the count line reads "8 built-in · 5 custom", and "Hide records without custom fields" leaves only People, "5 custom".
 
