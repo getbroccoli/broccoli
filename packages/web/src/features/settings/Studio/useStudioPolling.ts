@@ -1,8 +1,15 @@
-import { useQuery } from "@apollo/client/react";
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Reading the menu again needs refetchQueries, which the cache alone cannot do.
+import { useApolloClient, useQuery } from "@apollo/client/react";
 import { useEffect, useRef, useState } from "react";
 
-import { StudioDocument, type StudioQuery } from "@/__generated__/graphql";
+import {
+  AppMenuDocument,
+  ManualProcessesDocument,
+  StudioDocument,
+  type StudioQuery,
+} from "@/__generated__/graphql";
 
+import { type LiveRelease, liveReleaseChanged } from "./liveRelease";
 import { isPublishing, needsPolling, shouldReload } from "./studioCard";
 import { useDiscoveryWindow, useStatusPolling } from "./useStatusPolling";
 
@@ -31,6 +38,7 @@ export function useStudioPolling(lostPublish: object | null = null) {
     stopPolling,
   );
   useReloadWhenDone(attempt);
+  useMenuWhenLiveChanges(overview);
 
   const [dismissed, setDismissed] = useState(() => sessionStorage.getItem(DISMISSED_KEY));
   const dismiss = (attemptId: string) => {
@@ -45,6 +53,30 @@ export function useStudioPolling(lostPublish: object | null = null) {
     refetch,
     unreachable: Boolean(error) && isPublishing(attempt),
   };
+}
+
+/**
+ * Reads the menu again when Studio meets a live release this tab did not start from, such as a
+ * publish that finished while the owner was elsewhere on this page.
+ */
+function useMenuWhenLiveChanges(overview: NonNullable<StudioQuery["sandboxes"]> | undefined) {
+  const apolloClient = useApolloClient();
+  // Undefined until Studio's first read, which is the release this tab started from.
+  const startedWith = useRef<LiveRelease | undefined>(undefined);
+  useEffect(() => {
+    if (!overview) return;
+    const live = overview.activeRelease ?? null;
+    if (startedWith.current === undefined) {
+      startedWith.current = live;
+      return;
+    }
+    if (!liveReleaseChanged(startedWith.current, live)) return;
+    startedWith.current = live;
+    void apolloClient.refetchQueries({
+      include: [AppMenuDocument, ManualProcessesDocument],
+      onQueryUpdated: (query) => query.options.fetchPolicy !== "standby",
+    });
+  }, [overview, apolloClient]);
 }
 
 /** Reloads once when the publish or undo this page watched finishes: menus and pages changed. */
