@@ -34,7 +34,7 @@ export function AlertDialogCancel(input: AlertDialog_2.Close.Props & Pick<React_
 
 // @public (undocumented)
 export function AlertDialogContent(input: AlertDialog_2.Popup.Props & {
-    size?: "default" | "sm";
+    size?: "s" | "m" | "l" | "default" | "sm";
 }): React_2.JSX.Element;
 
 // @public (undocumented)
@@ -177,6 +177,7 @@ export function DialogClose(input: Dialog_2.Close.Props): React_2.JSX.Element;
 // @public (undocumented)
 export function DialogContent(input: Dialog_2.Popup.Props & {
     closeLabel?: string;
+    size?: "s" | "m" | "l";
 }): React_2.JSX.Element;
 
 // @public (undocumented)

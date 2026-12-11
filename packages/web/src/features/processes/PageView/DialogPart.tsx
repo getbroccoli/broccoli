@@ -18,9 +18,9 @@ type Props = { title: string; open?: boolean; form?: unknown };
 
 /**
  * A form over the page while its `open` state is true: its children, why the last call was refused,
- * then Cancel and the `actions` slot's buttons. Closing puts its `form` state back as it was on
- * opening, and a call that succeeds while it is open closes it. While a call runs, it neither takes
- * input nor closes.
+ * then Cancel and the `actions` slot's buttons; Enter in a field presses its first primary action.
+ * Closing puts its `form` state back as it was on opening, and a call that succeeds while it is
+ * open closes it. While a call runs, it neither takes input nor closes.
  */
 export function DialogPart({ element, bindings, children, slots }: ComponentRenderProps<Props>) {
   const { title, open = false } = element.props;
@@ -49,33 +49,32 @@ export function DialogPart({ element, bindings, children, slots }: ComponentRend
   };
   return (
     <Dialog open={open} onOpenChange={(next) => !next && dismiss()}>
-      <DialogContent
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-160"
-        closeLabel={t("processes.page.dialogClose")}
-      >
+      <DialogContent closeLabel={t("processes.page.dialogClose")}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         {/* A portal puts the dialog outside the page's fieldset, so it disables its own controls. */}
-        <fieldset disabled={busy} className="contents">
-          <div className="flex min-w-0 flex-col gap-4">
-            <InDialog value>{children}</InDialog>
-          </div>
-          {refusal && (
-            <p
-              role="alert"
-              className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
-            >
-              {refusal}
-            </p>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={dismiss}>
-              {t("processes.page.dialogCancel")}
-            </Button>
-            {slots?.actions}
-          </DialogFooter>
-        </fieldset>
+        <form onSubmit={(event) => event.preventDefault()} className="contents">
+          <fieldset disabled={busy} className="contents">
+            <InDialog value="body">
+              <div className="flex min-w-0 flex-col gap-4">{children}</div>
+            </InDialog>
+            {refusal && (
+              <p
+                role="alert"
+                className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
+              >
+                {refusal}
+              </p>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={dismiss}>
+                {t("processes.page.dialogCancel")}
+              </Button>
+              <InDialog value="actions">{slots?.actions}</InDialog>
+            </DialogFooter>
+          </fieldset>
+        </form>
       </DialogContent>
     </Dialog>
   );

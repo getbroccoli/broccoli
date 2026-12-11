@@ -50,13 +50,7 @@ export function ConfirmDialog({
   };
   return (
     <AlertDialog open={open} onOpenChange={(nextOpen) => !pending && change(nextOpen)}>
-      <AlertDialogContent
-        className={
-          children
-            ? "max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto sm:!max-w-lg"
-            : undefined
-        }
-      >
+      <AlertDialogContent size={children ? "m" : "s"}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

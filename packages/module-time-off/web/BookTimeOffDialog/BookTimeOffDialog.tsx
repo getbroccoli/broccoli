@@ -9,6 +9,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
+  DialogHeader,
   DialogTitle,
 } from "@getbroccoli/web-sdk/ui";
 
@@ -74,12 +75,15 @@ export function BookTimeOffDialog({
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
       <DialogContent
         closeLabel={t("timeOff.details.close")}
+        size="m"
         className={cn(
-          "max-h-[92vh] overflow-y-auto max-sm:flex max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:flex-col max-sm:rounded-none",
-          pane ? "sm:max-w-5xl" : "sm:max-w-xl",
+          "max-sm:flex max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:flex-col max-sm:rounded-none",
+          pane && "sm:max-w-5xl",
         )}
       >
-        <DialogTitle className="text-lg">{words.title}</DialogTitle>
+        <DialogHeader>
+          <DialogTitle>{words.title}</DialogTitle>
+        </DialogHeader>
         <div className={cn("grid gap-6", pane && "md:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]")}>
           <div className="flex flex-col gap-5">
             <Field label={t("timeOff.dialog.who")}>

@@ -1,4 +1,10 @@
-import { Button, DialogDescription, DialogFooter, DialogTitle } from "@getbroccoli/web-sdk/ui";
+import {
+  Button,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 
@@ -28,10 +34,10 @@ export function AgentTokenSecretPanel({ name, secret, onDone }: Props) {
 
   return (
     <div className="flex min-h-0 flex-col gap-5">
-      <div className="flex flex-col gap-0.5">
+      <DialogHeader>
         <DialogTitle>{t("mcpAgents.tokens.secretTitle", { name })}</DialogTitle>
         <DialogDescription>{t("mcpAgents.tokens.secretDescription")}</DialogDescription>
-      </div>
+      </DialogHeader>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
         <div className="flex flex-col gap-2">
           <span className="text-sm font-medium">{t("mcpAgents.tokens.secretLabel")}</span>

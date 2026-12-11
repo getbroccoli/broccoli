@@ -116,11 +116,7 @@ export function ChangeTermsDialog({ employeeIds, open, onOpenChange, onChanged }
 
   return (
     <Dialog open={open} onOpenChange={(next) => !loading && (next ? onOpenChange(true) : close())}>
-      <DialogContent
-        // Long lines scroll, so the actions stay reachable on a small screen.
-        className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"
-        closeLabel={t("changeTerms.cancel")}
-      >
+      <DialogContent size="m" closeLabel={t("changeTerms.cancel")}>
         <DialogHeader>
           <DialogTitle>{bulkTitle(employeeIds.length)}</DialogTitle>
         </DialogHeader>
@@ -155,7 +151,7 @@ export function ChangeTermsDialog({ employeeIds, open, onOpenChange, onChanged }
               })}
           </p>
           <div className="flex gap-2">
-            <Button variant="outline" disabled={loading} onClick={close}>
+            <Button variant="ghost" disabled={loading} onClick={close}>
               {t("changeTerms.cancel")}
             </Button>
             <Button

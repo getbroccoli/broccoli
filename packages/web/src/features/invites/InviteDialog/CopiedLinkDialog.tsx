@@ -16,7 +16,7 @@ type Props = {
 export function CopiedLinkDialog({ link, onClose }: Props) {
   return (
     <Dialog open={link !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-lg" closeLabel={t("invites.dialog.close")}>
+      <DialogContent size="m" closeLabel={t("invites.dialog.close")}>
         {link && <CopyLinks links={[link]} onDone={onClose} />}
       </DialogContent>
     </Dialog>

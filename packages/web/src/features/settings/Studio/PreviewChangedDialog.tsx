@@ -39,7 +39,7 @@ export function PreviewChangedDialog({ tried, onClose }: Props) {
 
   return (
     <Dialog open={tried !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("studio.changed.title")}</DialogTitle>
         </DialogHeader>
@@ -62,7 +62,7 @@ export function PreviewChangedDialog({ tried, onClose }: Props) {
           </p>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="ghost" onClick={onClose}>
             {t("studio.changed.close")}
           </Button>
           <Button

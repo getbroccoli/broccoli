@@ -8,6 +8,7 @@ import {
   DialogClose,
   DialogContent,
   DialogFooter,
+  DialogHeader,
   DialogTitle,
 } from "@getbroccoli/web-sdk/ui";
 
@@ -75,16 +76,18 @@ export function TermsNameDialog({ action, onClose, terms }: Props) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && !saving.loading && onClose()}>
-      <DialogContent className="sm:max-w-lg" closeLabel={t("terms.close")}>
+      <DialogContent closeLabel={t("terms.close")}>
         <form onSubmit={(event) => void save(event)} className="flex flex-col gap-5">
-          <DialogTitle className="text-lg">{t(`terms.${action}.title`)}</DialogTitle>
+          <DialogHeader>
+            <DialogTitle>{t(`terms.${action}.title`)}</DialogTitle>
+          </DialogHeader>
           <TermsNameField
             value={name}
             onChange={setName}
             error={failed ? nameError(code, name, termsNames) : null}
           />
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />}>
+            <DialogClose render={<Button type="button" variant="ghost" />}>
               {t("terms.cancel")}
             </DialogClose>
             <Button type="submit" disabled={saving.loading}>

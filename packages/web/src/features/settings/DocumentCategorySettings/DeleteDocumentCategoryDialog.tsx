@@ -6,6 +6,7 @@ import {
   DialogClose,
   DialogContent,
   DialogFooter,
+  DialogHeader,
   DialogTitle,
 } from "@getbroccoli/web-sdk/ui";
 
@@ -43,11 +44,13 @@ export function DeleteDocumentCategoryDialog({ category, onClose, onStale }: Pro
 
   return (
     <Dialog open onOpenChange={(open) => !open && !deletion.loading && onClose()}>
-      <DialogContent className="sm:max-w-md" closeLabel={t("settings.documents.close")}>
+      <DialogContent closeLabel={t("settings.documents.close")}>
         <div className="flex flex-col gap-4">
-          <DialogTitle className="text-lg">
-            {t("settings.documents.deleteTitle", { name: category.name })}
-          </DialogTitle>
+          <DialogHeader>
+            <DialogTitle>
+              {t("settings.documents.deleteTitle", { name: category.name })}
+            </DialogTitle>
+          </DialogHeader>
           <p className="text-sm text-muted-foreground">{t("settings.documents.deleteBody")}</p>
           {error && (
             <p role="alert" className="text-sm text-destructive">
@@ -55,7 +58,7 @@ export function DeleteDocumentCategoryDialog({ category, onClose, onStale }: Pro
             </p>
           )}
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />}>
+            <DialogClose render={<Button type="button" variant="ghost" />}>
               {t("settings.documents.cancel")}
             </DialogClose>
             <Button

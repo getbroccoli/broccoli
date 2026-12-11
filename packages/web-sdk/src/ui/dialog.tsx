@@ -34,31 +34,50 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   );
 }
 
+/** Three fixed widths, so dialogs of one kind match: a question, a form, a wide form or table. */
+const DIALOG_WIDTHS = {
+  s: "sm:max-w-[440px]",
+  m: "sm:max-w-[560px]",
+  l: "sm:max-w-[760px]",
+} as const;
+
+/** The frame every dialog shares: a header strip, a body that scrolls, a footer strip. */
+const DIALOG_FRAME =
+  "fixed top-1/2 left-1/2 z-50 grid max-h-[86vh] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl bg-popover px-8 py-7 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
+const DIALOG_HEADER =
+  "sticky -top-7 z-20 -mx-8 -mt-7 mb-3 border-b bg-popover px-8 py-5 group-data-[close]/dialog-content:pr-16";
+const DIALOG_FOOTER =
+  "sticky -bottom-7 z-20 -mx-8 -mb-7 mt-3 flex flex-wrap items-center justify-end gap-2 border-t bg-popover px-7 py-5";
+const DIALOG_TITLE = "font-heading text-[19px] leading-tight font-medium";
+
 function DialogContent({
   className,
   children,
   closeLabel,
+  size = "s",
   ...props
 }: DialogPrimitive.Popup.Props & {
   /** Names the corner close button for screen readers; without it there is none. */
   closeLabel?: string;
+  /** s: one question or a confirmation; m: a form; l: a wide form or a table. */
+  size?: "s" | "m" | "l";
 }) {
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
-        className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
-          className,
-        )}
+        data-close={closeLabel ? "" : undefined}
+        className={cn("group/dialog-content", DIALOG_FRAME, DIALOG_WIDTHS[size], className)}
         {...props}
       >
         {children}
         {closeLabel && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            render={<Button variant="ghost" className="absolute top-2 right-2" size="icon-sm" />}
+            render={
+              <Button variant="ghost" className="absolute top-4 right-5 z-30" size="icon-sm" />
+            }
           >
             <XIcon />
             <span className="sr-only">{closeLabel}</span>
@@ -71,20 +90,17 @@ function DialogContent({
 
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div data-slot="dialog-header" className={cn("flex flex-col gap-2", className)} {...props} />
+    <div
+      data-slot="dialog-header"
+      className={cn("flex flex-col gap-2", DIALOG_HEADER, className)}
+      {...props}
+    />
   );
 }
 
 function DialogFooter({ className, children, ...props }: React.ComponentProps<"div">) {
   return (
-    <div
-      data-slot="dialog-footer"
-      className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
-        className,
-      )}
-      {...props}
-    >
+    <div data-slot="dialog-footer" className={cn(DIALOG_FOOTER, className)} {...props}>
       {children}
     </div>
   );
@@ -94,7 +110,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("font-heading text-base leading-none font-medium", className)}
+      className={cn(DIALOG_TITLE, className)}
       {...props}
     />
   );
@@ -114,6 +130,11 @@ function DialogDescription({ className, ...props }: DialogPrimitive.Description.
 }
 
 export {
+  DIALOG_FOOTER,
+  DIALOG_FRAME,
+  DIALOG_HEADER,
+  DIALOG_TITLE,
+  DIALOG_WIDTHS,
   Dialog,
   DialogClose,
   DialogContent,

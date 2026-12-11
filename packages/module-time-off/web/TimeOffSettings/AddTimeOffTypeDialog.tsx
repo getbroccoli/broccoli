@@ -68,11 +68,7 @@ export function AddTimeOffTypeDialog({ refetch, onClose, onAdded }: Props) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && !loading && onClose()}>
-      <DialogContent
-        // A short or zoomed screen scrolls the form rather than cutting off its actions.
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg"
-        closeLabel={t("settings.timeOff.close")}
-      >
+      <DialogContent size="m" closeLabel={t("settings.timeOff.close")}>
         <form onSubmit={(event) => void save(event)} className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>{t("settings.timeOff.addTitle")}</DialogTitle>

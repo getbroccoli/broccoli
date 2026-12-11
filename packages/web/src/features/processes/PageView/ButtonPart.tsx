@@ -22,11 +22,13 @@ type Props = {
 /**
  * A button that gives its `press` event, such as the step's result; with `requires`, shown only
  * once the viewer is known to be allowed to update that record or add one of that type, and a
- * retry when that read fails.
+ * retry when that read fails. In a dialog's actions, a primary button is its form's submit button,
+ * so Enter in a field presses it.
  */
 export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
   const { label, variant = "primary", requires } = element.props;
   const inDialog = use(InDialog);
+  const submits = inDialog === "actions" && variant === "primary";
   const busy = use(PageCall).busy;
   const [pressed, setPressed] = useState(false);
   // The call ended: the next press starts a new one, and no spinner marks this button meanwhile.
@@ -57,12 +59,14 @@ export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
   if (requires && !allowed) return null;
   return (
     <Button
-      type="button"
+      type={submits ? "submit" : "button"}
       size={inDialog ? "default" : "lg"}
       variant={variant === "primary" ? "default" : "outline"}
       className={inDialog ? undefined : "w-full sm:w-fit sm:px-4"}
       aria-busy={busy && pressed}
-      onClick={() => {
+      onClick={(event) => {
+        // The page's `press` binding runs the action, not the browser's form submission.
+        if (submits) event.preventDefault();
         setPressed(true);
         emit("press");
       }}

@@ -8,6 +8,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogHeader,
   DialogTitle,
   Input,
 } from "@getbroccoli/web-sdk/ui";
@@ -76,15 +77,17 @@ export function AdjustAllowanceDialog({
     <Dialog open onOpenChange={(open) => !open && !loading && onClose()}>
       <DialogContent
         closeLabel={t("people.panel.close")}
-        className="max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:rounded-none sm:max-w-md"
+        className="max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:rounded-none"
       >
-        <DialogTitle className="text-lg">
-          {t("people.panel.timeOff.adjust.title", {
-            name: person.firstName,
-            type: typeName,
-            period,
-          })}
-        </DialogTitle>
+        <DialogHeader>
+          <DialogTitle>
+            {t("people.panel.timeOff.adjust.title", {
+              name: person.firstName,
+              type: typeName,
+              period,
+            })}
+          </DialogTitle>
+        </DialogHeader>
         <div className="flex flex-col gap-2">
           <label htmlFor={daysId} className="text-[13px] font-medium text-muted-foreground">
             {t("people.panel.timeOff.adjust.days")}

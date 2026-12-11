@@ -8,6 +8,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogHeader,
   DialogTitle,
   Input,
   Label,
@@ -79,21 +80,16 @@ export function CreateAgentTokenDialog({ open, onOpenChange, options }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
-      <DialogContent
-        className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-xl"
-        closeLabel={t("mcpAgents.tokens.close")}
-      >
+      <DialogContent className="flex flex-col" size="m" closeLabel={t("mcpAgents.tokens.close")}>
         {created ? (
           <AgentTokenSecretPanel name={created.name} secret={created.secret} onDone={close} />
         ) : (
           <form onSubmit={(event) => void create(event)} className="flex min-h-0 flex-col gap-5">
-            <div className="flex flex-col gap-0.5">
+            <DialogHeader>
               <DialogTitle>{t("mcpAgents.tokens.createTitle")}</DialogTitle>
               <DialogDescription>{t("mcpAgents.tokens.createDescription")}</DialogDescription>
-              <p className="pt-1.5 text-sm text-muted-foreground">
-                {t("mcpAgents.tokens.actsAsYouHint")}
-              </p>
-            </div>
+            </DialogHeader>
+            <p className="text-sm text-muted-foreground">{t("mcpAgents.tokens.actsAsYouHint")}</p>
             <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="agent-token-name">{t("mcpAgents.tokens.name")}</Label>
@@ -162,7 +158,7 @@ export function CreateAgentTokenDialog({ open, onOpenChange, options }: Props) {
               )}
             </div>
             <DialogFooter>
-              <DialogClose render={<Button type="button" variant="outline" />}>
+              <DialogClose render={<Button type="button" variant="ghost" />}>
                 {t("mcpAgents.tokens.cancel")}
               </DialogClose>
               <Button type="submit" disabled={!canCreate}>
