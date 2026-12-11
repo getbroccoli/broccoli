@@ -79,9 +79,14 @@ export const studioEn = {
   "studio.history.heading": "History",
   "studio.history.more": "Show more",
   "studio.history.pageFailed": "Couldn't load more history.",
-  "studio.publish.title": "Publish version {version}?",
-  "studio.publish.description":
-    "Broccoli pauses for about a minute. If anything fails, it goes back to how it was.",
+  "studio.publish.title": "Publish to your team?",
+  "studio.publish.description": "Everyone at {company} gets {module}, as their access allows.",
+  "studio.publish.descriptionNoModule":
+    "Everyone at {company} gets this version, as their access allows.",
+  "studio.publish.sample": "Sample data from the preview stays behind.",
+  "studio.publish.pause":
+    "Broccoli pauses for about a minute while it updates. You can undo it from Published.",
+  "studio.publish.version": "Version {version}",
   "studio.publish.confirm": "Publish",
   "studio.changed.title": "The preview changed since you tried it",
   "studio.changed.tried": "You tried",
@@ -90,6 +95,7 @@ export const studioEn = {
   "studio.changed.description": "Nothing was published. Preview the new version, then publish.",
   "studio.changed.close": "Close",
   "studio.published.uses": "your team uses it",
+  "studio.published.open": "Open",
   "studio.published.byYou": "published by you",
   "studio.published.by": "published by {name}",
   "studio.published.none": "Nothing is published yet.",
