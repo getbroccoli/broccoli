@@ -11,15 +11,14 @@ A manual check of My tasks, against a development stack.
 
 - [ ] Tasks follows Today in the menu, above People, with a count of 3.
 - [ ] An owner with an account (see "Create the owner" in [QA setup](setup.md)) lands on Today (`/`) after signing in; "Tasks" in the menu opens `/tasks`.
-- [ ] Under the title: "3 things need you. Everything else you asked for is below."
 - [ ] One table with Task, Type, From and Due. Needs you lists "Sign James Whitfield's new contract" (Due in amber, "Late, was …") then "Approve the hiring plan for next quarter", each from Priya Shah, then "Choose the venue for the summer party" from James Whitfield, each with Mark done.
 - [ ] Waiting on others lists "Agree the updated expenses policy" ("With James Whitfield", from You) and "Check the laptop budget for new starters" ("With Priya Shah", from You).
-- [ ] An owner who is no employee, such as one created after the demo started from a terminal, sees "Nothing is asked of you right now." and no count.
+- [ ] An owner who is no employee, such as one created after the demo started from a terminal, sees "You're all caught up" with a check in the table's card, no column headers, and no count. With completed tasks, a folded "Completed" with their number sits under it and opens their table.
 - [ ] At phone width the table scrolls sideways in its box.
 
 ## Mark done
 
-- [ ] Mark done on a row turns it to Done ("Done by you · <today>"), the count goes down by one and a toast says "Marked done", with no Undo. After a reload the done task sits under Resolved recently.
+- [ ] Mark done on a row turns it to Done ("Done by you · <today>"), the count goes down by one and a toast says "Marked done", with no Undo. After a reload the done task sits under Completed.
 
 ## A task
 

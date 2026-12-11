@@ -1,5 +1,6 @@
 import { useQuery } from "@apollo/client/react";
-import { CheckSquare, ClipboardText, WarningCircle } from "@phosphor-icons/react";
+import { useState } from "react";
+import { CaretRight, Check, CheckSquare, WarningCircle } from "@phosphor-icons/react";
 import { Link, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { Avatar } from "@getbroccoli/web-sdk/people";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
@@ -16,11 +17,15 @@ type Row = { group: Group; task: TaskRow };
 
 const GROUPS: Group[] = ["needsYou", "waitingOnOthers", "resolvedRecently"];
 
-/** My tasks: one table grouped by where the ball is, each row opening its task. */
+/**
+ * My tasks: one table grouped by where the ball is, each row opening its task. With none open, the
+ * page says so, and the completed ones wait folded under it.
+ */
 export function MyTasks() {
   const { me } = useRouteContext({ from: "/_authenticated" });
   const viewerId = me.employee?.id ?? null;
   const navigate = useNavigate();
+  const [completedShown, setCompletedShown] = useState(false);
   const { data, error, loading, refetch } = useQuery(MyTasksDocument, {
     fetchPolicy: "cache-and-network",
   });
@@ -101,19 +106,20 @@ export function MyTasks() {
     },
   ];
 
-  return (
+  // Grouped, unless it shows only the completed ones under their own fold.
+  const table = (shown: Row[] | undefined, grouped = true) => (
     <DataTable
       columns={columns}
-      rows={rows}
+      rows={shown}
       getRowId={({ task }) => task.id}
-      groupOf={({ group }) => t(`tasks.group.${group}`)}
+      groupOf={grouped ? ({ group }) => t(`tasks.group.${group}`) : undefined}
       sort={NO_SORT}
       onSortChange={() => {}}
       isLoading={loading && Boolean(data)}
       onRowClick={({ task }) =>
         void navigate({ to: "/tasks/$taskId", params: { taskId: task.id } })
       }
-      emptyState={<TableState icon={ClipboardText} title={t("tasks.empty")} />}
+      emptyState={null}
       notice={
         error && !data ? (
           <TableState
@@ -129,6 +135,32 @@ export function MyTasks() {
         ) : undefined
       }
     />
+  );
+  if (!rows || rows.some(({ group }) => group !== "resolvedRecently")) return table(rows);
+  return (
+    <div className="grid gap-2">
+      <section className="rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+        <TableState icon={Check} title={t("tasks.caughtUp")} />
+      </section>
+      {rows.length > 0 && (
+        <>
+          <Button
+            variant="ghost"
+            aria-expanded={completedShown}
+            onClick={() => setCompletedShown(!completedShown)}
+            className="h-auto min-h-11 w-full justify-start md:min-h-8 md:w-fit"
+          >
+            <CaretRight
+              className={cn("transition-transform", completedShown && "rotate-90")}
+              aria-hidden
+            />
+            {t("tasks.group.resolvedRecently")}
+            <span className="text-muted-foreground tabular-nums">{rows.length}</span>
+          </Button>
+          {completedShown && table(rows, false)}
+        </>
+      )}
+    </div>
   );
 }
 
