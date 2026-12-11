@@ -119,6 +119,24 @@ it("accepts a second demo choice only after the first switch completes", () => {
   expect(state.begin(run, second)?.targetUserId).toBe(second.targetUserId);
 });
 
+it("carries the confirmed return path into the switch exchange", () => {
+  const { state, review, handoff } = openReview();
+  const opened = state.begin(run, { kind: "HANDOFF", handoff });
+  assert(opened && state.complete(run, opened.id));
+  const view = state.viewFor(run, review.id);
+  assert(view);
+  const confirmed = state.confirm(run, review.id, "manager", view.revision, "/projects/123");
+  assert(confirmed);
+
+  const operation = state.begin(run, {
+    kind: "HANDOFF",
+    handoff: confirmed,
+    boundReviewId: review.id,
+  });
+  assert(operation);
+  expect(operation.returnPath).toBe("/projects/123");
+});
+
 it("discarding a demo switch preserves the current view and allows another choice", () => {
   const { state, review, handoff } = openReview("DEMO");
   const opened = state.begin(run, { kind: "HANDOFF", handoff });
