@@ -17,6 +17,7 @@ import {
 import { t } from "@/i18n";
 
 import { addTaskHistoryLine, forgetStaleTask } from "./cache";
+import { taskOutcome } from "./taskText";
 
 /**
  * Completes and deletes tasks, updating their cached records and reloading My tasks for steps a
@@ -47,8 +48,10 @@ export function useTaskActions({ refetch }: { refetch?: RefetchQuery[] } = {}) {
      */
     markDone: (id: string, result?: TaskResultInput): Promise<MarkDoneOutcome> =>
       markDone({ variables: { input: { id, result } } }).then(
-        () => {
-          toast(t("tasks.markedDone"));
+        (payload) => {
+          // A decision ends as its outcome: the person reads what they decided, not "Marked done".
+          const outcome = payload.task && taskOutcome(payload.task);
+          toast(outcome?.label ?? t("tasks.markedDone"));
           return "DONE";
         },
         (failure: unknown) => {

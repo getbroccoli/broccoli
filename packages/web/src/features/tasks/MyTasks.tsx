@@ -10,7 +10,19 @@ import { MyTasksDocument, type MyTasksQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { TaskAction } from "./TaskAction";
-import { dueText, isLate, isOpen, needsYou, taskFact, taskSource, type TaskRow } from "./taskText";
+import { OutcomeDot } from "./OutcomeDot";
+import {
+  dueText,
+  isLate,
+  isOpen,
+  needsYou,
+  outcomeTone,
+  taskFact,
+  taskOutcome,
+  taskSource,
+  taskTypeLabel,
+  type TaskRow,
+} from "./taskText";
 
 type Group = keyof Omit<MyTasksQuery["myTasks"], "__typename">;
 type Row = { group: Group; task: TaskRow };
@@ -38,33 +50,37 @@ export function MyTasks() {
       id: "task",
       header: t("tasks.column.task"),
       className: "min-w-[50vw] sm:min-w-72",
-      cell: ({ task }) => (
-        <div className="flex items-center gap-3 py-0.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-foreground/75">
-            <CheckSquare size={16} aria-hidden />
-          </span>
-          <div className="grid min-w-0 gap-0.5">
-            <Link
-              to="/tasks/$taskId"
-              params={{ taskId: task.id }}
-              className={cn(
-                "truncate text-[13.5px] font-medium hover:underline",
-                !isOpen(task) && "text-muted-foreground",
-              )}
-            >
-              {task.title}
-            </Link>
-            <span className="truncate text-xs text-muted-foreground">
-              {taskFact(task, viewerId)}
+      cell: ({ task }) => {
+        const outcome = taskOutcome(task);
+        return (
+          <div className="flex items-center gap-3 py-0.5">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-foreground/75">
+              <CheckSquare size={16} aria-hidden />
             </span>
+            <div className="grid min-w-0 gap-0.5">
+              <Link
+                to="/tasks/$taskId"
+                params={{ taskId: task.id }}
+                className={cn(
+                  "truncate text-[13.5px] font-medium hover:underline",
+                  !isOpen(task) && "text-muted-foreground",
+                )}
+              >
+                {task.title}
+              </Link>
+              <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                {outcome && <OutcomeDot tone={outcomeTone(outcome.code)} />}
+                <span className="truncate">{taskFact(task, viewerId)}</span>
+              </span>
+            </div>
           </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       id: "type",
       header: t("tasks.column.type"),
-      cell: ({ task }) => t(`tasks.type.${task.type}`),
+      cell: ({ task }) => taskTypeLabel(task),
     },
     {
       id: "from",

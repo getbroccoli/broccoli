@@ -85,12 +85,15 @@ function run(decidedAt: string | null): NonNullable<TaskRow["processRun"]> {
     doneSteps: 1,
     totalSteps: 1,
     decidesOutcome: true,
-    outcome: decidedAt && {
-      code: "approved",
-      label: "Approved",
-      comment: "Over budget for this quarter.",
-      decidedAt,
-      decidedBy: assignee,
-    },
+    outcome:
+      decidedAt === null
+        ? null
+        : {
+            code: "approved",
+            label: "Approved",
+            comment: "Over budget for this quarter.",
+            decidedAt,
+            decidedBy: assignee,
+          },
   };
 }
