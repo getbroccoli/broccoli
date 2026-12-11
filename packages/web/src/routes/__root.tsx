@@ -65,14 +65,19 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     const withAppShell = !!me && (!!app || layout === "WITH_NAVIGATION");
     return (
       <ViewerProvider value={me}>
-        {sandbox && <SandboxBanner release={sandbox.release} subject={me} />}
-        {withAppShell ? (
-          <AppShell agentActivity={<AgentCallBubbles />}>
-            <Outlet />
-          </AppShell>
-        ) : (
-          <Outlet />
-        )}
+        {/* The banner and the page share the window, so a shell's full height leaves room for it. */}
+        <div className="flex h-dvh flex-col">
+          {sandbox && <SandboxBanner release={sandbox.release} subject={me} />}
+          <div className="min-h-0 flex-1">
+            {withAppShell ? (
+              <AppShell agentActivity={<AgentCallBubbles />}>
+                <Outlet />
+              </AppShell>
+            ) : (
+              <Outlet />
+            )}
+          </div>
+        </div>
       </ViewerProvider>
     );
   },
