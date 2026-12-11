@@ -113,7 +113,6 @@
   "files": [
     "dist",
     "moduleGuide.md",
-    "releaseTemplate.md",
     "recipes",
     "src",
     "!src/**/*.test.ts",
