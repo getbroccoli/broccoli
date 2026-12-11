@@ -13,9 +13,11 @@ export class LiveCopyFailure extends Error {
 }
 
 /**
- * Copies live's database into the preview's empty database, without secrets, scheduled jobs or file
- * bytes. Throws `LiveCopyFailure`. `bytes` is the size of the copy.
+ * Copies live's database into the preview's empty database, without secrets, scheduled jobs or the
+ * bytes of files other than images. Throws `LiveCopyFailure`. `bytes` is the size of the copy;
+ * `imagesSkipped` counts images left without bytes past the copier's cap.
  */
 export type LiveCopier = (input: { targetUrl: string; signal: AbortSignal }) => Promise<{
   bytes: number;
+  imagesSkipped: number;
 }>;
