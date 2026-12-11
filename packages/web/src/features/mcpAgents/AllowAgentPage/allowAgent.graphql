@@ -2,6 +2,7 @@ query AllowAgent {
   me {
     id
     email
+    operations
     employee {
       id
       firstName
