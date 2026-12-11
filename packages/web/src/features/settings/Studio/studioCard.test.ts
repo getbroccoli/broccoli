@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { StartingData, StudioQuery } from "@/__generated__/graphql";
 
-import { historyOutcome, publishSteps, shouldReload, studioCard } from "./studioCard";
+import { historyOutcome, noteLines, publishSteps, shouldReload, studioCard } from "./studioCard";
 
 describe("studioCard", () => {
   it("shows nothing to publish before the agent makes a preview", () => {
@@ -179,6 +179,20 @@ describe("studioCard", () => {
     const card = studioCard(overview, now, "attempt-1");
 
     expect(card).toMatchObject({ kind: "published" });
+  });
+});
+
+describe("noteLines", () => {
+  it("drops leading list markers and blank lines", () => {
+    const lines = noteLines("- Adds X\n\n* Adds Y\n• Adds Z");
+
+    expect(lines).toEqual(["Adds X", "Adds Y", "Adds Z"]);
+  });
+
+  it("keeps a minus sign that starts the text", () => {
+    const lines = noteLines("-5% variance is now flagged");
+
+    expect(lines).toEqual(["-5% variance is now flagged"]);
   });
 });
 

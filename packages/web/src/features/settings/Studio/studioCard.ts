@@ -206,6 +206,6 @@ const base: StudioCard = {
 export function noteLines(note: string): string[] {
   return note
     .split("\n")
-    .map((line) => line.replace(/^\s*[-*•]\s*/, "").trim())
+    .map((line) => line.replace(/^\s*[-*•]\s+/, "").trim())
     .filter(Boolean);
 }

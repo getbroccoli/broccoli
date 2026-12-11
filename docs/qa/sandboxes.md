@@ -162,7 +162,7 @@ Use the live MCP connection with write access and a ready agent run with demo da
 
 Use a stock Compose installation, which opts live into releases and has backups, with an agent that has write access. On an ordinary managed installation, publishing is unavailable.
 
-- [ ] The agent uploads the template module at 0.1.1, starts it with `sandbox_start` and marks it with `sandbox_request_review`. The owner's Today gets "Preview version 0.1.1 in Studio", and **Preview in Studio** opens Settings › Studio.
+- [ ] The agent uploads the template module at 0.1.1, starts it with `sandbox_start` and marks it with `sandbox_request_review` and the note "Adds X\nAdds Y". The owner's Today gets "Preview version 0.1.1 in Studio", and **Preview in Studio** opens Settings › Studio.
 - [ ] The Studio tab's card is titled with the module, with the pill "Ready to preview", "Version 0.1.1 · built by <owner>'s agent · <time>", the agent's note as a checked list under "What it adds", and "The preview uses a copy of your company’s data. Your team sees nothing until you publish.", with the primary **Preview** and **Publish…**. Below it: "Open the preview, then tell your agent what to change. Publish when you’re happy."
 - [ ] **Preview** opens the preview in a new tab, signed in as the owner. With pop-ups blocked it shows "Your browser blocked the new tab. Allow pop-ups for this site, then select Preview again." and no new tab opens.
 - [ ] `sandbox_update` to 0.1.2 and `sandbox_request_review` again leave one open task, now "Preview version 0.1.2 in Studio"; the card shows 0.1.2.
@@ -210,7 +210,7 @@ Use a stock Compose installation, which opts live into releases and has backups,
 - [ ] Open a document or an attachment in the preview: it says "Not copied to the preview." and an avatar falls back to initials.
 - [ ] In the preview, reset a password or send an invite: the mail is captured in the preview and nothing arrives in a real inbox.
 - [ ] Where live can't be copied, such as a live database URL with connection options, the owner's agent starts on demo data by default.
-- [ ] An agent of a person who isn't the owner starts on demo data by default, and `startingData` `FULL_SNAPSHOT` is refused with "Only the owner's agent can start a sandbox on a copy of live."
+- [ ] An agent of a person who isn't the owner but may develop modules starts on demo data by default, and `startingData` `FULL_SNAPSHOT` is refused with "Only the owner's agent can start a sandbox on a copy of live."
 - [ ] Starting with `startingData` `DEMO_DATA` restarts the preview on demo data, the card says "The preview uses sample data.", and the copy's database is gone (`docker compose -p sandbox-qa exec postgres-sandbox psql -U postgres -c '\l'`).
 - [ ] The Allow page for a new agent says "Your agent sees your company’s data that you can read in Broccoli, including in previews."
 

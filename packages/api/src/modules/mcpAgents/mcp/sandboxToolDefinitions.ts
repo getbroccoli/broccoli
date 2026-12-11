@@ -93,7 +93,7 @@ export const SANDBOX_START = {
 export const SANDBOX_UPDATE = {
   title: "Update a sandbox",
   description:
-    "Restarts the running sandbox with these uploaded packages on fresh data from its starting-data choice: every migration and each package's demo part run again. Packages need demo data or a copy of live, and may change one module of live's build; put all changes in one module. On a copy of live (`startingData` `FULL_SNAPSHOT`), only migrations live hasn't applied run, and no demo part runs.",
+    "Restarts the running sandbox with these uploaded packages on fresh data from its starting-data choice. On demo data, every migration and each package's demo part run again; on a copy of live (`startingData` `FULL_SNAPSHOT`), only migrations live hasn't applied run, and no demo part runs. Packages need demo data or a copy of live, and may change one module of live's build; put all changes in one module.",
   inputSchema: { sandboxId: SANDBOX_ID, packageIds: PACKAGE_IDS },
   outputSchema: STARTED_RUN,
   annotations: CHANGES_THINGS,
@@ -192,7 +192,7 @@ export const SANDBOX_STATUS = {
 export const SANDBOX_REQUEST_REVIEW = {
   title: "Ask for review",
   description:
-    "Marks the build running in your ready preview as ready and asks the owner to review it: a task on their Today. Pass note: what the version adds, one short line per item, which Studio lists for the owner. The mark stays through restarts with the same packages and shows in sandbox_status. You never publish: tell the owner to open Preview in Studio, try it and press Publish there. Afterwards read lastPublish in sandbox_status.",
+    "Marks the build running in your ready preview as ready and asks the owner to review it: a task on their Today. Pass an optional note: what the version adds, one short line per item, which Studio lists for the owner. The mark stays through restarts with the same packages and shows in sandbox_status. You never publish: tell the owner to open Preview in Studio, try it and press Publish there. Afterwards read lastPublish in sandbox_status.",
   inputSchema: { sandboxId: SANDBOX_ID, note: z.string().max(MAX_NOTE_LENGTH).optional() },
   outputSchema: { taskId: z.string() },
   annotations: CHANGES_THINGS,

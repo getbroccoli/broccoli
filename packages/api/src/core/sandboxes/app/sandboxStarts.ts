@@ -124,7 +124,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
             newSandbox({ ...start, slot, createdBy: userId, build: selected.build }, live);
           await (stored ? runs.setStart(stored.id, start) : runs.insert(sandbox));
           const run = newRun(sandbox, selected, starterOf(ctx, sandbox), clock());
-          await startRunIn(live, tx, run, start.startingData);
+          await startRunIn(live, tx, run);
           return { run, reused: Boolean(stored) };
         })
         .catch((error: unknown) => {
@@ -154,7 +154,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
           : await builds.stored(tx, locked);
         requireStartable(live, { startingData: locked.startingData, build: selected.build });
         const next = newRun(locked, selected, starterOf(ctx, locked), clock());
-        await startRunIn(live, tx, next, locked.startingData);
+        await startRunIn(live, tx, next);
         return next;
       });
       if (!ctx.isSystem && !ctx.agentConnection)
@@ -176,7 +176,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         const run = newRun(sandbox, selected, starterOf(ctx, sandbox), clock());
         requireStartable(live, { startingData: locked.startingData, build: selected.build });
         const slotTaken = await ending.endIn(tx, { runId: current.id, reason: "SLOT_TAKEN" });
-        await startRunIn(live, tx, run, locked.startingData);
+        await startRunIn(live, tx, run);
         return { ended: slotTaken, run };
       });
       ending.logEnded([ended]);
@@ -219,7 +219,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
             const next = newRun(sandbox, selected, starterOf(ctx, sandbox), clock());
             const ended =
               current && (await ending.endIn(tx, { runId: current.id, reason: "RESET" }));
-            await startRunIn(live, tx, next, sandbox.startingData);
+            await startRunIn(live, tx, next);
             return { run: next, ended: ended ?? null };
           }),
         );
@@ -276,15 +276,12 @@ function notRunning(): ApplicationError {
 }
 
 /** Sets the sandbox's build and use, inserts the run and queues its prepare on a fresh database. */
-export async function startRunIn(
+async function startRunIn(
   { jobs, clock, logger }: StartsDependencies,
   tx: Tx,
   run: StoredSandboxRun,
-  startingData: StartingData,
 ): Promise<void> {
   const runs = sandboxRepository(tx);
-  // What this run's prepare reads: a copy while live copy is on, demo data after it was turned off.
-  await runs.setStartingData(run.sandboxId, startingData);
   // Committed with the new run, so its prepare drops and recreates the database.
   await runs.clearPreparedAt(run.sandboxId);
   if (await runs.setBuild(run.sandboxId, run.build, run.buildDigest)) {

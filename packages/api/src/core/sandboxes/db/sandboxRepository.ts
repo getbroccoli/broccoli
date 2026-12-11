@@ -42,7 +42,6 @@ export interface SandboxRepository {
   setReady(sandboxId: string, ready: ReadyMark): Promise<void>;
   /** A new start's name and starting data, when a start reuses the sandbox. */
   setStart(sandboxId: string, start: Pick<StoredSandbox, "name" | "startingData">): Promise<void>;
-  setStartingData(sandboxId: string, startingData: StoredSandbox["startingData"]): Promise<void>;
   clearPreparedAt(sandboxId: string): Promise<void>;
   /** Moves `lastUsedAt` to `now` unless it is later already; takes no lock. */
   touch(sandboxId: string, now: Date): Promise<void>;
@@ -166,9 +165,6 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
     },
     async setStart(sandboxId, { name, startingData }) {
       await orm().update(sandboxes).set({ name, startingData }).where(eq(sandboxes.id, sandboxId));
-    },
-    async setStartingData(sandboxId, startingData) {
-      await orm().update(sandboxes).set({ startingData }).where(eq(sandboxes.id, sandboxId));
     },
     async clearPreparedAt(sandboxId) {
       await orm().update(sandboxes).set({ preparedAt: null }).where(eq(sandboxes.id, sandboxId));
