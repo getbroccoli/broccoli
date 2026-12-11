@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,6 +23,7 @@ import {
   liveDatabaseCopy,
   reportRefusedDefinition,
   selfHostedSlots,
+  sqlStateOf,
   startServer,
 } from "@getbroccoli/api";
 
@@ -160,6 +161,7 @@ export async function startApplication(entryUrl: string) {
 
 /** Ends the process for a known package or migration refusal with a safe reason. */
 function stopOnFailedStart(error: unknown, logger: ReturnType<typeof createLogger>): undefined {
+  writeTerminationReason(startFailureReason(error), logger);
   if (error instanceof LiveBuildStartupError) {
     process.exitCode = 1;
     return;
@@ -181,6 +183,29 @@ function stopOnFailedStart(error: unknown, logger: ReturnType<typeof createLogge
   process.exitCode = migrationExitCode(reason);
   return undefined;
 }
+
+/** One line safe to show an operator: a known refusal's own message, else only the SQLSTATE. */
+function startFailureReason(error: unknown): string {
+  const known =
+    error instanceof LiveBuildStartupError ||
+    error instanceof ModulePackageRefused ||
+    error instanceof MigrationFailed;
+  const subject = known ? error.message : "Start failed; the server log has the error";
+  const sqlState = sqlStateOf(error);
+  return sqlState === undefined ? subject : `${subject} (database error ${sqlState})`;
+}
+
+/** Kubernetes shows this file as the container's termination message; elsewhere it is absent. */
+function writeTerminationReason(reason: string, logger: ReturnType<typeof createLogger>) {
+  if (!existsSync(TERMINATION_LOG)) return;
+  try {
+    writeFileSync(TERMINATION_LOG, reason);
+  } catch (error) {
+    logger.warn({ code: (error as NodeJS.ErrnoException).code }, "Termination reason not written");
+  }
+}
+
+const TERMINATION_LOG = "/dev/termination-log";
 
 /** This package's version, which new sandboxes record as their release; `override` when given. */
 function releaseVersion(entryUrl: string, override?: string): string {
