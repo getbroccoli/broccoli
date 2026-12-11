@@ -373,7 +373,7 @@ const sharedEn: {
     readonly "attachments.loadMoreFailed": "More attachments could not be loaded. Try again.";
     readonly "attachments.add": "Add file";
     readonly "attachments.uploading": "Uploading {name}";
-    readonly "attachments.cancel": "Cancel";
+    readonly "attachments.uploadingPercent": "Uploading {percent}%";
     readonly "attachments.cancelFile": "Cancel upload of {name}";
     readonly "attachments.retry": "Retry";
     readonly "attachments.retryFile": "Retry upload of {name}";
@@ -383,9 +383,9 @@ const sharedEn: {
     readonly "attachments.deleteTitle": "Delete this file?";
     readonly "attachments.deleteBody": "{name} leaves the list. The record keeps its name in its history.";
     readonly "attachments.deleteCancel": "Keep file";
-    readonly "attachments.deleted": "File deleted.";
+    readonly "attachments.deleted": "File deleted";
     readonly "attachments.deleteFailed": "The file could not be deleted. Try again.";
-    readonly "attachments.added": "File added.";
+    readonly "attachments.added": "File added";
     readonly "attachments.addedBy": "Added by {name} on {date}";
     readonly "attachments.broccoli": "Broccoli";
     readonly "attachments.someone": "someone";

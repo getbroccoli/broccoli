@@ -360,7 +360,9 @@ interface TableSearchFieldProps {
 }
 
 // @public
-export function TableSkeleton(): JSX.Element;
+export function TableSkeleton(input: {
+    columns?: number;
+}): JSX.Element;
 
 // @public
 export function TableState(input: TableStateProps): JSX.Element;
@@ -398,7 +400,7 @@ export function TabsTab(input: Tabs_2.Tab.Props & {
 // @public
 type TabsVariant = "underline" | "segmented";
 
-// @public (undocumented)
+// @public
 export const Toaster: (input: ToasterProps) => JSX.Element;
 
 // (No @packageDocumentation comment for this package)
