@@ -29,7 +29,10 @@ test("a review appears in the owner's tasks with the build, literal note and run
   const { result } = (await response.json()) as {
     result: { structuredContent: { taskId: string } };
   };
-  expect(result.structuredContent).toEqual({ taskId: expect.any(String) as string });
+  expect(result.structuredContent).toEqual({
+    taskId: expect.any(String) as string,
+    restartingOnLiveCopy: false,
+  });
   const tasks = await slotAgent.browser.graphql(`{ myTasks { needsYou {
     id type status title description assignee { id } history { edges { node { cause { kind ref } } } }
   } } }`);
