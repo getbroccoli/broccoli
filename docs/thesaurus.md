@@ -67,6 +67,7 @@ The words Broccoli's code and docs use, and what each one means. Only Broccoli's
 - **Today**: the home page, where a person lands after setup and after signing in. It shows the tasks that need them, who is out today and in the next two weeks, their own time off, and who starts or has a work anniversary soon.
 - **Your team**: on Today, the person's manager, everyone sharing that manager, and their direct reports.
 - **Task**: work asked of one person, its assignee, by its asker or a process step. To do, Done or Cancelled; only its assignee and its asker see it.
+- **Decision**: a task whose step gives its process run its outcome, such as an approval. Its type reads "Decision", and once done it ends as that outcome ("Approved", "Rejected") rather than as done.
 - **Assignee**: the person who does a task. Not "holder", which is the setup holder. Code: `assignee_employee_id`.
 - **Asker**: the person who asked for a task; none on a process step's task. Code: `asked_by_employee_id`.
 - **Subject**: the employee a record is about, which permission scopes are measured against (see [permissions](permissions.md)). A task's subject is shown and gives them no access. Code: `subject_employee_id`.
