@@ -40,19 +40,23 @@ export function ReviewPeople({
         />
         <CommandList aria-busy={people.loading}>
           {!people.error &&
-            rows.map((row) => (
-              <ReviewPersonRow
-                key={row.id}
-                row={row}
-                manager={row.managerId ? personById.get(row.managerId) : undefined}
-                duplicated={(nameCounts.get(row.name) ?? 0) > 1}
-                ownerId={ownerId}
-                current={row.id === currentUserId}
-                selected={row.id === selectedId}
-                disabled={row.id === currentUserId || !!pending || people.loading}
-                onPick={onPick}
-              />
-            ))}
+            rows.map((row) => {
+              const manager = row.managerId ? personById.get(row.managerId) : undefined;
+              return (
+                <ReviewPersonRow
+                  key={row.id}
+                  row={row}
+                  manager={manager}
+                  managerIsCurrent={!!manager && manager.id === currentUserId}
+                  duplicated={(nameCounts.get(row.name) ?? 0) > 1}
+                  ownerId={ownerId}
+                  current={row.id === currentUserId}
+                  selected={row.id === selectedId}
+                  disabled={row.id === currentUserId || !!pending || people.loading}
+                  onPick={onPick}
+                />
+              );
+            })}
         </CommandList>
       </Command>
       <p role="status" className="px-2 text-xs text-muted-foreground">

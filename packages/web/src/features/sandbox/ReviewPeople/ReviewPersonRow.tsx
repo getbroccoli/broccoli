@@ -8,6 +8,7 @@ import type { ReviewPerson } from "../reviewApi";
 type Props = {
   row: ReviewPerson;
   manager?: ReviewPerson;
+  managerIsCurrent?: boolean;
   duplicated: boolean;
   ownerId?: string;
   current: boolean;
@@ -20,6 +21,7 @@ type Props = {
 export function ReviewPersonRow({
   row,
   manager,
+  managerIsCurrent,
   duplicated,
   ownerId,
   current,
@@ -61,7 +63,7 @@ export function ReviewPersonRow({
                 <button
                   type="button"
                   className="underline underline-offset-2 disabled:no-underline"
-                  disabled={disabled}
+                  disabled={disabled || managerIsCurrent}
                   onClick={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
