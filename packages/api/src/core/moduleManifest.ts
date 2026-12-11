@@ -15,7 +15,7 @@ import { CORE_JOURNAL_TABLE, type ModuleJournal, postgresName, SANDBOX_JOURNAL_T
 import { checkEach, ModuleDefinitionInvalid } from "../utils";
 import type { Resolvers } from "./graphql";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "./instance";
-import type { ReviewPeoplePage, ReviewPeopleQuery } from "./sandboxes";
+import type { ReviewAppMenuPage, ReviewPeoplePage, ReviewPeopleQuery } from "./sandboxes";
 import type { SecurityResolver } from "./security";
 
 /**
@@ -44,6 +44,8 @@ export interface BuiltInModuleManifest extends ModuleManifest {
 /** Every module of the API, and what self-hosted setup and sign-in need from them. */
 export interface Modules {
   sandboxPeople?: (query: ReviewPeopleQuery) => Promise<ReviewPeoplePage>;
+  /** The composition's app menu paths, which a preview's landing page adds to. */
+  sandboxAppMenu?: () => ReviewAppMenuPage;
   manifests: readonly BuiltInModuleManifest[];
   setupDemo: SetupDemo;
   addApprovedPeople: AddApprovedPeople;

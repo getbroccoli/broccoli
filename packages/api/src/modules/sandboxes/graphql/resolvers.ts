@@ -27,6 +27,8 @@ export type SandboxesOfLive = {
   service: SandboxService | null;
   /** Live's release, which every new sandbox runs. */
   release: string;
+  /** Live's app menu paths, which a preview's landing page must add to. */
+  appMenuPaths: readonly string[];
   approvals: BuildApprovals;
 } | null;
 
@@ -36,6 +38,7 @@ export interface SandboxesOverviewParent {
 
 export function createResolvers(live: SandboxesOfLive): Resolvers {
   const buildResolvers = buildApprovalResolvers(live?.approvals);
+  const liveMenuPaths = live?.appMenuPaths ?? [];
   const approvalsOf = (): BuildApprovals => {
     if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
     return live.approvals;
@@ -128,6 +131,7 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
                 ...browser,
                 sandboxId: id,
                 publicOrigin: context.publicOrigin,
+                liveMenuPaths,
               })
             : service().openTicket(context.getActor(), { sandboxId: id }, context.publicOrigin);
         }, REFUSALS),

@@ -20,6 +20,7 @@ test("the owner's agent cannot restart a stopped preview through Settings", asyn
     resolvers: createResolvers({
       release: live.dependencies.release,
       service: live.service,
+      appMenuPaths: [],
       approvals: createBuildApprovals(live.dependencies),
     }),
   });

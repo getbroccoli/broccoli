@@ -167,6 +167,7 @@ export {
   REVIEW_PERSON_NAME_MAX_LENGTH,
   REVIEW_RETURN_PATH_DEFAULT,
   safeReviewReturnPath,
+  type ReviewAppMenuPage,
   type ReviewPeoplePage,
   type ReviewPeopleQuery,
 } from "./domain";

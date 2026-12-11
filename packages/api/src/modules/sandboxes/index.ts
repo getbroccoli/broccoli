@@ -29,6 +29,7 @@ export function sandboxesModule(
     releaseCapability?: ReleaseCapability;
   },
   packages: ModulePackageCatalog,
+  appMenuPaths: readonly string[],
 ): BuiltInModuleManifest {
   const live: SandboxesOfLive =
     deployment.mode === "sandbox"
@@ -36,6 +37,7 @@ export function sandboxesModule(
       : {
           service: sandboxes ?? null,
           release,
+          appMenuPaths,
           approvals: createBuildApprovals({
             ...core,
             release,

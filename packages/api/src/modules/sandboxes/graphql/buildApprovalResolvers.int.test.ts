@@ -82,6 +82,7 @@ function approvalGraphql(live: SandboxLive, refusals?: unknown[]) {
     resolvers: createResolvers({
       release: testLiveImage.release,
       service: live.service,
+      appMenuPaths: [],
       approvals: createBuildApprovals({ ...live.dependencies, ...testLiveImage }),
     }),
   });

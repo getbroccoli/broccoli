@@ -11,7 +11,7 @@ import { createResolvers } from "./graphql";
 
 // Public values.
 export { createAppPageService } from "./app";
-export { checkAppPages } from "./domain";
+export { appMenuOf, checkAppPages } from "./domain";
 
 // Public types.
 export type { AppPageService } from "./app";

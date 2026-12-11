@@ -40,8 +40,11 @@ export interface ReviewOperation {
 
 /** Volatile review state. Its callers recheck live session and run authority before decisions. */
 export interface SandboxReviewState {
-  /** Starts a review for the owner's session and returns its one-time handoff. */
-  open(start: ReviewStart): { review: SandboxReview; handoff: string } | null;
+  /**
+   * Starts a review for the owner's session and returns its one-time handoff, which opens the
+   * preview at `returnPath` when one is given.
+   */
+  open(start: ReviewStart, returnPath?: string): { review: SandboxReview; handoff: string } | null;
   /** The live review bound to the session, if any. */
   findForSession(run: ReviewRun, sessionId: string): SandboxReview | null;
   /** The live review with this id, if any. */
@@ -80,7 +83,7 @@ export function createSandboxReviewState(clock: () => Date): SandboxReviewState 
   const current = (run: ReviewRun) => currentReviews(runs, run, clock());
   return {
     ...reviewOperations(current, clock),
-    open({ sessionExpiresAt, ...start }) {
+    open({ sessionExpiresAt, ...start }, returnPath) {
       const now = clock();
       const expiresAt = new Date(Math.min(+sessionExpiresAt, +now + REVIEW_LIFETIME_MS));
       if (expiresAt <= now) return null;
@@ -90,7 +93,7 @@ export function createSandboxReviewState(clock: () => Date): SandboxReviewState 
       if (entries.length >= MAX_REVIEWS) return null;
       const review = { ...start, id: opaqueId(), expiresAt };
       const entry = { review };
-      const handoff = issueHandoff(entry, "OPEN", review.ownerId, now);
+      const handoff = issueHandoff(entry, "OPEN", review.ownerId, now, returnPath);
       runs.set(start.run.runId, [...entries, entry]);
       return { review, handoff };
     },

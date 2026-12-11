@@ -205,6 +205,7 @@ async function readout(overrides: Partial<ReadoutRun> = {}) {
     logs: createLogBuffer(),
     readMail: () => Promise.resolve({ mail: [], nextBefore: null }),
     readPeople: () => Promise.resolve({ people: [], nextAfter: null }),
+    readAppMenu: () => Promise.resolve({ paths: [] }),
     checkRun: () => Promise.resolve("RUN_READY"),
     ...overrides,
   };

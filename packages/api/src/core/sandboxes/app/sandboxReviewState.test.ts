@@ -138,9 +138,11 @@ it("carries the confirmed return path into the switch exchange", () => {
 });
 
 it("carries the preview's landing path into the open exchange", () => {
-  const { state, handoff } = openReview();
+  const state = createSandboxReviewState(() => new Date(start));
+  const opened = state.open(candidate, "/projects/new");
+  assert(opened);
 
-  const operation = state.begin(run, { kind: "HANDOFF", handoff });
+  const operation = state.begin(run, { kind: "HANDOFF", handoff: opened.handoff });
 
   assert(operation);
   expect(operation).toMatchObject({ kind: "OPEN", returnPath: "/projects/new" });
@@ -266,12 +268,7 @@ function openReview(
 ) {
   let now = start;
   const state = createSandboxReviewState(() => new Date(now));
-  const opened = state.open({
-    ...candidate,
-    mode,
-    sessionExpiresAt,
-    returnPath: "/projects/new",
-  });
+  const opened = state.open({ ...candidate, mode, sessionExpiresAt });
   assert(opened);
   return {
     state,

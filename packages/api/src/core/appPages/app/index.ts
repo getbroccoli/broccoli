@@ -1,6 +1,1 @@
-export {
-  type AppMenuEntry,
-  type AppPageService,
-  createAppPageService,
-  type OpenedAppPage,
-} from "./appPageService";
+export { type AppPageService, createAppPageService, type OpenedAppPage } from "./appPageService";

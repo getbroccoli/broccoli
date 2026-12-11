@@ -3,11 +3,15 @@ import type { Orm } from "@getbroccoli/sdk/db";
 import type { SecretBox } from "@getbroccoli/sdk/module";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { sandboxRepository } from "../db";
+import { sandboxRepository, type StoredSandboxRun } from "../db";
 import {
   REFUSAL_LOG_INTERVAL_MS,
   REVIEW_BOOTSTRAP_PATH,
+  REVIEW_CALL_TIMEOUT_MS,
   REVIEW_DEADLINE_MS,
+  REVIEW_RETURN_PATH_DEFAULT,
+  reviewAppMenuPage,
+  reviewLandingPath,
   reviewPeoplePage,
   reviewPeopleParams,
   runOrigin,
@@ -35,7 +39,8 @@ import { readSandboxSecrets } from "./sandboxSecrets";
 
 /** Owner browser reviews of an exact ready run, with each control decision rechecked on live. */
 export interface SandboxReviewService {
-  /** Binds the owner's session to the ready run and returns its one-time handoff URL. */
+  /** Binds the owner's session to the ready run and returns its one-time handoff URL, which opens
+   * the first page the preview adds to live's menu. */
   open(ctx: SecurityContext, input: BrowserOpen): Promise<{ url: string }>;
   /** The run's people as the bound session may see them; null once the review is stale. */
   readPeople(
@@ -75,6 +80,8 @@ interface BrowserOpen {
   sessionId: string | null;
   publicOrigin: () => Promise<string>;
   trustedLiveOrigin: () => Promise<string | null>;
+  /** Live's app menu paths, which the preview's landing page must add to. */
+  liveMenuPaths: readonly string[];
 }
 
 interface BrowserReview {
@@ -120,16 +127,22 @@ export function createSandboxReviewService(dependencies: {
       if (!session) throw new ApplicationError("FORBIDDEN", REOPEN);
       const origin = runOrigin(run, await input.publicOrigin(), slotSites);
       const liveOrigin = await input.trustedLiveOrigin();
-      const opened = state.open({
-        run: key,
-        ownerId,
-        sessionId: input.sessionId!,
-        sessionExpiresAt: session.expiresAt,
-        mode: run.build.packages.length > 0 ? "CANDIDATE" : "DEMO",
-        origin,
-        liveOrigin,
-        display: { name: sandbox.name.slice(0, 160), release: run.build.release.slice(0, 100) },
-      });
+      const mode = run.build.packages.length > 0 ? "CANDIDATE" : "DEMO";
+      const opened = state.open(
+        {
+          run: key,
+          ownerId,
+          sessionId: input.sessionId!,
+          sessionExpiresAt: session.expiresAt,
+          mode,
+          origin,
+          liveOrigin,
+          display: { name: sandbox.name.slice(0, 160), release: run.build.release.slice(0, 100) },
+        },
+        mode === "CANDIDATE"
+          ? await candidateLandingPath(run, input.liveMenuPaths, { readouts, logger })
+          : REVIEW_RETURN_PATH_DEFAULT,
+      );
       if (!opened) throw new ApplicationError("CONFLICT", REOPEN);
       return handoffUrl(origin, opened.handoff);
     },
@@ -250,4 +263,26 @@ function reviewControl(
 
 function handoffUrl(origin: string, handoff: string) {
   return { url: `${origin}${REVIEW_BOOTSTRAP_PATH}#${handoff}` };
+}
+
+/**
+ * The first page `run`'s menu adds to live's, read through its runner; a preview that doesn't answer
+ * opens at its start.
+ */
+async function candidateLandingPath(
+  run: StoredSandboxRun,
+  liveMenuPaths: readonly string[],
+  { readouts, logger }: { readouts?: SlotReadouts; logger: Logger },
+): Promise<string> {
+  const signal = AbortSignal.timeout(REVIEW_CALL_TIMEOUT_MS);
+  const reply = await readouts
+    ?.transportFor(run.slot)
+    ?.get(`/v1/runs/${run.id}/app-menu`, signal)
+    .catch(() => null);
+  const page = reply?.status === 200 ? reviewAppMenuPage.safeParse(reply.body) : null;
+  if (!page?.success) {
+    logger.warn({ runId: run.id, outcome: "NO_LANDING" }, "Sandbox preview menu unreadable");
+    return REVIEW_RETURN_PATH_DEFAULT;
+  }
+  return reviewLandingPath(liveMenuPaths, page.data.paths);
 }

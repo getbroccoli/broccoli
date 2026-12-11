@@ -7,7 +7,12 @@ import type { SandboxDeployment } from "../env";
 import { sandboxSignInPlugin, type SandboxSignInOptions } from "./betterAuth";
 import { capturedMailRepository } from "./db";
 import { childReadout } from "./http";
-import { type ReviewPeoplePage, type ReviewPeopleQuery, sandboxCookiePrefix } from "./domain";
+import {
+  type ReviewAppMenuPage,
+  type ReviewPeoplePage,
+  type ReviewPeopleQuery,
+  sandboxCookiePrefix,
+} from "./domain";
 
 export interface SandboxServerOptions {
   deployment: SandboxDeployment;
@@ -23,6 +28,7 @@ export interface SandboxServerOptions {
   clock: () => Date;
   findSampleUserId: SandboxSignInOptions["findSampleUserId"];
   sandboxPeople?: (query: ReviewPeopleQuery) => Promise<ReviewPeoplePage>;
+  sandboxAppMenu?: () => ReviewAppMenuPage;
 }
 
 /**
@@ -39,6 +45,7 @@ export function sandboxServer({
   clock,
   findSampleUserId,
   sandboxPeople,
+  sandboxAppMenu,
   ...options
 }: SandboxServerOptions): DeploymentServer {
   const auth = createBetterAuth({
@@ -66,6 +73,7 @@ export function sandboxServer({
       logger: options.logger,
       listMail: (query) => capturedMailRepository(transact).listForRun(runId, query),
       listPeople: sandboxPeople,
+      appMenu: sandboxAppMenu,
       currentUser: async (cookie) => {
         const signedIn = await auth.api.getSession({
           headers: new Headers({ cookie }),

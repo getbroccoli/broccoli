@@ -39,9 +39,7 @@ it("lands on the preview's start when its menu adds no page", () => {
 });
 
 it("skips a menu path that could leave the preview's host", () => {
-  expect(reviewLandingPath(["/me"], ["//elsewhere.example.com/x", "/requests"])).toBe(
-    "/requests",
-  );
+  expect(reviewLandingPath(["/me"], ["//elsewhere.example.com/x", "/requests"])).toBe("/requests");
 });
 
 const person = { id: "owner", name: "Ben Okafor", label: "Employee", sample: false };

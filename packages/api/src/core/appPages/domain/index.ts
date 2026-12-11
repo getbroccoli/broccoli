@@ -1,3 +1,4 @@
+export { type AppMenuEntry, appMenuOf } from "./appMenu";
 export { trailOf } from "./appPageTrail";
 export { matchAddress, type PathSegment } from "./appPagePath";
 export {

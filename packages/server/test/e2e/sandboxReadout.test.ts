@@ -57,6 +57,13 @@ test("the runner refuses another run id with the correct slot credential", async
   expect(await client.get(`/v1/runs/${randomUUID()}/mail`)).toEqual({ status: 404, body: {} });
 });
 
+test("the preview answers its app menu to live's readout", async ({ running }) => {
+  const reply = await running.client.get(`${running.path}/app-menu`);
+
+  expect(reply.status).toBe(200);
+  expect(Array.isArray((reply.body as { paths: unknown }).paths)).toBe(true);
+});
+
 test("a revoked read retires the runner before its next heartbeat", async ({ live, prepared }) => {
   const slot = await runnerSlot(live);
   let readyBeat = false;

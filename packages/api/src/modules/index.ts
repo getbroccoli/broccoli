@@ -20,7 +20,7 @@ import {
   checkModuleNotifySteps,
   notificationsModule,
 } from "../core/notifications";
-import { appPagesModule } from "../core/appPages";
+import { appMenuOf, appPagesModule, checkAppPages } from "../core/appPages";
 import { perRequest } from "../core/graphql";
 import {
   checkRecordPorts,
@@ -201,6 +201,9 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   // Collects the problems of checks that do not need each other to pass, so one start names them all.
   const problems = collectProblems();
   problems.check(() => checkModuleNotifySteps(moduleDeclarations, emailTemplates));
+  // Live's menu, which a preview's landing page must add to; empty until the pages check passes.
+  const appMenu = problems.check(() => appMenuOf(checkAppPages(moduleDeclarations))) ?? [];
+  const appMenuPaths = appMenu.map(({ path }) => path);
   const manualProcesses = createManualProcessService({
     ...core,
     processes: checkedProcesses,
@@ -289,7 +292,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       sandboxSettings: settings,
       demoOwnerName: DEMO_OWNER_NAME,
     }),
-    sandboxesModule(core, settings, modulePackageCatalog),
+    sandboxesModule(core, settings, modulePackageCatalog, appMenuPaths),
     ...optionalModules,
     tasksModule({ ...core, tasks, customFields }),
     processesModule({ logger: core.logger, processes, manualProcesses, tasks }),
@@ -305,6 +308,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   return {
     manifests: [...manifests, recordsManifest(core, allRecordTypes, attachmentDeps(core)), pages],
     sandboxPeople: (query) => sandboxPeople.readPeople(system, query),
+    sandboxAppMenu: () => ({ paths: appMenuPaths }),
     setupDemo: { prepareStart: importServices.prepareDemoStart, deleteAllEmployees },
     addApprovedPeople: importServices.addApprovedPeople,
     agentAccess: { connections: agentAccess.connections, tokens: agentAccess.tokens },

@@ -2,9 +2,11 @@ import { request } from "node:http";
 
 import {
   MAX_READOUT_PAGE_BYTES,
+  REVIEW_APP_MENU_PATH,
   REVIEW_CALL_TIMEOUT_MS,
   REVIEW_PEOPLE_PATH,
   REVIEW_SIGN_IN_PATH,
+  reviewAppMenuPage,
   reviewPeoplePage,
   reviewPeopleParams,
   type ReviewExchangeReply,
@@ -39,6 +41,19 @@ export async function readChildReviewPeople(
   if (status === 401 && session) throw new ReviewSessionRefused();
   if (status !== 200) throw new Error("Sandbox people unavailable");
   return reviewPeoplePage.parse(body);
+}
+
+export async function readChildAppMenu(child: ReviewChild, signal: AbortSignal) {
+  const { status, body } = await getJson({
+    port: child.port,
+    path: REVIEW_APP_MENU_PATH,
+    bearer: child.token,
+    timeoutMs: REVIEW_CALL_TIMEOUT_MS,
+    signal,
+    maxBytes: MAX_READOUT_PAGE_BYTES,
+  });
+  if (status !== 200) throw new Error("Sandbox menu unavailable");
+  return reviewAppMenuPage.parse(body);
 }
 
 /** Performs one exchange at the pinned child on loopback. A missing reply may have committed. */

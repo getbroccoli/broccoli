@@ -4,6 +4,7 @@ import { MAX_SANDBOX_TICKET_LENGTH } from "./sandboxTicket";
 
 export const REVIEW_BOOTSTRAP_PATH = "/sign-in?review=1";
 export const REVIEW_PEOPLE_PATH = "/sandbox-readout/v1/review-people";
+export const REVIEW_APP_MENU_PATH = "/sandbox-readout/v1/app-menu";
 export const REVIEW_SIGN_IN_PATH = "/sandbox-readout/v1/review-sign-in";
 export const REVIEW_DEADLINE_MS = 20_000;
 /** The largest switch or confirm body: an id, a revision or a handoff, and a return path. */
@@ -22,6 +23,8 @@ export const REVIEW_PERSON_LABEL_MAX_LENGTH = 100;
 export const REVIEW_PERSON_JOB_TITLE_MAX_LENGTH = 100;
 /** The longest return path a review carries; a longer value falls back to the preview's start. */
 export const MAX_REVIEW_RETURN_PATH_LENGTH = 2048;
+/** More pages than a build's menu adds: a longer reply is refused rather than diffed. */
+export const MAX_REVIEW_MENU_PATHS = 200;
 /** Where a switch returns when the review carries no usable path. */
 export const REVIEW_RETURN_PATH_DEFAULT = "/";
 
@@ -92,6 +95,12 @@ export const reviewPeoplePage = z.strictObject({
 });
 export type ReviewPeoplePage = z.infer<typeof reviewPeoplePage>;
 
+/** The preview's app menu paths, which live diffs with its own to choose where a preview opens. */
+export const reviewAppMenuPage = z.strictObject({
+  paths: z.array(z.string().min(1).max(MAX_REVIEW_RETURN_PATH_LENGTH)).max(MAX_REVIEW_MENU_PATHS),
+});
+export type ReviewAppMenuPage = z.infer<typeof reviewAppMenuPage>;
+
 /**
  * The path a switch returns to, or `/` when the value could leave the preview's host: one leading
  * slash, no doubled slash and no backslash.
@@ -103,6 +112,19 @@ export function safeReviewReturnPath(value: string): string {
     !value.includes("\\") &&
     value.length <= MAX_REVIEW_RETURN_PATH_LENGTH;
   return sameOriginPath ? value : REVIEW_RETURN_PATH_DEFAULT;
+}
+
+/**
+ * Where a preview opens: the first page its menu adds to live's, else its start. A menu path that
+ * could leave the preview's host is skipped.
+ */
+export function reviewLandingPath(
+  livePaths: readonly string[],
+  previewPaths: readonly string[],
+): string {
+  const live = new Set(livePaths);
+  const added = previewPaths.find((path) => !live.has(path) && safeReviewReturnPath(path) === path);
+  return added ?? REVIEW_RETURN_PATH_DEFAULT;
 }
 
 export function reviewPeopleParams(query: ReviewPeopleQuery): URLSearchParams {
