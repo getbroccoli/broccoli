@@ -18,7 +18,6 @@ import {
 } from "./instance";
 import type { Modules } from "./moduleManifest";
 import { packageWebRouter } from "./modulePackageWeb";
-import type { ReviewPeoplePage, ReviewPeopleQuery } from "./sandboxes";
 import type { SecurityResolver } from "./security";
 import { webAppRouter, type WebShell } from "./webApp";
 
@@ -60,7 +59,10 @@ export async function composeServer(
   const resolveSecurity: SecurityResolver = (headers) =>
     resolveSecurityContext(deployment.auth, orm, people, headers);
   const router = express.Router();
-  mountModuleRouters(router, { modules, deployment, orm, people, resolveSecurity, services });
+  mountModuleRouters(router, { modules, people, resolveSecurity, services });
+  // Built before Apollo starts: a web app build without exactly one `</head>` throws with nothing started.
+  const packageWeb = packageWebRouter(modules.packageWeb);
+  const webApp = webShell ? webAppRouter(webShell, modules.packageWeb, sandbox) : undefined;
   router.use(coreRoutes);
   const graphql = await startGraphqlApi(
     modules.manifests,
@@ -71,7 +73,7 @@ export async function composeServer(
     services.requestReleaseStop,
     deployment.trustedPublicOrigin,
   );
-  mountServedRoutes(router, { graphql, modules, webShell, sandbox, logger });
+  mountServedRoutes(router, { graphql, modules, packageWeb, webApp, services });
   return {
     modules,
     people,
@@ -93,20 +95,17 @@ function mountModuleRouters(
   router: express.Router,
   {
     modules,
-    deployment,
-    orm,
     people,
     resolveSecurity,
     services,
   }: {
     modules: Modules;
-    deployment: DeploymentServer;
-    orm: Orm;
     people: People;
     resolveSecurity: SecurityResolver;
     services: CompositionServices;
   },
 ) {
+  const { deployment, orm, requestReleaseStop } = services;
   const resolveAgentSecurity = agentSecurityResolver(
     deployment.auth,
     orm,
@@ -121,7 +120,7 @@ function mountModuleRouters(
           resolveSecurity,
           deployment.publicOrigin,
           resolveAgentSecurity,
-          services.requestReleaseStop,
+          requestReleaseStop,
         ),
       );
     }
@@ -134,26 +133,27 @@ function mountServedRoutes(
   {
     graphql,
     modules,
-    webShell,
-    sandbox,
-    logger,
+    packageWeb,
+    webApp,
+    services,
   }: {
     graphql: GraphqlApi;
     modules: Modules;
-    webShell: WebShell | undefined;
-    sandbox: boolean;
-    logger: Logger;
+    packageWeb: express.RequestHandler;
+    webApp: express.RequestHandler | undefined;
+    services: CompositionServices;
   },
 ) {
+  const { logger } = services;
   router.use(graphql.router);
   // Before the web app, so a public link gets its frame policy with the page.
   router.use(modules.publicProcesses);
   // Before the web app, so a missing module file is a 404, never the app's page.
-  router.use(packageWebRouter(modules.packageWeb));
+  router.use(packageWeb);
   for (const { moduleId, web } of modules.packageWeb) {
     logger.debug({ moduleId, digest: web.digest }, "Module package web served");
   }
-  if (webShell) router.use(webAppRouter(webShell, modules.packageWeb, sandbox));
+  if (webApp) router.use(webApp);
 }
 
 /** Hands each request to the composition current when it arrived. */
@@ -170,29 +170,25 @@ export function currentJobs(
   );
 }
 
-/** What the deployment servers, built once before the first composition, read from the current one. */
-export interface ModuleServices {
-  demo: SetupDemo;
-  addApprovedPeople: AddApprovedPeople;
-  sandboxPeople?: (query: ReviewPeopleQuery) => Promise<ReviewPeoplePage>;
-}
-
 /**
  * The setup and sandbox services the deployment servers call, each reading the current composition;
  * `modules` decides whether the build serves sandbox people at all.
  */
-export function currentModuleServices(
-  modules: Modules,
-  current: () => Composition,
-): ModuleServices {
-  return {
-    demo: {
-      prepareStart: () => current().modules.setupDemo.prepareStart(),
-      deleteAllEmployees: (ctx, tx) => current().modules.setupDemo.deleteAllEmployees(ctx, tx),
-    },
-    addApprovedPeople: (ctx, tx, finish) => current().modules.addApprovedPeople(ctx, tx, finish),
-    ...(modules.sandboxPeople ? { sandboxPeople: sandboxPeopleOf(current) } : {}),
+export function currentModuleServices(modules: Modules, current: () => Composition) {
+  const demo: SetupDemo = {
+    prepareStart: () => current().modules.setupDemo.prepareStart(),
+    deleteAllEmployees: (ctx, tx) => current().modules.setupDemo.deleteAllEmployees(ctx, tx),
   };
+  const addApprovedPeople: AddApprovedPeople = (ctx, tx, finish) =>
+    current().modules.addApprovedPeople(ctx, tx, finish);
+  const sandboxPeople: Modules["sandboxPeople"] = modules.sandboxPeople
+    ? async (query) => {
+        const people = current().modules.sandboxPeople;
+        if (!people) throw new Error("The current composition serves no sandbox people.");
+        return people(query);
+      }
+    : undefined;
+  return { demo, addApprovedPeople, sandboxPeople };
 }
 
 /** The same handlers, limits and schedules, each attempt reading the current handler once. */
@@ -220,15 +216,4 @@ function jobOf(manifests: readonly { jobs?: JobHandlers }[], jobName: string): J
     if (handler) return handler as JobHandler<never>;
   }
   throw new Error(`No handler for job ${jobName}.`);
-}
-
-/** The current composition's people list; only a build whose first composition has one serves it. */
-function sandboxPeopleOf(
-  current: () => Composition,
-): (query: ReviewPeopleQuery) => Promise<ReviewPeoplePage> {
-  return async (query) => {
-    const people = current().modules.sandboxPeople;
-    if (!people) throw new Error("The current composition serves no sandbox people.");
-    return people(query);
-  };
 }

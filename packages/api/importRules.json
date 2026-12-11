@@ -168,7 +168,6 @@
       "src/core/instance",
       "src/core/moduleManifest",
       "src/core/modulePackageWeb",
-      "src/core/sandboxes",
       "src/core/security",
       "src/core/webApp"
     ],
