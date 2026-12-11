@@ -2,6 +2,8 @@ export interface ReviewPerson {
   id: string;
   name: string;
   label: string;
+  jobTitle?: string;
+  managerId?: string;
   sample: boolean;
 }
 
@@ -39,7 +41,14 @@ export async function readReview<T>(path: string, signal?: AbortSignal): Promise
   return response.json() as Promise<T>;
 }
 
-export async function chooseReviewPerson(path: string, targetUserId: string, revision?: string) {
+export interface ReviewSwitchRequest {
+  targetUserId: string;
+  revision?: string;
+  /** The preview path to open after the switch, when the owner came from a page. */
+  returnPath?: string;
+}
+
+export async function chooseReviewPerson(path: string, choice: ReviewSwitchRequest) {
   const response = await fetch(path, {
     method: "POST",
     credentials: "same-origin",
@@ -47,7 +56,7 @@ export async function chooseReviewPerson(path: string, targetUserId: string, rev
     referrer: "",
     cache: "no-store",
     headers: { "Content-Type": "application/json", "X-Sandbox-Review": "1" },
-    body: JSON.stringify({ targetUserId, revision }),
+    body: JSON.stringify(choice),
     signal: AbortSignal.timeout(22_000),
   });
   if (!response.ok) throw new ReviewRequestError(response.status);

@@ -7,9 +7,9 @@ import { chooseReviewPerson, requiresReviewReopen, type ReviewPerson } from "./r
 import { ReviewPeople } from "./ReviewPeople";
 import { useReviewPeople } from "./useReviewPeople";
 
-type Props = { runId: string };
+type Props = { runId: string; returnPath?: string };
 
-export function CandidateReview({ runId }: Props) {
+export function CandidateReview({ runId, returnPath }: Props) {
   const base = `/api/sandbox-review/${encodeURIComponent(runId)}`;
   const people = useReviewPeople(`${base}/people`);
   const [selected, setSelected] = useState<{ person: ReviewPerson; revision: string } | null>(null);
@@ -28,11 +28,11 @@ export function CandidateReview({ runId }: Props) {
     if (!selected || !canConfirm) return;
     setState("PENDING");
     try {
-      const response = await chooseReviewPerson(
-        `${base}/confirm`,
-        selected.person.id,
-        selected.revision,
-      );
+      const response = await chooseReviewPerson(`${base}/confirm`, {
+        targetUserId: selected.person.id,
+        revision: selected.revision,
+        returnPath,
+      });
       const { url } = (await response.json()) as { url: string };
       window.location.replace(url);
     } catch (error) {
@@ -42,14 +42,7 @@ export function CandidateReview({ runId }: Props) {
 
   return (
     <>
-      {display && (
-        <div className="mb-3">
-          <p className="text-sm font-medium">{display.name}</p>
-          <p className="text-xs text-muted-foreground">
-            {t("sandbox.banner.release", { release: display.release })} · {runId}
-          </p>
-        </div>
-      )}
+      <p className="mb-3 text-sm font-medium">{display?.name ?? t("sandbox.review.yourPreview")}</p>
       <div className="rounded-lg border">
         <ReviewPeople
           people={people}
@@ -82,8 +75,12 @@ export function CandidateReview({ runId }: Props) {
         {state === "FAILED" && t("sandbox.review.failed")}
         {state === "REOPEN" && t("sandbox.review.reopen")}
       </p>
-      <p className="mt-3 text-xs text-muted-foreground">{t("sandbox.review.candidatePeople")}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{t("sandbox.review.recorded")}</p>
+      <p className="mt-3 text-xs text-muted-foreground">{t("sandbox.review.onlyYou")}</p>
+      {display && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          {t("sandbox.banner.release", { release: display.release })}
+        </p>
+      )}
       <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
         <Button
           type="button"
