@@ -1,4 +1,4 @@
-import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { ModuleContribution, ModuleDependencies } from "@getbroccoli/sdk/module";
 
 import {
   createModuleOptionsService,
@@ -6,11 +6,7 @@ import {
   parseModuleOptionDeclarations,
 } from "../core/moduleOptions";
 import { createPackageDemoFill, type PackageDemoFillService } from "./demo";
-import type {
-  OptionalModule,
-  OptionalModuleContribution,
-  OptionalModuleDependencies,
-} from "./optionalModule";
+import type { OptionalModule, OptionalModuleDependencies } from "./optionalModule";
 
 /**
  * Creates the optional modules in start order, each with the exports of the modules it depends on
@@ -22,13 +18,13 @@ export function createOptionalModules(
   ordered: readonly OptionalModule[],
   shared: Omit<OptionalModuleDependencies, "options">,
 ): {
-  created: Map<string, OptionalModuleContribution>;
+  created: Map<string, ModuleContribution>;
   moduleOptions: ModuleOptionsService;
   packageDemo: PackageDemoFillService;
 } {
   // Read only once every module is created and its declaration parsed below.
   const moduleOptions = createModuleOptionsService({ ...core, declarations: () => declarations });
-  const created = new Map<string, OptionalModuleContribution>();
+  const created = new Map<string, ModuleContribution>();
   for (const { definition } of ordered) {
     const providers = definition.dependsOn.flatMap((id) => {
       const provider = created.get(id);
@@ -66,8 +62,8 @@ export function createOptionalModules(
  */
 export function moduleDeclarationsOf(
   ordered: readonly OptionalModule[],
-  created: ReadonlyMap<string, OptionalModuleContribution>,
-): (OptionalModuleContribution & { id: string; dependsOn: readonly string[] })[] {
+  created: ReadonlyMap<string, ModuleContribution>,
+): (ModuleContribution & { id: string; dependsOn: readonly string[] })[] {
   return ordered.map(({ definition: { id, dependsOn } }) => ({
     ...created.get(id)!,
     id,

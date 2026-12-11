@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { readSdl } from "@getbroccoli/sdk/graphql";
-import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { ModuleDependencies, ModuleParts } from "@getbroccoli/sdk/module";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 
@@ -72,9 +72,7 @@ import { systemModule } from "./system";
 import {
   moduleFiles,
   orderOptionalModules,
-  type ModuleParts,
   type OptionalModule,
-  type OptionalModuleContribution,
   type OptionalModuleDependencies,
 } from "./optionalModule";
 import {
@@ -88,9 +86,8 @@ import type { ModuleSettings } from "./moduleSettings";
 
 export type { ModuleSettings } from "./moduleSettings";
 
-export type { OptionalModule, OptionalModuleContribution, OptionalModuleDependencies };
+export type { OptionalModule, OptionalModuleDependencies };
 export { createOptionalModules };
-export type { ResetPart } from "./optionalModule";
 
 // Both setup services hold no dependency; a workspace reset and the sandbox lookup use them.
 const setup = { employee: createEmployeeSetupService(), document: createDocumentSetupService() };

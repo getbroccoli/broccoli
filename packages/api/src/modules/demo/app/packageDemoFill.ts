@@ -1,10 +1,10 @@
 import type { Logger } from "@getbroccoli/sdk";
 import type { Transact } from "@getbroccoli/sdk/db";
 import type { Employee, Employees } from "@getbroccoli/sdk/employees";
+import type { DemoPart } from "@getbroccoli/sdk/module";
 import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { claimPackageDemo } from "../../../core/sandboxes";
-import type { DemoPart } from "./demoFillService";
 
 /** A package's demo part and the id of the module that declares it. */
 export interface PackageDemoPart {

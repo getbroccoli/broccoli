@@ -192,7 +192,7 @@ function recordFormProblem(
   const { kinds, refusal } = formFieldKinds(kind);
   const other = fields.find((name) => {
     const field = described.find((describedField) => describedField.name === name)!;
-    return field.kind === "text" ? name !== titleField : !kinds.includes(field.kind);
+    return field.kind === "text" && name === titleField ? false : !kinds.includes(field.kind);
   });
   if (other) return `shows field ${other} in a form, which is ${refusal}`;
   return null;
@@ -202,8 +202,8 @@ function recordFormProblem(
 function formFieldKinds(kind: PageKind): { kinds: readonly FieldKind[]; refusal: string } {
   return kind === "app"
     ? {
-        kinds: ["person", "boolean", "choice", "number", "markdown", "people", "link"],
-        refusal: "not a person, boolean, choice, number, Markdown, people or link field",
+        kinds: ["text", "person", "boolean", "choice", "number", "markdown", "people", "link"],
+        refusal: "not a text, person, boolean, choice, number, Markdown, people or link field",
       }
     : { kinds: ["person", "markdown"], refusal: "neither a person nor a Markdown field" };
 }

@@ -44,8 +44,9 @@ type Props = {
  * `change` event bound, it holds one field and saves as you go: each committed change, or Markdown
  * when focus leaves it, writes the field and gives `change`, whose call the field follows on its own.
  * With save "on_button" on a page, Save writes every field and gives `save`; inside a Dialog, its
- * Buttons save instead. Where the page names this form's field as its title, the title is edited in
- * the page's heading instead of the body; in the side slot the fields read as label and value rows.
+ * Buttons save instead. Where the page names this form's field as its title, a form outside a
+ * Dialog edits it in the page's heading instead of the body; in the side slot the fields read as
+ * label and value rows.
  */
 export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<Props>) {
   const { recordType, recordId, fields, state, save: saveMode, hints } = element.props;
@@ -54,7 +55,8 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const inSide = use(PageSide);
   const change = on("change");
   const asYouGo = change.bound && saveMode !== "on_button";
-  const withButtons = saveMode === "on_button" && !use(InDialog);
+  const inDialog = use(InDialog);
+  const withButtons = saveMode === "on_button" && !inDialog;
   // Such a form holds one field, which the page checks.
   const fieldSave = useFieldSave(fields[0] ?? "");
   const buttonSave = useButtonSave({ fields, setForm, saveEvent: on("save") });
@@ -125,8 +127,10 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     const error = errorOf(field.name);
     return error && describe(field)(error);
   };
-  // The page draws this field as its title, so the form leaves it out of its body.
-  const titleField = record.fields.find((field) => field.name === pageTitle?.field);
+  // The page draws this field as its title, so the form leaves it out; a dialog's form keeps it.
+  const titleField = inDialog
+    ? undefined
+    : record.fields.find((field) => field.name === pageTitle?.field);
   return (
     <div className={cn("grid gap-4", inSide && SIDE_ROW_CLASSES)}>
       {titleField &&

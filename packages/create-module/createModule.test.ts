@@ -1,5 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempDisposableSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempDisposableSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,16 +28,63 @@ test("copies the template into a new folder, naming its ignore file .gitignore",
   expect(filesIn(folder)).toEqual(expected.sort());
 });
 
-test("refuses a folder that already holds a file, leaving it untouched", () => {
+test("copies the template into a folder that holds other files, keeping them", () => {
   using folder = mkdtempDisposableSync(join(tmpdir(), "create-module-"));
   writeFileSync(join(folder.path, "notes.txt"), "mine");
 
   const result = createModule(folder.path);
 
-  expect(result.status).toBe(1);
-  expect(result.stderr.trim()).toBe(`${folder.path} already exists and is not empty.`);
-  expect(readdirSync(folder.path)).toEqual(["notes.txt"]);
+  expect(result.status).toBe(0);
   expect(readFileSync(join(folder.path, "notes.txt"), "utf8")).toBe("mine");
+  const expected = filesIn(template).map((file) => (file === "gitignore" ? ".gitignore" : file));
+  expect(filesIn(folder.path)).toEqual([...expected, "notes.txt"].sort());
+});
+
+test("refuses a folder holding files the template would write, naming them and copying nothing", () => {
+  using folder = mkdtempDisposableSync(join(tmpdir(), "create-module-"));
+  writeFileSync(join(folder.path, "package.json"), "mine");
+  writeFileSync(join(folder.path, ".gitignore"), "mine");
+
+  const result = createModule(folder.path);
+
+  expect(result.status).toBe(1);
+  expect(result.stderr.trim()).toBe(
+    `${folder.path} already holds .gitignore, package.json, which the template would overwrite.`,
+  );
+  expect(readdirSync(folder.path).sort()).toEqual([".gitignore", "package.json"]);
+  expect(readFileSync(join(folder.path, ".gitignore"), "utf8")).toBe("mine");
+  expect(readFileSync(join(folder.path, "package.json"), "utf8")).toBe("mine");
+});
+
+test("refuses a folder where a file stands at a folder the template writes into, copying nothing", () => {
+  using folder = mkdtempDisposableSync(join(tmpdir(), "create-module-"));
+  writeFileSync(join(folder.path, "src"), "mine");
+
+  const result = createModule(folder.path);
+
+  expect(result.status).toBe(1);
+  expect(result.stderr.trim()).toBe(
+    `${folder.path} already holds src, which the template would overwrite.`,
+  );
+  expect(readdirSync(folder.path)).toEqual(["src"]);
+  expect(readFileSync(join(folder.path, "src"), "utf8")).toBe("mine");
+});
+
+test("refuses a dangling link at a file the template writes, writing nothing through it", () => {
+  using scratch = mkdtempDisposableSync(join(tmpdir(), "create-module-"));
+  const moduleFolder = join(scratch.path, "module");
+  const outside = join(scratch.path, "outside");
+  mkdirSync(moduleFolder);
+  symlinkSync(outside, join(moduleFolder, ".gitignore"));
+
+  const result = createModule(moduleFolder);
+
+  expect(result.status).toBe(1);
+  expect(result.stderr.trim()).toBe(
+    `${moduleFolder} already holds .gitignore, which the template would overwrite.`,
+  );
+  expect(existsSync(outside)).toBe(false);
+  expect(readdirSync(moduleFolder)).toEqual([".gitignore"]);
 });
 
 test("refuses to run without a folder", () => {

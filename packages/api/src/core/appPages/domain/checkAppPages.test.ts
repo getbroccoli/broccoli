@@ -291,12 +291,19 @@ function jobForm(field: string, on?: object) {
   });
 }
 
-it.each(["driver", "loaded", "status", "stops", "description", "truck", "members"])(
-  "accepts %s in an app page form",
-  (field) => {
-    expect(refusal(fleetPages([jobForm(field)]))).toBeNull();
-  },
-);
+it.each([
+  "driver",
+  "loaded",
+  "status",
+  "stops",
+  "description",
+  "truck",
+  "members",
+  "reference",
+  "notes",
+])("accepts %s in an app page form", (field) => {
+  expect(refusal(fleetPages([jobForm(field)]))).toBeNull();
+});
 
 it("refuses a date in an app page form", () => {
   expect(refusal(fleetPages([jobForm("date")]))).toContain("field date");

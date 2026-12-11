@@ -1,10 +1,10 @@
 import type { AgentToolPart } from "@getbroccoli/sdk/agents";
-import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { ModuleContribution, ModuleDependencies } from "@getbroccoli/sdk/module";
 
 import { createAgentConnectionService, createAgentTokenService } from "../core/agentAccess";
 import type { AgentConnectionService, AgentTokenService } from "../core/agentAccess";
 import { moduleAreaName } from "./moduleAreaName";
-import type { OptionalModule, OptionalModuleContribution } from "./optionalModule";
+import type { OptionalModule } from "./optionalModule";
 
 /** Broccoli's own agent areas, beside the modules that contribute agent tools. */
 const CORE_AREAS = [
@@ -29,7 +29,7 @@ export interface AgentAccess {
 export function createAgentAccess(
   core: ModuleDependencies,
   ordered: readonly OptionalModule[],
-  created: ReadonlyMap<string, OptionalModuleContribution>,
+  created: ReadonlyMap<string, ModuleContribution>,
 ): AgentAccess {
   const toolParts = ordered.flatMap(({ definition: { id } }) => {
     const part = created.get(id)?.parts?.agentTools;
