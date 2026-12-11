@@ -30,25 +30,26 @@ Each run then opens at `https://<run id>.<name>`. A ready run keeps the host it 
 
 # Updating page behind a proxy
 
-If a reverse proxy serves Broccoli, it can show a calm "Broccoli is updating" page while Broccoli restarts instead of its own error. Copy the page out of the image, then let the proxy answer with it, as a 503 with `Retry-After`, when it can't reach Broccoli (a 502). Leave Broccoli's own 503s alone: they tell API clients why. The page reloads itself once `/healthz` answers. For nginx:
+If a reverse proxy serves Broccoli, it can show a calm "Broccoli is updating" page while Broccoli restarts instead of its own error. Copy the page out of the image, then let the proxy answer with it, as a 503 with `Retry-After`, when it can't reach Broccoli (a 502). Leave Broccoli's own 503s alone: they tell API clients why. The page reloads itself once `/readyz` answers. For nginx, copy the page:
 
 ```sh
+mkdir -p /var/www/broccoli
 docker compose cp broccoli:/app/web/updating.html /var/www/broccoli/
 ```
 
+Then, in the `server` block that proxies Broccoli, add the `error_page` line to the location that proxies it, and add the page's own location:
+
 ```nginx
-server {
-    server_name broccoli.example.com;
-    location / {
-        proxy_pass http://127.0.0.1:8080;
-        proxy_intercept_errors on;
-        error_page 502 =503 /updating.html;
-    }
-    location = /updating.html {
-        internal;
-        root /var/www/broccoli;
-        add_header Retry-After 5 always;
-        add_header Cache-Control no-store always;
-    }
+location / {
+    # Your existing proxy_pass and proxy_set_header lines stay.
+    error_page 502 =503 /updating.html;
+}
+location = /updating.html {
+    internal;
+    root /var/www/broccoli;
+    add_header Retry-After 5 always;
+    add_header Cache-Control no-store always;
 }
 ```
+
+A copy made once keeps the page of that release; copy it again after an update to pick up changes.

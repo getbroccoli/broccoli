@@ -52,6 +52,7 @@
         color: oklch(0.985 0 0);
       }
       .status {
+        font-weight: 500;
         display: flex;
         align-items: center;
         gap: 12px;
@@ -93,17 +94,20 @@
         </span>
         Broccoli
       </div>
-      <p class="status" role="status">
+      <h1 class="status">
         <span class="spinner" aria-hidden="true"></span>
         Broccoli is updating. It’s back in about a minute.
-      </p>
+      </h1>
     </main>
     <script>
-      // Reload once the server answers again; a failed check just waits for the next one.
+      // Reload once the server is ready again; a failed check just waits for the next one.
       setInterval(function () {
-        fetch("/healthz", { cache: "no-store" })
+        fetch("/readyz", { cache: "no-store" })
           .then(function (response) {
-            if (response.ok) location.reload();
+            if (!response.ok) return;
+            // Opened at its own address, the page would only load itself again.
+            if (location.pathname === "/updating.html") location.replace("/");
+            else location.reload();
           })
           .catch(function () {});
       }, 2000);
