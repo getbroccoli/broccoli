@@ -31,6 +31,7 @@ export function DateInput({ id, field, value, error, hint, disabled, onChange }:
           onChange={(next) => onChange(next || null)}
           placeholder={t("records.field.empty")}
           disabled={disabled}
+          aria-label={field.label}
           aria-describedby={describedByOf(id, hint, error)}
           aria-invalid={error !== undefined}
         />

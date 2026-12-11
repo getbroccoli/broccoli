@@ -277,7 +277,7 @@ A page action, in `pageActions` by its full name `<module id>.<name>`, is `PageA
 - Pick a save mode per form. A Save button when saving starts something (a process, an email, an approval) or the fields only make sense together; saves as you go otherwise. Never add a Button that saves what a form beside it saves as you go.
 - Use only house parts from the catalog; Tabs need two tabs or more.
 - The template's three pages show each pattern: copy them.
-- A create dialog asks for everything in one blank `RecordForm` (no `recordId`): the title, pickers and other fields. The form takes its fields from `recordTypes`, which lists a type only to someone with a read grant on it, so the person needs that as well as the grant the action checks. Its button sends the form's values:
+- A create dialog asks for everything in one blank `RecordForm` (no `recordId`): the title, pickers and other fields, dates too from catalog `^0.1.16`. The form takes its fields from `recordTypes`, which lists a type only to someone with a read grant on it, so the person needs that as well as the grant the action checks. Its button sends the form's values:
 
 ```json
 "newIssueDialog": {

@@ -22,7 +22,7 @@ export type PageRecord =
 /**
  * Reads the named fields of one record through the record port, as the viewer: refused without a
  * read grant on its type, missing when the viewer cannot read the record, and without an id
- * missing too, or ready with no values when `blankWithoutId`, as a form for a new record starts.
+ * missing too, or ready with each field's default when `blankWithoutId`, as a form for a new record starts.
  */
 export function usePageRecord(
   recordType: string,
