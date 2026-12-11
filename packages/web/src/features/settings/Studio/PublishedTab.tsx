@@ -213,4 +213,3 @@ function OpenMenuEntry({ entry }: { entry: ModuleMenuEntry | null }) {
     </Button>
   );
 }
-
