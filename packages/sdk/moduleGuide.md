@@ -28,15 +28,15 @@ A module states the versions it accepts as semver ranges in its manifest: `sdk` 
 
    Write a short design: records and their fields, pages and who sees them, processes and their emails, permissions, agent tools and demo rows. Name the Broccoli features it uses. When the person asks for something Broccoli does not offer, say so and propose the nearest design on what it has. The person approves the design before you build.
 
-3. **Scaffold** from the template; see "Start from the template".
+3. **Start your preview, then scaffold.** Before you write code, call `sandbox_start` with a `name`, `startingData: "DEMO_DATA"` and no packages, so Studio shows the owner that you are working. Then scaffold from the template; see "Start from the template".
 4. **Build** the whole design, replacing the template's parking parts, until `pnpm typecheck` passes and `pnpm package` prints the package's path and digest.
 5. **Run it:**
-   1. Upload the package and run it with `sandbox_start`; see "Run it in your sandbox".
+   1. Upload the package and run it in your preview with `sandbox_update`, or `sandbox_start` once the preview stopped; see "Run it in your sandbox".
    2. Test it by eye, and debug with the recipes in "Debugging".
    3. After each fix, raise the module's version, build, upload and `sandbox_update`.
    4. Commit each version that works.
 6. **Check the whole flow** as each kind of demo person: every page, button, process step and email in the design that a demo person reaches; see "Test by eye".
-7. **Ask for review** with `sandbox_request_review`. It marks the running build ready: the mark, `readyDigest` in `sandbox_status`, stays through restarts with the same packages, and an update to new packages clears it. Its `note` says what the module does, what you checked and what is left. You can't publish it: the person previews it and publishes it in Studio. After they publish, read `lastPublish` in `sandbox_status`: on `PUBLISH_FAILED_AND_PUT_BACK`, fix the module and `sandbox_update` the preview, then ask for review again.
+7. **Ask for review** with `sandbox_request_review`. It marks the running build ready: the mark, `readyDigest` in `sandbox_status`, stays through restarts with the same packages, and an update to new packages clears it. Its `note` follows "The release note": what the module does, its key pages and its tables. In your chat reply to the person, say what you checked and what is left for them to check, and end with the `studioUrl` the tool returns: open it, press Preview, try it, then Publish. You can't publish it: the person previews it and publishes it in Studio. After they publish, read `lastPublish` in `sandbox_status`: on `PUBLISH_FAILED_AND_PUT_BACK`, fix the module and `sandbox_update` the preview, then ask for review again.
 
 ## Your module's folder
 
@@ -71,7 +71,7 @@ Server code, under `src/`, imports only `@getbroccoli/sdk`, `@getbroccoli/sdk/<s
 When your Broccoli has an agent slot, its sandbox tools run the package in a preview without touching live's data. Packages run only where the owner gave each run its own host; without it, the tools refuse them. While the sandbox is being prepared, `sandbox_start` and `sandbox_submit_candidate` answer `state: "PREPARING"` with `retryAfterSeconds`: call the tool again with the same arguments after that delay. Any other refusal names its reason: tell the person.
 
 1. `sandbox_submit_candidate` gives a one-time upload link for ten minutes and the shell command that uses it. Run the command from the module's folder; it answers with the package's `packageId`, or refuses a package that breaks a rule; see "Debugging". Never put the package's bytes in a tool call.
-2. `sandbox_start` with a `name` and the `packageIds` starts your preview with those packages. You have one preview: the first start makes it, and a later start reuses it, replacing its running run. Without `startingData`, the owner's agent starts on a copy of live data where the installation can copy it, and everyone else on demo data; `sandbox_status` shows `startingData` `FULL_SNAPSHOT` and a `warning` on a copy. Pass `startingData: "DEMO_DATA"` to test with demo people, as "Test by eye" does. On demo data, each package's demo part runs after its migrations, so its screens open with the rows it wrote. A copy holds real people. Don't copy anything from it into files, messages or code, and keep test changes in the preview. The packages may change one module of live's build; a build that changes more is refused with "Put all changes in one module." If the slot is busy, the refusal names the running run; pass it as `replaceRunId` to replace exactly that run.
+2. `sandbox_start` with a `name` starts your preview: with `packageIds` it runs those packages, and without them live's build, as the workflow's first start does. You have one preview: the first start makes it, and a later start reuses it, replacing its running run. Without `startingData`, the owner's agent starts on a copy of live data where the installation can copy it, and everyone else on demo data; `sandbox_status` shows `startingData` `FULL_SNAPSHOT` and a `warning` on a copy. Pass `startingData: "DEMO_DATA"` to test with demo people, as "Test by eye" does. On demo data, each package's demo part runs after its migrations, so its screens open with the rows it wrote. A copy holds real people. Don't copy anything from it into files, messages or code, and keep test changes in the preview. The packages may change one module of live's build; a build that changes more is refused with "Put all changes in one module." If the slot is busy, the refusal names the running run; pass it as `replaceRunId` to replace exactly that run.
 3. `sandbox_status` shows the build, its ready mark, the run's state, its `runId` and the migrations the sandbox applied, with what to do next. Wait until the run is ready. On an installation's first sandbox, `sandbox_start` may answer that it is preparing, with no `runId`.
 4. `sandbox_update` restarts the running sandbox with new packages on fresh starting data (a copy of live when `startingData` is `FULL_SNAPSHOT`). On demo data every migration and every package's demo part run again, so you may edit a migration you already tried; a copy of live keeps live's applied migrations and runs no demo part. The one-module rule of `sandbox_start` applies.
 5. `sandbox_reset` starts the sandbox again on fresh starting data (a copy of live when `startingData` is `FULL_SNAPSHOT`) with its build.
@@ -93,7 +93,33 @@ Tests in your folder cannot show a page. Start the preview with `startingData: "
 
 On a `FULL_SNAPSHOT` run, take no screenshots; it holds real people. Its people are your company's, not the demo people named here.
 
-Demo people are employees and managers; none is an admin, and `sandbox_sign_in_as` and `sandbox_call` refuse the owner. So a flow only admins start, such as the template's space assignment, can't be checked by eye. Where it fits the design, let an employee or a manager start the main flow. Admin-only screens and flows and the module's agent tools are for the person to check in review; list them in the review note.
+Demo people are employees and managers; none is an admin, and `sandbox_sign_in_as` and `sandbox_call` refuse the owner. So a flow only admins start, such as the template's space assignment, can't be checked by eye. Where it fits the design, let an employee or a manager start the main flow. Admin-only screens and flows and the module's agent tools are for the person to check in review; list them in your chat reply when you ask for review.
+
+## The release note
+
+The `note` you pass to `sandbox_request_review` is what Studio shows the owner under "What it adds", on the preview card and once the version is live. Write it for a manager who has not seen the code. It fits in 1,000 characters. Like this, without the fence:
+
+```
+Tracks IT and office requests as numbered issues, grouped into projects.
+
+## Key pages
+- Issues: list with filters › issue (details, history)
+- Projects: list › project with its issues
+- Settings › Issues: number prefix
+
+## Tables
+- Issue: number, title, status, priority, assignee, due date, files
+- Project: name, lead, status, target date
+```
+
+- **First paragraph:** one or two plain sentences on what the app does.
+- **Key pages:** a line per page: where it is and what it holds. No route paths or component names.
+- **Tables:** a line per record type with its main fields in plain words.
+- **Agent tools:** if the module gives agents tools, a last item under Key pages, "Your agent can …", without tool names.
+- Leave out the version, package names and ids: the card shows the version.
+- What you tested and what is left for the owner to check go in your chat reply to the owner, never in the note.
+
+Studio shows the first paragraph as text, each `## ` line as a group label and each `- ` line as a checked item.
 
 ## Debugging
 
@@ -276,6 +302,7 @@ A page action, in `pageActions` by its full name `<module id>.<name>`, is `PageA
 - Empty parts stay small: give a `RecordList` an `empty` line; `Progress` hides itself at 0.
 - Pick a save mode per form. A Save button when saving starts something (a process, an email, an approval) or the fields only make sense together; saves as you go otherwise. Never add a Button that saves what a form beside it saves as you go.
 - Use only house parts from the catalog; Tabs need two tabs or more.
+- A record page with history shows it as the second tab, after the main details tab, as the template's space page does.
 - The template's three pages show each pattern: copy them.
 - A create dialog asks for everything in one blank `RecordForm` (no `recordId`): the title, pickers and other fields, dates too from catalog `^0.1.16`. The form takes its fields from `recordTypes`, which lists a type only to someone with a read grant on it, so the person needs that as well as the grant the action checks. Its button sends the form's values:
 

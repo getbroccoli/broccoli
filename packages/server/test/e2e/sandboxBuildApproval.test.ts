@@ -117,6 +117,7 @@ async function requestAgentReview(
   expect(result.structuredContent).toEqual({
     taskId: expect.any(String) as string,
     restartingOnLiveCopy: false,
+    studioUrl: `${url}/settings/studio`,
   });
 }
 

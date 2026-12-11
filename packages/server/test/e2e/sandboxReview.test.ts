@@ -32,6 +32,7 @@ test("a review appears in the owner's tasks with the build, literal note and run
   expect(result.structuredContent).toEqual({
     taskId: expect.any(String) as string,
     restartingOnLiveCopy: false,
+    studioUrl: `${env.url}/settings/studio`,
   });
   const tasks = await slotAgent.browser.graphql(`{ myTasks { needsYou {
     id type status title description assignee { id } history { edges { node { cause { kind ref } } } }

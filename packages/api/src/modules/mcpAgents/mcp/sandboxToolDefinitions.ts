@@ -79,7 +79,7 @@ export const SANDBOX_SUBMIT_CANDIDATE = {
 export const SANDBOX_START = {
   title: "Start a sandbox",
   description:
-    "Starts your preview by name on fresh data: the first start makes it, later starts reuse it with the new name and starting data and replace its running run. Choose startingData FULL_SNAPSHOT, a copy of live data without secrets (the default for the owner's agent where this installation can copy live, and only theirs), DEMO_DATA (the default for everyone else), or LIVE_SETTINGS_WITH_DEMO_PEOPLE with the built-in build. Uploaded packages, sample sign-in, sandbox API calls, logs and mail need demo data or a copy of live. The packages may change one module of live's build; put all changes in one module. If your preview is running, pass its run ID as replaceRunId to replace exactly that run.",
+    "Starts your preview by name on fresh data. Start it before you write code, on demo data with no packages, so Studio shows the owner that you are working; then run your packages in it with sandbox_update. The first start makes it, later starts reuse it with the new name and starting data and replace its running run. Choose startingData FULL_SNAPSHOT, a copy of live data without secrets (the default for the owner's agent where this installation can copy live, and only theirs), DEMO_DATA (the default for everyone else), or LIVE_SETTINGS_WITH_DEMO_PEOPLE with the built-in build. Uploaded packages, sample sign-in, sandbox API calls, logs and mail need demo data or a copy of live. The packages may change one module of live's build; put all changes in one module. If your preview is running, pass its run ID as replaceRunId to replace exactly that run.",
   inputSchema: {
     name: z.string().min(1).max(MAX_NAME_LENGTH).optional(),
     packageIds: PACKAGE_IDS.optional(),
@@ -201,9 +201,9 @@ export const SANDBOX_STATUS = {
 export const SANDBOX_REQUEST_REVIEW = {
   title: "Ask for review",
   description:
-    "Marks the build running in your ready preview as ready and asks the owner to review it: a task on their Today. Pass an optional note: what the version adds, one short line per item, which Studio lists for the owner. The mark stays through restarts with the same packages and shows in sandbox_status. A preview on other data restarts on a copy of live, so the owner reviews on their own data; restartingOnLiveCopy says so. You never publish: tell the owner to open Preview in Studio, try it and press Publish there. Afterwards read lastPublish in sandbox_status.",
+    "Marks the build running in your ready preview as ready and asks the owner to review it: a task on their Today. Pass a release note in the form the module guide's release note section gives; Studio shows it to the owner. The mark stays through restarts with the same packages and shows in sandbox_status. A preview on other data restarts on a copy of live, so the owner reviews on their own data; restartingOnLiveCopy says so. You never publish: end your reply to the owner with studioUrl and ask them to try the preview there and press Publish. Afterwards read lastPublish in sandbox_status.",
   inputSchema: { sandboxId: SANDBOX_ID, note: z.string().max(MAX_NOTE_LENGTH).optional() },
-  outputSchema: { taskId: z.string(), restartingOnLiveCopy: z.boolean() },
+  outputSchema: { taskId: z.string(), restartingOnLiveCopy: z.boolean(), studioUrl: z.string() },
   annotations: CHANGES_THINGS,
 };
 

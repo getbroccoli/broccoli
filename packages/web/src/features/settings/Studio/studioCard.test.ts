@@ -1,6 +1,5 @@
-import { describe, expect, it } from "vitest";
-
 import type { StartingData, StudioQuery } from "@/__generated__/graphql";
+import { describe, expect, it } from "vitest";
 
 import { studioCard } from "./studioCard";
 import {
@@ -41,6 +40,38 @@ describe("studioCard", () => {
     const card = studioCard(overview, now);
 
     expect(card).toMatchObject({ kind: "working", openPreview: "hidden", publish: "hidden" });
+  });
+
+  it("shows the agent working on an unmarked preview that still matches live", () => {
+    const sameAsLive = preview({
+      state: "PREVIEW_SAME_AS_LIVE",
+      module: null,
+      version: null,
+      markedReady: false,
+    });
+    const overview = studioOverview({ preview: sameAsLive });
+
+    const card = studioCard(overview, now);
+
+    expect(card).toMatchObject({ kind: "working", openPreview: "hidden", publish: "hidden" });
+  });
+
+  it("shows nothing new when Broccoli or the owner restarted an unmarked preview that matches live", () => {
+    const restarted = preview({
+      state: "PREVIEW_SAME_AS_LIVE",
+      module: null,
+      version: null,
+      markedReady: false,
+      startedByAgent: false,
+    });
+    const overview = studioOverview({ preview: restarted });
+
+    const card = studioCard(overview, now);
+
+    expect(card).toMatchObject({
+      kind: "none",
+      message: "Ask it for the next change",
+    });
   });
 
   it("uses the last preview activity when there is no ready time", () => {
@@ -289,6 +320,7 @@ function preview(overrides: Partial<Preview> = {}, data: StartingData = "DEMO_DA
     module: "acme.expenses",
     version: "0.1.2",
     markedReady: true,
+    startedByAgent: true,
     note: null,
     state: "PREVIEW_READY_TO_PUBLISH",
     readyAt: new Date(2026, 11, 10, 16, 20).toISOString(),

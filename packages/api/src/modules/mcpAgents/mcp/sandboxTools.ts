@@ -154,7 +154,10 @@ function registerLiveTools(
   server.registerTool("sandbox_request_review", SANDBOX_REQUEST_REVIEW, (input) =>
     run({
       tool: "sandbox_request_review",
-      answer: () => review.requestReview(ctx, input),
+      answer: async () => ({
+        ...(await review.requestReview(ctx, input)),
+        studioUrl: `${origin}/settings/studio`,
+      }),
     }),
   );
   registerSandboxRunTools(server, caller, { sandboxes, readouts, demoOwnerName }, run);

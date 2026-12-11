@@ -59,6 +59,8 @@ type SandboxPreview {
   version: String
   "Whether the agent marked this digest ready."
   markedReady: Boolean!
+  "Whether the agent started the current run; false once Broccoli or the owner restarted it."
+  startedByAgent: Boolean!
   "What the agent said the version adds when it marked it ready; null when not marked or said nothing."
   note: String
   state: SandboxPreviewState!
