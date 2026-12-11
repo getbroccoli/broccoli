@@ -3,18 +3,16 @@ import { Check } from "@phosphor-icons/react";
 import { t } from "@/i18n";
 
 import { GroupLabel } from "./GroupLabel";
+import { noteLines } from "./studioCard";
 
 type Props = {
   /** The agent's note, a line per thing it adds. */
   note: string;
 };
 
-/** The agent's note on the version, a line per thing it adds; a leading list mark is dropped. */
+/** The agent's note on the version, a line per thing it adds. */
 export function WhatItAdds({ note }: Props) {
-  const lines = note
-    .split("\n")
-    .map((line) => line.replace(/^\s*[-*•]\s*/, "").trim())
-    .filter(Boolean);
+  const lines = noteLines(note);
   return (
     <div className="mt-2 border-t pt-4">
       <GroupLabel>{t("studio.card.adds")}</GroupLabel>
