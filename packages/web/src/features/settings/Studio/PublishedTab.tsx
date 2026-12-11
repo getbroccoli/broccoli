@@ -16,7 +16,9 @@ import { type ModuleMenu, type ModuleMenuEntry, moduleMenuEntryOf } from "./modu
 import { historyOutcome, isPublishing } from "./studioCard";
 
 type LiveRelease = NonNullable<NonNullable<StudioQuery["sandboxes"]>["activeRelease"]>;
-type HistoryNode = NonNullable<StudioQuery["sandboxes"]>["publishAttempts"]["edges"][number]["node"];
+type HistoryNode = NonNullable<
+  StudioQuery["sandboxes"]
+>["publishAttempts"]["edges"][number]["node"];
 
 type Props = {
   /** The version a pending Undo puts back, when this page watched the owner confirm it. */
