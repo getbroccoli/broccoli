@@ -8,7 +8,6 @@ import {
   type SlotSites,
   type StartingData,
   supportsSandboxPackages,
-  effectiveStartingData,
   supportsStartingData,
 } from "../domain";
 import type { LiveCopier, LiveSettingsSeed } from "../ports";
@@ -28,8 +27,8 @@ export function requireComposed(composedSlots: readonly SandboxSlot[], slot: San
 }
 
 /**
- * Who may start in the slot: agents with write scope in the agent slot, on either supported starting
- * data.
+ * Who may start in the slot: agents with write scope in the agent slot, on a supported starting
+ * data; only the owner's agent on a copy of live.
  */
 export function requireStart(
   ctx: SecurityContext,
@@ -47,19 +46,24 @@ export function requireStart(
   if (!supportsStartingData(startingData)) {
     throw new ApplicationError(
       "UNAVAILABLE",
-      "Only demo data or live settings with demo people are available as starting data.",
+      "Only demo data, live settings with demo people or a copy of live are available as starting data.",
+    );
+  }
+  if (startingData === "FULL_SNAPSHOT" && !ctx.user.isOwner) {
+    throw new ApplicationError(
+      "FORBIDDEN",
+      "Only the owner's agent can start a sandbox on a copy of live.",
     );
   }
   return { userId: ctx.user.userId, agentConnectionId: ctx.agentConnection?.id ?? null };
 }
 
-/** Refuses packages on any starting data but demo data, or a full snapshot while live copy is on. */
+/** Refuses packages on live settings with demo people. */
 export function requireStartingDataBuild(
   startingData: StartingData,
   packages: readonly string[],
-  liveCopyOn: boolean,
 ): void {
-  if (!supportsSandboxPackages(startingData, packages, liveCopyOn)) {
+  if (!supportsSandboxPackages(startingData, packages)) {
     throw new ApplicationError(
       "UNAVAILABLE",
       "Live settings with demo people require the built-in build.",
@@ -75,25 +79,20 @@ export function requireSettingsExporter(live: SettingsSource, startingData: Star
 }
 
 /** Refuses a start that must copy live when this installation cannot. */
-export function requireLiveCopier(live: SettingsSource, liveCopyOn: boolean): void {
-  if (liveCopyOn && !live.copyLive) {
+export function requireLiveCopier(live: SettingsSource, startingData: StartingData): void {
+  if (startingData === "FULL_SNAPSHOT" && !live.copyLive) {
     throw new ApplicationError("UNAVAILABLE", "Live copy isn't available on this installation.");
   }
 }
 
-/**
- * Refuses a start that would need packages, settings or a copy this installation cannot use, for
- * the starting data it would really get.
- */
+/** Refuses a start that would need packages, settings or a copy this installation cannot use. */
 export function requireStartable(
   live: SettingsSource,
   sandbox: { startingData: StartingData; build: { packages: readonly string[] } },
-  liveCopyOn: boolean,
 ): void {
-  // Packages follow the stored data: a copy the switch no longer allows takes none.
-  requireStartingDataBuild(sandbox.startingData, sandbox.build.packages, liveCopyOn);
-  requireSettingsExporter(live, effectiveStartingData(sandbox.startingData, liveCopyOn));
-  requireLiveCopier(live, liveCopyOn);
+  requireStartingDataBuild(sandbox.startingData, sandbox.build.packages);
+  requireSettingsExporter(live, sandbox.startingData);
+  requireLiveCopier(live, sandbox.startingData);
 }
 
 /** Refuses an unusable slot before the operation can reserve, replace or prepare a run. */

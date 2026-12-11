@@ -54,8 +54,6 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
           edges: page!.edges.map((edge) => ({ ...edge, node: releaseAttemptOf(edge.node)! })),
         };
       },
-      autoPublish: (_parent: unknown, _args: unknown, context: GraphqlContext) =>
-        service().autoPublish(context.getActor()),
       releaseRefusal: async (_parent: unknown, _args: unknown, context: GraphqlContext) =>
         (await request(context).overview.load("eligibility")).readback.refusal,
       revertPreview: async (
@@ -75,13 +73,10 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
         context: GraphqlContext,
       ) => displayName(requestedBy, context),
       requestedByViewer: (
-        {
-          requestedBy,
-          requestedByAgent,
-        }: Pick<ReleaseAttemptParent, "requestedBy" | "requestedByAgent">,
+        { requestedBy }: Pick<ReleaseAttemptParent, "requestedBy">,
         _args: unknown,
         context: GraphqlContext,
-      ) => !requestedByAgent && requestedBy === context.getActor().user?.userId,
+      ) => requestedBy === context.getActor().user?.userId,
     },
     SandboxReleaseRevertPreview: {
       release: (preview: ReleaseRevertPreview) => {
@@ -116,15 +111,6 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
           };
         }
       },
-      setAutoPublish: (
-        _parent: unknown,
-        { input }: { input: { on: boolean } },
-        context: GraphqlContext,
-      ) =>
-        mutationPayload<ResolversTypes["SandboxAutoPublishPayload"]>(
-          async () => ({ autoPublish: await service().setAutoPublish(context.getActor(), input) }),
-          ["CONFLICT"],
-        ),
       revertRelease: (
         _parent: unknown,
         { input }: { input: Parameters<BuildApprovals["revertRelease"]>[1] },
@@ -215,7 +201,6 @@ function releaseAttemptOf(approval: ModuleBuild | null) {
       phase,
       revert: releaseRevert.safeParse(approval.revert).data ?? null,
     }),
-    requestedByAgent: approval.requestedByAgent,
     phase,
     refusal,
     failure: failed?.failure ?? null,

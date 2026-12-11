@@ -2,7 +2,6 @@
 export { capturedMailRepository, captureMailFor } from "./capturedMail";
 export { claimPackageDemo } from "./packageDemo";
 export { buildManifestInstalled } from "./buildManifestInstalled";
-export { autoPublishRepository } from "./autoPublishRepository";
 export { sandboxRepository } from "./sandboxRepository";
 export { ONE_LIVE_RUN_PER_SLOT, sandboxRuns } from "./sandboxRunsTable";
 export { ONE_PREVIEW_PER_PERSON, sandboxes } from "./sandboxesTable";

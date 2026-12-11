@@ -70,7 +70,7 @@ export const SANDBOX_SUBMIT_CANDIDATE = {
 export const SANDBOX_START = {
   title: "Start a sandbox",
   description:
-    "Starts your preview by name on fresh data: the first start makes it, later starts reuse it with the new name and starting data and replace its running run. Choose startingData DEMO_DATA (default), or LIVE_SETTINGS_WITH_DEMO_PEOPLE with the built-in build. Uploaded packages, sample sign-in, sandbox API calls, logs and mail need demo data unless live copy is on. When the owner has turned on live copy, every start uses a copy of live data, whatever you choose. The packages may change one module of live's build; put all changes in one module. If your preview is running, pass its run ID as replaceRunId to replace exactly that run.",
+    "Starts your preview by name on fresh data: the first start makes it, later starts reuse it with the new name and starting data and replace its running run. Choose startingData FULL_SNAPSHOT, a copy of live data without secrets (the default for the owner's agent, and only theirs), DEMO_DATA (the default for everyone else), or LIVE_SETTINGS_WITH_DEMO_PEOPLE with the built-in build. Uploaded packages, sample sign-in, sandbox API calls, logs and mail need demo data or a copy of live. The packages may change one module of live's build; put all changes in one module. If your preview is running, pass its run ID as replaceRunId to replace exactly that run.",
   inputSchema: {
     name: z.string().min(1).max(MAX_NAME_LENGTH).optional(),
     packageIds: PACKAGE_IDS.optional(),
@@ -93,7 +93,7 @@ export const SANDBOX_START = {
 export const SANDBOX_UPDATE = {
   title: "Update a sandbox",
   description:
-    "Restarts the running sandbox with these uploaded packages on fresh data from its starting-data choice: every migration and each package's demo part run again. Packages need demo data unless live copy is on, and may change one module of live's build; put all changes in one module. When the owner has turned on live copy, every start uses a copy of live data, whatever you choose. On a copy of live (`startingData` `FULL_SNAPSHOT`), only migrations live hasn't applied run, and no demo part runs.",
+    "Restarts the running sandbox with these uploaded packages on fresh data from its starting-data choice: every migration and each package's demo part run again. Packages need demo data or a copy of live, and may change one module of live's build; put all changes in one module. On a copy of live (`startingData` `FULL_SNAPSHOT`), only migrations live hasn't applied run, and no demo part runs.",
   inputSchema: { sandboxId: SANDBOX_ID, packageIds: PACKAGE_IDS },
   outputSchema: STARTED_RUN,
   annotations: CHANGES_THINGS,
@@ -102,7 +102,7 @@ export const SANDBOX_UPDATE = {
 export const SANDBOX_RESET = {
   title: "Reset a sandbox",
   description:
-    "Starts the sandbox again on fresh data with its stored starting-data choice and build, ending its running run. A live-settings sandbox takes a fresh copy of the allowed settings and seeds new demo people. When the owner has turned on live copy, every start uses a copy of live data, whatever you choose.",
+    "Starts the sandbox again on fresh data with its stored starting-data choice and build, ending its running run. A live-settings sandbox takes a fresh copy of the allowed settings and seeds new demo people; a copy-of-live sandbox takes a fresh copy of live.",
   inputSchema: { sandboxId: SANDBOX_ID },
   outputSchema: STARTED_RUN,
   annotations: { ...CHANGES_THINGS, destructiveHint: true },
@@ -157,7 +157,6 @@ export const SANDBOX_STATUS = {
               .object({ moduleId: z.string().nullable(), migrations: z.array(z.string()) })
               .nullable(),
             refusal: z.string().nullable(),
-            requestedByAgent: z.boolean(),
             requestedAt: z.string().nullable(),
           })
           .nullable()
@@ -193,7 +192,7 @@ export const SANDBOX_STATUS = {
 export const SANDBOX_REQUEST_REVIEW = {
   title: "Ask for review",
   description:
-    "Marks the build running in your ready preview as ready and asks the owner to review it: a task on their Today. The mark stays through restarts with the same packages and shows in sandbox_status. If the owner turned on auto-publish for this connection, this call also publishes the build to live and restarts Broccoli. Afterwards read lastPublish in sandbox_status.",
+    "Marks the build running in your ready preview as ready and asks the owner to review it: a task on their Today. Pass note: one sentence on what the version adds, which Studio shows the owner. The mark stays through restarts with the same packages and shows in sandbox_status. You never publish: tell the owner to open Preview in Studio, try it and press Publish there. Afterwards read lastPublish in sandbox_status.",
   inputSchema: { sandboxId: SANDBOX_ID, note: z.string().max(MAX_NOTE_LENGTH).optional() },
   outputSchema: { taskId: z.string() },
   annotations: CHANGES_THINGS,

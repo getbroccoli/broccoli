@@ -22,29 +22,11 @@ enum SandboxEndReason {
   SLOT_TAKEN
   FAILED
   LIVE_REVERTED
-  LIVE_COPY_TURNED_OFF
 }
 
 type Query {
   "Live's sandboxes, for the owner."
   sandboxes: SandboxesOverview!
-  "Company-wide settings of every preview, for the owner."
-  previewSettings: PreviewSettings!
-}
-
-type PreviewSettings {
-  "Whether every fresh preview starts from a copy of live's data, without secrets."
-  liveCopy: Boolean!
-}
-
-input SetPreviewLiveCopyInput {
-  on: Boolean!
-}
-
-"The preview settings after the change, or why it was refused."
-type SetPreviewLiveCopyPayload {
-  settings: PreviewSettings
-  error: SandboxError
 }
 
 type SandboxesOverview {
@@ -60,8 +42,6 @@ type SandboxesOverview {
   lastPublishAttempt: SandboxBuildReleaseAttempt
   "Every publish attempt, newest first."
   publishAttempts(first: Int, after: String): SandboxBuildReleaseAttemptConnection!
-  "Whether the owner's current agent connection publishes by itself when it marks its preview ready."
-  autoPublish: Boolean!
 }
 
 "The agent preview Studio offers to try and publish."
@@ -79,13 +59,15 @@ type SandboxPreview {
   version: String
   "Whether the agent marked this digest ready."
   markedReady: Boolean!
+  "What the agent said the version adds when it marked it ready; null when not marked or said nothing."
+  note: String
   state: SandboxPreviewState!
-  "When the live run became ready; null while none is."
+  "When the agent marked this digest ready; null while not marked."
   readyAt: DateTime
 }
 
 enum SandboxPreviewState {
-  "A live run differs from live by one module; Try it and Publish work."
+  "A live run differs from live by one module; Preview and Publish work."
   PREVIEW_READY_TO_PUBLISH
   "A run is being prepared."
   PREVIEW_STARTING
@@ -93,7 +75,7 @@ enum SandboxPreviewState {
   PREVIEW_CATCHING_UP_WITH_LIVE
   "The run failed; the agent fixes it."
   PREVIEW_RUN_FAILED
-  "No run is live; Try it starts one."
+  "No run is live; Preview starts one."
   PREVIEW_STOPPED
   "It runs what live runs; nothing to publish."
   PREVIEW_SAME_AS_LIVE
@@ -192,8 +174,6 @@ type SandboxBuildReleaseAttempt {
   module: String!
   version: String!
   outcome: SandboxPublishOutcome!
-  "Whether the owner's agent published it without asking."
-  requestedByAgent: Boolean!
   "Whether the signed-in owner requested it themselves."
   requestedByViewer: Boolean!
   phase: SandboxBuildReleasePhase!
@@ -268,12 +248,8 @@ type SandboxMutations {
   openSandbox(id: ID!): OpenSandboxPayload!
   "Publishes the exact preview run and digest the owner tried: approves and releases in one step."
   publishVersion(input: SandboxVersionPublishInput!): SandboxVersionPublishPayload!
-  "Turns publishing by the owner's agent on or off; on stays with the current agent connection."
-  setAutoPublish(input: SandboxAutoPublishInput!): SandboxAutoPublishPayload!
   "Puts live back to the build and data from before this release, after the owner confirms."
   revertRelease(input: SandboxReleaseRevertInput!): SandboxReleaseRevertPayload!
-  "Turns the live copy of previews on or off, for the owner; turning off deletes every copy before it returns."
-  setPreviewLiveCopy(input: SetPreviewLiveCopyInput!): SetPreviewLiveCopyPayload!
 }
 
 input SandboxVersionPublishInput {
@@ -297,17 +273,6 @@ union SandboxVersionPublishError =
 type SandboxPreviewChangedError implements Error {
   message: String!
 }
-
-input SandboxAutoPublishInput {
-  on: Boolean!
-}
-
-type SandboxAutoPublishPayload {
-  autoPublish: Boolean
-  error: SandboxAutoPublishError
-}
-
-union SandboxAutoPublishError = ConflictError
 
 input SandboxReleaseRevertInput {
   releaseId: ID!

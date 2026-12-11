@@ -116,12 +116,7 @@ function mountModuleRouters(
     if (manifest.router) {
       router.use(
         "/api",
-        manifest.router(
-          resolveSecurity,
-          deployment.publicOrigin,
-          resolveAgentSecurity,
-          requestReleaseStop,
-        ),
+        manifest.router(resolveSecurity, deployment.publicOrigin, resolveAgentSecurity),
       );
     }
   }

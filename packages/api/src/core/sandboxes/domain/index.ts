@@ -11,7 +11,6 @@ export {
   STARTING_DATA,
   SUPPORTED_STARTING_DATA,
   agentMayRead,
-  effectiveStartingData,
   supportsSandboxPackages,
   supportsStartingData,
 } from "./sandboxValues";

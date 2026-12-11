@@ -36,8 +36,6 @@ export interface BuiltInModuleManifest extends ModuleManifest {
     resolveSecurity: SecurityResolver,
     publicOrigin: (request: express.Request) => Promise<string>,
     resolveAgentSecurity: AgentSecurityResolver,
-    /** Restarts live to run a release just requested; the caller sends its response first. */
-    requestLiveRestart: (request: { buildId: string; releaseId: string }) => void | Promise<void>,
   ) => express.Router;
   /** Endpoints under `/api/auth/` that sign people in, on both modes; the module's router mounts first. */
   authPlugin?: BetterAuthPlugin;

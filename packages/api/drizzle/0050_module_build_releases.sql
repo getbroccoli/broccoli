@@ -12,6 +12,6 @@ CREATE UNIQUE INDEX "module_builds_one_release_in_progress" ON "module_builds" U
           or ("module_builds"."phase" = 'RELEASED' and "module_builds"."revert" is not null
             and "module_builds"."revert"->>'refusal' is null and "module_builds"."revert"->>'revertedAt' is null);--> statement-breakpoint
 ALTER TABLE "sandbox_runs" DROP CONSTRAINT "sandbox_runs_end_reason_known";--> statement-breakpoint
-ALTER TABLE "sandbox_runs" ADD CONSTRAINT "sandbox_runs_end_reason_known" CHECK ("sandbox_runs"."end_reason" in ('STOPPED_BY_PERSON', 'IDLE', 'RESET', 'SLOT_TAKEN', 'FAILED', 'LIVE_REVERTED', 'LIVE_COPY_TURNED_OFF'));--> statement-breakpoint
+ALTER TABLE "sandbox_runs" ADD CONSTRAINT "sandbox_runs_end_reason_known" CHECK ("sandbox_runs"."end_reason" in ('STOPPED_BY_PERSON', 'IDLE', 'RESET', 'SLOT_TAKEN', 'FAILED', 'LIVE_REVERTED'));--> statement-breakpoint
 ALTER TABLE "module_builds" ADD CONSTRAINT "module_builds_release_id_unique" UNIQUE("release_id");--> statement-breakpoint
 ALTER TABLE "module_builds" ADD CONSTRAINT "module_builds_activation_order_unique" UNIQUE("activation_order");

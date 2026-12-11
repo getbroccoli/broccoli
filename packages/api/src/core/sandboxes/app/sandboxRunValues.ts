@@ -58,6 +58,8 @@ export function newSandbox(
     id: randomUUID(),
     buildDigest: buildDigest(start.build),
     readyDigest: null,
+    readyNote: null,
+    readyAt: null,
     secrets: sealSandboxSecrets(secretBox, secrets),
     preparedAt: null,
     lastUsedAt: clock(),

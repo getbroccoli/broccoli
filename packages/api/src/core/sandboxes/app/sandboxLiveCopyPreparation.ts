@@ -7,14 +7,12 @@ import { LiveCopyFailure, type LiveCopier } from "../ports";
 /** Below the prepare job's expiry (1200 s), so a hung dump fails the run instead of holding the job. */
 const COPY_TIMEOUT_MS = 15 * 60_000;
 
-/** Why a copy of live may not be made now: the switch, the creator's ownership, or the installation. */
+/** Why a copy of live may not be made now: the creator's ownership, or the installation. */
 export async function copyRefusal(
   { copyLive }: { copyLive?: LiveCopier },
   tx: Tx,
   creatorId: string,
-  liveCopyOn: boolean,
-): Promise<"SWITCH_OFF" | "CREATOR_NOT_OWNER" | "UNAVAILABLE" | null> {
-  if (!liveCopyOn) return "SWITCH_OFF";
+): Promise<"CREATOR_NOT_OWNER" | "UNAVAILABLE" | null> {
   if (!copyLive) return "UNAVAILABLE";
   const { ownerUserId } = await createInstanceService().readInstance(tx);
   return ownerUserId === creatorId ? null : "CREATOR_NOT_OWNER";

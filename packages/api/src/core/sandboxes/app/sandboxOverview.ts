@@ -50,8 +50,10 @@ export interface SandboxSummary {
   release: string;
   releaseIdentity?: string;
   packages: BuildPackageEntry[];
-  /** The build digest the agent marked ready, or null. */
+  /** The build digest the agent marked ready, or null; with its note and time. */
   readyDigest: string | null;
+  readyNote: string | null;
+  readyAt: Date | null;
   /** The creator's name, or their email when they have none. */
   createdBy: string;
   createdByAgent: boolean;
@@ -158,7 +160,6 @@ function lastPublishOf(attempt: ModuleBuild | undefined): LastPublish | null {
         ? { moduleId: failedMigration.moduleId, migrations: failedMigration.migrations }
         : null,
     refusal: phase === "RELEASE_REFUSED" ? failure : null,
-    requestedByAgent: attempt.requestedByAgent,
     requestedAt: attempt.releaseRequestedAt,
   };
 }
@@ -205,6 +206,8 @@ async function summariesOf(
       releaseIdentity: build.releaseIdentity,
       packages: build.packages,
       readyDigest: sandbox.readyDigest,
+      readyNote: sandbox.readyNote,
+      readyAt: sandbox.readyAt,
       createdBy: personName(creator),
       createdByAgent: sandbox.slot === "AGENT",
       lastUsedAt: sandbox.lastUsedAt,
