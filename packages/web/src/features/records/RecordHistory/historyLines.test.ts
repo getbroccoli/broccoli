@@ -3,7 +3,7 @@ process.env.TZ = "America/Los_Angeles";
 import { expect, it } from "vitest";
 import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
 
-import { groupByDay, longChangeOf, summaryOf } from "./historyLines";
+import { groupByDay, type HistoryLine, longChangeOf, summaryOf } from "./historyLines";
 import type { RecordDescription } from "../recordDescription";
 
 it("groups consecutive lines by day without changing their order", () => {
@@ -239,12 +239,7 @@ it("describes terms created when time off was turned on as set up", () => {
   const changes = [change({ field: "name", newValue: "England and Wales" })];
 
   const summary = summaryOf(
-    {
-      ...line,
-      operation: "CREATED",
-      cause: { kind: "TIME_OFF_TURNED_ON", processRun: null },
-      changes,
-    },
+    { ...line, operation: "CREATED", cause: { kind: "TIME_OFF_TURNED_ON" }, changes },
     termsDescription,
   );
 
@@ -255,12 +250,7 @@ it("describes terms created directly as created", () => {
   const changes = [change({ field: "name", newValue: "Senior staff" })];
 
   const summary = summaryOf(
-    {
-      ...line,
-      operation: "CREATED",
-      cause: { kind: "EDITED_DIRECTLY", processRun: null },
-      changes,
-    },
+    { ...line, operation: "CREATED", cause: { kind: "EDITED_DIRECTLY" }, changes },
     termsDescription,
   );
 
@@ -309,7 +299,7 @@ it("counts a long change's lines the way its diff reads", () => {
   });
 });
 
-const line: Parameters<typeof summaryOf>[0] = {
+const line: HistoryLine = {
   id: "history-line",
   operation: "UPDATED",
   occurredAt: "2026-10-23T12:00:00Z",

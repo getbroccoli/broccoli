@@ -74,7 +74,10 @@ export function fieldLabel(description: RecordDescription, key: string): string 
 const CUSTOM_FIELD_KEY = "fields.";
 
 /** What a line changed, with field labels and values as the record type shows them. */
-export function summaryOf(line: HistoryLine, description: RecordDescription): Summary {
+export function summaryOf(
+  line: Pick<HistoryLine, "operation" | "occurredAt" | "changes"> & { cause: Cause },
+  description: RecordDescription,
+): Summary {
   const labelOf = (key: string) => fieldLabel(description, key);
   const labels = line.changes.map(({ field }) => labelOf(field));
   const titleChange = line.changes.find(({ field }) => field === description.titleField);
