@@ -67,7 +67,7 @@ export function DocumentCategoryNameDialog({ category, kind, onClose }: Props) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && !saving.loading && onClose()}>
-      <DialogContent size="m" closeLabel={t("settings.documents.close")}>
+      <DialogContent closeLabel={t("settings.documents.close")}>
         <form onSubmit={(event) => void save(event)} className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>

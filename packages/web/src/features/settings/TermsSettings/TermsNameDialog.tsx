@@ -76,7 +76,7 @@ export function TermsNameDialog({ action, onClose, terms }: Props) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && !saving.loading && onClose()}>
-      <DialogContent size="m" closeLabel={t("terms.close")}>
+      <DialogContent closeLabel={t("terms.close")}>
         <form onSubmit={(event) => void save(event)} className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>{t(`terms.${action}.title`)}</DialogTitle>
