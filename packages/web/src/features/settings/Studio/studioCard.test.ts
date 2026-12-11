@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { StartingData, StudioQuery } from "@/__generated__/graphql";
 
-import { historyOutcome, publishSteps, shouldReload, studioCard } from "./studioCard";
+import { historyOutcome, noteLines, publishSteps, shouldReload, studioCard } from "./studioCard";
 
 describe("studioCard", () => {
   it("shows nothing to publish before the agent makes a preview", () => {
@@ -12,7 +12,7 @@ describe("studioCard", () => {
 
     expect(card).toMatchObject({
       kind: "none",
-      message: "Nothing to publish. When an agent finishes a version, it shows here.",
+      message: "Ask it for your first change",
     });
   });
 
@@ -24,16 +24,16 @@ describe("studioCard", () => {
 
     expect(card).toMatchObject({
       kind: "none",
-      message: "Nothing new. Ask your agent for a change.",
+      message: "Ask it for the next change",
     });
   });
 
-  it("offers only Try it while the agent is working on an unmarked preview", () => {
+  it("offers only Open preview while the agent is working on an unmarked preview", () => {
     const overview = studioOverview({ preview: preview({ markedReady: false }) });
 
     const card = studioCard(overview, now);
 
-    expect(card).toMatchObject({ kind: "working", tryIt: "enabled", publish: "hidden" });
+    expect(card).toMatchObject({ kind: "working", openPreview: "enabled", publish: "hidden" });
   });
 
   it("uses the last preview activity when there is no ready time", () => {
@@ -44,7 +44,7 @@ describe("studioCard", () => {
     expect(card).toMatchObject({ time: "16:02" });
   });
 
-  it("offers Try it and Publish for the version the agent marked ready", () => {
+  it("offers Open preview and Publish for the version the agent marked ready", () => {
     const overview = studioOverview({ preview: preview() });
 
     const card = studioCard(overview, now);
@@ -54,23 +54,25 @@ describe("studioCard", () => {
       version: "0.1.2",
       agentName: "Avery Stone",
       time: "today 16:20",
-      tryIt: "enabled",
+      openPreview: "enabled",
       publish: "enabled",
     });
   });
 
   it("says the ready preview holds a copy of the owner's real data", () => {
     const overview = studioOverview({ preview: preview({}, "FULL_SNAPSHOT") });
-    expect(studioCard(overview, now).dataText).toBe("preview uses a copy of your real data");
+    expect(studioCard(overview, now).dataText).toBe(
+      "The preview uses a copy of your company’s data. Your team sees nothing until you publish.",
+    );
   });
 
-  it("offers Try it to restart a stopped preview", () => {
+  it("offers Open preview to restart a stopped preview", () => {
     const stopped = preview({ state: "PREVIEW_STOPPED", runId: null, readyAt: null });
     const overview = studioOverview({ preview: stopped });
 
     const card = studioCard(overview, now);
 
-    expect(card).toMatchObject({ kind: "stopped", tryIt: "enabled", publish: "hidden" });
+    expect(card).toMatchObject({ kind: "stopped", openPreview: "enabled", publish: "hidden" });
   });
 
   it("disables Publish while the preview is starting", () => {
@@ -88,7 +90,11 @@ describe("studioCard", () => {
 
     const card = studioCard(overview, now);
 
-    expect(card).toMatchObject({ kind: "catchingUp", tryIt: "disabled", publish: "disabled" });
+    expect(card).toMatchObject({
+      kind: "catchingUp",
+      openPreview: "disabled",
+      publish: "disabled",
+    });
   });
 
   it("hides both actions when the preview stops working", () => {
@@ -97,7 +103,7 @@ describe("studioCard", () => {
 
     const card = studioCard(overview, now);
 
-    expect(card).toMatchObject({ kind: "failed", tryIt: "hidden", publish: "hidden" });
+    expect(card).toMatchObject({ kind: "failed", openPreview: "hidden", publish: "hidden" });
   });
 
   it("shows the version being published when a newer preview is ready", () => {
@@ -147,18 +153,6 @@ describe("studioCard", () => {
     expect(card).toMatchObject({ kind: "ready", publish: "disabled", publishNote: releaseRefusal });
   });
 
-  it("replaces Publish with the auto-publish line", () => {
-    const overview = studioOverview({ preview: preview(), autoPublish: true });
-
-    const card = studioCard(overview, now);
-
-    expect(card).toMatchObject({
-      kind: "ready",
-      publish: "hidden",
-      publishNote: "publishes by itself when ready",
-    });
-  });
-
   it("returns to the preview after the owner dismisses the Published card", () => {
     const published = publishedAttempt();
     const overview = studioOverview({ preview: preview(), lastPublishAttempt: published });
@@ -188,6 +182,20 @@ describe("studioCard", () => {
   });
 });
 
+describe("noteLines", () => {
+  it("drops leading list markers and blank lines", () => {
+    const lines = noteLines("- Adds X\n\n* Adds Y\n• Adds Z");
+
+    expect(lines).toEqual(["Adds X", "Adds Y", "Adds Z"]);
+  });
+
+  it("keeps a minus sign that starts the text", () => {
+    const lines = noteLines("-5% variance is now flagged");
+
+    expect(lines).toEqual(["-5% variance is now flagged"]);
+  });
+});
+
 describe("publishSteps", () => {
   it.each([
     ["backs up first", "RELEASE_REQUESTED", true, ["active", "pending", "pending"]],
@@ -214,19 +222,6 @@ describe("historyOutcome", () => {
     const outcome = historyOutcome(release);
 
     expect(outcome).toBe(expected);
-  });
-
-  it("credits the named agent when it publishes for the owner", () => {
-    const published = {
-      ...publishedAttempt(),
-      requestedBy: "Morgan Reed",
-      requestedByAgent: true,
-      requestedByViewer: false,
-    };
-
-    const outcome = historyOutcome(published);
-
-    expect(outcome).toBe("Published by Morgan Reed's agent");
   });
 });
 
@@ -297,7 +292,6 @@ function studioOverview(overrides: Partial<Overview> = {}): Overview {
       edges: [],
       pageInfo: { hasNextPage: false, endCursor: null },
     },
-    autoPublish: false,
     activeRelease: null,
     releaseRefusal: null,
     ...overrides,
@@ -318,6 +312,7 @@ function preview(overrides: Partial<Preview> = {}, data: StartingData = "DEMO_DA
     module: "acme.expenses",
     version: "0.1.2",
     markedReady: true,
+    note: null,
     state: "PREVIEW_READY_TO_PUBLISH",
     readyAt: new Date(2026, 11, 10, 16, 20).toISOString(),
     ...overrides,
@@ -335,7 +330,6 @@ function attempt(overrides: Partial<Attempt> = {}): Attempt {
     failure: null,
     failedMigration: null,
     requestedBy: "Avery Stone",
-    requestedByAgent: false,
     requestedByViewer: true,
     requestedAt: new Date(2026, 11, 10, 16, 31).toISOString(),
     releasedAt: null,

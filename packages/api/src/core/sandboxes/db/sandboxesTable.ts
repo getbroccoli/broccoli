@@ -25,6 +25,9 @@ export const sandboxes = pgTable(
     buildDigest: text("build_digest").notNull(),
     /** The build digest the agent marked ready; a start of another digest clears it. */
     readyDigest: text("ready_digest"),
+    /** The agent's note on what the ready version adds, and when it marked it; read only beside `readyDigest`. */
+    readyNote: text("ready_note"),
+    readyAt: timestamp("ready_at", { withTimezone: true }),
     startingData: text("starting_data", { enum: STARTING_DATA }).notNull(),
     /** Live's SecretBox of `{ databasePassword, sandboxKey }`. */
     secrets: text("secrets").notNull(),

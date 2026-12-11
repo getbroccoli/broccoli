@@ -154,13 +154,7 @@ function registerLiveTools(
   server.registerTool("sandbox_request_review", SANDBOX_REQUEST_REVIEW, (input) =>
     run({
       tool: "sandbox_request_review",
-      answer: async () => {
-        const { taskId, published } = await review.requestReview(ctx, input);
-        if (published) {
-          caller.restartLive?.(published);
-        }
-        return { taskId };
-      },
+      answer: () => review.requestReview(ctx, input),
     }),
   );
   registerSandboxRunTools(server, caller, { sandboxes, readouts, demoOwnerName }, run);
@@ -231,7 +225,7 @@ async function startOf(
   return sandboxes.start(ctx, {
     name,
     slot: "AGENT",
-    startingData: startingData ?? "DEMO_DATA",
+    startingData,
     packageIds: packageIds ?? [],
     replaceRunId,
   });

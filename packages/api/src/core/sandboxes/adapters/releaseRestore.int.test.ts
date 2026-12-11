@@ -15,7 +15,7 @@ import {
   tableExists,
   test,
 } from "#test/support";
-import { moduleBuildsRepository, sandboxRepository, sandboxes } from "../db";
+import { moduleBuildsRepository, sandboxes } from "../db";
 
 test("a start after a failed release puts back live's data and its previous build", async ({
   orm,
@@ -150,23 +150,6 @@ test("a restore cut off by writer loss commits nothing and the next start restor
   expect(await liveState(orm)).toEqual(before);
 });
 
-test("undo keeps live copy off after the owner turns it off", async ({
-  orm,
-  databaseUrl,
-  transact,
-}) => {
-  const live = await liveWithRequestedRelease(orm, databaseUrl);
-  const repository = sandboxRepository(orm);
-  await repository.setLiveCopy(true);
-  await live.confirm(await live.activate());
-  await repository.setLiveCopy(false);
-  await live.requestRevert(transact, live.pending.releaseId!);
-
-  await live.start();
-
-  expect(await repository.readLiveCopy({ lock: "none" })).toBe(false);
-});
-
 test("undo clears the ready mark of the undone digest and keeps another digest's mark", async ({
   orm,
   databaseUrl,
@@ -175,6 +158,8 @@ test("undo clears the ready mark of the undone digest and keeps another digest's
   const live = await liveWithRequestedRelease(orm, databaseUrl);
   const undone = live.pending.buildDigest;
   const other = live.pending.baseBuildDigest;
+  const otherNote = "Updates the leave calendar.";
+  const otherReadyAt = new Date("2026-01-01T10:02:00Z");
   const sandbox = {
     name: demoSandbox.name,
     slot: demoSandbox.slot,
@@ -190,6 +175,8 @@ test("undo clears the ready mark of the undone digest and keeps another digest's
       build: live.pending.build,
       buildDigest: undone,
       readyDigest: undone,
+      readyNote: "Adds an expense approval step.",
+      readyAt: new Date("2026-01-01T10:01:00Z"),
     },
     {
       ...sandbox,
@@ -198,6 +185,8 @@ test("undo clears the ready mark of the undone digest and keeps another digest's
       build: live.previousBuild,
       buildDigest: other,
       readyDigest: other,
+      readyNote: otherNote,
+      readyAt: otherReadyAt,
     },
   ]);
   await live.confirm(await live.activate());
@@ -207,12 +196,17 @@ test("undo clears the ready mark of the undone digest and keeps another digest's
 
   expect(
     await orm
-      .select({ build: sandboxes.buildDigest, ready: sandboxes.readyDigest })
+      .select({
+        build: sandboxes.buildDigest,
+        ready: sandboxes.readyDigest,
+        readyNote: sandboxes.readyNote,
+        readyAt: sandboxes.readyAt,
+      })
       .from(sandboxes),
   ).toEqual(
     expect.arrayContaining([
-      { build: undone, ready: null },
-      { build: other, ready: other },
+      { build: undone, ready: null, readyNote: null, readyAt: null },
+      { build: other, ready: other, readyNote: otherNote, readyAt: otherReadyAt },
     ]),
   );
 });

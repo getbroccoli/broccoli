@@ -41,7 +41,6 @@ test("publishes the ready run in one pending attempt", async ({ live, orm }) => 
     releaseRequestedAt: now,
     module: "acme.example",
     version: "0.1.0",
-    requestedByAgent: false,
   });
 });
 

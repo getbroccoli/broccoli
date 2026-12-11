@@ -48,14 +48,7 @@ test("an agent can try a live copy with copied people and an isolated session an
   expect(liveSignIn.status).toBe(200);
   const liveCookie = cookies(liveSignIn);
   expect(liveCookie).toContain("session_token=");
-  const changed = await slotAgent.browser.graphql(
-    "mutation { sandboxes { setPreviewLiveCopy(input: {on: true}) { settings { liveCopy } } } }",
-  );
-  expect(await changed.json()).toMatchObject({
-    data: { sandboxes: { setPreviewLiveCopy: { settings: { liveCopy: true } } } },
-  });
-
-  const ids = await service.start(live.agent, demoSandbox);
+  const ids = await service.start(live.agent, { ...demoSandbox, startingData: "FULL_SNAPSHOT" });
   await service.prepareRun(SYSTEM, ids.runId);
   const resend = await startFakeResend();
   onTestFinished(() => resend.stop());

@@ -11,8 +11,7 @@ CREATE TABLE "module_builds" (
 	"base_released_build_id" uuid,
 	"base_build_digest" text NOT NULL,
 	"module" text NOT NULL,
-	"version" text NOT NULL,
-	"requested_by_agent" boolean DEFAULT false NOT NULL
+	"version" text NOT NULL
 );
 --> statement-breakpoint
 ALTER TABLE "sandbox_runs" ADD COLUMN "base_released_build_id" uuid;--> statement-breakpoint

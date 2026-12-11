@@ -5,7 +5,8 @@ export const mcpAgentsEn = {
   "mcpAgents.allow.unnamedClient": "your agent",
   "mcpAgents.allow.clientNamed": "“{client}” is the name the app gave itself.",
   "mcpAgents.allow.notYou": "Not you?",
-  "mcpAgents.allow.reads": "It reads what you can read in Broccoli, as you.",
+  "mcpAgents.allow.reads":
+    "Your agent sees your company’s data that you can read in Broccoli, including in previews.",
   "mcpAgents.allow.youDecide":
     "In chats that show cards, it shows you approvals with Approve and Reject buttons; elsewhere it gives you the link. You decide, not it.",
   "mcpAgents.allow.widenTitle": "Allow {client} to also change things for you?",

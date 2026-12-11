@@ -1,29 +1,33 @@
 import { Button, Skeleton, Tabs, TabsList, TabsPanel, TabsTab } from "@getbroccoli/web-sdk/ui";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import { ConnectAgentBlock } from "@/features/mcpAgents";
 import { t } from "@/i18n";
 
 import { ConfirmDialog } from "./ConfirmDialog";
 import { PreviewChangedDialog } from "./PreviewChangedDialog";
 import { PublishedTab } from "./PublishedTab";
+import { studioCard } from "./studioCard";
+import { StudioIntro } from "./StudioIntro";
 import { StudioTab } from "./StudioTab";
 import { UndoDialog } from "./UndoDialog";
 import type { PublishValues } from "./useStudioPublish";
-import { useStudioPublish } from "./useStudioPublish";
+import { publishValuesOf, useStudioPublish } from "./useStudioPublish";
 import type { UndoValues } from "./useStudioUndo";
 import { useStudioUndo } from "./useStudioUndo";
 import { useStudioPolling } from "./useStudioPolling";
 
-/** Settings › Studio: the owner tries their agent's preview, publishes it, and undoes a publish. */
+/**
+ * Studio: the owner previews their agent's work, publishes it, and undoes a publish. `?publish=<run>`,
+ * from the preview's own Publish…, opens the publish dialog when that run is still the ready one.
+ */
 export function StudioPage() {
   const publish = useStudioPublish();
   const undo = useStudioUndo();
   const { data, dismissedAttemptId, dismiss, error, refetch, unreachable } = useStudioPolling(
     publish.lost ?? undo.lost,
   );
-  const { tab } = useSearch({ from: "/_authenticated/settings/studio" });
+  const { tab, publish: publishAsked } = useSearch({ from: "/_authenticated/settings/studio" });
   const navigate = useNavigate({ from: "/settings/studio" });
   // The values Publish sends, kept from the card the owner confirmed.
   const [publishing, setPublishing] = useState<PublishValues | null>(null);
@@ -50,6 +54,18 @@ export function StudioPage() {
     if (outcome === "changed") setTried(publishing);
     return true;
   };
+  // `?publish` opens the dialog once, on Studio's first read; the card shows what changed when it cannot.
+  const [publishAskHandled, setPublishAskHandled] = useState(false);
+  if (publishAsked && overview && !publishAskHandled) {
+    setPublishAskHandled(true);
+    const values = publishValuesOf(overview);
+    const card = studioCard(overview, new Date(), dismissedAttemptId);
+    if (values?.runId === publishAsked && card.publish === "enabled") setPublishing(values);
+  }
+  useEffect(() => {
+    if (!publishAskHandled) return;
+    void navigate({ search: (previous) => ({ ...previous, publish: undefined }), replace: true });
+  }, [publishAskHandled, navigate]);
   const openUndo = () => {
     undo.reset();
     setUndoing(true);
@@ -64,11 +80,9 @@ export function StudioPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex max-w-[62ch] flex-col gap-1">
-        <p className="text-sm text-muted-foreground">
-          {connected ? t("studio.description") : t("studio.description.noAgent")}
-        </p>
-      </div>
+      {(!data || connected) && (
+        <p className="max-w-[62ch] text-sm text-muted-foreground">{t("studio.description")}</p>
+      )}
       {data ? (
         connected && overview ? (
           <Tabs
@@ -90,7 +104,6 @@ export function StudioPage() {
               <StudioTab
                 overview={overview}
                 personName={personName}
-                liveCopy={data.previewSettings.liveCopy}
                 dismissedAttemptId={dismissedAttemptId}
                 unreachable={unreachable}
                 onPublish={openPublish}
@@ -105,7 +118,7 @@ export function StudioPage() {
             </TabsPanel>
           </Tabs>
         ) : (
-          <ConnectAgentBlock selfHosted={data.setup.mode === "SELF_HOSTED"} />
+          <StudioIntro selfHosted={data.setup.mode === "SELF_HOSTED"} />
         )
       ) : error ? (
         <div role="alert" className="flex flex-col items-start gap-3">

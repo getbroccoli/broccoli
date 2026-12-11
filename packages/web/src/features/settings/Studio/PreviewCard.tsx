@@ -8,6 +8,7 @@ import { TIME } from "./moment";
 import { PublishSteps } from "./PublishSteps";
 import { releaseFailureText } from "./releaseFailureText";
 import { historyOutcome, type StudioCard } from "./studioCard";
+import { WhatItAdds } from "./WhatItAdds";
 
 type Attempt = NonNullable<NonNullable<StudioQuery["sandboxes"]>["lastPublishAttempt"]>;
 
@@ -15,13 +16,12 @@ type Props = {
   card: StudioCard;
   /** The publish attempt the card reports, for its failure and who started it. */
   attempt: Attempt | null;
-  autoPublish: boolean;
   /** The version the team uses now, for the line after a failed publish. */
   liveVersion: string | null;
   /** Whether Broccoli cannot be read mid-restart. */
   unreachable: boolean;
   busy: boolean;
-  onTryIt: () => void;
+  onPreview: () => void;
   onPublish: () => void;
   onDismiss: () => void;
   onUndo: () => void;
@@ -31,39 +31,41 @@ type Props = {
 export function PreviewCard({
   card,
   attempt,
-  autoPublish,
   liveVersion,
   unreachable,
   busy,
-  onTryIt,
+  onPreview,
   onPublish,
   onDismiss,
   onUndo,
 }: Props) {
-  if (card.kind === "none") {
-    return (
-      <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
-        {card.message}
-      </p>
-    );
-  }
   const agent = card.agentName ? t("studio.card.agentOf", { name: card.agentName }) : "";
   const failure = attempt ? releaseFailureText(attempt) : null;
   return (
-    <section className={cn("flex flex-col gap-3 rounded-xl border p-5", toneOf(card.kind))}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-[15px] font-semibold">{titleOf(card)}</h3>
+    <section
+      className={cn(
+        "flex flex-col gap-3 rounded-2xl border px-7 py-6 shadow-xs",
+        toneOf(card.kind),
+      )}
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h3 className="text-xl leading-7 font-semibold wrap-anywhere">{titleOf(card)}</h3>
             {pillOf(card) && (
-              <span className={cn("rounded-full px-2 py-0.5 text-xs", pillToneOf(card.kind))}>
+              <span
+                className={cn(
+                  "rounded-full px-2.5 py-0.5 text-xs font-medium",
+                  pillToneOf(card.kind),
+                )}
+              >
                 {pillOf(card)}
               </span>
             )}
           </div>
           <p className="text-sm text-muted-foreground wrap-anywhere">
             {lineOf(card, agent, liveVersion ?? "", attempt)}
-            {suffixOf(card, autoPublish) && ` · ${suffixOf(card, autoPublish)}`}
+            {card.kind === "ready" && card.publishNote && ` · ${card.publishNote}`}
           </p>
           {(card.kind === "starting" || card.kind === "catchingUp") && (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -104,16 +106,16 @@ export function PreviewCard({
           <div className="flex gap-2 max-sm:w-full">
             {actionsOf(card) === "both" && (
               <Button
-                variant="outline"
                 className="max-sm:flex-1"
-                disabled={card.tryIt === "disabled" || busy}
-                onClick={onTryIt}
+                disabled={card.openPreview === "disabled" || busy}
+                onClick={onPreview}
               >
-                {t("studio.card.tryIt")}
+                {t("studio.card.preview")}
               </Button>
             )}
             {actionsOf(card) === "both" && card.publish !== "hidden" && (
               <Button
+                variant="outline"
                 className="max-sm:flex-1"
                 disabled={card.publish === "disabled"}
                 onClick={onPublish}
@@ -129,6 +131,10 @@ export function PreviewCard({
           </div>
         )}
       </div>
+      {card.kind === "ready" && card.note && <WhatItAdds note={card.note} />}
+      {card.kind === "ready" && card.dataText && (
+        <p className="text-[13px] text-muted-foreground">{card.dataText}</p>
+      )}
       {card.kind === "publishing" && attempt && (
         <PublishSteps attempt={attempt} reachable={!unreachable} />
       )}
@@ -148,7 +154,7 @@ function titleOf(card: StudioCard): string {
     case "refused":
       return t("studio.card.refused.title", { version });
     default:
-      return t("studio.card.version", { version });
+      return card.module ?? t("studio.card.version", { version });
   }
 }
 
@@ -161,15 +167,11 @@ function lineOf(
   const time = card.time ?? "";
   switch (card.kind) {
     case "ready":
-      return t("studio.card.ready", {
-        agent,
-        time,
-        sample: card.dataText ?? "",
-      });
+      return t("studio.card.ready", { version: card.version ?? "", agent, time });
     case "working":
       return t("studio.card.working", { agent, time });
     case "stopped":
-      return t("studio.card.stopped");
+      return t("studio.card.stopped", { version: card.version ?? "" });
     case "starting":
       return t("studio.card.fromAgent", { agent });
     case "catchingUp":
@@ -178,7 +180,7 @@ function lineOf(
     case "publishing":
       return attempt?.requestedByViewer
         ? t("studio.card.publishing.byYou", { time })
-        : t("studio.card.publishing.byAgent", { agent, time });
+        : t("studio.card.publishing.byOther", { name: attempt?.requestedBy ?? "", time });
     case "published":
       return t("studio.card.published.line", {
         who: attempt ? historyOutcome(attempt) : "",
@@ -191,12 +193,6 @@ function lineOf(
     default:
       return card.message ?? "";
   }
-}
-
-function suffixOf(card: StudioCard, autoPublish: boolean): string | null {
-  if (card.kind === "ready") return card.publishNote;
-  if (card.kind === "working" && autoPublish) return t("studio.card.autoPublish");
-  return null;
 }
 
 function pillOf(card: StudioCard): string | null {
@@ -215,11 +211,12 @@ function pillToneOf(kind: StudioCard["kind"]): string {
 function toneOf(kind: StudioCard["kind"]): string {
   if (kind === "published") return "border-emerald-200 bg-emerald-50";
   if (kind === "failedAndPutBack" || kind === "refused") return "border-red-200 bg-red-50";
+  if (kind === "ready") return "bg-blue-50/30";
   return "bg-card";
 }
 
 function actionsOf(card: StudioCard): "both" | "dismiss" | null {
-  if (card.tryIt !== "hidden") return "both";
+  if (card.openPreview !== "hidden") return "both";
   if (card.kind === "published" || card.kind === "failedAndPutBack" || card.kind === "refused") {
     return "dismiss";
   }

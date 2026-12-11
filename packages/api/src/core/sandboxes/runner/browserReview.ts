@@ -223,10 +223,15 @@ function requireActiveBinding(current: CurrentBinding): void {
 function statusOf(run: ReviewDependencies["run"], { liveOrigin, ownerId, userId }: Binding) {
   if (run.candidate) {
     return liveOrigin
-      ? { kind: "CANDIDATE" as const, url: `${liveOrigin}/sandbox-review/${run.runId}`, liveOrigin }
+      ? {
+          kind: "CANDIDATE" as const,
+          runId: run.runId,
+          url: `${liveOrigin}/sandbox-review/${run.runId}`,
+          liveOrigin,
+        }
       : { kind: "UNAVAILABLE" as const };
   }
-  return { kind: "DEMO" as const, ownerId, userId, liveOrigin };
+  return { kind: "DEMO" as const, runId: run.runId, ownerId, userId, liveOrigin };
 }
 
 function requestOrigin(request: IncomingMessage, expected: string | null) {

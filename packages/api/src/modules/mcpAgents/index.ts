@@ -11,9 +11,7 @@ import {
 import type { Deployment } from "../../core/env";
 import { createFileStorageService } from "../../core/files";
 import {
-  createBuildApprovals,
   managedSlotPreparation,
-  type ReleaseCapability,
   type SandboxReadoutService,
   type SandboxService,
 } from "../../core/sandboxes";
@@ -21,7 +19,7 @@ import { ensureSecret } from "../../core/secrets";
 import type { ModuleOptionsService } from "../../core/moduleOptions";
 import type { TaskService } from "../../core/tasks";
 import { employeeDirectory } from "../employees";
-import { createModulePackageService, modulePackageCatalog } from "../modulePackages";
+import { createModulePackageService } from "../modulePackages";
 import { closeReviewOnPublish, createMcpAgentToolService, createSandboxReviewService } from "./app";
 import { createResolvers } from "./graphql";
 import { mcpAgentRouter, type ModuleToolPart } from "./mcp";
@@ -46,10 +44,6 @@ type McpAgentsDependencies = Pick<
   /** Live's sandboxes; the sandbox tools are offered with an agent slot, or one it can prepare. */
   sandboxSettings: {
     deployment: Deployment;
-    /** Live's release, with which the owner's agent may publish what it marks ready. */
-    release?: string;
-    releaseIdentity?: string;
-    releaseCapability?: ReleaseCapability;
     sandboxes?: SandboxService;
     sandboxReadouts?: SandboxReadoutService;
   };
@@ -71,16 +65,15 @@ export function mcpAgentsModule(dependencies: McpAgentsDependencies): BuiltInMod
     name: "mcpAgents",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(connections, activity, dependencies.agentTokens),
-    router: (_resolveSecurity, publicOrigin, resolveAgentSecurity, requestLiveRestart) =>
+    router: (_resolveSecurity, publicOrigin, resolveAgentSecurity) =>
       mcpAgentRouter(publicOrigin, resolveAgentSecurity, {
-        requestLiveRestart,
         tools,
         toolParts: dependencies.toolParts,
         activity,
         logger,
         sandboxes: sandboxTools,
       }),
-    eventsBeforeCommit: closeReviewOnPublish({ ...dependencies, directoryOf: employeeDirectory }),
+    eventsBeforeCommit: closeReviewOnPublish(dependencies),
     jobs: deleteOldAgentActivityJob({ activity, logger }),
   };
 }
@@ -114,21 +107,6 @@ function sandboxToolsOf(
       ...dependencies,
       sandboxes,
       directoryOf: employeeDirectory,
-      publishing: publishingOf(dependencies),
     }),
   };
-}
-
-/** Publishing for the owner's agent, where live knows its release. */
-function publishingOf(dependencies: McpAgentsDependencies) {
-  const { release, releaseIdentity, releaseCapability } = dependencies.sandboxSettings;
-  return release === undefined
-    ? undefined
-    : createBuildApprovals({
-        ...dependencies,
-        release,
-        releaseIdentity,
-        releaseCapability,
-        packages: modulePackageCatalog,
-      });
 }

@@ -64,8 +64,7 @@ export function createSandboxAccess(orm: Orm): SandboxAccess {
     async requireAgentDemoRun(ctx, runId, checkDeadline) {
       if (!ctx.agentConnection) throw new ApplicationError("FORBIDDEN", "Connect an agent first.");
       const { run, sandbox } = await access.requireRun(ctx, runId, "READ_RUN", checkDeadline);
-      const liveCopyOn = await sandboxRepository(orm).readLiveCopy({ lock: "none" });
-      if (run.slot !== "AGENT" || !agentMayRead(sandbox.startingData, liveCopyOn)) {
+      if (run.slot !== "AGENT" || !agentMayRead(sandbox.startingData)) {
         throw new ApplicationError("NOT_FOUND", RUN_NOT_FOUND);
       }
       return { run, sandbox };

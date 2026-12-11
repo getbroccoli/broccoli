@@ -67,7 +67,7 @@ export const sandboxRuns = pgTable(
     ),
     check(
       "sandbox_runs_end_reason_known",
-      sql`${table.endReason} in ('STOPPED_BY_PERSON', 'IDLE', 'RESET', 'SLOT_TAKEN', 'FAILED', 'LIVE_REVERTED', 'LIVE_COPY_TURNED_OFF')`,
+      sql`${table.endReason} in ('STOPPED_BY_PERSON', 'IDLE', 'RESET', 'SLOT_TAKEN', 'FAILED', 'LIVE_REVERTED')`,
     ),
     check(
       "sandbox_runs_ended_together",

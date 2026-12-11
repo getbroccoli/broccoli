@@ -106,7 +106,7 @@ sandboxAgentTest(
 sandboxAgentTest(
   "a second start from the same connection restarts its preview",
   async ({ env, slotAgent }) => {
-    const input = { name: "Demo", packageIds: [] };
+    const input = { name: "Demo", packageIds: [], startingData: "DEMO_DATA" };
     type Started = { result: { structuredContent: { sandboxId: string; runId: string } } };
     const start = async () =>
       (

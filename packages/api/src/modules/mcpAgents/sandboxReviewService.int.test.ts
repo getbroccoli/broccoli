@@ -45,22 +45,45 @@ test("replaces the open review task with a task titled for the newly marked vers
   review,
 }) => {
   const { taskId } = await review.service.requestReview(live.agent, review.input);
-  using archive = buildExampleVersion({ version: "0.1.1" });
-  const candidate = await storedCandidate(live, {
-    moduleId: "acme.example",
-    version: "0.1.1",
-    digest: archive.digest,
-    bytes: readFileSync(archive.path),
-  });
-  const next = await readyInput(live, candidate);
+  const next = await readyInput(live, await nextCandidate(live));
 
   const created = await review.service.requestReview(live.agent, next.input);
 
   const { needsYou } = await review.tasks.listMyTasks(review.owner);
-  expect(needsYou).toMatchObject([{ id: created.taskId, title: "Try version 0.1.1 in Studio" }]);
-  expect(await review.tasks.readTask(review.owner, taskId)).toMatchObject({
-    status: "cancelled",
-    cancelReason: "A newer version is ready to try.",
+  expect(needsYou).toMatchObject([
+    { id: created.taskId, title: "Preview version 0.1.1 in Studio" },
+  ]);
+  expect(await review.tasks.readTask(review.owner, taskId)).toMatchObject({ status: "cancelled" });
+});
+
+test("shows the agent's review note on the owner's marked preview", async ({ live, review }) => {
+  const note = "Adds an approval step for expenses.";
+
+  await review.service.requestReview(live.agent, { sandboxId: review.input.sandboxId, note });
+
+  expect(await live.service.read(live.owner, review.input.sandboxId)).toMatchObject({
+    readyDigest: review.input.buildDigest,
+    readyNote: note,
+    readyAt: expect.any(Date) as Date,
+  });
+});
+
+test("clears the note and time when a new build replaces the marked build", async ({
+  live,
+  review,
+}) => {
+  await review.service.requestReview(live.agent, {
+    sandboxId: review.input.sandboxId,
+    note: "Adds an approval step for expenses.",
+  });
+  const candidate = await nextCandidate(live);
+
+  await readyInput(live, candidate);
+
+  expect(await live.service.read(live.owner, review.input.sandboxId)).toMatchObject({
+    readyDigest: null,
+    readyNote: null,
+    readyAt: null,
   });
 });
 
@@ -94,6 +117,16 @@ test("rolling back a publish leaves the review task open", async ({ live, review
 
   expect(await review.tasks.readTask(review.owner, taskId)).toMatchObject({ status: "to_do" });
 });
+
+async function nextCandidate(live: SandboxLive) {
+  using archive = buildExampleVersion({ version: "0.1.1" });
+  return storedCandidate(live, {
+    moduleId: "acme.example",
+    version: "0.1.1",
+    digest: archive.digest,
+    bytes: readFileSync(archive.path),
+  });
+}
 
 async function readyInput(live: SandboxLive, candidate?: { id: string; digest: string }) {
   const { claim, control, receipt, service } = await claimFreshPackageRun(live, releaseIdentity, {

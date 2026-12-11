@@ -133,13 +133,8 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
   );
 }
 
-/** Who published the live version: the owner as "you", else their agent by name. */
+/** Who published the live version: the owner as "you", else by name. */
 function publishedBy(live: LiveRelease): string {
   if (live.requestedByViewer) return t("studio.published.byYou");
-  if (live.requestedByAgent) {
-    return t("studio.published.byAgent", {
-      agent: t("studio.card.agentOf", { name: live.requestedBy }),
-    });
-  }
   return t("studio.published.by", { name: live.requestedBy });
 }

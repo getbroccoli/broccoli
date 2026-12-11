@@ -287,8 +287,7 @@ async function readableRun(
   const run = await repository.findRun(runId);
   const sandbox = run && (await repository.find(run.sandboxId));
   const transport = run ? readouts.transportFor(run.slot) : null;
-  const liveCopyOn = await repository.readLiveCopy({ lock: "none" });
-  if (!run || !sandbox || !transport || !isBoundTo(ctx, run, sandbox, liveCopyOn)) {
+  if (!run || !sandbox || !transport || !isBoundTo(ctx, run, sandbox)) {
     throw new ApplicationError("NOT_FOUND", RUN_NOT_FOUND);
   }
   requireReadyReadoutRun(run);
@@ -296,19 +295,14 @@ async function readableRun(
 }
 
 /**
- * An agent reads only the demo-data runs, and live-copy runs while the switch is on, of its person's preview; a person, the runs they started
- * or, as owner, any.
+ * An agent reads only the demo-data and live-copy runs of its person's preview; a person, the runs
+ * they started or, as owner, any.
  */
-function isBoundTo(
-  ctx: SecurityContext,
-  run: StoredSandboxRun,
-  sandbox: StoredSandbox,
-  liveCopyOn: boolean,
-): boolean {
+function isBoundTo(ctx: SecurityContext, run: StoredSandboxRun, sandbox: StoredSandbox): boolean {
   if (ctx.agentConnection) {
     return (
       run.slot === "AGENT" &&
-      agentMayRead(sandbox.startingData, liveCopyOn) &&
+      agentMayRead(sandbox.startingData) &&
       ctx.user !== null &&
       sandbox.createdBy === ctx.user.userId
     );

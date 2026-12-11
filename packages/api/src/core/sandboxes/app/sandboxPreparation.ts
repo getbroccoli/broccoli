@@ -168,14 +168,12 @@ async function prepareDatabase(
 function openDatabase(dependencies: PreparationDependencies, runId: string, generation: string) {
   const { transact, databases, secretBox, logger, sizeLimit } = dependencies;
   return transact(async (tx) => {
-    // Before the sandbox lock: turning live copy off takes this row first.
-    const liveCopyOn = await sandboxRepository(tx).readLiveCopy({ lock: "share" });
     const current = await lockPreparing(tx, runId);
     if (!isCurrentPreparation(current, generation)) return null;
     const { runs, sandbox } = current;
     // A stored mode no release supports fails closed; it never becomes demo data.
     if (sandbox.startingData === "FULL_SNAPSHOT") {
-      const reason = await copyRefusal(dependencies, tx, sandbox.createdBy, liveCopyOn);
+      const reason = await copyRefusal(dependencies, tx, sandbox.createdBy);
       if (reason) {
         logger.warn({ sandboxId: sandbox.id, runId, reason }, "Sandbox live copy refused");
         throw prepareSeedError("UNSUPPORTED_STARTING_DATA");
@@ -183,7 +181,7 @@ function openDatabase(dependencies: PreparationDependencies, runId: string, gene
     } else if (!supportsStartingData(sandbox.startingData)) {
       throw prepareSeedError("UNSUPPORTED_STARTING_DATA");
     }
-    if (!supportsSandboxPackages(sandbox.startingData, sandbox.build.packages, liveCopyOn)) {
+    if (!supportsSandboxPackages(sandbox.startingData, sandbox.build.packages)) {
       throw prepareSeedError("UNSUPPORTED_STARTING_BUILD");
     }
     const sizes = { runId, sandboxId: sandbox.id, limitBytes: sizeLimit };

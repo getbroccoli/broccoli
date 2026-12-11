@@ -71,7 +71,7 @@ export function createSandboxFollowLive({
   };
 }
 
-/** A running preview, or one an undo ended; a stopped or failed one waits for Try it. */
+/** A running preview, or one an undo ended; a stopped or failed one waits for Preview. */
 function followsLive(run: StoredSandboxRun) {
   return run.endedAt === null || run.endReason === "LIVE_REVERTED";
 }

@@ -7,4 +7,5 @@
 - Write Markdown without tables; use lists.
 - Check a change as "Running integration and end-to-end tests" in `docs/testing.md` describes, and a UI change with the checklists in `docs/qa/`, starting from `docs/qa/setup.md`.
 - Design contracts (APIs, GraphQL types, interfaces) simple for today's use and extendable without breaking.
+- A change to what `packages/sdk` (its guide and recipes too), `packages/web-sdk` or `packages/create-module` publishes raises that package's version above `origin/main`'s in the same PR. After an SDK change, run `pnpm build`, then `api:update` in that SDK to refresh its API report, and raise the SDK ranges in `packages/create-module/template` when the template needs the new version.
 - Commit titles use Conventional Commits. Pull requests are squash-merged.

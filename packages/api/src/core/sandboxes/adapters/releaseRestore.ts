@@ -209,7 +209,7 @@ create temporary table release_restore as select
   :'failure'::text as failure,
   nullif(:'failed_migration', '')::jsonb as failed_migration,
   nullif(:'revert', '')::jsonb as revert,
-  :'writer_pid'::int as writer_pid, (select live_copy from public.sandbox_settings) as live_copy;
+  :'writer_pid'::int as writer_pid;
 select pg_catalog.pg_advisory_xact_lock(4346447, 5391692);
 do $$
 declare expected record;
@@ -310,7 +310,7 @@ begin
   update public.agent_tokens set revoked_at = now() where revoked_at is null;
   update public.sandbox_runs
   set state = 'ENDED', end_reason = 'LIVE_REVERTED', ended_at = now(), credential_hash = null where ended_at is null;
-  update public.sandboxes set ready_digest = null where ready_digest = expected.build_digest; update public.sandbox_settings set live_copy = expected.live_copy;
+  update public.sandboxes set ready_digest = null, ready_note = null, ready_at = null where ready_digest = expected.build_digest;
   if pg_catalog.to_regclass('pgboss.job') is not null then
     update pgboss.job
     set state = 'cancelled', completed_on = now()

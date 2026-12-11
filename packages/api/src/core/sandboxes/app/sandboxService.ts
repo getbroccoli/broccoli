@@ -45,7 +45,6 @@ import {
   runBuildMatchesImage,
 } from "./sandboxBuilds";
 import { createSandboxFollowLive, type SandboxFollowLive } from "./sandboxFollowLive";
-import { createSandboxLiveCopy, type SandboxLiveCopy } from "./sandboxLiveCopy";
 import { createSandboxPreparation } from "./sandboxPreparation";
 import { createRunEnding } from "./sandboxRunEnding";
 import { createSandboxReviewService, type SandboxReviewService } from "./sandboxReviewService";
@@ -63,7 +62,6 @@ export interface LastPublish {
   failure: string | null;
   failedMigration: { moduleId: string | null; migrations: string[] } | null;
   refusal: string | null;
-  requestedByAgent: boolean;
   requestedAt: Date | null;
 }
 
@@ -104,7 +102,7 @@ export interface SandboxPackage extends BuildPackageEntry {
  * stop and remove them. Each use case checks its caller's authority over the sandbox itself.
  */
 export interface SandboxService
-  extends SandboxStarts, SandboxUpkeep, SandboxFollowLive, SandboxOverview, SandboxLiveCopy {
+  extends SandboxStarts, SandboxUpkeep, SandboxFollowLive, SandboxOverview {
   reviews: SandboxReviewService;
   /** The slots this installation serves. */
   composedSlots: readonly SandboxSlot[];
@@ -120,13 +118,13 @@ export interface SandboxService
     input: { sandboxId?: string },
   ): Promise<{ sandboxes: SandboxStatus[] }>;
   /**
-   * In the caller's transaction: marks the ready run's build ready and returns it with the build to
-   * review, from live's rows only.
+   * In the caller's transaction: marks the ready run's build ready, with the agent's note on what it
+   * adds, and returns it with the build to review, from live's rows only.
    */
   requestReview(
     ctx: SecurityContext,
     tx: Tx,
-    input: { sandboxId: string },
+    input: { sandboxId: string; note?: string },
   ): Promise<{
     runId: string;
     buildDigest: string;
@@ -247,7 +245,6 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     ...createSandboxUpkeep(live),
     ...createSandboxFollowLive({ ...live, starts }),
     ...createSandboxOverview(live),
-    ...createSandboxLiveCopy(live),
     composedSlots: runners.composed,
     acceptsPackageUploads: async () =>
       admission.packageUploads !== false && (await builds.apartFromLive("AGENT")),
@@ -277,7 +274,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       return { sandboxes: await statusesOf(live, shown) };
     },
 
-    async requestReview(ctx, tx, { sandboxId }) {
+    async requestReview(ctx, tx, { sandboxId, note }) {
       requireSandboxCaller(ctx);
       const runs = sandboxRepository(tx);
       const sandbox = await runs.lock(sandboxId);
@@ -293,8 +290,13 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       if (!runBuildMatchesImage(current.build, dependencies.releaseIdentity)) {
         throw new ApplicationError("CONFLICT", RUN_IMAGE_CHANGED);
       }
-      await runs.touch(sandboxId, clock());
-      await runs.setReadyDigest(sandboxId, current.buildDigest);
+      const now = clock();
+      await runs.touch(sandboxId, now);
+      await runs.setReady(sandboxId, {
+        readyDigest: current.buildDigest,
+        readyNote: note ?? null,
+        readyAt: now,
+      });
       const entries = await builds.entriesOf(tx, current.build.packages);
       const change = await changedVersionOf(tx, dependencies, packages, current.build);
       return {

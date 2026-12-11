@@ -65,7 +65,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     const withAppShell = !!me && (!!app || layout === "WITH_NAVIGATION");
     return (
       <ViewerProvider value={me}>
-        {sandbox && <SandboxBanner name={sandbox.name} release={sandbox.release} subject={me} />}
+        {sandbox && <SandboxBanner release={sandbox.release} subject={me} />}
         {withAppShell ? (
           <AppShell agentActivity={<AgentCallBubbles />}>
             <Outlet />

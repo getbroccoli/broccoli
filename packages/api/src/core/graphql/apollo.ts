@@ -159,7 +159,7 @@ export function createContext(
   };
 }
 
-export function afterResponse(response: ServerResponse, complete: () => void) {
+function afterResponse(response: ServerResponse, complete: () => void) {
   if (response.writableFinished || response.destroyed) {
     complete();
     return;

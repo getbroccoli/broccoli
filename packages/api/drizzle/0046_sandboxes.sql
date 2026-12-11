@@ -6,26 +6,14 @@ CREATE TABLE "sandboxes" (
 	"build" jsonb NOT NULL,
 	"build_digest" text NOT NULL,
 	"ready_digest" text,
+	"ready_note" text,
+	"ready_at" timestamp with time zone,
 	"starting_data" text NOT NULL,
 	"secrets" text NOT NULL,
 	"prepared_at" timestamp with time zone,
 	"last_used_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "sandboxes_slot_known" CHECK ("sandboxes"."slot" in ('AGENT')),
 	CONSTRAINT "sandboxes_starting_data_known" CHECK ("sandboxes"."starting_data" in ('DEMO_DATA', 'LIVE_SETTINGS_WITH_DEMO_PEOPLE', 'MASKED_SNAPSHOT', 'FULL_SNAPSHOT'))
-);
---> statement-breakpoint
-CREATE TABLE "sandbox_settings" (
-	"id" boolean PRIMARY KEY DEFAULT true NOT NULL,
-	"live_copy" boolean DEFAULT false NOT NULL,
-	CONSTRAINT "sandbox_settings_singleton" CHECK ("sandbox_settings"."id")
-);
---> statement-breakpoint
--- The single settings row, off, so a lock on it always has a row to take.
-INSERT INTO "sandbox_settings" DEFAULT VALUES;--> statement-breakpoint
-CREATE TABLE "sandbox_auto_publish" (
-	"user_id" text PRIMARY KEY NOT NULL,
-	"agent_connection_id" text NOT NULL,
-	"turned_on_at" timestamp with time zone NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "sandbox_runs" (

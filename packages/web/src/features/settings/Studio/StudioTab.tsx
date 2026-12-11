@@ -1,21 +1,20 @@
-import type { StudioQuery } from "@/__generated__/graphql";
+import { ChatTeardrop } from "@phosphor-icons/react";
 
-import { AutoPublishSwitch } from "./AutoPublishSwitch";
-import { LiveCopySwitch } from "./LiveCopySwitch";
-import { TIME } from "./moment";
+import type { StudioQuery } from "@/__generated__/graphql";
+import { t } from "@/i18n";
+
+import { FirstChange } from "./FirstChange";
 import { PreviewCard } from "./PreviewCard";
 import { studioCard } from "./studioCard";
-import type { PublishValues } from "./useStudioPublish";
-import { useTryPreview } from "./useTryPreview";
+import { usePreview } from "./usePreview";
+import { type PublishValues, publishValuesOf } from "./useStudioPublish";
 
 type Overview = NonNullable<StudioQuery["sandboxes"]>;
 
 type Props = {
   overview: Overview;
-  /** The owner's name, whose agent the auto-publish switch names. */
+  /** The owner's name, whose agent is connected. */
   personName: string;
-  /** Whether every fresh preview starts from a copy of live's records. */
-  liveCopy: boolean;
   dismissedAttemptId: string | null;
   unreachable: boolean;
   onPublish: (values: PublishValues) => void;
@@ -23,55 +22,50 @@ type Props = {
   onDismiss: () => void;
 };
 
-/** The Studio tab: auto-publish, live copy, the preview card, and what Try it does with the preview. */
+/** The Studio tab: what to ask the agent for, or the preview card and what Preview does with it. */
 export function StudioTab({
   overview,
   personName,
-  liveCopy,
   dismissedAttemptId,
   unreachable,
   onPublish,
   onUndo,
   onDismiss,
 }: Props) {
-  const tried = useTryPreview();
-  const now = new Date();
-  const card = studioCard(overview, now, dismissedAttemptId);
+  const previewed = usePreview();
+  const card = studioCard(overview, new Date(), dismissedAttemptId);
+  if (card.kind === "none") {
+    return <FirstChange personName={personName} title={card.message ?? ""} />;
+  }
   const attempt =
     card.attemptId && overview.lastPublishAttempt?.id === card.attemptId
       ? overview.lastPublishAttempt
       : null;
-  const preview = overview.preview;
-  const publishValues: PublishValues | null =
-    preview?.runId && preview.version
-      ? {
-          sandboxId: preview.sandbox.id,
-          runId: preview.runId,
-          buildDigest: preview.buildDigest,
-          version: preview.version,
-          time: TIME.format(new Date(preview.readyAt ?? preview.sandbox.lastUsedAt)),
-        }
-      : null;
+  const { preview } = overview;
+  const publishValues = publishValuesOf(overview);
 
   return (
-    <div className="flex flex-col gap-4">
-      <AutoPublishSwitch personName={personName} autoPublish={overview.autoPublish} />
-      <LiveCopySwitch liveCopy={liveCopy} />
+    <div className="flex max-w-[1100px] flex-col gap-4">
       <PreviewCard
         card={card}
         attempt={attempt}
-        autoPublish={overview.autoPublish}
         liveVersion={overview.activeRelease?.version ?? null}
         unreachable={unreachable}
-        busy={tried.opening}
-        onTryIt={() => preview && void tried.tryIt(preview)}
+        busy={previewed.opening}
+        onPreview={() => preview && void previewed.openPreview(preview)}
         onPublish={() => publishValues && onPublish(publishValues)}
         onDismiss={onDismiss}
         onUndo={onUndo}
       />
-      {tried.error && (
+      {previewed.error && (
         <p role="alert" className="text-sm text-destructive wrap-anywhere">
-          {tried.error}
+          {previewed.error}
+        </p>
+      )}
+      {card.kind === "ready" && (
+        <p className="mt-2 flex items-center gap-2.5 text-sm text-muted-foreground">
+          <ChatTeardrop size={16} aria-hidden className="shrink-0" />
+          {t("studio.card.next")}
         </p>
       )}
     </div>

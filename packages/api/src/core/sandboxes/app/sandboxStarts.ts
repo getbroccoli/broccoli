@@ -19,7 +19,6 @@ import {
   type SandboxRunState,
   type SandboxSlot,
   type SlotSites,
-  effectiveStartingData,
   type StartingData,
 } from "../domain";
 import type { LiveCopier, LiveSettingsSeed, ModulePackageCatalog } from "../ports";
@@ -42,14 +41,15 @@ export interface SandboxStarts {
   /**
    * A fresh run of the person's preview, made on their first start and reused with the new name and
    * starting data after; `replaceRunId` ends exactly that run in the slot first, and the preview's
-   * own live run is replaced without it.
+   * own live run is replaced without it. Without `startingData`, the owner starts on a copy of live
+   * where this installation can copy it, and everyone else on demo data.
    */
   start(
     ctx: SecurityContext,
     input: {
       name: string;
       slot: SandboxSlot;
-      startingData: StartingData;
+      startingData?: StartingData;
       packageIds: readonly string[];
       replaceRunId?: string;
     },
@@ -99,14 +99,12 @@ export interface StartsDependencies {
 export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
   const { orm, transact, clock, ending, access, builds, occupation } = live;
   return {
-    async start(ctx, { name, slot, startingData, packageIds, replaceRunId }) {
+    async start(ctx, { name, slot, packageIds, replaceRunId, ...input }) {
+      const startingData =
+        input.startingData ?? (ctx.user?.isOwner && live.copyLive ? "FULL_SNAPSHOT" : "DEMO_DATA");
       const { userId } = requireStart(ctx, { startingData });
       const requested = { startingData, build: { packages: packageIds } };
-      requireStartable(
-        live,
-        requested,
-        await sandboxRepository(orm).readLiveCopy({ lock: "none" }),
-      );
+      requireStartable(live, requested);
       const sandboxName = parseSandboxName(name);
       await requireUsableSlot(live, slot);
       const preview = await sandboxRepository(orm).findPreview(userId);
@@ -115,21 +113,18 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         ? { slot, replaceRunId: replaceRunId ?? previewRun.id }
         : { slot, replaceRunId, restarting: preview?.id };
       const { run, reused } = await occupation
-        .occupy(ctx, taking, async (tx, _previous, liveCopyOn) => {
+        .occupy(ctx, taking, async (tx) => {
           const runs = sandboxRepository(tx);
           const selected = await builds.resolve(tx, ctx, slot, packageIds);
-          requireStartable(live, { startingData, build: selected.build }, liveCopyOn);
+          requireStartable(live, { startingData, build: selected.build });
           const stored = preview && (await runs.lock(preview.id));
-          const start = {
-            name: sandboxName,
-            startingData: effectiveStartingData(startingData, liveCopyOn),
-          };
+          const start = { name: sandboxName, startingData };
           const sandbox =
             stored ??
             newSandbox({ ...start, slot, createdBy: userId, build: selected.build }, live);
           await (stored ? runs.setStart(stored.id, start) : runs.insert(sandbox));
           const run = newRun(sandbox, selected, starterOf(ctx, sandbox), clock());
-          await startRunIn(live, tx, run, start.startingData);
+          await startRunIn(live, tx, run);
           return { run, reused: Boolean(stored) };
         })
         .catch((error: unknown) => {
@@ -144,16 +139,12 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
     async startStored(ctx, { sandboxId, packageIds, replaceRunId, rebase }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESTART");
       await requireUsableSlot(live, sandbox.slot);
-      requireStartable(
-        live,
-        {
-          startingData: sandbox.startingData,
-          build: { packages: packageIds ?? sandbox.build.packages },
-        },
-        await sandboxRepository(orm).readLiveCopy({ lock: "none" }),
-      );
+      requireStartable(live, {
+        startingData: sandbox.startingData,
+        build: { packages: packageIds ?? sandbox.build.packages },
+      });
       const slot = { slot: sandbox.slot, replaceRunId, restarting: sandboxId, rebase };
-      const run = await occupation.occupy(ctx, slot, async (tx, previous, liveCopyOn) => {
+      const run = await occupation.occupy(ctx, slot, async (tx) => {
         // The build as it is under the lock, so a concurrent update is never undone.
         const runs = sandboxRepository(tx);
         const locked = await runs.find(sandboxId);
@@ -161,13 +152,9 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         const selected = packageIds
           ? await builds.resolve(tx, ctx, locked.slot, packageIds)
           : await builds.stored(tx, locked);
-        requireStartable(
-          live,
-          { startingData: locked.startingData, build: selected.build },
-          liveCopyOn,
-        );
+        requireStartable(live, { startingData: locked.startingData, build: selected.build });
         const next = newRun(locked, selected, starterOf(ctx, locked), clock());
-        await startRunIn(live, tx, next, effectiveStartingData(locked.startingData, liveCopyOn));
+        await startRunIn(live, tx, next);
         return next;
       });
       if (!ctx.isSystem && !ctx.agentConnection)
@@ -181,21 +168,15 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
       const acted = await sandboxRepository(orm).findLiveRun(sandboxId);
       const { ended, run } = await transact(async (tx) => {
         const runs = sandboxRepository(tx);
-        // Before the sandbox lock: turning live copy off takes this row first.
-        const liveCopyOn = await runs.readLiveCopy({ lock: "share" });
         const locked = await runs.lock(sandboxId);
         const current = locked && (await runs.findLiveRun(sandboxId));
         // The run the caller acted on, still live and still its own.
         if (!locked || !current || current.id !== acted?.id) throw notRunning();
         const selected = await builds.resolve(tx, ctx, sandbox.slot, packageIds);
         const run = newRun(sandbox, selected, starterOf(ctx, sandbox), clock());
-        requireStartable(
-          live,
-          { startingData: locked.startingData, build: selected.build },
-          liveCopyOn,
-        );
+        requireStartable(live, { startingData: locked.startingData, build: selected.build });
         const slotTaken = await ending.endIn(tx, { runId: current.id, reason: "SLOT_TAKEN" });
-        await startRunIn(live, tx, run, effectiveStartingData(locked.startingData, liveCopyOn));
+        await startRunIn(live, tx, run);
         return { ended: slotTaken, run };
       });
       ending.logEnded([ended]);
@@ -205,7 +186,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
     async reset(ctx, { sandboxId }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESET");
       await requireUsableSlot(live, sandbox.slot);
-      requireStartable(live, sandbox, await sandboxRepository(orm).readLiveCopy({ lock: "none" }));
+      requireStartable(live, sandbox);
       const [tested] = await sandboxRepository(orm).findCurrentRuns([sandboxId]);
       let snapshot = {
         runFacts: resetRunFacts(sandbox, tested),
@@ -220,7 +201,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         });
         const result = await occupation.inserting(sandbox.slot, () =>
           transact(async (tx) => {
-            const { runs, sandbox, startingData } = await lockStartable(live, tx, sandboxId);
+            const { runs, sandbox } = await lockStartable(live, tx, sandboxId);
             const [tested] = await runs.findCurrentRuns([sandboxId]);
             const current = tested?.endedAt === null ? tested : null;
             requireSandboxAction(ctx, sandbox, "RESET");
@@ -238,7 +219,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
             const next = newRun(sandbox, selected, starterOf(ctx, sandbox), clock());
             const ended =
               current && (await ending.endIn(tx, { runId: current.id, reason: "RESET" }));
-            await startRunIn(live, tx, next, startingData);
+            await startRunIn(live, tx, next);
             return { run: next, ended: ended ?? null };
           }),
         );
@@ -254,14 +235,12 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
   };
 }
 
-/** Reads the switch before the sandbox lock, as turning live copy off takes that row first. */
 async function lockStartable(live: StartsDependencies, tx: Tx, sandboxId: string) {
   const runs = sandboxRepository(tx);
-  const liveCopyOn = await runs.readLiveCopy({ lock: "share" });
   const sandbox = await runs.lock(sandboxId);
   if (!sandbox) throw notFound();
-  requireStartable(live, sandbox, liveCopyOn);
-  return { runs, sandbox, startingData: effectiveStartingData(sandbox.startingData, liveCopyOn) };
+  requireStartable(live, sandbox);
+  return { runs, sandbox };
 }
 
 function requireWithinBudget(inspection: unknown) {
@@ -297,15 +276,12 @@ function notRunning(): ApplicationError {
 }
 
 /** Sets the sandbox's build and use, inserts the run and queues its prepare on a fresh database. */
-export async function startRunIn(
+async function startRunIn(
   { jobs, clock, logger }: StartsDependencies,
   tx: Tx,
   run: StoredSandboxRun,
-  startingData: StartingData,
 ): Promise<void> {
   const runs = sandboxRepository(tx);
-  // What this run's prepare reads: a copy while live copy is on, demo data after it was turned off.
-  await runs.setStartingData(run.sandboxId, startingData);
   // Committed with the new run, so its prepare drops and recreates the database.
   await runs.clearPreparedAt(run.sandboxId);
   if (await runs.setBuild(run.sandboxId, run.build, run.buildDigest)) {

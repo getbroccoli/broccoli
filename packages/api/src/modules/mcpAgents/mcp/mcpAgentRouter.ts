@@ -9,7 +9,6 @@ import {
   agentResourceMetadataOf,
   type AgentSecurityResolver,
 } from "../../../core/agentAccess";
-import { afterResponse } from "../../../core/graphql";
 import type { McpAgentToolService } from "../app";
 import {
   type CalledTool,
@@ -48,7 +47,6 @@ const INSTRUCTIONS = [
 ];
 
 interface McpAgentRouterOptions {
-  requestLiveRestart?: (request: { buildId: string; releaseId: string }) => void | Promise<void>;
   tools: McpAgentToolService;
   toolParts: readonly ModuleToolPart[];
   activity: AgentActivityService;
@@ -122,7 +120,6 @@ interface ToolAnswer {
   logger: Logger;
   sandboxes?: SandboxTools;
   offered: OfferedTools;
-  requestLiveRestart?: (request: { buildId: string; releaseId: string }) => void | Promise<void>;
 }
 
 /**
@@ -138,14 +135,9 @@ async function answerCall({
   response,
   activity,
   offered,
-  requestLiveRestart,
   ...registered
 }: ToolAnswer & { request: express.Request; response: express.Response }): Promise<void> {
-  const caller = {
-    ...agentOf(response),
-    restartLive: (release: { buildId: string; releaseId: string }) =>
-      afterResponse(response, () => void requestLiveRestart?.(release)),
-  };
+  const caller = agentOf(response);
   const instructions = instructionsOf(
     registered.toolParts,
     registered.sandboxes !== undefined,

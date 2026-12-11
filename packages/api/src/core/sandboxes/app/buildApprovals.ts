@@ -12,7 +12,6 @@ import {
   type SandboxBuild,
 } from "../domain";
 import type { CatalogPackage, ModulePackageCatalog } from "../ports";
-import { type AutoPublish, createAutoPublish } from "./autoPublish";
 import { effectiveLiveBuildOf, type LiveImage } from "./buildBaseline";
 import type { ReleaseCapability } from "./buildReleasePreflight";
 import {
@@ -37,7 +36,7 @@ export interface VersionPublishInput {
 }
 
 /** Owners publish the exact preview they tried and undo a publish in a supported live installation. */
-export interface BuildApprovals extends AutoPublish {
+export interface BuildApprovals {
   /** Approves and requests the release of the run's version in one step; a repeat returns the pending attempt. */
   publishVersion(
     ctx: SecurityContext,
@@ -96,7 +95,6 @@ export function createBuildApprovals({
   const image = { release, releaseIdentity };
   const revert = createBuildRevert({ orm, transact, image, releaseCapability, logger, clock });
   const publish = createPublisher({
-    orm,
     transact,
     logger,
     image,
@@ -104,19 +102,10 @@ export function createBuildApprovals({
     packages,
     clock,
   });
-  const autoPublishing = createAutoPublish({
-    orm,
-    transact,
-    logger,
-    clock,
-    publish,
-  });
 
   return {
     publishVersion: async (ctx, input) =>
-      publish(requireBuildOwner(ctx, "Only the owner can publish a version."), input, null),
-
-    ...autoPublishing,
+      publish(requireBuildOwner(ctx, "Only the owner can publish a version."), input),
 
     revertPreview: revert.preview,
 

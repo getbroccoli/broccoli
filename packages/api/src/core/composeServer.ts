@@ -105,7 +105,7 @@ function mountModuleRouters(
     services: CompositionServices;
   },
 ) {
-  const { deployment, orm, requestReleaseStop } = services;
+  const { deployment, orm } = services;
   const resolveAgentSecurity = agentSecurityResolver(
     deployment.auth,
     orm,
@@ -116,12 +116,7 @@ function mountModuleRouters(
     if (manifest.router) {
       router.use(
         "/api",
-        manifest.router(
-          resolveSecurity,
-          deployment.publicOrigin,
-          resolveAgentSecurity,
-          requestReleaseStop,
-        ),
+        manifest.router(resolveSecurity, deployment.publicOrigin, resolveAgentSecurity),
       );
     }
   }

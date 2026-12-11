@@ -78,6 +78,7 @@ export const readyAgentTest = sandboxAgentTest.extend<{ runId: string }>({
   runId: async ({ env, slotAgent, orm }, use) => {
     const started = await callMcpTool(env, slotAgent.accessToken, "sandbox_start", {
       name: "Demo",
+      startingData: "DEMO_DATA",
     });
     const { result } = (await started.json()) as {
       result: { structuredContent: { sandboxId: string; runId: string } };

@@ -12,16 +12,16 @@ import type {
 } from "../domain";
 import { sandboxRuns } from "./sandboxRunsTable";
 import { sandboxes } from "./sandboxesTable";
-import { liveCopyRepository, type LiveCopyRepository } from "./liveCopyRepository";
 
 export type StoredSandbox = typeof sandboxes.$inferSelect;
 export type StoredSandboxRun = typeof sandboxRuns.$inferSelect;
+type ReadyMark = { readyDigest: string; readyNote: string | null; readyAt: Date };
 
 /**
  * Sandboxes and their runs. Every change to a run is conditional on it not having ended, so a late
  * job, report or claim never brings an ended run back.
  */
-export interface SandboxRepository extends LiveCopyRepository {
+export interface SandboxRepository {
   insert(sandbox: StoredSandbox): Promise<void>;
   insertRun(run: StoredSandboxRun): Promise<void>;
   find(sandboxId: string): Promise<StoredSandbox | null>;
@@ -39,10 +39,9 @@ export interface SandboxRepository extends LiveCopyRepository {
   findCreators(userIds: readonly string[]): Promise<{ id: string; name: string; email: string }[]>;
   /** Sets the build and clears a ready mark of another digest; true when it cleared one. */
   setBuild(sandboxId: string, build: SandboxBuild, buildDigest: string): Promise<boolean>;
-  setReadyDigest(sandboxId: string, readyDigest: string): Promise<void>;
+  setReady(sandboxId: string, ready: ReadyMark): Promise<void>;
   /** A new start's name and starting data, when a start reuses the sandbox. */
   setStart(sandboxId: string, start: Pick<StoredSandbox, "name" | "startingData">): Promise<void>;
-  setStartingData(sandboxId: string, startingData: StoredSandbox["startingData"]): Promise<void>;
   clearPreparedAt(sandboxId: string): Promise<void>;
   /** Moves `lastUsedAt` to `now` unless it is later already; takes no lock. */
   touch(sandboxId: string, now: Date): Promise<void>;
@@ -102,7 +101,6 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
   };
 
   return {
-    ...liveCopyRepository(db),
     async insert(sandbox) {
       await orm().insert(sandboxes).values(sandbox);
     },
@@ -157,19 +155,16 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
       await orm().update(sandboxes).set({ build, buildDigest }).where(eq(sandboxes.id, sandboxId));
       const cleared = await orm()
         .update(sandboxes)
-        .set({ readyDigest: null })
+        .set({ readyDigest: null, readyNote: null, readyAt: null })
         .where(and(eq(sandboxes.id, sandboxId), ne(sandboxes.readyDigest, buildDigest)))
         .returning({ id: sandboxes.id });
       return cleared.length > 0;
     },
-    async setReadyDigest(sandboxId, readyDigest) {
-      await orm().update(sandboxes).set({ readyDigest }).where(eq(sandboxes.id, sandboxId));
+    async setReady(sandboxId, ready) {
+      await orm().update(sandboxes).set(ready).where(eq(sandboxes.id, sandboxId));
     },
     async setStart(sandboxId, { name, startingData }) {
       await orm().update(sandboxes).set({ name, startingData }).where(eq(sandboxes.id, sandboxId));
-    },
-    async setStartingData(sandboxId, startingData) {
-      await orm().update(sandboxes).set({ startingData }).where(eq(sandboxes.id, sandboxId));
     },
     async clearPreparedAt(sandboxId) {
       await orm().update(sandboxes).set({ preparedAt: null }).where(eq(sandboxes.id, sandboxId));

@@ -17,7 +17,7 @@ export interface SlotOccupation {
   occupy<T>(
     ctx: SecurityContext,
     slot: { slot: SandboxSlot; replaceRunId?: string; restarting?: string; rebase?: boolean },
-    insert: (tx: Tx, previous: StoredSandboxRun | undefined, liveCopyOn: boolean) => Promise<T>,
+    insert: (tx: Tx, previous: StoredSandboxRun | undefined) => Promise<T>,
   ): Promise<T>;
   /** Maps losing the slot to another start, after any check, to the busy refusal. */
   inserting<T>(slot: SandboxSlot, work: () => Promise<T>): Promise<T>;
@@ -43,8 +43,6 @@ export function createSlotOccupation({
       const { replaced, inserted } = await occupation.inserting(slot, () =>
         transact(async (tx) => {
           const runs = sandboxRepository(tx);
-          // Before any sandbox lock: turning live copy off takes this row first.
-          const liveCopyOn = await runs.readLiveCopy({ lock: "share" });
           const locked = await runs.lockInOrder([
             ...new Set([seen?.sandboxId, restarting].filter((id) => id !== undefined)),
           ]);
@@ -61,7 +59,7 @@ export function createSlotOccupation({
             }
           }
           const replaced = replaceRunId ? await replaceIn(tx, ctx, slot, replaceRunId) : null;
-          return { replaced, inserted: await insert(tx, previous, liveCopyOn) };
+          return { replaced, inserted: await insert(tx, previous) };
         }),
       );
       ending.logEnded([replaced]);

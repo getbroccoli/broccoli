@@ -2,16 +2,9 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { ApplicationError } from "@getbroccoli/sdk";
 import type { Logger } from "@getbroccoli/sdk";
-import { AGENT_WRITE_SCOPE, PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import { isUniqueViolation, type Orm, type Transact, type Tx } from "@getbroccoli/sdk/db";
 
-import { type AgentConnectionService, createAgentConnectionService } from "../../agentAccess";
-import {
-  autoPublishRepository,
-  moduleBuildsRepository,
-  ONE_RELEASE_IN_PROGRESS,
-  sandboxRepository,
-} from "../db";
+import { moduleBuildsRepository, ONE_RELEASE_IN_PROGRESS, sandboxRepository } from "../db";
 import {
   changedModules,
   PreviewChangedError,
@@ -24,14 +17,9 @@ import { effectiveLiveBuildOf, type LiveImage } from "./buildBaseline";
 import { readReleasePreflight, type ReleaseCapability } from "./buildReleasePreflight";
 import type { VersionPublishInput } from "./buildApprovals";
 
-export type AgentConnectionOfCall = { id: string; clientId: string };
-
 interface PublishRequest {
   owner: { userId: string };
   input: VersionPublishInput;
-  /** The agent connection auto-publishing, or null for the owner's own publish. */
-  agentConnection: AgentConnectionOfCall | null;
-  connections: Pick<AgentConnectionService, "holdConnection">;
   preflight: Awaited<ReturnType<typeof readReleasePreflight>>;
   image: LiveImage;
   packages: ModulePackageCatalog;
@@ -41,9 +29,8 @@ interface PublishRequest {
 /** One release transaction: records the attempt for the previewed run, or returns the pending one. */
 export async function requestPublish(
   tx: Tx,
-  { owner, input, agentConnection, connections, preflight, image, packages, clock }: PublishRequest,
+  { owner, input, preflight, image, packages, clock }: PublishRequest,
 ) {
-  const byAgent = agentConnection !== null;
   const releases = moduleBuildsRepository(tx);
   await releases.lockReleases();
   const pending = await releases.pendingRelease();
@@ -52,11 +39,7 @@ export async function requestPublish(
   }
   if ("error" in preflight) throw preflight.error;
   if (preflight.refusal !== null) throw new ApplicationError("UNAVAILABLE", preflight.refusal);
-  const { sandbox, run } = await lockedPreviewRun(
-    tx,
-    input,
-    agentConnection === null ? null : { owner, agentConnection, connections },
-  );
+  const { sandbox, run } = await lockedPreviewRun(tx, input);
   const { module, version } = await requirePublishable(tx, {
     sandbox,
     packages,
@@ -66,16 +49,12 @@ export async function requestPublish(
   });
   const now = clock();
   const attempt = await releases.insertPublishAttempt(
-    publishAttemptOf({ owner, sandbox, run, module, version, byAgent, now }),
+    publishAttemptOf({ owner, sandbox, run, module, version, now }),
   );
   tx.publish("sandboxes.version_publish_requested", {
     buildId: attempt.id,
     sandboxId: sandbox.id,
-    sandboxName: sandbox.name,
-    approvedBy: owner.userId,
-    module,
     version,
-    byAgent,
   });
   return { attempt, created: true };
 }
@@ -86,7 +65,6 @@ function publishAttemptOf({
   run,
   module,
   version,
-  byAgent,
   now,
 }: {
   owner: { userId: string };
@@ -94,7 +72,6 @@ function publishAttemptOf({
   run: Awaited<ReturnType<typeof lockedPreviewRun>>["run"];
   module: string;
   version: string;
-  byAgent: boolean;
   now: Date;
 }) {
   return {
@@ -111,7 +88,6 @@ function publishAttemptOf({
     baseBuildDigest: run.baseBuildDigest!,
     module,
     version,
-    requestedByAgent: byAgent,
     releaseId: randomUUID(),
     releaseRequestedBy: owner.userId,
     releaseRequestedAt: now,
@@ -148,29 +124,8 @@ async function requirePublishable(
   return change;
 }
 
-/** Under the release lock the run is the one asked for and, for an auto-publish, the switch is still on for its connection. */
-async function lockedPreviewRun(
-  tx: Tx,
-  input: VersionPublishInput,
-  auto: {
-    owner: { userId: string };
-    agentConnection: AgentConnectionOfCall;
-    connections: Pick<AgentConnectionService, "holdConnection">;
-  } | null,
-) {
-  if (auto) {
-    const { owner, agentConnection, connections } = auto;
-    if ((await autoPublishRepository(tx).lockConnectionId(owner.userId)) !== agentConnection.id) {
-      throw conflict(AUTO_PUBLISH_OFF);
-    }
-    // After the release lock, so a disconnect that commits first stops the publish.
-    const held = await connections.holdConnection(PrincipalSecurityContext.system(), tx, {
-      userId: owner.userId,
-      clientId: agentConnection.clientId,
-      connectionId: agentConnection.id,
-    });
-    if (!held?.scopes.includes(AGENT_WRITE_SCOPE)) throw conflict(AUTO_PUBLISH_OFF);
-  }
+/** Under the release lock the run is the one asked for. */
+async function lockedPreviewRun(tx: Tx, input: VersionPublishInput) {
   const sandboxes = sandboxRepository(tx);
   const sandbox = await sandboxes.lock(input.sandboxId);
   if (!sandbox) throw new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
@@ -220,12 +175,10 @@ export function refusalCodeOf(error: unknown) {
 }
 
 const NOT_ONE_MODULE = "This preview doesn’t change exactly one module.";
-const AUTO_PUBLISH_OFF = "Auto-publish is off for this connection.";
 export const RELEASE_IN_PROGRESS = "Another build is being released.";
 
-/** Publishes one version: the owner's, or the owner's agent's under the auto-publish switch. */
+/** Publishes the version the owner tried. */
 export function createPublisher({
-  orm,
   transact,
   logger,
   image,
@@ -233,7 +186,6 @@ export function createPublisher({
   packages,
   clock,
 }: {
-  orm: Orm;
   transact: Transact;
   logger: Logger;
   image: LiveImage;
@@ -241,43 +193,24 @@ export function createPublisher({
   packages: ModulePackageCatalog;
   clock: () => Date;
 }) {
-  const connections = createAgentConnectionService({ orm, transact, logger });
-  return async (
-    owner: { userId: string },
-    input: VersionPublishInput,
-    agentConnection: AgentConnectionOfCall | null,
-  ) => {
-    const byAgent = agentConnection !== null;
+  return async (owner: { userId: string }, input: VersionPublishInput) => {
     if (!z.uuid().safeParse(input.sandboxId).success) {
       throw new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
     }
     const preflight = await readReleasePreflight(image.releaseIdentity, releaseCapability);
     const releaseTransact = releaseCapability ? releaseCapability.transact : transact;
     const result = await releaseTransact((tx) =>
-      requestPublish(tx, {
-        owner,
-        input,
-        agentConnection,
-        connections,
-        preflight,
-        image,
-        packages,
-        clock,
-      }),
+      requestPublish(tx, { owner, input, preflight, image, packages, clock }),
     ).catch((error: unknown) => {
-      throw loggedRefusal(logger, { ...input, byAgent }, error);
+      throw loggedRefusal(logger, input, error);
     });
-    logPublish(logger, input, result, byAgent);
+    logPublish(logger, input, result);
     return result;
   };
 }
 
 /** The error to throw: a lost release-lock race is a conflict; refusals are logged. */
-function loggedRefusal(
-  logger: Logger,
-  fields: VersionPublishInput & { byAgent: boolean },
-  error: unknown,
-) {
+function loggedRefusal(logger: Logger, fields: VersionPublishInput, error: unknown) {
   const refusal = isUniqueViolation(error, ONE_RELEASE_IN_PROGRESS)
     ? conflict(RELEASE_IN_PROGRESS)
     : error;
@@ -290,14 +223,13 @@ function logPublish(
   logger: Logger,
   { sandboxId, runId }: VersionPublishInput,
   { attempt, created }: { attempt: { id: string; releaseId: string | null }; created: boolean },
-  byAgent: boolean,
 ) {
   if (!created) {
     logger.info({ buildId: attempt.id, sandboxId }, "Version publish already pending");
     return;
   }
   logger.info(
-    { buildId: attempt.id, releaseId: attempt.releaseId, sandboxId, runId, byAgent },
+    { buildId: attempt.id, releaseId: attempt.releaseId, sandboxId, runId },
     "Version publish requested",
   );
 }

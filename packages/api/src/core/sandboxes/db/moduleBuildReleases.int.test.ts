@@ -154,7 +154,6 @@ function publishRow(release: Release, packageDigest = "sha256:" + "2".repeat(64)
     releaseRequestedAt: new Date("2026-01-02T00:00:00Z"),
     module: "acme.example",
     version: "0.1.2",
-    requestedByAgent: false,
     ...release,
   };
 }

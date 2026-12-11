@@ -16,9 +16,6 @@ query Studio($after: String) {
   myAgentConnection {
     id
   }
-  previewSettings {
-    liveCopy
-  }
   sandboxes {
     preview {
       id
@@ -33,6 +30,7 @@ query Studio($after: String) {
       module
       version
       markedReady
+      note
       state
       readyAt
     }
@@ -49,7 +47,6 @@ query Studio($after: String) {
         migrations
       }
       requestedBy
-      requestedByAgent
       requestedByViewer
       requestedAt
       releasedAt
@@ -75,7 +72,6 @@ query Studio($after: String) {
             migrations
           }
           requestedBy
-          requestedByAgent
           requestedByViewer
           requestedAt
           releasedAt
@@ -92,7 +88,6 @@ query Studio($after: String) {
         endCursor
       }
     }
-    autoPublish
     activeRelease {
       id
       module
@@ -106,7 +101,6 @@ query Studio($after: String) {
         migrations
       }
       requestedBy
-      requestedByAgent
       requestedByViewer
       requestedAt
       releasedAt
@@ -198,36 +192,6 @@ mutation StudioPublishVersion($input: SandboxVersionPublishInput!) {
       attempt {
         id
         outcome
-      }
-      error {
-        __typename
-        ... on Error {
-          message
-        }
-      }
-    }
-  }
-}
-
-mutation StudioSetAutoPublish($input: SandboxAutoPublishInput!) {
-  sandboxes {
-    setAutoPublish(input: $input) {
-      autoPublish
-      error {
-        __typename
-        ... on Error {
-          message
-        }
-      }
-    }
-  }
-}
-
-mutation StudioSetPreviewLiveCopy($input: SetPreviewLiveCopyInput!) {
-  sandboxes {
-    setPreviewLiveCopy(input: $input) {
-      settings {
-        liveCopy
       }
       error {
         __typename

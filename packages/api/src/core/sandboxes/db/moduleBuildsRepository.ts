@@ -19,8 +19,6 @@ export interface ModuleBuildsRepository {
   latestForSandboxes(
     sandboxIds: readonly string[],
   ): Promise<{ sandboxId: string; attempt: ModuleBuild }[]>;
-  /** The newest attempt to publish this build digest, from any sandbox. */
-  latestOfDigest(buildDigest: string): Promise<ModuleBuild | null>;
   latestActivation(): Promise<ModuleBuild | null>;
   pendingRelease(): Promise<ModuleBuild | null>;
   /** A confirmed release whose revert was requested and has neither been refused nor reverted. */
@@ -81,13 +79,6 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
         .innerJoin(sandboxRuns, eq(sandboxRuns.id, moduleBuilds.testedInRun))
         .where(inArray(sandboxRuns.sandboxId, [...sandboxIds]))
         .orderBy(sandboxRuns.sandboxId, desc(moduleBuilds.approvedAt), desc(moduleBuilds.id));
-    },
-    async latestOfDigest(buildDigest) {
-      const [row] = await select()
-        .where(eq(moduleBuilds.buildDigest, buildDigest))
-        .orderBy(desc(moduleBuilds.approvedAt), desc(moduleBuilds.id))
-        .limit(1);
-      return row ?? null;
     },
     async lockReleases() {
       await orm.execute(sql`set transaction isolation level read committed`);

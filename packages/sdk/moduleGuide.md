@@ -36,7 +36,7 @@ A module states the versions it accepts as semver ranges in its manifest: `sdk` 
    3. After each fix, raise the module's version, build, upload and `sandbox_update`.
    4. Commit each version that works.
 6. **Check the whole flow** as each kind of demo person: every page, button, process step and email in the design that a demo person reaches; see "Test by eye".
-7. **Ask for review** with `sandbox_request_review`. It marks the running build ready: the mark, `readyDigest` in `sandbox_status`, stays through restarts with the same packages, and an update to new packages clears it. Its `note` says what the module does, what you checked and what is left. You can't publish it yourself: the person tries it and publishes it in Studio, and when they have turned auto-publish on, marking ready publishes it for them. Afterwards read `lastPublish` in `sandbox_status`: on `PUBLISH_FAILED_AND_PUT_BACK`, fix the module and `sandbox_update` the preview, then ask for review again.
+7. **Ask for review** with `sandbox_request_review`. It marks the running build ready: the mark, `readyDigest` in `sandbox_status`, stays through restarts with the same packages, and an update to new packages clears it. Its `note` says what the module does, what you checked and what is left. You can't publish it: the person previews it and publishes it in Studio. After they publish, read `lastPublish` in `sandbox_status`: on `PUBLISH_FAILED_AND_PUT_BACK`, fix the module and `sandbox_update` the preview, then ask for review again.
 
 ## Your module's folder
 
@@ -68,10 +68,10 @@ Server code, under `src/`, imports only `@getbroccoli/sdk`, `@getbroccoli/sdk/<s
 
 ## Run it in your sandbox
 
-When your Broccoli has an agent slot, its sandbox tools run the package on demo data without touching live's data. Packages run only where the owner gave each run its own host; without it, the tools refuse them. While the sandbox is being prepared, `sandbox_start` answers that it is preparing and `sandbox_submit_candidate` refuses saying so, each with a delay: call it again with the same arguments after the delay. Any other refusal names its reason: tell the person.
+When your Broccoli has an agent slot, its sandbox tools run the package in a preview without touching live's data. Packages run only where the owner gave each run its own host; without it, the tools refuse them. While the sandbox is being prepared, `sandbox_start` answers that it is preparing and `sandbox_submit_candidate` refuses saying so, each with a delay: call it again with the same arguments after the delay. Any other refusal names its reason: tell the person.
 
 1. `sandbox_submit_candidate` gives a one-time upload link for ten minutes and the shell command that uses it. Run the command from the module's folder; it answers with the package's `packageId`, or refuses a package that breaks a rule; see "Debugging". Never put the package's bytes in a tool call.
-2. `sandbox_start` with a `name` and the `packageIds` starts your preview with demo data and those packages. You have one preview: the first start makes it, and a later start reuses it, replacing its running run. Each package's demo part runs after its migrations, so its screens open with the rows it wrote. When the owner has turned on live copy, every start uses a copy of live data, whatever you choose: then `sandbox_status` shows `startingData` `FULL_SNAPSHOT` and a `warning`. A copy holds real people. Don't copy anything from it into files, messages or code, and keep test changes in the preview. The packages may change one module of live's build; a build that changes more is refused with "Put all changes in one module." If the slot is busy, the refusal names the running run; pass it as `replaceRunId` to replace exactly that run.
+2. `sandbox_start` with a `name` and the `packageIds` starts your preview with those packages. You have one preview: the first start makes it, and a later start reuses it, replacing its running run. Without `startingData`, the owner's agent starts on a copy of live data where the installation can copy it, and everyone else on demo data; `sandbox_status` shows `startingData` `FULL_SNAPSHOT` and a `warning` on a copy. Pass `startingData: "DEMO_DATA"` to test with demo people, as "Test by eye" does. On demo data, each package's demo part runs after its migrations, so its screens open with the rows it wrote. A copy holds real people. Don't copy anything from it into files, messages or code, and keep test changes in the preview. The packages may change one module of live's build; a build that changes more is refused with "Put all changes in one module." If the slot is busy, the refusal names the running run; pass it as `replaceRunId` to replace exactly that run.
 3. `sandbox_status` shows the build, its ready mark, the run's state, its `runId` and the migrations the sandbox applied, with what to do next. Wait until the run is ready. On an installation's first sandbox, `sandbox_start` may answer that it is preparing, with no `runId`.
 4. `sandbox_update` restarts the running sandbox with new packages on fresh starting data (a copy of live when `startingData` is `FULL_SNAPSHOT`). On demo data every migration and every package's demo part run again, so you may edit a migration you already tried; a copy of live keeps live's applied migrations and runs no demo part. The one-module rule of `sandbox_start` applies.
 5. `sandbox_reset` starts the sandbox again on fresh starting data (a copy of live when `startingData` is `FULL_SNAPSHOT`) with its build.
@@ -79,7 +79,7 @@ When your Broccoli has an agent slot, its sandbox tools run the package on demo 
 
 ## Test by eye
 
-Tests in your folder cannot show a page. Look at each one in the sandbox, as its users will:
+Tests in your folder cannot show a page. Start the preview with `startingData: "DEMO_DATA"`, then look at each page, as its users will:
 
 1. `sandbox_sign_in_as` with the ready run's `runId` and a demo person's exact display name gives a one-time link.
 2. Open the link in your own browser, such as your browser tool or a headless browser you drive; fetching it shows no page.
