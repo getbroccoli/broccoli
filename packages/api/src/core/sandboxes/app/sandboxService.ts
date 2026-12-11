@@ -133,8 +133,8 @@ export interface SandboxService
     build: { release: string; packages: BuildPackageEntry[] };
     /** The version the build changes live to, when it changes exactly one module. */
     version: string | null;
-    /** The run the review replaced to restart the preview on a copy of live, when it did. */
-    restartedFrom: EndedRun | null;
+    /** The preview's restart on a copy of live, when the review made one, with the run it ended. */
+    restart: { runId: string; ended: EndedRun | null } | null;
   }>;
   /** A one-time sign-in link to the sandbox's ready run, as the caller. */
   openTicket(
@@ -293,25 +293,27 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       if (!runBuildMatchesImage(current.build, dependencies.releaseIdentity)) {
         throw new ApplicationError("CONFLICT", RUN_IMAGE_CHANGED);
       }
-      const now = clock();
-      await runs.touch(sandboxId, now);
-      await runs.setReady(sandboxId, {
-        readyDigest: current.buildDigest,
-        readyNote: note ?? null,
-        readyAt: now,
-      });
       // The owner reviews on their own data, where this installation can copy it.
       const restart =
         sandbox.startingData !== "FULL_SNAPSHOT" &&
         (await copyRefusal(dependencies, tx, sandbox.createdBy)) === null
           ? await restartOnLiveCopy(live, ctx, tx, { sandbox, runId: current.id })
           : null;
+      const reviewed = restart?.run ?? current;
+      const now = clock();
+      await runs.touch(sandboxId, now);
+      // After the restart, so the mark names the build of the run the owner opens.
+      await runs.setReady(sandboxId, {
+        readyDigest: reviewed.buildDigest,
+        readyNote: note ?? null,
+        readyAt: now,
+      });
       const entries = await builds.entriesOf(tx, current.build.packages);
       const change = await changedVersionOf(tx, dependencies, packages, current.build);
       return {
-        runId: restart?.run.id ?? current.id,
-        restartedFrom: restart?.ended ?? null,
-        buildDigest: current.buildDigest,
+        runId: reviewed.id,
+        restart: restart && { runId: restart.run.id, ended: restart.ended },
+        buildDigest: reviewed.buildDigest,
         name: sandbox.name,
         build: {
           release: current.build.release,

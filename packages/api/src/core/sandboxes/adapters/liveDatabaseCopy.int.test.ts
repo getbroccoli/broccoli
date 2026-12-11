@@ -216,22 +216,30 @@ test("a live copy keeps an image's bytes", async ({ seed, databaseUrl, targetUrl
   ).toEqual([{ content }]);
 });
 
-test("a live copy leaves images past its size cap with empty bytes", async ({
-  seed,
+test("a live copy skips an image too big for its size cap and keeps older ones that fit", async ({
+  orm,
   databaseUrl,
   targetUrl,
 }) => {
-  await seed.file({ mimeType: "image/png", content: Buffer.from("ten bytes!") });
-  await seed.file({ mimeType: "image/jpeg", content: Buffer.from("ten bytes?") });
+  await orm.execute(sql`
+    insert into files (content, mime_type, created_at) values
+      ('\\x01020304', 'image/png', '2026-03-01'),
+      (decode(repeat('ab', 20), 'hex'), 'image/png', '2026-02-01'),
+      ('\\x0102030405', 'image/png', '2026-01-01')
+  `);
 
-  await liveDatabaseCopy(databaseUrl, { imageBytesCap: 15 })!({
+  const copied = await liveDatabaseCopy(databaseUrl, { imageBytesCap: 10 })!({
     targetUrl,
     signal: new AbortController().signal,
   });
 
+  expect(copied.imagesSkipped).toBe(1);
   expect(
-    await sandboxRows(targetUrl, "select octet_length(content) as bytes from files order by 1"),
-  ).toEqual([{ bytes: 0 }, { bytes: 10 }]);
+    await sandboxRows(
+      targetUrl,
+      "select octet_length(content) as bytes from files order by created_at desc",
+    ),
+  ).toEqual([{ bytes: 4 }, { bytes: 0 }, { bytes: 5 }]);
 });
 
 test("a live copy keeps the migration journal", async ({ databaseUrl, targetUrl }) => {

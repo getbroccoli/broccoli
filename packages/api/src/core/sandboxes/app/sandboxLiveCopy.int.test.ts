@@ -7,6 +7,7 @@ import {
   type SandboxLive,
   sandboxTest,
   SYSTEM,
+  type TestSeed,
 } from "#test/support";
 import { sandboxRuns } from "../db";
 import { createSandboxService, type SandboxService } from "./sandboxService";
@@ -38,25 +39,7 @@ sandboxTest("restarts a stopped full snapshot with its stored starting data", as
 });
 
 sandboxTest("refuses a full snapshot for a non-owner's agent", async ({ live, seed }) => {
-  const user = await seed.user({ email: "developer@example.com" });
-  const { connectionId } = await seed.agentConnection({ userId: user.id });
-  const agent = PrincipalSecurityContext.user(
-    {
-      userId: user.id,
-      email: user.email,
-      isOwner: false,
-      employeeId: null,
-      permissionProfiles: ["EMPLOYEE"],
-    },
-    emptyEmployeeDirectory,
-    {
-      agentConnection: { id: connectionId, scopes: live.agent.agentConnection!.scopes },
-      profiles: {
-        ...PERMISSION_PROFILES,
-        EMPLOYEE: { ...PERMISSION_PROFILES.EMPLOYEE, operations: ["DEVELOP_MODULES"] },
-      },
-    },
-  );
+  const agent = await nonOwnerAgent(live, seed);
   const service = createSandboxService({ ...live.dependencies, copyLive: availableCopy });
 
   await expect(service.start(agent, fullSnapshot)).rejects.toMatchObject({
@@ -130,6 +113,25 @@ sandboxTest("a review of a preview on a copy of live starts no new run", async (
   ]);
 });
 
+sandboxTest(
+  "a review keeps a preview created by a non-owner on demo data where live can be copied",
+  async ({ live, seed, orm }) => {
+    const agent = await nonOwnerAgent(live, seed);
+    // The developer submits the candidate package as well as starting the preview.
+    const developer = { ...live, owner: agent, agent };
+    const preview = await readyPackagePreview(developer, availableCopy);
+
+    await requestReview(developer, preview);
+
+    expect(await preview.service.read(live.owner, preview.sandboxId)).toMatchObject({
+      startingData: "DEMO_DATA",
+    });
+    expect(await orm.select().from(sandboxRuns)).toMatchObject([
+      { id: preview.runId, state: "READY", endedAt: null },
+    ]);
+  },
+);
+
 /** A ready preview on demo data, with a stored candidate package. */
 async function readyPackagePreview(live: SandboxLive, copyLive?: typeof availableCopy) {
   const image = "sha256:" + "1".repeat(64);
@@ -149,4 +151,27 @@ function requestReview(
   { service, sandboxId }: { service: SandboxService; sandboxId: string },
 ) {
   return live.dependencies.transact((tx) => service.requestReview(live.agent, tx, { sandboxId }));
+}
+
+/** An agent of a developer who is not the instance owner, allowed to develop modules. */
+async function nonOwnerAgent(live: SandboxLive, seed: TestSeed) {
+  const user = await seed.user({ email: "developer@example.com" });
+  const { connectionId } = await seed.agentConnection({ userId: user.id });
+  return PrincipalSecurityContext.user(
+    {
+      userId: user.id,
+      email: user.email,
+      isOwner: false,
+      employeeId: null,
+      permissionProfiles: ["EMPLOYEE"],
+    },
+    emptyEmployeeDirectory,
+    {
+      agentConnection: { id: connectionId, scopes: live.agent.agentConnection!.scopes },
+      profiles: {
+        ...PERMISSION_PROFILES,
+        EMPLOYEE: { ...PERMISSION_PROFILES.EMPLOYEE, operations: ["DEVELOP_MODULES"] },
+      },
+    },
+  );
 }

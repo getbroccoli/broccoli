@@ -41,10 +41,8 @@ export function liveDatabaseCopy(
   if (!liveEnv) return undefined;
   return async ({ targetUrl, signal }) => {
     const targetEnv = directPostgresEnvironment(targetUrl);
-    if (!targetEnv) throw new LiveCopyFailure("DUMP");
-    if (!(await Promise.all([PG_DUMP, PG_RESTORE].map(toolIs18))).every(Boolean)) {
-      throw new LiveCopyFailure("DUMP");
-    }
+    const toolsReady = (await Promise.all([PG_DUMP, PG_RESTORE].map(toolIs18))).every(Boolean);
+    if (!targetEnv || !toolsReady) throw new LiveCopyFailure("DUMP");
     const live = new Client({ connectionString: liveUrl });
     const target = new Client({ connectionString: targetUrl });
     // A force-dropped database ends an idle client with an error event; the copy fails by its step.
@@ -144,16 +142,21 @@ async function copyFileRows(live: Client, target: Client) {
 }
 
 /**
- * Copies images' bytes, newest first, until the next would pass the cap, so avatars and logos show;
- * every other file keeps empty bytes, so a preview never holds documents. Returns the images skipped.
+ * Copies images' bytes, newest first, each that still fits under the cap, so avatars and logos show;
+ * every other file keeps empty bytes. Returns the images skipped.
  */
 async function copyImageBytes(live: Client, target: Client, cap: number): Promise<number> {
-  const { rows } = await live.query<{ id: string; fits: boolean }>(
-    `SELECT id, sum(octet_length(content)) OVER (ORDER BY created_at DESC, id) <= $1 AS fits
-     FROM files WHERE mime_type LIKE 'image/%'`,
-    [cap],
+  const { rows } = await live.query<{ id: string; size: number }>(
+    `SELECT id, octet_length(content) AS size FROM files
+     WHERE mime_type LIKE 'image/%' ORDER BY created_at DESC, id`,
   );
-  const ids = rows.filter((row) => row.fits).map((row) => row.id);
+  let room = cap;
+  const ids: string[] = [];
+  for (const { id, size } of rows) {
+    if (size > room) continue;
+    room -= size;
+    ids.push(id);
+  }
   for (let from = 0; from < ids.length; from += IMAGE_BATCH) {
     const batch = await live.query<{ id: string; content: Buffer }>(
       "SELECT id, content FROM files WHERE id = ANY($1::uuid[])",
