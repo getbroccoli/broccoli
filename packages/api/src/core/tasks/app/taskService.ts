@@ -31,6 +31,12 @@ export interface TaskService extends Tasks {
   createTasks(ctx: SecurityContext, tx: Tx, tasks: readonly NewTask[]): Promise<Task[]>;
   /** Trusted, for processes: the tasks among these ids, in `tx`; the caller authorizes. */
   readTasksInTransaction(tx: Tx, taskIds: readonly string[]): Promise<Task[]>;
+  /**
+   * Trusted, for processes: when each task's last change was written, by task id, in `tx`, in one
+   * query; a task with no history is left out. A run's outcome shares that moment with the change
+   * it causes, so its record's history tells that change from the run's earlier ones.
+   */
+  readLastChangeAt(tx: Tx, taskIds: readonly string[]): Promise<Map<string, Date>>;
   /** Trusted, for processes: cancels open tasks in `tx` with a reason their assignees read. */
   cancelInTransaction(
     ctx: SecurityContext,
@@ -151,6 +157,16 @@ export function createTaskService({
     createTasks,
 
     readTasksInTransaction: (tx, taskIds) => taskRepository(tx).findByIds(taskIds),
+
+    async readLastChangeAt(tx, taskIds) {
+      const pages = await history.readPages(tx, "task", taskIds, { first: 1 });
+      return new Map(
+        [...pages].flatMap(([taskId, page]) => {
+          const last = page.edges[0]?.node.occurredAt;
+          return last ? [[taskId, last] as const] : [];
+        }),
+      );
+    },
 
     cancelInTransaction,
 

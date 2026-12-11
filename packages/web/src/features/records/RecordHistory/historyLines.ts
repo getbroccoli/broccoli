@@ -21,6 +21,8 @@ type Cause = {
     processName: string;
     outcome?: {
       label: string;
+      /** When the run gave it, which the change it caused shares. */
+      decidedAt: string;
       decidedBy?: { firstName: string; lastName: string } | null;
     } | null;
   } | null;
@@ -180,10 +182,14 @@ export type Decision = {
   label: string;
 };
 
-/** The decision a line's process run gave, which the row leads with instead of a change summary. */
-export function decisionOf(line: { cause: Cause }): Decision | null {
+/**
+ * The decision a history line shows: who gave it and the outcome its run gave; null unless this
+ * line is the change the outcome caused, which is the one written when it was given.
+ */
+export function decisionOf(line: { occurredAt: string; cause: Cause }): Decision | null {
   const outcome = line.cause.processRun?.outcome;
-  if (!outcome) return null;
+  // The run's other changes, such as the task it created, were written before its outcome was given.
+  if (!outcome || outcome.decidedAt !== line.occurredAt) return null;
   return {
     decidedBy: outcome.decidedBy ? nameOf(outcome.decidedBy) : null,
     label: outcome.label,

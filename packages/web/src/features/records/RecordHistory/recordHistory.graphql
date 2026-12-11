@@ -43,6 +43,7 @@ fragment RecordHistory_line on RecordChange {
       processName
       outcome {
         label
+        decidedAt
         decidedBy {
           id
           firstName

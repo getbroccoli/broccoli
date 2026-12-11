@@ -49,6 +49,10 @@ export function createRunCauseReader({
             (task) => [task.id, task],
           ),
         );
+        // The change a module makes because of the outcome is written in the transaction that
+        // finished the deciding task, so the two share that moment and the run's earlier changes do not.
+        const givenAtOf =
+          taskIds.length > 0 ? await tasks.readLastChangeAt(tx, taskIds) : new Map<string, Date>();
         return new Map(
           runs.flatMap((run) => {
             const process = processOf.get(run.processId);
@@ -56,7 +60,9 @@ export function createRunCauseReader({
             const rule = ruleOf.get(versionIdOf(run));
             const step = stepOf.get(run.id);
             const task = step?.taskId ? taskOf.get(step.taskId) : undefined;
-            const outcome = step && rule ? runOutcomeView(step, rule, task) : null;
+            const givenAt = step?.taskId ? givenAtOf.get(step.taskId) : undefined;
+            const outcome =
+              step && rule ? runOutcomeView(step, rule, task, givenAt ?? step.finishedAt!) : null;
             return [[run.id, { processName: process.name, outcome }]];
           }),
         );

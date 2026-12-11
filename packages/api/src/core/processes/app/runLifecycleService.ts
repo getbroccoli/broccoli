@@ -283,7 +283,7 @@ function progressOf(
     doneSteps: counted.filter(({ status }) => status === "step_completed").length,
     totalSteps: counted.length,
     decidesOutcome: decides,
-    outcome: given && runOutcomeView(given, rule!, task),
+    outcome: given && runOutcomeView(given, rule!, task, given.finishedAt!),
   };
 }
 
