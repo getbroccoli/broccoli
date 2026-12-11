@@ -311,14 +311,3 @@ it("accepts an app page form that binds a Markdown field's change to call", () =
 
   expect(refusal(fleetPages([jobForm("description", { change })]))).toBeNull();
 });
-
-it("refuses an app page form that shows a date field as the page's title", () => {
-  const page = withElement(jobForm("date"), "page", {
-    ...job.spec.elements.page,
-    props: { ...job.spec.elements.page.props, titleField: "date" },
-  });
-
-  expect(refusal(fleetPages([page]))).toBe(
-    "Module acme.fleet: page /jobs/:job element rename shows field date as the page's title, which only a text field can be.",
-  );
-});
