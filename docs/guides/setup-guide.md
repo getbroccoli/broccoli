@@ -28,6 +28,10 @@ If you own a domain that is not on the list, the agent slot can use a name under
 
 Each run then opens at `https://<run id>.<name>`. A ready run keeps the host it started with, so after changing the setting also restart the runner (`docker compose restart sandbox-agent-slot`), which gives the run its new host.
 
+# Reverse proxy
+
+When a reverse proxy serves Broccoli, set `SELF_HOSTED_TRUSTED_PROXY` to the proxy's addresses, such as `loopback` for nginx on the same host, so sign-in limits count each visitor and links Broccoli emails use the address the proxy reports. Leave it unset when browsers reach Broccoli directly, so a forwarded header never counts.
+
 # Updating page behind a proxy
 
 If a reverse proxy serves Broccoli, it can show a calm "Broccoli is updating" page while Broccoli restarts instead of its own error. Copy the page out of the image, then let the proxy answer with it, as a 503 with `Retry-After`, when it can't reach Broccoli (a 502). Leave Broccoli's own 503s alone: they tell API clients why. The page reloads itself once `/readyz` answers. For nginx, copy the page:

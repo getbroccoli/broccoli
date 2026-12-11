@@ -139,10 +139,7 @@ test("filtering by salary finds the salary change and skips a later edit that re
   expect(page.edges.map(({ node }) => node.id)).toEqual([saved.historyLine!.id]);
 });
 
-test("filtering one's own history costs no more queries than reading the same unfiltered page", async ({
-  orm,
-  seed,
-}) => {
+test("filtering one's own history adds at most one query", async ({ orm, seed }) => {
   const { id } = await seed.employee();
   const counter = queryCounter(orm);
   const { employees, writer, reader } = await salaryServices(counter.orm);

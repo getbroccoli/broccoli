@@ -1,10 +1,13 @@
-import type { Transact, Tx } from "@getbroccoli/sdk/db";
+import type { Transact } from "@getbroccoli/sdk/db";
 import type { HistoryLine } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { expect, OWNER, recordHistory, signedIn, test } from "#test/support";
+import {
+  createRecordHistoryReaderService,
+  type RecordHistoryReaderService,
+} from "../../../core/records";
 
-import { createRecordHistoryReaderService } from "../../../core/records";
 import { employeeRecordType } from ".";
 
 test("hides a colleague's working week and terms in their history", async ({
@@ -36,7 +39,11 @@ test("hides a colleague's working week and terms in their history", async ({
   });
 });
 
-test("shows a report's working week in their history", async ({ orm, seed, transact }) => {
+test("shows a report's working week and terms in their history", async ({
+  orm,
+  seed,
+  transact,
+}) => {
   const manager = await seed.employee({ firstName: "Mia" });
   const report = await seed.employee({ firstName: "Ann" });
   await seed.manager(report.id, manager.id);
@@ -47,10 +54,14 @@ test("shows a report's working week in their history", async ({ orm, seed, trans
   const lines = await readVisible(history, ctx, report.id);
 
   expect(changeOf(lines, "workingWeek")).toMatchObject({ oldHidden: false, newHidden: false });
-  expect(changeOf(lines, "terms")).toMatchObject({ oldHidden: true, newHidden: true });
+  expect(changeOf(lines, "terms")).toMatchObject({ oldHidden: false, newHidden: false });
 });
 
-test("shows the caller's own working week in their history", async ({ orm, seed, transact }) => {
+test("shows the caller's own working week and terms in their history", async ({
+  orm,
+  seed,
+  transact,
+}) => {
   const employee = await seed.employee({ firstName: "Mia" });
   await appendWeekAndTerms(transact, employee.id);
   const ctx = signedIn(orm, { employeeId: employee.id, profiles: ["EMPLOYEE"] });
@@ -59,6 +70,7 @@ test("shows the caller's own working week in their history", async ({ orm, seed,
   const lines = await readVisible(history, ctx, employee.id);
 
   expect(changeOf(lines, "workingWeek")).toMatchObject({ oldHidden: false, newHidden: false });
+  expect(changeOf(lines, "terms")).toMatchObject({ oldHidden: false, newHidden: false });
 });
 
 test("ignores a hidden field when filtering a colleague's history", async ({
@@ -80,7 +92,7 @@ test("ignores a hidden field when filtering a colleague's history", async ({
 });
 
 async function readVisible(
-  history: ReturnType<typeof createRecordHistoryReaderService>,
+  history: RecordHistoryReaderService,
   ctx: SecurityContext,
   employeeId: string,
 ) {
@@ -96,32 +108,30 @@ function changeOf(lines: readonly HistoryLine[], field: string) {
 }
 
 async function appendWeekAndTerms(transact: Transact, employeeId: string) {
-  await transact((tx) => appendIn(tx, employeeId));
-}
-
-function appendIn(tx: Tx, employeeId: string) {
-  return recordHistory.append(OWNER, tx, {
-    recordType: "employee",
-    operation: "UPDATED",
-    cause: { kind: "EDITED_DIRECTLY" },
-    records: [
-      {
-        recordId: employeeId,
-        changes: [
-          {
-            field: "workingWeek",
-            oldValue: '{"week":{"minutes":[1,2,3,4,5,0,0]}}',
-            newValue: '{"week":{"minutes":[2,3,4,5,6,0,0]}}',
-          },
-          {
-            field: "terms",
-            oldValue: '{"termsId":"a"}',
-            newValue: '{"termsId":"b"}',
-            oldLabel: "Senior Engineer",
-            newLabel: "Part-time Engineer",
-          },
-        ],
-      },
-    ],
-  });
+  await transact((tx) =>
+    recordHistory.append(OWNER, tx, {
+      recordType: "employee",
+      operation: "UPDATED",
+      cause: { kind: "EDITED_DIRECTLY" },
+      records: [
+        {
+          recordId: employeeId,
+          changes: [
+            {
+              field: "workingWeek",
+              oldValue: '{"week":{"minutes":[1,2,3,4,5,0,0]}}',
+              newValue: '{"week":{"minutes":[2,3,4,5,6,0,0]}}',
+            },
+            {
+              field: "terms",
+              oldValue: '{"termsId":"a"}',
+              newValue: '{"termsId":"b"}',
+              oldLabel: "Senior Engineer",
+              newLabel: "Part-time Engineer",
+            },
+          ],
+        },
+      ],
+    }),
+  );
 }

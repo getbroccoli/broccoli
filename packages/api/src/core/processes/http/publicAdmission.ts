@@ -1,14 +1,17 @@
-import { isIP } from "node:net";
 import type express from "express";
-import { ipKeyGenerator, rateLimit, type RateLimitInfo } from "express-rate-limit";
+import { rateLimit, type RateLimitInfo } from "express-rate-limit";
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+
+import {
+  addressKey,
+  type ClientAddressMode as Mode,
+  managedClientAddressKey,
+} from "../../../utils";
 
 import { type CheckedManualProcess, createPendingSaves } from "../domain";
 import { createLiveAddressKeys } from "./liveAddressKeys";
 
 // Which public process a request is for, and whether it may go now.
-
-type Mode = "self_hosted" | "managed" | "sandbox";
 
 /** Answers NOT_FOUND for a process that is not public in this build, before anything counts. */
 export function findPublicProcess(
@@ -126,13 +129,12 @@ function limits(
 function addressKeyOf(request: express.Request, mode: Mode) {
   // The managed ingress sets this to the client it heard from, replacing any value the client sent.
   const address =
-    mode === "managed" ? request.get(MANAGED_CLIENT_ADDRESS) : request.socket.remoteAddress;
+    mode === "managed"
+      ? managedClientAddressKey(request)
+      : addressKey(request.socket.remoteAddress);
   // Without a usable address every such request shares one count, so it cannot dodge the limit.
-  return address && isIP(address) ? ipKeyGenerator(address, 64) : UNKNOWN_ADDRESS;
+  return address ?? UNKNOWN_ADDRESS;
 }
-
-/** The header the managed ingress sets to the client's address. */
-const MANAGED_CLIENT_ADDRESS = "X-Broccoli-Client-Addr";
 
 const UNKNOWN_ADDRESS = "unknown";
 

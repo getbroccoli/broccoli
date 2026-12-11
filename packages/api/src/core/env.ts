@@ -39,6 +39,8 @@ export interface SelfHostedDeployment {
   supervisedReleases?: true;
   /** The address browsers use; unset means it is taken from each request. */
   publicUrl?: string;
+  /** The proxies whose forwarded address and protocol Broccoli trusts, such as `loopback`. */
+  trustedProxy?: string;
   /** The agent slot's socket folder Compose shares with its runner; unset serves no slot. */
   agentSlotFolder?: string;
   /**
@@ -151,6 +153,7 @@ const variablesSchema = z.object({
   DATA_DIR: z.preprocess(blankAsUnset, z.string().default("/data")),
   SELF_HOSTED_RELEASES: z.preprocess(blankAsUnset, z.literal("1").optional()),
   SELF_HOSTED_PUBLIC_URL: z.preprocess(blankAsUnset, z.url({ protocol: /^https?$/ }).optional()),
+  SELF_HOSTED_TRUSTED_PROXY: z.preprocess(blankAsUnset, z.string().optional()),
   SELF_HOSTED_AGENT_SLOT_FOLDER: z.preprocess(blankAsUnset, z.string().optional()),
   SELF_HOSTED_AGENT_SANDBOX_RUN_URL: z.preprocess(blankAsUnset, z.string().optional()),
   SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE: z.preprocess(blankAsUnset, z.literal("1").optional()),
@@ -266,6 +269,7 @@ function deploymentOf(variables: EnvVariables): Deployment {
         mode: "self_hosted",
         ...(variables.SELF_HOSTED_RELEASES === "1" && { supervisedReleases: true }),
         publicUrl: variables.SELF_HOSTED_PUBLIC_URL,
+        trustedProxy: variables.SELF_HOSTED_TRUSTED_PROXY,
         agentSlotFolder: variables.SELF_HOSTED_AGENT_SLOT_FOLDER,
         agentSandboxRunUrl: normalizedRunUrl(variables),
         ...(agentRunsNeedSharedSite(variables) && { agentSandboxSharedSite: true }),

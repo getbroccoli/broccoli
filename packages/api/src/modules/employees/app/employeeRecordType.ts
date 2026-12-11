@@ -56,17 +56,17 @@ export function employeeRecordType(orm: Orm): RecordTypeRegistration {
     },
     permissions: { object: "employee", editableFields: EDITABLE_FIELDS },
     references: { manager: "employee", document: "document", documentCategory: "document" },
-    // The history of a person's own working week and terms follows the scopes that read them elsewhere.
+    // A person's working week and terms name are both read under the working_pattern scope.
     hiddenFields: async (ctx, recordIds, subjects) => {
-      const workingWeek = await ctx.recordScope("working_pattern", "read");
-      const terms = await ctx.recordScope("terms", "read");
-      const showsTerms = isInRecordScope(terms, "public");
+      const workingPattern = await ctx.recordScope("working_pattern", "read");
       return new Map(
         recordIds.map((recordId) => {
           const subject = subjects?.get(recordId) ?? recordId;
           const hidden = new Set<string>();
-          if (!isInRecordScope(workingWeek, subject)) hidden.add("workingWeek");
-          if (!showsTerms) hidden.add("terms");
+          if (!isInRecordScope(workingPattern, subject)) {
+            hidden.add("workingWeek");
+            hidden.add("terms");
+          }
           return [recordId, hidden];
         }),
       );

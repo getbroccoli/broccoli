@@ -114,6 +114,10 @@ export async function startServer(
   });
   const app = express();
   app.disable("x-powered-by");
+  // Only an operator who names the proxies makes a forwarded address or protocol count.
+  if (env.deployment.mode === "self_hosted" && env.deployment.trustedProxy) {
+    app.set("trust proxy", env.deployment.trustedProxy);
+  }
   const httpServer = createServer(app);
   const moduleDependencies: ModuleDependencies = {
     dataDir: env.dataDir,

@@ -135,6 +135,11 @@ it("reads the self-hosted public URL", () => {
   expect(env.deployment).toMatchObject({ publicUrl: "https://hr.example.com" });
 });
 
+it("reads a trusted proxy for a self-hosted instance", () => {
+  const env = loadEnv({ ...DATABASE, SELF_HOSTED_TRUSTED_PROXY: "loopback" });
+  expect(env.deployment).toMatchObject({ trustedProxy: "loopback" });
+});
+
 it.each([
   ["MANAGED_INSTANCE_ID", "slot-1"],
   ["MANAGED_ACCOUNTS_URL", "https://accounts.example.com"],

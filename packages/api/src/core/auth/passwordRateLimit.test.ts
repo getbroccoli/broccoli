@@ -36,6 +36,15 @@ it("leaves another auth endpoint alone", async () => {
   expect(await api.post(OTHER_SESSION)).toBe(200);
 });
 
+it("counts verify-password attempts", async () => {
+  const api = await passwordApi("self_hosted");
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    await api.post("/api/auth/verify-password");
+  }
+
+  expect(await api.post("/api/auth/verify-password")).toBe(429);
+});
+
 it("ignores a forwarded header in a self-hosted instance", async () => {
   const api = await passwordApi("self_hosted");
   const headers = { "x-forwarded-for": FORWARDED };
@@ -46,6 +55,16 @@ it("ignores a forwarded header in a self-hosted instance", async () => {
   }
 
   expect(statuses.at(-1)).toBe(429);
+});
+
+it("counts clients apart behind a trusted proxy", async () => {
+  const api = await passwordApi("self_hosted", { trustProxy: true });
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    await api.post(SIGN_IN, { "x-forwarded-for": FORWARDED });
+  }
+
+  expect(await api.post(SIGN_IN, { "x-forwarded-for": FORWARDED })).toBe(429);
+  expect(await api.post(SIGN_IN, { "x-forwarded-for": OTHER_CLIENT })).toBe(200);
 });
 
 it("counts managed clients apart by the ingress address", async () => {
@@ -68,8 +87,9 @@ it("shares one managed bucket when the ingress names no address", async () => {
 type PasswordMode = Parameters<typeof passwordRateLimit>[0];
 
 /** An app with the password limiter and a terminal handler that answers 200. */
-async function passwordApi(mode: PasswordMode) {
+async function passwordApi(mode: PasswordMode, { trustProxy = false } = {}) {
   const app = express();
+  if (trustProxy) app.set("trust proxy", true);
   app.use(passwordRateLimit(mode));
   app.post("/api/auth/{*path}", (_request, response) => {
     response.sendStatus(200);

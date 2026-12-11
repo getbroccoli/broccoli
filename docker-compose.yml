@@ -31,6 +31,7 @@ services:
       SELF_HOSTED_RELEASES: "1"
       # Set it when Broccoli has a domain; unset trusts the address each request uses.
       SELF_HOSTED_PUBLIC_URL: ${SELF_HOSTED_PUBLIC_URL:-}
+      SELF_HOSTED_TRUSTED_PROXY: ${SELF_HOSTED_TRUSTED_PROXY:-}
       BRAND_LOOKUP_URL: ${BRAND_LOOKUP_URL:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       BROCCOLI_AI_URL: ${BROCCOLI_AI_URL:-}
