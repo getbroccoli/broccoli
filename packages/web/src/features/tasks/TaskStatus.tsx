@@ -1,9 +1,8 @@
-import { cn } from "@getbroccoli/web-sdk/ui";
+import { cn, StatusPill } from "@getbroccoli/web-sdk/ui";
 
 import type { TaskStatus as Status } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { OutcomeDot } from "./OutcomeDot";
 import { outcomeTone, taskOutcome, type TaskRow } from "./taskText";
 
 const TONE_DOT: Record<Status, string> = {
@@ -14,17 +13,17 @@ const TONE_DOT: Record<Status, string> = {
 
 type Props = { task: TaskRow };
 
-/** Where a task stands: the outcome it decided with its tone, else its status. */
+/** Where a task stands: the outcome it decided as a pill in its tone, else its status. */
 export function TaskStatus({ task }: Props) {
   const outcome = taskOutcome(task);
+  if (outcome) return <StatusPill tone={outcomeTone(outcome.code)}>{outcome.label}</StatusPill>;
   return (
     <span className="flex items-center gap-1.5 text-xs whitespace-nowrap">
-      {outcome ? (
-        <OutcomeDot tone={outcomeTone(outcome.code)} />
-      ) : (
-        <span aria-hidden className={cn("size-2 shrink-0 rounded-full", TONE_DOT[task.status])} />
-      )}
-      {outcome?.label ?? t(`tasks.status.${task.status}`)}
+      <span
+        aria-hidden
+        className={cn("size-2 shrink-0 rounded-full", TONE_DOT[task.status])}
+      />
+      {t(`tasks.status.${task.status}`)}
     </span>
   );
 }

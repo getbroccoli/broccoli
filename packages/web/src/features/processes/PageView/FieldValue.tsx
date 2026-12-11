@@ -1,4 +1,6 @@
 import { Avatar } from "@getbroccoli/web-sdk/people";
+import { companyToday } from "@getbroccoli/web-sdk/terms";
+import { StatusPill } from "@getbroccoli/web-sdk/ui";
 
 import { LinkedTitle } from "./LinkedTitle";
 import { type ListField, textValueOf } from "./listField";
@@ -6,7 +8,10 @@ import type { LinkedLabels } from "./useLinkedLabels";
 
 type Props = { field: ListField; value: unknown; labels: LinkedLabels };
 
-/** One value in a list cell, by its field's kind: a person's name and photo, a linked record's title, a choice's label. */
+/**
+ * One value in a list cell, by its field's kind: a person's name and photo, a linked record's
+ * title, a choice's label, a choice with a tone as a pill.
+ */
 export function FieldValue({ field, value, labels }: Props) {
   if (field.kind === "PEOPLE") {
     const ids = Array.isArray(value) ? value.map(String) : [];
@@ -23,6 +28,7 @@ export function FieldValue({ field, value, labels }: Props) {
     return null;
   }
   const id = String(value);
+  const today = companyToday();
   switch (field.kind) {
     case "PERSON":
       return personValue(id, labels);
@@ -33,13 +39,20 @@ export function FieldValue({ field, value, labels }: Props) {
         )
       );
     case "DATE":
-      return <span className="tabular-nums">{textValueOf(field, id)}</span>;
-    case "CHOICE":
+      return <span className="tabular-nums">{textValueOf(field, id, today)}</span>;
+    case "CHOICE": {
+      const option = field.options.find(({ id: optionId }) => optionId === id);
+      return option?.tone ? (
+        <StatusPill tone={option.tone}>{option.label}</StatusPill>
+      ) : (
+        textValueOf(field, id, today)
+      );
+    }
     case "BOOLEAN":
     case "NUMBER":
     case "TEXT":
     case "MARKDOWN":
-      return textValueOf(field, id);
+      return textValueOf(field, id, today);
   }
 }
 

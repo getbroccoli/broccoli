@@ -60,6 +60,7 @@ export {
 } from "./popover";
 export { Sheet, SheetClose, SheetContent, SheetTitle } from "./sheet";
 export { Skeleton } from "./skeleton";
+export { StatusPill, type StatusTone } from "./StatusPill";
 export { Toaster } from "./sonner";
 export { Switch } from "./switch";
 export { Tabs, TabsList, TabsPanel, TabsTab } from "./tabs";

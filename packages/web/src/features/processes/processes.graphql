@@ -74,9 +74,11 @@ query RecordListType {
       to
       required
       default
+      currency
       options {
         id
         label
+        tone
       }
     }
   }
