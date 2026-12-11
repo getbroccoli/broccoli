@@ -118,8 +118,8 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
                   {node.version}
                 </span>
                 <span className="min-w-0 flex-1 wrap-anywhere">
-                  <ModuleName entry={moduleMenuEntryOf(menu, node.module)} module={node.module} />{" "}
-                  · {historyOutcome(node)}
+                  <ModuleName entry={moduleMenuEntryOf(menu, node.module)} module={node.module} /> ·{" "}
+                  {historyOutcome(node)}
                 </span>
                 <OpenMenuEntry entry={moduleMenuEntryOf(menu, node.module)} />
                 <span className="shrink-0 text-muted-foreground">

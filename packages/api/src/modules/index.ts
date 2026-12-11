@@ -108,8 +108,9 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   });
   // Other modules read, set up and lock employees through this handle.
   const employees = createEmployeesHandle(core);
-  const employeeNamesByUserIds = createEmployeeReadService({ orm: core.orm })
-    .readEmployeeNamesByUserIds;
+  const employeeNamesByUserIds = createEmployeeReadService({
+    orm: core.orm,
+  }).readEmployeeNamesByUserIds;
   const tasks = createTaskService(core);
   // Approvals cancel through processes, which first need the record types the modules register.
   const approvals = createApprovalService({
