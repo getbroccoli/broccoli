@@ -68,6 +68,10 @@ it.for<{ field: FieldDescription; problem: string }>([
     field: { name: "amount", label: "Amount", kind: "text", currency: "GBP" },
     problem: "has currency, which only a number field has",
   },
+  {
+    field: { name: "amount", label: "Amount", kind: "number", currency: "pounds" },
+    problem: "has currency pounds, which is not three uppercase letters",
+  },
 ])("refuses the $field.kind field $field.name: $problem", ({ field, problem }) => {
   expect(fieldProblem(field, reachable)).toBe(problem);
 });
