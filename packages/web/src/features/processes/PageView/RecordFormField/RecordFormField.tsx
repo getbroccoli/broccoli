@@ -12,6 +12,7 @@ import { NumberInput } from "./NumberInput";
 import { type PersonShown, PeopleInput } from "./PeopleInput";
 import { PersonInput } from "./PersonInput";
 import { RecordPicker } from "./RecordPicker";
+import { TextInput } from "./TextInput";
 
 /** What a form field holds: an id or text, a number, a boolean, several ids, or nothing. */
 export type FormValue = string | number | boolean | readonly string[] | null;
@@ -135,6 +136,17 @@ const CONTROL_OF: Partial<Record<ListField["kind"], (props: Props) => ReactNode>
   ),
   NUMBER: ({ id, field, value, error, hint, disabled, onChange }) => (
     <NumberInput
+      id={id}
+      field={field}
+      value={value}
+      error={error}
+      hint={hint}
+      disabled={disabled}
+      onChange={onChange}
+    />
+  ),
+  TEXT: ({ id, field, value, error, hint, disabled, onChange }) => (
+    <TextInput
       id={id}
       field={field}
       value={value}
