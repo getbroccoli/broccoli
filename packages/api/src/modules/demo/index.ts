@@ -13,7 +13,7 @@ export {
   prepareDemoPeople,
 } from "./app";
 export { DEMO_OWNER_NAME, demoPeople } from "./domain";
-export type { DemoPart, PackageDemoFillService } from "./app";
+export type { PackageDemoFillService } from "./app";
 
 /** The sample company an owner can start with instead of importing their people; and exiting it. */
 export function demoModule(

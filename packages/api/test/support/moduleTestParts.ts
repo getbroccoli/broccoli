@@ -1,7 +1,7 @@
 import type { Transact } from "@getbroccoli/sdk/db";
+import type { DemoPart, SetupPart } from "@getbroccoli/sdk/module";
 
-import type { DemoPart } from "../../src/modules/demo";
-import type { createImportServices, SetupPart } from "../../src/modules/imports";
+import type { createImportServices } from "../../src/modules/imports";
 
 /** What an optional module's tests add to the imports, setup, the demo and a workspace reset, as startup composes them. */
 export interface ModuleTestParts {

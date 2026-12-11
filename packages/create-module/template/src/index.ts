@@ -1,7 +1,11 @@
 import "./registrations";
 
 import type { Logger } from "@getbroccoli/sdk";
-import { defineModule, type ModuleDependencies } from "@getbroccoli/sdk/module";
+import {
+  defineModule,
+  type ModuleContribution,
+  type ModuleDependencies,
+} from "@getbroccoli/sdk/module";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type { Records } from "@getbroccoli/sdk/records";
 import type { ModuleGrant } from "@getbroccoli/sdk/security";
@@ -57,7 +61,7 @@ export const parkingModule = defineModule({
   version: manifest.version,
   sdkRange: manifest.sdk,
   dependsOn: manifest.dependsOn,
-  create: ({ orm, employees, records, logger }: ParkingDependencies) => ({
+  create: ({ orm, employees, records, logger }: ParkingDependencies): ModuleContribution => ({
     name: manifest.id,
     recordTypes: {
       [PARKING_SPACE_TYPE]: parkingSpaceRecordType(orm),

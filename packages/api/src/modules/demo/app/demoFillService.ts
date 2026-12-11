@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { type CalendarDate, todayInUtc } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
-import type { Employee, Employees } from "@getbroccoli/sdk/employees";
+import type { Employees } from "@getbroccoli/sdk/employees";
+import type { DemoPart } from "@getbroccoli/sdk/module";
 import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { parseRasterImage, type RasterImage } from "../../../utils";
@@ -13,15 +14,6 @@ const employeeSetup = createEmployeeSetupService();
 
 /** Writes the demo company inside the caller's transaction. */
 export type DemoFill = (tx: Tx) => Promise<void>;
-
-/** A module's part of the demo company, written once its people exist. */
-export interface DemoPart {
-  /**
-   * Fills it in the caller's transaction, as the system; a package's part also runs once per sandbox
-   * database on server start, with the same people.
-   */
-  fill: (ctx: SecurityContext, tx: Tx, people: readonly Employee[]) => Promise<void>;
-}
 
 /** The demo company's people, with each module's part, prepared for a demo start. */
 export interface DemoFillService {

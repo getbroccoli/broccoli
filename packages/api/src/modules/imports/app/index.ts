@@ -1,6 +1,6 @@
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { JobQueue } from "@getbroccoli/sdk/jobs";
-import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { ModuleDependencies, SetupPart } from "@getbroccoli/sdk/module";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 import type { Decisions } from "@getbroccoli/sdk/ai";
 
@@ -11,7 +11,6 @@ import {
   createImportApprovalService,
   type ImportApprovalService,
   type SetupInvites,
-  type SetupPart,
 } from "./importApprovalService";
 import {
   createImportDemoService,
@@ -39,7 +38,6 @@ import {
 } from "./originalFileReadService";
 
 export type { ImportReview } from "./importReview";
-export type { SetupPart } from "./importApprovalService";
 export { READ_PEOPLE_JSON_SCHEMA, type ReadPeopleOutcome } from "./originalFileReadService";
 
 /** The import's services, built once; the adapters and the external agent call nothing else. */

@@ -4,8 +4,11 @@
 
 ```ts
 
+import { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { IResolvers } from '@graphql-tools/utils';
 import { Logger } from 'pino';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { z } from 'zod';
 
@@ -29,6 +32,11 @@ export interface AppPageDeclaration {
 export function defineModule<Dependencies, Contribution>(definition: ModuleDefinition<Dependencies, Contribution>): ModuleDefinition<Dependencies, Contribution>;
 
 // @public
+export interface DemoPart {
+    fill: (ctx: SecurityContext, tx: Tx, people: readonly Employee[]) => Promise<void>;
+}
+
+// @public
 export interface IntegerModuleOptionDeclaration {
     // (undocumented)
     default: number;
@@ -42,6 +50,21 @@ export interface IntegerModuleOptionDeclaration {
     max?: number;
     // (undocumented)
     min?: number;
+}
+
+// @public
+export interface ModuleContribution extends ModuleManifest {
+    appPages?: readonly AppPageDeclaration[];
+    emailTemplates?: Readonly<Record<string, NotificationEmailTemplate<any>>>;
+    exports?: object;
+    pageActions?: Readonly<Record<string, PageActionRegistration<unknown>>>;
+    pages?: readonly PageDeclaration[];
+    parts?: Partial<ModuleParts>;
+    processActions?: ProcessActionRegistrations;
+    processes?: readonly ProcessDeclaration[];
+    // (undocumented)
+    recordTypes?: RecordTypeRegistry;
+    triggeringEvents?: Readonly<Record<string, TriggeringEventRegistration>>;
 }
 
 // @public
@@ -109,6 +132,20 @@ export interface ModuleOptionsReader<Declared extends ModuleOptionDeclarations =
 export type ModuleOptionValues<Declared extends ModuleOptionDeclarations = ModuleOptionDeclarations> = { readonly [Key in keyof Declared]: Declared[Key] extends IntegerModuleOptionDeclaration ? number : Declared[Key] extends TextModuleOptionDeclaration ? string : string | number; };
 
 // @public
+export interface ModuleParts {
+    // (undocumented)
+    agentTools: AgentToolPart;
+    // (undocumented)
+    demo: DemoPart;
+    // (undocumented)
+    reset: ResetPart;
+    // (undocumented)
+    setup: SetupPart;
+    // (undocumented)
+    termsPart: TermsPartPort;
+}
+
+// @public
 export interface PageActionRegistration<Params> {
     // (undocumented)
     params: z.ZodType<Params>;
@@ -119,12 +156,26 @@ export interface PageActionRegistration<Params> {
 export type PageActionResult = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
+export interface ResetPart {
+    // (undocumented)
+    lock?(ctx: SecurityContext, tx: Tx): Promise<void>;
+    // (undocumented)
+    reset(ctx: SecurityContext, tx: Tx): Promise<void>;
+}
+
+// @public
 export const SDK_VERSION: string;
 
 // @public
 export interface SecretBox {
     decrypt(encrypted: string): string;
     encrypt(plaintext: string): string;
+}
+
+// @public
+export interface SetupPart {
+    key: string;
+    prepare(choice: unknown): (ctx: SecurityContext, tx: Tx) => Promise<void>;
 }
 
 // @public

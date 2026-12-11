@@ -1,7 +1,7 @@
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
+import type { ResetPart } from "@getbroccoli/sdk/module";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import type { ResetPart } from "../../src/modules";
 import { createDocumentSetupService } from "../../src/modules/documents";
 import { processService } from "./processService";
 import { employeeSetup } from "./statelessServices";

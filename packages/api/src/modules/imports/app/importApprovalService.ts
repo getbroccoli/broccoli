@@ -1,6 +1,6 @@
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import type { Tx } from "@getbroccoli/sdk/db";
-import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { ModuleDependencies, SetupPart } from "@getbroccoli/sdk/module";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
@@ -42,14 +42,6 @@ export interface AddedPeople extends ImportedEmployees {
 
 /** Invites the people the owner chose as setup finishes; the employees module provides it. */
 export type SetupInvites = Pick<EmployeeInviteService, "sendAtSetup">;
-
-/** A module's part of finishing setup: the choice its own setup page made. */
-export interface SetupPart {
-  /** The key of its choice in what finishing setup sends, such as the module's id. */
-  key: string;
-  /** Checks the choice, refusing it as invalid input, and returns how to apply it in setup's transaction. */
-  prepare(choice: unknown): (ctx: SecurityContext, tx: Tx) => Promise<void>;
-}
 
 /** The owner's approval of the reviewed import, the people it adds, and reopening the review. */
 export interface ImportApprovalService {

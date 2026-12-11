@@ -18,11 +18,16 @@
     "src/graphql": ["src/applicationError", "src/security"],
     "src/security": ["src/applicationError"],
     "src/module": [
+      "src/agents",
       "src/db",
+      "src/employees",
       "src/events",
       "src/graphql",
       "src/jobs",
       "src/customFields",
+      "src/notifications",
+      "src/processes",
+      "src/records",
       "src/security"
     ],
     "src/fieldErrors": ["src/applicationError"],
