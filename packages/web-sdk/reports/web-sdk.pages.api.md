@@ -101,7 +101,7 @@ export const PAGE_CATALOG: {
             readonly side: null;
         };
         readonly events: readonly [];
-        readonly description: "The page's frame: its title as the heading, an optional subtitle under it, then its children. Slot `actions` holds Buttons right of the title, wrapping below it on a phone. Slot `side` holds a side column beside the children from wide screens up, and above them on narrow ones. With titleField, the RecordForm on the page that lists that field shows it as the title, edited in place and saved as that form saves; until it loads, and on a page without such a form, title shows.";
+        readonly description: "The page's frame: its title as the heading, an optional subtitle under it, then its children. Slot `actions` holds Buttons right of the title, wrapping below it on a phone. Slot `side` holds a side column beside the children from wide screens up, and above them on narrow ones. With titleField, the RecordForm outside a Dialog that lists that field shows it as the title, edited in place and saved as that form saves; until it loads, and on a page without such a form, title shows.";
     };
     readonly Section: {
         readonly props: z.ZodObject<{
