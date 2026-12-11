@@ -27,3 +27,28 @@ Sandboxes run with no setup: the agent slot, where a person's agent starts their
 If you own a domain that is not on the list, the agent slot can use a name under it with `SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE=1`, such as `SELF_HOSTED_AGENT_SANDBOX_RUN_URL=https://*.sandboxes.acme-runs.example`. Its runs then keep their own hosts but share one browser site, so a run's page can reach tabs of earlier runs still open in that browser; live stays a separate site. Close an earlier run's tabs before opening a new run. The domain's registrable part, `acme-runs.example` here, must serve nothing else, since every host under it shares the site. Live logs "Agent sandbox runs share one browser site" at startup, and Settings → Sandboxes says so. The setting is for self-hosted installs and the agent slot only; it needs the agent run URL, and a bare public suffix such as `*.com` is still refused.
 
 Each run then opens at `https://<run id>.<name>`. A ready run keeps the host it started with, so after changing the setting also restart the runner (`docker compose restart sandbox-agent-slot`), which gives the run its new host.
+
+# Updating page behind a proxy
+
+If a reverse proxy serves Broccoli, it can show a calm "Broccoli is updating" page while Broccoli restarts instead of its own error. Copy the page out of the image, then let the proxy answer with it, as a 503 with `Retry-After`, when it can't reach Broccoli (a 502). Leave Broccoli's own 503s alone: they tell API clients why. The page reloads itself once `/healthz` answers. For nginx:
+
+```sh
+docker compose cp broccoli:/app/web/updating.html /var/www/broccoli/
+```
+
+```nginx
+server {
+    server_name broccoli.example.com;
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_intercept_errors on;
+        error_page 502 =503 /updating.html;
+    }
+    location = /updating.html {
+        internal;
+        root /var/www/broccoli;
+        add_header Retry-After 5 always;
+        add_header Cache-Control no-store always;
+    }
+}
+```
