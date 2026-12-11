@@ -3,7 +3,7 @@ import { Check } from "@phosphor-icons/react";
 import { t } from "@/i18n";
 
 import { GroupLabel } from "./GroupLabel";
-import { noteLines } from "./noteLines";
+import { noteBlocks } from "./noteBlocks";
 
 type Props = {
   /** The agent's note, a line per thing it adds. */
@@ -12,7 +12,7 @@ type Props = {
 
 /** The agent's note on the version, a line per thing it adds. */
 export function WhatItAdds({ note }: Props) {
-  const lines = noteLines(note);
+  const lines = noteBlocks(note);
   return (
     <div className="mt-2 border-t pt-4">
       <GroupLabel>{t("studio.card.adds")}</GroupLabel>
