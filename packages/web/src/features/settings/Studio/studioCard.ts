@@ -108,6 +108,10 @@ function previewCard({ preview, releaseRefusal }: Overview, now: Date): StudioCa
     module: preview.module,
     time: TIME.format(new Date(preview.readyAt ?? preview.sandbox.lastUsedAt)),
   };
+  // The owner waits for the agent's link rather than opening a half-built preview.
+  if (!preview.markedReady && preview.state !== "PREVIEW_RUN_FAILED") {
+    return { ...card, kind: "working" };
+  }
   switch (preview.state) {
     case "PREVIEW_STARTING":
       return {
@@ -129,18 +133,16 @@ function previewCard({ preview, releaseRefusal }: Overview, now: Date): StudioCa
     case "PREVIEW_RUN_FAILED":
       return { ...card, kind: "failed", message: t("studio.card.failed") };
     default:
-      return markedReady(preview, card, now, releaseRefusal);
+      return readyCard(preview, card, now, releaseRefusal);
   }
 }
 
-function markedReady(
+function readyCard(
   preview: Preview,
   card: StudioCard,
   now: Date,
   releaseRefusal: string | null,
 ): StudioCard {
-  // The owner waits for the agent's link rather than opening a half-built preview.
-  if (!preview.markedReady) return { ...card, kind: "working" };
   const ready: StudioCard = {
     ...card,
     kind: "ready",

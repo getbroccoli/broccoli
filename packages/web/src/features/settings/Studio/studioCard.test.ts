@@ -182,6 +182,18 @@ describe("studioCard", () => {
     expect(card.kind).toBe("working");
   });
 
+  it.each(["PREVIEW_STARTING", "PREVIEW_STOPPED", "PREVIEW_CATCHING_UP_WITH_LIVE"] as const)(
+    "shows the working card for an unmarked %s preview",
+    (state) => {
+      const unmarked = preview({ state, markedReady: false, readyAt: null, note: null });
+      const overview = studioOverview({ preview: unmarked });
+
+      const card = studioCard(overview, now);
+
+      expect(card).toMatchObject({ kind: "working", openPreview: "hidden", publish: "hidden" });
+    },
+  );
+
   it("uses the time publishing started when live was put back after a failure", () => {
     const overview = studioOverview({ lastPublishAttempt: failedAttempt() });
 
