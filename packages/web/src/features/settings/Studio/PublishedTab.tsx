@@ -93,16 +93,7 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
               </span>
             )}
           </p>
-          <div className="flex items-center gap-2">
-            <OpenMenuEntry entry={liveEntry} />
-            <Button
-              variant="outline"
-              disabled={live.outcome === "PUBLISH_UNDO_IN_PROGRESS"}
-              onClick={onUndo}
-            >
-              {t("studio.undo.action")}
-            </Button>
-          </div>
+          <OpenMenuEntry entry={liveEntry} />
         </section>
       ) : (
         <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
