@@ -103,6 +103,7 @@ With an agent connected with write access as in [QA: connect your agent](connect
 - [ ] With live set up through "Explore the demo", or signed in as an owner linked to a person record, `sandbox_request_review` on the ready sandbox puts "Preview version <module version> in Studio" on the owner's Today, with the run, release and note; when the sandbox changes no module it reads "Open the preview in Studio". An owner without a person record is refused "The owner needs a person record in Broccoli to receive review requests."
 - [ ] That task offers a **Preview in Studio** link, which opens Settings › Studio.
 - [ ] Marking again leaves one open task, with the new title and reason "A newer version is ready to preview." on the cancelled one; publishing the version cancels it with "Version <version> was published."
+- [ ] On an installation that copies live, `sandbox_request_review` on an owner's preview started with `startingData: "DEMO_DATA"` answers `restartingOnLiveCopy: true`; Studio shows the preview starting, then ready on a copy of live with the same build and its ready mark. On a preview already on a copy of live it answers `false` and the run stays.
 - [ ] `sandbox_status` shows the ready mark (`readyDigest`) equal to the build's digest; Studio lists the `note` passed to `sandbox_request_review` under "What it adds"; an update to a new build clears it, and a restart with the same packages keeps it.
 - [ ] `sandbox_status` shows `lastPublish` with this preview's newest publish attempt, or null before the first; marking ready never publishes.
 - [ ] `sandbox_stop` ends the run; `sandbox_status` shows it `ENDED`, and `sandbox_update` then answers "This sandbox isn't running; use sandbox_start."
@@ -212,7 +213,7 @@ Use a stock Compose installation, which opts live into releases and has backups,
 
 - [ ] Studio shows no live copy or auto-publish switch.
 - [ ] Have the owner's agent start the preview without `startingData`: it shows the real people, the Ready card says "The preview uses a copy of your company’s data.", and `sandbox_status` shows `startingData` `FULL_SNAPSHOT` with the warning "This preview holds a copy of live data: real people. Don't copy it into files, messages or code."
-- [ ] Open a document or an attachment in the preview: it says "Not copied to the preview." and an avatar falls back to initials.
+- [ ] Open a document or an attachment in the preview: it says "Not copied to the preview."; avatars and the company logo show, and the "Sandbox live copy made" log line counts `imagesSkipped` (0 under the 100 MiB cap).
 - [ ] In the preview, reset a password or send an invite: the mail is captured in the preview and nothing arrives in a real inbox.
 - [ ] Where live can't be copied, such as a live database URL with connection options, the owner's agent starts on demo data by default.
 - [ ] An agent of a person who isn't the owner but may develop modules starts on demo data by default, and `startingData` `FULL_SNAPSHOT` is refused with "Only the owner's agent can start a sandbox on a copy of live."

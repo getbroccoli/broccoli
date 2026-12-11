@@ -114,7 +114,10 @@ async function requestAgentReview(
   const { result } = (await response.json()) as {
     result: { structuredContent: { taskId: string } };
   };
-  expect(result.structuredContent).toEqual({ taskId: expect.any(String) as string });
+  expect(result.structuredContent).toEqual({
+    taskId: expect.any(String) as string,
+    restartingOnLiveCopy: false,
+  });
 }
 
 async function startPublishing(

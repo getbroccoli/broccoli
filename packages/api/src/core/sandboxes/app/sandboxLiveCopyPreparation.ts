@@ -41,7 +41,7 @@ export async function copyLiveInto(
   const sandboxId = opened.sandbox.id;
   const startedAt = clock().getTime();
   try {
-    const { bytes } = await copyLive({
+    const { bytes, imagesSkipped } = await copyLive({
       targetUrl: databaseUrl,
       signal: AbortSignal.timeout(COPY_TIMEOUT_MS),
     });
@@ -53,7 +53,10 @@ export async function copyLiveInto(
       return "FAILED";
     }
     const durationMs = clock().getTime() - startedAt;
-    logger.info({ sandboxId, runId, generation, bytes, durationMs }, "Sandbox live copy made");
+    logger.info(
+      { sandboxId, runId, generation, bytes, imagesSkipped, durationMs },
+      "Sandbox live copy made",
+    );
     return "COPIED";
   } catch (error) {
     const failure = error instanceof LiveCopyFailure ? error : null;

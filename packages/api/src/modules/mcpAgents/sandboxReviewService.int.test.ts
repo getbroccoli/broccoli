@@ -26,18 +26,46 @@ import { mcpAgentsModule } from "./index";
 import { createSandboxReviewService } from "./app";
 
 const { releaseIdentity } = testLiveImage;
+const availableCopy = () => Promise.resolve({ bytes: 0, imagesSkipped: 0 });
 const test = sandboxTest.extend<{
+  owner: SecurityContext;
   review: Awaited<ReturnType<typeof reviewOf>> & { owner: SecurityContext };
 }>({
-  review: async ({ live, orm, seed }, use) => {
+  owner: async ({ live, orm, seed }, use) => {
     const employee = await seed.employee({
       userId: live.owner.user!.userId,
       firstName: "Avery",
       lastName: "Stone",
     });
-    const owner = signedIn(orm, { employeeId: employee.id, profiles: ["OWNER"] });
+    await use(signedIn(orm, { employeeId: employee.id, profiles: ["OWNER"] }));
+  },
+  review: async ({ live, owner }, use) => {
     await use({ ...(await reviewOf(live)), owner });
   },
+});
+
+test("a review that restarts the preview on a copy of live says so and links its task to the new run", async ({
+  live,
+  owner,
+}) => {
+  const review = await reviewOf(live, availableCopy);
+
+  const answer = await review.service.requestReview(live.agent, review.input);
+
+  expect(answer.restartingOnLiveCopy).toBe(true);
+  const { run } = await live.service.read(live.owner, review.input.sandboxId);
+  expect(run!.id).not.toBe(review.input.runId);
+  const { edges } = await review.tasks.readTaskHistory(owner, answer.taskId, {});
+  expect(edges[0]!.node.cause).toEqual({ kind: "SANDBOX_REVIEW_REQUESTED", ref: run!.id });
+});
+
+test("answers that a review keeps the preview on demo data where live can't be copied", async ({
+  live,
+  review,
+}) => {
+  const answer = await review.service.requestReview(live.agent, review.input);
+
+  expect(answer.restartingOnLiveCopy).toBe(false);
 });
 
 test("replaces the open review task with a task titled for the newly marked version", async ({
@@ -140,8 +168,10 @@ async function readyInput(live: SandboxLive, candidate?: { id: string; digest: s
   };
 }
 
-async function reviewOf(live: SandboxLive) {
-  const { service: sandboxes, input } = await readyInput(live);
+async function reviewOf(live: SandboxLive, copyLive?: typeof availableCopy) {
+  // The helper's service takes live's dependencies as given, so the copier reaches it.
+  const withCopy = { ...live, dependencies: { ...live.dependencies, copyLive } } as SandboxLive;
+  const { service: sandboxes, input } = await readyInput(withCopy);
   const { orm, logger } = live.dependencies;
   const beforeCommit = createBeforeCommitBus();
   const transact = transactor(orm, createEventBus(logger), beforeCommit);
