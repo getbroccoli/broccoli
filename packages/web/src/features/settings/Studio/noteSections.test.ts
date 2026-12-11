@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { noteBlocks } from "./noteBlocks";
+import { noteBlocks } from "./noteSections";
 
 describe("noteBlocks", () => {
   it("reads a note in the release template as a text paragraph, labels and checks", () => {

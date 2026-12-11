@@ -5,11 +5,10 @@ import {
   attempt,
   failedAttempt,
   now,
-  preview,
   publishedAttempt,
   refusedAttempt,
-  studioOverview,
 } from "./publishAttempt.testFixtures";
+import { preview, studioOverview } from "./studioCard.testFixtures";
 
 describe("studioCard", () => {
   it("shows nothing to publish before the agent makes a preview", () => {

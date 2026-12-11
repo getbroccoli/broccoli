@@ -3,7 +3,7 @@ import { Check } from "@phosphor-icons/react";
 import { t } from "@/i18n";
 
 import { GroupLabel } from "./GroupLabel";
-import { type NoteBlock, noteBlocks } from "./noteBlocks";
+import { type NoteBlock, noteBlocks } from "./noteSections";
 
 type Props = {
   /** The agent's release note: a summary, group labels and checked items. */
