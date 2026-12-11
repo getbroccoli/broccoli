@@ -37,6 +37,25 @@ test("reads a decided approval as its process and the outcome it gave", async ({
   });
 });
 
+test("reads the outcome at the moment the task that gave it was finished", async ({
+  orm,
+  seed,
+}) => {
+  const { sam, manager } = await approvalParticipants(orm, seed);
+  const { transact, approvals, tasks, processes } = observeApprovals(orm);
+  await transact((tx) => approvals.trusted(tx).requestApproval(approvalRequest(sam.id)));
+  const {
+    needsYou: [decision],
+  } = await tasks.listMyTasks(manager);
+  await tasks.markDone(manager, decision!.id, { result: { code: "approved", comment: null } });
+  const [run] = await processes.listRuns(ADMIN, MANAGER_APPROVAL);
+  const [decided] = (await tasks.readTaskHistory(manager, decision!.id, {})).edges;
+
+  const causes = await processes.readRunCauses([run!.id]);
+
+  expect(causes.get(run!.id)?.outcome?.at).toEqual(decided!.node.occurredAt);
+});
+
 test("reads a run that gave no outcome as only its process", async ({ orm, seed }) => {
   const employee = await seed.employee();
   const processes = processService(orm, { today: () => calendarDate("2026-12-03") });
