@@ -16,14 +16,15 @@ export function addressOf(
 /**
  * The current address with each path segment that reads `from` swapped for `to`, encoded, so a page
  * whose address was built from a field stays open after a save renames it; null when no segment
- * reads `from`, nothing changed, or `to` is no usable segment (as `addressOf` refuses).
+ * reads `from`, nothing changed, either is not text (a number another field could share with the
+ * address), or `to` is no usable segment (as `addressOf` refuses).
  */
 export function renamedAddress(address: string, from: unknown, to: unknown): string | null {
-  const old = textOf(from);
+  if (typeof from !== "string" || typeof to !== "string") return null;
   const next = segmentOf(to);
-  if (old === "" || next === null || old === textOf(to)) return null;
+  if (from === "" || next === null || from === to) return null;
   const segments = address.split("/");
-  const renamed = segments.map((segment) => (decodedOf(segment) === old ? next : segment));
+  const renamed = segments.map((segment) => (decodedOf(segment) === from ? next : segment));
   return renamed.some((segment, index) => segment !== segments[index]) ? renamed.join("/") : null;
 }
 

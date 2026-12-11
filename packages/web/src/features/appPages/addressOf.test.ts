@@ -43,8 +43,8 @@ describe("renamedAddress", () => {
     expect(renamedAddress("/projects/Mobile%20app", "Mobile app", to)).toBe(address);
   });
 
-  it("renames a segment built from a number", () => {
-    expect(renamedAddress("/items/12", 12, 13)).toBe("/items/13");
+  it("moves nowhere for a number, which another field could share with the address", () => {
+    expect(renamedAddress("/items/12", 12, 13)).toBeNull();
   });
 
   it("moves nowhere when no segment reads the old value", () => {
