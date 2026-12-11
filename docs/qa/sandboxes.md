@@ -207,7 +207,7 @@ Use a stock Compose installation, which opts live into releases and has backups,
 
 - [ ] Studio shows no live copy or auto-publish switch.
 - [ ] Have the owner's agent start the preview without `startingData`: it shows the real people, the Ready card says "The preview uses a copy of your company’s data.", and `sandbox_status` shows `startingData` `FULL_SNAPSHOT` with the warning "This preview holds a copy of live data: real people. Don't copy it into files, messages or code."
-- [ ] Open a document or an attachment in the preview: it says "Not copied to the preview." and an avatar falls back to initials.
+- [ ] Open a document or an attachment in the preview: it says "Not copied to the preview."; avatars and the company logo show, and the "Sandbox live copy made" log line counts `imagesSkipped` (0 under the 100 MiB cap).
 - [ ] In the preview, reset a password or send an invite: the mail is captured in the preview and nothing arrives in a real inbox.
 - [ ] Where live can't be copied, such as a live database URL with connection options, the owner's agent starts on demo data by default.
 - [ ] An agent of a person who isn't the owner but may develop modules starts on demo data by default, and `startingData` `FULL_SNAPSHOT` is refused with "Only the owner's agent can start a sandbox on a copy of live."
