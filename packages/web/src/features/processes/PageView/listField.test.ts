@@ -37,7 +37,7 @@ it.each([undefined, null, "", " ", []])("counts no value: %j", (value) => {
   expect(hasValue(value)).toBe(false);
 });
 
-it.each(["None", "0", 0, false, true, ["employee"]])("counts a value: %j", (value) => {
+it.each(["done", "0", 0, false, true, ["employee"]])("counts a value: %j", (value) => {
   expect(hasValue(value)).toBe(true);
 });
 
