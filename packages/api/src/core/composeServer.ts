@@ -9,9 +9,16 @@ import type { JobHandler, JobHandlers, Jobs } from "@getbroccoli/sdk/jobs";
 import { agentSecurityResolver } from "./agentAccess";
 import type { DeploymentServer } from "./auth";
 import { type GraphqlApi, startGraphqlApi } from "./graphql";
-import { createActingAsService, type People, resolveSecurityContext } from "./instance";
+import {
+  type AddApprovedPeople,
+  createActingAsService,
+  type People,
+  resolveSecurityContext,
+  type SetupDemo,
+} from "./instance";
 import type { Modules } from "./moduleManifest";
 import { packageWebRouter } from "./modulePackageWeb";
+import type { ReviewPeoplePage, ReviewPeopleQuery } from "./sandboxes";
 import type { SecurityResolver } from "./security";
 import { webAppRouter, type WebShell } from "./webApp";
 
@@ -53,7 +60,7 @@ export async function composeServer(
   const resolveSecurity: SecurityResolver = (headers) =>
     resolveSecurityContext(deployment.auth, orm, people, headers);
   const router = express.Router();
-  mountModuleRouters(router, { modules, deployment, orm, people, resolveSecurity });
+  mountModuleRouters(router, { modules, deployment, orm, people, resolveSecurity, services });
   router.use(coreRoutes);
   const graphql = await startGraphqlApi(
     modules.manifests,
@@ -90,12 +97,14 @@ function mountModuleRouters(
     orm,
     people,
     resolveSecurity,
+    services,
   }: {
     modules: Modules;
     deployment: DeploymentServer;
     orm: Orm;
     people: People;
     resolveSecurity: SecurityResolver;
+    services: CompositionServices;
   },
 ) {
   const resolveAgentSecurity = agentSecurityResolver(
@@ -108,7 +117,12 @@ function mountModuleRouters(
     if (manifest.router) {
       router.use(
         "/api",
-        manifest.router(resolveSecurity, deployment.publicOrigin, resolveAgentSecurity),
+        manifest.router(
+          resolveSecurity,
+          deployment.publicOrigin,
+          resolveAgentSecurity,
+          services.requestReleaseStop,
+        ),
       );
     }
   }
@@ -156,6 +170,31 @@ export function currentJobs(
   );
 }
 
+/** What the deployment servers, built once before the first composition, read from the current one. */
+export interface ModuleServices {
+  demo: SetupDemo;
+  addApprovedPeople: AddApprovedPeople;
+  sandboxPeople?: (query: ReviewPeopleQuery) => Promise<ReviewPeoplePage>;
+}
+
+/**
+ * The setup and sandbox services the deployment servers call, each reading the current composition;
+ * `modules` decides whether the build serves sandbox people at all.
+ */
+export function currentModuleServices(
+  modules: Modules,
+  current: () => Composition,
+): ModuleServices {
+  return {
+    demo: {
+      prepareStart: () => current().modules.setupDemo.prepareStart(),
+      deleteAllEmployees: (ctx, tx) => current().modules.setupDemo.deleteAllEmployees(ctx, tx),
+    },
+    addApprovedPeople: (ctx, tx, finish) => current().modules.addApprovedPeople(ctx, tx, finish),
+    ...(modules.sandboxPeople ? { sandboxPeople: sandboxPeopleOf(current) } : {}),
+  };
+}
+
 /** The same handlers, limits and schedules, each attempt reading the current handler once. */
 function handlersRunningCurrent(
   manifests: () => readonly { jobs?: JobHandlers }[],
@@ -181,4 +220,15 @@ function jobOf(manifests: readonly { jobs?: JobHandlers }[], jobName: string): J
     if (handler) return handler as JobHandler<never>;
   }
   throw new Error(`No handler for job ${jobName}.`);
+}
+
+/** The current composition's people list; only a build whose first composition has one serves it. */
+function sandboxPeopleOf(
+  current: () => Composition,
+): (query: ReviewPeopleQuery) => Promise<ReviewPeoplePage> {
+  return async (query) => {
+    const people = current().modules.sandboxPeople;
+    if (!people) throw new Error("The current composition serves no sandbox people.");
+    return people(query);
+  };
 }
