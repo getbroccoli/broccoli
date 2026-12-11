@@ -7,12 +7,12 @@ import { PageCall, type PageFieldError } from "./pageCall";
 export type FieldSaves = {
   save: FieldSave;
   /**
-   * Saves the field by the call `emit` starts, changing its value as `change` says; `describe` words
+   * Saves the field by the call `emit` starts, changing the page's title as `change` says, if it does; `describe` words
    * an error that names the field; `onSaved` runs once the save landed.
    */
   start: (
     emit: () => void,
-    change: { from: unknown; to: unknown },
+    change: { from: unknown; to: unknown } | undefined,
     describe: (error: PageFieldError) => string,
     onSaved: () => void,
   ) => void;

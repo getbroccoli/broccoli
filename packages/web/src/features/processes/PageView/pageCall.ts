@@ -27,10 +27,10 @@ export type PageCallState = {
   callFrom: (emit: () => void, options: CallOptions) => Promise<TrackedCallOutcome | null>;
 };
 
-/** How a tracked call ends: whether it toasts, and the field value it changes, if one. */
+/** How a tracked call ends: whether it toasts, and the page title it changes, if one. */
 export type CallOptions = {
   toast: boolean;
-  /** A page whose address reads `from` follows the saved value to `to`. */
+  /** A page whose address reads the old title `from` follows it to `to`. */
   change?: { from: unknown; to: unknown };
 };
 

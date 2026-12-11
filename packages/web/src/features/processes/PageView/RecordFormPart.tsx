@@ -99,11 +99,16 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   };
   const describe = (field: ListField) => (error: PageFieldError) =>
     fieldErrorText(error, { choice: field.kind === "CHOICE", value: values[field.name] ?? null });
-  // A saved field shows the record's text again, so a draft never writes over a newer value.
+  // The page draws this text field as its title, so the form leaves it out; a dialog's form keeps it.
+  const titleField = inDialog
+    ? undefined
+    : record.fields.find((field) => field.name === pageTitle?.field && field.kind === "TEXT");
+  // A saved field shows the record's text again, so a draft never writes over a newer value. Only
+  // the title names the record in its address, so only its change may move the page.
   const saveAsYouGo = (field: ListField, value: FormValue | undefined) =>
     fieldSave.start(
       () => change.emit(),
-      { from: start[field.name], to: value },
+      field === titleField ? { from: start[field.name], to: value } : undefined,
       describe(field),
       () => setForm(undefined),
     );
@@ -134,10 +139,6 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     const error = errorOf(field.name);
     return error && describe(field)(error);
   };
-  // The page draws this text field as its title, so the form leaves it out; a dialog's form keeps it.
-  const titleField = inDialog
-    ? undefined
-    : record.fields.find((field) => field.name === pageTitle?.field && field.kind === "TEXT");
   return (
     <div className={cn("grid gap-4", inSide && SIDE_ROW_CLASSES)}>
       {titleField &&
