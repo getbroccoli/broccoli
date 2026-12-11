@@ -102,11 +102,11 @@ export function SandboxBanner({ release, subject }: Props) {
           {t("sandbox.review.back")}
         </a>
       )}
-      {/* Studio refuses anyone but the owner, so only the owner viewing as themselves gets it. */}
-      {status.kind === "DEMO" &&
+      {/* Live Studio publishes for the owner only; offer it while the preview shows the owner. */}
+      {status.kind !== "UNAVAILABLE" &&
         status.liveOrigin &&
         subject?.isOwner &&
-        status.userId === status.ownerId && (
+        (status.kind === "CANDIDATE" || status.userId === status.ownerId) && (
           <a
             href={`${status.liveOrigin}/settings/studio?publish=true`}
             rel="noreferrer"

@@ -13,7 +13,7 @@ type Props = {
 /** Studio with the agent connected and nothing to preview: changes to ask for, and where they arrive. */
 export function FirstChange({ personName, title }: Props) {
   return (
-    <section className="grid items-start gap-8 rounded-2xl border border-emerald-100 bg-emerald-50/50 px-8 py-7 min-[1000px]:grid-cols-[1fr_380px] min-[1000px]:gap-12">
+    <section className="grid grid-cols-1 items-start gap-8 rounded-2xl border border-emerald-100 bg-emerald-50/50 px-5 py-6 sm:px-8 sm:py-7 min-[1000px]:grid-cols-[minmax(0,1fr)_380px] min-[1000px]:gap-12">
       <div className="flex flex-col">
         <p className="inline-flex items-center gap-2 self-start rounded-full bg-emerald-100 py-0.5 pr-3 pl-2.5 text-[13px] font-medium text-emerald-900">
           <span aria-hidden className="size-2 rounded-full bg-emerald-600" />

@@ -8,7 +8,7 @@ import { StudioAsks } from "./StudioAsks";
 /** Studio before the owner's agent connects: what the agent builds, and how to connect it. */
 export function StudioIntro({ selfHosted }: { selfHosted: boolean }) {
   return (
-    <div className="grid max-w-[1100px] items-start gap-10 min-[1000px]:grid-cols-[1fr_480px] min-[1000px]:gap-14">
+    <div className="grid max-w-[1100px] grid-cols-1 items-start gap-10 min-[1000px]:grid-cols-[minmax(0,1fr)_480px] min-[1000px]:gap-14">
       <div className="flex flex-col pt-2">
         <h2 className="text-[30px] leading-9 font-semibold tracking-tight">
           {t("studio.intro.title")}
