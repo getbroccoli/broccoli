@@ -7,6 +7,7 @@ import {
   DialogClose,
   DialogContent,
   DialogFooter,
+  DialogHeader,
   DialogTitle,
   Input,
   Label,
@@ -66,11 +67,13 @@ export function DocumentCategoryNameDialog({ category, kind, onClose }: Props) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && !saving.loading && onClose()}>
-      <DialogContent className="sm:max-w-lg" closeLabel={t("settings.documents.close")}>
+      <DialogContent size="m" closeLabel={t("settings.documents.close")}>
         <form onSubmit={(event) => void save(event)} className="flex flex-col gap-5">
-          <DialogTitle className="text-lg">
-            {t(category ? "settings.documents.renameTitle" : "settings.documents.createTitle")}
-          </DialogTitle>
+          <DialogHeader>
+            <DialogTitle>
+              {t(category ? "settings.documents.renameTitle" : "settings.documents.createTitle")}
+            </DialogTitle>
+          </DialogHeader>
           <NameField value={name} onChange={setName} error={error} />
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>

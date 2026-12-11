@@ -5,6 +5,7 @@ import {
   DialogClose,
   DialogContent,
   DialogFooter,
+  DialogHeader,
   DialogTitle,
 } from "@getbroccoli/web-sdk/ui";
 
@@ -39,7 +40,7 @@ export function DocumentFieldDialog({
         if (!loading && !nextOpen) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent>
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -47,7 +48,9 @@ export function DocumentFieldDialog({
           }}
           className="flex flex-col gap-4"
         >
-          <DialogTitle className="text-lg">{title}</DialogTitle>
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+          </DialogHeader>
           {children}
           {failure && (
             <p role="alert" className="text-sm text-destructive">

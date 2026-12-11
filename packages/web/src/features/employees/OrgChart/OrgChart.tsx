@@ -110,7 +110,7 @@ export function OrgChart({
           aria-hidden
           className="mx-auto mt-2 h-1 w-10 rounded-full bg-muted-foreground/30 sm:hidden"
         />
-        <DialogHeader className="flex-row items-baseline gap-2 px-6 pt-5 pb-3">
+        <DialogHeader className="static m-0 flex-row items-baseline gap-2 border-b-0 px-6 pt-5 pb-3">
           <DialogTitle className="text-[17px] font-semibold">
             {t("people.orgChart.title")}
           </DialogTitle>

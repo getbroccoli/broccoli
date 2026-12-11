@@ -122,7 +122,7 @@ export function InviteDialog({ people, open, onOpenChange, onInvited }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={(next) => !loading && (next ? onOpenChange(true) : close())}>
-      <DialogContent className="sm:max-w-lg" closeLabel={t("invites.dialog.close")}>
+      <DialogContent size="m" closeLabel={t("invites.dialog.close")}>
         {links ? (
           <CopyLinks links={links} onDone={close} />
         ) : (

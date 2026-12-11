@@ -40,7 +40,7 @@ export function RiskyChangeDialog({
 }: Props) {
   return (
     <AlertDialog open={open} onOpenChange={(nextOpen) => !nextOpen && onCancel()}>
-      <AlertDialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col sm:!max-w-md">
+      <AlertDialogContent className="flex flex-col">
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {intro && <AlertDialogDescription>{intro}</AlertDialogDescription>}

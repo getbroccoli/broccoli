@@ -6,6 +6,7 @@ import {
   DialogClose,
   DialogContent,
   DialogFooter,
+  DialogHeader,
   DialogTitle,
   Label,
 } from "@getbroccoli/web-sdk/ui";
@@ -74,9 +75,11 @@ export function NewTermsDialog({
         onOpenChange(nextOpen);
       }}
     >
-      <DialogContent className="sm:max-w-lg" closeLabel={t("terms.close")}>
+      <DialogContent size="m" closeLabel={t("terms.close")}>
         <form onSubmit={(event) => void create(event)} className="flex flex-col gap-5">
-          <DialogTitle className="text-lg">{t("terms.new.title")}</DialogTitle>
+          <DialogHeader>
+            <DialogTitle>{t("terms.new.title")}</DialogTitle>
+          </DialogHeader>
           <TermsNameField
             value={name}
             onChange={setName}

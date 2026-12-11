@@ -9,7 +9,7 @@ export type Links = { links: CopiedLink[]; done: () => void };
 export function LinksDialog({ links }: { links: Links | null }) {
   return (
     <Dialog open={links !== null} onOpenChange={(open) => !open && links?.done()}>
-      <DialogContent className="sm:max-w-lg" closeLabel={t("invites.dialog.close")}>
+      <DialogContent size="m" closeLabel={t("invites.dialog.close")}>
         {links && <CopyLinks links={links.links} onDone={links.done} />}
       </DialogContent>
     </Dialog>

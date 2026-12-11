@@ -114,12 +114,9 @@ export function BookingDetailsDialog({
   return (
     <>
       <Dialog open onOpenChange={(open) => !open && onClose()}>
-        <DialogContent
-          className="max-h-[92vh] overflow-y-auto sm:max-w-md"
-          closeLabel={t("timeOff.details.close")}
-        >
+        <DialogContent closeLabel={t("timeOff.details.close")}>
           <div className="flex items-center justify-between gap-3 pr-8">
-            <DialogTitle className="text-lg">{typeName}</DialogTitle>
+            <DialogTitle>{typeName}</DialogTitle>
             {timeOff.status && (timeOff.status !== "APPROVED" || timeOff.decision) && (
               <TimeOffStatusChip
                 status={timeOff.status}

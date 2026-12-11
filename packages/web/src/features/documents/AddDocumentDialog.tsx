@@ -7,6 +7,7 @@ import {
   DialogClose,
   DialogContent,
   DialogFooter,
+  DialogHeader,
   DialogTitle,
   FieldError,
   Input,
@@ -103,9 +104,11 @@ export function AddDocumentDialog({ open, onOpenChange, employee, categories, on
         onOpenChange(nextOpen);
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent size="m">
         <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
-          <DialogTitle className="text-lg">{t("documents.add.title")}</DialogTitle>
+          <DialogHeader>
+            <DialogTitle>{t("documents.add.title")}</DialogTitle>
+          </DialogHeader>
           <div className="flex flex-col gap-2">
             <Label htmlFor="document-file">{t("documents.add.file")}</Label>
             <input
