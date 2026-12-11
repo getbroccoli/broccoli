@@ -63,14 +63,16 @@ export function withCustomFields(
         recordIds,
         subjects,
       );
+      const hiddenByType = await registration.hiddenFields?.(ctx, recordIds, subjects);
       return new Map(
         recordIds.map((id) => [
           id,
-          new Set(
-            sensitive
+          new Set([
+            ...(hiddenByType?.get(id) ?? []),
+            ...sensitive
               .filter((field) => !readable.get(id)!.includes(field))
               .map((field) => historyField(field.id)),
-          ),
+          ]),
         ]),
       );
     },

@@ -1,6 +1,7 @@
 import { parseUuid } from "@getbroccoli/sdk";
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { FieldDescription, RecordTypeRegistration } from "@getbroccoli/sdk/records";
+import { isInRecordScope } from "@getbroccoli/sdk/security";
 
 import {
   employeeFieldValuesRepository,
@@ -55,6 +56,21 @@ export function employeeRecordType(orm: Orm): RecordTypeRegistration {
     },
     permissions: { object: "employee", editableFields: EDITABLE_FIELDS },
     references: { manager: "employee", document: "document", documentCategory: "document" },
+    // The history of a person's own working week and terms follows the scopes that read them elsewhere.
+    hiddenFields: async (ctx, recordIds, subjects) => {
+      const workingWeek = await ctx.recordScope("working_pattern", "read");
+      const terms = await ctx.recordScope("terms", "read");
+      const showsTerms = isInRecordScope(terms, "public");
+      return new Map(
+        recordIds.map((recordId) => {
+          const subject = subjects?.get(recordId) ?? recordId;
+          const hidden = new Set<string>();
+          if (!isInRecordScope(workingWeek, subject)) hidden.add("workingWeek");
+          if (!showsTerms) hidden.add("terms");
+          return [recordId, hidden];
+        }),
+      );
+    },
     customFields: {
       label: "People",
       builtInFields: BUILT_IN_FIELDS,
