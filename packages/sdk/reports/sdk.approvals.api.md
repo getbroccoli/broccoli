@@ -5,6 +5,26 @@
 ```ts
 
 // @public
+export interface ApprovalFinishedPayload {
+    // (undocumented)
+    approvalProcessKey: string;
+    // (undocumented)
+    endedWithoutOutcome: "run_cancelled" | "no_approver" | null;
+    // (undocumented)
+    outcome: {
+        code: string;
+        comment: string | null;
+        byEmployeeId: string | null;
+    } | null;
+    // (undocumented)
+    recordId: string;
+    // (undocumented)
+    recordType: string;
+    // (undocumented)
+    runId: string;
+}
+
+// @public
 export type ApprovalProcessKey = typeof MANAGER_APPROVAL | typeof OWNER_APPROVAL;
 
 // @public
@@ -18,6 +38,22 @@ export interface ApprovalRequest {
         recordType: string;
         recordId: string;
     };
+    // (undocumented)
+    requesterEmployeeId: string;
+    // (undocumented)
+    title: string;
+}
+
+// @public
+export interface ApprovalRequestedPayload {
+    // (undocumented)
+    approvalProcessKey: string;
+    // (undocumented)
+    description: string | null;
+    // (undocumented)
+    recordId: string;
+    // (undocumented)
+    recordType: string;
     // (undocumented)
     requesterEmployeeId: string;
     // (undocumented)

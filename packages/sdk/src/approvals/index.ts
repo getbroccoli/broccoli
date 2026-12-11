@@ -8,3 +8,4 @@ export type {
   Approvals,
   TrustedApprovals,
 } from "./approvalsHandle";
+export type { ApprovalFinishedPayload, ApprovalRequestedPayload } from "../events";

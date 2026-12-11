@@ -42,7 +42,7 @@
       "src/uuid"
     ],
     "src/testing": ["src/db"],
-    "src/approvals": ["src/db", "src/security"],
+    "src/approvals": ["src/db", "src/events", "src/security"],
     "src/tasks": ["src/dates", "src/security"],
     "src/records": [
       "src/applicationError",
