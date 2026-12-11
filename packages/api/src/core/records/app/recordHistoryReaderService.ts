@@ -17,7 +17,6 @@ import type {
 } from "@getbroccoli/sdk/records";
 import { type Author, findAuthors } from "../db";
 
-export type { Author };
 import {
   type GuardedFieldChange,
   readableAmong,

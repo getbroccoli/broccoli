@@ -32,7 +32,7 @@ After building the package, run `HOST_WEB_PORT=0 docker compose -p package-qa up
 On a built server or the Compose image, with the SDK versions from `packages/sdk/package.json` and `packages/web-sdk/package.json`:
 
 - [ ] `curl -i <address>/api/module-guide`, without signing in, answers 200 with `text/markdown`, `Cache-Control: no-store`, and a guide that names `@getbroccoli/sdk <SDK version>` and `@getbroccoli/web-sdk <web SDK version>` and holds no `{{`.
-- [ ] A connected agent, even one with read access only, gets the same text from its `sandbox_module_guide` tool, and its instructions name that tool.
+- [ ] A connected agent, even one with read access only, gets the guide's start from its `sandbox_module_guide` tool, up to "Your module's folder", and the address of the whole guide; its instructions name that tool.
 - [ ] The guide has a "Demo data" section: a package's demo part runs once per sandbox database at its first start and again after a reset, not on an update, and names `fill(ctx, tx, people)` and the template's `src/demo.ts`.
 - [ ] "Migrations" says migrations only add: a new table or nullable column, with no drop or rename until a later release, fixed forward with a new migration.
 - [ ] "Processes that email people" names `record_employee` and `record_employees`, their `employeeFields` and `employeeListFields` reads through `readEmployees` and `readEmployeeLists`, the 200-person limit and self-exclusion.

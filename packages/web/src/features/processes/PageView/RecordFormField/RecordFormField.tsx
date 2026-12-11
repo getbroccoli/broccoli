@@ -41,14 +41,14 @@ type Props = {
 /** One form field by its kind, showing the record's value and giving each deliberate change. */
 export function RecordFormField(props: Props) {
   const inSide = use(PageSide);
-  const control = CONTROL_OF[props.field.kind]?.(props) ?? null;
+  const control = CONTROL_OF[props.field.kind](props);
   // Long text, people and the side rows fill their column; every other field stays short from `sm` up.
   const full = inSide || props.field.kind === "MARKDOWN" || props.field.kind === "PEOPLE";
   return full ? control : <div className="sm:max-w-sm">{control}</div>;
 }
 
-/** The control each kind of field takes, with the form's value in that kind's shape; a form edits no other kind. */
-const CONTROL_OF: Partial<Record<ListField["kind"], (props: Props) => ReactNode>> = {
+/** The control each kind of field takes, with the form's value in that kind's shape. */
+const CONTROL_OF: Record<ListField["kind"], (props: Props) => ReactNode> = {
   PERSON: ({ id, field, value, error, hint, shown, disabled, onChange, onPersonPicked }) => (
     <PersonInput
       id={id}
