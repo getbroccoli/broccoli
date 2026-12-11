@@ -56,10 +56,13 @@ export function BulkBar(input: Props): JSX.Element;
 export function Button(input: Button_2.Props & VariantProps<typeof buttonVariants>): JSX.Element;
 
 // @public (undocumented)
-export const buttonVariants: (props?: {
+type ButtonVariants = (props?: {
     variant?: "link" | "default" | "secondary" | "outline" | "ghost" | "destructive" | null | undefined;
     size?: "default" | "xs" | "sm" | "lg" | "icon" | "icon-xs" | "icon-sm" | "icon-lg" | null | undefined;
 } & ClassProp) => string;
+
+// @public
+export const buttonVariants: ButtonVariants;
 
 // @public
 export function Calendar(input: CalendarProps): React_2.JSX.Element;

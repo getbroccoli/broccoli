@@ -16,19 +16,13 @@ interface SortableHeaderProps<SortKey extends string> {
   sortKey: SortKey | undefined;
   sort: DataTableSort<SortKey>;
   onSortChange: (sort: DataTableSort<SortKey>) => void;
-  density: DataTableDensity;
   className?: string;
   /** Shown before the label, such as a checkbox that selects the page. */
   leading?: ReactNode;
 }
 
-/** Compact lists such as the directory, or comfortable ones with fewer, taller rows. */
-export type DataTableDensity = "compact" | "comfortable";
-
-const HEAD_TEXT: Record<DataTableDensity, string> = {
-  compact: "h-9 px-3 text-[10.5px] font-medium tracking-wider text-muted-foreground uppercase",
-  comfortable: "h-11 px-4 text-sm font-medium text-foreground",
-};
+const HEAD_TEXT =
+  "h-9 px-3 text-[10.5px] font-medium tracking-wider text-muted-foreground uppercase";
 
 /** A column header; a button that sorts by the column when it has a `sortKey`. */
 export function SortableHeader<SortKey extends string>({
@@ -36,11 +30,10 @@ export function SortableHeader<SortKey extends string>({
   sortKey,
   sort,
   onSortChange,
-  density,
   className,
   leading,
 }: SortableHeaderProps<SortKey>) {
-  const headClassName = cn(HEAD_TEXT[density], className);
+  const headClassName = cn(HEAD_TEXT, className);
   if (!sortKey) {
     return (
       <TableHead className={headClassName}>

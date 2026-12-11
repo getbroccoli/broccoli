@@ -34,7 +34,7 @@ export function MyTasks() {
       header: t("tasks.column.task"),
       className: "min-w-[50vw] sm:min-w-72",
       cell: ({ task }) => (
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 py-0.5">
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-foreground/75">
             <CheckSquare size={16} aria-hidden />
           </span>
@@ -83,7 +83,12 @@ export function MyTasks() {
       header: t("tasks.column.due"),
       cell: ({ task }) =>
         task.dueDate && (
-          <span className={cn("tabular-nums", isLate(task, today) && "font-medium text-amber-700")}>
+          <span
+            className={cn(
+              "tabular-nums",
+              isLate(task, today) ? "font-medium text-amber-700" : "text-muted-foreground",
+            )}
+          >
             {dueText(task, today)}
           </span>
         ),
@@ -104,7 +109,6 @@ export function MyTasks() {
       groupOf={({ group }) => t(`tasks.group.${group}`)}
       sort={NO_SORT}
       onSortChange={() => {}}
-      density="comfortable"
       isLoading={loading && Boolean(data)}
       onRowClick={({ task }) =>
         void navigate({ to: "/tasks/$taskId", params: { taskId: task.id } })
