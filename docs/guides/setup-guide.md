@@ -52,4 +52,4 @@ location = /updating.html {
 }
 ```
 
-A copy made once keeps the page of that release; copy it again after an update to pick up changes.
+nginx doesn't inherit `error_page` or `add_header` lines into a location that sets its own, so repeat any server-wide ones you need, such as an HSTS header, in these two locations. A copy made once keeps the page of that release; copy it again after an update to pick up changes.
