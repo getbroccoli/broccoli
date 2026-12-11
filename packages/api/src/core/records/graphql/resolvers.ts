@@ -3,7 +3,6 @@ import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import { type GraphqlContext, mutationPayload } from "@getbroccoli/sdk/graphql";
 import type { Connection } from "@getbroccoli/sdk/db";
 import {
-  type HistoryAuthor,
   type HistoryLine,
   parseRecordType,
   publicRecordType,
@@ -13,8 +12,8 @@ import {
 
 import { opensInline } from "../../files";
 import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
+import { authorResolvers } from "./authorResolvers";
 import type {
-  Author,
   LoadedRecord,
   RecordAttachmentService,
   RecordCloneService,
@@ -45,15 +44,6 @@ export function createResolvers(
     attachments: RecordAttachmentService;
   },
 ): Resolvers {
-  const authors = perRequest(
-    () =>
-      new DataLoader<string, Author | null>(async (userIds) => {
-        const found = await reader.readAuthors(userIds);
-        return userIds.map((userId) => found.get(userId) ?? null);
-      }),
-  );
-  const authorOf = (author: HistoryAuthor, context: GraphqlContext) =>
-    isUser(author.kind) && author.id ? authors(context).load(author.id) : null;
   const records = perRequest(
     (context) =>
       new DataLoader<RecordKey, LoadedRecord | null, string>(
@@ -79,6 +69,7 @@ export function createResolvers(
   const access = accessLoader(reader);
   const histories = historyLoader(reader);
   return {
+    ...authorResolvers(reader),
     ...accessResolvers(registry, access),
     Query: {
       recordHistory: (_parent, { recordType, recordId, first, after, ...filter }, context) =>
@@ -172,11 +163,6 @@ export function createResolvers(
     AnyRecord: {
       // A module names its GraphQL type in its registration; core cannot list them statically.
       __resolveType: (record) => record.__typename as AnyRecordTypeName,
-    },
-    RecordChangeAuthor: {
-      userId: (author) => (isUser(author.kind) ? author.id : null),
-      email: async (author, _args, context) => (await authorOf(author, context))?.email ?? null,
-      name: async (author, _args, context) => (await authorOf(author, context))?.name ?? null,
     },
   };
 }
@@ -350,8 +336,3 @@ type AnyRecordTypeName = Extract<
   Awaited<ReturnType<NonNullable<NonNullable<Resolvers["AnyRecord"]>["__resolveType"]>>>,
   string
 >;
-
-/** A person made the change, in the browser or through their connected agent. */
-function isUser(kind: string): boolean {
-  return kind === "SIGNED_IN_USER" || kind === "CONNECTED_AGENT";
-}

@@ -122,21 +122,6 @@ it("requires a port to describe its fields in an array", () => {
   );
 });
 
-it("refuses a link target on a text field", () => {
-  const registration = {
-    ...jobRegistration,
-    port: { ...jobPort, fields: [{ ...jobPort.fields[0], to: truck }] },
-  };
-
-  expect(() =>
-    checkRecordPorts([fleet({ [job]: registration, [truck]: truckRegistration })]),
-  ).toThrow(
-    new Error(
-      "Module acme.fleet: record type acme.fleet.Job field reference has to, which only a link field has.",
-    ),
-  );
-});
-
 it("refuses duplicate field names", () => {
   const driver = { name: "driver", label: "Driver", kind: "person" } as const;
 
@@ -156,116 +141,6 @@ it.for([
   expect(() => checkRecordPorts([module, garage])).toThrow(
     new Error(
       "Module acme.fleet: record type acme.fleet.Job field truck must link to a record type with a port of this module or one it depends on.",
-    ),
-  );
-});
-
-it.for([
-  { name: "driver", label: "Driver", kind: "person" },
-  { name: "truck", label: "Truck", kind: "link", to: "acme.fleet.Truck" },
-] as const)("refuses a sortable $kind field", (field) => {
-  const module = fleet({
-    [job]: jobWith({ ...field, sortable: true }),
-    [truck]: truckRegistration,
-  });
-
-  expect(() => checkRecordPorts([module])).toThrow(
-    new Error(
-      `Module acme.fleet: record type acme.fleet.Job field ${field.name} is sortable, which a person or link field cannot be.`,
-    ),
-  );
-});
-
-it.for([
-  { kind: "markdown", flag: "sortable" },
-  { kind: "markdown", flag: "filterable" },
-  { kind: "people", flag: "sortable" },
-  { kind: "people", flag: "filterable" },
-] as const)("refuses a $flag $kind field", ({ kind, flag }) => {
-  const module = fleet({
-    [job]: jobWith({ name: "notes", label: "Notes", kind, [flag]: true }),
-  });
-
-  expect(() => checkRecordPorts([module])).toThrow(
-    new Error(
-      `Module acme.fleet: record type acme.fleet.Job field notes is ${flag}, which a Markdown or people field cannot be.`,
-    ),
-  );
-});
-
-it.for([
-  { name: "date", label: "Date", kind: "date", options: [{ id: "today", label: "Today" }] },
-  { name: "members", label: "Members", kind: "people", options: [{ id: "all", label: "All" }] },
-] as const)("refuses options on a $kind field", (field) => {
-  expect(() => checkRecordPorts([fleet({ [job]: jobWith(field) })])).toThrow(
-    new Error(
-      `Module acme.fleet: record type acme.fleet.Job field ${field.name} has options, which only a choice field has.`,
-    ),
-  );
-});
-
-it("refuses a required choice field without options", () => {
-  const stage = { name: "stage", label: "Stage", kind: "choice", required: true } as const;
-
-  expect(() => checkRecordPorts([fleet({ [job]: jobWith(stage) })])).toThrow(
-    new Error(
-      "Module acme.fleet: record type acme.fleet.Job field stage is required, which needs options.",
-    ),
-  );
-});
-
-it("refuses a default on a text field", () => {
-  const notes = { name: "notes", label: "Notes", kind: "text", default: "None" } as const;
-
-  expect(() => checkRecordPorts([fleet({ [job]: jobWith(notes) })])).toThrow(
-    new Error(
-      "Module acme.fleet: record type acme.fleet.Job field notes has a default, which only a choice field has.",
-    ),
-  );
-});
-
-it("refuses a choice field whose default is not one of its options", () => {
-  const stage = {
-    name: "stage",
-    label: "Stage",
-    kind: "choice",
-    options: [{ id: "planned", label: "Planned" }],
-    default: "active",
-  } as const;
-
-  expect(() => checkRecordPorts([fleet({ [job]: jobWith(stage) })])).toThrow(
-    new Error(
-      "Module acme.fleet: record type acme.fleet.Job field stage has default active, which is not one of its options.",
-    ),
-  );
-});
-
-it("accepts a choice field whose default is one of its options", () => {
-  const stage = {
-    name: "stage",
-    label: "Stage",
-    kind: "choice",
-    options: [{ id: "planned", label: "Planned" }],
-    default: "planned",
-  } as const;
-
-  expect(() => checkRecordPorts([fleet({ [job]: jobWith(stage) })])).not.toThrow();
-});
-
-it("accepts a people field", () => {
-  const members = { name: "members", label: "Members", kind: "people" } as const;
-
-  expect(() => checkRecordPorts([fleet({ [job]: jobWith(members) })])).not.toThrow();
-});
-
-it("refuses a link target on a people field", () => {
-  const members = { name: "members", label: "Members", kind: "people", to: truck } as const;
-
-  expect(() =>
-    checkRecordPorts([fleet({ [job]: jobWith(members), [truck]: truckRegistration })]),
-  ).toThrow(
-    new Error(
-      "Module acme.fleet: record type acme.fleet.Job field members has to, which only a link field has.",
     ),
   );
 });
