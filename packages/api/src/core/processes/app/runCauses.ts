@@ -31,9 +31,10 @@ export function createRunCauseReader({
       });
       if (ids.length === 0) return new Map();
       return transact(async (tx) => {
-        const runs = await processRepository(tx).readRunsWithSteps(ids);
+        const repository = processRepository(tx);
+        const runs = await repository.readRunsWithSteps(ids);
         const processOf = new Map(
-          (await processRepository(tx).findProcessesByIds(runs.map(processIdOf))).map((process) => [
+          (await repository.findProcessesByIds(runs.map(processIdOf))).map((process) => [
             process.id,
             process,
           ]),
