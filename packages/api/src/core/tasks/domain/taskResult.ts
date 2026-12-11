@@ -58,9 +58,16 @@ export function acceptResult(
   return { code: option.code, comment };
 }
 
-/** "No — VPN login fails", or "Yes" without a comment: a result as people read it. */
-export function resultText(form: TaskResultForm, { code, comment }: TaskResult): string {
-  const label = resultLabel(form, code);
+/**
+ * "Rejected — Over budget.", or "Yes" without a comment: a result as people read it, its code read
+ * as the run's outcome when its step decides one, else as the button the assignee pressed.
+ */
+export function resultText(
+  form: TaskResultForm,
+  { code, comment }: TaskResult,
+  outcomeLabels: ReadonlyMap<string, string>,
+): string {
+  const label = outcomeLabels.get(code) ?? resultLabel(form, code);
   return comment === null ? label : `${label} — ${comment}`;
 }
 

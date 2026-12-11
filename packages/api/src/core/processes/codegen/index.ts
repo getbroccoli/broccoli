@@ -7,4 +7,5 @@ export const codegenMappers = {
   ManualProcessRun: "./core/processes/app#ManualProcessRun as ManualProcessRunModel",
   ManualProcessRunVisit: "./core/processes/app#ManualProcessRunVisit as ManualProcessRunVisitModel",
   ProcessRunOutcome: "./core/processes/app#RunOutcome as RunOutcomeModel",
+  RecordChangeProcessRun: "./core/processes/app#RunCause as RunCauseModel",
 };

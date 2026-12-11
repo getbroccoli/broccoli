@@ -1,7 +1,26 @@
 import { expect, test } from "vitest";
 import { ZodError } from "zod";
+import type { TaskResultForm } from "@getbroccoli/sdk/tasks";
 
-import { TASK_RESULT_FORM_SCHEMA } from "./taskResult";
+import { resultText, TASK_RESULT_FORM_SCHEMA } from "./taskResult";
+
+test("reads a result as the outcome label its run gives the code", () => {
+  const outcomeLabels = new Map([["rejected", "Rejected"]]);
+
+  expect(resultText(form, { code: "rejected", comment: null }, outcomeLabels)).toBe("Rejected");
+});
+
+test("reads a decision's comment after its outcome label", () => {
+  const outcomeLabels = new Map([["rejected", "Rejected"]]);
+
+  expect(resultText(form, { code: "rejected", comment: "Over budget." }, outcomeLabels)).toBe(
+    "Rejected — Over budget.",
+  );
+});
+
+test("reads a result as its button label on a step that gives no outcome", () => {
+  expect(resultText(form, { code: "rejected", comment: null }, new Map())).toBe("Reject");
+});
 
 test("fills form defaults and trims option labels", () => {
   const form = TASK_RESULT_FORM_SCHEMA.parse({
@@ -91,3 +110,12 @@ test("accepts four options displayed as choices", () => {
     options,
   });
 });
+
+const form: TaskResultForm = {
+  kind: "choice",
+  display: "buttons",
+  options: [
+    { code: "approved", label: "Approve", commentRequired: false },
+    { code: "rejected", label: "Reject", commentRequired: true },
+  ],
+};

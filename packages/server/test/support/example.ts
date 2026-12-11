@@ -26,7 +26,7 @@ export const exampleTest = test.extend<{ env: TestEnv }>({
 export async function exampleItems(env: TestEnv) {
   await env.seed.owner();
   const sam = await signInEmployee(env, "Sam");
-  const admin = await signInEmployee(env, "Ben", ["ADMIN"]);
+  const admin = await signInEmployee(env, "Ben", ["ADMIN"], "Okafor");
   const database = connectDatabase(env.db.url, createLogger("silent"));
   onTestFinished(() => database.close());
   const { orm } = database;

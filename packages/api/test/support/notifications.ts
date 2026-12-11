@@ -50,7 +50,12 @@ export function notificationFlow(
     logger,
     recordTypes,
     emailTemplates:
-      emailTemplates ?? taskEmailTemplates({ orm, readEmployeeNames: people.readEmployeeNames }),
+      emailTemplates ??
+      taskEmailTemplates({
+        orm,
+        readEmployeeNames: people.readEmployeeNames,
+        readOutcomeLabels: (db, taskId) => processes.readOutcomeLabels(db, taskId),
+      }),
     people,
     readMailer: () => mailChoice.readMailer(SYSTEM),
     readCompanyName: async () => (await companyService(orm).readStoredCompany(SYSTEM)).name ?? "",

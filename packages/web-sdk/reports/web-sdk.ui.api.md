@@ -319,6 +319,12 @@ type Props_5 = {
     placeholder?: string;
 };
 
+// @public (undocumented)
+type Props_6 = {
+    tone: StatusTone;
+    children: ReactNode;
+};
+
 // @public
 export function SecretField(input: Props_5): JSX.Element;
 
@@ -336,6 +342,12 @@ export function SheetTitle(input: Dialog_2.Title.Props): React_2.JSX.Element;
 
 // @public (undocumented)
 export function Skeleton(input: React.ComponentProps<"div">): JSX.Element;
+
+// @public
+export function StatusPill(input: Props_6): JSX.Element;
+
+// @public
+export type StatusTone = "POSITIVE" | "NEGATIVE" | "PENDING" | "NEUTRAL";
 
 // @public (undocumented)
 export function Switch(input: Switch_2.Root.Props): JSX.Element;

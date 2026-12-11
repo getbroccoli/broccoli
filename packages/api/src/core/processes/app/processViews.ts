@@ -71,6 +71,12 @@ export interface StepProgress {
   outcome: RunOutcome | null;
 }
 
+/** A run as a record's history cause reads: its process's name, and its outcome once it gave one. */
+export interface RunCause {
+  processName: string;
+  outcome: RunOutcome | null;
+}
+
 /** A run's outcome as its outcome step's readers see it: the result, labelled as an outcome. */
 export interface RunOutcome {
   code: string;
@@ -78,5 +84,9 @@ export interface RunOutcome {
   comment: string | null;
   /** Who gave it; null once they are removed. */
   byEmployeeId: string | null;
+  /**
+   * When it was given: the moment of the change it caused for a record's history, whose line
+   * shares that moment, else when its step finished.
+   */
   at: Date;
 }

@@ -16,7 +16,7 @@ import {
   createRecordPortService,
   type RecordAttachmentHandleDependencies,
 } from "./app";
-import { createResolvers } from "./graphql";
+import { createResolvers, type ReadEmployeeNamesByUser } from "./graphql";
 import { recordAttachmentsRouter } from "./http";
 
 // Public values.
@@ -62,7 +62,7 @@ export type {
   RecordTypeChanges,
   RecordTypeDescription,
 } from "./app";
-export type { RecordAttachmentsView } from "./graphql";
+export type { ReadEmployeeNamesByUser, RecordAttachmentsView } from "./graphql";
 
 /**
  * The shared record capabilities in the API: the history types, the `recordHistory` query and
@@ -72,6 +72,7 @@ export function recordsManifest(
   { orm, transact, logger }: { orm: Orm; transact: Transact; logger: Logger },
   registry: RecordTypeRegistry,
   attachments: RecordAttachmentHandleDependencies,
+  readEmployeeNamesByUser: ReadEmployeeNamesByUser,
 ): {
   name: string;
   typeDefs: string;
@@ -91,6 +92,7 @@ export function recordsManifest(
       cloner: createRecordCloneService({ orm, transact, logger, registry }),
       port: createRecordPortService(registry),
       attachments: attachmentService,
+      readEmployeeNamesByUser,
     }),
     router: (resolveSecurity, _publicOrigin, resolveAgentSecurity) =>
       recordAttachmentsRouter(attachmentService, resolveSecurity, resolveAgentSecurity, logger),

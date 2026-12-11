@@ -6,6 +6,7 @@ import { taskRepository } from "../db";
 import { resultText, type Task } from "../domain";
 import { TASK_ASSIGNED_TEMPLATE, type TaskAssignedValues } from "./taskAssigned.email";
 import { TASK_DONE_TEMPLATE, type TaskDoneValues } from "./taskDone.email";
+import type { ReadOutcomeLabels } from "./taskService";
 
 import type { TaskEmailContext } from "./taskEmailContext";
 
@@ -28,9 +29,11 @@ export type ReadEmployeeNames = (ids: readonly string[]) => Promise<Map<string, 
 export function taskEmailTemplates({
   orm,
   readEmployeeNames,
+  readOutcomeLabels,
 }: {
   orm: Orm;
   readEmployeeNames: ReadEmployeeNames;
+  readOutcomeLabels: ReadOutcomeLabels;
 }): {
   "tasks.task_assigned": TaskEmail<TaskAssignedValues>;
   "tasks.task_done": TaskEmail<TaskDoneValues>;
@@ -58,13 +61,15 @@ export function taskEmailTemplates({
         task.doneByEmployeeId,
       );
       if (!doneByName) return null;
+      const outcomeLabels = await readOutcomeLabels(orm, task.id);
       return {
         values: {
           taskId: task.id,
           title: task.title,
           doneByName,
           doneAt: task.doneAt,
-          result: task.result && resultText(task.resultForm!, task.result),
+          result: task.result && resultText(task.resultForm!, task.result, outcomeLabels),
+          outcome: (task.result && outcomeLabels.get(task.result.code)) ?? null,
         },
         senderName: doneByName,
       };

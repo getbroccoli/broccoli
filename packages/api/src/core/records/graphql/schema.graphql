@@ -265,10 +265,20 @@ type FieldDescriptionInfo {
   required: Boolean!
   "The option id a blank form starts a choice field with; null when none."
   default: String
+  "The ISO 4217 currency a number field's value is money in; null when it is not money."
+  currency: String
   "The record type a link field points at; null for other kinds."
   to: ID
   filterable: Boolean!
   sortable: Boolean!
+}
+
+"How a choice option reads in colour."
+enum FieldOptionTone {
+  POSITIVE
+  NEGATIVE
+  PENDING
+  NEUTRAL
 }
 
 "How a field's value is stored: a person holds an employee id, people hold several, a link a record id, and Markdown is text screens show formatted."
@@ -287,6 +297,8 @@ enum FieldKind {
 type FieldOption {
   id: ID!
   label: String!
+  "How the option reads in colour; null when it shows as plain text."
+  tone: FieldOptionTone
 }
 
 "A record as screens see it."

@@ -8,4 +8,5 @@ export {
   weekdayDayMonth,
 } from "./formatDate";
 export { formatDayCount, formatDays } from "./formatDays";
+export { formatMoney, formatNumber } from "./formatNumber";
 export { byteSizeText } from "./byteSizeText";

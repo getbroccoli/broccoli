@@ -250,7 +250,10 @@ test("records creation, approval and cancellation in the request history", async
 
   const history = await amira.browser.graphql(
     `query History($id: ID!) { employee(id: $id) {
-    timeOffRequests { history { edges { node { operation } } } }
+    timeOffRequests { history { edges { node {
+      operation
+      cause { kind processRun { processName outcome { label decidedBy { firstName } } } }
+    } } } }
   } }`,
     { id: amira.id },
   );
@@ -261,9 +264,30 @@ test("records creation, approval and cancellation in the request history", async
           {
             history: {
               edges: [
-                { node: { operation: "UPDATED" } },
-                { node: { operation: "UPDATED" } },
-                { node: { operation: "CREATED" } },
+                {
+                  node: {
+                    operation: "UPDATED",
+                    cause: { kind: "EDITED_DIRECTLY", processRun: null },
+                  },
+                },
+                {
+                  node: {
+                    operation: "UPDATED",
+                    cause: {
+                      kind: "PROCESS_RUN",
+                      processRun: {
+                        processName: "Manager approval",
+                        outcome: { label: "Approved", decidedBy: { firstName: "Rachel" } },
+                      },
+                    },
+                  },
+                },
+                {
+                  node: {
+                    operation: "CREATED",
+                    cause: { kind: "EDITED_DIRECTLY", processRun: null },
+                  },
+                },
               ],
             },
           },

@@ -49,6 +49,18 @@ type ProcessRunOutcome {
   decidedAt: DateTime!
 }
 
+extend type RecordChangeCause {
+  "The run behind a change a process made on its own; null for another cause."
+  processRun: RecordChangeProcessRun
+}
+
+"A process run as a record's history shows it: its process, and its outcome once it gave one."
+type RecordChangeProcessRun {
+  processName: String!
+  "The outcome the run gave, such as an approval's decision; null while it gave none."
+  outcome: ProcessRunOutcome
+}
+
 type Query {
   "The manual processes a signed-in person may start inside the app, by menu position."
   manualProcesses: [ManualProcess!]!

@@ -22,18 +22,14 @@ import {
 } from "../core/notifications";
 import { appPagesModule } from "../core/appPages";
 import { perRequest } from "../core/graphql";
-import {
-  checkRecordPorts,
-  createRecordsHandle,
-  recordProcessActions,
-  recordsManifest,
-} from "../core/records";
+import { checkRecordPorts, createRecordsHandle, recordProcessActions } from "../core/records";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { companyModule, createCompany } from "./company";
 import { createInstanceMail } from "./instanceMail";
 import { createModuleNotifications } from "./moduleNotifications";
 import { moduleProfiles } from "./moduleProfiles";
 import { attachmentDeps } from "./recordAttachments";
+import { recordsModule } from "./recordsModule";
 import { allRecordTypesOf } from "./allRecordTypesOf";
 import { createAgentAccess } from "./agentAccess";
 import { createOptionalModules, moduleDeclarationsOf } from "./createOptionalModules";
@@ -77,6 +73,7 @@ import {
 } from "./optionalModule";
 import {
   createTaskService,
+  type ReadOutcomeLabels,
   TASK_TRIGGERING_EVENTS,
   taskRecordType,
   tasksModule,
@@ -106,7 +103,9 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   });
   // Other modules read, set up and lock employees through this handle.
   const employees = createEmployeesHandle(core);
-  const tasks = createTaskService(core);
+  // Processes are built below, so a task reads its run's outcome only once the start has made them.
+  const outcomeLabels: ReadOutcomeLabels = (db, taskId) => processes.readOutcomeLabels(db, taskId);
+  const tasks = createTaskService({ ...core, outcomeLabels });
   // Approvals cancel through processes, which first need the record types the modules register.
   const approvals = createApprovalService({
     processes: { cancelRunOfRecord: (tx, cancel) => processes.cancelRunOfRecord(tx, cancel) },
@@ -167,6 +166,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     allRecordTypes: () => allRecordTypes,
     readMailer: () => mail.mailSettings.readMailer(system),
     readCompanyName: async () => (await company.readStoredCompany(system)).name ?? "",
+    readOutcomeLabels: outcomeLabels,
   });
   // The actions process steps may run, registered by the modules that own them.
   const actions = collectRegistrations<ProcessActionRegistration<unknown>>("process action", [
@@ -303,7 +303,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   problems.throwIfAny();
   const sandboxPeople = createSandboxPeopleService(core.orm, profiles);
   return {
-    manifests: [...manifests, recordsManifest(core, allRecordTypes, attachmentDeps(core)), pages],
+    manifests: [...manifests, recordsModule(core, allRecordTypes), pages],
     sandboxPeople: (query) => sandboxPeople.readPeople(system, query),
     setupDemo: { prepareStart: importServices.prepareDemoStart, deleteAllEmployees },
     addApprovedPeople: importServices.addApprovedPeople,

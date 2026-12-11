@@ -12,7 +12,7 @@ import {
   type NotificationService,
 } from "../core/notifications";
 import { readableAmong, registrationOf } from "../core/records";
-import { taskEmailTemplates } from "../core/tasks";
+import { type ReadOutcomeLabels, taskEmailTemplates } from "../core/tasks";
 import { collectRegistrations } from "../utils";
 import { createNotificationPeopleAdapter } from "./employees";
 
@@ -26,6 +26,8 @@ export interface ModuleNotificationsDependencies {
   allRecordTypes: () => RecordTypeRegistry;
   readMailer: () => Promise<InstanceMailer | null>;
   readCompanyName: () => Promise<string>;
+  /** What a task's result codes read as its run's outcome, as the asker's email says them. */
+  readOutcomeLabels: ReadOutcomeLabels;
 }
 
 /**
@@ -40,6 +42,7 @@ export function createModuleNotifications({
   allRecordTypes,
   readMailer,
   readCompanyName,
+  readOutcomeLabels,
 }: ModuleNotificationsDependencies): {
   notifications: NotificationService;
   emailTemplates: NotificationEmailTemplateRegistrations;
@@ -51,6 +54,7 @@ export function createModuleNotifications({
       taskEmailTemplates({
         orm: core.orm,
         readEmployeeNames: (ids) => people.readEmployeeNames(ids),
+        readOutcomeLabels,
       }),
       moduleEmailTemplates(modules, {
         readRecipientSecurity: (employeeId) => people.readRecipientSecurity(employeeId),

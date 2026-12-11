@@ -5,15 +5,25 @@ import type { HistoryAuthor } from "@getbroccoli/sdk/records";
 import { perRequest, type Resolvers } from "../../graphql";
 import type { RecordHistoryReaderService } from "../app";
 
-/** Who made a change: a person's id, email and own name, each read once per request. */
+/** Employees' full names by the user who signs in as them, as history names a change's author. */
+export type ReadEmployeeNamesByUser = (userIds: readonly string[]) => Promise<Map<string, string>>;
+
+/** Who made a change: a person's id, email and name, each read once per request. */
 export function authorResolvers(
   reader: RecordHistoryReaderService,
+  readEmployeeNamesByUser: ReadEmployeeNamesByUser,
 ): Pick<Resolvers, "RecordChangeAuthor"> {
   const authors = perRequest(
     () =>
       new DataLoader(async (userIds: readonly string[]) => {
-        const found = await reader.readAuthors(userIds);
-        return userIds.map((userId) => found.get(userId) ?? null);
+        const [found, employeeNames] = await Promise.all([
+          reader.readAuthors(userIds),
+          readEmployeeNamesByUser(userIds),
+        ]);
+        return userIds.map((userId) => {
+          const author = found.get(userId);
+          return author && { ...author, name: employeeNames.get(userId) ?? author.name };
+        });
       }),
   );
   const authorOf = (author: HistoryAuthor, context: GraphqlContext) =>
@@ -22,7 +32,7 @@ export function authorResolvers(
     RecordChangeAuthor: {
       userId: (author) => (isUser(author.kind) ? author.id : null),
       email: async (author, _args, context) => (await authorOf(author, context))?.email ?? null,
-      // Setup makes the owner with an empty name, so the email shows instead.
+      // The employee they sign in as names them first; setup makes the owner with an empty name.
       name: async (author, _args, context) =>
         (await authorOf(author, context))?.name.trim() || null,
     },

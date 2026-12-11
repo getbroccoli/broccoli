@@ -1,3 +1,4 @@
+export { DecidedForYouCard } from "./DecidedForYouCard";
 export { MyTasks } from "./MyTasks";
 export { TaskPanel } from "./TaskPanel";
 export { TasksNeedingYouCard } from "./TasksNeedingYouCard";

@@ -1,6 +1,5 @@
 import { t } from "../copy";
-
-const dayCount = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
+import { formatNumber } from "./formatNumber";
 
 /** A number of days as words, such as "1 day" or "2.5 days". */
 export function formatDays(days: number): string {
@@ -9,5 +8,5 @@ export function formatDays(days: number): string {
 
 /** A number of days alone, to two decimals at most: "28", "22.5", "7.25". */
 export function formatDayCount(days: number): string {
-  return dayCount.format(days);
+  return formatNumber(days);
 }
