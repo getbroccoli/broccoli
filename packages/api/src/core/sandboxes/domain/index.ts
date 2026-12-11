@@ -173,6 +173,7 @@ export {
 export type { MigrationClaim, MigrationReceipt, MigrationWitness } from "./migrationWitness";
 export {
   MAX_REVIEW_BODY_BYTES,
+  MAX_REVIEW_MENU_PATHS,
   MAX_REVIEW_RETURN_PATH_LENGTH,
   MAX_REVIEW_SIGN_IN_BODY_BYTES,
   parseReviewPeopleParams,
@@ -181,6 +182,7 @@ export {
   REVIEW_BOOTSTRAP_PATH,
   REVIEW_CALL_TIMEOUT_MS,
   REVIEW_DEADLINE_MS,
+  REVIEW_MENU_TEXT_MAX_LENGTH,
   REVIEW_PEOPLE_LIMIT,
   REVIEW_PEOPLE_PATH,
   REVIEW_PERSON_JOB_TITLE_MAX_LENGTH,
@@ -193,6 +195,8 @@ export {
   reviewExchangeSchema,
   reviewHandle,
   reviewLandingPath,
+  reviewMenuEntry,
+  reviewMenuLabel,
   reviewPeoplePage,
   reviewPeopleParams,
   reviewSignInBody,
@@ -201,6 +205,7 @@ export {
   type ReviewAppMenuPage,
   type ReviewChoice,
   type ReviewExchangeReply,
+  type ReviewMenuEntry,
   type ReviewPeoplePage,
   type ReviewPeopleQuery,
 } from "./sandboxReview";

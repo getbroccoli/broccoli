@@ -4,8 +4,13 @@ export const REVIEW_BOOTSTRAP_SCRIPT = `
 const handoff = location.hash.slice(1);
 history.replaceState(null, "", "/sign-in?review=1");
 function returnPath(value) {
-  return typeof value === "string" && value[0] === "/" && !value.includes("//") &&
-    !value.includes("\\\\") && value.length <= 2048 ? value : "/";
+  if (typeof value !== "string" || value[0] !== "/" || value.length > 2048 ||
+    /[\\u0000-\\u0020\\u007f]/.test(value)) return "/";
+  try {
+    return new URL(value, "http://x").origin === "http://x" ? value : "/";
+  } catch {
+    return "/";
+  }
 }
 async function redeem() {
   if (!/^[A-Za-z0-9_-]{43}$/.test(handoff)) throw new Error();
