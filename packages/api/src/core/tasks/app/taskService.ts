@@ -1,6 +1,6 @@
 import { ApplicationError } from "@getbroccoli/sdk";
 import { parseUuid } from "@getbroccoli/sdk";
-import type { Tx } from "@getbroccoli/sdk/db";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 import type { TaskResult, Tasks } from "@getbroccoli/sdk/tasks";
@@ -114,11 +114,21 @@ export interface TaskChange {
   historyLine: HistoryLine;
 }
 
+/**
+ * Trusted, for tasks: what the process run behind a task calls each of its result codes, such as
+ * "Rejected" for its Reject button, and so how the decision reads in its history and its email;
+ * empty for a task whose step gives no outcome.
+ */
+export type ReadOutcomeLabels = (db: Orm | Tx, taskId: string) => Promise<Map<string, string>>;
+
 export function createTaskService({
   orm,
   transact,
   logger,
-}: Pick<ModuleDependencies, "orm" | "transact" | "logger">): TaskService {
+  outcomeLabels,
+}: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
+  outcomeLabels: ReadOutcomeLabels;
+}): TaskService {
   const historyReader = createRecordHistoryReaderService(orm, { task: taskRecordType(orm) });
   const cancelInTransaction: TaskService["cancelInTransaction"] = async (
     ctx,
@@ -129,7 +139,7 @@ export function createTaskService({
     for (const task of await tasks.lockByIds(taskIds)) {
       if (task.status === "done" || task.status === "cancelled") continue;
       const saved = await tasks.saveStatus(task.cancel(requireText(reason, "reason"), new Date()));
-      await appendStatusChange(ctx, tx, task, saved, cause);
+      await appendStatusChange(ctx, tx, task, saved, { outcomeLabels, cause });
     }
   };
   return {
@@ -203,7 +213,7 @@ export function createTaskService({
       }),
 
     async markDone(ctx, taskId, input) {
-      const done = await transact((tx) => markDoneIn(ctx, tx, taskId, input));
+      const done = await transact((tx) => markDoneIn(ctx, tx, taskId, outcomeLabels, input));
       logger.info(
         {
           taskId: done.task.id,
@@ -216,7 +226,8 @@ export function createTaskService({
       return done;
     },
 
-    markDoneInTransaction: markDoneIn,
+    markDoneInTransaction: (ctx, tx, taskId, input) =>
+      markDoneIn(ctx, tx, taskId, outcomeLabels, input),
 
     async deleteTask(ctx, taskId) {
       const deleted = await transact(async (tx) => {
@@ -260,6 +271,7 @@ async function markDoneIn(
   ctx: SecurityContext,
   tx: Tx,
   taskId: string,
+  outcomeLabels: ReadOutcomeLabels,
   { result = null, decisionToken = null }: MarkDoneInput = {},
 ): Promise<TaskChange> {
   const { task, employeeId } = await lockVisible(ctx, tx, taskId);
@@ -268,7 +280,10 @@ async function markDoneIn(
     await redeemDecisionToken(tx, ctx, { taskId: task.id, token: decisionToken });
   }
   const saved = await taskRepository(tx).saveStatus(task.markDone(employeeId, new Date(), result));
-  return { task: saved, historyLine: await appendStatusChange(ctx, tx, task, saved) };
+  return {
+    task: saved,
+    historyLine: await appendStatusChange(ctx, tx, task, saved, { outcomeLabels }),
+  };
 }
 
 /** The task, locked in `tx` so the first change wins, if the caller holds or asked for it. */
@@ -291,7 +306,7 @@ async function appendStatusChange(
   tx: Tx,
   before: Task,
   after: Task,
-  cause: TaskCause = DIRECT_EDIT,
+  { outcomeLabels, cause = DIRECT_EDIT }: { outcomeLabels: ReadOutcomeLabels; cause?: TaskCause },
 ): Promise<HistoryLine> {
   tx.publish("tasks.task_status_changed", {
     taskId: after.id,
@@ -304,7 +319,7 @@ async function appendStatusChange(
     recordType: "task",
     operation: "UPDATED",
     cause,
-    reason: after.result ? resultText(after.resultForm!, after.result) : after.cancelReason,
+    reason: await changeReason(tx, after, outcomeLabels),
     records: [
       {
         recordId: after.id,
@@ -313,6 +328,16 @@ async function appendStatusChange(
     ],
   });
   return line!;
+}
+
+/** What the change was: a result as its run's outcome reads it, or why it was cancelled. */
+async function changeReason(
+  tx: Tx,
+  after: Task,
+  outcomeLabels: ReadOutcomeLabels,
+): Promise<string | null> {
+  if (!after.result) return after.cancelReason;
+  return resultText(after.resultForm!, after.result, await outcomeLabels(tx, after.id));
 }
 
 /** The task and the caller's employee, if the caller holds or asked for it; else NOT_FOUND. */

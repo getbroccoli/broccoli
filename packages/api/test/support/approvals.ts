@@ -43,5 +43,9 @@ export function observeApprovals(orm: Orm) {
   });
   const processes = processService(orm, { today: approvalToday, transact });
   const approvals = approvalService(orm, { today: approvalToday, transact });
-  return { approvals, processes, tasks: taskService(orm, { transact }), transact, finished };
+  const tasks = taskService(orm, {
+    transact,
+    outcomeLabels: (db, taskId) => processes.readOutcomeLabels(db, taskId),
+  });
+  return { approvals, processes, tasks, transact, finished };
 }

@@ -1,4 +1,4 @@
-import type { Tx } from "@getbroccoli/sdk/db";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
 
 import type { TaskService } from "../../tasks";
 import { processRepository, processVersionRepository } from "../db";
@@ -18,15 +18,18 @@ export interface RunEndings {
    */
   publishEnded(tx: Tx, runs: readonly EndingRun[]): Promise<void>;
   /** Each of these versions' outcome rule, by version id, read in one query. */
-  readOutcomeRules(tx: Tx, versionIds: readonly string[]): Promise<Map<string, OutcomeRule | null>>;
+  readOutcomeRules(
+    db: Orm | Tx,
+    versionIds: readonly string[],
+  ): Promise<Map<string, OutcomeRule | null>>;
 }
 
 /** A run as it is about to be saved, with its steps. */
 export type EndingRun = ProcessRunFields & { steps: readonly RunStep[] };
 
 export function createRunEndings({ tasks }: { tasks: TaskService }): RunEndings {
-  const readOutcomeRules: RunEndings["readOutcomeRules"] = async (tx, versionIds) => {
-    const versions = await processVersionRepository(tx).findVersions([...new Set(versionIds)]);
+  const readOutcomeRules: RunEndings["readOutcomeRules"] = async (db, versionIds) => {
+    const versions = await processVersionRepository(db).findVersions([...new Set(versionIds)]);
     // Read for runs that may have ended long ago, so by the version's shape alone.
     return new Map(
       versions.map(({ id, schemaVersion, definition }) => [

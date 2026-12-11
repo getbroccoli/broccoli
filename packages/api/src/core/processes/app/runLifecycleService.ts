@@ -1,6 +1,6 @@
 import { ApplicationError } from "@getbroccoli/sdk";
 import { type CalendarDate, laterOf } from "@getbroccoli/sdk/dates";
-import type { Transact, Tx } from "@getbroccoli/sdk/db";
+import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
 import type { PublishedEvent } from "@getbroccoli/sdk/events";
 import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 
@@ -37,6 +37,11 @@ export interface RunLifecycleService {
     ctx: SecurityContext,
     taskIds: readonly string[],
   ): Promise<Map<string, StepProgress>>;
+  /**
+   * Trusted, for tasks: what the run behind a task calls each of the task's result codes, such as
+   * "Rejected" for its Reject button; empty when its step gives no outcome.
+   */
+  readOutcomeLabels(db: Orm | Tx, taskId: string): Promise<Map<string, string>>;
   /**
    * The locked run, cancelled and saved when its subject or a waiting step's assignee is gone;
    * else as it was. The run cancels itself, so Broccoli is the author. The caller holds the run's
@@ -148,6 +153,18 @@ export function createRunLifecycleService({
         }
         return progress;
       });
+    },
+
+    async readOutcomeLabels(db, taskId) {
+      const [step] = await runStepRepository(db).findStepsByTaskIds([taskId]);
+      if (!step) return new Map();
+      const run = await processRepository(db).findStepProgressRun(step.runId);
+      if (!run) return new Map();
+      const rule = (await runEndings.readOutcomeRules(db, [run.processVersionId])).get(
+        run.processVersionId,
+      );
+      if (rule?.step !== step.stepKey) return new Map();
+      return new Map(Object.entries(rule.labels));
     },
 
     async cancelIfCannotRun(tx, run) {

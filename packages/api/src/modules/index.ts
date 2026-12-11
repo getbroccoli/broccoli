@@ -77,6 +77,7 @@ import {
 } from "./optionalModule";
 import {
   createTaskService,
+  type ReadOutcomeLabels,
   TASK_TRIGGERING_EVENTS,
   taskRecordType,
   tasksModule,
@@ -106,7 +107,9 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   });
   // Other modules read, set up and lock employees through this handle.
   const employees = createEmployeesHandle(core);
-  const tasks = createTaskService(core);
+  // Processes are built below, so a task reads its run's outcome only once the start has made them.
+  const outcomeLabels: ReadOutcomeLabels = (db, taskId) => processes.readOutcomeLabels(db, taskId);
+  const tasks = createTaskService({ ...core, outcomeLabels });
   // Approvals cancel through processes, which first need the record types the modules register.
   const approvals = createApprovalService({
     processes: { cancelRunOfRecord: (tx, cancel) => processes.cancelRunOfRecord(tx, cancel) },
@@ -167,6 +170,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     allRecordTypes: () => allRecordTypes,
     readMailer: () => mail.mailSettings.readMailer(system),
     readCompanyName: async () => (await company.readStoredCompany(system)).name ?? "",
+    readOutcomeLabels: outcomeLabels,
   });
   // The actions process steps may run, registered by the modules that own them.
   const actions = collectRegistrations<ProcessActionRegistration<unknown>>("process action", [

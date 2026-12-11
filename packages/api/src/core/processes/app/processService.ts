@@ -1,6 +1,6 @@
 import { ApplicationError } from "@getbroccoli/sdk";
 import { type CalendarDate, dateInLondon, laterOf } from "@getbroccoli/sdk/dates";
-import type { Transact, Tx } from "@getbroccoli/sdk/db";
+import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
@@ -58,6 +58,11 @@ export interface ProcessService {
     ctx: SecurityContext,
     taskIds: readonly string[],
   ): Promise<Map<string, StepProgress>>;
+  /**
+   * Trusted, for tasks: what the run behind a task calls each of the task's result codes, such as
+   * "Rejected" for its Reject button; empty when its step gives no outcome.
+   */
+  readOutcomeLabels(db: Orm | Tx, taskId: string): Promise<Map<string, string>>;
   /**
    * Broccoli's daily pass: starts the runs whose record date has come and cancels runs in
    * progress that can no longer run. One run per transaction, so one failure stops no other.
@@ -199,6 +204,8 @@ export function createProcessService(dependencies: ProcessServiceDependencies): 
     },
 
     readStepProgress: (ctx, taskIds) => lifecycle.readStepProgress(ctx, taskIds),
+
+    readOutcomeLabels: (db, taskId) => lifecycle.readOutcomeLabels(db, taskId),
 
     startDueRuns: (ctx, day) => dueRuns.startDueRuns(ctx, day),
 
