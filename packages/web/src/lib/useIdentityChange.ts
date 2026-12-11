@@ -2,6 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState, useTransition } from "react";
 
 import { markSessionStale } from "@/apollo";
+import { sameOriginPath } from "@/lib/sameOriginPath";
 
 /** Counts switches in this page, so each one's visit to Today is told apart from any other. */
 let switches = 0;
@@ -50,7 +51,9 @@ export function useIdentityChange<Args extends unknown[]>(
 
   const change = (...args: Args) => {
     const visit = `switch-${++switches}`;
-    const returnTo = stayOnPage ? `${window.location.pathname}${window.location.search}` : "/";
+    const returnTo = stayOnPage
+      ? sameOriginPath(`${window.location.pathname}${window.location.search}`)
+      : "/";
     // A kept edit leaves this navigation unsettled, and a later visit to Today carries no hash.
     void router.navigate({ to: "/", hash: visit }).then(() => {
       if (router.state.location.hash === visit) switchNow(args, returnTo);
