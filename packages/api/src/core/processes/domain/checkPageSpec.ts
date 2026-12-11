@@ -179,8 +179,8 @@ const SHOWN_FIELD_KINDS = {
 } as const;
 
 /**
- * Why a form cannot edit its fields: one absent, or on a process page one neither a person nor a
- * Markdown field; an app page's form edits every kind.
+ * Why a form cannot edit its fields: one absent, the page's title field not a text field, or on a
+ * process page one neither a person nor a Markdown field; an app page's form edits every kind.
  */
 function recordFormProblem(
   { props }: Extract<PageElement, { type: "RecordForm" }>,
@@ -190,8 +190,13 @@ function recordFormProblem(
 ): string | null {
   const { recordType, fields } = props;
   const problem = recordFieldsProblem(recordType, fields, portOf);
-  if (problem || kind === "app") return problem;
+  if (problem) return problem;
   const described = portOf(recordType)!.fields;
+  const title = described.find((field) => field.name === titleField && fields.includes(field.name));
+  if (title && title.kind !== "text") {
+    return `shows field ${title.name} as the page's title, which only a text field can be`;
+  }
+  if (kind === "app") return null;
   const other = fields.find((name) => {
     const field = described.find((describedField) => describedField.name === name)!;
     if (field.kind === "text" && name === titleField) return false;
