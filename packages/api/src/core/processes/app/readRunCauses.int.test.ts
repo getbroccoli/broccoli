@@ -28,7 +28,12 @@ test("reads a decided approval as its process and the outcome it gave", async ({
 
   expect(causes.get(run!.id)).toEqual({
     processName: "Manager approval",
-    outcome: { ...rejection, label: "Rejected", byEmployeeId: mia.id, at: expect.any(Date) },
+    outcome: {
+      ...rejection,
+      label: "Rejected",
+      byEmployeeId: mia.id,
+      at: expect.any(Date) as unknown,
+    },
   });
 });
 

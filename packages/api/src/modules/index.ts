@@ -22,18 +22,14 @@ import {
 } from "../core/notifications";
 import { appPagesModule } from "../core/appPages";
 import { perRequest } from "../core/graphql";
-import {
-  checkRecordPorts,
-  createRecordsHandle,
-  recordProcessActions,
-  recordsManifest,
-} from "../core/records";
+import { checkRecordPorts, createRecordsHandle, recordProcessActions } from "../core/records";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { companyModule, createCompany } from "./company";
 import { createInstanceMail } from "./instanceMail";
 import { createModuleNotifications } from "./moduleNotifications";
 import { moduleProfiles } from "./moduleProfiles";
 import { attachmentDeps } from "./recordAttachments";
+import { recordsModule } from "./recordsModule";
 import { allRecordTypesOf } from "./allRecordTypesOf";
 import { createAgentAccess } from "./agentAccess";
 import { createOptionalModules, moduleDeclarationsOf } from "./createOptionalModules";
@@ -43,7 +39,6 @@ import {
   createEmployeeSetupService,
   createEmployeesHandle,
   createPeopleAdapter,
-  createRecordAuthorNames,
   createSandboxPeopleService,
   createWorkingCalendarsAdapter,
   EMPLOYEE_TRIGGERING_EVENTS,
@@ -308,16 +303,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   problems.throwIfAny();
   const sandboxPeople = createSandboxPeopleService(core.orm, profiles);
   return {
-    manifests: [
-      ...manifests,
-      recordsManifest(
-        core,
-        allRecordTypes,
-        attachmentDeps(core),
-        createRecordAuthorNames({ orm: core.orm }),
-      ),
-      pages,
-    ],
+    manifests: [...manifests, recordsModule(core, allRecordTypes), pages],
     sandboxPeople: (query) => sandboxPeople.readPeople(system, query),
     setupDemo: { prepareStart: importServices.prepareDemoStart, deleteAllEmployees },
     addApprovedPeople: importServices.addApprovedPeople,

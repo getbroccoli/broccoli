@@ -20,6 +20,7 @@ import type { EventRunService } from "./eventRunService";
 import { processRecordType } from "./processRecordType";
 import type { PeoplePort, WorkingCalendarsPort } from "../ports";
 import type { Process, ProcessRun, ProcessRunDetails, StepProgress } from "./processViews";
+import type { RunCauseReader } from "./runCauses";
 import type { RunLifecycleService } from "./runLifecycleService";
 import type { RunReader } from "./runReader";
 import { createRunServices } from "./runServices";
@@ -67,7 +68,7 @@ export interface ProcessService {
    * Trusted, for history: how each of these runs reads as the cause of a change, by run id — its
    * process's name and its outcome; for a record whose history the caller may already read.
    */
-  readRunCauses: RunLifecycleService["readRunCauses"];
+  readRunCauses: RunCauseReader["readRunCauses"];
   /**
    * Broccoli's daily pass: starts the runs whose record date has come and cancels runs in
    * progress that can no longer run. One run per transaction, so one failure stops no other.
@@ -122,10 +123,8 @@ export interface ProcessServiceDependencies extends Pick<
 export function createProcessService(dependencies: ProcessServiceDependencies): ProcessService {
   const { orm, transact, logger, now = () => new Date() } = dependencies;
   const today = () => dateInLondon(now());
-  const { definitionOf, starter, reader, lifecycle, dueRuns, eventRuns } = createRunServices(
-    dependencies,
-    today,
-  );
+  const { definitionOf, starter, reader, lifecycle, causes, dueRuns, eventRuns } =
+    createRunServices(dependencies, today);
   const historyReader = createRecordHistoryReaderService(orm, { process: processRecordType(orm) });
 
   return {
@@ -212,7 +211,7 @@ export function createProcessService(dependencies: ProcessServiceDependencies): 
 
     readOutcomeLabels: (db, taskId) => lifecycle.readOutcomeLabels(db, taskId),
 
-    readRunCauses: (runIds) => lifecycle.readRunCauses(runIds),
+    readRunCauses: (runIds) => causes.readRunCauses(runIds),
 
     startDueRuns: (ctx, day) => dueRuns.startDueRuns(ctx, day),
 
