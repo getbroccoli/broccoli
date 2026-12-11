@@ -50,3 +50,23 @@ test("names the preview's module by its own menu entry", async ({ live }) => {
 
   expect(facts).toMatchObject({ module: "acme.example", menuLabel: "Example" });
 });
+
+test("says the agent started the preview it started", async ({ live }) => {
+  const { sandboxId } = await live.start();
+  const approvals = createBuildApprovals({ ...live.dependencies, ...testLiveImage });
+
+  const facts = await approvals.previewFacts(live.owner, sandboxId);
+
+  expect(facts).toMatchObject({ startedByAgent: true });
+});
+
+test("says the agent did not start a preview the owner restarted", async ({ live }) => {
+  const { sandboxId } = await live.start();
+  await live.service.stop(live.owner, { sandboxId });
+  await live.service.startStored(live.owner, { sandboxId });
+  const approvals = createBuildApprovals({ ...live.dependencies, ...testLiveImage });
+
+  const facts = await approvals.previewFacts(live.owner, sandboxId);
+
+  expect(facts).toMatchObject({ startedByAgent: false });
+});

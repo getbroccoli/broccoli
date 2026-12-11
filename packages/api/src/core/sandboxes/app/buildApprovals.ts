@@ -68,6 +68,7 @@ export interface BuildApprovals {
     /** The module's menu label in the preview's build; null when live or the preview names it neither. */
     menuLabel: string | null;
     state: PreviewState;
+    startedByAgent: boolean;
   }>;
   /** The sandbox a run belonged to, or null once it is deleted. */
   sandboxIdOfRun(ctx: SecurityContext, runId: string): Promise<string | null>;
@@ -158,6 +159,7 @@ export function createBuildApprovals({
           ? reviewMenuLabel(liveMenuPaths, menu.entries, only?.module ?? null)
           : null,
         state,
+        startedByAgent: !!run?.viaAgentConnection,
       };
     },
 

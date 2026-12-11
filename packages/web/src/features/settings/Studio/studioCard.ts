@@ -103,9 +103,16 @@ function rebuildingLive(preview: Preview): boolean {
   );
 }
 
+/** On live's build and marked, or restarted by Broccoli or the owner; an agent's unmarked run there is its first start. */
+function hasNothingNew(preview: Preview): boolean {
+  return (
+    preview.state === "PREVIEW_SAME_AS_LIVE" && (preview.markedReady || !preview.startedByAgent)
+  );
+}
+
 function previewCard({ preview, releaseRefusal }: Overview, now: Date): StudioCard {
   if (!preview) return { ...base, kind: "none", message: t("studio.card.nothingYet") };
-  if (preview.state === "PREVIEW_SAME_AS_LIVE") {
+  if (hasNothingNew(preview)) {
     return { ...base, kind: "none", message: t("studio.card.nothingNew") };
   }
   const card = {

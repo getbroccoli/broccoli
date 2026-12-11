@@ -31,6 +31,7 @@ query Studio($after: String) {
       version
       menuLabel
       markedReady
+      startedByAgent
       note
       state
       readyAt
