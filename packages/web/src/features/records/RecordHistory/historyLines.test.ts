@@ -239,7 +239,7 @@ it("describes terms created when time off was turned on as set up", () => {
   const changes = [change({ field: "name", newValue: "England and Wales" })];
 
   const summary = summaryOf(
-    { ...line, operation: "CREATED", cause: { kind: "TIME_OFF_TURNED_ON" }, changes },
+    { ...line, operation: "CREATED", cause: { kind: "TIME_OFF_TURNED_ON", processRun: null }, changes },
     termsDescription,
   );
 
@@ -250,7 +250,7 @@ it("describes terms created directly as created", () => {
   const changes = [change({ field: "name", newValue: "Senior staff" })];
 
   const summary = summaryOf(
-    { ...line, operation: "CREATED", cause: { kind: "EDITED_DIRECTLY" }, changes },
+    { ...line, operation: "CREATED", cause: { kind: "EDITED_DIRECTLY", processRun: null }, changes },
     termsDescription,
   );
 
@@ -304,7 +304,7 @@ const line: Parameters<typeof summaryOf>[0] = {
   operation: "UPDATED",
   occurredAt: "2026-10-23T12:00:00Z",
   author: { kind: "SIGNED_IN_USER", userId: "avery", email: "avery@example.com", name: null },
-  cause: { kind: "EDITED_DIRECTLY" },
+  cause: { kind: "EDITED_DIRECTLY", processRun: null },
   reason: null,
   changes: [
     change({

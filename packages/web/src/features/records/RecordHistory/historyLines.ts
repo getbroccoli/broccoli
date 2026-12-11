@@ -149,12 +149,66 @@ export function shownValues(
 }
 
 /** Why a change happened, in words; null for a direct edit, the usual case. */
-export function causeLabel(kind: string): string | null {
-  if (kind === "EDITED_DIRECTLY") return null;
-  const known = KNOWN_CAUSES[kind];
+export function causeLabel(cause: Cause): string | null {
+  if (cause.kind === "EDITED_DIRECTLY") return null;
+  if (cause.kind === "PROCESS_RUN" && cause.processRun) return cause.processRun.processName;
+  const known = KNOWN_CAUSES[cause.kind];
   if (known) return t(known);
-  const fromModule = historyCauses.allParts().find((causes) => Object.hasOwn(causes, kind));
-  return fromModule?.[kind] ?? sentenceCase(kind);
+  const fromModule = historyCauses.allParts().find((causes) => Object.hasOwn(causes, cause.kind));
+  return fromModule?.[cause.kind] ?? sentenceCase(cause.kind);
+}
+
+/** A decision a history line shows: who gave it and the outcome its run gave; null when none was given. */
+export type Decision = {
+  /** Null once the person who decided is removed. */
+  decidedBy: string | null;
+  label: string;
+};
+
+/** The decision a line's process run gave, which the row leads with instead of a change summary. */
+export function decisionOf(line: { cause: Cause }): Decision | null {
+  const outcome = line.cause.processRun?.outcome;
+  if (!outcome) return null;
+  return {
+    decidedBy: outcome.decidedBy ? nameOf(outcome.decidedBy) : null,
+    label: outcome.label,
+  };
+}
+
+/** Whether a person made the change, in the browser or through their connected agent. */
+export function isPersonAuthor(author: HistoryLine["author"]): boolean {
+  return author.kind === "SIGNED_IN_USER" || author.kind === "CONNECTED_AGENT";
+}
+
+/** The initials a line's avatar shows: up to two of the author's own name, else of their email. */
+export function authorInitials(author: HistoryLine["author"], readerId: string): string {
+  if (!isPersonAuthor(author)) return authorName(author, readerId).charAt(0);
+  const own = initialsOfName(author.name ?? author.email ?? "");
+  return own || authorName(author, readerId).slice(0, 2).toUpperCase();
+}
+
+/** Up to two initials of a name, such as "AL" for "Avery Lee". */
+export function initialsOfName(name: string): string {
+  const words = name.split(/\s+/).filter(Boolean);
+  return words.length > 1
+    ? `${words[0]![0]}${words.at(-1)![0]}`.toUpperCase()
+    : (words[0] ?? "").slice(0, 2).toUpperCase();
+}
+
+/** The part of a line's cause the row reads: what kind it is, and the process run behind it. */
+type Cause = {
+  kind: string;
+  processRun?: {
+    processName: string;
+    outcome?: {
+      label: string;
+      decidedBy?: { firstName: string; lastName: string } | null;
+    } | null;
+  } | null;
+};
+
+function nameOf({ firstName, lastName }: { firstName: string; lastName: string }): string {
+  return `${firstName} ${lastName}`;
 }
 
 /** How modules' causes of history lines read, by cause, whether the build runs them or not. */
