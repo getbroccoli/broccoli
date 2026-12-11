@@ -95,7 +95,6 @@ export function createBuildApprovals({
   const image = { release, releaseIdentity };
   const revert = createBuildRevert({ orm, transact, image, releaseCapability, logger, clock });
   const publish = createPublisher({
-    orm,
     transact,
     logger,
     image,

@@ -15,6 +15,7 @@ import { sandboxes } from "./sandboxesTable";
 
 export type StoredSandbox = typeof sandboxes.$inferSelect;
 export type StoredSandboxRun = typeof sandboxRuns.$inferSelect;
+type ReadyMark = { readyDigest: string; readyNote: string | null; readyAt: Date };
 
 /**
  * Sandboxes and their runs. Every change to a run is conditional on it not having ended, so a late
@@ -38,10 +39,7 @@ export interface SandboxRepository {
   findCreators(userIds: readonly string[]): Promise<{ id: string; name: string; email: string }[]>;
   /** Sets the build and clears a ready mark of another digest; true when it cleared one. */
   setBuild(sandboxId: string, build: SandboxBuild, buildDigest: string): Promise<boolean>;
-  setReady(
-    sandboxId: string,
-    ready: { digest: string; note: string | null; at: Date },
-  ): Promise<void>;
+  setReady(sandboxId: string, ready: ReadyMark): Promise<void>;
   /** A new start's name and starting data, when a start reuses the sandbox. */
   setStart(sandboxId: string, start: Pick<StoredSandbox, "name" | "startingData">): Promise<void>;
   setStartingData(sandboxId: string, startingData: StoredSandbox["startingData"]): Promise<void>;
@@ -163,11 +161,8 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
         .returning({ id: sandboxes.id });
       return cleared.length > 0;
     },
-    async setReady(sandboxId, { digest, note, at }) {
-      await orm()
-        .update(sandboxes)
-        .set({ readyDigest: digest, readyNote: note, readyAt: at })
-        .where(eq(sandboxes.id, sandboxId));
+    async setReady(sandboxId, ready) {
+      await orm().update(sandboxes).set(ready).where(eq(sandboxes.id, sandboxId));
     },
     async setStart(sandboxId, { name, startingData }) {
       await orm().update(sandboxes).set({ name, startingData }).where(eq(sandboxes.id, sandboxId));

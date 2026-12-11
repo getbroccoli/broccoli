@@ -105,7 +105,7 @@ function mountModuleRouters(
     services: CompositionServices;
   },
 ) {
-  const { deployment, orm, requestReleaseStop } = services;
+  const { deployment, orm } = services;
   const resolveAgentSecurity = agentSecurityResolver(
     deployment.auth,
     orm,

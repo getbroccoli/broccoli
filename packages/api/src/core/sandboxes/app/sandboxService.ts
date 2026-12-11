@@ -292,7 +292,11 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       }
       const now = clock();
       await runs.touch(sandboxId, now);
-      await runs.setReady(sandboxId, { digest: current.buildDigest, note: note ?? null, at: now });
+      await runs.setReady(sandboxId, {
+        readyDigest: current.buildDigest,
+        readyNote: note ?? null,
+        readyAt: now,
+      });
       const entries = await builds.entriesOf(tx, current.build.packages);
       const change = await changedVersionOf(tx, dependencies, packages, current.build);
       return {

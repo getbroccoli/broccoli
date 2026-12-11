@@ -182,7 +182,6 @@ export const RELEASE_IN_PROGRESS = "Another build is being released.";
 
 /** Publishes the version the owner tried. */
 export function createPublisher({
-  orm,
   transact,
   logger,
   image,
@@ -190,7 +189,6 @@ export function createPublisher({
   packages,
   clock,
 }: {
-  orm: Orm;
   transact: Transact;
   logger: Logger;
   image: LiveImage;
