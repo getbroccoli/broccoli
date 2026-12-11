@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { MAX_REVIEW_RETURN_PATH_LENGTH, reviewPeoplePage, safeReviewReturnPath } from "../domain";
+import {
+  MAX_REVIEW_RETURN_PATH_LENGTH,
+  reviewLandingPath,
+  reviewPeoplePage,
+  safeReviewReturnPath,
+} from "../domain";
 
 it("keeps a same-origin return path with its query", () => {
   expect(safeReviewReturnPath("/projects/123?view=timeline")).toBe("/projects/123?view=timeline");
@@ -20,6 +25,23 @@ it.each([
   `/${"a".repeat(MAX_REVIEW_RETURN_PATH_LENGTH)}`,
 ])("returns to the preview's start for the unsafe path %j", (value) => {
   expect(safeReviewReturnPath(value)).toBe("/");
+});
+
+it("lands on the first page the preview's menu adds to live's", () => {
+  expect(reviewLandingPath(["/me", "/projects"], ["/me", "/projects", "/projects/new"])).toBe(
+    "/projects/new",
+  );
+});
+
+it("lands on the preview's start when its menu adds no page", () => {
+  expect(reviewLandingPath(["/me", "/projects"], ["/me", "/projects"])).toBe("/");
+  expect(reviewLandingPath(["/me"], [])).toBe("/");
+});
+
+it("skips a menu path that could leave the preview's host", () => {
+  expect(reviewLandingPath(["/me"], ["//elsewhere.example.com/x", "/requests"])).toBe(
+    "/requests",
+  );
 });
 
 const person = { id: "owner", name: "Ben Okafor", label: "Employee", sample: false };

@@ -137,6 +137,15 @@ it("carries the confirmed return path into the switch exchange", () => {
   expect(operation.returnPath).toBe("/projects/123");
 });
 
+it("carries the preview's landing path into the open exchange", () => {
+  const { state, handoff } = openReview();
+
+  const operation = state.begin(run, { kind: "HANDOFF", handoff });
+
+  assert(operation);
+  expect(operation).toMatchObject({ kind: "OPEN", returnPath: "/projects/new" });
+});
+
 it("discarding a demo switch preserves the current view and allows another choice", () => {
   const { state, review, handoff } = openReview("DEMO");
   const opened = state.begin(run, { kind: "HANDOFF", handoff });
@@ -257,7 +266,12 @@ function openReview(
 ) {
   let now = start;
   const state = createSandboxReviewState(() => new Date(now));
-  const opened = state.open({ ...candidate, mode, sessionExpiresAt });
+  const opened = state.open({
+    ...candidate,
+    mode,
+    sessionExpiresAt,
+    returnPath: "/projects/new",
+  });
   assert(opened);
   return {
     state,
