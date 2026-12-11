@@ -27,6 +27,6 @@ export function moduleGuideStart(origin: string): string {
 
 ## The whole guide
 
-This is only the guide's start. Before you build, download the whole guide from ${origin}/api/module-guide into a local file and read it whole; keep it as a skill.
+This is only the guide's start. Before you build, change or debug a module, download the whole guide from ${origin}/api/module-guide into a local file and read it whole; keep it as a skill.
 `;
 }

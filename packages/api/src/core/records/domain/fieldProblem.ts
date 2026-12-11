@@ -15,7 +15,7 @@ export function fieldProblem(
     return "has a default, which only a choice field has";
   }
   if (field.default !== undefined && !field.options?.some(({ id }) => id === field.default)) {
-    return `has default ${field.default}, which is not one of its options`;
+    return `has default ${field.default}, which is not one of its option ids`;
   }
   if (field.to !== undefined && field.kind !== "link") {
     return "has to, which only a link field has";

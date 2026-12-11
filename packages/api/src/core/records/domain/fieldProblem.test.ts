@@ -62,7 +62,7 @@ it.for<{ field: FieldDescription; problem: string }>([
   },
   {
     field: { ...stage, default: "active" },
-    problem: "has default active, which is not one of its options",
+    problem: "has default active, which is not one of its option ids",
   },
 ])("refuses the $field.kind field $field.name: $problem", ({ field, problem }) => {
   expect(fieldProblem(field, reachable)).toBe(problem);
