@@ -24,6 +24,7 @@ import {
   Dialog,
   DialogContent,
   DialogFooter,
+  DialogHeader,
   DialogTitle,
 } from "@getbroccoli/web-sdk/ui";
 
@@ -115,7 +116,7 @@ export function BookingDetailsDialog({
     <>
       <Dialog open onOpenChange={(open) => !open && onClose()}>
         <DialogContent closeLabel={t("timeOff.details.close")}>
-          <div className="flex items-center justify-between gap-3 pr-8">
+          <DialogHeader className="flex-row items-center justify-between gap-3">
             <DialogTitle>{typeName}</DialogTitle>
             {timeOff.status && (timeOff.status !== "APPROVED" || timeOff.decision) && (
               <TimeOffStatusChip
@@ -123,7 +124,7 @@ export function BookingDetailsDialog({
                 ending={{ hasDecision: Boolean(timeOff.decision), cancelledBy: null }}
               />
             )}
-          </div>
+          </DialogHeader>
           <div className="flex items-center gap-2 text-sm">
             <Avatar
               url={person.avatarUrl ?? null}
