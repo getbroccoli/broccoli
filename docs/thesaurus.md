@@ -18,6 +18,7 @@ The words Broccoli's code and docs use, and what each one means. Only Broccoli's
 - **Reset to built-in**: the row action that puts a built-in profile's row back to code's actions, fields and Allowed tick, leaving the other rows alone; a save then stores nothing for that row.
 - **Module package**: one file carrying a module's manifest, its built server and web code and its migrations, named by its digest, the SHA-256 of its bytes. Broccoli can run a module package it is given without a new image.
 - **Build**: a release of Broccoli plus the exact module packages it runs, each by its digest.
+- **Composition**: what one build's modules declare, as the server runs it: their registries, GraphQL API, routes, jobs and event handlers. The server keeps one and hands each request, job attempt and event delivery the current one.
 - **Release**: one version of Broccoli's own code, as live runs it; a new sandbox runs live's release.
 - **Sandbox**: a build running on its own database with its own users, opened from live (the instance people work in) to try modules without touching live's data.
 - **Preview**: a person's one sandbox in the agent slot, made by their agent's first start and reused after: a later start replaces its name and starting data and runs it fresh. Its runs carry the packages that person's agent uploaded and, once marked, its ready mark. Code: `created_by`.

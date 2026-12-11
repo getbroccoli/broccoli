@@ -9,14 +9,16 @@ import type { Orm } from "@getbroccoli/sdk/db";
 import type { ActingAsService } from "../app";
 import { type Permissions, resolveSessionSecurity } from "./resolveSecurityContext";
 
+export type People = Permissions & { actingAs: ActingAsService };
+
 /**
  * Acting as another employee in the browser session: `POST /api/auth/act-as` with the employee's
  * id starts it, `POST /api/auth/act-as/stop` ends it. Meanwhile every other auth endpoint refuses,
  * so nobody changes credentials, consents or setup as someone else.
  */
-export function actingAsPlugin(orm: Orm, people: People) {
-  const securityOf = async (session: BrowserSession) => {
-    const security = await resolveSessionSecurity(orm, people, session);
+export function actingAsPlugin(orm: Orm, people: () => People) {
+  const securityOf = async (current: People, session: BrowserSession) => {
+    const security = await resolveSessionSecurity(orm, current, session);
     if (!security) throw APIError.from("UNAUTHORIZED", NO_SESSION);
     return security;
   };
@@ -35,8 +37,9 @@ export function actingAsPlugin(orm: Orm, people: People) {
         async (ctx) => {
           const { session } = ctx.context;
           const { employeeId } = ctx.body;
+          const current = people();
           await refusingNotAllowed(async () =>
-            people.actingAs.startActing(await securityOf(session), {
+            current.actingAs.startActing(await securityOf(current, session), {
               sessionId: session.session.id,
               employeeId,
             }),
@@ -49,15 +52,14 @@ export function actingAsPlugin(orm: Orm, people: People) {
         { method: "POST", use: [sessionMiddleware] },
         async (ctx) => {
           const { session } = ctx.context;
-          await people.actingAs.stopActing(await securityOf(session), session.session.id);
+          const current = people();
+          await current.actingAs.stopActing(await securityOf(current, session), session.session.id);
           return ctx.json({});
         },
       ),
     },
   } satisfies BetterAuthPlugin;
 }
-
-type People = Permissions & { actingAs: ActingAsService };
 
 type BrowserSession = Parameters<typeof resolveSessionSecurity>[2];
 
@@ -69,13 +71,13 @@ const PATHS_WHILE_ACTING = new Set(["/get-session", "/sign-out", "/act-as/stop"]
  * someone else. Resolving the session first ends acting the user may no longer do, so the next
  * request goes through.
  */
-function refuseWhileActing(orm: Orm, people: People) {
+function refuseWhileActing(orm: Orm, people: () => People) {
   return {
     matcher: (ctx: { path?: string }) => !PATHS_WHILE_ACTING.has(ctx.path ?? ""),
     handler: createAuthMiddleware(async (ctx) => {
       const session = await getSessionFromCtx(ctx);
       if (session?.session.actingAsEmployeeId) {
-        await resolveSessionSecurity(orm, people, session);
+        await resolveSessionSecurity(orm, people(), session);
         throw APIError.from("FORBIDDEN", ACTING_AS_EMPLOYEE);
       }
     }),

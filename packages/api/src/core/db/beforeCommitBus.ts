@@ -3,7 +3,8 @@ import type { PublishedEvent } from "@getbroccoli/sdk/events";
 
 /**
  * Hands each transaction's events to the modules that must react in the same transaction, such as
- * processes starting their runs, so the reaction commits with the change or not at all.
+ * processes starting their runs, so the reaction commits with the change or not at all. Reads the
+ * module handlers once per delivery.
  */
 export interface BeforeCommitBus {
   subscribe(handler: BeforeCommitHandler): void;
@@ -11,7 +12,9 @@ export interface BeforeCommitBus {
   deliver(tx: Tx, events: readonly PublishedEvent[]): Promise<void>;
 }
 
-export function createBeforeCommitBus(): BeforeCommitBus {
+export function createBeforeCommitBus(
+  moduleHandlers: () => readonly BeforeCommitHandler[] = () => [],
+): BeforeCommitBus {
   const handlers: BeforeCommitHandler[] = [];
   return {
     subscribe(handler) {
@@ -19,7 +22,7 @@ export function createBeforeCommitBus(): BeforeCommitBus {
     },
 
     async deliver(tx, events) {
-      for (const handler of handlers) {
+      for (const handler of [...handlers, ...moduleHandlers()]) {
         await handler(tx, events);
       }
     },

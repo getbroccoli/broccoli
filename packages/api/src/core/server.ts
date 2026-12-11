@@ -8,44 +8,41 @@ import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import {
   agentAccessPlugins,
   agentDiscoveryRouter,
-  agentSecurityResolver,
-  type AgentSecurityResolver,
   createLiveNudges,
   type LiveNudges,
   MCP_PATH,
 } from "./agentAccess";
 import { authHandler, type DeploymentServer } from "./auth";
+import {
+  composeServer,
+  type Composition,
+  currentJobs,
+  currentModuleServices,
+  currentRouter,
+} from "./composeServer";
 import { connectDatabase, createBeforeCommitBus, migrateBeforeServing, transactor } from "./db";
 import type { Env } from "./env";
 import { createEventBus } from "./events";
-import { type GraphqlApi, startGraphqlApi } from "./graphql";
 import { healthRouter, refuseUntilStarted } from "./health";
+import { actingAsPlugin, refuseBearerAuth, selfHostedServer } from "./instance";
 import {
   acquireJobOwner,
   createJobRunner,
   createSupervisedJobRunner,
   JOB_RUNNER_CONNECTIONS,
 } from "./jobs";
-import {
-  actingAsPlugin,
-  createActingAsService,
-  refuseBearerAuth,
-  resolveSecurityContext,
-  selfHostedServer,
-} from "./instance";
 import { managedServer } from "./managedSignIn";
-import type { BuiltInModuleManifest, ModulePackageWeb, Modules } from "./moduleManifest";
-import { packageWebRouter } from "./modulePackageWeb";
+import type { Modules } from "./moduleManifest";
 import { Readiness } from "./readiness";
 import { recordReleaseStep, SANDBOX_ROLE_CONNECTION_LIMIT, sandboxServer } from "./sandboxes";
-import { readWebShell, webAppRouter } from "./webApp";
 import { createSecretBox, ensureSecret } from "./secrets";
-import type { SecurityResolver } from "./security";
 import {
   closeServerResources,
   finishStart,
+  jobHandlersOf,
   listen,
   listenOwnedSlots,
+  mountReviewRouter,
   prepareSupervisedRelease,
   type RunningServer,
   type SlotServers,
@@ -55,7 +52,7 @@ import {
   stopStartupResources,
   type SupervisedReleaseStartup,
 } from "./serverLifecycle";
-import { jobHandlersOf, mountReviewRouter } from "./serverLifecycle";
+import { readWebShell } from "./webApp";
 
 export type { RunningServer, SlotServers, StartOptions } from "./serverLifecycle";
 
@@ -101,8 +98,13 @@ export async function startServer(
       ? { maxConnections: SANDBOX_ROLE_CONNECTION_LIMIT - JOB_RUNNER_CONNECTIONS - 1 }
       : {},
   );
-  const eventBus = createEventBus(logger);
-  const beforeCommit = createBeforeCommitBus();
+  let composition: Composition | undefined;
+  const current = () => {
+    if (!composition) throw new Error("The composition is not built yet.");
+    return composition;
+  };
+  const eventBus = createEventBus(logger, () => composition?.events ?? []);
+  const beforeCommit = createBeforeCommitBus(() => composition?.eventsBeforeCommit ?? []);
   const transact = transactor(database.orm, eventBus, beforeCommit);
   const jobRunner = supervised ?? createJobRunner(env.databaseUrl, logger);
   const readiness = new Readiness(async () => {
@@ -113,13 +115,6 @@ export async function startServer(
   const app = express();
   app.disable("x-powered-by");
   const httpServer = createServer(app);
-  let modules: readonly BuiltInModuleManifest[];
-  let loadDeclarations: Modules["loadDeclarations"];
-  let publicProcesses: express.RequestHandler;
-  let packageWeb: readonly ModulePackageWeb[];
-  let deployment: DeploymentServer;
-  let resolveSecurity: SecurityResolver;
-  let resolveAgentSecurity: AgentSecurityResolver;
   const moduleDependencies: ModuleDependencies = {
     dataDir: env.dataDir,
     orm: database.orm,
@@ -128,7 +123,7 @@ export async function startServer(
     secretBox,
     jobs: jobRunner.queue,
   };
-  let graphql: GraphqlApi;
+  let deployment: DeploymentServer;
   let live: LiveNudges;
   let slotServers: SlotServers | undefined;
   let releaseStartup: SupervisedReleaseStartup | undefined;
@@ -137,64 +132,42 @@ export async function startServer(
       const options = { ...env, encryptionKey, logger, eventBus, beforeCommit };
       releaseStartup = await prepareSupervisedRelease(supervisedRelease, options);
     }
-    const {
-      manifests,
-      setupDemo,
-      addApprovedPeople,
-      agentAccess,
-      employeeDirectory,
-      findSandboxSampleUserId,
-      sandboxPeople,
-      profiles,
-      passwordResetEmail,
-      migrations,
-      loadDeclarations: loadModuleDeclarations,
-      publicProcesses: publicRoutes,
-      packageWeb: loadedPackageWeb,
-    } = await createModules(moduleDependencies, releaseStartup);
+    const modules = await createModules(moduleDependencies, releaseStartup);
     slotServers = slots?.(moduleDependencies);
     if (slotServers) eventBus.subscribe(slotServers.events);
     const mode = env.deployment.mode;
-    const releaseStep = migrateBeforeServing(database, migrations, logger, {
+    const releaseStep = migrateBeforeServing(database, modules.migrations, logger, {
       checkLineage: mode === "sandbox",
-      strictModuleJournals: mode === "sandbox" ? undefined : loadedPackageWeb,
+      strictModuleJournals: mode === "sandbox" ? undefined : modules.packageWeb,
       signal: supervised?.lost,
     });
     // A sandbox tells its runner what the step applied; live and self-hosted write nothing.
     await (mode === "sandbox" ? recordReleaseStep(env.dataDir, releaseStep, logger) : releaseStep);
-    modules = manifests;
-    loadDeclarations = loadModuleDeclarations;
-    publicProcesses = publicRoutes;
-    packageWeb = loadedPackageWeb;
-    const permissions = { directory: employeeDirectory, profiles };
-    const people = {
-      ...permissions,
-      actingAs: createActingAsService({ orm: database.orm, ...permissions, logger }),
-    };
+    const { demo, addApprovedPeople, sandboxPeople } = currentModuleServices(modules, current);
     const plugins = [
       // First, so its refusal while acting comes before any other plugin's checks.
-      actingAsPlugin(database.orm, people),
-      ...modules.flatMap((module) => (module.authPlugin ? [module.authPlugin] : [])),
-      ...agentAccessPlugins(agentAccess.connections),
+      actingAsPlugin(database.orm, () => current().people),
+      ...modules.manifests.flatMap((module) => (module.authPlugin ? [module.authPlugin] : [])),
+      ...agentAccessPlugins(modules.agentAccess.connections),
     ];
     const services = { orm: database.orm, transact, secret: authSecret, logger, plugins };
-    switch (env.deployment.mode) {
+    switch (mode) {
       case "managed":
         deployment = managedServer({
           ...services,
           deployment: env.deployment,
           readiness,
           secretBox,
-          passwordResetEmail,
+          passwordResetEmail: modules.passwordResetEmail,
         });
         break;
       case "self_hosted":
         deployment = selfHostedServer({
           ...services,
           publicUrl: env.deployment.publicUrl,
-          demo: setupDemo,
+          demo,
           addApprovedPeople,
-          passwordResetEmail,
+          passwordResetEmail: modules.passwordResetEmail,
         });
         break;
       case "sandbox":
@@ -202,38 +175,45 @@ export async function startServer(
           ...services,
           deployment: env.deployment,
           sandboxKey: encryptionKey,
-          findSampleUserId: findSandboxSampleUserId,
+          findSampleUserId: modules.findSandboxSampleUserId,
           sandboxPeople,
           clock,
         });
         break;
     }
-    const auth = deployment.auth;
-    resolveSecurity = (headers) => resolveSecurityContext(auth, database.orm, people, headers);
-    live = createLiveNudges(resolveSecurity);
+    live = createLiveNudges((headers) => current().resolveSecurity(headers));
     eventBus.subscribe(live.events);
-    resolveAgentSecurity = agentSecurityResolver(auth, database.orm, permissions, agentAccess);
-    graphql = await startGraphqlApi(
-      modules,
-      httpServer,
+    // Core routes the composition mounts after the module routers.
+    const coreRoutes = express
+      .Router()
+      .use("/api", live.router)
+      .all("/api/auth/{*path}", authHandler(deployment.auth));
+    composition = await composeServer(modules, {
+      orm: database.orm,
       logger,
-      resolveSecurity,
-      deployment.publicOrigin,
-      stop,
-      deployment.trustedPublicOrigin,
-    );
+      httpServer,
+      deployment,
+      coreRoutes,
+      webShell,
+      sandbox: mode === "sandbox",
+      requestReleaseStop: stop,
+    });
   } catch (error) {
     const stopStartup = () => stopStartupResources(database, jobRunner, owner);
     return stopFailedStart(error, releaseStartup, stopStartup);
   }
-  const jobHandlers = () => jobHandlersOf(modules, slotServers);
+  const jobHandlers = () =>
+    jobHandlersOf(
+      currentJobs(() => current().modules.manifests),
+      slotServers,
+    );
   let slotListeners: { close(): Promise<void> } | undefined;
   const stopServing = async () => {
     try {
       await slotListeners?.close();
     } finally {
       live.close();
-      await closeServerResources(graphql, database, jobRunner, owner);
+      await closeServerResources(current().graphql, database, jobRunner, owner);
     }
   };
   const stopped = new AbortController();
@@ -243,34 +223,15 @@ export async function startServer(
     app.use([MCP_PATH, "/api/graphql", "/api/public-processes"], refuseUntilStarted(readiness));
     app.use("/api/auth", refuseBearerAuth);
     app.use(deployment.router);
-    mountReviewRouter(app, slotServers, { resolveSecurity, deployment, webShell });
+    mountReviewRouter(app, slotServers, {
+      resolveSecurity: (headers) => current().resolveSecurity(headers),
+      deployment,
+      webShell,
+    });
     app.use(agentDiscoveryRouter(deployment.auth, deployment.publicOrigin));
-    // Before the auth handler, so a module's router can guard its own sign-in endpoints.
-    for (const module of modules) {
-      if (module.events) eventBus.subscribe(module.events);
-      if (module.eventsBeforeCommit) beforeCommit.subscribe(module.eventsBeforeCommit);
-      if (module.router) {
-        app.use(
-          "/api",
-          module.router(resolveSecurity, deployment.publicOrigin, resolveAgentSecurity, stop),
-        );
-      }
-    }
-    app.use("/api", live.router);
-    app.all("/api/auth/{*path}", authHandler(deployment.auth));
-    app.use(graphql.router);
-    // Before the web app, so a public link gets its frame policy with the page.
-    app.use(publicProcesses);
-    // Before the web app, so a missing module file is a 404, never the app's page.
-    app.use(packageWebRouter(packageWeb));
-    for (const { moduleId, web } of packageWeb) {
-      logger.debug({ moduleId, digest: web.digest }, "Module package web served");
-    }
-    if (webShell) {
-      app.use(webAppRouter(webShell, packageWeb, env.deployment.mode === "sandbox"));
-    }
+    app.use(currentRouter(current));
     if (supervised) {
-      await loadDeclarations(supervised.lost);
+      await current().modules.loadDeclarations(supervised.lost);
       await supervised.start(jobHandlers(), releaseStartup?.release ?? supervisedJobs?.release);
       if (slotServers) {
         const slots = slotServers;
@@ -289,7 +250,7 @@ export async function startServer(
       slotListeners = await slotServers?.listen();
       const handlers = jobHandlers();
       finishing = finishStart(readiness, logger, stopped.signal, async () => {
-        await loadDeclarations(stopped.signal);
+        await current().modules.loadDeclarations(stopped.signal);
         stopped.signal.throwIfAborted();
         await jobRunner.start(handlers);
       });
