@@ -18,8 +18,8 @@ type Row = { group: Group; task: TaskRow };
 const GROUPS: Group[] = ["needsYou", "waitingOnOthers", "resolvedRecently"];
 
 /**
- * My tasks: one table grouped by where the ball is, each row opening its task. With none open, the
- * page says so, and the completed ones wait folded under it.
+ * My tasks: the open ones in one table grouped by where the ball is, each row opening its task, or a
+ * line saying none is open; the completed ones wait folded under it.
  */
 export function MyTasks() {
   const { me } = useRouteContext({ from: "/_authenticated" });
@@ -106,7 +106,7 @@ export function MyTasks() {
     },
   ];
 
-  // Grouped, unless it shows only the completed ones under their own fold.
+  // Grouped, unless it shows the completed ones under their own fold.
   const table = (shown: Row[] | undefined, grouped = true) => (
     <DataTable
       columns={columns}
@@ -136,13 +136,19 @@ export function MyTasks() {
       }
     />
   );
-  if (!rows || rows.some(({ group }) => group !== "resolvedRecently")) return table(rows);
+  if (!rows) return table(rows);
+  const open = rows.filter(({ group }) => group !== "resolvedRecently");
+  const completed = rows.filter(({ group }) => group === "resolvedRecently");
   return (
     <div className="grid gap-2">
-      <section className="rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-        <TableState icon={Check} title={t("tasks.caughtUp")} />
-      </section>
-      {rows.length > 0 && (
+      {open.length > 0 ? (
+        table(open)
+      ) : (
+        <section className="rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+          <TableState icon={Check} title={t("tasks.caughtUp")} />
+        </section>
+      )}
+      {completed.length > 0 && (
         <>
           <Button
             variant="ghost"
@@ -155,9 +161,9 @@ export function MyTasks() {
               aria-hidden
             />
             {t("tasks.group.resolvedRecently")}
-            <span className="text-muted-foreground tabular-nums">{rows.length}</span>
+            <span className="text-muted-foreground tabular-nums">{completed.length}</span>
           </Button>
-          {completedShown && table(rows, false)}
+          {completedShown && table(completed, false)}
         </>
       )}
     </div>
