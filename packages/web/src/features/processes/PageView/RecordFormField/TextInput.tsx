@@ -25,7 +25,10 @@ export function TextInput({ id, field, value, error, hint, disabled, onChange }:
   const draft = typed.value === current ? typed.text : current;
   const restore = () => setTyped({ value: current, text: current });
   const commit = () => {
-    if (draft !== current) onChange(draft === "" ? null : draft);
+    if (draft === current) return;
+    // The draft now belongs to the value it saves, so the value a save brings back replaces it.
+    setTyped({ value: draft, text: draft });
+    onChange(draft === "" ? null : draft);
   };
   return (
     <div className="grid gap-1.5">
@@ -39,6 +42,8 @@ export function TextInput({ id, field, value, error, hint, disabled, onChange }:
         aria-describedby={describedByOf(id, hint, error)}
         onBlur={commit}
         onKeyDown={(event) => {
+          // A key that picks an input method's candidate edits the draft, not the field.
+          if (event.nativeEvent.isComposing) return;
           if (event.key === "Enter") {
             event.preventDefault();
             commit();
