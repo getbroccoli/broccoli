@@ -1,9 +1,18 @@
 import { PERMISSION_PROFILES, PrincipalSecurityContext } from "@getbroccoli/sdk/security";
-import { demoSandbox, emptyEmployeeDirectory, expect, sandboxTest } from "#test/support";
-import { createSandboxService } from "./sandboxService";
+import {
+  claimFreshPackageRun,
+  demoSandbox,
+  emptyEmployeeDirectory,
+  expect,
+  type SandboxLive,
+  sandboxTest,
+  SYSTEM,
+} from "#test/support";
+import { sandboxRuns } from "../db";
+import { createSandboxService, type SandboxService } from "./sandboxService";
 
 const fullSnapshot = { ...demoSandbox, startingData: "FULL_SNAPSHOT" } as const;
-const availableCopy = () => Promise.resolve({ bytes: 0 });
+const availableCopy = () => Promise.resolve({ bytes: 0, imagesSkipped: 0 });
 
 sandboxTest("starts a full snapshot for the owner's agent", async ({ live }) => {
   const service = createSandboxService({ ...live.dependencies, copyLive: availableCopy });
@@ -62,3 +71,82 @@ sandboxTest("refuses a full snapshot when the copier is absent", async ({ live }
     message: "Live copy isn't available on this installation.",
   });
 });
+
+sandboxTest(
+  "a review of a preview on demo data restarts it on a copy of live with the same build",
+  async ({ live, orm }) => {
+    const preview = await readyPackagePreview(live, availableCopy);
+    const [reviewed] = await orm.select().from(sandboxRuns);
+
+    await requestReview(live, preview);
+
+    expect(await preview.service.read(live.owner, preview.sandboxId)).toMatchObject({
+      startingData: "FULL_SNAPSHOT",
+      readyDigest: preview.buildDigest,
+    });
+    const runs = await orm.select().from(sandboxRuns);
+    expect(runs).toHaveLength(2);
+    expect(runs.find(({ id }) => id === preview.runId)).toMatchObject({
+      state: "ENDED",
+      endReason: "SLOT_TAKEN",
+    });
+    expect(runs.find(({ id }) => id !== preview.runId)).toMatchObject({
+      state: "PREPARING",
+      endedAt: null,
+      build: reviewed!.build,
+      buildDigest: preview.buildDigest,
+    });
+  },
+);
+
+sandboxTest(
+  "a review keeps the preview on demo data where live can't be copied",
+  async ({ live, orm }) => {
+    const preview = await readyPackagePreview(live);
+
+    await requestReview(live, preview);
+
+    expect(await preview.service.read(live.owner, preview.sandboxId)).toMatchObject({
+      startingData: "DEMO_DATA",
+      readyDigest: preview.buildDigest,
+    });
+    expect(await orm.select().from(sandboxRuns)).toMatchObject([
+      { id: preview.runId, state: "READY", endedAt: null },
+    ]);
+  },
+);
+
+sandboxTest("a review of a preview on a copy of live starts no new run", async ({ live, orm }) => {
+  const service = createSandboxService({ ...live.dependencies, copyLive: availableCopy });
+  const { sandboxId, runId } = await service.start(live.agent, fullSnapshot);
+  await service.prepareRun(SYSTEM, runId);
+  const run = await live.control.claim(SYSTEM, "AGENT");
+  await live.control.reportRunState(SYSTEM, run!.credential, { state: "READY" });
+
+  await requestReview(live, { service, sandboxId });
+
+  expect(await orm.select().from(sandboxRuns)).toMatchObject([
+    { id: runId, state: "READY", endedAt: null },
+  ]);
+});
+
+/** A ready preview on demo data, with a stored candidate package. */
+async function readyPackagePreview(live: SandboxLive, copyLive?: typeof availableCopy) {
+  const image = "sha256:" + "1".repeat(64);
+  // The helper's service takes live's dependencies as given, so the copier reaches it.
+  const withCopy = { ...live, dependencies: { ...live.dependencies, copyLive } } as SandboxLive;
+  const { service, control, claim, receipt } = await claimFreshPackageRun(withCopy, image);
+  await control.acknowledgeMigration(SYSTEM, claim.credential, receipt);
+  await control.reportRunState(SYSTEM, claim.credential, {
+    state: "READY",
+    releaseIdentity: image,
+  });
+  return { service, sandboxId: claim.sandboxId, runId: claim.id, buildDigest: receipt.buildDigest };
+}
+
+function requestReview(
+  live: SandboxLive,
+  { service, sandboxId }: { service: SandboxService; sandboxId: string },
+) {
+  return live.dependencies.transact((tx) => service.requestReview(live.agent, tx, { sandboxId }));
+}

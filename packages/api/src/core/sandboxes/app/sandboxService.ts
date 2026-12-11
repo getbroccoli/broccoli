@@ -46,9 +46,10 @@ import {
 } from "./sandboxBuilds";
 import { createSandboxFollowLive, type SandboxFollowLive } from "./sandboxFollowLive";
 import { createSandboxPreparation } from "./sandboxPreparation";
-import { createRunEnding } from "./sandboxRunEnding";
+import { createRunEnding, type EndedRun } from "./sandboxRunEnding";
 import { createSandboxReviewService, type SandboxReviewService } from "./sandboxReviewService";
-import { createSandboxStarts, type SandboxStarts } from "./sandboxStarts";
+import { copyRefusal } from "./sandboxLiveCopyPreparation";
+import { createSandboxStarts, restartOnLiveCopy, type SandboxStarts } from "./sandboxStarts";
 import { createSandboxTickets } from "./sandboxTickets";
 import { createSandboxUpkeep, type SandboxUpkeep } from "./sandboxUpkeep";
 import { createSlotOccupation } from "./slotOccupation";
@@ -132,6 +133,8 @@ export interface SandboxService
     build: { release: string; packages: BuildPackageEntry[] };
     /** The version the build changes live to, when it changes exactly one module. */
     version: string | null;
+    /** The run the review replaced to restart the preview on a copy of live, when it did. */
+    restartedFrom: EndedRun | null;
   }>;
   /** A one-time sign-in link to the sandbox's ready run, as the caller. */
   openTicket(
@@ -297,10 +300,17 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
         readyNote: note ?? null,
         readyAt: now,
       });
+      // The owner reviews on their own data, where this installation can copy it.
+      const restart =
+        sandbox.startingData !== "FULL_SNAPSHOT" &&
+        (await copyRefusal(dependencies, tx, sandbox.createdBy)) === null
+          ? await restartOnLiveCopy(live, ctx, tx, { sandbox, runId: current.id })
+          : null;
       const entries = await builds.entriesOf(tx, current.build.packages);
       const change = await changedVersionOf(tx, dependencies, packages, current.build);
       return {
-        runId: current.id,
+        runId: restart?.run.id ?? current.id,
+        restartedFrom: restart?.ended ?? null,
         buildDigest: current.buildDigest,
         name: sandbox.name,
         build: {

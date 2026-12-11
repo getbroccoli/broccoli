@@ -22,7 +22,7 @@ export interface SandboxReviewService {
   requestReview(
     ctx: SecurityContext,
     input: { sandboxId: string; note?: string },
-  ): Promise<{ taskId: string }>;
+  ): Promise<{ taskId: string; restartingOnLiveCopy: boolean }>;
 }
 
 export function createSandboxReviewService({
@@ -41,7 +41,7 @@ export function createSandboxReviewService({
 }): SandboxReviewService {
   return {
     async requestReview(ctx, { sandboxId, note }) {
-      const { taskId, runId, buildDigest } = await transact(async (tx) => {
+      const { taskId, runId, buildDigest, restartedFrom } = await transact(async (tx) => {
         const reviewed = await sandboxes.requestReview(ctx, tx, { sandboxId, note });
         const ownerEmployeeId = await directoryOf(tx).ownersEmployeeId();
         if (!ownerEmployeeId) {
@@ -68,11 +68,12 @@ export function createSandboxReviewService({
           record: { recordType: SANDBOX_REVIEW_RECORD_TYPE, recordId: sandboxId },
           cause: { kind: "SANDBOX_REVIEW_REQUESTED", ref: reviewed.runId },
         });
-        return { taskId: task.id, runId: reviewed.runId, buildDigest: reviewed.buildDigest };
+        return { taskId: task.id, ...reviewed };
       });
       logger.info({ sandboxId, buildDigest }, "Sandbox marked ready");
+      if (restartedFrom) logger.info(restartedFrom, "Sandbox run ended");
       logger.info({ taskId, sandboxId, runId }, "Sandbox review requested");
-      return { taskId };
+      return { taskId, restartingOnLiveCopy: restartedFrom !== null };
     },
   };
 }
