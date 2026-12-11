@@ -9,6 +9,8 @@ export const mcpAgentsEn = {
     "Your agent sees your company’s data that you can read in Broccoli, including in previews.",
   "mcpAgents.allow.youDecide":
     "In chats that show cards, it shows you approvals with Approve and Reject buttons; elsewhere it gives you the link. You decide, not it.",
+  "mcpAgents.allow.builds":
+    "As the owner, you can also ask it to build new parts of Broccoli. You try them in a private preview and choose what your team gets.",
   "mcpAgents.allow.widenTitle": "Allow {client} to also change things for you?",
   "mcpAgents.allow.widenConnected": "{client} is connected and can read.",
   "mcpAgents.allow.neverApproves": "It never approves anything.",

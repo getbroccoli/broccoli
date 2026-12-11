@@ -98,7 +98,7 @@ export function createReviewExchange(
         await completeExchange(ask, operation, deadline, () => auditSwitch(logs, operation!, run));
         requireDeliverable(input);
         storeBinding(bindings, updated, operation, current?.digest);
-        return updated.cookies;
+        return { cookies: updated.cookies, returnPath: operation.returnPath };
       } catch (error) {
         if (childMayHaveCommitted && current) current.binding.retirementOnly = true;
         if (operation && !completionRequested && !deadline.aborted) {

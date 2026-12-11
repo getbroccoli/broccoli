@@ -34,12 +34,17 @@ export interface ReviewOperation {
   kind: "OPEN" | "SWITCH";
   targetUserId: string;
   expiresAt: Date;
+  /** The preview path its switch returns to, when the owner confirmed one. */
+  returnPath?: string;
 }
 
 /** Volatile review state. Its callers recheck live session and run authority before decisions. */
 export interface SandboxReviewState {
-  /** Starts a review for the owner's session and returns its one-time handoff. */
-  open(start: ReviewStart): { review: SandboxReview; handoff: string } | null;
+  /**
+   * Starts a review for the owner's session and returns its one-time handoff, which opens the
+   * preview at `returnPath` when one is given.
+   */
+  open(start: ReviewStart, returnPath?: string): { review: SandboxReview; handoff: string } | null;
   /** The live review bound to the session, if any. */
   findForSession(run: ReviewRun, sessionId: string): SandboxReview | null;
   /** The live review with this id, if any. */
@@ -47,7 +52,13 @@ export interface SandboxReviewState {
   /** The view the review's last completed exchange left, if any. */
   viewFor(run: ReviewRun, reviewId: string): ReviewView | null;
   /** The handoff that switches a candidate run to the confirmed target, or null if the view moved. */
-  confirm(run: ReviewRun, reviewId: string, targetUserId: string, revision: string): string | null;
+  confirm(
+    run: ReviewRun,
+    reviewId: string,
+    targetUserId: string,
+    revision: string,
+    returnPath?: string,
+  ): string | null;
   /** The live review a runner's choice belongs to, for its slot and credential. */
   reviewFor(
     runner: Pick<ReviewRun, "slot" | "credentialHash">,
@@ -72,7 +83,7 @@ export function createSandboxReviewState(clock: () => Date): SandboxReviewState 
   const current = (run: ReviewRun) => currentReviews(runs, run, clock());
   return {
     ...reviewOperations(current, clock),
-    open({ sessionExpiresAt, ...start }) {
+    open({ sessionExpiresAt, ...start }, returnPath) {
       const now = clock();
       const expiresAt = new Date(Math.min(+sessionExpiresAt, +now + REVIEW_LIFETIME_MS));
       if (expiresAt <= now) return null;
@@ -82,7 +93,7 @@ export function createSandboxReviewState(clock: () => Date): SandboxReviewState 
       if (entries.length >= MAX_REVIEWS) return null;
       const review = { ...start, id: opaqueId(), expiresAt };
       const entry = { review };
-      const handoff = issueHandoff(entry, "OPEN", review.ownerId, now);
+      const handoff = issueHandoff(entry, "OPEN", review.ownerId, now, returnPath);
       runs.set(start.run.runId, [...entries, entry]);
       return { review, handoff };
     },
@@ -92,11 +103,11 @@ export function createSandboxReviewState(clock: () => Date): SandboxReviewState 
       current(run).find(({ review }) => review.id === reviewId)?.review ?? null,
     viewFor: (run, reviewId) =>
       current(run).find(({ review }) => review.id === reviewId)?.view ?? null,
-    confirm(run, reviewId, targetUserId, revision) {
+    confirm(run, reviewId, targetUserId, revision, returnPath) {
       const entry = current(run).find(({ review }) => review.id === reviewId);
       if (!entry?.view || entry.review.mode !== "CANDIDATE" || entry.operation) return null;
       if (entry.view.revision !== revision || entry.view.subject === targetUserId) return null;
-      return issueHandoff(entry, "SWITCH", targetUserId, clock());
+      return issueHandoff(entry, "SWITCH", targetUserId, clock(), returnPath);
     },
     reviewFor(runner, choice) {
       const entries = [...runs.values()]
@@ -126,7 +137,7 @@ function reviewOperations(current: (run: ReviewRun) => ReviewEntry[], clock: () 
     begin(run: ReviewRun, choice: ReviewChoice, deadlineAt = Infinity): ReviewOperation | null {
       const selection = resolve(run, choice);
       if (!selection) return null;
-      const { entry, kind, targetUserId } = selection;
+      const { entry, kind, targetUserId, returnPath } = selection;
       const now = +clock();
       const expiresAt = new Date(
         Math.min(
@@ -138,7 +149,14 @@ function reviewOperations(current: (run: ReviewRun) => ReviewEntry[], clock: () 
       );
       if (+expiresAt <= now) return null;
       entry.pending = undefined;
-      entry.operation = { id: opaqueId(), review: entry.review, kind, targetUserId, expiresAt };
+      entry.operation = {
+        id: opaqueId(),
+        review: entry.review,
+        kind,
+        targetUserId,
+        expiresAt,
+        returnPath,
+      };
       return entry.operation;
     },
     findOperation: (run: ReviewRun, operationId: string) =>
@@ -179,7 +197,12 @@ function resolveChoice(entries: ReviewEntry[], choice: ReviewChoice) {
   const entry = entries.find(({ pending }) => pending?.digest === digest);
   if (!entry?.pending || entry.operation) return null;
   if (entry.pending.kind === "SWITCH" && choice.boundReviewId !== entry.review.id) return null;
-  return { entry, kind: entry.pending.kind, targetUserId: entry.pending.targetUserId };
+  return {
+    entry,
+    kind: entry.pending.kind,
+    targetUserId: entry.pending.targetUserId,
+    returnPath: entry.pending.returnPath,
+  };
 }
 
 interface ReviewEntry {
@@ -189,6 +212,7 @@ interface ReviewEntry {
     digest: string;
     kind: ReviewOperation["kind"];
     targetUserId: string;
+    returnPath?: string;
     expiresAt: number;
   };
   operation?: ReviewOperation;
@@ -217,12 +241,14 @@ function issueHandoff(
   kind: ReviewOperation["kind"],
   targetUserId: string,
   now: Date,
+  returnPath?: string,
 ): string {
   const handle = opaqueId();
   entry.pending = {
     digest: handoffDigest(handle),
     kind,
     targetUserId,
+    returnPath,
     expiresAt: Math.min(+entry.review.expiresAt, +now + HANDOFF_LIFETIME_MS),
   };
   return handle;

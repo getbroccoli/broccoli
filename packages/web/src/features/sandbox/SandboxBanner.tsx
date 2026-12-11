@@ -89,7 +89,7 @@ export function SandboxBanner({ release, subject }: Props) {
       {subject && reopen && <p role="status">{t("sandbox.review.reopen")}</p>}
       {status.kind === "CANDIDATE" && (
         <a
-          href={status.url}
+          href={reviewLinkWithReturn(status.url)}
           rel="noreferrer"
           className="inline-flex h-7 items-center rounded-md bg-foreground px-2.5 font-medium text-background hover:opacity-90"
         >
@@ -117,4 +117,10 @@ export function SandboxBanner({ release, subject }: Props) {
         )}
     </section>
   );
+}
+
+/** The review page's link, carrying the page the owner leaves so a switch can return to it. */
+function reviewLinkWithReturn(reviewUrl: string) {
+  const path = `${window.location.pathname}${window.location.search}`;
+  return `${reviewUrl}?return=${encodeURIComponent(path)}`;
 }

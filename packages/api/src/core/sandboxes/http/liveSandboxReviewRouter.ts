@@ -8,6 +8,7 @@ import type { SandboxReviewService } from "../app";
 import {
   importMapHash,
   MAX_REVIEW_BODY_BYTES,
+  MAX_REVIEW_RETURN_PATH_LENGTH,
   parseReviewPeopleParams,
   policyHeaders,
   REVIEW_DEADLINE_MS,
@@ -61,15 +62,41 @@ export function liveSandboxReviewRouter(
         : null;
     }),
   );
-  router.post("/api/sandbox-review/:runId/confirm", readReviewBody, (request, response) =>
-    answer(request, response, "CONFIRM", context, logger, async (security, session) => {
-      const choice = z
-        .strictObject({ targetUserId: reviewTarget, revision: reviewHandle })
-        .safeParse(request.body);
-      return choice.success ? reviews.confirm(security, { ...session, ...choice.data }) : null;
-    }),
+  router.post(
+    "/api/sandbox-review/:runId/confirm",
+    readReviewBody,
+    confirmReview(reviews, context, logger),
   );
   return router;
+}
+
+function confirmReview(
+  reviews: SandboxReviewService,
+  context: LiveSandboxReviewContext,
+  logger: Logger,
+): express.RequestHandler {
+  return (request, response) =>
+    answer(request, response, "CONFIRM", context, logger, async (security, session) => {
+      const choice = confirmChoice(request.body);
+      return choice.success
+        ? reviews.confirm(security, {
+            ...session,
+            ...choice.data,
+            returnPath: choice.data.returnPath ?? "",
+          })
+        : null;
+    });
+}
+
+/** A confirm body: the person picked, the view it was picked from, and the page to return to. */
+function confirmChoice(body: unknown) {
+  return z
+    .strictObject({
+      targetUserId: reviewTarget,
+      revision: reviewHandle,
+      returnPath: z.string().max(MAX_REVIEW_RETURN_PATH_LENGTH).optional(),
+    })
+    .safeParse(body);
 }
 
 async function answer(

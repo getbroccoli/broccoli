@@ -10,6 +10,7 @@ import { createInstanceService } from "../../../core/instance";
 import { permissionProfileRepository } from "../../../core/security";
 import {
   REVIEW_PEOPLE_LIMIT,
+  REVIEW_PERSON_JOB_TITLE_MAX_LENGTH,
   REVIEW_PERSON_LABEL_MAX_LENGTH,
   REVIEW_PERSON_NAME_MAX_LENGTH,
   type ReviewPeoplePage,
@@ -36,17 +37,28 @@ export function createSandboxPeopleService(
       if (ownerId === null) return { people: [], nextAfter: null };
       const found = await people.findPage({ ...query, ownerId, limit: REVIEW_PEOPLE_LIMIT + 1 });
       const page = found.slice(0, REVIEW_PEOPLE_LIMIT);
-      const [held, managers] = await Promise.all([
+      const employeeIds = page.flatMap(({ employeeId }) =>
+        employeeId === null ? [] : [employeeId],
+      );
+      const [held, managers, managerIds] = await Promise.all([
         permissions.findProfiles(page.map(({ id }) => id)),
-        employments.findManagersWithReports(
-          page.flatMap(({ employeeId }) => (employeeId === null ? [] : [employeeId])),
-          todayInLondon(),
-        ),
+        employments.findManagersWithReports(employeeIds, todayInLondon()),
+        employments.findManagerIds(employeeIds, todayInLondon()),
       ]);
+      const personOfEmployee = new Map(
+        page.flatMap(({ id, employeeId }) =>
+          employeeId === null ? [] : [[employeeId, id] as const],
+        ),
+      );
       return {
-        people: page.map(({ id, employeeId, name, sample }) => ({
+        people: page.map(({ id, employeeId, name, sample, jobTitle }) => ({
           id,
           name: name.trim().slice(0, REVIEW_PERSON_NAME_MAX_LENGTH) || "Unnamed person",
+          jobTitle: jobTitle?.trim().slice(0, REVIEW_PERSON_JOB_TITLE_MAX_LENGTH) || undefined,
+          managerId:
+            employeeId === null
+              ? undefined
+              : personOfEmployee.get(managerIds.get(employeeId) ?? ""),
           sample: sample === true && id !== ownerId,
           label: roleOf(
             id === ownerId,

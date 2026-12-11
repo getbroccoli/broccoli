@@ -12,17 +12,23 @@ type Props = { ownerId: string; currentUserId: string };
 export function DemoReviewPicker({ ownerId, currentUserId }: Props) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<"FAILED" | "REOPEN" | null>(null);
-  const { change, pending } = useIdentityChange(async (targetUserId: string) => {
-    setError(null);
-    try {
-      return (await chooseReviewPerson("/api/sandbox-review/switch", targetUserId)).status === 204;
-    } catch (failure) {
-      setError(
-        failure instanceof ReviewRequestError && failure.status === 409 ? "FAILED" : "REOPEN",
-      );
-      return false;
-    }
-  }, SANDBOX_SESSION_CHANNEL);
+  const { change, pending } = useIdentityChange(
+    async (targetUserId: string) => {
+      setError(null);
+      try {
+        return (
+          (await chooseReviewPerson("/api/sandbox-review/switch", { targetUserId })).status === 204
+        );
+      } catch (failure) {
+        setError(
+          failure instanceof ReviewRequestError && failure.status === 409 ? "FAILED" : "REOPEN",
+        );
+        return false;
+      }
+    },
+    SANDBOX_SESSION_CHANNEL,
+    true,
+  );
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

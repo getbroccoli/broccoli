@@ -9,8 +9,10 @@ import {
   type MailQuery,
   parseReviewPeopleParams,
   readMailQuery,
+  REVIEW_APP_MENU_PATH,
   REVIEW_PEOPLE_PATH,
   REVIEW_SIGN_IN_PATH,
+  type ReviewAppMenuPage,
   type ReviewPeoplePage,
   type ReviewPeopleQuery,
   reviewSignInBody,
@@ -23,6 +25,8 @@ interface ChildReadoutOptions {
   /** This child's own run's mail. */
   listMail: (query: MailQuery) => Promise<MailPage>;
   listPeople?: (query: ReviewPeopleQuery) => Promise<ReviewPeoplePage>;
+  /** This child's app menu paths, which live diffs with its own to choose where a preview opens. */
+  appMenu?: () => ReviewAppMenuPage;
   currentUser: (cookie: string) => Promise<string | null>;
   reviewSignIn: (body: z.infer<typeof reviewSignInBody>, headers: Headers) => Promise<Response>;
   runId: string;
@@ -60,20 +64,38 @@ export function childReadout({ token, listMail, ...review }: ChildReadoutOptions
   return router;
 }
 
+type ReviewFailed = (response: express.Response, stage: string) => express.Response;
+
 function mountReview(
   router: express.Router,
   {
     listPeople,
+    appMenu,
     currentUser,
     reviewSignIn,
     runId,
     logger,
   }: Omit<ChildReadoutOptions, "token" | "listMail">,
 ): void {
-  const failed = (response: express.Response, stage: string) => {
+  const failed: ReviewFailed = (response, stage) => {
     logger.warn({ runId, stage, outcome: "UNAVAILABLE" }, "Sandbox child review failed");
     return response.status(503).json({});
   };
+  router.get(REVIEW_APP_MENU_PATH, (_request, response) =>
+    appMenu ? response.json(appMenu()) : response.status(404).json({}),
+  );
+  mountPeoplePage(router, { failed, listPeople, currentUser });
+  mountSignInPage(router, { failed, reviewSignIn });
+}
+
+function mountPeoplePage(
+  router: express.Router,
+  {
+    failed,
+    listPeople,
+    currentUser,
+  }: Pick<ChildReadoutOptions, "listPeople" | "currentUser"> & { failed: ReviewFailed },
+): void {
   router.get(REVIEW_PEOPLE_PATH, async (request, response) => {
     const query = parseReviewPeopleParams(
       new URLSearchParams(request.url.split("?")[1] ?? ""),
@@ -95,6 +117,12 @@ function mountReview(
       return failed(response, "PEOPLE");
     }
   });
+}
+
+function mountSignInPage(
+  router: express.Router,
+  { failed, reviewSignIn }: Pick<ChildReadoutOptions, "reviewSignIn"> & { failed: ReviewFailed },
+): void {
   router.post(REVIEW_SIGN_IN_PATH, readReviewBody, async (request, response) => {
     const body = reviewSignInBody.safeParse(request.body);
     if (!body.success) return response.status(400).json({});

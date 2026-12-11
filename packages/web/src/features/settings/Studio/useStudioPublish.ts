@@ -17,7 +17,9 @@ export type PublishValues = {
   sandboxId: string;
   runId: string;
   buildDigest: string;
+  module: string | null;
   version: string;
+  menuLabel: string | null;
   time: string;
 };
 
@@ -28,7 +30,9 @@ export function publishValuesOf({ preview }: Overview): PublishValues | null {
     sandboxId: preview.sandbox.id,
     runId: preview.runId,
     buildDigest: preview.buildDigest,
+    module: preview.module,
     version: preview.version,
+    menuLabel: preview.menuLabel ?? null,
     time: TIME.format(new Date(preview.readyAt ?? preview.sandbox.lastUsedAt)),
   };
 }

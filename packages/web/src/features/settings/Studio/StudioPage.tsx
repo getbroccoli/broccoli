@@ -1,10 +1,14 @@
+import { useQuery } from "@apollo/client/react";
+import { WorkspaceMenuDocument } from "@getbroccoli/web-sdk/graphql";
 import { Button, Skeleton, Tabs, TabsList, TabsPanel, TabsTab } from "@getbroccoli/web-sdk/ui";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
+import { AppMenuDocument, ManualProcessesDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { ConfirmDialog } from "./ConfirmDialog";
+import { moduleMenuEntryOf } from "./moduleMenu";
 import { PreviewChangedDialog } from "./PreviewChangedDialog";
 import { PublishedTab } from "./PublishedTab";
 import { studioCard } from "./studioCard";
@@ -27,6 +31,10 @@ export function StudioPage() {
   const { data, dismissedAttemptId, dismiss, error, refetch, unreachable } = useStudioPolling(
     publish.lost ?? undo.lost,
   );
+  const company = useQuery(WorkspaceMenuDocument, { fetchPolicy: "cache-first" }).data?.company;
+  const pages = useQuery(AppMenuDocument, { fetchPolicy: "cache-first" }).data?.appMenu ?? [];
+  const processes =
+    useQuery(ManualProcessesDocument, { fetchPolicy: "cache-first" }).data?.manualProcesses ?? [];
   const { tab, publish: publishAsked } = useSearch({ from: "/_authenticated/settings/studio" });
   const navigate = useNavigate({ from: "/settings/studio" });
   // The values Publish sends, kept from the card the owner confirmed.
@@ -132,13 +140,24 @@ export function StudioPage() {
       <ConfirmDialog
         open={publishing !== null}
         onOpenChange={(open) => !open && setPublishing(null)}
-        title={t("studio.publish.title", { version: publishing?.version ?? "" })}
-        description={t("studio.publish.description")}
+        title={t("studio.publish.title")}
+        description={publishDescription(
+          company?.name ?? t("workspace.name"),
+          publishing?.menuLabel ??
+            moduleMenuEntryOf({ pages, processes }, publishing?.module ?? null)?.label ??
+            null,
+        )}
         confirmLabel={t("studio.publish.confirm")}
         pending={publish.pending}
         error={publish.error ?? undefined}
         onConfirm={confirmPublish}
-      />
+      >
+        <p className="text-sm">{t("studio.publish.sample")}</p>
+        <p className="text-sm">{t("studio.publish.pause")}</p>
+        <p className="text-xs text-muted-foreground">
+          {t("studio.publish.version", { version: publishing?.version ?? "" })}
+        </p>
+      </ConfirmDialog>
       <PreviewChangedDialog tried={tried} onClose={() => setTried(null)} />
       <UndoDialog
         open={undoing}
@@ -150,4 +169,11 @@ export function StudioPage() {
       />
     </section>
   );
+}
+
+/** What publishing gives the team: the preview's menu label, else live's, else the version. */
+function publishDescription(company: string, moduleLabel: string | null): string {
+  return moduleLabel
+    ? t("studio.publish.description", { company, module: moduleLabel })
+    : t("studio.publish.descriptionNoModule", { company });
 }

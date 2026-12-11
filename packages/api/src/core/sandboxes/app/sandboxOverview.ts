@@ -56,6 +56,8 @@ export interface SandboxSummary {
   readyAt: Date | null;
   /** The creator's name, or their email when they have none. */
   createdBy: string;
+  /** The user who created it, for naming them by the employee they are linked to. */
+  createdByUserId: string;
   createdByAgent: boolean;
   lastUsedAt: Date;
   run: {
@@ -209,6 +211,7 @@ async function summariesOf(
       readyNote: sandbox.readyNote,
       readyAt: sandbox.readyAt,
       createdBy: personName(creator),
+      createdByUserId: sandbox.createdBy,
       createdByAgent: sandbox.slot === "AGENT",
       lastUsedAt: sandbox.lastUsedAt,
       run: run && {

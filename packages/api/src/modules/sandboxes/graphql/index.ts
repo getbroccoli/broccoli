@@ -1,1 +1,1 @@
-export { createResolvers, type SandboxesOfLive } from "./resolvers";
+export { createResolvers, type CreatorNames, type SandboxesOfLive } from "./resolvers";

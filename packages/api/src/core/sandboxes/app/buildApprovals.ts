@@ -8,6 +8,7 @@ import {
   type PreviewState,
   previewStateOf,
   requireBuildOwner,
+  reviewMenuLabel,
   SANDBOX_NOT_FOUND,
   type SandboxBuild,
 } from "../domain";
@@ -26,6 +27,7 @@ import {
   type ReleaseRevertPreview,
 } from "./buildRevert";
 import { changedVersions, createPublisher, onlyChange } from "./publishRequest";
+import type { SandboxReadoutService } from "./sandboxReadoutService";
 
 const identifier = z.uuid();
 
@@ -63,6 +65,8 @@ export interface BuildApprovals {
     buildDigest: string;
     module: string | null;
     version: string | null;
+    /** The module's menu label in the preview's build; null when live or the preview names it neither. */
+    menuLabel: string | null;
     state: PreviewState;
     startedByAgent: boolean;
   }>;
@@ -84,6 +88,8 @@ export function createBuildApprovals({
   release,
   releaseIdentity,
   releaseCapability,
+  liveMenuPaths = [],
+  readouts,
   clock = () => new Date(),
 }: LiveImage & {
   orm: Orm;
@@ -91,6 +97,10 @@ export function createBuildApprovals({
   logger: Logger;
   packages: ModulePackageCatalog;
   releaseCapability?: ReleaseCapability;
+  /** Live's app menu paths, which the preview's menu adds to. */
+  liveMenuPaths?: readonly string[];
+  /** The readout that serves the preview run's app menu. */
+  readouts?: Pick<SandboxReadoutService, "readAppMenu">;
   clock?: () => Date;
 }): BuildApprovals {
   const image = { release, releaseIdentity };
@@ -131,16 +141,24 @@ export function createBuildApprovals({
       const live = await effectiveLiveBuildOf(orm, image);
       const changed = run ? await changedVersions(orm, packages, run.build, live.build) : [];
       const only = onlyChange(changed);
+      const state = previewStateOf({
+        run: run ?? null,
+        liveBuild: live,
+        changedModules: changed.map(({ module }) => module),
+      });
+      const menu =
+        state === "PREVIEW_READY_TO_PUBLISH" && run
+          ? await readouts?.readAppMenu(ctx, { runId: run.id }).catch(() => null)
+          : null;
       return {
         runId: run && !run.endedAt ? run.id : null,
         buildDigest: run?.buildDigest ?? sandbox.buildDigest,
         module: only?.module ?? null,
         version: only?.version ?? null,
-        state: previewStateOf({
-          run: run ?? null,
-          liveBuild: live,
-          changedModules: changed.map(({ module }) => module),
-        }),
+        menuLabel: menu?.entries
+          ? reviewMenuLabel(liveMenuPaths, menu.entries, only?.module ?? null)
+          : null,
+        state,
         startedByAgent: !!run?.viaAgentConnection,
       };
     },

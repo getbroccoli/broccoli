@@ -27,7 +27,7 @@ export function DemoReviewChoices({ ownerId, currentUserId, pending, error, onPi
         {error === "FAILED" && t("sandbox.review.failed")}
         {error === "REOPEN" && t("sandbox.review.reopen")}
       </p>
-      <p className="px-2 text-xs text-muted-foreground">{t("sandbox.review.recorded")}</p>
+      <p className="px-2 text-xs text-muted-foreground">{t("sandbox.review.onlyYou")}</p>
     </>
   );
 }

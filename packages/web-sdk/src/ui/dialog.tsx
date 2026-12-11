@@ -44,10 +44,14 @@ const DIALOG_WIDTHS = {
 /** The frame every dialog shares: a header strip, a body that scrolls, a footer strip. */
 const DIALOG_FRAME =
   "fixed top-1/2 left-1/2 z-50 grid max-h-[86vh] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl bg-popover px-8 py-7 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
-const DIALOG_HEADER =
-  "sticky -top-7 z-20 -mx-8 -mt-7 mb-3 border-b bg-popover px-8 py-5 group-data-[close]/dialog-content:pr-16";
-const DIALOG_FOOTER =
-  "sticky -bottom-7 z-20 -mx-8 -mb-7 mt-3 flex flex-wrap items-center justify-end gap-2 border-t bg-popover px-7 py-5";
+// A dialog without a body keeps no empty band between its title and its buttons: its header meets
+// its footer directly, so neither draws the strip line or the gap a body needs.
+const HEADER_WITHOUT_BODY =
+  "has-[+[data-slot=dialog-footer]]:mb-0 has-[+[data-slot=dialog-footer]]:border-b-0 has-[+[data-slot=alert-dialog-footer]]:mb-0 has-[+[data-slot=alert-dialog-footer]]:border-b-0";
+const FOOTER_WITHOUT_BODY =
+  "[[data-slot=dialog-header]+&]:mt-0 [[data-slot=dialog-header]+&]:border-t-0 [[data-slot=alert-dialog-header]+&]:mt-0 [[data-slot=alert-dialog-header]+&]:border-t-0";
+const DIALOG_HEADER = `sticky -top-7 z-20 -mx-8 -mt-7 mb-3 border-b bg-popover px-8 py-5 group-data-[close]/dialog-content:pr-16 ${HEADER_WITHOUT_BODY}`;
+const DIALOG_FOOTER = `sticky -bottom-7 z-20 -mx-8 -mb-7 mt-3 flex flex-wrap items-center justify-end gap-2 border-t bg-popover px-7 py-5 ${FOOTER_WITHOUT_BODY}`;
 const DIALOG_TITLE = "font-heading text-[19px] leading-tight font-medium";
 
 function DialogContent({

@@ -2,6 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState, useTransition } from "react";
 
 import { markSessionStale } from "@/apollo";
+import { sameOriginPath } from "@/lib/sameOriginPath";
 
 /** Counts switches in this page, so each one's visit to Today is told apart from any other. */
 let switches = 0;
@@ -13,20 +14,22 @@ let switches = 0;
 let switching = false;
 
 /**
- * Runs an action that changes the browser identity, then loads Today afresh in every tab, so
+ * Runs an action that changes the browser identity, then loads the page afresh in every tab, so
  * nothing a page holds for one person shows as the other; `pending` lasts until the page unloads.
  * It opens Today first, so an unsaved edit asks to be discarded before anything changes; keeping
- * the edit cancels the switch for good; one whose action returns false changes nothing.
+ * the edit cancels the switch for good; one whose action returns false changes nothing. With
+ * `stayOnPage` it opens the page it was on instead of Today once the switch is done.
  */
 export function useIdentityChange<Args extends unknown[]>(
   action: (...args: Args) => Promise<boolean>,
   channelName: string,
+  stayOnPage = false,
 ) {
   const router = useRouter();
   const [running, startTransition] = useTransition();
   const [leaving, setLeaving] = useState(false);
 
-  const switchNow = (args: Args) => {
+  const switchNow = (args: Args, returnTo: string) => {
     if (switching) return;
     switching = true;
     startTransition(async () => {
@@ -42,15 +45,18 @@ export function useIdentityChange<Args extends unknown[]>(
       const channel = new BroadcastChannel(channelName);
       channel.postMessage("changed");
       channel.close();
-      window.location.replace("/");
+      window.location.replace(returnTo);
     });
   };
 
   const change = (...args: Args) => {
     const visit = `switch-${++switches}`;
+    const returnTo = stayOnPage
+      ? sameOriginPath(`${window.location.pathname}${window.location.search}`)
+      : "/";
     // A kept edit leaves this navigation unsettled, and a later visit to Today carries no hash.
     void router.navigate({ to: "/", hash: visit }).then(() => {
-      if (router.state.location.hash === visit) switchNow(args);
+      if (router.state.location.hash === visit) switchNow(args, returnTo);
     });
   };
 

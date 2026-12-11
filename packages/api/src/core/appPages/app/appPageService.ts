@@ -9,6 +9,8 @@ import type { PageSpec } from "@getbroccoli/web-sdk/pages";
 import { withToday } from "../../processes";
 import type { RecordPortService } from "../../records";
 import {
+  type AppMenuEntry,
+  appMenuOf,
   type CheckedAppPage,
   fieldErrorsOf,
   matchAddress,
@@ -47,21 +49,8 @@ export interface OpenedAppPage {
   state: { me: string | null; route: Record<string, unknown> };
 }
 
-export interface AppMenuEntry {
-  label: string;
-  position: number;
-  path: string;
-}
-
 /** The most bytes a call's values take, serialized. */
 const MAX_VALUES_BYTES = 64 * 1024;
-
-/** The pages' menu entries, by position, then path. */
-function menuOf(pages: readonly CheckedAppPage[]): AppMenuEntry[] {
-  return pages
-    .flatMap(({ menu, path }) => (menu ? [{ ...menu, path }] : []))
-    .sort((a, b) => a.position - b.position || a.path.localeCompare(b.path));
-}
 
 const REFUSAL_CODES = new Set([
   "NOT_FOUND",
@@ -84,7 +73,7 @@ export function createAppPageService({
   transact: Transact;
   logger: Logger;
 }): AppPageService {
-  const menu = menuOf(pages);
+  const menu = appMenuOf(pages);
 
   /** The record a param names, as the viewer reads it; null when none or two. */
   async function routeRecord(

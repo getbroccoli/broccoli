@@ -20,7 +20,7 @@ import {
   checkModuleNotifySteps,
   notificationsModule,
 } from "../core/notifications";
-import { appPagesModule } from "../core/appPages";
+import { appMenuOf, appPagesModule, checkAppPages } from "../core/appPages";
 import { perRequest } from "../core/graphql";
 import { checkRecordPorts, createRecordsHandle, recordProcessActions } from "../core/records";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
@@ -36,6 +36,7 @@ import { createOptionalModules, moduleDeclarationsOf } from "./createOptionalMod
 import { createDemoFillService, DEMO_OWNER_NAME, demoModule } from "./demo";
 import {
   createEmployeeInviteService,
+  createEmployeeReadService,
   createEmployeeSetupService,
   createEmployeesHandle,
   createPeopleAdapter,
@@ -90,6 +91,7 @@ export { createOptionalModules };
 const setup = { employee: createEmployeeSetupService(), document: createDocumentSetupService() };
 
 /** Every module of the API, each given only the dependencies it uses. */
+/* eslint-disable max-lines -- the composition root: one line per module's wiring. */
 // eslint-disable-next-line broccoli/max-lines-per-function -- the composition root: one line per module's wiring.
 export function createModules(core: ModuleDependencies, settings: ModuleSettings): Modules {
   const { deployment, brandLookupUrl, slack, openRouter, broccoliAiUrl, resendApiUrl } = settings;
@@ -103,6 +105,9 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   });
   // Other modules read, set up and lock employees through this handle.
   const employees = createEmployeesHandle(core);
+  const employeeNamesByUserIds = createEmployeeReadService({
+    orm: core.orm,
+  }).readEmployeeNamesByUserIds;
   // Processes are built below, so a task reads its run's outcome only once the start has made them.
   const outcomeLabels: ReadOutcomeLabels = (db, taskId) => processes.readOutcomeLabels(db, taskId);
   const tasks = createTaskService({ ...core, outcomeLabels });
@@ -201,6 +206,9 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   // Collects the problems of checks that do not need each other to pass, so one start names them all.
   const problems = collectProblems();
   problems.check(() => checkModuleNotifySteps(moduleDeclarations, emailTemplates));
+  // Live's menu, which a preview's landing page must add to; empty until the pages check passes.
+  const appMenu = problems.check(() => appMenuOf(checkAppPages(moduleDeclarations))) ?? [];
+  const appMenuPaths = appMenu.map(({ path }) => path);
   const manualProcesses = createManualProcessService({
     ...core,
     processes: checkedProcesses,
@@ -289,7 +297,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       sandboxSettings: settings,
       demoOwnerName: DEMO_OWNER_NAME,
     }),
-    sandboxesModule(core, settings, modulePackageCatalog),
+    sandboxesModule(core, settings, modulePackageCatalog, appMenuPaths, employeeNamesByUserIds),
     ...optionalModules,
     tasksModule({ ...core, tasks, customFields }),
     processesModule({ logger: core.logger, processes, manualProcesses, tasks }),
@@ -305,6 +313,10 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   return {
     manifests: [...manifests, recordsModule(core, allRecordTypes), pages],
     sandboxPeople: (query) => sandboxPeople.readPeople(system, query),
+    sandboxAppMenu: () => ({
+      paths: appMenuPaths,
+      entries: appMenu.map(({ label, moduleId, path }) => ({ label, moduleId, path })),
+    }),
     setupDemo: { prepareStart: importServices.prepareDemoStart, deleteAllEmployees },
     addApprovedPeople: importServices.addApprovedPeople,
     agentAccess: { connections: agentAccess.connections, tokens: agentAccess.tokens },

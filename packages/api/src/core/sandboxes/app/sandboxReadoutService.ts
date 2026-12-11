@@ -30,6 +30,8 @@ import {
   readMailCursor,
   requireRelayTime,
   requireSandboxCaller,
+  type ReviewAppMenuPage,
+  reviewAppMenuPage,
   runnerLogPageSchema,
   sandboxApiUnavailable,
   sandboxLogModule,
@@ -40,7 +42,7 @@ import { RUN_NOT_FOUND } from "./sandboxAccess";
 import type { SandboxService } from "./sandboxService";
 
 /**
- * A ready run's logs, captured mail and sample-person API through its trusted runner.
+ * A ready run's logs, captured mail, app menu and sample-person API through its trusted runner.
  * Readout text has control characters removed and stays untrusted.
  */
 export interface SandboxReadoutService {
@@ -56,6 +58,12 @@ export interface SandboxReadoutService {
     input: { runId: string } & MailQuery,
     signal?: AbortSignal,
   ): Promise<MailPage>;
+  /** The run's app menu, whose entries name what its build adds to live's. */
+  readAppMenu(
+    ctx: SecurityContext,
+    input: { runId: string },
+    signal?: AbortSignal,
+  ): Promise<ReviewAppMenuPage>;
   /** One operation as a sample person, while the caller's exact agent run is ready. */
   callGraphql(
     ctx: SecurityContext,
@@ -156,6 +164,11 @@ export function createSandboxReadoutService({
         signal,
       });
       return { ...page, mail: page.mail.map(inertMail) };
+    },
+
+    async readAppMenu(ctx, { runId }, signal) {
+      requireReader(ctx);
+      return readPage(ctx, runId, { path: "app-menu", schema: reviewAppMenuPage, signal });
     },
 
     async callGraphql(ctx, input, issueTicket, callerSignal) {

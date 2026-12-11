@@ -17,6 +17,7 @@ export interface SandboxPeopleRepository {
       id: string;
       employeeId: string | null;
       name: string;
+      jobTitle: string | null;
       sample: boolean | null;
     }[]
   >;
@@ -29,14 +30,22 @@ export function sandboxPeopleRepository(orm: Orm): SandboxPeopleRepository {
       const name = sql<string>`coalesce(${employees.firstName} || ' ' || ${employees.lastName}, ${user.name})`;
       const literal = search.replace(/[\\%_]/g, "\\$&");
       return ormOf(orm)
-        .select({ id: user.id, employeeId: employees.id, name, sample: employees.isDemo })
+        .select({
+          id: user.id,
+          employeeId: employees.id,
+          name,
+          jobTitle: employees.jobTitle,
+          sample: employees.isDemo,
+        })
         .from(user)
         .leftJoin(employees, eq(employees.userId, user.id))
         .where(
           and(
             or(owner, isNotNull(employees.id)),
             subject ? eq(user.id, subject) : undefined,
-            search ? ilike(name, `%${literal}%`) : undefined,
+            search
+              ? or(ilike(name, `%${literal}%`), ilike(employees.jobTitle, `%${literal}%`))
+              : undefined,
             after === null
               ? undefined
               : and(ne(user.id, ownerId), after === ownerId ? undefined : gt(user.id, after)),

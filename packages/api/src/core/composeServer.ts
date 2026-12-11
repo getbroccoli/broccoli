@@ -183,7 +183,14 @@ export function currentModuleServices(modules: Modules, current: () => Compositi
         return people(query);
       }
     : undefined;
-  return { demo, addApprovedPeople, sandboxPeople };
+  const sandboxAppMenu: Modules["sandboxAppMenu"] = modules.sandboxAppMenu
+    ? () => {
+        const menu = current().modules.sandboxAppMenu;
+        if (!menu) throw new Error("The current composition serves no sandbox menu.");
+        return menu();
+      }
+    : undefined;
+  return { demo, addApprovedPeople, sandboxPeople, sandboxAppMenu };
 }
 
 /** The same handlers, limits and schedules, each attempt reading the current handler once. */

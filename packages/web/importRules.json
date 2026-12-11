@@ -65,7 +65,7 @@
       "src/lib/useIdentityChange",
       "src/modulePackages"
     ],
-    "src/lib/useIdentityChange": ["src/apollo"],
+    "src/lib/useIdentityChange": ["src/apollo", "src/lib/sameOriginPath"],
     "src/features/auth": [
       "src/__generated__",
       "src/features/setup",
@@ -190,6 +190,7 @@
     ],
     "src/lib/listPage": ["src/apollo"],
     "src/lib/postJson": [],
+    "src/lib/sameOriginPath": [],
     "src/lib/useCopyToClipboard": [],
     "src/lib/useDebouncedValue": [],
     "src/apollo": ["src/__generated__"],

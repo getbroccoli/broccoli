@@ -3,6 +3,15 @@ import { createHash } from "node:crypto";
 export const REVIEW_BOOTSTRAP_SCRIPT = `
 const handoff = location.hash.slice(1);
 history.replaceState(null, "", "/sign-in?review=1");
+function returnPath(value) {
+  if (typeof value !== "string" || value[0] !== "/" || value.length > 2048 ||
+    /[\\u0000-\\u0020\\u007f]/.test(value)) return "/";
+  try {
+    return new URL(value, "http://x").origin === "http://x" ? value : "/";
+  } catch {
+    return "/";
+  }
+}
 async function redeem() {
   if (!/^[A-Za-z0-9_-]{43}$/.test(handoff)) throw new Error();
   const response = await fetch("/api/sandbox-review/redeem", {
@@ -13,11 +22,12 @@ async function redeem() {
     headers: {"content-type": "application/json", "x-sandbox-review": "1"},
     body: JSON.stringify({handoff}),
   });
-  if (response.status !== 204) throw new Error();
+  if (response.status !== 200) throw new Error();
+  const {returnPath: path} = await response.json();
   const channel = new BroadcastChannel("broccoli-sandbox-session");
   channel.postMessage("changed");
   channel.close();
-  location.replace("/");
+  location.replace(returnPath(path));
 }
 redeem().catch(() => {
   document.body.classList.add("failed");

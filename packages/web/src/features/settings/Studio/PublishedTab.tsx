@@ -1,12 +1,23 @@
 import { useQuery } from "@apollo/client/react";
 import { Button } from "@getbroccoli/web-sdk/ui";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { StudioDocument } from "@/__generated__/graphql";
+import {
+  AppMenuDocument,
+  ManualProcessesDocument,
+  StudioDocument,
+  type StudioQuery,
+} from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { historyMoment, releaseMoment } from "./moment";
+import { type ModuleMenu, type ModuleMenuEntry, moduleMenuEntryOf } from "./moduleMenu";
 import { historyOutcome, isPublishing, publishedBy } from "./publishAttempt";
+
+type HistoryNode = NonNullable<
+  StudioQuery["sandboxes"]
+>["publishAttempts"]["edges"][number]["node"];
 
 type Props = {
   /** The version a pending Undo puts back, when this page watched the owner confirm it. */
@@ -19,8 +30,13 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   const { data, fetchMore } = useQuery(StudioDocument, { fetchPolicy: "cache-first" });
+  const pages = useQuery(AppMenuDocument, { fetchPolicy: "cache-first" }).data?.appMenu ?? [];
+  const processes =
+    useQuery(ManualProcessesDocument, { fetchPolicy: "cache-first" }).data?.manualProcesses ?? [];
+  const menu = { pages, processes };
   const overview = data?.sandboxes;
   const live = overview?.activeRelease ?? null;
+  const liveEntry = live ? moduleMenuEntryOf(menu, live.module) : null;
   const attempts = overview?.publishAttempts;
   const publishing = isPublishing(overview?.lastPublishAttempt ?? null);
   const now = new Date();
@@ -63,7 +79,7 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
             <span className="font-semibold">
               {t("studio.card.version", { version: live.version })}
             </span>{" "}
-            ·{" "}
+            · <ModuleName entry={liveEntry} module={live.module} /> ·{" "}
             {live.outcome === "PUBLISH_UNDO_IN_PROGRESS" ? (
               undoPrevious ? (
                 t("studio.undo.puttingBack", { previous: undoPrevious })
@@ -77,6 +93,7 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
               </span>
             )}
           </p>
+          <OpenMenuEntry entry={liveEntry} />
         </section>
       ) : (
         <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
@@ -90,15 +107,7 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
           </h3>
           <ul className="divide-y rounded-xl border">
             {attempts.edges.map(({ node }) => (
-              <li key={node.id} className="flex items-center gap-3 px-4 py-3 text-sm">
-                <span className="w-12 shrink-0 text-muted-foreground tabular-nums">
-                  {node.version}
-                </span>
-                <span className="min-w-0 flex-1 wrap-anywhere">{historyOutcome(node)}</span>
-                <span className="shrink-0 text-muted-foreground">
-                  {historyMoment(node.releasedAt ?? node.requestedAt, now)}
-                </span>
-              </li>
+              <HistoryRow key={node.id} node={node} menu={menu} now={now} />
             ))}
           </ul>
           {attempts.pageInfo.hasNextPage && attempts.pageInfo.endCursor && (
@@ -146,5 +155,52 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
         </section>
       )}
     </div>
+  );
+}
+
+/** One publish since, naming the module it published and opening it. */
+function HistoryRow({ node, menu, now }: { node: HistoryNode; menu: ModuleMenu; now: Date }) {
+  const entry = moduleMenuEntryOf(menu, node.module);
+  return (
+    <li className="flex items-center gap-3 px-4 py-3 text-sm">
+      <span className="w-12 shrink-0 text-muted-foreground tabular-nums">{node.version}</span>
+      <span className="min-w-0 flex-1 wrap-anywhere">
+        <ModuleName entry={entry} module={node.module} /> · {historyOutcome(node)}
+      </span>
+      <OpenMenuEntry entry={entry} />
+      <span className="shrink-0 text-muted-foreground">
+        {historyMoment(node.releasedAt ?? node.requestedAt, now)}
+      </span>
+    </li>
+  );
+}
+
+/** The module's menu label, else its id while live's menu does not show it. */
+function ModuleName({ entry, module }: { entry: ModuleMenuEntry | null; module: string }) {
+  return <>{entry?.label ?? module}</>;
+}
+
+/** Opens the module's first menu entry; nothing when live's menu does not show it yet. */
+function OpenMenuEntry({ entry }: { entry: ModuleMenuEntry | null }) {
+  if (!entry) return null;
+  const label = t("studio.published.open");
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="shrink-0"
+      render={
+        entry.kind === "page" ? (
+          <Link to="/$" params={{ _splat: entry.path.slice(1) }} />
+        ) : (
+          <Link
+            to="/apps/$moduleId/$processKey/{-$recordId}"
+            params={{ moduleId: entry.moduleId, processKey: entry.key }}
+          />
+        )
+      }
+    >
+      {label}
+    </Button>
   );
 }

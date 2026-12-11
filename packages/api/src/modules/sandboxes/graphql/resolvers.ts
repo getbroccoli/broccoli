@@ -15,11 +15,18 @@ import {
   type BuildApprovals,
   type SandboxesOverview,
   type SandboxService,
+  type SandboxSummary,
 } from "../../../core/sandboxes";
 import { buildApprovalResolvers } from "./buildApprovalResolvers";
 
 const REFUSALS = ["CONFLICT", "INVALID_INPUT", "NOT_FOUND", "UNAVAILABLE"] as const;
 const LIVE_ONLY = "Sandboxes run only on live.";
+
+/** The person who built a sandbox, by their user id: their employee's name, else their account's; the employees module fills it. */
+export type CreatorNames = (
+  ctx: SecurityContext,
+  userIds: readonly string[],
+) => Promise<Map<string, string>>;
 
 /** Live's sandboxes as Settings reaches them; null in a sandbox, which has none. */
 export type SandboxesOfLive = {
@@ -27,7 +34,11 @@ export type SandboxesOfLive = {
   service: SandboxService | null;
   /** Live's release, which every new sandbox runs. */
   release: string;
+  /** Live's app menu paths, which a preview's landing page must add to. */
+  appMenuPaths: readonly string[];
   approvals: BuildApprovals;
+  /** Names creators by their employee; without it they are named by their account. */
+  creatorNames?: CreatorNames;
 } | null;
 
 export interface SandboxesOverviewParent {
@@ -36,6 +47,7 @@ export interface SandboxesOverviewParent {
 
 export function createResolvers(live: SandboxesOfLive): Resolvers {
   const buildResolvers = buildApprovalResolvers(live?.approvals);
+  const liveMenuPaths = live?.appMenuPaths ?? [];
   const approvalsOf = (): BuildApprovals => {
     if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
     return live.approvals;
@@ -47,7 +59,7 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
   const payload = (run: () => Promise<{ sandbox: ResolversTypes["StoredSandbox"] }>) =>
     mutationPayload<ResolversTypes["SandboxPayload"]>(run, REFUSALS);
   const changed = async (ctx: SecurityContext, sandboxId: string) => ({
-    sandbox: await service().read(ctx, sandboxId),
+    sandbox: await namedCreator(live, ctx, await service().read(ctx, sandboxId)),
   });
   const lifecycle = perRequest((context) => {
     let overview: Promise<SandboxesOverview> | undefined;
@@ -75,8 +87,9 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
       preview: async (overview, _args, context) => {
         const ctx = context.getActor();
         const { items } = await overview.lifecycle();
-        const sandbox = items.find((item) => item.createdByAgent);
-        if (!sandbox) return null;
+        const found = items.find((item) => item.createdByAgent);
+        if (!found) return null;
+        const sandbox = await namedCreator(live, ctx, found);
         const facts = await approvalsOf().previewFacts(ctx, sandbox.id);
         const markedReady = sandbox.readyDigest === facts.buildDigest;
         return {
@@ -100,7 +113,7 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
         const id = await approvalsOf().sandboxIdOfRun(ctx, sandboxRunId);
         if (!id || !live?.service) return null;
         try {
-          return await live.service.read(ctx, id);
+          return await namedCreator(live, ctx, await live.service.read(ctx, id));
         } catch (error) {
           if (error instanceof ApplicationError && error.code === "NOT_FOUND") return null;
           throw error;
@@ -128,9 +141,22 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
                 ...browser,
                 sandboxId: id,
                 publicOrigin: context.publicOrigin,
+                liveMenuPaths,
               })
             : service().openTicket(context.getActor(), { sandboxId: id }, context.publicOrigin);
         }, REFUSALS),
     },
   };
+}
+
+/** The sandbox's creator named by their employee, when the employees module fills that in. */
+async function namedCreator(
+  live: SandboxesOfLive,
+  ctx: SecurityContext,
+  sandbox: SandboxSummary,
+): Promise<SandboxSummary> {
+  const name = (await live?.creatorNames?.(ctx, [sandbox.createdByUserId]))?.get(
+    sandbox.createdByUserId,
+  );
+  return name === undefined ? sandbox : { ...sandbox, createdBy: name };
 }

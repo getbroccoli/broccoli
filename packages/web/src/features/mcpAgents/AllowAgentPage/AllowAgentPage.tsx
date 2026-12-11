@@ -29,6 +29,7 @@ export function AllowAgentPage({ signedRequest }: Props) {
   const clientName = useAgentClientName(clientId);
   const { data, error } = useQuery(AllowAgentDocument);
   const writePromises = agentParts.useParts().map(({ writePromise }) => writePromise);
+  const canDevelopModules = (data?.me?.operations ?? []).includes(DEVELOP_MODULES);
   const [answering, setAnswering] = useState(false);
   const [outcome, setOutcome] = useState<"expired" | "failed" | null>(null);
   const client = clientName ?? t("mcpAgents.allow.unnamedClient");
@@ -98,7 +99,7 @@ export function AllowAgentPage({ signedRequest }: Props) {
           </p>
         )}
         <ul className="flex flex-col gap-2.5 text-sm">
-          {allowPromises(scopes, writePromises).map((promise) => (
+          {allowPromises(scopes, writePromises, canDevelopModules).map((promise) => (
             <li key={promise} className="flex gap-2.5">
               <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-brand" aria-hidden />
               {promise}
@@ -172,3 +173,6 @@ function dayAndMonthOf(dateTime: string): string {
     new Date(dateTime),
   );
 }
+
+/** The operation only the owner profile holds today: the person may have their agent build modules. */
+const DEVELOP_MODULES = "DEVELOP_MODULES";

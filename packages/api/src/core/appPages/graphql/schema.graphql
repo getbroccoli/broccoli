@@ -18,6 +18,8 @@ type AppMenuEntry {
   label: String!
   position: Int!
   path: String!
+  "The module whose page it opens."
+  moduleId: String
 }
 
 extend type Query {

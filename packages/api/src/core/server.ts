@@ -143,7 +143,10 @@ export async function startServer(
     });
     // A sandbox tells its runner what the step applied; live and self-hosted write nothing.
     await (mode === "sandbox" ? recordReleaseStep(env.dataDir, releaseStep, logger) : releaseStep);
-    const { demo, addApprovedPeople, sandboxPeople } = currentModuleServices(modules, current);
+    const { demo, addApprovedPeople, sandboxPeople, sandboxAppMenu } = currentModuleServices(
+      modules,
+      current,
+    );
     const plugins = [
       // First, so its refusal while acting comes before any other plugin's checks.
       actingAsPlugin(database.orm, () => current().people),
@@ -177,6 +180,7 @@ export async function startServer(
           sandboxKey: encryptionKey,
           findSampleUserId: modules.findSandboxSampleUserId,
           sandboxPeople,
+          sandboxAppMenu,
           clock,
         });
         break;
