@@ -1,5 +1,8 @@
 import type { FieldDescription } from "@getbroccoli/sdk/records";
 
+/** An ISO 4217 code as the browser formats it: `Intl.NumberFormat` refuses any other currency. */
+const CURRENCY_CODE = /^[A-Z]{3}$/;
+
 /** Why a field cannot be drawn or ordered, or null when it can. */
 export function fieldProblem(
   field: FieldDescription,
@@ -19,6 +22,9 @@ export function fieldProblem(
   }
   if (field.currency !== undefined && field.kind !== "number") {
     return "has currency, which only a number field has";
+  }
+  if (field.currency !== undefined && !CURRENCY_CODE.test(field.currency)) {
+    return `has currency ${field.currency}, which is not three uppercase letters`;
   }
   if (field.to !== undefined && field.kind !== "link") {
     return "has to, which only a link field has";
