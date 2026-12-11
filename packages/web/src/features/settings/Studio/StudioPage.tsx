@@ -63,11 +63,8 @@ export function StudioPage() {
   };
 
   return (
-    <section aria-labelledby="studio-title" className="flex flex-col gap-6">
+    <section className="flex flex-col gap-6">
       <div className="flex max-w-[62ch] flex-col gap-1">
-        <h2 id="studio-title" className="text-lg font-semibold">
-          {t("studio.title")}
-        </h2>
         <p className="text-sm text-muted-foreground">
           {connected ? t("studio.description") : t("studio.description.noAgent")}
         </p>
