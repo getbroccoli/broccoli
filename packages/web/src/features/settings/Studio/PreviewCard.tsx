@@ -4,10 +4,9 @@ import { Button, cn } from "@getbroccoli/web-sdk/ui";
 import type { StudioQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { TIME } from "./moment";
 import { PublishSteps } from "./PublishSteps";
 import { releaseFailureText } from "./releaseFailureText";
-import { historyOutcome, type StudioCard } from "./studioCard";
+import { publishedBy, type StudioCard } from "./studioCard";
 import { WhatItAdds } from "./WhatItAdds";
 
 type Attempt = NonNullable<NonNullable<StudioQuery["sandboxes"]>["lastPublishAttempt"]>;
@@ -24,7 +23,6 @@ type Props = {
   onPreview: () => void;
   onPublish: () => void;
   onDismiss: () => void;
-  onUndo: () => void;
 };
 
 /** The Studio tab's card, in the state the card decision gave it. */
@@ -37,7 +35,6 @@ export function PreviewCard({
   onPreview,
   onPublish,
   onDismiss,
-  onUndo,
 }: Props) {
   const agent = card.agentName ? t("studio.card.agentOf", { name: card.agentName }) : "";
   const failure = attempt ? releaseFailureText(attempt) : null;
@@ -89,18 +86,6 @@ export function PreviewCard({
               <p className="mt-1 wrap-anywhere">{failure}</p>
             </details>
           )}
-          {card.kind === "published" && (
-            <p className="text-sm">
-              {t("studio.card.published.changedMind")}{" "}
-              <button
-                type="button"
-                onClick={onUndo}
-                className="underline underline-offset-2 hover:text-foreground"
-              >
-                {t("studio.undo.action")}
-              </button>
-            </p>
-          )}
         </div>
         {actionsOf(card) && (
           <div className="flex gap-2 max-sm:w-full">
@@ -131,7 +116,14 @@ export function PreviewCard({
           </div>
         )}
       </div>
-      {card.kind === "ready" && card.note && <WhatItAdds note={card.note} />}
+      {(card.kind === "ready" || card.kind === "published") && card.note && (
+        <WhatItAdds note={card.note} />
+      )}
+      {card.kind === "working" && (
+        <p className="mt-2 border-t pt-4 text-sm text-muted-foreground">
+          {t("studio.card.working.next")}
+        </p>
+      )}
       {card.kind === "ready" && card.dataText && (
         <p className="text-[13px] text-muted-foreground">{card.dataText}</p>
       )}
@@ -147,14 +139,18 @@ function titleOf(card: StudioCard): string {
   switch (card.kind) {
     case "publishing":
       return t("studio.card.publishing.title", { version });
-    case "published":
-      return t("studio.card.published.title", { version });
     case "failedAndPutBack":
       return t("studio.card.failedAndPutBack.title", { version });
     case "refused":
       return t("studio.card.refused.title", { version });
+    case "working":
+      return t("studio.card.working.title");
     default:
-      return card.module ?? t("studio.card.version", { version });
+      // A first preview can start before the agent has written a module.
+      return (
+        card.module ??
+        (card.version ? t("studio.card.version", { version }) : t("studio.card.working.title"))
+      );
   }
 }
 
@@ -182,9 +178,10 @@ function lineOf(
         ? t("studio.card.publishing.byYou", { time })
         : t("studio.card.publishing.byOther", { name: attempt?.requestedBy ?? "", time });
     case "published":
-      return t("studio.card.published.line", {
-        who: attempt ? historyOutcome(attempt) : "",
-        time: attempt ? TIME.format(new Date(attempt.releasedAt ?? attempt.requestedAt)) : "",
+      return t("studio.card.live.line", {
+        version: card.version ?? "",
+        who: attempt ? publishedBy(attempt) : "",
+        time,
       });
     case "failedAndPutBack":
       return liveVersion
@@ -199,17 +196,20 @@ function pillOf(card: StudioCard): string | null {
   if (card.kind === "ready") return t("studio.card.ready.pill");
   if (card.kind === "working") return t("studio.card.working.pill");
   if (card.kind === "failed") return t("studio.card.failed.pill");
+  if (card.kind === "published") return t("studio.card.live.pill");
   return null;
 }
 
 function pillToneOf(kind: StudioCard["kind"]): string {
   if (kind === "ready") return "bg-blue-100 text-blue-800";
   if (kind === "failed") return "bg-red-100 text-red-800";
+  if (kind === "published") return "bg-emerald-100 text-emerald-800";
+  if (kind === "working") return "bg-amber-100 text-amber-900";
   return "bg-muted text-muted-foreground";
 }
 
 function toneOf(kind: StudioCard["kind"]): string {
-  if (kind === "published") return "border-emerald-200 bg-emerald-50";
+  if (kind === "published") return "bg-emerald-50/50";
   if (kind === "failedAndPutBack" || kind === "refused") return "border-red-200 bg-red-50";
   if (kind === "ready") return "bg-blue-50/30";
   return "bg-card";
@@ -217,7 +217,7 @@ function toneOf(kind: StudioCard["kind"]): string {
 
 function actionsOf(card: StudioCard): "both" | "dismiss" | null {
   if (card.openPreview !== "hidden") return "both";
-  if (card.kind === "published" || card.kind === "failedAndPutBack" || card.kind === "refused") {
+  if (card.kind === "failedAndPutBack" || card.kind === "refused") {
     return "dismiss";
   }
   return null;

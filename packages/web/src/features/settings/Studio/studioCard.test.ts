@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import type { StartingData, StudioQuery } from "@/__generated__/graphql";
 
-import { historyOutcome, noteLines, publishSteps, shouldReload, studioCard } from "./studioCard";
+import { noteLines, studioCard } from "./studioCard";
+import {
+  attempt,
+  failedAttempt,
+  now,
+  publishedAttempt,
+  refusedAttempt,
+} from "./studioCard.testFixtures";
 
 describe("studioCard", () => {
   it("shows nothing to publish before the agent makes a preview", () => {
@@ -28,12 +35,12 @@ describe("studioCard", () => {
     });
   });
 
-  it("offers only Open preview while the agent is working on an unmarked preview", () => {
+  it("hides both actions while the agent is working on an unmarked preview", () => {
     const overview = studioOverview({ preview: preview({ markedReady: false }) });
 
     const card = studioCard(overview, now);
 
-    expect(card).toMatchObject({ kind: "working", openPreview: "enabled", publish: "hidden" });
+    expect(card).toMatchObject({ kind: "working", openPreview: "hidden", publish: "hidden" });
   });
 
   it("uses the last preview activity when there is no ready time", () => {
@@ -117,12 +124,62 @@ describe("studioCard", () => {
     expect(card).toMatchObject({ kind: "publishing", version: "0.1.2" });
   });
 
-  it("shows the version that reached live", () => {
+  it("keeps the agent's summary on the live card while the preview matches live", () => {
+    const note = "Adds expense approvals";
+    const overview = studioOverview({
+      preview: preview({ state: "PREVIEW_SAME_AS_LIVE", module: null, version: null, note }),
+      lastPublishAttempt: publishedAttempt(),
+    });
+
+    const card = studioCard(overview, now);
+
+    expect(card).toMatchObject({
+      kind: "published",
+      module: "acme.expenses",
+      version: "0.1.2",
+      note,
+      time: "today 16:33",
+      openPreview: "hidden",
+      publish: "hidden",
+    });
+  });
+
+  it("shows the live card without a summary when there is no preview", () => {
     const overview = studioOverview({ lastPublishAttempt: publishedAttempt() });
 
     const card = studioCard(overview, now);
 
-    expect(card).toMatchObject({ kind: "published", version: "0.1.2" });
+    expect(card).toMatchObject({
+      kind: "published",
+      module: "acme.expenses",
+      version: "0.1.2",
+      note: null,
+      time: "today 16:33",
+      openPreview: "hidden",
+      publish: "hidden",
+    });
+  });
+
+  it("shows the next ready preview after publishing", () => {
+    const overview = studioOverview({
+      preview: preview({ version: "0.1.3" }),
+      lastPublishAttempt: publishedAttempt(),
+    });
+
+    const card = studioCard(overview, now);
+
+    expect(card).toMatchObject({ kind: "ready", version: "0.1.3" });
+  });
+
+  it("shows the working card while the agent builds the next change after publishing", () => {
+    const overview = studioOverview({
+      preview: preview({ module: null, version: null, markedReady: false, readyAt: null }),
+      lastPublishAttempt: publishedAttempt(),
+    });
+
+    const card = studioCard(overview, now);
+
+    expect(card.kind).toBe("working");
   });
 
   it("uses the time publishing started when live was put back after a failure", () => {
@@ -151,15 +208,6 @@ describe("studioCard", () => {
     const card = studioCard(overview, now);
 
     expect(card).toMatchObject({ kind: "ready", publish: "disabled", publishNote: releaseRefusal });
-  });
-
-  it("returns to the preview after the owner dismisses the Published card", () => {
-    const published = publishedAttempt();
-    const overview = studioOverview({ preview: preview(), lastPublishAttempt: published });
-
-    const card = studioCard(overview, now, published.id);
-
-    expect(card).toMatchObject({ kind: "ready" });
   });
 
   it("returns to the preview after the owner dismisses the failure card", () => {
@@ -196,92 +244,9 @@ describe("noteLines", () => {
   });
 });
 
-describe("publishSteps", () => {
-  it.each([
-    ["backs up first", "RELEASE_REQUESTED", true, ["active", "pending", "pending"]],
-    ["updates data after backup", "RELEASE_ACTIVATED", true, ["done", "active", "pending"]],
-    ["shows the restart when offline", "RELEASE_ACTIVATED", false, ["done", "done", "active"]],
-  ] as const)("%s", (_name, phase, reachable, expected) => {
-    const publishing = attempt({ phase });
-
-    const steps = publishSteps(publishing, reachable);
-
-    expect(steps).toEqual(expected);
-  });
-});
-
-describe("historyOutcome", () => {
-  it.each([
-    ["credits the owner", publishedAttempt, "Published by you"],
-    ["records an automatic undo", failedAttempt, "Didn't publish, put back automatically"],
-    ["records a refusal", refusedAttempt, "Didn't publish, nothing changed"],
-    ["records the owner's undo", undoneAttempt, "Undone by you"],
-  ] as const)("%s", (_name, givenAttempt, expected) => {
-    const release = givenAttempt();
-
-    const outcome = historyOutcome(release);
-
-    expect(outcome).toBe(expected);
-  });
-});
-
-describe("shouldReload", () => {
-  it("reloads when the publish being watched completes", () => {
-    const previous = attempt({ phase: "RELEASE_ACTIVATED" });
-    const next = publishedAttempt();
-
-    const reload = shouldReload(previous, next);
-
-    expect(reload).toBe(true);
-  });
-
-  it("reloads when the undo being watched completes", () => {
-    const next = undoneAttempt();
-    const previous = attempt({
-      ...publishedAttempt(),
-      outcome: "PUBLISH_UNDO_IN_PROGRESS",
-      revert: {
-        requestedBy: "Avery Stone",
-        requestedAt: now.toISOString(),
-        refusal: null,
-        revertedAt: null,
-      },
-    });
-
-    const reload = shouldReload(previous, next);
-
-    expect(reload).toBe(true);
-  });
-
-  it("keeps the page while an attempt is still publishing", () => {
-    const previous = attempt();
-    const next = attempt({ phase: "RELEASE_ACTIVATED" });
-
-    const reload = shouldReload(previous, next);
-
-    expect(reload).toBe(false);
-  });
-
-  it.each([
-    ["the first read of a published result", () => null, publishedAttempt],
-    ["a repeated read of a published result", publishedAttempt, publishedAttempt],
-    ["a repeated read of an undone result", undoneAttempt, undoneAttempt],
-    ["an automatic put-back", attempt, failedAttempt],
-  ] as const)("keeps the page on %s", (_name, previousAttempt, nextAttempt) => {
-    const previous = previousAttempt();
-    const next = nextAttempt();
-
-    const reload = shouldReload(previous, next);
-
-    expect(reload).toBe(false);
-  });
-});
-
 type Overview = NonNullable<StudioQuery["sandboxes"]>;
 type Preview = NonNullable<Overview["preview"]>;
-type Attempt = NonNullable<Overview["lastPublishAttempt"]>;
 
-const now = new Date(2026, 11, 10, 16, 34);
 const digest = "sha256:" + "a".repeat(64);
 
 function studioOverview(overrides: Partial<Overview> = {}): Overview {
@@ -316,62 +281,5 @@ function preview(overrides: Partial<Preview> = {}, data: StartingData = "DEMO_DA
     state: "PREVIEW_READY_TO_PUBLISH",
     readyAt: new Date(2026, 11, 10, 16, 20).toISOString(),
     ...overrides,
-  };
-}
-
-function attempt(overrides: Partial<Attempt> = {}): Attempt {
-  return {
-    id: "attempt-1",
-    module: "acme.expenses",
-    version: "0.1.2",
-    outcome: "PUBLISH_IN_PROGRESS",
-    phase: "RELEASE_REQUESTED",
-    refusal: null,
-    failure: null,
-    failedMigration: null,
-    requestedBy: "Avery Stone",
-    requestedByViewer: true,
-    requestedAt: new Date(2026, 11, 10, 16, 31).toISOString(),
-    releasedAt: null,
-    revert: null,
-    ...overrides,
-  };
-}
-
-function publishedAttempt(): Attempt {
-  return attempt({
-    outcome: "PUBLISHED",
-    phase: "RELEASED",
-    releasedAt: new Date(2026, 11, 10, 16, 33).toISOString(),
-  });
-}
-
-function failedAttempt(): Attempt {
-  return attempt({
-    outcome: "PUBLISH_FAILED_AND_PUT_BACK",
-    phase: "RELEASE_FAILED",
-    failure: "START_FAILED",
-  });
-}
-
-function refusedAttempt(): Attempt {
-  return attempt({
-    outcome: "PUBLISH_REFUSED_NOTHING_CHANGED",
-    phase: "RELEASE_REFUSED",
-    refusal: "BACKUP_SPACE",
-  });
-}
-
-function undoneAttempt(): Attempt {
-  return {
-    ...publishedAttempt(),
-    outcome: "PUBLISH_UNDONE",
-    phase: "RELEASE_REVERTED",
-    revert: {
-      requestedBy: "Avery Stone",
-      requestedAt: now.toISOString(),
-      refusal: null,
-      revertedAt: new Date(2026, 11, 10, 16, 35).toISOString(),
-    },
   };
 }

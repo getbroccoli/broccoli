@@ -49,7 +49,10 @@ export function studioCard(
   dismissedAttemptId: string | null = null,
 ): StudioCard {
   const { lastPublishAttempt: attempt } = overview;
-  const shown = attempt && attempt.id !== dismissedAttemptId ? attemptCard(attempt, now) : null;
+  const shown =
+    attempt && attempt.id !== dismissedAttemptId
+      ? attemptCard(attempt, overview.preview, now)
+      : null;
   return shown ?? previewCard(overview, now);
 }
 
@@ -69,6 +72,12 @@ export function historyOutcome(attempt: Attempt): string {
   if (attempt.outcome !== "PUBLISHED") return t(`studio.history.${attempt.outcome}`);
   if (attempt.requestedByViewer) return t("studio.history.PUBLISHED.viewer");
   return t("studio.history.PUBLISHED.person", { name: attempt.requestedBy });
+}
+
+/** Who published a version: the owner as "you", else by name. */
+export function publishedBy(attempt: Attempt): string {
+  if (attempt.requestedByViewer) return t("studio.published.byYou");
+  return t("studio.published.by", { name: attempt.requestedBy });
 }
 
 /** Whether a publish or undo is under way, so the page rereads often and a lost connection is no error. */
@@ -97,7 +106,7 @@ export function shouldReload(previous: Attempt | null | undefined, next: Attempt
   return publishDone || undoDone;
 }
 
-function attemptCard(attempt: Attempt, now: Date): StudioCard | null {
+function attemptCard(attempt: Attempt, preview: Preview | null, now: Date): StudioCard | null {
   const card = {
     ...base,
     version: attempt.version,
@@ -109,9 +118,13 @@ function attemptCard(attempt: Attempt, now: Date): StudioCard | null {
     case "PUBLISH_IN_PROGRESS":
       return { ...card, kind: "publishing" };
     case "PUBLISHED":
+      // Live until the agent's next change shows: the preview then changes something, or is being rebuilt.
+      if (preview && (preview.version !== null || !preview.markedReady)) return null;
       return {
         ...card,
         kind: "published",
+        module: attempt.module,
+        note: preview?.note ?? null,
         time: releaseMoment(attempt.releasedAt ?? attempt.requestedAt, now),
       };
     case "PUBLISH_FAILED_AND_PUT_BACK":
@@ -166,7 +179,8 @@ function markedReady(
   now: Date,
   releaseRefusal: string | null,
 ): StudioCard {
-  if (!preview.markedReady) return { ...card, kind: "working", openPreview: "enabled" };
+  // The owner waits for the agent's link rather than opening a half-built preview.
+  if (!preview.markedReady) return { ...card, kind: "working" };
   const ready: StudioCard = {
     ...card,
     kind: "ready",

@@ -18,7 +18,6 @@ type Props = {
   dismissedAttemptId: string | null;
   unreachable: boolean;
   onPublish: (values: PublishValues) => void;
-  onUndo: () => void;
   onDismiss: () => void;
 };
 
@@ -29,7 +28,6 @@ export function StudioTab({
   dismissedAttemptId,
   unreachable,
   onPublish,
-  onUndo,
   onDismiss,
 }: Props) {
   const previewed = usePreview();
@@ -55,17 +53,16 @@ export function StudioTab({
         onPreview={() => preview && void previewed.openPreview(preview)}
         onPublish={() => publishValues && onPublish(publishValues)}
         onDismiss={onDismiss}
-        onUndo={onUndo}
       />
       {previewed.error && (
         <p role="alert" className="text-sm text-destructive wrap-anywhere">
           {previewed.error}
         </p>
       )}
-      {card.kind === "ready" && (
+      {(card.kind === "ready" || card.kind === "published") && (
         <p className="mt-2 flex items-center gap-2.5 text-sm text-muted-foreground">
           <ChatTeardrop size={16} aria-hidden className="shrink-0" />
-          {t("studio.card.next")}
+          {card.kind === "ready" ? t("studio.card.next") : t("studio.card.live.more")}
         </p>
       )}
     </div>
