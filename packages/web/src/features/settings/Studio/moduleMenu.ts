@@ -1,6 +1,9 @@
 type MenuPage = { moduleId?: string | null; label: string; path: string };
 type MenuProcess = { moduleId: string; key: string; menu: { label: string } | null };
 
+/** The app menu as live shows it: the pages and the processes with an entry. */
+export type ModuleMenu = { pages: readonly MenuPage[]; processes: readonly MenuProcess[] };
+
 /** The module's first entry in the app menu, as the name and the address it opens. */
 export type ModuleMenuEntry =
   | { kind: "page"; label: string; path: string }
@@ -11,7 +14,7 @@ export type ModuleMenuEntry =
  * when the menu does not show it, such as a module live does not run yet.
  */
 export function moduleMenuEntryOf(
-  menu: { pages: readonly MenuPage[]; processes: readonly MenuProcess[] },
+  menu: ModuleMenu,
   moduleId: string | null,
 ): ModuleMenuEntry | null {
   if (!moduleId) return null;

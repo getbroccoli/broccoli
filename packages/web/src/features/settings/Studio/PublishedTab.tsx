@@ -12,10 +12,11 @@ import {
 import { t } from "@/i18n";
 
 import { historyMoment, releaseMoment } from "./moment";
-import { type ModuleMenuEntry, moduleMenuEntryOf } from "./moduleMenu";
+import { type ModuleMenu, type ModuleMenuEntry, moduleMenuEntryOf } from "./moduleMenu";
 import { historyOutcome, isPublishing } from "./studioCard";
 
 type LiveRelease = NonNullable<NonNullable<StudioQuery["sandboxes"]>["activeRelease"]>;
+type HistoryNode = NonNullable<StudioQuery["sandboxes"]>["publishAttempts"]["edges"][number]["node"];
 
 type Props = {
   /** The version a pending Undo puts back, when this page watched the owner confirm it. */
@@ -34,6 +35,7 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
   const menu = { pages, processes };
   const overview = data?.sandboxes;
   const live = overview?.activeRelease ?? null;
+  const liveEntry = live ? moduleMenuEntryOf(menu, live.module) : null;
   const attempts = overview?.publishAttempts;
   const publishing = isPublishing(overview?.lastPublishAttempt ?? null);
   const now = new Date();
@@ -76,7 +78,7 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
             <span className="font-semibold">
               {t("studio.card.version", { version: live.version })}
             </span>{" "}
-            · <ModuleName entry={moduleMenuEntryOf(menu, live.module)} module={live.module} /> ·{" "}
+            · <ModuleName entry={liveEntry} module={live.module} /> ·{" "}
             {live.outcome === "PUBLISH_UNDO_IN_PROGRESS" ? (
               undoPrevious ? (
                 t("studio.undo.puttingBack", { previous: undoPrevious })
@@ -91,7 +93,7 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
             )}
           </p>
           <div className="flex items-center gap-2">
-            <OpenMenuEntry entry={moduleMenuEntryOf(menu, live.module)} />
+            <OpenMenuEntry entry={liveEntry} />
             <Button
               variant="outline"
               disabled={live.outcome === "PUBLISH_UNDO_IN_PROGRESS"}
@@ -113,19 +115,7 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
           </h3>
           <ul className="divide-y rounded-xl border">
             {attempts.edges.map(({ node }) => (
-              <li key={node.id} className="flex items-center gap-3 px-4 py-3 text-sm">
-                <span className="w-12 shrink-0 text-muted-foreground tabular-nums">
-                  {node.version}
-                </span>
-                <span className="min-w-0 flex-1 wrap-anywhere">
-                  <ModuleName entry={moduleMenuEntryOf(menu, node.module)} module={node.module} /> ·{" "}
-                  {historyOutcome(node)}
-                </span>
-                <OpenMenuEntry entry={moduleMenuEntryOf(menu, node.module)} />
-                <span className="shrink-0 text-muted-foreground">
-                  {historyMoment(node.releasedAt ?? node.requestedAt, now)}
-                </span>
-              </li>
+              <HistoryRow key={node.id} node={node} menu={menu} now={now} />
             ))}
           </ul>
           {attempts.pageInfo.hasNextPage && attempts.pageInfo.endCursor && (
@@ -148,6 +138,23 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
         </p>
       )}
     </div>
+  );
+}
+
+/** One publish since, naming the module it published and opening it. */
+function HistoryRow({ node, menu, now }: { node: HistoryNode; menu: ModuleMenu; now: Date }) {
+  const entry = moduleMenuEntryOf(menu, node.module);
+  return (
+    <li className="flex items-center gap-3 px-4 py-3 text-sm">
+      <span className="w-12 shrink-0 text-muted-foreground tabular-nums">{node.version}</span>
+      <span className="min-w-0 flex-1 wrap-anywhere">
+        <ModuleName entry={entry} module={node.module} /> · {historyOutcome(node)}
+      </span>
+      <OpenMenuEntry entry={entry} />
+      <span className="shrink-0 text-muted-foreground">
+        {historyMoment(node.releasedAt ?? node.requestedAt, now)}
+      </span>
+    </li>
   );
 }
 
