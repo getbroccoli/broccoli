@@ -20,13 +20,33 @@ async function redeem() {
   location.replace("/");
 }
 redeem().catch(() => {
-  document.querySelector("p").textContent = "Open the sandbox again from Broccoli.";
+  document.body.classList.add("failed");
+  document.querySelector("h1").textContent = "This preview link has expired";
+  document.querySelector("p").textContent = "Go back to Studio in Broccoli and open the preview again.";
 });
 `;
 
-const scriptHash = createHash("sha256").update(REVIEW_BOOTSTRAP_SCRIPT).digest("base64");
-export const REVIEW_BOOTSTRAP_CSP = `default-src 'none'; script-src 'sha256-${scriptHash}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
+// The app's colours, inlined: the page loads before the app and its policy allows no other file.
+const REVIEW_BOOTSTRAP_STYLE = `
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f5f4f1;
+  color: oklch(0.23 0.012 80); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(360px, 100vw - 48px);
+  padding: 32px 24px; box-sizing: border-box; background: #fff; border: 1px solid oklch(0.91 0.006 85);
+  border-radius: 14px; text-align: center; }
+.spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid oklch(0.91 0.006 85);
+  border-top-color: oklch(0.23 0.012 80); animation: spin 0.8s linear infinite; }
+h1 { margin: 4px 0 0; font-size: 17px; font-weight: 600; }
+p { margin: 0; color: oklch(0.56 0.012 80); }
+.failed .spinner { display: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+`;
+
+const hashOf = (source: string) => createHash("sha256").update(source).digest("base64");
+export const REVIEW_BOOTSTRAP_CSP = `default-src 'none'; script-src 'sha256-${hashOf(REVIEW_BOOTSTRAP_SCRIPT)}'; style-src 'sha256-${hashOf(REVIEW_BOOTSTRAP_STYLE)}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
 
 export const REVIEW_BOOTSTRAP_HTML = `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Open sandbox</title><p role="status">Opening sandbox…</p><script>${REVIEW_BOOTSTRAP_SCRIPT}</script></html>`;
+<title>Opening your preview</title><style>${REVIEW_BOOTSTRAP_STYLE}</style>
+<main role="status"><div class="spinner" aria-hidden="true"></div><h1>Opening your preview…</h1><p>Signing you in. This takes a few seconds.</p></main>
+<script>${REVIEW_BOOTSTRAP_SCRIPT}</script></html>`;
