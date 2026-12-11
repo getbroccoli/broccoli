@@ -64,6 +64,10 @@ it.for<{ field: FieldDescription; problem: string }>([
     field: { ...stage, default: "active" },
     problem: "has default active, which is not one of its option ids",
   },
+  {
+    field: { name: "amount", label: "Amount", kind: "text", currency: "GBP" },
+    problem: "has currency, which only a number field has",
+  },
 ])("refuses the $field.kind field $field.name: $problem", ({ field, problem }) => {
   expect(fieldProblem(field, reachable)).toBe(problem);
 });
@@ -71,6 +75,11 @@ it.for<{ field: FieldDescription; problem: string }>([
 it.for<FieldDescription>([
   { name: "members", label: "Members", kind: "people" },
   { ...stage, default: "planned" },
+  { name: "amount", label: "Amount", kind: "number", currency: "GBP" },
+  {
+    ...stage,
+    options: [{ id: "planned", label: "Planned", tone: "PENDING" }],
+  },
 ])("accepts the $kind field $name", (field) => {
   expect(fieldProblem(field, reachable)).toBeNull();
 });
