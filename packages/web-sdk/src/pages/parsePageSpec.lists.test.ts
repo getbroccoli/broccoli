@@ -71,6 +71,22 @@ it.each([
   expect(parsePageSpec({ root: "page", elements }, { kind: "app" }).problem).toBe(problem);
 });
 
+it.each([
+  {
+    toolbar: true,
+    problem:
+      "element list shows more than once; a page has at most one list with views or a toolbar.",
+  },
+  { toolbar: false, problem: null },
+])("checks a list in a repeated section with toolbar=$toolbar", ({ toolbar, problem }) => {
+  const elements = {
+    section: { type: "Section", props: {}, repeat: { statePath: "/items" }, children: ["list"] },
+    list: { ...list, props: { ...list.props, toolbar } },
+  };
+
+  expect(parsePageSpec({ root: "section", elements }, { kind: "app" }).problem).toBe(problem);
+});
+
 it("parses a RecordList without views, a toolbar or optional columns as before", () => {
   const parsed = parsePageSpec({ root: "list", elements: { list } }, { kind: "app" });
 
