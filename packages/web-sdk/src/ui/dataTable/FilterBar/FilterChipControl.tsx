@@ -94,7 +94,7 @@ export function FilterChipControl({
         </>
       ) : (
         <span className="shrink-0 border-l border-border px-2 py-1 text-muted-foreground">
-          {text.unavailable}
+          {text.notApplied}
         </span>
       )}
       <button

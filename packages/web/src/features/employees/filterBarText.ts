@@ -13,6 +13,7 @@ export function filterBarText(): FilterBarText {
     select: t("filters.select"),
     clear: t("filters.clear"),
     unavailable: t("filters.unavailable"),
+    notApplied: t("filters.notApplied"),
     remove: (field) => t("filters.remove", { field }),
     operator: (field, operator) => {
       if (field.kind === "date" && operator === "atLeast") return t("filters.onOrAfter");

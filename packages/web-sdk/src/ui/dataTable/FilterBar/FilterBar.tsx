@@ -102,6 +102,8 @@ export type FilterBarText = {
   select: string;
   clear: string;
   unavailable: string;
+  /** Shown in place of a chip's operator and value when its condition is not sent. */
+  notApplied: string;
   remove: (field: string) => string;
   operator: (field: FilterField, operator: FilterChip["operator"]) => string;
   from: string;

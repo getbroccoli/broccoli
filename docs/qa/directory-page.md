@@ -24,7 +24,7 @@ A manual check of the People page against a development stack.
 - [ ] Sorting works from the keyboard (Tab to the header, Enter).
 - [ ] Open Filter… and search for a property and a department name. Selecting the department adds a chip with its colour. Select a second department in the chip's checklist.
 - [ ] Add Start date with an inclusive date bound and a readable custom field. The table shows people matching every chip, alongside any name search and sort, and returns to the first page when a chip changes. Try choosing a manager from the employee search and switching its operator to “is me”.
-- [ ] Reload and check that the chips and results come back from the URL. Add a chip for a deleted department or unreadable field to the URL and check that it shows as unavailable, has no effect on the rows, and can be removed.
+- [ ] Reload and check that the chips and results come back from the URL. Add a chip for a deleted department or unreadable field to the URL and check that it shows "Not applied", has no effect on the rows, and can be removed.
 - [ ] Select a row, then change a chip and check that the selection clears. Clear the chip and confirm the selection stays empty. With a department filter active, select someone and move them to another department in their panel. Confirm the bulk action bar closes when the change saves.
 - [ ] Filter to zero rows on the first page, check “Nobody matches these filters”, and use Clear to restore the results for the current text search. Open a filtered link to an empty later page and check “No people on this page”.
 - [ ] Open a saved Location filter with its metadata request failing. The list shows a retry. Retry after restoring the metadata request and check the location still applies.

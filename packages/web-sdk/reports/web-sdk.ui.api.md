@@ -274,6 +274,7 @@ export type FilterBarText = {
     select: string;
     clear: string;
     unavailable: string;
+    notApplied: string;
     remove: (field: string) => string;
     operator: (field: FilterField, operator: FilterChip["operator"]) => string;
     from: string;
