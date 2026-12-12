@@ -44,13 +44,11 @@ export function listQueryOf<F extends Field>(search: RawSearch, list: List, fiel
     hasToolbarFilters && Array.isArray(search.filter)
       ? viewerFilterOf(search.filter, allowedFields).slice(0, filterSlots)
       : [];
-  const columns = hasColumnMenu
-    ? columnsOf(
-        search.columns,
-        allowedFields.map(({ name }) => name),
-        defaultColumns,
-      )
-    : defaultColumns;
+  const columns = columnsOf(
+    hasColumnMenu ? search.columns : undefined,
+    allowedFields.map(({ name }) => name),
+    defaultColumns,
+  );
   const sort = hasToolbar || views.length ? sortOf(search.sort, allowedFields) : undefined;
   const order = sort
     ? {

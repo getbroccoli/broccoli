@@ -8,25 +8,13 @@ import {
   useSearch,
 } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import {
-  Button,
-  DataTable,
-  isAvailable,
-  TableState,
-  type FilterChip,
-} from "@getbroccoli/web-sdk/ui";
+import { Button, DataTable, TableState, type FilterChip } from "@getbroccoli/web-sdk/ui";
 
-import {
-  EmployeesDocument,
-  LocationPickerDocument,
-  PeopleCustomFieldsDocument,
-  PeopleDepartmentsDocument,
-} from "@/__generated__/graphql";
+import { EmployeesDocument } from "@/__generated__/graphql";
 import { InviteDialog } from "@/features/invites";
 import { t } from "@/i18n";
 import { useListPage } from "@/lib/listPage";
 
-import { departmentColours } from "./departmentColour";
 import { PeopleToolbar } from "./PeopleToolbar";
 import {
   isCustomSort,
@@ -42,10 +30,11 @@ import {
   useEmployeeRows,
 } from "./employeeColumns";
 import { ChangeTermsDialog } from "./ChangeTermsDialog";
+import { NoFilteredEmployees } from "./NoFilteredEmployees";
 import { NoMatchingEmployees } from "./NoMatchingEmployees";
 import { OrgChart } from "./OrgChart";
 import { PeopleBulkBar } from "./PeopleBulkBar";
-import { peopleFilterFields } from "./peopleFilterFields";
+import { usePeopleFilters } from "./usePeopleFilters";
 import { useCustomFieldPeople } from "./useCustomFieldPeople";
 
 /**
@@ -90,25 +79,10 @@ export function EmployeeDirectory() {
       }),
     [navigate],
   );
-  const customFields = useQuery(PeopleCustomFieldsDocument);
-  const departments = useQuery(PeopleDepartmentsDocument);
-  const locations = useQuery(LocationPickerDocument);
+  const { customFields, departments, departmentColourById, fields, filter, waitingForFilters } =
+    usePeopleFilters(search.filter);
   const changeFilter = (filter: FilterChip[]) => writeSearch({ filter, after: undefined }, true);
-  // The same colours the chips and the filter use, assigned in department name order.
-  const departmentColourById = departmentColours(departments.data?.departments ?? []);
-  const fields = peopleFilterFields(
-    departments.data?.departments,
-    locations.data?.locations,
-    customFields.data?.customFields,
-    departmentColourById,
-  );
-  const filter = search.filter.filter((chip) => isAvailable(chip, fields));
   const variables = toEmployeeListVariables({ ...search, filter });
-  const waitingForFilters = search.filter.some(({ field }) => {
-    if (field === "department") return departments.loading && !departments.data;
-    if (field === "location") return locations.loading && !locations.data;
-    return field.includes(".") && customFields.loading && !customFields.data;
-  });
   // Selection can span pages of one filter.
   const filterKey = JSON.stringify([search.q, search.filter, variables.filter?.fields]);
   const [selection, setSelection] = useState({ filterKey, ids: NO_IDS });
@@ -212,15 +186,7 @@ export function EmployeeDirectory() {
         }
         emptyState={
           variables.filter?.fields ? (
-            <TableState
-              icon={UserCircle}
-              title={t("people.empty.filters.title")}
-              action={
-                <Button variant="outline" size="sm" onClick={() => changeFilter([])}>
-                  {t("filters.clear")}
-                </Button>
-              }
-            />
+            <NoFilteredEmployees onClear={() => changeFilter([])} />
           ) : search.after ? (
             <TableState icon={UserCircle} title={t("people.emptyPage.title")} />
           ) : search.q ? (

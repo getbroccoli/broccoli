@@ -1,9 +1,42 @@
-import type { FilterField, FilterKind } from "@getbroccoli/web-sdk/ui";
+import { useQuery } from "@apollo/client/react";
+import {
+  isAvailable,
+  type FilterChip,
+  type FilterField,
+  type FilterKind,
+} from "@getbroccoli/web-sdk/ui";
 
-import type { CustomFieldType, PeopleCustomFieldsQuery } from "@/__generated__/graphql";
+import {
+  LocationPickerDocument,
+  PeopleCustomFieldsDocument,
+  PeopleDepartmentsDocument,
+  type CustomFieldType,
+  type PeopleCustomFieldsQuery,
+} from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import type { DepartmentColour, NamedDepartment } from "./departmentColour";
+import { departmentColours, type DepartmentColour, type NamedDepartment } from "./departmentColour";
+
+/** Loads the fields People offers and leaves unavailable chips out of the list request. */
+export function usePeopleFilters(chips: readonly FilterChip[]) {
+  const customFields = useQuery(PeopleCustomFieldsDocument);
+  const departments = useQuery(PeopleDepartmentsDocument);
+  const locations = useQuery(LocationPickerDocument);
+  const departmentColourById = departmentColours(departments.data?.departments ?? []);
+  const fields = peopleFilterFields(
+    departments.data?.departments,
+    locations.data?.locations,
+    customFields.data?.customFields,
+    departmentColourById,
+  );
+  const filter = chips.filter((chip) => isAvailable(chip, fields));
+  const waitingForFilters = chips.some(({ field }) => {
+    if (field === "department") return departments.loading && !departments.data;
+    if (field === "location") return locations.loading && !locations.data;
+    return field.includes(".") && customFields.loading && !customFields.data;
+  });
+  return { customFields, departments, departmentColourById, fields, filter, waitingForFilters };
+}
 
 const CUSTOM_KINDS: Partial<Record<CustomFieldType, FilterKind>> = {
   TEXT: "text",
@@ -15,7 +48,7 @@ const CUSTOM_KINDS: Partial<Record<CustomFieldType, FilterKind>> = {
 };
 
 /** The built-ins and all readable custom fields with an operator the list supports. */
-export function peopleFilterFields(
+function peopleFilterFields(
   departments: readonly NamedDepartment[] | undefined,
   locations: readonly NamedDepartment[] | undefined,
   customFields: PeopleCustomFieldsQuery["customFields"] | undefined,
