@@ -11,17 +11,23 @@ const ATTACHMENT_PREFIX = "attachment:";
 /** The attachment types shown inline; every other type is shown as a link. */
 export const IMAGE_MIME_TYPES = ["image/png", "image/jpeg"];
 
+/** The normalized attachment id in an image address, when it has one. */
+export function attachmentImageId(src: string): string | undefined {
+  if (src.slice(0, ATTACHMENT_PREFIX.length).toLowerCase() !== ATTACHMENT_PREFIX) return;
+  return src.slice(ATTACHMENT_PREFIX.length).trim().toLowerCase();
+}
+
 /** Says how to draw a Markdown image's `src`, using only the record's own attachments. */
 export function imageOf(
   src: string,
   attachments: readonly MarkdownAttachment[] | undefined,
 ): MarkdownImage {
-  if (src.slice(0, ATTACHMENT_PREFIX.length).toLowerCase() !== ATTACHMENT_PREFIX) {
+  const id = attachmentImageId(src);
+  if (id === undefined) {
     const url = markdownUrl(src, "src");
     return url ? { kind: "LINK", url } : { kind: "TEXT" };
   }
 
-  const id = src.slice(ATTACHMENT_PREFIX.length).trim().toLowerCase();
   const attachment = attachments?.find((it) => it.id.toLowerCase() === id);
   if (!attachment || !isSameOriginPath(attachment.url)) return { kind: "TEXT" };
   if (!IMAGE_MIME_TYPES.includes(attachment.mimeType.toLowerCase())) {

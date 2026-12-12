@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import type { RecordListFilter } from "@getbroccoli/web-sdk/pages";
 
-import { bulkScopeOf, completeBulkDialog } from "./bulkAction";
+import { bulkScopeOf } from "./bulkAction";
 
 it("changes the selection scope when the record type changes", () => {
   expect(bulkScopeOf({ ...jobs, recordType: "truck" })).not.toBe(bulkScopeOf(jobs));
@@ -35,33 +35,6 @@ it("keeps the selection scope across pages, orders, columns and views with the s
   };
 
   expect(bulkScopeOf(next)).toBe(bulkScopeOf(first));
-});
-
-it("restores the draft with its selection cleared after a successful bulk action", () => {
-  const saved = { note: "Keep this note", selectedIds: ["job-1"] };
-  let draft = { note: "", selectedIds: ["job-2"] };
-
-  completeBulkDialog(
-    () => {
-      draft = { ...saved };
-    },
-    () => {
-      draft.selectedIds = [];
-    },
-  );
-
-  expect(draft).toEqual({ note: saved.note, selectedIds: [] });
-});
-
-it("restores the independently saved selection when the dialog is cancelled", () => {
-  const savedIds = ["job-1", "job-2"];
-  let selectedIds = ["job-3"];
-
-  completeBulkDialog(() => {
-    selectedIds = savedIds;
-  }, undefined);
-
-  expect(selectedIds).toEqual(savedIds);
 });
 
 const planned = { field: "status", equals: "planned" } satisfies RecordListFilter;

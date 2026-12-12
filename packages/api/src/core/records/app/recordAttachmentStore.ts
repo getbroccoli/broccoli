@@ -1,12 +1,6 @@
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
 import type { Tx } from "@getbroccoli/sdk/db";
-import {
-  authorOf,
-  type HistoryAppend,
-  type RecordAttachment,
-  type RecordStorage,
-  type RecordType,
-} from "@getbroccoli/sdk/records";
+import { authorOf, type HistoryAppend, type RecordAttachment } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
@@ -16,13 +10,8 @@ import {
   type FileStorageService,
   type UploadedFile,
 } from "../../files";
-import { lockRecordRow, recordAttachmentRepository } from "../db";
-import {
-  RECORD_NOT_FOUND,
-  refuse,
-  requireAttachmentChange,
-  type AttachmentLookup,
-} from "./recordAttachmentRights";
+import { recordAttachmentRepository, recordVersion } from "../db";
+import { type AttachmentTarget, RECORD_NOT_FOUND, refuse } from "./recordAttachmentRights";
 import type { RecordHistoryService } from "./recordHistoryService";
 
 const ATTACHMENTS_FIELD = "attachments";
@@ -62,13 +51,10 @@ export function attachmentForLog(attachment: RecordAttachment) {
 }
 
 /** What storing a checked attachment needs: the caller, the transaction and the file store. */
-export interface StoreAttachment {
+export interface StoreAttachment extends AttachmentTarget {
   ctx: SecurityContext;
   tx: Tx;
-  recordType: RecordType;
-  recordId: string;
-  storage?: RecordStorage;
-  access?: { reader: AttachmentLookup["reader"]; changeRefusal?: "NOT_FOUND" };
+  beforeStore?: () => Promise<void>;
   bytes: Buffer;
   uploaded: UploadedFile;
   files: Pick<FileStorageService, "storeFile">;
@@ -84,7 +70,8 @@ export async function storeAttachment({
   recordType,
   recordId,
   storage,
-  access,
+  version,
+  beforeStore,
   bytes,
   uploaded,
   files,
@@ -93,18 +80,14 @@ export async function storeAttachment({
   logger,
 }: StoreAttachment): Promise<RecordAttachment> {
   // Uploads can share the lock, while an edit or delete waits until storing the file finishes.
-  if (storage && !(await lockRecordRow(tx, storage, recordId, {}, "share"))) {
-    throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType, recordId });
+  if (storage) {
+    const locked = await recordVersion(tx, storage, recordId, "share");
+    if (locked === undefined) {
+      throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType, recordId });
+    }
+    if (version !== undefined && version !== locked) throw new RecordChangedDuringUpload();
   }
-  if (storage && access) {
-    await requireAttachmentChange(
-      ctx,
-      recordType,
-      recordId,
-      { reader: access.reader, logger },
-      access.changeRefusal,
-    );
-  }
+  await beforeStore?.();
   const fileId = await files.storeFile(tx, { content: bytes, mimeType: uploaded.mimeType });
   const attachment = await recordAttachmentRepository(tx).insert({
     recordType,
@@ -123,6 +106,43 @@ export async function storeAttachment({
     records: [{ recordId, changes: [change(null, uploaded.name)] }],
   });
   return attachment;
+}
+
+/** A changed tuple invalidates the permission decision. Retry after releasing the connection. */
+export async function storeOnCheckedRecord(
+  check: () => Promise<AttachmentTarget>,
+  store: (target: AttachmentTarget) => Promise<RecordAttachment>,
+  logger: Logger,
+): Promise<RecordAttachment> {
+  const target = await check();
+  try {
+    return await store(target);
+  } catch (error) {
+    if (!(error instanceof RecordChangedDuringUpload)) throw error;
+    logger.info(
+      { recordType: target.recordType, recordId: target.recordId, outcome: "retry" },
+      "Record changed during attachment upload",
+    );
+  }
+  const checked = await check();
+  try {
+    return await store(checked);
+  } catch (error) {
+    if (error instanceof RecordChangedDuringUpload) {
+      logger.warn(
+        { recordType: checked.recordType, recordId: checked.recordId, outcome: "refused" },
+        "Record changed during attachment upload",
+      );
+    }
+    throw error;
+  }
+}
+
+class RecordChangedDuringUpload extends Error {
+  readonly code = "record_changed";
+  constructor() {
+    super("The record changed during the upload. Try again.");
+  }
 }
 
 /** The history line of an attachment deleted; its old value keeps the name after the bytes go. */

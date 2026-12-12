@@ -114,6 +114,7 @@ export const sharedEn = {
   "attachments.invalidName": "Choose a file with a name.",
   "attachments.forbidden": "You cannot change attachments on this record.",
   "attachments.notFound": "Record not found.",
+  "attachments.recordChanged": "The record changed during the upload. Try again.",
   "attachments.encodedBody": "Upload the file without compression.",
   "attachments.rateLimited": "Too many uploads. Try again later.",
   "attachments.uploadFailed": "The file could not be uploaded.",

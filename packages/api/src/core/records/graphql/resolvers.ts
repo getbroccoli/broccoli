@@ -132,6 +132,8 @@ export function createResolvers(
           first,
           after: after ?? undefined,
         }),
+      byIds: (parent, { ids }, context) =>
+        attachments.readByIds(context.getActor(), parent.recordType, parent.recordId, ids),
     },
     RecordAttachment: {
       opensInline: ({ mimeType }) => opensInline(mimeType),

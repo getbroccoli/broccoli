@@ -5,10 +5,10 @@ import type { PageActionBinding } from "@getbroccoli/web-sdk/pages";
 import { Button, DropdownMenuItem } from "@getbroccoli/web-sdk/ui";
 import { use, useState, useSyncExternalStore } from "react";
 
-import { PageRecordDocument, RecordListTypeDocument } from "@/__generated__/graphql";
+import { PageRecordAccessDocument, RecordListTypeDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { BulkDialogs, ClearBulkSelection } from "./bulkAction";
+import { BulkActionsDisabled, BulkDialogs, ClearBulkSelection } from "./bulkAction";
 import { idOf } from "./idOf";
 import { draftActionBlocked, DraftUploads } from "./draftUploads";
 import { InDialog } from "./inDialog";
@@ -33,6 +33,7 @@ export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
   const { label, variant = "primary", requires } = element.props;
   const inDialog = use(InDialog);
   const inMenu = use(InMenu);
+  const bulkDisabled = use(BulkActionsDisabled);
   const clearPicked = use(ClearBulkSelection);
   const bulkDialogs = use(BulkDialogs);
   const { get } = useStateStore();
@@ -47,13 +48,13 @@ export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
   if (!busy && pressed) setPressed(false);
   const creates = requires?.access === "create";
   const recordId = requires && !creates ? idOf(requires.recordId) : undefined;
-  // The same request as the record's other parts, so Apollo sends it once.
-  const access = useQuery(PageRecordDocument, {
+  const access = useQuery(PageRecordAccessDocument, {
     variables: { recordType: requires?.recordType ?? "", ids: recordId ? [recordId] : [] },
     skip: !requires || creates || !recordId,
   });
   // The same request as the page's record lists.
   const types = useQuery(RecordListTypeDocument, { skip: !creates, fetchPolicy: "cache-first" });
+  if (bulkDisabled) return null;
   const check = creates ? types : access;
   if (requires && check.error && !check.data) {
     if (inMenu) {

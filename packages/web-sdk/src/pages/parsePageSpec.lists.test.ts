@@ -51,6 +51,7 @@ it("refuses a Menu keyed by an empty string in a Page's side slot", () => {
   const { problem } = parsePageSpec({ root: "page", elements }, { kind: "app" });
   expect(problem).toContain("slot side");
   expect(problem).toContain("Menu");
+  expect(problem).toContain('""');
 });
 
 it("refuses a Text child in a Menu the Page does not reference", () => {
@@ -118,6 +119,25 @@ it.each(["/picked", "/picked/ids"])(
     expect(problem).toMatch(/overlap/i);
   },
 );
+
+it.each([
+  ["/picked", "/picked"],
+  ["/picked", "/picked/ids"],
+  ["/picked/ids", "/picked"],
+])("refuses two lists with overlapping bulkSelection paths %s and %s", (first, second) => {
+  const { problem } = parsePageSpec(twoBulkLists(first, second), { kind: "app" });
+
+  expect(problem).toContain("openJobs");
+  expect(problem).toContain("closedJobs");
+  expect(problem).toContain("bulkSelection");
+});
+
+it("accepts two lists with independent bulkSelection paths", () => {
+  const { problem } = parsePageSpec(twoBulkLists("/picked/open", "/picked/opened"), {
+    kind: "app",
+  });
+  expect(problem).toBeNull();
+});
 
 it("accepts a Menu in the list's bulk actions and the page's actions", () => {
   const elements = {
@@ -217,3 +237,18 @@ const list = {
   type: "RecordList",
   props: { recordType: "acme.fleet.Job", columns: ["reference"] },
 };
+
+function twoBulkLists(openPath: string, closedPath: string) {
+  const bulkList = (path: string) => ({
+    ...list,
+    props: { ...list.props, bulkSelection: { $bindState: path } },
+  });
+  return {
+    root: "page",
+    elements: {
+      page: { type: "Page", props: { title: "Jobs" }, children: ["openJobs", "closedJobs"] },
+      openJobs: bulkList(openPath),
+      closedJobs: bulkList(closedPath),
+    },
+  };
+}

@@ -24,19 +24,19 @@ import {
   signAttachmentTicket,
   type AttachmentTicket,
 } from "../domain";
+import { checkedAttachmentTarget } from "./recordAttachmentRights";
 import {
-  existingRecord,
-  requireAttachmentChange,
-  writableType,
-  type AttachmentLookup,
-} from "./recordAttachmentRights";
-import { attachmentForLog, checkedOrRefused, storeAttachment } from "./recordAttachmentStore";
+  attachmentForLog,
+  checkedOrRefused,
+  storeAttachment,
+  storeOnCheckedRecord,
+} from "./recordAttachmentStore";
 import { createRecordHistoryReaderService } from "./recordHistoryReaderService";
 import { createRecordHistoryService } from "./recordHistoryService";
 
 const UPLOAD_LINK_REFUSED = "This upload link has expired or was already used.";
 
-/** The one-time link was used, its connection ended, or it expired before the upload committed. */
+/** The one-time link was used, its connection ended, or it expired before storing the file. */
 export class AttachmentLinkRefused extends Error {
   readonly code = "LINK_REFUSED";
 
@@ -96,6 +96,7 @@ export function createRecordAttachmentLinkService({
 }: RecordAttachmentLinkDependencies): RecordAttachmentLinkService {
   const reader = createRecordHistoryReaderService(orm, registry);
   const history = createRecordHistoryService();
+  const lookup = { orm, registry, reader, logger };
   return {
     attachmentUploadLink: async (ctx, input) => {
       const agent = requireAgent(ctx);
@@ -106,9 +107,7 @@ export function createRecordAttachmentLinkService({
           "Only a connected agent can request an upload link.",
         );
       }
-      const registration = writableType(registry, input.recordType, logger);
-      const recordId = await existingRecord(registration, input.recordType, input.recordId, logger);
-      await requireAttachmentChange(ctx, input.recordType, recordId, { reader, logger });
+      const { recordId } = await checkedAttachmentTarget(ctx, input, lookup);
       const { name } = parsedName(input.fileName, logger);
       const { ticket, expiresAt } = signAttachmentTicket(
         {
@@ -139,7 +138,7 @@ export function createRecordAttachmentLinkService({
     },
 
     authorizeUpload: async (ctx, ticket) => {
-      await linkTarget(ctx, ticket, { registry, reader, logger });
+      await checkedAttachmentTarget(ctx, ticket, lookup, { changeRefusal: "NOT_FOUND" });
     },
 
     addByLink: async (ctx, { ticket, bytes }) => {
@@ -147,41 +146,45 @@ export function createRecordAttachmentLinkService({
       if (agent.userId !== ticket.userId || agent.connectionId !== ticket.connectionId) {
         throw refuseLink(logger, ticket);
       }
-      const { recordType, recordId, storage } = await linkTarget(ctx, ticket, {
-        registry,
-        reader,
+      const added = await storeOnCheckedRecord(
+        () =>
+          checkedAttachmentTarget(ctx, ticket, lookup, {
+            forStore: true,
+            changeRefusal: "NOT_FOUND",
+          }),
+        (target) => {
+          const uploaded = checkedOrRefused(ticket.fileName, bytes, logger);
+          return transact(async (tx) => {
+            const held = await connections.holdConnection(PrincipalSecurityContext.system(), tx, {
+              userId: ticket.userId,
+              clientId: ticket.clientId,
+              connectionId: ticket.connectionId,
+            });
+            if (!held?.scopes.includes(AGENT_WRITE_SCOPE)) throw refuseLink(logger, ticket);
+            return storeAttachment({
+              ...target,
+              ctx,
+              tx,
+              bytes,
+              uploaded,
+              files,
+              history,
+              clock,
+              logger,
+              beforeStore: async () => {
+                if (
+                  ticket.expiresAt <= clock() ||
+                  !(await managedTicketRepository(tx).consume(ticket.jti, ticket.expiresAt)) ||
+                  ticket.expiresAt <= clock()
+                ) {
+                  throw refuseLink(logger, ticket);
+                }
+              },
+            });
+          });
+        },
         logger,
-      });
-      const uploaded = checkedOrRefused(ticket.fileName, bytes, logger);
-      const added = await transact(async (tx) => {
-        const held = await connections.holdConnection(PrincipalSecurityContext.system(), tx, {
-          userId: ticket.userId,
-          clientId: ticket.clientId,
-          connectionId: ticket.connectionId,
-        });
-        if (!held?.scopes.includes(AGENT_WRITE_SCOPE)) throw refuseLink(logger, ticket);
-        // Again in the transaction, since reading the body and waiting for the lock take time.
-        if (
-          ticket.expiresAt <= clock() ||
-          !(await managedTicketRepository(tx).consume(ticket.jti, ticket.expiresAt))
-        ) {
-          throw refuseLink(logger, ticket);
-        }
-        return storeAttachment({
-          ctx,
-          tx,
-          recordType,
-          recordId,
-          storage,
-          access: { reader, changeRefusal: "NOT_FOUND" },
-          bytes,
-          uploaded,
-          files,
-          history,
-          clock,
-          logger,
-        });
-      });
+      );
       logger.info(attachmentForLog(added), "Record attachment added by upload link");
       return added;
     },
@@ -195,18 +198,6 @@ function requireAgent(ctx: SecurityContext): { userId: string; connectionId: str
   }
   requireAgentWriteScope(ctx);
   return { userId: ctx.user.userId, connectionId: ctx.agentConnection.id };
-}
-
-/** The ticket's record, existing and changeable by the caller; NOT_FOUND otherwise names nothing. */
-async function linkTarget(
-  ctx: SecurityContext,
-  ticket: AttachmentTicket,
-  { registry, reader, logger }: Pick<AttachmentLookup, "registry" | "reader" | "logger">,
-) {
-  const registration = writableType(registry, ticket.recordType, logger);
-  const recordId = await existingRecord(registration, ticket.recordType, ticket.recordId, logger);
-  await requireAttachmentChange(ctx, ticket.recordType, recordId, { reader, logger }, "NOT_FOUND");
-  return { recordType: ticket.recordType, recordId, storage: registration.port?.storage };
 }
 
 /** The uniform refusal of a used, expired or ended link, logged without the ticket or file name. */

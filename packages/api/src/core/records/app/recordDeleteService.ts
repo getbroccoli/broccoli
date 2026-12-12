@@ -30,7 +30,7 @@ export function createRecordDeleteService({
       }
       if (!id || !(await lockRecordRow(tx, storage, id, {}))) throw cannotDelete(label);
       await requireDeletable(ctx, registration, id, label);
-      await deleteRecordRow(tx, storage, id);
+      if (!(await deleteRecordRow(tx, storage, id))) throw cannotDelete(label);
       await history.append(ctx, tx, {
         recordType,
         operation: "DELETED",

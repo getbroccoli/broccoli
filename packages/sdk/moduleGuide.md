@@ -269,7 +269,7 @@ An app page is a page spec with its own address, shown in the main layout, with 
 - Give one list per page `views` or `toolbar: true`. Each of its two to six views can set its own columns and order, and add filters to the list's base filters. On that list, viewers can press a sortable column header to cycle through ascending, descending and the view's order.
 - `toolbar: true` lets viewers filter eligible fields and choose which columns to show when `optionalColumns` is set. On the example asset's item list, the filterable `person` field Assignee accepts a person or **Me**. Members is an optional column. Filters combine with AND. The address holds the open view, sort, filters and shown columns. Opening a different view clears the viewer's choices.
 
-Breadcrumbs link to shorter paths in the same module that match each leading segment, including param names and how they look up records. A link shows the record title when the parent path ends in a record param. Otherwise it uses the parent page's title. Declare both `/projects` and `/projects/:project` for `/projects/:project/issues/:issue` to show **Projects › Apollo** when the project is called Apollo.
+Breadcrumbs link to shorter paths in the same module that match each leading segment, including param names and how they look up records. A link uses the terminal record param's title when available, then the parent root `Page`'s literal title. It is omitted if neither is available. Declare both `/projects` and `/projects/:project` for `/projects/:project/issues/:issue` to show **Projects › Apollo** when the project is called Apollo.
 
 Buttons and rows run two actions, besides the state actions:
 
@@ -320,11 +320,11 @@ With catalog `^0.1.24`, put a `Menu` in a Page or RecordList's `actions` slot. A
 }
 ```
 
-In the module's `deleteProject` action, handle the project's issues first in the same transaction. Then call `await records.delete(ctx, tx, { recordType: "acme.issues.Project", recordId: id })`. The record type needs a port `storage`. For a type with scoped permissions, the delete grant must cover the record's subject. For a type with its own reading rules, `deletableIds` must include the id. Broccoli removes the record and its attachments and keeps its history.
+In the module's `deleteProject` action, handle the project's issues first in the same transaction. Then call `await records.delete(ctx, tx, { recordType: "acme.issues.Project", recordId: id })`. The record type needs a port `storage`. When `readableIds` is registered, `deletableIds` must include the id. Omitting `deletableIds` denies deletion. Otherwise the delete grant must cover the record's subject. Broccoli removes the record and its attachments and keeps its history.
 
 ### Changing selected rows
 
-With catalog `^0.1.24`, bind `RecordList.bulkSelection` to `{ "$bindState": "/picked" }` and give its `bulkActions` slot a Button or Menu. The list stores the selected ids at `/picked` and shows **Clear** beside the actions. Use one checkbox feature per list: `bulkSelection` or `checkField`. Row clicks can still open the record.
+With catalog `^0.1.24`, bind `RecordList.bulkSelection` to `{ "$bindState": "/picked" }` and give its `bulkActions` slot a Button or Menu. The list stores checked row ids as a `string[]` at `/picked` and shows **Clear** beside the actions. Use one checkbox feature per list, `bulkSelection` or `checkField`. Use separate, non-overlapping paths for row-click `selection` and each list's `bulkSelection`.
 
 Have the bulk Button open a Dialog with `setState`, as above. Put these elements in the Dialog's children and `actions` slot, respectively:
 
@@ -342,7 +342,7 @@ Have the bulk Button open a Dialog with `setState`, as above. Put these elements
 }
 ```
 
-In the action, loop over the validated ids and call `await records.saveFields(ctx, tx, { recordType: "acme.issues.Issue", recordId, values: { status } })` for each one. The list clears the selection after a successful call, including a call from the Dialog.
+In the action, loop over the validated ids and call `await records.saveFields(ctx, tx, { recordType: "acme.issues.Issue", recordId, values: { status } })` for each one. A successful bulk call clears the checked ids in `bulkSelection`, including a call from the Dialog. Ordinary row selection is independent.
 
 ### Saving fields
 

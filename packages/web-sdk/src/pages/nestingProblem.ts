@@ -47,19 +47,23 @@ export function childTypeProblem(elements: Record<string, PageElement>): string 
     const wrongChild = element.children.find((child) =>
       type === "Menu" ? elements[child]!.type !== "Button" : elements[child]!.type === "Menu",
     );
-    if (wrongChild !== undefined)
+    if (wrongChild !== undefined) {
+      const child = wrongChild || '""';
       return type === "Menu"
-        ? `element ${key} puts ${wrongChild} among its children, which take only Button.`
-        : `element ${key} puts ${wrongChild} among its children, which do not take Menu.`;
+        ? `element ${key || '""'} puts ${child} among its children, which take only Button.`
+        : `element ${key || '""'} puts ${child} among its children, which do not take Menu.`;
+    }
     for (const [slot, keys] of Object.entries(slots ?? {})) {
       const takes = slotsOf(type)[slot];
       const wrong = keys.find((child) =>
         takes ? !takes.includes(elements[child]!.type) : elements[child]!.type === "Menu",
       );
-      if (wrong !== undefined)
+      if (wrong !== undefined) {
+        const child = wrong || '""';
         return takes
-          ? `element ${key} puts ${wrong} in slot ${slot}, which takes only ${takes.join(", ")}.`
-          : `element ${key} puts ${wrong} in slot ${slot}, which does not take Menu.`;
+          ? `element ${key || '""'} puts ${child} in slot ${slot}, which takes only ${takes.join(", ")}.`
+          : `element ${key || '""'} puts ${child} in slot ${slot}, which does not take Menu.`;
+      }
     }
   }
   return null;

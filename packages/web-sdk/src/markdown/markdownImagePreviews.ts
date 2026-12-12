@@ -1,8 +1,23 @@
 import { imageSchema } from "@milkdown/preset-commonmark";
+import type { Node } from "@milkdown/prose/model";
 import { $view } from "@milkdown/utils";
+import { z } from "zod";
 
 import { t } from "../copy";
-import { imageOf, type MarkdownAttachment } from "./markdownImage";
+import { attachmentImageId, imageOf, type MarkdownAttachment } from "./markdownImage";
+
+const attachmentId = z.guid();
+
+/** The attachment ids that the editor's parsed image nodes can preview. */
+export function attachmentImageIdsOf(doc: Node): string[] {
+  const ids = new Set<string>();
+  doc.descendants((node) => {
+    if (node.type.name !== "image" || typeof node.attrs.src !== "string") return;
+    const id = attachmentImageId(node.attrs.src);
+    if (id !== undefined && attachmentId.safeParse(id).success) ids.add(id);
+  });
+  return [...ids].sort();
+}
 
 /** Keeps the image views in an editor current as the record's attachments arrive. */
 export function createMarkdownImagePreviews() {

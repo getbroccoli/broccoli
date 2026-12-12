@@ -189,9 +189,7 @@ export function RecordListPart({
           actions={!selecting && slots?.actions}
         />
       )}
-      {selecting && (
-        <RecordListBulkBar bulk={bulk} actions={!bulk.disabled && slots?.bulkActions} />
-      )}
+      {selecting && <RecordListBulkBar bulk={bulk} actions={slots?.bulkActions} />}
       {!selecting && (main || (!fold && !noRows && slots?.actions)) && (
         <div hidden={!showResults && !showEmptyFold}>
           <RecordListToolbar

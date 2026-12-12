@@ -8,6 +8,7 @@ import { RECORD_HISTORY_QUERY } from "../recordHistoryQuery";
 
 /** The query's operation name, which a page refetches after an upload or a delete. */
 export const RECORD_ATTACHMENTS_QUERY = "RecordAttachments";
+export const RECORD_ATTACHMENT_IMAGES_QUERY = "RecordAttachmentImages";
 
 /** A record's attachments as the server answers, shared by the component and `useRecordAttachments`. */
 export function useAttachmentsQuery(recordType: string, recordId: string) {
@@ -61,10 +62,20 @@ export function loadMoreAttachments({
 
 /** Brings the attachment list and its history up to date after the upload route stores a file. */
 export function refreshAfterUpload({
-  refetch,
   client,
-}: Pick<AttachmentsQuery, "refetch" | "client">) {
-  void Promise.all([refetch(), client.refetchQueries({ include: [RECORD_HISTORY_QUERY] })]).catch(
-    () => toast.error(t("attachments.refreshFailed")),
-  );
+  recordType,
+  recordId,
+}: {
+  client: AttachmentsQuery["client"];
+  recordType: string;
+  recordId: string;
+}) {
+  void client
+    .refetchQueries({
+      include: [RECORD_ATTACHMENTS_QUERY, RECORD_ATTACHMENT_IMAGES_QUERY, RECORD_HISTORY_QUERY],
+      onQueryUpdated: (query) =>
+        query.queryName === RECORD_HISTORY_QUERY ||
+        (query.variables.recordType === recordType && query.variables.recordId === recordId),
+    })
+    .catch(() => toast.error(t("attachments.refreshFailed")));
 }

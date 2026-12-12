@@ -7,12 +7,7 @@ import { recordAttachmentRepository } from "./db";
 
 test("deletes an issue and its attachment while keeping its history", async ({ orm, transact }) => {
   const { records, read } = await issueRecords(orm);
-  const caller = signedIn(orm, {
-    employeeId: null,
-    grants: [
-      { key: "example.delete.all", object: "example", actions: ["read", "delete"], scope: "all" },
-    ],
-  });
+  const caller = issueDeleter(orm);
   const attachment = await transact((tx) =>
     records.trusted(tx).addAttachment(OWNER, {
       ...target,
@@ -30,6 +25,43 @@ test("deletes an issue and its attachment while keeping its history", async ({ o
   expect(edges.map(({ node }) => node.operation).sort()).toEqual(["DELETED", "UPDATED"]);
   expect(await attachments.findById(attachment.id)).toBeNull();
   expect(await fileStorage.readFile(orm, fileId)).toBeNull();
+});
+
+test("refuses a delete vetoed by the module and preserves the issue, attachment and history", async ({
+  orm,
+  transact,
+}) => {
+  const { records, read } = await issueRecords(orm);
+  const caller = issueDeleter(orm);
+  await orm.execute(sql`
+    create function keep_issue() returns trigger language plpgsql as $$
+    begin
+      return null;
+    end;
+    $$
+  `);
+  await orm.execute(sql`
+    create trigger keep_issue before delete on test_issues
+    for each row execute function keep_issue()
+  `);
+  const bytes = Buffer.from("%PDF-1.7\n");
+  const attachment = await transact((tx) =>
+    records.trusted(tx).addAttachment(OWNER, { ...target, name: "issue.pdf", bytes }),
+  );
+  const attachments = recordAttachmentRepository(orm);
+  const link = (await attachments.findById(attachment.id))!;
+  const readHistory = () => records.readHistory(caller, target.recordType, target.recordId, {});
+  const history = await readHistory();
+
+  await expect.soft(transact((tx) => records.delete(caller, tx, target))).rejects.toMatchObject({
+    code: "FORBIDDEN",
+    message: "You can't delete this issue.",
+  });
+
+  expect.soft(await read()).toEqual({ id: target.recordId, title: "Original" });
+  expect.soft(await attachments.findById(attachment.id)).toEqual(link);
+  expect.soft((await fileStorage.readFile(orm, link.fileId))?.content).toEqual(bytes);
+  expect(await readHistory()).toEqual(history);
 });
 
 test("refuses a caller without a delete grant", async ({ orm, transact }) => {
@@ -102,6 +134,15 @@ const target = {
 const issues = pgTable("test_issues", { id: uuid().primaryKey(), title: text().notNull() });
 const storage = { table: issues, id: issues.id, columns: { title: issues.title } };
 const fields: FieldDescription[] = [{ name: "title", label: "Title", kind: "text" }];
+
+function issueDeleter(orm: Orm) {
+  return signedIn(orm, {
+    employeeId: null,
+    grants: [
+      { key: "example.delete.all", object: "example", actions: ["read", "delete"], scope: "all" },
+    ],
+  });
+}
 
 async function issueRecords(orm: Orm) {
   await orm.execute(sql`create table test_issues (id uuid primary key, title text not null)`);

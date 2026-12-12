@@ -1,3 +1,5 @@
+import { RecordAttachmentImagesDocument } from "../../__generated__/graphql";
+import { useQuery } from "../../data";
 import { attachmentRefusalOf, attachmentUploadErrorText } from "./attachmentRefusal";
 import { sendAttachment, UPLOAD_ABORTED } from "./attachmentUpload";
 import {
@@ -9,12 +11,27 @@ import {
 
 /**
  * One record's attachments and whether the viewer may change them, for a page that shows them
- * beside another component such as Markdown; it sends the same one query as `RecordAttachments`,
- * and `loadMore` reaches the pages after the first.
+ * beside another component such as Markdown. Pass attachment ids to load only those files.
+ * Without ids it sends the same paginated query as `RecordAttachments`.
  */
-export function useRecordAttachments(recordType: string, recordId: string) {
-  const query = useAttachmentsQuery(recordType, recordId);
-  const { attachments, canChange, hasNextPage } = attachmentsOf(query.data);
+export function useRecordAttachments(
+  recordType: string,
+  recordId: string,
+  attachmentIds?: readonly string[],
+) {
+  const page = useAttachmentsQuery(recordType, attachmentIds === undefined ? recordId : "");
+  const images = useQuery(RecordAttachmentImagesDocument, {
+    variables: { recordType, recordId, ids: [...(attachmentIds ?? [])] },
+    // Keep this subset out of the attachment list's cache entry.
+    fetchPolicy: "no-cache",
+    skip: !recordId || attachmentIds === undefined,
+  });
+  const listed = attachmentsOf(page.data);
+  const matched = images.data?.recordAttachments;
+  const byId = attachmentIds !== undefined;
+  const attachments = byId ? (matched?.byIds ?? []) : listed.attachments;
+  const canChange = byId ? matched?.canChange === true : listed.canChange;
+  const query = byId ? images : page;
   return {
     attachments: attachments.map(({ id, name, mimeType, sizeBytes, url }) => ({
       id,
@@ -34,12 +51,13 @@ export function useRecordAttachments(recordType: string, recordId: string) {
           const outcome = await result.finally(() => signal?.removeEventListener("abort", cancel));
           if (signal?.aborted) return { refusal: attachmentUploadErrorText(UPLOAD_ABORTED) };
           if (typeof outcome === "string") return { refusal: attachmentUploadErrorText(outcome) };
-          refreshAfterUpload(query);
+          refreshAfterUpload({ client: query.client, recordType, recordId });
           return outcome;
         }
       : undefined,
     loading: query.loading,
-    hasMore: hasNextPage,
-    loadMore: () => loadMoreAttachments(query),
+    error: query.error,
+    hasMore: !byId && listed.hasNextPage,
+    loadMore: () => loadMoreAttachments(page),
   };
 }

@@ -187,7 +187,9 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
               key={resets[field.name] ?? 0}
               id={fieldId(field)}
               field={field}
-              attachmentRecord={id && record.canUpdate ? { recordType, recordId: id } : undefined}
+              attachmentRecord={
+                id ? { recordType, recordId: id, canUpload: record.canUpdate } : undefined
+              }
               value={values[field.name] ?? null}
               error={errorTextOf(field)}
               hint={hints?.[field.name]}

@@ -112,8 +112,8 @@ async function save(
       await callFieldSaved(ctx, tx, source.registration, source.id, change);
     }
     logger.info(
-      { recordType, recordId: source.id, fields: fieldNamesOf(changed), outcome: "saved" },
-      "Record fields saved",
+      { recordType, recordId: source.id, fields: fieldNamesOf(changed), outcome: "pending_commit" },
+      "Record field changes pending commit",
     );
   } catch (error) {
     logRefused(logger, { recordType, recordId, fields: sent.map(([field]) => field) }, error);

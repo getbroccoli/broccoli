@@ -1,18 +1,17 @@
 import { MarkdownField } from "@getbroccoli/web-sdk/markdown";
 import { MAX_MARKDOWN_LENGTH } from "@getbroccoli/web-sdk/pages";
 import { useRecordAttachments } from "@getbroccoli/web-sdk/records";
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { t } from "@/i18n";
 
 import type { ListField } from "../listField";
-import { hasUnloadedMarkdownImages } from "./hasUnloadedMarkdownImages";
 
 type Props = {
   id: string;
   field: ListField;
-  attachmentRecord?: { recordType: string; recordId: string };
+  attachmentRecord?: { recordType: string; recordId: string; canUpload: boolean };
   value: unknown;
   /** The page action's refusal of this field's value, which the Markdown field shows and links. */
   error?: string;
@@ -36,19 +35,16 @@ export function MarkdownInput({
   attachmentRecord,
 }: Props) {
   const { recordType = "", recordId = "" } = attachmentRecord ?? {};
-  const { attachments, upload, loading, hasMore, loadMore } = useRecordAttachments(
-    recordType,
-    recordId,
-  );
+  const [imageIds, setImageIds] = useState<readonly string[]>();
+  const {
+    attachments,
+    upload,
+    error: previewError,
+  } = useRecordAttachments(recordType, imageIds ? recordId : "", imageIds);
   const text = typeof value === "string" ? value : "";
-  const lastPage = useRef<string>(undefined);
   useEffect(() => {
-    if (!hasMore || loading || !hasUnloadedMarkdownImages(text, attachments)) return;
-    const page = JSON.stringify([recordType, recordId, attachments.length]);
-    if (lastPage.current === page) return;
-    lastPage.current = page;
-    void loadMore().catch(() => toast.error(t("processes.page.imagePreviewsFailed")));
-  }, [attachments, hasMore, loading, loadMore, recordId, recordType, text]);
+    if (previewError && imageIds?.length) toast.error(t("processes.page.imagePreviewsFailed"));
+  }, [previewError, imageIds]);
   return (
     <fieldset className="min-w-0" disabled={disabled}>
       <MarkdownField
@@ -60,7 +56,8 @@ export function MarkdownInput({
         error={error}
         onChange={onChange}
         attachments={attachments}
-        onImage={upload}
+        onAttachmentImagesChange={setImageIds}
+        onImage={attachmentRecord?.canUpload && !disabled ? upload : undefined}
         onImagePendingChange={onImagePendingChange}
       />
     </fieldset>

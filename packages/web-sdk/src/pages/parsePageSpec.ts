@@ -229,9 +229,8 @@ function formOrCheckProblem(
     return "has an invalid bulkSelection path; use a state path such as /picked.";
   if (bulkSelection && selection && pathsOverlap(bulkSelection.$bindState, selection.$bindState))
     return "has overlapping selection and bulkSelection paths; give each its own state.";
-  if (bulkSelection && checkField) {
+  if (bulkSelection && checkField)
     return "has both bulkSelection and checkField; a list has one checkbox column.";
-  }
   if (checkField) return null;
   if (checkState) return "writes checkState, which needs a checkField.";
   return bindings.check ? "handles event check, which needs a checkField." : null;
@@ -308,12 +307,29 @@ function unboundSaveProblem(elements: Record<string, PageElement>): string | nul
 
 /** json-render's own structural check, for any rule of its own the checks above do not repeat. */
 function structuralProblem(spec: PageSpec): string | null {
-  const problem = tabsProblem(spec.elements) ?? mainListProblem(spec.elements);
+  const problem =
+    tabsProblem(spec.elements) ??
+    mainListProblem(spec.elements) ??
+    bulkSelectionProblem(spec.elements);
   if (problem) return problem;
   const issue = validateSpec(spec).issues.find(({ severity }) => severity === "error");
   if (!issue) return null;
   const where = issue.elementKey === undefined ? "" : `element ${issue.elementKey} `;
   return `${where}fails a structural check: ${issue.message}`;
+}
+
+/** Each list's checked ids belong to that list and its own filter and actions. */
+function bulkSelectionProblem(elements: Record<string, PageElement>): string | null {
+  const bound: { key: string; path: string }[] = [];
+  for (const [key, element] of Object.entries(elements)) {
+    if (element.type !== "RecordList" || !element.props.bulkSelection) continue;
+    const path = element.props.bulkSelection.$bindState;
+    const overlap = bound.find((list) => pathsOverlap(list.path, path));
+    if (overlap)
+      return `elements ${JSON.stringify(overlap.key)} and ${JSON.stringify(key)} have overlapping bulkSelection paths.`;
+    bound.push({ key, path });
+  }
+  return null;
 }
 
 function containsComputed(value: unknown): boolean {

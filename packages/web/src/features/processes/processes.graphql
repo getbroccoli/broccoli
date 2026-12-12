@@ -177,6 +177,17 @@ query PageRecord($recordType: ID!, $ids: [ID!]!, $withCreatedBy: Boolean! = fals
   }
 }
 
+query PageRecordAccess($recordType: ID!, $ids: [ID!]!) {
+  recordsByIds(recordType: $recordType, ids: $ids, fields: []) {
+    id
+    recordType
+    access {
+      canUpdate
+      canDelete
+    }
+  }
+}
+
 mutation ResumeScreenRun($input: ScreenRunResumeInput!) {
   processes {
     resumeScreenRun(input: $input) {

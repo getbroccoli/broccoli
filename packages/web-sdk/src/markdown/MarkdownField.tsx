@@ -9,7 +9,7 @@ import { FieldError, Label } from "../ui";
 import { MARKDOWN_STYLES } from "./Markdown";
 import { createMarkdownEditor, textToSave } from "./markdownEditor";
 import type { MarkdownAttachment } from "./markdownImage";
-import { createMarkdownImagePreviews } from "./markdownImagePreviews";
+import { attachmentImageIdsOf, createMarkdownImagePreviews } from "./markdownImagePreviews";
 import { type UploadMarkdownImage, uploadImageAtCursor } from "./markdownImageUpload";
 import { MarkdownToolbar } from "./MarkdownToolbar";
 import { tooComplexToFormat } from "./tooComplexToFormat";
@@ -25,6 +25,8 @@ type Props = {
   onChange: (text: string) => void;
   /** Existing record attachments the editor may show as images. */
   attachments?: readonly MarkdownAttachment[];
+  /** Reports the attachment ids referenced by the editor's current images. */
+  onAttachmentImagesChange?: (ids: readonly string[]) => void;
   /** Uploads a PNG or JPEG to the record and returns its id or a refusal to show. */
   onImage?: UploadMarkdownImage;
   /** Reports when image uploads start and when the editor has applied their results or closed. */
@@ -41,6 +43,7 @@ export function MarkdownField({
   defaultValue,
   onChange,
   attachments,
+  onAttachmentImagesChange,
   onImage,
   onImagePendingChange,
   error,
@@ -54,6 +57,7 @@ export function MarkdownField({
   const onChangeRef = useRef(onChange);
   const onImageRef = useRef(onImage);
   const onImagePendingChangeRef = useRef(onImagePendingChange);
+  const onAttachmentImagesChangeRef = useRef(onAttachmentImagesChange);
   const [imageRefusal, setImageRefusal] = useState<string>();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [previews] = useState(createMarkdownImagePreviews);
@@ -64,7 +68,8 @@ export function MarkdownField({
     onChangeRef.current = onChange;
     onImageRef.current = onImage;
     onImagePendingChangeRef.current = onImagePendingChange;
-  }, [onChange, onImage, onImagePendingChange]);
+    onAttachmentImagesChangeRef.current = onAttachmentImagesChange;
+  }, [onChange, onImage, onImagePendingChange, onAttachmentImagesChange]);
 
   useLayoutEffect(() => previews.setAttachments(attachments), [attachments, previews]);
 
@@ -106,7 +111,20 @@ export function MarkdownField({
       created = made;
       loaded.current = made.action(getMarkdown());
       setLength(loaded.current.length);
-      made.action((ctx) => ctx.get(listenerCtx).stateUpdated(() => setRevision((it) => it + 1)));
+      made.action((ctx) => {
+        const listeners = ctx.get(listenerCtx);
+        listeners.stateUpdated(() => setRevision((it) => it + 1));
+        if (!onAttachmentImagesChangeRef.current) return;
+        const doc = ctx.get(editorViewCtx).state.doc;
+        let reported = attachmentImageIdsOf(doc);
+        onAttachmentImagesChangeRef.current(reported);
+        listeners.updated((_ctx, updated) => {
+          const ids = attachmentImageIdsOf(updated);
+          if (ids.length === reported.length && ids.every((id, i) => id === reported[i])) return;
+          reported = ids;
+          onAttachmentImagesChangeRef.current?.(ids);
+        });
+      });
       setEditor(made);
     });
 

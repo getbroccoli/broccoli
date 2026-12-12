@@ -11,7 +11,7 @@ import { use, useEffect, useRef } from "react";
 
 import { t } from "@/i18n";
 
-import { BulkDialogs, ClearBulkSelection, completeBulkDialog } from "./bulkAction";
+import { BulkDialogs, ClearBulkSelection } from "./bulkAction";
 import { InDialog } from "./inDialog";
 import { PageCall } from "./pageCall";
 
@@ -40,7 +40,9 @@ export function DialogPart({ element, bindings, children, slots }: ComponentRend
         if (!clear) return;
         const restore = restoreDraft.current;
         restoreDraft.current = undefined;
-        completeBulkDialog(restore, clear);
+        // The restored draft may also contain the picks.
+        restore?.();
+        clear();
       }
     : null;
 
@@ -51,7 +53,7 @@ export function DialogPart({ element, bindings, children, slots }: ComponentRend
     return () => {
       const restore = restoreDraft.current;
       restoreDraft.current = undefined;
-      completeBulkDialog(restore);
+      restore?.();
     };
   }, [open, formPath, get, set]);
 

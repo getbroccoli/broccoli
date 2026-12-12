@@ -22,7 +22,7 @@ type Props = {
   /** Names the control for its label, one per form and field. */
   id: string;
   field: ListField;
-  attachmentRecord?: { recordType: string; recordId: string };
+  attachmentRecord?: { recordType: string; recordId: string; canUpload: boolean };
   value: FormValue;
   /** The page action's refusal of this field's value, which it shows under the field. */
   error?: string;

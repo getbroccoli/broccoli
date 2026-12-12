@@ -8,7 +8,7 @@ export const processesEn = {
   "processes.page.dialogClose": "Close",
   "processes.page.dialogCancel": "Cancel",
   "processes.page.retryMenuAction": "Retry loading {label}",
-  "processes.page.imagePreviewsFailed": "Could not load all images. Reopen this page to try again.",
+  "processes.page.imagePreviewsFailed": "Some image previews couldn’t load.",
   "processes.page.moreActions": "More actions",
   "processes.page.resultRefused": "That can't be saved as it is. Change your choice and try again.",
   "processes.run.waiting":

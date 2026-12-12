@@ -1,6 +1,7 @@
 import type { ApolloClient } from "@apollo/client";
 
 import {
+  PageRecordAccessDocument,
   PageRecordDocument,
   RecordHistoryDocument,
   RecordListRowsDocument,
@@ -21,7 +22,12 @@ export async function refreshPage(
   await Promise.all([
     router.invalidate(),
     apolloClient.refetchQueries({
-      include: [RecordListRowsDocument, PageRecordDocument, RecordHistoryDocument],
+      include: [
+        RecordListRowsDocument,
+        PageRecordDocument,
+        PageRecordAccessDocument,
+        RecordHistoryDocument,
+      ],
       // A skipped query waits in standby with placeholder variables, which the server refuses.
       onQueryUpdated: (query) => query.options.fetchPolicy !== "standby",
     }),

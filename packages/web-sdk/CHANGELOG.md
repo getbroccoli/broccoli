@@ -6,7 +6,7 @@
 
 - The page catalog offers an overflow `Menu`, a destructive Button variant and a delete-access check for Buttons.
 - `RecordList` can bind bulk selection to page state and show Buttons or Menus for the selected rows.
-- `MarkdownField` accepts attachments and previews their images as they arrive.
+- `MarkdownField` accepts attachments and previews their images as they arrive. It can report the attachment ids its images reference.
 
 ### Changed
 
@@ -16,7 +16,7 @@
 ### What to change in your module
 
 - Use catalog `^0.1.24` to add menus, destructive Buttons, delete-access checks or bulk actions.
-- If you render `MarkdownField` directly, pass `attachments={attachments}` and `onImage={upload}` from `useRecordAttachments` to show and upload images.
+- If you render `MarkdownField` directly, pass `attachments={attachments}` and `onImage={upload}` from `useRecordAttachments` to show and upload images. To load just the referenced attachments, pass the ids reported by `onAttachmentImagesChange` to the hook.
 
 ## 0.1.23
 
