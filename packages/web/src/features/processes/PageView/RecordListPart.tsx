@@ -9,6 +9,7 @@ import { type ReactNode, useState } from "react";
 import { RecordListRowsDocument, RecordListTypeDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { bulkScopeOf } from "./bulkAction";
 import { FoldHeading } from "./FoldHeading";
 import { foldTitleOf } from "./foldTitleOf";
 import { CREATED_BY, fieldsOf } from "./listField";
@@ -119,7 +120,8 @@ export function RecordListPart({
   const bulk = useRecordListBulk(
     element.props.bulkSelection,
     bindings?.bulkSelection,
-    Boolean(notice) || records.loading,
+    bulkScopeOf({ recordType: element.props.recordType, filter: query.filter }),
+    Boolean(notice) || !records.data || records.loading,
   );
   const selecting = bulk && bulk.selectedIds.size > 0;
   // A list with no rows on its first page says so in one line, without headers or an illustration.
@@ -187,7 +189,9 @@ export function RecordListPart({
           actions={!selecting && slots?.actions}
         />
       )}
-      {selecting && <RecordListBulkBar bulk={bulk} actions={slots?.bulkActions} />}
+      {selecting && (
+        <RecordListBulkBar bulk={bulk} actions={!bulk.disabled && slots?.bulkActions} />
+      )}
       {!selecting && (main || (!fold && !noRows && slots?.actions)) && (
         <div hidden={!showResults && !showEmptyFold}>
           <RecordListToolbar

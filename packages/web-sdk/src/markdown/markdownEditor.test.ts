@@ -88,7 +88,9 @@ it("shows an image when its attachment arrives without changing the Markdown", a
   expect(root.querySelector("img[src]")).toBeNull();
 
   previews.setAttachments([{ id: "screenshot", mimeType: "image/png", url: "/files/screen.png" }]);
-  expect(root.querySelector("img[alt=Screenshot]")?.getAttribute("src")).toBe("/files/screen.png");
+  const preview = root.querySelector("img[alt=Screenshot]");
+  expect(preview?.getAttribute("src")).toBe("/files/screen.png");
+  expect(preview?.getAttribute("loading")).toBe("lazy");
 
   previews.setAttachments([
     { id: "screenshot", mimeType: "image/png", url: "/\\elsewhere.test/img" },

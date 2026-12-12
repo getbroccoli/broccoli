@@ -8,6 +8,7 @@ export async function lockRecordRow(
   storage: RecordStorage,
   id: string,
   columns: Readonly<Record<string, AnyPgColumn>> = storage.columns,
+  lock: "update" | "share" = "update",
 ): Promise<Record<string, unknown> | null> {
   // Drizzle cannot select from a generic table type, only from a table.
   const table: PgTable = storage.table;
@@ -15,7 +16,7 @@ export async function lockRecordRow(
     .select({ id: storage.id, ...columns })
     .from(table)
     .where(eq(storage.id, id))
-    .for("update");
+    .for(lock);
   return row ?? null;
 }
 

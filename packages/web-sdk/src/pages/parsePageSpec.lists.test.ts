@@ -41,6 +41,28 @@ it("refuses a Menu in a Dialog's actions slot", () => {
   );
 });
 
+it("refuses a Menu keyed by an empty string in a Page's side slot", () => {
+  const elements = {
+    page: { type: "Page", props: { title: "Jobs" }, slots: { side: [""] } },
+    "": { type: "Menu", props: {}, children: ["close"] },
+    close: { type: "Button", props: { label: "Close jobs" } },
+  };
+
+  const { problem } = parsePageSpec({ root: "page", elements }, { kind: "app" });
+  expect(problem).toContain("slot side");
+  expect(problem).toContain("Menu");
+});
+
+it("refuses a Text child in a Menu the Page does not reference", () => {
+  const elements = {
+    page: { type: "Page", props: { title: "Jobs" } },
+    menu: { type: "Menu", props: {}, children: ["notes"] },
+    notes: { type: "Text", props: { text: "Notes" } },
+  };
+
+  expect(parsePageSpec({ root: "page", elements }, { kind: "app" }).problem).toContain("notes");
+});
+
 it("refuses a RecordList with bulkSelection and checkField", () => {
   const elements = {
     list: {
@@ -65,6 +87,38 @@ it("refuses a RecordList with bulkActions but no bulkSelection", () => {
   );
 });
 
+it("refuses a RecordList with bulk actions bound to an empty bulkSelection path", () => {
+  const elements = {
+    list: {
+      ...list,
+      props: { ...list.props, bulkSelection: { $bindState: "" } },
+      slots: { bulkActions: ["close"] },
+    },
+    close: { type: "Button", props: { label: "Close jobs" } },
+  };
+
+  expect(parsePageSpec({ root: "list", elements }, { kind: "app" }).problem).toContain(
+    "bulkSelection",
+  );
+});
+
+it.each(["/picked", "/picked/ids"])(
+  "refuses bulkSelection at %s overlapping selection at /picked",
+  (path) => {
+    const props = {
+      ...list.props,
+      selection: { $bindState: "/picked" },
+      bulkSelection: { $bindState: path },
+    };
+    const elements = { list: { ...list, props } };
+
+    const { problem } = parsePageSpec({ root: "list", elements }, { kind: "app" });
+    expect(problem).toContain("selection");
+    expect(problem).toContain("bulkSelection");
+    expect(problem).toMatch(/overlap/i);
+  },
+);
+
 it("accepts a Menu in the list's bulk actions and the page's actions", () => {
   const elements = {
     page: {
@@ -75,7 +129,11 @@ it("accepts a Menu in the list's bulk actions and the page's actions", () => {
     },
     list: {
       ...list,
-      props: { ...list.props, bulkSelection: { $bindState: "/picked" } },
+      props: {
+        ...list.props,
+        selection: { $bindState: "/current" },
+        bulkSelection: { $bindState: "/picked" },
+      },
       slots: { bulkActions: ["menu"] },
     },
     menu: { type: "Menu", props: {}, children: ["close"] },

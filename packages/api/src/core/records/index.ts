@@ -95,8 +95,8 @@ export function recordsManifest(
     name: "records",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     events: {
-      "records.changed": ({ recordType, recordId, operation }) => {
-        if (operation === "DELETED") {
+      "records.changed": ({ recordType, recordId, checkedDelete }) => {
+        if (checkedDelete) {
           logger.info({ recordType, recordId, outcome: "deleted" }, "Record deleted");
         }
         return Promise.resolve();

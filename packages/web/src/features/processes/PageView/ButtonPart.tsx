@@ -1,5 +1,5 @@
 import { useQuery } from "@apollo/client/react";
-import type { ComponentRenderProps } from "@json-render/react";
+import { type ComponentRenderProps, useStateStore } from "@json-render/react";
 import { CircleNotch } from "@phosphor-icons/react";
 import type { PageActionBinding } from "@getbroccoli/web-sdk/pages";
 import { Button, DropdownMenuItem } from "@getbroccoli/web-sdk/ui";
@@ -35,6 +35,7 @@ export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
   const inMenu = use(InMenu);
   const clearPicked = use(ClearBulkSelection);
   const bulkDialogs = use(BulkDialogs);
+  const { get } = useStateStore();
   const submits = inDialog === "actions" && variant === "primary";
   const { busy, emitWithSuccess } = use(PageCall);
   const uploads = use(DraftUploads);
@@ -58,7 +59,7 @@ export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
     if (inMenu) {
       return (
         <DropdownMenuItem ref={inMenu} closeOnClick={false} onClick={() => void check.refetch()}>
-          {t("processes.list.retry")}
+          {t("processes.page.retryMenuAction", { label })}
         </DropdownMenuItem>
       );
     }
@@ -76,16 +77,18 @@ export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
       ];
   if (requires && !allowed) return null;
   const press = () => {
-    if (action?.action === "setState" && action.params.value === true) {
-      const { statePath } = action.params;
-      if (clearPicked) bulkDialogs?.set(statePath, clearPicked);
-      else bulkDialogs?.delete(statePath);
-    }
     setPressed(true);
     if (clearPicked && action?.action === "call") {
       emitWithSuccess(() => emit("press"), clearPicked);
     } else {
+      const statePath = action?.action === "setState" ? action.params.statePath : undefined;
+      const wasOpen = statePath !== undefined && get(statePath) === true;
       emit("press");
+      // The state action resolves its value and writes synchronously, including state references.
+      if (statePath !== undefined && !wasOpen && get(statePath) === true) {
+        if (clearPicked) bulkDialogs?.set(statePath, clearPicked);
+        else bulkDialogs?.delete(statePath);
+      }
     }
   };
   if (inMenu) {

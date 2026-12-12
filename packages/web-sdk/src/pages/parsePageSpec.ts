@@ -16,7 +16,7 @@ import {
   type PagePropsOf,
 } from "./pageCatalog";
 import { mainListProblem } from "./mainListProblem";
-import { MAX_ELEMENTS, nestingProblem, slotProblem, slotsOf } from "./nestingProblem";
+import { childTypeProblem, MAX_ELEMENTS, nestingProblem, slotsOf } from "./nestingProblem";
 import { childKeysOf, isServerFilledPath } from "./pageState";
 import { tabsProblem } from "./tabsProblem";
 
@@ -78,7 +78,7 @@ export function parsePageSpec(input: unknown, { kind }: { kind: PageKind }): Pag
   const problem =
     missingChild(parsed) ??
     repeatedChild(parsed) ??
-    slotProblem(parsed) ??
+    childTypeProblem(parsed) ??
     nestingProblem(root, parsed) ??
     unboundSaveProblem(parsed) ??
     structuralProblem(spec);
@@ -123,8 +123,10 @@ function parseElement(key: string, element: unknown, kind: PageKind): PageElemen
     const path = parsedProps.error.issues[0]?.path.join(".");
     return path ? `has invalid props at ${path}.` : "has invalid props.";
   }
-  if (type === "Dialog" && sharesState(parsedProps.data as PagePropsOf<"Dialog">)) {
-    return "keeps its open and form states in one place, which neither can share.";
+  if (type === "Dialog") {
+    const { open, form } = parsedProps.data as PagePropsOf<"Dialog">;
+    if (form && pathsOverlap(open.$bindState, form.$bindState))
+      return "keeps its open and form states in one place, which neither can share.";
   }
   if (!component.takesChildren && children.length > 0) {
     return `is a ${type}, which takes no children.`;
@@ -154,11 +156,11 @@ function parseElement(key: string, element: unknown, kind: PageKind): PageElemen
   return written ? `writes ${written}, which the server fills.` : parsed;
 }
 
-/** Whether a dialog's `open` and `form` states hold one another: putting the form back would set open again, or opening would overwrite the form. */
-function sharesState({ open, form }: PagePropsOf<"Dialog">): boolean {
-  if (!form) return false;
-  const [openPath, formPath] = [`${open.$bindState}/`, `${form.$bindState}/`];
-  return openPath.startsWith(formPath) || formPath.startsWith(openPath);
+/** Whether either state path addresses the same place or holds the other. */
+function pathsOverlap(left: string, right: string): boolean {
+  const a = `${left.replace(/^\//, "")}/`;
+  const b = `${right.replace(/^\//, "")}/`;
+  return a.startsWith(b) || b.startsWith(a);
 }
 
 /** Each event's action, or why one was refused: an event the component does not give, an action this kind of page does not offer, or invalid params. */
@@ -222,7 +224,11 @@ function formOrCheckProblem(
     return bindings.change?.action === "call" && fields.length > 1 ? ONE_FIELD_SAVING : null;
   }
   if (type !== "RecordList") return null;
-  const { bulkSelection, checkField, checkState } = props as PagePropsOf<"RecordList">;
+  const { bulkSelection, selection, checkField, checkState } = props as PagePropsOf<"RecordList">;
+  if (bulkSelection && !/^\/[^/]+(?:\/[^/]+)*$/.test(bulkSelection.$bindState))
+    return "has an invalid bulkSelection path; use a state path such as /picked.";
+  if (bulkSelection && selection && pathsOverlap(bulkSelection.$bindState, selection.$bindState))
+    return "has overlapping selection and bulkSelection paths; give each its own state.";
   if (bulkSelection && checkField) {
     return "has both bulkSelection and checkField; a list has one checkbox column.";
   }

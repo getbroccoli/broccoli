@@ -94,6 +94,25 @@ export async function canChange(
   return access.get(recordId)?.canUpdate === true;
 }
 
+/** Check upload rights in the same order as the initial lookup, preserving each route's refusal. */
+export async function requireAttachmentChange(
+  ctx: SecurityContext,
+  recordType: RecordType,
+  recordId: string,
+  { reader, logger }: Pick<AttachmentLookup, "reader" | "logger">,
+  changeRefusal: "FORBIDDEN" | "NOT_FOUND" = "FORBIDDEN",
+): Promise<void> {
+  if (!(await canRead(ctx, reader, recordType, recordId))) {
+    throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType });
+  }
+  if (!(await canChange(ctx, reader, recordType, recordId))) {
+    if (changeRefusal === "NOT_FOUND") {
+      throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType });
+    }
+    throw refuse(logger, "FORBIDDEN", CHANGE_REFUSAL, { recordType, recordId });
+  }
+}
+
 /** An attachment whose record the caller may read; NOT_FOUND otherwise, naming nothing. */
 export async function visibleAttachment(
   ctx: SecurityContext,

@@ -5,7 +5,6 @@ import type {
   RecordAttachment,
   RecordAttachmentUploadLink,
   RecordAttachmentUploadLinkInput,
-  RecordType,
   RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
 import {
@@ -26,12 +25,8 @@ import {
   type AttachmentTicket,
 } from "../domain";
 import {
-  canChange,
-  canRead,
-  CHANGE_REFUSAL,
   existingRecord,
-  RECORD_NOT_FOUND,
-  refuse,
+  requireAttachmentChange,
   writableType,
   type AttachmentLookup,
 } from "./recordAttachmentRights";
@@ -113,13 +108,7 @@ export function createRecordAttachmentLinkService({
       }
       const registration = writableType(registry, input.recordType, logger);
       const recordId = await existingRecord(registration, input.recordType, input.recordId, logger);
-      await requireReadable(ctx, reader, input.recordType, recordId, logger);
-      if (!(await canChange(ctx, reader, input.recordType, recordId))) {
-        throw refuse(logger, "FORBIDDEN", CHANGE_REFUSAL, {
-          recordType: input.recordType,
-          recordId,
-        });
-      }
+      await requireAttachmentChange(ctx, input.recordType, recordId, { reader, logger });
       const { name } = parsedName(input.fileName, logger);
       const { ticket, expiresAt } = signAttachmentTicket(
         {
@@ -158,7 +147,11 @@ export function createRecordAttachmentLinkService({
       if (agent.userId !== ticket.userId || agent.connectionId !== ticket.connectionId) {
         throw refuseLink(logger, ticket);
       }
-      const { recordType, recordId } = await linkTarget(ctx, ticket, { registry, reader, logger });
+      const { recordType, recordId, storage } = await linkTarget(ctx, ticket, {
+        registry,
+        reader,
+        logger,
+      });
       const uploaded = checkedOrRefused(ticket.fileName, bytes, logger);
       const added = await transact(async (tx) => {
         const held = await connections.holdConnection(PrincipalSecurityContext.system(), tx, {
@@ -179,11 +172,14 @@ export function createRecordAttachmentLinkService({
           tx,
           recordType,
           recordId,
+          storage,
+          access: { reader, changeRefusal: "NOT_FOUND" },
           bytes,
           uploaded,
           files,
           history,
           clock,
+          logger,
         });
       });
       logger.info(attachmentForLog(added), "Record attachment added by upload link");
@@ -206,30 +202,11 @@ async function linkTarget(
   ctx: SecurityContext,
   ticket: AttachmentTicket,
   { registry, reader, logger }: Pick<AttachmentLookup, "registry" | "reader" | "logger">,
-): Promise<{ recordType: RecordType; recordId: string }> {
+) {
   const registration = writableType(registry, ticket.recordType, logger);
   const recordId = await existingRecord(registration, ticket.recordType, ticket.recordId, logger);
-  await requireReadable(ctx, reader, ticket.recordType, recordId, logger);
-  if (!(await canChange(ctx, reader, ticket.recordType, recordId))) {
-    throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType: ticket.recordType });
-  }
-  return { recordType: ticket.recordType, recordId };
-}
-
-/**
- * Refuses a caller who may not read the record with NOT_FOUND, before any change check, so a lost
- * read hides the record as the browser add does.
- */
-async function requireReadable(
-  ctx: SecurityContext,
-  reader: AttachmentLookup["reader"],
-  recordType: RecordType,
-  recordId: string,
-  logger: Logger,
-): Promise<void> {
-  if (!(await canRead(ctx, reader, recordType, recordId))) {
-    throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType });
-  }
+  await requireAttachmentChange(ctx, ticket.recordType, recordId, { reader, logger }, "NOT_FOUND");
+  return { recordType: ticket.recordType, recordId, storage: registration.port?.storage };
 }
 
 /** The uniform refusal of a used, expired or ended link, logged without the ticket or file name. */

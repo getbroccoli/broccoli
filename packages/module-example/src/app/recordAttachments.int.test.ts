@@ -1,4 +1,5 @@
 import { sql } from "@getbroccoli/sdk/db";
+import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 
 import {
@@ -6,6 +7,7 @@ import {
   attachmentItems,
   expect,
   ITEM_TYPE,
+  OWNER,
   PDF,
   recordAttachmentService,
   recordHistory,
@@ -14,6 +16,7 @@ import {
   SYSTEM,
   test,
 } from "#test/support";
+import { exampleItems, itemRepository } from "../db";
 
 test("adding a PDF records its name and the coordinator who added it", async ({ orm, seed }) => {
   const { registry, coordinator, item, input } = await attachmentItems(orm, seed);
@@ -35,6 +38,55 @@ test("adding a PDF records its name and the coordinator who added it", async ({ 
       author: { kind: "SIGNED_IN_USER", id: coordinator.user!.userId },
       changes: [{ field: "attachments", oldValue: null, newValue: "plan.pdf" }],
     },
+  ]);
+});
+
+test("finishing an approved browser upload after the owner closes a draft leaves only the status change", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { registry, input } = await attachmentItems(orm, seed);
+  const item = registry[ITEM_TYPE];
+  const types = {
+    [ITEM_TYPE]: {
+      graphqlType: item.graphqlType,
+      canonicalId: (id) => item.canonicalId(id),
+      loadRecords: (ids) => item.loadRecords(ids),
+      attachments: true,
+      port: {
+        ...item.port!,
+        object: "acme.example.item",
+        storage: {
+          table: exampleItems,
+          id: exampleItems.id,
+          columns: { status: exampleItems.status },
+        },
+      },
+      readableIds: async (_ctx, ids) => new Set((await item.loadRecords(ids)).keys()),
+      editableIds: async (ctx, ids) => {
+        const rows = await itemRepository(orm).findByIds(ids);
+        return new Set(
+          rows.filter((row) => ctx.user?.isOwner && row.status === "planned").map((row) => row.id),
+        );
+      },
+      editableFields: ["status"],
+    },
+  } satisfies RecordTypeRegistry;
+  const records = recordsHandle(orm, types);
+  const service = recordAttachmentService(orm, types);
+  const { recordType, recordId } = input;
+  await service.authorizeAdd(OWNER, recordType, recordId);
+
+  await transact((tx) =>
+    records.saveField(OWNER, tx, { recordType, recordId, field: "status", value: "done" }),
+  );
+  await expect(service.add(OWNER, input)).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+  expect(await storedFileIds(orm)).toEqual([]);
+  const history = await recordHistory.read(orm, recordType, recordId, {});
+  expect(history.edges.flatMap(({ node }) => node.changes.map(({ field }) => field))).toEqual([
+    "status",
   ]);
 });
 

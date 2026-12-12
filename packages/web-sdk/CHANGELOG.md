@@ -16,7 +16,7 @@
 ### What to change in your module
 
 - Use catalog `^0.1.24` to add menus, destructive Buttons, delete-access checks or bulk actions.
-- If you render `MarkdownField` directly, pass both `attachments` and `upload` from `useRecordAttachments` to show and upload images.
+- If you render `MarkdownField` directly, pass `attachments={attachments}` and `onImage={upload}` from `useRecordAttachments` to show and upload images.
 
 ## 0.1.23
 

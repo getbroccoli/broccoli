@@ -78,9 +78,10 @@ export interface Records {
    */
   saveFields(ctx: SecurityContext, tx: Tx, change: RecordFieldsSave): Promise<void>;
   /**
-   * Deletes one module record inside `tx`. The type needs record storage, and the caller needs
-   * its `deletableIds` permission or a delete grant on the record's subject. Refuses a connected
-   * agent without write scope and gives the same refusal for a missing or out-of-scope record.
+   * Deletes one module record inside `tx`. The type needs record storage. After locking the row,
+   * it checks the delete grant on the record's subject for a scoped type. For a type with its own
+   * reading rules, `deletableIds` must include the id. Refuses a connected agent without write
+   * scope and gives the same refusal for a missing or out-of-scope record.
    * Removes its attachments, keeps its history, and appends one DELETED line with `records.changed`.
    */
   delete(ctx: SecurityContext, tx: Tx, target: RecordDelete): Promise<void>;

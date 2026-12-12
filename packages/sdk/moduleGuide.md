@@ -269,7 +269,7 @@ An app page is a page spec with its own address, shown in the main layout, with 
 - Give one list per page `views` or `toolbar: true`. Each of its two to six views can set its own columns and order, and add filters to the list's base filters. On that list, viewers can press a sortable column header to cycle through ascending, descending and the view's order.
 - `toolbar: true` lets viewers filter eligible fields and choose which columns to show when `optionalColumns` is set. On the example asset's item list, the filterable `person` field Assignee accepts a person or **Me**. Members is an optional column. Filters combine with AND. The address holds the open view, sort, filters and shown columns. Opening a different view clears the viewer's choices.
 
-Breadcrumbs link to the module's pages whose paths are prefixes of the current path. A link shows the title of the record named by the last param, or the parent page's title when there is no such record. Declare both `/projects` and `/projects/:project` for `/projects/:project/issues/:issue` to show **Projects › Apollo** when the project is called Apollo.
+Breadcrumbs link to shorter paths in the same module that match each leading segment, including param names and how they look up records. A link shows the record title when the parent path ends in a record param. Otherwise it uses the parent page's title. Declare both `/projects` and `/projects/:project` for `/projects/:project/issues/:issue` to show **Projects › Apollo** when the project is called Apollo.
 
 Buttons and rows run two actions, besides the state actions:
 
@@ -320,7 +320,7 @@ With catalog `^0.1.24`, put a `Menu` in a Page or RecordList's `actions` slot. A
 }
 ```
 
-In the module's `deleteProject` action, handle the project's issues first in the same transaction. Then call `await records.delete(ctx, tx, { recordType: "acme.issues.Project", recordId: id })`. The record type needs a port `storage`. Broccoli checks delete access and removes the attachments with the record. The history remains.
+In the module's `deleteProject` action, handle the project's issues first in the same transaction. Then call `await records.delete(ctx, tx, { recordType: "acme.issues.Project", recordId: id })`. The record type needs a port `storage`. For a type with scoped permissions, the delete grant must cover the record's subject. For a type with its own reading rules, `deletableIds` must include the id. Broccoli removes the record and its attachments and keeps its history.
 
 ### Changing selected rows
 

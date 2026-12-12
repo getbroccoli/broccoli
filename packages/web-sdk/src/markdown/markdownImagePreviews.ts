@@ -25,6 +25,7 @@ export function createMarkdownImagePreviews() {
       } else {
         const img = document.createElement("img");
         img.alt = alt;
+        img.loading = "lazy";
         img.src = url;
         dom.className = "inline-block max-w-full align-middle [&_img]:h-auto";
         dom.replaceChildren(img);

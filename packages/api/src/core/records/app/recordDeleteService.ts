@@ -19,10 +19,12 @@ export function createRecordDeleteService({
 }): Records["delete"] {
   const history = createRecordHistoryService();
   return async (ctx, tx, target) => {
-    const { recordType, recordId } = target;
+    const { recordType } = target;
+    let identifiers: { recordType?: string; recordId?: string } = {};
     try {
       requireAgentWriteScope(ctx);
       const { registration, storage, id, label } = recordSourceOf(recordTypes(), target);
+      if (registration) identifiers = { recordType, recordId: id ?? undefined };
       if (!registration || !storage) {
         throw new ApplicationError("INVALID_INPUT", `${label} has no record storage.`);
       }
@@ -32,6 +34,7 @@ export function createRecordDeleteService({
       await history.append(ctx, tx, {
         recordType,
         operation: "DELETED",
+        checkedDelete: true,
         cause: { kind: "EDITED_DIRECTLY" },
         records: [{ recordId: id, changes: [] }],
       });
@@ -39,9 +42,9 @@ export function createRecordDeleteService({
     } catch (error) {
       const code = error instanceof ApplicationError ? error.code.toLowerCase() : "unexpected";
       if (code === "forbidden" || code === "invalid_input") {
-        logger.info({ recordType, recordId, outcome: "refused", code }, "Record delete refused");
+        logger.info({ ...identifiers, outcome: "refused", code }, "Record delete refused");
       } else {
-        logger.error({ recordType, recordId, outcome: "failed", code }, "Record delete failed");
+        logger.error({ ...identifiers, outcome: "failed", code }, "Record delete failed");
       }
       throw error;
     }

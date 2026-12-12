@@ -4,6 +4,7 @@ import {
   authorOf,
   type HistoryAppend,
   type RecordAttachment,
+  type RecordStorage,
   type RecordType,
 } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
@@ -15,7 +16,13 @@ import {
   type FileStorageService,
   type UploadedFile,
 } from "../../files";
-import { recordAttachmentRepository } from "../db";
+import { lockRecordRow, recordAttachmentRepository } from "../db";
+import {
+  RECORD_NOT_FOUND,
+  refuse,
+  requireAttachmentChange,
+  type AttachmentLookup,
+} from "./recordAttachmentRights";
 import type { RecordHistoryService } from "./recordHistoryService";
 
 const ATTACHMENTS_FIELD = "attachments";
@@ -60,11 +67,14 @@ export interface StoreAttachment {
   tx: Tx;
   recordType: RecordType;
   recordId: string;
+  storage?: RecordStorage;
+  access?: { reader: AttachmentLookup["reader"]; changeRefusal?: "NOT_FOUND" };
   bytes: Buffer;
   uploaded: UploadedFile;
   files: Pick<FileStorageService, "storeFile">;
   history: RecordHistoryService;
   clock: () => Date;
+  logger: Logger;
 }
 
 /** Stores the bytes, the row and the history line together, so a failure leaves none of them. */
@@ -73,12 +83,28 @@ export async function storeAttachment({
   tx,
   recordType,
   recordId,
+  storage,
+  access,
   bytes,
   uploaded,
   files,
   history,
   clock,
+  logger,
 }: StoreAttachment): Promise<RecordAttachment> {
+  // Uploads can share the lock, while an edit or delete waits until storing the file finishes.
+  if (storage && !(await lockRecordRow(tx, storage, recordId, {}, "share"))) {
+    throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType, recordId });
+  }
+  if (storage && access) {
+    await requireAttachmentChange(
+      ctx,
+      recordType,
+      recordId,
+      { reader: access.reader, logger },
+      access.changeRefusal,
+    );
+  }
   const fileId = await files.storeFile(tx, { content: bytes, mimeType: uploaded.mimeType });
   const attachment = await recordAttachmentRepository(tx).insert({
     recordType,

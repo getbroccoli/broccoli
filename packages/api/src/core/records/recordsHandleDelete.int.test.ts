@@ -65,7 +65,7 @@ test("refuses a readable issue outside deletableIds", async ({ orm, transact }) 
 
   await expect(transact((tx) => records.delete(OWNER, tx, target))).rejects.toMatchObject({
     code: "FORBIDDEN",
-    message: expect.stringMatching(/\bissue\b/i) as unknown,
+    message: "You can't delete this issue.",
   });
   expect(await read()).toBeDefined();
 });
@@ -76,7 +76,7 @@ test("refuses to delete an issue that is gone", async ({ orm, transact }) => {
 
   await expect(transact((tx) => records.delete(OWNER, tx, target))).rejects.toMatchObject({
     code: "FORBIDDEN",
-    message: expect.stringMatching(/\bissue\b/i) as unknown,
+    message: "You can't delete this issue.",
   });
 });
 

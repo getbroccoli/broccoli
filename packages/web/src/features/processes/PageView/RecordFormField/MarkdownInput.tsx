@@ -1,8 +1,13 @@
 import { MarkdownField } from "@getbroccoli/web-sdk/markdown";
 import { MAX_MARKDOWN_LENGTH } from "@getbroccoli/web-sdk/pages";
 import { useRecordAttachments } from "@getbroccoli/web-sdk/records";
+import { useEffect, useRef } from "react";
+import { toast } from "sonner";
+
+import { t } from "@/i18n";
 
 import type { ListField } from "../listField";
+import { hasUnloadedMarkdownImages } from "./hasUnloadedMarkdownImages";
 
 type Props = {
   id: string;
@@ -30,17 +35,27 @@ export function MarkdownInput({
   onImagePendingChange,
   attachmentRecord,
 }: Props) {
-  const { attachments, upload } = useRecordAttachments(
-    attachmentRecord?.recordType ?? "",
-    attachmentRecord?.recordId ?? "",
+  const { recordType = "", recordId = "" } = attachmentRecord ?? {};
+  const { attachments, upload, loading, hasMore, loadMore } = useRecordAttachments(
+    recordType,
+    recordId,
   );
+  const text = typeof value === "string" ? value : "";
+  const lastPage = useRef<string>(undefined);
+  useEffect(() => {
+    if (!hasMore || loading || !hasUnloadedMarkdownImages(text, attachments)) return;
+    const page = JSON.stringify([recordType, recordId, attachments.length]);
+    if (lastPage.current === page) return;
+    lastPage.current = page;
+    void loadMore().catch(() => toast.error(t("processes.page.imagePreviewsFailed")));
+  }, [attachments, hasMore, loading, loadMore, recordId, recordType, text]);
   return (
     <fieldset className="min-w-0" disabled={disabled}>
       <MarkdownField
         id={id}
         label={field.label}
         hint={hint}
-        defaultValue={typeof value === "string" ? value : ""}
+        defaultValue={text}
         maxLength={MAX_MARKDOWN_LENGTH}
         error={error}
         onChange={onChange}
