@@ -17,3 +17,4 @@ export {
 } from "./recordAttachmentRepository";
 export { recordAttachments } from "./recordAttachmentsTable";
 export { type Author, findAuthors } from "./findAuthors";
+export { findCreators } from "./findCreators";

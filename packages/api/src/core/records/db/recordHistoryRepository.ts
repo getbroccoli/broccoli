@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, lt, not, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, lt, not, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 import type {
@@ -29,11 +29,6 @@ export interface RecordHistoryRepository {
    * value did not list it, by record id; records without one are left out, in one query.
    */
   findNewestListAdditions(query: NewestListAdditionQuery): Promise<Map<string, HistoryLine>>;
-  /** Who made each of these records, as its oldest CREATED line names them, by record id; records without one are left out. */
-  findCreators(
-    recordType: RecordType,
-    recordIds: readonly string[],
-  ): Promise<Map<string, HistoryAuthor>>;
   /** Whether a line of the record type gives the field a value, old or new. */
   holdsValue(recordType: RecordType, field: string): Promise<boolean>;
   /** Deletes every line of one record type; returns how many. */
@@ -205,30 +200,6 @@ export function recordHistoryRepository(db: Orm | Tx): RecordHistoryRepository {
         .crossJoinLateral(newest)
         .orderBy(desc(newest.id));
       return new Map(rows.map(({ newest: line }) => [line.recordId, toHistoryLine(line)]));
-    },
-
-    findCreators: async (recordType, recordIds) => {
-      const rows = await orm()
-        .selectDistinctOn([recordHistory.recordId], {
-          recordId: recordHistory.recordId,
-          authorKind: recordHistory.authorKind,
-          authorId: recordHistory.authorId,
-        })
-        .from(recordHistory)
-        .where(
-          and(
-            eq(recordHistory.recordType, recordType),
-            inArray(recordHistory.recordId, [...recordIds]),
-            eq(recordHistory.operation, "created"),
-          ),
-        )
-        .orderBy(recordHistory.recordId, recordHistory.id);
-      return new Map(
-        rows.map((row) => [
-          row.recordId,
-          { kind: uppercase<AuthorKind>(row.authorKind), id: row.authorId },
-        ]),
-      );
     },
 
     holdsValue: async (recordType, field) => {

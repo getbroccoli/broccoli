@@ -15,6 +15,7 @@ import {
 import { opensInline } from "../../files";
 import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
 import { authorResolvers, type ReadEmployeeNamesByUser } from "./authorResolvers";
+import { keyOf, perTypeLoader, type RecordKey } from "./perTypeLoader";
 import { saveFieldResolver } from "./saveFieldResolver";
 import type {
   LoadedRecord,
@@ -75,9 +76,9 @@ export function createResolvers(
     if (allowance.left === 0) throw invalidInput([{ field: "records", code: "too_many" }]);
     allowance.left -= 1;
   };
-  const access = accessLoader(reader);
+  const access = perTypeLoader(reader.readAccess, NO_ACCESS);
   const histories = historyLoader(reader);
-  const creators = creatorLoader(reader);
+  const creators = perTypeLoader<HistoryAuthor | null>(reader.readCreators, null);
   return {
     ...authorResolvers(reader, readEmployeeNamesByUser),
     ...accessResolvers(registry, access),
@@ -181,44 +182,6 @@ export function createResolvers(
   };
 }
 
-/** `AnyRecord.access`, one read per record type and request however many records a list holds. */
-function accessLoader(reader: RecordHistoryReaderService) {
-  return perRequest(
-    (context) =>
-      new DataLoader<RecordKey, RecordAccessView, string>(
-        async (keys) => {
-          const found = new Map<string, RecordAccessView>();
-          for (const [recordType, ofType] of Map.groupBy(keys, (key) => key.recordType)) {
-            const ids = ofType.map((key) => key.recordId);
-            const read = await reader.readAccess(context.getActor(), recordType, ids);
-            for (const [id, view] of read) found.set(keyOf({ recordType, recordId: id }), view);
-          }
-          return keys.map((key) => found.get(keyOf(key))!);
-        },
-        { cacheKeyFn: keyOf },
-      ),
-  );
-}
-
-/** `RecordRow.createdBy`: one read per record type, however many rows a page holds. */
-function creatorLoader(reader: RecordHistoryReaderService) {
-  return perRequest(
-    (context) =>
-      new DataLoader<RecordKey, HistoryAuthor | null, string>(
-        async (keys) => {
-          const found = new Map<string, HistoryAuthor>();
-          for (const [recordType, ofType] of Map.groupBy(keys, (key) => key.recordType)) {
-            const ids = ofType.map((key) => key.recordId);
-            const read = await reader.readCreators(context.getActor(), recordType, ids);
-            for (const [id, author] of read) found.set(keyOf({ recordType, recordId: id }), author);
-          }
-          return keys.map((key) => found.get(keyOf(key)) ?? null);
-        },
-        { cacheKeyFn: keyOf },
-      ),
-  );
-}
-
 /**
  * The most `records` pages one request may list, each bounded on its own, so aliases cannot
  * multiply a page's filters and read; a screen shows a few lists at once.
@@ -291,7 +254,7 @@ function historyKeyOf({ recordType, recordId, first, after }: HistoryKey): strin
  */
 function accessResolvers(
   registry: RecordTypeRegistry,
-  access: ReturnType<typeof accessLoader>,
+  access: ReturnType<typeof perTypeLoader<RecordAccessView>>,
 ): Resolvers {
   return Object.fromEntries(
     Object.entries(registry).flatMap(([recordType, registration]) =>
@@ -332,15 +295,11 @@ async function loadRecords(
   return lines.map((line) => loaded.get(keyOf(line)) ?? null);
 }
 
-/** One record of one type, as history lines and access reads name it. */
-type RecordKey = Pick<HistoryLine, "recordType" | "recordId">;
-
-function keyOf({ recordType, recordId }: RecordKey): string {
-  return `${recordType}:${recordId}`;
-}
-
 /** What `AnyRecord.access` shows. */
 type RecordAccessView = { canUpdate: boolean; canDelete: boolean; editableFields: string[] };
+
+/** What a caller may do to a record the access read leaves out: nothing. */
+const NO_ACCESS: RecordAccessView = { canUpdate: false, canDelete: false, editableFields: [] };
 
 /**
  * The stored record type a client names; one no type could have reads as a type nobody registered,

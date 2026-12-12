@@ -1,5 +1,4 @@
 import { satisfies } from "semver";
-import { parseCalendarDate } from "@getbroccoli/sdk/dates";
 import type {
   FieldKind,
   RecordPort,
@@ -13,14 +12,12 @@ import {
   type PageKind,
   type PageSpec,
   parsePageSpec,
-  portFilterOf,
-  type RecordListFilter,
   type RecordListProps,
 } from "@getbroccoli/web-sdk/pages";
 
-import { MAX_RECORD_PORT_FIELDS, parseRecordListArgs } from "../../records";
+import { MAX_RECORD_PORT_FIELDS } from "../../records";
+import { listQueryProblem } from "./listQueryProblem";
 import { saveFieldProblem } from "./saveFieldProblem";
-import { conditionWithToday, usesToday } from "./withToday";
 
 /** A module as a page check reads it: its id, the modules it depends on, and its record types. */
 export interface PageModule {
@@ -42,9 +39,6 @@ export type TakesCustomFields = (recordType: string) => boolean;
 export type CanonicalId = (recordType: string, id: string) => string | null;
 
 export const UNREACHED = "which has no record port in the module or a module it depends on";
-
-/** Any day stands in for `$today`, which each run fills; startup checks only that a date fits. */
-const SAMPLE_TODAY = parseCalendarDate("2000-01-01")!;
 
 /** For each module, the registration of a record type it owns or owns a module it depends on. */
 export function reachedRegistrations(
@@ -135,17 +129,9 @@ function recordReadProblem(
   switch (element.type) {
     case "RecordList":
       return recordListProblem(element.props, portOf, canonicalId);
-    case "RecordDetail": {
-      const name = element.props.recordType;
-      return recordFieldsProblem(name, element.props.fields, portOf, {
-        customFields: takesCustomFields(name),
-        createdBy: true,
-      });
-    }
+    case "RecordDetail":
     case "Field":
-      return recordFieldsProblem(element.props.recordType, [element.props.field], portOf, {
-        createdBy: true,
-      });
+      return shownFieldsProblem(element, portOf, takesCustomFields);
     case "RecordForm":
       return recordFormProblem(element, kind, portOf, titleField);
     case "Button": {
@@ -177,6 +163,20 @@ function recordReadProblem(
     default:
       return null;
   }
+}
+
+/** Why a record's shown fields cannot be read; who created the record counts as one it describes. */
+function shownFieldsProblem(
+  element: Extract<PageElement, { type: "RecordDetail" | "Field" }>,
+  portOf: PortOf,
+  takesCustomFields: TakesCustomFields,
+): string | null {
+  const { recordType } = element.props;
+  const fields = element.type === "Field" ? [element.props.field] : element.props.fields;
+  return recordFieldsProblem(recordType, fields, portOf, {
+    customFields: element.type === "RecordDetail" && takesCustomFields(recordType),
+    createdBy: true,
+  });
 }
 
 /** The kind of field each element shows, a list in its `checkField`, and how it refuses another. */
@@ -302,53 +302,6 @@ function recordListProblem(
   return null;
 }
 
-function listQueryProblem(
-  recordType: string,
-  { filter = [], order }: Pick<RecordListProps, "filter" | "order">,
-  port: RecordPort,
-  fields: ReadonlyMap<string, RecordPort["fields"][number]>,
-  canonicalId: CanonicalId,
-): string | null {
-  if (order && !fields.get(order.field)?.sortable) {
-    return `sorts on field ${order.field}, which ${recordType} does not mark sortable`;
-  }
-  const unfiltered = filter.find(({ field }) => !fields.get(field)?.filterable);
-  if (unfiltered) {
-    return `filters on field ${unfiltered.field}, which ${recordType} does not mark filterable`;
-  }
-  const undated = filter.find(
-    (condition) => usesToday(condition) && fields.get(condition.field)!.kind !== "date",
-  );
-  if (undated) return `uses $today on field ${undated.field}, which is not a date`;
-  // A value read from the page's state is known only in the browser; the port checks it on each read.
-  const refused = filter.find(
-    (condition) => !readsState(condition.equals) && !portTakes(port, condition, canonicalId),
-  );
-  if (refused) {
-    return `filters on field ${refused.field} with an operator or value its kind does not take`;
-  }
-  return null;
-}
-
-/** Whether the port's own list parsing takes the condition, as it will on each run. */
-function portTakes(
-  port: RecordPort,
-  condition: RecordListFilter,
-  canonicalId: CanonicalId,
-): boolean {
-  try {
-    // `isMe` needs no one in particular.
-    parseRecordListArgs(
-      port.fields,
-      { filter: [portFilterOf(conditionWithToday(condition, SAMPLE_TODAY))] },
-      { employeeId: null, canonicalId },
-    );
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Reads ids as the modules' record types do. shortcut: a link to a core record type, which no
  * module declares, passes any id; check it when a page may filter on one.
@@ -361,8 +314,4 @@ export function canonicalIdOf(modules: readonly PageModule[]): CanonicalId {
     const registration = registrations.get(recordType);
     return registration ? registration.canonicalId(id) : id;
   };
-}
-
-function readsState(value: unknown): boolean {
-  return typeof value === "object" && value !== null && "$state" in value;
 }
