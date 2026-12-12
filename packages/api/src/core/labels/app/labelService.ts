@@ -22,7 +22,7 @@ import {
 } from "./recordLabelService";
 
 /** The instance's shared catalogue and the labels assigned to individual records. */
-export interface LabelService extends RecordLabelService {
+export interface LabelService extends Omit<RecordLabelService, "requireChange"> {
   list: (ctx: SecurityContext, options: { includeArchived?: boolean }) => Promise<Label[]>;
   create: (
     ctx: SecurityContext,
@@ -45,7 +45,7 @@ interface LabelDependencies {
 export function createLabelService(dependencies: LabelDependencies): LabelService {
   const { orm, logger } = dependencies;
   const transact = dependencies.transact ?? transactor(orm, createEventBus(logger));
-  const records = createRecordLabelService({ ...dependencies, transact });
+  const { requireChange, ...records } = createRecordLabelService({ ...dependencies, transact });
   return {
     ...records,
     list: async (ctx, { includeArchived = false }) => {
@@ -59,7 +59,7 @@ export function createLabelService(dependencies: LabelDependencies): LabelServic
     },
     create: (ctx, { name, colour, description, record }) =>
       writeLabel(logger, "create", {}, async () => {
-        if (record) await records.requireChange(ctx, record);
+        if (record) await requireChange(ctx, record);
         else ctx.require("MANAGE_LABELS");
         const nameToStore = labelName(name);
         return transact(async (tx) => {
@@ -84,14 +84,14 @@ export function createLabelService(dependencies: LabelDependencies): LabelServic
           });
         });
       }),
-    update: (ctx, { id, name, colour, description, archived }) =>
-      writeLabel(logger, "update", { labelId: parseUuid(id) ?? undefined }, () =>
+    update: (ctx, { id, name, colour, description, archived }) => {
+      const labelId = parseUuid(id) ?? undefined;
+      return writeLabel(logger, "update", { labelId }, () =>
         transact(async (tx) => {
           ctx.require("MANAGE_LABELS");
-          const parsed = parseUuid(id);
           const repository = labelRepository(tx);
           await repository.lockCatalogue();
-          const current = parsed && (await repository.findForChange(parsed));
+          const current = labelId && (await repository.findForChange(labelId));
           if (!current) throw new ApplicationError("NOT_FOUND", "Label not found.");
           return repository.update(current.id, {
             name: name === undefined ? current.name : labelName(name),
@@ -110,7 +110,8 @@ export function createLabelService(dependencies: LabelDependencies): LabelServic
                   : null,
           });
         }),
-      ),
+      );
+    },
   };
 }
 
