@@ -61,23 +61,15 @@ export function FilterValuePicker({
         placeholder={text.select}
         aria-label={label}
       />
+    ) : field.kind === "number" ? (
+      <NumberBound label={label} value={scalar} onChange={change} />
     ) : (
       <Input
-        type={field.kind === "number" ? "number" : "text"}
-        step={field.kind === "number" ? "any" : undefined}
         value={inputText(scalar)}
-        maxLength={field.kind === "text" ? 1000 : undefined}
+        maxLength={1000}
         placeholder={label}
         aria-label={label}
-        onChange={({ currentTarget }) =>
-          change(
-            field.kind === "number"
-              ? Number.isFinite(currentTarget.valueAsNumber)
-                ? currentTarget.valueAsNumber
-                : null
-              : currentTarget.value,
-          )
-        }
+        onChange={({ currentTarget }) => change(currentTarget.value)}
       />
     );
 
@@ -100,23 +92,7 @@ export function FilterValuePicker({
       </PopoverTrigger>
       <PopoverContent align="start" className="max-w-[90vw]" aria-label={field.label}>
         {field.kind === "choice" ? (
-          <div className="max-h-60 overflow-y-auto">
-            {field.options?.map(({ id, label, className }) => (
-              <label
-                key={id}
-                className="flex cursor-pointer items-center gap-2 rounded-md p-1.5 hover:bg-muted"
-              >
-                <Checkbox
-                  checked={ids.includes(id)}
-                  disabled={ids.length >= 100 && !ids.includes(id)}
-                  onCheckedChange={(checked) =>
-                    onChange(checked ? [...ids, id] : ids.filter((item) => item !== id))
-                  }
-                />
-                <span className={className}>{label}</span>
-              </label>
-            ))}
-          </div>
+          <ChoiceOptions options={field.options} ids={ids} onChange={onChange} />
         ) : field.kind === "person" ? (
           renderPersonPicker?.({ field, ids, onChange })
         ) : field.kind === "boolean" ? (
@@ -143,6 +119,73 @@ export function FilterValuePicker({
         )}
       </PopoverContent>
     </Popover>
+  );
+}
+
+function NumberBound({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: unknown;
+  onChange: (value: number | null) => void;
+}) {
+  return (
+    <Input
+      type="number"
+      inputMode="decimal"
+      step="any"
+      defaultValue={inputText(value)}
+      placeholder={label}
+      aria-label={label}
+      onBlur={({ currentTarget }) => {
+        if (currentTarget.validity.badInput) {
+          currentTarget.value = inputText(value);
+          return;
+        }
+        const next = currentTarget.value === "" ? null : currentTarget.valueAsNumber;
+        if (next !== (value ?? null)) onChange(next);
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        event.currentTarget.blur();
+      }}
+    />
+  );
+}
+
+function ChoiceOptions({
+  options,
+  ids,
+  onChange,
+}: {
+  options: FilterField["options"];
+  ids: readonly string[];
+  onChange: (ids: string[]) => void;
+}) {
+  return (
+    <div className="max-h-60 overflow-y-auto">
+      {options?.map(({ id, label, className }) => {
+        const selected = ids.includes(id);
+        return (
+          <label
+            key={id}
+            className="flex cursor-pointer items-center gap-2 rounded-md p-1.5 hover:bg-muted"
+          >
+            <Checkbox
+              checked={selected}
+              disabled={ids.length >= 100 && !selected}
+              onCheckedChange={(checked) =>
+                onChange(checked ? [...ids, id] : ids.filter((item) => item !== id))
+              }
+            />
+            <span className={className}>{label}</span>
+          </label>
+        );
+      })}
+    </div>
   );
 }
 

@@ -157,7 +157,7 @@ const CHIP_VALUES = {
     .max(1000)
     .refine((value) => value.isWellFormed() && !value.includes("\0")),
   scalar,
-  list: z.array(z.string().min(1)).max(100),
+  list: z.array(z.string()).max(100),
   range: z.tuple([scalar, scalar]),
   none: z.null(),
 };

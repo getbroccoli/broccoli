@@ -32,22 +32,23 @@ export function FilterChipControl({
   renderPersonPicker,
   personLabel,
 }: Props) {
-  const value = chip.operator === "contains" && typeof chip.value === "string" ? chip.value : "";
+  const value =
+    chip.operator === "contains" ? (typeof chip.value === "string" ? chip.value : "") : null;
   const [source, setSource] = useState(value);
-  const [draft, setDraft] = useState(value);
+  const [draft, setDraft] = useState(value ?? "");
   if (source !== value) {
     setSource(value);
-    setDraft(value);
+    setDraft(value ?? "");
   }
   const applyText = useEffectEvent((typed: string) => onChange({ ...chip, value: typed }));
   useEffect(() => {
-    if (!available || chip.operator !== "contains" || draft === value) return;
+    if (!available || value === null || draft === value) return;
     const timer = setTimeout(
       () => applyText(draft.toWellFormed().replaceAll("\0", "")),
       TEXT_PAUSE_MS,
     );
     return () => clearTimeout(timer);
-  }, [available, chip.operator, draft, value]);
+  }, [available, draft, value]);
 
   const label = field?.label ?? chip.field;
   return (

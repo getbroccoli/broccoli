@@ -98,6 +98,19 @@ it("marks a chip unavailable when its field is unknown", () => {
   expect(isAvailable(chip, fields)).toBe(false);
 });
 
+it("filters by a declared choice with an empty string ID", () => {
+  const field: FilterField = {
+    name: "assignment",
+    label: "Assignment",
+    kind: "choice",
+    options: [{ id: "", label: "Unassigned" }],
+  };
+  const chip: FilterChip = { field: field.name, operator: "isAnyOf", value: [""] };
+
+  expect(isAvailable(chip, [field])).toBe(true);
+  expect(fieldFilterOf(chip)).toEqual({ field: field.name, inJson: [""] });
+});
+
 it.each([
   { name: "available when every choice option exists", value: ["sales"], available: true },
   {
