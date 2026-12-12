@@ -1,0 +1,3 @@
+ALTER TABLE "module_builds" ADD COLUMN "note" text;--> statement-breakpoint
+ALTER TABLE "sandbox_runs" ADD COLUMN "starting_database" text DEFAULT 'FRESH_DATABASE' NOT NULL;--> statement-breakpoint
+ALTER TABLE "sandbox_runs" ADD CONSTRAINT "sandbox_runs_starting_database_known" CHECK ("sandbox_runs"."starting_database" in ('FRESH_DATABASE', 'KEPT_DATABASE', 'FRESH_DATABASE_AFTER_CHANGED_MIGRATION'));

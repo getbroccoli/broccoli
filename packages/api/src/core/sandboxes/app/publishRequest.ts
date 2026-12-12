@@ -88,6 +88,8 @@ function publishAttemptOf({
     baseBuildDigest: run.baseBuildDigest!,
     module,
     version,
+    // The agent's note belongs to the digest it marked ready.
+    note: sandbox.readyDigest === run.buildDigest ? sandbox.readyNote : null,
     releaseId: randomUUID(),
     releaseRequestedBy: owner.userId,
     releaseRequestedAt: now,

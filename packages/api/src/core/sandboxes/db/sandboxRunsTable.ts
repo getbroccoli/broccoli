@@ -14,6 +14,7 @@ import {
   SANDBOX_END_REASONS,
   SANDBOX_RUN_STATES,
   SANDBOX_SLOTS,
+  SANDBOX_STARTING_DATABASES,
   type MigrationWitness,
   type RunMigrations,
   type SandboxBuild,
@@ -40,6 +41,9 @@ export const sandboxRuns = pgTable(
     attestedReleaseIdentity: text("attested_release_identity"),
     migrationWitness: jsonb("migration_witness").$type<MigrationWitness>(),
     state: text("state", { enum: SANDBOX_RUN_STATES }).notNull(),
+    startingDatabase: text("starting_database", { enum: SANDBOX_STARTING_DATABASES })
+      .notNull()
+      .default("FRESH_DATABASE"),
     /** SHA-256 hex of the runner's current credential; null until claimed and once ended. */
     credentialHash: text("credential_hash"),
     /** The release step's outcome, with the journal counts the run's child reported. */
@@ -64,6 +68,10 @@ export const sandboxRuns = pgTable(
     check(
       "sandbox_runs_state_known",
       sql`${table.state} in ('PREPARING', 'RELEASING', 'READY', 'ENDED', 'FAILED')`,
+    ),
+    check(
+      "sandbox_runs_starting_database_known",
+      sql`${table.startingDatabase} in ('FRESH_DATABASE', 'KEPT_DATABASE', 'FRESH_DATABASE_AFTER_CHANGED_MIGRATION')`,
     ),
     check(
       "sandbox_runs_end_reason_known",

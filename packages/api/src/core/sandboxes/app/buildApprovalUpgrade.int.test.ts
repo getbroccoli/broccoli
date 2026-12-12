@@ -48,7 +48,7 @@ upgradeTest(
     const startup = readStartupLiveBuild({ orm: reader.orm, logger, ...testLiveImage });
     try {
       await expect.poll(() => lock.hasWaitingSession()).toBe(true);
-      await migrateThrough(databaseUrl, 50);
+      await migrateThrough(databaseUrl, migrations.length - 1);
       await seedBuildApproval(orm, packages, confirmedBuild());
     } finally {
       await lock.release();
@@ -80,7 +80,7 @@ sandboxTest.for(["ledger missing", "release columns missing"] as const)(
   },
 );
 
-async function migrateThrough(databaseUrl: string, lastIndex: 48 | 49 | 50) {
+async function migrateThrough(databaseUrl: string, lastIndex: number) {
   const client = new pg.Client({ connectionString: databaseUrl });
   await client.connect();
   try {

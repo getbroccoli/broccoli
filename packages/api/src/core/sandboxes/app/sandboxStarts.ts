@@ -18,6 +18,7 @@ import {
   SANDBOX_NOT_FOUND,
   type SandboxRunState,
   type SandboxSlot,
+  type SandboxStartingDatabase,
   type SlotSites,
   type StartingData,
 } from "../domain";
@@ -54,7 +55,7 @@ export interface SandboxStarts {
       replaceRunId?: string;
     },
   ): Promise<StartedRun>;
-  /** A new run of a stored sandbox on a fresh database, with a new build when given. */
+  /** A new run of a stored sandbox, with a new build when given; keeps its test data unless `rebase`. */
   startStored(
     ctx: SecurityContext,
     input: {
@@ -124,7 +125,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
             newSandbox({ ...start, slot, createdBy: userId, build: selected.build }, live);
           await (stored ? runs.setStart(stored.id, start) : runs.insert(sandbox));
           const run = newRun(sandbox, selected, starterOf(ctx, sandbox), clock());
-          await startRunIn(live, tx, run);
+          await startRunIn(live, tx, run, stored?.startingData === startingData);
           return { run, reused: Boolean(stored) };
         })
         .catch((error: unknown) => {
@@ -154,7 +155,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
           : await builds.stored(tx, locked);
         requireStartable(live, { startingData: locked.startingData, build: selected.build });
         const next = newRun(locked, selected, starterOf(ctx, locked), clock());
-        await startRunIn(live, tx, next);
+        await startRunIn(live, tx, next, !rebase);
         return next;
       });
       if (!ctx.isSystem && !ctx.agentConnection)
@@ -176,7 +177,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         const run = newRun(sandbox, selected, starterOf(ctx, sandbox), clock());
         requireStartable(live, { startingData: locked.startingData, build: selected.build });
         const slotTaken = await ending.endIn(tx, { runId: current.id, reason: "SLOT_TAKEN" });
-        await startRunIn(live, tx, run);
+        await startRunIn(live, tx, run, true);
         return { ended: slotTaken, run };
       });
       ending.logEnded([ended]);
@@ -219,7 +220,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
             const next = newRun(sandbox, selected, starterOf(ctx, sandbox), clock());
             const ended =
               current && (await ending.endIn(tx, { runId: current.id, reason: "RESET" }));
-            await startRunIn(live, tx, next);
+            await startRunIn(live, tx, next, false);
             return { run: next, ended: ended ?? null };
           }),
         );
@@ -292,25 +293,53 @@ export async function restartOnLiveCopy(
   const selected = await live.builds.stored(tx, sandbox);
   const run = newRun(sandbox, selected, starterOf(ctx, sandbox), live.clock());
   const ended = await live.ending.endIn(tx, { runId, reason: "SLOT_TAKEN" });
-  await startRunIn(live, tx, run);
+  await startRunIn(live, tx, run, false);
   return { run, ended };
 }
 
-/** Sets the sandbox's build and use, inserts the run and queues its prepare on a fresh database. */
+/**
+ * Sets the sandbox's build and use, sets the run's starting database, inserts it and queues its
+ * prepare. With `keepable`, the run keeps the previous run's database when it was prepared on the
+ * same baseline.
+ */
 async function startRunIn(
   { jobs, clock, logger }: StartsDependencies,
   tx: Tx,
   run: StoredSandboxRun,
+  keepable: boolean,
 ): Promise<void> {
   const runs = sandboxRepository(tx);
-  // Committed with the new run, so its prepare drops and recreates the database.
-  await runs.clearPreparedAt(run.sandboxId);
+  const sandbox = await runs.find(run.sandboxId);
+  const [previous] = await runs.findCurrentRuns([run.sandboxId]);
+  run.startingDatabase = startingDatabaseOf(
+    run,
+    previous,
+    keepable && Boolean(sandbox?.preparedAt),
+  );
+  // Committed with the new run, so a fresh prepare drops and recreates the database.
+  if (run.startingDatabase !== "KEPT_DATABASE") await runs.clearPreparedAt(run.sandboxId);
   if (await runs.setBuild(run.sandboxId, run.build, run.buildDigest)) {
     logger.info({ sandboxId: run.sandboxId }, "Sandbox ready mark cleared");
   }
   await runs.touch(run.sandboxId, clock());
   await runs.insertRun(run);
   await jobs.send(tx, "sandboxes.prepareRun", { runId: run.id });
+}
+
+/** A run keeps a prepared database on its baseline, unless a migration it had applied changed. */
+function startingDatabaseOf(
+  run: StoredSandboxRun,
+  previous: StoredSandboxRun | undefined,
+  keepable: boolean,
+): SandboxStartingDatabase {
+  const migrationChanged = previous?.migrations?.releaseStep === "APPLIED_MIGRATION_DIFFERS";
+  if (migrationChanged)
+    return previous.startingDatabase === "KEPT_DATABASE"
+      ? "FRESH_DATABASE_AFTER_CHANGED_MIGRATION"
+      : "FRESH_DATABASE";
+  return keepable && previous?.baseBuildDigest && previous.baseBuildDigest === run.baseBuildDigest
+    ? "KEPT_DATABASE"
+    : "FRESH_DATABASE";
 }
 
 function startedOf(run: StoredSandboxRun): StartedRun {

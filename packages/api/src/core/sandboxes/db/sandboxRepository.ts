@@ -15,6 +15,7 @@ import { sandboxes } from "./sandboxesTable";
 
 export type StoredSandbox = typeof sandboxes.$inferSelect;
 export type StoredSandboxRun = typeof sandboxRuns.$inferSelect;
+type RunChange = Partial<Pick<StoredSandboxRun, "migrationWitness" | "startingDatabase">>;
 type ReadyMark = { readyDigest: string; readyNote: string | null; readyAt: Date };
 
 /**
@@ -57,7 +58,7 @@ export interface SandboxRepository {
   saveSecrets(sandboxId: string, secrets: string): Promise<void>;
   setPreparedAt(sandboxId: string, preparedAt: Date): Promise<void>;
   /** Called while holding the sandbox row lock. */
-  setMigrationWitness(runId: string, witness: MigrationWitness | null): Promise<void>;
+  updateRun(runId: string, change: RunChange): Promise<void>;
   /** Ends the run and clears its credential, unless it has ended; true when it ended now. */
   endRun(
     runId: string,
@@ -273,10 +274,10 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
         .returning({ id: sandboxRuns.id });
       return moved.length > 0;
     },
-    async setMigrationWitness(runId, witness) {
+    async updateRun(runId, change) {
       await orm()
         .update(sandboxRuns)
-        .set({ migrationWitness: witness })
+        .set(change)
         .where(and(eq(sandboxRuns.id, runId), isNull(sandboxRuns.endedAt)));
     },
     async claimRun(runId, credentialHash, { exact, witness }) {

@@ -17,6 +17,7 @@ import {
   sandboxesShownTo,
   type SandboxEndReason,
   type SandboxRunState,
+  type SandboxStartingDatabase,
   type SandboxSlot,
   type StartingData,
   type SlotSites,
@@ -86,6 +87,8 @@ export interface SandboxStatus {
     endedAt: Date | null;
     /** Reported by the sandbox; display data only. */
     migrations: RunMigrations | null;
+    /** Whether the run kept the previous version's test data. */
+    startingDatabase: SandboxStartingDatabase;
     guidance: string | null;
   } | null;
 }

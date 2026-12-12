@@ -13,6 +13,7 @@ import {
   sandboxLogModule,
   sandboxMailCursor,
   sandboxPersonName,
+  SANDBOX_STARTING_DATABASES,
   STARTING_DATA,
   SUPPORTED_STARTING_DATA,
 } from "../../../core/sandboxes";
@@ -102,7 +103,7 @@ export const SANDBOX_START = {
 export const SANDBOX_UPDATE = {
   title: "Update a sandbox",
   description:
-    "Restarts the running sandbox with these uploaded packages on fresh data from its starting-data choice. On demo data, every migration and each package's demo part run again; on a copy of live (`startingData` `FULL_SNAPSHOT`), only migrations live hasn't applied run, and a module's sample data runs only when live doesn't run that module yet and the copy has demo people. Packages need demo data or a copy of live, and may change one module of live's build; put all changes in one module.",
+    "Restarts the running sandbox with these uploaded packages and keeps its test data: only migrations the data hasn't applied run, and no demo part runs again. Don't edit a migration that already ran; add a new one. If one changed, or live changed meanwhile, the preview starts on fresh data from its starting-data choice and sandbox_status says why. Packages need demo data or a copy of live, and may change one module of live's build; put all changes in one module.",
   inputSchema: { sandboxId: SANDBOX_ID, packageIds: PACKAGE_IDS },
   outputSchema: STARTED_RUN,
   annotations: CHANGES_THINGS,
@@ -119,7 +120,8 @@ export const SANDBOX_RESET = {
 
 export const SANDBOX_STOP = {
   title: "Stop a sandbox",
-  description: "Stops the sandbox's run; the next start begins on fresh data.",
+  description:
+    "Stops the sandbox's run; the next start keeps its test data unless live changed meanwhile.",
   inputSchema: { sandboxId: SANDBOX_ID },
   outputSchema: {},
   annotations: { ...CHANGES_THINGS, idempotentHint: true },
@@ -189,6 +191,11 @@ export const SANDBOX_STATUS = {
               })
               .nullable()
               .describe("Reported by the sandbox."),
+            startingDatabase: z
+              .enum(SANDBOX_STARTING_DATABASES)
+              .describe(
+                "KEPT_DATABASE: the run kept the previous version's test data. FRESH_DATABASE_AFTER_CHANGED_MIGRATION: it was reset because a migration that already ran changed.",
+              ),
             guidance: z.string().nullable(),
           })
           .nullable(),
@@ -201,7 +208,7 @@ export const SANDBOX_STATUS = {
 export const SANDBOX_REQUEST_REVIEW = {
   title: "Ask for review",
   description:
-    "Marks the build running in your ready preview as ready and asks the owner to review it: a task on their Today. Pass a release note in the form the module guide's release note section gives; Studio shows it to the owner. The mark stays through restarts with the same packages and shows in sandbox_status. A preview on other data restarts on a copy of live, so the owner reviews on their own data; restartingOnLiveCopy says so. You never publish: end your reply to the owner with studioUrl and ask them to try the preview there and press Publish. Afterwards read lastPublish in sandbox_status.",
+    "Marks the build running in your ready preview as ready and asks the owner to review it: a task on their Today. Pass a release note in the form the module guide's release note section gives; Studio shows it to the owner and keeps it with the published version. When a version of this module is live, the note says what changed since that version. The mark stays through restarts with the same packages and shows in sandbox_status. A preview on other data restarts on a copy of live, so the owner reviews on their own data; restartingOnLiveCopy says so. You never publish: end your reply to the owner with studioUrl and ask them to try the preview there and press Publish. Afterwards read lastPublish in sandbox_status.",
   inputSchema: { sandboxId: SANDBOX_ID, note: z.string().max(MAX_NOTE_LENGTH).optional() },
   outputSchema: { taskId: z.string(), restartingOnLiveCopy: z.boolean(), studioUrl: z.string() },
   annotations: CHANGES_THINGS,
