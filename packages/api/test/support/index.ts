@@ -54,6 +54,7 @@ export {
 } from "./jobAdmission";
 export { seedEmploymentEnd } from "./seedEmploymentEnd";
 export {
+  checkRecordPorts,
   createRecordHistoryReaderService,
   createRecordPortService,
   recordProcessActions,

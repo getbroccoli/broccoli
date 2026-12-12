@@ -6,6 +6,7 @@ export {
   assembleProfiles,
   checkAppPages,
   checkManualProcesses,
+  checkRecordPorts,
   connectDatabase,
   createAppPageService,
   createBeforeCommitBus,

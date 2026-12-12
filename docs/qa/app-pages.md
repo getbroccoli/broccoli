@@ -97,7 +97,7 @@ On the same stack, at 1440 and 390 px.
 
 - [ ] On an asset with both open and done items, All items shows both. Open items shows the open rows for that asset. Reload `?view=open-items`; an unknown view opens All items.
 - [ ] Press Date three times. The address gets `sort=date`, then `sort=-date`, then drops `sort` and restores the original order.
-- [ ] Use Filter to add Status and a Points range. Add a Members filter with a person and repeat with Me. Check the chips and that the rows satisfy all active filters. Clear one chip with its remove button.
+- [ ] Use Filter to add Status and a Points range. Add an Assignee filter with a person and repeat with Me. Check the chips and that the rows satisfy all active filters. Clear one chip with its remove button.
 - [ ] Filter until the list says "No matches." Verify the filter controls and chips are still available. Reload with an invalid filter alongside a valid one and check that only the valid chip applies.
 - [ ] Use Columns to add Members and hide other columns. The last visible column cannot be hidden. Reload to check the shown columns. Changing view clears filters, sort and column choices, and takes the list back to its first page.
 - [ ] At 390 px, the controls wrap and the list fits. A folded list with rows puts its action next to its title and a folded list without rows stays hidden.

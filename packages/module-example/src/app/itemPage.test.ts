@@ -2,6 +2,7 @@ import { it, expect } from "vitest";
 
 import {
   checkManualProcesses,
+  checkRecordPorts,
   connectDatabase,
   createLogger,
   employeesHandle,
@@ -10,7 +11,7 @@ import {
   recordsHandle,
 } from "#test/support";
 
-it("accepts the example module's pages at start", async () => {
+it("accepts the example module's pages and record ports at start", async () => {
   const database = connectDatabase("postgres://localhost/unused", createLogger("silent"));
   try {
     const { orm } = database;
@@ -19,13 +20,11 @@ it("accepts the example module's pages at start", async () => {
       employees: employeesHandle(orm),
       records: recordsHandle(orm),
     });
+    const modules = [{ ...example, id: exampleModule.id, dependsOn: exampleModule.dependsOn }];
     expect(() =>
-      checkManualProcesses(
-        [{ ...example, id: exampleModule.id, dependsOn: exampleModule.dependsOn }],
-        exampleProcessActions(orm, example),
-        example.triggeringEvents,
-      ),
+      checkManualProcesses(modules, exampleProcessActions(orm, example), example.triggeringEvents),
     ).not.toThrow();
+    expect(() => checkRecordPorts(modules)).not.toThrow();
   } finally {
     await database.close();
   }

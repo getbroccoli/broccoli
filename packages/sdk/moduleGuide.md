@@ -248,7 +248,7 @@ An app page is a page spec with its own address, shown in the main layout, with 
 - From catalog `^0.1.7`, process and app pages alike: `RecordList.order` `{ "field", "direction" }` sorts on a sortable field; `fold` `{ "title" }` folds the list under its title and row count; `checkField` shows a boolean field as a read-only checkbox before each row. `Progress` shows one record's number field `done` as a share of its number field `total`.
 - From catalog `^0.1.21`, a list's `actions` slot puts Buttons above its rows or below its empty message. A folded list puts them beside its title.
 - Give one list per page `views` or `toolbar: true`. Each of its two to six views can set its own columns and order, and add filters to the list's base filters. On that list, viewers can press a sortable column header to cycle through ascending, descending and the view's order.
-- `toolbar: true` lets viewers filter eligible fields and choose which columns to show when `optionalColumns` is set. Filters combine with AND. The address holds the open view, sort, filters and shown columns. Opening a different view clears the viewer's choices.
+- `toolbar: true` lets viewers filter eligible fields and choose which columns to show when `optionalColumns` is set. On the example asset's item list, the filterable `person` field Assignee accepts a person or **Me**. Members is an optional column. Filters combine with AND. The address holds the open view, sort, filters and shown columns. Opening a different view clears the viewer's choices.
 
 Buttons and rows run two actions, besides the state actions:
 
@@ -286,7 +286,7 @@ Fields that save on change (catalog `^0.1.7`) bind a one-field `RecordForm`'s `o
                                             "points": { "$state": "/edit/points/points" } } } } } }
 ```
 
-An app page's form may also save a `people` field or a `link` field. A `people` field holds several employees: its value is an array of distinct employee ids, empty when nobody, which the page shows as a row per person with a remove button and adds through a people search. One history line records each person added or removed. From SDK `^0.1.12`, a filterable `people` field matches membership through `equals`, `in` and `isMe`. With `listRecords`, give it a UUID array column. A `link` field holds one other record's id, which the page picks through a search of that record type and shows by its title.
+An app page's form may also save a `people` field or a `link` field. A `people` field holds several employees: its value is an array of distinct employee ids, empty when nobody, which the page shows as a row per person with a remove button and adds through a people search. One history line records each person added or removed. A `link` field holds one other record's id, which the page picks through a search of that record type and shows by its title.
 
 A `RecordList` with `checkField` and a `checkState` path shows an editable checkbox before each row: a tick writes `{ "id", "value" }` there, then runs `on.check`, so the same page action can save the boolean:
 
