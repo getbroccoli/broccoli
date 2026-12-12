@@ -77,7 +77,8 @@ export function fieldFilterOf({ field, operator, value }: FilterChip): FieldFilt
       return value == null ? null : { field, toJson: value };
     case "between": {
       if (!Array.isArray(value)) return null;
-      const [from, to] = value;
+      const bounds: unknown[] = value;
+      const [from, to] = bounds;
       if (from == null && to == null) return null;
       return { field, ...(from != null && { fromJson: from }), ...(to != null && { toJson: to }) };
     }
@@ -93,7 +94,7 @@ export function isAvailable(chip: FilterChip, fields: readonly FilterField[]): b
   const field = fields.find(({ name }) => name === chip.field);
   if (!field || !operatorsOf(field.kind).includes(chip.operator)) return false;
   if (!CHIP_VALUES[SHAPES[chip.operator]].safeParse(chip.value).success) return false;
-  const values = Array.isArray(chip.value) ? chip.value : [chip.value];
+  const values: unknown[] = Array.isArray(chip.value) ? chip.value : [chip.value];
   switch (field.kind) {
     case "choice":
       return values.every(

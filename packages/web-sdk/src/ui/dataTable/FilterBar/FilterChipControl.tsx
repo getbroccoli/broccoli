@@ -32,7 +32,7 @@ export function FilterChipControl({
   renderPersonPicker,
   personLabel,
 }: Props) {
-  const value = chip.operator === "contains" ? String(chip.value) : "";
+  const value = chip.operator === "contains" && typeof chip.value === "string" ? chip.value : "";
   const [source, setSource] = useState(value);
   const [draft, setDraft] = useState(value);
   if (source !== value) {
@@ -82,7 +82,7 @@ export function FilterChipControl({
               chip={chip}
               draft={draft}
               onChange={(next) => {
-                if (chip.operator === "contains") setDraft(String(next));
+                if (chip.operator === "contains" && typeof next === "string") setDraft(next);
                 else onChange({ ...chip, value: next });
               }}
               text={text}

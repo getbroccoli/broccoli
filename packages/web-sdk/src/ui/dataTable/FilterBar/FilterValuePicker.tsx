@@ -28,24 +28,21 @@ export function FilterValuePicker({
   personLabel,
 }: Props) {
   const { value, operator } = chip;
-  const values = Array.isArray(value) ? value : [];
-  const labels =
-    operator === "isAnyOf"
-      ? values.map((id: string) => {
-          const option = field.options?.find((item) => item.id === id);
-          return {
-            id,
-            label: option?.label ?? personLabel?.(id) ?? text.unavailable,
-            className: option?.className,
-          };
-        })
-      : [];
+  const values: unknown[] = Array.isArray(value) ? value : [];
+  const ids =
+    operator === "isAnyOf" ? values.filter((item): item is string => typeof item === "string") : [];
+  const labels = ids.map((id) => {
+    const option = field.options?.find((item) => item.id === id);
+    return {
+      id,
+      label: option?.label ?? personLabel?.(id) ?? text.unavailable,
+      className: option?.className,
+    };
+  });
   const format = (scalar: unknown) =>
-    scalar == null
-      ? ""
-      : field.kind === "date"
-        ? formatCalendarDate(String(scalar))
-        : String(scalar);
+    field.kind === "date" && typeof scalar === "string"
+      ? formatCalendarDate(scalar)
+      : inputText(scalar);
   const shown =
     operator === "between"
       ? values.some((bound) => bound != null)
@@ -59,7 +56,7 @@ export function FilterValuePicker({
   const input = (label: string, scalar: unknown, change: (value: unknown) => void) =>
     field.kind === "date" ? (
       <DatePicker
-        value={String(scalar ?? "")}
+        value={inputText(scalar)}
         onChange={(next) => change(next || null)}
         placeholder={text.select}
         aria-label={label}
@@ -68,7 +65,7 @@ export function FilterValuePicker({
       <Input
         type={field.kind === "number" ? "number" : "text"}
         step={field.kind === "number" ? "any" : undefined}
-        value={String(scalar ?? "")}
+        value={inputText(scalar)}
         maxLength={field.kind === "text" ? 1000 : undefined}
         placeholder={label}
         aria-label={label}
@@ -93,7 +90,7 @@ export function FilterValuePicker({
         {operator === "isAnyOf"
           ? labels.length
             ? labels.map(({ id, label, className }, index) => (
-                <span key={id}>
+                <span key={id} className="truncate">
                   <span className={className}>{label}</span>
                   {index < labels.length - 1 && ", "}
                 </span>
@@ -110,10 +107,10 @@ export function FilterValuePicker({
                 className="flex cursor-pointer items-center gap-2 rounded-md p-1.5 hover:bg-muted"
               >
                 <Checkbox
-                  checked={values.includes(id)}
-                  disabled={values.length >= 100 && !values.includes(id)}
+                  checked={ids.includes(id)}
+                  disabled={ids.length >= 100 && !ids.includes(id)}
                   onCheckedChange={(checked) =>
-                    onChange(checked ? [...values, id] : values.filter((item) => item !== id))
+                    onChange(checked ? [...ids, id] : ids.filter((item) => item !== id))
                   }
                 />
                 <span className={className}>{label}</span>
@@ -121,7 +118,7 @@ export function FilterValuePicker({
             ))}
           </div>
         ) : field.kind === "person" ? (
-          renderPersonPicker?.({ field, ids: values, onChange })
+          renderPersonPicker?.({ field, ids, onChange })
         ) : field.kind === "boolean" ? (
           <div className="flex gap-2">
             {[true, false].map((choice) => (
@@ -147,4 +144,9 @@ export function FilterValuePicker({
       </PopoverContent>
     </Popover>
   );
+}
+
+function inputText(value: unknown): string {
+  if (typeof value === "string") return value;
+  return typeof value === "number" ? String(value) : "";
 }
