@@ -73,7 +73,6 @@ function attemptCard(attempt: Attempt, preview: Preview | null, now: Date): Stud
     ...base,
     version: attempt.version,
     agentName: attempt.requestedBy,
-    sandboxName: preview?.sandbox.name ?? null,
     time: TIME.format(new Date(attempt.requestedAt)),
     attemptId: attempt.id,
   };
