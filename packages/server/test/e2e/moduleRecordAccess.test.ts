@@ -50,13 +50,7 @@ test("describes only the record types the caller may read", async ({ env }) => {
               kind: "MARKDOWN",
               filterable: false,
             },
-            {
-              ...fieldDefaults,
-              name: "points",
-              label: "Points",
-              kind: "NUMBER",
-              filterable: false,
-            },
+            { ...fieldDefaults, name: "points", label: "Points", kind: "NUMBER" },
             { ...fieldDefaults, name: "done", label: "Done", kind: "BOOLEAN", filterable: false },
             {
               ...fieldDefaults,
