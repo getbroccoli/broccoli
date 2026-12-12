@@ -31,6 +31,7 @@ it.for([
   },
   { type: "Field", props: { recordType: "acme.fleet.Job", recordId: "A", field: "reference" } },
   { type: "Status", props: { recordType: "acme.fleet.Job", recordId: "A", field: "status" } },
+  { type: "Labels", props: { recordType: "acme.fleet.Job", recordId: "A" } },
 ])("accepts a $type element", (element) => {
   expect(parsePage({ root: "a", elements: { a: element } }).problem).toBeNull();
 });
