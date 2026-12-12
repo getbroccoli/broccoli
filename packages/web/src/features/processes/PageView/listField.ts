@@ -6,8 +6,10 @@ import {
   utcDay,
   weekdayDay,
 } from "@getbroccoli/web-sdk/format";
+import { CREATED_BY_FIELD } from "@getbroccoli/web-sdk/pages";
 
 import type { RecordListTypeQuery } from "@/__generated__/graphql";
+import { personName } from "@/features/employees";
 import { t } from "@/i18n";
 
 /** A field of a record type as a list shows it. */
@@ -15,6 +17,30 @@ export type ListField = RecordListTypeQuery["recordTypes"][number]["fields"][num
 
 /** A record type as the record port describes it to a page. */
 export type ListRecordType = RecordListTypeQuery["recordTypes"][number];
+
+/**
+ * `createdBy` as a page shows it when the record type does not describe a field of that name: who
+ * created the record, as its history names them; never sorted, filtered or edited.
+ */
+export const CREATED_BY: ListField = {
+  name: CREATED_BY_FIELD,
+  label: t("processes.createdBy"),
+  kind: "TEXT",
+  filterable: false,
+  sortable: false,
+  to: null,
+  required: false,
+  default: null,
+  currency: null,
+  options: [],
+};
+
+/** The fields a page may name on the record type: its own, and `createdBy` unless it describes one. */
+export function fieldsOf(type: ListRecordType | undefined): ListField[] {
+  if (!type) return [];
+  const own = type.fields.some(({ name }) => name === CREATED_BY_FIELD);
+  return own ? type.fields : [...type.fields, CREATED_BY];
+}
 
 /**
  * A list and history both format a value through it, so a value reads the same in both: a choice's
@@ -71,4 +97,22 @@ const calendarDate = /^\d{4}-\d{2}-\d{2}$/;
 /** Whether `value` is a `YYYY-MM-DD` day that exists, so not "2026-02-30". */
 function isCalendarDay(value: string): boolean {
   return calendarDate.test(value) && calendarDayOf(utcDay(value), "UTC") === value;
+}
+
+/** The kinds of field a list cell changes in place; text, numbers and Markdown stay read-only. */
+export const CELL_EDIT_KINDS: ReadonlySet<ListField["kind"]> = new Set([
+  "CHOICE",
+  "PERSON",
+  "PEOPLE",
+  "DATE",
+  "BOOLEAN",
+]);
+
+/** A person's name as a form field shows it, or how it reads while unknown. */
+export function formPersonName(
+  person: Parameters<typeof personName>[0] | undefined,
+  loading: boolean,
+) {
+  if (person) return personName(person);
+  return t(loading ? "processes.form.nameLoading" : "processes.form.nameUnknown");
 }

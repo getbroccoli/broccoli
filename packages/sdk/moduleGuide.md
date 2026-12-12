@@ -302,6 +302,10 @@ Fields that save on change (catalog `^0.1.21`) bind an app page `RecordForm`'s `
             "on": { "change": { "action": "saveField" } } }
 ```
 
+A `RecordList` binds `on.change` to `saveField` the same way (catalog `^0.1.23`): a viewer who may update a row changes its choice, person, people, date and checkbox cells in place, each field one of the row's `editableFields`. Text, number and Markdown cells and the title stay read-only, and rows on a phone do not edit.
+
+`createdBy` (catalog `^0.1.23`) shows who created the record, as its history names them, in a `RecordDetail`, a `Field` or a list column; prefer it to a text Reporter field the module fills itself. It is never sorted, filtered or in a form.
+
 Write your own update action, bound to `call`, only when a change is not a plain field save: for a computed change, such as a title that also moves the page's address, or for a button that saves several fields at once. A one-field form then binds `on.change` to `call`, so each change sends only that field's value and two people changing different fields never overwrite each other. Its params are a `z.union` of one `z.strictObject` per field, so a refused value names its field (a union of plain `z.object` branches names `valuesJson`); the action checks the record's update right first with `ctx.requireEveryRecord(object, "update")`, locks the record within the viewer's read scope, writes it and appends one history line; an unchanged value writes nothing.
 
 ```json

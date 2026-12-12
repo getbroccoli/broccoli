@@ -3,7 +3,8 @@ import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { StatusPill } from "@getbroccoli/web-sdk/ui";
 
 import { LinkedTitle } from "./LinkedTitle";
-import { type ListField, textValueOf } from "./listField";
+import { CREATED_BY, type ListField, textValueOf } from "./listField";
+import { CreatedByValue, type RecordAuthor } from "./CreatedByValue";
 import type { LinkedLabels } from "./useLinkedLabels";
 
 type Props = {
@@ -19,6 +20,7 @@ type Props = {
  * title, a choice's label, a choice with a tone as a pill.
  */
 export function FieldValue({ field, value, labels, plain }: Props) {
+  if (field === CREATED_BY) return <CreatedByValue author={value as RecordAuthor | null} />;
   if (field.kind === "PEOPLE") {
     const ids = Array.isArray(value) ? value.map(String) : [];
     return (

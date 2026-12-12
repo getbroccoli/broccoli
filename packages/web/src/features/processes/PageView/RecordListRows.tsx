@@ -12,6 +12,8 @@ export type ListRow = {
   values: Record<string, unknown>;
   /** Whether the viewer may update the record, read only when the list's rows can be ticked. */
   canUpdate?: boolean;
+  /** The fields the viewer may change, read only when the list saves its cells. */
+  editableFields?: readonly string[];
 };
 
 type Props = {

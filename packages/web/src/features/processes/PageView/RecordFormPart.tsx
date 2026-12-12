@@ -3,10 +3,9 @@ import { cn } from "@getbroccoli/web-sdk/ui";
 import { use, useEffect, useId, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { type PersonOption, personName } from "@/features/employees";
-import { t } from "@/i18n";
+import type { PersonOption } from "@/features/employees";
 
-import type { ListField } from "./listField";
+import { formPersonName, type ListField } from "./listField";
 import { changedFieldsOf } from "./changedFieldsOf";
 import { DiscardPrompt } from "./DiscardPrompt";
 import { DraftUploads } from "./draftUploads";
@@ -223,11 +222,6 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
       )}
     </div>
   );
-}
-
-function formPersonName(person: Parameters<typeof personName>[0] | undefined, loading: boolean) {
-  if (person) return personName(person);
-  return t(loading ? "processes.form.nameLoading" : "processes.form.nameUnknown");
 }
 
 function useFormDraft(path: string | undefined, formId: string, withButtons: boolean) {

@@ -3,6 +3,7 @@ import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import { type GraphqlContext, mutationPayload } from "@getbroccoli/sdk/graphql";
 import type { Connection, Transact } from "@getbroccoli/sdk/db";
 import {
+  type HistoryAuthor,
   type HistoryLine,
   parseRecordType,
   publicRecordType,
@@ -76,6 +77,7 @@ export function createResolvers(
   };
   const access = accessLoader(reader);
   const histories = historyLoader(reader);
+  const creators = creatorLoader(reader);
   return {
     ...authorResolvers(reader, readEmployeeNamesByUser),
     ...accessResolvers(registry, access),
@@ -169,6 +171,8 @@ export function createResolvers(
         }),
       access: (row, _args, context) =>
         access(context).load({ recordType: row.recordType, recordId: row.id }),
+      createdBy: (row, _args, context) =>
+        creators(context).load({ recordType: row.recordType, recordId: row.id }),
     },
     AnyRecord: {
       // A module names its GraphQL type in its registration; core cannot list them statically.
@@ -190,6 +194,25 @@ function accessLoader(reader: RecordHistoryReaderService) {
             for (const [id, view] of read) found.set(keyOf({ recordType, recordId: id }), view);
           }
           return keys.map((key) => found.get(keyOf(key))!);
+        },
+        { cacheKeyFn: keyOf },
+      ),
+  );
+}
+
+/** `RecordRow.createdBy`: one read per record type, however many rows a page holds. */
+function creatorLoader(reader: RecordHistoryReaderService) {
+  return perRequest(
+    (context) =>
+      new DataLoader<RecordKey, HistoryAuthor | null, string>(
+        async (keys) => {
+          const found = new Map<string, HistoryAuthor>();
+          for (const [recordType, ofType] of Map.groupBy(keys, (key) => key.recordType)) {
+            const ids = ofType.map((key) => key.recordId);
+            const read = await reader.readCreators(context.getActor(), recordType, ids);
+            for (const [id, author] of read) found.set(keyOf({ recordType, recordId: id }), author);
+          }
+          return keys.map((key) => found.get(keyOf(key)) ?? null);
         },
         { cacheKeyFn: keyOf },
       ),

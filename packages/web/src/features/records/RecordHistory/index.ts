@@ -1,2 +1,9 @@
-export { authorName, HISTORY_PAGE_SIZE, historyCauses, type HistoryLine } from "./historyLines";
+export {
+  authorInitials,
+  authorName,
+  HISTORY_PAGE_SIZE,
+  isPersonAuthor,
+  historyCauses,
+  type HistoryLine,
+} from "./historyLines";
 export { RecordHistory } from "./RecordHistory";

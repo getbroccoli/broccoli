@@ -1,24 +1,25 @@
 import { useQuery } from "@apollo/client/react";
-import { CaretRight, LockSimple, Tray, WarningCircle } from "@phosphor-icons/react";
+import { LockSimple, Tray, WarningCircle } from "@phosphor-icons/react";
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { portFilterOf, type RecordListProps } from "@getbroccoli/web-sdk/pages";
 import {
   Button,
-  cn,
   DataTable,
   type DataTableColumn,
   type DataTableSort,
   TableState,
 } from "@getbroccoli/web-sdk/ui";
-import { type ReactNode, use, useEffect, useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 
 import { RecordListRowsDocument, RecordListTypeDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { EditableCell } from "./EditableCell";
 import { FieldValue } from "./FieldValue";
+import { FoldHeading } from "./FoldHeading";
 import { foldTitleOf } from "./foldTitleOf";
-import type { ListField } from "./listField";
+import { CELL_EDIT_KINDS, CREATED_BY, fieldsOf, type ListField } from "./listField";
 import { listQueryOf, type ListSearch } from "./listQueryOf";
 import { PickButton } from "./PickButton";
 import { type ListRow, RecordListRows } from "./RecordListRows";
@@ -26,6 +27,7 @@ import { RecordListToolbar } from "./RecordListToolbar";
 import { RowCheck } from "./RowCheck";
 import { TabRows } from "./tabRows";
 import { useLinkedLabels } from "./useLinkedLabels";
+import { withCreatedBy } from "./usePageRecord";
 
 type Row = ListRow;
 
@@ -36,7 +38,9 @@ const NO_SORT = { key: "", direction: "asc" } as const;
  * server; on a narrow screen, rows. A viewer without any read grant on the type sees that the list
  * is not theirs to see. With a `selection` or a `select` event, a row pick writes the row's id, or
  * its `selectionField` value, to the selection, then gives `select`. With `fold`, the list starts
- * folded under its title and row count, and shows nothing when it has no rows.
+ * folded under its title and row count, and shows nothing when it has no rows. With `change`
+ * bound to `saveField`, the viewer changes a row's choice, person, date and checkbox cells in
+ * place, each field they may change; narrow-screen rows stay read-only.
  */
 export function RecordListPart({
   element,
@@ -52,6 +56,7 @@ export function RecordListPart({
     bindings?.checkState,
   );
   const checkEvent = on("check");
+  const changeEvent = on("change");
   const pick =
     bindings?.selection || selectEvent.bound
       ? ({ id, values }: Row) => {
@@ -62,7 +67,7 @@ export function RecordListPart({
   const [open, setOpen] = useState(false);
   const { types, type, query, after, setAfter, changeSearch, records } = useRecordList(
     element.props,
-    Boolean(bindings?.checkState),
+    Boolean(bindings?.checkState) || changeEvent.bound,
   );
   const { columns, sort } = query;
   const main = query.hasToolbar || query.views.length > 0;
@@ -83,10 +88,13 @@ export function RecordListPart({
   const rows: Row[] | undefined = connection?.edges.map(({ node }) => ({
     id: node.id,
     title: node.title,
-    values: node.valuesJson as Record<string, unknown>,
+    values: withCreatedBy(node),
     canUpdate: node.access?.canUpdate,
+    editableFields: node.access?.editableFields,
   }));
-  const fields = columns.flatMap((name) => type?.fields.find((field) => field.name === name) ?? []);
+  const fields = columns.flatMap(
+    (name) => fieldsOf(type).find((field) => field.name === name) ?? [],
+  );
   const labels = useLinkedLabels(fields, rows);
   const refused = types.data && !type;
   const failed = (types.error && !types.data) || (records.error && !records.data);
@@ -111,6 +119,24 @@ export function RecordListPart({
     header: field.label,
     sortKey: main && field.sortable ? field.name : undefined,
     cell: (row) => {
+      const editable =
+        changeEvent.bound &&
+        CELL_EDIT_KINDS.has(field.kind) &&
+        field.name !== type?.titleField &&
+        row.editableFields?.includes(field.name);
+      if (editable) {
+        return (
+          <EditableCell
+            field={field}
+            recordType={element.props.recordType}
+            recordId={row.id}
+            value={row.values[field.name]}
+            labels={labels}
+            on={element.on}
+            emit={changeEvent.emit}
+          />
+        );
+      }
       const value = <FieldValue field={field} value={row.values[field.name]} labels={labels} />;
       // Keyboard users pick a row through its first cell; a click anywhere in the row picks it too.
       if (index > 0 || !pick) return value;
@@ -218,41 +244,16 @@ export function RecordListPart({
   );
 }
 
-function FoldHeading({
-  title,
-  open,
-  toggle,
-  actions,
-}: {
-  title: string;
-  open: boolean;
-  toggle: () => void;
-  actions?: ReactNode;
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <Button
-        variant="ghost"
-        aria-expanded={open}
-        onClick={toggle}
-        className="h-auto min-h-11 w-full justify-start text-left whitespace-normal md:min-h-8 md:w-fit"
-      >
-        <CaretRight className={cn("transition-transform", open && "rotate-90")} aria-hidden />
-        {title}
-      </Button>
-      {actions && <div className="flex flex-wrap justify-end gap-2 empty:hidden">{actions}</div>}
-    </div>
-  );
-}
-
 function useRecordList(props: RecordListProps, withAccess: boolean) {
   const { recordType, selectionField, checkField } = props;
   const types = useQuery(RecordListTypeDocument, { fetchPolicy: "cache-first" });
   const type = types.data?.recordTypes.find((each) => each.recordType === recordType);
   const search = useSearch({ strict: false });
   const navigate = useNavigate();
-  const query = listQueryOf(search, props, type?.fields ?? []);
+  const query = listQueryOf(search, props, fieldsOf(type));
   const { columns, filter, order } = query;
+  // Who created a row is read beside its values, not as one of them.
+  const createdBy = columns.includes(CREATED_BY.name) && fieldsOf(type).includes(CREATED_BY);
   const queryKey = JSON.stringify([recordType, query.view, columns, filter, order]);
   const [position, setPosition] = useState({ queryKey, after: null as string | null });
   const after = position.queryKey === queryKey ? position.after : null;
@@ -270,10 +271,11 @@ function useRecordList(props: RecordListProps, withAccess: boolean) {
       filter: filter.map(portFilterOf),
       fields: [
         ...new Set([...columns, ...[selectionField, checkField].flatMap((name) => name ?? [])]),
-      ],
+      ].filter((name) => !(name === CREATED_BY.name && createdBy)),
       order,
       after,
       withAccess,
+      withCreatedBy: createdBy,
     },
     skip: !type,
     // Rows hold only the fields asked for: kept out of the cache, two lists of one record type

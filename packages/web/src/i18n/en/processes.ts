@@ -60,6 +60,7 @@ export const processesEn = {
   "processes.form.error.notAnOption": "Choose one of the options.",
   "processes.form.error.checkValue": "Check this value.",
   "processes.list.yes": "Yes",
+  "processes.createdBy": "Created by",
   "processes.list.no": "No",
   "processes.list.fold": "{title} · {count}",
   "processes.list.foldMore": "{title} · {count}+",

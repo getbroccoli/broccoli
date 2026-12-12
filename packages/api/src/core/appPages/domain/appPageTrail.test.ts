@@ -90,13 +90,13 @@ it("omits an untitled param ancestor and keeps the other ancestors", () => {
 it("skips an ancestor with a different param name at the same path segment", () => {
   const pages = checkAppPages([
     issuesPages(
-      appPage("/projects/:project/issues", "Issues"),
+      appPage("/projects/:project/issues/:other", "Issue"),
       appPage("/projects/:other", "Other project"),
       appPage("/projects", "Projects"),
     ),
   ]);
 
-  const trail = trailOf(pages, pages[0]!, { project: "p1" }, {});
+  const trail = trailOf(pages, pages[0]!, { project: "p1", other: "ISSUE-4" }, {});
 
   expect(trail).toEqual([{ title: "Projects", address: "/projects" }]);
 });

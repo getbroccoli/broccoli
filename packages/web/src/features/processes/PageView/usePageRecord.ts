@@ -2,7 +2,7 @@ import { useQuery } from "@apollo/client/react";
 
 import { PageRecordDocument, RecordListTypeDocument } from "@/__generated__/graphql";
 
-import type { ListField, ListRecordType } from "./listField";
+import { CREATED_BY, fieldsOf, type ListField, type ListRecordType } from "./listField";
 import { type LinkedLabels, useLinkedLabels } from "./useLinkedLabels";
 
 /** One record's fields as the viewer may read them, or why they cannot show. */
@@ -32,16 +32,20 @@ export function usePageRecord(
 ): PageRecord {
   const types = useQuery(RecordListTypeDocument, { fetchPolicy: "cache-first" });
   const type = types.data?.recordTypes.find((each) => each.recordType === recordType);
+  const fields = fieldNames.flatMap((name) => fieldsOf(type).find((f) => f.name === name) ?? []);
   const records = useQuery(PageRecordDocument, {
-    variables: { recordType, ids: recordId ? [recordId] : [] },
+    variables: {
+      recordType,
+      ids: recordId ? [recordId] : [],
+      withCreatedBy: fields.includes(CREATED_BY),
+    },
     skip: !type || !recordId,
     // Asked again on each page, and through the cache, which lists keep their partial rows out of,
     // so the page's other parts reading this record, such as a guarded button, see the same result.
     fetchPolicy: "network-only",
   });
   const record = records.data?.recordsByIds[0];
-  const fields = fieldNames.flatMap((name) => type?.fields.find((f) => f.name === name) ?? []);
-  const values = record?.valuesJson as Record<string, unknown> | undefined;
+  const values = record && withCreatedBy(record);
   const labels = useLinkedLabels(fields, values && [{ values }]);
 
   if (types.error && !types.data) return { status: "failed", retry: () => void types.refetch() };
@@ -64,6 +68,12 @@ export function usePageRecord(
     labels,
     canUpdate: record?.access.canUpdate ?? false,
   };
+}
+
+/** A record's values, with who created it under `createdBy` when it was asked for. */
+export function withCreatedBy(record: { valuesJson: unknown; createdBy?: unknown }) {
+  const values = record.valuesJson as Record<string, unknown>;
+  return record.createdBy === undefined ? values : { ...values, createdBy: record.createdBy };
 }
 
 /** What a blank form starts with: each field's default, where it has one. */

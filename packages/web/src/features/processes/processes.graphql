@@ -93,6 +93,7 @@ query RecordListRows(
   $order: RecordOrder
   $after: String
   $withAccess: Boolean! = false
+  $withCreatedBy: Boolean! = false
 ) {
   records(
     recordType: $recordType
@@ -110,6 +111,13 @@ query RecordListRows(
         valuesJson
         access @include(if: $withAccess) {
           canUpdate
+          editableFields
+        }
+        createdBy @include(if: $withCreatedBy) {
+          kind
+          userId
+          email
+          name
         }
       }
     }
@@ -150,7 +158,7 @@ query RecordPickerOptions($recordType: ID!, $titleContains: String) {
 }
 
 # Every field and the viewer's access: the parts showing one record send one identical request, which Apollo sends once.
-query PageRecord($recordType: ID!, $ids: [ID!]!) {
+query PageRecord($recordType: ID!, $ids: [ID!]!, $withCreatedBy: Boolean! = false) {
   recordsByIds(recordType: $recordType, ids: $ids) {
     id
     recordType
@@ -158,6 +166,12 @@ query PageRecord($recordType: ID!, $ids: [ID!]!) {
     valuesJson
     access {
       canUpdate
+    }
+    createdBy @include(if: $withCreatedBy) {
+      kind
+      userId
+      email
+      name
     }
   }
 }

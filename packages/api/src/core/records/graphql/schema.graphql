@@ -337,6 +337,8 @@ type RecordRow implements AnyRecord {
   "Changes to this record, newest first."
   history("Page size, 1 to 10000." first: Int = 50, after: String): RecordChangeConnection!
   access: RecordAccess!
+  "Who created this record, as its history names them; null when its history holds no creation."
+  createdBy: RecordChangeAuthor
 }
 
 type RecordRowEdge {

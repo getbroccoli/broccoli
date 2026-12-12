@@ -10,12 +10,13 @@ import {
 } from "@getbroccoli/sdk/security";
 import type {
   FieldChange,
+  HistoryAuthor,
   HistoryLine,
   RecordType,
   RecordTypeRegistration,
   RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
-import { type Author, findAuthors } from "../db";
+import { type Author, findAuthors, recordHistoryRepository } from "../db";
 
 import {
   type GuardedFieldChange,
@@ -46,6 +47,15 @@ export interface RecordHistoryReaderService {
     recordIds: readonly string[],
     args: PageArgs,
   ) => Promise<Map<string, Connection<HistoryLine>>>;
+  /**
+   * Who made each of these records the caller may read, as its history's CREATED line names them,
+   * by id; a record without one, or that the caller may not read, is left out. Never refuses.
+   */
+  readCreators: (
+    ctx: SecurityContext,
+    recordType: RecordType,
+    recordIds: readonly string[],
+  ) => Promise<Map<string, HistoryAuthor>>;
   /** The records still there among these ids, each marked with its GraphQL type, by id. */
   readRecords: (
     ctx: SecurityContext,
@@ -147,6 +157,15 @@ export function createRecordHistoryReaderService(
       // Checked again once read, as in `readHistory`.
       const stillReadable = await readableAmong(ctx, registration, [...pages.keys()]);
       return new Map([...pages].filter(([id]) => stillReadable(id)));
+    },
+    readCreators: async (ctx, recordType, recordIds) => {
+      const registration = registrationOf(registry, recordType);
+      if (!registration) return new Map();
+      const isReadable = await readableAmong(ctx, registration, recordIds);
+      const readable = recordIds.filter(isReadable);
+      return readable.length
+        ? recordHistoryRepository(orm).findCreators(recordType, readable)
+        : new Map();
     },
     readRecords: async (ctx, recordType, ids) => {
       const registration = requireRegistration(recordType);
