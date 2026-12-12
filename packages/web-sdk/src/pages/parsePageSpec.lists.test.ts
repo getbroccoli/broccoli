@@ -53,6 +53,24 @@ it("refuses a second list with views or a toolbar", () => {
   );
 });
 
+it.each([
+  {
+    toolbar: true,
+    problem:
+      "element list shows more than once; a page has at most one list with views or a toolbar.",
+  },
+  { toolbar: false, problem: null },
+])("checks a list shared by two sections with toolbar=$toolbar", ({ toolbar, problem }) => {
+  const elements = {
+    page: { type: "Page", props: { title: "Jobs" }, children: ["first", "second"] },
+    first: { type: "Section", props: {}, children: ["list"] },
+    second: { type: "Section", props: {}, children: ["list"] },
+    list: { ...list, props: { ...list.props, toolbar } },
+  };
+
+  expect(parsePageSpec({ root: "page", elements }, { kind: "app" }).problem).toBe(problem);
+});
+
 it("parses a RecordList without views, a toolbar or optional columns as before", () => {
   const parsed = parsePageSpec({ root: "list", elements: { list } }, { kind: "app" });
 

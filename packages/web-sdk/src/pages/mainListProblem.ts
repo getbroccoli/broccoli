@@ -6,9 +6,8 @@ import { tabSlugOf } from "./tabSlugOf";
 export function mainListProblem(elements: Record<string, PageElement>): string | null {
   let hasMainList = false;
   for (const [key, element] of Object.entries(elements)) {
-    if (element.type !== "RecordList") continue;
-    const { views, toolbar, filter = [] } = element.props;
-    if (!views && !toolbar) continue;
+    if (!isMainList(element)) continue;
+    const { views, filter = [] } = element.props;
     if (hasMainList)
       return `element ${key} is a second list with views or a toolbar; a page has at most one.`;
     hasMainList = true;
@@ -24,4 +23,11 @@ export function mainListProblem(elements: Record<string, PageElement>): string |
     }
   }
   return null;
+}
+
+/** Whether the list's views or toolbar use the page address. */
+export function isMainList(
+  element: PageElement,
+): element is Extract<PageElement, { type: "RecordList" }> {
+  return element.type === "RecordList" && Boolean(element.props.views || element.props.toolbar);
 }
