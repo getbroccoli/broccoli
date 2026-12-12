@@ -45,7 +45,8 @@ interface RecordTypeBasics {
   processes?: RecordProcessCapabilities;
   /**
    * Runs after core saves one of its plain fields, inside the same transaction, so the module can
-   * publish or react; a throw rolls the save back and shows as a refusal.
+   * publish or react: an `ApplicationError` shows as a refusal under the field, and any other error
+   * rolls the save back and shows as an unexpected error.
    */
   fieldSaved?(ctx: SecurityContext, tx: Tx, change: FieldSavedChange): Promise<void>;
   /** Where its records keep custom field values; absent when modules may not add fields to it. */
