@@ -1,7 +1,11 @@
 import type { ComponentRenderProps } from "@json-render/react";
+import { cn } from "@getbroccoli/web-sdk/ui";
+import { use } from "react";
+
 import { FieldValue } from "./FieldValue";
 import { idOf } from "./idOf";
 import { hasValue } from "./listField";
+import { PageSide, SIDE_ROW_CLASSES } from "./pageSide";
 import { RecordUnavailable } from "./RecordUnavailable";
 import { usePageRecord } from "./usePageRecord";
 
@@ -13,11 +17,33 @@ type Props = { recordType: string; recordId: unknown; fields: string[] };
  */
 export function RecordDetailPart({ element }: ComponentRenderProps<Props>) {
   const { recordType, recordId, fields } = element.props;
+  const inSide = use(PageSide);
   const record = usePageRecord(recordType, idOf(recordId), fields);
   if (record.status !== "ready") return <RecordUnavailable record={record} />;
   const shown = record.fields.filter((field) => hasValue(record.values[field.name]));
   // Nothing to say is said as nothing, not as an empty box.
   if (shown.length === 0) return null;
+  if (inSide) {
+    return (
+      <div className={cn("grid text-sm", SIDE_ROW_CLASSES)}>
+        {shown.map((field) => (
+          <div key={field.name} className="min-w-0">
+            <dl className="grid">
+              <dt>{field.label}</dt>
+              <dd className="min-w-0 wrap-anywhere">
+                <FieldValue
+                  field={field}
+                  value={record.values[field.name]}
+                  labels={record.labels}
+                  plain
+                />
+              </dd>
+            </dl>
+          </div>
+        ))}
+      </div>
+    );
+  }
   return (
     <dl className="grid gap-3 rounded-xl border bg-card p-4 text-sm sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-x-6">
       {shown.map((field) => (

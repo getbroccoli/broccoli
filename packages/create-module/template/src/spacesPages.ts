@@ -106,7 +106,6 @@ const spacePage: AppPageDeclaration = {
         type: "Page",
         props: {
           title: { $state: "/route/space/title" },
-          subtitle: "Parking space",
           titleField: "label",
         },
         slots: { actions: ["book"], side: ["holder"] },

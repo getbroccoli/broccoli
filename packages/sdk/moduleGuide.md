@@ -219,7 +219,7 @@ An app page is a page spec with its own address, shown in the main layout, with 
     "elements": {
       "page": {
         "type": "Page",
-        "props": { "title": { "$state": "/route/asset/title" }, "subtitle": "Asset" },
+        "props": { "title": { "$state": "/route/asset/title" } },
         "slots": { "side": ["details"] },
         "children": ["items"]
       },

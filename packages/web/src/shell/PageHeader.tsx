@@ -71,14 +71,17 @@ export function PageHeader({
         // The negative margins let the bar span the card, and keep the page where it was before it sticks.
         className={cn(
           "sticky top-0 z-30 -mx-4 -mt-3 flex flex-col gap-2 border-b border-transparent px-4 pt-3 md:-mx-8 md:px-8",
-          tabs ? "pb-0" : "pb-3",
+          tabs || description ? "pb-0" : "pb-3",
           stuck && "bg-card",
           stuck && !tabs && "border-border",
         )}
       >
         <title>{`${title} · ${t("app.name")}`}</title>
         {parent && (
-          <nav aria-label={t("shell.breadcrumb")} className="text-[13px] text-muted-foreground">
+          <nav
+            aria-label={t("shell.breadcrumb")}
+            className={cn("text-[13px] text-muted-foreground", trail.length === 1 && "md:hidden")}
+          >
             <Link
               to={parent.to}
               activeOptions={{ exact: true }}
@@ -87,22 +90,24 @@ export function PageHeader({
               <CaretLeft aria-hidden size={12} weight="bold" />
               {parent.label}
             </Link>
-            <ol className="hidden flex-wrap items-center gap-1.5 md:flex">
-              {trail.map((crumb, index) => (
-                <li key={crumb.to} className="flex items-center gap-1.5">
-                  {index > 0 && (
-                    <CaretRight aria-hidden size={12} weight="bold" className="opacity-60" />
-                  )}
-                  <Link
-                    to={crumb.to}
-                    activeOptions={{ exact: true }}
-                    className="hover:text-foreground"
-                  >
-                    {crumb.label}
-                  </Link>
-                </li>
-              ))}
-            </ol>
+            {trail.length > 1 && (
+              <ol className="hidden flex-wrap items-center gap-1.5 md:flex">
+                {trail.map((crumb, index) => (
+                  <li key={crumb.to} className="flex items-center gap-1.5">
+                    {index > 0 && (
+                      <CaretRight aria-hidden size={12} weight="bold" className="opacity-60" />
+                    )}
+                    <Link
+                      to={crumb.to}
+                      activeOptions={{ exact: true }}
+                      className="hover:text-foreground"
+                    >
+                      {crumb.label}
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            )}
           </nav>
         )}
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
@@ -117,7 +122,7 @@ export function PageHeader({
         </div>
         {tabs && <div className="overflow-x-auto [&_[data-slot=tabs-list]]:min-w-max">{tabs}</div>}
       </header>
-      <div className={cn("pb-6", description && "pt-1")}>
+      <div className={cn("pb-6", description && !tabs && "pt-1")}>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
     </>

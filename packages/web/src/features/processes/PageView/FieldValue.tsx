@@ -6,13 +6,22 @@ import { LinkedTitle } from "./LinkedTitle";
 import { type ListField, textValueOf } from "./listField";
 import type { LinkedLabels } from "./useLinkedLabels";
 
-type Props = { field: ListField; value: unknown; labels: LinkedLabels };
+type Props = { field: ListField; value: unknown; labels: LinkedLabels; plain?: boolean };
 
 /**
  * One value in a list cell, by its field's kind: a person's name and photo, a linked record's
  * title, a choice's label, a choice with a tone as a pill.
  */
-export function FieldValue({ field, value, labels }: Props) {
+export function FieldValue({ field, value, labels, plain }: Props) {
+  if (plain && (field.kind === "PERSON" || field.kind === "PEOPLE")) {
+    const ids = Array.isArray(value) ? value.map(String) : [String(value)];
+    return ids
+      .flatMap((id) => {
+        const person = labels.people.get(id);
+        return person ? [`${person.firstName} ${person.lastName}`] : [];
+      })
+      .join(", ");
+  }
   if (field.kind === "PEOPLE") {
     const ids = Array.isArray(value) ? value.map(String) : [];
     return (
@@ -42,7 +51,7 @@ export function FieldValue({ field, value, labels }: Props) {
       return <span className="tabular-nums">{textValueOf(field, id, today)}</span>;
     case "CHOICE": {
       const option = field.options.find(({ id: optionId }) => optionId === id);
-      return option?.tone ? (
+      return !plain && option?.tone ? (
         <StatusPill tone={option.tone}>{option.label}</StatusPill>
       ) : (
         textValueOf(field, id, today)

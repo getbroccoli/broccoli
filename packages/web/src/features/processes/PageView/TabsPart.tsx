@@ -41,9 +41,9 @@ export function TabsPart({ element, children }: ComponentRenderProps) {
           })
         }
       >
-        <TabsList variant="segmented" className="self-start">
+        <TabsList variant="underline" className="self-start">
           {shown.map(({ slug, label, count }) => (
-            <TabsTab key={slug} value={slug} variant="segmented">
+            <TabsTab key={slug} value={slug} variant="underline">
               {label}
               {count && counts[slug] && (
                 <span className="ml-1 tabular-nums text-muted-foreground">

@@ -2,3 +2,18 @@ import { createContext } from "react";
 
 /** Whether a part sits in the page's side column, where a form shows its fields as rows. */
 export const PageSide = createContext(false);
+
+/**
+ * Side rows: each field's label in a fixed column with its value beside it, and its error and save
+ * note under the value. A flag keeps its box beside its label.
+ */
+export const SIDE_ROW_CLASSES = [
+  "gap-3",
+  "[&>div>.grid:not(:has([data-slot=checkbox]))]:grid-cols-[8rem_minmax(0,1fr)]",
+  "[&>div>.grid:not(:has([data-slot=checkbox]))]:items-baseline",
+  "[&>div>.grid:not(:has([data-slot=checkbox]))]:gap-x-3",
+  "[&>div>.grid:not(:has([data-slot=checkbox]))>*:first-child]:text-muted-foreground",
+  "[&>div>.grid:not(:has([data-slot=checkbox]))>*:not(:first-child)]:col-start-2",
+  "[&>div>.grid:has([data-slot=checkbox])_label]:text-muted-foreground",
+  "[&>div:has(>.grid:not(:has([data-slot=checkbox])))>[aria-live]]:pl-[calc(8rem_+_0.75rem)]",
+].join(" ");

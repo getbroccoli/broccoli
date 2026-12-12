@@ -13,7 +13,7 @@ import { fieldErrorText } from "./fieldErrorText";
 import { FieldSaveNote } from "./FieldSaveNote";
 import { InDialog } from "./inDialog";
 import { PageCall, type PageFieldError } from "./pageCall";
-import { PageSide } from "./pageSide";
+import { PageSide, SIDE_ROW_CLASSES } from "./pageSide";
 import { PageTitle } from "./pageTitle";
 import { idOf } from "./idOf";
 import { RecordFormField, type FormValue } from "./RecordFormField";
@@ -197,21 +197,6 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     </div>
   );
 }
-
-/**
- * Side rows: each field's label in a fixed column with its value beside it, and its error and save
- * note under the value. A Markdown field keeps its stacked shape, and a flag its box beside its label.
- */
-const SIDE_ROW_CLASSES = [
-  "gap-3",
-  "[&>div>div.grid:not(:has([data-slot=checkbox]))]:grid-cols-[8rem_minmax(0,1fr)]",
-  "[&>div>div.grid:not(:has([data-slot=checkbox]))]:items-baseline",
-  "[&>div>div.grid:not(:has([data-slot=checkbox]))]:gap-x-3",
-  "[&>div>div.grid:not(:has([data-slot=checkbox]))>*:first-child]:text-muted-foreground",
-  "[&>div>div.grid:not(:has([data-slot=checkbox]))>*:not(:first-child)]:col-start-2",
-  "[&>div>div.grid:has([data-slot=checkbox])_label]:text-muted-foreground",
-  "[&>div:has(>div.grid:not(:has([data-slot=checkbox])))>[aria-live]]:pl-[calc(8rem_+_0.75rem)]",
-].join(" ");
 
 /** Each field's value as the record holds it, in the shape the form writes. */
 function startValuesOf(
