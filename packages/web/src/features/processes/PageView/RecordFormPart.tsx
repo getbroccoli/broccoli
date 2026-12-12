@@ -12,7 +12,7 @@ import { DiscardPrompt } from "./DiscardPrompt";
 import { fieldErrorText } from "./fieldErrorText";
 import { FieldSaveNote } from "./FieldSaveNote";
 import { InDialog } from "./inDialog";
-import { PageCall, type PageFieldError } from "./pageCall";
+import { PageCall, type PageFieldError, PageFieldWrite } from "./pageCall";
 import { PageSide } from "./pageSide";
 import { PageTitle } from "./pageTitle";
 import { idOf } from "./idOf";
@@ -55,6 +55,12 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const inSide = use(PageSide);
   const change = on("change");
   const asYouGo = change.bound && saveMode !== "on_button";
+  // The app page's saveField handler reads the field it saves from here while `change` runs.
+  const fieldWriteRef = use(PageFieldWrite);
+  const changeBinding = element.on?.change;
+  const savesField = (Array.isArray(changeBinding) ? changeBinding : [changeBinding]).some(
+    (binding) => binding?.action === "saveField",
+  );
   const inDialog = use(InDialog);
   const withButtons = saveMode === "on_button" && !inDialog;
   // Such a form holds one field, which the page checks.
@@ -105,13 +111,20 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     : record.fields.find((field) => field.name === pageTitle?.field && field.kind === "TEXT");
   // A saved field shows the record's text again, so a draft never writes over a newer value. Only
   // the title names the record in its address, so only its change may move the page.
-  const saveAsYouGo = (field: ListField, value: FormValue | undefined) =>
-    fieldSave.start(
-      () => change.emit(),
-      field === titleField ? { from: start[field.name], to: value } : undefined,
-      describe(field),
-      () => setForm(undefined),
-    );
+  const saveAsYouGo = (field: ListField, value: FormValue | undefined) => {
+    fieldWriteRef.current =
+      savesField && id ? { recordType, recordId: id, field: field.name, value } : null;
+    try {
+      fieldSave.start(
+        () => change.emit(),
+        field === titleField ? { from: start[field.name], to: value } : undefined,
+        describe(field),
+        () => setForm(undefined),
+      );
+    } finally {
+      fieldWriteRef.current = null;
+    }
+  };
   const edit = (field: ListField, value: FormValue) => {
     markChanged(field.name);
     setForm({ ...values, [field.name]: value });

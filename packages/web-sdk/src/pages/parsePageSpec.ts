@@ -182,6 +182,8 @@ function parseBindings(
     if (!Object.hasOwn(PAGE_ACTIONS, action) || !offersAction(kind, action as PageActionName)) {
       return `runs action ${action}, which pages do not offer.`;
     }
+    if (action === "saveField" && (type !== "RecordForm" || event !== "change"))
+      return `runs action ${action}, which only a RecordForm's change can run.`;
     const parsedParams = PAGE_ACTIONS[action as PageActionName].safeParse(params);
     if (!parsedParams.success) {
       const path = parsedParams.error.issues[0]?.path.join(".");
@@ -196,6 +198,9 @@ function parseBindings(
   }
   return bindings;
 }
+
+/** Why a form that saves each change through a call holds one field. */
+const ONE_FIELD_SAVING = "saves each change, so it holds one field.";
 
 /** Why a saving form or a checked list is refused: a saving form holds one field, and a check names its field. */
 function formOrCheckProblem(
@@ -215,9 +220,7 @@ function formOrCheckProblem(
       return 'A RecordForm binds save only with save "on_button".';
     if (save === "as_you_go" && !bindings.change)
       return 'A RecordForm with save "as_you_go" binds change to call.';
-    return bindings.change && fields.length > 1
-      ? "saves each change, so it holds one field."
-      : null;
+    return bindings.change?.action === "call" && fields.length > 1 ? ONE_FIELD_SAVING : null;
   }
   if (type !== "RecordList") return null;
   const { checkField, checkState } = props as PagePropsOf<"RecordList">;

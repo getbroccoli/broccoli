@@ -38,3 +38,27 @@ mutation CallPageAction($input: AppPageCallInput!) {
     }
   }
 }
+
+mutation SaveRecordField($input: RecordSaveFieldInput!) {
+  records {
+    saveField(input: $input) {
+      record {
+        id
+        valuesJson
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+            message
+          }
+        }
+      }
+    }
+  }
+}
