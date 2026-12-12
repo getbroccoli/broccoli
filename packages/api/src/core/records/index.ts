@@ -35,6 +35,7 @@ export {
 export {
   changeReasonSchema,
   checkRecordPorts,
+  MAX_RECORD_PORT_FIELDS,
   moduleOfRecordType,
   parseChangeReason,
   parseRecordListArgs,

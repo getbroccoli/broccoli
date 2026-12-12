@@ -13,7 +13,11 @@ export {
   type AttachmentTicket,
   type AttachmentTicketSubject,
 } from "./attachmentUploadTicket";
-export { parseRecordListArgs, type RecordListInput } from "./recordListArgs";
+export {
+  MAX_RECORD_PORT_FIELDS,
+  parseRecordListArgs,
+  type RecordListInput,
+} from "./recordListArgs";
 export { withPortReferences } from "./withPortReferences";
 export {
   changeReasonSchema,

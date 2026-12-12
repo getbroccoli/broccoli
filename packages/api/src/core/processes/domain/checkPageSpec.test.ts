@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import { board, fleet, garage, job, jobList, selectedJob } from "#test/support";
 
-import { checkManualProcesses } from "./index";
+import { checkManualProcesses, checkPageSpec } from "./index";
 
 it("accepts a list of records offered by a declared dependency", () => {
   const page = board({
@@ -121,6 +121,45 @@ it("refuses a view with a column absent from the record port", () => {
       "Module acme.fleet: page board element list shows field colour, which acme.fleet.Job does not describe.",
     ),
   );
+});
+
+it.each([
+  { optionalColumn: "loaded", distinctFields: 100, problem: null },
+  {
+    optionalColumn: "notes",
+    distinctFields: 101,
+    problem: "element list requests more than 100 fields",
+  },
+])("checks a view requesting $distinctFields distinct fields", ({ optionalColumn, problem }) => {
+  const columns = Array.from({ length: 99 }, (_, index) => `field${index}`);
+  const jobPort = fleet().recordTypes![jobList.props.recordType]!.port!;
+  const port = {
+    ...jobPort,
+    fields: [
+      ...jobPort.fields,
+      ...columns.map((name) => ({ name, label: name, kind: "text" as const })),
+    ],
+  };
+  const page = board({
+    ...jobList,
+    props: {
+      ...jobList.props,
+      views: [{ name: "All" }, { name: "Detailed", columns }],
+      optionalColumns: [optionalColumn],
+      checkField: "loaded",
+    },
+  });
+
+  const checked = checkPageSpec(
+    page,
+    "app",
+    () => port,
+    (_, id) => id,
+    () => false,
+    () => false,
+  );
+
+  expect(typeof checked === "string" ? checked : null).toBe(problem);
 });
 
 it("refuses an optional column absent from the record port", () => {

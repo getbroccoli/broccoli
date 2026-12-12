@@ -17,7 +17,7 @@ import {
   type RecordListProps,
 } from "@getbroccoli/web-sdk/pages";
 
-import { parseRecordListArgs } from "../../records";
+import { MAX_RECORD_PORT_FIELDS, parseRecordListArgs } from "../../records";
 import { conditionWithToday, usesToday } from "./withToday";
 
 /** A module as a page check reads it: its id, the modules it depends on, and its record types. */
@@ -270,6 +270,15 @@ function recordListProblem(
   const fields = new Map(port.fields.map((field) => [field.name, field]));
   if (selectionField !== undefined && !fields.has(selectionField)) {
     return `picks field ${selectionField}, which ${recordType} does not describe`;
+  }
+  const extraFields = [...(optionalColumns ?? []), selectionField, checkField].filter(
+    (name) => name !== undefined,
+  );
+  const columnSets = views.length ? views.map((view) => view.columns ?? columns) : [columns];
+  if (
+    columnSets.some((shown) => new Set([...shown, ...extraFields]).size > MAX_RECORD_PORT_FIELDS)
+  ) {
+    return `requests more than ${MAX_RECORD_PORT_FIELDS} fields`;
   }
   for (const query of [{ filter, order }, ...views]) {
     const problem = listQueryProblem(recordType, query, port, fields, canonicalId);

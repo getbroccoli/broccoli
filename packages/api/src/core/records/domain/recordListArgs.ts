@@ -27,6 +27,9 @@ export interface RecordListParsing {
   canonicalId: (recordType: string, id: string) => string | null;
 }
 
+/** The most field names one record port read takes, counted before repeats are dropped. */
+export const MAX_RECORD_PORT_FIELDS = 100;
+
 /** The most filters one list takes. */
 const MAX_FILTERS = 20;
 

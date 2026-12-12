@@ -11,6 +11,7 @@ import type {
 import type { PermissionObject, SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
+  MAX_RECORD_PORT_FIELDS,
   moduleOfRecordType,
   parseRecordListArgs,
   permissionObjectOf,
@@ -125,9 +126,6 @@ interface PortSource {
 /** The most ids one read by ids takes, as for employees. */
 const IDS_MAX = 1_000;
 
-/** The most field names one read takes, counted before repeats are dropped. */
-const FIELDS_MAX = 100;
-
 /**
  * The rows of a ported type among these ids that its port's checked read returns, each once, in
  * their order, with the `shown` fields' values, null when empty; malformed ids are left out.
@@ -170,7 +168,9 @@ async function readablePort(
 function shownFields(port: RecordPort, fields: readonly string[] | null | undefined): string[] {
   const names = port.fields.map(({ name }) => name);
   if (!fields) return names;
-  if (fields.length > FIELDS_MAX) throw invalidInput([{ field: "fields", code: "too_many" }]);
+  if (fields.length > MAX_RECORD_PORT_FIELDS) {
+    throw invalidInput([{ field: "fields", code: "too_many" }]);
+  }
   if (fields.some((field) => !names.includes(field))) {
     throw invalidInput([{ field: "fields", code: "invalid" }]);
   }
