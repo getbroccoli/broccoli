@@ -263,7 +263,7 @@ exampleTest(
         id: taskId,
         operation: "UPDATED",
       });
-      expect(await changedRecords(colleague, 300)).not.toContainEqual(
+      expect(await changedRecords(colleague, 2_000)).not.toContainEqual(
         expect.objectContaining({ type: "task", id: taskId }),
       );
     } finally {

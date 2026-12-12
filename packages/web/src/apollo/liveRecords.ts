@@ -97,7 +97,8 @@ function recordRowIdsOf(cache: ApolloCache, record: ChangedRecord): string[] {
       cache.identify({ __typename: "RecordRow", recordType: record.type, id: record.id }) ?? "",
     ];
   }
-  const prefix = `RecordRow:${JSON.stringify({ recordType: record.type }).slice(0, -1)}`;
+  // Ends with the separator, so a record type that starts the same does not match.
+  const prefix = `RecordRow:${JSON.stringify({ recordType: record.type }).slice(0, -1)},`;
   return Object.keys(cache.extract() as object).filter((id) => id.startsWith(prefix));
 }
 

@@ -5,14 +5,6 @@ import { useEffect } from "react";
 
 import { type ChangedRecord, forgetSession, markRecordsStale, TAB_ID } from "@/apollo";
 
-/** The person's own agent rows, which only the fields that hold them show. */
-const AGENT_RECORD_TYPES = new Set([
-  "agent_activity",
-  "agent_connection",
-  "ended_agent_connection",
-  "agent_token",
-]);
-
 /** How long to wait before reopening a stream the browser gave up on. */
 const REOPEN_MS = 10_000;
 
@@ -35,8 +27,10 @@ export function useLiveNudges(): void {
   useEffect(() => {
     const onMessage = async (message: LiveMessage) => {
       if (message.type === "records.changed") {
-        // An agent's rows show only where the fields that hold them do, so the rest stays as it is.
-        const everyOpenQuery = !message.records.every(({ type }) => AGENT_RECORD_TYPES.has(type));
+        // An agent's calls show only through the fields that hold them, so only those read again.
+        // Connecting, ending and a token change also clear a cached empty connection, which only
+        // the queries that show it see: those rare messages re-read every open query instead.
+        const everyOpenQuery = !message.records.every(({ type }) => type === "agent_activity");
         await markRecordsStale(apolloClient, message.records, { everyOpenQuery });
       } else {
         forgetSession();
