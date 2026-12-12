@@ -83,8 +83,9 @@ export function createRecordLabelService({
       const recordId = registration.canonicalId(askedId);
       if (!recordId) throw new ApplicationError("FORBIDDEN", CHANGE_REFUSAL);
       const record = { recordType, recordId };
-      await check?.(ctx, record);
+      // Check existence after taking the lock shared with record deletion.
       await recordLabelRepository(tx).lock(recordType, recordId);
+      await check?.(ctx, record);
       return replaceLabels(ctx, tx, record, assignedLabelIds(ids));
     });
   return {
