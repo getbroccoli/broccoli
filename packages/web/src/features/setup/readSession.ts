@@ -1,7 +1,7 @@
 import type { ApolloClient } from "@apollo/client";
 
 import { SessionDocument, type SessionQuery } from "@/__generated__/graphql";
-import { sessionRead, sessionUnread } from "@/apollo";
+import { startSessionRead } from "@/apollo";
 
 import { startSetup } from "./setupApi";
 
@@ -46,15 +46,16 @@ async function querySession(apolloClient: ApolloClient): Promise<SessionQuery> {
 }
 
 async function fetchSession(apolloClient: ApolloClient): Promise<SessionQuery> {
+  const session = startSessionRead();
   const { data } = await apolloClient.query({
     query: SessionDocument,
     // Read afresh once something marked the session unread.
-    fetchPolicy: sessionUnread() ? "network-only" : "cache-first",
+    fetchPolicy: session.unread ? "network-only" : "cache-first",
   });
   if (!data) {
     throw new Error("The session query returned no data");
   }
-  sessionRead(data.setup.step === "DONE" && data.me !== null);
+  session.read(data.setup.step === "DONE" && data.me !== null);
   return data;
 }
 
