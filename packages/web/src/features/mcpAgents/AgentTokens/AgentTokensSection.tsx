@@ -13,6 +13,7 @@ type Token = AgentTokensQuery["myAgentTokens"]["edges"][number]["node"];
 
 /** The person's tokens for agents that run without them: the list, creating one and revoking one. */
 export function AgentTokensSection() {
+  // Agent nudges re-read only open queries, so a hidden one reads afresh when shown.
   const { data, error } = useQuery(AgentTokensDocument, { fetchPolicy: "cache-and-network" });
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<Token | null>(null);

@@ -24,10 +24,7 @@ export function TodayPage() {
   const part = partOfDay(new Date());
   const today = companyToday();
   const cards = todayCards.useParts();
-  // People join and change without a write here, so revisits read it again.
-  const { data, error, refetch } = useQuery(TodayPeopleDocument, {
-    fetchPolicy: "cache-and-network",
-  });
+  const { data, error, refetch } = useQuery(TodayPeopleDocument);
   const people = data?.employees.edges.map(({ node }) => node);
 
   return (

@@ -48,6 +48,7 @@ async function querySession(apolloClient: ApolloClient): Promise<SessionQuery> {
 async function fetchSession(apolloClient: ApolloClient): Promise<SessionQuery> {
   const { data } = await apolloClient.query({
     query: SessionDocument,
+    // Read afresh once something marked the session unread.
     fetchPolicy: sessionUnread() ? "network-only" : "cache-first",
   });
   if (!data) {

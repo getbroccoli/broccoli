@@ -8,7 +8,12 @@ import { importRulesConfig } from "./importRules.js";
 export { maxLinesPerFunctionConfig } from "./maxLinesPerFunction.js";
 export { moduleIdConfig, optionalModuleConfig } from "./moduleDocuments.js";
 export { mutationPayloadsConfig } from "./mutationPayloads.js";
-export { apolloHooksConfig, cacheWritesConfig, webDocumentsConfig } from "./webDocuments.js";
+export {
+  apolloHooksConfig,
+  cacheWritesConfig,
+  fetchPolicyConfig,
+  webDocumentsConfig,
+} from "./webDocuments.js";
 
 const MAX_LINES_PER_FILE = 300;
 

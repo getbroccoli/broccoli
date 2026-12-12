@@ -39,7 +39,6 @@ export function CustomFieldStack({ fieldId, onClose }: Props) {
   // The field's profiles come with the drawer, so a save never starts from an empty catalog.
   const permissionSettings = useQuery(PermissionSettingsDocument, {
     skip: !canManageSensitive,
-    fetchPolicy: "cache-and-network",
   });
   const settings = permissionSettings.data?.permissionProfiles ?? null;
   const records = data?.customFieldRecords ?? [];

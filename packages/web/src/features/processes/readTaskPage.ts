@@ -12,6 +12,7 @@ export async function readTaskPage(apolloClient: ApolloClient, taskId: string) {
   const { data } = await apolloClient.query({
     query: TaskPageDocument,
     variables: { taskId },
+    // The task's page moves on with its run, which no nudge for this task names.
     fetchPolicy: "network-only",
   });
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.

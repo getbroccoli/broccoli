@@ -43,6 +43,7 @@ export function WhoStep({ search }: Props) {
   const { data, error } = useQuery(SetupOwnerPersonDocument, {
     // No import employee has an empty key, so without an answer `chosen` is null.
     variables: { me: search.me ?? "" },
+    // Setup data keeps no history, and the person's agent may change it meanwhile.
     fetchPolicy: "cache-and-network",
   });
   const navigate = useNavigate();
@@ -58,6 +59,7 @@ export function WhoStep({ search }: Props) {
   const audiences = useQuery(SetupAudiencesDocument, {
     skip: !data,
     variables: { me: me?.id ?? null },
+    // Setup data keeps no history, and the person's agent may change it meanwhile.
     fetchPolicy: "cache-and-network",
   });
   const counted = audiences.data ?? audiences.previousData;

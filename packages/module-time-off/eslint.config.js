@@ -1,5 +1,6 @@
 import {
   cacheWritesConfig,
+  fetchPolicyConfig,
   eslintConfig,
   maxLinesPerFunctionConfig,
   mutationPayloadsConfig,
@@ -20,5 +21,6 @@ export default defineConfig(
   maxLinesPerFunctionConfig(50, 170),
   { files: ["web/**/*.{ts,tsx}"], extends: [reactHooks.configs.flat.recommended] },
   cacheWritesConfig({ folder: "web" }),
+  fetchPolicyConfig({ folder: "web" }),
   webDocumentsConfig({ folder: "web", schema: [CORE_SCHEMA, "src/**/*.graphql"] }),
 );

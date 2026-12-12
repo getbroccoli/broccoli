@@ -15,9 +15,7 @@ type Props = {
 /** A module's Settings page: the options it declares, and their history below. */
 export function ModuleOptionsSettings({ moduleId }: Props) {
   // Another session or an agent may have changed the values since the page was last open.
-  const { data, error, refetch } = useQuery(ModuleOptionsSettingsDocument, {
-    fetchPolicy: "cache-and-network",
-  });
+  const { data, error, refetch } = useQuery(ModuleOptionsSettingsDocument, {});
   const moduleOptions = data?.moduleOptions.find(({ id }) => id === moduleId);
 
   return (

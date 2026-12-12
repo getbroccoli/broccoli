@@ -59,6 +59,7 @@ export function useSetupInvites(
   const { data, error, loading } = useQuery(SetupInviteesDocument, {
     variables: { audience: search.audience, me: search.me ?? null, ownerEmail },
     skip: !inviting,
+    // Setup data keeps no history, and the person's agent may change it meanwhile.
     fetchPolicy: "network-only",
   });
   const [note, setNote] = useState("");

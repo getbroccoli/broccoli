@@ -20,6 +20,16 @@ const LIST = gql`
     }
   }
 `;
+const TIME_OFF = gql`
+  query TimeOff {
+    employee(id: "amira") {
+      id
+      timeOff {
+        id
+      }
+    }
+  }
+`;
 const LOCATIONS = gql`
   query Locations {
     locations {
@@ -34,11 +44,12 @@ function clientAnswering() {
   const api = { jobTitle: "Engineer", sent: [] as string[] };
   const link = new ApolloLink((operation) => {
     api.sent.push(operation.operationName ?? "");
-    const amira = { __typename: "Employee", id: "amira", jobTitle: api.jobTitle };
+    const timeOff = [{ __typename: "TimeOff", id: "holiday" }];
+    const amira = { __typename: "Employee", id: "amira", jobTitle: api.jobTitle, timeOff };
     const locations = [{ __typename: "Location", id: "london", name: "London" }];
     return of({ data: { employee: amira, employees: [amira], locations } });
   });
-  const cache = new InMemoryCache({ possibleTypes: { AnyRecord: ["Employee"] } });
+  const cache = new InMemoryCache({ possibleTypes: { AnyRecord: ["Employee", "TimeOff"] } });
   return { api, client: new ApolloClient({ link, cache }) };
 }
 
@@ -94,4 +105,15 @@ it("reads a hidden list of a type the page cannot place from the API when shown 
   await markRecordsStale(client, [{ type: "location", id: "london", operation: "UPDATED" }]);
 
   expect(client.readQuery({ query: LOCATIONS })).toBeNull();
+});
+
+it("reads a hidden list held by another record from the API when a record of its type is created", async () => {
+  const { client } = clientAnswering();
+  await client.query({ query: TIME_OFF });
+  await client.query({ query: PANEL });
+
+  await markRecordsStale(client, [{ type: "time_off", id: "sick-day", operation: "CREATED" }]);
+
+  expect(client.readQuery({ query: TIME_OFF })).toBeNull();
+  expect(client.readQuery({ query: PANEL })).not.toBeNull();
 });

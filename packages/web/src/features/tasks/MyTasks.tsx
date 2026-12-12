@@ -38,9 +38,7 @@ export function MyTasks() {
   const viewerId = me.employee?.id ?? null;
   const navigate = useNavigate();
   const [completedShown, setCompletedShown] = useState(false);
-  const { data, error, loading, refetch } = useQuery(MyTasksDocument, {
-    fetchPolicy: "cache-and-network",
-  });
+  const { data, error, loading, refetch } = useQuery(MyTasksDocument, {});
   const today = companyToday();
   const rows =
     data && GROUPS.flatMap((group) => data.myTasks[group].map((task) => ({ group, task })));

@@ -20,6 +20,7 @@ export function MyTimeOffCard({ viewerId: employeeId, today }: TodayCardProps) {
   const { data, error, refetch } = useQuery(TodayMyTimeOffDocument, {
     variables: { id: employeeId!, from: today, until: addDays(today, WHOS_OUT_MAX_DAYS - 1) },
     skip: !employeeId,
+    // Balances are computed from bookings and decisions, which no nudge for this person names.
     fetchPolicy: "cache-and-network",
   });
   if (!employeeId) return null;

@@ -76,19 +76,26 @@ function markStale(cache: ApolloCache, record: ChangedRecord, placed: boolean): 
 }
 
 /**
- * Drops the root fields that hold objects of the type, cached apart or inside, so a hidden list reads
- * again when shown. A type whose name starts with it counts too, such as `DocumentCategorySetting`.
+ * Drops the fields that hold objects of the type, cached apart or inside, at the root or on another
+ * object such as a person's time off, so a hidden list reads again when shown. A type whose name
+ * starts with it counts too, such as `DocumentCategorySetting`.
  */
 function forgetListsOf(cache: ApolloCache, typename: string): void {
-  const root = (cache.extract() as Record<string, Record<string, unknown> | undefined>).ROOT_QUERY;
+  const store = cache.extract() as Record<string, Record<string, unknown>>;
   const holds = [`"__ref":"${typename}`, `"__typename":"${typename}`];
-  cache.modify({
-    id: "ROOT_QUERY",
-    fields: (value: unknown, { storeFieldName, DELETE }) => {
-      const json = JSON.stringify(root?.[storeFieldName] ?? null);
-      return holds.some((held) => json.includes(held)) ? DELETE : value;
-    },
-  });
+  for (const [id, fields] of Object.entries(store)) {
+    const holding = Object.keys(fields).filter(
+      (field) =>
+        !KEY_FIELDS.has(field) &&
+        holds.some((held) => JSON.stringify(fields[field]).includes(held)),
+    );
+    if (holding.length === 0) continue;
+    cache.modify({
+      id,
+      fields: (value: unknown, { storeFieldName, DELETE }) =>
+        holding.includes(storeFieldName) ? DELETE : value,
+    });
+  }
 }
 
 /** The GraphQL type of a record type: `time_off` is `TimeOff`. */

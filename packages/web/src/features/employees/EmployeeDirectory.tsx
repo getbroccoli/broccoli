@@ -96,8 +96,8 @@ export function EmployeeDirectory() {
       }),
     [navigate],
   );
-  const customFields = useQuery(PeopleCustomFieldsDocument, { fetchPolicy: "cache-and-network" });
-  const departments = useQuery(PeopleDepartmentsDocument, { fetchPolicy: "cache-and-network" });
+  const customFields = useQuery(PeopleCustomFieldsDocument);
+  const departments = useQuery(PeopleDepartmentsDocument);
   // The same colours the chips and the filter use, assigned in department name order.
   const departmentColourById = departmentColours(departments.data?.departments ?? []);
   const listed = customFields.data?.customFields.filter(({ inList }) => inList);
@@ -110,10 +110,8 @@ export function EmployeeDirectory() {
   useEffect(() => {
     if (sortGone) writeSearch({ sort: "name", after: undefined }, true);
   }, [sortGone, writeSearch]);
-  // Opening People shows the cached page at once and the server's current one when it is back.
   const { data, previousData, error, loading, refetch } = useQuery(EmployeesDocument, {
     variables: toEmployeeListVariables(search),
-    fetchPolicy: "cache-and-network",
     // A custom sort waits until the fields say People still shows it.
     skip: customSort && !sortListed,
   });

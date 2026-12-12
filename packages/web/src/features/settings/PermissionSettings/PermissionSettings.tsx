@@ -24,9 +24,7 @@ type TestTab = TestPermissionsSearch["tab"];
 /** Settings › Permissions: the profile list, and a tab that tests what a person's profiles let them do. */
 export function PermissionSettings() {
   // Profiles change from other admins' saves, so the list reloads whenever shown.
-  const { data, error, refetch } = useQuery(PermissionSettingsDocument, {
-    fetchPolicy: "cache-and-network",
-  });
+  const { data, error, refetch } = useQuery(PermissionSettingsDocument, {});
   const { tab } = useSearch({ from: "/_authenticated/settings/permissions" });
   const navigate = useNavigate({ from: "/settings/permissions" });
   const profiles = data?.permissionProfiles.profiles ?? [];

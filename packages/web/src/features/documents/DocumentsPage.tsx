@@ -33,9 +33,8 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
   // The cached answer shows at once, and the server's current one when it is back.
   const { data, previousData, error, loading, refetch } = useQuery(DocumentListDocument, {
     variables: toDocumentListVariables(search),
-    fetchPolicy: "cache-and-network",
   });
-  const company = useQuery(CompanyDocumentsDocument, { fetchPolicy: "cache-and-network" });
+  const company = useQuery(CompanyDocumentsDocument);
   // Until the answer is back, Company stays offered, so a reload on its tab does not fall back
   // to My documents.
   const listsCompany = (company.data ?? company.previousData)?.companyDocuments !== null;

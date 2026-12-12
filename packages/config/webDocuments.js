@@ -84,3 +84,51 @@ const CACHE_WRITES = [
   "writeQuery",
   "writeFragment",
 ];
+
+/**
+ * RULE79 in docs/code-quality.md: a query reads the cache first, as live nudges keep it fresh; a
+ * fetch policy other than `cache-first` states its reason in a comment above it or its statement.
+ * @param {{ folder: string }} options The source folder.
+ */
+export function fetchPolicyConfig({ folder }) {
+  return {
+    files: [`${folder}/**/*.{ts,tsx}`],
+    ignores: [`${folder}/**/*.test.{ts,tsx}`],
+    plugins: { broccoliFetchPolicy: { rules: { "fetch-policy-reason": fetchPolicyReasonRule } } },
+    rules: { "broccoliFetchPolicy/fetch-policy-reason": "error" },
+  };
+}
+
+const FETCH_POLICY_KEYS = new Set(["fetchPolicy", "nextFetchPolicy"]);
+
+const fetchPolicyReasonRule = {
+  meta: {
+    type: "suggestion",
+    docs: { description: "A fetch policy other than `cache-first` states its reason." },
+    schema: [],
+  },
+  create(context) {
+    return {
+      Property(node) {
+        const name = node.key.type === "Identifier" ? node.key.name : node.key.value;
+        if (!FETCH_POLICY_KEYS.has(name)) return;
+        if (node.value.type === "Literal" && node.value.value === "cache-first") return;
+        if (hasReason(context.sourceCode, node)) return;
+        context.report({
+          node,
+          message:
+            "Live nudges keep the cache fresh: drop this fetch policy, or say in a comment above it why the cache cannot serve this query.",
+        });
+      },
+    };
+  },
+};
+
+/** Whether a comment sits right above the property or above a node holding it, up to its statement. */
+function hasReason(sourceCode, property) {
+  for (let node = property; node; node = node.parent) {
+    if (sourceCode.getCommentsBefore(node).length > 0) return true;
+    if (node.type.endsWith("Statement") || node.type.endsWith("Declaration")) return false;
+  }
+  return false;
+}

@@ -21,7 +21,7 @@ export function useLocationSavedToast({
   periods: readonly TermsPeriod[];
 }): (locationId: string) => void {
   const { me } = useRouteContext({ from: "/_authenticated" });
-  const [readLocations] = useLazyQuery(LocationStartTermsDocument, { fetchPolicy: "network-only" });
+  const [readLocations] = useLazyQuery(LocationStartTermsDocument);
   return (locationId) => {
     if (!me.operations.includes("MANAGE_WORKSPACE")) return;
     const termsName = termsPeriodsOn(periods, companyToday()).current?.termsName;

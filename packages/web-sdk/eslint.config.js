@@ -1,6 +1,7 @@
 import {
   apolloHooksConfig,
   cacheWritesConfig,
+  fetchPolicyConfig,
   eslintConfig,
   maxLinesPerFunctionConfig,
   webDocumentsConfig,
@@ -34,6 +35,7 @@ export default defineConfig(
   // data/ implements the helpers the rest of the SDK, the app and modules use.
   apolloHooksConfig({ folder: "src", ignores: ["src/data/**"] }),
   cacheWritesConfig({ folder: "src", ignores: ["src/data/**"] }),
+  fetchPolicyConfig({ folder: "src" }),
   // The core schema, as the SDK's codegen reads it.
   webDocumentsConfig({ folder: "src", schema: "../api/src/**/*.graphql" }),
 );

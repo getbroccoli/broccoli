@@ -26,12 +26,11 @@ type Props = {
 
 /**
  * A person's terms, working week and what modules keep on them, today and planned, and earlier
- * terms; read each time the tab shows, since Settings may have planned changes meanwhile.
+ * terms.
  */
 export function EmploymentTermsTab({ employeeId, ...props }: Props) {
   const { data, error, refetch } = useQuery(EmploymentTermsTabDocument, {
     variables: { id: employeeId },
-    fetchPolicy: "cache-and-network",
   });
   const employmentTerms = data?.employee?.employmentTerms;
   if (error) {

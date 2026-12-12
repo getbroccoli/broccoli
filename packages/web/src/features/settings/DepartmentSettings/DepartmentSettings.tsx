@@ -9,9 +9,7 @@ import { t } from "@/i18n";
 /** Settings › Departments: the parts of the company people belong to, and who is in each. */
 export function DepartmentSettings() {
   // Counts and order are the server's, and change as people move, so they reload whenever shown.
-  const { data, error, refetch } = useQuery(DepartmentSettingsDocument, {
-    fetchPolicy: "cache-and-network",
-  });
+  const { data, error, refetch } = useQuery(DepartmentSettingsDocument, {});
   const navigate = useNavigate();
   const colours = departmentColours(data?.departments ?? []);
 

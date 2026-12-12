@@ -24,7 +24,6 @@ export function TermsStack({ termsId, onClose }: Props) {
   // Types added in Settings › Time off join every terms, so a stack reloads whenever shown.
   const { data, error, loading, refetch } = useQuery(EmploymentTermsStackDocument, {
     variables: { id: termsId },
-    fetchPolicy: "cache-and-network",
   });
 
   return (

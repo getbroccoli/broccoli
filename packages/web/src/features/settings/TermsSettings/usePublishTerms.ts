@@ -32,6 +32,7 @@ export function usePublishTerms(
 ) {
   const cache = useCache();
   const [readSuggestions] = useLazyQuery(TermsPublishSuggestionsDocument, {
+    // A preview the server computes for this moment, never kept.
     fetchPolicy: "no-cache",
   });
   const [publishTerms, state] = usePayloadMutation(PublishTermsDocument, {

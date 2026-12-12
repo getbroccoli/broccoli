@@ -10,9 +10,7 @@ import { DocumentCategories } from "./DocumentCategories";
 /** The Documents page's Company tab: every company category the viewer reads, and its documents. */
 export function CompanyDocuments() {
   const cache = useCache();
-  const { data, error, refetch } = useQuery(CompanyDocumentsDocument, {
-    fetchPolicy: "cache-and-network",
-  });
+  const { data, error, refetch } = useQuery(CompanyDocumentsDocument, {});
   const companyDocuments = data?.companyDocuments;
 
   if (error && !companyDocuments) {

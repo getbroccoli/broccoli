@@ -26,10 +26,8 @@ export function TimeOffTermsRows({
   currentTermsName,
   move,
 }: EmploymentTermsRowsProps) {
-  // Read each time the tab shows, as the tab reads the rest: Settings may have planned changes.
   const { data, error, refetch } = useQuery(PersonTermsTimeOffDocument, {
     variables: { id: employeeId },
-    fetchPolicy: "cache-and-network",
   });
   const { preview } = useMovePreview(move);
   const timeOff = data?.employee?.employmentTerms?.timeOff;
