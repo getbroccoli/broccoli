@@ -5,11 +5,12 @@ type Attempt = NonNullable<NonNullable<StudioQuery["sandboxes"]>["lastPublishAtt
 
 export type StepState = "pending" | "active" | "done";
 
-/** The three steps of a publish: back up, update data, restart. A lost connection means the restart. */
+/** The three steps of a publish: back up, update data, restart. */
 export function publishSteps(
-  attempt: Attempt,
+  attempt: Attempt | null,
   reachable: boolean,
 ): [StepState, StepState, StepState] {
+  if (!attempt) return ["active", "pending", "pending"];
   if (!reachable) return ["done", "done", "active"];
   if (attempt.phase === "RELEASE_REQUESTED") return ["active", "pending", "pending"];
   if (attempt.phase === "RELEASE_ACTIVATED") return ["done", "active", "pending"];

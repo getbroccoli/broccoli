@@ -68,6 +68,19 @@ type SandboxPreview {
   state: SandboxPreviewState!
   "When the agent marked this digest ready; null while not marked."
   readyAt: DateTime
+  "How the current run's database started; null before the first run."
+  startingDatabase: SandboxStartingDatabase
+  "The version of this preview's module that live runs; null when live lacks it."
+  liveVersion: String
+}
+
+enum SandboxStartingDatabase {
+  "Rebuilt from the preview's starting data."
+  FRESH_DATABASE
+  "Kept from the preview's previous version, with the owner's test data."
+  KEPT_DATABASE
+  "Rebuilt because a migration the kept test data had applied changed."
+  FRESH_DATABASE_AFTER_CHANGED_MIGRATION
 }
 
 enum SandboxPreviewState {
@@ -177,6 +190,8 @@ type SandboxBuildReleaseAttempt {
   buildDigest: String!
   module: String!
   version: String!
+  "What the agent said this version adds when it marked it ready; null when it said nothing."
+  note: String
   outcome: SandboxPublishOutcome!
   "Whether the signed-in owner requested it themselves."
   requestedByViewer: Boolean!

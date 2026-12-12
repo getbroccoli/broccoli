@@ -33,7 +33,7 @@ export async function requestPublish(
 ) {
   const releases = moduleBuildsRepository(tx);
   await releases.lockReleases();
-  const pending = await releases.pendingRelease();
+  const pending = await releases.pendingPublishAttempt();
   if (pending?.testedInRun === input.runId && pending.buildDigest === input.buildDigest) {
     return { attempt: pending, created: false };
   }
@@ -88,6 +88,8 @@ function publishAttemptOf({
     baseBuildDigest: run.baseBuildDigest!,
     module,
     version,
+    // The agent's note belongs to the digest it marked ready.
+    note: sandbox.readyDigest === run.buildDigest ? sandbox.readyNote : null,
     releaseId: randomUUID(),
     releaseRequestedBy: owner.userId,
     releaseRequestedAt: now,

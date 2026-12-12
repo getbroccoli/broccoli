@@ -97,7 +97,7 @@ export async function recoverFailedRelease({
     }),
     () => logger.info({ ...identifiers, elapsedMs: elapsedMs() }, "Release recovery still running"),
   );
-  const after = await transact((tx) => moduleBuildsRepository(tx).findApproval(failed.id));
+  const after = await transact((tx) => moduleBuildsRepository(tx).findStartupBuild(failed.id));
   if (after?.phase !== "RELEASE_FAILED" || after.activationOrder !== null) {
     throw refuse(outcome === "RESTORED" ? "RESTORE_UNCONFIRMED" : outcome, diagnosis);
   }
@@ -111,7 +111,7 @@ export async function recoverFailedRelease({
   }
 }
 
-function backupIdentityOf(build: ModuleBuild) {
+function backupIdentityOf(build: Omit<ModuleBuild, "note">) {
   return backupIdentity.safeParse({
     releaseId: build.releaseId,
     approvedBuildId: build.id,
@@ -122,13 +122,15 @@ function backupIdentityOf(build: ModuleBuild) {
 }
 
 function isUnrecovered(
-  build: ModuleBuild,
-): build is ModuleBuild & { phase: "RELEASE_ACTIVATED" | "RELEASE_FAILED" } {
+  build: Omit<ModuleBuild, "note">,
+): build is Omit<ModuleBuild, "note"> & { phase: "RELEASE_ACTIVATED" | "RELEASE_FAILED" } {
   return build.phase === "RELEASE_ACTIVATED" || build.phase === "RELEASE_FAILED";
 }
 
 /** An activation that never recorded its failure was interrupted, by a crash or a lost writer. */
-function reconciliationOf(build: ModuleBuild & { phase: "RELEASE_ACTIVATED" | "RELEASE_FAILED" }) {
+function reconciliationOf(
+  build: Omit<ModuleBuild, "note"> & { phase: "RELEASE_ACTIVATED" | "RELEASE_FAILED" },
+) {
   if (build.phase === "RELEASE_ACTIVATED") {
     return { failure: "START_INTERRUPTED" as const, failedMigration: null };
   }

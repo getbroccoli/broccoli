@@ -31,7 +31,7 @@ type RevertBackup = {
 };
 
 type PendingRevert = {
-  release: ModuleBuild;
+  release: Omit<ModuleBuild, "note">;
   revert: ReleaseRevert;
   refusal: ReleaseRevertRefusal | null;
   activationOrder: bigint;
@@ -105,7 +105,7 @@ function readPendingRevert(transact: Transact, image: LiveImage) {
     if (release.activationOrder === null) throw new Error("Live release has no activation order");
     const revert = releaseRevert.parse(release.revert);
     const previous = release.baseReleasedBuildId
-      ? await builds.findApproval(release.baseReleasedBuildId)
+      ? await builds.findStartupBuild(release.baseReleasedBuildId)
       : null;
     if (release.baseReleasedBuildId && !previous) throw new Error("Release base build is missing");
     const refusal = revertRefusal(
@@ -207,7 +207,7 @@ async function confirmRevert(
     const builds = moduleBuildsRepository(tx);
     await builds.lockReleases();
     return {
-      release: await builds.findApproval(pending.release.id),
+      release: await builds.findStartupBuild(pending.release.id),
       counts: await readRevertCounts(tx, pending.revert.requestedAt),
     };
   });
@@ -240,7 +240,7 @@ async function readRevertCounts(tx: Tx, requestedAt: string) {
 }
 
 function revertRefusal(
-  release: ModuleBuild,
+  release: Pick<ModuleBuild, "build">,
   previous: SandboxBuild,
   image: LiveImage,
   revert: ReleaseRevert,

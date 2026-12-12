@@ -17,7 +17,8 @@ import type { SandboxStarts } from "./sandboxStarts";
 export interface SandboxFollowLive {
   /**
    * Job `sandboxes.followLive`: restarts each agent preview whose run is live, or ended by an undo,
-   * on live's new build with the same packages; system only.
+   * on live's new build with the same packages, and each whose kept test data hit a changed
+   * migration, on a fresh database; system only.
    */
   followLive(ctx: SecurityContext): Promise<void>;
 }
@@ -59,7 +60,9 @@ export function createSandboxFollowLive({
           });
           logger.info(
             { sandboxId, previousRunId: run.id, runId: started.runId },
-            "Preview restarted after live changed",
+            keptMigrationChanged(run)
+              ? "Preview restarted on fresh data after a migration changed"
+              : "Preview restarted after live changed",
           );
         } catch (error) {
           // The agent replaced the run meanwhile, or the start is refused; the next minute decides again.
@@ -71,9 +74,20 @@ export function createSandboxFollowLive({
   };
 }
 
-/** A running preview, or one an undo ended; a stopped or failed one waits for Preview. */
+/**
+ * A running preview, one an undo ended, or one whose kept database had a migration that changed; a
+ * stopped or otherwise failed one waits for Preview.
+ */
 function followsLive(run: StoredSandboxRun) {
-  return run.endedAt === null || run.endReason === "LIVE_REVERTED";
+  return run.endedAt === null || run.endReason === "LIVE_REVERTED" || keptMigrationChanged(run);
+}
+
+/** The run kept its preview's test data, and a migration that data had applied changed. */
+function keptMigrationChanged(run: StoredSandboxRun) {
+  return (
+    run.startingDatabase === "KEPT_DATABASE" &&
+    run.migrations?.releaseStep === "APPLIED_MIGRATION_DIFFERS"
+  );
 }
 
 function isOnLive(run: StoredSandboxRun, live: EffectiveLiveBuild, identity: string | undefined) {

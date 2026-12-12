@@ -39,6 +39,10 @@ export const studioEn = {
   "studio.card.version": "Version {version}",
   "studio.card.ready": "Version {version} · built by {agent} · {time}",
   "studio.card.adds": "What it adds",
+  "studio.card.newSince": "What's new since v{version}",
+  "studio.card.keptData": "Keeps your test data from the last version.",
+  "studio.card.dataResetAfterChangedMigration":
+    "Test data was reset because a migration that already ran has changed.",
   "studio.card.sampleData":
     "The preview uses sample data. Your team sees nothing until you publish.",
   "studio.card.realData":
@@ -61,6 +65,7 @@ export const studioEn = {
   "studio.card.showError": "Show error",
   "studio.card.publishing.title": "Publishing version {version}",
   "studio.card.publishing.byYou": "Started by you at {time} · you can leave this page",
+  "studio.card.publishing.requested": "Started by you · you can leave this page",
   "studio.card.publishing.byOther": "Started by {name} at {time} · you can leave this page",
   "studio.card.live.pill": "Live for your team",
   "studio.card.live.line": "Version {version} · {who} {time}",

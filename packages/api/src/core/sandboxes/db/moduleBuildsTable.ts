@@ -46,6 +46,8 @@ export const moduleBuilds = pgTable(
     baseBuildDigest: text("base_build_digest").notNull(),
     module: text("module").notNull(),
     version: text("version").notNull(),
+    /** The agent's note on what this version adds, copied from the preview when publish was asked. */
+    note: text("note"),
     releaseId: uuid("release_id").unique(),
     releaseRequestedBy: text("release_requested_by"),
     releaseRequestedAt: timestamp("release_requested_at", { withTimezone: true }),

@@ -59,7 +59,7 @@ export async function readBuildRelease(
     logger.warn({ outcome: "PREFLIGHT_FAILED" }, "Build release eligibility check failed");
   }
   const capabilityRefusal = "error" in preflight ? RELEASE_UNAVAILABLE : preflight.refusal;
-  const confirmed = live instanceof LiveBuildRefused ? null : live.confirmed;
+  const confirmed = live instanceof LiveBuildRefused ? null : latest;
   const refusal = capabilityRefusal ?? (live instanceof LiveBuildRefused ? live.message : null);
   return {
     confirmed,
@@ -89,7 +89,7 @@ export function readPublishAttemptPage(orm: Orm, page: PageArgs) {
 }
 
 export function releaseTargetRefusal(
-  approval: ModuleBuild,
+  approval: Pick<ModuleBuild, "build" | "buildDigest" | "baseReleasedBuildId" | "baseBuildDigest">,
   live: EffectiveLiveBuild,
 ): string | null {
   const target = verifiedBuildOf(approval);

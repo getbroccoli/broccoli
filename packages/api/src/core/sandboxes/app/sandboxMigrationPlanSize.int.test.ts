@@ -131,7 +131,7 @@ test("Reset refuses the over-budget build an update commits while Reset waits fo
     digests,
   ]);
   expect(await runs.find(sandboxId)).toMatchObject({
-    preparedAt: null,
+    preparedAt: expect.any(Date) as Date,
     build: { packages: digests },
   });
   expect(await runs.findLiveRun(sandboxId)).toMatchObject({

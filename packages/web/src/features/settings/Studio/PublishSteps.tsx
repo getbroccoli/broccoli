@@ -8,7 +8,7 @@ import { publishSteps } from "./publishAttempt";
 type Attempt = NonNullable<NonNullable<StudioQuery["sandboxes"]>["lastPublishAttempt"]>;
 
 type Props = {
-  attempt: Attempt;
+  attempt: Attempt | null;
   /** False while the page cannot read Broccoli mid-restart, which keeps the last step showing. */
   reachable: boolean;
 };

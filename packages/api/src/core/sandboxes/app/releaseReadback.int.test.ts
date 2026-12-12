@@ -44,10 +44,14 @@ test("requires the owner's own session for the release overview and the effectiv
 test.for(["pending", "latest"])(
   "finds the %s attempt independently of approval pagination",
   async (which, { live, orm }) => {
-    const confirmed = await seedBuildApproval(orm, [digest], confirmedBuild());
+    const confirmed = await seedBuildApproval(orm, [digest], {
+      ...confirmedBuild(),
+      note: "Adds expense approvals",
+    });
     const requested = await seedBuildApproval(orm, [next], {
       ...attempt(live, "2026-01-03"),
       phase: which === "pending" ? "RELEASE_REQUESTED" : "RELEASE_REFUSED",
+      note: "Adds an approver",
     });
     const refused = await seedBuildApproval(orm, [next], {
       ...attempt(live, "2026-01-04"),

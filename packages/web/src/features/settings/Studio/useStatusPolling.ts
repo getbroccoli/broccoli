@@ -19,13 +19,13 @@ export function useStatusPolling(
   }, [enabled, startPolling, stopPolling]);
 }
 
-/** True while a request whose response was lost may still appear in the authoritative state. */
-export function useDiscoveryWindow(pending: object | null): boolean {
+/** True while a pending request may still appear in the authoritative state. */
+export function useDiscoveryWindow(pending: object | null, duration = DISCOVERY_MS): boolean {
   const [settled, setSettled] = useState<object | null>(null);
   useEffect(() => {
     if (!pending) return;
-    const timer = setTimeout(() => setSettled(pending), DISCOVERY_MS);
+    const timer = setTimeout(() => setSettled(pending), duration);
     return () => clearTimeout(timer);
-  }, [pending]);
+  }, [pending, duration]);
   return pending !== null && settled !== pending;
 }

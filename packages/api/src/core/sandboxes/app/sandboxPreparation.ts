@@ -3,7 +3,12 @@ import type { Logger } from "@getbroccoli/sdk";
 import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
 import type { SecretBox } from "@getbroccoli/sdk/module";
 
-import { sandboxRepository, type StoredSandboxRun } from "../db";
+import {
+  sandboxRepository,
+  type SandboxRepository,
+  type StoredSandbox,
+  type StoredSandboxRun,
+} from "../db";
 import {
   type PackageBudgetRefusal,
   type RunMigrations,
@@ -108,10 +113,8 @@ function beginPreparation(transact: Transact, runId: string) {
     const current = await lockPreparing(tx, runId);
     if (!current) return null;
     const generation = randomUUID();
-    await current.runs.setMigrationWitness(runId, {
-      formatVersion: 1,
-      state: "PREPARING",
-      preparationGeneration: generation,
+    await current.runs.updateRun(runId, {
+      migrationWitness: { formatVersion: 1, state: "PREPARING", preparationGeneration: generation },
     });
     return {
       generation,
@@ -130,6 +133,7 @@ async function prepareDatabase(
   const opened = await openDatabase(dependencies, runId, generation);
   if (!opened) return null;
   if (opened === "OVER_SIZE_LIMIT") return "FAILED";
+  if (opened.kept) return "PREPARED";
   const { startingData } = opened.sandbox;
   const seed =
     startingData === "FULL_SNAPSHOT"
@@ -162,11 +166,12 @@ async function prepareDatabase(
 }
 
 /**
- * Under the sandbox lock: rebuilds the database with a fresh password. Null when the run no longer
- * waits for prepare; `OVER_SIZE_LIMIT` when the server has no room for a new database.
+ * Under the sandbox lock: keeps the previous run's database or rebuilds it, with a fresh password
+ * either way. Null when the run no longer waits for prepare; `OVER_SIZE_LIMIT` when the server has
+ * no room for a new database.
  */
 function openDatabase(dependencies: PreparationDependencies, runId: string, generation: string) {
-  const { transact, databases, secretBox, logger, sizeLimit } = dependencies;
+  const { transact, databases, logger, sizeLimit } = dependencies;
   return transact(async (tx) => {
     const current = await lockPreparing(tx, runId);
     if (!isCurrentPreparation(current, generation)) return null;
@@ -184,23 +189,48 @@ function openDatabase(dependencies: PreparationDependencies, runId: string, gene
     if (!supportsSandboxPackages(sandbox.startingData, sandbox.build.packages)) {
       throw prepareSeedError("UNSUPPORTED_STARTING_BUILD");
     }
+    const leftover = await databases.sizeBytes(sandbox.id);
+    if (current.current.startingDatabase === "KEPT_DATABASE") {
+      if (leftover !== null && leftover <= sizeLimit) {
+        // Ends the previous run's sessions; only the new password logs in.
+        await databases.endLogin(sandbox.id);
+        return { ...(await rotatePassword(dependencies, runs, sandbox)), kept: true };
+      }
+      // Upkeep clears `preparedAt` before it drops, so only a lost sandbox server loses it; upkeep
+      // would stop a run on an oversized one again.
+      logger.warn(
+        { runId, sandboxId: sandbox.id, sizeBytes: leftover, limitBytes: sizeLimit },
+        leftover === null ? "Kept sandbox database is gone" : "Kept sandbox database is too large",
+      );
+      await runs.updateRun(runId, { startingDatabase: "FRESH_DATABASE" });
+      await runs.clearPreparedAt(sandbox.id);
+    }
     const sizes = { runId, sandboxId: sandbox.id, limitBytes: sizeLimit };
     // The previous database is rebuilt, so its room counts; a refusal drops nothing.
-    const leftoverBytes = (await databases.sizeBytes(sandbox.id)) ?? 0;
+    const leftoverBytes = leftover ?? 0;
     const freeBytes = await databases.freeBytes();
     if (freeBytes + leftoverBytes < sizeLimit) {
       logger.warn({ ...sizes, freeBytes, leftoverBytes }, "No room for a new sandbox database");
       return "OVER_SIZE_LIMIT" as const;
     }
-    const password = randomSecret();
     await databases.drop(sandbox.id);
-    await databases.create(sandbox.id, password);
-    await databases.allowLogin(sandbox.id, password);
-    const secrets = readSandboxSecrets(secretBox, sandbox.secrets);
-    const sealedSecrets = sealSandboxSecrets(secretBox, { ...secrets, databasePassword: password });
-    await runs.saveSecrets(sandbox.id, sealedSecrets);
-    return { sandbox, password, sealedSecrets };
+    return { ...(await rotatePassword(dependencies, runs, sandbox)), kept: false };
   });
+}
+
+/** Creates the database unless it exists and lets the role log in with a fresh, saved password. */
+async function rotatePassword(
+  { databases, secretBox }: PreparationDependencies,
+  runs: SandboxRepository,
+  sandbox: StoredSandbox,
+) {
+  const password = randomSecret();
+  await databases.create(sandbox.id, password);
+  await databases.allowLogin(sandbox.id, password);
+  const secrets = readSandboxSecrets(secretBox, sandbox.secrets);
+  const sealedSecrets = sealSandboxSecrets(secretBox, { ...secrets, databasePassword: password });
+  await runs.saveSecrets(sandbox.id, sealedSecrets);
+  return { sandbox, password, sealedSecrets };
 }
 
 /** Publishes a fresh preparation or ends the failed attempt under the same sandbox lock. */
@@ -228,10 +258,11 @@ async function finishPreparation(
     const { runs, sandbox } = current;
     if (!(await runs.moveRun(runId, ["PREPARING"], "RELEASING"))) return null;
     await runs.setPreparedAt(sandbox.id, clock());
-    await runs.setMigrationWitness(
-      runId,
-      declared ? { formatVersion: 1, state: "PREPARED", preparationGeneration: generation } : null,
-    );
+    await runs.updateRun(runId, {
+      migrationWitness: declared
+        ? { formatVersion: 1, state: "PREPARED", preparationGeneration: generation }
+        : null,
+    });
     return sandbox.id;
   });
   if (typeof result === "string") {

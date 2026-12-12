@@ -152,7 +152,7 @@ test("starts, updates, resets and restarts a demo build without checking candida
 });
 
 test.for(["Stop", "failure", "failure after ACK"])(
-  "%s before first READY disables the package login until a fresh start",
+  "%s before first READY disables the package login until a reset",
   async (ending, { live, orm, databaseUrl }) => {
     const { claim, service, control, receipt } = await claimFreshPackageRun(live, image);
     const { sandboxId, credential } = claim;
@@ -173,7 +173,7 @@ test.for(["Stop", "failure", "failure after ACK"])(
     inspection.pathname = "/" + name;
     expect(await sandboxRows(inspection.href, marker)).toEqual([{ marker: "reset_marker" }]);
 
-    const next = await service.startStored(live.agent, { sandboxId });
+    const next = await service.reset(live.agent, { sandboxId });
     expect(next.runId).not.toBe(claim.id);
     await service.prepareRun(SYSTEM, next.runId);
     const fresh = await control.claim(SYSTEM, "AGENT", image);
@@ -186,7 +186,7 @@ test.for(["Stop", "failure", "failure after ACK"])(
 );
 
 test.for(["legacy", "acknowledged"])(
-  "a stored start replaces the %s package database after READY and exact reclaim",
+  "a reset replaces the %s package database after READY and exact reclaim",
   async (kind, { live }) => {
     const { claim, service, control, receipt } = await claimFreshPackageRun(live, image);
     const { sandboxId, credential } = claim;
@@ -202,7 +202,7 @@ test.for(["legacy", "acknowledged"])(
     expect(reclaimed?.id).toBe(claim.id);
     expect(reclaimed!.credential).not.toBe(credential);
     await service.stop(live.owner, { sandboxId });
-    const next = await service.startStored(live.agent, { sandboxId });
+    const next = await service.reset(live.agent, { sandboxId });
     await service.prepareRun(SYSTEM, next.runId);
     const restarted = await control.claim(SYSTEM, "AGENT", image);
     expect(restarted?.id).toBe(next.runId);

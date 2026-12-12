@@ -39,6 +39,7 @@ export function newRun(
     attestedReleaseIdentity: null,
     migrationWitness: null,
     state: "PREPARING",
+    startingDatabase: "FRESH_DATABASE",
     credentialHash: null,
     migrations: null,
     startedAt: now,

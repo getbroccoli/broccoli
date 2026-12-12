@@ -28,9 +28,17 @@ import { useStudioPolling } from "./useStudioPolling";
 export function StudioPage() {
   const publish = useStudioPublish();
   const undo = useStudioUndo();
-  const { data, dismissedAttemptId, dismiss, error, refetch, unreachable } = useStudioPolling(
-    publish.lost ?? undo.lost,
-  );
+  const {
+    data,
+    dismissedAttemptId,
+    dismiss,
+    error,
+    refetch,
+    unreachable,
+    beginPublish,
+    cancelPublish,
+    publishRequested,
+  } = useStudioPolling(undo.lost);
   const company = useQuery(WorkspaceMenuDocument, { fetchPolicy: "cache-first" }).data?.company;
   const pages = useQuery(AppMenuDocument, { fetchPolicy: "cache-first" }).data?.appMenu ?? [];
   const processes =
@@ -56,9 +64,14 @@ export function StudioPage() {
   };
   const confirmPublish = async () => {
     if (!publishing) return false;
-    const outcome = await publish.confirm(publishing);
-    if (outcome === "failed") return false;
+    beginPublish();
     setPublishing(null);
+    const outcome = await publish.confirm(publishing);
+    if (outcome !== "published") cancelPublish();
+    if (outcome === "failed") {
+      setPublishing(publishing);
+      return false;
+    }
     if (outcome === "changed") setTried(publishing);
     return true;
   };
@@ -67,7 +80,7 @@ export function StudioPage() {
   if (publishAsked && overview && !publishAskHandled) {
     setPublishAskHandled(true);
     const values = publishValuesOf(overview);
-    const card = studioCard(overview, new Date(), dismissedAttemptId);
+    const card = studioCard(overview, new Date(), dismissedAttemptId, publishRequested);
     if (values?.runId === publishAsked && card.publish === "enabled") setPublishing(values);
   }
   useEffect(() => {
@@ -113,6 +126,7 @@ export function StudioPage() {
                 overview={overview}
                 personName={personName}
                 dismissedAttemptId={dismissedAttemptId}
+                publishRequested={publishRequested}
                 unreachable={unreachable}
                 onPublish={openPublish}
                 onDismiss={() => {

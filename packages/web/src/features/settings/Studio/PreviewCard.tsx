@@ -121,7 +121,7 @@ export function PreviewCard({
         )}
       </div>
       {(card.kind === "ready" || card.kind === "published") && card.note && (
-        <WhatItAdds note={card.note} />
+        <WhatItAdds note={card.note} noteSince={card.noteSince} />
       )}
       {card.kind === "working" && (
         <p className="mt-2 border-t pt-4 text-sm text-muted-foreground">
@@ -129,11 +129,12 @@ export function PreviewCard({
         </p>
       )}
       {card.kind === "ready" && card.dataText && (
-        <p className="text-[13px] text-muted-foreground">{card.dataText}</p>
+        <div className="flex flex-col gap-1 text-[13px] text-muted-foreground">
+          <p>{card.dataText}</p>
+          {card.dataNote && <p>{card.dataNote}</p>}
+        </div>
       )}
-      {card.kind === "publishing" && attempt && (
-        <PublishSteps attempt={attempt} reachable={!unreachable} />
-      )}
+      {card.kind === "publishing" && <PublishSteps attempt={attempt} reachable={!unreachable} />}
     </section>
   );
 }
@@ -179,9 +180,10 @@ function lineOf(
     case "failed":
       return t("studio.card.fromAgent", { agent });
     case "publishing":
-      return attempt?.requestedByViewer
+      if (!attempt) return t("studio.card.publishing.requested");
+      return attempt.requestedByViewer
         ? t("studio.card.publishing.byYou", { time })
-        : t("studio.card.publishing.byOther", { name: attempt?.requestedBy ?? "", time });
+        : t("studio.card.publishing.byOther", { name: attempt.requestedBy, time });
     case "published":
       return t("studio.card.live.line", {
         version: card.version ?? "",

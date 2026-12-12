@@ -105,7 +105,7 @@
         fetch("/readyz", { cache: "no-store" })
           .then(function (response) {
             if (!response.ok) return;
-            // Opened at its own address, the page would only load itself again.
+            // A proxy can redirect here. A service worker leaves the requested address in place.
             if (location.pathname === "/updating.html") location.replace("/");
             else location.reload();
           })
