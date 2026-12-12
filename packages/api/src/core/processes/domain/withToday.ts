@@ -3,15 +3,21 @@ import type { PageSpec, RecordListFilter } from "@getbroccoli/web-sdk/pages";
 
 /** The page with every `$today` in its record lists' conditions replaced by `today`. */
 export function withToday(spec: PageSpec, today: CalendarDate): PageSpec {
+  const fill = (condition: RecordListFilter) => conditionWithToday(condition, today);
   const elements = Object.fromEntries(
     Object.entries(spec.elements).map(([key, element]) => [
       key,
-      element.type === "RecordList" && element.props.filter
+      element.type === "RecordList"
         ? {
             ...element,
             props: {
               ...element.props,
-              filter: element.props.filter.map((condition) => conditionWithToday(condition, today)),
+              ...(element.props.filter && { filter: element.props.filter.map(fill) }),
+              ...(element.props.views && {
+                views: element.props.views.map((view) =>
+                  view.filter ? { ...view, filter: view.filter.map(fill) } : view,
+                ),
+              }),
             },
           }
         : element,
