@@ -6,35 +6,45 @@ import { listRecords, type FieldDescription } from "@getbroccoli/sdk/records";
 
 import { databaseFor, expect, test, TestEnv } from "#test/support";
 
-test("records.saveField returns the updated module record", async () => {
+test("records.saveField returns the module record saved from raw JSON values", async () => {
   const env = await TestEnv.start({ modules: [depot] });
   try {
     const { browser } = await env.signInAsOwner();
     const orm = databaseFor(env);
     await orm.execute(sql`
-      create table test_visits (id uuid primary key default uuidv7(), title text not null)
+      create table test_visits (id uuid primary key default uuidv7(), title text not null, notes text)
     `);
-    const [visit] = await orm.insert(visits).values({ title: "First visit" }).returning();
+    const [visit] = await orm
+      .insert(visits)
+      .values({ title: "First visit", notes: "Bring a pass" })
+      .returning();
+    const record = { recordType: "acme.depot.Visit", id: visit!.id };
+    const saveField = (field: string, valueJson: string | null) =>
+      browser.graphql(
+        `mutation($input: RecordSaveFieldInput!) {
+          records { saveField(input: $input) { record { recordType id valuesJson } error { __typename } } }
+        }`,
+        { input: { recordType: record.recordType, recordId: record.id, field, valueJson } },
+      );
 
-    const response = await browser.graphql(
-      `mutation($input: RecordSaveFieldInput!) {
-        records { saveField(input: $input) { record { id valuesJson } error { __typename } } }
-      }`,
-      {
-        input: {
-          recordType: "acme.depot.Visit",
-          recordId: visit!.id,
-          field: "title",
-          valueJson: JSON.stringify("Return visit"),
-        },
-      },
-    );
+    const title = await saveField("title", "New title");
+    const notes = await saveField("notes", null);
 
-    expect(await response.json()).toEqual({
+    expect.soft(await title.json()).toEqual({
       data: {
         records: {
           saveField: {
-            record: { id: visit!.id, valuesJson: { title: "Return visit" } },
+            record: { ...record, valuesJson: { title: "New title", notes: "Bring a pass" } },
+            error: null,
+          },
+        },
+      },
+    });
+    expect.soft(await notes.json()).toEqual({
+      data: {
+        records: {
+          saveField: {
+            record: { ...record, valuesJson: { title: "New title", notes: null } },
             error: null,
           },
         },
@@ -62,9 +72,17 @@ const visits = pgTable("test_visits", {
     .primaryKey()
     .default(sql`uuidv7()`),
   title: text().notNull(),
+  notes: text(),
 });
-const storage = { table: visits, id: visits.id, columns: { title: visits.title } };
-const fields: FieldDescription[] = [{ name: "title", label: "Title", kind: "text" }];
+const storage = {
+  table: visits,
+  id: visits.id,
+  columns: { title: visits.title, notes: visits.notes },
+};
+const fields: FieldDescription[] = [
+  { name: "title", label: "Title", kind: "text" },
+  { name: "notes", label: "Notes", kind: "text" },
+];
 const depot: OptionalModule = {
   definition: {
     id: "acme.depot",
@@ -84,7 +102,7 @@ const depot: OptionalModule = {
             readableIds: async (_ctx, ids) => new Set((await read(ids)).map(({ id }) => id)),
             editableIds: async (ctx, ids) =>
               ctx.user?.isOwner ? new Set((await read(ids)).map(({ id }) => id)) : new Set(),
-            editableFields: ["title"],
+            editableFields: ["title", "notes"],
             port: {
               label: "Visit",
               labelPlural: "Visits",
@@ -110,6 +128,6 @@ const depot: OptionalModule = {
   },
 };
 
-function toRecord({ id, title }: typeof visits.$inferSelect) {
-  return { id, title, values: { title } };
+function toRecord({ id, title, notes }: typeof visits.$inferSelect) {
+  return { id, title, values: { title, notes } };
 }
