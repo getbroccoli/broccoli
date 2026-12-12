@@ -2,7 +2,12 @@ import { parseUuid } from "@getbroccoli/sdk";
 import type { Orm } from "@getbroccoli/sdk/db";
 
 import { type CustomField, descriptionOfField } from "../../../core/customFields";
-import { parseRecordListArgs, type RecordFieldFilterInput } from "../../../core/records";
+import {
+  assertRecordFilterCount,
+  MAX_RECORD_PORT_FILTER_VALUES,
+  parseRecordListArgs,
+  type RecordFieldFilterInput,
+} from "../../../core/records";
 import { departmentRepository, type EmployeeCondition, locationRepository } from "../db";
 import { BUILT_IN_FIELDS } from "./employeeRecordType";
 
@@ -14,9 +19,10 @@ export async function parseEmployeeConditions(
   employeeId: string | null,
 ): Promise<EmployeeCondition[]> {
   if (filter.length === 0) return [];
+  assertRecordFilterCount(filter);
   const [departments, locations] = await Promise.all([
-    choiceOptions(filter, "department", departmentRepository(orm).findByIds),
-    choiceOptions(filter, "location", locationRepository(orm).findByIds),
+    choiceOptions(filter, "department", (ids) => departmentRepository(orm).findByIds(ids)),
+    choiceOptions(filter, "location", (ids) => locationRepository(orm).findByIds(ids)),
   ]);
   const options = { department: departments, location: locations };
   const fields = [
@@ -49,8 +55,13 @@ async function choiceOptions(
   findByIds: (ids: readonly string[]) => Promise<{ id: string; name: string }[]>,
 ) {
   const ids = filters
-    .filter((condition) => condition.field === field)
+    .filter(
+      ({ field: name, inJson }) =>
+        name === field && (inJson?.length ?? 0) <= MAX_RECORD_PORT_FILTER_VALUES,
+    )
     .flatMap(({ equalsJson, inJson }) => [equalsJson, ...(inJson ?? [])])
     .flatMap((value) => (typeof value === "string" ? (parseUuid(value) ?? []) : []));
-  return ids.length ? (await findByIds(ids)).map(({ id, name }) => ({ id, label: name })) : [];
+  return ids.length
+    ? (await findByIds([...new Set(ids)])).map(({ id, name }) => ({ id, label: name }))
+    : [];
 }

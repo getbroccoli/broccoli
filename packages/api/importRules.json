@@ -192,6 +192,7 @@
       "src/utils"
     ],
     "src/core/graphql": [
+      "src/core/db",
       "src/core/events",
       "src/core/logger",
       "src/core/security",

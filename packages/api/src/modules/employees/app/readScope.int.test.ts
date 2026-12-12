@@ -1,12 +1,13 @@
-import type { Grant } from "@getbroccoli/sdk/security";
-
 import {
   employeeServices,
   expect,
   OWNER,
+  READ_MANAGERS,
+  READ_REPORTS,
+  READ_SELF,
+  reportingLine,
   signedIn,
   test,
-  type TestSeed,
   WEBP,
 } from "#test/support";
 
@@ -116,34 +117,6 @@ test("returns a report's manager but hides the caller's out-of-scope manager", a
   const managers = await employeeServices(orm).readManagers(ctx, [ann.id, mia.id]);
 
   expect(managers).toEqual(new Map([[ann.id, mia]]));
-});
-
-test.for([
-  { action: "includes", isEmpty: true, names: ["Mia"] },
-  { action: "excludes", isEmpty: false, names: ["Ann", "Leo"] },
-])(
-  "$action people whose managers are out of scope when isEmpty is $isEmpty",
-  async ({ isEmpty, names }, { orm, seed }) => {
-    const { mia } = await reportingLine(seed);
-    const ctx = signedIn(orm, { employeeId: mia.id, grants: [READ_SELF, READ_REPORTS] });
-
-    const page = await employeeServices(orm).listEmployees(ctx, {
-      filter: { fields: [{ field: "manager", isEmpty }] },
-    });
-
-    expect(page.edges.map(({ node }) => node.firstName)).toEqual(names);
-  },
-);
-
-test("lists nobody when filtering by the ID of a manager out of scope", async ({ orm, seed }) => {
-  const { boss, mia } = await reportingLine(seed);
-  const ctx = signedIn(orm, { employeeId: mia.id, grants: [READ_SELF, READ_REPORTS] });
-
-  const page = await employeeServices(orm).listEmployees(ctx, {
-    filter: { fields: [{ field: "manager", inJson: [boss.id] }] },
-  });
-
-  expect(page.edges).toEqual([]);
 });
 
 test("returns the caller's manager with self and managers read scopes", async ({ orm, seed }) => {
@@ -329,34 +302,3 @@ test("deleting a manager returns only readable report history while storing ever
     },
   ]);
 });
-
-async function reportingLine(seed: TestSeed) {
-  const boss = await seed.employee({ firstName: "Boss" });
-  const mia = await seed.employee({ firstName: "Mia" });
-  const ann = await seed.employee({ firstName: "Ann" });
-  const leo = await seed.employee({ firstName: "Leo" });
-  await seed.employee({ firstName: "Zed" });
-  await seed.manager(mia.id, boss.id);
-  await seed.manager(ann.id, mia.id);
-  await seed.manager(leo.id, ann.id);
-  return { boss, mia, ann, leo };
-}
-
-const READ_SELF: Grant = {
-  key: "employee.read.self",
-  object: "employee",
-  actions: ["read"],
-  scope: "self",
-};
-const READ_REPORTS: Grant = {
-  key: "employee.read.reports",
-  object: "employee",
-  actions: ["read"],
-  scope: "all_reports",
-};
-const READ_MANAGERS: Grant = {
-  key: "employee.read.managers",
-  object: "employee",
-  actions: ["read"],
-  scope: "managers",
-};

@@ -307,3 +307,4 @@ export {
 } from "../../src/modules/modulePackages";
 export { recordAttachmentService } from "./recordAttachmentService";
 export { createTestBucket } from "./objectStorageServer";
+export { READ_MANAGERS, READ_REPORTS, READ_SELF, reportingLine } from "./employeeReadScopeFixture";

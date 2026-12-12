@@ -34,10 +34,15 @@ export const MAX_RECORD_PORT_FIELDS = 100;
 const MAX_FILTERS = 20;
 
 /** The most values one `inJson` takes. */
-const MAX_IN_VALUES = 100;
+export const MAX_RECORD_PORT_FILTER_VALUES = 100;
 
 /** The longest text a filter or title search takes, as a text field holds at most. */
 const MAX_TEXT_LENGTH = 1000;
+
+/** Refuses oversized filter lists before callers look up field metadata. */
+export function assertRecordFilterCount(filter: readonly RecordFieldFilterInput[]): void {
+  if (filter.length > MAX_FILTERS) throw invalidInput([{ field: "filter", code: "too_many" }]);
+}
 
 /**
  * The filters, title search and order checked against the port's fields, values in their kind's
@@ -50,9 +55,7 @@ export function parseRecordListArgs(
   { filter, titleContains, order }: RecordListInput,
   parsing: RecordListParsing,
 ): Pick<RecordListArgs, "filter" | "titleContains" | "order"> {
-  if (filter && filter.length > MAX_FILTERS) {
-    throw invalidInput([{ field: "filter", code: "too_many" }]);
-  }
+  assertRecordFilterCount(filter ?? []);
   // One error per refused field, however many filters name it.
   const errors = new Map<string, string>();
   const conditions = (filter ?? []).flatMap((input) => {
@@ -107,7 +110,7 @@ function conditionOf(
       return equals === undefined ? null : { field: name, equals };
     }
     case "inJson": {
-      if (operators.inJson!.length > MAX_IN_VALUES) return null;
+      if (operators.inJson!.length > MAX_RECORD_PORT_FILTER_VALUES) return null;
       const values = operators.inJson!.map(parse);
       return values.includes(undefined) ? null : { field: name, in: values };
     }
