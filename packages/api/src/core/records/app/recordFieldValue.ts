@@ -11,7 +11,7 @@ import type {
 } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { readableAmong, registrationOf } from "../domain";
+import { registrationOf } from "../domain";
 
 /** A saved field's value before and after, with the description its kind and labels come from. */
 export interface FieldValueChange {
@@ -117,9 +117,8 @@ async function normalizeLink(
   if (typeof value !== "string" || !field.to) throw refuse(field, "invalid");
   const target = registrationOf(registry, field.to as RecordType);
   const id = target?.canonicalId(value) ?? null;
-  if (!id || !target || !(await readableAmong(ctx, target, [id]))(id)) {
-    throw refuse(field, "not_found");
-  }
+  const port = target?.port;
+  if (!id || !port || !(await port.read(ctx, [id])).has(id)) throw refuse(field, "not_found");
   return id;
 }
 
