@@ -219,7 +219,7 @@ function formOrCheckProblem(
     if (save !== "on_button" && bindings.save)
       return 'A RecordForm binds save only with save "on_button".';
     if (save === "as_you_go" && !bindings.change)
-      return 'A RecordForm with save "as_you_go" binds change to call.';
+      return 'A RecordForm with save "as_you_go" needs on.change: saveField on an app page, or call for one computed field.';
     return bindings.change?.action === "call" && fields.length > 1 ? ONE_FIELD_SAVING : null;
   }
   if (type !== "RecordList") return null;

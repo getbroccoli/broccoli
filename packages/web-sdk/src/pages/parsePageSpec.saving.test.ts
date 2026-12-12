@@ -84,7 +84,7 @@ it("refuses a save binding without on_button", () => {
 
 it("requires a change call when a form saves as you go", () => {
   expect(appElement(form({ ...edit, save: "as_you_go" })).problem).toContain(
-    'A RecordForm with save "as_you_go" binds change to call.',
+    'A RecordForm with save "as_you_go" needs on.change: saveField on an app page, or call for one computed field.',
   );
 });
 
