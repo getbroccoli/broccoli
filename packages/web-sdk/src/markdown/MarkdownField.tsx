@@ -8,6 +8,7 @@ import { t } from "../copy";
 import { FieldError, Label } from "../ui";
 import { MARKDOWN_STYLES } from "./Markdown";
 import { createMarkdownEditor, textToSave } from "./markdownEditor";
+import { type UploadMarkdownImage, uploadImageAtCursor } from "./markdownImageUpload";
 import { MarkdownToolbar } from "./MarkdownToolbar";
 import { tooComplexToFormat } from "./tooComplexToFormat";
 
@@ -20,6 +21,8 @@ type Props = {
   defaultValue: string;
   /** Called with the Markdown only after a deliberate change, and with the original text on undo. */
   onChange: (text: string) => void;
+  /** Uploads a PNG or JPEG to the record and returns its id or a refusal to show. */
+  onImage?: UploadMarkdownImage;
   error?: string;
   maxLength?: number;
 };
@@ -31,6 +34,7 @@ export function MarkdownField({
   hint,
   defaultValue,
   onChange,
+  onImage,
   error,
   maxLength,
 }: Props) {
@@ -40,13 +44,16 @@ export function MarkdownField({
   const loaded = useRef<string | null>(null);
   const lastSent = useRef(initialText);
   const onChangeRef = useRef(onChange);
+  const onImageRef = useRef(onImage);
+  const [imageRefusal, setImageRefusal] = useState<string>();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [length, setLength] = useState(initialText.length);
   const [, setRevision] = useState(0);
 
   useEffect(() => {
     onChangeRef.current = onChange;
-  }, [onChange]);
+    onImageRef.current = onImage;
+  }, [onChange, onImage]);
 
   useEffect(() => {
     // Too complex to edit: no editor, so a save can never write over the text.
@@ -60,6 +67,7 @@ export function MarkdownField({
     void createMarkdownEditor({
       root: element,
       text: initialText,
+      images: { uploadOf: () => onImageRef.current, showRefusal: setImageRefusal },
       onText: (text) => {
         setLength(text.length);
         const normal = loaded.current;
@@ -96,7 +104,7 @@ export function MarkdownField({
     maxLength !== undefined && length > maxLength
       ? t("markdown.tooLong", { count: String(length), max: String(maxLength) })
       : undefined;
-  const shownError = error ?? lengthError;
+  const shownError = imageRefusal ?? error ?? lengthError;
   const labelId = `${id}-label`;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -164,7 +172,20 @@ export function MarkdownField({
         </p>
       )}
       {editor && format && (
-        <MarkdownToolbar id={id} editor={editor} format={format} label={label} />
+        <MarkdownToolbar
+          id={id}
+          editor={editor}
+          format={format}
+          label={label}
+          onImage={
+            onImage &&
+            ((file) =>
+              uploadImageAtCursor(editor, file, {
+                uploadOf: () => onImageRef.current,
+                showRefusal: setImageRefusal,
+              }))
+          }
+        />
       )}
       <div id={id} ref={root} className={`${EDITOR_BOX} ${EDITOR_FILLS_BOX} ${MARKDOWN_STYLES}`} />
       <FieldError id={errorId} message={shownError} />

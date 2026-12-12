@@ -22,6 +22,7 @@ export const sharedEn = {
   "markdown.toolbar.numberedList": "Numbered list",
   "markdown.toolbar.checklist": "Checklist",
   "markdown.toolbar.link": "Link",
+  "markdown.toolbar.image": "Add image",
   "markdown.toolbar.code": "Code",
   "markdown.link.address": "Link address",
   "markdown.link.apply": "Apply",

@@ -12,6 +12,7 @@ import { type getGfmFormat, toggleTaskListCommand } from "@milkdown/preset-gfm";
 import { callCommand } from "@milkdown/utils";
 import {
   Code as CodeIcon,
+  Image as ImageIcon,
   Link as LinkIcon,
   ListBullets as BulletListIcon,
   ListChecks as ChecklistIcon,
@@ -24,6 +25,7 @@ import { useRef, useState, type ReactNode } from "react";
 
 import { t } from "../copy";
 import { Button, FieldError, Input, Label } from "../ui";
+import { IMAGE_MIME_TYPES } from "./markdownImage";
 import { linkTargetOf, removeLinkAt, setLinkAt, type LinkTarget } from "./markdownLink";
 import { markdownUrl } from "./markdownUrl";
 
@@ -36,14 +38,16 @@ type Props = {
   editor: Editor;
   format: MarkdownFormat;
   label: string;
+  onImage?: (file: File) => void;
 };
 
 /** The Markdown field's formatting buttons, and the link address form its link button opens. */
-export function MarkdownToolbar({ id, editor, format, label }: Props) {
+export function MarkdownToolbar({ id, editor, format, label, onImage }: Props) {
   const [isLinkFormOpen, setLinkFormOpen] = useState(false);
   const [target, setTarget] = useState<LinkTarget | null>(null);
   const [address, setAddress] = useState("");
   const [linkError, setLinkError] = useState<string | undefined>(undefined);
+  const imageInput = useRef<HTMLInputElement>(null);
   const linkButton = useRef<HTMLButtonElement>(null);
   const addressId = `${id}-link-address`;
   const errorId = `${id}-link-error`;
@@ -55,6 +59,7 @@ export function MarkdownToolbar({ id, editor, format, label }: Props) {
   const numberedList = t("markdown.toolbar.numberedList");
   const checklist = t("markdown.toolbar.checklist");
   const link = t("markdown.toolbar.link");
+  const image = t("markdown.toolbar.image");
   const code = t("markdown.toolbar.code");
 
   function run(command: Parameters<Editor["action"]>[0]) {
@@ -154,6 +159,31 @@ export function MarkdownToolbar({ id, editor, format, label }: Props) {
         >
           <LinkIcon aria-hidden />
         </Button>
+        {onImage && (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={image}
+              title={image}
+              onClick={() => imageInput.current?.click()}
+            >
+              <ImageIcon aria-hidden />
+            </Button>
+            <input
+              ref={imageInput}
+              type="file"
+              accept={IMAGE_MIME_TYPES.join(",")}
+              hidden
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) onImage(file);
+              }}
+            />
+          </>
+        )}
         <ToolButton
           label={code}
           isActive={format.inlineCode}

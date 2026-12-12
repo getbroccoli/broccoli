@@ -13,12 +13,17 @@ import {
 import { extendListItemSchemaForTask, gfm, taskCheckboxPlugin } from "@milkdown/preset-gfm";
 
 import { t } from "../copy";
+import { markdownImageUpload, type UploadMarkdownImage } from "./markdownImageUpload";
 import { markdownUrl } from "./markdownUrl";
 
 type MarkdownEditorOptions = {
   root: HTMLElement;
   text: string;
   onText: (text: string) => void;
+  images?: {
+    uploadOf: () => UploadMarkdownImage | undefined;
+    showRefusal: (refusal: string | undefined) => void;
+  };
 };
 
 /** Creates the Markdown editor on `root`, calling `onText` with the Markdown after each edit. */
@@ -26,6 +31,7 @@ export async function createMarkdownEditor({
   root,
   text,
   onText,
+  images,
 }: MarkdownEditorOptions): Promise<Editor> {
   const editor = Editor.make()
     .config((ctx) => {
@@ -51,6 +57,7 @@ export async function createMarkdownEditor({
     .use(emptyParagraphChildren)
     .use(emptyTaskItemAsPlain);
 
+  if (images) editor.use(markdownImageUpload(images));
   await editor.remove(remarkPreserveEmptyLinePlugin);
   return editor.create();
 }
@@ -60,7 +67,7 @@ export function textToSave(original: string, loaded: string, current: string): s
   return current === loaded ? original : current;
 }
 
-/** An image is a chip with its alt text, so the editor never loads one and paste adds none. */
+/** An image is a chip with its alt text, so the editor never loads an image address. */
 const imageChip = imageSchema.extendSchema((previous) => (ctx) => ({
   ...previous(ctx),
   parseDOM: [],

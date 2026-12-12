@@ -22,6 +22,7 @@ type Props = {
   /** Names the control for its label, one per form and field. */
   id: string;
   field: ListField;
+  attachmentRecord?: { recordType: string; recordId: string };
   value: FormValue;
   /** The page action's refusal of this field's value, which it shows under the field. */
   error?: string;
@@ -102,10 +103,11 @@ const CONTROL_OF: Record<ListField["kind"], (props: Props) => ReactNode> = {
         onChange={onChange}
       />
     ),
-  MARKDOWN: ({ id, field, value, error, hint, disabled, onChange }) => (
+  MARKDOWN: ({ id, field, value, error, hint, disabled, onChange, attachmentRecord }) => (
     <MarkdownInput
       id={id}
       field={field}
+      attachmentRecord={attachmentRecord}
       value={value}
       error={error}
       hint={hint}

@@ -9,7 +9,7 @@ export type MarkdownImage =
 /** The attachment prefix in a Markdown image address, which names a record's attachment. */
 const ATTACHMENT_PREFIX = "attachment:";
 /** The attachment types shown inline; every other type is shown as a link. */
-const IMAGE_MIME_TYPES = ["image/png", "image/jpeg"];
+export const IMAGE_MIME_TYPES = ["image/png", "image/jpeg"];
 
 /** Says how to draw a Markdown image's `src`, using only the record's own attachments. */
 export function imageOf(
@@ -29,6 +29,12 @@ export function imageOf(
   }
 
   return { kind: "IMAGE", url: attachment.url };
+}
+
+/** Markdown for an image stored as an attachment, with its file name as the alt text. */
+export function imageMarkdownOf(name: string, id: string): string {
+  const alt = name.replace(/[\[\]\\]/g, "\\$&").replace(/[\r\n]+/g, " ");
+  return `![${alt}](${ATTACHMENT_PREFIX}${id})`;
 }
 
 /** A same-origin path starts with one `/`; `//host` is another origin. */

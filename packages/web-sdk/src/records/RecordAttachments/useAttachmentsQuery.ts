@@ -1,6 +1,10 @@
+import { toast } from "sonner";
+
 import type { RecordAttachmentsQuery } from "../../__generated__/graphql";
 import { RecordAttachmentsDocument } from "../../__generated__/graphql";
+import { t } from "../../copy";
 import { useQuery } from "../../data";
+import { RECORD_HISTORY_QUERY } from "../recordHistoryQuery";
 
 /** The query's operation name, which a page refetches after an upload or a delete. */
 export const RECORD_ATTACHMENTS_QUERY = "RecordAttachments";
@@ -53,4 +57,14 @@ export function loadMoreAttachments({
           }
         : current,
   }).then(() => undefined);
+}
+
+/** Brings the attachment list and its history up to date after the upload route stores a file. */
+export function refreshAfterUpload({
+  refetch,
+  client,
+}: Pick<AttachmentsQuery, "refetch" | "client">) {
+  void Promise.all([refetch(), client.refetchQueries({ include: [RECORD_HISTORY_QUERY] })]).catch(
+    () => toast.error(t("attachments.refreshFailed")),
+  );
 }

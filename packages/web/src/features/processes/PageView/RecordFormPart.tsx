@@ -1,6 +1,6 @@
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
 import { cn } from "@getbroccoli/web-sdk/ui";
-import { type FocusEvent, use, useEffect, useId, useLayoutEffect, useState } from "react";
+import { type FocusEvent, use, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { type PersonOption, personName } from "@/features/employees";
@@ -72,6 +72,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const [picked, setPicked] = useState<ReadonlyMap<string, PersonOption>>(new Map());
   // Per form, so two forms on a page with a field of the same name keep their labels apart.
   const formId = useId();
+  const markdownRow = useRef<HTMLDivElement>(null);
   // Counts Undo and Cancel, so editors start again with the record's values.
   const [resets, setResets] = useState(0);
   useLayoutEffect(() => {
@@ -116,7 +117,12 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     markChanged(field.name);
     setForm({ ...values, [field.name]: value });
     // Markdown saves once focus leaves it, not on each key.
-    if (asYouGo && field.kind !== "MARKDOWN") saveAsYouGo(field, value);
+    if (
+      asYouGo &&
+      (field.kind !== "MARKDOWN" || !markdownRow.current?.contains(document.activeElement))
+    ) {
+      saveAsYouGo(field, value);
+    }
   };
   const undo = (field: ListField) => {
     setForm({ ...values, [field.name]: start[field.name] ?? null });
@@ -160,6 +166,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
           <div
             key={`${id}-${field.name}`}
             className="min-w-0"
+            ref={asYouGo && field.kind === "MARKDOWN" ? markdownRow : undefined}
             onBlur={asYouGo ? leave(field) : undefined}
           >
             <RecordFormField
@@ -167,6 +174,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
               key={resets}
               id={`${formId}-${field.name}`}
               field={field}
+              attachmentRecord={id && record.canUpdate ? { recordType, recordId: id } : undefined}
               value={values[field.name] ?? null}
               error={errorTextOf(field)}
               hint={hints?.[field.name]}

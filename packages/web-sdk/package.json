@@ -123,6 +123,7 @@
     "@milkdown/plugin-listener": "7.24.0",
     "@milkdown/preset-commonmark": "7.24.0",
     "@milkdown/preset-gfm": "7.24.0",
+    "@milkdown/prose": "7.24.0",
     "@milkdown/utils": "7.24.0",
     "react-markdown": "10.1.0",
     "remark-gfm": "4.0.1"

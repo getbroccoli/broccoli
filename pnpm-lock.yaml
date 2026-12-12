@@ -621,6 +621,9 @@ importers:
       '@milkdown/preset-gfm':
         specifier: 7.24.0
         version: 7.24.0(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@milkdown/prose':
+        specifier: 7.24.0
+        version: 7.24.0
       '@milkdown/utils':
         specifier: 7.24.0
         version: 7.24.0(supports-color@8.1.1)

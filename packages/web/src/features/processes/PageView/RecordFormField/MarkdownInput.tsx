@@ -1,11 +1,13 @@
 import { MarkdownField } from "@getbroccoli/web-sdk/markdown";
 import { MAX_MARKDOWN_LENGTH } from "@getbroccoli/web-sdk/pages";
+import { useRecordAttachments } from "@getbroccoli/web-sdk/records";
 
 import type { ListField } from "../listField";
 
 type Props = {
   id: string;
   field: ListField;
+  attachmentRecord?: { recordType: string; recordId: string };
   value: unknown;
   /** The page action's refusal of this field's value, which the Markdown field shows and links. */
   error?: string;
@@ -16,7 +18,20 @@ type Props = {
 };
 
 /** A Markdown field's text, which a viewer without access reads without editing. */
-export function MarkdownInput({ id, field, value, error, hint, disabled, onChange }: Props) {
+export function MarkdownInput({
+  id,
+  field,
+  value,
+  error,
+  hint,
+  disabled,
+  onChange,
+  attachmentRecord,
+}: Props) {
+  const { upload } = useRecordAttachments(
+    attachmentRecord?.recordType ?? "",
+    attachmentRecord?.recordId ?? "",
+  );
   const editor = (
     <MarkdownField
       id={id}
@@ -26,6 +41,7 @@ export function MarkdownInput({ id, field, value, error, hint, disabled, onChang
       maxLength={MAX_MARKDOWN_LENGTH}
       error={error}
       onChange={onChange}
+      onImage={disabled ? undefined : upload}
     />
   );
   // The editor is a contenteditable surface, which only a disabled fieldset makes uneditable.

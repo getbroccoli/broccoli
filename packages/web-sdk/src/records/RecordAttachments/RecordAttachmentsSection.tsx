@@ -31,6 +31,7 @@ import {
   attachmentsOf,
   loadMoreAttachments,
   RECORD_ATTACHMENTS_QUERY,
+  refreshAfterUpload,
   useAttachmentsQuery,
 } from "./useAttachmentsQuery";
 
@@ -75,19 +76,16 @@ export function RecordAttachmentsSection({ recordType, recordId }: Props) {
       dispatch({ type: "progress", id, percent }),
     );
     cancels.current.set(id, cancel);
-    void result.then((failure) => {
+    void result.then((outcome) => {
       cancels.current.delete(id);
-      if (failure === UPLOAD_ABORTED) return;
-      if (failure !== null) {
-        dispatch({ type: "fail", id, code: failure });
+      if (outcome === UPLOAD_ABORTED) return;
+      if (typeof outcome === "string") {
+        dispatch({ type: "fail", id, code: outcome });
         return;
       }
       dispatch({ type: "remove", id });
       toast.success(t("attachments.added"));
-      void Promise.all([
-        refetch(),
-        client.refetchQueries({ include: [RECORD_HISTORY_QUERY] }),
-      ]).catch(() => toast.error(t("attachments.refreshFailed")));
+      refreshAfterUpload({ refetch, client });
     });
   };
 

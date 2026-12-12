@@ -34,45 +34,62 @@ export function uploadRowsReducer(rows: UploadRow[], action: UploadAction): Uplo
   }
 }
 
+type StoredAttachment = { id: string; name: string; url: string; mimeType: string };
+
 /**
- * Posts the file to the upload route and reports its progress; the result holds `null` once
- * stored, the route's refusal code, `""` on a network error, or `UPLOAD_ABORTED` after `cancel()`.
+ * Posts the file to the upload route and reports its progress. The result is the stored file, the
+ * route's refusal code, an empty code on a network error, or `UPLOAD_ABORTED` after `cancel()`.
  */
 export function sendAttachment(
   file: File,
   recordType: string,
   recordId: string,
-  onProgress: (percent: number) => void,
-): { result: Promise<string | null>; cancel: () => void } {
+  onProgress?: (percent: number) => void,
+): { result: Promise<StoredAttachment | string>; cancel: () => void } {
   const query = new URLSearchParams({ recordType, recordId, name: file.name });
   const request = new XMLHttpRequest();
   request.open("POST", `/api/record-attachments?${query.toString()}`);
-  const result = new Promise<string | null>((resolve) => {
-    request.onload = () =>
-      resolve(isStored(request.status) ? null : refusalCodeOf(request.responseText));
+  const result = new Promise<StoredAttachment | string>((resolve) => {
+    request.onload = () => {
+      const outcome = uploadOutcomeOf(request.status, request.responseText);
+      resolve("attachment" in outcome ? outcome.attachment : outcome.refusal);
+    };
     request.onerror = () => resolve("");
     request.onabort = () => resolve(UPLOAD_ABORTED);
-    request.upload.onprogress = (event) => {
-      if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
-    };
+    if (onProgress) {
+      request.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
+      };
+    }
   });
   request.send(file);
   return { result, cancel: () => request.abort() };
 }
 
-function isStored(status: number): boolean {
-  return status >= 200 && status < 300;
-}
-
-/** The refusal code a failed response carries, or "" when its body is not JSON or has none. */
-function refusalCodeOf(body: string): string {
+/** The stored attachment or the refusal answered by the upload route. */
+export function uploadOutcomeOf(
+  status: number,
+  body: string,
+): { attachment: StoredAttachment } | { refusal: string } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(body);
   } catch {
-    return "";
+    return { refusal: "" };
   }
-  if (typeof parsed !== "object" || parsed === null) return "";
-  const { code } = parsed as { code?: unknown };
-  return typeof code === "string" ? code : "";
+  if (typeof parsed !== "object" || parsed === null) return { refusal: "" };
+  if (status === 201 && "attachment" in parsed) {
+    const attachment = parsed.attachment;
+    if (typeof attachment === "object" && attachment !== null) {
+      const { id, name, url, mimeType } = attachment as Partial<StoredAttachment>;
+      if (
+        typeof id === "string" &&
+        typeof name === "string" &&
+        typeof url === "string" &&
+        typeof mimeType === "string"
+      )
+        return { attachment: { id, name, url, mimeType } };
+    }
+  }
+  return { refusal: "code" in parsed && typeof parsed.code === "string" ? parsed.code : "" };
 }
