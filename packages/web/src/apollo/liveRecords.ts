@@ -1,6 +1,9 @@
 import { type ApolloCache, type ApolloClient, gql, type InMemoryCache } from "@apollo/client";
 import type { FragmentDefinitionNode } from "graphql";
 
+/** Marks what a feature caches beyond the graph stale when a record changes. */
+export type ChangedRecordHandler = (cache: ApolloCache, record: ChangedRecord) => void;
+
 /** A record a live message names: with its id, or by its type alone when many changed. */
 export interface ChangedRecord {
   type: string;
@@ -17,6 +20,13 @@ const ANY_RECORD = gql`
 
 /** Fields that name a cached object rather than tell about it. */
 const KEY_FIELDS = new Set(["__typename", "id", "recordType"]);
+
+const changedRecordHandlers: ChangedRecordHandler[] = [];
+
+/** Adds a feature's own stale marking for a record change, such as a page cached as JSON. */
+export function onRecordChanged(handler: ChangedRecordHandler): void {
+  changedRecordHandlers.push(handler);
+}
 
 /** This tab's id, which its requests and its live stream name, so it is not told of its own saves. */
 export const TAB_ID = Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) =>
@@ -42,7 +52,10 @@ export async function markRecordsStale(
   const listed = records.filter((record) => !placed.has(record) || changesLists(record));
   await client.refetchQueries({
     updateCache: (cache) => {
-      for (const record of records) markStale(cache, record);
+      for (const record of records) {
+        markStale(cache, record);
+        for (const handler of changedRecordHandlers) handler(cache, record);
+      }
       for (const typename of new Set(listed.map(({ type }) => typenameOf(type)))) {
         forgetListsOf(cache, typename);
       }

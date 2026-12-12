@@ -3,6 +3,9 @@ import { notFound } from "@tanstack/react-router";
 
 import { type AppPageQuery, AppPageDocument } from "@/__generated__/graphql";
 
+// Registers the page's stale marking for a changed record it names.
+import "./cache";
+
 /**
  * The app page at this address, as the viewer, before it renders. Its own save evicts it before the
  * router reads it again. Throws the router's not found when no page of a running module matches,

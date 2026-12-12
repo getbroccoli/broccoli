@@ -19,6 +19,7 @@ export {
   instances,
   mailSettings,
   NO_SETUP_INVITES,
+  recordChangedEvents,
   recordHistory,
   recordsHandle,
   seedOwnWeek,

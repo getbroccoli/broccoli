@@ -109,6 +109,7 @@ export function createAllowanceService({
           if (reversalId === null) {
             throw new ApplicationError("CONFLICT", "This adjustment has been reversed already.");
           }
+          announceChangedFigures(tx, allowance.employeeId, reversalId);
           return reversalId;
         }),
       );
@@ -183,7 +184,24 @@ async function appendAdjustment(
     if (lineId === null && !isSameAdjustment(await repository.findAdjustment(newLine), newLine)) {
       throw invalidInput([{ field: "requestId", code: "taken" }]);
     }
+    if (lineId !== null) announceChangedFigures(tx, allowance.employeeId, lineId);
     return lineId;
+  });
+}
+
+/**
+ * Tells every open tab that reads the person that their time off figures changed, as a record
+ * change of theirs would: an adjustment is no record's history, so it publishes its own.
+ */
+function announceChangedFigures(tx: Tx, employeeId: string, lineId: string): void {
+  tx.publish("records.changed", {
+    historyId: lineId,
+    recordType: "employee",
+    recordId: employeeId,
+    operation: "UPDATED",
+    fields: ["timeOffTypes"],
+    causeKind: "EDITED_DIRECTLY",
+    causeRef: null,
   });
 }
 
