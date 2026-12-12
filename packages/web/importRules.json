@@ -57,6 +57,7 @@
       "src/features/tasks",
       "src/i18n",
       "src/lib/modules",
+      "src/lib/useIdentityChange",
       "src/lib/useSessionChange"
     ],
     "src/features/actingAs": ["src/i18n", "src/lib/postJson", "src/lib/useIdentityChange"],

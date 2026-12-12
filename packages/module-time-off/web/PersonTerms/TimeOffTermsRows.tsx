@@ -26,7 +26,7 @@ export function TimeOffTermsRows({
   currentTermsName,
   move,
 }: EmploymentTermsRowsProps) {
-  // Terms published in Settings plan changes here and send this tab no nudge, so each showing reads it.
+  // Terms published in Settings in this tab send it no nudge, so it reads again each time the panel opens.
   const { data, error, refetch } = useQuery(PersonTermsTimeOffDocument, {
     variables: { id: employeeId },
     fetchPolicy: "cache-and-network",

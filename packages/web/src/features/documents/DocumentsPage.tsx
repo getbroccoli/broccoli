@@ -30,11 +30,14 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
       void navigate({ search: (previous) => ({ ...previous, ...patch }), replace }),
     [navigate],
   );
-  // The cached answer shows at once, and the server's current one when it is back.
+  // The cached answer shows at once, and the server's current one when it is back: an upload or a
+  // category saved in this tab changes them without a nudge.
   const { data, previousData, error, loading, refetch } = useQuery(DocumentListDocument, {
     variables: toDocumentListVariables(search),
+    fetchPolicy: "cache-and-network",
   });
-  const company = useQuery(CompanyDocumentsDocument);
+  // A category saved in this tab changes it without a nudge.
+  const company = useQuery(CompanyDocumentsDocument, { fetchPolicy: "cache-and-network" });
   // Until the answer is back, Company stays offered, so a reload on its tab does not fall back
   // to My documents.
   const listsCompany = (company.data ?? company.previousData)?.companyDocuments !== null;

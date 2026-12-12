@@ -8,7 +8,8 @@ import { t } from "@/i18n";
 /** The viewer's own tasks to do, each opening its page when a process gives one, else the task. */
 export function TaskListPart() {
   const me = useViewer();
-  const { data } = useQuery(MyTasksDocument);
+  // The server groups the tasks, and completing one in this tab regroups them without a nudge.
+  const { data } = useQuery(MyTasksDocument, { fetchPolicy: "cache-and-network" });
   if (!data) return null;
   const viewerId = me.employee?.id ?? null;
   const tasks = data.myTasks.needsYou.filter(

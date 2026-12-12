@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { Activity, type ReactNode, useState } from "react";
 import { cn, TabsPanel } from "@getbroccoli/web-sdk/ui";
 
 type Props = {
@@ -18,7 +18,8 @@ export function VisitedPanel({ value, shown, className, children }: Props) {
       keepMounted
       className={cn("subtle-scrollbar flex-1 overflow-y-auto px-6 py-6", className)}
     >
-      {visited && children}
+      {/* Hidden, it pauses its queries and hides its dialogs, which render outside the panel. */}
+      {visited && <Activity mode={value === shown ? "visible" : "hidden"}>{children}</Activity>}
     </TabsPanel>
   );
 }

@@ -27,7 +27,7 @@ type LiveMessage =
 /**
  * Keeps what the page shows current while the person is signed in, as the server tells this tab:
  * - records someone else changed, which the queries that show them read again;
- * - a change of what the person may do, after which the session and every open query read again;
+ * - a change of what the person may do, after which the session reads again and nothing cached stays;
  * - their agent connecting, a connection ending or their agent calling a tool, after which the
  *   open queries that show it read again.
  *
@@ -67,13 +67,13 @@ export function useLiveNudges(): void {
         }
       });
     };
-    const readEveryQuery = () => apolloClient.refetchQueries({ include: "active" });
     const onMessage = async (message: LiveMessage) => {
       if (message.type === "records.changed") await markRecordsStale(apolloClient, message.records);
       else if (message.type === "session.changed") {
         forgetSession();
         await router.invalidate();
-        await readEveryQuery();
+        // Hidden queries may hold what the person may no longer read.
+        await apolloClient.resetStore();
       } else readAgentAgain();
     };
     // Hidden queries missed what changed while the stream was closed, so nothing cached stays.
@@ -89,7 +89,7 @@ function openLiveStream(
   onMessage: (message: LiveMessage) => Promise<void>,
   onReopened: () => void,
 ): () => void {
-  let opened = false;
+  let dropped = false;
   let stream: EventSource;
   let reopen: ReturnType<typeof setTimeout> | undefined;
   const open = () => {
@@ -97,10 +97,11 @@ function openLiveStream(
     stream.onmessage = (event: MessageEvent<string>) =>
       void onMessage(JSON.parse(event.data) as LiveMessage);
     stream.onopen = () => {
-      if (opened) onReopened();
-      opened = true;
+      if (dropped) onReopened();
+      dropped = false;
     };
     stream.onerror = () => {
+      dropped = true;
       if (stream.readyState === EventSource.CLOSED) reopen = setTimeout(open, REOPEN_MS);
     };
   };
