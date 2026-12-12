@@ -1,6 +1,6 @@
-import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
+import { type ComponentRenderProps, useBoundProp, useStateStore } from "@json-render/react";
 import { cn } from "@getbroccoli/web-sdk/ui";
-import { type FocusEvent, use, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { use, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { type PersonOption, personName } from "@/features/employees";
@@ -73,12 +73,15 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const [picked, setPicked] = useState<ReadonlyMap<string, PersonOption>>(new Map());
   // Per form, so two forms on a page with a field of the same name keep their labels apart.
   const formId = useId();
-  const uploads = use(DraftUploads);
-  const saving = useRef(false);
+  const { draft, fieldId, uploads, uploadingFields, reportUpload } = useFormDraft(
+    bindings?.state,
+    formId,
+    withButtons,
+  );
+  const saving = useRef<{ value: FormValue | undefined }>(undefined);
   const nextSave = useRef<() => void>(undefined);
   // Counts Undo and Cancel, so editors start again with the record's values.
   const [resets, setResets] = useState(0);
-  const [uploadingFields, setUploadingFields] = useState(0);
   useLayoutEffect(() => {
     // Picks belong to the record they were made for: another record starts with none, before it paints.
     return () => {
@@ -98,13 +101,6 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const changed = changedFieldsOf(start, values).length > 0;
   const locked = asYouGo ? fieldSave.save.status === "saving" : buttonSave.saving;
   const personOf = (id: string) => picked.get(id) ?? record.labels.people.get(id);
-  const nameOf = (id: string) => {
-    const person = personOf(id);
-    if (person) return personName(person);
-    return t(
-      record.labels.peopleLoading ? "processes.form.nameLoading" : "processes.form.nameUnknown",
-    );
-  };
   const describe = (field: ListField) => (error: PageFieldError) =>
     fieldErrorText(error, { choice: field.kind === "CHOICE", value: values[field.name] ?? null });
   // The page draws this text field as its title, so the form leaves it out; a dialog's form keeps it.
@@ -115,35 +111,41 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   // the title names the record in its address, so only its change may move the page.
   const saveAsYouGo = (field: ListField, value: FormValue | undefined) => {
     if (saving.current) {
-      // An upload can finish while the previous Markdown save is still running.
-      nextSave.current = () => saveAsYouGo(field, value);
+      nextSave.current =
+        saving.current.value === value
+          ? undefined
+          : () => {
+              if (field.kind === "MARKDOWN") saveMarkdown(field);
+              else saveAsYouGo(field, value);
+            };
       return;
     }
-    saving.current = true;
+    saving.current = { value };
     fieldSave.start(
       () => change.emit(),
       field === titleField ? { from: start[field.name], to: value } : undefined,
       describe(field),
       (saved) => {
-        saving.current = false;
+        saving.current = undefined;
         const next = nextSave.current;
         nextSave.current = undefined;
         if (next) next();
-        else if (saved) setForm(undefined);
+        else if (saved && draft()?.[field.name] === value) setForm(undefined);
       },
     );
   };
   const edit = (field: ListField, value: FormValue) => {
     markChanged(field.name);
-    setForm({ ...values, [field.name]: value });
-    // Markdown saves once focus leaves it, not on each key.
-    if (
-      asYouGo &&
-      (field.kind !== "MARKDOWN" ||
-        !document.getElementById(`${formId}-${field.name}-row`)?.contains(document.activeElement))
-    ) {
-      saveAsYouGo(field, value);
-    }
+    setForm({ ...(draft() ?? values), [field.name]: value });
+    if (!asYouGo) return;
+    if (field.kind === "MARKDOWN") saveMarkdown(field);
+    else saveAsYouGo(field, value);
+  };
+  const saveMarkdown = (field: ListField, focus = document.activeElement) => {
+    const row = document.getElementById(`${fieldId(field)}-row`);
+    if (!row || row.contains(focus) || uploads.getSnapshot().has(fieldId(field))) return;
+    const value = draft()?.[field.name];
+    if (value !== undefined && value !== start[field.name]) saveAsYouGo(field, value);
   };
   const undo = (field: ListField) => {
     setForm({ ...values, [field.name]: start[field.name] ?? null });
@@ -153,13 +155,6 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const cancel = () => {
     buttonSave.cancel();
     setResets((count) => count + 1);
-  };
-  /** Saves Markdown as you go once focus leaves its field with text the record does not hold. */
-  const leave = (field: ListField) => (event: FocusEvent<HTMLElement>) => {
-    if (field.kind !== "MARKDOWN" || event.currentTarget.contains(event.relatedTarget)) return;
-    // A save on its way, or the record's own text, needs no save.
-    if (fieldSave.save.status === "saving" || values[field.name] === start[field.name]) return;
-    saveAsYouGo(field, values[field.name]);
   };
   const errorTextOf = (field: ListField) => {
     if (asYouGo && fieldSave.save.status === "refused") return fieldSave.save.reason;
@@ -186,33 +181,26 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
         .map((field) => (
           <div
             key={`${id}-${field.name}`}
-            id={asYouGo && field.kind === "MARKDOWN" ? `${formId}-${field.name}-row` : undefined}
+            id={asYouGo && field.kind === "MARKDOWN" ? `${fieldId(field)}-row` : undefined}
             className="min-w-0"
-            onBlur={asYouGo ? leave(field) : undefined}
+            onBlur={asYouGo ? (event) => saveMarkdown(field, event.relatedTarget) : undefined}
           >
             <RecordFormField
               // Undo and Cancel start a new editor, as Markdown keeps its own text.
               key={resets}
-              id={`${formId}-${field.name}`}
+              id={fieldId(field)}
               field={field}
               attachmentRecord={id && record.canUpdate ? { recordType, recordId: id } : undefined}
               value={values[field.name] ?? null}
               error={errorTextOf(field)}
               hint={hints?.[field.name]}
-              shown={nameOf}
+              shown={(id) => formPersonName(personOf(id), record.labels.peopleLoading)}
               personOf={personOf}
               disabled={(asYouGo || withButtons) && (!record.canUpdate || locked)}
               onChange={(value) => edit(field, value)}
-              onImagePendingChange={(pending) => {
-                const path = bindings?.state;
-                uploads.setPending(
-                  `${formId}-${field.name}`,
-                  pending && path !== undefined
-                    ? `${path === "/" ? "" : path}/${field.name}`
-                    : undefined,
-                );
-                if (withButtons) setUploadingFields((count) => count + (pending ? 1 : -1));
-              }}
+              onImagePendingChange={(pending) =>
+                reportUpload(field, pending, asYouGo ? () => saveMarkdown(field) : undefined)
+              }
               onPersonPicked={(person) =>
                 setPicked((names) => new Map(names).set(person.id, person))
               }
@@ -235,6 +223,34 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
       )}
     </div>
   );
+}
+
+function formPersonName(person: Parameters<typeof personName>[0] | undefined, loading: boolean) {
+  if (person) return personName(person);
+  return t(loading ? "processes.form.nameLoading" : "processes.form.nameUnknown");
+}
+
+function useFormDraft(path: string | undefined, formId: string, withButtons: boolean) {
+  const { get } = useStateStore();
+  const uploads = use(DraftUploads);
+  const [uploadingFields, setUploadingFields] = useState(0);
+  const draft = () => (path === undefined ? undefined : (get(path) as FormValues | undefined));
+  const fieldId = (field: ListField) => `${formId}-${field.name}`;
+  const reportUpload = (field: ListField, pending: boolean, afterUpload?: () => void) => {
+    const id = fieldId(field);
+    uploads.setPending(
+      id,
+      pending && path !== undefined ? `${path === "/" ? "" : path}/${field.name}` : undefined,
+    );
+    if (withButtons) setUploadingFields((count) => count + (pending ? 1 : -1));
+    if (pending || !afterUpload) return;
+    const editor = document.getElementById(id);
+    // Closing also clears the pending count. Wait until React has removed the editor.
+    queueMicrotask(() => {
+      if (editor?.isConnected) afterUpload();
+    });
+  };
+  return { draft, fieldId, uploads, uploadingFields, reportUpload };
 }
 
 /** Each field's value as the record holds it, in the shape the form writes. */
