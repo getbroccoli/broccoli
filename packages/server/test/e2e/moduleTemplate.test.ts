@@ -80,13 +80,52 @@ test("refuses to assign a holder when the employee may edit only the space's des
   const spaceId = await seedSpace(orm);
   const { browser, id: holder } = await signInDescriptionEditor(env);
 
-  const response = await callParking(browser, "acme.parking.assignSpace", { spaceId, holder });
+  const response = await saveSpaceField(browser, spaceId, "holder", holder);
 
   expect.soft(response).toMatchObject({ errors: [{ extensions: { code: "FORBIDDEN" } }] });
   const space = await orm.execute(sql`select holder_id from parking_spaces where id = ${spaceId}`);
   expect(space.rows).toEqual([{ holder_id: null }]);
   const tasks = await orm.execute(sql`select id from tasks where record_id = ${spaceId}`);
   expect(tasks.rows).toEqual([]);
+});
+
+test("saves a space's holder with who assigned it and asks them to confirm", async () => {
+  const { env, orm } = await startParking();
+  const spaceId = await seedSpace(orm);
+  const sam = await signInEmployee(env, "Sam", ["ADMIN"]);
+  const holder = await env.seed.employee();
+
+  const response = await saveSpaceField(sam.browser, spaceId, "holder", holder.id);
+
+  expect.soft(response).toMatchObject({ data: { records: { saveField: { error: null } } } });
+  const space = await orm.execute(
+    sql`select holder_id, assigned_by_id from parking_spaces where id = ${spaceId}`,
+  );
+  expect(space.rows).toEqual([{ holder_id: holder.id, assigned_by_id: sam.id }]);
+  const tasks = await orm.execute(
+    sql`select assignee_employee_id from tasks where record_id = ${spaceId}`,
+  );
+  expect(tasks.rows).toEqual([{ assignee_employee_id: holder.id }]);
+});
+
+test("refuses a space description longer than 4,000 characters", async () => {
+  const { env, orm } = await startParking();
+  const spaceId = await seedSpace(orm);
+  const { browser } = await signInEmployee(env, "Sam", ["ADMIN"]);
+
+  const response = await saveSpaceField(browser, spaceId, "description", "a".repeat(4001));
+
+  expect.soft(response).toMatchObject({
+    data: {
+      records: {
+        saveField: {
+          record: null,
+          error: { fields: [{ field: "description", code: "refused" }] },
+        },
+      },
+    },
+  });
+  expect(await spaceValues(browser, spaceId)).toMatchObject({ description: "Near the lift" });
 });
 
 test("keeps a space's updated description when the next save renames it", async () => {
@@ -187,6 +226,30 @@ async function callParking(
       appPages { call(input: $input) { error { __typename ... on Error { message } } } }
     }`,
     { input: { action, valuesJson } },
+  );
+  return response.json();
+}
+
+async function saveSpaceField(
+  browser: Browser,
+  recordId: string,
+  field: string,
+  valueJson: unknown,
+) {
+  const response = await browser.graphql(
+    `mutation($input: RecordSaveFieldInput!) {
+      records {
+        saveField(input: $input) {
+          record { id valuesJson }
+          error {
+            __typename
+            ... on Error { message }
+            ... on InvalidInputError { fields { field code message } }
+          }
+        }
+      }
+    }`,
+    { input: { recordType: "acme.parking.Space", recordId, field, valueJson } },
   );
   return response.json();
 }

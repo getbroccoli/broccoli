@@ -222,7 +222,7 @@ A module declares its options in `create`'s `options`, `ModuleOptionsContributio
 
 ## Pages in the main layout
 
-An app page is a page spec with its own address, shown in the main layout, with an optional menu entry and no process. `create` returns them as `appPages`, `AppPageDeclaration` from `@getbroccoli/sdk/module`; Broccoli checks them at start and refuses to start on a bad one. The template's `src/spacesPages.ts` and `src/rulesPage.ts` hold three whole pages, and `src/spaceActions.ts`, `src/assignSpace.ts`, `src/bookSpace.ts` and `src/saveRules.ts` the page actions they call.
+An app page is a page spec with its own address, shown in the main layout, with an optional menu entry and no process. `create` returns them as `appPages`, `AppPageDeclaration` from `@getbroccoli/sdk/module`; Broccoli checks them at start and refuses to start on a bad one. The template's `src/spacesPages.ts` and `src/rulesPage.ts` hold three whole pages, and `src/spaceActions.ts`, `src/bookSpace.ts` and `src/saveRules.ts` the page actions they call; `src/spaceAssigned.ts` starts the holder's confirmation.
 
 ```json
 {

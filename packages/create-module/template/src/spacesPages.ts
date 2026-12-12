@@ -170,18 +170,7 @@ const spacePage: AppPageDeclaration = {
           fields: ["holder"],
           state: { $bindState: "/edit/holder" },
         },
-        on: {
-          change: {
-            action: "call",
-            params: {
-              name: "acme.parking.assignSpace",
-              values: {
-                spaceId: { $state: "/route/space/id" },
-                holder: { $state: "/edit/holder/holder" },
-              },
-            },
-          },
-        },
+        on: { change: { action: "saveField" } },
         children: [],
       },
       details: { type: "Tabs", props: {}, children: ["overview", "bookings", "history"] },
