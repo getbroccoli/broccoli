@@ -258,6 +258,14 @@ export function recordCustomFields<Id extends AnyPgColumn, Fields extends AnyPgC
 }): RecordCustomFields;
 
 // @public
+export interface RecordDelete {
+    // (undocumented)
+    recordId: string;
+    // (undocumented)
+    recordType: RecordType;
+}
+
+// @public
 export interface RecordFieldSave {
     // (undocumented)
     field: string;
@@ -342,6 +350,7 @@ export interface RecordProcessCapabilities {
 // @public
 export interface Records {
     attachmentUploadLink(ctx: SecurityContext, input: RecordAttachmentUploadLinkInput): Promise<RecordAttachmentUploadLink>;
+    delete(ctx: SecurityContext, tx: Tx, target: RecordDelete): Promise<void>;
     listAttachments(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, RecordAttachment[]>>;
     readHistory(ctx: SecurityContext, recordType: RecordType, recordId: string, args: PageArgs): Promise<Connection<HistoryLine>>;
     requireCreate(ctx: SecurityContext, object: PermissionObject, subject: Subject): Promise<Exclude<WriteMode, "refused">>;

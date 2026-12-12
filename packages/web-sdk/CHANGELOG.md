@@ -1,5 +1,23 @@
 # @getbroccoli/web-sdk
 
+## 0.1.24
+
+### Added
+
+- The page catalog offers an overflow `Menu`, a destructive Button variant and a delete-access check for Buttons.
+- `RecordList` can bind bulk selection to page state and show Buttons or Menus for the selected rows.
+- `MarkdownField` accepts attachments and previews their images as they arrive.
+
+### Changed
+
+- Editable picker cells omit the trailing chevron.
+- The page catalog explains breadcrumbs and what a Markdown form needs to accept an image.
+
+### What to change in your module
+
+- Use catalog `^0.1.24` to add menus, destructive Buttons, delete-access checks or bulk actions.
+- If you render `MarkdownField` directly, pass both `attachments` and `upload` from `useRecordAttachments` to show and upload images.
+
 ## 0.1.23
 
 ### Added

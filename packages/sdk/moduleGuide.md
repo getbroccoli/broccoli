@@ -258,16 +258,18 @@ An app page is a page spec with its own address, shown in the main layout, with 
 
 - `path`: 1 to 5 segments after `/`, each static (lowercase letters, digits and dashes) or a param `:name`; the first static, no trailing slash, unique in the installation. A static segment beats a param at the same place, so `/assets/new` wins over `/assets/:asset`. Core's addresses always win over a module's.
 - `frame`: `"app"`, the main layout with its menu.
-- `menu`: `{ label, position }`, only on a page without params; entries show after the manual processes, by position, then path.
+- `menu`: `{ label, position, icon? }`, only on a page without params. Entries show after the manual processes, by position, then path. Use a name from `MENU_ICONS` in `@getbroccoli/sdk/module`, such as `"kanban"`, to choose the sidebar icon. A manual process can set the same `icon` on its trigger's `menu`.
 - `params`: a `:name` that addresses a record names its `recordType`, and `field` when the address holds that field's value, a filterable text field, rather than the record's id. The page reads the record as the viewer: none, one they can't read, or two with that value, and the page is not found.
 - State: `/me`, the viewer's employee id, and `/route/<name>`: a plain param's text, or a record param's `{ "id", "title" }`. A page reads them and never writes them.
-- Slots: `Page` takes `actions`, Buttons right of the title, and `side`, a side column beside the children on wide screens and above them on narrow ones.
+- Slots: `Page` takes `actions`, Buttons and Menus right of the title, and `side`, a side column beside the children on wide screens and above them on narrow ones. Menus need catalog `^0.1.24`.
 - `Button.requires` with `{ "recordType", "access": "create" }` shows the button only to a viewer who may add a record of that type.
 - `RecordList.selectionField` writes the picked row's field, such as its name, rather than its id, to `selection`, to build an address.
 - From catalog `^0.1.7`, process and app pages alike: `RecordList.order` `{ "field", "direction" }` sorts on a sortable field; `fold` `{ "title" }` folds the list under its title and row count; `checkField` shows a boolean field as a read-only checkbox before each row. `Progress` shows one record's number field `done` as a share of its number field `total`.
 - From catalog `^0.1.22`, a list's `actions` slot puts Buttons above its rows or below its empty message. A folded list puts them beside its title.
 - Give one list per page `views` or `toolbar: true`. Each of its two to six views can set its own columns and order, and add filters to the list's base filters. On that list, viewers can press a sortable column header to cycle through ascending, descending and the view's order.
 - `toolbar: true` lets viewers filter eligible fields and choose which columns to show when `optionalColumns` is set. On the example asset's item list, the filterable `person` field Assignee accepts a person or **Me**. Members is an optional column. Filters combine with AND. The address holds the open view, sort, filters and shown columns. Opening a different view clears the viewer's choices.
+
+Breadcrumbs link to the module's pages whose paths are prefixes of the current path. A link shows the title of the record named by the last param, or the parent page's title when there is no such record. Declare both `/projects` and `/projects/:project` for `/projects/:project/issues/:issue` to show **Projects › Apollo** when the project is called Apollo.
 
 Buttons and rows run two actions, besides the state actions:
 
@@ -292,6 +294,57 @@ A `Dialog` (catalog `^0.1.7`, app pages only) is a form over the page: its child
 "save": { "type": "Button", "props": { "label": "Save" },
           "on": { "press": { "action": "call", "params": { "name": "acme.example.addAsset", "values": { "name": { "$state": "/form/name" } } } } } }
 ```
+
+### Deleting from a menu
+
+With catalog `^0.1.24`, put a `Menu` in a Page or RecordList's `actions` slot. Add the confirmation Dialog to the Page's children. The Menu hides when none of its actions are available.
+
+```json
+"more": { "type": "Menu", "props": {}, "children": ["askDelete"] },
+"askDelete": {
+  "type": "Button",
+  "props": { "label": "Delete project", "variant": "destructive",
+    "requires": { "recordType": "acme.issues.Project", "recordId": { "$state": "/route/project/id" }, "access": "delete" } },
+  "on": { "press": { "action": "setState", "params": { "statePath": "/confirmDelete", "value": true } } }
+},
+"confirm": {
+  "type": "Dialog", "props": { "title": "Delete project?", "open": { "$bindState": "/confirmDelete" } },
+  "slots": { "actions": ["delete"] }
+},
+"delete": {
+  "type": "Button", "props": { "label": "Delete", "variant": "destructive" },
+  "on": { "press": { "action": "call", "params": {
+    "name": "acme.issues.deleteProject", "values": { "id": { "$state": "/route/project/id" } },
+    "then": { "navigate": { "page": "/projects" } }
+  } } }
+}
+```
+
+In the module's `deleteProject` action, handle the project's issues first in the same transaction. Then call `await records.delete(ctx, tx, { recordType: "acme.issues.Project", recordId: id })`. The record type needs a port `storage`. Broccoli checks delete access and removes the attachments with the record. The history remains.
+
+### Changing selected rows
+
+With catalog `^0.1.24`, bind `RecordList.bulkSelection` to `{ "$bindState": "/picked" }` and give its `bulkActions` slot a Button or Menu. The list stores the selected ids at `/picked` and shows **Clear** beside the actions. Use one checkbox feature per list: `bulkSelection` or `checkField`. Row clicks can still open the record.
+
+Have the bulk Button open a Dialog with `setState`, as above. Put these elements in the Dialog's children and `actions` slot, respectively:
+
+```json
+"status": {
+  "type": "RecordForm",
+  "props": { "recordType": "acme.issues.Issue", "fields": ["status"], "state": { "$bindState": "/edit" } }
+},
+"apply": {
+  "type": "Button", "props": { "label": "Apply" },
+  "on": { "press": { "action": "call", "params": {
+    "name": "acme.issues.setIssuesStatus",
+    "values": { "ids": { "$state": "/picked" }, "status": { "$state": "/edit/status" } }
+  } } }
+}
+```
+
+In the action, loop over the validated ids and call `await records.saveFields(ctx, tx, { recordType: "acme.issues.Issue", recordId, values: { status } })` for each one. The list clears the selection after a successful call, including a call from the Dialog.
+
+### Saving fields
 
 Fields that save on change (catalog `^0.1.21`) bind an app page `RecordForm`'s `on.change` to `saveField`: Broccoli saves the changed field itself, so the page needs no page action. The record type's port must hold a `storage`, as the storage example above declares, and the field must be one of the registration's `editableFields`. The form names the record's `recordId` and may hold several fields; each change saves its own field at the moment the form uses: a choice, person or flag when it changes, text or a number on Enter or when it loses focus, Markdown when it loses focus. A refused value shows under its field with Undo. Broccoli checks the caller's right, validates the value by its kind, writes the column, keeps one history line with `EDITED_DIRECTLY`, and calls the type's optional `fieldSaved(ctx, tx, { recordId, field, oldValue, newValue })` in the same transaction, where the module handles the save's side effects: publishing an event that starts a process, such as `acme.issues.issue_assigned`, or changing something beside the field. A thrown `ApplicationError` shows as a refusal under the field, and any other error rolls the save back as an unexpected error. A save of an unchanged value writes nothing.
 
@@ -474,7 +527,9 @@ recordTypes: {
 
 Core then owns every attachment path and checks it against the record: listing and downloading need read on the record, adding and deleting need update. A type without the flag refuses every path as if nobody registered it. A type with no editable field never reports update, so nobody can add or delete its files. Because a history line changes the field `attachments`, a type that turns attachments on may not name a field `attachments`: start refuses it.
 
-In web SDK `^0.1.22`, a Markdown field in a `RecordForm` editing an existing record with attachments enabled lets an editor paste, drop or pick a PNG or JPEG. The upload inserts the attachment reference into the Markdown. Deleting that reference leaves the file under Attachments. A React page can give `MarkdownField` the optional `onImage` callback from `useRecordAttachments(...).upload`.
+In web SDK `^0.1.22`, a Markdown field in a `RecordForm` editing an existing record with attachments enabled lets an editor paste, drop or pick a PNG or JPEG. Save a new record before adding images. The upload inserts the attachment reference into the Markdown. Deleting that reference leaves the file under Attachments.
+
+With web SDK `^0.1.24`, the editor shows the image once its attachment is available. A React page can pass `useRecordAttachments`'s `attachments` to `MarkdownField` and its `upload` callback to `onImage`.
 
 The rules for one file: at most 10 MB; `.pdf`, `.png`, `.jpg`, `.jpeg`, `.heic`, `.docx`, `.xlsx`, `.txt`, `.md`, `.csv` or `.json`, in any case; the MIME type comes from the extension, and the first bytes must match it; an empty file, a name with nothing before its extension and any other extension are refused. The name is cleaned (NFC, no control characters or path separators, at most 255 characters keeping the extension) and is only a label. Each add and delete appends one history line that keeps the file's name; a delete removes the bytes.
 
@@ -566,7 +621,7 @@ export function jobAttachFileTool(records: Records): AgentToolPart {
 
 ### Deleting records and demo files
 
-When a module deletes or resets its records, delete their files in the same transaction with `deleteAttachments`, which removes the rows and bytes without a history line:
+Use `records.delete(ctx, tx, target)` for a checked deletion of a record and its files with a history line. When a module deletes rows itself, such as when resetting demo data, delete their files in the same transaction with `deleteAttachments`:
 
 ```ts
 await records.trusted(tx).deleteAttachments("acme.fleet.Job", jobIds);

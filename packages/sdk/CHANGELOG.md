@@ -1,5 +1,21 @@
 # @getbroccoli/sdk
 
+## 0.1.16
+
+### Added
+
+- `records.delete(ctx, tx, target)` checks delete access, removes the record and its attachments, and keeps a deletion history line.
+- App pages and manual processes accept an optional sidebar icon from `MENU_ICONS`.
+
+### Changed
+
+- The module guide covers delete and bulk actions, breadcrumbs, and attachments in Markdown forms.
+
+### What to change in your module
+
+- To offer deletion, give the type's port a `storage` and call `records.delete` from your page action after handling related records.
+- To choose a sidebar icon, set `menu.icon` on your page or manual trigger.
+
 ## 0.1.15
 
 ### Added
