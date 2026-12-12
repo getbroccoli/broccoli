@@ -1,10 +1,12 @@
 import {
+  ADMIN,
   createRecordHistoryService,
   employeeServices,
   employeeSetup,
   expect,
   expectHistoryReplaysTo,
   OWNER,
+  termsService,
   test,
 } from "#test/support";
 
@@ -150,10 +152,55 @@ test("records the initial location's id and name on the imported person's creati
   await expectHistoryReplaysTo(orm, employeeId);
 });
 
-test("keeps the history of the locations an import adds, so open tabs learn of them", async ({
+test("a location's changed terms apply to new people and leave its existing people on their terms", async ({
   orm,
+  seed,
   transact,
 }) => {
+  const defaultId = await seed.defaultTermsId();
+  const scotland = await seed.terms("Scotland");
+  const location = await seed.location("Glasgow");
+  await transact((tx) =>
+    employeeSetup.createImportedEmployees(
+      ADMIN,
+      tx,
+      [
+        {
+          firstName: "Avery",
+          lastName: "Stone",
+          email: "avery@example.com",
+          locationName: "Glasgow",
+        },
+      ],
+      { kind: "ADDED_FROM_IMPORT" },
+    ),
+  );
+
+  await employeeServices(orm).updateLocation(ADMIN, { id: location.id, termsId: scotland });
+  await transact((tx) =>
+    employeeSetup.createImportedEmployees(
+      ADMIN,
+      tx,
+      [
+        {
+          firstName: "Robin",
+          lastName: "Reed",
+          email: "robin@example.com",
+          locationName: "Glasgow",
+        },
+      ],
+      { kind: "ADDED_FROM_IMPORT" },
+    ),
+  );
+
+  const terms = await termsService(orm, { today: "2026-11-06" }).listTerms(ADMIN);
+  expect(terms.map(({ id, peopleCount }) => ({ id, peopleCount }))).toEqual([
+    { id: defaultId, peopleCount: 1 },
+    { id: scotland, peopleCount: 1 },
+  ]);
+});
+
+test("records a creation line for a location added by an import", async ({ orm, transact }) => {
   await transact((tx) =>
     employeeSetup.createImportedEmployees(
       OWNER,

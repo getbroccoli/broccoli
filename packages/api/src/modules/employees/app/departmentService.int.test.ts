@@ -229,7 +229,7 @@ test("refuses a null department name", async ({ orm, seed }) => {
   expect(await departments.listDepartments(ADMIN)).toEqual([{ ...department, peopleCount: 0 }]);
 });
 
-test("keeps a department's history, so open tabs learn of its changes", async ({ orm }) => {
+test("keeps a department's history through creation, updates and deletion", async ({ orm }) => {
   const departments = employeeServices(orm);
 
   const { id } = await departments.createDepartment(ADMIN, { name: "Sales" });

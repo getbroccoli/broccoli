@@ -16,31 +16,6 @@ const CHANGE_PERMISSION_PROFILES = `mutation Change($input: EmployeeChangePermis
   employees { changePermissionProfiles(input: $input) { error { __typename } } }
 }`;
 
-/** Opens the live stream of one browser tab. */
-async function openTab(browser: Browser, tab: string) {
-  const response = await browser.get(`/api/live?tab=${tab}`);
-  expect(response.status).toBe(200);
-  return sseMessages(response);
-}
-
-/** Calls GraphQL from one browser tab. */
-function graphqlFromTab(
-  browser: Browser,
-  tab: string,
-  query: string,
-  variables: Record<string, unknown>,
-) {
-  return browser.post("/api/graphql", { query, variables }, { "x-broccoli-tab": tab });
-}
-
-async function requestTimeOff(browser: Browser, tab: string, input: Record<string, unknown>) {
-  const response = await graphqlFromTab(browser, tab, REQUEST_TIME_OFF, { input });
-  const body = (await response.json()) as {
-    data: { timeOff: { requestTimeOff: { timeOff: { id: string } } } };
-  };
-  return body.data.timeOff.requestTimeOff.timeOff.id;
-}
-
 test("a change reaches every tab whose user reads the record, except the tab that made it", async ({
   env,
 }) => {
@@ -130,3 +105,49 @@ test("a change of a person's permission profiles tells their tabs to read the se
     await tab.cancel();
   }
 });
+
+test("a nudge leaves a session due for renewal for the tab's own next request to renew", async ({
+  env,
+}) => {
+  const { amira, rachel, input } = await setUpRequests(env);
+  const tab = await openTab(rachel.browser, "rachel");
+  try {
+    await env.expireSessionsIn(5);
+
+    await requestTimeOff(amira.browser, "amira", input);
+    expect(await tab.next()).toContain('"type":"records.changed"');
+    const response = await rachel.browser.graphql("{ me { id } }");
+
+    const cookie = response.headers
+      .getSetCookie()
+      .find((cookie) => cookie.startsWith("better-auth.session_token="));
+    expect(cookie).toContain("Max-Age=604800");
+  } finally {
+    await tab.cancel();
+  }
+});
+
+/** Opens the live stream of one browser tab. */
+async function openTab(browser: Browser, tab: string) {
+  const response = await browser.get(`/api/live?tab=${tab}`);
+  expect(response.status).toBe(200);
+  return sseMessages(response);
+}
+
+/** Calls GraphQL from one browser tab. */
+function graphqlFromTab(
+  browser: Browser,
+  tab: string,
+  query: string,
+  variables: Record<string, unknown>,
+) {
+  return browser.post("/api/graphql", { query, variables }, { "x-broccoli-tab": tab });
+}
+
+async function requestTimeOff(browser: Browser, tab: string, input: Record<string, unknown>) {
+  const response = await graphqlFromTab(browser, tab, REQUEST_TIME_OFF, { input });
+  const body = (await response.json()) as {
+    data: { timeOff: { requestTimeOff: { timeOff: { id: string } } } };
+  };
+  return body.data.timeOff.requestTimeOff.timeOff.id;
+}

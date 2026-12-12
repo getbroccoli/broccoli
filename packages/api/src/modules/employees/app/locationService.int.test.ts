@@ -3,10 +3,8 @@ import {
   createRecordHistoryService,
   EMPLOYEE,
   employeeServices,
-  employeeSetup,
   expect,
   OWNER,
-  termsService,
   test,
 } from "#test/support";
 
@@ -317,55 +315,7 @@ test.for(["not-a-uuid", "00000000-0000-4000-8000-000000000001"])(
   },
 );
 
-test("a location's changed terms apply to new people and leave its existing people on their terms", async ({
-  orm,
-  seed,
-  transact,
-}) => {
-  const defaultId = await seed.defaultTermsId();
-  const scotland = await seed.terms("Scotland");
-  const location = await seed.location("Glasgow");
-  await transact((tx) =>
-    employeeSetup.createImportedEmployees(
-      ADMIN,
-      tx,
-      [
-        {
-          firstName: "Avery",
-          lastName: "Stone",
-          email: "avery@example.com",
-          locationName: "Glasgow",
-        },
-      ],
-      { kind: "ADDED_FROM_IMPORT" },
-    ),
-  );
-
-  await employeeServices(orm).updateLocation(ADMIN, { id: location.id, termsId: scotland });
-  await transact((tx) =>
-    employeeSetup.createImportedEmployees(
-      ADMIN,
-      tx,
-      [
-        {
-          firstName: "Robin",
-          lastName: "Reed",
-          email: "robin@example.com",
-          locationName: "Glasgow",
-        },
-      ],
-      { kind: "ADDED_FROM_IMPORT" },
-    ),
-  );
-
-  const terms = await termsService(orm, { today: "2026-11-06" }).listTerms(ADMIN);
-  expect(terms.map(({ id, peopleCount }) => ({ id, peopleCount }))).toEqual([
-    { id: defaultId, peopleCount: 1 },
-    { id: scotland, peopleCount: 1 },
-  ]);
-});
-
-test("keeps a location's history, so open tabs learn of its changes", async ({ orm }) => {
+test("keeps a location's history through creation, updates and deletion", async ({ orm }) => {
   const locations = employeeServices(orm);
 
   const { id } = await locations.createLocation(ADMIN, { name: "Leeds" });
