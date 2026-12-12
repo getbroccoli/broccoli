@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import { importMapOf, sharedModuleId, sharedSpecifiers } from "./sharedLibraries";
 
 it("shares React, Apollo, TanStack Router and every browser web SDK export", () => {
-  const excluded = ["./codegen", "./package.json", "./styles.css"];
+  const excluded = ["./CHANGELOG.md", "./codegen", "./package.json", "./styles.css"];
   const browserExports = Object.keys(webSdk.exports).filter((path) => !excluded.includes(path));
 
   expect(sharedSpecifiers(webSdk.exports)).toEqual([

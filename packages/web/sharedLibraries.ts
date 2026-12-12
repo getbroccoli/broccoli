@@ -10,8 +10,13 @@ const SHARED_LIBRARIES = [
   "@apollo/client/react",
   "@tanstack/react-router",
 ];
-/** Web SDK exports that are not browser code: a build tool, its manifest and its theme. */
-const BUILD_ONLY_EXPORTS = new Set(["./codegen", "./package.json", "./styles.css"]);
+/** Web SDK exports that are not browser code: a build tool, its manifest, changelog and theme. */
+const BUILD_ONLY_EXPORTS = new Set([
+  "./CHANGELOG.md",
+  "./codegen",
+  "./package.json",
+  "./styles.css",
+]);
 const ID_PREFIX = "\0broccoli-shared:";
 const INPUT_PREFIX = "broccoli-shared:";
 

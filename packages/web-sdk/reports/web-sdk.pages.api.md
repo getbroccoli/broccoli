@@ -8,6 +8,9 @@ import { VisibilityCondition } from '@json-render/core';
 import { z } from 'zod';
 
 // @public
+export const CREATED_BY_FIELD = "createdBy";
+
+// @public
 const INPUT_KINDS: {
     readonly text: "text";
     readonly email: "email";
@@ -206,8 +209,8 @@ export const PAGE_CATALOG: {
         readonly slots: {
             readonly actions: readonly ["Button"];
         };
-        readonly events: readonly ["select", "check"];
-        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values. With no rows it shows one line, `empty` or \"Nothing here yet.\", without column headers. Slot `actions` holds Buttons to the right above the list, below its empty text when empty, or beside its fold title when folded. Give one list per page `views` (2–6 named views with optional `filter`, `order` and `columns`) or `toolbar: true` to let the viewer sort by a sortable column. Views switch above the list and keep the list's own filter as a base. The toolbar adds filters on supported fields and a column menu when `optionalColumns` names extra fields. The open view, sort, filters and shown columns live in the page address.";
+        readonly events: readonly ["select", "check", "change"];
+        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values. With no rows it shows one line, `empty` or \"Nothing here yet.\", without column headers. Slot `actions` holds Buttons to the right above the list, below its empty text when empty, or beside its fold title when folded. Give one list per page `views` (2–6 named views with optional `filter`, `order` and `columns`) or `toolbar: true` to let the viewer sort by a sortable column. Views switch above the list and keep the list's own filter as a base. The toolbar adds filters on supported fields and a column menu when `optionalColumns` names extra fields. The open view, sort, filters and shown columns live in the page address. Bind `change` to `saveField` (`^0.1.23`) on an app page, with a record type whose port holds a `storage`, to let a viewer who may update a row change its choice, person, date and checkbox cells in place, each saving its own field through Broccoli; a refused save shows the reason and Undo on the cell. Text, number and Markdown cells and the title stay read-only. Show `createdBy` (`^0.1.23`) as a column for who created the row.";
     };
     readonly Progress: {
         readonly props: z.ZodObject<{
@@ -240,7 +243,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly [];
-        readonly description: "One record's `fields`, each under its label, as the viewer may read them.";
+        readonly description: "One record's `fields`, each under its label, as the viewer may read them. `createdBy` (`^0.1.23`) shows who created the record, as its history names them; empty when the viewer may not read its history.";
     };
     readonly Field: {
         readonly props: z.ZodObject<{
@@ -256,7 +259,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly [];
-        readonly description: "One field of one record under its label, as the viewer may read it.";
+        readonly description: "One field of one record under its label, as the viewer may read it. `createdBy` (`^0.1.23`) shows who created the record, as its history names them; empty when the viewer may not read its history.";
     };
     readonly Status: {
         readonly props: z.ZodObject<{
