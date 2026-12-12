@@ -10,6 +10,7 @@ import { createApolloClient } from "./apollo";
 import { useTaskActions } from "./features/tasks";
 import { loadPackagedWebModules } from "./modulePackages";
 import { composeWebModules } from "./modules";
+import { parseAppSearch } from "./parseAppSearch";
 
 // Package caches and pages must be known before the one-shot client and router are created.
 const { routeTree, moduleCaches } = composeWebModules(await loadPackagedWebModules());
@@ -19,7 +20,7 @@ const apolloClient = createApolloClient({
   onUnauthenticated: () => void router.invalidate(),
   moduleCaches,
 });
-const router = createRouter({ routeTree, context: { apolloClient } });
+const router = createRouter({ routeTree, context: { apolloClient }, parseSearch: parseAppSearch });
 
 // A page restored from the back-forward cache skips loading, so check the session again:
 // Back after signing out must not show the signed-in page. A public link reads no session, and

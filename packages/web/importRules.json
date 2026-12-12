@@ -6,8 +6,10 @@
       "src/features/tasks",
       "src/modulePackages",
       "src/modules",
+      "src/parseAppSearch",
       "src/styles.css"
     ],
+    "src/parseAppSearch": [],
     "src/modulePackages": [],
     "src/modules": ["src/addWebModules", "src/mountModulePages"],
     "src/mountModulePages": [
