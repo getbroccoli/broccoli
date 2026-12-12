@@ -311,6 +311,7 @@ function preview(overrides: Partial<Preview> = {}, data: StartingData = "DEMO_DA
     id: "preview",
     sandbox: {
       id: "preview",
+      name: "Issue tracker",
       lastUsedAt: new Date(2026, 11, 10, 16, 2).toISOString(),
       startingData: data,
     },
