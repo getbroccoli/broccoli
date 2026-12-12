@@ -2,94 +2,91 @@ import { once } from "node:events";
 import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import express from "express";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
 import { passwordRateLimit } from "./passwordRateLimit";
 
 const SIGN_IN = "/api/auth/sign-in/email";
-const OTHER_SESSION = "/api/auth/get-session";
-const FORWARDED = "203.0.113.7";
-const OTHER_CLIENT = "198.51.100.9";
+const FIRST_CLIENT = "203.0.113.7";
+const SECOND_CLIENT = "198.51.100.9";
 
-it("refuses the eleventh password attempt from one address", async () => {
-  const api = await passwordApi("self_hosted");
+it("allows ten password attempts per minute from one address", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const post = await passwordApi("self_hosted");
+  await acceptedAttempts(10, () => post(SIGN_IN));
 
-  const statuses = [];
-  for (let attempt = 0; attempt < 11; attempt += 1) {
-    statuses.push(await api.post(SIGN_IN));
-  }
-
-  expect(statuses).toEqual([200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 429]);
+  vi.advanceTimersByTime(59_999);
+  expect(await post(SIGN_IN)).toBe(429);
+  vi.advanceTimersByTime(1);
+  expect(await post(SIGN_IN)).toBe(200);
 });
 
-it("counts a password path written with dot segments", async () => {
-  const api = await passwordApi("self_hosted");
-  for (let attempt = 0; attempt < 10; attempt += 1) await api.post(SIGN_IN);
+it.each([
+  "/api/auth/./sign-in/email",
+  "/api/auth/reset-password",
+  "/api/auth/change-password",
+  "/api/auth/change-email",
+  "/api/auth/verify-password",
+])("counts %s toward the same password limit as sign-in", async (path) => {
+  const post = await passwordApi("self_hosted");
+  await acceptedAttempts(10, () => post(SIGN_IN));
 
-  expect(await api.post("/api/auth/./sign-in/email")).toBe(429);
+  expect(await post(path)).toBe(429);
 });
 
-it("leaves another auth endpoint alone", async () => {
-  const api = await passwordApi("self_hosted");
-  for (let attempt = 0; attempt < 10; attempt += 1) await api.post(SIGN_IN);
+it("leaves session reads available after reaching the password limit", async () => {
+  const post = await passwordApi("self_hosted");
+  await acceptedAttempts(10, () => post(SIGN_IN));
 
-  expect(await api.post(OTHER_SESSION)).toBe(200);
+  expect(await post("/api/auth/get-session")).toBe(200);
 });
 
-it("counts verify-password attempts", async () => {
-  const api = await passwordApi("self_hosted");
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    await api.post("/api/auth/verify-password");
-  }
+it("ignores the forwarded address on a direct self-hosted connection", async () => {
+  const post = await passwordApi("self_hosted");
+  await acceptedAttempts(10, () => post(SIGN_IN, { "x-forwarded-for": FIRST_CLIENT }));
 
-  expect(await api.post("/api/auth/verify-password")).toBe(429);
+  expect(await post(SIGN_IN, { "x-forwarded-for": SECOND_CLIENT })).toBe(429);
 });
 
-it("ignores a forwarded header in a self-hosted instance", async () => {
-  const api = await passwordApi("self_hosted");
-  const headers = { "x-forwarded-for": FORWARDED };
+it("counts forwarded clients apart behind a configured self-hosted proxy", async () => {
+  const post = await passwordApi("self_hosted", "loopback");
+  const first = { "x-forwarded-for": FIRST_CLIENT };
+  await acceptedAttempts(10, () => post(SIGN_IN, first));
 
-  const statuses = [];
-  for (let attempt = 0; attempt < 11; attempt += 1) {
-    statuses.push(await api.post(SIGN_IN, headers));
-  }
-
-  expect(statuses.at(-1)).toBe(429);
+  expect(await post(SIGN_IN, first)).toBe(429);
+  expect(await post(SIGN_IN, { "x-forwarded-for": SECOND_CLIENT })).toBe(200);
 });
 
-it("counts clients apart behind a trusted proxy", async () => {
-  const api = await passwordApi("self_hosted", { trustProxy: true });
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    await api.post(SIGN_IN, { "x-forwarded-for": FORWARDED });
-  }
+it.each([
+  ["IPv4 address", FIRST_CLIENT, FIRST_CLIENT, SECOND_CLIENT],
+  ["IPv6 /64", "2001:db8:1:1::1", "2001:db8:1:1::2", "2001:db8:1:2::1"],
+])("counts managed clients per %s", async (_kind, first, sameBucket, otherBucket) => {
+  const post = await passwordApi("managed");
+  const attempt = (address: string) => post(SIGN_IN, { "x-broccoli-client-addr": address });
+  await acceptedAttempts(10, () => attempt(first));
 
-  expect(await api.post(SIGN_IN, { "x-forwarded-for": FORWARDED })).toBe(429);
-  expect(await api.post(SIGN_IN, { "x-forwarded-for": OTHER_CLIENT })).toBe(200);
+  expect(await attempt(sameBucket)).toBe(429);
+  expect(await attempt(otherBucket)).toBe(200);
 });
 
-it("counts managed clients apart by the ingress address", async () => {
-  const api = await passwordApi("managed");
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    await api.post(SIGN_IN, { "x-broccoli-client-addr": FORWARDED });
-  }
+it("shares 300 attempts when the managed ingress supplies no usable address", async () => {
+  const post = await passwordApi("managed");
+  await acceptedAttempts(300, () => post(SIGN_IN));
 
-  expect(await api.post(SIGN_IN, { "x-broccoli-client-addr": FORWARDED })).toBe(429);
-  expect(await api.post(SIGN_IN, { "x-broccoli-client-addr": OTHER_CLIENT })).toBe(200);
+  expect(await post(SIGN_IN)).toBe(429);
+  expect(await post(SIGN_IN, { "x-broccoli-client-addr": "unknown" })).toBe(429);
 });
 
-it("shares one managed bucket when the ingress names no address", async () => {
-  const api = await passwordApi("managed");
-  for (let attempt = 0; attempt < 300; attempt += 1) await api.post(SIGN_IN);
+async function acceptedAttempts(count: number, attempt: () => Promise<number>) {
+  for (let i = 0; i < count; i += 1) expect(await attempt()).toBe(200);
+}
 
-  expect(await api.post(SIGN_IN)).toBe(429);
-});
-
-type PasswordMode = Parameters<typeof passwordRateLimit>[0];
-
-/** An app with the password limiter and a terminal handler that answers 200. */
-async function passwordApi(mode: PasswordMode, { trustProxy = false } = {}) {
+async function passwordApi(mode: Parameters<typeof passwordRateLimit>[0], trustedProxy?: string) {
   const app = express();
-  if (trustProxy) app.set("trust proxy", true);
+  if (trustedProxy) app.set("trust proxy", trustedProxy);
   app.use(passwordRateLimit(mode));
   app.post("/api/auth/{*path}", (_request, response) => {
     response.sendStatus(200);
@@ -105,9 +102,7 @@ async function passwordApi(mode: PasswordMode, { trustProxy = false } = {}) {
       }),
   );
   const { port } = server.address() as AddressInfo;
-  return {
-    post: (path: string, headers: Record<string, string> = {}) => post(port, path, headers),
-  };
+  return (path: string, headers: Record<string, string> = {}) => post(port, path, headers);
 }
 
 /** A POST whose path reaches Express unchanged, so `/./` counts as written. */
