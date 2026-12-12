@@ -22,16 +22,18 @@ A manual check of the People page against a development stack.
 
 - [ ] Clicking Name, Email or Start date sorts ascending, clicking again sorts descending; the caret shows the direction and the URL holds `sort` and `dir`. Job title, Department and Manager are not sortable.
 - [ ] Sorting works from the keyboard (Tab to the header, Enter).
-- [ ] The Department filter sits beside search with "All departments" and the departments Settings lists; picking one shows only the people in it, puts `department` in the URL and goes back to the first page; the filter's colour matches the picked department's chip. "All departments" clears it and restores the full list.
-- [ ] The filter works with the search and sort and applies to every page.
+- [ ] Open Filter… and search for a property and a department name. Selecting the department adds a chip with its colour. Select a second department in the chip's checklist.
+- [ ] Add Start date with an inclusive date bound and a readable custom field. The table shows people matching every chip, alongside any name search and sort, and returns to the first page when a chip changes. Try choosing a manager from the employee search and switching its operator to “is me”.
+- [ ] Reload and check that the chips and results come back from the URL. Add a chip for a deleted department or unreadable field to the URL and check that it shows as unavailable, has no effect on the rows, and can be removed.
+- [ ] Select a row, then change a chip and check that the selection clears. Filter to zero rows, check “Nobody matches these filters”, and use Clear to restore the results for the current text search.
 - [ ] Typing in the search filters by first name, last name, full name or email, ignoring case, after a short pause; the URL holds `q` and the list goes back to the first page.
 - [ ] A search without matches shows "No people match “…”"; "Clear search" empties the field and the URL.
 
 ## Diagram
 
-- [ ] "Diagram" sits beside the search field, before the Department filter, and opens "People · Org chart"; it is there for anyone the People data proves may read people, also when the search or department filter leaves the table empty.
-- [ ] With a search active, the chart ignores it: it reads everyone the caller may read and shows "All people · table search does not apply". A department filter also stays on the table and the chart ignores it.
-- [ ] Closing the chart returns to the same search, department, sort and page. The chart's checks are in [People org chart](people-org-chart.md).
+- [ ] "Diagram" sits beside the search field, before Filter…, and opens "People · Org chart"; it is there for anyone the People data proves may read people, also when the search or chips leaves the table empty.
+- [ ] With a search active, the chart ignores it: it reads everyone the caller may read and shows "All people · table search does not apply". The chips stay on the table and the chart ignores them.
+- [ ] Closing the chart returns to the same search, chips, sort and page. The chart's checks are in [People org chart](people-org-chart.md).
 
 ## Set manager
 
@@ -69,7 +71,7 @@ As an admin, with terms "Scotland" added in Settings › Employment terms (the d
 
 - [ ] `/people?sort=bogus&dir=sideways&after=junk&q=` opens the normal list.
 - [ ] With the API failing, the page shows "Couldn’t load people" and "Try again" reloads the list once the API is back.
-- [ ] At a narrow canvas the table scrolls sideways inside its frame, the Name column and header row stay pinned, the Department and Manager columns are readable, and the Department filter sits beside search.
+- [ ] At a narrow canvas the table scrolls sideways inside its frame, the Name column and header row stay pinned, the Department and Manager columns are readable, and the Filter… button stays reachable and the chips wrap.
 
 ## Reset setup
 
