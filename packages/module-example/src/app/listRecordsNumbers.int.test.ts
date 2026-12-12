@@ -1,10 +1,13 @@
 import { integer, numeric, type Orm, pgTable, sql, text, uuid } from "@getbroccoli/sdk/db";
 import {
   listRecords,
+  recordStorage,
   type FieldDescription,
   type RecordListSource,
+  type RecordStorage,
 } from "@getbroccoli/sdk/records";
 import { queryCounter } from "@getbroccoli/sdk/testing";
+import { expectTypeOf } from "vitest";
 
 import { expect, SYSTEM, test } from "#test/support";
 
@@ -60,6 +63,39 @@ test("pages in exact decimal order when two amounts round to the same number", a
   const second = await listRecords(SYSTEM, { ...args, after: first.pageInfo.endCursor }, source);
   expect(second.edges.map(({ node }) => node.title)).toEqual(["A"]);
   expect(second.pageInfo.hasNextPage).toBe(false);
+});
+
+test("lists the same filtered and sorted rows with record storage as with explicit columns", async ({
+  orm,
+}) => {
+  const { table, id, columns, ...source } = await decimalSource(orm);
+  await orm.insert(table).values([
+    { name: "A", amount: "12.5" },
+    { name: "B", amount: "3.5" },
+    { name: "C", amount: "0.5" },
+  ]);
+  const args = {
+    filter: [{ field: "amount", from: 1, to: null }],
+    order: { field: "amount", direction: "ASC" },
+  } as const;
+  const explicit = await listRecords(SYSTEM, args, { ...source, table, id, columns });
+  const storage = recordStorage({ table, id, columns });
+  const declared = await listRecords(SYSTEM, args, { ...source, storage });
+
+  expect(explicit.edges.map(({ node }) => node.title)).toEqual(["B", "A"]);
+  expect(declared).toEqual(explicit);
+});
+
+test("record storage only takes columns from its table", () => {
+  expectTypeOf(() =>
+    recordStorage({ table: amounts, id: amounts.id, columns: { amount: amounts.amount } }),
+  ).returns.toExtend<RecordStorage>();
+  expectTypeOf(() => {
+    // @ts-expect-error The id must belong to amounts.
+    recordStorage({ table: amounts, id: decimals.id, columns: {} });
+    // @ts-expect-error The mapped column must belong to amounts.
+    recordStorage({ table: amounts, id: amounts.id, columns: { amount: decimals.amount } });
+  }).returns.toEqualTypeOf<void>();
 });
 
 test("preserves the record's own __exactNumber column when ordering by amount", async ({ orm }) => {
@@ -138,7 +174,7 @@ const decimals = pgTable("test_decimal_amounts", {
   __exactNumber: text("note"),
 });
 
-async function decimalSource(orm: Orm): Promise<RecordListSource<typeof decimals>> {
+async function decimalSource(orm: Orm) {
   await orm.execute(sql`
     create table test_decimal_amounts (id uuid primary key default uuidv7(), name text not null, amount numeric, note text)
   `);
@@ -155,5 +191,5 @@ async function decimalSource(orm: Orm): Promise<RecordListSource<typeof decimals
       title: name,
       values: { name, amount: amount === null ? null : Number(amount), note: __exactNumber },
     }),
-  };
+  } satisfies RecordListSource<typeof decimals>;
 }
