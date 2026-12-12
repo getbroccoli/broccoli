@@ -1,6 +1,7 @@
 /**
- * Whether the next session read must reach the API. Once setup is done, the session changes only
- * through what reloads the page or calls `forgetSession`, so navigation reads it from the cache.
+ * Whether the next session read must reach the API. Once setup is done, navigation reads the
+ * session from the cache: the caller's own changes clear the cache, reload the page or call
+ * `forgetSession`, and someone else's show once the tab is shown again.
  */
 let unread = true;
 

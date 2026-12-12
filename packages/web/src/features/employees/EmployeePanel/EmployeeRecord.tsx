@@ -1,6 +1,6 @@
 import { useBlocker, useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { cn, Tabs, TabsList, TabsPanel, TabsTab } from "@getbroccoli/web-sdk/ui";
+import { useEffect, useRef, useState } from "react";
+import { Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
 
 import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
 import { EmployeeDocuments } from "@/features/documents";
@@ -24,6 +24,7 @@ import { shownTab } from "./employeePanelSearch";
 import { INPUT_KEYS } from "./employeeDraft";
 import { KeyFacts } from "./KeyFacts";
 import { RemoveEmployeeDialog } from "./RemoveEmployeeDialog";
+import { VisitedPanel } from "./VisitedPanel";
 import { useEmployeeDraft } from "./useEmployeeDraft";
 import { personOverviewParts } from "./moduleParts";
 import { termsTabAccess } from "./termsTabAccess";
@@ -223,28 +224,3 @@ export function EmployeeRecord({ employee, onClose }: Props) {
 }
 
 const EMAIL_FIELD = EMPLOYEE_DESCRIPTION.fields.find((field) => field.key === "email")!;
-
-/** A tab's panel that mounts on its first visit and then stays, so switching back neither reloads nor redraws it. */
-function VisitedPanel({
-  value,
-  shown,
-  className,
-  children,
-}: {
-  value: string;
-  shown: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  const [visited, setVisited] = useState(value === shown);
-  if (!visited && value === shown) setVisited(true);
-  return (
-    <TabsPanel
-      value={value}
-      keepMounted
-      className={cn("subtle-scrollbar flex-1 overflow-y-auto px-6 py-6", className)}
-    >
-      {visited && children}
-    </TabsPanel>
-  );
-}

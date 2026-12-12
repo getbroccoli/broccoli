@@ -6,6 +6,7 @@ import {
   PermissionSettingsDocument,
   type PermissionProfileFieldsFragment,
 } from "@/__generated__/graphql";
+import { forgetSession } from "@/apollo";
 import { forgetProfileAssignments } from "@/features/employees";
 
 /** Removes a deleted department from every cached list. */
@@ -84,9 +85,11 @@ export function forgetProfileHolders(cache: ApolloCache, id: string): void {
 
 /**
  * Puts a saved profile in the cached list in the server's order: the code profiles as they are,
- * then the custom ones by label; a list not in the cache stays out of it.
+ * then the custom ones by label; a list not in the cache stays out of it. The caller may hold
+ * the profile, so the session is read again too.
  */
 export function rememberProfile(cache: ApolloCache, profile: PermissionProfile): void {
+  forgetSession();
   cache.updateQuery({ query: PermissionSettingsDocument }, (data) => {
     if (!data) return data;
     const profiles = data.permissionProfiles.profiles;

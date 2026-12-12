@@ -68,6 +68,7 @@
     "src/lib/useIdentityChange": ["src/apollo", "src/lib/sameOriginPath"],
     "src/features/auth": [
       "src/__generated__",
+      "src/apollo",
       "src/features/setup",
       "src/i18n",
       "src/lib/postJson",

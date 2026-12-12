@@ -16,7 +16,6 @@ import {
   DuplicatePermissionProfileDocument,
   SetPermissionProfileActiveDocument,
 } from "@/__generated__/graphql";
-import { forgetSession } from "@/apollo";
 import { t } from "@/i18n";
 
 import { forgetProfile, isCustomProfile, type PermissionProfile, rememberProfile } from "../cache";
@@ -43,8 +42,6 @@ export function ProfileMenu({ profile, onRefresh }: Props) {
     update: (cache, { data }) => {
       const changed = data?.permissions.setProfileActive.profile;
       if (changed) rememberProfile(cache, changed);
-      // The caller may hold this profile, so their own operations may have changed.
-      forgetSession();
     },
   });
   const [deleteProfile, deletion] = usePayloadMutation(DeletePermissionProfileDocument);
