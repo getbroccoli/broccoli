@@ -72,13 +72,14 @@ export function RecordListPart({
   const tab = use(TabRows);
   const self = useRef({});
   useEffect(() => tab?.claim(self.current), [tab]);
+  useEffect(() => (main ? tab?.keepVisible() : undefined), [tab, main]);
   const loaded = connection?.edges.length;
   const more = connection?.pageInfo.hasNextPage ?? false;
   useEffect(() => {
     if (loaded !== undefined && after === null) {
-      tab?.report(self.current, { rows: loaded, more, keepVisible: main });
+      tab?.report(self.current, { rows: loaded, more });
     }
-  }, [tab, loaded, more, after, main]);
+  }, [tab, loaded, more, after]);
   const rows: Row[] | undefined = connection?.edges.map(({ node }) => ({
     id: node.id,
     title: node.title,

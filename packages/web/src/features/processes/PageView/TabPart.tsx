@@ -3,22 +3,36 @@ import { tabSlugOf } from "@getbroccoli/web-sdk/pages";
 import { TabsPanel } from "@getbroccoli/web-sdk/ui";
 import { use, useMemo, useRef } from "react";
 
-import { TabCounts, TabRows } from "./tabRows";
+import { type ListCount, TabCounts, TabRows } from "./tabRows";
 
 /** One tab's panel; it stays mounted while hidden, so its first list loads and counts the tab. */
 export function TabPart({ element, children }: ComponentRenderProps<{ label: string }>) {
   const slug = tabSlugOf(element.props.label);
   const send = use(TabCounts);
   const counted = useRef<object | null>(null);
-  const rows = useMemo(
-    () => ({
+  const count = useRef<ListCount | undefined>(undefined);
+  const keepVisible = useRef(false);
+  const rows = useMemo(() => {
+    const publish = () => {
+      if (count.current) send(slug, { ...count.current, keepVisible: keepVisible.current });
+    };
+    return {
       claim: (list: object) => void (counted.current ??= list),
-      report: (list: object, count: Parameters<typeof send>[1]) => {
-        if (counted.current === list) send(slug, count);
+      report: (list: object, loaded: ListCount) => {
+        if (counted.current !== list) return;
+        count.current = loaded;
+        publish();
       },
-    }),
-    [slug, send],
-  );
+      keepVisible: () => {
+        keepVisible.current = true;
+        publish();
+        return () => {
+          keepVisible.current = false;
+          publish();
+        };
+      },
+    };
+  }, [slug, send]);
   return (
     <TabsPanel value={slug} keepMounted>
       <TabRows value={rows}>{children}</TabRows>

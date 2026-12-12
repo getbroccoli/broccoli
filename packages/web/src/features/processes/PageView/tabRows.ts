@@ -2,10 +2,11 @@ import { createContext } from "react";
 
 export type ListCount = { rows: number; more: boolean; keepVisible?: boolean };
 
-/** How a tab learns its first list's row count: the list claims the tab once, then reports. */
+/** How a tab learns its first list's row count and whether it holds the main list. */
 export const TabRows = createContext<{
   claim(list: object): void;
   report(list: object, count: ListCount): void;
+  keepVisible(): () => void;
 } | null>(null);
 
 /** The counts after a tab reports: the same object when the tab already holds this count. */
