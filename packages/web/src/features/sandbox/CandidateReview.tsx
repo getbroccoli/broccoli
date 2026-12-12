@@ -82,12 +82,7 @@ export function CandidateReview({ runId, returnPath }: Props) {
         </p>
       )}
       <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          disabled={pending}
-          onClick={() => window.location.replace("/")}
-        >
+        <Button type="button" variant="ghost" disabled={pending} onClick={() => cancelReview()}>
           {t("sandbox.review.cancel")}
         </Button>
         <Button disabled={!canConfirm} onClick={() => void confirm()}>
@@ -96,4 +91,11 @@ export function CandidateReview({ runId, returnPath }: Props) {
       </div>
     </>
   );
+}
+
+/** The review page's Cancel: back to the page the owner came from, or Studio when no page came before. */
+function cancelReview() {
+  // The owner follows a link from the preview, so the tab's own history holds the page to return to.
+  if (window.history.length > 1) window.history.back();
+  else window.location.assign("/settings/studio");
 }
