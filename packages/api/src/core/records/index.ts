@@ -95,10 +95,11 @@ export function recordsManifest(
     name: "records",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     events: {
-      "records.changed": async ({ recordType, recordId, operation }) => {
+      "records.changed": ({ recordType, recordId, operation }) => {
         if (operation === "DELETED") {
           logger.info({ recordType, recordId, outcome: "deleted" }, "Record deleted");
         }
+        return Promise.resolve();
       },
     },
     resolvers: createResolvers(registry, {
