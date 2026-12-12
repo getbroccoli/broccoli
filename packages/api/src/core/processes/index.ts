@@ -45,6 +45,7 @@ export type {
   CanonicalId,
   PageModule,
   PortOf,
+  RecordCapabilityOn,
   TriggeringEventRegistration,
   TriggeringEvents,
 } from "./domain";

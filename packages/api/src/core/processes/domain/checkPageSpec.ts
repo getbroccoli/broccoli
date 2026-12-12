@@ -29,8 +29,11 @@ export interface PageModule {
 /** Reads a record type's port, if the declaring module reaches it. */
 export type PortOf = (recordType: string) => RecordPort | undefined;
 
-/** Whether a record type the declaring module reaches turns attachments on. */
-export type AttachmentsOn = (recordType: string) => boolean;
+/** Whether a record type the declaring module reaches turns the named capability on. */
+export type RecordCapabilityOn = (
+  recordType: string,
+  capability: "attachments" | "labels",
+) => boolean;
 
 /** Whether a record type's records take custom fields, whose `custom.<id>` names a `RecordDetail` may show. */
 export type TakesCustomFields = (recordType: string) => boolean;
@@ -63,7 +66,7 @@ export function checkPageSpec(
   kind: PageKind,
   portOf: PortOf,
   canonicalId: CanonicalId,
-  attachmentsOn: AttachmentsOn,
+  capabilityOn: RecordCapabilityOn,
   takesCustomFields: TakesCustomFields,
 ): PageSpec | string {
   if (!satisfies(PAGE_CATALOG_VERSION, catalog)) {
@@ -83,7 +86,7 @@ export function checkPageSpec(
       kind,
       portOf,
       canonicalId,
-      attachmentsOn,
+      capabilityOn,
       takesCustomFields,
       titleField,
     );
@@ -122,7 +125,7 @@ function recordReadProblem(
   kind: PageKind,
   portOf: PortOf,
   canonicalId: CanonicalId,
-  attachmentsOn: AttachmentsOn,
+  capabilityOn: RecordCapabilityOn,
   takesCustomFields: TakesCustomFields,
   titleField: string | undefined,
 ): string | null {
@@ -149,15 +152,15 @@ function recordReadProblem(
       const { recordType, done, total } = element.props;
       return kindedFieldProblem(recordType, [done, total], SHOWN_FIELD_KINDS.Progress, portOf);
     }
-    case "Attachments": {
+    case "Attachments":
+    case "Labels": {
       const { recordType } = element.props;
       if (!portOf(recordType)) return `names record type ${recordType}, ${UNREACHED}`;
-      return attachmentsOn(recordType)
+      const capability = element.type === "Labels" ? "labels" : "attachments";
+      return capabilityOn(recordType, capability)
         ? null
-        : `shows attachments of record type ${recordType}, which does not turn attachments on`;
+        : `shows ${capability} of record type ${recordType}, which does not turn ${capability} on`;
     }
-    case "Labels":
-      return labelsProblem(element.props.recordType, portOf);
     case "History": {
       const { recordType } = element.props;
       return portOf(recordType) ? null : `names record type ${recordType}, ${UNREACHED}`;
@@ -165,14 +168,6 @@ function recordReadProblem(
     default:
       return null;
   }
-}
-
-function labelsProblem(recordType: string, portOf: PortOf): string | null {
-  const port = portOf(recordType);
-  if (!port) return `names record type ${recordType}, ${UNREACHED}`;
-  return port.fields.some(({ name, kind }) => name === "labels" && kind === "labels")
-    ? null
-    : `shows labels of record type ${recordType}, which does not turn labels on`;
 }
 
 /** Why a record's shown fields cannot be read; who created the record counts as one it describes. */

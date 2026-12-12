@@ -77,6 +77,7 @@ export {
   checkPageSpec,
   type PageModule,
   type PortOf,
+  type RecordCapabilityOn,
   reachedRegistrations,
   UNREACHED,
 } from "./checkPageSpec";

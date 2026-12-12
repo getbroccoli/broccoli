@@ -8,6 +8,7 @@ import {
   menuProblem,
   type PageModule,
   type PortOf,
+  type RecordCapabilityOn,
   reachedRegistrations,
   UNREACHED,
 } from "../../processes";
@@ -66,7 +67,8 @@ export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage
     const reached = (recordType: string) => reachedBy(module)(recordType);
     const portOf: PortOf = (recordType) => reached(recordType)?.port;
     const editableFields: EditableFieldsOf = (recordType) => editableFieldsIn(reached(recordType));
-    const attachmentsOn = (recordType: string) => reached(recordType)?.attachments === true;
+    const capabilityOn: RecordCapabilityOn = (recordType, capability) =>
+      reached(recordType)?.[capability] === true;
     const takesCustomFields = (recordType: string) =>
       reached(recordType)?.customFields !== undefined;
     const pages =
@@ -78,7 +80,7 @@ export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage
             portOf,
             editableFields,
             canonicalId,
-            attachmentsOn,
+            capabilityOn,
             takesCustomFields,
           );
           if (typeof checked === "string") throw refuse(`page ${page.path} ${checked}`);
@@ -118,7 +120,7 @@ function checkedPage(
   portOf: PortOf,
   editableFields: EditableFieldsOf,
   canonicalId: ReturnType<typeof canonicalIdOf>,
-  attachmentsOn: (recordType: string) => boolean,
+  capabilityOn: RecordCapabilityOn,
   takesCustomFields: (recordType: string) => boolean,
 ): CheckedAppPage | string {
   const segments = parseAppPagePath(page.path);
@@ -144,7 +146,7 @@ function checkedPage(
       return `finds param ${name} by field ${field}, which is no filterable text field of ${recordType}`;
     recordParams[name] = { recordType, field: field ?? null };
   }
-  const spec = checkPageSpec(page, "app", portOf, canonicalId, attachmentsOn, takesCustomFields);
+  const spec = checkPageSpec(page, "app", portOf, canonicalId, capabilityOn, takesCustomFields);
   if (typeof spec === "string") return spec;
   const patternReason = pagePatternProblem(spec, portOf);
   if (patternReason) return patternReason;

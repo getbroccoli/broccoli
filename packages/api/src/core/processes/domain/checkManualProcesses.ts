@@ -19,11 +19,11 @@ import { actionProblem } from "./actionParams";
 import type { TriggeringEvents } from "./eventTrigger";
 import { assigneeProblem, triggerProblem } from "./processTriggerChecks";
 import {
-  type AttachmentsOn,
   type CanonicalId,
   canonicalIdOf,
   checkPageSpec,
   type PortOf,
+  type RecordCapabilityOn,
   reachedRegistrations,
   type TakesCustomFields,
   UNREACHED,
@@ -81,11 +81,10 @@ export function checkManualProcesses(
     const refuse = (reason: string) => moduleProblem(module.id, reason);
     const reachedOf = reachedBy(module);
     const portOf = (recordType: string) => reachedOf(recordType)?.port;
-    const attachmentsOn = (recordType: string) => reachedOf(recordType)?.attachments === true;
+    const capabilityOn: RecordCapabilityOn = (recordType, capability) =>
+      reachedOf(recordType)?.[capability] === true;
     const takesCustomFields = (recordType: string) =>
       reachedOf(recordType)?.customFields !== undefined;
-    const employeeFieldsOf = (recordType: string) =>
-      reachedOf(recordType)?.processes?.employeeFields ?? [];
     const problems = collectProblems();
     const pageIds = problems.need(() =>
       uniqueKeys(module.pages ?? [], ({ id }) => id, "two pages have the id", refuse),
@@ -96,7 +95,8 @@ export function checkManualProcesses(
     const reach = {
       pageIds,
       portOf,
-      employeeFieldsOf,
+      employeeFieldsOf: (recordType: string) =>
+        reachedOf(recordType)?.processes?.employeeFields ?? [],
       // A type without processes has no readEmployees, so a custom assignee field would pass
       // startup and fail at run time; only a type that processes reach may name one.
       takesCustomFields: (recordType: string) =>
@@ -113,7 +113,7 @@ export function checkManualProcesses(
     const pages = new Map<string, CheckedPageStep["page"]>();
     problems.check(() =>
       checkEach(module.pages ?? [], (page) => {
-        const spec = parsePage(page, portOf, canonicalId, attachmentsOn, takesCustomFields);
+        const spec = parsePage(page, portOf, canonicalId, capabilityOn, takesCustomFields);
         if (typeof spec === "string") throw refuse(`page ${page.id} ${spec}`);
         pages.set(page.id, { title: page.title, spec });
       }),
@@ -221,17 +221,10 @@ function parsePage(
   page: PageDeclaration,
   portOf: PortOf,
   canonicalId: CanonicalId,
-  attachmentsOn: AttachmentsOn,
+  capabilityOn: RecordCapabilityOn,
   takesCustomFields: TakesCustomFields,
 ): PageSpec | string {
-  const spec = checkPageSpec(
-    page,
-    "process",
-    portOf,
-    canonicalId,
-    attachmentsOn,
-    takesCustomFields,
-  );
+  const spec = checkPageSpec(page, "process", portOf, canonicalId, capabilityOn, takesCustomFields);
   if (typeof spec === "string") return spec;
   // The declaration's title names the page in the app; its heading may not say otherwise.
   for (const [key, element] of Object.entries(spec.elements)) {
