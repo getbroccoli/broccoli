@@ -36,7 +36,6 @@ export function createRecordDeleteService({
         records: [{ recordId: id, changes: [] }],
       });
       await deleteAttachments(tx, recordType, [id]);
-      logger.info({ recordType, recordId: id, outcome: "deleted" }, "Record deletion written");
     } catch (error) {
       const code = error instanceof ApplicationError ? error.code.toLowerCase() : "unexpected";
       if (code === "forbidden" || code === "invalid_input") {
