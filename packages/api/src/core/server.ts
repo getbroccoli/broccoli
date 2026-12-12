@@ -185,7 +185,7 @@ export async function startServer(
         break;
     }
     live = createLiveNudges(
-      (headers) => current().resolveSecurity(headers),
+      (headers, options) => current().resolveSecurity(headers, options),
       () => current().modules.recordTypes,
       logger,
     );

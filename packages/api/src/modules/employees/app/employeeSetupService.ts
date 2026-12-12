@@ -149,7 +149,7 @@ export function createEmployeeSetupService(): EmployeeSetupService {
             : [];
         },
       );
-      const newEmployees = await placeInLocations(tx, parsed);
+      const newEmployees = await placeInLocations(ctx, tx, cause, parsed);
       const created = await employeeRepository(tx).insertSkippingTakenEmails(newEmployees);
       const managers = await setNewEmployeeManagers(tx, created, managerEmails);
       await recordCreatedEmployees(ctx, tx, created, cause, managers);
@@ -166,7 +166,9 @@ export function createEmployeeSetupService(): EmployeeSetupService {
         return null;
       }
       const placed = await placeInLocations(
+        ctx,
         tx,
+        cause,
         demoEmployees.map(({ employee, locationName }) => ({
           employee: parseNewEmployee(employee),
           locationName,
@@ -252,6 +254,7 @@ export function createEmployeeSetupService(): EmployeeSetupService {
       const termsIdOf = (calendar: BankHolidayCalendar) =>
         termsIds[input.terms.findIndex((entry) => entry.bankHolidayCalendar === calendar)]!;
       const locations = locationRepository(tx);
+      // Only during setup, before anyone else has a tab open, so its new locations need no history.
       await locations.findOrCreate(input.locationTerms.map(({ locationName }) => locationName));
       await locations.setDefaultTerms(
         input.locationTerms.map(({ locationName, bankHolidayCalendar }) => ({
@@ -324,20 +327,34 @@ async function recordTermsSetUp(ctx: SecurityContext, tx: Tx, termsIds: string[]
   });
 }
 
-/** Each employee with the id of the location its name matches, adding the locations no one has yet. */
+/**
+ * Each employee with the id of the location its name matches, adding the locations no one has yet
+ * with their history, so open tabs learn of them.
+ */
 async function placeInLocations<T extends object>(
+  ctx: SecurityContext,
   tx: Tx,
+  cause: HistoryAppend["cause"],
   employees: readonly { employee: T; locationName?: string | null }[],
 ): Promise<(T & { locationId: string | null })[]> {
   // A blank name is no location; any other must pass the location rules, as review checked.
   const names = employees.map(({ locationName }) =>
     locationName?.trim() ? parseLocationName(locationName) : null,
   );
-  const locations = await locationRepository(tx).findOrCreate(
+  const { byName, created } = await locationRepository(tx).findOrCreate(
     names.filter((name) => name !== null),
   );
+  await recordHistory.append(ctx, tx, {
+    recordType: "location",
+    operation: "CREATED",
+    cause,
+    records: created.map(({ id, name }) => ({
+      recordId: id,
+      changes: [{ field: "name", oldValue: null, newValue: name }],
+    })),
+  });
   return employees.map(({ employee }, index) => ({
     ...employee,
-    locationId: names[index] ? locations.get(names[index])!.id : null,
+    locationId: names[index] ? byName.get(names[index])!.id : null,
   }));
 }

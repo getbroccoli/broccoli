@@ -1,4 +1,5 @@
 import {
+  createRecordHistoryService,
   employeeServices,
   employeeSetup,
   expect,
@@ -147,4 +148,24 @@ test("records the initial location's id and name on the imported person's creati
     newLabel: "Leeds",
   });
   await expectHistoryReplaysTo(orm, employeeId);
+});
+
+test("keeps the history of the locations an import adds, so open tabs learn of them", async ({
+  orm,
+  transact,
+}) => {
+  await transact((tx) =>
+    employeeSetup.createImportedEmployees(
+      OWNER,
+      tx,
+      [{ firstName: "Sam", lastName: "Vale", email: "sam@example.com", locationName: "York" }],
+      { kind: "ADDED_FROM_IMPORT" },
+    ),
+  );
+
+  const [york] = await employeeServices(orm).listLocations(OWNER);
+  const { edges } = await createRecordHistoryService().read(orm, "location", york!.id, {});
+  expect(edges.map(({ node }) => [node.operation, node.cause.kind, node.changes])).toEqual([
+    ["CREATED", "ADDED_FROM_IMPORT", [{ field: "name", oldValue: null, newValue: "York" }]],
+  ]);
 });

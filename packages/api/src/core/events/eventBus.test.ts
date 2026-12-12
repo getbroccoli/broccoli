@@ -82,11 +82,6 @@ it("delivers the next dispatch to the module handlers the getter returns then", 
   expect(received).toEqual(["first", "second"]);
 });
 
-function record(received: string[], name: string) {
-  received.push(name);
-  return Promise.resolve();
-}
-
 it("tells a listener the tab whose request published the dispatch, and no tab for the handlers' own", async () => {
   const eventBus = createEventBus(createLogger("silent"));
   const heard: (string | null)[] = [];
@@ -110,3 +105,8 @@ it("tells a listener the tab whose request published the dispatch, and no tab fo
 
   expect(heard).toEqual([null, "tab-1"]);
 });
+
+function record(received: string[], name: string) {
+  received.push(name);
+  return Promise.resolve();
+}

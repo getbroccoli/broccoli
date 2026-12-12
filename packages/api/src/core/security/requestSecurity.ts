@@ -11,5 +11,11 @@ export interface RequestSecurity {
   browserSessionId?: string;
 }
 
-/** Reads the security context of a request from its headers; see `resolveSecurityContext`. */
-export type SecurityResolver = (headers: IncomingHttpHeaders) => Promise<RequestSecurity>;
+/**
+ * Reads the security context of a request from its headers; see `resolveSecurityContext`. With
+ * `renew: false` a session due for renewal stays so, for a caller that cannot send cookies back.
+ */
+export type SecurityResolver = (
+  headers: IncomingHttpHeaders,
+  options?: { renew: boolean },
+) => Promise<RequestSecurity>;

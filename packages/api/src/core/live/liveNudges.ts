@@ -94,7 +94,9 @@ export function createLiveNudges(
     return Promise.resolve();
   };
 
-  const nudgeRecords = recordNudges(resolveSecurity, recordTypes);
+  const nudgeRecords = recordNudges(resolveSecurity, recordTypes, logger);
+  // One dispatch at a time, so a burst of saves reads each stream's session one save after another.
+  let nudging = Promise.resolve();
 
   return {
     router,
@@ -107,9 +109,7 @@ export function createLiveNudges(
       // Not awaited: a save answers without waiting for the streams.
       if (changes.length > 0) {
         const open = [...streams.values()].flatMap((own) => [...own]);
-        nudgeRecords(open, changes, originTab).catch((error: unknown) => {
-          logger.error({ err: error }, "Live record nudges failed");
-        });
+        nudging = nudging.then(() => nudgeRecords(open, changes, originTab));
       }
       return Promise.resolve();
     },
@@ -124,16 +124,19 @@ export function createLiveNudges(
  * Tells each stream of the changed records its user may read, or to read the session again when
  * what the user may do changed. Each stream's user is read again, so a changed manager already counts.
  */
-function recordNudges(resolveSecurity: SecurityResolver, recordTypes: () => RecordTypeRegistry) {
+function recordNudges(
+  resolveSecurity: SecurityResolver,
+  recordTypes: () => RecordTypeRegistry,
+  logger: Logger,
+) {
   const nudgeStream = async (
     stream: Stream,
     changes: RecordChanged[],
     originTab: string | null,
   ) => {
-    const security = await resolveSecurity(stream.headers).then(
-      (resolved) => resolved.security,
-      () => null,
-    );
+    if (stream.response.writableEnded) return;
+    // A stream cannot send a renewed cookie, so it leaves renewal to the tab's own requests.
+    const { security } = await resolveSecurity(stream.headers, { renew: false });
     const user = security?.user;
     if (!security || !user) {
       // Signed out or removed: the page finds out when it reconnects.
@@ -159,7 +162,14 @@ function recordNudges(resolveSecurity: SecurityResolver, recordTypes: () => Reco
     if (message) stream.response.write(message);
   };
   return async (open: readonly Stream[], changes: RecordChanged[], originTab: string | null) => {
-    await Promise.all(open.map((stream) => nudgeStream(stream, changes, originTab)));
+    await Promise.all(
+      open.map((stream) =>
+        nudgeStream(stream, changes, originTab).catch((error: unknown) => {
+          // The stream stays open: the next change tries again.
+          logger.error({ err: error }, "Live record nudge failed");
+        }),
+      ),
+    );
   };
 }
 

@@ -1,5 +1,6 @@
 import {
   ADMIN,
+  createRecordHistoryService,
   EMPLOYEE,
   employeeServices,
   employeeSetup,
@@ -361,5 +362,20 @@ test("a location's changed terms apply to new people and leave its existing peop
   expect(terms.map(({ id, peopleCount }) => ({ id, peopleCount }))).toEqual([
     { id: defaultId, peopleCount: 1 },
     { id: scotland, peopleCount: 1 },
+  ]);
+});
+
+test("keeps a location's history, so open tabs learn of its changes", async ({ orm }) => {
+  const locations = employeeServices(orm);
+
+  const { id } = await locations.createLocation(ADMIN, { name: "Leeds" });
+  await locations.updateLocation(ADMIN, { id, name: "York" });
+  await locations.deleteLocation(ADMIN, { id });
+
+  const { edges } = await createRecordHistoryService().read(orm, "location", id, {});
+  expect(edges.map(({ node }) => [node.operation, node.changes])).toEqual([
+    ["DELETED", [{ field: "name", oldValue: "York", newValue: null }]],
+    ["UPDATED", [{ field: "name", oldValue: "Leeds", newValue: "York" }]],
+    ["CREATED", [{ field: "name", oldValue: null, newValue: "Leeds" }]],
   ]);
 });

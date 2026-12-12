@@ -56,7 +56,7 @@ test("a change reaches every tab whose user reads the record, except the tab tha
     // The request's approval task comes in the same message.
     const message = {
       type: "records.changed",
-      records: expect.arrayContaining([{ type: "time_off", id, operation: "CREATED" }]),
+      records: expect.arrayContaining([{ type: "time_off", id, operation: "CREATED" }]) as unknown,
     };
     expect(JSON.parse((await other.next())!)).toEqual(message);
     expect(JSON.parse((await manager.next())!)).toEqual(message);
