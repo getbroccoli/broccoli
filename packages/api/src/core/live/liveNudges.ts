@@ -47,6 +47,27 @@ interface Stream {
   session: string;
 }
 
+/** Reads who opens a stream, renewing their session, or answers why they may not. */
+async function signInStream(
+  resolveSecurity: SecurityResolver,
+  request: express.Request,
+  response: express.Response,
+): Promise<{ userId: string; session: string } | null> {
+  try {
+    const { security, renewedCookies } = await resolveSecurity(request.headers);
+    const signedIn = requireSignedIn(security);
+    if (!signedIn.user) {
+      response.sendStatus(401);
+      return null;
+    }
+    if (renewedCookies.length > 0) response.set("Set-Cookie", renewedCookies);
+    return { userId: signedIn.user.userId, session: sessionOf(signedIn) };
+  } catch (error) {
+    sendApplicationError(error, response);
+    return null;
+  }
+}
+
 export function createLiveNudges(
   resolveSecurity: SecurityResolver,
   recordTypes: () => RecordTypeRegistry,
@@ -56,22 +77,9 @@ export function createLiveNudges(
   let closed = false;
 
   const router = express.Router().get("/live", async (request, response) => {
-    let userId: string;
-    let session: string;
-    try {
-      const { security, renewedCookies } = await resolveSecurity(request.headers);
-      const signedIn = requireSignedIn(security);
-      if (!signedIn.user) {
-        response.sendStatus(401);
-        return;
-      }
-      userId = signedIn.user.userId;
-      session = sessionOf(signedIn);
-      if (renewedCookies.length > 0) response.set("Set-Cookie", renewedCookies);
-    } catch (error) {
-      sendApplicationError(error, response);
-      return;
-    }
+    const signedIn = await signInStream(resolveSecurity, request, response);
+    if (!signedIn) return;
+    const { userId, session } = signedIn;
     // The tab may have gone, or the server begun stopping, while the session was read.
     if (closed || response.destroyed) {
       response.end();
