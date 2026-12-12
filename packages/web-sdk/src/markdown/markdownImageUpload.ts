@@ -6,7 +6,10 @@ import { $prose } from "@milkdown/utils";
 import { t } from "../copy";
 import { imageMarkdownOf, IMAGE_MIME_TYPES } from "./markdownImage";
 
-export type UploadMarkdownImage = (file: File) => Promise<{ id: string } | { refusal: string }>;
+export type UploadMarkdownImage = (
+  file: File,
+  signal: AbortSignal,
+) => Promise<{ id: string } | { refusal: string }>;
 
 type Options = {
   uploadOf: () => UploadMarkdownImage | undefined;
@@ -20,6 +23,16 @@ export function markdownImageUpload({ uploadOf, showRefusal }: Options) {
       receiveImages(view, files, pos, { uploadOf, showRefusal }, ctx.get(parserCtx));
     return new Plugin<DecorationSet>({
       key: uploads,
+      view(view) {
+        const controller = new AbortController();
+        uploadControllers.set(view, controller);
+        return {
+          destroy() {
+            controller.abort();
+            uploadControllers.delete(view);
+          },
+        };
+      },
       state: {
         init: () => DecorationSet.empty,
         apply(transaction, previous) {
@@ -58,6 +71,13 @@ export function markdownImageUpload({ uploadOf, showRefusal }: Options) {
   });
 }
 
+/** Stops uploads before the editor starts tearing down its plugins. */
+export function cancelImageUploads(editor: Editor) {
+  editor.action((ctx) => {
+    if (ctx.isInjected(editorViewCtx)) uploadControllers.get(ctx.get(editorViewCtx))?.abort();
+  });
+}
+
 /** Tries a file chosen in the toolbar at the selection the editor still holds. */
 export function uploadImageAtCursor(
   editor: Editor,
@@ -86,26 +106,29 @@ function receiveImages(
   parse: ParseMarkdown,
 ): boolean {
   const upload = uploadOf();
-  if (!upload || !view.editable || files.length === 0) return false;
+  const signal = uploadControllers.get(view)?.signal;
+  if (!upload || !signal || signal.aborted || !view.editable || files.length === 0) return false;
   showRefusal(undefined);
   for (const file of files) {
     if (!IMAGE_MIME_TYPES.includes(file.type)) {
       showRefusal(t("attachments.unsupportedFile"));
       continue;
     }
-    void uploadAt(view, file, pos, upload, parse, showRefusal);
+    void uploadAt(view, file, pos, upload, signal, parse, showRefusal);
   }
   return true;
 }
 
 type UploadChange = { add: Decoration } | { remove: symbol };
 const uploads = new PluginKey<DecorationSet>("markdownImages");
+const uploadControllers = new WeakMap<EditorView, AbortController>();
 
 async function uploadAt(
   view: EditorView,
   file: File,
   pos: number,
   upload: UploadMarkdownImage,
+  signal: AbortSignal,
   parse: ParseMarkdown,
   showRefusal: Options["showRefusal"],
 ) {
@@ -124,9 +147,9 @@ async function uploadAt(
   view.dispatch(view.state.tr.setMeta(uploads, { add: widget } satisfies UploadChange));
 
   const result = await Promise.resolve()
-    .then(() => upload(file))
+    .then(() => (signal.aborted ? undefined : upload(file, signal)))
     .catch(() => ({ refusal: t("attachments.uploadFailed") }));
-  if (view.isDestroyed) return;
+  if (!result || signal.aborted || view.isDestroyed) return;
   if ("refusal" in result) showRefusal(result.refusal);
 
   const place = uploads

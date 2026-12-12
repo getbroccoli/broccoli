@@ -1,5 +1,5 @@
 import { attachmentRefusalOf, attachmentUploadErrorText } from "./attachmentRefusal";
-import { sendAttachment } from "./attachmentUpload";
+import { sendAttachment, UPLOAD_ABORTED } from "./attachmentUpload";
 import {
   attachmentsOf,
   loadMoreAttachments,
@@ -25,10 +25,14 @@ export function useRecordAttachments(recordType: string, recordId: string) {
     })),
     canChange,
     upload: canChange
-      ? async (file: File) => {
+      ? async (file: File, signal?: AbortSignal) => {
+          if (signal?.aborted) return { refusal: attachmentUploadErrorText(UPLOAD_ABORTED) };
           const refusal = attachmentRefusalOf(file);
           if (refusal) return { refusal: attachmentUploadErrorText(refusal) };
-          const outcome = await sendAttachment(file, recordType, recordId).result;
+          const { result, cancel } = sendAttachment(file, recordType, recordId);
+          signal?.addEventListener("abort", cancel, { once: true });
+          const outcome = await result.finally(() => signal?.removeEventListener("abort", cancel));
+          if (signal?.aborted) return { refusal: attachmentUploadErrorText(UPLOAD_ABORTED) };
           if (typeof outcome === "string") return { refusal: attachmentUploadErrorText(outcome) };
           refreshAfterUpload(query);
           return outcome;

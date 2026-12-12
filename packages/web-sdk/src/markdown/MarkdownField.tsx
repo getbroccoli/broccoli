@@ -2,7 +2,7 @@ import { editorViewCtx, type Editor } from "@milkdown/core";
 import { listenerCtx } from "@milkdown/plugin-listener";
 import { getGfmFormat } from "@milkdown/preset-gfm";
 import { getMarkdown } from "@milkdown/utils";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { t } from "../copy";
 import { FieldError, Label } from "../ui";
@@ -55,7 +55,7 @@ export function MarkdownField({
     onImageRef.current = onImage;
   }, [onChange, onImage]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // Too complex to edit: no editor, so a save can never write over the text.
     if (complex) return;
     const element = root.current;
@@ -93,6 +93,7 @@ export function MarkdownField({
     });
 
     return () => {
+      // Stop uploads during unmount, before a response can change the form after Cancel.
       cancelled = true;
       loaded.current = null;
       void created?.destroy();

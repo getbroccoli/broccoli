@@ -1,4 +1,10 @@
-import { defaultValueCtx, Editor, remarkStringifyOptionsCtx, rootCtx } from "@milkdown/core";
+import {
+  defaultValueCtx,
+  Editor,
+  EditorStatus,
+  remarkStringifyOptionsCtx,
+  rootCtx,
+} from "@milkdown/core";
 import { clipboard } from "@milkdown/plugin-clipboard";
 import { history } from "@milkdown/plugin-history";
 import { listener, listenerConfigCtx, listenerCtx } from "@milkdown/plugin-listener";
@@ -13,7 +19,11 @@ import {
 import { extendListItemSchemaForTask, gfm, taskCheckboxPlugin } from "@milkdown/preset-gfm";
 
 import { t } from "../copy";
-import { markdownImageUpload, type UploadMarkdownImage } from "./markdownImageUpload";
+import {
+  cancelImageUploads,
+  markdownImageUpload,
+  type UploadMarkdownImage,
+} from "./markdownImageUpload";
 import { markdownUrl } from "./markdownUrl";
 
 type MarkdownEditorOptions = {
@@ -57,7 +67,11 @@ export async function createMarkdownEditor({
     .use(emptyParagraphChildren)
     .use(emptyTaskItemAsPlain);
 
-  if (images) editor.use(markdownImageUpload(images));
+  if (images) {
+    editor.use(markdownImageUpload(images)).onStatusChange((status) => {
+      if (status === EditorStatus.OnDestroy) cancelImageUploads(editor);
+    });
+  }
   await editor.remove(remarkPreserveEmptyLinePlugin);
   return editor.create();
 }

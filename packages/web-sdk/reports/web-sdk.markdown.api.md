@@ -38,7 +38,7 @@ type Props_2 = {
 };
 
 // @public (undocumented)
-type UploadMarkdownImage = (file: File) => Promise<{
+type UploadMarkdownImage = (file: File, signal: AbortSignal) => Promise<{
     id: string;
 } | {
     refusal: string;

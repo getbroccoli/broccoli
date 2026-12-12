@@ -42,7 +42,7 @@ export function useRecordAttachments(recordType: string, recordId: string): {
         url: string;
     }[];
     canChange: boolean;
-    upload: ((file: File) => Promise<{
+    upload: ((file: File, signal?: AbortSignal) => Promise<{
         id: string;
         name: string;
         url: string;

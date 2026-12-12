@@ -97,6 +97,40 @@ it("replaces the upload chip with an attachment at the original place after an e
   expect(root.querySelector("[role=status]")).toBeNull();
 });
 
+it("aborts an in-flight image upload when the editor is destroyed", async () => {
+  const started = Promise.withResolvers<AbortSignal>();
+  const pending = Promise.withResolvers<{ refusal: string }>();
+  const showRefusal = vi.fn();
+  const images = {
+    uploadOf: () => (_file: File, signal: AbortSignal) => {
+      started.resolve(signal);
+      return pending.promise;
+    },
+    showRefusal,
+  };
+  const { editor } = await editorOf("Notes", undefined, images);
+  uploadImageAtCursor(editor, new File(["image"], "proof.png", { type: "image/png" }), images);
+  const signal = await started.promise;
+  expect(signal.aborted).toBe(false);
+
+  const destroyed = editor.destroy();
+  expect(signal.aborted).toBe(true);
+  pending.resolve({ refusal: "Upload cancelled." });
+  await destroyed;
+
+  expect(showRefusal).toHaveBeenCalledExactlyOnceWith(undefined);
+});
+
+it("drops an image queued before the editor is destroyed", async () => {
+  const upload = vi.fn(() => Promise.resolve({ id: "image-id" }));
+  const images = { uploadOf: () => upload, showRefusal: () => {} };
+  const { editor } = await editorOf("Notes", undefined, images);
+  uploadImageAtCursor(editor, new File(["image"], "proof.png", { type: "image/png" }), images);
+  await editor.destroy();
+
+  expect(upload).not.toHaveBeenCalled();
+});
+
 it("takes away the upload chip and shows the refusal without changing the text", async () => {
   const showRefusal = vi.fn();
   const images = {
