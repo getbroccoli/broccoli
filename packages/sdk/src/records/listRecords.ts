@@ -24,6 +24,7 @@ import {
 } from "../db";
 import { inRecordScope, type PermissionObject, type SecurityContext } from "../security";
 import { optionPosition } from "./optionPosition";
+import type { RecordStorage } from "./recordStorage";
 import type {
   FieldDescription,
   FieldKind,
@@ -42,8 +43,21 @@ export function listRecords<Table extends PgTable>(
   { filter = [], titleContains, order: fieldOrder, customFields = [], ...page }: RecordListArgs,
   source: RecordListSource<Table>,
 ): Promise<Connection<PortRecord>> {
-  const { db, table, id, title, scope, toRecord } = source;
-  const sortField = fieldOrder && sortFieldOf(source, customFields, fieldOrder.field);
+  const { db, title, scope, fields, customFields: customColumn, toRecord } = source;
+  const { table, id, columns } = "storage" in source ? source.storage : source;
+  // The table and columns in one shape, whether the source names them or a storage does.
+  const listSource: RecordListSource<Table> = {
+    db,
+    table,
+    id,
+    title,
+    scope,
+    fields,
+    columns,
+    ...(customColumn && { customFields: customColumn }),
+    toRecord,
+  };
+  const sortField = fieldOrder && sortFieldOf(listSource, customFields, fieldOrder.field);
   const descending = fieldOrder?.direction === "DESC";
   const sort: KeysetColumn[] = sortField
     ? nullsLast(sortField.expression, descending, sql`${sortField.empty}`)
@@ -76,7 +90,7 @@ export function listRecords<Table extends PgTable>(
           .where(
             and(
               inScope,
-              ...filter.map((condition) => conditionSql(source, customFields, condition)),
+              ...filter.map((condition) => conditionSql(listSource, customFields, condition)),
               titleContains ? ilike(title, containsPattern(titleContains)) : undefined,
               after ? afterKeyset(order, after) : undefined,
             ),
@@ -94,22 +108,36 @@ export function listRecords<Table extends PgTable>(
 }
 
 /** The one table `listRecords` pages through, and how its rows become records. */
-export interface RecordListSource<Table extends PgTable> {
+export type RecordListSource<Table extends PgTable> = RecordListDetails<Table> &
+  (
+    | {
+        table: Table;
+        /** A uuid column: cursors carry the id as a uuid. */
+        id: AnyPgColumn;
+        /**
+         * The column of each field a filter or the order may name, holding the field's stored value
+         * as `toRecord` returns it, which cursors hold.
+         */
+        columns: Readonly<Record<string, AnyPgColumn>>;
+      }
+    | {
+        /** The table and its field columns, named once by `recordStorage`. */
+        storage: RecordStorage<Table>;
+        table?: never;
+        id?: never;
+        columns?: never;
+      }
+  );
+
+/** What a list source says besides where its rows live. */
+interface RecordListDetails<Table extends PgTable> {
   db: Orm;
-  table: Table;
-  /** A uuid column: cursors carry the id as a uuid. */
-  id: AnyPgColumn;
   /** The title field's column, never null; `toRecord` returns its value as the title, which cursors hold. */
   title: AnyPgColumn;
   /** The object whose read scope applies, and the column of each record's subject; none when every record is about nobody. */
   scope: { object: PermissionObject; subject?: AnyPgColumn };
   /** The port's fields, whose kinds say how a sort compares. */
   fields: readonly FieldDescription[];
-  /**
-   * The column of each field a filter or the order may name, holding the field's stored value as
-   * `toRecord` returns it, which cursors hold.
-   */
-  columns: Readonly<Record<string, AnyPgColumn>>;
   /** The JSONB column holding each custom field's value by field id, for the fields `args.customFields` names. */
   customFields?: AnyPgColumn;
   toRecord: (row: Table["$inferSelect"]) => PortRecord;
@@ -269,11 +297,22 @@ function valueExpression({ kind, expression }: FieldValue): SQL {
   return kind === "number" ? sql`(${expression})::numeric` : expression;
 }
 
+/** The field column map of a source, whether it names its columns or a storage does. */
+function columnsOf<Table extends PgTable>(
+  source: RecordListSource<Table>,
+): Readonly<Record<string, AnyPgColumn>> {
+  return "storage" in source && source.storage
+    ? source.storage.columns
+    : (source as { columns: Readonly<Record<string, AnyPgColumn>> }).columns;
+}
+
 function fieldValueOf<Table extends PgTable>(
-  { fields, columns, customFields: customColumn }: RecordListSource<Table>,
+  source: RecordListSource<Table>,
   customFields: readonly FieldDescription[],
   name: string,
 ): FieldValue | undefined {
+  const { fields, customFields: customColumn } = source;
+  const columns = columnsOf(source);
   const column = Object.hasOwn(columns, name) ? columns[name] : undefined;
   if (column) {
     const kind = fields.find((field) => field.name === name)?.kind;

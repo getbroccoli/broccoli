@@ -5,6 +5,7 @@ import type { CalendarDate } from "../dates";
 import type { Connection, Orm, PageArgs, Tx } from "../db";
 import type { PermissionObject, SecurityContext, Subject } from "../security";
 import type { RecordType } from "./recordHistory";
+import type { RecordStorage } from "./recordStorage";
 
 /**
  * What core needs from the module that owns a record type. Who reads its records follows the
@@ -42,6 +43,11 @@ interface RecordTypeBasics {
   clone?: (ctx: SecurityContext, tx: Tx, input: { id: string; name: string }) => Promise<string>;
   /** What a process needs to run on its records; absent when no process may be about one. */
   processes?: RecordProcessCapabilities;
+  /**
+   * Runs after core saves one of its plain fields, inside the same transaction, so the module can
+   * publish or react; a throw rolls the save back and shows as a refusal.
+   */
+  fieldSaved?(ctx: SecurityContext, tx: Tx, change: FieldSavedChange): Promise<void>;
   /** Where its records keep custom field values; absent when modules may not add fields to it. */
   customFields?: RecordCustomFields;
 }
@@ -67,6 +73,14 @@ export interface RecordCustomFields {
   ): Promise<Map<string, CustomFieldValues>>;
   /** The JSONB column holding them, for queries across records. */
   column: AnyPgColumn;
+}
+
+/** One plain field core saved on a module record, with the value before and after. */
+export interface FieldSavedChange {
+  recordId: string;
+  field: string;
+  oldValue: unknown;
+  newValue: unknown;
 }
 
 /** How a process reads the records it runs on, inside the run's transaction. */
@@ -172,6 +186,12 @@ export interface RecordPort {
   list(ctx: SecurityContext, args: RecordListArgs): Promise<Connection<PortRecord>>;
   /** The records among these canonical ids the caller may read, by id. */
   read(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, PortRecord>>;
+  /**
+   * The table and columns its plain fields are stored in; absent while a module writes its own
+   * saves. With it, Broccoli saves those fields itself and `listRecords` takes it in place of
+   * `table`, `id` and `columns`.
+   */
+  storage?: RecordStorage;
 }
 
 /** A field of a record type as screens see it. */

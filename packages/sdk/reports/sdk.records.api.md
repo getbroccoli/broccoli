@@ -78,6 +78,18 @@ export interface FieldOption {
 export type FieldOptionTone = "POSITIVE" | "NEGATIVE" | "PENDING" | "NEUTRAL";
 
 // @public
+export interface FieldSavedChange {
+    // (undocumented)
+    field: string;
+    // (undocumented)
+    newValue: unknown;
+    // (undocumented)
+    oldValue: unknown;
+    // (undocumented)
+    recordId: string;
+}
+
+// @public
 export interface HistoryAppend {
     // (undocumented)
     cause: {
@@ -246,6 +258,28 @@ export function recordCustomFields<Id extends AnyPgColumn, Fields extends AnyPgC
 }): RecordCustomFields;
 
 // @public
+export interface RecordFieldSave {
+    // (undocumented)
+    field: string;
+    // (undocumented)
+    recordId: string;
+    // (undocumented)
+    recordType: RecordType;
+    // (undocumented)
+    value: unknown;
+}
+
+// @public
+export interface RecordFieldsSave {
+    // (undocumented)
+    recordId: string;
+    // (undocumented)
+    recordType: RecordType;
+    // (undocumented)
+    values: Readonly<Record<string, unknown>>;
+}
+
+// @public
 export interface RecordListArgs extends PageArgs {
     customFields?: readonly FieldDescription[];
     filter?: readonly RecordCondition[];
@@ -254,23 +288,16 @@ export interface RecordListArgs extends PageArgs {
 }
 
 // @public
-export interface RecordListSource<Table extends PgTable> {
-    columns: Readonly<Record<string, AnyPgColumn>>;
-    customFields?: AnyPgColumn;
-    // (undocumented)
-    db: Orm;
-    fields: readonly FieldDescription[];
-    id: AnyPgColumn;
-    scope: {
-        object: PermissionObject;
-        subject?: AnyPgColumn;
-    };
-    // (undocumented)
+export type RecordListSource<Table extends PgTable> = RecordListDetails<Table> & ({
     table: Table;
-    title: AnyPgColumn;
-    // (undocumented)
-    toRecord: (row: Table["$inferSelect"]) => PortRecord;
-}
+    id: AnyPgColumn;
+    columns: Readonly<Record<string, AnyPgColumn>>;
+} | {
+    storage: RecordStorage<Table>;
+    table?: never;
+    id?: never;
+    columns?: never;
+});
 
 // @public (undocumented)
 export type RecordOperation = "CREATED" | "UPDATED" | "DELETED";
@@ -292,6 +319,7 @@ export interface RecordPort {
     labelPlural: string;
     list(ctx: SecurityContext, args: RecordListArgs): Promise<Connection<PortRecord>>;
     read(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, PortRecord>>;
+    storage?: RecordStorage;
     title: string;
 }
 
@@ -317,10 +345,27 @@ export interface Records {
     listAttachments(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, RecordAttachment[]>>;
     readHistory(ctx: SecurityContext, recordType: RecordType, recordId: string, args: PageArgs): Promise<Connection<HistoryLine>>;
     requireCreate(ctx: SecurityContext, object: PermissionObject, subject: Subject): Promise<Exclude<WriteMode, "refused">>;
+    saveField(ctx: SecurityContext, tx: Tx, change: RecordFieldSave): Promise<void>;
+    saveFields(ctx: SecurityContext, tx: Tx, change: RecordFieldsSave): Promise<void>;
     setFields(ctx: SecurityContext, tx: Tx, recordType: RecordType, recordId: string, values: Readonly<Record<string, unknown>>): Promise<void>;
     trusted(tx: Tx): TrustedRecords;
     writeModes(ctx: SecurityContext, object: PermissionObject, action: RecordAction, subjects: readonly Subject[]): Promise<Map<Subject, WriteMode>>;
 }
+
+// @public
+export interface RecordStorage<Table extends PgTable = PgTable> {
+    columns: Readonly<Record<string, AnyPgColumn>>;
+    id: AnyPgColumn;
+    // (undocumented)
+    table: Table;
+}
+
+// @public
+export function recordStorage<Table extends PgTable>(input: {
+    table: Table;
+    id: TableColumn<Table>;
+    columns: Readonly<Record<string, TableColumn<Table>>>;
+}): RecordStorage<Table>;
 
 // @public (undocumented)
 export type RecordType = keyof RecordTypes;
