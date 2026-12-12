@@ -11,27 +11,26 @@ export type UploadMarkdownImage = (
   signal: AbortSignal,
 ) => Promise<{ id: string } | { refusal: string }>;
 
-type Options = {
+export type MarkdownImageOptions = {
   uploadOf: () => UploadMarkdownImage | undefined;
   showRefusal: (refusal: string | undefined) => void;
+  onPendingChange?: (pending: boolean) => void;
 };
 
 /** Keeps an upload's place mapped through edits without putting a placeholder in the saved text. */
-export function markdownImageUpload({ uploadOf, showRefusal }: Options) {
+export function markdownImageUpload(options: MarkdownImageOptions) {
   return $prose((ctx) => {
     const receive = (view: EditorView, files: readonly File[], pos: number) =>
-      receiveImages(view, files, pos, { uploadOf, showRefusal }, ctx.get(parserCtx));
+      receiveImages(view, files, pos, options, ctx.get(parserCtx));
     return new Plugin<DecorationSet>({
       key: uploads,
       view(view) {
-        const controller = new AbortController();
-        uploadControllers.set(view, controller);
-        return {
-          destroy() {
-            controller.abort();
-            uploadControllers.delete(view);
-          },
-        };
+        uploadSessions.set(view, {
+          controller: new AbortController(),
+          pending: 0,
+          onPendingChange: options.onPendingChange,
+        });
+        return { destroy: () => closeUploads(view) };
       },
       state: {
         init: () => DecorationSet.empty,
@@ -62,7 +61,7 @@ export function markdownImageUpload({ uploadOf, showRefusal }: Options) {
         },
         handleDrop(view, event) {
           const files = Array.from(event.dataTransfer?.files ?? []);
-          if (files.length === 0 || !uploadOf() || !view.editable) return false;
+          if (files.length === 0 || !options.uploadOf() || !view.editable) return false;
           const target = view.posAtCoords({ left: event.clientX, top: event.clientY });
           return receive(view, files, target?.pos ?? view.state.selection.from);
         },
@@ -74,15 +73,23 @@ export function markdownImageUpload({ uploadOf, showRefusal }: Options) {
 /** Stops uploads before the editor starts tearing down its plugins. */
 export function cancelImageUploads(editor: Editor) {
   editor.action((ctx) => {
-    if (ctx.isInjected(editorViewCtx)) uploadControllers.get(ctx.get(editorViewCtx))?.abort();
+    if (ctx.isInjected(editorViewCtx)) closeUploads(ctx.get(editorViewCtx));
   });
+}
+
+function closeUploads(view: EditorView) {
+  const session = uploadSessions.get(view);
+  if (!session) return;
+  uploadSessions.delete(view);
+  session.controller.abort();
+  if (session.pending > 0) session.onPendingChange?.(false);
 }
 
 /** Tries a file chosen in the toolbar at the selection the editor still holds. */
 export function uploadImageAtCursor(
   editor: Editor,
   file: File,
-  { uploadOf, showRefusal }: Options,
+  { uploadOf, showRefusal }: MarkdownImageOptions,
 ) {
   editor.action((ctx) => {
     const view = ctx.get(editorViewCtx);
@@ -102,26 +109,40 @@ function receiveImages(
   view: EditorView,
   files: readonly File[],
   pos: number,
-  { uploadOf, showRefusal }: Options,
+  { uploadOf, showRefusal }: MarkdownImageOptions,
   parse: ParseMarkdown,
 ): boolean {
   const upload = uploadOf();
-  const signal = uploadControllers.get(view)?.signal;
-  if (!upload || !signal || signal.aborted || !view.editable || files.length === 0) return false;
+  const session = uploadSessions.get(view);
+  if (!upload || !session || !view.editable || files.length === 0) return false;
+  const { signal } = session.controller;
   showRefusal(undefined);
   for (const file of files) {
     if (!IMAGE_MIME_TYPES.includes(file.type)) {
       showRefusal(t("attachments.unsupportedFile"));
       continue;
     }
-    void uploadAt(view, file, pos, upload, signal, parse, showRefusal);
+    session.pending += 1;
+    if (session.pending === 1) session.onPendingChange?.(true);
+    void uploadAt(view, file, pos, upload, signal, parse, showRefusal).finally(() => {
+      if (signal.aborted) return;
+      session.pending -= 1;
+      if (session.pending === 0) session.onPendingChange?.(false);
+    });
   }
   return true;
 }
 
 type UploadChange = { add: Decoration } | { remove: symbol };
 const uploads = new PluginKey<DecorationSet>("markdownImages");
-const uploadControllers = new WeakMap<EditorView, AbortController>();
+const uploadSessions = new WeakMap<
+  EditorView,
+  {
+    controller: AbortController;
+    pending: number;
+    onPendingChange: MarkdownImageOptions["onPendingChange"];
+  }
+>();
 
 async function uploadAt(
   view: EditorView,
@@ -130,7 +151,7 @@ async function uploadAt(
   upload: UploadMarkdownImage,
   signal: AbortSignal,
   parse: ParseMarkdown,
-  showRefusal: Options["showRefusal"],
+  showRefusal: MarkdownImageOptions["showRefusal"],
 ) {
   const uploadId = Symbol();
   const widget = Decoration.widget(

@@ -23,6 +23,8 @@ type Props = {
   onChange: (text: string) => void;
   /** Uploads a PNG or JPEG to the record and returns its id or a refusal to show. */
   onImage?: UploadMarkdownImage;
+  /** Reports when image uploads start and when the editor has applied their results or closed. */
+  onImagePendingChange?: (pending: boolean) => void;
   error?: string;
   maxLength?: number;
 };
@@ -35,6 +37,7 @@ export function MarkdownField({
   defaultValue,
   onChange,
   onImage,
+  onImagePendingChange,
   error,
   maxLength,
 }: Props) {
@@ -45,6 +48,7 @@ export function MarkdownField({
   const lastSent = useRef(initialText);
   const onChangeRef = useRef(onChange);
   const onImageRef = useRef(onImage);
+  const onImagePendingChangeRef = useRef(onImagePendingChange);
   const [imageRefusal, setImageRefusal] = useState<string>();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [length, setLength] = useState(initialText.length);
@@ -53,7 +57,8 @@ export function MarkdownField({
   useEffect(() => {
     onChangeRef.current = onChange;
     onImageRef.current = onImage;
-  }, [onChange, onImage]);
+    onImagePendingChangeRef.current = onImagePendingChange;
+  }, [onChange, onImage, onImagePendingChange]);
 
   useLayoutEffect(() => {
     // Too complex to edit: no editor, so a save can never write over the text.
@@ -67,7 +72,11 @@ export function MarkdownField({
     void createMarkdownEditor({
       root: element,
       text: initialText,
-      images: { uploadOf: () => onImageRef.current, showRefusal: setImageRefusal },
+      images: {
+        uploadOf: () => onImageRef.current,
+        showRefusal: setImageRefusal,
+        onPendingChange: (pending) => onImagePendingChangeRef.current?.(pending),
+      },
       onText: (text) => {
         setLength(text.length);
         const normal = loaded.current;

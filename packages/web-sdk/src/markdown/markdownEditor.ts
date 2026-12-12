@@ -21,8 +21,8 @@ import { extendListItemSchemaForTask, gfm, taskCheckboxPlugin } from "@milkdown/
 import { t } from "../copy";
 import {
   cancelImageUploads,
+  type MarkdownImageOptions,
   markdownImageUpload,
-  type UploadMarkdownImage,
 } from "./markdownImageUpload";
 import { markdownUrl } from "./markdownUrl";
 
@@ -30,10 +30,7 @@ type MarkdownEditorOptions = {
   root: HTMLElement;
   text: string;
   onText: (text: string) => void;
-  images?: {
-    uploadOf: () => UploadMarkdownImage | undefined;
-    showRefusal: (refusal: string | undefined) => void;
-  };
+  images?: MarkdownImageOptions;
 };
 
 /** Creates the Markdown editor on `root`, calling `onText` with the Markdown after each edit. */

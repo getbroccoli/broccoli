@@ -33,6 +33,7 @@ type Props_2 = {
     defaultValue: string;
     onChange: (text: string) => void;
     onImage?: UploadMarkdownImage;
+    onImagePendingChange?: (pending: boolean) => void;
     error?: string;
     maxLength?: number;
 };

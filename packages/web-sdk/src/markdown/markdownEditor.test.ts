@@ -79,6 +79,43 @@ it("draws an image as a chip with its alt text and loads nothing", async () => {
   expect(root.querySelector('span[data-type="image"]')?.textContent).toBe("a");
 });
 
+it("keeps uploads pending until onText receives the final attachment", async () => {
+  const first = Promise.withResolvers<{ id: string }>();
+  const second = Promise.withResolvers<{ id: string }>();
+  const firstId = "00000000-0000-4000-8000-000000000001";
+  const secondId = "00000000-0000-4000-8000-000000000002";
+  let text = "";
+  const pendingAtText = vi.fn<(pending: boolean, text: string) => void>();
+  const images = {
+    uploadOf: () => (file: File) => (file.name === "first.png" ? first.promise : second.promise),
+    showRefusal: () => {},
+    onPendingChange: (pending: boolean) => pendingAtText(pending, text),
+  };
+  const { editor } = await editorOf(
+    "Notes",
+    (value) => {
+      text = value;
+    },
+    images,
+  );
+  for (const name of ["first.png", "second.png"]) {
+    uploadImageAtCursor(editor, new File(["image"], name, { type: "image/png" }), images);
+  }
+  await vi.waitFor(() => expect(pendingAtText).toHaveBeenLastCalledWith(true, expect.any(String)));
+  first.resolve({ id: firstId });
+  await vi.waitFor(() => expect(text).toContain(`attachment:${firstId}`));
+  expect(pendingAtText).toHaveBeenCalledTimes(1);
+
+  second.resolve({ id: secondId });
+  await vi.waitFor(() =>
+    expect(pendingAtText).toHaveBeenLastCalledWith(
+      false,
+      expect.stringContaining(`attachment:${secondId}`),
+    ),
+  );
+  expect(pendingAtText).toHaveBeenCalledTimes(2);
+});
+
 it("replaces the upload chip with an attachment at the original place after an edit", async () => {
   const pending = Promise.withResolvers<{ id: string }>();
   const images = { uploadOf: () => () => pending.promise, showRefusal: () => {} };

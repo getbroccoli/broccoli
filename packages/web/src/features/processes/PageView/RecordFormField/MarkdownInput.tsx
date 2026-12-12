@@ -15,6 +15,7 @@ type Props = {
   hint?: string;
   disabled: boolean;
   onChange: (value: string) => void;
+  onImagePendingChange?: (pending: boolean) => void;
 };
 
 /** A Markdown field's text, which a viewer without access reads without editing. */
@@ -26,6 +27,7 @@ export function MarkdownInput({
   hint,
   disabled,
   onChange,
+  onImagePendingChange,
   attachmentRecord,
 }: Props) {
   const { upload } = useRecordAttachments(
@@ -43,6 +45,7 @@ export function MarkdownInput({
         error={error}
         onChange={onChange}
         onImage={upload}
+        onImagePendingChange={onImagePendingChange}
       />
     </fieldset>
   );

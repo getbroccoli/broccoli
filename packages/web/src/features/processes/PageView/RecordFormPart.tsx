@@ -76,6 +76,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const nextSave = useRef<() => void>(undefined);
   // Counts Undo and Cancel, so editors start again with the record's values.
   const [resets, setResets] = useState(0);
+  const [uploadingFields, setUploadingFields] = useState(0);
   useLayoutEffect(() => {
     // Picks belong to the record they were made for: another record starts with none, before it paints.
     return () => {
@@ -200,6 +201,11 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
               personOf={personOf}
               disabled={(asYouGo || withButtons) && (!record.canUpdate || locked)}
               onChange={(value) => edit(field, value)}
+              onImagePendingChange={
+                withButtons
+                  ? (pending) => setUploadingFields((count) => count + (pending ? 1 : -1))
+                  : undefined
+              }
               onPersonPicked={(person) =>
                 setPicked((names) => new Map(names).set(person.id, person))
               }
@@ -211,7 +217,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
         <>
           <SaveButtons
             reason={buttonSave.reason}
-            changed={changed}
+            canSave={changed && uploadingFields === 0}
             saving={buttonSave.saving}
             onSave={() => buttonSave.save(values)}
             onCancel={cancel}
