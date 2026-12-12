@@ -1,0 +1,277 @@
+import { invalidInput, parseUuid } from "@getbroccoli/sdk";
+import { parseCalendarDate } from "@getbroccoli/sdk/dates";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { Employee, Employees } from "@getbroccoli/sdk/employees";
+import type {
+  FieldChange,
+  FieldDescription,
+  FieldKind,
+  RecordType,
+  RecordTypeRegistry,
+} from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+
+import { readableAmong, registrationOf } from "../domain";
+
+/** A saved field's value before and after, with the description its kind and labels come from. */
+export interface FieldValueChange {
+  description: FieldDescription;
+  oldValue: unknown;
+  newValue: unknown;
+}
+
+/** The names a history line keeps for person and link fields, and the people behind them. */
+export interface FieldLabels {
+  people: ReadonlyMap<string, Employee>;
+  links: ReadonlyMap<string, string>;
+}
+
+/** Validates a value by the field's kind, returning it as its column stores it. */
+export async function normalizeFieldValue(
+  ctx: SecurityContext,
+  registry: RecordTypeRegistry,
+  employees: Employees,
+  field: FieldDescription,
+  value: unknown,
+): Promise<unknown> {
+  if (value === null) {
+    if (field.required) throw refuse(field, "required");
+    return field.kind === "people" ? [] : null;
+  }
+  switch (field.kind) {
+    case "text": {
+      if (typeof value !== "string") throw refuse(field, "invalid");
+      const text = value.trim();
+      if (text === "") {
+        if (field.required) throw refuse(field, "required");
+        return null;
+      }
+      return text;
+    }
+    case "markdown":
+      if (typeof value !== "string") throw refuse(field, "invalid");
+      return value;
+    case "choice":
+      if (typeof value !== "string" || !field.options?.some(({ id }) => id === value)) {
+        throw refuse(field, "invalid_value");
+      }
+      return value;
+    case "date":
+      if (typeof value !== "string" || parseCalendarDate(value) !== value) {
+        throw refuse(field, "invalid_value");
+      }
+      return value;
+    case "number":
+      if (typeof value !== "number" || !Number.isFinite(value)) throw refuse(field, "invalid");
+      return value;
+    case "boolean":
+      if (typeof value !== "boolean") throw refuse(field, "invalid");
+      return value;
+    case "person":
+      return normalizePerson(ctx, employees, field, value);
+    case "people":
+      return normalizePeople(ctx, employees, field, value);
+    case "link":
+      return normalizeLink(ctx, registry, field, value);
+  }
+}
+
+/** A person's id the caller may read, as its stored lowercase form. */
+async function normalizePerson(
+  ctx: SecurityContext,
+  employees: Employees,
+  field: FieldDescription,
+  value: unknown,
+): Promise<string> {
+  if (typeof value !== "string") throw refuse(field, "invalid");
+  const id = parseUuid(value);
+  if (!id || !(await employees.read(ctx, [id])).has(id)) throw refuse(field, "not_found");
+  return id;
+}
+
+/** Each of several people's ids, distinct and readable, in the order sent. */
+async function normalizePeople(
+  ctx: SecurityContext,
+  employees: Employees,
+  field: FieldDescription,
+  value: unknown,
+): Promise<string[]> {
+  if (!Array.isArray(value)) throw refuse(field, "invalid");
+  const ids = [
+    ...new Set(value.flatMap((id) => (typeof id === "string" ? (parseUuid(id) ?? []) : []))),
+  ];
+  if (ids.length !== value.length) throw refuse(field, "not_found");
+  if (ids.length > 0 && (await employees.read(ctx, ids)).size !== ids.length) {
+    throw refuse(field, "not_found");
+  }
+  return ids;
+}
+
+/** A linked record's id the caller may read, as the linked type's canonical id. */
+async function normalizeLink(
+  ctx: SecurityContext,
+  registry: RecordTypeRegistry,
+  field: FieldDescription,
+  value: unknown,
+): Promise<string> {
+  if (typeof value !== "string" || !field.to) throw refuse(field, "invalid");
+  const target = registrationOf(registry, field.to as RecordType);
+  const id = target?.canonicalId(value) ?? null;
+  if (!id || !target || !(await readableAmong(ctx, target, [id]))(id)) {
+    throw refuse(field, "not_found");
+  }
+  return id;
+}
+
+function refuse(field: FieldDescription, code: string): Error {
+  return invalidInput([{ field: field.name, code }]);
+}
+
+/** The value a column holds, in the field's kind's stored form. */
+export function storedFieldValue(kind: FieldKind, value: unknown): unknown {
+  switch (kind) {
+    case "number":
+      return numberValue(value);
+    case "date":
+      return dateValue(value);
+    case "boolean":
+      return typeof value === "boolean" ? value : null;
+    case "people":
+      return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
+    default:
+      return typeof value === "string" ? value : null;
+  }
+}
+
+function numberValue(value: unknown): number | null {
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : null;
+  }
+  return null;
+}
+
+function dateValue(value: unknown): string | null {
+  if (typeof value === "string") return parseCalendarDate(value) ?? value;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return null;
+}
+
+/** Whether two values of the field's kind are the same, so a save writes nothing. */
+export function sameFieldValue(kind: FieldKind, before: unknown, after: unknown): boolean {
+  if (kind === "people") {
+    const left = Array.isArray(before) ? before : [];
+    const right = Array.isArray(after) ? after : [];
+    return left.length === right.length && left.every((id, index) => id === right[index]);
+  }
+  return Object.is(before, after);
+}
+
+/** The labels a history line keeps for the person, choice and link fields among these changes. */
+export async function labelsOf(
+  ctx: SecurityContext,
+  tx: Tx,
+  registry: RecordTypeRegistry,
+  employees: Employees,
+  changed: readonly FieldValueChange[],
+): Promise<FieldLabels> {
+  return {
+    people: await peopleLabels(tx, employees, changed),
+    links: await linkLabels(ctx, registry, changed),
+  };
+}
+
+/** The employees these changes name, by id, read past the caller's scope so a label outlives removal. */
+async function peopleLabels(
+  tx: Tx,
+  employees: Employees,
+  changed: readonly FieldValueChange[],
+): Promise<ReadonlyMap<string, Employee>> {
+  const ids = new Set<string>();
+  for (const { description, oldValue, newValue } of changed) {
+    if (description.kind !== "person") continue;
+    for (const value of [oldValue, newValue]) {
+      if (typeof value === "string") ids.add(value);
+    }
+  }
+  return ids.size > 0 ? employees.trusted(tx).read([...ids]) : new Map();
+}
+
+/** The titles these changes name, by `<record type>:<id>`, as the caller may read them. */
+async function linkLabels(
+  ctx: SecurityContext,
+  registry: RecordTypeRegistry,
+  changed: readonly FieldValueChange[],
+): Promise<ReadonlyMap<string, string>> {
+  const links = new Map<string, string>();
+  for (const { description, oldValue, newValue } of changed) {
+    if (description.kind !== "link" || !description.to) continue;
+    const target = registrationOf(registry, description.to as RecordType);
+    if (!target?.port) continue;
+    const ids = [oldValue, newValue].filter(
+      (value): value is string =>
+        typeof value === "string" && !links.has(`${description.to}:${value}`),
+    );
+    if (ids.length === 0) continue;
+    try {
+      for (const [id, record] of await target.port.read(ctx, [...new Set(ids)])) {
+        links.set(`${description.to}:${id}`, record.title);
+      }
+    } catch {
+      // A link the caller may no longer read keeps no label; the history reader hides it too.
+    }
+  }
+  return links;
+}
+
+/** One history change of a saved field, with the labels person, choice and link fields keep. */
+export function historyChangeOf(
+  field: FieldDescription,
+  oldValue: unknown,
+  newValue: unknown,
+  labels: FieldLabels,
+): FieldChange {
+  return {
+    field: field.name,
+    oldValue: historyText(oldValue),
+    newValue: historyText(newValue),
+    ...labelsOfChange(field, oldValue, newValue, labels),
+  };
+}
+
+function labelsOfChange(
+  field: FieldDescription,
+  oldValue: unknown,
+  newValue: unknown,
+  labels: FieldLabels,
+): Pick<FieldChange, "oldLabel" | "newLabel"> {
+  if (field.kind === "choice") {
+    const label = (value: unknown) => field.options?.find(({ id }) => id === value)?.label ?? null;
+    return { oldLabel: label(oldValue), newLabel: label(newValue) };
+  }
+  if (field.kind === "person") {
+    const name = (value: unknown) => {
+      const person = typeof value === "string" ? labels.people.get(value) : undefined;
+      return person ? `${person.firstName} ${person.lastName}` : null;
+    };
+    return { oldLabel: name(oldValue), newLabel: name(newValue) };
+  }
+  if (field.kind === "link" && field.to) {
+    const title = (value: unknown) =>
+      typeof value === "string" ? (labels.links.get(`${field.to}:${value}`) ?? null) : null;
+    return { oldLabel: title(oldValue), newLabel: title(newValue) };
+  }
+  return {};
+}
+
+/** A field's value as history keeps it: null when empty, else its stored form as text. */
+function historyText(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  if (Array.isArray(value)) return value.map((item) => historyText(item)).join(", ");
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
+    return value.toString();
+  }
+  return JSON.stringify(value) ?? null;
+}

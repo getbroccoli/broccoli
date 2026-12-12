@@ -1,3 +1,4 @@
+import type { CustomFieldDeclaration } from "@getbroccoli/sdk/customFields";
 import type {
   RecordPort,
   RecordTypeRegistration,
@@ -12,6 +13,8 @@ export interface PortModule {
   id: string;
   dependsOn: readonly string[];
   recordTypes?: RecordTypeRegistry;
+  /** The custom fields it declares, whose ids its records' editable fields may name. */
+  fields?: readonly CustomFieldDeclaration[];
 }
 
 /**
@@ -76,11 +79,43 @@ function checkRecordType(
     );
   };
   checkPort(registration.port, refuse, reaches);
+  checkEditableColumns(module, recordType, registration);
   for (const [field, reference] of Object.entries(portReferences(registration.port.fields))) {
     const declared = registration.references?.[field];
     if (declared !== undefined && declared !== reference) {
       throw refuse(`field ${field} must reference ${reference}, as its port field does`);
     }
+  }
+}
+
+/**
+ * Refuses a field whose update the type allows but whose storage has no column, naming the field, so
+ * a save never writes into the wrong column. A custom field's value lives in the type's fields
+ * column, so it needs none. A port without storage saves nothing itself.
+ */
+function checkEditableColumns(
+  module: PortModule,
+  recordType: string,
+  registration: RecordTypeRegistration,
+): void {
+  const storage = registration.port?.storage;
+  if (!storage) return;
+  const fields =
+    "permissions" in registration
+      ? registration.permissions.editableFields
+      : (registration.editableFields ?? []);
+  const custom = (field: string) =>
+    registration.customFields !== undefined &&
+    (field.startsWith("custom.") ||
+      module.fields?.some(
+        ({ id, on }) => id === field && (on === registration.graphqlType || on === recordType),
+      ) === true);
+  const missing = fields.find((field) => !custom(field) && !Object.hasOwn(storage.columns, field));
+  if (missing !== undefined) {
+    throw moduleProblem(
+      module.id,
+      `${registration.port!.label}'s editable field ${missing} has no column in its storage`,
+    );
   }
 }
 
