@@ -99,7 +99,7 @@ it("keeps uploads pending until onText receives the final attachment", async () 
     images,
   );
   for (const name of ["first.png", "second.png"]) {
-    uploadImageAtCursor(editor, new File(["image"], name, { type: "image/png" }), images);
+    uploadImageAtCursor(editor, new File(["image"], name, { type: "image/png" }));
   }
   await vi.waitFor(() => expect(pendingAtText).toHaveBeenLastCalledWith(true, expect.any(String)));
   first.resolve({ id: firstId });
@@ -122,7 +122,7 @@ it("replaces the upload chip with an attachment at the original place after an e
   const { editor, root, view } = await editorOf("Notes", undefined, images);
   const id = "00000000-0000-4000-8000-000000000001";
 
-  uploadImageAtCursor(editor, new File(["image"], "proof.png", { type: "image/png" }), images);
+  uploadImageAtCursor(editor, new File(["image"], "proof.png", { type: "image/png" }));
   expect(root.querySelector("[role=status]")?.textContent).toContain("proof.png");
   expect(editor.action(getMarkdown())).toBe("Notes\n");
   view.dispatch(view.state.tr.insertText("!", 6));
@@ -146,7 +146,7 @@ it("aborts an in-flight image upload when the editor is destroyed", async () => 
     showRefusal,
   };
   const { editor } = await editorOf("Notes", undefined, images);
-  uploadImageAtCursor(editor, new File(["image"], "proof.png", { type: "image/png" }), images);
+  uploadImageAtCursor(editor, new File(["image"], "proof.png", { type: "image/png" }));
   const signal = await started.promise;
   expect(signal.aborted).toBe(false);
 
@@ -162,7 +162,7 @@ it("drops an image queued before the editor is destroyed", async () => {
   const upload = vi.fn(() => Promise.resolve({ id: "image-id" }));
   const images = { uploadOf: () => upload, showRefusal: () => {} };
   const { editor } = await editorOf("Notes", undefined, images);
-  uploadImageAtCursor(editor, new File(["image"], "proof.png", { type: "image/png" }), images);
+  uploadImageAtCursor(editor, new File(["image"], "proof.png", { type: "image/png" }));
   await editor.destroy();
 
   expect(upload).not.toHaveBeenCalled();
@@ -176,7 +176,7 @@ it("takes away the upload chip and shows the refusal without changing the text",
   };
   const { editor, root } = await editorOf("Notes", undefined, images);
 
-  uploadImageAtCursor(editor, new File(["image"], "proof.png", { type: "image/png" }), images);
+  uploadImageAtCursor(editor, new File(["image"], "proof.png", { type: "image/png" }));
 
   await vi.waitFor(() => expect(showRefusal).toHaveBeenLastCalledWith("Upload refused."));
   expect(root.querySelector("[role=status]")).toBeNull();

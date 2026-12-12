@@ -209,7 +209,6 @@ export function RecordListPart({
               if (foldedEmpty) setOpen(true);
               changeSearch(patch);
             }}
-            hasOptionalColumns={Boolean(element.props.optionalColumns?.length)}
             actions={!fold && !noRows && slots?.actions}
           />
         </div>

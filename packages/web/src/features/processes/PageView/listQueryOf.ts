@@ -33,6 +33,7 @@ export function listQueryOf<F extends Field>(search: RawSearch, list: List, fiel
   const baseFilter = [...(list.filter ?? []), ...(selected?.filter ?? [])];
   const defaultOrder = selected?.order ?? list.order;
   const hasToolbar = Boolean(list.toolbar);
+  const hasColumnMenu = hasToolbar && Boolean(list.optionalColumns?.length);
   const availableColumns = [...new Set([...defaultColumns, ...(list.optionalColumns ?? [])])];
   const allowedFields = availableColumns.flatMap(
     (name) => fields.find((field) => field.name === name) ?? [],
@@ -42,14 +43,13 @@ export function listQueryOf<F extends Field>(search: RawSearch, list: List, fiel
     hasToolbar && Array.isArray(search.filter)
       ? viewerFilterOf(search.filter, allowedFields).slice(0, filterSlots)
       : [];
-  const columns =
-    hasToolbar && list.optionalColumns
-      ? columnsOf(
-          search.columns,
-          allowedFields.map(({ name }) => name),
-          defaultColumns,
-        )
-      : defaultColumns;
+  const columns = hasColumnMenu
+    ? columnsOf(
+        search.columns,
+        allowedFields.map(({ name }) => name),
+        defaultColumns,
+      )
+    : defaultColumns;
   const sort = hasToolbar || views.length ? sortOf(search.sort, allowedFields) : undefined;
   const order = sort
     ? {
@@ -61,6 +61,7 @@ export function listQueryOf<F extends Field>(search: RawSearch, list: List, fiel
     views,
     view,
     hasToolbar,
+    hasColumnMenu,
     allowedFields,
     defaultColumns,
     columns,

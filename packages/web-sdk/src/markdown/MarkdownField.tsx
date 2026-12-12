@@ -190,14 +190,7 @@ export function MarkdownField({
           editor={editor}
           format={format}
           label={label}
-          onImage={
-            onImage &&
-            ((file) =>
-              uploadImageAtCursor(editor, file, {
-                uploadOf: () => onImageRef.current,
-                showRefusal: setImageRefusal,
-              }))
-          }
+          onImage={onImage && ((file) => uploadImageAtCursor(editor, file))}
         />
       )}
       <div id={id} ref={root} className={`${EDITOR_BOX} ${EDITOR_FILLS_BOX} ${MARKDOWN_STYLES}`} />

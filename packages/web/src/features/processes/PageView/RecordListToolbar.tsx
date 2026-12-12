@@ -21,16 +21,16 @@ import type { listQueryOf, ListSearch } from "./listQueryOf";
 type Props = {
   query: ReturnType<typeof listQueryOf<ListField>>;
   changeSearch: (patch: ListSearch) => void;
-  hasOptionalColumns: boolean;
   actions?: ReactNode;
 };
 
 /** The controls and actions that belong to a record list. */
-export function RecordListToolbar({ query, changeSearch, hasOptionalColumns, actions }: Props) {
+export function RecordListToolbar({ query, changeSearch, actions }: Props) {
   const {
     views,
     view,
     hasToolbar,
+    hasColumnMenu,
     allowedFields,
     defaultColumns,
     columns,
@@ -74,7 +74,7 @@ export function RecordListToolbar({ query, changeSearch, hasOptionalColumns, act
           onAdd={(condition) => changeSearch({ filter: [...viewerFilter, condition] })}
         />
       )}
-      {hasToolbar && hasOptionalColumns && (
+      {hasColumnMenu && (
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button type="button" variant="outline" size="sm" />}>
             <Columns aria-hidden />

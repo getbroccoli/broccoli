@@ -21,14 +21,14 @@ export type MarkdownImageOptions = {
 export function markdownImageUpload(options: MarkdownImageOptions) {
   return $prose((ctx) => {
     const receive = (view: EditorView, files: readonly File[], pos: number) =>
-      receiveImages(view, files, pos, options, ctx.get(parserCtx));
+      receiveImages(view, files, pos, ctx.get(parserCtx));
     return new Plugin<DecorationSet>({
       key: uploads,
       view(view) {
         uploadSessions.set(view, {
           controller: new AbortController(),
           pending: 0,
-          onPendingChange: options.onPendingChange,
+          options,
         });
         return { destroy: () => closeUploads(view) };
       },
@@ -82,24 +82,14 @@ function closeUploads(view: EditorView) {
   if (!session) return;
   uploadSessions.delete(view);
   session.controller.abort();
-  if (session.pending > 0) session.onPendingChange?.(false);
+  if (session.pending > 0) session.options.onPendingChange?.(false);
 }
 
 /** Tries a file chosen in the toolbar at the selection the editor still holds. */
-export function uploadImageAtCursor(
-  editor: Editor,
-  file: File,
-  { uploadOf, showRefusal }: MarkdownImageOptions,
-) {
+export function uploadImageAtCursor(editor: Editor, file: File) {
   editor.action((ctx) => {
     const view = ctx.get(editorViewCtx);
-    receiveImages(
-      view,
-      [file],
-      view.state.selection.from,
-      { uploadOf, showRefusal },
-      ctx.get(parserCtx),
-    );
+    receiveImages(view, [file], view.state.selection.from, ctx.get(parserCtx));
   });
 }
 
@@ -109,12 +99,13 @@ function receiveImages(
   view: EditorView,
   files: readonly File[],
   pos: number,
-  { uploadOf, showRefusal }: MarkdownImageOptions,
   parse: ParseMarkdown,
 ): boolean {
-  const upload = uploadOf();
   const session = uploadSessions.get(view);
-  if (!upload || !session || !view.editable || files.length === 0) return false;
+  if (!session || !view.editable || files.length === 0) return false;
+  const { uploadOf, showRefusal, onPendingChange } = session.options;
+  const upload = uploadOf();
+  if (!upload) return false;
   const { signal } = session.controller;
   showRefusal(undefined);
   for (const file of files) {
@@ -123,11 +114,11 @@ function receiveImages(
       continue;
     }
     session.pending += 1;
-    if (session.pending === 1) session.onPendingChange?.(true);
+    if (session.pending === 1) onPendingChange?.(true);
     void uploadAt(view, file, pos, upload, signal, parse, showRefusal).finally(() => {
       if (signal.aborted) return;
       session.pending -= 1;
-      if (session.pending === 0) session.onPendingChange?.(false);
+      if (session.pending === 0) onPendingChange?.(false);
     });
   }
   return true;
@@ -140,7 +131,7 @@ const uploadSessions = new WeakMap<
   {
     controller: AbortController;
     pending: number;
-    onPendingChange: MarkdownImageOptions["onPendingChange"];
+    options: MarkdownImageOptions;
   }
 >();
 
