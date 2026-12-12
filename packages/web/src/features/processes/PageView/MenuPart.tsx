@@ -15,6 +15,8 @@ import { InMenu } from "./inMenu";
 /** An overflow menu whose trigger shows once at least one child Button can be shown. */
 export function MenuPart({ element, children }: ComponentRenderProps<{ label?: string }>) {
   const [count, setCount] = useState(0);
+  const [open, setOpen] = useState(false);
+  if (count === 0 && open) setOpen(false);
   const register = useCallback((item: HTMLElement | null) => {
     if (!item) return;
     setCount((n) => n + 1);
@@ -22,7 +24,7 @@ export function MenuPart({ element, children }: ComponentRenderProps<{ label?: s
   }, []);
   const label = element.props.label ?? t("processes.page.moreActions");
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       {count > 0 && (
         <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={label} />}>
           <DotsThree weight="bold" />
