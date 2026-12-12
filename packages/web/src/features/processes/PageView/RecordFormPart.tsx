@@ -9,6 +9,7 @@ import { t } from "@/i18n";
 import type { ListField } from "./listField";
 import { changedFieldsOf } from "./changedFieldsOf";
 import { DiscardPrompt } from "./DiscardPrompt";
+import { DraftUploads } from "./draftUploads";
 import { fieldErrorText } from "./fieldErrorText";
 import { FieldSaveNote } from "./FieldSaveNote";
 import { InDialog } from "./inDialog";
@@ -72,6 +73,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const [picked, setPicked] = useState<ReadonlyMap<string, PersonOption>>(new Map());
   // Per form, so two forms on a page with a field of the same name keep their labels apart.
   const formId = useId();
+  const uploads = use(DraftUploads);
   const saving = useRef(false);
   const nextSave = useRef<() => void>(undefined);
   // Counts Undo and Cancel, so editors start again with the record's values.
@@ -201,11 +203,16 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
               personOf={personOf}
               disabled={(asYouGo || withButtons) && (!record.canUpdate || locked)}
               onChange={(value) => edit(field, value)}
-              onImagePendingChange={
-                withButtons
-                  ? (pending) => setUploadingFields((count) => count + (pending ? 1 : -1))
-                  : undefined
-              }
+              onImagePendingChange={(pending) => {
+                const path = bindings?.state;
+                uploads.setPending(
+                  `${formId}-${field.name}`,
+                  pending && path !== undefined
+                    ? `${path === "/" ? "" : path}/${field.name}`
+                    : undefined,
+                );
+                if (withButtons) setUploadingFields((count) => count + (pending ? 1 : -1));
+              }}
               onPersonPicked={(person) =>
                 setPicked((names) => new Map(names).set(person.id, person))
               }

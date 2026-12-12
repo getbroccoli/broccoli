@@ -1,8 +1,11 @@
-import type { ComponentRegistry } from "@json-render/react";
+import type { ComponentRegistry, ComponentRenderProps } from "@json-render/react";
+import type { PageActionBinding } from "@getbroccoli/web-sdk/pages";
+import { createElement, type ComponentType, use } from "react";
 
 import { AttachmentsPart } from "./AttachmentsPart";
 import { ButtonPart } from "./ButtonPart";
 import { DialogPart } from "./DialogPart";
+import { draftActionBlocked, DraftUploads } from "./draftUploads";
 import { FieldPart } from "./FieldPart";
 import { HistoryPart } from "./HistoryPart";
 import { InputFormPart } from "./InputFormPart";
@@ -26,17 +29,30 @@ export const PAGE_REGISTRY: ComponentRegistry = {
   Tabs: TabsPart,
   Tab: TabPart,
   Text: TextPart,
-  RecordList: RecordListPart,
+  RecordList: withDraftGuard(RecordListPart),
   Progress: ProgressPart,
   RecordDetail: RecordDetailPart,
   Field: FieldPart,
   Status: StatusPart,
   Markdown: MarkdownPart,
-  RecordForm: RecordFormPart,
+  RecordForm: withDraftGuard(RecordFormPart),
   InputForm: InputFormPart,
   TaskList: TaskListPart,
-  Button: ButtonPart,
+  Button: withDraftGuard(ButtonPart),
   Dialog: DialogPart,
   Attachments: AttachmentsPart,
   History: HistoryPart,
 };
+
+/** Checks a binding before json-render resolves its state references or sends a process result. */
+function withDraftGuard<P>(Part: ComponentType<ComponentRenderProps<P>>) {
+  return function DraftGuardedPart(props: ComponentRenderProps<P>) {
+    const uploads = use(DraftUploads);
+    const emit = (event: string) => {
+      const action = props.element.on?.[event] as PageActionBinding | undefined;
+      if (!draftActionBlocked(action, uploads.getSnapshot().values())) props.emit(event);
+    };
+    const on = (event: string) => ({ ...props.on(event), emit: () => emit(event) });
+    return createElement(Part, { ...props, emit, on });
+  };
+}

@@ -1,13 +1,15 @@
 import { useQuery } from "@apollo/client/react";
 import type { ComponentRenderProps } from "@json-render/react";
 import { CircleNotch } from "@phosphor-icons/react";
+import type { PageActionBinding } from "@getbroccoli/web-sdk/pages";
 import { Button } from "@getbroccoli/web-sdk/ui";
-import { use, useState } from "react";
+import { use, useState, useSyncExternalStore } from "react";
 
 import { PageRecordDocument, RecordListTypeDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { idOf } from "./idOf";
+import { draftActionBlocked, DraftUploads } from "./draftUploads";
 import { InDialog } from "./inDialog";
 import { PageCall } from "./pageCall";
 
@@ -30,6 +32,12 @@ export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
   const inDialog = use(InDialog);
   const submits = inDialog === "actions" && variant === "primary";
   const busy = use(PageCall).busy;
+  const uploads = use(DraftUploads);
+  const pending = useSyncExternalStore(uploads.subscribe, uploads.getSnapshot);
+  const blocked = draftActionBlocked(
+    element.on?.press as PageActionBinding | undefined,
+    pending.values(),
+  );
   const [pressed, setPressed] = useState(false);
   // The call ended: the next press starts a new one, and no spinner marks this button meanwhile.
   if (!busy && pressed) setPressed(false);
@@ -63,6 +71,7 @@ export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
       size={inDialog ? "default" : "lg"}
       variant={variant === "primary" ? "default" : "outline"}
       className={inDialog ? undefined : "w-full sm:w-fit sm:px-4"}
+      disabled={blocked}
       aria-busy={busy && pressed}
       onClick={(event) => {
         // The page's `press` binding runs the action, not the browser's form submission.
