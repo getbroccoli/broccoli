@@ -48,6 +48,7 @@
     ],
     "src/shell": [
       "src/__generated__",
+      "src/apollo",
       "src/features/actingAs",
       "src/features/auth",
       "src/features/demo",

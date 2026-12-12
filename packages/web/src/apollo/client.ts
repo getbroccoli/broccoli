@@ -12,6 +12,7 @@ import type { WebModuleCache } from "@getbroccoli/web-sdk/module";
 import introspection from "@/__generated__/possible-types";
 import { connectionTypes, typePolicies } from "@/__generated__/type-policies";
 
+import { TAB_ID } from "./liveRecords";
 import { staleSessionLink } from "./staleSessionLink";
 import { unauthenticatedLink } from "./unauthenticatedLink";
 
@@ -34,7 +35,7 @@ export function createApolloClient({
     link: ApolloLink.from([
       staleSessionLink(),
       unauthenticatedLink(onUnauthenticated),
-      new HttpLink({ uri: "/api/graphql" }),
+      new HttpLink({ uri: "/api/graphql", headers: { "x-broccoli-tab": TAB_ID } }),
     ]),
     cache: new InMemoryCache({
       possibleTypes: possibleTypesOf(caches),

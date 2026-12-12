@@ -1,0 +1,88 @@
+import { ApolloClient, ApolloLink, gql, InMemoryCache } from "@apollo/client";
+import { of } from "rxjs";
+import { expect, it, vi } from "vitest";
+
+import { markRecordsStale } from "./liveRecords";
+
+const PANEL = gql`
+  query Panel {
+    employee(id: "amira") {
+      id
+      jobTitle
+    }
+  }
+`;
+const LIST = gql`
+  query List {
+    employees {
+      id
+      jobTitle
+    }
+  }
+`;
+const LOCATIONS = gql`
+  query Locations {
+    locations {
+      id
+      name
+    }
+  }
+`;
+
+/** A client whose API answers with Amira's current job title, and which counts what it sends. */
+function clientAnswering() {
+  const api = { jobTitle: "Engineer", sent: [] as string[] };
+  const link = new ApolloLink((operation) => {
+    api.sent.push(operation.operationName ?? "");
+    const amira = { __typename: "Employee", id: "amira", jobTitle: api.jobTitle };
+    const locations = [{ __typename: "Location", id: "london", name: "London" }];
+    return of({ data: { employee: amira, employees: [amira], locations } });
+  });
+  const cache = new InMemoryCache({ possibleTypes: { AnyRecord: ["Employee"] } });
+  return { api, client: new ApolloClient({ link, cache }) };
+}
+
+it("reads a query on screen again when a record it shows changed, showing the old value meanwhile", async () => {
+  const { api, client } = clientAnswering();
+  const shown: (string | undefined)[] = [];
+  const panel = client.watchQuery({ query: PANEL }).subscribe(({ data }) => {
+    shown.push((data as { employee?: { jobTitle: string } } | undefined)?.employee?.jobTitle);
+  });
+  const locations = client.watchQuery({ query: LOCATIONS }).subscribe(() => undefined);
+  await vi.waitFor(() => expect(shown).toContain("Engineer"));
+  api.jobTitle = "Lead engineer";
+
+  await markRecordsStale(client, [{ type: "employee", id: "amira", operation: "UPDATED" }]);
+
+  await vi.waitFor(() => expect(shown.at(-1)).toBe("Lead engineer"));
+  expect(shown).toEqual(["Engineer", "Lead engineer"]);
+  expect(api.sent.toSorted()).toEqual(["Locations", "Panel", "Panel"]);
+  panel.unsubscribe();
+  locations.unsubscribe();
+});
+
+it("reads a hidden list from the API when shown again, still holding the changed person", async () => {
+  const { api, client } = clientAnswering();
+  await client.query({ query: LIST });
+  api.jobTitle = "Lead engineer";
+
+  await markRecordsStale(client, [{ type: "employee", id: "amira", operation: "UPDATED" }]);
+
+  expect(client.readQuery({ query: LIST })).toBeNull();
+  const { data } = await client.query({ query: LIST });
+  expect(data).toEqual({
+    employees: [{ __typename: "Employee", id: "amira", jobTitle: "Lead engineer" }],
+  });
+  expect(api.sent).toEqual(["List", "List"]);
+});
+
+it("reads every query on screen again for a record type the page cannot place", async () => {
+  const { api, client } = clientAnswering();
+  const locations = client.watchQuery({ query: LOCATIONS }).subscribe(() => undefined);
+  await vi.waitFor(() => expect(api.sent).toEqual(["Locations"]));
+
+  await markRecordsStale(client, [{ type: "working_pattern" }]);
+
+  expect(api.sent).toEqual(["Locations", "Locations"]);
+  locations.unsubscribe();
+});
