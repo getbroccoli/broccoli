@@ -21,6 +21,7 @@ query Studio($after: String) {
       id
       sandbox {
         id
+        name
         lastUsedAt
         startingData
       }

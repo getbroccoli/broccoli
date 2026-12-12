@@ -152,6 +152,7 @@ function titleOf(card: StudioCard): string {
     default:
       // A preview that changes several modules names none.
       return (
+        card.sandboxName ??
         card.module ??
         (card.version ? t("studio.card.version", { version }) : t("studio.card.changes"))
       );

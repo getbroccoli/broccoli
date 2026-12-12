@@ -191,6 +191,17 @@ describe("studioCard", () => {
     });
   });
 
+  it("keeps the published module's name on the live card", () => {
+    const overview = studioOverview({
+      preview: preview({ state: "PREVIEW_SAME_AS_LIVE", module: null, version: null }),
+      lastPublishAttempt: { ...publishedAttempt(), module: "Expenses" },
+    });
+
+    const card = studioCard(overview, now);
+
+    expect(card).toMatchObject({ kind: "published", module: "Expenses", sandboxName: null });
+  });
+
   it("shows the next ready preview after publishing", () => {
     const overview = studioOverview({
       preview: preview({ version: "0.1.3" }),
@@ -311,6 +322,7 @@ function preview(overrides: Partial<Preview> = {}, data: StartingData = "DEMO_DA
     id: "preview",
     sandbox: {
       id: "preview",
+      name: "Issue tracker",
       lastUsedAt: new Date(2026, 11, 10, 16, 2).toISOString(),
       startingData: data,
     },

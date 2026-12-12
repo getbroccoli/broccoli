@@ -4,8 +4,10 @@ import { type Orm, ormOf, sql, type Tx } from "@getbroccoli/sdk/db";
 import {
   connectDatabase,
   createLogger,
+  employeeSetup,
   employeesHandle,
   expect,
+  SYSTEM,
   test,
   testTransactor,
 } from "#test/support";
@@ -18,10 +20,11 @@ test("each package's demo part writes its rows with the company's people", async
   seed,
 }) => {
   await sandboxDatabase(databaseUrl, orm);
-  const people = [await seed.employee(), await seed.employee()];
+  const people = [await seed.employee({ isDemo: true }), await seed.employee({ isDemo: true })];
   const received: Record<string, readonly Employee[]> = {};
   const writing = (moduleId: string) => ({
     moduleId,
+    key: moduleId,
     demo: {
       fill: async (_ctx: unknown, tx: Tx, given: readonly Employee[]) => {
         received[moduleId] = given;
@@ -39,49 +42,57 @@ test("each package's demo part writes its rows with the company's people", async
   expect(received["acme.second"]).toHaveLength(2);
 });
 
-test("a second fill on the same database calls no demo part", async ({ databaseUrl, orm }) => {
-  await sandboxDatabase(databaseUrl, orm);
-  let calls = 0;
-  const fill = packageDemoFill(orm, [
-    {
-      moduleId: "acme.first",
-      demo: {
-        fill: () => {
-          calls += 1;
-          return Promise.resolve();
-        },
-      },
-    },
-  ]);
-  await fill.fillOnce();
-
-  await fill.fillOnce();
-
-  expect(calls).toBe(1);
-});
-
-test("a failing demo part leaves none of its rows and the next part still writes", async ({
+test("a second fill on the same database writes no demo rows", async ({
   databaseUrl,
   orm,
+  seed,
 }) => {
   await sandboxDatabase(databaseUrl, orm);
+  await seed.employee({ isDemo: true });
+  const fill = packageDemoFill(orm, [writingDemoPart("acme.first")]);
+  await fill.fillOnce();
+
+  await fill.fillOnce();
+
+  expect(await writtenBy(orm)).toEqual(["acme.first"]);
+});
+
+test("writes no sample data when the database has only real people", async ({
+  databaseUrl,
+  orm,
+  seed,
+}) => {
+  await sandboxDatabase(databaseUrl, orm);
+  await seed.employee({ isDemo: false });
+  const fill = packageDemoFill(orm, [writingDemoPart("acme.first")]);
+
+  await fill.fillOnce();
+
+  expect(await writtenBy(orm)).toEqual([]);
+});
+
+test("a demo part that rolls back fills on the next start", async ({ databaseUrl, orm, seed }) => {
+  await sandboxDatabase(databaseUrl, orm);
+  await seed.employee({ isDemo: true });
+  let fails = true;
   const failing = {
     moduleId: "acme.broken",
+    key: "acme.broken",
     demo: {
       fill: async (_ctx: unknown, tx: Tx) => {
         await writeRow(tx, "acme.broken");
-        throw new Error("Demo part failed");
+        if (fails) throw new Error("Demo part failed");
       },
     },
   };
-  const writing = {
-    moduleId: "acme.second",
-    demo: { fill: (_ctx: unknown, tx: Tx) => writeRow(tx, "acme.second") },
-  };
-
-  await expect(packageDemoFill(orm, [failing, writing]).fillOnce()).resolves.toBeUndefined();
-
+  const fill = packageDemoFill(orm, [failing, writingDemoPart("acme.second")]);
+  await fill.fillOnce();
   expect(await writtenBy(orm)).toEqual(["acme.second"]);
+  fails = false;
+
+  await fill.fillOnce();
+
+  expect(await writtenBy(orm)).toEqual(["acme.broken", "acme.second"]);
 });
 
 /** Adds the sandbox journal and a table the stub parts write to. */
@@ -96,12 +107,22 @@ async function sandboxDatabase(databaseUrl: string, orm: Orm) {
 }
 
 function packageDemoFill(orm: Orm, parts: Parameters<typeof createPackageDemoFill>[0]["parts"]) {
-  return createPackageDemoFill({
+  const dependencies = {
     transact: testTransactor(orm),
     logger: createLogger("silent"),
     employees: employeesHandle(orm),
+    hasDemoPeople: () => employeeSetup.hasDemoEmployees(SYSTEM, orm),
     parts,
-  });
+  };
+  return createPackageDemoFill(dependencies);
+}
+
+function writingDemoPart(moduleId: string) {
+  return {
+    moduleId,
+    key: moduleId,
+    demo: { fill: (_ctx: unknown, tx: Tx) => writeRow(tx, moduleId) },
+  };
 }
 
 async function writeRow(tx: Tx, moduleId: string) {
