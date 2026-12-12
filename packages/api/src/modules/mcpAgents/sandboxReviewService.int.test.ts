@@ -4,12 +4,14 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 import {
   availableReleaseCapability,
   claimFreshPackageRun,
+  confirmedBuild,
   createBeforeCommitBus,
   createEventBus,
   employeeDirectory,
   expect,
   type SandboxLive,
   sandboxTest,
+  seedBuildApproval,
   signedIn,
   storedCandidate,
   SYSTEM,
@@ -68,7 +70,7 @@ test("answers that a review keeps the preview on demo data where live can't be c
   expect(answer.restartingOnLiveCopy).toBe(false);
 });
 
-test("replaces the open review task with a task titled for the newly marked version", async ({
+test("replaces the open review task with a task named after the preview", async ({
   live,
   review,
 }) => {
@@ -78,10 +80,40 @@ test("replaces the open review task with a task titled for the newly marked vers
   const created = await review.service.requestReview(live.agent, next.input);
 
   const { needsYou } = await review.tasks.listMyTasks(review.owner);
-  expect(needsYou).toMatchObject([
-    { id: created.taskId, title: "Preview version 0.1.1 in Studio" },
-  ]);
+  expect(needsYou).toMatchObject([{ id: created.taskId, title: "Try Demo company in Studio" }]);
   expect(await review.tasks.readTask(review.owner, taskId)).toMatchObject({ status: "cancelled" });
+});
+
+test("describes the changed module and the agent's note in the review task", async ({
+  live,
+  review,
+}) => {
+  const note = "Adds an approval step for expenses.";
+
+  const { taskId } = await review.service.requestReview(live.agent, { ...review.input, note });
+
+  expect(await review.tasks.readTask(review.owner, taskId)).toMatchObject({
+    description:
+      "Version 0.1.0 of acme.example is ready to try.\nNote from the agent: Adds an approval step for expenses.",
+  });
+});
+
+test("uses a general review task description when live already runs the preview's build", async ({
+  live,
+  orm,
+  review,
+}) => {
+  const { sandboxes } = await live.service.status(live.owner, {
+    sandboxId: review.input.sandboxId,
+  });
+  const packages = sandboxes[0]!.build.packages.map(({ digest }) => digest);
+  await seedBuildApproval(orm, packages, confirmedBuild());
+
+  const { taskId } = await review.service.requestReview(live.agent, review.input);
+
+  expect(await review.tasks.readTask(review.owner, taskId)).toMatchObject({
+    description: "Your agent's changes are ready to try.",
+  });
 });
 
 test("shows the agent's review note on the owner's marked preview", async ({ live, review }) => {

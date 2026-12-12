@@ -10,6 +10,7 @@ import {
   testTransactor,
 } from "#test/support";
 import { SANDBOX_JOURNAL } from "../../../core/db";
+import { claimPackageDemo } from "../../../core/sandboxes";
 import { createPackageDemoFill } from "./packageDemoFill";
 
 test("each package's demo part writes its rows with the company's people", async ({
@@ -60,6 +61,32 @@ test("a second fill on the same database calls no demo part", async ({ databaseU
   expect(calls).toBe(1);
 });
 
+test("fills only modules that were not claimed before start", async ({
+  databaseUrl,
+  orm,
+  transact,
+}) => {
+  await sandboxDatabase(databaseUrl, orm);
+  await transact((tx) => claimPackageDemo(tx, ["acme.first"]));
+  const parts = [writingDemoPart("acme.first"), writingDemoPart("acme.second")];
+
+  await packageDemoFill(orm, parts).fillOnce();
+
+  expect(await writtenBy(orm)).toEqual(["acme.second"]);
+});
+
+test("a later start fills a newly added module once", async ({ databaseUrl, orm }) => {
+  await sandboxDatabase(databaseUrl, orm);
+  const first = writingDemoPart("acme.first");
+  await packageDemoFill(orm, [first]).fillOnce();
+  const fill = packageDemoFill(orm, [first, writingDemoPart("acme.second")]);
+
+  await fill.fillOnce();
+  await fill.fillOnce();
+
+  expect(await writtenBy(orm)).toEqual(["acme.first", "acme.second"]);
+});
+
 test("a failing demo part leaves none of its rows and the next part still writes", async ({
   databaseUrl,
   orm,
@@ -74,10 +101,7 @@ test("a failing demo part leaves none of its rows and the next part still writes
       },
     },
   };
-  const writing = {
-    moduleId: "acme.second",
-    demo: { fill: (_ctx: unknown, tx: Tx) => writeRow(tx, "acme.second") },
-  };
+  const writing = writingDemoPart("acme.second");
 
   await expect(packageDemoFill(orm, [failing, writing]).fillOnce()).resolves.toBeUndefined();
 
@@ -102,6 +126,10 @@ function packageDemoFill(orm: Orm, parts: Parameters<typeof createPackageDemoFil
     employees: employeesHandle(orm),
     parts,
   });
+}
+
+function writingDemoPart(moduleId: string) {
+  return { moduleId, demo: { fill: (_ctx: unknown, tx: Tx) => writeRow(tx, moduleId) } };
 }
 
 async function writeRow(tx: Tx, moduleId: string) {
