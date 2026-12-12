@@ -8,11 +8,11 @@
     "package": "sh package.sh"
   },
   "dependencies": {
-    "@getbroccoli/sdk": "^0.1.6",
+    "@getbroccoli/sdk": "^0.1.12",
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@getbroccoli/web-sdk": "^0.1.10",
+    "@getbroccoli/web-sdk": "^0.1.21",
     "@tailwindcss/cli": "4.3.3",
     "@types/node": "24.19.1",
     "@types/react": "19.3.0",

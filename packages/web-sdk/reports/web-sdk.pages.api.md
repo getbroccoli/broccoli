@@ -36,6 +36,9 @@ export const MAX_INPUT_LENGTHS: {
 };
 
 // @public
+export const MAX_LIST_FILTERS = 20;
+
+// @public
 export const MAX_MARKDOWN_LENGTH = 20000;
 
 // @public
@@ -101,7 +104,7 @@ export const PAGE_CATALOG: {
             readonly side: null;
         };
         readonly events: readonly [];
-        readonly description: "The page's frame: its title as the heading, an optional subtitle under it, then its children. Slot `actions` holds Buttons right of the title, wrapping below it on a phone. Slot `side` holds a side column beside the children from wide screens up, and above them on narrow ones. With titleField, a text field, the RecordForm outside a Dialog that lists that field shows it as the title, edited in place and saved as that form saves; until it loads, and on a page without such a form, title shows.";
+        readonly description: "The page's frame: its title as the heading, an optional subtitle under it that adds information, then its children. Slot `actions` holds Buttons right of the title, wrapping below it on a phone. Slot `side` holds a side column beside the children from wide screens up, and above them on narrow ones. With titleField, a text field, the RecordForm outside a Dialog that lists that field shows it as the title, edited in place and saved as that form saves; until it loads, and on a page without such a form, title shows.";
     };
     readonly Section: {
         readonly props: z.ZodObject<{
@@ -143,7 +146,41 @@ export const PAGE_CATALOG: {
     };
     readonly RecordList: {
         readonly props: z.ZodObject<{
-            recordType: z.ZodString;
+            views: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                columns: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                name: z.ZodString;
+                filter: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    field: z.ZodString;
+                    equals: z.ZodOptional<z.ZodUnknown>;
+                    in: z.ZodOptional<z.ZodArray<z.ZodUnknown>>;
+                    isEmpty: z.ZodOptional<z.ZodBoolean>;
+                    from: z.ZodOptional<z.ZodUnknown>;
+                    to: z.ZodOptional<z.ZodUnknown>;
+                    contains: z.ZodOptional<z.ZodString>;
+                    isMe: z.ZodOptional<z.ZodLiteral<true>>;
+                }, z.core.$strict>>>;
+                order: z.ZodOptional<z.ZodObject<{
+                    field: z.ZodString;
+                    direction: z.ZodEnum<{
+                        ASC: "ASC";
+                        DESC: "DESC";
+                    }>;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>>;
+            toolbar: z.ZodOptional<z.ZodBoolean>;
+            optionalColumns: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            fold: z.ZodOptional<z.ZodObject<{
+                title: z.ZodString;
+            }, z.core.$strict>>;
+            checkField: z.ZodOptional<z.ZodString>;
+            checkState: z.ZodOptional<z.ZodObject<{
+                $bindState: z.ZodString;
+            }, z.core.$strict>>;
+            selection: z.ZodOptional<z.ZodObject<{
+                $bindState: z.ZodString;
+            }, z.core.$strict>>;
+            selectionField: z.ZodOptional<z.ZodString>;
+            empty: z.ZodOptional<z.ZodString>;
             columns: z.ZodArray<z.ZodString>;
             filter: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 field: z.ZodString;
@@ -162,22 +199,14 @@ export const PAGE_CATALOG: {
                     DESC: "DESC";
                 }>;
             }, z.core.$strict>>;
-            fold: z.ZodOptional<z.ZodObject<{
-                title: z.ZodString;
-            }, z.core.$strict>>;
-            checkField: z.ZodOptional<z.ZodString>;
-            checkState: z.ZodOptional<z.ZodObject<{
-                $bindState: z.ZodString;
-            }, z.core.$strict>>;
-            selection: z.ZodOptional<z.ZodObject<{
-                $bindState: z.ZodString;
-            }, z.core.$strict>>;
-            selectionField: z.ZodOptional<z.ZodString>;
-            empty: z.ZodOptional<z.ZodString>;
+            recordType: z.ZodString;
         }, z.core.$strict>;
         readonly takesChildren: false;
+        readonly slots: {
+            readonly actions: readonly ["Button"];
+        };
         readonly events: readonly ["select", "check"];
-        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values. With no rows it shows one line, `empty` or \"Nothing here yet.\", without column headers.";
+        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values. With no rows it shows one line, `empty` or \"Nothing here yet.\", without column headers. Slot `actions` holds Buttons to the right above the list, below its empty text when empty, or beside its fold title when folded. Give one list per page `views` (2–6 named views with optional `filter`, `order` and `columns`) or `toolbar: true` to let the viewer sort by a sortable column. Views switch above the list and keep the list's own filter as a base. The toolbar adds filters on supported fields and a column menu when `optionalColumns` names extra fields. The open view, sort, filters and shown columns live in the page address.";
     };
     readonly Progress: {
         readonly props: z.ZodObject<{

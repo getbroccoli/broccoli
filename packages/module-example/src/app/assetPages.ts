@@ -1,6 +1,6 @@
 import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 
-const CATALOG = "^0.1.7";
+const CATALOG = "^0.1.21";
 
 /** The asset's name, written to `/form/name`. */
 const NAME_FORM = {
@@ -136,8 +136,14 @@ const assetPage: AppPageDeclaration = {
         type: "RecordList",
         props: {
           recordType: "acme.example.Item",
-          columns: ["reference", "points", "status", "assignee"],
+          columns: ["reference", "points", "status", "assignee", "date"],
           filter: [{ field: "asset", equals: { $state: "/route/asset/id" } }],
+          views: [
+            { name: "All items" },
+            { name: "Open items", filter: [{ field: "status", in: ["planned", "active"] }] },
+          ],
+          toolbar: true,
+          optionalColumns: ["members"],
           checkField: "done",
           checkState: { $bindState: "/checked" },
           selection: { $bindState: "/selected/item" },

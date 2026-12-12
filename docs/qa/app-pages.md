@@ -10,7 +10,9 @@ A manual check that a module's app pages open at their own addresses in the main
 ## As the owner, who may do what an asset manager may
 
 - [ ] The app menu shows Assets after the manual processes' entries; it opens `/assets` in the main layout, with the menu on screen.
-- [ ] The page's heading is "Assets" with "What we look after." under it, and "New asset" right of the title.
+- [ ] The page's heading is "Assets" with "What we look after." immediately under it. The header-to-content gap matches People.
+- [ ] With assets, "New asset" sits at the right of the list toolbar. Open a list with no assets and check that the same button is centred below the empty message.
+- [ ] At desktop width a single breadcrumb is hidden and two or more still show. At 390 px the single back link shows.
 - [ ] The table lists the assets by name; picking Asset 1 opens `/assets/Asset%201`, titled "Asset 1", with its items in the main column and its points in the side column.
 - [ ] Picking an item row opens `/items/<reference>`, titled with the reference, showing its date, status and assignee.
 - [ ] Typing `/items/I-5`, whose date, asset and assignee are empty, opens its page with no details block at all: no label stands above nothing.
@@ -51,7 +53,7 @@ Run Reassign on one of Ben's items as Ben, then open `/items/<reference>`.
 ## At a phone width (390 px)
 
 - [ ] The menu strip has Assets.
-- [ ] On `/assets`, "New asset" sits right of the title, or below it when the title leaves no room.
+- [ ] On `/assets`, "New asset" sits above the first row. With no assets it sits below the empty text.
 - [ ] On `/assets`, the "New asset" dialog fits the width with a margin on each side; Cancel and Save stay side by side and reachable, and the name field stays in view at 844 px tall.
 - [ ] Saving the empty name at 390 px wraps "Fill this in." under Name, with Save still reachable and nothing scrolling sideways.
 - [ ] On an asset's page, the side column shows above the items.
@@ -62,7 +64,7 @@ Run Reassign on one of Ben's items as Ben, then open `/items/<reference>`.
 
 On the same stack, seed the asset with eight items C-1 to C-8 as [a checklist](manual-processes.md#a-checklist-as-ben) seeds it. Check at 1440 and 390 px.
 
-- [ ] As Ben at `/assets/<asset>`: each row starts with a checkbox, then Reference, Points, Status and Assignee. Ticking C-4 disables the page briefly, shows no toast, and the box stays ticked after the page reads again; the click does not open the item.
+- [ ] As Ben at `/assets/<asset>`: each row starts with a checkbox, then Reference, Points, Status, Assignee and Date. Ticking C-4 disables the page briefly, shows no toast, and the box stays ticked after the page reads again; the click does not open the item.
 - [ ] At `/items/C-5`: changing Points to 3 and pressing Enter saves with no toast and no "Saved" under the field; Escape on an edit puts the value back. Picking Samuel as Assignee and setting Status to Active save the same way.
 - [ ] With an item whose Status is empty (simulated in the database), the status button reads "Choose…" and its menu offers no "None"; picking one saves as usual.
 - [ ] Rewriting the save's request to send `""` as `status` (simulated) shows "Choose one of the options." under Status, marks the Status button `aria-invalid="true"`, shows no line at the top and leaves the status; picking Active saves and clears the error.
@@ -84,10 +86,19 @@ On the same stack, at 1440 and 390 px.
 - [ ] Rename the asset to another asset's name: the reason shows under the title with "Undo"; Undo puts the old name back, with no call.
 - [ ] Click the title, type, press Esc: the old name is back and nothing saved.
 - [ ] On an item, change the status in the side panel: rows show the label left and the value right; the status saves as you go.
-- [ ] Edit item notes in the side panel: nothing saves while typing; leaving the field saves once.
 - [ ] Press "Edit" on an item. Save is disabled. Change the points: Save enables. Press Cancel: the old points are back.
 - [ ] Change the reference to another item's reference and press Save: "Another item has this reference." under the title; other values kept.
 - [ ] Fix it and press Save: spinner, no toast, the item page opens with the new reference; history shows one entry with every changed field.
 - [ ] Change a field and click a menu entry: "Discard your changes?". "Keep editing" stays; "Discard" leaves. Reload with a change: the browser asks.
 - [ ] As Samuel, an employee, open the edit page: fields disabled, no buttons; the asset title is plain text.
 - [ ] At 390 px: the side rows come first and fit; Save and Cancel fit on one line; the title input does not overflow.
+
+## List views and side details
+
+- [ ] On an asset with both open and done items, All items shows both. Open items shows the open rows for that asset. Reload `?view=open-items`; an unknown view opens All items.
+- [ ] Press Date three times. The address gets `sort=date`, then `sort=-date`, then drops `sort` and restores the original order.
+- [ ] Use Filter to add Status and a Points range. Add a Members filter with a person and repeat with Me. Check the chips and that the rows satisfy all active filters. Clear one chip with its remove button.
+- [ ] Filter until the list says "No matches." Verify the filter controls and chips are still available. Reload with an invalid filter alongside a valid one and check that only the valid chip applies.
+- [ ] Use Columns to add Members and hide other columns. The last visible column cannot be hidden. Reload to check the shown columns. Changing view clears filters, sort and column choices, and takes the list back to its first page.
+- [ ] At 390 px, the controls wrap and the list fits. A folded list with rows puts its action next to its title and a folded list without rows stays hidden.
+- [ ] Open a page with tabs and check the active underline and any tab counts. On an asset page the read-only side values share the edit rows' label alignment and show as plain text. A `RecordDetail` in the main column still shows its card.

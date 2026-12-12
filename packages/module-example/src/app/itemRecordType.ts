@@ -49,6 +49,8 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
             date: exampleItems.date,
             status: exampleItems.status,
             notes: exampleItems.notes,
+            points: exampleItems.points,
+            members: exampleItems.memberIds,
           },
           toRecord: itemRecord,
         }),
@@ -97,9 +99,9 @@ const ITEM_FIELDS: FieldDescription[] = [
     filterable: true,
   },
   { name: "notes", label: "Notes", kind: "markdown" },
-  { name: "points", label: "Points", kind: "number" },
+  { name: "points", label: "Points", kind: "number", filterable: true },
   { name: "done", label: "Done", kind: "boolean" },
-  { name: "members", label: "Members", kind: "people" },
+  { name: "members", label: "Members", kind: "people", filterable: true },
 ];
 
 function itemRecord(item: Item): PortRecord {

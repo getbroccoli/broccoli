@@ -37,6 +37,7 @@ export const sharedEn: {
     readonly "markdown.toolbar.numberedList": "Numbered list";
     readonly "markdown.toolbar.checklist": "Checklist";
     readonly "markdown.toolbar.link": "Link";
+    readonly "markdown.toolbar.image": "Add image";
     readonly "markdown.toolbar.code": "Code";
     readonly "markdown.link.address": "Link address";
     readonly "markdown.link.apply": "Apply";

@@ -88,6 +88,13 @@ cp diagram.png scan.pdf
 - [ ] Change the reference to an external image, `![pixel](https://example.com/p.png)`, and reload: "pixel" shows as a link, not a picture, and devtools has no request to `example.com`.
 - [ ] Put the attachment reference back, then **Delete** `diagram.png` under Attachments: the picture leaves the Notes section without reloading the page, as both read one shared query.
 
+## Uploading an inline image in the editor
+
+- [ ] As Ana, open Items → I-1 → Edit notes. Pick a PNG, paste a JPEG and drop a PNG into the text. Under a slow connection, each shows an uploading chip at its insertion point. Move the caret and type while a file uploads. The chip turns into the file name at its original place in the text.
+- [ ] Save and reopen the item. The Notes view shows the pictures and the Attachments section lists the files. Remove one image from the text and save. Its file still appears in Attachments.
+- [ ] Drop `plan.pdf` and check for the type refusal under Notes. Block the upload request and repeat with a PNG. The uploading chip leaves, the field shows the upload failure and the text stays the same.
+- [ ] Check that an item without update access, a type with attachments off and a create form have no image button. Pasting an image changes none of them.
+
 ## The agent attaches a file, as Ana
 
 - [ ] Connect an agent with write access as Ana, as [connect your agent](connect-your-agent.md) does.

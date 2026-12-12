@@ -32,9 +32,17 @@ type Props_2 = {
     hint?: string;
     defaultValue: string;
     onChange: (text: string) => void;
+    onImage?: UploadMarkdownImage;
     error?: string;
     maxLength?: number;
 };
+
+// @public (undocumented)
+type UploadMarkdownImage = (file: File) => Promise<{
+    id: string;
+} | {
+    refusal: string;
+}>;
 
 // (No @packageDocumentation comment for this package)
 

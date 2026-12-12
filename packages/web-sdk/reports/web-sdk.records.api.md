@@ -42,6 +42,14 @@ export function useRecordAttachments(recordType: string, recordId: string): {
         url: string;
     }[];
     canChange: boolean;
+    upload: ((file: File) => Promise<{
+        id: string;
+        name: string;
+        url: string;
+        mimeType: string;
+    } | {
+        refusal: string;
+    }>) | undefined;
     loading: boolean;
     hasMore: boolean;
     loadMore: () => Promise<void>;
