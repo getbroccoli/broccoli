@@ -28,6 +28,23 @@ const wasActivated = or(
   inArray(moduleBuilds.phase, ["RELEASE_ACTIVATED", "RELEASED"]),
 );
 
+/** The build live runs: the last one activated. */
+// The full columns first: they would match the startup overload too.
+function latestActivated(db: Orm, columns: typeof buildColumns): Promise<ModuleBuild | null>;
+function latestActivated(
+  db: Orm,
+  columns: typeof startupColumns,
+): Promise<Omit<ModuleBuild, "note"> | null>;
+async function latestActivated(db: Orm, columns: typeof startupColumns) {
+  const [row] = await db
+    .select(columns)
+    .from(moduleBuilds)
+    .where(wasActivated)
+    .orderBy(desc(moduleBuilds.activationOrder))
+    .limit(1);
+  return row ?? null;
+}
+
 /** Stored publish attempts and their durable release state. */
 export interface ModuleBuildsRepository {
   findApproval(id: string): Promise<ModuleBuild | null>;
@@ -118,15 +135,7 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
         sql`select pg_advisory_xact_lock(${RELEASE_LOCK_NAMESPACE}::int, ${RELEASE_LOCK_KEY}::int)`,
       );
     },
-    async latestActivation() {
-      const [row] = await orm
-        .select(startupColumns)
-        .from(moduleBuilds)
-        .where(wasActivated)
-        .orderBy(desc(moduleBuilds.activationOrder))
-        .limit(1);
-      return row ?? null;
-    },
+    latestActivation: () => latestActivated(orm, startupColumns),
     async pendingRelease() {
       const [row] = await orm.select(startupColumns).from(moduleBuilds).where(releaseInProgress);
       return row ?? null;
@@ -202,15 +211,10 @@ export async function readReleaseOverview<T>(
   return orm.transaction(
     async (db) => {
       const builds = moduleBuildsRepository(db);
-      const [latest] = await db
-        .select()
-        .from(moduleBuilds)
-        .where(wasActivated)
-        .orderBy(desc(moduleBuilds.activationOrder))
-        .limit(1);
+      const latest = await latestActivated(db, buildColumns);
       const pending = includeAttempt ? await builds.pendingPublishAttempt() : null;
       const attempt = includeAttempt ? (pending ?? (await builds.latestReleaseAttempt())) : null;
-      return { latest: latest ?? null, pending, attempt, pages: await readPages(db) };
+      return { latest, pending, attempt, pages: await readPages(db) };
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );

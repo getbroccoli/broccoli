@@ -130,7 +130,6 @@ export type {
   SandboxRunFailure,
   SandboxRunState,
   SandboxSlot,
-  SandboxStartingDatabase,
   SandboxTicket,
   StartingData,
   SupportedStartingData,

@@ -67,7 +67,7 @@ export interface SandboxStarts {
       rebase?: boolean;
     },
   ): Promise<StartedRun>;
-  /** Replaces the sandbox's live run with one of a new build on a fresh database. */
+  /** Replaces the sandbox's live run with one of a new build, keeping its database on the same baseline. */
   update(
     ctx: SecurityContext,
     input: { sandboxId: string; packageIds: readonly string[] },

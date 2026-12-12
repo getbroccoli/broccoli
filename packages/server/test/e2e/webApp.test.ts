@@ -114,6 +114,8 @@ describe("with a sandbox web app folder", () => {
       expect(html.indexOf(script)).toBeGreaterThan(html.indexOf("<head>"));
       expect(html.indexOf(script)).toBeLessThan(html.indexOf("</head>"));
       expect(importMapHash(html)).toBe(importMapHash(INDEX_HTML));
+      // The web app skips its service worker on this marker.
+      expect(html).toContain('<meta name="broccoli-sandbox">');
     },
   );
 });

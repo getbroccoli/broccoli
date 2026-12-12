@@ -11,11 +11,11 @@ import { useTaskActions } from "./features/tasks";
 import { loadPackagedWebModules } from "./modulePackages";
 import { composeWebModules } from "./modules";
 
-// The sandbox shell marks itself with the script that disables zod's eval probe.
+// Sandbox runs refuse service workers.
 if (
   import.meta.env.PROD &&
   "serviceWorker" in navigator &&
-  !document.querySelector('script[src="/zod-config.js"]')
+  !document.querySelector('meta[name="broccoli-sandbox"]')
 ) {
   void navigator.serviceWorker.register("/sw.js").catch(() => {
     console.warn("Could not register the updating page service worker.");
