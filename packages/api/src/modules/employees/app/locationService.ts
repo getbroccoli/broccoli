@@ -8,6 +8,7 @@ import { parseLocationName } from "@getbroccoli/sdk/employees";
 import { createRecordHistoryService } from "../../../core/records";
 import { locationRepository, termsRepository } from "../db";
 import { type Location, LocationNameTakenError } from "../domain";
+import { requireEmployeeRead } from "./requireEmployeeRead";
 
 /** A location with how many people are in it now, and the terms its new people start on. */
 export interface LocationWithPeopleCount extends Location {
@@ -149,13 +150,6 @@ export function createLocationService({
       return { deletedLocationId: id };
     },
   };
-}
-
-/** Locations are read with employees: a caller who reads no employee reads no location. */
-async function requireEmployeeRead(ctx: SecurityContext): Promise<void> {
-  if ((await ctx.recordScope("employee", "read")) === "none") {
-    throw new ApplicationError("FORBIDDEN", "You are not allowed to do this.");
-  }
 }
 
 /** The terms id, checked to exist; null stays null, the default terms. */

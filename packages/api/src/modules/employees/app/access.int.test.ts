@@ -91,3 +91,18 @@ test("refuses the setup holder listing employees", async ({ orm }) => {
     message: "You are not allowed to do this.",
   });
 });
+
+test.for([true, false])(
+  "refuses the setup holder before checking if a department exists (%s)",
+  async (exists, { orm, seed }) => {
+    const id = exists
+      ? (await seed.department("Sales")).id
+      : "00000000-0000-4000-8000-000000000001";
+
+    await expect(
+      employeeServices(orm).listEmployees(SETUP_HOLDER, {
+        filter: { fields: [{ field: "department", inJson: [id] }] },
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", message: "You are not allowed to do this." });
+  },
+);

@@ -5,6 +5,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { createRecordHistoryService } from "../../../core/records";
 import { departmentRepository } from "../db";
 import { type Department, DepartmentNameTakenError, parseDepartmentName } from "../domain";
+import { requireEmployeeRead } from "./requireEmployeeRead";
 
 /** A department with how many people are in it now. */
 export interface DepartmentWithPeopleCount extends Department {
@@ -115,13 +116,6 @@ export function createDepartmentService({
       return { deletedDepartmentId: id };
     },
   };
-}
-
-/** Departments are read with employees: a caller who reads no employee reads no department. */
-async function requireEmployeeRead(ctx: SecurityContext): Promise<void> {
-  if ((await ctx.recordScope("employee", "read")) === "none") {
-    throw new ApplicationError("FORBIDDEN", "You are not allowed to do this.");
-  }
 }
 
 function parseDepartmentId(id: string): string {

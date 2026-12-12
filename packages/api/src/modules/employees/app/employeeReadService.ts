@@ -23,6 +23,7 @@ import {
 import type { EmployeeOrder, EmployeeOrderField } from "../domain";
 import { parseEmployeeConditions } from "./parseEmployeeConditions";
 import { employeeRecordType } from "./employeeRecordType";
+import { requireEmployeeRead } from "./requireEmployeeRead";
 
 const fileStorage = createFileStorageService();
 
@@ -107,7 +108,7 @@ export function createEmployeeReadService({
       return employeeId ? employees.findById(employeeId) : null;
     },
     async listEmployees(ctx, { filter, ...listArgs }) {
-      const scope = await ctx.recordScope("employee", "read");
+      const scope = await requireEmployeeRead(ctx);
       const search = parseSearch(filter?.search);
       const askedPermissionProfile = filter?.permissionProfile;
       if (askedPermissionProfile != null) {
