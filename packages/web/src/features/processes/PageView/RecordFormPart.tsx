@@ -73,11 +73,16 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   // Per form, so two forms on a page with a field of the same name keep their labels apart.
   const formId = useId();
   const markdownRow = useRef<HTMLDivElement>(null);
+  const saving = useRef(false);
+  const nextSave = useRef<() => void>(undefined);
   // Counts Undo and Cancel, so editors start again with the record's values.
   const [resets, setResets] = useState(0);
   useLayoutEffect(() => {
     // Picks belong to the record they were made for: another record starts with none, before it paints.
-    return () => setForm(undefined);
+    return () => {
+      nextSave.current = undefined;
+      setForm(undefined);
+    };
   }, [id, setForm]);
   // A blank form's state holds the defaults it shows, so a create action gets them without an edit.
   const defaults = blankWithoutId && record.status === "ready" ? record.values : {};
@@ -106,13 +111,26 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     : record.fields.find((field) => field.name === pageTitle?.field && field.kind === "TEXT");
   // A saved field shows the record's text again, so a draft never writes over a newer value. Only
   // the title names the record in its address, so only its change may move the page.
-  const saveAsYouGo = (field: ListField, value: FormValue | undefined) =>
+  const saveAsYouGo = (field: ListField, value: FormValue | undefined) => {
+    if (saving.current) {
+      // An upload can finish while the previous Markdown save is still running.
+      nextSave.current = () => saveAsYouGo(field, value);
+      return;
+    }
+    saving.current = true;
     fieldSave.start(
       () => change.emit(),
       field === titleField ? { from: start[field.name], to: value } : undefined,
       describe(field),
-      () => setForm(undefined),
+      (saved) => {
+        saving.current = false;
+        const next = nextSave.current;
+        nextSave.current = undefined;
+        if (next) next();
+        else if (saved) setForm(undefined);
+      },
     );
+  };
   const edit = (field: ListField, value: FormValue) => {
     markChanged(field.name);
     setForm({ ...values, [field.name]: value });

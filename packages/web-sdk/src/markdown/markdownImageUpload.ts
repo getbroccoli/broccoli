@@ -28,7 +28,11 @@ export function markdownImageUpload({ uploadOf, showRefusal }: Options) {
           if (change && "add" in change) widgets = widgets.add(transaction.doc, [change.add]);
           if (change && "remove" in change)
             widgets = widgets.remove(
-              widgets.find(undefined, undefined, (spec) => spec.uploadId === change.remove),
+              widgets.find(
+                undefined,
+                undefined,
+                (spec: { uploadId?: symbol }) => spec.uploadId === change.remove,
+              ),
             );
           return widgets;
         },
@@ -45,6 +49,7 @@ export function markdownImageUpload({ uploadOf, showRefusal }: Options) {
         },
         handleDrop(view, event) {
           const files = Array.from(event.dataTransfer?.files ?? []);
+          if (files.length === 0 || !uploadOf() || !view.editable) return false;
           const target = view.posAtCoords({ left: event.clientX, top: event.clientY });
           return receive(view, files, target?.pos ?? view.state.selection.from);
         },
@@ -126,7 +131,7 @@ async function uploadAt(
 
   const place = uploads
     .getState(view.state)
-    ?.find(undefined, undefined, (spec) => spec.uploadId === uploadId)[0];
+    ?.find(undefined, undefined, (spec: { uploadId?: symbol }) => spec.uploadId === uploadId)[0];
   if (!place) return;
   const transaction = view.state.tr.setMeta(uploads, { remove: uploadId } satisfies UploadChange);
   if ("id" in result) {

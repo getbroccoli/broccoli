@@ -33,7 +33,7 @@ export function imageOf(
 
 /** Markdown for an image stored as an attachment, with its file name as the alt text. */
 export function imageMarkdownOf(name: string, id: string): string {
-  const alt = name.replace(/[\[\]\\]/g, "\\$&").replace(/[\r\n]+/g, " ");
+  const alt = name.replace(/[[\]\\]/g, "\\$&").replace(/[\r\n]+/g, " ");
   return `![${alt}](${ATTACHMENT_PREFIX}${id})`;
 }
 

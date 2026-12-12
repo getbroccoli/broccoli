@@ -8,13 +8,13 @@ export type FieldSaves = {
   save: FieldSave;
   /**
    * Saves the field by the call `emit` starts, changing the page's title as `change` says, if it does; `describe` words
-   * an error that names the field; `onSaved` runs once the save landed.
+   * an error that names the field; `onSettled` reports whether the save landed.
    */
   start: (
     emit: () => void,
     change: { from: unknown; to: unknown } | undefined,
     describe: (error: PageFieldError) => string,
-    onSaved: () => void,
+    onSettled: (saved: boolean) => void,
   ) => void;
   /** Takes a refusal away; the caller puts the field's value back. */
   undo: () => void;
@@ -28,15 +28,14 @@ export function useFieldSave(name: string): FieldSaves {
   const calls = useRef(0);
   return {
     save,
-    start: (emit, change, describe, onSaved) => {
+    start: (emit, change, describe, onSettled) => {
       const call = ++calls.current;
       dispatch({ type: "started", call });
       void callFrom(emit, { toast: false, change }).then((outcome) => {
         if (!outcome) dispatch({ type: "untracked", call });
-        else if (outcome.status === "saved") {
-          dispatch({ type: "saved", call });
-          onSaved();
-        } else dispatch({ type: "refused", call, reason: reasonUnder(name, outcome, describe) });
+        else if (outcome.status === "saved") dispatch({ type: "saved", call });
+        else dispatch({ type: "refused", call, reason: reasonUnder(name, outcome, describe) });
+        onSettled(outcome?.status === "saved");
       });
     },
     undo: () => dispatch({ type: "undone" }),

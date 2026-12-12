@@ -47,7 +47,6 @@ export function MarkdownToolbar({ id, editor, format, label, onImage }: Props) {
   const [target, setTarget] = useState<LinkTarget | null>(null);
   const [address, setAddress] = useState("");
   const [linkError, setLinkError] = useState<string | undefined>(undefined);
-  const imageInput = useRef<HTMLInputElement>(null);
   const linkButton = useRef<HTMLButtonElement>(null);
   const addressId = `${id}-link-address`;
   const errorId = `${id}-link-error`;
@@ -59,7 +58,6 @@ export function MarkdownToolbar({ id, editor, format, label, onImage }: Props) {
   const numberedList = t("markdown.toolbar.numberedList");
   const checklist = t("markdown.toolbar.checklist");
   const link = t("markdown.toolbar.link");
-  const image = t("markdown.toolbar.image");
   const code = t("markdown.toolbar.code");
 
   function run(command: Parameters<Editor["action"]>[0]) {
@@ -159,31 +157,7 @@ export function MarkdownToolbar({ id, editor, format, label, onImage }: Props) {
         >
           <LinkIcon aria-hidden />
         </Button>
-        {onImage && (
-          <>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={image}
-              title={image}
-              onClick={() => imageInput.current?.click()}
-            >
-              <ImageIcon aria-hidden />
-            </Button>
-            <input
-              ref={imageInput}
-              type="file"
-              accept={IMAGE_MIME_TYPES.join(",")}
-              hidden
-              onChange={(event) => {
-                const file = event.currentTarget.files?.[0];
-                event.currentTarget.value = "";
-                if (file) onImage(file);
-              }}
-            />
-          </>
-        )}
+        {onImage && <ImageTool onPick={onImage} />}
         <ToolButton
           label={code}
           isActive={format.inlineCode}
@@ -232,6 +206,36 @@ export function MarkdownToolbar({ id, editor, format, label, onImage }: Props) {
         </div>
       )}
     </div>
+  );
+}
+
+function ImageTool({ onPick }: { onPick: (file: File) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const label = t("markdown.toolbar.image");
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label={label}
+        title={label}
+        onClick={() => input.current?.click()}
+      >
+        <ImageIcon aria-hidden />
+      </Button>
+      <input
+        ref={input}
+        type="file"
+        accept={IMAGE_MIME_TYPES.join(",")}
+        hidden
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file) onPick(file);
+        }}
+      />
+    </>
   );
 }
 
