@@ -282,7 +282,7 @@ function editableFieldsOf(registration: RecordTypeRegistration): readonly string
     : (registration.editableFields ?? []);
 }
 
-/** Calls the type's `fieldSaved` for one change; a throw becomes a refusal under its field. */
+/** Calls the type's `fieldSaved` for one change; an ApplicationError becomes a refusal under its field. */
 async function callFieldSaved(
   ctx: SecurityContext,
   tx: Tx,
@@ -299,9 +299,10 @@ async function callFieldSaved(
       newValue,
     });
   } catch (error) {
-    const reason = error instanceof Error ? error.message : "The change could not be saved.";
-    throw new ApplicationError("INVALID_INPUT", reason, [
-      { field: description.name, code: "refused", message: reason },
+    if (!(error instanceof ApplicationError)) throw error;
+    const { message } = error;
+    throw new ApplicationError("INVALID_INPUT", message, [
+      { field: description.name, code: "refused", message },
     ]);
   }
 }
