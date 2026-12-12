@@ -103,7 +103,7 @@ export const SANDBOX_START = {
 export const SANDBOX_UPDATE = {
   title: "Update a sandbox",
   description:
-    "Restarts the running sandbox with these uploaded packages and keeps its test data: only migrations the data hasn't applied run, and no demo part runs again. Don't edit a migration that already ran; add a new one. If one changed, or live changed meanwhile, the preview starts on fresh data from its starting-data choice and sandbox_status says why. Packages need demo data or a copy of live, and may change one module of live's build; put all changes in one module.",
+    "Restarts the running sandbox with these uploaded packages and keeps its test data: only migrations the data hasn't applied run, and only a module new to it, or whose demo part failed, fills its demo data. Don't edit a migration that already ran; add a new one. If one changed, or live changed meanwhile, the preview starts on fresh data from its starting-data choice and sandbox_status says why. Packages need demo data or a copy of live, and may change one module of live's build; put all changes in one module.",
   inputSchema: { sandboxId: SANDBOX_ID, packageIds: PACKAGE_IDS },
   outputSchema: STARTED_RUN,
   annotations: CHANGES_THINGS,
