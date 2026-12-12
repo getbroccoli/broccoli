@@ -243,12 +243,25 @@ function isCustomFieldName(name: string): boolean {
 }
 
 function recordListProblem(
-  { recordType, columns, filter = [], order, checkField, selectionField }: RecordListProps,
+  {
+    recordType,
+    columns,
+    filter,
+    order,
+    checkField,
+    selectionField,
+    optionalColumns,
+    views = [],
+  }: RecordListProps,
   portOf: PortOf,
   canonicalId: CanonicalId,
 ): string | null {
   const columnsProblem =
-    recordFieldsProblem(recordType, columns, portOf) ??
+    recordFieldsProblem(
+      recordType,
+      [...columns, ...(optionalColumns ?? []), ...views.flatMap((view) => view.columns ?? [])],
+      portOf,
+    ) ??
     (checkField === undefined
       ? null
       : kindedFieldProblem(recordType, [checkField], SHOWN_FIELD_KINDS.RecordList, portOf));
@@ -258,6 +271,20 @@ function recordListProblem(
   if (selectionField !== undefined && !fields.has(selectionField)) {
     return `picks field ${selectionField}, which ${recordType} does not describe`;
   }
+  for (const query of [{ filter, order }, ...views]) {
+    const problem = listQueryProblem(recordType, query, port, fields, canonicalId);
+    if (problem) return problem;
+  }
+  return null;
+}
+
+function listQueryProblem(
+  recordType: string,
+  { filter = [], order }: Pick<RecordListProps, "filter" | "order">,
+  port: RecordPort,
+  fields: ReadonlyMap<string, RecordPort["fields"][number]>,
+  canonicalId: CanonicalId,
+): string | null {
   if (order && !fields.get(order.field)?.sortable) {
     return `sorts on field ${order.field}, which ${recordType} does not mark sortable`;
   }

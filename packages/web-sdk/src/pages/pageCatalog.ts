@@ -8,7 +8,7 @@ import { inputFormPropsSchema } from "./inputForm";
 export const PAGE_CATALOG_VERSION: string = packageJson.version;
 
 /** Most conditions a `RecordList` may filter on, as the record port takes at most. */
-const MAX_LIST_FILTERS = 20;
+export const MAX_LIST_FILTERS = 20;
 
 /** Most fields a `RecordList` may show, as the record port reads at most. */
 const MAX_LIST_COLUMNS = 100;
@@ -51,6 +51,23 @@ const fieldNamesSchema = z
   .min(1)
   .max(MAX_LIST_COLUMNS)
   .refine((names) => new Set(names).size === names.length, "Fields repeat.");
+
+const recordListQuery = {
+  columns: fieldNamesSchema,
+  filter: z.array(recordListFilterSchema).max(MAX_LIST_FILTERS).optional(),
+  order: z
+    .object({ field: z.string().min(1), direction: z.enum(["ASC", "DESC"]) })
+    .strict()
+    .optional(),
+};
+
+const recordListViewSchema = z
+  .object({
+    ...recordListQuery,
+    columns: fieldNamesSchema.optional(),
+    name: z.string().trim().min(1).max(40),
+  })
+  .strict();
 
 /** One record of a type, by an id the page holds or reads from its state. */
 const recordSchema = { recordType: z.string().min(1), recordId: dynamicTextSchema };
@@ -114,12 +131,10 @@ export const PAGE_CATALOG = {
     props: z
       .object({
         recordType: z.string().min(1),
-        columns: fieldNamesSchema,
-        filter: z.array(recordListFilterSchema).max(MAX_LIST_FILTERS).optional(),
-        order: z
-          .object({ field: z.string().min(1), direction: z.enum(["ASC", "DESC"]) })
-          .strict()
-          .optional(),
+        ...recordListQuery,
+        views: z.array(recordListViewSchema).min(2).max(6).optional(),
+        toolbar: z.boolean().optional(),
+        optionalColumns: fieldNamesSchema.optional(),
         fold: z
           .object({ title: z.string().min(1) })
           .strict()
@@ -135,7 +150,7 @@ export const PAGE_CATALOG = {
     slots: { actions: ["Button"] },
     events: ["select", "check"],
     description:
-      "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values. With no rows it shows one line, `empty` or \"Nothing here yet.\", without column headers. Slot `actions` holds Buttons to the right above the list, below its empty text when empty, or beside its fold title when folded.",
+      "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values. With no rows it shows one line, `empty` or \"Nothing here yet.\", without column headers. Slot `actions` holds Buttons to the right above the list, below its empty text when empty, or beside its fold title when folded. Give one list per page `views` (2–6 named views with optional `filter`, `order` and `columns`) or `toolbar: true` to let the viewer sort by a sortable column. Views switch above the list and keep the list's own filter as a base. The toolbar adds filters on supported fields and a column menu when `optionalColumns` names extra fields. The open view, sort, filters and shown columns live in the page address.",
   },
   Progress: {
     props: z

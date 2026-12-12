@@ -1,5 +1,5 @@
 // Public values.
-export { PAGE_ACTIONS, PAGE_CATALOG, PAGE_CATALOG_VERSION } from "./pageCatalog";
+export { MAX_LIST_FILTERS, PAGE_ACTIONS, PAGE_CATALOG, PAGE_CATALOG_VERSION } from "./pageCatalog";
 export { parsePageSpec } from "./parsePageSpec";
 export { tabSlugOf } from "./tabSlugOf";
 export { inputStateOf, longestInputStateOf, pageInputsOf, stateValueAt } from "./pageState";

@@ -71,6 +71,8 @@ query RecordListType {
       name
       label
       kind
+      filterable
+      sortable
       to
       required
       default

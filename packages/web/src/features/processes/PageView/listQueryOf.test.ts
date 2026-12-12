@@ -93,6 +93,7 @@ const viewerCondition: RecordListFilter = { field: "reference", contains: "urgen
 const listOrder: Order = { field: "date", direction: "DESC" };
 const viewOrder: Order = { field: "reference", direction: "ASC" };
 const list = {
+  toolbar: true,
   columns: ["reference", "status"],
   filter: [listCondition],
   order: listOrder,

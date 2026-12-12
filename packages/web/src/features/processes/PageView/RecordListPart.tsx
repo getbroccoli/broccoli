@@ -1,9 +1,17 @@
 import { useQuery } from "@apollo/client/react";
 import { CaretRight, LockSimple, Tray, WarningCircle } from "@phosphor-icons/react";
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { portFilterOf, type RecordListProps } from "@getbroccoli/web-sdk/pages";
-import { Button, cn, DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sdk/ui";
-import { use, useEffect, useRef, useState } from "react";
+import {
+  Button,
+  cn,
+  DataTable,
+  type DataTableColumn,
+  type DataTableSort,
+  TableState,
+} from "@getbroccoli/web-sdk/ui";
+import { type ReactNode, use, useEffect, useRef, useState } from "react";
 
 import { RecordListRowsDocument, RecordListTypeDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
@@ -11,16 +19,17 @@ import { t } from "@/i18n";
 import { FieldValue } from "./FieldValue";
 import { foldTitleOf } from "./foldTitleOf";
 import type { ListField } from "./listField";
+import { listQueryOf, type ListSearch } from "./listQueryOf";
 import { PickButton } from "./PickButton";
 import { type ListRow, RecordListRows } from "./RecordListRows";
+import { RecordListToolbar } from "./RecordListToolbar";
 import { RowCheck } from "./RowCheck";
 import { TabRows } from "./tabRows";
 import { useLinkedLabels } from "./useLinkedLabels";
 
 type Row = ListRow;
 
-// No column header sorts: the list keeps the order the spec gives, else the port's.
-const NO_SORT = { key: "title", direction: "asc" } as const;
+const NO_SORT = { key: "", direction: "asc" } as const;
 
 /**
  * A table of a record type's records as the viewer may read them, filtered and ordered on the
@@ -35,16 +44,7 @@ export function RecordListPart({
   on,
   slots,
 }: ComponentRenderProps<RecordListProps>) {
-  const {
-    recordType,
-    columns,
-    filter = [],
-    order,
-    fold,
-    checkField,
-    selectionField,
-    empty,
-  } = element.props;
+  const { fold, checkField, selectionField, empty } = element.props;
   const [, select] = useBoundProp<string>(undefined, bindings?.selection);
   const selectEvent = on("select");
   const [, setCheck] = useBoundProp<{ id: string; value: boolean }>(
@@ -59,26 +59,14 @@ export function RecordListPart({
           selectEvent.emit();
         }
       : undefined;
-  const [after, setAfter] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  const types = useQuery(RecordListTypeDocument, { fetchPolicy: "cache-first" });
-  const type = types.data?.recordTypes.find((each) => each.recordType === recordType);
-  const records = useQuery(RecordListRowsDocument, {
-    variables: {
-      recordType,
-      filter: filter.map(portFilterOf),
-      fields: [
-        ...new Set([...columns, ...[selectionField, checkField].flatMap((name) => name ?? [])]),
-      ],
-      order,
-      after,
-      withAccess: Boolean(bindings?.checkState),
-    },
-    skip: !type,
-    // Rows hold only the fields asked for: kept out of the cache, two lists of one record type
-    // showing different fields never overwrite each other's values.
-    fetchPolicy: "no-cache",
-  });
+  const { types, type, query, after, setAfter, changeSearch, records } = useRecordList(
+    element.props,
+    Boolean(bindings?.checkState),
+  );
+  const { columns, sort } = query;
+  const main = query.hasToolbar || query.views.length > 0;
+  const filtered = query.viewerFilter.length > 0;
   const connection = records.data?.records;
   // The first list of a tab counts it; it reports after each load.
   const tab = use(TabRows);
@@ -87,8 +75,10 @@ export function RecordListPart({
   const loaded = connection?.edges.length;
   const more = connection?.pageInfo.hasNextPage ?? false;
   useEffect(() => {
-    if (loaded !== undefined && after === null) tab?.report(self.current, { rows: loaded, more });
-  }, [tab, loaded, more, after]);
+    if (loaded !== undefined && after === null && (!main || (!filtered && loaded > 0))) {
+      tab?.report(self.current, { rows: loaded, more });
+    }
+  }, [tab, loaded, more, after, filtered, main]);
   const rows: Row[] | undefined = connection?.edges.map(({ node }) => ({
     id: node.id,
     title: node.title,
@@ -118,6 +108,7 @@ export function RecordListPart({
   const fieldColumns: DataTableColumn<Row>[] = fields.map((field: ListField, index) => ({
     id: field.name,
     header: field.label,
+    sortKey: main && field.sortable ? field.name : undefined,
     cell: (row) => {
       const value = <FieldValue field={field} value={row.values[field.name]} labels={labels} />;
       // Keyboard users pick a row through its first cell; a click anywhere in the row picks it too.
@@ -150,16 +141,46 @@ export function RecordListPart({
       : undefined,
     onFirst: () => setAfter(null),
   };
+  const toolbar = (actions = false) =>
+    (main || (actions && slots?.actions)) && (
+      <RecordListToolbar
+        query={query}
+        changeSearch={changeSearch}
+        hasOptionalColumns={Boolean(element.props.optionalColumns?.length)}
+        actions={actions && slots?.actions}
+      />
+    );
+  const emptyList = (
+    <div className="grid gap-2">
+      {toolbar()}
+      <div className="rounded-xl border border-border bg-card">
+        <TableState
+          icon={Tray}
+          title={filtered ? t("processes.list.noMatches") : (empty ?? t("processes.list.empty"))}
+          action={
+            !fold &&
+            slots?.actions && (
+              <div className="flex flex-wrap justify-center gap-2 empty:hidden">
+                {slots.actions}
+              </div>
+            )
+          }
+        />
+      </div>
+    </div>
+  );
   const list = (
     <>
+      <div className="empty:hidden md:hidden">{toolbar(!fold)}</div>
       <div className="hidden md:block">
         <DataTable
           columns={tableColumns}
           rows={shownRows}
           getRowId={({ id }) => id}
           onRowClick={pick}
-          sort={NO_SORT}
-          onSortChange={() => {}}
+          sort={sort ?? NO_SORT}
+          onSortChange={(next) => changeSearch({ sort: nextSortOf(sort, next) })}
+          toolbar={toolbar(!fold)}
           isLoading={isLoading}
           // The empty line shows in place of the table, so the table has none of its own.
           emptyState={null}
@@ -180,57 +201,97 @@ export function RecordListPart({
       />
     </>
   );
-  const actions = slots?.actions && (
-    <div className="flex flex-wrap justify-end gap-2 empty:hidden">{slots.actions}</div>
-  );
-  if (!fold)
-    return noRows ? (
-      <div className="rounded-xl border border-border bg-card">
-        <TableState
-          icon={Tray}
-          title={empty ?? t("processes.list.empty")}
-          action={
-            slots?.actions && (
-              <div className="flex flex-wrap justify-center gap-2 empty:hidden">
-                {slots.actions}
-              </div>
-            )
-          }
-        />
-      </div>
-    ) : (
-      <div className="grid gap-2">
-        {actions}
-        {list}
-      </div>
-    );
-  // Folded, a list waits for its rows to count, and one empty from its first page shows nothing.
-  if (!notice && !rows?.length && after === null) return null;
+  if (!fold) return noRows ? emptyList : <div className="grid gap-2">{list}</div>;
+  if (!notice && !rows?.length && after === null) {
+    return noRows && (query.views.length > 0 || filtered) ? emptyList : null;
+  }
   // Past the first page, the rows no longer count the list.
   const title =
-    notice || after !== null
-      ? fold.title
-      : foldTitleOf(fold.title, rows!.length, Boolean(connection?.pageInfo.hasNextPage));
+    notice || after !== null ? fold.title : foldTitleOf(fold.title, rows?.length ?? 0, more);
   return (
     <div className="grid gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button
-          variant="ghost"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className="h-auto min-h-11 w-full justify-start text-left whitespace-normal md:min-h-8 md:w-fit"
-        >
-          <CaretRight className={cn("transition-transform", open && "rotate-90")} aria-hidden />
-          {title}
-        </Button>
-        {actions}
-      </div>
-      {open && list}
+      <FoldHeading
+        title={title}
+        open={open}
+        toggle={() => setOpen(!open)}
+        actions={slots?.actions}
+      />
+      {open && (noRows ? emptyList : list)}
     </div>
   );
 }
 
+function FoldHeading({
+  title,
+  open,
+  toggle,
+  actions,
+}: {
+  title: string;
+  open: boolean;
+  toggle: () => void;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <Button
+        variant="ghost"
+        aria-expanded={open}
+        onClick={toggle}
+        className="h-auto min-h-11 w-full justify-start text-left whitespace-normal md:min-h-8 md:w-fit"
+      >
+        <CaretRight className={cn("transition-transform", open && "rotate-90")} aria-hidden />
+        {title}
+      </Button>
+      {actions && <div className="flex flex-wrap justify-end gap-2 empty:hidden">{actions}</div>}
+    </div>
+  );
+}
+
+function useRecordList(props: RecordListProps, withAccess: boolean) {
+  const { recordType, selectionField, checkField } = props;
+  const types = useQuery(RecordListTypeDocument, { fetchPolicy: "cache-first" });
+  const type = types.data?.recordTypes.find((each) => each.recordType === recordType);
+  const search = useSearch({ strict: false });
+  const navigate = useNavigate();
+  const query = listQueryOf(search, props, type?.fields ?? []);
+  const { columns, filter, order } = query;
+  const queryKey = JSON.stringify([recordType, query.view, columns, filter, order]);
+  const [position, setPosition] = useState({ queryKey, after: null as string | null });
+  const after = position.queryKey === queryKey ? position.after : null;
+  const setAfter = (next: string | null) => setPosition({ queryKey, after: next });
+  if (position.queryKey !== queryKey) setAfter(null);
+  const changeSearch = (patch: ListSearch) =>
+    void navigate({
+      to: ".",
+      search: (previous: Record<string, unknown>) => ({ ...previous, ...patch }),
+      replace: true,
+    });
+  const records = useQuery(RecordListRowsDocument, {
+    variables: {
+      recordType,
+      filter: filter.map(portFilterOf),
+      fields: [
+        ...new Set([...columns, ...[selectionField, checkField].flatMap((name) => name ?? [])]),
+      ],
+      order,
+      after,
+      withAccess,
+    },
+    skip: !type,
+    // Rows hold only the fields asked for: kept out of the cache, two lists of one record type
+    // showing different fields never overwrite each other's values.
+    fetchPolicy: "no-cache",
+  });
+  return { types, type, query, after, setAfter, changeSearch, records };
+}
+
 const CHECK_COLUMN = "$check";
+
+function nextSortOf(current: DataTableSort | undefined, { key, direction }: DataTableSort) {
+  if (current?.key === key && current.direction === "desc") return undefined;
+  return direction === "asc" ? key : `-${key}`;
+}
 
 function listNotice({
   refused,

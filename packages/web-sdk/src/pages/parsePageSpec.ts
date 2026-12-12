@@ -15,6 +15,7 @@ import {
   type PageKind,
   type PagePropsOf,
 } from "./pageCatalog";
+import { mainListProblem } from "./mainListProblem";
 import { childKeysOf, isServerFilledPath } from "./pageState";
 import { tabsProblem } from "./tabsProblem";
 
@@ -325,8 +326,8 @@ function unboundSaveProblem(elements: Record<string, PageElement>): string | nul
 
 /** json-render's own structural check, for any rule of its own the checks above do not repeat. */
 function structuralProblem(spec: PageSpec): string | null {
-  const tabsIssue = tabsProblem(spec.elements);
-  if (tabsIssue) return tabsIssue;
+  const problem = tabsProblem(spec.elements) ?? mainListProblem(spec.elements);
+  if (problem) return problem;
   const issue = validateSpec(spec).issues.find(({ severity }) => severity === "error");
   if (!issue) return null;
   const where = issue.elementKey === undefined ? "" : `element ${issue.elementKey} `;

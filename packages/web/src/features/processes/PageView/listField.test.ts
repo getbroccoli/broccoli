@@ -45,6 +45,8 @@ function fieldOf(field: Partial<Field> & Pick<Field, "kind">): Field {
   return {
     name: "value",
     label: "Value",
+    filterable: false,
+    sortable: false,
     to: null,
     required: false,
     default: null,

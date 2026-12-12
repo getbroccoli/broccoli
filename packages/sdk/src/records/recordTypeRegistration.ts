@@ -229,6 +229,7 @@ export interface RecordListArgs extends PageArgs {
  * A checked condition on one field, values in its kind's stored form: equal to `equals`; equal to
  * one of `in`, none when empty; empty or not; a number or date between `from` and `to`, inclusive,
  * either open when null; text containing `contains` literally (`%` and `_` are no wildcards), ignoring case.
+ * On a people field, `equals` and `in` match when the field includes one of the employee ids.
  */
 export type RecordCondition =
   | { field: string; equals: unknown }

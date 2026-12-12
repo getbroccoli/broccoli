@@ -11,6 +11,12 @@ const stage = {
   options: [{ id: "planned", label: "Planned" }],
 } as const;
 
+it("allows filtering a people field", () => {
+  const members = { name: "members", label: "Members", kind: "people", filterable: true } as const;
+
+  expect(fieldProblem(members, () => false)).toBeNull();
+});
+
 it.for<{ field: FieldDescription; problem: string }>([
   {
     field: { name: "reference", label: "Reference", kind: "text", to: "acme.fleet.Truck" },
@@ -34,15 +40,11 @@ it.for<{ field: FieldDescription; problem: string }>([
   },
   {
     field: { name: "notes", label: "Notes", kind: "markdown", filterable: true },
-    problem: "is filterable, which a Markdown or people field cannot be",
+    problem: "is filterable, which a Markdown field cannot be",
   },
   {
     field: { name: "members", label: "Members", kind: "people", sortable: true },
     problem: "is sortable, which a Markdown or people field cannot be",
-  },
-  {
-    field: { name: "members", label: "Members", kind: "people", filterable: true },
-    problem: "is filterable, which a Markdown or people field cannot be",
   },
   {
     field: { name: "date", label: "Date", kind: "date", options: stage.options },

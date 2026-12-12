@@ -142,6 +142,24 @@ it("reports two invalid filters on the same field once", () => {
   expectRefusal({ filter }, { field: "filter.status", code: "invalid" });
 });
 
+it("filters people fields by a member or the viewer", () => {
+  const member = "00000000-0000-4000-8000-000000000022";
+  const filter = [
+    { field: "members", equalsJson: member },
+    { field: "members", isMe: true },
+  ];
+  const fields: FieldDescription[] = [
+    { name: "members", label: "Members", kind: "people", filterable: true },
+  ];
+
+  expect(
+    parseRecordListArgs(fields, { filter }, { employeeId: member, canonicalId: () => null }).filter,
+  ).toEqual([
+    { field: "members", equals: member },
+    { field: "members", in: [member] },
+  ]);
+});
+
 const fields: FieldDescription[] = [
   { name: "notes", label: "Notes", kind: "text" },
   { name: "members", label: "Members", kind: "people" },
