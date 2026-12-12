@@ -1,4 +1,5 @@
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+import { getTableColumns } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { eq, ormOf, type Tx } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
@@ -161,10 +162,29 @@ async function writeFields(
   changed: readonly ChangedField[],
 ): Promise<void> {
   const table: PgTable = storage.table;
+  const properties = propertyKeysOf(table);
   await ormOf(tx)
     .update(table)
-    .set(Object.fromEntries(changed.map(({ column, newValue }) => [column.name, newValue])))
+    .set(
+      Object.fromEntries(
+        changed.map(({ column, newValue }) => [
+          // Drizzle sets a column by its property key, not its SQL name.
+          properties.get(column) ?? column.name,
+          newValue,
+        ]),
+      ),
+    )
     .where(eq(storage.id, id));
+}
+
+/** Each column of the table under the property key Drizzle sets it by. */
+function propertyKeysOf(table: PgTable): Map<AnyPgColumn, string> {
+  return new Map(
+    Object.entries(getTableColumns(table)).map(([property, column]) => [
+      column as AnyPgColumn,
+      property,
+    ]),
+  );
 }
 
 /** Appends one UPDATED history line for every changed field, with its labels. */
