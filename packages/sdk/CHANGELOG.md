@@ -1,5 +1,20 @@
 # @getbroccoli/sdk
 
+## 0.1.17
+
+### Added
+
+- Record types can opt into shared labels. `Records` reads and replaces a record’s labels with the caller’s rights. `TrustedRecords` assigns labels for demo data and imports and removes links when records are deleted.
+- `list_labels` gives agents the active catalogue. `MANAGE_LABELS` opens Settings › Labels.
+
+### Changed
+
+- `listRecords` filters by labels before pagination on participating record types.
+
+### What to change in your module
+
+- To add labels, set `labels: true` on the registration, pass list arguments through to `listRecords` and call `records.trusted(tx).deleteLabels` in the transaction that deletes records. See the labels recipe.
+
 ## 0.1.16
 
 ### Added

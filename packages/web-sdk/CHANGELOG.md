@@ -1,5 +1,20 @@
 # @getbroccoli/web-sdk
 
+## 0.1.25
+
+### Added
+
+- A page’s `Labels` block shows a record’s labels and lets people who can change the record create, assign and remove labels.
+
+### Changed
+
+- `Field` and `RecordList` show the built-in `labels` field as coloured chips.
+- `usePayloadMutation` also reads the payload of a root mutation that selects its `error` field.
+
+### What to change in your module
+
+- Use page catalog `^0.1.25` for `Labels`, and turn labels on for its record type in the server entry.
+
 ## 0.1.24
 
 ### Added

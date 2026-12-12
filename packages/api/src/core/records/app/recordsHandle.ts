@@ -1,6 +1,6 @@
-import type { Orm } from "@getbroccoli/sdk/db";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
-import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { Records, RecordTypeRegistry, TrustedRecords } from "@getbroccoli/sdk/records";
 
 import {
   createRecordAttachmentService,
@@ -19,10 +19,16 @@ export type RecordAttachmentHandleDependencies = Omit<
   "orm" | "registry"
 >;
 
+/** The label operations core connects once the module registrations are known. */
+interface RecordLabels extends Pick<Records, "listLabels" | "setLabels"> {
+  setTrusted: Records["setLabels"];
+  deleteLabels(tx: Tx, ...args: Parameters<TrustedRecords["deleteLabels"]>): Promise<void>;
+}
+
 /**
  * The records handle other modules receive: history, with what the caller may not read hidden,
- * write modes, field writes and attachments checked against the record. `recordTypes` is read on
- * each attachment read or write, as it holds the record types of modules built after the handle.
+ * write modes, field writes, attachments and labels checked against the record. The registry is
+ * read on each call, as it holds the record types of modules built after the handle.
  */
 export function createRecordsHandle(
   orm: Orm,
@@ -30,6 +36,7 @@ export function createRecordsHandle(
   attachments: RecordAttachmentHandleDependencies,
   setFields: Records["setFields"],
   employees: Employees,
+  labels: () => RecordLabels,
 ): Records {
   const history = createRecordHistoryService();
   const fieldSaves = createRecordFieldSaveService({
@@ -70,11 +77,15 @@ export function createRecordsHandle(
     listAttachments: (ctx, recordType, recordIds) =>
       attachmentService().listMany(ctx, recordType, recordIds),
     attachmentUploadLink: (ctx, input) => attachmentService().attachmentUploadLink(ctx, input),
+    listLabels: (...args) => labels().listLabels(...args),
+    setLabels: (...args) => labels().setLabels(...args),
     trusted: (tx) => ({
       appendHistory: (ctx, append) => history.append(ctx, tx, append),
       purgeHistory: (recordType) => history.purge(tx, recordType),
       addAttachment: (ctx, input) => attachmentService().addTrusted(ctx, tx, input),
       deleteAttachments: (recordType, recordIds) => deleteAttachments(tx, recordType, recordIds),
+      setLabels: (ctx, ...args) => labels().setTrusted(ctx, tx, ...args),
+      deleteLabels: (...args) => labels().deleteLabels(tx, ...args),
     }),
   };
 }

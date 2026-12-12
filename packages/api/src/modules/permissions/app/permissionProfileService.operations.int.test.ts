@@ -44,6 +44,7 @@ test("lists core operations first, then each module's with its label", async ({ 
     { key: "MANAGE_WORKSPACE", module: null, label: null, description: null },
     { key: "MANAGE_PERMISSIONS", module: null, label: null, description: null },
     { key: "MANAGE_MODULE_OPTIONS", module: null, label: null, description: null },
+    { key: "MANAGE_LABELS", module: null, label: null, description: null },
     { key: "employees.MANAGE_TERMS", module: "employees", label: null, description: null },
     { key: "documents.MANAGE_CATEGORIES", module: "documents", label: null, description: null },
     {

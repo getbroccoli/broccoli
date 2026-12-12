@@ -1,4 +1,5 @@
 // Public values.
+export { LABEL_COLOURS } from "./label";
 export { listRecords } from "./listRecords";
 export { optionPosition } from "./optionPosition";
 export { parseRecordType, publicRecordType } from "./publicRecordType";
@@ -7,6 +8,7 @@ export { recordStorage } from "./recordStorage";
 export { authorOf } from "./recordHistory";
 
 // Public types.
+export type { Label, LabelColour } from "./label";
 export type {
   AuthorKind,
   CauseKind,

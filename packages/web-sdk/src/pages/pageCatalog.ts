@@ -276,6 +276,13 @@ export const PAGE_CATALOG = {
     description:
       "One record's history, newest first: who changed what and when. Shows nothing to a viewer who may not read the record.",
   },
+  Labels: {
+    props: z.object({ ...recordSchema }).strict(),
+    takesChildren: false,
+    events: [],
+    description:
+      "A record's labels, including archived ones. A viewer who may update the record can assign and remove labels or create one. Its record type turns labels on.",
+  },
 } as const;
 
 /** A page with an address: its path pattern, such as `/assets/:asset`, and a value per `:name`. */

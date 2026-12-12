@@ -5,11 +5,12 @@ export interface PayloadOutcome {
 }
 
 /**
- * Reads a mutation's payload and its error from the result data, `{ namespace: { operation:
- * payload } }`. The namespace and the operation may be aliased; `__typename` is skipped.
+ * Reads a mutation's payload in the root or in a namespace. A root mutation selects
+ * `error` directly under its operation. The namespace and operation may be aliased.
  */
 export function payloadOf(data: unknown): PayloadOutcome {
-  const payload = onlyValue(onlyValue(data));
+  const operation = onlyValue(data);
+  const payload = isObject(operation) && "error" in operation ? operation : onlyValue(operation);
   if (!isObject(payload)) {
     throw new Error("The mutation returned no payload.");
   }

@@ -22,7 +22,7 @@ To upgrade a module, read what changed at `/api/sdk-changelog` on this Broccoli:
 1. **Understand.** Ask the person a few questions, one at a time, and only those whose answer changes what you build: what the module is for, who uses it (employees, managers, admins), what records it keeps, its screens, the emails it sends and the agent tools it offers. Skip what their request already answers.
 2. **Design on what Broccoli has.** Build on Broccoli's features instead of rebuilding them:
    - People: employees, their managers and job titles, through the `employees` handle; a record's `person` and `people` fields.
-   - Records: each change becomes a history line; custom fields add fields to other modules' records. See "Keeping history".
+   - Records: each change becomes a history line. Custom fields add fields to records, and shared labels group records of participating types. See "Keeping history" and the labels recipe.
    - Approvals: ready-made processes ask the manager of the person a request is about, or the owner, through the `approvals` handle. See `node_modules/@getbroccoli/sdk/recipes/approvalRequest.md`.
    - Tasks: a process page given to a person becomes a task in their inbox; the `tasks` handle reads people's open tasks on records.
    - Processes: manual ones a person starts on a page, and event ones an event starts, which may run action steps before any page, such as an email. See "Processes that email people".
@@ -657,6 +657,7 @@ Short recipes with working code, beside this guide in the SDK package. They assu
 - `node_modules/@getbroccoli/sdk/recipes/numberedRecords.md`: each new record takes the next company-wide number, such as `ISSUE-42`.
 - `node_modules/@getbroccoli/sdk/recipes/approvalRequest.md`: someone asks a manager to approve a record, and the decision writes itself onto it.
 - `node_modules/@getbroccoli/sdk/recipes/emailOnEvent.md`: email someone when a record changes, such as its new assignee, with no task.
+- `node_modules/@getbroccoli/sdk/recipes/labels.md`: show and filter shared labels on records and assign them from a module tool.
 - `node_modules/@getbroccoli/sdk/recipes/demoHistory.md`: demo rows whose `History` shows how each began.
 
 ## The package

@@ -332,6 +332,7 @@ const OPERATION_REFUSALS: Partial<Record<Operation, string>> = {
   RESET_WORKSPACE: "Only the owner can do this.",
   DEVELOP_MODULES: "Only the owner can develop modules.",
   MANAGE_MODULE_OPTIONS: "Only admins can do this.",
+  MANAGE_LABELS: "Only admins can do this.",
 };
 
 const NOT_ALLOWED = "You are not allowed to do this.";

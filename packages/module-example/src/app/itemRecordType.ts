@@ -28,6 +28,7 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
       ),
     permissions: { object: ITEM, editableFields: ["assignee", "notes"] },
     attachments: true,
+    labels: true,
     port: {
       label: "Item",
       labelPlural: "Items",

@@ -36,7 +36,9 @@ export class PayloadFailure<PayloadError> extends Error {
 }
 
 // @public
-type PayloadOf<Data> = ValueOf<ValueOf<Data>>;
+type PayloadOf<Data> = ValueOf<Data> extends {
+    error?: unknown;
+} ? ValueOf<Data> : ValueOf<ValueOf<Data>>;
 
 // @public
 export type RefetchQuery = DocumentNode_2 | string;

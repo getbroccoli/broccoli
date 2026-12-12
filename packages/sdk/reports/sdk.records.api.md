@@ -63,7 +63,7 @@ export interface FieldDescription {
 }
 
 // @public
-export type FieldKind = "text" | "number" | "date" | "boolean" | "choice" | "person" | "people" | "link" | "markdown";
+export type FieldKind = "text" | "number" | "date" | "boolean" | "choice" | "person" | "people" | "link" | "markdown" | "labels";
 
 // @public
 export interface FieldOption {
@@ -142,6 +142,26 @@ export interface HistoryLine {
     // (undocumented)
     recordType: RecordType;
 }
+
+// @public
+export interface Label {
+    // (undocumented)
+    archived: boolean;
+    // (undocumented)
+    colour: LabelColour;
+    // (undocumented)
+    description: string | null;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    name: string;
+}
+
+// @public
+export const LABEL_COLOURS: readonly ["grey", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink", "brown"];
+
+// @public (undocumented)
+export type LabelColour = (typeof LABEL_COLOURS)[number];
 
 // @public
 export function listRecords<Table extends PgTable>(ctx: SecurityContext, input: RecordListArgs, source: RecordListSource<Table>): Promise<Connection<PortRecord>>;
@@ -291,6 +311,12 @@ export interface RecordFieldsSave {
 export interface RecordListArgs extends PageArgs {
     customFields?: readonly FieldDescription[];
     filter?: readonly RecordCondition[];
+    labels?: {
+        recordType: RecordType;
+        anyOf?: readonly string[];
+        none?: true;
+        alsoAnyOf?: readonly (readonly string[])[];
+    };
     order?: RecordOrder;
     titleContains?: string;
 }
@@ -352,11 +378,13 @@ export interface Records {
     attachmentUploadLink(ctx: SecurityContext, input: RecordAttachmentUploadLinkInput): Promise<RecordAttachmentUploadLink>;
     delete(ctx: SecurityContext, tx: Tx, target: RecordDelete): Promise<void>;
     listAttachments(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, RecordAttachment[]>>;
+    listLabels(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, Label[]>>;
     readHistory(ctx: SecurityContext, recordType: RecordType, recordId: string, args: PageArgs): Promise<Connection<HistoryLine>>;
     requireCreate(ctx: SecurityContext, object: PermissionObject, subject: Subject): Promise<Exclude<WriteMode, "refused">>;
     saveField(ctx: SecurityContext, tx: Tx, change: RecordFieldSave): Promise<void>;
     saveFields(ctx: SecurityContext, tx: Tx, change: RecordFieldsSave): Promise<void>;
     setFields(ctx: SecurityContext, tx: Tx, recordType: RecordType, recordId: string, values: Readonly<Record<string, unknown>>): Promise<void>;
+    setLabels(ctx: SecurityContext, tx: Tx, recordType: RecordType, recordId: string, labelIds: readonly string[]): Promise<Label[]>;
     trusted(tx: Tx): TrustedRecords;
     writeModes(ctx: SecurityContext, object: PermissionObject, action: RecordAction, subjects: readonly Subject[]): Promise<Map<Subject, WriteMode>>;
 }
@@ -393,7 +421,9 @@ export interface TrustedRecords {
     addAttachment(ctx: SecurityContext, input: RecordAttachmentInput): Promise<RecordAttachment>;
     appendHistory(ctx: SecurityContext, append: HistoryAppend): Promise<HistoryLine[]>;
     deleteAttachments(recordType: RecordType, recordIds: readonly string[]): Promise<void>;
+    deleteLabels(recordType: RecordType, recordIds: readonly string[]): Promise<void>;
     purgeHistory(recordType: RecordType): Promise<number>;
+    setLabels(ctx: SecurityContext, recordType: RecordType, recordId: string, labelIds: readonly string[]): Promise<Label[]>;
 }
 
 // @public

@@ -1,0 +1,79 @@
+enum LabelColour {
+  GREY
+  RED
+  ORANGE
+  YELLOW
+  GREEN
+  TEAL
+  BLUE
+  PURPLE
+  PINK
+  BROWN
+}
+
+type Label {
+  id: ID!
+  name: String!
+  colour: LabelColour!
+  description: String
+  archived: Boolean!
+}
+
+type RecordLabels {
+  canChange: Boolean!
+  labels: [Label!]!
+}
+
+"A count from Settings, available to holders of MANAGE_LABELS."
+type LabelRecordCount {
+  labelId: ID!
+  count: Int!
+}
+
+extend type Query {
+  labels(includeArchived: Boolean = false): [Label!]!
+  recordLabels(recordType: String!, recordId: ID!): RecordLabels!
+  labelRecordCounts: [LabelRecordCount!]!
+}
+
+extend type Mutation {
+  createLabel(input: CreateLabelInput!): LabelPayload! @directMutation
+  updateLabel(input: UpdateLabelInput!): LabelPayload! @directMutation
+  setRecordLabels(input: SetRecordLabelsInput!): RecordLabelsPayload! @directMutation
+}
+
+input CreateLabelInput {
+  name: String!
+  colour: LabelColour
+  description: String
+  recordType: String
+  recordId: ID
+}
+
+input UpdateLabelInput {
+  id: ID!
+  name: String
+  colour: LabelColour
+  description: String
+  archived: Boolean
+}
+
+input SetRecordLabelsInput {
+  recordType: String!
+  recordId: ID!
+  labelIds: [ID!]!
+}
+
+type LabelPayload {
+  label: Label
+  error: LabelError
+}
+
+union LabelError = InvalidInputError | NotFoundError
+
+type RecordLabelsPayload {
+  recordLabels: RecordLabels
+  error: RecordLabelsError
+}
+
+union RecordLabelsError = InvalidInputError

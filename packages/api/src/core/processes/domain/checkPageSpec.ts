@@ -156,6 +156,8 @@ function recordReadProblem(
         ? null
         : `shows attachments of record type ${recordType}, which does not turn attachments on`;
     }
+    case "Labels":
+      return labelsProblem(element.props.recordType, portOf);
     case "History": {
       const { recordType } = element.props;
       return portOf(recordType) ? null : `names record type ${recordType}, ${UNREACHED}`;
@@ -163,6 +165,14 @@ function recordReadProblem(
     default:
       return null;
   }
+}
+
+function labelsProblem(recordType: string, portOf: PortOf): string | null {
+  const port = portOf(recordType);
+  if (!port) return `names record type ${recordType}, ${UNREACHED}`;
+  return port.fields.some(({ name, kind }) => name === "labels" && kind === "labels")
+    ? null
+    : `shows labels of record type ${recordType}, which does not turn labels on`;
 }
 
 /** Why a record's shown fields cannot be read; who created the record counts as one it describes. */
@@ -199,8 +209,12 @@ function recordFormProblem(
 ): string | null {
   const { recordType, fields } = props;
   const problem = recordFieldsProblem(recordType, fields, portOf);
-  if (problem || kind === "app") return problem;
+  if (problem) return problem;
   const described = portOf(recordType)!.fields;
+  if (fields.includes("labels") && described.some(({ kind }) => kind === "labels")) {
+    return "shows labels in a form, which are edited with the Labels element";
+  }
+  if (kind === "app") return null;
   const other = fields.find((name) => {
     const field = described.find((describedField) => describedField.name === name)!;
     if (field.kind === "text" && name === titleField) return false;

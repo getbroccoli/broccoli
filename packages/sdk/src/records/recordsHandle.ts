@@ -1,5 +1,6 @@
 import type { Connection, PageArgs, Tx } from "../db";
 import type { PermissionObject, RecordAction, SecurityContext, Subject } from "../security";
+import type { Label } from "./label";
 import type { HistoryAppend, HistoryLine, RecordType } from "./recordHistory";
 import type {
   RecordAttachment,
@@ -114,6 +115,20 @@ export interface Records {
     ctx: SecurityContext,
     input: RecordAttachmentUploadLinkInput,
   ): Promise<RecordAttachmentUploadLink>;
+  /** The labels, including archived ones, of each readable record, by canonical id. */
+  listLabels(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    recordIds: readonly string[],
+  ): Promise<Map<string, Label[]>>;
+  /** Replaces a record's labels with the caller's update rights, in the caller's transaction. */
+  setLabels(
+    ctx: SecurityContext,
+    tx: Tx,
+    recordType: RecordType,
+    recordId: string,
+    labelIds: readonly string[],
+  ): Promise<Label[]>;
   /** Runs as the system in `tx`: never from GraphQL resolvers, MCP tools or agent tools. */
   trusted(tx: Tx): TrustedRecords;
 }
@@ -142,4 +157,13 @@ export interface TrustedRecords {
    * resetting its records calls it in the same transaction, so no orphan rows stay.
    */
   deleteAttachments(recordType: RecordType, recordIds: readonly string[]): Promise<void>;
+  /** Replaces a record's labels when the module already checked the write, with `ctx` as author. */
+  setLabels(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    recordId: string,
+    labelIds: readonly string[],
+  ): Promise<Label[]>;
+  /** Removes label links without history when a module deletes or resets its records. */
+  deleteLabels(recordType: RecordType, recordIds: readonly string[]): Promise<void>;
 }

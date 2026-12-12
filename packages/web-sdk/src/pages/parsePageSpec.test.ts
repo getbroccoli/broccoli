@@ -247,8 +247,7 @@ it("names an empty result code in invalid action params", () => {
 });
 
 it("refuses more than one binding on a press", () => {
-  const press = [{ action: "result", params: { code: "back" } }];
-  const back = { ...button, on: { press } };
+  const back = { ...button, on: { press: [{ action: "result", params: { code: "back" } }] } };
   expect(parsePage({ root: "back", elements: { back } }).problem).toBe(
     "element back has invalid action params.",
   );

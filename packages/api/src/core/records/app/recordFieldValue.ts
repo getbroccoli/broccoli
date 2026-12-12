@@ -41,6 +41,8 @@ export async function normalizeFieldValue(
     return field.kind === "people" ? [] : null;
   }
   switch (field.kind) {
+    case "labels":
+      throw refuse(field, "invalid");
     case "text": {
       if (typeof value !== "string") throw refuse(field, "invalid");
       const text = value.trim();

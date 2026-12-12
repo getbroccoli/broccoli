@@ -19,6 +19,7 @@ export {
 } from "../../src/modules/employees/db";
 export { customFieldSettingsService } from "./customFieldSettingsService";
 export { customFieldsService } from "./customFieldsService";
+export { withLabels } from "../../src/core/labels";
 export {
   eventDefinition,
   processCatalog,

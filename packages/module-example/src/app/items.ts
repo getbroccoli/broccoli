@@ -106,7 +106,7 @@ const PICKED_ITEM = {
 export const itemPage: PageDeclaration = {
   id: "item",
   title: "Item",
-  catalog: "^0.1.6",
+  catalog: "^0.1.24",
   spec: {
     root: "page",
     elements: {
@@ -116,6 +116,7 @@ export const itemPage: PageDeclaration = {
         children: [
           "reference",
           "status",
+          "labels",
           "details",
           "notesSection",
           "attachments",
@@ -126,6 +127,7 @@ export const itemPage: PageDeclaration = {
       },
       reference: { type: "Field", props: { ...PICKED_ITEM, field: "reference" } },
       status: { type: "Status", props: { ...PICKED_ITEM, field: "status" } },
+      labels: { type: "Labels", props: PICKED_ITEM },
       details: {
         type: "RecordDetail",
         props: { ...PICKED_ITEM, fields: ["asset", "assignee", "date"] },

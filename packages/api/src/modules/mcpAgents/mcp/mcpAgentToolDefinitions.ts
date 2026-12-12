@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AgentScope } from "@getbroccoli/sdk/agents";
+import { LABEL_COLOURS } from "@getbroccoli/sdk/records";
 
 /** The tools offered to a person's own agent: names, descriptions and the shapes of their answers. */
 
@@ -28,6 +29,7 @@ export const MCP_AGENT_TOOLS = {
   who_am_i: { scope: "broccoli:read", area: ALWAYS_REACHABLE },
   sandbox_module_guide: { scope: "broccoli:read", area: ALWAYS_REACHABLE },
   find_people: { scope: "broccoli:read", area: "employees" },
+  list_labels: { scope: "broccoli:read", area: ALWAYS_REACHABLE },
   list_module_options: { scope: "broccoli:read", area: "moduleOptions" },
   update_module_options: { scope: "broccoli:write", area: "moduleOptions" },
   list_my_tasks: { scope: "broccoli:read", area: "tasks" },
@@ -132,6 +134,23 @@ export const FIND_PEOPLE = {
     after: z.string().optional(),
   },
   outputSchema: { people: z.array(PERSON), nextCursor: z.string().nullable() },
+  annotations: { readOnlyHint: true },
+};
+
+export const LIST_LABELS = {
+  title: "List labels",
+  description:
+    "Active labels shared across record types, by name. Use their ids when setting labels through a module tool.",
+  outputSchema: {
+    labels: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        colour: z.enum(LABEL_COLOURS),
+        description: z.string().nullable(),
+      }),
+    ),
+  },
   annotations: { readOnlyHint: true },
 };
 

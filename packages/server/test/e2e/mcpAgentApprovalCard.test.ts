@@ -8,7 +8,7 @@ import {
   type TestEnv,
 } from "#test/support";
 
-test("tools/list offers eleven tools and identifies the card and its app-only decision", async ({
+test("tools/list offers twelve tools and identifies the card and its app-only decision", async ({
   env,
 }) => {
   const { accessToken } = await connectedOwner(env);
@@ -22,6 +22,7 @@ test("tools/list offers eleven tools and identifies the card and its app-only de
   expect(result.tools.map(({ name }) => name).sort()).toEqual([
     "decide_approval",
     "find_people",
+    "list_labels",
     "list_module_options",
     "list_my_tasks",
     "my_leave_balance",

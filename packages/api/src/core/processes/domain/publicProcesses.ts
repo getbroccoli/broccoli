@@ -157,6 +157,7 @@ const READS_NOTHING: { [Component in PageComponent]: (props: PagePropsOf<Compone
     TaskList: () => false,
     Dialog: () => true,
     Attachments: () => false,
+    Labels: () => false,
   };
 
 /** Whether the entry is an HTTPS origin alone, with a plain host name: what `frame-ancestors` may list. */

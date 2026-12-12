@@ -64,6 +64,7 @@
       "src/core/graphql",
       "src/core/instance",
       "src/core/jobs",
+      "src/core/labels",
       "src/core/moduleManifest",
       "src/core/moduleOptions",
       "src/core/notifications",
@@ -240,6 +241,14 @@
     "src/core/sandboxSites": [],
     "src/core/files": ["src/core/files/tickets"],
     "src/core/files/tickets": [],
+    "src/core/labels": [
+      "src/core/auth",
+      "src/core/db",
+      "src/core/events",
+      "src/core/graphql",
+      "src/core/moduleManifest",
+      "src/core/records"
+    ],
     "src/core/records": [
       "src/core/agentAccess",
       "src/core/auth",

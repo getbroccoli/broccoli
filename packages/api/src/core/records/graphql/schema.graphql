@@ -320,6 +320,7 @@ enum FieldKind {
   PEOPLE
   LINK
   MARKDOWN
+  LABELS
 }
 
 type FieldOption {

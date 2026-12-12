@@ -447,6 +447,21 @@ export const PAGE_CATALOG: {
         readonly events: readonly [];
         readonly description: "One record's history, newest first: who changed what and when. Shows nothing to a viewer who may not read the record.";
     };
+    readonly Labels: {
+        readonly props: z.ZodObject<{
+            recordType: z.ZodString;
+            recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "A record's labels, including archived ones. A viewer who may update the record can assign and remove labels or create one. Its record type turns labels on.";
+    };
 };
 
 // @public
