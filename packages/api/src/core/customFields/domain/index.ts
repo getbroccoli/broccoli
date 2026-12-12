@@ -20,7 +20,6 @@ export {
   withSent,
 } from "./customFieldChanges";
 export { parseCustomFieldValue } from "./customFieldValue";
-export { parseOrderField } from "./parseOrderField";
 export { descriptionOfField } from "./descriptionOfField";
 export {
   nextPosition,

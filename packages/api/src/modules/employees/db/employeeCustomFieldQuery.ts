@@ -2,7 +2,12 @@ import { type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { type KeysetColumn, nullsLast } from "@getbroccoli/sdk/db";
-import { type FieldKind, optionPosition } from "@getbroccoli/sdk/records";
+import {
+  type FieldKind,
+  optionPosition,
+  type RecordCondition,
+  recordConditionSql,
+} from "@getbroccoli/sdk/records";
 import { inRecordScope, type RecordScope } from "@getbroccoli/sdk/security";
 
 import type { CustomField } from "../../../core/customFields";
@@ -14,14 +19,18 @@ const person = alias(employees, PERSON);
 // An alias renders as its name alone, so a subquery names the table it stands for.
 const personTable = sql`${employees} as ${sql.identifier(PERSON)}`;
 
-/** The stored value to filter by; a deleted person reads as empty. */
-export function customFieldFilterExpression(name: string, kind: FieldKind): SQL {
-  const text = textOf(name);
-  if (kind === "boolean") return sql`(${text})::boolean`;
+/** A checked condition on a custom field. References to deleted people count as empty. */
+export function customFieldCondition(kind: FieldKind, condition: RecordCondition): SQL | undefined {
+  const text = textOf(condition.field);
   if (kind === "person") {
-    return sql`(select ${person.id} from ${personTable} where ${person.id} = ${text}::uuid)`;
+    if ("isEmpty" in condition) {
+      const existing = sql`(select ${person.id} from ${personTable} where ${person.id} = ${text}::uuid)`;
+      return recordConditionSql(existing, kind, condition);
+    }
+    const matches = recordConditionSql(sql`${person.id}`, kind, condition);
+    return sql`${text}::uuid in (select ${person.id} from ${personTable} where ${matches})`;
   }
-  return text;
+  return recordConditionSql(kind === "boolean" ? sql`(${text})::boolean` : text, kind, condition);
 }
 
 /**

@@ -3,7 +3,6 @@ import type { Orm } from "@getbroccoli/sdk/db";
 
 import { type CustomField, descriptionOfField } from "../../../core/customFields";
 import {
-  assertRecordFilterCount,
   MAX_RECORD_PORT_FILTER_VALUES,
   parseRecordListArgs,
   type RecordFieldFilterInput,
@@ -19,14 +18,16 @@ export async function parseEmployeeConditions(
   employeeId: string | null,
 ): Promise<EmployeeCondition[]> {
   if (filter.length === 0) return [];
-  assertRecordFilterCount(filter);
+  const canonicalFilters = filter.map(canonicalChoiceIds);
   const [departments, locations] = await Promise.all([
-    choiceOptions(filter, "department", (ids) => departmentRepository(orm).findByIds(ids)),
-    choiceOptions(filter, "location", (ids) => locationRepository(orm).findByIds(ids)),
+    choiceOptions(canonicalFilters, "department", (ids) =>
+      departmentRepository(orm).findByIds(ids),
+    ),
+    choiceOptions(canonicalFilters, "location", (ids) => locationRepository(orm).findByIds(ids)),
   ]);
   const options = { department: departments, location: locations };
   const fields = [
-    ...BUILT_IN_FIELDS.filter(({ name }) => FILTERABLE_FIELDS.has(name)).map((field) => ({
+    ...BUILT_IN_FIELDS.filter(({ name }) => isBuiltInEmployeeFilter(name)).map((field) => ({
       ...field,
       filterable: true,
       ...(field.kind === "choice" && { options: options[field.name as keyof typeof options] }),
@@ -35,7 +36,7 @@ export async function parseEmployeeConditions(
   ];
   const { filter: conditions = [] } = parseRecordListArgs(
     fields,
-    { filter },
+    { filter: canonicalFilters },
     {
       employeeId,
       canonicalId: () => null,
@@ -48,6 +49,24 @@ export async function parseEmployeeConditions(
 }
 
 const FILTERABLE_FIELDS = new Set(["department", "location", "jobTitle", "startDate", "manager"]);
+
+/** Whether the list offers this filter without a custom field definition. */
+export function isBuiltInEmployeeFilter(field: string): boolean {
+  return FILTERABLE_FIELDS.has(field);
+}
+
+function canonicalChoiceIds(filter: RecordFieldFilterInput): RecordFieldFilterInput {
+  if (filter.field !== "department" && filter.field !== "location") return filter;
+  const canonicalId = (value: unknown) =>
+    typeof value === "string" ? (parseUuid(value) ?? value) : value;
+  const { equalsJson, inJson } = filter;
+  return {
+    ...filter,
+    equalsJson: canonicalId(equalsJson),
+    inJson:
+      inJson && inJson.length <= MAX_RECORD_PORT_FILTER_VALUES ? inJson.map(canonicalId) : inJson,
+  };
+}
 
 async function choiceOptions(
   filters: readonly RecordFieldFilterInput[],

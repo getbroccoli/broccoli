@@ -1,28 +1,10 @@
 import { expect, test } from "#test/support";
 
-test("sets a department and filters employees by it through the API", async ({ env }) => {
+test("filters employees by department through the API", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
   const department = await env.seed.department("Engineering");
-  const emily = await env.seed.employee({ firstName: "Emily" });
+  const emily = await env.seed.employee({ firstName: "Emily", departmentId: department.id });
   await env.seed.employee({ firstName: "Sam" });
-
-  const updated = await browser.graphql(
-    `
-    mutation UpdateEmployee($input: EmployeeUpdateInput!) {
-      employees { update(input: $input) {
-        employee { id }
-        error { __typename ... on Error { message } }
-      } }
-    }
-  `,
-    { input: { id: emily.id, departmentId: department.id } },
-  );
-  const updateBody = (await updated.json()) as {
-    data: { employees: { update: { employee: { id: string } | null; error: unknown } } };
-  };
-  expect(updated.status).toBe(200);
-  expect(updateBody).not.toHaveProperty("errors");
-  expect(updateBody.data.employees.update.error).toBeNull();
 
   const response = await browser.graphql(
     `

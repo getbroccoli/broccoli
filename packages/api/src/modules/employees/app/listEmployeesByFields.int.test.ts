@@ -17,6 +17,19 @@ test("lists the people at the selected location", async ({ orm, seed }) => {
   expect(page.edges.map(({ node }) => node.id)).toEqual([match.id]);
 });
 
+test("lists the people in a department selected by uppercase UUID", async ({ orm, seed }) => {
+  const { listEmployees } = employeeServices(orm);
+  const sales = await seed.department("Sales");
+  const match = await seed.employee({ departmentId: sales.id });
+  await seed.employee();
+
+  const page = await listEmployees(OWNER, {
+    filter: { fields: [{ field: "department", inJson: [sales.id.toUpperCase()] }] },
+  });
+
+  expect(page.edges.map(({ node }) => node.id)).toEqual([match.id]);
+});
+
 test("lists people whose job title contains the text, ignoring case", async ({ orm, seed }) => {
   const { listEmployees } = employeeServices(orm);
   const match = await seed.employee({ jobTitle: "Senior Engineer" });

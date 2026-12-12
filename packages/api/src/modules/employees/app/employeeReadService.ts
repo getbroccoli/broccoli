@@ -1,4 +1,4 @@
-import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
+import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
 import type { CalendarDate } from "@getbroccoli/sdk/dates";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
@@ -6,11 +6,12 @@ import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
 import type { Employee } from "@getbroccoli/sdk/employees";
 import type { HistoryLine } from "@getbroccoli/sdk/records";
 
-import { type CustomFields, parseOrderField } from "../../../core/customFields";
+import type { CustomField, CustomFields } from "../../../core/customFields";
 import { createFileStorageService, type StoredFile } from "../../../core/files";
 import { type ListArgs, paginate } from "@getbroccoli/sdk/db";
 import { parseSearch } from "../../../core/pagination";
 import {
+  assertRecordFilterCount,
   createRecordHistoryReaderService,
   type RecordFieldFilterInput,
 } from "../../../core/records";
@@ -21,7 +22,7 @@ import {
   employmentRepository,
 } from "../db";
 import type { EmployeeOrder, EmployeeOrderField } from "../domain";
-import { parseEmployeeConditions } from "./parseEmployeeConditions";
+import { isBuiltInEmployeeFilter, parseEmployeeConditions } from "./parseEmployeeConditions";
 import { employeeRecordType } from "./employeeRecordType";
 import { requireEmployeeRead } from "./requireEmployeeRead";
 
@@ -117,9 +118,10 @@ export function createEmployeeReadService({
       }
       const permissionProfile = askedPermissionProfile ?? undefined;
       const filters = filter?.fields ?? [];
+      assertRecordFilterCount(filters);
       const sortsByCustomField = listArgs.orderBy?.field === "CUSTOM_FIELD";
       const fields =
-        filters.length || sortsByCustomField
+        sortsByCustomField || filters.some(({ field }) => !isBuiltInEmployeeFilter(field))
           ? ((await customFields?.readableCustomFields(ctx, "employee", scope)) ?? [])
           : [];
       const conditions = await parseEmployeeConditions(
@@ -191,3 +193,13 @@ export function createEmployeeReadService({
 }
 
 const DEFAULT_ORDER: EmployeeOrder = { field: "NAME", direction: "ASC" };
+
+/** The requested sort field must be readable. */
+function parseOrderField(
+  readable: readonly CustomField[],
+  fieldId: string | null | undefined,
+): CustomField {
+  const field = readable.find(({ id }) => id === fieldId);
+  if (!field) throw invalidInput([{ field: "orderBy.customFieldId", code: "not_found" }]);
+  return field;
+}

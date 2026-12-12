@@ -13,7 +13,7 @@ import type { CustomField } from "../../../core/customFields";
 
 import { userPermissionProfiles } from "../../../core/security";
 import type { EmployeeOrderField } from "../domain";
-import { customFieldFilterExpression } from "./employeeCustomFieldQuery";
+import { customFieldCondition } from "./employeeCustomFieldQuery";
 import { employees } from "./employeesTable";
 import { employmentHeldOn, firstEmploymentOf } from "./employmentRepository";
 import { employments } from "./employmentsTable";
@@ -46,11 +46,10 @@ export function employeeFieldCondition(
   condition: EmployeeCondition,
   scope: RecordScope,
 ): SQL | undefined {
-  return recordConditionSql(
-    employeeFieldExpression(db, condition, scope),
-    condition.kind,
-    condition,
-  );
+  const expression = employeeFieldExpression(db, condition.field, scope);
+  return expression
+    ? recordConditionSql(expression, condition.kind, condition)
+    : customFieldCondition(condition.kind, condition);
 }
 
 /** The condition a permission profile filter adds: people whose user holds it; absent filters nothing, null matches nobody. */
@@ -71,11 +70,7 @@ export function employeePermissionProfileCondition(
   ];
 }
 
-function employeeFieldExpression(
-  db: Orm,
-  { field, kind }: EmployeeCondition,
-  scope: RecordScope,
-): SQL {
+function employeeFieldExpression(db: Orm, field: string, scope: RecordScope): SQL | undefined {
   switch (field) {
     case "department":
       return sql`${employees.departmentId}`;
@@ -98,7 +93,5 @@ function employeeFieldExpression(
         );
       return sql`${manager}`;
     }
-    default:
-      return customFieldFilterExpression(field, kind);
   }
 }

@@ -7,7 +7,7 @@ import { createResolvers } from "./graphql";
 
 // Public values.
 export { createCustomFields } from "./app";
-export { CustomFieldDefinitionsRefused, descriptionOfField, parseOrderField } from "./domain";
+export { CustomFieldDefinitionsRefused, descriptionOfField } from "./domain";
 
 // Public types.
 export type { CustomFieldReading, CustomFields, CustomFieldValueInput } from "./app";
