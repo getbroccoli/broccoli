@@ -107,6 +107,25 @@ export function listRecords<Table extends PgTable>(
   );
 }
 
+/** Applies a parsed record condition to a stored field's SQL value. */
+export function recordConditionSql(
+  expression: SQL,
+  kind: FieldKind | undefined,
+  condition: RecordCondition,
+): SQL | undefined {
+  if ("contains" in condition) return ilike(expression, containsPattern(condition.contains));
+  if ("isEmpty" in condition) {
+    return condition.isEmpty ? isNull(expression) : isNotNull(expression);
+  }
+  const value = valueExpression({ expression, kind });
+  if ("equals" in condition) return eq(value, condition.equals);
+  if ("in" in condition) return inArray(value, [...condition.in]);
+  return and(
+    condition.from === null ? undefined : gte(value, condition.from),
+    condition.to === null ? undefined : lte(value, condition.to),
+  );
+}
+
 /** The one table `listRecords` pages through, and how its rows become records. */
 export type RecordListSource<Table extends PgTable> = RecordListDetails<Table> &
   (
@@ -258,17 +277,7 @@ function conditionSql<Table extends PgTable>(
 ): SQL | undefined {
   const field = fieldValueOf(source, customFields, condition.field);
   if (!field) throw missingFieldError(source, customFields, condition.field, "filter");
-  if ("contains" in condition) return ilike(field.expression, containsPattern(condition.contains));
-  if ("isEmpty" in condition) {
-    return condition.isEmpty ? isNull(field.expression) : isNotNull(field.expression);
-  }
-  const value = valueExpression(field);
-  if ("equals" in condition) return eq(value, condition.equals);
-  if ("in" in condition) return inArray(value, [...condition.in]);
-  return and(
-    condition.from === null ? undefined : gte(value, condition.from),
-    condition.to === null ? undefined : lte(value, condition.to),
-  );
+  return recordConditionSql(field.expression, field.kind, condition);
 }
 
 /**
@@ -293,7 +302,7 @@ function missingFieldError<Table extends PgTable>(
 }
 
 /** A field's value as filters and cursors compare it: a number as numeric, a custom boolean cast from its JSON text. */
-function valueExpression({ kind, expression }: FieldValue): SQL {
+function valueExpression({ kind, expression }: Pick<FieldValue, "kind" | "expression">): SQL {
   return kind === "number" ? sql`(${expression})::numeric` : expression;
 }
 
