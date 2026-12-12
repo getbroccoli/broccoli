@@ -8,6 +8,10 @@ import {
   TEST_OWNER,
 } from "#test/support";
 
+const AGENT_CONNECTION_CHANGED =
+  '{"type":"records.changed","records":[{"type":"agent_connection"},{"type":"ended_agent_connection"},{"type":"agent_token"}]}';
+const AGENT_ACTIVITY_CHANGED = '{"type":"records.changed","records":[{"type":"agent_activity"}]}';
+
 test("an agent's tool call sends the person's stream one activity nudge", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
   const clientId = await registerAgentClient(env, "Claude Code");
@@ -20,7 +24,7 @@ test("an agent's tool call sends the person's stream one activity nudge", async 
     const called = await callMcpTool(env, accessToken, "who_am_i");
 
     expect(called.status).toBe(200);
-    expect(await messages.next()).toBe('{"type":"agentActivity.recorded"}');
+    expect(await messages.next()).toBe(AGENT_ACTIVITY_CHANGED);
     expect(await messages.next(100)).toBeNull();
   } finally {
     await messages.cancel();
@@ -41,7 +45,7 @@ test("connecting an agent and disconnecting each send the person's stream one nu
 
     await connectAgent(env, browser, { clientId });
 
-    expect(await messages.next()).toBe('{"type":"agentConnection.changed"}');
+    expect(await messages.next()).toBe(AGENT_CONNECTION_CHANGED);
 
     const disconnected = await browser.graphql(
       "mutation { mcpAgents { disconnect { endedAgentConnection { reason } } } }",
@@ -52,7 +56,7 @@ test("connecting an agent and disconnecting each send the person's stream one nu
         mcpAgents: { disconnect: { endedAgentConnection: { reason: "DISCONNECTED_BY_PERSON" } } },
       },
     });
-    expect(await messages.next()).toBe('{"type":"agentConnection.changed"}');
+    expect(await messages.next()).toBe(AGENT_CONNECTION_CHANGED);
     expect(await messages.next(100)).toBeNull();
   } finally {
     await messages.cancel();
@@ -87,7 +91,7 @@ test("a person's stream receives no nudge when another person's connection chang
     await connectAgent(env, owner, { clientId });
     await connectAgent(env, browser, { clientId });
 
-    expect(await messages.next()).toBe('{"type":"agentConnection.changed"}');
+    expect(await messages.next()).toBe(AGENT_CONNECTION_CHANGED);
     expect(await messages.next(100)).toBeNull();
   } finally {
     await messages.cancel();

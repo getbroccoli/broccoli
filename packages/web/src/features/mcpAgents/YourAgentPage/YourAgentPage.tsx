@@ -15,10 +15,7 @@ import { agentParts } from "../agentParts";
 
 /** Where a person connects their own agent, sees it connected, and disconnects it. */
 export function YourAgentPage() {
-  // An agent connects in another tab or app, so the page never trusts what an earlier visit cached.
-  const { data, error } = useQuery(YourAgentDocument, {
-    fetchPolicy: "cache-and-network",
-  });
+  const { data, error } = useQuery(YourAgentDocument);
   // Calls from before this moment are history, not live.
   const [openedAt] = useState(Date.now);
   const parts = agentParts.useParts();

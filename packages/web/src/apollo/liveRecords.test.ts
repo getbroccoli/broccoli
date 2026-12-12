@@ -38,6 +38,28 @@ const LOCATIONS = gql`
     }
   }
 `;
+const TASK_PAGE = gql`
+  query TaskPage {
+    taskPage(taskId: "task-1") {
+      task {
+        id
+        status
+      }
+    }
+  }
+`;
+const AGENT_ACTIVITY = gql`
+  query YourAgentActivity {
+    myAgentActivity(first: 3) {
+      edges {
+        node {
+          id
+          tool
+        }
+      }
+    }
+  }
+`;
 
 it("reads a query on screen again when a record it shows changed, showing the old value meanwhile", async () => {
   const { api, client } = clientAnswering();
@@ -105,6 +127,26 @@ it("reads a hidden list held by another record from the API when a record of its
   expect(client.readQuery({ query: PANEL })).not.toBeNull();
 });
 
+it("reads a hidden page again when its task changes", async () => {
+  const { client } = clientAnswering();
+  await client.query({ query: TASK_PAGE });
+  expect(client.readQuery({ query: TASK_PAGE })).not.toBeNull();
+
+  await markRecordsStale(client, [{ type: "task", id: "task-1", operation: "UPDATED" }]);
+
+  expect(client.readQuery({ query: TASK_PAGE })).toBeNull();
+});
+
+it("reads a hidden agent activity list again when the agent calls a tool", async () => {
+  const { client } = clientAnswering();
+  await client.query({ query: AGENT_ACTIVITY });
+  expect(client.readQuery({ query: AGENT_ACTIVITY })).not.toBeNull();
+
+  await markRecordsStale(client, [{ type: "agent_activity", operation: "CREATED" }]);
+
+  expect(client.readQuery({ query: AGENT_ACTIVITY })).toBeNull();
+});
+
 /** A client whose API answers with Amira's current job title, and which counts what it sends. */
 function clientAnswering() {
   const api = { jobTitle: "Engineer", sent: [] as string[] };
@@ -113,9 +155,25 @@ function clientAnswering() {
     const timeOff = [{ __typename: "TimeOff", id: "holiday" }];
     const amira = { __typename: "Employee", id: "amira", jobTitle: api.jobTitle, timeOff };
     const locations = [{ __typename: "Location", id: "london", name: "London" }];
+    const task = { __typename: "Task", id: "task-1", status: "to_do" };
+    const myAgentActivity = {
+      __typename: "AgentActivityConnection",
+      edges: [
+        {
+          __typename: "AgentActivityEdge",
+          cursor: "1",
+          node: { __typename: "AgentActivity", id: "1", tool: "who_am_i" },
+        },
+      ],
+      pageInfo: { __typename: "PageInfo", hasNextPage: false, endCursor: null },
+    };
     // Later, as a real API answers.
-    return of({ data: { employee: amira, employees: [amira], locations } }).pipe(delay(0));
+    return of({
+      data: { employee: amira, employees: [amira], locations, taskPage: { task }, myAgentActivity },
+    }).pipe(delay(0));
   });
-  const cache = new InMemoryCache({ possibleTypes: { AnyRecord: ["Employee", "TimeOff"] } });
+  const cache = new InMemoryCache({
+    possibleTypes: { AnyRecord: ["Employee", "Task", "TimeOff"] },
+  });
   return { api, client: new ApolloClient({ link, cache }) };
 }
