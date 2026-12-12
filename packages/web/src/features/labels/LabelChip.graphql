@@ -1,0 +1,6 @@
+fragment LabelChip_label on Label {
+  id
+  name
+  colour
+  archived
+}

@@ -1,15 +1,22 @@
+import { useFragment } from "@apollo/client/react";
 import { cn } from "@getbroccoli/web-sdk/ui";
 
-import type { LabelDetailsFragment } from "@/__generated__/graphql";
+import { LabelChip_LabelFragmentDoc } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { COLOUR_CLASSES } from "./labelColours";
 
-export function LabelChip({
-  name,
-  colour,
-  archived,
-}: Pick<LabelDetailsFragment, "name" | "colour" | "archived">) {
+type Props = {
+  id: string;
+};
+
+export function LabelChip({ id }: Props) {
+  const { data: label, complete } = useFragment({
+    fragment: LabelChip_LabelFragmentDoc,
+    from: { __typename: "Label", id },
+  });
+  if (!complete) return null;
+  const { name, colour, archived } = label;
   return (
     <span
       className={cn(
@@ -19,16 +26,6 @@ export function LabelChip({
     >
       <span className="[overflow-wrap:anywhere]">{name}</span>
       {archived && <span>· {t("labels.archived")}</span>}
-    </span>
-  );
-}
-
-export function LabelChips({ labels }: { labels: readonly LabelDetailsFragment[] }) {
-  return (
-    <span className="flex flex-wrap gap-1.5">
-      {labels.map((label) => (
-        <LabelChip key={label.id} {...label} />
-      ))}
     </span>
   );
 }

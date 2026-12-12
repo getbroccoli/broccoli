@@ -25,7 +25,7 @@ export function LabelsPart({ element }: ComponentRenderProps<Props>) {
       <span className="text-sm text-muted-foreground">{t("labels.title")}</span>
       <div className="flex flex-wrap items-center gap-2">
         {labels.length ? (
-          <LabelChips labels={labels} />
+          <LabelChips ids={labels.map(({ id }) => id)} />
         ) : (
           <span className="text-sm text-muted-foreground">{t("labels.none")}</span>
         )}

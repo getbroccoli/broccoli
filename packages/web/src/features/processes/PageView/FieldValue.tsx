@@ -24,10 +24,7 @@ type Props = {
 export function FieldValue({ field, value, labels, plain }: Props) {
   if (field === CREATED_BY) return <CreatedByValue author={value as RecordAuthor | null} />;
   if (field.kind === "LABELS") {
-    const chips = Array.isArray(value)
-      ? value.flatMap((id) => labels.labels.get(String(id)) ?? [])
-      : [];
-    return chips.length > 0 && <LabelChips labels={chips} />;
+    return Array.isArray(value) && value.length > 0 && <LabelChips ids={value.map(String)} />;
   }
   if (field.kind === "PEOPLE") {
     const ids = Array.isArray(value) ? value.map(String) : [];

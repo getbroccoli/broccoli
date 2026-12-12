@@ -1,24 +1,8 @@
 import { useState } from "react";
-import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
-import {
-  Button,
-  Checkbox,
-  Input,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@getbroccoli/web-sdk/ui";
+import { Button, Checkbox, Input } from "@getbroccoli/web-sdk/ui";
 
-import {
-  LabelRecordCountsDocument,
-  PageRecordDocument,
-  RecordHistoryDocument,
-  RecordLabelsDocument,
-  RecordListRowsDocument,
-  SetRecordLabelsDocument,
-  type LabelDetailsFragment,
-} from "@/__generated__/graphql";
-import { LabelChip, useCreateLabel, useLabels } from "@/features/labels";
+import type { LabelDetailsFragment } from "@/__generated__/graphql";
+import { LabelChip, useCreateLabel, useLabels, useSetRecordLabels } from "@/features/labels";
 import { t } from "@/i18n";
 
 type Props = {
@@ -26,33 +10,11 @@ type Props = {
   labels: readonly LabelDetailsFragment[];
 };
 
-export function RecordLabelPicker(props: Props) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button type="button" variant="outline" size="sm" />}>
-        {t("labels.editRecord")}
-      </PopoverTrigger>
-      <PopoverContent className="w-72" aria-label={t("labels.editRecord")}>
-        {open && <LabelChoices {...props} />}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function LabelChoices({ record, labels }: Props) {
+export function LabelChoices({ record, labels }: Props) {
   const [search, setSearch] = useState("");
   const catalogue = useLabels();
   const [createLabel, creation] = useCreateLabel();
-  const [setLabels, setting] = usePayloadMutation(SetRecordLabelsDocument, {
-    refetch: [
-      RecordLabelsDocument,
-      PageRecordDocument,
-      RecordListRowsDocument,
-      RecordHistoryDocument,
-      LabelRecordCountsDocument,
-    ],
-  });
+  const [setLabels, setting] = useSetRecordLabels();
   const selected = labels.map(({ id }) => id);
   const busy = creation.loading || setting.loading;
   const name = search.trim();
@@ -87,7 +49,6 @@ function LabelChoices({ record, labels }: Props) {
       <Input
         value={search}
         disabled={busy}
-        maxLength={50}
         placeholder={t("labels.search")}
         aria-label={t("labels.search")}
         onChange={(event) => {
@@ -112,7 +73,7 @@ function LabelChoices({ record, labels }: Props) {
                 );
               }}
             />
-            <LabelChip {...label} />
+            <LabelChip id={label.id} />
           </label>
         ))}
         {catalogue.data && !matches.length && !offerCreate && (

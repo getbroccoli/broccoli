@@ -1,0 +1,1 @@
+export { RecordLabelPicker } from "./RecordLabelPicker";

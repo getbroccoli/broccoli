@@ -73,7 +73,7 @@ export const itemsProcess: ManualProcessDeclaration = {
   ],
 };
 
-/** Today's items, each with its asset, assignee and status; picking one opens it. */
+/** Picking an item on today's board opens it. */
 export const boardPage: PageDeclaration = {
   id: "board",
   title: "Items today",
@@ -86,7 +86,7 @@ export const boardPage: PageDeclaration = {
         type: "RecordList",
         props: {
           recordType: "acme.example.Item",
-          columns: ["asset", "assignee", "status"],
+          columns: ["asset", "assignee", "status", "labels"],
           filter: [{ field: "date", from: "$today", to: "$today" }],
           selection: { $bindState: "/selected/itemId" },
         },

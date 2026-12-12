@@ -1,9 +1,6 @@
 fragment LabelDetails on Label {
-  id
-  name
-  colour
+  ...LabelChip_label @unmask
   description
-  archived
 }
 
 fragment LabelMutationError on LabelError {
@@ -74,7 +71,7 @@ mutation SetRecordLabels($input: SetRecordLabelsInput!) {
     }
     error {
       __typename
-      ... on InvalidInputError {
+      ... on Error {
         message
       }
     }

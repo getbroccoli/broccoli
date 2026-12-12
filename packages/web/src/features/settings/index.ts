@@ -7,7 +7,7 @@ export {
 } from "./CustomFieldSettings";
 export { DocumentCategorySettings } from "./DocumentCategorySettings";
 export { EmailSettings } from "./EmailSettings";
-export { LabelSettings } from "./LabelSettings/LabelSettings";
+export { LabelSettings } from "./LabelSettings";
 export { LocationSettings, LocationStack } from "./LocationSettings";
 export { ModuleOptionsSettings, readModuleOptionsPages } from "./ModuleOptionsSettings";
 export {

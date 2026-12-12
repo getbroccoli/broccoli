@@ -15,13 +15,12 @@ import type { LabelColour, LabelDetailsFragment } from "@/__generated__/graphql"
 import { LABEL_COLOURS, useCreateLabel, useUpdateLabel } from "@/features/labels";
 import { t } from "@/i18n";
 
-export function LabelDialog({
-  label,
-  onClose,
-}: {
+type Props = {
   label: LabelDetailsFragment | null;
   onClose: () => void;
-}) {
+};
+
+export function LabelDialog({ label, onClose }: Props) {
   const [name, setName] = useState(label?.name ?? "");
   const [colour, setColour] = useState(label?.colour ?? "GREY");
   const [description, setDescription] = useState(label?.description ?? "");
@@ -54,7 +53,6 @@ export function LabelDialog({
               value={name}
               onChange={(event) => setName(event.target.value)}
               required
-              maxLength={50}
               autoFocus
             />
           </div>
@@ -79,7 +77,6 @@ export function LabelDialog({
               id="label-description"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              maxLength={300}
               rows={3}
               className="rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             />

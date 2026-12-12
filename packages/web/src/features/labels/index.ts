@@ -1,3 +1,4 @@
 export { LABEL_COLOURS } from "./labelColours";
-export { LabelChip, LabelChips } from "./LabelChip";
-export { useCreateLabel, useLabels, useUpdateLabel } from "./useLabels";
+export { LabelChip } from "./LabelChip";
+export { LabelChips } from "./LabelChips";
+export { useCreateLabel, useLabels, useSetRecordLabels, useUpdateLabel } from "./useLabels";
