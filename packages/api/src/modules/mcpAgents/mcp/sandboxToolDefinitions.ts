@@ -102,7 +102,7 @@ export const SANDBOX_START = {
 export const SANDBOX_UPDATE = {
   title: "Update a sandbox",
   description:
-    "Restarts the running sandbox with these uploaded packages on fresh data from its starting-data choice. On demo data, every migration and each package's demo part run again; on a copy of live (`startingData` `FULL_SNAPSHOT`), only migrations live hasn't applied run, and no demo part runs. Packages need demo data or a copy of live, and may change one module of live's build; put all changes in one module.",
+    "Restarts the running sandbox with these uploaded packages on fresh data from its starting-data choice. On demo data, every migration and each package's demo part run again; on a copy of live (`startingData` `FULL_SNAPSHOT`), only migrations live hasn't applied run, and a module's sample data runs only when live doesn't run that module yet and the copy has demo people. Packages need demo data or a copy of live, and may change one module of live's build; put all changes in one module.",
   inputSchema: { sandboxId: SANDBOX_ID, packageIds: PACKAGE_IDS },
   outputSchema: STARTED_RUN,
   annotations: CHANGES_THINGS,
