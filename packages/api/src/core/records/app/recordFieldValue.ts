@@ -35,6 +35,8 @@ export async function normalizeFieldValue(
   value: unknown,
 ): Promise<unknown> {
   if (value === null) {
+    // A flag is never blank: it stores false, so a save must not clear it.
+    if (field.kind === "boolean") throw refuse(field, "invalid");
     if (field.required) throw refuse(field, "required");
     return field.kind === "people" ? [] : null;
   }
