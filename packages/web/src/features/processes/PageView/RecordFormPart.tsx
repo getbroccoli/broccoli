@@ -72,7 +72,6 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const [picked, setPicked] = useState<ReadonlyMap<string, PersonOption>>(new Map());
   // Per form, so two forms on a page with a field of the same name keep their labels apart.
   const formId = useId();
-  const markdownRow = useRef<HTMLDivElement>(null);
   const saving = useRef(false);
   const nextSave = useRef<() => void>(undefined);
   // Counts Undo and Cancel, so editors start again with the record's values.
@@ -137,7 +136,8 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     // Markdown saves once focus leaves it, not on each key.
     if (
       asYouGo &&
-      (field.kind !== "MARKDOWN" || !markdownRow.current?.contains(document.activeElement))
+      (field.kind !== "MARKDOWN" ||
+        !document.getElementById(`${formId}-${field.name}-row`)?.contains(document.activeElement))
     ) {
       saveAsYouGo(field, value);
     }
@@ -183,8 +183,8 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
         .map((field) => (
           <div
             key={`${id}-${field.name}`}
+            id={asYouGo && field.kind === "MARKDOWN" ? `${formId}-${field.name}-row` : undefined}
             className="min-w-0"
-            ref={asYouGo && field.kind === "MARKDOWN" ? markdownRow : undefined}
             onBlur={asYouGo ? leave(field) : undefined}
           >
             <RecordFormField

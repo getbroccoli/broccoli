@@ -32,18 +32,19 @@ export function MarkdownInput({
     attachmentRecord?.recordType ?? "",
     attachmentRecord?.recordId ?? "",
   );
-  const editor = (
-    <MarkdownField
-      id={id}
-      label={field.label}
-      hint={hint}
-      defaultValue={typeof value === "string" ? value : ""}
-      maxLength={MAX_MARKDOWN_LENGTH}
-      error={error}
-      onChange={onChange}
-      onImage={disabled ? undefined : upload}
-    />
+  // Keep the editor mounted while a save disables it, so an upload survives that save.
+  return (
+    <fieldset className="min-w-0" disabled={disabled}>
+      <MarkdownField
+        id={id}
+        label={field.label}
+        hint={hint}
+        defaultValue={typeof value === "string" ? value : ""}
+        maxLength={MAX_MARKDOWN_LENGTH}
+        error={error}
+        onChange={onChange}
+        onImage={disabled ? undefined : upload}
+      />
+    </fieldset>
   );
-  // The editor is a contenteditable surface, which only a disabled fieldset makes uneditable.
-  return disabled ? <fieldset disabled>{editor}</fieldset> : editor;
 }
