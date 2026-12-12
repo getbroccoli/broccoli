@@ -53,7 +53,7 @@
       "src/uuid"
     ],
     "src/notifications": ["src/db", "src/security"],
-    "src/processes": ["src/db", "src/records", "src/security"],
+    "src/processes": ["src/db", "src/module", "src/records", "src/security"],
     "src/agents": ["src/security"],
     "src/ai": [],
     "src/customFields": []
