@@ -122,7 +122,10 @@ export function createContext(
       });
     }
     try {
+      const started = performance.now();
       const { security, renewedCookies, browserSessionId } = await resolveSecurity(req.headers);
+      // Shows in the browser's network panel how much of a request reading the session costs.
+      res.appendHeader("Server-Timing", `security;dur=${(performance.now() - started).toFixed(1)}`);
       // The security resolver renews sessions; this HTTP boundary forwards their cookies.
       if (renewedCookies.length > 0) {
         res.appendHeader("Set-Cookie", renewedCookies);
