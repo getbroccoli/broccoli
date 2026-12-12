@@ -1,0 +1,68 @@
+import { expect, it } from "vitest";
+
+import { parsePageSpec } from "./index";
+
+it("accepts a Button in a RecordList's actions slot", () => {
+  const listWithActions = { ...list, slots: { actions: ["add"] } };
+  const elements = {
+    list: listWithActions,
+    add: { type: "Button", props: { label: "Add job" } },
+  };
+
+  const parsed = parsePageSpec({ root: "list", elements }, { kind: "app" });
+
+  expect(parsed.spec?.elements.list).toMatchObject(listWithActions);
+});
+
+it("refuses a Text in a RecordList's actions slot", () => {
+  const elements = {
+    list: { ...list, slots: { actions: ["notes"] } },
+    notes: { type: "Text", props: { text: "Notes" } },
+  };
+
+  expect(parsePageSpec({ root: "list", elements }, { kind: "app" }).problem).toBe(
+    "element list puts notes in slot actions, which takes only Button.",
+  );
+});
+
+it.each([1, 7])("refuses a RecordList with %i views", (count) => {
+  const views = Array.from({ length: count }, (_, index) => ({ name: `View ${index + 1}` }));
+  const elements = { list: { ...list, props: { ...list.props, views } } };
+
+  expect(parsePageSpec({ root: "list", elements }, { kind: "app" }).spec).toBeNull();
+});
+
+it("refuses two views with the same slug", () => {
+  const views = [{ name: "All jobs" }, { name: "ALL-JOBS!" }];
+  const elements = { list: { ...list, props: { ...list.props, views } } };
+
+  expect(parsePageSpec({ root: "list", elements }, { kind: "app" }).problem).toBe(
+    "element list has two views named all-jobs.",
+  );
+});
+
+it("refuses a second list with views or a toolbar", () => {
+  const elements = {
+    page: { type: "Page", props: { title: "Jobs" }, children: ["list", "other"] },
+    list: { ...list, props: { ...list.props, views: [{ name: "All" }, { name: "Planned" }] } },
+    other: { ...list, props: { ...list.props, toolbar: true } },
+  };
+
+  expect(parsePageSpec({ root: "page", elements }, { kind: "app" }).problem).toBe(
+    "element other is a second list with views or a toolbar; a page has at most one.",
+  );
+});
+
+it("parses a RecordList without views, a toolbar or optional columns as before", () => {
+  const parsed = parsePageSpec({ root: "list", elements: { list } }, { kind: "app" });
+
+  expect(parsed).toStrictEqual({
+    spec: { root: "list", elements: { list: { ...list, children: [] } } },
+    problem: null,
+  });
+});
+
+const list = {
+  type: "RecordList",
+  props: { recordType: "acme.fleet.Job", columns: ["reference"] },
+};

@@ -1,6 +1,25 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { sendAttachment, UPLOAD_ABORTED, uploadRowsReducer } from "./attachmentUpload";
+import {
+  sendAttachment,
+  UPLOAD_ABORTED,
+  uploadOutcomeOf,
+  uploadRowsReducer,
+} from "./attachmentUpload";
+
+it("returns the attachment from a successful upload", () => {
+  const attachment = { id: "a1", name: "shot.png", mimeType: "image/png", url: "/files/a1" };
+
+  expect(uploadOutcomeOf(201, JSON.stringify({ attachment }))).toEqual({ attachment });
+});
+
+it("returns the server's refusal code", () => {
+  expect(uploadOutcomeOf(413, '{"code":"too_large"}')).toEqual({ refusal: "too_large" });
+});
+
+it("returns an empty refusal code for a non-JSON body", () => {
+  expect(uploadOutcomeOf(503, "Service unavailable")).toEqual({ refusal: "" });
+});
 
 const report = new File(["report"], "Costs & fees.pdf");
 const notes = new File(["notes"], "notes.txt");
@@ -54,15 +73,6 @@ it("skips progress when the total is unknown", () => {
   request.upload.onprogress?.({ lengthComputable: false, loaded: 2, total: 0 });
 
   expect(onProgress).not.toHaveBeenCalled();
-});
-
-it("resolves null when the server stores the file", async () => {
-  const { result } = sendAttachment(report, "issue", "issue-1", vi.fn());
-
-  request.status = 201;
-  request.onload?.();
-
-  await expect(result).resolves.toBeNull();
 });
 
 it("resolves the refusal code when the server refuses the file", async () => {

@@ -87,6 +87,70 @@ it("refuses $today on a text field", () => {
   );
 });
 
+it("refuses a view that sorts on a field the port does not mark sortable", () => {
+  const views = [{ name: "All" }, { name: "Planned", order: { field: "notes", direction: "ASC" } }];
+  const page = board({ ...jobList, props: { ...jobList.props, views } });
+
+  expect(() => checkManualProcesses([fleet({ processes: [], pages: [page] })])).toThrow(
+    new Error(
+      "Module acme.fleet: page board element list sorts on field notes, which acme.fleet.Job does not mark sortable.",
+    ),
+  );
+});
+
+it("refuses a view that filters on a field the port does not mark filterable", () => {
+  const views = [
+    { name: "All" },
+    { name: "Planned", filter: [{ field: "notes", contains: "urgent" }] },
+  ];
+  const page = board({ ...jobList, props: { ...jobList.props, views } });
+
+  expect(() => checkManualProcesses([fleet({ processes: [], pages: [page] })])).toThrow(
+    new Error(
+      "Module acme.fleet: page board element list filters on field notes, which acme.fleet.Job does not mark filterable.",
+    ),
+  );
+});
+
+it("refuses a view with a column absent from the record port", () => {
+  const views = [{ name: "All" }, { name: "Planned", columns: ["colour"] }];
+  const page = board({ ...jobList, props: { ...jobList.props, views } });
+
+  expect(() => checkManualProcesses([fleet({ processes: [], pages: [page] })])).toThrow(
+    new Error(
+      "Module acme.fleet: page board element list shows field colour, which acme.fleet.Job does not describe.",
+    ),
+  );
+});
+
+it("refuses an optional column absent from the record port", () => {
+  const page = board({ ...jobList, props: { ...jobList.props, optionalColumns: ["colour"] } });
+
+  expect(() => checkManualProcesses([fleet({ processes: [], pages: [page] })])).toThrow(
+    new Error(
+      "Module acme.fleet: page board element list shows field colour, which acme.fleet.Job does not describe.",
+    ),
+  );
+});
+
+it("accepts a list with two valid views, a toolbar and an optional column", () => {
+  const views = [
+    { name: "All" },
+    {
+      name: "Planned",
+      filter: [{ field: "status", equals: "planned" }],
+      order: { field: "date", direction: "DESC" },
+      columns: ["reference", "date"],
+    },
+  ];
+  const page = board({
+    ...jobList,
+    props: { ...jobList.props, views, toolbar: true, optionalColumns: ["notes"] },
+  });
+
+  expect(() => checkManualProcesses([fleet({ processes: [], pages: [page] })])).not.toThrow();
+});
+
 it.for([
   { type: "RecordDetail", fields: { fields: ["reference"] } },
   { type: "Field", fields: { field: "reference" } },

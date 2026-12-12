@@ -1,6 +1,28 @@
 import { expect, it } from "vitest";
 
-import { imageOf } from "./markdownImage";
+import { imageMarkdownOf, imageOf } from "./markdownImage";
+import { markdownUrl } from "./markdownUrl";
+
+it("writes Markdown for an inline attachment image", () => {
+  expect(imageMarkdownOf("shot.png", "a1")).toBe("![shot.png](attachment:a1)");
+});
+
+it("escapes brackets and backslashes in the image name", () => {
+  expect(imageMarkdownOf(String.raw`a [1]\b.png`, "a1")).toBe(
+    String.raw`![a \[1\]\\b.png](attachment:a1)`,
+  );
+});
+
+it("resolves the written image's address to an inline attachment", () => {
+  const attachments = [{ id: ID, mimeType: "image/png", url: "/files/1" }];
+  const markdown = imageMarkdownOf("shot.png", ID);
+  const src = markdown.match(/\]\(([^)]+)\)$/)?.[1] ?? "";
+
+  expect(imageOf(markdownUrl(src, "src"), attachments)).toStrictEqual({
+    kind: "IMAGE",
+    url: "/files/1",
+  });
+});
 
 it.for([
   { mimeType: "image/png", url: "/files/1" },
