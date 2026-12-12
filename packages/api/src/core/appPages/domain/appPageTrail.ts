@@ -1,8 +1,9 @@
-import type { CheckedAppPage } from "./checkAppPages";
+import type { CheckedAppPage, RecordParam } from "./checkAppPages";
 
 /**
  * The module's pages above this one, shortest first: those whose path is a strict prefix, by whole
- * segments, of this page's path, a param matching a param of the same name. Each crumb's address
+ * segments, of this page's path, a param matching a param of the same name that finds the same
+ * record the same way. Each crumb's address
  * fills its params from `params`, the opened address's; its title is the record its last param
  * names, by `titles`, else its root Page's title. An ancestor with neither has no crumb.
  */
@@ -21,7 +22,9 @@ export function trailOf(
           const own = page.segments[index];
           return segment.kind === "static"
             ? own?.kind === "static" && own.text === segment.text
-            : own?.kind === "param" && own.name === segment.name;
+            : own?.kind === "param" &&
+                own.name === segment.name &&
+                sameBinding(ancestor.recordParams[own.name], page.recordParams[own.name]);
         }),
     )
     .sort((a, b) => a.segments.length - b.segments.length)
@@ -39,4 +42,8 @@ export function trailOf(
         .join("/")}`;
       return title ? [{ title, address }] : [];
     });
+}
+
+function sameBinding(a: RecordParam | undefined, b: RecordParam | undefined): boolean {
+  return a?.recordType === b?.recordType && a?.field === b?.field;
 }

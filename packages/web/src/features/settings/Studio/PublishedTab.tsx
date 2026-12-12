@@ -175,12 +175,16 @@ function HistoryRow({ node, now, isLive }: { node: HistoryNode; now: Date; isLiv
   );
 }
 
-/** The version live replaced: the newest publish below live's in History that stayed; null when none shows. */
+/** The version live replaced: its module's newest publish below live's in History that stayed; null when none shows. */
 function versionBefore(edges: readonly { node: HistoryNode }[], liveId: string): string | null {
   const at = edges.findIndex(({ node }) => node.id === liveId);
-  if (at < 0) return null;
+  const live = edges[at]?.node;
+  if (!live) return null;
   return (
-    edges.slice(at + 1).find(({ node }) => node.releasedAt && !node.revert?.revertedAt)?.node
-      .version ?? null
+    edges
+      .slice(at + 1)
+      .find(
+        ({ node }) => node.module === live.module && node.releasedAt && !node.revert?.revertedAt,
+      )?.node.version ?? null
   );
 }

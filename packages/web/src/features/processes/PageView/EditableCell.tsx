@@ -39,14 +39,12 @@ export function EditableCell({ field, recordType, recordId, value, labels, on, e
   const describe = (error: PageFieldError) =>
     fieldErrorText(error, { choice: field.kind === "CHOICE", value: shown ?? null });
   const change = (next: FormValue) => {
-    setEdited({ base: value, value: next });
-    fieldSave.start(
-      field.name,
-      () => emitField(field.name, next),
-      undefined,
-      describe,
-      () => {},
-    );
+    const draft = { base: value, value: next };
+    setEdited(draft);
+    // A saved change is read back with the page, so its draft must not show again later.
+    const settled = (saved: boolean) =>
+      saved && setEdited((current) => (current === draft ? undefined : current));
+    fieldSave.start(field.name, () => emitField(field.name, next), undefined, describe, settled);
   };
   const undo = () => {
     setEdited(undefined);

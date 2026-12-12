@@ -163,7 +163,11 @@ export function createRecordHistoryReaderService(
       if (!registration) return new Map();
       const isReadable = await readableAmong(ctx, registration, recordIds);
       const readable = recordIds.filter(isReadable);
-      return readable.length ? findCreators(orm, recordType, readable) : new Map();
+      if (!readable.length) return new Map();
+      const creators = await findCreators(orm, recordType, readable);
+      // Checked again once read, as in `readHistory`.
+      const stillReadable = await readableAmong(ctx, registration, [...creators.keys()]);
+      return new Map([...creators].filter(([id]) => stillReadable(id)));
     },
     readRecords: async (ctx, recordType, ids) => {
       const registration = requireRegistration(recordType);

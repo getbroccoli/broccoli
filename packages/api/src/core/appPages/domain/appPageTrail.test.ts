@@ -101,6 +101,27 @@ it("skips an ancestor with a different param name at the same path segment", () 
   expect(trail).toEqual([{ title: "Projects", address: "/projects" }]);
 });
 
+it("skips an ancestor that finds the same param's record another way", () => {
+  const byReference = { recordType: "acme.fleet.Job", field: "reference" };
+  const pages = checkAppPages([
+    {
+      ...fleet(),
+      appPages: [
+        { ...appPage("/projects/:project/issues", "Issues"), params: { project: byReference } },
+        {
+          ...appPage("/projects/:project", "Project"),
+          params: { project: { recordType: "acme.fleet.Job" } },
+        },
+        appPage("/projects", "Projects"),
+      ],
+    },
+  ]);
+
+  const trail = trailOf(pages, pages[0]!, { project: "P-1" }, { project: "Office move" });
+
+  expect(trail).toEqual([{ title: "Projects", address: "/projects" }]);
+});
+
 it("skips ancestors declared by another module", () => {
   const pages = checkAppPages([
     issuesPages(appPage("/issues/reports", "Reports")),

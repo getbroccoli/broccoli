@@ -119,7 +119,9 @@ export function RecordListPart({
     header: field.label,
     sortKey: main && field.sortable ? field.name : undefined,
     cell: (row) => {
+      // The first cell of a list that picks rows stays the keyboard's way to pick one.
       const editable =
+        !(index === 0 && pick) &&
         changeEvent.bound &&
         CELL_EDIT_KINDS.has(field.kind) &&
         field.name !== type?.titleField &&

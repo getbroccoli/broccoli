@@ -15,7 +15,7 @@ A module adds to Broccoli through the server SDK, `@getbroccoli/sdk`, and the we
 
 A module states the versions it accepts as semver ranges in its manifest: `sdk` for the SDK, `webSdk` for the web SDK. Use caret ranges of the versions above, `^{{sdkVersion}}` and `^{{webSdkVersion}}`, and the same ranges for the two packages in `package.json`. A feature marked with a version, such as catalog `^0.1.16` (the page catalog's version is the web SDK's), needs at least that version.
 
-To upgrade a module, read what changed at `/api/sdk-changelog` on this Broccoli: each version lists what it adds, what it changes and what to change in your module. Raise both ranges to the versions above, apply "What to change in your module" of every version since yours, then `sandbox_update` and check the preview.
+To upgrade a module, read what changed at `/api/sdk-changelog` on this Broccoli: each version lists what it adds, what it changes and what to change in your module. Raise both ranges to the versions above, apply "What to change in your module" of every version since yours, then raise the module's version, build, upload and `sandbox_update` with the new package, and check the preview.
 
 ## The workflow
 
@@ -304,7 +304,7 @@ Fields that save on change (catalog `^0.1.21`) bind an app page `RecordForm`'s `
 
 A `RecordList` binds `on.change` to `saveField` the same way (catalog `^0.1.23`): a viewer who may update a row changes its choice, person, people, date and checkbox cells in place, each field one of the row's `editableFields`. Text, number and Markdown cells and the title stay read-only, and rows on a phone do not edit.
 
-`createdBy` (catalog `^0.1.23`) shows who created the record, as its history names them, in a `RecordDetail`, a `Field` or a list column; prefer it to a text Reporter field the module fills itself. It is never sorted, filtered or in a form.
+`createdBy` (catalog `^0.1.23`) shows who wrote the record's creation line in its history, in a `RecordDetail`, a `Field` or a list column; use it in place of a text field the module fills with the same person. It is display-only: never sorted, filtered or in a form, so keep a stored field when its person may differ (a reporter filed on someone's behalf) or a page filters, sorts or edits it. A record type that declares its own `createdBy` field shows that field instead.
 
 Write your own update action, bound to `call`, only when a change is not a plain field save: for a computed change, such as a title that also moves the page's address, or for a button that saves several fields at once. A one-field form then binds `on.change` to `call`, so each change sends only that field's value and two people changing different fields never overwrite each other. Its params are a `z.union` of one `z.strictObject` per field, so a refused value names its field (a union of plain `z.object` branches names `valuesJson`); the action checks the record's update right first with `ctx.requireEveryRecord(object, "update")`, locks the record within the viewer's read scope, writes it and appends one history line; an unchanged value writes nothing.
 

@@ -109,6 +109,7 @@ async function requestAgentReview(
 
   const response = await callMcpTool(agentHost, accessToken, "sandbox_request_review", {
     sandboxId: input.sandboxId,
+    note: "Adds the depot list.",
   });
 
   const { result } = (await response.json()) as {

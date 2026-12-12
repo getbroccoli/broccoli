@@ -67,6 +67,7 @@ test.for(["preparing", "ended", "owner without a person record"] as const)(
 
     const response = await callMcpTool(env, slotAgent.accessToken, "sandbox_request_review", {
       sandboxId,
+      note: "Adds the depot list.",
     });
 
     expect(await response.json()).toMatchObject({

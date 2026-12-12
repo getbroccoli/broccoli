@@ -14,7 +14,7 @@
 ### What to change in your module
 
 - Pass `note` to `sandbox_request_review`.
-- Show a record's creator with `createdBy` instead of a text field the module fills itself.
+- Show a record's creator with `createdBy` where a text field the module fills holds the same person; keep a stored field you filter, sort or edit, or whose person may differ.
 
 ## 0.1.14
 
@@ -26,7 +26,7 @@
 
 ### Changed
 
-- `sandbox_update` keeps the preview's test data: only migrations the data has not applied run, and only a module new to the preview, or one whose demo part failed, writes its demo data. Never edit a migration that already ran.
+- `sandbox_update` keeps the preview's test data while live and the migrations that already ran are unchanged: only migrations the data has not applied run, and only a module new to the preview, or one whose demo part failed, writes its demo data. Never edit a migration that already ran.
 
 ## 0.1.12
 
