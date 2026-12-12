@@ -208,6 +208,7 @@ export {
   digestOf,
   loadFolders,
   streamUpload,
+  WEB_SDK_VERSION,
 } from "./modulePackageFiles";
 export { buildTemplatePackage } from "./moduleTemplate";
 export {

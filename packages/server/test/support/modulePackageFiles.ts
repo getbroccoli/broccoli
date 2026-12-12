@@ -13,6 +13,12 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+export const WEB_SDK_VERSION = (
+  JSON.parse(readFileSync(new URL("../../../web-sdk/package.json", import.meta.url), "utf8")) as {
+    version: string;
+  }
+).version;
+
 /** Changes the web SDK range in a private copy of the packed artifact. */
 export function archiveWithWebSdk(bytes: Buffer, dataDir: string, webSdk: string): Buffer {
   return archiveWithManifest(bytes, dataDir, { webSdk });
