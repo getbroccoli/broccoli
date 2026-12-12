@@ -102,3 +102,12 @@ export const sortValues = [
   { fieldId: "example.badgeName", low: "ada", high: "Zoe" },
   { fieldId: "example.remote", low: false, high: true },
 ];
+
+export function ids(page: { edges: { node: { id: string } }[] }) {
+  return page.edges.map(({ node }) => node.id);
+}
+
+export function invalidInput(field: string, code: string) {
+  const fieldErrors = [{ field, code }];
+  return { code: "INVALID_INPUT", message: "The input is invalid.", fieldErrors };
+}

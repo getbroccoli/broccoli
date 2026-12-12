@@ -183,6 +183,8 @@ export {
   activeOptions,
   employeesWithFields,
   fieldValues,
+  ids,
+  invalidInput,
   invalidValues,
   reportsReader,
   restrictedFields,
