@@ -56,8 +56,10 @@ export function menuProblem(
     return `has menu position ${position}, which is not a whole number from ${MIN_POSITION} to ${MAX_POSITION}`;
   }
   const icon = menu?.icon;
-  if (icon !== undefined && !MENU_ICONS.some((known) => known === icon)) {
-    return `menu icon "${String(icon)}" is not one of: ${MENU_ICONS.join(", ")}`;
+  if (icon === undefined) return null;
+  if (typeof icon !== "string") return "menu icon must be text";
+  if (!MENU_ICONS.some((known) => known === icon)) {
+    return `menu icon "${icon}" is not one of: ${MENU_ICONS.join(", ")}`;
   }
   return null;
 }
