@@ -191,13 +191,17 @@ function openDatabase(dependencies: PreparationDependencies, runId: string, gene
     }
     const leftover = await databases.sizeBytes(sandbox.id);
     if (current.current.startingDatabase === "KEPT_DATABASE") {
-      if (leftover !== null) {
+      if (leftover !== null && leftover <= sizeLimit) {
         // Ends the previous run's sessions; only the new password logs in.
         await databases.endLogin(sandbox.id);
         return { ...(await rotatePassword(dependencies, runs, sandbox)), kept: true };
       }
-      // Upkeep clears `preparedAt` before it drops; only a lost sandbox server gets here.
-      logger.warn({ runId, sandboxId: sandbox.id }, "Kept sandbox database is gone");
+      // Upkeep clears `preparedAt` before it drops, so only a lost sandbox server loses it; upkeep
+      // would stop a run on an oversized one again.
+      logger.warn(
+        { runId, sandboxId: sandbox.id, sizeBytes: leftover, limitBytes: sizeLimit },
+        leftover === null ? "Kept sandbox database is gone" : "Kept sandbox database is too large",
+      );
       await runs.updateRun(runId, { startingDatabase: "FRESH_DATABASE" });
       await runs.clearPreparedAt(sandbox.id);
     }

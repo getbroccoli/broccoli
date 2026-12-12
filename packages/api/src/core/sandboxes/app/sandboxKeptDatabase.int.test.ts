@@ -159,6 +159,24 @@ test("prepares a fresh database when the kept database is gone", async ({ live, 
   ]);
 });
 
+test("prepares a fresh database when the kept database is over its size limit", async ({
+  live,
+  orm,
+}) => {
+  const { control, service, sandboxId } = await previewWithRow(live);
+  const { runId } = await service.update(live.agent, { sandboxId, packageIds: [] });
+  const small = createSandboxService({ ...live.dependencies, ...testLiveImage, sizeLimit: 1 });
+
+  await small.prepareRun(SYSTEM, runId);
+
+  expect(await sandboxRepository(orm).findRun(runId)).toMatchObject({
+    startingDatabase: "FRESH_DATABASE",
+  });
+  expect(await sandboxRows(await claimDatabase(control, runId), findMarker)).toEqual([
+    { marker: null },
+  ]);
+});
+
 test("starts fresh again when rebuilding a lost database fails", async ({ live, orm }) => {
   const { service, sandboxId } = await previewWithRow(live);
   const { runId } = await service.update(live.agent, { sandboxId, packageIds: [] });
