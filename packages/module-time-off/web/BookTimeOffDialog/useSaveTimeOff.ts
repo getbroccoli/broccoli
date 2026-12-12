@@ -3,12 +3,7 @@ import { toast } from "sonner";
 import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { MY_TASKS_QUERY } from "@getbroccoli/web-sdk/tasks";
 
-import {
-  BookTimeOffDocument,
-  RequestTimeOffDocument,
-  TimeOffBookingPreviewDocument,
-  WhosOutDocument,
-} from "../__generated__/graphql";
+import { BookTimeOffDocument, RequestTimeOffDocument } from "../__generated__/graphql";
 import type { DialogMode } from "../timeOffRequestText";
 
 import { forgetPersonTimeOff } from "../cache";
@@ -32,12 +27,12 @@ export function useSaveTimeOff({
 }) {
   const update = (cache: Parameters<typeof forgetPersonTimeOff>[0]) =>
     forgetPersonTimeOff(cache, draft.employeeId);
-  const refetch = [WhosOutDocument, TimeOffBookingPreviewDocument];
-  const [book, booking] = usePayloadMutation(BookTimeOffDocument, { update, refetch });
-  // A request gives the requester a task in Waiting on others.
+  // Evicting the person's time off reads their calendar again; nothing else they show changed.
+  const [book, booking] = usePayloadMutation(BookTimeOffDocument, { update });
+  // A request gives the requester a task in Waiting on others, which the payload does not hold.
   const [request, requesting] = usePayloadMutation(RequestTimeOffDocument, {
     update,
-    refetch: [...refetch, MY_TASKS_QUERY],
+    refetch: [MY_TASKS_QUERY],
   });
   const mounted = useRef(false);
 
