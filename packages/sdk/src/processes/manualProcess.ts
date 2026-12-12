@@ -1,4 +1,4 @@
-import type { MenuIcon } from "../module";
+import type { MenuIcon } from "../module/menuIcons";
 
 /**
  * A process a person starts themselves, declared by its module's code and checked when Broccoli
