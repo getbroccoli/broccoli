@@ -10,6 +10,7 @@ import { DocumentCategories } from "./DocumentCategories";
 /** The Documents page's Company tab: every company category the viewer reads, and its documents. */
 export function CompanyDocuments() {
   const cache = useCache();
+  // A category saved in Settings in this tab changes it without a nudge, so each visit reads it again.
   const { data, error, refetch } = useQuery(CompanyDocumentsDocument, {
     fetchPolicy: "cache-and-network",
   });

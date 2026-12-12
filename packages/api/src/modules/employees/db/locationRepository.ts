@@ -30,9 +30,11 @@ export interface LocationRepository {
   delete(id: string): Promise<void>;
   /**
    * The location of each trimmed name, by that name, matching ignoring case and creating the ones no
-   * location has yet with the first spelling given.
+   * location has yet with the first spelling given; `created` lists those.
    */
-  findOrCreate(names: readonly string[]): Promise<Map<string, Location>>;
+  findOrCreate(
+    names: readonly string[],
+  ): Promise<{ byName: Map<string, Location>; created: Location[] }>;
   /** Gives each location named, ignoring case and surrounding spaces, its default terms. */
   setDefaultTerms(entries: readonly { locationName: string; termsId: string }[]): Promise<void>;
   deleteAll(): Promise<void>;
@@ -114,22 +116,26 @@ export function locationRepository(db: Orm | Tx): LocationRepository {
 
     findOrCreate: async (names) => {
       if (names.length === 0) {
-        return new Map();
+        return { byName: new Map(), created: [] };
       }
       // Postgres alone decides which names match, by the unique index; a repeat is skipped.
       const distinct = [...new Set(names)];
+      const created: Location[] = [];
       for (let start = 0; start < distinct.length; start += INSERT_BATCH_SIZE) {
-        await orm()
-          .insert(locations)
-          .values(distinct.slice(start, start + INSERT_BATCH_SIZE).map((name) => ({ name })))
-          .onConflictDoNothing();
+        created.push(
+          ...(await orm()
+            .insert(locations)
+            .values(distinct.slice(start, start + INSERT_BATCH_SIZE).map((name) => ({ name })))
+            .onConflictDoNothing()
+            .returning(LOCATION)),
+        );
       }
       const { rows } = await orm().execute<{ given: string; id: string; name: string }>(sql`
         select given, ${locations.id} as id, ${locations.name} as name
         from unnest(${sql.param([...names])}::text[]) as given
         join ${locations} on lower(btrim(${locations.name})) = lower(btrim(given))
       `);
-      return new Map(rows.map(({ given, id, name }) => [given, { id, name }]));
+      return { byName: new Map(rows.map(({ given, id, name }) => [given, { id, name }])), created };
     },
 
     setDefaultTerms: async (entries) => {

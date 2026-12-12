@@ -192,6 +192,7 @@ function useRulesSince(employeeId: string, opened: Opened | null) {
   const read = useQuery(PersonRulesSinceDocument, {
     variables: { id: employeeId, from: addDays(opened?.earliest ?? companyToday(), -1) },
     skip: !opened,
+    // The versions since a day are computed on the server from the person's terms periods.
     fetchPolicy: "network-only",
   });
   const versions = read.data?.employee?.employmentTerms?.timeOff?.find(

@@ -48,6 +48,7 @@
     ],
     "src/shell": [
       "src/__generated__",
+      "src/apollo",
       "src/features/actingAs",
       "src/features/auth",
       "src/features/demo",
@@ -56,6 +57,7 @@
       "src/features/tasks",
       "src/i18n",
       "src/lib/modules",
+      "src/lib/useIdentityChange",
       "src/lib/useSessionChange"
     ],
     "src/features/actingAs": ["src/i18n", "src/lib/postJson", "src/lib/useIdentityChange"],
@@ -68,6 +70,7 @@
     "src/lib/useIdentityChange": ["src/apollo", "src/lib/sameOriginPath"],
     "src/features/auth": [
       "src/__generated__",
+      "src/apollo",
       "src/features/setup",
       "src/i18n",
       "src/lib/postJson",

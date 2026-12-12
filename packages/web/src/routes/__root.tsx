@@ -20,13 +20,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       location.pathname.startsWith(PUBLIC_LINKS) ||
       location.pathname.startsWith("/sandbox-review/");
     const session = isPublic ? PUBLIC_SESSION : await readSession(context.apolloClient);
-    const { me, setup, enabledModules: modules } = session;
-    const enabledModules: ReadonlySet<string> = new Set(modules.map(({ id }) => id));
-    const modulePages = setupParts.partsOf(enabledModules).map(({ page }) => page);
-    // Before Approve the setup step is still IMPORT and the page itself decides the path; after it,
-    // no approved people means the owner starts alone.
-    const fresh = setup.approvedPeopleCount === 0 && setup.step !== "IMPORT";
-    const setupFlow = { mode: setup.mode, hasOwner: !!me, fresh, modulePages };
+    const routeContext = routeContextOf(session);
+    const { setup } = session;
     // Another browser holds setup: this one sees only that, and only then.
     const heldElsewhere = setup.holder === "ANOTHER_DEVICE";
     if (heldElsewhere !== (location.pathname === SETUP_IN_PROGRESS)) {
@@ -34,20 +29,9 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     }
     // The setup holder has no account yet, so sign-in and other pages lead back to setup.
     if (setup.holder === "YOU" && !location.pathname.startsWith("/setup")) {
-      throw redirect({ to: setupStepPage(setup.step, setupFlow), replace: true });
+      throw redirect({ to: setupStepPage(setup.step, routeContext.setupFlow), replace: true });
     }
-    return {
-      me: me ?? null,
-      enabledModules,
-      holdsSetup: setup.holder === "YOU",
-      setupStep: setup.step,
-      mode: setup.mode,
-      setupFlow,
-      demoExpiresAt: setup.demoExpiresAt ?? null,
-      ownerSignInMethod: setup.ownerSignInMethod ?? null,
-      passwordResetByEmail: setup.passwordResetByEmail,
-      sandbox: setup.sandbox ?? null,
-    };
+    return routeContext;
   },
   component: function RootLayout() {
     // Modules' screens read the signed-in user through the web SDK.
@@ -84,6 +68,39 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   errorComponent: UnreachablePage,
   notFoundComponent: NotFoundPage,
 });
+
+/** The last session read, as JSON, and its route context. */
+let last: { session: string; context: ReturnType<typeof contextOf> } | undefined;
+
+/**
+ * The route context of a session: the same object while the session reads the same, so screens
+ * reading it don't redraw on every navigation. Each read returns a new object, so it compares JSON.
+ */
+function routeContextOf(session: SessionQuery) {
+  const json = JSON.stringify(session);
+  if (last?.session !== json) last = { session: json, context: contextOf(session) };
+  return last.context;
+}
+
+function contextOf({ me, setup, enabledModules: modules }: SessionQuery) {
+  const enabledModules: ReadonlySet<string> = new Set(modules.map(({ id }) => id));
+  const modulePages = setupParts.partsOf(enabledModules).map(({ page }) => page);
+  // Before Approve the setup step is still IMPORT and the page itself decides the path; after it,
+  // no approved people means the owner starts alone.
+  const fresh = setup.approvedPeopleCount === 0 && setup.step !== "IMPORT";
+  return {
+    me: me ?? null,
+    enabledModules,
+    holdsSetup: setup.holder === "YOU",
+    setupStep: setup.step,
+    mode: setup.mode,
+    setupFlow: { mode: setup.mode, hasOwner: !!me, fresh, modulePages },
+    demoExpiresAt: setup.demoExpiresAt ?? null,
+    ownerSignInMethod: setup.ownerSignInMethod ?? null,
+    passwordResetByEmail: setup.passwordResetByEmail,
+    sandbox: setup.sandbox ?? null,
+  };
+}
 
 const SETUP_IN_PROGRESS = "/setup/in-progress";
 

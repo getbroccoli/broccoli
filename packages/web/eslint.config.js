@@ -1,6 +1,7 @@
 import {
   apolloHooksConfig,
   cacheWritesConfig,
+  fetchPolicyConfig,
   eslintConfig,
   maxLinesPerFunctionConfig,
   optionalModuleConfig,
@@ -65,5 +66,6 @@ export default defineConfig(
   },
   apolloHooksConfig({ folder: "src" }),
   cacheWritesConfig({ folder: "src", ignores: ["src/apollo/**"] }),
+  fetchPolicyConfig({ folder: "src" }),
   webDocumentsConfig({ folder: "src", schema: CORE_SCHEMA }),
 );

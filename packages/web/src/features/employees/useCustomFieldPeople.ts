@@ -13,7 +13,6 @@ export function useCustomFieldPeople(ids: readonly (string | null | undefined)[]
   return useQuery(CustomFieldPeopleDocument, {
     variables: { ids: asked.slice(0, MAX_PEOPLE) },
     skip: asked.length === 0,
-    fetchPolicy: "cache-and-network",
   }).loading;
 }
 

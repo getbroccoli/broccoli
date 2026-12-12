@@ -59,6 +59,7 @@ export function PermissionCheck({ person, objects, profiles }: Props) {
       input: { personId: person.id, action, object, field: fieldChoice?.name ?? null, subjectId },
       subjectId,
     },
+    // Computed on the server from profiles and people, which no nudge names.
     fetchPolicy: "cache-and-network",
   });
   const check = data?.permissionCheck ?? null;

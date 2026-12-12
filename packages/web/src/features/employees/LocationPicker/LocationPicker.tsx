@@ -9,7 +9,7 @@ type Props = FieldEditorProps;
 /** An editor for a person's location: a menu of the locations Settings lists, or none. The value is the location's id. */
 export function LocationPicker(props: Props) {
   // Locations change in Settings, so the list reloads whenever the picker opens.
-  const { data } = useQuery(LocationPickerDocument, { fetchPolicy: "cache-and-network" });
+  const { data } = useQuery(LocationPickerDocument);
   const options = data?.locations.map(({ id, name }) => ({ value: id, label: name })) ?? [];
   return (
     <OptionsEditor

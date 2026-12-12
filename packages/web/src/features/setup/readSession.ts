@@ -1,6 +1,7 @@
 import type { ApolloClient } from "@apollo/client";
 
 import { SessionDocument, type SessionQuery } from "@/__generated__/graphql";
+import { startSessionRead } from "@/apollo";
 
 import { startSetup } from "./setupApi";
 
@@ -29,7 +30,7 @@ export async function readSession(apolloClient: ApolloClient): Promise<SessionQu
 
 /**
  * The session from the API. When whom it is, whom it acts as or their profiles changed since the
- * last read (in another tab, or on the server), the cache is cleared and the session read again,
+ * last read from the API (in another tab, or on the server), the cache is cleared and the session read again,
  * so nothing loaded for one person shows as another; that rare change costs a second request.
  */
 async function querySession(apolloClient: ApolloClient): Promise<SessionQuery> {
@@ -45,13 +46,16 @@ async function querySession(apolloClient: ApolloClient): Promise<SessionQuery> {
 }
 
 async function fetchSession(apolloClient: ApolloClient): Promise<SessionQuery> {
+  const session = startSessionRead();
   const { data } = await apolloClient.query({
     query: SessionDocument,
-    fetchPolicy: "network-only",
+    // Read afresh once something marked the session unread.
+    fetchPolicy: session.unread ? "network-only" : "cache-first",
   });
   if (!data) {
     throw new Error("The session query returned no data");
   }
+  session.read(data.setup.step === "DONE" && data.me !== null);
   return data;
 }
 

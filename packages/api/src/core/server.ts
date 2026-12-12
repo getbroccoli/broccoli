@@ -5,13 +5,7 @@ import express from "express";
 import type { Logger } from "@getbroccoli/sdk";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 
-import {
-  agentAccessPlugins,
-  agentDiscoveryRouter,
-  createLiveNudges,
-  type LiveNudges,
-  MCP_PATH,
-} from "./agentAccess";
+import { agentAccessPlugins, agentDiscoveryRouter, MCP_PATH } from "./agentAccess";
 import { authHandler, type DeploymentServer } from "./auth";
 import {
   composeServer,
@@ -31,6 +25,7 @@ import {
   createSupervisedJobRunner,
   JOB_RUNNER_CONNECTIONS,
 } from "./jobs";
+import { createLiveNudges, type LiveNudges } from "./live";
 import { managedServer } from "./managedSignIn";
 import type { Modules } from "./moduleManifest";
 import { Readiness } from "./readiness";
@@ -189,8 +184,13 @@ export async function startServer(
         });
         break;
     }
-    live = createLiveNudges((headers) => current().resolveSecurity(headers));
+    live = createLiveNudges(
+      (headers, options) => current().resolveSecurity(headers, options),
+      () => current().modules.recordTypes,
+      logger,
+    );
     eventBus.subscribe(live.events);
+    eventBus.listen(live.dispatches);
     // Core routes the composition mounts after the module routers.
     const coreRoutes = express
       .Router()

@@ -27,6 +27,7 @@ export function useStudioPolling(lostUndo: object | null) {
   const { data, previousData, error, refetch, startPolling, stopPolling } = useQuery(
     StudioDocument,
     {
+      // Sandboxes start and stop on the server with no history line.
       fetchPolicy: "cache-and-network",
     },
   );

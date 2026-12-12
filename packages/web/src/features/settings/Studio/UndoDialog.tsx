@@ -30,6 +30,7 @@ type Props = {
 export function UndoDialog({ open, release, pending, error, onOpenChange, onConfirm }: Props) {
   const { data, error: readError } = useQuery(
     StudioRevertPreviewDocument,
+    // A preview the server computes for this moment, never kept.
     open && release ? { variables: { releaseId: release.id }, fetchPolicy: "no-cache" } : skipToken,
   );
   const served = data?.sandboxes.revertPreview;

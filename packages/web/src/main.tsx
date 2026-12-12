@@ -6,7 +6,7 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { createApolloClient } from "./apollo";
+import { createApolloClient, forgetSession } from "./apollo";
 import { useTaskActions } from "./features/tasks";
 import { loadPackagedWebModules } from "./modulePackages";
 import { composeWebModules } from "./modules";
@@ -40,8 +40,13 @@ window.addEventListener("pageshow", (event) => {
     ({ routeId }) => routeId === "/f/$moduleId/$processKey",
   );
   if (event.persisted && !isPublic) {
+    forgetSession();
     void router.invalidate();
   }
+});
+// Access may have changed while the tab was hidden, so the next navigation reads the session again.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") forgetSession();
 });
 
 declare module "@tanstack/react-router" {

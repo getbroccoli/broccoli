@@ -16,6 +16,7 @@ export async function readManualProcessLayout(
 ): Promise<ManualProcessLayout> {
   const { data } = await apolloClient.query({
     query: ManualProcessesDocument,
+    // A tab may outlive a deployment that changed the layout.
     fetchPolicy: "network-only",
   });
   const process = data?.manualProcesses.find(

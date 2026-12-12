@@ -52,6 +52,7 @@ export function CreateAgentTokenDialog({ open, onOpenChange, options }: Props) {
   const [days, setDays] = useState(options.defaultDays);
   const expiryChoices = EXPIRY_CHOICES.filter((choice) => choice <= options.maxDays);
   const [createToken, creation] = usePayloadMutation(CreateAgentTokenDocument, {
+    // The new token's secret never enters the cache.
     fetchPolicy: "no-cache",
     refetch: [AgentTokensDocument],
   });

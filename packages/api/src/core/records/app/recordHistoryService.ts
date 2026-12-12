@@ -4,6 +4,7 @@ import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
 import {
   authorOf,
   type CauseKind,
+  type FieldChange,
   type HistoryAppend,
   type HistoryLine,
   type RecordOperation,
@@ -27,6 +28,17 @@ export interface RecordHistoryService {
    * `records.changed` per line. Returns the lines in the order of `append.records`.
    */
   append: (ctx: SecurityContext, tx: Tx, append: HistoryAppend) => Promise<HistoryLine[]>;
+  /**
+   * Appends someone's direct edit of these records: only the changes whose value differs, and
+   * no line for a record left without one, so a write that changes nothing appends nothing.
+   */
+  appendEdits: (
+    ctx: SecurityContext,
+    tx: Tx,
+    recordType: RecordType,
+    operation: RecordOperation,
+    records: readonly { recordId: string; changes: readonly FieldChange[] }[],
+  ) => Promise<void>;
   /** One record's history, newest first, one page at a time, only the lines its field filter keeps. */
   read: (
     db: Orm | Tx,
@@ -96,32 +108,52 @@ declare module "@getbroccoli/sdk/events" {
 }
 
 export function createRecordHistoryService(): RecordHistoryService {
+  const append: RecordHistoryService["append"] = async (
+    ctx,
+    tx,
+    { recordType, operation, cause, reason = null, records },
+  ) => {
+    const author = authorOf(ctx);
+    const lines = await recordHistoryRepository(tx).insert(
+      records.map(({ recordId, changes, cause: own = cause }) => ({
+        recordType,
+        recordId,
+        operation,
+        author,
+        cause: { kind: own.kind, ref: own.ref ?? null },
+        reason,
+        changes,
+      })),
+    );
+    for (const line of lines) {
+      tx.publish("records.changed", {
+        historyId: line.id,
+        recordType,
+        recordId: line.recordId,
+        operation,
+        fields: line.changes.map(({ field }) => field),
+        causeKind: line.cause.kind,
+        causeRef: line.cause.ref,
+      });
+    }
+    return lines;
+  };
   return {
-    async append(ctx, tx, { recordType, operation, cause, reason = null, records }) {
-      const author = authorOf(ctx);
-      const lines = await recordHistoryRepository(tx).insert(
-        records.map(({ recordId, changes, cause: own = cause }) => ({
-          recordType,
+    append,
+    async appendEdits(ctx, tx, recordType, operation, records) {
+      const edited = records
+        .map(({ recordId, changes }) => ({
           recordId,
-          operation,
-          author,
-          cause: { kind: own.kind, ref: own.ref ?? null },
-          reason,
-          changes,
-        })),
-      );
-      for (const line of lines) {
-        tx.publish("records.changed", {
-          historyId: line.id,
-          recordType,
-          recordId: line.recordId,
-          operation,
-          fields: line.changes.map(({ field }) => field),
-          causeKind: line.cause.kind,
-          causeRef: line.cause.ref,
-        });
-      }
-      return lines;
+          changes: changes.filter(({ oldValue, newValue }) => oldValue !== newValue),
+        }))
+        .filter(({ changes }) => changes.length > 0);
+      if (edited.length === 0) return;
+      await append(ctx, tx, {
+        recordType,
+        operation,
+        cause: { kind: "EDITED_DIRECTLY" },
+        records: edited,
+      });
     },
     read: async (db, recordType, recordId, { changingAnyOf, changingNoneOf, ignoring, ...page }) =>
       paginate(page, {

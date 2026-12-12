@@ -46,6 +46,7 @@ export function TestPermissions({ profiles, objects, operations }: Props) {
   const { data, error, refetch } = useQuery(PermissionTestDocument, {
     variables: { id: personId },
     skip: personId === "",
+    // Computed on the server from profiles and people, which no nudge names.
     fetchPolicy: "cache-and-network",
   });
   // The person shown stays, faded, while the next one loads, so the check keeps its question; clearing or a failed load drops them.

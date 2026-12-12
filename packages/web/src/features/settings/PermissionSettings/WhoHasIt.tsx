@@ -43,6 +43,7 @@ export function WhoHasIt({ profile }: Props) {
   const [loadingMore, setLoadingMore] = useState(false);
   const { data, previousData, error, refetch, fetchMore } = useQuery(WhoHasItDocument, {
     variables: { profile: profile.key, search: search || null, first: PAGE_SIZE },
+    // Computed on the server from profiles and people, which no nudge names.
     fetchPolicy: "cache-and-network",
     // Everyone has EMPLOYEE, and nobody holds OWNER as a stored profile.
     skip: !hasHolderList(profile.key),

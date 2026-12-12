@@ -9,7 +9,7 @@ type Props = FieldEditorProps;
 /** An editor for a person's department: a menu of the departments Settings lists, or none. The value is the department's id. */
 export function DepartmentPicker(props: Props) {
   // Departments change in Settings, so the list reloads whenever the picker opens.
-  const { data } = useQuery(DepartmentPickerDocument, { fetchPolicy: "cache-and-network" });
+  const { data } = useQuery(DepartmentPickerDocument);
   const options = data?.departments.map(({ id, name }) => ({ value: id, label: name })) ?? [];
   return (
     <OptionsEditor

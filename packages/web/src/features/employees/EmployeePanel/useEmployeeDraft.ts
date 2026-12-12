@@ -12,6 +12,7 @@ import {
   type CustomFieldType,
   type EmployeePanel_EmployeeFragment,
 } from "@/__generated__/graphql";
+import { forgetSession } from "@/apollo";
 import { addHistoryLine } from "@/features/records";
 import { t, type MessageKey } from "@/i18n";
 
@@ -143,6 +144,7 @@ function useSaveEmployee(employeeId: string) {
           });
           // Changing the caller's access needs fresh route permissions before refetching.
           if (me.employee?.id === employeeId) {
+            forgetSession();
             await router.invalidate();
             await apolloClient.resetStore().catch(() => undefined);
           }

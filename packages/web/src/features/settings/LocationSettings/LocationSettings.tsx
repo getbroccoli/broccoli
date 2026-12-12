@@ -9,7 +9,8 @@ import { DefaultPill } from "../TermsSettings";
 
 /** Settings › Locations: where people work, the terms each starts new people on, and who is there. */
 export function LocationSettings() {
-  // Counts and order are the server's, and change from people's panels, so they reload whenever shown.
+  // Counts are the server's and change from people's panels in this tab, which sends it no nudge, so
+  // they reload whenever shown.
   const { data, error, refetch } = useQuery(LocationSettingsDocument, {
     fetchPolicy: "cache-and-network",
   });

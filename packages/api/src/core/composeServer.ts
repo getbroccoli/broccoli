@@ -56,8 +56,8 @@ export async function composeServer(
     ...permissions,
     actingAs: createActingAsService({ orm, ...permissions, logger }),
   };
-  const resolveSecurity: SecurityResolver = (headers) =>
-    resolveSecurityContext(deployment.auth, orm, people, headers);
+  const resolveSecurity: SecurityResolver = (headers, options) =>
+    resolveSecurityContext(deployment.auth, orm, people, headers, options);
   const router = express.Router();
   mountModuleRouters(router, { modules, people, resolveSecurity, services });
   // Built before Apollo starts: a web app build without exactly one `</head>` throws with nothing started.

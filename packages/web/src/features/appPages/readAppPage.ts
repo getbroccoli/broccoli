@@ -14,6 +14,7 @@ export async function readAppPage(
   const { data } = await apolloClient.query({
     query: AppPageDocument,
     variables: { path },
+    // A page shows what its module computes for the viewer now, which no nudge names.
     fetchPolicy: "network-only",
   });
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.

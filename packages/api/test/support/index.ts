@@ -55,6 +55,7 @@ export {
 export { seedEmploymentEnd } from "./seedEmploymentEnd";
 export {
   createRecordHistoryReaderService,
+  createRecordHistoryService,
   createRecordPortService,
   recordProcessActions,
 } from "../../src/core/records";

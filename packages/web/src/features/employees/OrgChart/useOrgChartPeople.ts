@@ -35,7 +35,6 @@ export function useOrgChartPeople(): OrgChartPeopleLoad {
   const [runStatus, setRunStatus] = useState<LoadStatus>("loading");
   const { data, error, fetchMore, refetch } = useQuery(OrgChartPeopleDocument, {
     variables: { first: CHART_PAGE_SIZE },
-    fetchPolicy: "network-only",
     context: CHART_QUERY_CONTEXT,
   });
   const generationRef = useRef(0);

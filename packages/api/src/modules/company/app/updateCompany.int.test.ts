@@ -1,4 +1,13 @@
-import { companyService, expect, EMPLOYEE, SETUP_HOLDER, test, instances } from "#test/support";
+import {
+  companyService,
+  createRecordHistoryService,
+  EMPLOYEE,
+  expect,
+  instances,
+  PNG as logo,
+  SETUP_HOLDER,
+  test,
+} from "#test/support";
 
 test("saves the owner's company name and moves setup on to the import step", async ({
   orm,
@@ -64,4 +73,21 @@ test("the setup holder names the company without an owner and moves setup to imp
   expect(saved.name).toBe("Acme Corp");
   expect((await company.getCompany(SETUP_HOLDER)).name).toBe("Acme Corp");
   expect((await instances.readInstance(orm)).step).toBe("import");
+});
+
+test("keeps the company's history, so open tabs learn of its changes", async ({ orm, seed }) => {
+  const actor = await seed.owner();
+  const company = companyService(orm);
+
+  await company.update(actor, { name: "Acme Corp" });
+  await company.update(actor, { name: "Acme Corp" });
+  const { logoFileId } = await company.saveLogo(actor, logo);
+  await company.removeLogo(actor);
+
+  const { edges } = await createRecordHistoryService().read(orm, "company", "company", {});
+  expect(edges.map(({ node }) => node.changes)).toEqual([
+    [{ field: "logoFileId", oldValue: logoFileId, newValue: null }],
+    [{ field: "logoFileId", oldValue: null, newValue: logoFileId }],
+    [{ field: "name", oldValue: null, newValue: "Acme Corp" }],
+  ]);
 });

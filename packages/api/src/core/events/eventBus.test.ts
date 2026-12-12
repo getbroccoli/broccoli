@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import type { EventHandlers } from "@getbroccoli/sdk/events";
 
 import { createLogger } from "../logger";
-import { createEventBus } from ".";
+import { createEventBus, fromTab } from ".";
 
 it("delivers the payload to a subscribed handler", async () => {
   const eventBus = createEventBus(createLogger("silent"));
@@ -80,6 +80,30 @@ it("delivers the next dispatch to the module handlers the getter returns then", 
   await eventBus.dispatch([{ type: "example.happened", payload: EXAMPLE_PAYLOAD }]);
 
   expect(received).toEqual(["first", "second"]);
+});
+
+it("tells a listener the tab whose request published the dispatch, and no tab for the handlers' own", async () => {
+  const eventBus = createEventBus(createLogger("silent"));
+  const heard: (string | null)[] = [];
+  let reacted = false;
+  eventBus.subscribe({
+    // Reacts once with its own dispatch, as a handler that writes in turn does.
+    "example.happened": async () => {
+      if (reacted) return;
+      reacted = true;
+      await eventBus.dispatch([{ type: "example.happened", payload: EXAMPLE_PAYLOAD }]);
+    },
+  });
+  eventBus.listen((_events, originTab) => {
+    heard.push(originTab);
+    return Promise.resolve();
+  });
+
+  await fromTab("tab-1", () =>
+    eventBus.dispatch([{ type: "example.happened", payload: EXAMPLE_PAYLOAD }]),
+  );
+
+  expect(heard).toEqual([null, "tab-1"]);
 });
 
 function record(received: string[], name: string) {

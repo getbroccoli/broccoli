@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   assembleProfiles,
+  createRecordHistoryService,
   customFieldSettingsService,
   employeeServices,
   eventProcess,
@@ -275,6 +276,20 @@ test("refuses a module grant naming a Settings field", async ({ orm }) => {
       "Module example: grant example.x names field custom.tShirtSize, which is not one of its own ordinary fields on employee.",
     ),
   );
+});
+
+test("keeps a Settings field's history, so open tabs learn of its changes", async ({ orm }) => {
+  const settings = customFieldSettingsService(orm, await loadedExampleFields(orm));
+
+  const { id } = await settings.createCustomField(ADMIN, tShirtSize);
+  await settings.updateCustomField(ADMIN, { id, label: "Shirt size" });
+  await settings.deleteCustomField(ADMIN, { id });
+
+  const { edges } = await createRecordHistoryService().read(orm, "custom_field", id, {});
+  expect(edges.map(({ node }) => node.operation)).toEqual(["DELETED", "UPDATED", "CREATED"]);
+  expect(edges[1]!.node.changes).toEqual([
+    { field: "label", oldValue: "T-shirt size", newValue: "Shirt size" },
+  ]);
 });
 
 const tShirtSize = {

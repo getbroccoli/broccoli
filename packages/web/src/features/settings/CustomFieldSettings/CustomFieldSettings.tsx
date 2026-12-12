@@ -14,9 +14,7 @@ import { RecordList } from "./RecordList";
 /** Settings › Custom fields: every record that takes custom fields, and each record's fields A–Z. */
 export function CustomFieldSettings() {
   // Definitions change in Settings alone, but another admin may change them while this page is open.
-  const { data, error, refetch } = useQuery(CustomFieldRecordsDocument, {
-    fetchPolicy: "cache-and-network",
-  });
+  const { data, error, refetch } = useQuery(CustomFieldRecordsDocument, {});
   const { record: recordType } = useSearch({ from: "/_authenticated/settings/custom-fields" });
   // Settings names the modules it lists options for; a module without options shows its id.
   const modules =

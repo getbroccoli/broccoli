@@ -19,7 +19,7 @@ type Props = {
 export function TasksNeedingYouCard({ today }: Props) {
   const { me } = useRouteContext({ from: "/_authenticated" });
   const viewerId = me.employee?.id ?? null;
-  const { data, error, refetch } = useQuery(MyTasksDocument, { fetchPolicy: "cache-and-network" });
+  const { data, error, refetch } = useQuery(MyTasksDocument);
   const seeAll = useRef<HTMLAnchorElement>(null);
   const tasks = data?.myTasks.needsYou.filter((task) => needsYou(task, viewerId)) ?? [];
 

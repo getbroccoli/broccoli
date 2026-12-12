@@ -1,4 +1,12 @@
-import { ADMIN, EMPLOYEE, employeeServices, expect, OWNER, test } from "#test/support";
+import {
+  ADMIN,
+  createRecordHistoryService,
+  EMPLOYEE,
+  employeeServices,
+  expect,
+  OWNER,
+  test,
+} from "#test/support";
 
 test("stores a trimmed department name with its original case", async ({ orm }) => {
   const departments = employeeServices(orm);
@@ -219,4 +227,19 @@ test("refuses a null department name", async ({ orm, seed }) => {
   });
 
   expect(await departments.listDepartments(ADMIN)).toEqual([{ ...department, peopleCount: 0 }]);
+});
+
+test("keeps a department's history through creation, updates and deletion", async ({ orm }) => {
+  const departments = employeeServices(orm);
+
+  const { id } = await departments.createDepartment(ADMIN, { name: "Sales" });
+  await departments.updateDepartment(ADMIN, { id, name: "Growth" });
+  await departments.deleteDepartment(ADMIN, { id });
+
+  const { edges } = await createRecordHistoryService().read(orm, "department", id, {});
+  expect(edges.map(({ node }) => [node.operation, node.changes])).toEqual([
+    ["DELETED", [{ field: "name", oldValue: "Growth", newValue: null }]],
+    ["UPDATED", [{ field: "name", oldValue: "Sales", newValue: "Growth" }]],
+    ["CREATED", [{ field: "name", oldValue: null, newValue: "Sales" }]],
+  ]);
 });

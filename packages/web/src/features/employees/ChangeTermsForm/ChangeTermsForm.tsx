@@ -31,7 +31,7 @@ export function ChangeTermsForm({
   disabled,
 }: Props) {
   // Terms change in Settings, so the list reloads each time the form opens.
-  const { data } = useQuery(ChangeTermsFormTermsDocument, { fetchPolicy: "cache-and-network" });
+  const { data } = useQuery(ChangeTermsFormTermsDocument);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-3">

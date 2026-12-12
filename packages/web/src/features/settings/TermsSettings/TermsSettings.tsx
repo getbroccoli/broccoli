@@ -17,9 +17,7 @@ import { useTermsSettingsParts } from "./termsSettingsParts";
 /** Settings › Employment terms: every set of terms with its week, Annual leave and people. */
 export function TermsSettings() {
   // People and versions change from elsewhere, so the list reloads whenever shown.
-  const { data, error, refetch } = useQuery(EmploymentTermsDocument, {
-    fetchPolicy: "cache-and-network",
-  });
+  const { data, error, refetch } = useQuery(EmploymentTermsDocument, {});
   const navigate = useNavigate();
   // Read alongside the list; the modules and the person's operations are fixed for the page's life.
   const columns = useTermsSettingsParts().flatMap(({ listColumn }) =>

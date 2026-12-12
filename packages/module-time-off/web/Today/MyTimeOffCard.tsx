@@ -20,6 +20,7 @@ export function MyTimeOffCard({ viewerId: employeeId, today }: TodayCardProps) {
   const { data, error, refetch } = useQuery(TodayMyTimeOffDocument, {
     variables: { id: employeeId!, from: today, until: addDays(today, WHOS_OUT_MAX_DAYS - 1) },
     skip: !employeeId,
+    // An admin's allowance adjustment changes the balances here and sends no nudge.
     fetchPolicy: "cache-and-network",
   });
   if (!employeeId) return null;

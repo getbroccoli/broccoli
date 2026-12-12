@@ -60,6 +60,7 @@ export function RecordPicker({
   } = useQuery(RecordPickerOptionsDocument, {
     variables: { recordType, titleContains: query || null },
     skip: !open,
+    // Records of any type list here as rows, which a nudge cannot place.
     fetchPolicy: "cache-and-network",
   });
   const records = (data ?? previousData)?.records.edges.map(({ node }) => node) ?? [];

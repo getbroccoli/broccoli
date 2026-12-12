@@ -27,6 +27,7 @@ export function PreviewChangedDialog({ tried, onClose }: Props) {
   const opened = useOpenPreview();
   const { data, error } = useQuery(
     StudioPreviewDocument,
+    // A preview the server computes for this moment, never kept.
     tried ? { fetchPolicy: "no-cache" } : skipToken,
   );
   const preview = data?.sandboxes.preview;

@@ -42,6 +42,7 @@ const OPTIONS = {
 export function StartStep() {
   const navigate = useNavigate();
   const { setupFlow } = useRouteContext({ from: "__root__" });
+  // Setup data keeps no history, and the person's agent may change it meanwhile.
   const { data, error, refetch } = useQuery(StartStepDocument, { fetchPolicy: "network-only" });
   const [chosen, setChosen] = useState<StartChoice | null>(null);
   const [approveImport, { error: approveError, payloadError: approveConflict }] =

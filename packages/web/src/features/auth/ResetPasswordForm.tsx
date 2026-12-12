@@ -4,6 +4,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { Button } from "@getbroccoli/web-sdk/ui";
 
+import { forgetSession } from "@/apollo";
 import { NewPasswordField } from "@/features/setup";
 import { t, type MessageKey } from "@/i18n";
 import { useFragmentToken } from "@/lib/useFragmentToken";
@@ -40,6 +41,8 @@ export function ResetPasswordForm() {
     onSubmit: async ({ value }) => {
       const result = await resetPassword(token, value.password);
       if (result === "ok") {
+        // The reset signs out every session, this one too.
+        forgetSession();
         await navigate({
           to: "/login",
           search: { redirect: DEFAULT_REDIRECT, reset: "done" },

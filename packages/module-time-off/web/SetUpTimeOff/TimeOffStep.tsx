@@ -50,6 +50,7 @@ export function TimeOffStep({ search }: Props) {
     setState(changed);
     saveTimeOffSetup(changed);
   };
+  // Setup data keeps no history, and the person's agent may change it meanwhile.
   const { data, error } = useQuery(TimeOffStepDocument, { fetchPolicy: "cache-and-network" });
   const { Layout, goNext, previous } = useSetupFrame();
 

@@ -324,6 +324,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       recordsModule(core, allRecordTypes, (ctx, tx, change) => records.saveField(ctx, tx, change)),
       pages,
     ],
+    recordTypes: allRecordTypes,
     sandboxPeople: (query) => sandboxPeople.readPeople(system, query),
     sandboxAppMenu: () => ({
       paths: appMenuPaths,

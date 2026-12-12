@@ -17,6 +17,7 @@ type Call = AgentCallBubblesQuery["myAgentActivity"]["edges"][number]["node"];
  */
 export function AgentCallBubbles() {
   const calls = useQuery(AgentCallBubblesDocument, {
+    // Agent nudges re-read only open queries, so a hidden one reads afresh when shown.
     fetchPolicy: "network-only",
   }).data?.myAgentActivity.edges.map(({ node }) => node);
   // undefined until the first read; the calls it finds are from before and never show.

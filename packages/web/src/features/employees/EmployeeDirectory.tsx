@@ -1,6 +1,12 @@
 import { useQuery } from "@apollo/client/react";
 import { UserCircle, WarningCircle } from "@phosphor-icons/react";
-import { useNavigate, useRouteContext, useRouterState, useSearch } from "@tanstack/react-router";
+import {
+  useNavigate,
+  useRouteContext,
+  useRouter,
+  useRouterState,
+  useSearch,
+} from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { Button, DataTable, TableState } from "@getbroccoli/web-sdk/ui";
 
@@ -40,7 +46,12 @@ import { useCustomFieldPeople } from "./useCustomFieldPeople";
  * Admins also see who can sign in, and select people to invite, give a manager or move to other terms.
  */
 export function EmployeeDirectory() {
-  const { me, demoExpiresAt } = useRouteContext({ from: "/_authenticated" });
+  // Each value on its own, as the route context is a new object on every navigation.
+  const me = useRouteContext({ from: "/_authenticated", select: (context) => context.me });
+  const demoExpiresAt = useRouteContext({
+    from: "/_authenticated",
+    select: (context) => context.demoExpiresAt,
+  });
   const isAdmin = me.operations.includes("MANAGE_WORKSPACE");
   // Nobody signs in as the sample company's people, and nobody invites while acting as someone.
   const canInvite = isAdmin && !demoExpiresAt && !me.actingAs;
@@ -49,10 +60,18 @@ export function EmployeeDirectory() {
   const [changingTerms, setChangingTerms] = useState(false);
   // The chart belongs to the history entry it was opened on, so any navigation, including Back to
   // a profile, closes it instead of stacking the profile over it; its open state stays local.
-  const routeKey = useRouterState({ select: (state) => state.location.state.key });
+  const router = useRouter();
   const [chartOpenedOn, setChartOpenedOn] = useState<string>();
-  const chartOpen = chartOpenedOn !== undefined && chartOpenedOn === routeKey;
-  const search = useSearch({ from: "/_authenticated/people" });
+  // Selected as a yes or no, so the list doesn't redraw on every navigation, such as a panel's tab.
+  const chartOpen = useRouterState({
+    select: (state) => chartOpenedOn !== undefined && state.location.state.key === chartOpenedOn,
+  });
+  // Only the list's own fields, so a panel's tab doesn't redraw the list.
+  const search = useSearch({
+    from: "/_authenticated/people",
+    select: ({ q, sort, dir, after, department }) => ({ q, sort, dir, after, department }),
+    structuralSharing: true,
+  });
   const navigate = useNavigate({ from: "/people" });
   // A selection belongs to the filter it was made under, so another filter starts a new one;
   // it is kept across pages, so one selection can span them.
@@ -77,8 +96,8 @@ export function EmployeeDirectory() {
       }),
     [navigate],
   );
-  const customFields = useQuery(PeopleCustomFieldsDocument, { fetchPolicy: "cache-and-network" });
-  const departments = useQuery(PeopleDepartmentsDocument, { fetchPolicy: "cache-and-network" });
+  const customFields = useQuery(PeopleCustomFieldsDocument);
+  const departments = useQuery(PeopleDepartmentsDocument);
   // The same colours the chips and the filter use, assigned in department name order.
   const departmentColourById = departmentColours(departments.data?.departments ?? []);
   const listed = customFields.data?.customFields.filter(({ inList }) => inList);
@@ -91,10 +110,8 @@ export function EmployeeDirectory() {
   useEffect(() => {
     if (sortGone) writeSearch({ sort: "name", after: undefined }, true);
   }, [sortGone, writeSearch]);
-  // Opening People shows the cached page at once and the server's current one when it is back.
   const { data, previousData, error, loading, refetch } = useQuery(EmployeesDocument, {
     variables: toEmployeeListVariables(search),
-    fetchPolicy: "cache-and-network",
     // A custom sort waits until the fields say People still shows it.
     skip: customSort && !sortListed,
   });
@@ -162,7 +179,7 @@ export function EmployeeDirectory() {
             department={search.department}
             onDepartmentChange={(department) => writeSearch({ department, after: undefined }, true)}
             canOpenChart={canOpenChart}
-            onOpenChart={() => setChartOpenedOn(routeKey)}
+            onOpenChart={() => setChartOpenedOn(router.state.location.state.key)}
             customFieldsFailed={!listed && !customSort && !!customFields.error}
             onRetryCustomFields={() => void customFields.refetch()}
           />

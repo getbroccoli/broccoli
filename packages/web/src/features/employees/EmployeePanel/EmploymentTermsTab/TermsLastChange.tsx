@@ -24,6 +24,7 @@ export function TermsLastChange({ employeeId }: Props) {
       first: 1,
       changingAnyOf: employmentTermsFields(),
     },
+    // A change adds a history line, which no nudge names.
     fetchPolicy: "cache-and-network",
   });
   const line = data?.recordHistory.edges[0]?.node;

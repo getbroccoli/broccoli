@@ -191,7 +191,12 @@
       "src/core/security",
       "src/utils"
     ],
-    "src/core/graphql": ["src/core/logger", "src/core/security", "src/resolvers.gen"],
+    "src/core/graphql": [
+      "src/core/events",
+      "src/core/logger",
+      "src/core/security",
+      "src/resolvers.gen"
+    ],
     "src/resolvers.gen": [],
     "src/core/security": ["src/core/auth", "src/utils"],
     "src/core/agentAccess": [
@@ -243,6 +248,12 @@
       "src/core/pagination",
       "src/core/security",
       "src/utils"
+    ],
+    "src/core/live": [
+      "src/core/events",
+      "src/core/records",
+      "src/core/security",
+      "src/core/sendApplicationError"
     ],
     "src/core/jobs": ["src/core/logger", "src/core/sandboxes"],
     "src/core/db": ["src/core/events", "src/core/logger"],

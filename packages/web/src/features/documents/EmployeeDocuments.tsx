@@ -14,7 +14,6 @@ export function EmployeeDocuments({ employeeId }: Props) {
   const cache = useCache();
   const { data, error, refetch } = useQuery(EmployeeDocumentsDocument, {
     variables: { id: employeeId },
-    fetchPolicy: "cache-and-network",
   });
   const employee = data?.employee;
   const documents = employee?.documents;

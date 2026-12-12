@@ -16,9 +16,13 @@ import {
 import { ProfileMenu_EmployeeFragmentDoc } from "@/__generated__/graphql";
 import { signOut } from "@/features/auth";
 import { t } from "@/i18n";
+import { useReloadOnIdentityChange } from "@/lib/useIdentityChange";
 import { useSessionChange } from "@/lib/useSessionChange";
 
 import { useMenuFinalFocus } from "./useMenuFinalFocus";
+
+/** Tells this browser's other tabs of a sign-out, as their pages read the session from the cache. */
+const SIGN_OUT_CHANNEL = "broccoli-sign-out";
 
 /** The signed-in user's button and menu at the bottom of the left menu: their profile and signing out. */
 export function ProfileMenu() {
@@ -31,8 +35,14 @@ export function ProfileMenu() {
     setSignOutFailed(false);
     const signedOut = await signOut();
     setSignOutFailed(!signedOut);
+    if (signedOut) {
+      const channel = new BroadcastChannel(SIGN_OUT_CHANNEL);
+      channel.postMessage("signed out");
+      channel.close();
+    }
     return signedOut;
   });
+  useReloadOnIdentityChange(SIGN_OUT_CHANNEL);
   // From the cache, so edits to your own panel show here at once.
   const employee = useFragment({ fragment: ProfileMenu_EmployeeFragmentDoc, from: me.employee });
   // A user without a person record, such as the owner, goes by their email.

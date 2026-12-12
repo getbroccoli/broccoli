@@ -31,6 +31,7 @@ type Props = {
 export function ReadyStep({ search }: Props) {
   const { setupFlow } = useRouteContext({ from: "__root__" });
   const { previous, reopensReview } = useSetupPages("ready");
+  // Setup data keeps no history, and the person's agent may change it meanwhile.
   const { data } = useQuery(ReadyStepDocument, { fetchPolicy: "network-only" });
   const [completeSetup, { error, payloadError }] = usePayloadMutation(CompleteSetupDocument);
   const [run, starting] = useRouteAction();

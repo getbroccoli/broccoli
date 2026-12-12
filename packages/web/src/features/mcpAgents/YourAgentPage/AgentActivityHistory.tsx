@@ -22,6 +22,7 @@ type Props = {
  */
 export function AgentActivityHistory({ isEarlier, personName }: Props) {
   const { data, error, fetchMore, networkStatus } = useQuery(YourAgentActivityHistoryDocument, {
+    // Agent nudges re-read only open queries, so a hidden one reads afresh when shown.
     fetchPolicy: "network-only",
   });
   const [moreFailed, setMoreFailed] = useState(false);

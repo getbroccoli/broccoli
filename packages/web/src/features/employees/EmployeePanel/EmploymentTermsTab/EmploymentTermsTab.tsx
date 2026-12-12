@@ -26,9 +26,10 @@ type Props = {
 
 /**
  * A person's terms, working week and what modules keep on them, today and planned, and earlier
- * terms; read each time the tab shows, since Settings may have planned changes meanwhile.
+ * terms.
  */
 export function EmploymentTermsTab({ employeeId, ...props }: Props) {
+  // Terms published in Settings in this tab send it no nudge, so it reads again each time the panel opens.
   const { data, error, refetch } = useQuery(EmploymentTermsTabDocument, {
     variables: { id: employeeId },
     fetchPolicy: "cache-and-network",

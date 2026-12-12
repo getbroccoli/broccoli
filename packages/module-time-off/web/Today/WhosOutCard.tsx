@@ -17,7 +17,7 @@ type Scope = "team" | "everyone";
 
 /** Today's Who's out, once everyone's fortnight has loaded. */
 export function WhosOutCard({ viewerId, today }: TodayCardProps) {
-  // Bookings and decisions change it without a write here, so revisits read it again.
+  // A decision in Tasks changes it and sends this tab no nudge, so revisits read it again.
   const { data, error, refetch } = useQuery(TodayWhosOutDocument, {
     variables: fortnightFrom(today),
     fetchPolicy: "cache-and-network",
