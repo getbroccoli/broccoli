@@ -127,19 +127,22 @@ export function MarkdownField({
   useEffect(() => {
     const view = editor?.ctx.get(editorViewCtx);
     if (!view) return;
-    const fieldset = view.dom.closest("fieldset");
-    if (!fieldset) return;
 
-    // The page disables its fieldset while a save is pending, which a contenteditable surface does
-    // not honour: it goes inert and uneditable, and comes back if the save fails.
+    // A contenteditable surface needs its own lock when an enclosing fieldset disables the form.
     const sync = () => {
-      const disabled = fieldset.disabled;
+      const disabled = view.dom.closest("fieldset[disabled]") !== null;
       view.dom.toggleAttribute("inert", disabled);
-      view.setProps({ editable: () => !fieldset.disabled });
+      view.setProps({ editable: () => !disabled });
     };
     sync();
     const observer = new MutationObserver(sync);
-    observer.observe(fieldset, { attributes: true, attributeFilter: ["disabled"] });
+    for (
+      let fieldset = view.dom.closest("fieldset");
+      fieldset;
+      fieldset = fieldset.parentElement?.closest("fieldset") ?? null
+    ) {
+      observer.observe(fieldset, { attributeFilter: ["disabled"] });
+    }
     return () => observer.disconnect();
   }, [editor]);
 

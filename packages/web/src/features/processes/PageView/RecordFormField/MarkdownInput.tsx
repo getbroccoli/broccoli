@@ -32,7 +32,6 @@ export function MarkdownInput({
     attachmentRecord?.recordType ?? "",
     attachmentRecord?.recordId ?? "",
   );
-  // Keep the editor mounted while a save disables it, so an upload survives that save.
   return (
     <fieldset className="min-w-0" disabled={disabled}>
       <MarkdownField
@@ -43,7 +42,7 @@ export function MarkdownInput({
         maxLength={MAX_MARKDOWN_LENGTH}
         error={error}
         onChange={onChange}
-        onImage={disabled ? undefined : upload}
+        onImage={upload}
       />
     </fieldset>
   );
