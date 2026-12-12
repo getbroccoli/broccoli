@@ -72,7 +72,7 @@ type Query {
 
 "A page of a process's run that a task gives its assignee."
 type TaskPage {
-  taskId: ID!
+  task: Task!
   process: ManualProcess!
   page: ScreenRunPage!
 }

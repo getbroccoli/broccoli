@@ -107,7 +107,7 @@ export function AppPage({ page }: Props) {
       options.change && renamedAddress(pathname, options.change.from, options.change.to);
     if (renamed)
       await navigate({ href: `${renamed}${searchStr}${hash ? `#${hash}` : ""}`, replace: true });
-    await refreshPage(router, apolloClient).catch((error: unknown) => {
+    await refreshPage(router, apolloClient, page.id).catch((error: unknown) => {
       // Only its name: an error's text may carry record values.
       console.error("Page failed to refresh after a call", (error as Error).name);
     });

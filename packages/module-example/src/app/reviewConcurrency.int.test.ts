@@ -87,7 +87,7 @@ test("reassigning an item commits when its assignee finishes the review at the s
   expect(
     await example.service.readTaskPage(example.asAssignee(next.id), replacementId),
   ).toMatchObject({
-    taskId: replacementId,
+    task: { id: replacementId },
     process: { id: "acme.example/review-item" },
     page: {
       visit: 1,

@@ -5,7 +5,7 @@ import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type { PageSpec } from "@getbroccoli/web-sdk/pages";
 
-import type { TaskService } from "../../tasks";
+import type { Task, TaskService } from "../../tasks";
 import type { CheckedManualProcess, RegisteredActions, TriggeringEvents } from "../domain";
 import type { PeoplePort } from "../ports";
 
@@ -84,7 +84,7 @@ export interface ScreenRunResume {
 
 /** The page a task gives its assignee. */
 export interface TaskPage {
-  taskId: string;
+  task: Task;
   process: ManualProcess;
   page: OpenedScreenRun["page"];
 }

@@ -182,7 +182,11 @@ mutation ResumeScreenRun($input: ScreenRunResumeInput!) {
 
 query TaskPage($taskId: ID!) {
   taskPage(taskId: $taskId) {
-    taskId
+    # The task is what the page is about: a change to it reads the page again.
+    task {
+      id
+      status
+    }
     process {
       id
       moduleId

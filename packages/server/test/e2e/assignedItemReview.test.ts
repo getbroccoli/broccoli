@@ -3,6 +3,7 @@ import { sql } from "@getbroccoli/sdk/db";
 import { seedItem } from "@getbroccoli/module-example/testing";
 import {
   answer,
+  type Browser,
   databaseFor,
   expect,
   exampleTest,
@@ -14,6 +15,7 @@ import {
   reviewForSam,
   reviewTask,
   signInEmployee,
+  sseMessages,
   taskPage,
   taskStatus,
 } from "#test/support";
@@ -30,7 +32,7 @@ exampleTest(
     expect(body).toMatchObject({
       data: {
         taskPage: {
-          taskId,
+          task: { id: taskId, status: "TO_DO" },
           process: { id: "acme.example/review-item", layout: "FULL_SCREEN" },
           page: {
             visit: 1,
@@ -243,3 +245,38 @@ exampleTest(
     });
   },
 );
+
+exampleTest(
+  "answering a page task tells its assignee's tabs the task changed, and nobody else",
+  async ({ env }) => {
+    const { sam, taskId } = await reviewForSam(env);
+    const otherTab = await openTab(sam.browser, "sam-2");
+    const carl = await signInEmployee(env, "Carl");
+    const colleague = await openTab(carl.browser, "carl");
+    try {
+      await answer(sam.browser, taskId, "finished");
+
+      const message = JSON.parse((await otherTab.next())!) as {
+        type: string;
+        records: { type: string; id?: string }[];
+      };
+      expect(message.type).toBe("records.changed");
+      expect(message.records).toContainEqual({ type: "task", id: taskId, operation: "UPDATED" });
+      const seen = await colleague.next(300);
+      expect(
+        seen === null
+          ? []
+          : (JSON.parse(seen) as { records: { type: string; id?: string }[] }).records,
+      ).not.toContainEqual(expect.objectContaining({ type: "task", id: taskId }));
+    } finally {
+      await Promise.all([otherTab.cancel(), colleague.cancel()]);
+    }
+  },
+);
+
+/** Opens the live stream of one browser tab. */
+async function openTab(browser: Browser, tab: string) {
+  const response = await browser.get(`/api/live?tab=${tab}`);
+  expect(response.status).toBe(200);
+  return sseMessages(response);
+}

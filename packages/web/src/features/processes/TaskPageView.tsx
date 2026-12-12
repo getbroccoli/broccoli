@@ -13,7 +13,7 @@ type Props = { taskPage: NonNullable<TaskPageQuery["taskPage"]> };
  * The page a process's task gives the viewer: its result marks the task done and moves the run on,
  * to the viewer's next page when it is theirs too, else back to the app.
  */
-export function TaskPageView({ taskPage: { taskId, process, page } }: Props) {
+export function TaskPageView({ taskPage: { task, process, page } }: Props) {
   const [submit, submitted] = usePayloadMutation(SubmitTaskPageResultDocument);
   // One result at a time: a row's click is no control the fieldset disables.
   const submitting = useRef(false);
@@ -27,7 +27,9 @@ export function TaskPageView({ taskPage: { taskId, process, page } }: Props) {
   const giveResult = (result: string, state: unknown) => {
     if (submitting.current) return;
     submitting.current = true;
-    void submit({ variables: { input: { taskId, visit: page.visit, result, stateJson: state } } })
+    void submit({
+      variables: { input: { taskId: task.id, visit: page.visit, result, stateJson: state } },
+    })
       // A failure shows through `payloadError` or `error`.
       .catch(() => undefined)
       .finally(() => (submitting.current = false));

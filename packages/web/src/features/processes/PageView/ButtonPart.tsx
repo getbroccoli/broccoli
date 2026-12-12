@@ -39,8 +39,6 @@ export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
   const access = useQuery(PageRecordDocument, {
     variables: { recordType: requires?.recordType ?? "", ids: recordId ? [recordId] : [] },
     skip: !requires || creates || !recordId,
-    // As the record's other parts ask, so a retry from any of them shows here too.
-    fetchPolicy: "network-only",
   });
   // The same request as the page's record lists.
   const types = useQuery(RecordListTypeDocument, { skip: !creates, fetchPolicy: "cache-first" });
