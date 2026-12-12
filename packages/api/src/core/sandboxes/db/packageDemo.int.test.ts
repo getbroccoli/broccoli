@@ -5,23 +5,26 @@ import { createLogger, expect, test, testSandboxDatabases, testTransactor } from
 import { connectDatabase, SANDBOX_JOURNAL } from "../../db";
 import { claimPackageDemo } from "./packageDemo";
 
-test("each module's first claim wins and records when", async ({ databaseUrl }) => {
+test("each demo key's first claim wins and records when", async ({ databaseUrl }) => {
   const db = await sandboxDatabase(databaseUrl);
   const transact = testTransactor(db.orm);
 
-  const first = await transact((tx) => claimPackageDemo(tx, ["acme.first"]));
-  const second = await transact((tx) => claimPackageDemo(tx, ["acme.first", "acme.second"]));
-
-  expect(first).toEqual(new Set(["acme.first"]));
-  expect(second).toEqual(new Set(["acme.second"]));
-  const { rows } = await db.orm.execute<{ module_id: string; filled: boolean }>(
-    sql`select module_id, filled_at is not null as filled
-        from sandbox_package_demo order by module_id`,
+  const first = await transact((tx) => claimPackageDemo(tx, ["acme_first_migrations"]));
+  const second = await transact((tx) =>
+    claimPackageDemo(tx, ["acme_first_migrations", "acme.second"]),
   );
-  expect(rows).toEqual([
-    { module_id: "acme.first", filled: true },
-    { module_id: "acme.second", filled: true },
-  ]);
+
+  expect(first).toEqual(new Set(["acme_first_migrations"]));
+  expect(second).toEqual(new Set(["acme.second"]));
+  const { rows } = await db.orm.execute<{ module: string; filled: boolean }>(
+    sql`select module, filled_at is not null as filled from sandbox_package_demo`,
+  );
+  expect(new Set(rows)).toEqual(
+    new Set([
+      { module: "acme_first_migrations", filled: true },
+      { module: "acme.second", filled: true },
+    ]),
+  );
 });
 
 async function sandboxDatabase(databaseUrl: string) {

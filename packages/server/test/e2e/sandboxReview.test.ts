@@ -1,24 +1,21 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import {
   callMcpTool,
   expect,
   sandboxAgentTest as test,
-  sandboxRuns,
   SYSTEM,
   type SandboxLive,
   type TestEnv,
 } from "#test/support";
 
-test("a review appears in the owner's tasks with the build, literal note and run in its history", async ({
+test("a review appears in the owner's tasks with the preview name, literal note and run in its history", async ({
   env,
   slotAgent,
   live,
-  orm,
 }) => {
   const { id } = await env.seed.employee({ userId: slotAgent.user.id });
   const run = await startDemo(env, slotAgent.accessToken);
   await ready(live, run.runId);
-  const [stored] = await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, run.runId));
   const note = "Please check <service> & depot.\nSecond line.";
 
   const response = await callMcpTool(env, slotAgent.accessToken, "sandbox_request_review", {
@@ -45,14 +42,9 @@ test("a review appears in the owner's tasks with the build, literal note and run
             id: result.structuredContent.taskId,
             type: "SANDBOX_REVIEW_TO_DO",
             status: "TO_DO",
-            title: "Open the preview in Studio",
+            title: "Try Review demo in Studio",
             assignee: { id },
-            description: [
-              `Broccoli ${stored!.build.release}`,
-              `Build ${stored!.buildDigest}`,
-              `Run ${stored!.id}`,
-              `Note from the agent: ${note}`,
-            ].join("\n"),
+            description: `Your agent's changes are ready to try.\nNote from the agent: ${note}`,
             history: {
               edges: [{ node: { cause: { kind: "SANDBOX_REVIEW_REQUESTED", ref: run.runId } } }],
             },
