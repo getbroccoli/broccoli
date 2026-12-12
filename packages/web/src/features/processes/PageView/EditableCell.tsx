@@ -54,9 +54,10 @@ export function EditableCell({ field, recordType, recordId, value, labels, on, e
     fieldSave.undo(field.name);
   };
   return (
-    // A change inside the cell, its menus included, is not a pick of the row.
+    // A change inside the cell, its menus included, is not a pick of the row. Its controls read
+    // as the cell's value until hovered.
     <div
-      className="min-w-32"
+      className="min-w-32 [&_button]:border-transparent [&_button]:bg-transparent [&_button]:shadow-none [&_button:hover]:border-border"
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
     >
