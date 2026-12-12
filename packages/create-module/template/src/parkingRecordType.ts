@@ -28,8 +28,11 @@ const PARKING_SPACE_FIELDS: FieldDescription[] = [
   { name: "assignedBy", label: "Assigned by", kind: "person" },
 ];
 
-/** The description's limit, and the message its page action's schema gave for text over it. */
-const DESCRIPTION = z.string().max(4000);
+/**
+ * The description's limit, the message its page action's schema gave for text over it, and the null
+ * a cleared description saves as.
+ */
+const DESCRIPTION = z.string().max(4000).nullable();
 
 /** Where a space's plain fields are stored, so Broccoli lists and saves them itself. */
 const PARKING_SPACE_STORAGE = recordStorage({
