@@ -119,6 +119,7 @@ enum ManualProcessLayout {
 "A manual process's entry in the app menu."
 type ManualProcessMenuEntry {
   label: String!
+  icon: String
   "Entries show in ascending position."
   position: Int!
 }

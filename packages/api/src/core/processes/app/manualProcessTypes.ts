@@ -1,6 +1,6 @@
 import type { Logger } from "@getbroccoli/sdk";
 import type { Employees } from "@getbroccoli/sdk/employees";
-import type { ManualLayout } from "@getbroccoli/sdk/processes";
+import type { ManualLayout, ManualTrigger } from "@getbroccoli/sdk/processes";
 import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type { PageSpec } from "@getbroccoli/web-sdk/pages";
@@ -33,7 +33,7 @@ export interface ManualProcess {
   id: string;
   moduleId: string;
   key: string;
-  menu: { label: string; position: number } | null;
+  menu: NonNullable<ManualTrigger["menu"]> | null;
   layout: ManualLayout;
 }
 

@@ -36,7 +36,7 @@ export interface CheckedAppPage {
   moduleId: string;
   path: string;
   segments: readonly PathSegment[];
-  menu: { label: string; position: number } | null;
+  menu: NonNullable<AppPageDeclaration["menu"]> | null;
   /** The params that address a record, by name; the other params are plain text. */
   recordParams: Readonly<Record<string, RecordParam>>;
   spec: PageSpec;

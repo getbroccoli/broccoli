@@ -1,3 +1,5 @@
+import type { MenuIcon } from "../module";
+
 /**
  * A process a person starts themselves, declared by its module's code and checked when Broccoli
  * starts; its steps show that person pages.
@@ -90,7 +92,7 @@ export interface ManualTrigger {
   /** How its pages show to signed-in people; left out, `with_navigation`. */
   layout?: ManualLayout;
   /** Its entry in the app menu, ordered by position; left out, only its link opens it. */
-  menu?: { label: string; position: number };
+  menu?: { label: string; position: number; icon?: MenuIcon };
   /**
    * The sites that may show its public link in a frame, as HTTPS origins such as
    * `https://acme.example`; left out, none.

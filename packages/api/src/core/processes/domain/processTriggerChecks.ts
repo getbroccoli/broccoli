@@ -1,3 +1,4 @@
+import { MENU_ICONS } from "@getbroccoli/sdk/module";
 import type {
   AssigneeRule,
   EventProcessDeclaration,
@@ -45,12 +46,18 @@ function manualTriggerProblem(trigger: ManualTrigger): string | null {
   return menuProblem(trigger.menu);
 }
 
-/** Why a menu entry cannot show: a blank label, or a position that is not a 32-bit whole number. */
-export function menuProblem(menu: { label: string; position?: number } | undefined): string | null {
+/** Why a menu entry cannot show: its label, position or icon falls outside the supported values. */
+export function menuProblem(
+  menu: { label: string; position?: number; icon?: unknown } | undefined,
+): string | null {
   if (menu && menu.label.trim() === "") return "has a blank menu label";
   const position = menu?.position;
   if (position !== undefined && !isMenuPosition(position)) {
     return `has menu position ${position}, which is not a whole number from ${MIN_POSITION} to ${MAX_POSITION}`;
+  }
+  const icon = menu?.icon;
+  if (icon !== undefined && !MENU_ICONS.some((known) => known === icon)) {
+    return `menu icon "${String(icon)}" is not one of: ${MENU_ICONS.join(", ")}`;
   }
   return null;
 }

@@ -12,6 +12,7 @@ query AppMenu {
   appMenu {
     id
     label
+    icon
     position
     path
     moduleId
