@@ -5,11 +5,7 @@ import express from "express";
 import type { Logger } from "@getbroccoli/sdk";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 
-import {
-  agentAccessPlugins,
-  agentDiscoveryRouter,
-  MCP_PATH,
-} from "./agentAccess";
+import { agentAccessPlugins, agentDiscoveryRouter, MCP_PATH } from "./agentAccess";
 import { authHandler, type DeploymentServer } from "./auth";
 import {
   composeServer,
