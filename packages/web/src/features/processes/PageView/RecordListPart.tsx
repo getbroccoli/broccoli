@@ -141,37 +141,25 @@ export function RecordListPart({
       : undefined,
     onFirst: () => setAfter(null),
   };
-  const toolbar = (actions = false) =>
-    (main || (actions && slots?.actions)) && (
-      <RecordListToolbar
-        query={query}
-        changeSearch={changeSearch}
-        hasOptionalColumns={Boolean(element.props.optionalColumns?.length)}
-        actions={actions && slots?.actions}
-      />
-    );
+  const foldedEmpty = fold && !notice && !rows?.length && after === null;
+  const showEmptyFold = foldedEmpty && (query.views.length > 0 || filtered);
+  const showResults = !fold || (foldedEmpty ? showEmptyFold && noRows : open);
   const emptyList = (
-    <div className="grid gap-2">
-      {toolbar()}
-      <div className="rounded-xl border border-border bg-card">
-        <TableState
-          icon={Tray}
-          title={filtered ? t("processes.list.noMatches") : (empty ?? t("processes.list.empty"))}
-          action={
-            !fold &&
-            slots?.actions && (
-              <div className="flex flex-wrap justify-center gap-2 empty:hidden">
-                {slots.actions}
-              </div>
-            )
-          }
-        />
-      </div>
+    <div className="rounded-xl border border-border bg-card">
+      <TableState
+        icon={Tray}
+        title={filtered ? t("processes.list.noMatches") : (empty ?? t("processes.list.empty"))}
+        action={
+          !fold &&
+          slots?.actions && (
+            <div className="flex flex-wrap justify-center gap-2 empty:hidden">{slots.actions}</div>
+          )
+        }
+      />
     </div>
   );
   const list = (
     <>
-      <div className="empty:hidden md:hidden">{toolbar(!fold)}</div>
       <div className="hidden md:block">
         <DataTable
           columns={tableColumns}
@@ -180,7 +168,6 @@ export function RecordListPart({
           onRowClick={pick}
           sort={sort ?? NO_SORT}
           onSortChange={(next) => changeSearch({ sort: nextSortOf(sort, next) })}
-          toolbar={toolbar(!fold)}
           isLoading={isLoading}
           // The empty line shows in place of the table, so the table has none of its own.
           emptyState={null}
@@ -201,22 +188,32 @@ export function RecordListPart({
       />
     </>
   );
-  if (!fold) return noRows ? emptyList : <div className="grid gap-2">{list}</div>;
-  if (!notice && !rows?.length && after === null) {
-    return noRows && (query.views.length > 0 || filtered) ? emptyList : null;
-  }
-  // Past the first page, the rows no longer count the list.
-  const title =
-    notice || after !== null ? fold.title : foldTitleOf(fold.title, rows?.length ?? 0, more);
   return (
-    <div className="grid gap-2">
-      <FoldHeading
-        title={title}
-        open={open}
-        toggle={() => setOpen(!open)}
-        actions={slots?.actions}
-      />
-      {open && (noRows ? emptyList : list)}
+    <div className="grid gap-2 empty:hidden">
+      {fold && !foldedEmpty && (
+        <FoldHeading
+          title={
+            notice || after !== null ? fold.title : foldTitleOf(fold.title, rows?.length ?? 0, more)
+          }
+          open={open}
+          toggle={() => setOpen(!open)}
+          actions={slots?.actions}
+        />
+      )}
+      {(main || (!fold && !noRows && slots?.actions)) && (
+        <div hidden={!showResults && !showEmptyFold}>
+          <RecordListToolbar
+            query={query}
+            changeSearch={(patch) => {
+              if (foldedEmpty) setOpen(true);
+              changeSearch(patch);
+            }}
+            hasOptionalColumns={Boolean(element.props.optionalColumns?.length)}
+            actions={!fold && !noRows && slots?.actions}
+          />
+        </div>
+      )}
+      {showResults && (noRows ? emptyList : list)}
     </div>
   );
 }
