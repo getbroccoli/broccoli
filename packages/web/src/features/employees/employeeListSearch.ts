@@ -1,3 +1,5 @@
+import { MAX_LIST_FILTERS } from "@getbroccoli/web-sdk/pages";
+import { fieldFilterOf, filterChipSchema, type FilterChip } from "@getbroccoli/web-sdk/ui";
 import { z } from "zod";
 
 import type { EmployeeOrderField, EmployeesQueryVariables } from "@/__generated__/graphql";
@@ -19,7 +21,7 @@ export type SortKey = (typeof SORT_KEYS)[number];
 export const employeeListSearch = listSearchSchema(SORT_KEYS);
 
 /**
- * People's search params, which may also sort by a custom field's id and narrow to one department;
+ * People's search params, which may also sort by a custom field's id and narrow by field;
  * custom field ids hold a dot (`<module>.<name>`) and built-in sort keys don't.
  */
 export const peopleListSearch = employeeListSearch.extend({
@@ -27,7 +29,18 @@ export const peopleListSearch = employeeListSearch.extend({
     .union([z.enum(SORT_KEYS), z.string().includes(".")])
     .default("name")
     .catch("name"),
-  department: z.string().min(1).optional().catch(undefined),
+  filter: z
+    .array(z.unknown())
+    .default([])
+    .catch([])
+    .transform((chips) =>
+      chips
+        .flatMap((chip) => {
+          const parsed = filterChipSchema.safeParse(chip);
+          return parsed.success ? [parsed.data] : [];
+        })
+        .slice(0, MAX_LIST_FILTERS),
+    ),
 });
 
 export type EmployeeListSearch = z.infer<typeof peopleListSearch>;
@@ -44,7 +57,14 @@ export function isCustomSort(sort: PeopleSortKey): boolean {
 export const DEFAULT_EMPLOYEE_LIST_SEARCH = { sort: "name", dir: "asc" } as const;
 
 /** The variables of an employee list query: the same `first`, `after`, `orderBy` and `filter` everywhere. */
-export function toEmployeeListVariables({ q, sort, dir, after, department }: EmployeeListSearch) {
+export function toEmployeeListVariables({
+  q,
+  sort,
+  dir,
+  after,
+  filter = [],
+}: Omit<EmployeeListSearch, "filter"> & { filter?: readonly FilterChip[] }) {
+  const fields = filter.flatMap((chip) => fieldFilterOf(chip) ?? []);
   return {
     first: PAGE_SIZE,
     orderBy: {
@@ -54,8 +74,8 @@ export function toEmployeeListVariables({ q, sort, dir, after, department }: Emp
         : { field: ORDER_FIELDS[sort as keyof typeof ORDER_FIELDS] }),
     },
     ...(after && { after }),
-    ...((q || department) && {
-      filter: { ...(q && { search: q }), ...(department && { departmentId: department }) },
+    ...((q || fields.length > 0) && {
+      filter: { ...(q && { search: q }), ...(fields.length > 0 && { fields }) },
     }),
   } satisfies EmployeesQueryVariables;
 }

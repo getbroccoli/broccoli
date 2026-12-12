@@ -1,21 +1,27 @@
 import { TreeStructure } from "@phosphor-icons/react";
-import { Button, TableSearchField } from "@getbroccoli/web-sdk/ui";
+import { useCache } from "@getbroccoli/web-sdk/data";
+import { MAX_LIST_FILTERS } from "@getbroccoli/web-sdk/pages";
+import {
+  Button,
+  FilterBar,
+  type FilterChip,
+  type FilterField,
+  TableSearchField,
+} from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
+import { filterBarText } from "@/lib/filterBarText";
 import { SEARCH_MAX_LENGTH } from "@/lib/listPage";
 
-import { type DepartmentColour } from "./departmentColour";
-import { DepartmentFilter } from "./DepartmentFilter";
+import { cachedEmployeeName } from "./cache";
+import { EmployeeFilterPeople } from "./EmployeeFilterPeople";
 
 type Props = {
   query: string | undefined;
   onQueryChange: (query: string | undefined) => void;
-  departments: readonly { id: string; name: string }[];
-  /** Whether the departments still load, so the filter doesn't name a saved one unavailable yet. */
-  departmentsLoading: boolean;
-  colourById: ReadonlyMap<string, DepartmentColour>;
-  department: string | undefined;
-  onDepartmentChange: (department: string | undefined) => void;
+  fields: readonly FilterField[];
+  chips: readonly FilterChip[];
+  onFilterChange: (chips: FilterChip[]) => void;
   /** Whether the People data proves the caller may read people, so the chart opens. */
   canOpenChart: boolean;
   onOpenChart: () => void;
@@ -24,23 +30,30 @@ type Props = {
   onRetryCustomFields: () => void;
 };
 
-/** The People list's toolbar: search, the department filter and a retry for missing columns. */
+/** The People list's toolbar: search, field filters and a retry for missing columns. */
 export function PeopleToolbar({
   query,
   onQueryChange,
-  departments,
-  departmentsLoading,
-  colourById,
-  department,
-  onDepartmentChange,
+  fields,
+  chips,
+  onFilterChange,
   canOpenChart,
   onOpenChart,
   customFieldsFailed,
   onRetryCustomFields,
 }: Props) {
+  const cache = useCache();
   return (
     <>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <FilterBar
+        fields={fields}
+        chips={chips}
+        onChange={onFilterChange}
+        maxChips={MAX_LIST_FILTERS}
+        text={filterBarText()}
+        renderPersonPicker={(props) => <EmployeeFilterPeople {...props} />}
+        personLabel={(id) => cachedEmployeeName(cache, id) ?? undefined}
+      >
         <TableSearchField
           query={query}
           onQueryChange={onQueryChange}
@@ -54,14 +67,7 @@ export function PeopleToolbar({
             {t("people.orgChart.open")}
           </Button>
         )}
-        <DepartmentFilter
-          departments={departments}
-          departmentsLoading={departmentsLoading}
-          colourById={colourById}
-          value={department}
-          onChange={onDepartmentChange}
-        />
-      </div>
+      </FilterBar>
       {customFieldsFailed && (
         <p role="alert" className="flex items-center gap-2 text-sm text-muted-foreground">
           {t("people.error.customFields")}

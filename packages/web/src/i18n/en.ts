@@ -7,6 +7,7 @@ import { authEn } from "./en/auth";
 import { demoEn } from "./en/demo";
 import { documentsEn } from "./en/documents";
 import { externalAgentsEn } from "./en/externalAgents";
+import { filtersEn } from "./en/filters";
 import { importsEn } from "./en/imports";
 import { invitesEn } from "./en/invites";
 import { mcpAgentsEn } from "./en/mcpAgents";
@@ -48,6 +49,7 @@ export const en = {
   ...sandboxEn,
   ...studioEn,
   ...peopleEn,
+  ...filtersEn,
   ...documentsEn,
   ...invitesEn,
   ...recordsEn,

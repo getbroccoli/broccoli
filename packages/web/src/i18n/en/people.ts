@@ -19,7 +19,7 @@ export const peopleEn = {
   "people.column.personUnavailable": "Unavailable",
   "people.empty.title": "No people yet",
   "people.empty.detail": "People you add appear here.",
-  "people.empty.department.title": "No people in this department",
+  "people.empty.filters.title": "Nobody matches these filters",
   "people.emptyPage.title": "No people on this page",
   "people.noResults.title": "No people match “{query}”",
   "people.noResults.clear": "Clear search",

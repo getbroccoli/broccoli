@@ -8,10 +8,17 @@ import {
   useSearch,
 } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import { Button, DataTable, TableState } from "@getbroccoli/web-sdk/ui";
+import {
+  Button,
+  DataTable,
+  isAvailable,
+  TableState,
+  type FilterChip,
+} from "@getbroccoli/web-sdk/ui";
 
 import {
   EmployeesDocument,
+  LocationPickerDocument,
   PeopleCustomFieldsDocument,
   PeopleDepartmentsDocument,
 } from "@/__generated__/graphql";
@@ -35,10 +42,10 @@ import {
   useEmployeeRows,
 } from "./employeeColumns";
 import { ChangeTermsDialog } from "./ChangeTermsDialog";
-import { NoDepartmentEmployees } from "./NoDepartmentEmployees";
 import { NoMatchingEmployees } from "./NoMatchingEmployees";
 import { OrgChart } from "./OrgChart";
 import { PeopleBulkBar } from "./PeopleBulkBar";
+import { peopleFilterFields } from "./peopleFilterFields";
 import { useCustomFieldPeople } from "./useCustomFieldPeople";
 
 /**
@@ -69,23 +76,10 @@ export function EmployeeDirectory() {
   // Only the list's own fields, so a panel's tab doesn't redraw the list.
   const search = useSearch({
     from: "/_authenticated/people",
-    select: ({ q, sort, dir, after, department }) => ({ q, sort, dir, after, department }),
-    structuralSharing: true,
+    select: ({ q, sort, dir, after, filter }) => ({ q, sort, dir, after, filter }),
+    structuralSharing: false,
   });
   const navigate = useNavigate({ from: "/people" });
-  // A selection belongs to the filter it was made under, so another filter starts a new one;
-  // it is kept across pages, so one selection can span them.
-  const filterKey = JSON.stringify([search.q ?? null, search.department ?? null]);
-  const [selection, setSelection] = useState<{
-    filterKey: string;
-    ids: ReadonlySet<string>;
-  }>({ filterKey, ids: NO_IDS });
-  const select = (ids: ReadonlySet<string>) => setSelection({ filterKey, ids });
-  // As the cache holds them now, so a status changed elsewhere shows and a removed person drops out;
-  // a person moved out of the filtered department leaves it too, though the filter has not changed.
-  const selected = useCachedEmployeeRows(
-    selection.filterKey === filterKey ? selection.ids : NO_IDS,
-  ).filter(({ department }) => matchesDepartment(search.department, department?.id));
   const writeSearch = useCallback(
     (patch: Partial<EmployeeListSearch>, replace: boolean) =>
       void navigate({
@@ -98,8 +92,30 @@ export function EmployeeDirectory() {
   );
   const customFields = useQuery(PeopleCustomFieldsDocument);
   const departments = useQuery(PeopleDepartmentsDocument);
+  const locations = useQuery(LocationPickerDocument);
+  const changeFilter = (filter: FilterChip[]) => writeSearch({ filter, after: undefined }, true);
   // The same colours the chips and the filter use, assigned in department name order.
   const departmentColourById = departmentColours(departments.data?.departments ?? []);
+  const fields = peopleFilterFields(
+    departments.data?.departments,
+    locations.data?.locations,
+    customFields.data?.customFields,
+    departmentColourById,
+  );
+  const filter = search.filter.filter((chip) => isAvailable(chip, fields));
+  const variables = toEmployeeListVariables({ ...search, filter });
+  const waitingForFilters = search.filter.some(({ field }) => {
+    if (field === "department") return departments.loading && !departments.data;
+    if (field === "location") return locations.loading && !locations.data;
+    return field.includes(".") && customFields.loading && !customFields.data;
+  });
+  // Selection can span pages of one filter.
+  const filterKey = JSON.stringify([search.q, search.filter, variables.filter?.fields]);
+  const [selection, setSelection] = useState({ filterKey, ids: NO_IDS });
+  const select = (ids: ReadonlySet<string>) => setSelection({ filterKey, ids });
+  const selected = useCachedEmployeeRows(
+    selection.filterKey === filterKey ? selection.ids : NO_IDS,
+  );
   const listed = customFields.data?.customFields.filter(({ inList }) => inList);
   const customSort = isCustomSort(search.sort);
   const sortListed = !!listed?.some(({ id }) => id === search.sort);
@@ -111,9 +127,9 @@ export function EmployeeDirectory() {
     if (sortGone) writeSearch({ sort: "name", after: undefined }, true);
   }, [sortGone, writeSearch]);
   const { data, previousData, error, loading, refetch } = useQuery(EmployeesDocument, {
-    variables: toEmployeeListVariables(search),
+    variables,
     // A custom sort waits until the fields say People still shows it.
-    skip: customSort && !sortListed,
+    skip: waitingForFilters || (customSort && !sortListed),
   });
   const list = useListPage({
     search,
@@ -131,13 +147,19 @@ export function EmployeeDirectory() {
   const selectable = data ? selected : [];
   const listedPeople = new Set(listed?.flatMap(({ id, type }) => (type === "PERSON" ? [id] : [])));
   // The names of the people the page's person columns hold, in one read.
-  const namesLoading = useCustomFieldPeople(
-    (rows ?? []).flatMap(({ fields }) =>
+  const personFields = new Set(
+    fields.filter(({ kind }) => kind === "person").map(({ name }) => name),
+  );
+  const namesLoading = useCustomFieldPeople([
+    ...filter.flatMap((chip) =>
+      personFields.has(chip.field) && Array.isArray(chip.value) ? (chip.value as string[]) : [],
+    ),
+    ...(rows ?? []).flatMap(({ fields }) =>
       fields.flatMap(({ field, valueJson }) =>
         listedPeople.has(field.id) ? [valueJson as string | null] : [],
       ),
     ),
-  );
+  ]);
   return (
     <>
       <DataTable
@@ -168,16 +190,14 @@ export function EmployeeDirectory() {
         }
         sort={list.sort}
         onSortChange={list.changeSort}
-        isLoading={loading}
+        isLoading={loading || waitingForFilters}
         toolbar={
           <PeopleToolbar
             query={search.q}
             onQueryChange={list.changeQuery}
-            departments={departments.data?.departments ?? []}
-            departmentsLoading={departments.loading}
-            colourById={departmentColourById}
-            department={search.department}
-            onDepartmentChange={(department) => writeSearch({ department, after: undefined }, true)}
+            fields={fields}
+            chips={search.filter}
+            onFilterChange={changeFilter}
             canOpenChart={canOpenChart}
             onOpenChart={() => setChartOpenedOn(router.state.location.state.key)}
             customFieldsFailed={!listed && !customSort && !!customFields.error}
@@ -191,14 +211,20 @@ export function EmployeeDirectory() {
             : undefined
         }
         emptyState={
-          search.after ? (
+          variables.filter?.fields ? (
+            <TableState
+              icon={UserCircle}
+              title={t("people.empty.filters.title")}
+              action={
+                <Button variant="outline" size="sm" onClick={() => changeFilter([])}>
+                  {t("filters.clear")}
+                </Button>
+              }
+            />
+          ) : search.after ? (
             <TableState icon={UserCircle} title={t("people.emptyPage.title")} />
           ) : search.q ? (
             <NoMatchingEmployees query={search.q} onClear={() => list.changeQuery(undefined)} />
-          ) : search.department ? (
-            <NoDepartmentEmployees
-              onClear={() => writeSearch({ department: undefined, after: undefined }, true)}
-            />
           ) : (
             <TableState
               icon={UserCircle}
@@ -256,17 +282,6 @@ function errorNotice(retry: () => void) {
 
 /** Nobody selected, for a selection that belongs to another filter. */
 const NO_IDS: ReadonlySet<string> = new Set();
-
-/** Whether a person's current department passes the filter; ids are lowercase and the URL's may not be. */
-function matchesDepartment(
-  filterDepartmentId: string | undefined,
-  employeeDepartmentId: string | null | undefined,
-): boolean {
-  return (
-    filterDepartmentId === undefined ||
-    employeeDepartmentId?.toLowerCase() === filterDepartmentId.toLowerCase()
-  );
-}
 
 /** The table's checkboxes: admins only, and nobody can be picked while another filter's rows show. */
 function employeeSelection(
