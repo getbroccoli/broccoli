@@ -1,6 +1,8 @@
 import type { ComponentRenderProps } from "@json-render/react";
 import { use, useLayoutEffect, useReducer, useRef } from "react";
 
+import { t } from "@/i18n";
+
 import { type FieldSave, type FieldSaves, nextFieldSaves, reasonUnder } from "./fieldSave";
 import { PageCall, type PageFieldError, PageFieldWrite } from "./pageCall";
 
@@ -38,7 +40,7 @@ export function useFieldSave(): FieldSaveControls {
       const call = (calls.current.get(field) ?? 0) + 1;
       calls.current.set(field, call);
       dispatch({ type: "started", field, call });
-      void callFrom(emit, { toast: false, change }).then((outcome) => {
+      void callFrom(emit, { toast: false, change, field }).then((outcome) => {
         if (!outcome) dispatch({ type: "untracked", field, call });
         else if (outcome.status === "saved") dispatch({ type: "saved", field, call });
         else {
@@ -46,7 +48,11 @@ export function useFieldSave(): FieldSaveControls {
             type: "refused",
             field,
             call,
-            reason: reasonUnder(field, outcome, describe),
+            reason: reasonUnder(
+              field,
+              outcome.alert ? { ...outcome, reason: t("appPages.saveFailed") } : outcome,
+              describe,
+            ),
           });
         }
         onSettled(outcome?.status === "saved");

@@ -2,23 +2,30 @@ import { useEffect, useState } from "react";
 
 import { readReview, requiresReviewReopen, type SandboxPeoplePage } from "./reviewApi";
 
-export function useReviewPeople(endpoint: string) {
+type Cursor = { after: string; revision?: string };
+
+export function useReviewPeople(endpoint: string, profileKey?: string) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState<SandboxPeoplePage>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<"REOPEN" | "RETRY" | null>(null);
-  const [cursor, setCursor] = useState<{ after: string; revision?: string } | null>(null);
+  const [cursor, setCursor] = useState<Cursor | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [lastProfileKey, setLastProfileKey] = useState(profileKey);
+
+  if (lastProfileKey !== profileKey) {
+    setLastProfileKey(profileKey);
+    setCursor(null);
+    setPage(undefined);
+    setLoading(true);
+    setError(null);
+  }
 
   useEffect(() => {
     const request = new AbortController();
-    const params = new URLSearchParams(cursor ? { search, after: cursor.after } : { search });
     const timer = window.setTimeout(
       () => {
-        void readReview<SandboxPeoplePage>(
-          `${endpoint}?${params}`,
-          AbortSignal.any([request.signal, AbortSignal.timeout(22_000)]),
-        ).then(
+        void readPeople(endpoint, search, cursor, request.signal).then(
           (result) => {
             if (request.signal.aborted) return;
             if (cursor && cursor.revision !== result.revision) {
@@ -26,11 +33,7 @@ export function useReviewPeople(endpoint: string) {
               setCursor(null);
               return;
             }
-            setPage((previous) => ({
-              ...result,
-              people: cursor && previous ? [...previous.people, ...result.people] : result.people,
-              nextAfter: result.nextAfter === cursor?.after ? null : result.nextAfter,
-            }));
+            setPage((previous) => acceptPage(result, cursor, previous));
             setLoading(false);
           },
           (failure: unknown) => {
@@ -44,7 +47,7 @@ export function useReviewPeople(endpoint: string) {
     );
     request.signal.addEventListener("abort", () => window.clearTimeout(timer), { once: true });
     return () => request.abort();
-  }, [endpoint, search, cursor, attempt]);
+  }, [endpoint, search, cursor, attempt, profileKey]);
 
   return {
     search,
@@ -69,5 +72,25 @@ export function useReviewPeople(endpoint: string) {
       setError(null);
       setAttempt(attempt + 1);
     },
+  };
+}
+
+function readPeople(endpoint: string, search: string, cursor: Cursor | null, signal: AbortSignal) {
+  const params = new URLSearchParams(cursor ? { search, after: cursor.after } : { search });
+  return readReview<SandboxPeoplePage>(
+    `${endpoint}?${params}`,
+    AbortSignal.any([signal, AbortSignal.timeout(22_000)]),
+  );
+}
+
+function acceptPage(
+  result: SandboxPeoplePage,
+  cursor: Cursor | null,
+  previous?: SandboxPeoplePage,
+) {
+  return {
+    ...result,
+    people: cursor && previous ? [...previous.people, ...result.people] : result.people,
+    nextAfter: result.nextAfter === cursor?.after ? null : result.nextAfter,
   };
 }

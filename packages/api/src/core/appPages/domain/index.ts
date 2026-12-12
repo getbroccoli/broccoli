@@ -1,6 +1,7 @@
 export { type AppMenuEntry, appMenuOf } from "./appMenu";
+export { type AppMenuWarning, type AppMenuWarningCode, appMenuWarnings } from "./appMenuWarnings";
 export { trailOf } from "./appPageTrail";
-export { matchAddress, type PathSegment } from "./appPagePath";
+export { matchAddress } from "./appPagePath";
 export {
   type AppPageModule,
   checkAppPages,

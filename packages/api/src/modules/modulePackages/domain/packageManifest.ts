@@ -4,6 +4,7 @@ import { valid, validRange } from "semver";
 import { z } from "zod";
 
 import type { PreparedMigration } from "../../../core/db";
+import { moduleIdSchema } from "../../../utils";
 
 import { migrationPlanEntry } from "./migrationPlan";
 import { MANIFEST_PATH, MAX_ENTRIES, MAX_MANIFEST_BYTES, MAX_PATH_BYTES } from "./modulePackage";
@@ -89,7 +90,7 @@ const journalIndex = z.object({
   ),
 });
 const manifestSchema = z.object({
-  id: z.string().min(1),
+  id: moduleIdSchema,
   version: z.string().refine((version) => valid(version) !== null),
   sdk: semverRange,
   webSdk: semverRange,

@@ -65,9 +65,6 @@ export function CandidateReview({ runId, returnPath }: Props) {
             {" · "}
             <bdi>{selected.person.label}</bdi>
           </p>
-          <p className="wrap-anywhere text-xs text-muted-foreground">
-            {t("sandbox.review.account", { id: selected.person.id })}
-          </p>
         </div>
       )}
       <p role="status" className="mt-3 text-sm text-muted-foreground">

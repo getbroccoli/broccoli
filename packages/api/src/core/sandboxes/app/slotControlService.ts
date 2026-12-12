@@ -242,7 +242,7 @@ export function createSlotControlService({
         return true;
       }
       const { id: runId, sandboxId, slot } = found.run;
-      const { journals, differs, refusedPackage } = report;
+      const { journals, differs, refusedPackage, warnings } = report;
       if (
         report.state === "READY" &&
         !runnerMatches(found.run.build, releaseIdentity, report.releaseIdentity)
@@ -259,7 +259,7 @@ export function createSlotControlService({
             runId,
             ["RELEASING", "READY"],
             "READY",
-            { releaseStep: "APPLIED", journals, differs },
+            { releaseStep: "APPLIED", journals, differs, warnings },
             found.run.build.releaseIdentity,
           );
           if (!moved) return false;
@@ -276,10 +276,7 @@ export function createSlotControlService({
       });
       if (typeof result === "boolean") return result;
       if (result && report.state === "FAILED") {
-        logger.warn(
-          { runId, failure: report.failure, refusal: refusedPackage?.reason },
-          "Sandbox run failed",
-        );
+        logger.warn({ runId, failure: report.failure }, "Sandbox run failed");
         ending.logEnded([result]);
       }
       return result !== null;

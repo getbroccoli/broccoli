@@ -53,6 +53,7 @@ export { sandboxServer } from "./sandboxServer";
 export { managedSlotsConfiguration, SANDBOX_SLOT_FOLDER } from "./managedSlotSetups";
 export { selfHostedSlots } from "./selfHostedSlots";
 export {
+  APP_MENU_WARNING_CODES,
   buildDigest,
   DEFAULT_LOG_ENTRIES_PER_READ,
   failedMigration,
@@ -117,6 +118,7 @@ export type {
 } from "./app";
 export type { SandboxSlots, SlotSetup } from "./selfHostedSlots";
 export type {
+  AppMenuWarning,
   BackupIdentity,
   CapturedMail,
   LogEntry,

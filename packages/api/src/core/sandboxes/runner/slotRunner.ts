@@ -11,26 +11,28 @@ import {
   type SandboxSlot,
 } from "../domain";
 import { type ControlTransport, SEND_TIMEOUT_MS } from "../http";
-import {
-  type ChildExit,
-  type ChildLauncher,
-  childEnvironment,
-  withDatabaseHost,
-} from "./childLauncher";
+import { type ChildLauncher, childEnvironment, withDatabaseHost } from "./childLauncher";
 import { connectRunBrowser } from "./connectRunBrowser";
+import { clearEndedLogs as clearEndedRunLogs, readPackageCheckLogs } from "./endedRunLogs";
+import { bufferChildOutput, createLogBuffer, type LogBuffer } from "./logBuffer";
 import { MANAGED_RUNS_FOLDER } from "./managedResidue";
-import { startPackageCheck } from "./packageCheck";
-import { failureOf, readReleaseStep } from "./releaseStepFile";
+import { runPackageCheck } from "./packageCheck";
 import { fetchRunPackages, lacksOwnSite } from "./runPackages";
-import { type Send, sleep, superviseChild, watchRunEnd } from "./runSupervision";
+import {
+  closeRun,
+  releaseStepWithWarnings,
+  reportRunFailure,
+  type Send,
+  sleep,
+  superviseChild,
+  watchRunEnd,
+} from "./runSupervision";
 import { startSlotEndpoints } from "./slotEndpoints";
 import { createRunFolder, managedRunnerBirth, readSlotCredential, writeStatus } from "./slotFiles";
 import { type ProveMigrations, witnessLaunch } from "./witnessLaunch";
 
 /** How often an idle runner asks live for a run: a started sandbox opens within seconds. */
 const CLAIM_INTERVAL_MS = 2_000;
-/** A package check only loads module definitions; one stuck longer ends with the container. */
-const PACKAGE_CHECK_DEADLINE_MS = 60_000;
 export type SlotRunnerOptions = {
   slot: SandboxSlot;
   /** The trusted runner's own packaged image identity. */
@@ -119,6 +121,7 @@ export async function startSlotRunner(
     run: ClaimedRun,
     { databaseUrl: liveDatabaseUrl, sandboxKey }: RunSecrets,
     readoutToken: string,
+    logs: LogBuffer,
   ) => {
     // A managed slot has no DNS, so the proof and the child reach the database by IP.
     const databaseUrl = options.managed
@@ -153,20 +156,17 @@ export async function startSlotRunner(
       extra: options.childCommandEnv,
     });
     requireCurrent();
-    return launcher.start(env, folder);
+    const child = launcher.start(env, folder);
+    // Before readiness: a start that never answers still leaves its first lines to read.
+    bufferChildOutput(logs, child);
+    return child;
   };
 
   const reportFailure = (
     run: ClaimedRun,
     failure: SandboxRunFailure,
-    migrations: ReportedMigrations = {},
-  ) =>
-    send({
-      method: "POST",
-      path: "/v1/run/state",
-      credential: run.credential,
-      body: { state: "FAILED", failure, ...migrations },
-    });
+    migrations?: ReportedMigrations,
+  ) => reportRunFailure(send, run, failure, migrations);
 
   const failedLaunch = async (run: ClaimedRun, error: unknown) => {
     const failure = error instanceof SandboxMigrationProofFailed ? error.failure : "START_FAILED";
@@ -176,30 +176,39 @@ export async function startSlotRunner(
     return null;
   };
 
-  /** Starts the run's child and serves it until the run is revoked, the child exits or the runner halts. */
-  const serveRun = async (run: ClaimedRun): Promise<void> => {
-    const secrets = await send({
+  const runSecrets = async (run: ClaimedRun): Promise<RunSecrets | null> => {
+    const response = await send({
       method: "GET",
       path: "/v1/run/secrets",
       credential: run.credential,
     });
-    if (secrets?.status !== 200 || halt.signal.aborted) return;
+    return response?.status === 200 ? (response.body as RunSecrets) : null;
+  };
+
+  /** Starts the run's child and serves it until the run is revoked, the child exits or the runner halts. */
+  const serveRun = async (run: ClaimedRun): Promise<void> => {
+    const secrets = await runSecrets(run);
+    if (!secrets || halt.signal.aborted) return;
     // In memory only: the child's environment is the one other place it exists.
     const readoutToken = randomBytes(32).toString("base64url");
-    const child = await launch(run, secrets.body as RunSecrets, readoutToken).catch(
-      (error: unknown) => (halt.signal.aborted ? null : failedLaunch(run, error)),
+    const preflight = await readPackageCheckLogs(endpoints.endedLogsFolder, run.id);
+    const logs = createLogBuffer(undefined, preflight);
+    const child = await launch(run, secrets, readoutToken, logs).catch((error: unknown) =>
+      halt.signal.aborted ? null : failedLaunch(run, error),
     );
     if (!child) return;
     logger.info({ runId: run.id, pid: child.pid }, "Sandbox child started");
     const serving = { ready: false };
+    const releaseStep = releaseStepWithWarnings(join(runsFolder, run.id), logs);
     const revoke = new AbortController();
     const watched = watchRunEnd(child.exited, halted, revoke.signal);
-    const openIngress = connectRunBrowser(run, child, {
+    const { openIngress } = connectRunBrowser(run, {
       ...options,
       control,
       readout,
       ingress,
       readoutToken,
+      logs,
       serving: watched.signal,
       isReady: () => serving.ready,
       revoke,
@@ -209,60 +218,46 @@ export async function startSlotRunner(
       releaseIdentity: options.releaseIdentity,
       serving,
       openIngress,
-      releaseStep: () => readReleaseStep(join(runsFolder, run.id)),
+      releaseStep,
       endOf: () => watched.end,
       ended: watched.signal,
       send,
       childPort,
       logger,
     });
-    if (isAbandoned()) return;
-    readout.unserve();
-    ingress.close();
-    if (end === "exited") {
-      logChildExited(run.id, watched.exit, logger);
-      if (!serving.ready) {
-        await reportFailure(
-          run,
-          failureOf(watched.exit),
-          await readReleaseStep(join(runsFolder, run.id)),
-        );
-      }
-    }
-    // The child may still run, so its folder stays: both end with the container once the runner retires.
+    await closeRun(run, {
+      end,
+      child,
+      logs,
+      exit: watched.exit,
+      ready: serving.ready,
+      archiveFolder: endpoints.endedLogsFolder,
+      releaseStep,
+      send,
+      logger,
+      abandoned: isAbandoned,
+      stopServing: () => {
+        readout.unserve();
+        ingress.close();
+      },
+    });
   };
 
-  /**
-   * Reports a package check's outcome at once. Only a refused package fails the run: a check that
-   * ends otherwise, or not by its deadline, reports nothing, as the full start checks again. Its
-   * folder and any child still running end with the container once the runner retires.
-   */
-  const checkPackages = async (run: ClaimedRun): Promise<void> => {
-    const exit = await Promise.race([
-      startPackageCheck(run, options, { control, runsFolder, signal: halt.signal }),
+  /** A new start takes the slot, so the previous run's page is no longer the one live may read. */
+  const clearEndedLogs = (runId: string): Promise<void> =>
+    clearEndedRunLogs(endpoints.endedLogsFolder, runId, logger);
+
+  const checkPackages = (run: ClaimedRun): Promise<void> =>
+    runPackageCheck(run, options, {
+      control,
+      runsFolder,
+      signal: halt.signal,
       halted,
-      sleep(PACKAGE_CHECK_DEADLINE_MS, halt.signal).then(() => null),
-    ]).catch(() => null);
-    if (exit === "halted" || halt.signal.aborted) return;
-    const releaseStep = exit && (await readReleaseStep(join(runsFolder, run.id)));
-    if (exit?.code === 0) {
-      await send({
-        method: "POST",
-        path: "/v1/run/state",
-        credential: run.credential,
-        body: { state: "PACKAGES_CHECKED" },
-      });
-    } else if (releaseStep?.refusedPackage) {
-      const { moduleId, reason } = releaseStep.refusedPackage;
-      logger.warn({ runId: run.id, moduleId, reason }, "Sandbox package check refused a package");
-      await reportFailure(run, "START_FAILED", releaseStep);
-    } else {
-      logger.warn(
-        { runId: run.id, code: exit?.code, signal: exit?.signal },
-        "Sandbox package check did not finish",
-      );
-    }
-  };
+      send,
+      archiveFolder: endpoints.endedLogsFolder,
+      abandoned: isAbandoned,
+      logger,
+    });
 
   const abandonRun = () => {
     halt.abort();
@@ -297,10 +292,10 @@ export async function startSlotRunner(
         } else if (lacksOwnSite(run)) {
           logger.warn({ runId: run.id }, "Sandbox package build has no site of its own");
           await reportFailure(run, "START_FAILED");
-        } else if (run.purpose === "CHECK_PACKAGES") {
-          await checkPackages(run);
         } else {
-          await serveRun(run);
+          await clearEndedLogs(run.id);
+          if (run.purpose === "CHECK_PACKAGES") await checkPackages(run);
+          else await serveRun(run);
         }
         break;
       }
@@ -335,8 +330,3 @@ export async function startSlotRunner(
 }
 
 type RunSecrets = { databaseUrl: string; sandboxKey: string };
-
-/** The child's exit, once the run has ended because of it. */
-function logChildExited(runId: string, exit: ChildExit | undefined, logger: Logger) {
-  logger.info({ runId, code: exit?.code, signal: exit?.signal }, "Sandbox child exited");
-}

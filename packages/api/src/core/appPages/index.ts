@@ -5,28 +5,28 @@ import { readSdl } from "@getbroccoli/sdk/graphql";
 
 import type { BuiltInModuleManifest } from "../moduleManifest";
 import { createRecordPortService } from "../records";
-import { createAppPageService } from "./app";
+import { type AppPageService, createAppPageService } from "./app";
 import { type AppPageModule, checkAppPages } from "./domain";
 import { createResolvers } from "./graphql";
 
 // Public values.
 export { createAppPageService } from "./app";
-export { appMenuOf, checkAppPages } from "./domain";
+export { appMenuOf, appMenuWarnings, checkAppPages } from "./domain";
 
 // Public types.
-export type { AppPageService } from "./app";
-export type { AppPageModule, CheckedAppPage } from "./domain";
+export type { AppPageService, OpenedRecordPage } from "./app";
+export type { AppMenuWarning, AppMenuWarningCode, AppPageModule, CheckedAppPage } from "./domain";
 
 /**
- * App pages: pages modules show in the main layout at their own addresses, and the page actions
- * their buttons call. Refuses the start on a page or action that fails its check.
+ * The app pages a build serves: their menu, their actions and the records their params open.
+ * Refuses the start on a page or action that fails its check.
  */
-export function appPagesModule(
+export function createAppPages(
   core: { transact: Transact; logger: Logger },
   modules: readonly AppPageModule[],
   recordTypes: Parameters<typeof createRecordPortService>[0],
-): BuiltInModuleManifest {
-  const appPages = createAppPageService({
+): AppPageService {
+  return createAppPageService({
     ...core,
     pages: checkAppPages(modules),
     // The check holds each name to <module id>.<name>, so no two modules share one.
@@ -35,6 +35,10 @@ export function appPagesModule(
     ),
     records: createRecordPortService(recordTypes),
   });
+}
+
+/** The app pages' query and menu, as they open a record's page from the same service. */
+export function appPagesModule(appPages: AppPageService): BuiltInModuleManifest {
   return {
     name: "appPages",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),

@@ -40,5 +40,6 @@ export interface ApprovalRequest {
   record: { recordType: string; recordId: string };
   requesterEmployeeId: string;
   title: string;
-  description: string | null;
+  /** The approver's own words, shown under the record's description; null when none. */
+  description?: string | null;
 }

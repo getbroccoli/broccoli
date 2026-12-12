@@ -13,7 +13,7 @@ import { idOf } from "./idOf";
 import { draftActionBlocked, DraftUploads } from "./draftUploads";
 import { InDialog } from "./inDialog";
 import { InMenu } from "./inMenu";
-import { PageCall } from "./pageCall";
+import { DialogForm, PageCall } from "./pageCall";
 
 type Props = {
   label: string;
@@ -38,7 +38,8 @@ export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
   const bulkDialogs = use(BulkDialogs);
   const { get } = useStateStore();
   const submits = inDialog === "actions" && variant === "primary";
-  const { busy, emitWithSuccess } = use(PageCall);
+  const { busy, emitWithSuccess, forms } = use(PageCall);
+  const dialogForm = use(DialogForm);
   const uploads = use(DraftUploads);
   const pending = useSyncExternalStore(uploads.subscribe, uploads.getSnapshot);
   const action = element.on?.press as PageActionBinding | undefined;
@@ -92,13 +93,19 @@ export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
       }
     }
   };
+  // A press that runs a page action shows its refusal on the form whose state it reads.
+  const pressInForm = () => {
+    if (!calls(action)) return press();
+    const paths = statePathsOf(action);
+    forms.submit(forms.formOf(dialogForm === undefined ? paths : [dialogForm, ...paths]), press);
+  };
   if (inMenu) {
     return (
       <DropdownMenuItem
         ref={inMenu}
         variant={variant === "destructive" ? "destructive" : "default"}
         disabled={blocked || busy}
-        onClick={press}
+        onClick={pressInForm}
       >
         {label}
       </DropdownMenuItem>
@@ -115,7 +122,7 @@ export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
       onClick={(event) => {
         // The page's `press` binding runs the action, not the browser's form submission.
         if (submits) event.preventDefault();
-        press();
+        pressInForm();
       }}
     >
       {busy && pressed && <CircleNotch aria-hidden className="size-4 motion-safe:animate-spin" />}
@@ -129,3 +136,30 @@ const BUTTON_VARIANTS = {
   secondary: "outline",
   destructive: "destructive",
 } as const;
+
+/** Whether the press runs a page action, whose refusal belongs to the form it reads. */
+function calls(action: unknown): boolean {
+  return bindingsOf(action).some(
+    (binding) => (binding as { action?: unknown } | null)?.action === "call",
+  );
+}
+
+/** The state paths a press reads, which name the form whose refusal it shows. */
+function statePathsOf(action: unknown): string[] {
+  const paths: string[] = [];
+  for (const binding of bindingsOf(action)) readStatePaths(binding, paths);
+  return paths;
+}
+
+function bindingsOf(action: unknown): unknown[] {
+  return Array.isArray(action) ? action : [action];
+}
+
+function readStatePaths(value: unknown, paths: string[]): void {
+  if (typeof value !== "object" || value === null) return;
+  for (const key of ["$state", "$bindState"] as const) {
+    const path = (value as Record<string, unknown>)[key];
+    if (typeof path === "string") paths.push(path.startsWith("/") ? path : `/${path}`);
+  }
+  for (const part of Object.values(value)) readStatePaths(part, paths);
+}

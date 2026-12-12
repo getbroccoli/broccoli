@@ -6,7 +6,7 @@ import type { SessionQuery } from "@/__generated__/graphql";
 import { AgentCallBubbles } from "@/features/mcpAgents";
 import { SandboxBanner } from "@/features/sandbox";
 import { readSession, setupParts, setupStepPage } from "@/features/setup";
-import { AppShell, NotFoundPage, UnreachablePage } from "@/shell";
+import { AppShell, NotFoundPage, UnreachablePage, useLiveNudges } from "@/shell";
 
 export interface RouterContext {
   apolloClient: ApolloClient;
@@ -36,8 +36,9 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   component: function RootLayout() {
     // Modules' screens read the signed-in user through the web SDK.
     const { me, sandbox } = Route.useRouteContext();
+    useLiveNudges(!!me);
     // One app shell for the app's pages and a process or task page shown with navigation, so moving between
-    // them keeps the menu and its live agent stream; the routes below them check who may enter.
+    // them keeps the menu; the routes below them check who may enter.
     const app = useMatch({ from: "/_authenticated", shouldThrow: false });
     const process = useMatch({
       from: "/apps/$moduleId/$processKey/{-$recordId}",

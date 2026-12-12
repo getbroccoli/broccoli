@@ -1,5 +1,20 @@
 # @getbroccoli/sdk
 
+## 0.1.18
+
+### Added
+
+- A record port's optional `describe(ctx, ids)` returns Markdown that describes records to their reader; `records.describe(ctx, recordType, ids)` returns it, or core's own description from the title and the first readable fields. An approval's task shows it beside the record's attachments and a link to its page.
+- A menu entry without an `icon` shows the window icon, and a preview start warns about a missing or repeated icon.
+- A module's own History causes use a lowercase namespaced kind such as `acme.expenses.submitted`, with their words in `historyCauses`.
+- A demo part's `fill` may return sample people with the module's own profiles to give them in a sandbox.
+- `sandbox_logs` reads the last ended run's log until the next run starts.
+
+### What to change in your module
+
+- Give each menu entry an `icon` that differs from the other entries.
+- Optionally add `describe` to a record port whose approvals need more than its title, and declare `historyCauses` for your own causes.
+
 ## 0.1.17
 
 ### Added

@@ -75,6 +75,11 @@ export function createBrowserReview(dependencies: ReviewDependencies): BrowserRe
         deadlineAt,
         exchange,
         child,
+        labelUnavailable: () =>
+          logger.debug(
+            { runId: run.runId, sandboxId: run.sandboxId, outcome: "LABEL_UNAVAILABLE" },
+            "Sandbox review label unavailable",
+          ),
       }).catch((error: unknown) => reportError(response, error));
       return true;
     },
@@ -120,6 +125,7 @@ interface ReviewRequest {
   deadlineAt: number;
   exchange: ReturnType<typeof createReviewExchange>;
   child: ReviewDependencies["child"];
+  labelUnavailable: () => void;
 }
 
 async function respond(input: ReviewRequest) {
@@ -173,15 +179,19 @@ async function respond(input: ReviewRequest) {
   throw new ReviewRefused(404);
 }
 
-async function readStatus({ current, child, run, deadline, exchange }: ReviewRequest) {
+async function readStatus({
+  current,
+  child,
+  run,
+  deadline,
+  exchange,
+  labelUnavailable,
+}: ReviewRequest) {
   if (!current) return { kind: "UNAVAILABLE" };
   requireActiveBinding(current);
   await exchange.check(current.binding, deadline);
   const status = statusOf(run, current.binding);
-  if (status.kind !== "DEMO") {
-    requireActiveBinding(current);
-    return status;
-  }
+  if (status.kind === "UNAVAILABLE") return status;
   const subject = await readChildReviewPeople(
     child,
     {
@@ -191,10 +201,19 @@ async function readStatus({ current, child, run, deadline, exchange }: ReviewReq
     },
     deadline,
     { cookie: current.session, userId: current.binding.userId },
-  );
+  ).catch((error: unknown) => {
+    if (error instanceof ReviewSessionRefused) throw error;
+    deadline.throwIfAborted();
+    labelUnavailable();
+    return null;
+  });
+  // After the child answers: a binding replaced meanwhile may not take the answer with it.
   await exchange.check(current.binding, deadline);
   requireActiveBinding(current);
-  return { ...status, person: subject.people[0] ?? null };
+  return {
+    ...status,
+    person: subject?.people.find(({ id }) => id === current.binding.userId) ?? null,
+  };
 }
 
 async function readDemoPeople(

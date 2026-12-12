@@ -29,7 +29,7 @@ export const sandboxEn = {
   "sandbox.review.confirmTitle": "Try the preview as someone else",
   "sandbox.review.yourPreview": "Your preview",
   "sandbox.review.destination": "Switch to {name}",
-  "sandbox.review.account": "Preview account {id}",
+  "sandbox.review.previewAccount": "Preview account",
   "sandbox.review.confirm": "Confirm switch",
   "sandbox.review.cancel": "Cancel",
   "sandbox.signIn.title": "Signing you in…",

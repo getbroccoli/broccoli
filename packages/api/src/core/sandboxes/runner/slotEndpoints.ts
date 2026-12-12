@@ -24,6 +24,7 @@ import type { SlotRunnerOptions } from "./slotRunner";
 export async function startSlotEndpoints(options: SlotRunnerOptions) {
   const { managed, slotFolder, childPort, socketGroup, logger } = options;
   await prepareSlot(options);
+  const endedLogsFolder = endedLogsFolderOf(options);
   const ingress = await startChildIngress({
     ...(managed ? { port: SLOT_BROWSER_PORT } : { socketPath: join(slotFolder, "ingress.sock") }),
     childPort,
@@ -31,6 +32,7 @@ export async function startSlotEndpoints(options: SlotRunnerOptions) {
   });
   const readout = await startRunReadout({
     socketPath: managed ? undefined : join(slotFolder, "readout.sock"),
+    archiveFolder: endedLogsFolder,
     readSlotCredential: (signal) => readSlotCredential(slotFolder, signal),
     socketGroup,
     logger,
@@ -45,6 +47,7 @@ export async function startSlotEndpoints(options: SlotRunnerOptions) {
       control: managedControl?.control ?? options.control!,
       ingress,
       readout,
+      endedLogsFolder,
       stop: () =>
         (stopping ??= Promise.all([
           managedControl?.sessions.close(),
@@ -56,6 +59,14 @@ export async function startSlotEndpoints(options: SlotRunnerOptions) {
     await Promise.all([ingress.stop(), readout.stop()]);
     throw error;
   }
+}
+
+/**
+ * Where the runner keeps each ended run's log page, on a mount it retains: the slot's own folder,
+ * whose volume survives a restart, or the managed runner's folder, which its sweep leaves alone.
+ */
+function endedLogsFolderOf({ managed, slotFolder }: SlotRunnerOptions): string {
+  return managed ? join(MANAGED_RUNNER_FOLDER, "ended-logs") : join(slotFolder, "ended-logs");
 }
 
 async function prepareSlot({

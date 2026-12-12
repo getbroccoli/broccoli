@@ -1,5 +1,17 @@
 # @getbroccoli/web-sdk
 
+## 0.1.26
+
+### Added
+
+- An input form's month field takes and returns a `YYYY-MM` value.
+- A CSV attachment shows a preview of its first 50 rows and downloads directly.
+- `ReadOnlyRecordAttachments` lists a record's attachments without upload or removal.
+
+### Changed
+
+- CSV previews say when more rows are available and skip fetching oversized attachments.
+
 ## 0.1.25
 
 ### Added

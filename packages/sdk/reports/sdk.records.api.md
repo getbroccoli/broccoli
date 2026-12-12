@@ -19,8 +19,8 @@ export type AuthorKind = "SIGNED_IN_USER" | "CONNECTED_AGENT" | "BROCCOLI_ITSELF
 // @public
 export function authorOf(ctx: SecurityContext): HistoryAuthor;
 
-// @public (undocumented)
-export type CauseKind = keyof CauseKinds;
+// @public
+export type CauseKind = keyof CauseKinds | `${string}.${string}`;
 
 // @public
 export interface CauseKinds {
@@ -346,6 +346,7 @@ export interface RecordOrder {
 
 // @public
 export interface RecordPort {
+    describe?(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, string>>;
     // (undocumented)
     fields: readonly FieldDescription[];
     label: string;
@@ -377,6 +378,7 @@ export interface RecordProcessCapabilities {
 export interface Records {
     attachmentUploadLink(ctx: SecurityContext, input: RecordAttachmentUploadLinkInput): Promise<RecordAttachmentUploadLink>;
     delete(ctx: SecurityContext, tx: Tx, target: RecordDelete): Promise<void>;
+    describe(ctx: SecurityContext, recordType: RecordType, ids: readonly string[]): Promise<Map<string, string>>;
     listAttachments(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, RecordAttachment[]>>;
     listLabels(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, Label[]>>;
     readHistory(ctx: SecurityContext, recordType: RecordType, recordId: string, args: PageArgs): Promise<Connection<HistoryLine>>;

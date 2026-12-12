@@ -9,7 +9,7 @@ import type {
   TriggeringEventRegistration,
 } from "../processes";
 import type { RecordTypeRegistry } from "../records";
-import type { SecurityContext } from "../security";
+import type { PermissionProfile, SecurityContext } from "../security";
 import type { AppPageDeclaration, PageActionRegistration } from "./appPages";
 import type { ModuleManifest } from "./moduleManifest";
 
@@ -20,6 +20,11 @@ import type { ModuleManifest } from "./moduleManifest";
  */
 export interface ModuleContribution extends ModuleManifest {
   recordTypes?: RecordTypeRegistry;
+  /**
+   * The words its own causes show in History, by a lowercase namespaced key such as
+   * `acme.expenses.submitted`; startup refuses another module's key or a duplicate.
+   */
+  historyCauses?: Readonly<Record<string, string>>;
   /** The handles it offers the modules that depend on it, which get them under its id. */
   exports?: object;
   /** Each part it has; a module may offer only some, such as a reset for its own tables. */
@@ -62,9 +67,14 @@ export interface SetupPart {
 export interface DemoPart {
   /**
    * Fills it in the caller's transaction, as the system; a package's part also runs once per sandbox
-   * database on server start, with the same people.
+   * database on server start, with the same people. A package's part may return sample people to
+   * give its own profiles to, which only a sandbox grants.
    */
-  fill: (ctx: SecurityContext, tx: Tx, people: readonly Employee[]) => Promise<void>;
+  fill: (
+    ctx: SecurityContext,
+    tx: Tx,
+    people: readonly Employee[],
+  ) => Promise<void | readonly { employeeId: string; profile: PermissionProfile }[]>;
 }
 
 /** A module's part of a workspace reset: what it locks first, if anything, and how it clears its data once the people are gone. */

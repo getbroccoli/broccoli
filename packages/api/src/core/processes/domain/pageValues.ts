@@ -2,6 +2,7 @@ import { parseCalendarDate } from "@getbroccoli/sdk/dates";
 import {
   MAX_INPUT_LENGTHS,
   MAX_MARKDOWN_LENGTH,
+  MONTH_INPUT_PATTERN,
   pageInputsOf,
   stateValueAt,
 } from "@getbroccoli/web-sdk/pages";
@@ -86,8 +87,9 @@ function inputText(
 ): string | null | undefined {
   if (value === undefined || value === null || value === "") return required ? undefined : null;
   if (typeof value !== "string" || value.length > MAX_INPUT_LENGTHS[kind]) return undefined;
-  // A date input sends the day the app picked, and only a day that exists is one a record holds.
+  // A date or month input sends what the app picked, and only a real day or month is one a record holds.
   if (kind === "date") return parseCalendarDate(value);
+  if (kind === "month") return MONTH_INPUT_PATTERN.test(value) ? value : undefined;
   return required && value.trim() === "" ? undefined : value;
 }
 

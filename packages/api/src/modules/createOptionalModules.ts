@@ -1,5 +1,9 @@
 import type { ModuleContribution, ModuleDependencies } from "@getbroccoli/sdk/module";
-import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
+import {
+  type ProfileDefinitions,
+  PERMISSION_PROFILES,
+  PrincipalSecurityContext,
+} from "@getbroccoli/sdk/security";
 
 import { postgresName } from "../core/db";
 import {
@@ -20,6 +24,7 @@ export function createOptionalModules(
   core: ModuleDependencies,
   ordered: readonly OptionalModule[],
   shared: Omit<OptionalModuleDependencies, "options">,
+  profileDefinitions: () => ProfileDefinitions = () => PERMISSION_PROFILES,
 ): {
   created: Map<string, ModuleContribution>;
   moduleOptions: ModuleOptionsService;
@@ -56,11 +61,14 @@ export function createOptionalModules(
     // Only a package has a web entry; a built-in demo part already ran in prepare. Its key is the
     // journal a copy of live already holds, so prepare can claim it without knowing the modules.
     parts: ordered.flatMap(({ definition: { id }, migrations, web }) => {
-      const demo = web === undefined ? undefined : created.get(id)?.parts?.demo;
+      const contribution = created.get(id);
+      const demo = web === undefined ? undefined : contribution?.parts?.demo;
       // shortcut: a published module with no journal looks new to a copy of live and fills again; record live's module ids if one ships sample data.
-      const key = migrations ? postgresName(migrations.table) : id;
-      return demo ? [{ moduleId: id, key, demo }] : [];
+      const journalKey = migrations ? postgresName(migrations.table) : id;
+      const profileKeys = contribution?.permissions?.profiles?.map(({ key }) => key) ?? [];
+      return demo ? [{ moduleId: id, key: journalKey, demo, profileKeys }] : [];
     }),
+    profileDefinitions,
   });
   return { created, moduleOptions, packageDemo };
 }

@@ -1,3 +1,4 @@
+export { checkHistoryCauses, historyCausesOf, type HistoryCauseModule } from "./historyCauses";
 export { checkRecordPorts } from "./checkRecordPorts";
 export { editableFieldsOf } from "./editableFieldsOf";
 export { readableAmong } from "./readableAmong";

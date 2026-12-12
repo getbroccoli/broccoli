@@ -137,11 +137,14 @@ export const logPageSchema = z.strictObject({
   nextBefore: z.number().int().positive().nullable(),
 });
 
+/** A page entry with the optional provenance the trusted runner adds. */
+export const runnerLogEntrySchema = logEntrySchema.extend({
+  source: z.literal("runner").optional(),
+});
+
 /** The same page with optional provenance added by the runner. */
 export const runnerLogPageSchema: z.ZodType<LogPage> = logPageSchema.extend({
-  entries: z
-    .array(logEntrySchema.extend({ source: z.literal("runner").optional() }))
-    .max(MAX_LOG_ENTRIES_PER_READ),
+  entries: z.array(runnerLogEntrySchema).max(MAX_LOG_ENTRIES_PER_READ),
 });
 
 export const sandboxMailCursor = z.string().refine((cursor) => readMailCursor(cursor) !== null);

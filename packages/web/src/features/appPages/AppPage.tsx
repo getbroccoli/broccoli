@@ -1,8 +1,8 @@
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- A call reads the page's lists and records again, which the cache alone cannot.
 import { useApolloClient } from "@apollo/client/react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import {
@@ -16,20 +16,18 @@ import {
   type FieldWrite,
   NO_FIELD_ERRORS,
   PageCall,
-  type PageFieldError,
+  type PageForms,
   PageFieldWrite,
   PageNotice,
   PageTrail,
   PageView,
   type TrackedCallOutcome,
+  usePageForms,
 } from "@/features/processes";
-import { t } from "@/i18n";
-
 import { addressOf, renamedAddress, withResult } from "./addressOf";
-import { formFieldNamesOf } from "./formFieldNamesOf";
 import { refreshPage } from "./refreshPage";
 import { savedToastOf } from "./savedToastOf";
-import { refusalOf } from "./refusalOf";
+import { partitionFieldErrors, refusalOf, refusedOutcome } from "./refusalOf";
 
 type Props = { page: NonNullable<AppPageQuery["appPage"]> };
 
@@ -42,7 +40,11 @@ export function AppPage({ page }: Props) {
   const router = useRouter();
   const apolloClient = useApolloClient();
   const [call, called] = usePayloadMutation(CallPageActionDocument);
-  // Its own run, so a field's refusal never fills the page alert.
+  // The page's forms, so a refusal reaches the form that submitted it and no other.
+  const forms = usePageForms();
+  const { fields: mountedFields, action } = useSyncExternalStore(forms.subscribe, forms.snapshot);
+  const [submittedForm, setSubmittedForm] = useState<object | null>(null);
+  const [fieldRefusal, setFieldRefusal] = useState<FieldRefusal | null>(null);
   const [trackedCall] = usePayloadMutation(CallPageActionDocument);
   const [trackedSave] = usePayloadMutation(SaveRecordFieldDocument);
   // The call `callFrom` follows, set only while its emit runs.
@@ -62,7 +64,10 @@ export function AppPage({ page }: Props) {
   const { reset } = called;
   const takeRefusal = useCallback(() => {
     // A call still on its way keeps its outcome, wherever it shows.
-    const clear = () => !calling.current && reset();
+    const clear = () => {
+      if (!calling.current) reset();
+      setFieldRefusal(null);
+    };
     clear();
     setDialogs((count) => count + 1);
     return () => {
@@ -77,26 +82,7 @@ export function AppPage({ page }: Props) {
     };
   }, []);
 
-  /** Opens the page the params address; false when they address none. */
-  const moveTo = (params: Record<string, unknown>, beforeMoving?: () => void) => {
-    const address = addressOf(String(params.page), params.params as Record<string, unknown>);
-    if (address) {
-      beforeMoving?.();
-      void navigate({ href: address });
-    }
-    return address !== null;
-  };
-  /** Opens the page the call's `then` addresses with its result, toasting first when asked; false when it addresses none. */
-  const moveAfter = (resultJson: unknown, then: unknown, options: { toast: boolean }) => {
-    const next = (then as { navigate?: Record<string, unknown> } | undefined)?.navigate;
-    const params = next && withResult(next.params as Record<string, unknown>, resultJson);
-    return (
-      next !== undefined &&
-      moveTo({ ...next, params }, () => {
-        if (options.toast) toastSaved(resultJson);
-      })
-    );
-  };
+  const { moveTo, moveAfter } = usePageMoves();
   /**
    * Reads the page again after a call saved and kept the viewer here; a page whose address read the
    * value the call changed moves to the new address first, as the old one now finds nothing.
@@ -117,6 +103,7 @@ export function AppPage({ page }: Props) {
   const callTracked = async (
     { name, values, then }: Record<string, unknown>,
     options: CallOptions,
+    callForm: object | null,
   ): Promise<TrackedCallOutcome | null> => {
     let resultJson: unknown;
     try {
@@ -124,7 +111,9 @@ export function AppPage({ page }: Props) {
         variables: { input: { action: String(name), valuesJson: values } },
       }));
     } catch (error) {
-      return left.current ? null : refusedOutcome(error);
+      return left.current
+        ? null
+        : refusedOutcome(error, callForm, forms.snapshot().fields, options.field);
     }
     if (left.current) return null;
     if (!moveAfter(resultJson, then, options)) await refreshAfter(options, resultJson);
@@ -134,6 +123,7 @@ export function AppPage({ page }: Props) {
   const saveFieldTracked = async (
     write: FieldWrite,
     options: CallOptions,
+    callForm: object | null,
   ): Promise<TrackedCallOutcome | null> => {
     try {
       await trackedSave({
@@ -147,7 +137,9 @@ export function AppPage({ page }: Props) {
         },
       });
     } catch (error) {
-      return left.current ? null : refusedOutcome(error);
+      return left.current
+        ? null
+        : refusedOutcome(error, callForm, forms.snapshot().fields, options.field);
     }
     if (left.current) return null;
     await refreshAfter(options, null);
@@ -160,7 +152,7 @@ export function AppPage({ page }: Props) {
   const callFrom = (emit: () => void, options: CallOptions) => {
     const request: TrackedRequest = { ...options };
     emitFollowing(emit, request);
-    return request.outcome ?? Promise.resolve(null);
+    return followFieldRefusal(request, forms, setFieldRefusal);
   };
   const emitFollowing = (emit: () => void, request: TrackedRequest | SavedCallback) => {
     tracking.current = request;
@@ -169,6 +161,10 @@ export function AppPage({ page }: Props) {
     } finally {
       tracking.current = null;
     }
+  };
+  const startAction = () => {
+    if (!calling.current) reset();
+    return forms.startAction();
   };
   const handlers: AppPageHandlers = {
     navigate: (params) => {
@@ -180,18 +176,19 @@ export function AppPage({ page }: Props) {
       if (!request || "onSaved" in request || !write) return;
       // One emit follows one save; a later action of the same binding runs as any other.
       tracking.current = null;
-      request.outcome = saveFieldTracked(write, request);
+      request.outcome = saveFieldTracked(write, request, startAction());
     },
     call: (params) => {
       const request = tracking.current;
       tracking.current = null;
       if (request && !("onSaved" in request)) {
         // One emit follows one call; a later action of the same binding runs as any other.
-        request.outcome = callTracked(params, request);
+        request.outcome = callTracked(params, request, startAction());
         return;
       }
       const { name, values, then } = params;
       if (calling.current) return;
+      setSubmittedForm(startAction());
       calling.current = true;
       setBusy(true);
       void call({ variables: { input: { action: String(name), valuesJson: values } } })
@@ -211,19 +208,25 @@ export function AppPage({ page }: Props) {
         });
     },
   };
-  const failure = refusalOf(called.payloadError, called.error, formFieldNamesOf(page.specJson));
-  const fieldErrors =
-    called.payloadError?.__typename === "InvalidInputError"
-      ? called.payloadError.fields
-      : NO_FIELD_ERRORS;
-  const alert = failure && dialogs === 0 && (
-    <p
-      role="alert"
-      className="mb-6 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
-    >
-      {failure}
-    </p>
+  const part = useMemo(
+    () =>
+      partitionFieldErrors(
+        called.payloadError?.__typename === "InvalidInputError"
+          ? (called.payloadError.fields ?? NO_FIELD_ERRORS)
+          : NO_FIELD_ERRORS,
+        submittedForm,
+        mountedFields,
+      ),
+    [called.payloadError, mountedFields, submittedForm],
   );
+  const failure =
+    (fieldRefusal?.action === action && fieldRefusal.reason) ||
+    refusalOf(called.payloadError, called.error, new Set(part.inline.map(({ field }) => field)));
+  const fieldErrorsOf = useCallback(
+    (form: object) => (form === submittedForm ? part.inline : NO_FIELD_ERRORS),
+    [part, submittedForm],
+  );
+  const alert = failure && dialogs === 0 && refusalAlert(failure);
   // A Page root shows the alert under its header; any other root, above the page.
   const framed = rootTypeOf(page.specJson) === "Page";
   return (
@@ -237,10 +240,11 @@ export function AppPage({ page }: Props) {
               value={{
                 busy,
                 refusal: failure,
-                fieldErrors,
+                fieldErrorsOf,
                 saves,
                 takeRefusal,
                 callFrom,
+                forms,
                 emitWithSuccess: (emit, onSaved) => emitFollowing(emit, { onSaved }),
               }}
             >
@@ -259,6 +263,17 @@ export function AppPage({ page }: Props) {
   );
 }
 
+function refusalAlert(reason: string) {
+  return (
+    <p
+      role="alert"
+      className="mb-6 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
+    >
+      {reason}
+    </p>
+  );
+}
+
 function rootTypeOf(spec: unknown): unknown {
   const { root, elements } = (spec ?? {}) as { root?: string; elements?: Record<string, unknown> };
   return (elements?.[root ?? ""] as { type?: unknown } | undefined)?.type;
@@ -274,30 +289,52 @@ function toastSaved(resultJson: unknown) {
   if (message) toast.success(message);
 }
 
-/** A tracked call's refusal: why, as the page would say it, and the fields it named. */
-function refusedOutcome(error: unknown): TrackedCallOutcome {
-  const payloadError =
-    error instanceof PayloadFailure ? (error.payloadError as PayloadError) : null;
-  const reason = refusalOf(payloadError, payloadError ? null : error, NO_FIELD_NAMES);
-  return {
-    status: "refused",
-    reason: reason ?? t("appPages.saveFailed"),
-    fieldErrors:
-      payloadError?.__typename === "InvalidInputError"
-        ? (payloadError.fields ?? NO_FIELD_ERRORS)
-        : NO_FIELD_ERRORS,
+type FieldRefusal = { action: number; reason: string };
+
+/** Publishes a field save's remaining reason while its action is still current. */
+/** Moves to the page params address, or to the one a call's `then` addresses with its result. */
+function usePageMoves() {
+  const navigate = useNavigate();
+  /** Opens the page the params address; false when they address none. */
+  const moveTo = (params: Record<string, unknown>, beforeMoving?: () => void) => {
+    const address = addressOf(String(params.page), params.params as Record<string, unknown>);
+    if (address) {
+      beforeMoving?.();
+      void navigate({ href: address });
+    }
+    return address !== null;
   };
+  /** Opens the page the call's `then` addresses with its result, toasting first when asked; false when it addresses none. */
+  const moveAfter = (resultJson: unknown, then: unknown, options: { toast: boolean }) => {
+    const next = (then as { navigate?: Record<string, unknown> } | undefined)?.navigate;
+    const params = next && withResult(next.params as Record<string, unknown>, resultJson);
+    return (
+      next !== undefined &&
+      moveTo({ ...next, params }, () => {
+        if (options.toast) toastSaved(resultJson);
+      })
+    );
+  };
+  return { moveTo, moveAfter };
 }
 
-/** A payload error of either tracked mutation, which share their message and field errors. */
-type PayloadError = {
-  __typename: string;
-  message: string;
-  fields?: readonly PageFieldError[];
-};
-
-/** No form field names, so a tracked refusal keeps the action's own message as its reason. */
-const NO_FIELD_NAMES: ReadonlySet<string> = new Set();
+async function followFieldRefusal(
+  request: TrackedRequest,
+  forms: PageForms,
+  publish: (refusal: FieldRefusal) => void,
+): Promise<TrackedCallOutcome | null> {
+  const action = forms.snapshot().action;
+  const outcome = await request.outcome;
+  if (
+    request.field !== undefined &&
+    outcome?.status === "refused" &&
+    outcome.alert &&
+    forms.snapshot().action === action
+  ) {
+    publish({ action, reason: outcome.reason });
+  }
+  return outcome ?? null;
+}
 
 /** The pages above this one; a malformed answer shows none rather than a broken header. */
 function trailOf(json: unknown): { label: string; to: string }[] {

@@ -35,3 +35,11 @@ export interface WorkingCalendarsPort {
     input: { employeeIds: readonly string[]; days: readonly CalendarDate[] },
   ): Promise<Map<string, IsWorkingDay | null>>;
 }
+
+export {
+  type ReadTaskApprovalRecords,
+  type TaskApprovalRecord,
+  type TaskApprovalSubject,
+  type TaskApprovalSubjectKey,
+  UNREADABLE_TASK_APPROVAL,
+} from "./taskApproval";

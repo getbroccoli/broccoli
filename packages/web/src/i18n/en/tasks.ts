@@ -57,6 +57,12 @@ export const tasksEn = {
   "tasks.panel.ifDecideAsker":
     "{name} sees your decision and comment in Tasks, and may get them by email.",
   "tasks.panel.from": "Where it came from",
+  "tasks.panel.attachmentsFailed": "The attachments could not load.",
+  "tasks.approval.askedBy": "Asked by {name} on {date}",
+  "tasks.approval.askedOn": "Asked on {date}",
+  "tasks.approval.request": "What is asked",
+  "tasks.approval.decidedBy": "{outcome} by {name} on {date}",
+  "tasks.approval.decidedOn": "{outcome} on {date}",
   "tasks.panel.askedBy": "Asked by {name} on {date}",
   "tasks.panel.youAsked": "You asked {name} on {date}",
   "tasks.panel.doneBy": "Done by {name} on {date}",

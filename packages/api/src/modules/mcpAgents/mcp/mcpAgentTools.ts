@@ -10,6 +10,7 @@ import {
   type AgentActivityOutcome,
   type AgentActivityService,
 } from "../../../core/agentAccess";
+import { SandboxReadoutRefused } from "../../../core/sandboxes";
 import type { McpAgentToolService } from "../app";
 import {
   ALWAYS_REACHABLE,
@@ -246,7 +247,10 @@ async function resultOf<T extends object>(
     return {
       content: [{ type: "text" as const, text: message }],
       isError: true,
-      _meta: { "broccoli/errorCode": code },
+      _meta: {
+        "broccoli/errorCode": code,
+        ...(error instanceof SandboxReadoutRefused && { "broccoli/errorReason": error.reason }),
+      },
     };
   }
 }

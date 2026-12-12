@@ -12,7 +12,7 @@ import { DraftUploads } from "./draftUploads";
 import { fieldErrorText } from "./fieldErrorText";
 import { FieldSaveNote } from "./FieldSaveNote";
 import { InDialog } from "./inDialog";
-import { PageCall, type PageFieldError } from "./pageCall";
+import { PageCall, type PageFieldError, useFormInstance, useMountFields } from "./pageCall";
 import { PageSide, SIDE_ROW_CLASSES } from "./pageSide";
 import { PageTitle } from "./pageTitle";
 import { idOf } from "./idOf";
@@ -55,20 +55,26 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const pageTitle = use(PageTitle);
   const inSide = use(PageSide);
   const change = on("change");
+  const save = on("save");
   const asYouGo = change.bound && saveMode !== "on_button";
   const inDialog = use(InDialog);
   const withButtons = saveMode === "on_button" && !inDialog;
-  const fieldSave = useFieldSave();
-  const buttonSave = useButtonSave({ fields, setForm, saveEvent: on("save") });
-  const pageErrors = use(PageCall).fieldErrors;
+  const formInstance = useFormInstance();
+  const { fieldErrorsOf } = use(PageCall);
+  const { submit, fieldSave, buttonSave } = useFormSaves(formInstance, setForm, save);
   const { errorOf, markChanged } = useFieldErrors(
-    withButtons ? buttonSave.fieldErrors : pageErrors,
+    withButtons ? buttonSave.fieldErrors : fieldErrorsOf(formInstance),
   );
   const id = idOf(recordId);
-  const emitField = useFieldEmitter(element.on, recordType, id, change.emit);
+  const emitField = useFieldEmitter(element.on, recordType, id, () => submit(change.emit));
   // Blank only for a form the page declares without a record, never one whose binding is unset.
   const blankWithoutId = !Object.hasOwn(element.props, "recordId");
   const record = usePageRecord(recordType, id, fields, { blankWithoutId });
+  useMountFields(
+    formInstance,
+    bindings?.state,
+    record.status === "ready" ? record.fields.map(({ name }) => name) : [],
+  );
   // Names of the people picked here, which the record's own labels do not hold.
   const [picked, setPicked] = useState<ReadonlyMap<string, PersonOption>>(new Map());
   // Per form, so two forms on a page with a field of the same name keep their labels apart.
@@ -82,8 +88,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     const latest = draft();
     if (latest?.[field] === value) setForm(withoutField(latest, field));
   });
-  // Counts Undo and Cancel, so editors start again with the record's values.
-  const [resets, setResets] = useState<Record<string, number>>({});
+  const { resets, resetEditors } = useEditorResets();
   useLayoutEffect(() => () => setForm(undefined), [id, setForm]);
   // A blank form's state holds the defaults it shows, so a create action gets them without an edit.
   const defaults = blankWithoutId && record.status === "ready" ? record.values : {};
@@ -139,14 +144,12 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const undo = (field: ListField) => {
     removeSave(field.name);
     setForm(withoutField(draft(), field.name));
-    setResets((counts) => ({ ...counts, [field.name]: (counts[field.name] ?? 0) + 1 }));
+    resetEditors([field.name]);
     fieldSave.undo(field.name);
   };
   const cancel = () => {
     buttonSave.cancel();
-    setResets((counts) =>
-      Object.fromEntries(fields.map((name) => [name, (counts[name] ?? 0) + 1])),
-    );
+    resetEditors(fields);
   };
   const errorTextOf = (field: ListField) => {
     const save = fieldSave.saveOf(field.name);
@@ -224,6 +227,32 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
       )}
     </div>
   );
+}
+
+/** Counts Undo and Cancel per field, so those editors start again with the record's values. */
+function useEditorResets() {
+  const [resets, setResets] = useState<Record<string, number>>({});
+  const resetEditors = (names: readonly string[]) =>
+    setResets((counts) => ({
+      ...counts,
+      ...Object.fromEntries(names.map((name) => [name, (counts[name] ?? 0) + 1])),
+    }));
+  return { resets, resetEditors };
+}
+
+/** The form's saves, each action started as this form's submission so its refusal shows only here. */
+function useFormSaves(
+  form: object,
+  setForm: (values: Readonly<Record<string, FormValue>> | undefined) => void,
+  save: { emit: () => void },
+) {
+  const forms = use(PageCall).forms;
+  const submit = (emit: () => void) => forms.submit(form, emit);
+  return {
+    submit,
+    fieldSave: useFieldSave(),
+    buttonSave: useButtonSave({ setForm, saveEvent: { emit: () => submit(save.emit) } }),
+  };
 }
 
 function useFormDraft(path: string | undefined, formId: string, withButtons: boolean) {

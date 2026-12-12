@@ -1,4 +1,6 @@
 import { parseCalendarDate } from "@getbroccoli/sdk/dates";
+import { employeeRepository } from "@getbroccoli/api/testing";
+import { sql, type Tx } from "@getbroccoli/sdk/db";
 import type { Employee } from "@getbroccoli/sdk/employees";
 
 import {
@@ -175,12 +177,16 @@ test("demo tasks queue no notification run even when notifications are on", asyn
   expect(await notifications.processes.listRuns(ADMIN, "notifications.task_created")).toEqual([]);
 });
 
-test("gives each demo part the demo company's people", async ({ orm, transact }) => {
+test("ignores profiles returned by a live demo part", async ({ orm, seed, transact }) => {
+  const user = await seed.user({ email: "oliver.bennett@example.com" });
+  const finance = "acme.expenses.FINANCE";
   let received: readonly Employee[] = [];
   const part = {
-    fill: (_ctx: unknown, _tx: unknown, people: readonly Employee[]) => {
+    fill: async (_ctx: unknown, tx: Tx, people: readonly Employee[]) => {
       received = people;
-      return Promise.resolve();
+      const oliver = people.find(({ email }) => email === user.email)!;
+      await employeeRepository(tx).linkUser(oliver.id, user.id);
+      return [{ employeeId: oliver.id, profile: finance }];
     },
   };
 
@@ -188,6 +194,11 @@ test("gives each demo part the demo company's people", async ({ orm, transact })
 
   expect(received).toHaveLength(40);
   expect(received.map(({ email }) => email)).toContain("oliver.bennett@example.com");
+  const { rows } = await orm.execute(sql`
+    select profile from user_permission_profiles
+    where user_id = ${user.id} and profile = ${finance}
+  `);
+  expect(rows).toEqual([]);
 });
 
 const today = parseCalendarDate("2026-10-13")!;

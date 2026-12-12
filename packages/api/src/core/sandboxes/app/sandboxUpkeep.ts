@@ -3,7 +3,7 @@ import type { Logger } from "@getbroccoli/sdk";
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { sandboxRepository } from "../db";
+import { sandboxRepository, sandboxUpkeepRepository } from "../db";
 import { SANDBOX_SLOTS, type SandboxSlot } from "../domain";
 import type { SandboxDatabases } from "../ports";
 import type { SandboxAccess } from "./sandboxAccess";
@@ -50,7 +50,8 @@ export function createSandboxUpkeep(live: UpkeepDependencies): SandboxUpkeep {
     async stopIdleRuns(ctx) {
       ctx.requireSystem();
       const cutoff = () => new Date(clock().getTime() - IDLE_STOP_MS);
-      for (const { runId, sandboxId } of await sandboxRepository(orm).findIdleRuns(cutoff())) {
+      const upkeep = sandboxUpkeepRepository(orm);
+      for (const { runId, sandboxId } of await upkeep.findIdleRuns(cutoff())) {
         const ended = await transact(async (tx) => {
           const runs = sandboxRepository(tx);
           const sandbox = await runs.lock(sandboxId);
@@ -66,7 +67,8 @@ export function createSandboxUpkeep(live: UpkeepDependencies): SandboxUpkeep {
     async deleteUnusedAgentSandboxes(ctx) {
       ctx.requireSystem();
       const cutoff = new Date(clock().getTime() - UNUSED_AGENT_SANDBOX_MS);
-      for (const sandboxId of await sandboxRepository(orm).findUnusedAgentSandboxes(cutoff)) {
+      const upkeep = sandboxUpkeepRepository(orm);
+      for (const sandboxId of await upkeep.findUnusedAgentSandboxes(cutoff)) {
         try {
           await deleteUnusedSandbox(live, sandboxId, cutoff);
         } catch (error) {

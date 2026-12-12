@@ -11,6 +11,7 @@ export function recordsModule(
   core: ModuleDependencies,
   recordTypes: RecordTypeRegistry,
   saveField: Records["saveField"],
+  historyCauseLabels: Readonly<Record<string, string>>,
 ): BuiltInModuleManifest {
   return recordsManifest(
     core,
@@ -18,5 +19,6 @@ export function recordsModule(
     attachmentDeps(core),
     createRecordAuthorNames(core),
     saveField,
+    historyCauseLabels,
   );
 }

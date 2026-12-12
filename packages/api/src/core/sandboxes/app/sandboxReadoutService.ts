@@ -39,6 +39,13 @@ import {
 } from "../domain";
 import type { ReadoutTransport, SlotReadouts } from "../ports";
 import { RUN_NOT_FOUND } from "./sandboxAccess";
+import {
+  checkReadoutRun,
+  refusalOf,
+  requireLatestEndedRun,
+  requireReadyReadoutRun,
+  SandboxReadoutRefused,
+} from "./sandboxReadoutRefusals";
 import type { SandboxService } from "./sandboxService";
 
 /**
@@ -75,27 +82,6 @@ export interface SandboxReadoutService {
 
 type SampleGraphqlCall = { runId: string; personName: string } & GraphqlOperation;
 
-/** Why a readout refused a run the caller may read. */
-export const SANDBOX_READOUT_REFUSALS = [
-  "RUN_ENDED",
-  "RUN_NOT_READY",
-  "RUN_NOT_SERVED",
-  "SLOT_UNREACHABLE",
-] as const;
-export type SandboxReadoutRefusal = (typeof SANDBOX_READOUT_REFUSALS)[number];
-
-/** A readout refused for a reason the caller can act on, such as waiting for the run. */
-export class SandboxReadoutRefused extends ApplicationError {
-  readonly reason: SandboxReadoutRefusal;
-
-  constructor(reason: SandboxReadoutRefusal) {
-    const [code, message] = REFUSALS[reason];
-    super(code, message);
-    this.name = "SandboxReadoutRefused";
-    this.reason = reason;
-  }
-}
-
 export function createSandboxReadoutService({
   orm,
   logger,
@@ -105,29 +91,41 @@ export function createSandboxReadoutService({
   logger: Logger;
   readouts: SlotReadouts;
 }): SandboxReadoutService {
-  /** The page from the run's runner, once the caller may read the run and it is ready. */
+  /** The page from the run's runner, once the caller may read the run, ready or ended with logs. */
   const readPage = async <Page>(
     ctx: SecurityContext,
     runId: string,
-    { path, schema, signal }: { path: string; schema: z.ZodType<Page>; signal?: AbortSignal },
+    {
+      route,
+      schema,
+      signal,
+      allowEndedLogs = false,
+    }: {
+      /** The run's readout route, given whether the page comes from its retained logs. */
+      route: (retained: boolean) => string;
+      schema: z.ZodType<Page>;
+      signal?: AbortSignal;
+      allowEndedLogs?: boolean;
+    },
   ): Promise<Page> => {
     signal?.throwIfAborted();
-    const { run, transport } = await readableRun(ctx, runId, { orm, readouts });
+    const { run, transport, retained } = await readableRun(
+      ctx,
+      runId,
+      { orm, readouts },
+      { allowEndedLogs },
+    );
     if (ctx.agentConnection) await sandboxRepository(orm).touch(run.sandboxId, new Date());
-    const reply = await transport.get(`/v1/runs/${run.id}/${path}`, signal).catch(() => null);
+    const reply = await transport
+      .get(`/v1/runs/${run.id}/${route(retained)}`, signal)
+      .catch(() => null);
     signal?.throwIfAborted();
     // Rechecked once the runner answered: a run whose end has committed by now releases no page,
     // and a failed read says the run ended rather than blaming the slot.
-    await checkReadoutRun(orm, run.id);
+    if (retained) await requireLatestEndedRun(orm, run);
+    else await checkReadoutRun(orm, run.id);
     const page = reply?.status === 200 ? schema.safeParse(reply.body) : null;
-    if (!page?.success) {
-      const refusal = reply?.status === 404 ? "RUN_NOT_SERVED" : "SLOT_UNREACHABLE";
-      logger.warn(
-        { runId: run.id, reason: refusal, status: reply?.status ?? null },
-        "Sandbox readout unavailable",
-      );
-      throw new SandboxReadoutRefused(refusal);
-    }
+    if (!page?.success) refusePage(reply, run.id, logger);
     return page.data;
   };
 
@@ -145,9 +143,11 @@ export function createSandboxReadoutService({
         throw invalidInput([{ field: "module", code: "invalid" }]);
       }
       const page = await readPage(ctx, runId, {
-        path: `logs?${logQueryParams(query).toString()}`,
+        route: (retained) =>
+          `${retained ? "ended-logs" : "logs"}?${logQueryParams(query).toString()}`,
         schema: runnerLogPageSchema,
         signal,
+        allowEndedLogs: true,
       });
       return { ...page, entries: page.entries.map(inertEntry) };
     },
@@ -159,7 +159,7 @@ export function createSandboxReadoutService({
         throw invalidInput([{ field: "before", code: "invalid" }]);
       }
       const page = await readPage(ctx, runId, {
-        path: `mail?${mailQueryParams(query).toString()}`,
+        route: () => `mail?${mailQueryParams(query).toString()}`,
         schema: mailPageAfter(query.before),
         signal,
       });
@@ -168,7 +168,7 @@ export function createSandboxReadoutService({
 
     async readAppMenu(ctx, { runId }, signal) {
       requireReader(ctx);
-      return readPage(ctx, runId, { path: "app-menu", schema: reviewAppMenuPage, signal });
+      return readPage(ctx, runId, { route: () => "app-menu", schema: reviewAppMenuPage, signal });
     },
 
     async callGraphql(ctx, input, issueTicket, callerSignal) {
@@ -198,24 +198,6 @@ export function createSandboxReadoutService({
       }
     },
   };
-}
-
-/** A run known to the caller but no longer ready has a specific readout refusal. */
-export function requireReadyReadoutRun(run: StoredSandboxRun): void {
-  if (run.endedAt) throw new SandboxReadoutRefused("RUN_ENDED");
-  if (run.state !== "READY") throw new SandboxReadoutRefused("RUN_NOT_READY");
-}
-
-/** Recheck the exact run after an awaited read or exchange. */
-export async function checkReadoutRun(
-  orm: Orm,
-  runId: string,
-  checkDeadline?: () => void,
-): Promise<void> {
-  checkDeadline?.();
-  const now = await sandboxRepository(orm).findRun(runId);
-  checkDeadline?.();
-  if (!now || now.endedAt || now.state !== "READY") throw new SandboxReadoutRefused("RUN_ENDED");
 }
 
 async function relayOperation(
@@ -265,13 +247,6 @@ async function relayOperation(
   return parsed.data;
 }
 
-const REFUSALS: Record<SandboxReadoutRefusal, [ApplicationError["code"], string]> = {
-  RUN_ENDED: ["CONFLICT", "This sandbox run has ended."],
-  RUN_NOT_READY: ["CONFLICT", "This sandbox run isn't ready yet."],
-  RUN_NOT_SERVED: ["CONFLICT", "The sandbox slot isn't serving this run."],
-  SLOT_UNREACHABLE: ["UNAVAILABLE", "The sandbox slot can't serve this read; try again shortly."],
-};
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function requireReader(ctx: SecurityContext): void {
@@ -285,15 +260,26 @@ function requireLimit(limit: number, max: number): void {
   }
 }
 
+/** Throws the refusal a failed read or a page that does not fit its schema calls for. */
+function refusePage(reply: { status: number } | null, runId: string, logger: Logger): never {
+  const refusal = refusalOf(reply);
+  logger.warn(
+    { runId, reason: refusal, status: reply?.status ?? null },
+    "Sandbox readout unavailable",
+  );
+  throw new SandboxReadoutRefused(refusal);
+}
+
 /**
- * The run and its slot's transport, when the caller may read it and it is ready. A run the caller
- * may not read looks like one that doesn't exist.
+ * The run and its slot's transport, when the caller may read it and it is ready, or its last
+ * ended logs when `allowEndedLogs` lets them stand in for a ready run.
  */
 async function readableRun(
   ctx: SecurityContext,
   runId: string,
   { orm, readouts }: { orm: Orm; readouts: SlotReadouts },
-): Promise<{ run: StoredSandboxRun; transport: ReadoutTransport }> {
+  { allowEndedLogs = false }: { allowEndedLogs?: boolean } = {},
+): Promise<{ run: StoredSandboxRun; transport: ReadoutTransport; retained: boolean }> {
   // A malformed id would fail Postgres's uuid cast; it names no run either.
   if (!UUID.test(runId)) throw new ApplicationError("NOT_FOUND", RUN_NOT_FOUND);
   const repository = sandboxRepository(orm);
@@ -303,8 +289,12 @@ async function readableRun(
   if (!run || !sandbox || !transport || !isBoundTo(ctx, run, sandbox)) {
     throw new ApplicationError("NOT_FOUND", RUN_NOT_FOUND);
   }
+  if (allowEndedLogs && run.endedAt) {
+    await requireLatestEndedRun(orm, run);
+    return { run, transport, retained: true };
+  }
   requireReadyReadoutRun(run);
-  return { run, transport };
+  return { run, transport, retained: false };
 }
 
 /**

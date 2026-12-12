@@ -366,6 +366,8 @@ const sharedEn: {
     readonly "today.loadFailed": "This couldn’t load.";
     readonly "today.retry": "Try again";
     readonly "filePreview.noPreview": "This type cannot be shown here. Download it to open it.";
+    readonly "filePreview.csvUnavailable": "This CSV cannot be shown here. Download it to open it.";
+    readonly "filePreview.csvTruncated": "Showing the first {rows} rows. Download the file to see all rows.";
     readonly "filePreview.download": "Download";
     readonly "attachments.title": "Attachments";
     readonly "attachments.close": "Close";
@@ -381,6 +383,7 @@ const sharedEn: {
     readonly "attachments.dismiss": "Dismiss";
     readonly "attachments.delete": "Delete";
     readonly "attachments.deleteFile": "Delete {name}";
+    readonly "attachments.downloadFile": "Download {name}";
     readonly "attachments.deleteTitle": "Delete this file?";
     readonly "attachments.deleteBody": "{name} leaves the list. The record keeps its name in its history.";
     readonly "attachments.deleteCancel": "Keep file";

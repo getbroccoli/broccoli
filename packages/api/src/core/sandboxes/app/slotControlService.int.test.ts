@@ -97,6 +97,34 @@ test.for([
   ]);
 });
 
+test("reports combined app menu warnings on a ready run", async ({ live }) => {
+  const { control, claim, receipt, service } = await claimFreshPackageRun(live, image);
+  await control.acknowledgeMigration(SYSTEM, claim.credential, receipt);
+  const expectedWarnings = [
+    { code: "APP_MENU_LABEL_REPEATED", moduleId: "acme.issues", path: "/issues" },
+    { code: "APP_MENU_ICON_REPEATED", moduleId: "acme.issues", path: "/issues" },
+    { code: "APP_MENU_LABEL_REPEATED", moduleId: "acme.fleet", path: "/fleet" },
+    { code: "APP_MENU_ICON_REPEATED", moduleId: "acme.fleet", path: "/fleet" },
+    { code: "APP_MENU_ICON_MISSING", moduleId: "acme.notes", path: "/notes" },
+  ] as const;
+  const warnings = [...expectedWarnings];
+
+  await control.reportRunState(SYSTEM, claim.credential, {
+    state: "READY",
+    releaseIdentity: image,
+    journals: [{ journal: "core", applied: 2 }],
+    warnings,
+  });
+  const {
+    sandboxes: [status],
+  } = await service.status(live.agent, { sandboxId: claim.sandboxId });
+
+  expect(status?.run).toMatchObject({
+    state: "READY",
+    migrations: { releaseStep: "APPLIED", warnings: expectedWarnings },
+  });
+});
+
 test("refuses a receipt for different run facts", async ({ live, orm }) => {
   const { control, claim, receipt } = await claimFreshPackageRun(live, image);
   const runs = sandboxRepository(orm);

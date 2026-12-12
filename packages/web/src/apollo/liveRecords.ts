@@ -40,12 +40,16 @@ export const TAB_ID = Array.from(crypto.getRandomValues(new Uint8Array(12)), (by
  * So does a type this page cannot place, such as a module's own, and every hidden query that holds
  * the type reads again when shown, as the page cannot tell where its values show. A message whose
  * rows only show through the fields that hold them, such as an agent's own activity, passes
- * `everyOpenQuery: false`, so only the queries those fields belong to read again.
+ * `everyOpenQuery: false`, so only the queries those fields belong to read again. A query the
+ * caller reads again itself (`readElsewhere`) is left alone, so its data refreshes once.
  */
 export async function markRecordsStale(
   client: ApolloClient,
   records: readonly ChangedRecord[],
-  { everyOpenQuery = true }: { everyOpenQuery?: boolean } = {},
+  {
+    everyOpenQuery = true,
+    readElsewhere = () => false,
+  }: { everyOpenQuery?: boolean; readElsewhere?: (queryName: string) => boolean } = {},
 ): Promise<void> {
   const cache = client.cache as InMemoryCache;
   const placed = new Set(records.filter((record) => isPlaced(cache, record)));
@@ -64,6 +68,7 @@ export async function markRecordsStale(
     ...(listed.length > 0 && everyOpenQuery ? { include: "active" } : {}),
     // A new read: one already in flight may have read the records before they changed.
     onQueryUpdated: (query) =>
+      !readElsewhere(query.queryName ?? "") &&
       client.query({
         query: query.query,
         variables: query.variables,

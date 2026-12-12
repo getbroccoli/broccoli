@@ -1,4 +1,5 @@
 import { onTestFinished } from "vitest";
+import type { OptionalModule } from "@getbroccoli/api";
 import { connectDatabase, createLogger, test, TestEnv } from "@getbroccoli/api/testing";
 import { exampleMigrations, exampleModule } from "@getbroccoli/module-example";
 import { seedItem, seedAsset } from "@getbroccoli/module-example/testing";
@@ -22,6 +23,46 @@ export const exampleTest = test.extend<{ env: TestEnv }>({
     }
   },
 });
+
+export const approvalExample: OptionalModule = {
+  migrations: exampleMigrations,
+  definition: {
+    ...exampleModule,
+    create: (dependencies: Parameters<typeof exampleModule.create>[0]) => {
+      const example = exampleModule.create(dependencies);
+      const item = example.recordTypes["acme.example.Item"];
+      if (!("permissions" in item) || !item.port) throw new Error("Expected a scoped item port");
+      const { port } = item;
+      return {
+        ...example,
+        recordTypes: {
+          ...example.recordTypes,
+          "acme.example.Item": {
+            ...item,
+            port: {
+              ...port,
+              describe: async (...args: Parameters<typeof port.read>) =>
+                new Map([...(await port.read(...args))].map(([id]) => [id, "Megan’s claim"])),
+            },
+          },
+        },
+        appPages: [
+          ...example.appPages,
+          {
+            path: "/approval-items/:item",
+            frame: "app" as const,
+            params: { item: { recordType: "acme.example.Item" } },
+            catalog: "^0.1.7",
+            spec: {
+              root: "page",
+              elements: { page: { type: "Page", props: { title: "Item" }, children: [] } },
+            },
+          },
+        ],
+      };
+    },
+  },
+};
 
 export async function exampleItems(env: TestEnv) {
   await env.seed.owner();

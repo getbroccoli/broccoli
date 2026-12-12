@@ -107,7 +107,9 @@ it("a selected package's definition the start checks refused is reported with ev
     problems.map((message) => ({ moduleId: "acme.example", message })),
   );
 
-  await reportRefusedDefinition(dataDir, refusal, logger);
+  const reported = await reportRefusedDefinition(dataDir, refusal, logger);
+
+  expect(reported).toEqual({ moduleId: "acme.example", reason: "DEFINITION_INVALID" });
 
   expect(JSON.parse(await readFile(join(dataDir, "release-step.json"), "utf8"))).toEqual({
     refusedPackage: { moduleId: "acme.example", reason: "DEFINITION_INVALID", problems },

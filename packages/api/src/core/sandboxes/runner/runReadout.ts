@@ -22,8 +22,8 @@ import {
 } from "../domain";
 import { getJson, responseDeadline } from "../helpers";
 import { bearerOf, sameSecret, sessionHttpServer } from "../http";
-import type { StartedChild } from "./childLauncher";
-import { createLogBuffer, type LogBuffer } from "./logBuffer";
+import { readEndedRunLogs } from "./endedRunLogs";
+import type { LogBuffer } from "./logBuffer";
 import {
   checked,
   readAppMenuPage,
@@ -68,11 +68,14 @@ export interface RunReadout {
  */
 export async function startRunReadout({
   socketPath,
+  archiveFolder,
   readSlotCredential,
   socketGroup,
   logger,
 }: {
   socketPath?: string;
+  /** Where the runner keeps each ended run's log page; unset serves no archived page. */
+  archiveFolder?: string;
   readSlotCredential: (signal: AbortSignal) => Promise<string>;
   /** The group live runs as; unset keeps the creator's. */
   socketGroup?: number;
@@ -82,7 +85,15 @@ export async function startRunReadout({
   const listener: RequestListener = (request, response) => {
     const closed = new AbortController();
     response.once("close", () => closed.abort());
-    void answer(request, response, readSlotCredential, () => served, logger, closed.signal)
+    void answer(
+      request,
+      response,
+      readSlotCredential,
+      () => served,
+      archiveFolder,
+      logger,
+      closed.signal,
+    )
       .catch((error: unknown): ReadoutReply => {
         if (!closed.signal.aborted)
           logger.error({ err: (error as Error).name }, "Sandbox readout failed");
@@ -123,7 +134,7 @@ export async function startRunReadout({
  */
 export function readoutRunOf(
   { id: runId, origin }: { id: string; origin: string | null },
-  child: StartedChild,
+  logs: LogBuffer,
   {
     childPort,
     readoutToken,
@@ -143,9 +154,6 @@ export function readoutRunOf(
     isReady: () => boolean;
   },
 ): ReadoutRun {
-  const logs = createLogBuffer();
-  child.stdout.on("data", (chunk: Buffer) => logs.write("stdout", chunk));
-  child.stderr.on("data", (chunk: Buffer) => logs.write("stderr", chunk));
   return {
     runId,
     logs,
@@ -200,15 +208,45 @@ const CHILD_MAIL_TIMEOUT_MS = 5_000;
 const MAX_CHILD_REPLY_BYTES = MAX_READOUT_PAGE_BYTES + 64 * 1024;
 
 const ROUTES: Record<string, RegExp> = {
-  GET: /^\/v1\/runs\/([^/?]+)\/(logs|mail|review-people|app-menu)(?:\?(.*))?$/,
+  GET: /^\/v1\/runs\/([^/?]+)\/(logs|mail|review-people|app-menu|ended-logs)(?:\?(.*))?$/,
   POST: /^\/v1\/runs\/([^/?]+)\/(graphql)$/,
 };
+
+/** The shape of a run id's route segment; anything else names no run the runner kept. */
+const RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The last ended run's retained page, served while the slot has not started its next run. */
+async function readEndedLogPage(
+  runId: string,
+  params: URLSearchParams,
+  archiveFolder: string | undefined,
+  logger: Logger,
+  signal: AbortSignal,
+): Promise<ReadoutReply> {
+  const query = readLogQuery(params);
+  if (!query) return { status: 400, body: {} };
+  if (!RUN_ID.test(runId)) {
+    logger.warn(
+      { route: "ended-logs", outcome: "INVALID_RUN_ID" },
+      "Sandbox ended-log readout unavailable",
+    );
+    return { status: 404, body: {} };
+  }
+  const page = archiveFolder ? await readEndedRunLogs(archiveFolder, runId, query) : null;
+  if (!page || signal.aborted) {
+    logger.warn({ runId, route: "ended-logs" }, "Sandbox ended-log readout unavailable");
+    return { status: 404, body: {} };
+  }
+  logger.info({ runId, route: "ended-logs", count: page.entries.length }, "Sandbox readout served");
+  return { status: 200, body: page };
+}
 
 async function answer(
   request: IncomingMessage,
   response: ServerResponse,
   readSlotCredential: (signal: AbortSignal) => Promise<string>,
   servedRun: () => ReadoutRun | null,
+  archiveFolder: string | undefined,
   logger: Logger,
   signal: AbortSignal,
 ): Promise<ReadoutReply> {
@@ -223,6 +261,8 @@ async function answer(
     return { status: 401, body: {} };
   }
   const params = new URLSearchParams(query);
+  // The last ended run's page outlives its served run, so it needs no run to be served.
+  if (route === "ended-logs") return readEndedLogPage(runId, params, archiveFolder, logger, signal);
   const run = servedRun();
   if (route === "graphql") {
     if (run?.runId !== runId || !run.graphql) return { status: 404, body: {} };

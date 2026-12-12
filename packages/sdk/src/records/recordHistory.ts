@@ -16,7 +16,11 @@ export interface CauseKinds {
   ADDED_WITH_DEMO: true;
 }
 
-export type CauseKind = keyof CauseKinds;
+/**
+ * A cause's kind: a declared kind's name, or a module's own lowercase namespaced id such as
+ * `acme.expenses.submitted`, which needs no declaration.
+ */
+export type CauseKind = keyof CauseKinds | `${string}.${string}`;
 
 export type RecordOperation = "CREATED" | "UPDATED" | "DELETED";
 

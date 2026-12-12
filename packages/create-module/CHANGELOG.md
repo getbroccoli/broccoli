@@ -1,5 +1,11 @@
 # @getbroccoli/create-module
 
+## 0.1.7
+
+### Changed
+
+- The template depends on `@getbroccoli/sdk` 0.1.18 and `@getbroccoli/web-sdk` 0.1.26.
+
 ## 0.1.6
 
 ### Added

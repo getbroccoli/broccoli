@@ -11,7 +11,12 @@ import { oauthConsent, session, user } from "../../src/core/auth";
 import { connectDatabase, type Database } from "../../src/core/db";
 import { createLogger } from "../../src/core/logger";
 import type { RunningServer } from "../../src/core/server";
-import { createEmptyTestDatabase, createTestDatabase, type TestDatabase } from "./testDatabases";
+import {
+  createEmptyTestDatabase,
+  createTestDatabase,
+  silenceNotificationProcesses,
+  type TestDatabase,
+} from "./testDatabases";
 import { TestSeed } from "./testSeed";
 import { createBrowser, type Browser } from "./browser";
 import {
@@ -57,7 +62,10 @@ export class TestEnv {
         ? await createTestDatabase(run)
         : await createEmptyTestDatabase(run);
     const dataDir = await mkdtemp(join(tmpdir(), "broccoli-data-"));
-    return new TestEnv(db, dataDir, await startReady(db, dataDir, options), options.modules);
+    const env = new TestEnv(db, dataDir, await startReady(db, dataDir, options), options.modules);
+    // A database migrated at this start seeded the notifications on; tests start them off, as the template does.
+    await silenceNotificationProcesses(env.database.orm);
+    return env;
   }
 
   get url(): string {

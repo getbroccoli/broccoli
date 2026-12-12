@@ -4,7 +4,7 @@ import type { SecretBox } from "@getbroccoli/sdk/module";
 import { sandboxRepository } from "../db";
 import { signSandboxTicket } from "../domain";
 import type { SandboxAccess } from "./sandboxAccess";
-import { requireReadyReadoutRun } from "./sandboxReadoutService";
+import { requireReadyReadoutRun } from "./sandboxReadoutRefusals";
 import { readSandboxSecrets } from "./sandboxSecrets";
 import type { SandboxService } from "./sandboxService";
 

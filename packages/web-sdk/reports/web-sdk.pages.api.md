@@ -16,6 +16,7 @@ const INPUT_KINDS: {
     readonly email: "email";
     readonly long_text: "long_text";
     readonly date: "date";
+    readonly month: "month";
 };
 
 // @public
@@ -36,6 +37,7 @@ export const MAX_INPUT_LENGTHS: {
     readonly email: 254;
     readonly long_text: 4000;
     readonly date: 10;
+    readonly month: 7;
 };
 
 // @public
@@ -43,6 +45,9 @@ export const MAX_LIST_FILTERS = 20;
 
 // @public
 export const MAX_MARKDOWN_LENGTH = 20000;
+
+// @public
+export const MONTH_INPUT_PATTERN: RegExp;
 
 // @public
 export const PAGE_ACTIONS: {
@@ -331,6 +336,7 @@ export const PAGE_CATALOG: {
                     readonly email: "email";
                     readonly long_text: "long_text";
                     readonly date: "date";
+                    readonly month: "month";
                 }>;
                 hint: z.ZodOptional<z.ZodString>;
                 required: z.ZodOptional<z.ZodBoolean>;

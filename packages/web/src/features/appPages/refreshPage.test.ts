@@ -1,4 +1,4 @@
-import { ApolloClient, ApolloLink, InMemoryCache } from "@apollo/client";
+import { ApolloClient, ApolloLink, gql, InMemoryCache } from "@apollo/client";
 import { of } from "rxjs";
 import { expect, it, vi } from "vitest";
 
@@ -66,4 +66,37 @@ it("reloads the page and fetches its record lists, records and history again, sk
     "RecordListRows",
   ]);
   for (const subscription of subscriptions) subscription.unsubscribe();
+});
+
+it("reads open attachments again after a page action", async () => {
+  const sent: string[] = [];
+  const apolloClient = new ApolloClient({
+    cache: new InMemoryCache(),
+    link: new ApolloLink((operation) => {
+      sent.push(operation.operationName ?? "");
+      return of({ data: { recordAttachments: { canChange: false } } });
+    }),
+  });
+  const attachments = apolloClient.watchQuery({
+    query: gql`
+      query RecordAttachments($recordType: String!, $recordId: ID!) {
+        recordAttachments(recordType: $recordType, recordId: $recordId) {
+          canChange
+        }
+      }
+    `,
+    variables: { recordType: "acme.example.Item", recordId: "I-1" },
+    fetchPolicy: "network-only",
+  });
+  const subscription = attachments.subscribe(() => undefined);
+  try {
+    await vi.waitFor(() => expect(sent).toEqual(["RecordAttachments"]));
+    sent.length = 0;
+
+    await refreshPage({ invalidate: () => Promise.resolve() }, apolloClient, "/items/I-1");
+
+    expect(sent).toContain("RecordAttachments");
+  } finally {
+    subscription.unsubscribe();
+  }
 });

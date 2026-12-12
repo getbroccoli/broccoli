@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
 import { user } from "../../auth";
 
@@ -48,10 +48,6 @@ export interface SandboxRepository {
   touch(sandboxId: string, now: Date): Promise<void>;
   /** Deletes the sandbox and its runs. */
   deleteSandbox(sandboxId: string): Promise<void>;
-  /** Live runs whose sandbox was last used before `cutoff`. */
-  findIdleRuns(cutoff: Date): Promise<{ runId: string; sandboxId: string }[]>;
-  /** Agent-slot sandboxes without a live run, last used before `cutoff`. */
-  findUnusedAgentSandboxes(cutoff: Date): Promise<string[]>;
   findRun(runId: string): Promise<StoredSandboxRun | null>;
   /** The sandbox's run that has not ended, if any. */
   findLiveRun(sandboxId: string): Promise<StoredSandboxRun | null>;
@@ -68,6 +64,11 @@ export interface SandboxRepository {
   ): Promise<boolean>;
   /** The slot's run that has not ended, if any. */
   findSlotRun(slot: SandboxSlot): Promise<StoredSandboxRun | null>;
+  /**
+   * The run a slot's log read may still serve: its live run, else its most recently ended one;
+   * null when it has no run or two runs tie for latest.
+   */
+  findLatestSlotRun(slot: SandboxSlot): Promise<StoredSandboxRun | null>;
   /** Moves a live run from one of `from` to `to`; true when it moved. */
   moveRun(
     runId: string,
@@ -180,26 +181,6 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
       await orm().delete(sandboxRuns).where(eq(sandboxRuns.sandboxId, sandboxId));
       await orm().delete(sandboxes).where(eq(sandboxes.id, sandboxId));
     },
-    async findIdleRuns(cutoff) {
-      return orm()
-        .select({ runId: sandboxRuns.id, sandboxId: sandboxes.id })
-        .from(sandboxRuns)
-        .innerJoin(sandboxes, eq(sandboxes.id, sandboxRuns.sandboxId))
-        .where(and(isNull(sandboxRuns.endedAt), lt(sandboxes.lastUsedAt, cutoff)));
-    },
-    async findUnusedAgentSandboxes(cutoff) {
-      const rows = await orm()
-        .select({ id: sandboxes.id })
-        .from(sandboxes)
-        .where(
-          and(
-            eq(sandboxes.slot, "AGENT"),
-            lt(sandboxes.lastUsedAt, cutoff),
-            sql`not exists (select 1 from ${sandboxRuns} where ${sandboxRuns.sandboxId} = ${sandboxes.id} and ${sandboxRuns.endedAt} is null)`,
-          ),
-        );
-      return rows.map(({ id }) => id);
-    },
     async find(sandboxId) {
       const [row] = await orm().select().from(sandboxes).where(eq(sandboxes.id, sandboxId));
       return row ?? null;
@@ -233,6 +214,22 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
         .from(sandboxRuns)
         .where(and(eq(sandboxRuns.slot, slot), isNull(sandboxRuns.endedAt)));
       return row ?? null;
+    },
+    async findLatestSlotRun(slot) {
+      // A live run outranks every ended one, so a new start fences the page before it claims.
+      const rows = await orm()
+        .select()
+        .from(sandboxRuns)
+        .where(eq(sandboxRuns.slot, slot))
+        .orderBy(
+          sql`${sandboxRuns.endedAt} is null desc`,
+          desc(sandboxRuns.startedAt),
+          desc(sandboxRuns.endedAt),
+        )
+        .limit(2);
+      const [latest, next] = rows;
+      if (!latest) return null;
+      return next && tiesWith(latest, next) ? null : latest;
     },
     async saveSecrets(sandboxId, secrets) {
       await orm().update(sandboxes).set({ secrets }).where(eq(sandboxes.id, sandboxId));
@@ -323,4 +320,12 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
       return withSandbox(run);
     },
   };
+}
+
+/** Whether two runs hold the same start and end, so neither is the slot's latest on its own. */
+function tiesWith(latest: StoredSandboxRun, next: StoredSandboxRun): boolean {
+  return (
+    latest.startedAt.getTime() === next.startedAt.getTime() &&
+    latest.endedAt?.getTime() === next.endedAt?.getTime()
+  );
 }

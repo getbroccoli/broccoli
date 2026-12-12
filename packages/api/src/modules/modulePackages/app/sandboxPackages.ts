@@ -61,18 +61,22 @@ export async function reportRefusedDefinition(
   dataDir: string,
   error: unknown,
   logger: Logger,
-): Promise<void> {
+): Promise<{ moduleId: string; reason: string } | undefined> {
   if (!(error instanceof ModuleDefinitionInvalid)) return;
   const selection = await readSelection(join(dataDir, "packages")).catch(() => []);
   const selected = new Set(selection.map(({ moduleId }) => moduleId));
   // A built-in module's problem is the build's fault, which the package's author cannot fix.
   if (error.problems.some(({ moduleId }) => !selected.has(moduleId))) return;
-  const refusal = {
-    moduleId: error.problems[0]!.moduleId,
-    reason: "DEFINITION_INVALID",
-    problems: error.problems.map(({ message }) => message),
-  };
-  await recordRefusedPackage(dataDir, refusal, logger);
+  const refusal = { moduleId: error.problems[0]!.moduleId, reason: "DEFINITION_INVALID" };
+  await recordRefusedPackage(
+    dataDir,
+    {
+      ...refusal,
+      problems: error.problems.map(({ message }) => message),
+    },
+    logger,
+  );
+  return refusal;
 }
 
 async function readSelection(folder: string) {

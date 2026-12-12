@@ -26,6 +26,8 @@ export interface StoredProcess {
   name: string;
   description: string;
   turnedOnAt: Date | null;
+  /** Built into Broccoli: its definition lives in code, such as the approvals' processes. */
+  builtIn: boolean;
   activeVersion: StoredVersion;
 }
 
@@ -352,8 +354,8 @@ type ProcessWithVersionRow = {
 };
 
 function toStoredProcess({ process, version }: ProcessWithVersionRow): StoredProcess {
-  const { id, key, name, description, turnedOnAt } = process;
-  return { id, key, name, description, turnedOnAt, activeVersion: version };
+  const { id, key, name, description, turnedOnAt, builtIn } = process;
+  return { id, key, name, description, turnedOnAt, builtIn, activeVersion: version };
 }
 
 function runInProgress(): ApplicationError {

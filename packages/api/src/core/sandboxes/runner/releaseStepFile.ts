@@ -5,6 +5,9 @@ import type { Logger } from "@getbroccoli/sdk";
 
 import { APPLIED_MIGRATION_DIFFERS_EXIT_CODE, type JournalCount, MigrationFailed } from "../../db";
 import {
+  type AppMenuWarning,
+  appMenuWarningsSchema,
+  MAX_APP_MENU_WARNINGS,
   MAX_REFUSAL_PROBLEM,
   MAX_REFUSAL_PROBLEMS,
   reportedMigrations,
@@ -17,18 +20,21 @@ import type { ChildExit } from "./childLauncher";
 const RELEASE_STEP_FILE = "release-step.json";
 /** As much as a state report carries. */
 const MAX_RELEASE_STEP_BYTES = 16_384;
+/** Room beside the report for the state message's `state` and `releaseIdentity`, whose bound is the same. */
+const REPORT_ENVELOPE_BYTES = 128;
 
 /**
- * Runs the child's release step and writes its counts, and the journal whose applied history
- * changed, to `<dataDir>/release-step.json`; a failed step still throws. The report is display
- * data, so a failed write only warns.
+ * Runs the child's release step and writes its counts, the journal whose applied history changed and
+ * the start's app menu warnings to `<dataDir>/release-step.json`; a failed step still throws. The
+ * report is display data, so a failed write only warns.
  */
 export async function recordReleaseStep(
   dataDir: string,
   step: Promise<JournalCount[]>,
   logger: Logger,
+  warnings?: readonly AppMenuWarning[],
 ): Promise<void> {
-  const write = (report: ReportedMigrations) => writeReport(dataDir, report, logger);
+  const write = (report: ReportedMigrations) => writeReport(dataDir, report, logger, warnings);
   try {
     await write({ journals: await step });
   } catch (error) {
@@ -69,14 +75,33 @@ function printable(text: string): string {
   return text.replace(/\p{C}/gu, "");
 }
 
-function writeReport(dataDir: string, report: ReportedMigrations, logger: Logger): Promise<void> {
-  return writeFile(join(dataDir, RELEASE_STEP_FILE), JSON.stringify(report), { mode: 0o600 }).catch(
-    (error: unknown) =>
-      logger.warn(
-        { code: (error as NodeJS.ErrnoException).code },
-        "Release-step report not written",
-      ),
+function writeReport(
+  dataDir: string,
+  report: ReportedMigrations,
+  logger: Logger,
+  warnings?: readonly AppMenuWarning[],
+): Promise<void> {
+  const fitted = withWarnings(report, warnings);
+  return writeFile(join(dataDir, RELEASE_STEP_FILE), JSON.stringify(fitted), {
+    mode: 0o600,
+  }).catch((error: unknown) =>
+    logger.warn({ code: (error as NodeJS.ErrnoException).code }, "Release-step report not written"),
   );
+}
+
+/** The report with as many of the start's warnings as still fit, from the end, within 16 KiB. */
+function withWarnings(
+  report: ReportedMigrations,
+  warnings: readonly AppMenuWarning[] | undefined,
+): ReportedMigrations {
+  const kept = warnings?.slice(0, MAX_APP_MENU_WARNINGS) ?? [];
+  const maxBytes = MAX_RELEASE_STEP_BYTES - REPORT_ENVELOPE_BYTES;
+  while (kept.length > 0 && byteLengthOf({ ...report, warnings: kept }) > maxBytes) kept.pop();
+  return kept.length > 0 ? { ...report, warnings: kept } : report;
+}
+
+function byteLengthOf(report: ReportedMigrations): number {
+  return Buffer.byteLength(JSON.stringify(report));
 }
 
 /**
@@ -94,7 +119,9 @@ export async function readReleaseStep(runFolder: string): Promise<ReportedMigrat
     const buffer = Buffer.alloc(MAX_RELEASE_STEP_BYTES + 1);
     const { bytesRead } = await file.read(buffer, 0, buffer.length, 0);
     if (bytesRead > MAX_RELEASE_STEP_BYTES) return {};
-    const parsed = reportedMigrations.strict().safeParse(parseJson(buffer.subarray(0, bytesRead)));
+    const parsed = reportedMigrations
+      .strict()
+      .safeParse(withCheckedWarnings(parseJson(buffer.subarray(0, bytesRead))));
     return parsed.success ? parsed.data : {};
   } catch {
     return {};
@@ -116,4 +143,15 @@ function parseJson(bytes: Buffer): unknown {
   } catch {
     return null;
   }
+}
+
+/**
+ * The report with its warnings kept only if they all check on their own, so a malformed list costs
+ * the warnings and not the journals beside them; the rest is still read strictly.
+ */
+function withCheckedWarnings(value: unknown): unknown {
+  if (typeof value !== "object" || value === null || !("warnings" in value)) return value;
+  const { warnings, ...report } = value as Record<string, unknown>;
+  const checked = appMenuWarningsSchema.safeParse(warnings);
+  return checked.success ? { ...report, warnings: checked.data } : report;
 }

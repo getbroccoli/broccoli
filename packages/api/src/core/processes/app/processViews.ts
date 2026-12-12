@@ -2,6 +2,7 @@ import type { CalendarDate } from "@getbroccoli/sdk/dates";
 import type { TaskResult, TaskStatus } from "@getbroccoli/sdk/tasks";
 
 import type { ProcessRunFields as StoredRun, RunStatus, RunStep } from "../domain";
+import type { TaskApprovalSubjectKey } from "../ports";
 
 // The shapes the process service returns.
 
@@ -69,6 +70,8 @@ export interface StepProgress {
   decidesOutcome: boolean;
   /** On the outcome step's own task once given; null otherwise. */
   outcome: RunOutcome | null;
+  /** The record a built-in approval's decide step decides; absent on every other task. */
+  approval?: TaskApprovalSubjectKey;
 }
 
 /** A run as a record's history cause reads: its process's name, and its outcome once it gave one. */

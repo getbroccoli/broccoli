@@ -141,7 +141,9 @@ export async function startServer(
       signal: supervised?.lost,
     });
     // A sandbox tells its runner what the step applied; live and self-hosted write nothing.
-    await (mode === "sandbox" ? recordReleaseStep(env.dataDir, releaseStep, logger) : releaseStep);
+    await (mode === "sandbox"
+      ? recordReleaseStep(env.dataDir, releaseStep, logger, modules.appMenuWarnings)
+      : releaseStep);
     const { demo, addApprovedPeople, sandboxPeople, sandboxAppMenu } = currentModuleServices(
       modules,
       current,

@@ -13,7 +13,7 @@ import { t } from "@/i18n";
 
 import { BulkDialogs, ClearBulkSelection } from "./bulkAction";
 import { InDialog } from "./inDialog";
-import { PageCall } from "./pageCall";
+import { DialogForm, PageCall } from "./pageCall";
 
 type Props = { title: string; open?: boolean; form?: unknown };
 
@@ -70,36 +70,38 @@ export function DialogPart({ element, bindings, children, slots }: ComponentRend
     if (!busy && openPath) set(openPath, false);
   };
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && dismiss()}>
-      <DialogContent closeLabel={t("processes.page.dialogClose")}>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-        {/* A portal puts the dialog outside the page's fieldset, so it disables its own controls. */}
-        <form onSubmit={(event) => event.preventDefault()} className="contents">
-          <ClearBulkSelection value={clearPicked}>
-            <fieldset disabled={busy} className="contents">
-              <InDialog value="body">
-                <div className="flex min-w-0 flex-col gap-4">{children}</div>
-              </InDialog>
-              {refusal && (
-                <p
-                  role="alert"
-                  className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
-                >
-                  {refusal}
-                </p>
-              )}
-              <DialogFooter>
-                <Button type="button" variant="ghost" onClick={dismiss}>
-                  {t("processes.page.dialogCancel")}
-                </Button>
-                <InDialog value="actions">{slots?.actions}</InDialog>
-              </DialogFooter>
-            </fieldset>
-          </ClearBulkSelection>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <DialogForm value={formPath}>
+      <Dialog open={open} onOpenChange={(next) => !next && dismiss()}>
+        <DialogContent closeLabel={t("processes.page.dialogClose")}>
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+          </DialogHeader>
+          {/* A portal puts the dialog outside the page's fieldset, so it disables its own controls. */}
+          <form onSubmit={(event) => event.preventDefault()} className="contents">
+            <ClearBulkSelection value={clearPicked}>
+              <fieldset disabled={busy} className="contents">
+                <InDialog value="body">
+                  <div className="flex min-w-0 flex-col gap-4">{children}</div>
+                </InDialog>
+                {refusal && (
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
+                  >
+                    {refusal}
+                  </p>
+                )}
+                <DialogFooter>
+                  <Button type="button" variant="ghost" onClick={dismiss}>
+                    {t("processes.page.dialogCancel")}
+                  </Button>
+                  <InDialog value="actions">{slots?.actions}</InDialog>
+                </DialogFooter>
+              </fieldset>
+            </ClearBulkSelection>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </DialogForm>
   );
 }

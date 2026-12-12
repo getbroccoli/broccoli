@@ -17,7 +17,7 @@ import {
   createRecordPortService,
   type RecordAttachmentHandleDependencies,
 } from "./app";
-import { createResolvers, type ReadEmployeeNamesByUser } from "./graphql";
+import { causeResolvers, createResolvers, type ReadEmployeeNamesByUser } from "./graphql";
 import { recordAttachmentsRouter } from "./http";
 
 // Public values.
@@ -35,8 +35,10 @@ export {
 } from "./app";
 export {
   changeReasonSchema,
+  checkHistoryCauses,
   checkRecordPorts,
   editableFieldsOf,
+  historyCausesOf,
   MAX_RECORD_PORT_FIELDS,
   moduleOfRecordType,
   parseChangeReason,
@@ -51,6 +53,7 @@ export {
 } from "./domain";
 
 // Public types.
+export type { HistoryCauseModule } from "./domain";
 export type {
   AttachmentDownload,
   LoadedRecord,
@@ -79,6 +82,7 @@ export function recordsManifest(
   attachments: RecordAttachmentHandleDependencies,
   readEmployeeNamesByUser: ReadEmployeeNamesByUser,
   saveField: Records["saveField"],
+  historyCauseLabels: Readonly<Record<string, string>>,
 ): {
   name: string;
   typeDefs: string;
@@ -102,15 +106,18 @@ export function recordsManifest(
         return Promise.resolve();
       },
     },
-    resolvers: createResolvers(registry, {
-      reader: createRecordHistoryReaderService(orm, registry),
-      cloner: createRecordCloneService({ orm, transact, logger, registry }),
-      port: createRecordPortService(registry),
-      attachments: attachmentService,
-      readEmployeeNamesByUser,
-      saveField,
-      transact,
-    }),
+    resolvers: {
+      ...createResolvers(registry, {
+        reader: createRecordHistoryReaderService(orm, registry),
+        cloner: createRecordCloneService({ orm, transact, logger, registry }),
+        port: createRecordPortService(registry),
+        attachments: attachmentService,
+        readEmployeeNamesByUser,
+        saveField,
+        transact,
+      }),
+      ...causeResolvers(historyCauseLabels),
+    },
     router: (resolveSecurity, _publicOrigin, resolveAgentSecurity) =>
       recordAttachmentsRouter(attachmentService, resolveSecurity, resolveAgentSecurity, logger),
   };

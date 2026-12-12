@@ -9,9 +9,13 @@ import {
 
 import { forgetAppPage } from "./cache";
 
+/** The attachments of a record or task open on the page, which the page action may have changed. */
+const ATTACHMENT_QUERY_NAME = "RecordAttachments";
+
 /**
- * Shows what a page action changed: reads the page at this address again, for its title and route
- * records, and its record lists, records and history, which a reload alone leaves as they were.
+ * Shows what a page action changed: loads the page again, for its title and route records, and
+ * reads its record lists, records, history and open attachments again, which a reload alone leaves
+ * as they were.
  */
 export async function refreshPage(
   router: { invalidate: () => Promise<void> },
@@ -27,6 +31,7 @@ export async function refreshPage(
         PageRecordDocument,
         PageRecordAccessDocument,
         RecordHistoryDocument,
+        ATTACHMENT_QUERY_NAME,
       ],
       // A skipped query waits in standby with placeholder variables, which the server refuses.
       onQueryUpdated: (query) => query.options.fetchPolicy !== "standby",

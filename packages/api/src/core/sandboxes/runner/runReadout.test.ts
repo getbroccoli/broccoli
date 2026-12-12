@@ -1,3 +1,5 @@
+/* eslint-disable max-lines -- Keep the live and retained readout cases on the same fixtures. */
+
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
@@ -7,6 +9,7 @@ import { text } from "node:stream/consumers";
 import { expect, it, onTestFinished } from "vitest";
 import { createLogger, startSimpleHttpServer, unixSocketControlTransport } from "#test/support";
 import { unixSocketReadoutTransport } from "../adapters";
+import { saveEndedRunLogs } from "./endedRunLogs";
 import { createLogBuffer } from "./logBuffer";
 import { startRunReadout, type ReadoutRun, type RunCheck } from "./runReadout";
 
@@ -40,6 +43,75 @@ it("withholds logs until live reports the run ready", async () => {
   const { client, run } = await readout({ checkRun: () => Promise.resolve("RUN_NOT_READY") });
   run.logs.write("stdout", Buffer.from("starting\n"));
   expect(await client.get(`/v1/runs/${run.runId}/logs`)).toEqual({ status: 404, body: {} });
+});
+
+it("serves the archived page after opening a new runner readout before another claim", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "broccoli-readout-"));
+  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  const archiveFolder = join(folder, "ended-logs");
+  const socketPath = join(folder, "readout.sock");
+  const runId = randomUUID();
+  const at = "2026-12-10T14:05:00.000Z";
+  const logs = createLogBuffer(() => new Date(at));
+  logs.write(
+    "stdout",
+    Buffer.from(
+      [
+        '{"level":40,"moduleId":"acme.fleet","msg":"older"}',
+        '{"level":50,"moduleId":"acme.notes","msg":"other"}',
+        '{"level":30,"moduleId":"acme.fleet","msg":"below minimum"}',
+        '{"level":50,"moduleId":"acme.fleet","msg":"latest"}',
+        "",
+      ].join("\n"),
+    ),
+  );
+  logs.appendRunner("startup stopped");
+  await saveEndedRunLogs(archiveFolder, runId, {
+    entries: logs.snapshot().entries.map(({ entry, moduleId }) => ({
+      entry: { ...entry, seq: entry.seq + 1 },
+      moduleId,
+    })),
+    evicted: 1,
+  });
+  const readSlotCredential = () => Promise.resolve(slotCredential);
+  const listener = await startRunReadout({
+    socketPath,
+    archiveFolder,
+    readSlotCredential,
+    logger: createLogger("silent"),
+  });
+  onTestFinished(() => listener.stop());
+  const client = unixSocketReadoutTransport(socketPath, readSlotCredential);
+  const path = `/v1/runs/${runId}/ended-logs`;
+  const query = "?module=acme.fleet&minLevel=warn&limit=1";
+
+  const authenticatedReply = await client.get(path + query);
+  const unauthenticatedReply = await unixSocketReadoutTransport(socketPath, () =>
+    Promise.resolve("wrong"),
+  ).get(path);
+  const otherRunReply = await client.get(`/v1/runs/${randomUUID()}/ended-logs`);
+
+  expect(authenticatedReply).toEqual({
+    status: 200,
+    body: {
+      entries: [expect.objectContaining({ seq: 5, level: "error" })],
+      nextBefore: 5,
+      evicted: 1,
+    },
+  });
+  expect(await client.get(path + query + "&before=5")).toEqual({
+    status: 200,
+    body: {
+      entries: [expect.objectContaining({ seq: 2, level: "warn" })],
+      nextBefore: null,
+      evicted: 1,
+    },
+  });
+  expect((await client.get(path + "?limit=1")).body).toMatchObject({
+    entries: [{ seq: 6, source: "runner" }],
+  });
+  expect(unauthenticatedReply.status).toBe(401);
+  expect(otherRunReply.status).toBe(404);
 });
 
 it("cancels the pending authority check when the client closes a log readout", async () => {

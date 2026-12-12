@@ -236,7 +236,8 @@
       "src/core/instance",
       "src/core/records",
       "src/core/sandboxSites",
-      "src/core/security"
+      "src/core/security",
+      "src/utils"
     ],
     "src/core/sandboxSites": [],
     "src/core/files": ["src/core/files/tickets"],

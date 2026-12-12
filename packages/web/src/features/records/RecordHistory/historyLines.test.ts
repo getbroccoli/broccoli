@@ -304,7 +304,7 @@ const line: HistoryLine = {
   operation: "UPDATED",
   occurredAt: "2026-10-23T12:00:00Z",
   author: { kind: "SIGNED_IN_USER", userId: "avery", email: "avery@example.com", name: null },
-  cause: { kind: "EDITED_DIRECTLY", processRun: null },
+  cause: { kind: "EDITED_DIRECTLY", key: "EDITED_DIRECTLY", label: null, processRun: null },
   reason: null,
   changes: [
     change({

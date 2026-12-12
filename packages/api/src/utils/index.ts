@@ -1,4 +1,5 @@
 // Public values.
+export { isStaticAppPagePath, parseAppPagePath } from "./appPagePath";
 export { AnswerTooLargeError, fetchBytes } from "./fetchBytes";
 export { addressKey, managedClientAddressKey } from "./clientAddress";
 export { fetchJson, readText } from "./fetchJson";
@@ -11,6 +12,7 @@ export { readCookie } from "./readCookie";
 export { urlUnder } from "./urlUnder";
 export { collectRegistrations } from "./collectRegistrations";
 export { isNamespacedBy } from "./isNamespacedBy";
+export { moduleIdSchema } from "./moduleId";
 export {
   checkEach,
   collectProblems,
@@ -19,6 +21,7 @@ export {
 } from "./moduleProblems";
 
 // Public types.
+export type { PathSegment } from "./appPagePath";
 export type { ClientAddressMode } from "./clientAddress";
 export type { RasterImage } from "./rasterImage";
 export type { ModuleProblem } from "./moduleProblems";

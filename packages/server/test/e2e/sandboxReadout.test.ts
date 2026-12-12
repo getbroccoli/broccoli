@@ -160,12 +160,17 @@ test("keeps the child's readout token out of the run folder", async ({ running }
   }
 });
 
-test("live and the next runner refuse a retired run", async ({ running, live, prepared }) => {
+test("a restarted runner serves a retired run from its archive", async ({
+  running,
+  live,
+  prepared,
+}) => {
   const { slot, runner, logs, client, path } = running;
   await live.end(prepared.runId);
   await runner.retired;
-  await expect(logs()).rejects.toMatchObject({ code: "CONFLICT", reason: "RUN_ENDED" });
+  await expect(logs()).rejects.toMatchObject({ code: "UNAVAILABLE", reason: "SLOT_UNREACHABLE" });
   await slot.start();
+  expect((await logs()).entries.length).toBeGreaterThan(0);
   expect(await client.get(path + "/logs")).toEqual({ status: 404, body: {} });
 });
 

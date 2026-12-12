@@ -1,5 +1,9 @@
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import type {
+  PermissionProfile,
+  ProfileDefinitions,
+  SecurityContext,
+} from "@getbroccoli/sdk/security";
 import type { BankHolidayCalendar } from "@getbroccoli/sdk/bankHolidays";
 import {
   type Employee,
@@ -25,6 +29,7 @@ import {
   workingPatternRepository,
 } from "../db";
 import { type NewEmployeeInput, parseNewEmployee, tryParseNewEmployee } from "../domain";
+import { giveDemoProfiles as giveDemoProfilesToPeople } from "./giveDemoProfiles";
 import { setNewEmployeeManagers } from "./employeeManagerService";
 import { changeWeek, giveWeek, resetDefaultPattern } from "./termsWeekSetup";
 import { recordCreatedEmployees } from "./recordCreatedEmployees";
@@ -96,6 +101,16 @@ export interface EmployeeSetupService {
     ctx: SecurityContext,
     tx: Tx,
     emailOf: (userId: string) => string,
+  ) => Promise<void>;
+  /**
+   * Gives the named profiles to the demo people among these grants who have a user, skipping every
+   * other grant, and records each change in the person's history in `tx`.
+   */
+  giveDemoProfiles: (
+    ctx: SecurityContext,
+    tx: Tx,
+    grants: readonly { employeeId: string; profile: PermissionProfile }[],
+    definitions: ProfileDefinitions,
   ) => Promise<void>;
   /** Resolves a credentialless demo person's name in the sandbox's own transaction. */
   findSandboxSampleUserId: (ctx: SecurityContext, tx: Tx, name: string) => Promise<string | null>;
@@ -192,6 +207,7 @@ export function createEmployeeSetupService(): EmployeeSetupService {
       ctx.requireSystem();
       await employeeRepository(tx).linkNewUsersToDemo(emailOf);
     },
+    giveDemoProfiles: giveDemoProfilesToPeople,
     async findSandboxSampleUserId(ctx, tx, name) {
       ctx.requireSystem();
       const owner = await owners.readOwner(tx);

@@ -1,6 +1,14 @@
 import { useQuery } from "@apollo/client/react";
-import { CaretLeft, CheckSquare, FileText, House, Robot, Users } from "@phosphor-icons/react";
-import { Link, useRouteContext } from "@tanstack/react-router";
+import {
+  AppWindow,
+  CaretLeft,
+  CheckSquare,
+  FileText,
+  House,
+  Robot,
+  Users,
+} from "@phosphor-icons/react";
+import { Link, useRouteContext, useRouterState } from "@tanstack/react-router";
 import { type ReactNode } from "react";
 import { useViewer } from "@getbroccoli/web-sdk/people";
 import { cn } from "@getbroccoli/web-sdk/ui";
@@ -50,6 +58,7 @@ export function LeftNav({ agentActivity }: Props) {
   const { me: session, mode } = useRouteContext({ from: "__root__" });
   const demoPresent = useDemoPresent();
   const inSettings = useInSettings();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const tasksNeedingYou = useTasksNeedingYou() ?? 0;
   const agentConnected = Boolean(
     useQuery(LeftNavAgentConnectionDocument, { fetchPolicy: "cache-first" }).data
@@ -66,7 +75,10 @@ export function LeftNav({ agentActivity }: Props) {
     },
     { to: "/people", label: t("nav.people"), icon: Users },
     { to: "/documents", label: t("nav.documents"), icon: FileText },
-    ...appMenuItems.useParts().flat(),
+    ...appMenuItems
+      .useParts()
+      .flat()
+      .map((item) => ({ ...item, icon: item.icon ?? AppWindow })),
     ...useManualProcessItems(),
     ...useAppPageItems(),
     {
@@ -121,7 +133,7 @@ export function LeftNav({ agentActivity }: Props) {
           <div className="min-w-0 flex-1 md:flex-none md:pt-1 md:pb-4">
             <WorkspaceMenu />
           </div>
-          <NavList label={t("nav.label")} items={appItems} />
+          <NavList label={t("nav.label")} items={appItems} activePath={pathname} />
           <ProfileMenu />
         </div>
         <div inert={!inSettings} className={cn(menuClass, !inSettings && "max-md:hidden")}>
@@ -178,6 +190,7 @@ function useAppPageItems(): NavItem[] {
     id,
     to: "/$",
     params: { _splat: path.slice(1) },
+    path,
     label,
     icon: menuIconOf(icon),
   }));
@@ -193,6 +206,7 @@ function useManualProcessItems(): NavItem[] {
             id,
             to: "/apps/$moduleId/$processKey/{-$recordId}",
             params: { moduleId, processKey: key },
+            path: `/apps/${moduleId}/${key}`,
             label: menu.label,
             icon: menuIconOf(menu.icon),
           },
