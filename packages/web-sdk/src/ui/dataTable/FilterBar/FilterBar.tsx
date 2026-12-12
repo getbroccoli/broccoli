@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Button } from "../../button";
 import { type FilterChip, type FilterField, isAvailable } from "../filterChips";
@@ -28,6 +28,7 @@ export function FilterBar({
   personLabel,
 }: Props) {
   const offered = renderPersonPicker ? fields : fields.filter(({ kind }) => kind !== "person");
+  const { keys, remove } = useChipKeys(chips.length);
   return (
     <div className="flex w-full min-w-0 flex-col gap-2">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -43,12 +44,15 @@ export function FilterBar({
         <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">
           {chips.map((chip, index) => (
             <FilterChipControl
-              key={`${chip.field}:${index}`}
+              key={`${chip.field}:${keys[index]}`}
               chip={chip}
               field={offered.find(({ name }) => name === chip.field)}
               available={isAvailable(chip, offered)}
               onChange={(next) => onChange(chips.map((item, i) => (i === index ? next : item)))}
-              onRemove={() => onChange(chips.filter((_, i) => i !== index))}
+              onRemove={() => {
+                remove(index);
+                onChange(chips.filter((_, i) => i !== index));
+              }}
               text={text}
               renderPersonPicker={renderPersonPicker}
               personLabel={personLabel}
@@ -61,6 +65,32 @@ export function FilterBar({
       )}
     </div>
   );
+}
+
+/** Keeps pending text edits attached to their chip when the next render moves it. */
+function useChipKeys(count: number) {
+  const [state, setState] = useState(() => ({
+    keys: Array.from({ length: count }, (_, index) => index),
+    nextKey: count,
+    removed: null as number | null,
+  }));
+  if (state.keys.length !== count) {
+    let kept: number[] = [];
+    if (count > state.keys.length) kept = state.keys;
+    if (count === state.keys.length - 1 && state.removed !== null) {
+      kept = state.keys.filter((_, index) => index !== state.removed);
+    }
+    const added = count - kept.length;
+    setState({
+      keys: [...kept, ...Array.from({ length: added }, (_, index) => state.nextKey + index)],
+      nextKey: state.nextKey + added,
+      removed: null,
+    });
+  }
+  return {
+    keys: state.keys,
+    remove: (index: number) => setState({ ...state, removed: index }),
+  };
 }
 
 export type FilterBarText = {

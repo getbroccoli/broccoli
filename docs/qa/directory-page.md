@@ -26,6 +26,7 @@ A manual check of the People page against a development stack.
 - [ ] Add Start date with an inclusive date bound and a readable custom field. The table shows people matching every chip, alongside any name search and sort, and returns to the first page when a chip changes. Try choosing a manager from the employee search and switching its operator to “is me”.
 - [ ] Reload and check that the chips and results come back from the URL. Add a chip for a deleted department or unreadable field to the URL and check that it shows as unavailable, has no effect on the rows, and can be removed.
 - [ ] Select a row, then change a chip and check that the selection clears. Filter to zero rows, check “Nobody matches these filters”, and use Clear to restore the results for the current text search.
+- [ ] Add two Job title chips. Type in the first, then immediately remove it. The second stays empty. Repeat, typing in the second and removing the first. The second keeps the typed value.
 - [ ] Typing in the search filters by first name, last name, full name or email, ignoring case, after a short pause; the URL holds `q` and the list goes back to the first page.
 - [ ] A search without matches shows "No people match “…”"; "Clear search" empties the field and the URL.
 
