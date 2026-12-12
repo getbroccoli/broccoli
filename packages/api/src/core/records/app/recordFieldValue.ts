@@ -49,8 +49,7 @@ export async function normalizeFieldValue(
       return text;
     }
     case "markdown":
-      if (typeof value !== "string") throw refuse(field, "invalid");
-      return value;
+      return normalizeMarkdown(field, value);
     case "choice":
       if (typeof value !== "string" || !field.options?.some(({ id }) => id === value)) {
         throw refuse(field, "invalid_value");
@@ -74,6 +73,14 @@ export async function normalizeFieldValue(
     case "link":
       return normalizeLink(ctx, registry, field, value);
   }
+}
+
+/** A Markdown field's text, or null when it is blank and the field is optional. */
+function normalizeMarkdown(field: FieldDescription, value: unknown): string | null {
+  if (typeof value !== "string") throw refuse(field, "invalid");
+  if (value.trim() !== "") return value;
+  if (field.required) throw refuse(field, "required");
+  return null;
 }
 
 /** A person's id the caller may read, as its stored lowercase form. */
