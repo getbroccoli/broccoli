@@ -15,6 +15,9 @@ const AGENT_CONNECTION_QUERIES = new Set([
   "Studio",
 ]);
 
+/** How long to wait before reopening a stream the browser gave up on. */
+const REOPEN_MS = 10_000;
+
 /** A message of the live stream: what to read again, never data. */
 type LiveMessage =
   | { type: "records.changed"; records: ChangedRecord[] }
@@ -28,8 +31,7 @@ type LiveMessage =
  * - their agent connecting, a connection ending or their agent calling a tool, after which the
  *   open queries that show it read again.
  *
- * The browser reopens a dropped stream by itself; every open query reads again then, for a change
- * made while it was closed.
+ * A dropped stream reopens, and the whole cache reads again then, for a change made while it was closed.
  */
 export function useLiveNudges(): void {
   const apolloClient = useApolloClient();
@@ -74,14 +76,37 @@ export function useLiveNudges(): void {
         await readEveryQuery();
       } else readAgentAgain();
     };
-    let opened = false;
-    const stream = new EventSource(`/api/live?tab=${TAB_ID}`);
+    // Hidden queries missed what changed while the stream was closed, so nothing cached stays.
+    return openLiveStream(onMessage, () => void apolloClient.resetStore().catch(() => undefined));
+  }, [apolloClient, router]);
+}
+
+/**
+ * Opens this tab's live stream and reopens it when dropped, even after an error reply, which makes
+ * the browser give up, such as a proxy's during a deploy. Returns what closes it.
+ */
+function openLiveStream(
+  onMessage: (message: LiveMessage) => Promise<void>,
+  onReopened: () => void,
+): () => void {
+  let opened = false;
+  let stream: EventSource;
+  let reopen: ReturnType<typeof setTimeout> | undefined;
+  const open = () => {
+    stream = new EventSource(`/api/live?tab=${TAB_ID}`);
     stream.onmessage = (event: MessageEvent<string>) =>
       void onMessage(JSON.parse(event.data) as LiveMessage);
     stream.onopen = () => {
-      if (opened) void readEveryQuery();
+      if (opened) onReopened();
       opened = true;
     };
-    return () => stream.close();
-  }, [apolloClient, router]);
+    stream.onerror = () => {
+      if (stream.readyState === EventSource.CLOSED) reopen = setTimeout(open, REOPEN_MS);
+    };
+  };
+  open();
+  return () => {
+    clearTimeout(reopen);
+    stream.close();
+  };
 }

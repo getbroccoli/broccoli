@@ -36,12 +36,23 @@ export async function markRecordsStale(
 ): Promise<void> {
   const cache = client.cache as InMemoryCache;
   const placed = new Set(records.filter((record) => isPlaced(cache, record)));
-  const everyQuery = records.some((record) => !placed.has(record) || changesLists(record));
+  const listed = records.filter((record) => !placed.has(record) || changesLists(record));
   await client.refetchQueries({
     updateCache: (cache) => {
-      for (const record of records) markStale(cache, record, placed.has(record));
+      for (const record of records) markStale(cache, record);
+      for (const typename of new Set(listed.map(({ type }) => typenameOf(type)))) {
+        forgetListsOf(cache, typename);
+      }
     },
-    ...(everyQuery ? { include: "active" } : {}),
+    ...(listed.length > 0 ? { include: "active" } : {}),
+    // A new read: one already in flight may have read the records before they changed.
+    onQueryUpdated: (query) =>
+      client.query({
+        query: query.query,
+        variables: query.variables,
+        fetchPolicy: "network-only",
+        context: { queryDeduplication: false },
+      }),
   });
 }
 
@@ -55,7 +66,7 @@ function changesLists({ id, operation }: ChangedRecord): boolean {
   return id === undefined || operation !== "UPDATED";
 }
 
-function markStale(cache: ApolloCache, record: ChangedRecord, placed: boolean): void {
+function markStale(cache: ApolloCache, record: ChangedRecord): void {
   const typename = typenameOf(record.type);
   const ids =
     record.id === undefined
@@ -72,7 +83,6 @@ function markStale(cache: ApolloCache, record: ChangedRecord, placed: boolean): 
           KEY_FIELDS.has(fieldName) ? value : DELETE,
       });
   }
-  if (!placed || changesLists(record)) forgetListsOf(cache, typename);
 }
 
 /**

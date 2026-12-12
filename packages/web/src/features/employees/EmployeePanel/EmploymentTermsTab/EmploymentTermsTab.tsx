@@ -29,8 +29,10 @@ type Props = {
  * terms.
  */
 export function EmploymentTermsTab({ employeeId, ...props }: Props) {
+  // Terms published in Settings plan changes here and send this tab no nudge, so each showing reads it.
   const { data, error, refetch } = useQuery(EmploymentTermsTabDocument, {
     variables: { id: employeeId },
+    fetchPolicy: "cache-and-network",
   });
   const employmentTerms = data?.employee?.employmentTerms;
   if (error) {

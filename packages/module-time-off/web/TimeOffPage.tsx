@@ -31,8 +31,10 @@ export function TimeOffPage() {
   const navigate = useNavigate({ from: "/time-off" });
   const me = useViewer();
   const range = monthRange(month);
+  // A decision in Tasks changes the month and sends this tab no nudge, so revisits read it again.
   const { data, error, refetch } = useQuery(WhosOutDocument, {
     variables: range,
+    fetchPolicy: "cache-and-network",
   });
   const buttons = headerButtons(
     data?.employees.edges.map(({ node }) => node) ?? [],

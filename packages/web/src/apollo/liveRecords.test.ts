@@ -1,5 +1,5 @@
 import { ApolloClient, ApolloLink, gql, InMemoryCache } from "@apollo/client";
-import { of } from "rxjs";
+import { delay, of } from "rxjs";
 import { expect, it, vi } from "vitest";
 
 import { markRecordsStale } from "./liveRecords";
@@ -39,20 +39,6 @@ const LOCATIONS = gql`
   }
 `;
 
-/** A client whose API answers with Amira's current job title, and which counts what it sends. */
-function clientAnswering() {
-  const api = { jobTitle: "Engineer", sent: [] as string[] };
-  const link = new ApolloLink((operation) => {
-    api.sent.push(operation.operationName ?? "");
-    const timeOff = [{ __typename: "TimeOff", id: "holiday" }];
-    const amira = { __typename: "Employee", id: "amira", jobTitle: api.jobTitle, timeOff };
-    const locations = [{ __typename: "Location", id: "london", name: "London" }];
-    return of({ data: { employee: amira, employees: [amira], locations } });
-  });
-  const cache = new InMemoryCache({ possibleTypes: { AnyRecord: ["Employee", "TimeOff"] } });
-  return { api, client: new ApolloClient({ link, cache }) };
-}
-
 it("reads a query on screen again when a record it shows changed, showing the old value meanwhile", async () => {
   const { api, client } = clientAnswering();
   const shown: (string | undefined)[] = [];
@@ -66,7 +52,8 @@ it("reads a query on screen again when a record it shows changed, showing the ol
   await markRecordsStale(client, [{ type: "employee", id: "amira", operation: "UPDATED" }]);
 
   await vi.waitFor(() => expect(shown.at(-1)).toBe("Lead engineer"));
-  expect(shown).toEqual(["Engineer", "Lead engineer"]);
+  // Nothing between the old value and the new: only the first read showed none while loading.
+  expect(shown).toEqual([undefined, "Engineer", "Lead engineer"]);
   expect(api.sent.toSorted()).toEqual(["Locations", "Panel", "Panel"]);
   panel.unsubscribe();
   locations.unsubscribe();
@@ -117,3 +104,18 @@ it("reads a hidden list held by another record from the API when a record of its
   expect(client.readQuery({ query: TIME_OFF })).toBeNull();
   expect(client.readQuery({ query: PANEL })).not.toBeNull();
 });
+
+/** A client whose API answers with Amira's current job title, and which counts what it sends. */
+function clientAnswering() {
+  const api = { jobTitle: "Engineer", sent: [] as string[] };
+  const link = new ApolloLink((operation) => {
+    api.sent.push(operation.operationName ?? "");
+    const timeOff = [{ __typename: "TimeOff", id: "holiday" }];
+    const amira = { __typename: "Employee", id: "amira", jobTitle: api.jobTitle, timeOff };
+    const locations = [{ __typename: "Location", id: "london", name: "London" }];
+    // Later, as a real API answers.
+    return of({ data: { employee: amira, employees: [amira], locations } }).pipe(delay(0));
+  });
+  const cache = new InMemoryCache({ possibleTypes: { AnyRecord: ["Employee", "TimeOff"] } });
+  return { api, client: new ApolloClient({ link, cache }) };
+}
