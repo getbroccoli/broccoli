@@ -28,11 +28,7 @@ import {
   DialogTitle,
 } from "@getbroccoli/web-sdk/ui";
 
-import {
-  CancelTimeOffDocument,
-  TimeOffBookingPreviewDocument,
-  WhosOutDocument,
-} from "./__generated__/graphql";
+import { CancelTimeOffDocument } from "./__generated__/graphql";
 import { decisionLine } from "./timeOffRequestText";
 import { TimeOffStatusChip } from "./PersonTimeOff/TimeOffStatusChip";
 
@@ -67,12 +63,8 @@ export function BookingDetailsDialog({
   const [confirming, setConfirming] = useState(false);
   const [cancel, cancelling] = usePayloadMutation(CancelTimeOffDocument, {
     update: (cache) => forgetCancelledTimeOff(cache, employeeId),
-    // An open Book time off may have clashed with this booking; a cancelled request's task ended.
-    refetch: [
-      WhosOutDocument,
-      TimeOffBookingPreviewDocument,
-      ...(timeOff.status === "PENDING_APPROVAL" ? [MY_TASKS_QUERY] : []),
-    ],
+    // Evicting the person's time off reads the calendar again; a cancelled request's task ended.
+    refetch: timeOff.status === "PENDING_APPROVAL" ? [MY_TASKS_QUERY] : [],
   });
   const typeName = timeOff.timeOffType?.name ?? t("timeOff.off");
   const decisionTask = decisionTaskOf(timeOff);

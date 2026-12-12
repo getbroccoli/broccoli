@@ -11,7 +11,6 @@ import { TimeOffSettingsDocument } from "./__generated__/graphql";
 export function forgetPersonTimeOff(cache: ApolloCache, employeeId: string): void {
   const id = cache.identify({ __typename: "Employee", id: employeeId });
   cache.evict({ id, fieldName: "whosOut" });
-  cache.evict({ id, fieldName: "canCreate" });
   forgetPersonTimeOffFigures(cache, employeeId);
 }
 
@@ -30,6 +29,11 @@ function forgetPersonTimeOffFigures(cache: ApolloCache, employeeId: string): voi
  */
 export function forgetEmployeeTimeOff(cache: ApolloCache, employeeId: string): void {
   forgetPersonTimeOff(cache, employeeId);
+  // A week, terms or profile change can change what the viewer may book for them.
+  cache.evict({
+    id: cache.identify({ __typename: "Employee", id: employeeId }),
+    fieldName: "canCreate",
+  });
   // Only time off's rules leave their terms: the week and periods that change returned stay.
   cache.modify<{ employmentTerms: Record<string, unknown> | null }>({
     id: cache.identify({ __typename: "Employee", id: employeeId }),
