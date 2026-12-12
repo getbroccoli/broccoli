@@ -139,7 +139,7 @@ test("filtering by salary finds the salary change and skips a later edit that re
   expect(page.edges.map(({ node }) => node.id)).toEqual([saved.historyLine!.id]);
 });
 
-test("filtering one's own history costs no more queries than reading the same unfiltered page", async ({
+test("filtering one's own salary history adds at most one reporting-line read for working week visibility", async ({
   orm,
   seed,
 }) => {
@@ -156,5 +156,6 @@ test("filtering one's own history costs no more queries than reading the same un
 
   expect(plain.result.edges.map(({ node }) => node.id)).toEqual([historyLine!.id]);
   expect(filtered.result.edges).toEqual(plain.result.edges);
-  expect(filtered.queries).toBeLessThanOrEqual(plain.queries);
+  // The filtered read also decides the person's working week, one reporting-line read for the request.
+  expect(filtered.queries).toBeLessThanOrEqual(plain.queries + 1);
 });

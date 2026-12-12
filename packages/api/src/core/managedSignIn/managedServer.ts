@@ -6,7 +6,7 @@ import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type { SecretBox } from "@getbroccoli/sdk/module";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
-import { createBetterAuth, type DeploymentServer } from "../auth";
+import { createBetterAuth, passwordRateLimit, type DeploymentServer } from "../auth";
 import type { ManagedDeployment } from "../env";
 import { createInstanceService, type PasswordResetEmailService } from "../instance";
 import type { Readiness } from "../readiness";
@@ -71,7 +71,8 @@ export function managedServer({
     router: express
       .Router()
       .use(initRouter({ transact, tokenCheck, readiness, auth, logger, instanceId, secretBox }))
-      .use(waitingGate(auth)),
+      .use(waitingGate(auth))
+      .use(passwordRateLimit("managed")),
     initStatus: async () => ((await auth.current()) ? "ready" : "waiting"),
     // The waiting gate answers until init stored the assignment, so it exists here.
     publicOrigin,

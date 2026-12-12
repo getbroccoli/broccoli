@@ -1,5 +1,6 @@
 // Public values.
 export { AnswerTooLargeError, fetchBytes } from "./fetchBytes";
+export { addressKey, managedClientAddressKey } from "./clientAddress";
 export { fetchJson, readText } from "./fetchJson";
 export { normalizeImage } from "./normalizeImage";
 export { parseRasterImage } from "./rasterImage";
@@ -18,5 +19,6 @@ export {
 } from "./moduleProblems";
 
 // Public types.
+export type { ClientAddressMode } from "./clientAddress";
 export type { RasterImage } from "./rasterImage";
 export type { ModuleProblem } from "./moduleProblems";

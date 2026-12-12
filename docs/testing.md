@@ -62,7 +62,7 @@ Load tests fill Postgres with a large workspace, such as the daily allowance job
 pnpm --filter "@getbroccoli/*" --no-bail test:load
 ```
 
-Each checkout gets its own container on a free port, so worktrees can run the tests at the same time. The data lives in memory; removing the container discards it, including databases left by an interrupted run. To use another Postgres server, set `TEST_DATABASE_URL` to an admin connection URL; the tests create and drop only databases named `broccoli_test_*`.
+Each checkout gets its own container on a free port, so worktrees can run the tests at the same time. The test services share a `test` network, so they never join a running stack's database network. The data lives in memory; removing the container discards it, including databases left by an interrupted run. To use another Postgres server, set `TEST_DATABASE_URL` to an admin connection URL; the tests create and drop only databases named `broccoli_test_*`.
 
 ## Evals
 

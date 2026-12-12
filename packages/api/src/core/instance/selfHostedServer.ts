@@ -1,8 +1,9 @@
 import type { BetterAuthPlugin } from "better-auth";
+import express from "express";
 import type { Logger } from "@getbroccoli/sdk";
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
 
-import type { DeploymentServer } from "../auth";
+import { passwordRateLimit, type DeploymentServer } from "../auth";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "./app";
 import { selfHostedAuth } from "./betterAuth";
 import { setupRouter } from "./http";
@@ -34,7 +35,7 @@ export function selfHostedServer({
   const configuredOrigin = publicOrigin ? () => Promise.resolve(publicOrigin) : undefined;
   return {
     auth: selfHostedAuth({ ...options, publicUrl }),
-    router: setupRouter(publicUrl),
+    router: express.Router().use(passwordRateLimit("self_hosted")).use(setupRouter(publicUrl)),
     publicOrigin: (request) =>
       Promise.resolve(publicOrigin || `${request.protocol}://${request.host}`),
     trustedPublicOrigin: configuredOrigin,
