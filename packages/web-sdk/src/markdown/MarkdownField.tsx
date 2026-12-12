@@ -8,6 +8,8 @@ import { t } from "../copy";
 import { FieldError, Label } from "../ui";
 import { MARKDOWN_STYLES } from "./Markdown";
 import { createMarkdownEditor, textToSave } from "./markdownEditor";
+import type { MarkdownAttachment } from "./markdownImage";
+import { createMarkdownImagePreviews } from "./markdownImagePreviews";
 import { type UploadMarkdownImage, uploadImageAtCursor } from "./markdownImageUpload";
 import { MarkdownToolbar } from "./MarkdownToolbar";
 import { tooComplexToFormat } from "./tooComplexToFormat";
@@ -21,6 +23,8 @@ type Props = {
   defaultValue: string;
   /** Called with the Markdown only after a deliberate change, and with the original text on undo. */
   onChange: (text: string) => void;
+  /** Existing record attachments the editor may show as images. */
+  attachments?: readonly MarkdownAttachment[];
   /** Uploads a PNG or JPEG to the record and returns its id or a refusal to show. */
   onImage?: UploadMarkdownImage;
   /** Reports when image uploads start and when the editor has applied their results or closed. */
@@ -36,6 +40,7 @@ export function MarkdownField({
   hint,
   defaultValue,
   onChange,
+  attachments,
   onImage,
   onImagePendingChange,
   error,
@@ -51,6 +56,7 @@ export function MarkdownField({
   const onImagePendingChangeRef = useRef(onImagePendingChange);
   const [imageRefusal, setImageRefusal] = useState<string>();
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [previews] = useState(createMarkdownImagePreviews);
   const [length, setLength] = useState(initialText.length);
   const [, setRevision] = useState(0);
 
@@ -59,6 +65,8 @@ export function MarkdownField({
     onImageRef.current = onImage;
     onImagePendingChangeRef.current = onImagePendingChange;
   }, [onChange, onImage, onImagePendingChange]);
+
+  useLayoutEffect(() => previews.setAttachments(attachments), [attachments, previews]);
 
   useLayoutEffect(() => {
     // Too complex to edit: no editor, so a save can never write over the text.
@@ -72,6 +80,7 @@ export function MarkdownField({
     void createMarkdownEditor({
       root: element,
       text: initialText,
+      previews,
       images: {
         uploadOf: () => onImageRef.current,
         showRefusal: setImageRefusal,
@@ -108,7 +117,7 @@ export function MarkdownField({
       void created?.destroy();
     };
     // Mounted once per record: the record form keys the field, so a new record mounts a new editor.
-  }, [initialText, complex]);
+  }, [initialText, complex, previews]);
 
   const lengthError =
     maxLength !== undefined && length > maxLength

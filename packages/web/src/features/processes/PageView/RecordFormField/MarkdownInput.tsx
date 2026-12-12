@@ -30,7 +30,7 @@ export function MarkdownInput({
   onImagePendingChange,
   attachmentRecord,
 }: Props) {
-  const { upload } = useRecordAttachments(
+  const { attachments, upload } = useRecordAttachments(
     attachmentRecord?.recordType ?? "",
     attachmentRecord?.recordId ?? "",
   );
@@ -44,6 +44,7 @@ export function MarkdownInput({
         maxLength={MAX_MARKDOWN_LENGTH}
         error={error}
         onChange={onChange}
+        attachments={attachments}
         onImage={upload}
         onImagePendingChange={onImagePendingChange}
       />

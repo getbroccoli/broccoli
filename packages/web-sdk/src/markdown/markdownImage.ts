@@ -39,5 +39,5 @@ export function imageMarkdownOf(name: string, id: string): string {
 
 /** A same-origin path starts with one `/`; `//host` is another origin. */
 function isSameOriginPath(url: string) {
-  return url.startsWith("/") && !url.startsWith("//");
+  return url.startsWith("/") && !url.startsWith("//") && !/[\\\t\n\r]/.test(url);
 }

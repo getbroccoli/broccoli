@@ -7,6 +7,7 @@ import { callCommand, getMarkdown } from "@milkdown/utils";
 import { expect, it, onTestFinished, vi } from "vitest";
 
 import { createMarkdownEditor, textToSave } from "./markdownEditor";
+import { createMarkdownImagePreviews } from "./markdownImagePreviews";
 import { uploadImageAtCursor } from "./markdownImageUpload";
 
 it("writes agent-written Markdown in normal form back byte-identical", async () => {
@@ -77,6 +78,24 @@ it("draws an image as a chip with its alt text and loads nothing", async () => {
 
   expect(root.querySelector("img[src]")).toBeNull();
   expect(root.querySelector('span[data-type="image"]')?.textContent).toBe("a");
+});
+
+it("shows an image when its attachment arrives without changing the Markdown", async () => {
+  const previews = createMarkdownImagePreviews();
+  const markdown = "![Screenshot](attachment:screenshot)";
+  const onText = vi.fn();
+  const { root, editor } = await editorOf(markdown, onText, undefined, previews);
+  expect(root.querySelector("img[src]")).toBeNull();
+
+  previews.setAttachments([{ id: "screenshot", mimeType: "image/png", url: "/files/screen.png" }]);
+  expect(root.querySelector("img[alt=Screenshot]")?.getAttribute("src")).toBe("/files/screen.png");
+
+  previews.setAttachments([
+    { id: "screenshot", mimeType: "image/png", url: "/\\elsewhere.test/img" },
+  ]);
+  expect(root.querySelector("img[src]")).toBeNull();
+  expect(editor.action(getMarkdown()).trim()).toBe(markdown);
+  expect(onText).not.toHaveBeenCalled();
 });
 
 it("keeps uploads pending until onText receives the final attachment", async () => {
@@ -267,9 +286,10 @@ async function editorOf(
   text: string,
   onText: (text: string) => void = () => {},
   images?: Parameters<typeof createMarkdownEditor>[0]["images"],
+  previews?: Parameters<typeof createMarkdownEditor>[0]["previews"],
 ) {
   const root = document.createElement("div");
-  const editor = await createMarkdownEditor({ root, text, onText, images });
+  const editor = await createMarkdownEditor({ root, text, onText, images, previews });
   onTestFinished(async () => {
     await editor.destroy();
   });
