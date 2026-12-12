@@ -117,11 +117,19 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   });
   // Built below; a call reaches it only once the start finished.
   const setFields: CustomFields["setFields"] = (...args) => customFields.setFields(...args);
+  // The record handle modules get and core's own GraphQL mutation saves through.
+  const records = createRecordsHandle(
+    core.orm,
+    () => allRecordTypes,
+    attachmentDeps(core),
+    setFields,
+    employees,
+  );
   // What every optional module gets, beside the built-in modules it may depend on by id.
   const shared: Omit<OptionalModuleDependencies, "options"> = {
     ...core,
     ...{ employees, bankHolidays, approvals, tasks },
-    records: createRecordsHandle(core.orm, () => allRecordTypes, attachmentDeps(core), setFields),
+    records,
     decisions: aiSettings.decisions,
     perRequest,
     readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
@@ -311,7 +319,11 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   problems.throwIfAny();
   const sandboxPeople = createSandboxPeopleService(core.orm, profiles);
   return {
-    manifests: [...manifests, recordsModule(core, allRecordTypes), pages],
+    manifests: [
+      ...manifests,
+      recordsModule(core, allRecordTypes, (ctx, tx, change) => records.saveField(ctx, tx, change)),
+      pages,
+    ],
     sandboxPeople: (query) => sandboxPeople.readPeople(system, query),
     sandboxAppMenu: () => ({
       paths: appMenuPaths,

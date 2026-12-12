@@ -1,4 +1,5 @@
 export { checkRecordPorts } from "./checkRecordPorts";
+export { editableFieldsOf } from "./editableFieldsOf";
 export { readableAmong } from "./readableAmong";
 export { permissionObjectOf, registrationOf, takesWritableCustomFields } from "./registrationOf";
 export { moduleOfRecordType } from "./recordTypeModule";

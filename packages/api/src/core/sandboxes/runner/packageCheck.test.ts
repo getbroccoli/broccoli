@@ -35,6 +35,7 @@ it.each([
     name: "Demo",
     slot: "AGENT",
     purpose: "CHECK_PACKAGES",
+    appliedPackageJournalsAllowed: false,
     credential: "run-credential",
     ownSite: true,
     origin: "https://demo.runs.test",

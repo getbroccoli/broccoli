@@ -3,6 +3,7 @@ import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import { createLogger } from "../../src/core/logger";
 import { createRecordsHandle } from "../../src/core/records";
+import { createEmployeesHandle } from "../../src/modules/employees";
 import { agentConnectionService } from "./agentConnectionService";
 import { fileStorage } from "./statelessServices";
 import { testTransactor } from "./testTransactor";
@@ -20,6 +21,7 @@ export function recordsHandle(orm: Orm, recordTypes: RecordTypeRegistry = {}): R
       uploadKey: () => Promise.resolve("11".repeat(32)),
     },
     fieldWritesUnwired,
+    createEmployeesHandle({ orm }),
   );
 }
 

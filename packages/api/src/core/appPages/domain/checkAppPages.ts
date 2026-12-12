@@ -1,4 +1,5 @@
 import type { AppPageDeclaration, PageActionRegistration } from "@getbroccoli/sdk/module";
+import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 import type { PageActionBinding, PageSpec } from "@getbroccoli/web-sdk/pages";
 
 import {
@@ -10,6 +11,7 @@ import {
   reachedRegistrations,
   UNREACHED,
 } from "../../processes";
+import { editableFieldsOf } from "../../records";
 import { checkEach, collectProblems, isNamespacedBy, moduleProblem } from "../../../utils";
 import { pagePatternProblem } from "./pagePatternProblem";
 import { addressShapeOf, paramNamesOf, parseAppPagePath, type PathSegment } from "./appPagePath";
@@ -25,6 +27,9 @@ export interface RecordParam {
   recordType: string;
   field: string | null;
 }
+
+/** Reads the fields a record type's updates may change, if its module reaches it. */
+type EditableFieldsOf = (recordType: string) => readonly string[];
 
 /** A module's app page as checked at startup, with its path and spec parsed. */
 export interface CheckedAppPage {
@@ -58,11 +63,12 @@ export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage
         }
       }),
     );
-    const portOf: PortOf = (recordType) => reachedBy(module)(recordType)?.port;
-    const attachmentsOn = (recordType: string) =>
-      reachedBy(module)(recordType)?.attachments === true;
+    const reached = (recordType: string) => reachedBy(module)(recordType);
+    const portOf: PortOf = (recordType) => reached(recordType)?.port;
+    const editableFields: EditableFieldsOf = (recordType) => editableFieldsIn(reached(recordType));
+    const attachmentsOn = (recordType: string) => reached(recordType)?.attachments === true;
     const takesCustomFields = (recordType: string) =>
-      reachedBy(module)(recordType)?.customFields !== undefined;
+      reached(recordType)?.customFields !== undefined;
     const pages =
       problems.check(() =>
         checkEach(module.appPages ?? [], (page) => {
@@ -70,6 +76,7 @@ export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage
             module.id,
             page,
             portOf,
+            editableFields,
             canonicalId,
             attachmentsOn,
             takesCustomFields,
@@ -109,6 +116,7 @@ function checkedPage(
   moduleId: string,
   page: AppPageDeclaration,
   portOf: PortOf,
+  editableFields: EditableFieldsOf,
   canonicalId: ReturnType<typeof canonicalIdOf>,
   attachmentsOn: (recordType: string) => boolean,
   takesCustomFields: (recordType: string) => boolean,
@@ -140,7 +148,34 @@ function checkedPage(
   if (typeof spec === "string") return spec;
   const patternReason = pagePatternProblem(spec, portOf);
   if (patternReason) return patternReason;
+  const saveReason = unsaveableFieldProblem(spec, editableFields, portOf);
+  if (saveReason) return saveReason;
   return { moduleId, path: page.path, segments, menu: page.menu ?? null, recordParams, spec };
+}
+
+/**
+ * Why a form that saves each change cannot save: one of its fields is not one the record type's
+ * updates change, so the save would be refused after the person saw their own edit.
+ */
+function unsaveableFieldProblem(
+  spec: PageSpec,
+  editableFields: EditableFieldsOf,
+  portOf: PortOf,
+): string | null {
+  for (const [key, element] of Object.entries(spec.elements)) {
+    if (element.type !== "RecordForm" || element.on?.change?.action !== "saveField") continue;
+    const { recordType, fields } = element.props;
+    const field = fields.find((name) => !editableFields(recordType).includes(name));
+    if (field === undefined) continue;
+    const label = portOf(recordType)?.label ?? recordType;
+    return `element ${key} binds change to saveField for field ${field}, which ${label}'s updates can't change`;
+  }
+  return null;
+}
+
+/** The fields a record type's updates change, or none when the page's module does not reach it. */
+function editableFieldsIn(registration: RecordTypeRegistration | undefined): readonly string[] {
+  return registration ? editableFieldsOf(registration) : [];
 }
 
 /** Why a button cannot do what it asks: open a page its module lacks or with other params, or call an action its module lacks. */

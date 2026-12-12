@@ -8,6 +8,7 @@ export {
   SandboxMigrationProofFailed,
   SandboxRunnerImageMismatch,
   SANDBOX_RUN_STATES,
+  SANDBOX_STARTING_DATABASES,
   STARTING_DATA,
   SUPPORTED_STARTING_DATA,
   agentMayRead,
@@ -148,6 +149,7 @@ export type {
   SandboxEndReason,
   SandboxRunFailure,
   SandboxRunState,
+  SandboxStartingDatabase,
   StartingData,
   SupportedStartingData,
 } from "./sandboxValues";

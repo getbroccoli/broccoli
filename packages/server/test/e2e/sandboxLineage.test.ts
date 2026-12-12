@@ -1,3 +1,5 @@
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { connect } from "node:net";
 import { APPLIED_MIGRATION_DIFFERS_EXIT_CODE } from "@getbroccoli/api";
@@ -6,6 +8,7 @@ import {
   expect,
   preparedSandboxTest,
   runnerSlot,
+  sandboxPrepareCommand,
   sandboxRows,
   startTestBroccoliServer,
   SYSTEM,
@@ -14,6 +17,38 @@ import {
   waitForStartup,
   type ChildLauncher,
 } from "#test/support";
+
+test("declared migrations refuse a new entry before an applied entry as changed lineage", async ({
+  databaseUrl,
+}) => {
+  const migration = (when: number) => ({
+    tag: `migration_${when}`,
+    when,
+    hash: createHash("sha256").update(`select ${when}`).digest("hex"),
+    breakpoints: true,
+    sql: [`select ${when}`],
+  });
+  const apply = async (entries: number[], keep: boolean) => {
+    const [executable, ...args] = sandboxPrepareCommand;
+    const child = spawn(executable!, [...args, "--declared-migrations"], {
+      env: { DATABASE_URL: databaseUrl, APPLIED_PACKAGE_JOURNALS_ALLOWED: String(keep) },
+      stdio: ["pipe", "ignore", "inherit", "ipc"],
+    });
+    const exited = once(child, "close");
+    child.stdin!.end(
+      JSON.stringify([
+        {
+          definition: { id: "acme.preview", sdkRange: "*", dependsOn: [] },
+          migrations: { table: "preview_migrations", prepared: entries.map(migration) },
+        },
+      ]),
+    );
+    return exited;
+  };
+
+  expect(await apply([1, 3], false)).toEqual([0, null]);
+  expect(await apply([1, 2, 3], true)).toEqual([APPLIED_MIGRATION_DIFFERS_EXIT_CODE, null]);
+});
 
 preparedSandboxTest.for([
   {

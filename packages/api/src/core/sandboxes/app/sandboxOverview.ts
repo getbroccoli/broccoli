@@ -181,12 +181,27 @@ function runStatusOf(
       run.migrations?.migrationPlanTooLarge || run.migrations?.packageArchivesTooLarge
         ? { releaseStep: run.migrations.releaseStep }
         : run.migrations,
+    startingDatabase: run.startingDatabase,
     guidance:
       run.state === "READY" && !runBuildMatchesImage(build, releaseIdentity)
         ? RUN_IMAGE_CHANGED
-        : guidanceOf(run.migrations),
+        : (guidanceOf(run.migrations) ?? changedMigrationGuidance(run)),
   };
 }
+
+/** Why the preview's test data was or will be reset: a migration that already ran changed. */
+function changedMigrationGuidance(run: StoredSandboxRun): string | null {
+  if (run.startingDatabase === "FRESH_DATABASE_AFTER_CHANGED_MIGRATION")
+    return `Test data was reset because a migration that already ran has changed. ${ADD_MIGRATIONS}`;
+  if (
+    run.startingDatabase === "KEPT_DATABASE" &&
+    run.migrations?.releaseStep === "APPLIED_MIGRATION_DIFFERS"
+  )
+    return `A migration that already ran on the kept test data has changed, so Broccoli restarts the preview on fresh data within a minute. ${ADD_MIGRATIONS}`;
+  return null;
+}
+
+const ADD_MIGRATIONS = "Add a new migration instead of editing one that ran.";
 
 async function summariesOf(
   live: OverviewDependencies,

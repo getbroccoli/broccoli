@@ -12,6 +12,17 @@ import { loadPackagedWebModules } from "./modulePackages";
 import { composeWebModules } from "./modules";
 import { parseAppSearch } from "./parseAppSearch";
 
+// Sandbox runs refuse service workers.
+if (
+  import.meta.env.PROD &&
+  "serviceWorker" in navigator &&
+  !document.querySelector('meta[name="broccoli-sandbox"]')
+) {
+  void navigator.serviceWorker.register("/sw.js").catch(() => {
+    console.warn("Could not register the updating page service worker.");
+  });
+}
+
 // Package caches and pages must be known before the one-shot client and router are created.
 const { routeTree, moduleCaches } = composeWebModules(await loadPackagedWebModules());
 // The client tells the router to re-check the session when the API refuses a request

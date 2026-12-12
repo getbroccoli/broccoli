@@ -17,6 +17,7 @@ import {
   sandboxesShownTo,
   type SandboxEndReason,
   type SandboxRunState,
+  type SandboxStartingDatabase,
   type SandboxSlot,
   type StartingData,
   type SlotSites,
@@ -86,6 +87,8 @@ export interface SandboxStatus {
     endedAt: Date | null;
     /** Reported by the sandbox; display data only. */
     migrations: RunMigrations | null;
+    /** Whether the run kept the previous version's test data. */
+    startingDatabase: SandboxStartingDatabase;
     guidance: string | null;
   } | null;
 }
@@ -131,8 +134,8 @@ export interface SandboxService
     buildDigest: string;
     name: string;
     build: { release: string; packages: BuildPackageEntry[] };
-    /** The version the build changes live to, when it changes exactly one module. */
-    version: string | null;
+    /** The version and module the build changes live to, when it changes exactly one module. */
+    change: { module: string; version: string } | null;
     /** The preview's restart on a copy of live, when the review made one, with the run it ended. */
     restart: { ended: EndedRun | null } | null;
   }>;
@@ -319,7 +322,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
           release: current.build.release,
           packages: entries,
         },
-        version: change?.version ?? null,
+        change,
       };
     },
 

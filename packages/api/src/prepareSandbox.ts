@@ -4,7 +4,7 @@ import type { Transact } from "@getbroccoli/sdk/db";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import { todayInUtc } from "@getbroccoli/sdk/dates";
 
-import { connectDatabase, createBeforeCommitBus, transactor } from "./core/db";
+import { connectDatabase, createBeforeCommitBus, MIGRATIONS_SCHEMA, transactor } from "./core/db";
 import { createEventBus } from "./core/events";
 import { createSetupDemoService } from "./core/instance";
 import { createJobRunner } from "./core/jobs";
@@ -31,9 +31,10 @@ interface PrepareSandboxInput {
 }
 
 /**
- * Prepares a new sandbox database as the release does: applies every journal, then in one
- * transaction sets up demo people on the selected settings. The credentialless sample owner
- * takes live's owner id. All user addresses are `<user id>@sandbox.invalid`.
+ * Prepares a new sandbox database as the release does: applies every journal, then either sets up demo
+ * people on the selected settings or, for a copy of live, links its demo people and claims the demo
+ * parts of the modules it already runs. The credentialless sample owner takes live's owner id. All
+ * user addresses are `<user id>@sandbox.invalid`.
  */
 export async function prepareSandbox(input: PrepareSandboxInput): Promise<void> {
   const { databaseUrl, dataDir, ownerUserId, release, modules, logger } = input;
@@ -46,7 +47,9 @@ export async function prepareSandbox(input: PrepareSandboxInput): Promise<void> 
   const transact = transactor(database.orm, createEventBus(logger), beforeCommit);
   const jobRunner = createJobRunner(databaseUrl, logger);
   try {
-    if (input.seed?.startingData === "FULL_SNAPSHOT") await requireCopiedData(database.orm);
+    // Read before migrating, which would add the rows this detection looks for.
+    const liveCopy = input.seed?.startingData === "FULL_SNAPSHOT";
+    const liveDemoKeys = await journalsLiveRan(database.orm, liveCopy);
     const created = createModules(
       {
         dataDir,
@@ -67,9 +70,10 @@ export async function prepareSandbox(input: PrepareSandboxInput): Promise<void> 
       created.manifests.flatMap(({ jobs }) => (jobs ? [jobs] : [])),
       { work: false },
     );
-    if (input.seed?.startingData === "FULL_SNAPSHOT") {
-      // The copy holds live's people and settings; only the package demo claim is made, no demo.
-      await transact((tx) => claimPackageDemo(tx));
+    if (liveDemoKeys) {
+      // The copy holds live's people and settings: its demo people sign in, and only a module live
+      // doesn't run yet gets sample data.
+      await prepareLiveCopy(transact, liveDemoKeys);
       return;
     }
     const startDemo = importSettings
@@ -88,6 +92,37 @@ export async function prepareSandbox(input: PrepareSandboxInput): Promise<void> 
 type SandboxDemoStart = Parameters<
   ReturnType<typeof createSetupDemoService>["startSandboxDemo"]
 >[3];
+
+/**
+ * A copy of live keeps its people and settings: links its demo people to sandbox users, and claims
+ * the sample data of every key live already holds. Only a key new to live gets sample data, and
+ * the fill itself writes nothing without demo people.
+ */
+async function prepareLiveCopy(transact: Transact, liveDemoKeys: readonly string[]) {
+  const setup = createEmployeeSetupService();
+  const system = PrincipalSecurityContext.system();
+  await transact(async (tx) => {
+    if (await setup.hasDemoEmployees(system, tx)) await claimPackageDemo(tx, liveDemoKeys);
+    await setup.linkDemoPeopleToUsers(system, tx, sandboxEmail);
+  });
+}
+
+/**
+ * The sample-data keys the copied database already holds, read before migrating: every journal in
+ * the migrations schema, as each module's fill claims. Null when the sandbox starts fresh.
+ */
+async function journalsLiveRan(
+  orm: ReturnType<typeof connectDatabase>["orm"],
+  liveCopy: boolean,
+): Promise<readonly string[] | null> {
+  if (!liveCopy) return null;
+  await requireCopiedData(orm);
+  const { rows } = await orm.execute<{ table_name: string }>(
+    sql`select table_name from information_schema.tables
+        where table_schema = ${MIGRATIONS_SCHEMA}`,
+  );
+  return rows.map(({ table_name }) => table_name);
+}
 
 async function startSandboxDemo(
   transact: Transact,

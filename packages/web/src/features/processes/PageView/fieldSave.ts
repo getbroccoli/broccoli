@@ -28,6 +28,24 @@ export function nextFieldSave(save: FieldSave, event: FieldSaveEvent): FieldSave
   }
 }
 
+/** Each field's save, by field name; a field without one is idle. */
+export type FieldSaves = ReadonlyMap<string, FieldSave>;
+
+/** A field's save event, naming the field it changes. */
+export type NamedFieldSaveEvent = FieldSaveEvent & { field: string };
+
+/** Each field's save after one field's event, leaving the other fields' saves alone. */
+export function nextFieldSaves(
+  saves: FieldSaves,
+  { field, ...event }: NamedFieldSaveEvent,
+): FieldSaves {
+  const next = new Map(saves);
+  const save = nextFieldSave(saves.get(field) ?? { status: "idle" }, event);
+  if (save.status === "idle") next.delete(field);
+  else next.set(field, save);
+  return next;
+}
+
 /** Why a field was refused: the error naming it, described, or else the refusal's own reason. */
 export function reasonUnder(
   name: string,

@@ -197,6 +197,7 @@ function releaseAttemptOf(approval: ModuleBuild | null) {
     buildDigest: approval.buildDigest,
     module: approval.module,
     version: approval.version,
+    note: approval.note,
     outcome: publishOutcomeOf({
       phase,
       revert: releaseRevert.safeParse(approval.revert).data ?? null,

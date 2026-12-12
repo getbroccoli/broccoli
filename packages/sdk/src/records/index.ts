@@ -3,6 +3,7 @@ export { listRecords } from "./listRecords";
 export { optionPosition } from "./optionPosition";
 export { parseRecordType, publicRecordType } from "./publicRecordType";
 export { customFieldsColumn, recordCustomFields } from "./recordCustomFields";
+export { recordStorage } from "./recordStorage";
 export { authorOf } from "./recordHistory";
 
 // Public types.
@@ -19,7 +20,13 @@ export type {
   RecordType,
   RecordTypes,
 } from "./recordHistory";
-export type { Records, TrustedRecords, WriteMode } from "./recordsHandle";
+export type {
+  RecordFieldSave,
+  RecordFieldsSave,
+  Records,
+  TrustedRecords,
+  WriteMode,
+} from "./recordsHandle";
 export type {
   RecordAttachment,
   RecordAttachmentInput,
@@ -27,10 +34,12 @@ export type {
   RecordAttachmentUploadLinkInput,
 } from "./recordAttachment";
 export type { RecordListSource } from "./listRecords";
+export type { RecordStorage } from "./recordStorage";
 export type {
   FieldDescription,
   FieldKind,
   FieldOption,
+  FieldSavedChange,
   FieldOptionTone,
   PortRecord,
   RecordCondition,

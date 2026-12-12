@@ -1,5 +1,5 @@
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
-import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import type { BuiltInModuleManifest } from "../core/moduleManifest";
 import { recordsManifest } from "../core/records";
@@ -10,6 +10,13 @@ import { attachmentDeps } from "./recordAttachments";
 export function recordsModule(
   core: ModuleDependencies,
   recordTypes: RecordTypeRegistry,
+  saveField: Records["saveField"],
 ): BuiltInModuleManifest {
-  return recordsManifest(core, recordTypes, attachmentDeps(core), createRecordAuthorNames(core));
+  return recordsManifest(
+    core,
+    recordTypes,
+    attachmentDeps(core),
+    createRecordAuthorNames(core),
+    saveField,
+  );
 }

@@ -16,8 +16,8 @@ export const SANDBOX_REVIEW_TASK_TYPE = "sandbox_review_to_do";
 /** An agent asking the owner to review the build running in its sandbox. */
 export interface SandboxReviewService {
   /**
-   * Creates the owner's task to review the sandbox's ready run, described only from live's own
-   * rows: the run's build, its digests and the agent's note.
+   * Creates the owner's task to review the sandbox's ready run, named after the preview and
+   * described from live's own rows: the changed module's version and the agent's note.
    */
   requestReview(
     ctx: SecurityContext,
@@ -41,7 +41,7 @@ export function createSandboxReviewService({
 }): SandboxReviewService {
   return {
     async requestReview(ctx, { sandboxId, note }) {
-      const { taskId, runId, buildDigest, restart } = await transact(async (tx) => {
+      const { taskId, runId, buildDigest, build, restart } = await transact(async (tx) => {
         const reviewed = await sandboxes.requestReview(ctx, tx, { sandboxId, note });
         const ownerEmployeeId = await directoryOf(tx).ownersEmployeeId();
         if (!ownerEmployeeId) {
@@ -60,10 +60,8 @@ export function createSandboxReviewService({
         });
         const task = await tasks.createTask(system, tx, {
           type: SANDBOX_REVIEW_TASK_TYPE,
-          title: reviewed.version
-            ? `Preview version ${reviewed.version} in Studio`
-            : "Open the preview in Studio",
-          description: descriptionOf(reviewed, note),
+          title: `Try ${reviewed.name} in Studio`,
+          description: descriptionOf(reviewed.change, note),
           assigneeEmployeeId: ownerEmployeeId,
           record: { recordType: SANDBOX_REVIEW_RECORD_TYPE, recordId: sandboxId },
           cause: { kind: "SANDBOX_REVIEW_REQUESTED", ref: reviewed.runId },
@@ -73,23 +71,31 @@ export function createSandboxReviewService({
       logger.info({ sandboxId, buildDigest }, "Sandbox marked ready");
       if (restart?.ended) logger.info(restart.ended, "Sandbox run ended");
       const restartingOnLiveCopy = restart !== null;
-      logger.info({ taskId, sandboxId, runId, restartingOnLiveCopy }, "Sandbox review requested");
+      logger.info(
+        {
+          taskId,
+          sandboxId,
+          runId,
+          buildDigest,
+          release: build.release,
+          packageDigests: build.packages.map(({ digest }) => digest),
+          restartingOnLiveCopy,
+        },
+        "Sandbox review requested",
+      );
       return { taskId, restartingOnLiveCopy };
     },
   };
 }
 
 function descriptionOf(
-  { runId, buildDigest, build }: Awaited<ReturnType<SandboxService["requestReview"]>>,
+  change: Awaited<ReturnType<SandboxService["requestReview"]>>["change"],
   note: string | undefined,
 ): string {
-  return [
-    ...build.packages.map(({ module, version, digest }) => `${module} ${version} (${digest})`),
-    `Broccoli ${build.release}`,
-    `Build ${buildDigest}`,
-    `Run ${runId}`,
-    ...(note ? [`Note from the agent: ${note}`] : []),
-  ].join("\n");
+  const ready = change
+    ? `Version ${change.version} of ${change.module} is ready to try.`
+    : "Your agent's changes are ready to try.";
+  return note ? `${ready}\nNote from the agent: ${note}` : ready;
 }
 
 interface ReviewCloserDependencies {

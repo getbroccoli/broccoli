@@ -1,10 +1,12 @@
 import type { Orm } from "@getbroccoli/sdk/db";
+import type { Employees } from "@getbroccoli/sdk/employees";
 import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import {
   createRecordAttachmentService,
   type RecordAttachmentServiceDependencies,
 } from "./recordAttachmentService";
+import { createRecordFieldSaveService } from "./recordFieldSaveService";
 import { createRecordHistoryReaderService } from "./recordHistoryReaderService";
 import { createRecordHistoryService } from "./recordHistoryService";
 import { createWriteModeService } from "./writeModeService";
@@ -25,8 +27,14 @@ export function createRecordsHandle(
   recordTypes: () => RecordTypeRegistry,
   attachments: RecordAttachmentHandleDependencies,
   setFields: Records["setFields"],
+  employees: Employees,
 ): Records {
   const history = createRecordHistoryService();
+  const fieldSaves = createRecordFieldSaveService({
+    recordTypes,
+    employees,
+    logger: attachments.logger,
+  });
   const { writeModes, requireCreate } = createWriteModeService();
   // A new service each call, so it reads the record types registered after the handle was built.
   const attachmentService = () =>
@@ -47,6 +55,8 @@ export function createRecordsHandle(
     },
     writeModes,
     requireCreate,
+    saveField: fieldSaves.saveField,
+    saveFields: fieldSaves.saveFields,
     setFields,
     listAttachments: (ctx, recordType, recordIds) =>
       attachmentService().listMany(ctx, recordType, recordIds),

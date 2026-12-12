@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { ProfileMenu_EmployeeFragmentDoc, type SessionQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 import { useReloadOnIdentityChange } from "@/lib/useIdentityChange";
-import { readModulePackages } from "@/modulePackages";
 
 import { DemoReviewPicker } from "./DemoReviewPicker";
 import {
@@ -14,15 +13,14 @@ import {
   SANDBOX_SESSION_CHANNEL,
   type ReviewStatus,
 } from "./reviewApi";
-import { bannerBuild } from "./sandboxPackageText";
 
-type Props = { release: string; subject: SessionQuery["me"] };
+type Props = { name: string; subject: SessionQuery["me"] };
 
 /**
  * Across the top of every page of a preview: what it previews, who it is viewed as, and for the owner
  * viewing as themselves, Publish… back in live Studio.
  */
-export function SandboxBanner({ release, subject }: Props) {
+export function SandboxBanner({ name, subject }: Props) {
   const [review, setReview] = useState<ReviewStatus>({ kind: "UNAVAILABLE" });
   const [reopen, setReopen] = useState(false);
   const subjectId = subject?.id;
@@ -67,7 +65,7 @@ export function SandboxBanner({ release, subject }: Props) {
         <span className="max-w-full truncate">
           <b className="font-semibold">{t("sandbox.banner.label")}</b>
           {" · "}
-          {t("sandbox.banner.summary", { build: bannerBuild(release, readModulePackages()) })}
+          {name ? t("sandbox.banner.summary", { name }) : t("sandbox.banner.summaryUnnamed")}
         </span>
       </div>
       {subject && (

@@ -1,5 +1,16 @@
 import { createContext } from "react";
 
+/** A field a RecordForm's `change` saves through `saveField`, as the form's `recordType` and value name it. */
+export type FieldWrite = {
+  recordType: string;
+  recordId: string;
+  field: string;
+  value: unknown;
+};
+
+/** The field a form is saving right now: set only while its `change` event runs, so the app page's `saveField` handler reads it. */
+export const PageFieldWrite = createContext<{ current: FieldWrite | null }>({ current: null });
+
 /** A field a page action refused, as the action's schema named it. */
 export type PageFieldError = { field: string; code: string; message?: string | null };
 

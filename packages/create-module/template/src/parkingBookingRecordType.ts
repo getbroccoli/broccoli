@@ -5,6 +5,7 @@ import {
   listRecords,
   type PortRecord,
   type RecordTypeRegistration,
+  recordStorage,
 } from "@getbroccoli/sdk/records";
 import { isInRecordScope } from "@getbroccoli/sdk/security";
 
@@ -20,6 +21,18 @@ const PARKING_BOOKING_FIELDS: FieldDescription[] = [
   { name: "booker", label: "Booked by", kind: "person" },
   { name: "day", label: "Day", kind: "date", sortable: true },
 ];
+
+/** Where a booking's plain fields are stored, so Broccoli lists them without the module repeating them. */
+const PARKING_BOOKING_STORAGE = recordStorage({
+  table: parkingBookings,
+  id: parkingBookings.id,
+  columns: {
+    label: parkingBookings.label,
+    space: parkingBookings.spaceId,
+    booker: parkingBookings.bookerId,
+    day: parkingBookings.day,
+  },
+});
 
 /** How screens list a space's bookings; a booking's rights are its space's. */
 export function parkingBookingRecordType(orm: Orm): RecordTypeRegistration {
@@ -40,20 +53,14 @@ export function parkingBookingRecordType(orm: Orm): RecordTypeRegistration {
       labelPlural: "Bookings",
       title: "label",
       fields: PARKING_BOOKING_FIELDS,
+      storage: PARKING_BOOKING_STORAGE,
       list: (ctx, args) =>
         listRecords(ctx, args, {
           db: orm,
-          table: parkingBookings,
-          id: parkingBookings.id,
+          storage: PARKING_BOOKING_STORAGE,
           title: parkingBookings.label,
           scope: { object: PARKING_SPACE },
           fields: PARKING_BOOKING_FIELDS,
-          columns: {
-            label: parkingBookings.label,
-            space: parkingBookings.spaceId,
-            booker: parkingBookings.bookerId,
-            day: parkingBookings.day,
-          },
           toRecord: bookingRecord,
         }),
       read: async (ctx, ids) => {

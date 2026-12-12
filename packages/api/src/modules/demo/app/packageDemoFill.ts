@@ -6,15 +6,17 @@ import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk
 
 import { claimPackageDemo } from "../../../core/sandboxes";
 
-/** A package's demo part and the id of the module that declares it. */
+/** A package's demo part, the id of the module that declares it, and the key its fill claims. */
 export interface PackageDemoPart {
   moduleId: string;
+  /** The module's journal table, or its id when it has no migrations. */
+  key: string;
   demo: DemoPart;
 }
 
-/** Fills package demo parts once per sandbox database, at its first server start. */
+/** Fills each package's demo part once per sandbox database, at its first server start. */
 export interface PackageDemoFillService {
-  /** Claims the database's one fill, then writes each package's part in its own transaction. */
+  /** Claims and writes each part, beside demo people, in a transaction of its own. */
   fillOnce: () => Promise<void>;
 }
 
@@ -22,28 +24,40 @@ export function createPackageDemoFill({
   transact,
   logger,
   employees,
+  hasDemoPeople,
   parts,
 }: {
   transact: Transact;
   logger: Logger;
   employees: Employees;
+  /** Whether the database holds demo people, beside whom alone may sample data run. */
+  hasDemoPeople: () => Promise<boolean>;
   parts: readonly PackageDemoPart[];
 }): PackageDemoFillService {
   // Sandbox demo parts write as Broccoli, past the caller's scope.
   const system = PrincipalSecurityContext.system();
   return {
     async fillOnce() {
-      const claimed = await transact((tx) => claimPackageDemo(tx));
-      if (!claimed) {
-        logger.debug({ moduleIds: parts.map(({ moduleId }) => moduleId) }, "Module demo data kept");
+      if (!(await hasDemoPeople())) {
+        logger.debug(
+          { moduleIds: parts.map(({ moduleId }) => moduleId) },
+          "Module demo data kept: no demo people",
+        );
         return;
       }
       // Before any fill transaction: reading people inside one would need another connection.
       const people = await readPeople(employees, system);
-      for (const { moduleId, demo } of parts) {
+      for (const { moduleId, key, demo } of parts) {
         try {
-          await transact((tx) => demo.fill(system, tx, people));
-          logger.info({ moduleId }, "Module demo data written");
+          // One transaction per part: a fill that throws leaves its key unclaimed for the next start.
+          const claimed = await transact(async (tx) => {
+            const won = await claimPackageDemo(tx, [key]);
+            if (won.size === 0) return false;
+            await demo.fill(system, tx, people);
+            return true;
+          });
+          if (claimed) logger.info({ moduleId }, "Module demo data written");
+          else logger.debug({ moduleId }, "Module demo data kept");
         } catch (err) {
           logger.error({ err, moduleId }, "Module demo data not written");
         }

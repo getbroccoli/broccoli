@@ -1,13 +1,20 @@
-import { parseUuid } from "@getbroccoli/sdk";
-import { inArray, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
+import { z } from "zod";
+import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
+import { eq, inArray, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 import {
   type FieldDescription,
   listRecords,
   type PortRecord,
   type RecordTypeRegistration,
+  recordStorage,
 } from "@getbroccoli/sdk/records";
-import { isInRecordScope, type PermissionObject } from "@getbroccoli/sdk/security";
+import {
+  isInRecordScope,
+  type PermissionObject,
+  type SecurityContext,
+} from "@getbroccoli/sdk/security";
 
+import { parkingRules, RULES_ID } from "./parkingRules";
 import { parkingSpaces, type Space } from "./parkingSpaces";
 
 /** The permission object its grants name, and the record type its pages name. */
@@ -21,6 +28,24 @@ const PARKING_SPACE_FIELDS: FieldDescription[] = [
   { name: "assignedBy", label: "Assigned by", kind: "person" },
 ];
 
+/**
+ * The description's limit, the message its page action's schema gave for text over it, and the null
+ * a cleared description saves as.
+ */
+const DESCRIPTION = z.string().max(4000).nullable();
+
+/** Where a space's plain fields are stored, so Broccoli lists and saves them itself. */
+const PARKING_SPACE_STORAGE = recordStorage({
+  table: parkingSpaces,
+  id: parkingSpaces.id,
+  columns: {
+    label: parkingSpaces.label,
+    description: parkingSpaces.description,
+    holder: parkingSpaces.holderId,
+    assignedBy: parkingSpaces.assignedById,
+  },
+});
+
 /** How screens list and read parking spaces, and how processes find the people of one. */
 export function parkingSpaceRecordType(orm: Orm): RecordTypeRegistration {
   return {
@@ -32,25 +57,32 @@ export function parkingSpaceRecordType(orm: Orm): RecordTypeRegistration {
     subjectsOf: async (ids) =>
       new Map((await spacesByIds(orm, ids)).map(({ id }) => [id, "public"])),
     permissions: { object: PARKING_SPACE, editableFields: ["description", "holder"] },
+    // A saved field keeps the bookkeeping its page action did, in the save's own transaction.
+    fieldSaved: async (ctx, tx, { recordId, field, newValue }) => {
+      if (field === "description") {
+        const parsed = DESCRIPTION.safeParse(newValue);
+        if (!parsed.success) {
+          throw new ApplicationError("INVALID_INPUT", parsed.error.issues[0]!.message);
+        }
+        return;
+      }
+      if (field === "holder") {
+        await assignHolder(ctx, tx, recordId, newValue);
+      }
+    },
     port: {
       label: "Parking space",
       labelPlural: "Parking spaces",
       title: "label",
       fields: PARKING_SPACE_FIELDS,
+      storage: PARKING_SPACE_STORAGE,
       list: (ctx, args) =>
         listRecords(ctx, args, {
           db: orm,
-          table: parkingSpaces,
-          id: parkingSpaces.id,
+          storage: PARKING_SPACE_STORAGE,
           title: parkingSpaces.label,
           scope: { object: PARKING_SPACE },
           fields: PARKING_SPACE_FIELDS,
-          columns: {
-            label: parkingSpaces.label,
-            description: parkingSpaces.description,
-            holder: parkingSpaces.holderId,
-            assignedBy: parkingSpaces.assignedById,
-          },
           toRecord: spaceRecord,
         }),
       read: async (ctx, ids) => {
@@ -72,6 +104,21 @@ export function parkingSpaceRecordType(orm: Orm): RecordTypeRegistration {
       },
     },
   };
+}
+
+/** Records who assigned the space's holder and, when the rules ask, asks the new holder to confirm. */
+async function assignHolder(
+  ctx: SecurityContext,
+  tx: Tx,
+  spaceId: string,
+  holder: unknown,
+): Promise<void> {
+  await ormOf(tx)
+    .update(parkingSpaces)
+    .set({ assignedById: ctx.user?.employeeId ?? null })
+    .where(eq(parkingSpaces.id, spaceId));
+  const [rules] = await ormOf(tx).select().from(parkingRules).where(eq(parkingRules.id, RULES_ID));
+  if (holder && rules?.askToConfirm) tx.publish("acme.parking.space_assigned", { spaceId });
 }
 
 function spaceRecord(space: Space): PortRecord {

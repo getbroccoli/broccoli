@@ -67,7 +67,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       <ViewerProvider value={me}>
         {/* The banner and the page share the window, so a shell's full height leaves room for it. */}
         <div className="flex h-dvh flex-col">
-          {sandbox && <SandboxBanner release={sandbox.release} subject={me} />}
+          {sandbox && <SandboxBanner name={sandbox.name} subject={me} />}
           <div className="min-h-0 flex-1">
             {withAppShell ? (
               <AppShell agentActivity={<AgentCallBubbles />}>

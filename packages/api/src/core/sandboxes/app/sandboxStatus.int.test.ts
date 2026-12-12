@@ -40,6 +40,7 @@ test("the owner sees the latest run and may open its ready sandbox", async ({ li
           endReason: null,
           startedAt: run!.startedAt,
           endedAt: null,
+          startingDatabase: "FRESH_DATABASE",
           migrations: { releaseStep: "APPLIED", journals: [] },
           guidance: null,
         },

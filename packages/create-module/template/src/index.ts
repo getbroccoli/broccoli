@@ -11,7 +11,6 @@ import type { Records } from "@getbroccoli/sdk/records";
 import type { ModuleGrant } from "@getbroccoli/sdk/security";
 
 import manifest from "../broccoli-module.json" with { type: "json" };
-import { assignSpace, spaceAssigned } from "./assignSpace";
 import { bookSpace } from "./bookSpace";
 import { confirmSpacePage, confirmSpaceProcess } from "./confirmSpace";
 import { parkingDemo } from "./demo";
@@ -26,6 +25,7 @@ import { PARKING_SPACE, PARKING_SPACE_TYPE, parkingSpaceRecordType } from "./par
 import { rulesPage } from "./rulesPage";
 import { saveRules } from "./saveRules";
 import { spaceActions } from "./spaceActions";
+import { spaceAssigned } from "./spaceAssigned";
 import { spaceProblemEmail } from "./spaceProblemEmail";
 import { spacesAgentTool } from "./spacesAgentTool";
 import { spacesPages } from "./spacesPages";
@@ -71,7 +71,6 @@ export const parkingModule = defineModule({
     grants: parkingGrants,
     appPages: [...spacesPages, rulesPage],
     pageActions: {
-      ...assignSpace(employees, records),
       ...spaceActions(records, logger),
       ...bookSpace(records, logger),
       ...saveRules(logger),

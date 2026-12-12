@@ -11,6 +11,12 @@ import {
 } from "./publishAttempt.testFixtures";
 
 describe("publishSteps", () => {
+  it("starts at backing up before the requested attempt arrives", () => {
+    const steps = publishSteps(null, true);
+
+    expect(steps).toEqual(["active", "pending", "pending"]);
+  });
+
   it.each([
     ["backs up first", "RELEASE_REQUESTED", true, ["active", "pending", "pending"]],
     ["updates data after backup", "RELEASE_ACTIVATED", true, ["done", "active", "pending"]],

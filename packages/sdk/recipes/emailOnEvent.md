@@ -27,7 +27,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { ISSUE_TYPE, issuesByIds } from "./issueRecordType";
 
-/** Call in the page action that saves a new assignee, after the write, as the template's assignSpace does. */
+/** Call from the issue type's `fieldSaved` for `assignee`, in the save's transaction, as the guide's record page section shows. */
 export function publishIssueAssigned(ctx: SecurityContext, tx: Tx, issueId: string): void {
   tx.publish("acme.issues.issue_assigned", { issueId, byEmployeeId: ctx.user?.employeeId ?? null });
 }
@@ -77,6 +77,7 @@ export const issueProcesses: RecordProcessCapabilities = {
 ```
 
 - Write `assignedToYouEmail` as "A module's own email template" in the guide says, on the template's `src/spaceProblemEmail.ts`. Its `recordType` is `ISSUE_TYPE`, the process's subject.
+- The type's `fieldSaved(ctx, tx, { field, oldValue, newValue })` runs in the save's transaction: publish there when `field` is `assignee` and `newValue` is not null; an unchanged save calls it not at all.
 - Publish only when the assignee changes to someone, never on an unchanged save, or each save emails again.
 - The process run starts in the saving transaction, before it commits: if its step throws, the save rolls back. The email itself goes out after the commit.
 - Keep `byEmployeeId` in the payload: notify reads it from the process run's payload and emails nobody about their own change. Without it the step's author is Broccoli, so a person who assigns themselves gets the email.

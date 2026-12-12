@@ -29,7 +29,7 @@ test("publishes the ready run in one pending attempt", async ({ live, orm }) => 
   const { attempt, created } = await publishing(live).publishVersion(live.owner, input);
 
   expect(created).toBe(true);
-  expect(await moduleBuildsRepository(orm).pendingRelease()).toEqual(attempt);
+  expect(await moduleBuildsRepository(orm).pendingPublishAttempt()).toEqual(attempt);
   expect((await orm.execute(sql`select id from module_builds`)).rows).toEqual([{ id: attempt.id }]);
   expect(attempt).toMatchObject({
     testedInRun: input.runId,
@@ -51,7 +51,7 @@ test("refuses to publish a preview before the agent marks it ready", async ({ li
     code: "PREVIEW_CHANGED",
   });
 
-  expect(await moduleBuildsRepository(orm).pendingRelease()).toBeNull();
+  expect(await moduleBuildsRepository(orm).pendingPublishAttempt()).toBeNull();
 });
 
 test.for(["digest", "run"] as const)(
@@ -76,7 +76,8 @@ test("returns the same pending attempt to a concurrent publish of the same run a
   live,
   orm,
 }) => {
-  const input = await markedPreview(live);
+  const note = "Adds expense approvals";
+  const input = await markedPreview(live, note);
   const wait = lockWait(orm);
   const holding = publishing(live, wait.beforeCommit(live.dependencies.transact));
   const first = holding.publishVersion(live.owner, input);
@@ -86,8 +87,9 @@ test("returns the same pending attempt to a concurrent publish of the same run a
   );
 
   const { attempt } = await first;
+  expect(attempt.note).toBe(note);
   expect(second).toEqual({ status: "fulfilled", value: { attempt, created: false } });
-  expect(await moduleBuildsRepository(orm).pendingRelease()).toEqual(attempt);
+  expect(await moduleBuildsRepository(orm).pendingPublishAttempt()).toEqual(attempt);
   expect((await orm.execute(sql`select id from module_builds`)).rows).toEqual([{ id: attempt.id }]);
 });
 
@@ -156,9 +158,11 @@ async function readyPreview(live: SandboxLive) {
   return (await readyRun(live)).input;
 }
 
-async function markedPreview(live: SandboxLive) {
+async function markedPreview(live: SandboxLive, note?: string) {
   const { input, service } = await readyRun(live);
-  await live.dependencies.transact((tx) => service.requestReview(live.agent, tx, input));
+  await live.dependencies.transact((tx) =>
+    service.requestReview(live.agent, tx, { ...input, note }),
+  );
   return input;
 }
 

@@ -1,11 +1,14 @@
 import type { ModuleContribution, ModuleDependencies } from "@getbroccoli/sdk/module";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
+import { postgresName } from "../core/db";
 import {
   createModuleOptionsService,
   type ModuleOptionsService,
   parseModuleOptionDeclarations,
 } from "../core/moduleOptions";
 import { createPackageDemoFill, type PackageDemoFillService } from "./demo";
+import { createEmployeeSetupService } from "./employees";
 import type { OptionalModule, OptionalModuleDependencies } from "./optionalModule";
 
 /**
@@ -43,14 +46,20 @@ export function createOptionalModules(
       profiles: permissions?.profiles?.map(({ key }) => key) ?? [],
     })),
   );
+  const employeeSetup = createEmployeeSetupService();
+  const system = PrincipalSecurityContext.system();
   const packageDemo = createPackageDemoFill({
     transact: core.transact,
     logger: core.logger,
     employees: shared.employees,
-    // Only a package has a web entry; a built-in demo part already ran in prepare.
-    parts: ordered.flatMap(({ definition: { id }, web }) => {
+    hasDemoPeople: () => employeeSetup.hasDemoEmployees(system, core.orm),
+    // Only a package has a web entry; a built-in demo part already ran in prepare. Its key is the
+    // journal a copy of live already holds, so prepare can claim it without knowing the modules.
+    parts: ordered.flatMap(({ definition: { id }, migrations, web }) => {
       const demo = web === undefined ? undefined : created.get(id)?.parts?.demo;
-      return demo ? [{ moduleId: id, demo }] : [];
+      // shortcut: a published module with no journal looks new to a copy of live and fills again; record live's module ids if one ships sample data.
+      const key = migrations ? postgresName(migrations.table) : id;
+      return demo ? [{ moduleId: id, key, demo }] : [];
     }),
   });
   return { created, moduleOptions, packageDemo };

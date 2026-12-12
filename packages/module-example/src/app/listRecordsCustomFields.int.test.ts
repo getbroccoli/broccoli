@@ -226,7 +226,7 @@ const assets = pgTable("test_custom_assets", {
   fields: jsonb("fields").$type<CustomFieldValues>().notNull().default({}),
 });
 
-async function customSource(orm: Orm): Promise<RecordListSource<typeof assets>> {
+async function customSource(orm: Orm) {
   await orm.execute(sql`
     create table test_custom_assets (
       id uuid primary key default uuidv7(),
@@ -245,7 +245,7 @@ async function customSource(orm: Orm): Promise<RecordListSource<typeof assets>> 
     customFields: assets.fields,
     // As a module's own records: they never carry custom values, so cursors cannot read them there.
     toRecord: ({ id, name }) => ({ id, title: name, values: { name } }),
-  };
+  } satisfies RecordListSource<typeof assets>;
 }
 
 /** Every title the list gives, one record per page, following each page's end cursor; at most 10 pages, so a repeating cursor ends. */

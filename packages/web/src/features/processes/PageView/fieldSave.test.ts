@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { nextFieldSave, reasonUnder } from "./fieldSave";
+import { nextFieldSave, nextFieldSaves, reasonUnder } from "./fieldSave";
 
 it.each([{ type: "saved" }, { type: "refused", reason: "Taken" }, { type: "untracked" }] as const)(
   "a late $type outcome of an older call changes nothing",
@@ -33,6 +33,17 @@ it("saved returns a saving call to idle", () => {
   expect(nextFieldSave({ status: "saving", call: 1 }, { type: "saved", call: 1 })).toEqual({
     status: "idle",
   });
+});
+
+it("keeps another field's refusal when one field saves", () => {
+  const saves = new Map([
+    ["reference", { status: "refused", call: 1, reason: "Taken" } as const],
+    ["points", { status: "saving", call: 1 } as const],
+  ]);
+
+  expect(nextFieldSaves(saves, { type: "saved", field: "points", call: 1 })).toEqual(
+    new Map([["reference", { status: "refused", call: 1, reason: "Taken" }]]),
+  );
 });
 
 const refusal = {

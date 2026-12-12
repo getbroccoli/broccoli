@@ -19,7 +19,6 @@ import {
   type SandboxRunState,
   type SandboxSlot,
   type SitePolicy,
-  type StartingData,
 } from "../domain";
 import type { ModulePackageCatalog, SandboxDatabases } from "../ports";
 import { runBuildMatchesImage } from "./sandboxBuilds";
@@ -86,8 +85,8 @@ export interface ClaimedRun {
   sandboxId: string;
   name: string;
   build: SandboxBuild;
-  /** FULL_SNAPSHOT: the run's database is a copy of live, so its package journals may be applied. */
-  startingData?: StartingData;
+  /** The run's database is a copy of live or kept from the previous run: its package journals may be applied. */
+  appliedPackageJournalsAllowed: boolean;
   credential: string;
   /** CHECK_PACKAGES: only check the build's package definitions while live prepares the run. */
   purpose: "CHECK_PACKAGES" | "SERVE";
@@ -195,7 +194,8 @@ export function createSlotControlService({
         sandboxId: sandbox.id,
         name: sandbox.name,
         build: run.build,
-        startingData: sandbox.startingData,
+        appliedPackageJournalsAllowed:
+          sandbox.startingData === "FULL_SNAPSHOT" || run.startingDatabase === "KEPT_DATABASE",
         credential,
         purpose: run.state === "PREPARING" ? "CHECK_PACKAGES" : "SERVE",
         migrationWitness: witness && {
@@ -264,7 +264,7 @@ export function createSlotControlService({
           );
           if (!moved) return false;
           const witness = witnessAfterReady(current);
-          if (witness) await runs.setMigrationWitness(runId, witness);
+          if (witness) await runs.updateRun(runId, { migrationWitness: witness });
           tx.publish("sandboxes.run_ready", { runId, slot });
           return true;
         }

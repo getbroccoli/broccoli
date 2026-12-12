@@ -11,6 +11,7 @@ import {
   reviewMenuLabel,
   SANDBOX_NOT_FOUND,
   type SandboxBuild,
+  type SandboxStartingDatabase,
 } from "../domain";
 import type { CatalogPackage, ModulePackageCatalog } from "../ports";
 import { effectiveLiveBuildOf, type LiveImage } from "./buildBaseline";
@@ -69,6 +70,10 @@ export interface BuildApprovals {
     menuLabel: string | null;
     state: PreviewState;
     startedByAgent: boolean;
+    /** How the current run's database started; null before the first run. */
+    startingDatabase: SandboxStartingDatabase | null;
+    /** The version of the preview's module that live runs; null when live lacks it. */
+    liveVersion: string | null;
   }>;
   /** The sandbox a run belonged to, or null once it is deleted. */
   sandboxIdOfRun(ctx: SecurityContext, runId: string): Promise<string | null>;
@@ -160,6 +165,8 @@ export function createBuildApprovals({
           : null,
         state,
         startedByAgent: !!run?.viaAgentConnection,
+        startingDatabase: run?.startingDatabase ?? null,
+        liveVersion: only ? await liveVersionOf(orm, packages, live.build, only.module) : null,
       };
     },
 
@@ -185,4 +192,15 @@ export function createBuildApprovals({
       return sandboxRepository(orm).findCreators(ids);
     },
   };
+}
+
+/** The version of `module` in live's build; null when live lacks it. */
+async function liveVersionOf(
+  orm: Orm,
+  catalog: ModulePackageCatalog,
+  live: SandboxBuild,
+  module: string,
+) {
+  const rows = await catalog.findByDigests(orm, live.packages);
+  return rows.find((row) => row.module === module)?.version ?? null;
 }

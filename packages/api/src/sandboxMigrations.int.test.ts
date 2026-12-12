@@ -31,6 +31,7 @@ test("fresh preparation applies the sandbox journal for a module named sandbox d
     databaseUrl,
     modules: [],
     input: Readable.from([Buffer.from(JSON.stringify(plan))]),
+    appliedPackageJournalsAllowed: false,
   });
   const applied = await orm.execute(
     sql`select exists(select 1 from drizzle.__sandbox_migrations) as applied`,
@@ -109,7 +110,7 @@ test("preparation of a live copy applies only the pending package migration", as
     databaseUrl: targetUrl,
     modules: [],
     input: Readable.from([Buffer.from(JSON.stringify([updated]))]),
-    startingData: "FULL_SNAPSHOT" as const,
+    appliedPackageJournalsAllowed: true,
   };
   await applySandboxPackageMigrations(preparation);
 
@@ -139,5 +140,6 @@ function prepare(databaseUrl: string) {
     databaseUrl,
     modules: [],
     input: Readable.from([Buffer.from(JSON.stringify([second, first]))]),
+    appliedPackageJournalsAllowed: false,
   });
 }

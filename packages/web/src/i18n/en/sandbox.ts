@@ -1,11 +1,10 @@
 /** English copy under `sandbox.*`. */
 export const sandboxEn = {
   "sandbox.banner.label": "Preview",
-  "sandbox.banner.summary": "{build} · your team doesn’t see this",
+  "sandbox.banner.summary": "{name} · your team doesn’t see this",
+  "sandbox.banner.summaryUnnamed": "your team doesn’t see this",
   "sandbox.banner.release": "Broccoli {release}",
-  "sandbox.build.package": "{module}, version {version}",
   "sandbox.banner.publish": "Publish…",
-  "sandbox.package.notice": "This page comes from the {module} {version} package under review.",
   "sandbox.review.subject": "Viewing as {name} ({label})",
   "sandbox.review.owner": "Owner",
   "sandbox.review.admin": "Admin",

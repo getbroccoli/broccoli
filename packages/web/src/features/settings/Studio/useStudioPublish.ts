@@ -1,8 +1,7 @@
+import { CombinedGraphQLErrors } from "@apollo/client";
 import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
-import { useState } from "react";
 
 import {
-  StudioDocument,
   type StudioPublishVersionMutation,
   StudioPublishVersionDocument,
   type StudioQuery,
@@ -44,37 +43,35 @@ type PublishError = NonNullable<
   StudioPublishVersionMutation["sandboxes"]["publishVersion"]["error"]
 >;
 
-/** Publishes exactly the preview the owner saw, and reports a lost response so the page waits for its attempt. */
+/** A reply Broccoli gave decides; a lost one may be the restart, so Studio looks for the attempt. */
+export function publishOutcomeOf(error: unknown): PublishOutcome {
+  if (error instanceof PayloadFailure) {
+    const failure = error.payloadError as PublishError;
+    return failure.__typename === "SandboxPreviewChangedError" ? "changed" : "failed";
+  }
+  return CombinedGraphQLErrors.is(error) ? "failed" : "published";
+}
+
+/** Publishes exactly the preview the owner saw, leaving Studio to check for the attempt. */
 export function useStudioPublish() {
-  const [lost, setLost] = useState<object | null>(null);
-  const [publish, state] = usePayloadMutation(StudioPublishVersionDocument, {
-    refetch: [StudioDocument],
-  });
+  const [publish, state] = usePayloadMutation(StudioPublishVersionDocument);
 
   const confirm = async ({
     sandboxId,
     runId,
     buildDigest,
   }: PublishValues): Promise<PublishOutcome> => {
-    setLost(null);
     const input = { sandboxId, runId, buildDigest };
     try {
       await publish({ variables: { input } });
       return "published";
     } catch (error) {
-      if (error instanceof PayloadFailure) {
-        const failure = error.payloadError as PublishError;
-        return failure.__typename === "SandboxPreviewChangedError" ? "changed" : "failed";
-      }
-      // Broccoli may restart before it answers: the attempt shows once it is back.
-      setLost(input);
-      return "published";
+      return publishOutcomeOf(error);
     }
   };
 
   return {
     confirm,
-    lost,
     pending: state.loading,
     error: mutationFailureText(state),
     reset: state.reset,

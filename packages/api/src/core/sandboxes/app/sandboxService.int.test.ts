@@ -119,6 +119,7 @@ test("records the requested build, starter and encrypted sandbox secrets at star
       baseReleasedBuildId: null,
       migrationWitness: null,
       state: "PREPARING",
+      startingDatabase: "FRESH_DATABASE",
       endedAt: null,
       endReason: null,
       migrations: null,

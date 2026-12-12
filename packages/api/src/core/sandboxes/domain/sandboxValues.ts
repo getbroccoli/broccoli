@@ -34,6 +34,17 @@ export function supportsSandboxPackages(
   return packages.length === 0 || agentMayRead(startingData);
 }
 
+/**
+ * How a run's database starts: rebuilt from its starting data, kept from the previous version of
+ * the preview, or rebuilt because a migration the kept database had applied changed.
+ */
+export const SANDBOX_STARTING_DATABASES = [
+  "FRESH_DATABASE",
+  "KEPT_DATABASE",
+  "FRESH_DATABASE_AFTER_CHANGED_MIGRATION",
+] as const;
+export type SandboxStartingDatabase = (typeof SANDBOX_STARTING_DATABASES)[number];
+
 /** A run's life: live prepares its database, hands it to the runner, the child serves it, then it ends. */
 export const SANDBOX_RUN_STATES = ["PREPARING", "RELEASING", "READY", "ENDED", "FAILED"] as const;
 export type SandboxRunState = (typeof SANDBOX_RUN_STATES)[number];

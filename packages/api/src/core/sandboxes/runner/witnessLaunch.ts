@@ -1,5 +1,5 @@
 import type { ClaimedRun } from "../app";
-import { buildDigest, MIGRATION_WITNESS_TTL_MS, type StartingData } from "../domain";
+import { buildDigest, MIGRATION_WITNESS_TTL_MS } from "../domain";
 import type { ControlRequest } from "../http";
 import type { RunPackage } from "./runPackages";
 import { HEARTBEAT_INTERVAL_MS, type Send, sleep } from "./runSupervision";
@@ -8,7 +8,7 @@ export type ProveMigrations = (
   packages: readonly RunPackage[],
   databaseUrl: string,
   signal: AbortSignal,
-  startingData?: StartingData,
+  appliedPackageJournalsAllowed: boolean,
 ) => Promise<boolean>;
 
 interface WitnessLaunchOptions {
@@ -54,7 +54,12 @@ export async function witnessLaunch(
   try {
     const packages = await fetchPackages(signal);
     requireCurrent();
-    const verified = await proveMigrations(packages, databaseUrl, signal, run.startingData);
+    const verified = await proveMigrations(
+      packages,
+      databaseUrl,
+      signal,
+      run.appliedPackageJournalsAllowed,
+    );
     requireCurrent();
     if (verified) await acknowledgeWitness(send, requireCurrent, { run, signal });
     proofFinished.abort();

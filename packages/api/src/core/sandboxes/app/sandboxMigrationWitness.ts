@@ -126,7 +126,9 @@ export async function recordMigrationWitness(
       return false;
     if (witness.state === "ACKNOWLEDGED") return "retry" as const;
     if (witness.expiresAt <= clock().getTime()) return false;
-    await runs.setMigrationWitness(runId, { formatVersion: 1, state: "ACKNOWLEDGED", ...receipt });
+    await runs.updateRun(runId, {
+      migrationWitness: { formatVersion: 1, state: "ACKNOWLEDGED", ...receipt },
+    });
     return "recorded" as const;
   });
 }

@@ -8,13 +8,20 @@ import {
   ADMIN,
   availableReleaseCapability,
   claimFreshPackageRun,
+  confirmedBuild,
   createGraphqlContext,
+  demoSandbox,
   expect,
   type SandboxLive,
   sandboxTest as test,
+  seedBuildApproval,
+  startPackageRun,
+  storeExamplePackage,
   SYSTEM,
   testLiveImage,
 } from "#test/support";
+// eslint-disable-next-line boundaries/no-unknown-dependencies -- Exercise two published versions of Example with its test packager.
+import { buildExampleVersion } from "../../../../../module-example/test/support/buildExampleVersion";
 import { createBuildApprovals } from "../../../core/sandboxes";
 import { buildApprovalResolvers } from "./buildApprovalResolvers";
 import { createResolvers } from "./resolvers";
@@ -71,6 +78,104 @@ test.for(["an agent", "a non-owner"] as const)(
     for (const refusal of refusals) expect(refusal).toMatchObject({ code: "FORBIDDEN" });
   },
 );
+
+test("shows the current run's starting database in the preview", async ({ live }) => {
+  const { runId: previousRunId, service } = await startPackageRun(
+    live,
+    testLiveImage.releaseIdentity,
+  );
+  await service.prepareRun(SYSTEM, previousRunId);
+  const { runId } = await service.start(live.agent, demoSandbox);
+
+  const result = await approvalGraphql(live).executeOperation(
+    { query: "{ sandboxes { preview { runId startingDatabase } } }" },
+    { contextValue: createGraphqlContext(live.owner) },
+  );
+
+  assert(result.body.kind === "single");
+  expect(result.body.singleResult.errors).toBeUndefined();
+  expect(result.body.singleResult.data).toEqual({
+    sandboxes: { preview: { runId, startingDatabase: "KEPT_DATABASE" } },
+  });
+});
+
+test("keeps the agent's ready note on the attempt when the owner requests publish", async ({
+  live,
+}) => {
+  const { releaseIdentity } = testLiveImage;
+  const { claim, control, receipt, service } = await claimFreshPackageRun(live, releaseIdentity);
+  await control.acknowledgeMigration(SYSTEM, claim.credential, receipt);
+  await control.reportRunState(SYSTEM, claim.credential, { state: "READY", releaseIdentity });
+  const note = "Adds expense approvals.";
+  const input = { sandboxId: claim.sandboxId, runId: claim.id, buildDigest: receipt.buildDigest };
+  await live.dependencies.transact((tx) =>
+    service.requestReview(live.agent, tx, { sandboxId: input.sandboxId, note }),
+  );
+  const approvals = createBuildApprovals({
+    ...live.dependencies,
+    ...testLiveImage,
+    releaseCapability: availableReleaseCapability(live.dependencies.transact),
+  });
+
+  await approvals.publishVersion(live.owner, input);
+  const result = await approvalGraphql(live).executeOperation(
+    {
+      query: `{ sandboxes {
+        lastPublishAttempt { note }
+        publishAttempts(first: 1) { edges { node { note } } }
+      } }`,
+    },
+    { contextValue: createGraphqlContext(live.owner) },
+  );
+
+  expect((await approvals.releaseReadback(live.owner)).attempt).toMatchObject({ note });
+  assert(result.body.kind === "single");
+  expect(result.body.singleResult.errors).toBeUndefined();
+  expect(result.body.singleResult.data).toEqual({
+    sandboxes: {
+      lastPublishAttempt: { note },
+      publishAttempts: { edges: [{ node: { note } }] },
+    },
+  });
+});
+
+test("shows the live version of the preview's module", async ({ live, orm }) => {
+  const liveVersion = "0.0.9";
+  using previous = buildExampleVersion({ version: liveVersion });
+  await storeExamplePackage(orm, live, {
+    bytes: readFileSync(previous.path),
+    digest: previous.digest,
+    version: liveVersion,
+  });
+  await seedBuildApproval(orm, [previous.digest], { ...confirmedBuild(), version: liveVersion });
+  await startPackageRun(live, testLiveImage.releaseIdentity);
+
+  const result = await approvalGraphql(live).executeOperation(
+    { query: "{ sandboxes { preview { module version liveVersion } } }" },
+    { contextValue: createGraphqlContext(live.owner) },
+  );
+
+  assert(result.body.kind === "single");
+  expect(result.body.singleResult.errors).toBeUndefined();
+  expect(result.body.singleResult.data).toEqual({
+    sandboxes: { preview: { module: "acme.example", version: "0.1.0", liveVersion } },
+  });
+});
+
+test("shows no live version for a module live lacks", async ({ live }) => {
+  await startPackageRun(live, testLiveImage.releaseIdentity);
+
+  const result = await approvalGraphql(live).executeOperation(
+    { query: "{ sandboxes { preview { module version liveVersion } } }" },
+    { contextValue: createGraphqlContext(live.owner) },
+  );
+
+  assert(result.body.kind === "single");
+  expect(result.body.singleResult.errors).toBeUndefined();
+  expect(result.body.singleResult.data).toEqual({
+    sandboxes: { preview: { module: "acme.example", version: "0.1.0", liveVersion: null } },
+  });
+});
 
 function approvalGraphql(live: SandboxLive, refusals?: unknown[]) {
   const server = new ApolloServer<GraphqlContext>({

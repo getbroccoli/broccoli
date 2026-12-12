@@ -79,7 +79,7 @@ if (command === "health" && args.length === 0) {
           },
         }),
     launcher: uidChildLauncher([process.execPath, ...process.execArgv, entryFile("main")]),
-    proveMigrations: (packages, databaseUrl, signal, startingData) =>
+    proveMigrations: (packages, databaseUrl, signal, appliedPackageJournalsAllowed) =>
       proveSandboxMigrations(
         [
           process.execPath,
@@ -90,7 +90,7 @@ if (command === "health" && args.length === 0) {
         packages,
         databaseUrl,
         signal,
-        startingData,
+        appliedPackageJournalsAllowed,
       ),
     childPort: CHILD_PORT,
     childCommandEnv: Object.fromEntries(

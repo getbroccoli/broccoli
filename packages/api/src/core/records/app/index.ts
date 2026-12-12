@@ -1,4 +1,8 @@
 export {
+  createRecordFieldSaveService,
+  type RecordFieldSaveService,
+} from "./recordFieldSaveService";
+export {
   createRecordHistoryReaderService,
   type LoadedRecord,
   type RecordHistoryReaderService,

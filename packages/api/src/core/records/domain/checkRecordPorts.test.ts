@@ -1,6 +1,9 @@
 import { expect, it } from "vitest";
+import { pgTable, text, uuid } from "@getbroccoli/sdk/db";
+import { customFieldsColumn, recordCustomFields } from "@getbroccoli/sdk/records";
 import type {
   FieldDescription,
+  RecordStorage,
   RecordType,
   RecordTypeRegistration,
 } from "@getbroccoli/sdk/records";
@@ -175,6 +178,50 @@ it("requires an own-reading port to name its permission object", () => {
   );
 });
 
+it.for([
+  { reason: "missing", columns: {} },
+  { reason: "undefined", columns: { description: undefined } },
+])("refuses an editable field whose storage column is $reason", ({ columns }) => {
+  const { port } = jobWith({ name: "description", label: "Description", kind: "text" });
+  const storage = {
+    ...jobStorage,
+    columns: { ...jobStorage.columns, ...columns } as unknown as RecordStorage["columns"],
+  };
+  const registration = {
+    ...ownReading,
+    editableFields: ["description"],
+    port: { ...port, object: jobObject, storage },
+  };
+
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).toThrow(
+    new Error("Module acme.fleet: Job's editable field description has no column in its storage."),
+  );
+});
+
+it("accepts an editable field with a storage column", () => {
+  const registration = editableJob("reference");
+
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).not.toThrow();
+});
+
+it("accepts an editable custom field without a storage column of its own", () => {
+  const registration = editableJob("custom.warrantyEnd");
+  const customFields = recordCustomFields({ port: jobPort, id: jobs.id, column: jobs.fields });
+
+  expect(() =>
+    checkRecordPorts([fleet({ [job]: { ...registration, customFields } })]),
+  ).not.toThrow();
+});
+
+it("accepts an editable field on a port without storage", () => {
+  const registration = {
+    ...jobRegistration,
+    permissions: { ...scoped.permissions, editableFields: ["reference"] },
+  };
+
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).not.toThrow();
+});
+
 const job = "acme.fleet.Job";
 const truck = "acme.fleet.Truck";
 const jobObject = "acme.fleet.job" as PermissionObject;
@@ -224,6 +271,21 @@ const garage = {
   dependsOn: [],
   recordTypes: garageTypes,
 };
+
+const jobs = pgTable("jobs", {
+  id: uuid().primaryKey(),
+  reference: text().notNull(),
+  fields: customFieldsColumn(),
+});
+const jobStorage = { table: jobs, id: jobs.id, columns: { reference: jobs.reference } };
+
+function editableJob(field: string) {
+  return {
+    ...jobRegistration,
+    permissions: { ...scoped.permissions, editableFields: [field] },
+    port: { ...jobPort, storage: jobStorage },
+  };
+}
 
 function jobWith(...fields: FieldDescription[]) {
   return { ...scoped, port: { ...jobPort, fields: [...jobPort.fields, ...fields] } };

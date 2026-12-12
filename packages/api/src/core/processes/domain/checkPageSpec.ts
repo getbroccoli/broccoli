@@ -18,6 +18,7 @@ import {
 } from "@getbroccoli/web-sdk/pages";
 
 import { MAX_RECORD_PORT_FIELDS, parseRecordListArgs } from "../../records";
+import { saveFieldProblem } from "./saveFieldProblem";
 import { conditionWithToday, usesToday } from "./withToday";
 
 /** A module as a page check reads it: its id, the modules it depends on, and its record types. */
@@ -92,6 +93,8 @@ export function checkPageSpec(
       titleField,
     );
     if (reason) return `element ${key} ${reason}`;
+    const saveReason = saveFieldProblem(element, portOf);
+    if (saveReason) return `element ${key} ${saveReason}`;
   }
   return parsed.spec;
 }

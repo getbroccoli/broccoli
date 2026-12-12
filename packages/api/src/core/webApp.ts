@@ -66,6 +66,7 @@ function namesShell(path: string): boolean {
 }
 
 // The sandbox's page policy allows no eval, which zod would otherwise probe for while the app loads.
-const SANDBOX_HEAD_END = '<script src="/zod-config.js"></script></head>';
+const SANDBOX_HEAD_END =
+  '<meta name="broccoli-sandbox"><script src="/zod-config.js"></script></head>';
 const SHELL_PATHS = new Set(["/", "/index.html"]);
 const READ_METHODS = new Set(["GET", "HEAD"]);

@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 
 import {
+  APPLIED_MIGRATION_DIFFERS_EXIT_CODE,
   applySandboxPackageMigrations,
   createLogger,
   MigrationFailed,
@@ -27,11 +28,15 @@ if (process.argv[2] === "--declared-migrations") {
       databaseUrl: DATABASE_URL,
       modules: optionalModules(ENABLED_MODULES),
       input: process.stdin as AsyncIterable<Buffer>,
-      startingData: process.env.STARTING_DATA === "FULL_SNAPSHOT" ? "FULL_SNAPSHOT" : "DEMO_DATA",
+      appliedPackageJournalsAllowed: process.env.APPLIED_PACKAGE_JOURNALS_ALLOWED === "true",
     });
     process.exit(0);
   } catch (error) {
-    process.exit(error instanceof MigrationFailed ? migrationExitCode(error.reason) : 1);
+    if (!(error instanceof MigrationFailed)) process.exit(1);
+    if (error.reason === "KNOWN_MIGRATION_NOT_APPLIED") {
+      process.exit(APPLIED_MIGRATION_DIFFERS_EXIT_CODE);
+    }
+    process.exit(migrationExitCode(error.reason));
   } finally {
     clearTimeout(deadline);
   }

@@ -87,7 +87,11 @@ it('refuses a RecordForm with save "as_you_go" and no change binding', () => {
 
   const parsed = parsePageSpec({ root: "form", elements: { form } }, { kind: "app" });
 
-  expect(parsed.problem).toEqual(expect.stringContaining("binds change to call"));
+  expect(parsed.problem).toEqual(
+    expect.stringContaining(
+      "needs on.change: saveField on an app page, or call for one computed field",
+    ),
+  );
 });
 
 const recordFormProps = {

@@ -31,9 +31,13 @@ export type StudioCard = {
   message: string | null;
   /** The ready card's words for the data the preview runs on: sample, or a copy of live's. */
   dataText: string | null;
+  dataNote: string | null;
   /** The module the preview changes, and what the agent said the version adds. */
   module: string | null;
+  /** The name the preview's agent gave it, which its card shows before the module. */
+  sandboxName: string | null;
   note: string | null;
+  noteSince: string | null;
   openPreview: ButtonState;
   publish: ButtonState;
   /** The line beside Publish: why it is disabled, or why it is gone. */
@@ -42,13 +46,21 @@ export type StudioCard = {
   attemptId: string | null;
 };
 
-/** The card for the newest publish attempt until the owner dismisses it, then for the preview. */
+/** The card for the publish in progress, its result until dismissed, or the preview. */
 export function studioCard(
   overview: Overview,
   now: Date,
   dismissedAttemptId: string | null = null,
+  publishRequested = false,
 ): StudioCard {
   const { lastPublishAttempt: attempt } = overview;
+  if (publishRequested && attempt?.outcome !== "PUBLISH_IN_PROGRESS") {
+    return {
+      ...base,
+      kind: "publishing",
+      version: overview.preview?.version ?? null,
+    };
+  }
   const shown =
     attempt && attempt.id !== dismissedAttemptId
       ? attemptCard(attempt, overview.preview, now)
@@ -84,7 +96,7 @@ function attemptCard(attempt: Attempt, preview: Preview | null, now: Date): Stud
         ...card,
         kind: "published",
         module: attempt.module,
-        note: preview?.note ?? null,
+        note: attempt.note,
         time: releaseMoment(attempt.releasedAt ?? attempt.requestedAt, now),
       };
     case "PUBLISH_FAILED_AND_PUT_BACK":
@@ -120,6 +132,7 @@ function previewCard({ preview, releaseRefusal }: Overview, now: Date): StudioCa
     version: preview.version,
     agentName: preview.agentOfName,
     module: preview.module,
+    sandboxName: preview.sandbox.name,
     time: TIME.format(new Date(preview.readyAt ?? preview.sandbox.lastUsedAt)),
   };
   // The owner waits for the agent's link rather than opening a half-built preview.
@@ -165,7 +178,9 @@ function readyCard(
     openPreview: "enabled",
     publish: "enabled",
     dataText: dataTextOf(preview.sandbox.startingData),
+    dataNote: dataNoteOf(preview.startingDatabase),
     note: preview.note,
+    noteSince: preview.liveVersion,
   };
   return releaseRefusal ? { ...ready, publish: "disabled", publishNote: releaseRefusal } : ready;
 }
@@ -178,6 +193,14 @@ function dataTextOf(startingData: StartingData): string {
   return startingData === "FULL_SNAPSHOT" ? t("studio.card.realData") : t("studio.card.sampleData");
 }
 
+function dataNoteOf(startingDatabase: Preview["startingDatabase"]): string | null {
+  if (startingDatabase === "KEPT_DATABASE") return t("studio.card.keptData");
+  if (startingDatabase === "FRESH_DATABASE_AFTER_CHANGED_MIGRATION") {
+    return t("studio.card.dataResetAfterChangedMigration");
+  }
+  return null;
+}
+
 const base: StudioCard = {
   kind: "none",
   version: null,
@@ -185,8 +208,11 @@ const base: StudioCard = {
   time: null,
   message: null,
   dataText: null,
+  dataNote: null,
   module: null,
+  sandboxName: null,
   note: null,
+  noteSince: null,
   openPreview: "hidden",
   publish: "hidden",
   publishNote: null,
