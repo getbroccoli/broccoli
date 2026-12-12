@@ -4,7 +4,7 @@ import type express from "express";
 import type { Logger } from "@getbroccoli/sdk";
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import { readSdl } from "@getbroccoli/sdk/graphql";
-import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import type { AgentSecurityResolver } from "../agentAccess";
 import type { Resolvers } from "../graphql";
@@ -35,6 +35,7 @@ export {
 export {
   changeReasonSchema,
   checkRecordPorts,
+  editableFieldsOf,
   moduleOfRecordType,
   parseChangeReason,
   parseRecordListArgs,
@@ -56,6 +57,7 @@ export type {
   RecordAttachmentServiceDependencies,
   RecordChanged,
   RecordAttachmentHandleDependencies,
+  RecordFieldSaveService,
   RecordHistoryReaderService,
   RecordPortService,
   RecordRow,
@@ -73,6 +75,7 @@ export function recordsManifest(
   registry: RecordTypeRegistry,
   attachments: RecordAttachmentHandleDependencies,
   readEmployeeNamesByUser: ReadEmployeeNamesByUser,
+  saveField: Records["saveField"],
 ): {
   name: string;
   typeDefs: string;
@@ -93,6 +96,8 @@ export function recordsManifest(
       port: createRecordPortService(registry),
       attachments: attachmentService,
       readEmployeeNamesByUser,
+      saveField,
+      transact,
     }),
     router: (resolveSecurity, _publicOrigin, resolveAgentSecurity) =>
       recordAttachmentsRouter(attachmentService, resolveSecurity, resolveAgentSecurity, logger),

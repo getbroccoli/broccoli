@@ -17,6 +17,55 @@ it("refuses saving two form fields on change", () => {
   );
 });
 
+it("accepts saveField on a form with several fields", () => {
+  const element = {
+    ...form({ fields: ["stops", "status"], state: { $bindState: "/edit" } }),
+    on: { change: { action: "saveField" } },
+  };
+
+  expect(appElement(element).spec?.elements.part).toMatchObject(element);
+});
+
+it("refuses saveField on a process page", () => {
+  const part = { ...form(edit), on: { change: { action: "saveField" } } };
+
+  expect(parsePageSpec({ root: "part", elements: { part } }, { kind: "process" }).problem).toBe(
+    "element part runs action saveField, which pages do not offer.",
+  );
+});
+
+it("refuses saveField on a button press", () => {
+  const button = {
+    type: "Button",
+    props: { label: "Save" },
+    on: { press: { action: "saveField" } },
+  };
+
+  expect(appElement(button).problem).toBe(
+    "element part runs action saveField, which only a RecordForm's change can run.",
+  );
+});
+
+it("refuses saveField on a form's Save button", () => {
+  const element = {
+    ...form({ ...edit, save: "on_button" }),
+    on: { save: { action: "saveField" } },
+  };
+
+  expect(appElement(element).problem).toBe(
+    "element part runs action saveField, which only a RecordForm's change can run.",
+  );
+});
+
+it("refuses params on saveField", () => {
+  const element = {
+    ...form(edit),
+    on: { change: { action: "saveField", params: { field: "status" } } },
+  };
+
+  expect(appElement(element).problem).toBe("element part has invalid action params.");
+});
+
 const edit = { fields: ["status"], state: { $bindState: "/edit" } };
 
 it("refuses change on a form that saves with its Save button", () => {
@@ -35,7 +84,7 @@ it("refuses a save binding without on_button", () => {
 
 it("requires a change call when a form saves as you go", () => {
   expect(appElement(form({ ...edit, save: "as_you_go" })).problem).toContain(
-    'A RecordForm with save "as_you_go" binds change to call.',
+    'A RecordForm with save "as_you_go" needs on.change: saveField on an app page, or call for one computed field.',
   );
 });
 

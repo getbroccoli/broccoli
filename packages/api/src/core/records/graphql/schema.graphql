@@ -195,6 +195,13 @@ type Mutation {
 "Operations on records of any type that supports them."
 type RecordsMutations {
   """
+  Saves one plain field of a module record: it checks the type's editable fields and the caller's
+  right to change the record, validates the value by the field's kind, and leaves an unchanged value
+  alone. Writes the column, one history line with EDITED_DIRECTLY, and calls the module's
+  `fieldSaved` in the same transaction. A refusal names the field.
+  """
+  saveField(input: RecordSaveFieldInput!): RecordSaveFieldPayload!
+  """
   Starts a new record from this one under a new name. Terms get today's working week, and each
   type's time off rules from the start of the current leave year; planned changes to both keep
   their dates. Nobody is on the new terms and no location starts people on them. Refused on
@@ -222,6 +229,25 @@ type RecordAttachmentDeletePayload {
 }
 
 union RecordAttachmentDeleteError = NotFoundError
+
+input RecordSaveFieldInput {
+  "A record type without a dot in capitals, such as EMPLOYEE or TIME_OFF; a namespaced one in its exact case, such as acme.fleet.Job."
+  recordType: String!
+  recordId: ID!
+  "The field's name, one of the type's editable fields."
+  field: String!
+  "The new value, as it arrives from a page; null clears a field that is not required."
+  valueJson: JSON
+}
+
+type RecordSaveFieldPayload {
+  "The record as saved; null on failure."
+  record: RecordRow
+  "The refusal; null when the field saved."
+  error: RecordSaveFieldError
+}
+
+union RecordSaveFieldError = InvalidInputError | NotFoundError
 
 input RecordCloneInput {
   "A record type without a dot in capitals, such as EMPLOYEE or TIME_OFF; a namespaced one in its exact case, such as acme.fleet.Job."

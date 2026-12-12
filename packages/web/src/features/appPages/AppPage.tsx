@@ -8,13 +8,16 @@ import { toast } from "sonner";
 import {
   type AppPageQuery,
   CallPageActionDocument,
-  type CallPageActionMutation,
+  SaveRecordFieldDocument,
 } from "@/__generated__/graphql";
 import {
   type AppPageHandlers,
   type CallOptions,
+  type FieldWrite,
   NO_FIELD_ERRORS,
   PageCall,
+  type PageFieldError,
+  PageFieldWrite,
   PageNotice,
   PageTrail,
   PageView,
@@ -41,8 +44,11 @@ export function AppPage({ page }: Props) {
   const [call, called] = usePayloadMutation(CallPageActionDocument);
   // Its own run, so a field's refusal never fills the page alert.
   const [trackedCall] = usePayloadMutation(CallPageActionDocument);
+  const [trackedSave] = usePayloadMutation(SaveRecordFieldDocument);
   // The call `callFrom` follows, set only while its emit runs.
   const tracking = useRef<TrackedRequest | null>(null);
+  // The field a form's `change` saves through `saveField`, set only while its emit runs.
+  const fieldWriteRef = useRef<FieldWrite | null>(null);
   // One call at a time, and no move while it runs: a row's click is no control the fieldset disables.
   const calling = useRef(false);
   // `calling` as a render sees it, so the page stays disabled while a call saves and reads again.
@@ -124,6 +130,29 @@ export function AppPage({ page }: Props) {
     if (!moveAfter(resultJson, then, options)) await refreshAfter(options, resultJson);
     return { status: "saved" };
   };
+  /** Saves the field a form's `change` sent through `saveField`, as a tracked call with no toast. */
+  const saveFieldTracked = async (
+    write: FieldWrite,
+    options: CallOptions,
+  ): Promise<TrackedCallOutcome | null> => {
+    try {
+      await trackedSave({
+        variables: {
+          input: {
+            recordType: write.recordType,
+            recordId: write.recordId,
+            field: write.field,
+            valueJson: write.value,
+          },
+        },
+      });
+    } catch (error) {
+      return left.current ? null : refusedOutcome(error);
+    }
+    if (left.current) return null;
+    await refreshAfter(options, null);
+    return { status: "saved" };
+  };
   /**
    * Follows the call `emit` starts. json-render 0.23 runs the `call` handler inside `emit()`, so the
    * handler finds `tracking` set; were an upgrade to await first, this resolves null and the part shows no outcome.
@@ -141,6 +170,14 @@ export function AppPage({ page }: Props) {
   const handlers: AppPageHandlers = {
     navigate: (params) => {
       if (!calling.current) moveTo(params);
+    },
+    saveField: () => {
+      const request = tracking.current;
+      const write = fieldWriteRef.current;
+      if (!request || !write) return;
+      // One emit follows one save; a later action of the same binding runs as any other.
+      tracking.current = null;
+      request.outcome = saveFieldTracked(write, request);
     },
     call: (params) => {
       const request = tracking.current;
@@ -190,15 +227,17 @@ export function AppPage({ page }: Props) {
       {!framed && alert}
       <PageNotice value={framed && alert}>
         <PageTrail value={trailOf(page.trailJson)}>
-          <PageCall value={{ busy, refusal: failure, fieldErrors, saves, takeRefusal, callFrom }}>
-            <PageView
-              spec={page.specJson}
-              state={page.stateJson}
-              focusHeading={false}
-              actions={{ kind: "app", handlers }}
-              ids={{ moduleId: page.moduleId }}
-            />
-          </PageCall>
+          <PageFieldWrite value={fieldWriteRef}>
+            <PageCall value={{ busy, refusal: failure, fieldErrors, saves, takeRefusal, callFrom }}>
+              <PageView
+                spec={page.specJson}
+                state={page.stateJson}
+                focusHeading={false}
+                actions={{ kind: "app", handlers }}
+                ids={{ moduleId: page.moduleId }}
+              />
+            </PageCall>
+          </PageFieldWrite>
         </PageTrail>
       </PageNotice>
     </fieldset>
@@ -222,18 +261,24 @@ function toastSaved(resultJson: unknown) {
 /** A tracked call's refusal: why, as the page would say it, and the fields it named. */
 function refusedOutcome(error: unknown): TrackedCallOutcome {
   const payloadError =
-    error instanceof PayloadFailure ? (error.payloadError as CallPageActionError) : null;
+    error instanceof PayloadFailure ? (error.payloadError as PayloadError) : null;
   const reason = refusalOf(payloadError, payloadError ? null : error, NO_FIELD_NAMES);
   return {
     status: "refused",
     reason: reason ?? t("appPages.saveFailed"),
     fieldErrors:
-      payloadError?.__typename === "InvalidInputError" ? payloadError.fields : NO_FIELD_ERRORS,
+      payloadError?.__typename === "InvalidInputError"
+        ? (payloadError.fields ?? NO_FIELD_ERRORS)
+        : NO_FIELD_ERRORS,
   };
 }
 
-/** The payload error a page action's call may return. */
-type CallPageActionError = NonNullable<CallPageActionMutation["appPages"]["call"]["error"]>;
+/** A payload error of either tracked mutation, which share their message and field errors. */
+type PayloadError = {
+  __typename: string;
+  message: string;
+  fields?: readonly PageFieldError[];
+};
 
 /** No form field names, so a tracked refusal keeps the action's own message as its reason. */
 const NO_FIELD_NAMES: ReadonlySet<string> = new Set();

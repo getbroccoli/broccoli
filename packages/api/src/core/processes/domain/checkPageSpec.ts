@@ -92,8 +92,26 @@ export function checkPageSpec(
       titleField,
     );
     if (reason) return `element ${key} ${reason}`;
+    const saveReason = saveFieldProblem(element, portOf);
+    if (saveReason) return `element ${key} ${saveReason}`;
   }
   return parsed.spec;
+}
+
+/**
+ * Why a form that binds `change` to `saveField` cannot save: core needs the record's id, and the
+ * type's storage to know the column of each field.
+ */
+function saveFieldProblem(element: PageElement, portOf: PortOf): string | null {
+  if (element.type !== "RecordForm") return null;
+  if (element.on?.change?.action !== "saveField") return null;
+  const { recordType, recordId } = element.props;
+  if (recordId === undefined) {
+    return "binds change to saveField, which needs recordId";
+  }
+  return portOf(recordType)?.storage
+    ? null
+    : `runs saveField for record type ${recordType}, which has no storage`;
 }
 
 /** The field the page shows as its title, which a form takes as text and shows as the title instead. */

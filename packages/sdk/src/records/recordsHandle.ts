@@ -8,6 +8,21 @@ import type {
   RecordAttachmentUploadLinkInput,
 } from "./recordAttachment";
 
+/** One plain field of a module record to save, as its value arrives from a page. */
+export interface RecordFieldSave {
+  recordType: RecordType;
+  recordId: string;
+  field: string;
+  value: unknown;
+}
+
+/** Several plain fields of one module record to save, by field name. */
+export interface RecordFieldsSave {
+  recordType: RecordType;
+  recordId: string;
+  values: Readonly<Record<string, unknown>>;
+}
+
 /** How the caller may write a record: straight away, only by asking for approval, or not at all. */
 export type WriteMode = "direct" | "request" | "refused";
 
@@ -43,6 +58,19 @@ export interface Records {
     object: PermissionObject,
     subject: Subject,
   ): Promise<Exclude<WriteMode, "refused">>;
+  /**
+   * Saves one of a module record's plain fields inside `tx`, checked against the type's
+   * `editableFields` and `editableIds` or its grants. Refuses with INVALID_INPUT a field it does not
+   * belong to, a value its kind refuses, and a record the caller may not change; an unchanged value
+   * writes nothing. Writes the column, one UPDATED history line with EDITED_DIRECTLY, and calls the
+   * type's `fieldSaved` in the same transaction.
+   */
+  saveField(ctx: SecurityContext, tx: Tx, change: RecordFieldSave): Promise<void>;
+  /**
+   * Saves several plain fields of one module record at once, as `saveField` does: one row update and
+   * one UPDATED history line for all of them, then `fieldSaved` once per changed field.
+   */
+  saveFields(ctx: SecurityContext, tx: Tx, change: RecordFieldsSave): Promise<void>;
   /**
    * Stores custom field values on one record inside `tx`, checked: the caller's update grant must
    * reach the record and, through `requireWrite`, each field. Refuses a field the record type does
