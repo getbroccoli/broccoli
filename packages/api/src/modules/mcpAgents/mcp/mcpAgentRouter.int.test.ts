@@ -77,17 +77,19 @@ test("a token calls a tool of its area", async ({ orm, seed }) => {
   });
 });
 
-test("a token lists only its areas' tools, who_am_i and the module guide", async ({
-  orm,
-  seed,
-}) => {
+test("a token lists only its areas' tools and shared tools", async ({ orm, seed }) => {
   const sam = await seed.user({ email: "sam@example.com" });
   const { secret } = await seed.agentToken({ userId: sam.id, modules: ["acme.example"] });
   const api = await serve(orm);
 
   const response = await callMcpMethod(api, secret, "tools/list");
 
-  expect(await toolNamesOf(response)).toEqual(["acme_ping", "sandbox_module_guide", "who_am_i"]);
+  expect(await toolNamesOf(response)).toEqual([
+    "acme_ping",
+    "list_labels",
+    "sandbox_module_guide",
+    "who_am_i",
+  ]);
 });
 
 test("a token with every area never lists the approval tools", async ({ orm, seed }) => {
