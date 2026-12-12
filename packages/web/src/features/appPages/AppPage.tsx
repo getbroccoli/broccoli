@@ -46,7 +46,7 @@ export function AppPage({ page }: Props) {
   const [trackedCall] = usePayloadMutation(CallPageActionDocument);
   const [trackedSave] = usePayloadMutation(SaveRecordFieldDocument);
   // The call `callFrom` follows, set only while its emit runs.
-  const tracking = useRef<TrackedRequest | null>(null);
+  const tracking = useRef<TrackedRequest | SavedCallback | null>(null);
   // The field a form's `change` saves through `saveField`, set only while its emit runs.
   const fieldWriteRef = useRef<FieldWrite | null>(null);
   // One call at a time, and no move while it runs: a row's click is no control the fieldset disables.
@@ -159,13 +159,16 @@ export function AppPage({ page }: Props) {
    */
   const callFrom = (emit: () => void, options: CallOptions) => {
     const request: TrackedRequest = { ...options };
+    emitFollowing(emit, request);
+    return request.outcome ?? Promise.resolve(null);
+  };
+  const emitFollowing = (emit: () => void, request: TrackedRequest | SavedCallback) => {
     tracking.current = request;
     try {
       emit();
     } finally {
       tracking.current = null;
     }
-    return request.outcome ?? Promise.resolve(null);
   };
   const handlers: AppPageHandlers = {
     navigate: (params) => {
@@ -174,16 +177,16 @@ export function AppPage({ page }: Props) {
     saveField: () => {
       const request = tracking.current;
       const write = fieldWriteRef.current;
-      if (!request || !write) return;
+      if (!request || "onSaved" in request || !write) return;
       // One emit follows one save; a later action of the same binding runs as any other.
       tracking.current = null;
       request.outcome = saveFieldTracked(write, request);
     },
     call: (params) => {
       const request = tracking.current;
-      if (request) {
+      tracking.current = null;
+      if (request && !("onSaved" in request)) {
         // One emit follows one call; a later action of the same binding runs as any other.
-        tracking.current = null;
         request.outcome = callTracked(params, request);
         return;
       }
@@ -194,7 +197,9 @@ export function AppPage({ page }: Props) {
       void call({ variables: { input: { action: String(name), valuesJson: values } } })
         .then(async ({ resultJson }) => {
           // A result that addresses no page still saved, so the page says so where it is.
-          if (left.current || moveAfter(resultJson, then, { toast: true })) return;
+          if (left.current) return;
+          request?.onSaved();
+          if (moveAfter(resultJson, then, { toast: true })) return;
           setSaves((count) => count + 1);
           await refreshAfter({ toast: true }, resultJson);
         })
@@ -228,7 +233,17 @@ export function AppPage({ page }: Props) {
       <PageNotice value={framed && alert}>
         <PageTrail value={trailOf(page.trailJson)}>
           <PageFieldWrite value={fieldWriteRef}>
-            <PageCall value={{ busy, refusal: failure, fieldErrors, saves, takeRefusal, callFrom }}>
+            <PageCall
+              value={{
+                busy,
+                refusal: failure,
+                fieldErrors,
+                saves,
+                takeRefusal,
+                callFrom,
+                emitWithSuccess: (emit, onSaved) => emitFollowing(emit, { onSaved }),
+              }}
+            >
               <PageView
                 spec={page.specJson}
                 state={page.stateJson}
@@ -251,6 +266,7 @@ function rootTypeOf(spec: unknown): unknown {
 
 /** A call `callFrom` follows: how it ends, and its outcome once the `call` handler took it. */
 type TrackedRequest = CallOptions & { outcome?: Promise<TrackedCallOutcome | null> };
+type SavedCallback = { onSaved: () => void };
 
 /** The result's own message as a toast; a call without one saves quietly. */
 function toastSaved(resultJson: unknown) {

@@ -2,22 +2,24 @@ import { useQuery } from "@apollo/client/react";
 import type { ComponentRenderProps } from "@json-render/react";
 import { CircleNotch } from "@phosphor-icons/react";
 import type { PageActionBinding } from "@getbroccoli/web-sdk/pages";
-import { Button } from "@getbroccoli/web-sdk/ui";
+import { Button, DropdownMenuItem } from "@getbroccoli/web-sdk/ui";
 import { use, useState, useSyncExternalStore } from "react";
 
 import { PageRecordDocument, RecordListTypeDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { BulkDialogs, ClearBulkSelection } from "./bulkAction";
 import { idOf } from "./idOf";
 import { draftActionBlocked, DraftUploads } from "./draftUploads";
 import { InDialog } from "./inDialog";
+import { InMenu } from "./inMenu";
 import { PageCall } from "./pageCall";
 
 type Props = {
   label: string;
-  variant?: "primary" | "secondary";
+  variant?: "primary" | "secondary" | "destructive";
   requires?:
-    | { recordType: string; recordId: unknown; access: "update" }
+    | { recordType: string; recordId: unknown; access: "update" | "delete" }
     | { recordType: string; access: "create" };
 };
 
@@ -30,14 +32,15 @@ type Props = {
 export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
   const { label, variant = "primary", requires } = element.props;
   const inDialog = use(InDialog);
+  const inMenu = use(InMenu);
+  const clearPicked = use(ClearBulkSelection);
+  const bulkDialogs = use(BulkDialogs);
   const submits = inDialog === "actions" && variant === "primary";
-  const busy = use(PageCall).busy;
+  const { busy, emitWithSuccess } = use(PageCall);
   const uploads = use(DraftUploads);
   const pending = useSyncExternalStore(uploads.subscribe, uploads.getSnapshot);
-  const blocked = draftActionBlocked(
-    element.on?.press as PageActionBinding | undefined,
-    pending.values(),
-  );
+  const action = element.on?.press as PageActionBinding | undefined;
+  const blocked = draftActionBlocked(action, pending.values());
   const [pressed, setPressed] = useState(false);
   // The call ended: the next press starts a new one, and no spinner marks this button meanwhile.
   if (!busy && pressed) setPressed(false);
@@ -52,6 +55,13 @@ export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
   const types = useQuery(RecordListTypeDocument, { skip: !creates, fetchPolicy: "cache-first" });
   const check = creates ? types : access;
   if (requires && check.error && !check.data) {
+    if (inMenu) {
+      return (
+        <DropdownMenuItem ref={inMenu} closeOnClick={false} onClick={() => void check.refetch()}>
+          {t("processes.list.retry")}
+        </DropdownMenuItem>
+      );
+    }
     return (
       <Button type="button" variant="outline" size="sm" onClick={() => void check.refetch()}>
         {t("processes.list.retry")}
@@ -61,21 +71,47 @@ export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
   const allowed = creates
     ? types.data?.recordTypes.find(({ recordType }) => recordType === requires.recordType)
         ?.canCreate
-    : access.data?.recordsByIds[0]?.access.canUpdate;
+    : access.data?.recordsByIds[0]?.access[
+        requires?.access === "delete" ? "canDelete" : "canUpdate"
+      ];
   if (requires && !allowed) return null;
+  const press = () => {
+    if (action?.action === "setState" && action.params.value === true) {
+      const { statePath } = action.params;
+      if (clearPicked) bulkDialogs?.set(statePath, clearPicked);
+      else bulkDialogs?.delete(statePath);
+    }
+    setPressed(true);
+    if (clearPicked && action?.action === "call") {
+      emitWithSuccess(() => emit("press"), clearPicked);
+    } else {
+      emit("press");
+    }
+  };
+  if (inMenu) {
+    return (
+      <DropdownMenuItem
+        ref={inMenu}
+        variant={variant === "destructive" ? "destructive" : "default"}
+        disabled={blocked || busy}
+        onClick={press}
+      >
+        {label}
+      </DropdownMenuItem>
+    );
+  }
   return (
     <Button
       type={submits ? "submit" : "button"}
       size={inDialog ? "default" : "lg"}
-      variant={variant === "primary" ? "default" : "outline"}
+      variant={BUTTON_VARIANTS[variant]}
       className={inDialog ? undefined : "w-full sm:w-fit sm:px-4"}
       disabled={blocked}
       aria-busy={busy && pressed}
       onClick={(event) => {
         // The page's `press` binding runs the action, not the browser's form submission.
         if (submits) event.preventDefault();
-        setPressed(true);
-        emit("press");
+        press();
       }}
     >
       {busy && pressed && <CircleNotch aria-hidden className="size-4 motion-safe:animate-spin" />}
@@ -83,3 +119,9 @@ export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
     </Button>
   );
 }
+
+const BUTTON_VARIANTS = {
+  primary: "default",
+  secondary: "outline",
+  destructive: "destructive",
+} as const;

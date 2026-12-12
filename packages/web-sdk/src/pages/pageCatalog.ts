@@ -93,10 +93,10 @@ export const PAGE_CATALOG = {
       })
       .strict(),
     takesChildren: true,
-    slots: { actions: ["Button"], side: null },
+    slots: { actions: ["Button", "Menu"], side: null },
     events: [],
     description:
-      "The page's frame: its title as the heading, an optional subtitle under it that adds information, then its children. Slot `actions` holds Buttons right of the title, wrapping below it on a phone. Slot `side` holds a side column beside the children from wide screens up, and above them on narrow ones. With titleField, a text field, the RecordForm outside a Dialog that lists that field shows it as the title, edited in place and saved as that form saves; until it loads, and on a page without such a form, title shows.",
+      "The page's frame: its title as the heading, an optional subtitle under it that adds information, then its children. Slot `actions` holds Buttons and Menus (`^0.1.24`) right of the title, wrapping below it on a phone. A nested app page links to the module pages whose paths are prefixes of its own. Each link uses the record title from the parent page’s last param, or that page’s title. Slot `side` holds a side column beside the children from wide screens up, and above them on narrow ones. With titleField, a text field, the RecordForm outside a Dialog that lists that field shows it as the title, edited in place and saved as that form saves; until it loads, and on a page without such a form, title shows.",
   },
   Section: {
     props: z.object({ title: z.string().min(1).optional() }).strict(),
@@ -144,16 +144,17 @@ export const PAGE_CATALOG = {
           .optional(),
         checkField: z.string().min(1).optional(),
         checkState: stateBindingSchema.optional(),
+        bulkSelection: stateBindingSchema.optional(),
         selection: stateBindingSchema.optional(),
         selectionField: z.string().min(1).optional(),
         empty: z.string().trim().min(1).max(80).optional(),
       })
       .strict(),
     takesChildren: false,
-    slots: { actions: ["Button"] },
+    slots: { actions: ["Button", "Menu"], bulkActions: ["Button", "Menu"] },
     events: ["select", "check", "change"],
     description:
-      "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values. With no rows it shows one line, `empty` or \"Nothing here yet.\", without column headers. Slot `actions` holds Buttons to the right above the list, below its empty text when empty, or beside its fold title when folded. Give one list per page `views` (2–6 named views with optional `filter`, `order` and `columns`) or `toolbar: true` to let the viewer sort by a sortable column. Views switch above the list and keep the list's own filter as a base. The toolbar adds filters on supported fields and a column menu when `optionalColumns` names extra fields. The open view, sort, filters and shown columns live in the page address. Bind `change` to `saveField` (`^0.1.23`) on an app page, with a record type whose port holds a `storage`, to let a viewer who may update a row change its choice, person, people, date and checkbox cells in place, each saving its own field through Broccoli; a refused save shows the reason and Undo on the cell. Text, number and Markdown cells and the title stay read-only, and so does the first column of a list whose rows can be picked: it picks the row, so put editable fields after it. Show `createdBy` (`^0.1.23`) as a column for who created the row.",
+      "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values. With no rows it shows one line, `empty` or \"Nothing here yet.\", without column headers. Slot `actions` holds Buttons and Menus (`^0.1.24`) above the list, below its empty text when empty, or beside its fold title when folded. `bulkSelection` (`^0.1.24`) binds selected row ids to a state path and gives the list checkboxes, including one to select the page. It takes the place of `checkField`. While rows are selected, the `bulkActions` slot (`^0.1.24`) shows Buttons and Menus with the count and a Clear button in place of the toolbar. A successful call from a bulk action clears the selection. Give one list per page `views` (2–6 named views with optional `filter`, `order` and `columns`) or `toolbar: true` to let the viewer sort by a sortable column. Views switch above the list and keep the list's own filter as a base. The toolbar adds filters on supported fields and a column menu when `optionalColumns` names extra fields. The open view, sort, filters and shown columns live in the page address. Bind `change` to `saveField` (`^0.1.23`) on an app page, with a record type whose port holds a `storage`, to let a viewer who may update a row change its choice, person, people, date and checkbox cells in place, each saving its own field through Broccoli; a refused save shows the reason and Undo on the cell. Text, number and Markdown cells and the title stay read-only, and so does the first column of a list whose rows can be picked: it picks the row, so put editable fields after it. Show `createdBy` (`^0.1.23`) as a column for who created the row.",
   },
   Progress: {
     props: z
@@ -189,7 +190,7 @@ export const PAGE_CATALOG = {
     takesChildren: false,
     events: [],
     description:
-      "One record's Markdown `field` as formatted text, as the viewer may read it; nothing while it loads, when it is empty or when the viewer cannot read it.",
+      "One record's Markdown `field` as formatted text, as the viewer may read it; nothing while it loads, when it is empty or when the viewer cannot read it. To paste, drop or pick an image in a Markdown form, enable attachments on the record type and edit an existing record.",
   },
   RecordForm: {
     props: z
@@ -205,7 +206,7 @@ export const PAGE_CATALOG = {
     takesChildren: false,
     events: ["change", "save"],
     description:
-      "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form every kind of field, a date too (`YYYY-MM-DD`, `null` once cleared), so a Dialog with a blank form and a Button calling a create action creates a record with its title, pickers and dates; a blank form starts a choice field at its `default`; it saves nothing, a step's action does. Bind `change` to `saveField` (`^0.1.21`) on an app page, with the record's `recordId` and a record type whose port holds a `storage`: each change saves its own field through Broccoli, and the form may hold several fields; a choice, person or flag saves when it changes, text or a number on Enter or when it loses focus, Markdown when it loses focus, and a refused save shows the reason and Undo under the field. Bind `change` to `call` instead to save through a page action, such as a computed change; such a form holds exactly one field. With save \"on_button\", the form shows Save and Cancel; Save fills <state> with every field and runs on.save, usually a call that receives the whole values map. Inside a Dialog the Dialog's Buttons save, and the form adds none. In a Page's side slot it shows as label and value rows. `hints` maps a field to a line shown under its label.",
+      "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form every kind of field, a date too (`YYYY-MM-DD`, `null` once cleared), so a Dialog with a blank form and a Button calling a create action creates a record with its title, pickers and dates; a blank form starts a choice field at its `default`; it saves nothing, a step's action does. Bind `change` to `saveField` (`^0.1.21`) on an app page, with the record's `recordId` and a record type whose port holds a `storage`: each change saves its own field through Broccoli, and the form may hold several fields; a choice, person or flag saves when it changes, text or a number on Enter or when it loses focus, Markdown when it loses focus, and a refused save shows the reason and Undo under the field. Bind `change` to `call` instead to save through a page action, such as a computed change; such a form holds exactly one field. With save \"on_button\", the form shows Save and Cancel; Save fills <state> with every field and runs on.save, usually a call that receives the whole values map. Inside a Dialog the Dialog's Buttons save, and the form adds none. In a Page's side slot it shows as label and value rows. `hints` maps a field to a line shown under its label. Pasting, dropping or picking an image in a Markdown field needs an existing record of a type with attachments enabled.",
   },
   InputForm: {
     props: inputFormPropsSchema,
@@ -225,10 +226,11 @@ export const PAGE_CATALOG = {
     props: z
       .object({
         label: z.string().min(1),
-        variant: z.enum(["primary", "secondary"]).optional(),
+        variant: z.enum(["primary", "secondary", "destructive"]).optional(),
         requires: z
           .discriminatedUnion("access", [
             z.object({ ...recordSchema, access: z.literal("update") }).strict(),
+            z.object({ ...recordSchema, access: z.literal("delete") }).strict(),
             z.object({ recordType: z.string().min(1), access: z.literal("create") }).strict(),
           ])
           .optional(),
@@ -237,7 +239,14 @@ export const PAGE_CATALOG = {
     takesChildren: false,
     events: ["press"],
     description:
-      'A button that runs its `on.press` binding\'s action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: "update"` with `recordId`) or add a record of that type (`access: "create"`). While the call its press runs is under way, it shows a spinner.',
+      'A button that runs its `on.press` binding\'s action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: "update"` with `recordId`) or add a record of that type (`access: "create"`). Use `access: "delete"` with `recordId` for a viewer who may delete the record (`^0.1.24`). The `destructive` variant (`^0.1.24`) marks an action such as deletion. While the call its press runs is under way, it shows a spinner.',
+  },
+  Menu: {
+    props: z.object({ label: z.string().trim().min(1).optional() }).strict(),
+    takesChildren: true,
+    events: [],
+    description:
+      'An overflow menu (`^0.1.24`) of Button children in the Page actions or RecordList actions and bulkActions slots. Its screen-reader label defaults to "More actions". Each shown Button is a menu item with its own press action.',
   },
   Dialog: {
     props: z

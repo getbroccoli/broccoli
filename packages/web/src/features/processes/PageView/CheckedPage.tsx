@@ -2,6 +2,7 @@ import { createStateStore, JSONUIProvider, Renderer } from "@json-render/react";
 import { type PageSpec, parsePageSpec } from "@getbroccoli/web-sdk/pages";
 import { useEffect, useRef, useState } from "react";
 
+import { BulkDialogs } from "./bulkAction";
 import { createDraftUploads, DraftUploads } from "./draftUploads";
 import { PageSpec as PageSpecContext } from "./pageSpec";
 import { PAGE_REGISTRY } from "./pageRegistry";
@@ -31,6 +32,7 @@ export function CheckedPage({ spec, state, focusHeading, actions }: Props) {
   // One store per visit: the page's inputs write to it and its result sends it.
   const [store] = useState(() => createStateStore(isObject(state) ? state : {}));
   const [uploads] = useState(createDraftUploads);
+  const [bulkDialogs] = useState(() => new Map<string, () => void>());
   // A refreshed page's state replaces what the server fills, keeping what the page's inputs wrote.
   const shown = useRef(state);
   useEffect(() => {
@@ -61,7 +63,9 @@ export function CheckedPage({ spec, state, focusHeading, actions }: Props) {
       <PageSpecContext value={parsed.spec}>
         <DraftUploads value={uploads}>
           <JSONUIProvider registry={PAGE_REGISTRY} store={store} handlers={handlers}>
-            <Renderer spec={parsed.spec} registry={PAGE_REGISTRY} />
+            <BulkDialogs value={bulkDialogs}>
+              <Renderer spec={parsed.spec} registry={PAGE_REGISTRY} />
+            </BulkDialogs>
           </JSONUIProvider>
         </DraftUploads>
       </PageSpecContext>

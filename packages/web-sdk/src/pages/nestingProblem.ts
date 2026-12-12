@@ -1,4 +1,5 @@
 import { isMainList } from "./mainListProblem";
+import { PAGE_CATALOG, type PageComponent } from "./pageCatalog";
 import { childKeysOf } from "./pageState";
 import type { PageElement } from "./parsePageSpec";
 
@@ -17,6 +18,17 @@ export function nestingProblem(root: string, elements: Record<string, PageElemen
     if (path.length === MAX_DEPTH) return `nests elements more than ${MAX_DEPTH} deep.`;
     if (++shown > MAX_ELEMENTS) return `shows more than ${MAX_ELEMENTS} elements.`;
     const element = elements[key]!;
+    if (element.type === "Menu" && path.length === 0)
+      return `element ${key} is a Menu, which belongs in an actions or bulkActions slot.`;
+    const wrongChild = element.children.find((child) =>
+      element.type === "Menu"
+        ? elements[child]!.type !== "Button"
+        : elements[child]!.type === "Menu",
+    );
+    if (wrongChild !== undefined)
+      return element.type === "Menu"
+        ? `element ${key} puts ${wrongChild} among its children, which take only Button.`
+        : `element ${key} puts ${wrongChild} among its children, which do not take Menu.`;
     if (isMainList(element)) {
       if (repeated || shownMainLists.has(key))
         return `element ${key} shows more than once; a page has at most one list with views or a toolbar.`;
@@ -33,4 +45,30 @@ export function nestingProblem(root: string, elements: Record<string, PageElemen
     return null;
   };
   return walk(root, [], false);
+}
+
+/** The first slot child of a type its slot does not take, as the catalog names them. */
+export function slotProblem(elements: Record<string, PageElement>): string | null {
+  for (const [key, element] of Object.entries(elements)) {
+    const { type, slots } = element;
+    if (type === "RecordList" && slots?.bulkActions && !element.props.bulkSelection)
+      return `element ${key} fills slot bulkActions, which needs bulkSelection.`;
+    for (const [slot, keys] of Object.entries(slots ?? {})) {
+      const takes = slotsOf(type)[slot];
+      const wrong = keys.find((child) =>
+        takes ? !takes.includes(elements[child]!.type) : elements[child]!.type === "Menu",
+      );
+      if (wrong)
+        return takes
+          ? `element ${key} puts ${wrong} in slot ${slot}, which takes only ${takes.join(", ")}.`
+          : `element ${key} puts ${wrong} in slot ${slot}, which does not take Menu.`;
+    }
+  }
+  return null;
+}
+
+/** A component's slots by name, each with the components it takes, or null for any. */
+export function slotsOf(type: PageComponent): Record<string, readonly string[] | null> {
+  const component = PAGE_CATALOG[type];
+  return "slots" in component ? component.slots : {};
 }

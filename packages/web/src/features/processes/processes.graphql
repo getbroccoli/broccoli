@@ -166,6 +166,7 @@ query PageRecord($recordType: ID!, $ids: [ID!]!, $withCreatedBy: Boolean! = fals
     valuesJson
     access {
       canUpdate
+      canDelete
     }
     createdBy @include(if: $withCreatedBy) {
       kind

@@ -21,7 +21,7 @@ it("refuses a Text in a RecordList's actions slot", () => {
   };
 
   expect(parsePageSpec({ root: "list", elements }, { kind: "app" }).problem).toBe(
-    "element list puts notes in slot actions, which takes only Button.",
+    "element list puts notes in slot actions, which takes only Button, Menu.",
   );
 });
 
@@ -63,6 +63,25 @@ it("refuses a RecordList with bulkActions but no bulkSelection", () => {
   expect(parsePageSpec({ root: "list", elements }, { kind: "app" }).problem).toMatch(
     /\bbulkActions\b.*\bbulkSelection\b/,
   );
+});
+
+it("accepts a Menu in the list's bulk actions and the page's actions", () => {
+  const elements = {
+    page: {
+      type: "Page",
+      props: { title: "Jobs" },
+      slots: { actions: ["menu"] },
+      children: ["list"],
+    },
+    list: {
+      ...list,
+      props: { ...list.props, bulkSelection: { $bindState: "/picked" } },
+      slots: { bulkActions: ["menu"] },
+    },
+    menu: { type: "Menu", props: {}, children: ["close"] },
+    close: { type: "Button", props: { label: "Close jobs", variant: "destructive" } },
+  };
+  expect(parsePageSpec({ root: "page", elements }, { kind: "app" }).problem).toBeNull();
 });
 
 it.each([1, 7])("refuses a RecordList with %i views", (count) => {

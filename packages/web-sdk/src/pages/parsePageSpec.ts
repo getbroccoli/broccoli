@@ -16,7 +16,7 @@ import {
   type PagePropsOf,
 } from "./pageCatalog";
 import { mainListProblem } from "./mainListProblem";
-import { MAX_ELEMENTS, nestingProblem } from "./nestingProblem";
+import { MAX_ELEMENTS, nestingProblem, slotProblem, slotsOf } from "./nestingProblem";
 import { childKeysOf, isServerFilledPath } from "./pageState";
 import { tabsProblem } from "./tabsProblem";
 
@@ -222,7 +222,10 @@ function formOrCheckProblem(
     return bindings.change?.action === "call" && fields.length > 1 ? ONE_FIELD_SAVING : null;
   }
   if (type !== "RecordList") return null;
-  const { checkField, checkState } = props as PagePropsOf<"RecordList">;
+  const { bulkSelection, checkField, checkState } = props as PagePropsOf<"RecordList">;
+  if (bulkSelection && checkField) {
+    return "has both bulkSelection and checkField; a list has one checkbox column.";
+  }
   if (checkField) return null;
   if (checkState) return "writes checkState, which needs a checkField.";
   return bindings.check ? "handles event check, which needs a checkField." : null;
@@ -232,7 +235,11 @@ function formOrCheckProblem(
 function writtenPaths(element: PageElement): string[] {
   const bound =
     element.type === "RecordList"
-      ? [element.props.selection?.$bindState, element.props.checkState?.$bindState]
+      ? [
+          element.props.selection?.$bindState,
+          element.props.checkState?.$bindState,
+          element.props.bulkSelection?.$bindState,
+        ]
       : element.type === "RecordForm" || element.type === "InputForm"
         ? [element.props.state.$bindState]
         : element.type === "Dialog"
@@ -273,19 +280,6 @@ function repeatedChild(elements: Record<string, PageElement>): string | null {
   return null;
 }
 
-/** The first slot child of a type its slot does not take, as the catalog names them. */
-function slotProblem(elements: Record<string, PageElement>): string | null {
-  for (const [key, { type, slots }] of Object.entries(elements)) {
-    for (const [slot, keys] of Object.entries(slots ?? {})) {
-      const takes = slotsOf(type)[slot];
-      const wrong = takes && keys.find((child) => !takes.includes(elements[child]!.type));
-      if (wrong)
-        return `element ${key} puts ${wrong} in slot ${slot}, which takes only ${takes.join(", ")}.`;
-    }
-  }
-  return null;
-}
-
 /** The first RecordForm outside a Dialog that saves with a button and binds no save: its Save would do nothing. */
 function unboundSaveProblem(elements: Record<string, PageElement>): string | null {
   const inDialogs = new Set(
@@ -320,12 +314,6 @@ function containsComputed(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(containsComputed);
   if (!isRecord(value)) return false;
   return "$computed" in value || Object.values(value).some(containsComputed);
-}
-
-/** A component's slots by name, each with the components it takes, or null for any. */
-function slotsOf(type: PageComponent): Record<string, readonly string[] | null> {
-  const component = PAGE_CATALOG[type];
-  return "slots" in component ? component.slots : {};
 }
 
 function isComponent(type: string): type is PageComponent {

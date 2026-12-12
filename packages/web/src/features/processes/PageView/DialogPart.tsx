@@ -11,6 +11,7 @@ import { use, useEffect, useRef } from "react";
 
 import { t } from "@/i18n";
 
+import { BulkDialogs, ClearBulkSelection } from "./bulkAction";
 import { InDialog } from "./inDialog";
 import { PageCall } from "./pageCall";
 
@@ -28,6 +29,11 @@ export function DialogPart({ element, bindings, children, slots }: ComponentRend
   const formPath = bindings?.form;
   const { get, set } = useStateStore();
   const { busy, refusal, saves, takeRefusal } = use(PageCall);
+  const bulkDialogs = use(BulkDialogs);
+  useEffect(() => {
+    if (!open && openPath) bulkDialogs?.delete(openPath);
+  }, [bulkDialogs, open, openPath]);
+  const clearPicked = openPath ? () => bulkDialogs?.get(openPath)?.() : null;
 
   useEffect(() => {
     if (!open || !formPath) return;
@@ -71,7 +77,9 @@ export function DialogPart({ element, bindings, children, slots }: ComponentRend
               <Button type="button" variant="ghost" onClick={dismiss}>
                 {t("processes.page.dialogCancel")}
               </Button>
-              <InDialog value="actions">{slots?.actions}</InDialog>
+              <ClearBulkSelection value={clearPicked}>
+                <InDialog value="actions">{slots?.actions}</InDialog>
+              </ClearBulkSelection>
             </DialogFooter>
           </fieldset>
         </form>

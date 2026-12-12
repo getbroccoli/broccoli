@@ -22,6 +22,7 @@ type Props = {
   labels: LinkedLabels;
   /** The row's checkbox, before its values. */
   check?: (row: ListRow) => ReactNode;
+  pageCheck?: ReactNode;
   pick?: (row: ListRow) => void;
   notice?: ReactNode;
   isLoading: boolean;
@@ -38,6 +39,7 @@ export function RecordListRows({
   fields: [first, ...rest],
   labels,
   check,
+  pageCheck,
   pick,
   notice,
   isLoading,
@@ -53,6 +55,7 @@ export function RecordListRows({
     <section className={cn("overflow-hidden rounded-xl border border-border bg-card", className)}>
       {!rows && !notice && <TableSkeleton columns={1} />}
       {placeholder}
+      {!placeholder && pageCheck}
       {rows && !placeholder && (
         <ul
           aria-busy={isLoading}

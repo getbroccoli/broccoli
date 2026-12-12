@@ -63,10 +63,10 @@ it("refuses a slot the component does not offer", () => {
   );
 });
 
-it("refuses a header slot holding anything but buttons", () => {
+it("refuses a header slot holding a Section", () => {
   const elements = { a: { ...page, slots: { actions: ["b"] } }, b: section };
   expect(parseAppPage({ root: "a", elements }).problem).toBe(
-    "element a puts b in slot actions, which takes only Button.",
+    "element a puts b in slot actions, which takes only Button, Menu.",
   );
 });
 

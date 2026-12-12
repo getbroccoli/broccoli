@@ -10,6 +10,7 @@ import { FieldPart } from "./FieldPart";
 import { HistoryPart } from "./HistoryPart";
 import { InputFormPart } from "./InputFormPart";
 import { MarkdownPart } from "./MarkdownPart";
+import { MenuPart } from "./MenuPart";
 import { PagePart } from "./PagePart";
 import { ProgressPart } from "./ProgressPart";
 import { RecordDetailPart } from "./RecordDetailPart";
@@ -39,6 +40,7 @@ export const PAGE_REGISTRY: ComponentRegistry = {
   InputForm: InputFormPart,
   TaskList: TaskListPart,
   Button: withDraftGuard(ButtonPart),
+  Menu: MenuPart,
   Dialog: DialogPart,
   Attachments: AttachmentsPart,
   History: HistoryPart,
