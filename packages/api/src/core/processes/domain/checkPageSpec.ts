@@ -30,29 +30,48 @@ export interface PageModule {
 export type PortOf = (recordType: string) => RecordPort | undefined;
 
 /** Whether a record type the declaring module reaches turns the named capability on. */
-export type RecordCapabilityOn = (
-  recordType: string,
-  capability: "attachments" | "labels",
-) => boolean;
+type RecordCapabilityOn = (recordType: string, capability: "attachments" | "labels") => boolean;
 
 /** Whether a record type's records take custom fields, whose `custom.<id>` names a `RecordDetail` may show. */
-export type TakesCustomFields = (recordType: string) => boolean;
+type TakesCustomFields = (recordType: string) => boolean;
 
 /** A record id in its type's stored form, as a link filter's value; null when the type refuses it. */
 export type CanonicalId = (recordType: string, id: string) => string | null;
 
 export const UNREACHED = "which has no record port in the module or a module it depends on";
 
-/** For each module, the registration of a record type it owns or owns a module it depends on. */
-export function reachedRegistrations(
+export interface PageRecordChecks {
+  registrationOf: (recordType: string) => RecordTypeRegistration | undefined;
+  portOf: PortOf;
+  canonicalId: CanonicalId;
+  capabilityOn: RecordCapabilityOn;
+  takesCustomFields: TakesCustomFields;
+}
+
+/** Record checks for a page's module and the modules it depends on. */
+export function pageRecordChecks(
   modules: readonly PageModule[],
-): (module: PageModule) => (recordType: string) => RecordTypeRegistration | undefined {
+): (module: PageModule) => PageRecordChecks {
   const registrations = registrationsByType(modules);
-  return (module) => (recordType) => {
-    const owned = registrations.get(recordType);
-    const reached =
-      owned && (owned.moduleId === module.id || module.dependsOn.includes(owned.moduleId));
-    return reached ? owned.registration : undefined;
+  return (module) => {
+    const registrationOf = (recordType: string) => {
+      const owner = registrations.get(recordType);
+      if (!owner) return undefined;
+      return owner.moduleId === module.id || module.dependsOn.includes(owner.moduleId)
+        ? owner.registration
+        : undefined;
+    };
+    return {
+      registrationOf,
+      portOf: (recordType) => registrationOf(recordType)?.port,
+      canonicalId: (recordType, id) => {
+        const owner = registrations.get(recordType);
+        // A core record type has no page declaration with an id parser.
+        return owner ? owner.registration.canonicalId(id) : id;
+      },
+      capabilityOn: (recordType, capability) => registrationOf(recordType)?.[capability] === true,
+      takesCustomFields: (recordType) => registrationOf(recordType)?.customFields !== undefined,
+    };
   };
 }
 
@@ -309,18 +328,4 @@ function recordListProblem(
     if (problem) return problem;
   }
   return null;
-}
-
-/**
- * Reads ids as the modules' record types do. shortcut: a link to a core record type, which no
- * module declares, passes any id; check it when a page may filter on one.
- */
-export function canonicalIdOf(modules: readonly PageModule[]): CanonicalId {
-  const registrations = new Map(
-    modules.flatMap(({ recordTypes = {} }) => Object.entries(recordTypes)),
-  );
-  return (recordType, id) => {
-    const registration = registrations.get(recordType);
-    return registration ? registration.canonicalId(id) : id;
-  };
 }

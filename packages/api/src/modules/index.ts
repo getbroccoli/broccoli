@@ -118,7 +118,6 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   });
   // Built below; a call reaches it only once the start finished.
   const setFields: CustomFields["setFields"] = (...args) => customFields.setFields(...args);
-  const labels = () => createLabelService({ ...core, recordTypes: allRecordTypes });
   // The record handle modules get and core's own GraphQL mutation saves through.
   const records = createRecordsHandle(
     core.orm,
@@ -126,7 +125,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     attachmentDeps(core),
     setFields,
     employees,
-    labels,
+    () => labels,
   );
   // What every optional module gets, beside the built-in modules it may depend on by id.
   const shared: Omit<OptionalModuleDependencies, "options"> = {
@@ -322,13 +321,14 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     moduleOptionsManifest(core.orm, moduleOptions),
   ];
   const allRecordTypes = allRecordTypesOf(manifests, customFields, core.orm);
+  const labels = createLabelService({ ...core, recordTypes: allRecordTypes });
   const pages = problems.need(() => appPagesModule(core, pageDeclarations, allRecordTypes));
   problems.throwIfAny();
   const sandboxPeople = createSandboxPeopleService(core.orm, profiles);
   return {
     manifests: [
       ...manifests,
-      labelsManifest(labels(), core),
+      labelsManifest(labels, core.logger),
       recordsModule(core, allRecordTypes, (ctx, tx, change) => records.saveField(ctx, tx, change)),
       pages,
     ],

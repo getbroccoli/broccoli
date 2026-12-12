@@ -3,13 +3,12 @@ import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 import type { PageActionBinding, PageSpec } from "@getbroccoli/web-sdk/pages";
 
 import {
-  canonicalIdOf,
   checkPageSpec,
   menuProblem,
   type PageModule,
+  pageRecordChecks,
+  type PageRecordChecks,
   type PortOf,
-  type RecordCapabilityOn,
-  reachedRegistrations,
   UNREACHED,
 } from "../../processes";
 import { editableFieldsOf } from "../../records";
@@ -50,8 +49,7 @@ export interface CheckedAppPage {
  * calling an action its module lacks. Returns the pages checked.
  */
 export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage[] {
-  const reachedBy = reachedRegistrations(modules);
-  const canonicalId = canonicalIdOf(modules);
+  const checksFor = pageRecordChecks(modules);
   const shapes = new Map<string, { moduleId: string; path: string }>();
   return checkEach(modules, (module) => {
     const refuse = (reason: string) => moduleProblem(module.id, reason);
@@ -64,25 +62,11 @@ export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage
         }
       }),
     );
-    const reached = (recordType: string) => reachedBy(module)(recordType);
-    const portOf: PortOf = (recordType) => reached(recordType)?.port;
-    const editableFields: EditableFieldsOf = (recordType) => editableFieldsIn(reached(recordType));
-    const capabilityOn: RecordCapabilityOn = (recordType, capability) =>
-      reached(recordType)?.[capability] === true;
-    const takesCustomFields = (recordType: string) =>
-      reached(recordType)?.customFields !== undefined;
+    const checks = checksFor(module);
     const pages =
       problems.check(() =>
         checkEach(module.appPages ?? [], (page) => {
-          const checked = checkedPage(
-            module.id,
-            page,
-            portOf,
-            editableFields,
-            canonicalId,
-            capabilityOn,
-            takesCustomFields,
-          );
+          const checked = checkedPage(module.id, page, checks);
           if (typeof checked === "string") throw refuse(`page ${page.path} ${checked}`);
           const shape = addressShapeOf(checked.segments);
           const taken = shapes.get(shape);
@@ -117,11 +101,7 @@ function checkBindings(
 function checkedPage(
   moduleId: string,
   page: AppPageDeclaration,
-  portOf: PortOf,
-  editableFields: EditableFieldsOf,
-  canonicalId: ReturnType<typeof canonicalIdOf>,
-  capabilityOn: RecordCapabilityOn,
-  takesCustomFields: (recordType: string) => boolean,
+  { canonicalId, capabilityOn, portOf, registrationOf, takesCustomFields }: PageRecordChecks,
 ): CheckedAppPage | string {
   const segments = parseAppPagePath(page.path);
   if (typeof segments === "string") return segments;
@@ -150,7 +130,11 @@ function checkedPage(
   if (typeof spec === "string") return spec;
   const patternReason = pagePatternProblem(spec, portOf);
   if (patternReason) return patternReason;
-  const saveReason = unsaveableFieldProblem(spec, editableFields, portOf);
+  const saveReason = unsaveableFieldProblem(
+    spec,
+    (recordType) => editableFieldsIn(registrationOf(recordType)),
+    portOf,
+  );
   if (saveReason) return saveReason;
   return { moduleId, path: page.path, segments, menu: page.menu ?? null, recordParams, spec };
 }

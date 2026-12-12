@@ -1,5 +1,5 @@
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
-import type { Orm, Tx } from "@getbroccoli/sdk/db";
+import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
 import type {
   Label,
   Records,
@@ -17,48 +17,38 @@ import {
 import { labelRepository, recordLabelRepository } from "../db";
 import { assignedLabelIds, labelOf } from "../domain";
 
-export interface LabelRecord {
-  recordType: RecordType;
-  recordId: string;
-}
-
 export interface RecordLabelService {
   listLabels: Records["listLabels"];
   setLabels: Records["setLabels"];
-  setTrusted(
-    ctx: SecurityContext,
-    tx: Tx,
-    recordType: RecordType,
-    recordId: string,
-    labelIds: readonly string[],
-  ): Promise<Label[]>;
-  deleteLabels(tx: Tx, ...args: Parameters<TrustedRecords["deleteLabels"]>): Promise<void>;
-  requireChange(ctx: SecurityContext, record: LabelRecord): Promise<void>;
-  readRecord(
+  setTrusted: Records["setLabels"];
+  assign: (
     ctx: SecurityContext,
     record: LabelRecord,
-  ): Promise<{ labels: Label[]; canChange: boolean }>;
+    labelIds: readonly string[],
+  ) => Promise<Label[]>;
+  deleteLabels: (tx: Tx, ...args: Parameters<TrustedRecords["deleteLabels"]>) => Promise<void>;
+  requireChange: (ctx: SecurityContext, record: LabelRecord) => Promise<LabelRecord>;
+  readRecord: (
+    ctx: SecurityContext,
+    record: LabelRecord,
+  ) => Promise<{ labels: Label[]; canChange: boolean }>;
 }
 
-interface RecordLabelChange extends LabelRecord {
-  added: number;
-  removed: number;
-}
-
-declare module "@getbroccoli/sdk/events" {
-  interface DomainEvents {
-    "labels.recordChanged": RecordLabelChange;
-  }
+export interface LabelRecord {
+  recordType: RecordType;
+  recordId: string;
 }
 
 export function createRecordLabelService({
   orm,
   logger,
   recordTypes,
+  transact,
 }: {
   orm: Orm;
   logger: Logger;
   recordTypes: RecordTypeRegistry;
+  transact: Transact;
 }): RecordLabelService {
   const registered = (recordType: RecordType) => {
     const registration = registrationOf(recordTypes, recordType);
@@ -72,36 +62,34 @@ export function createRecordLabelService({
   const { canChange, requireChange, listLabels } = labelAccess(orm, recordTypes, requireType);
   const set = (
     ctx: SecurityContext,
-    tx: Tx,
-    recordType: RecordType,
-    askedId: string,
+    tx: Tx | undefined,
+    asked: LabelRecord,
     ids: readonly string[],
-    check?: typeof requireChange,
+    check: boolean,
   ) =>
-    logRefusal(logger, "set", recordType, async () => {
-      const registration = requireType(recordType, CHANGE_REFUSAL);
-      const recordId = registration.canonicalId(askedId);
-      if (!recordId) throw new ApplicationError("FORBIDDEN", CHANGE_REFUSAL);
-      const record = { recordType, recordId };
-      // Check existence after taking the lock shared with record deletion.
-      await recordLabelRepository(tx).lock(recordType, recordId);
-      await check?.(ctx, record);
-      return replaceLabels(ctx, tx, record, assignedLabelIds(ids));
+    logRefusal(logger, "set", asked.recordType, async () => {
+      const record = check
+        ? await requireChange(ctx, asked)
+        : canonicalRecord(asked, requireType(asked.recordType, CHANGE_REFUSAL));
+      // shortcut: Record deletion can leave hidden links. Labels are never hard-deleted and record IDs are never reused.
+      const labelIds = assignedLabelIds(ids);
+      const write = (tx: Tx) => replaceLabels(ctx, tx, record, labelIds);
+      return tx ? write(tx) : transact(write);
     });
   return {
     listLabels,
     requireChange,
+    assign: (ctx, record, ids) => set(ctx, undefined, record, ids, true),
     setLabels: (ctx, tx, recordType, recordId, ids) =>
-      set(ctx, tx, recordType, recordId, ids, requireChange),
-    setTrusted: (ctx, tx, recordType, recordId, ids) => set(ctx, tx, recordType, recordId, ids),
+      set(ctx, tx, { recordType, recordId }, ids, true),
+    setTrusted: (ctx, tx, recordType, recordId, ids) =>
+      set(ctx, tx, { recordType, recordId }, ids, false),
     deleteLabels: (tx, recordType, recordIds) =>
       logRefusal(logger, "delete", recordType, async () => {
         const registration = registered(recordType);
         if (!registration) return;
-        const ids = [
-          ...new Set(recordIds.flatMap((id) => registration.canonicalId(id) ?? [])),
-        ].sort();
-        await deleteRecordLabels(tx, recordType, ids);
+        const ids = recordIds.flatMap((id) => registration.canonicalId(id) ?? []);
+        await recordLabelRepository(tx).deleteRecords(recordType, ids);
       }),
     readRecord: async (ctx, { recordType, recordId: askedId }) => {
       const registration = requireType(recordType, READ_REFUSAL);
@@ -124,16 +112,16 @@ function labelAccess(
   const reader = createRecordHistoryReaderService(orm, recordTypes);
   const canChange = async (ctx: SecurityContext, { recordType, recordId }: LabelRecord) =>
     (await reader.readAccess(ctx, recordType, [recordId])).get(recordId)?.canUpdate === true;
-  const requireChange = async (ctx: SecurityContext, record: LabelRecord) => {
-    const registration = requireType(record.recordType, CHANGE_REFUSAL);
-    const recordId = registration.canonicalId(record.recordId);
+  const requireChange = async (ctx: SecurityContext, asked: LabelRecord) => {
+    const registration = requireType(asked.recordType, CHANGE_REFUSAL);
+    const record = canonicalRecord(asked, registration);
     if (
-      !recordId ||
-      !(await canChange(ctx, { ...record, recordId })) ||
-      !(await registration.loadRecords([recordId])).has(recordId)
+      !(await canChange(ctx, record)) ||
+      !(await registration.loadRecords([record.recordId])).has(record.recordId)
     ) {
       throw new ApplicationError("FORBIDDEN", CHANGE_REFUSAL);
     }
+    return record;
   };
   const listLabels: Records["listLabels"] = async (ctx, recordType, recordIds) => {
     const registration = requireType(recordType, READ_REFUSAL);
@@ -152,21 +140,17 @@ function labelAccess(
   return { canChange, requireChange, listLabels };
 }
 
+function canonicalRecord(
+  { recordType, recordId }: LabelRecord,
+  registration: NonNullable<ReturnType<typeof registrationOf>>,
+): LabelRecord {
+  const canonicalId = registration.canonicalId(recordId);
+  if (!canonicalId) throw new ApplicationError("FORBIDDEN", CHANGE_REFUSAL);
+  return { recordType, recordId: canonicalId };
+}
+
 const READ_REFUSAL = "You cannot read these labels.";
 const CHANGE_REFUSAL = "You cannot change labels on this record.";
-
-async function deleteRecordLabels(tx: Tx, recordType: RecordType, ids: readonly string[]) {
-  if (!ids.length) return;
-  const repository = recordLabelRepository(tx);
-  for (const id of ids) await repository.lock(recordType, id);
-  const counts = new Map<string, number>();
-  for (const { recordId } of await repository.deleteRecords(recordType, ids)) {
-    counts.set(recordId, (counts.get(recordId) ?? 0) + 1);
-  }
-  for (const [recordId, removed] of counts) {
-    tx.publish("labels.recordChanged", { recordType, recordId, added: 0, removed });
-  }
-}
 
 async function replaceLabels(
   ctx: SecurityContext,

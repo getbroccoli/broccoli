@@ -3,10 +3,7 @@ import { eq, inArray, isUniqueViolation, ormOf, sql, type Orm, type Tx } from "@
 
 import { LABEL_NAME_UNIQUE, labels } from "./labelTable";
 
-export type StoredLabel = typeof labels.$inferSelect;
-type NewLabel = Pick<typeof labels.$inferInsert, "name" | "colour" | "description" | "createdBy">;
-type LabelChanges = Partial<Pick<StoredLabel, "name" | "colour" | "description" | "archivedAt">>;
-
+/** Storage for the instance's shared catalogue. */
 export interface LabelRepository {
   list(includeArchived: boolean): Promise<StoredLabel[]>;
   latest(): Promise<StoredLabel | undefined>;
@@ -18,6 +15,10 @@ export interface LabelRepository {
   insert(label: NewLabel): Promise<StoredLabel>;
   update(id: string, changes: LabelChanges): Promise<StoredLabel>;
 }
+
+export type StoredLabel = typeof labels.$inferSelect;
+type NewLabel = Pick<typeof labels.$inferInsert, "name" | "colour" | "description" | "createdBy">;
+type LabelChanges = Partial<Pick<StoredLabel, "name" | "colour" | "description" | "archivedAt">>;
 
 export function labelRepository(database: Orm | Tx): LabelRepository {
   const db = ormOf(database);

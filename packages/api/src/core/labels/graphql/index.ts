@@ -1,12 +1,11 @@
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
-import type { Transact } from "@getbroccoli/sdk/db";
 import { mutationPayload, toEnum } from "@getbroccoli/sdk/graphql";
 import { parseRecordType, type Label, type LabelColour } from "@getbroccoli/sdk/records";
 
 import type { Resolvers, ResolversTypes } from "../../graphql";
 import type { LabelService } from "../app";
 
-export function createResolvers(labels: LabelService, transact: Transact): Resolvers {
+export function createResolvers(labels: LabelService): Resolvers {
   return {
     Query: {
       labels: async (_parent, { includeArchived }, context) =>
@@ -71,8 +70,10 @@ export function createResolvers(labels: LabelService, transact: Transact): Resol
             input.recordType,
             "You cannot change labels on this record.",
           );
-          const assigned = await transact((tx) =>
-            labels.setLabels(ctx, tx, recordType, input.recordId, input.labelIds),
+          const assigned = await labels.assign(
+            ctx,
+            { recordType, recordId: input.recordId },
+            input.labelIds,
           );
           return { recordLabels: { canChange: true, labels: assigned.map(presentLabel) } };
         }, ["INVALID_INPUT"]),

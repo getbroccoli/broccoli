@@ -17,12 +17,11 @@ export { createManualProcessService, createProcessService, PROCESS_STEP_TO_DO } 
 export { publicProcessRouter } from "./http";
 export {
   actionProblem,
-  canonicalIdOf,
   checkManualProcesses,
   checkPageSpec,
   menuProblem,
   moduleProcessFieldUses,
-  reachedRegistrations,
+  pageRecordChecks,
   UNREACHED,
   withToday,
   FROM_EVENT,
@@ -42,10 +41,9 @@ import type { TaskService } from "../tasks";
 import type { BuiltInModuleManifest } from "../moduleManifest";
 export type { PeoplePort, RunSubject, WorkingCalendarsPort } from "./ports";
 export type {
-  CanonicalId,
   PageModule,
+  PageRecordChecks,
   PortOf,
-  RecordCapabilityOn,
   TriggeringEventRegistration,
   TriggeringEvents,
 } from "./domain";

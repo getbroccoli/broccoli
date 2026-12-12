@@ -5,7 +5,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { transactor } from "../../db";
 import { createEventBus } from "../../events";
-import { isLabelNameTaken, labelRepository, recordLabelRepository } from "../db";
+import { isLabelNameTaken, labelRepository, recordLabelRepository, type StoredLabel } from "../db";
 import {
   labelColour,
   labelDescription,
@@ -23,19 +23,19 @@ import {
 
 /** The instance's shared catalogue and the labels assigned to individual records. */
 export interface LabelService extends RecordLabelService {
-  list(ctx: SecurityContext, options: { includeArchived?: boolean }): Promise<Label[]>;
-  create(
+  list: (ctx: SecurityContext, options: { includeArchived?: boolean }) => Promise<Label[]>;
+  create: (
     ctx: SecurityContext,
     input: LabelDetails & { name: string; record?: LabelRecord },
-  ): Promise<Label>;
-  update(
+  ) => Promise<Label>;
+  update: (
     ctx: SecurityContext,
     input: LabelDetails & { id: string; archived?: boolean },
-  ): Promise<Label>;
-  countByLabel(ctx: SecurityContext): Promise<Map<string, number>>;
+  ) => Promise<Label>;
+  countByLabel: (ctx: SecurityContext) => Promise<Map<string, number>>;
 }
 
-export interface LabelDependencies {
+interface LabelDependencies {
   orm: Orm;
   logger: Logger;
   recordTypes: RecordTypeRegistry;
@@ -44,8 +44,8 @@ export interface LabelDependencies {
 
 export function createLabelService(dependencies: LabelDependencies): LabelService {
   const { orm, logger } = dependencies;
-  const records = createRecordLabelService(dependencies);
   const transact = dependencies.transact ?? transactor(orm, createEventBus(logger));
+  const records = createRecordLabelService({ ...dependencies, transact });
   return {
     ...records,
     list: async (ctx, { includeArchived = false }) => {
@@ -68,8 +68,9 @@ export function createLabelService(dependencies: LabelDependencies): LabelServic
           const existing = await repository.findByName(nameToStore);
           if (existing) throw duplicateName(`A label named “${existing.name}” already exists.`);
           if ((await repository.count()) >= MAX_LABELS) {
-            throw new ApplicationError("INVALID_INPUT", "You can have up to 500 labels.", [
-              { field: "name", code: "limit", message: "You can have up to 500 labels." },
+            const message = `You can have up to ${MAX_LABELS} labels.`;
+            throw new ApplicationError("INVALID_INPUT", message, [
+              { field: "name", code: "limit", message },
             ]);
           }
           return repository.insert({
@@ -118,7 +119,7 @@ async function writeLabel(
   logger: Logger,
   operation: "create" | "update",
   ids: { labelId?: string },
-  write: () => ReturnType<ReturnType<typeof labelRepository>["insert"]>,
+  write: () => Promise<StoredLabel>,
 ): Promise<Label> {
   try {
     const row = await write();
