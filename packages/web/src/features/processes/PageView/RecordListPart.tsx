@@ -4,7 +4,7 @@ import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { portFilterOf, type RecordListProps } from "@getbroccoli/web-sdk/pages";
 import { Button, DataTable, type DataTableSort, TableState } from "@getbroccoli/web-sdk/ui";
-import { use, useEffect, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { RecordListRowsDocument, RecordListTypeDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
@@ -18,7 +18,7 @@ import { recordListColumns } from "./recordListColumns";
 import { type ListRow, RecordListRows } from "./RecordListRows";
 import { RecordListToolbar } from "./RecordListToolbar";
 import { RowCheck } from "./RowCheck";
-import { TabRows } from "./tabRows";
+import { useTabRowCount } from "./tabRows";
 import { useLinkedLabels } from "./useLinkedLabels";
 import { withCreatedBy } from "./usePageRecord";
 import { useRecordListBulk } from "./useRecordListBulk";
@@ -67,18 +67,8 @@ export function RecordListPart({
   const main = query.hasToolbar || query.views.length > 0;
   const filtered = query.viewerFilter.length > 0;
   const connection = records.data?.records;
-  // The first list of a tab counts it; it reports after each load.
-  const tab = use(TabRows);
-  const self = useRef({});
-  useEffect(() => tab?.claim(self.current), [tab]);
-  useEffect(() => (main ? tab?.keepVisible() : undefined), [tab, main]);
-  const loaded = connection?.edges.length;
   const more = connection?.pageInfo.hasNextPage ?? false;
-  useEffect(() => {
-    if (loaded !== undefined && after === null) {
-      tab?.report(self.current, { rows: loaded, more });
-    }
-  }, [tab, loaded, more, after]);
+  useTabRowCount(after === null ? connection?.edges.length : undefined, more, main);
   const rows: Row[] | undefined = connection?.edges.map(({ node }) => ({
     id: node.id,
     title: node.title,
@@ -146,19 +136,10 @@ export function RecordListPart({
   const showEmptyFold = foldedEmpty && (query.views.length > 0 || filtered);
   const showResults = !fold || (foldedEmpty ? showEmptyFold && noRows : open);
   const emptyList = (
-    <div className="rounded-xl border border-border bg-card">
-      <TableState
-        icon={Tray}
-        title={filtered ? t("processes.list.noMatches") : (empty ?? t("processes.list.empty"))}
-        action={
-          !selecting &&
-          !fold &&
-          slots?.actions && (
-            <div className="flex flex-wrap justify-center gap-2 empty:hidden">{slots.actions}</div>
-          )
-        }
-      />
-    </div>
+    <EmptyRecordList
+      title={filtered ? t("processes.list.noMatches") : (empty ?? t("processes.list.empty"))}
+      actions={!selecting && !fold && slots?.actions}
+    />
   );
   const list = (
     <>
@@ -220,6 +201,22 @@ export function RecordListPart({
         </div>
       )}
       {showResults && (noRows ? emptyList : list)}
+    </div>
+  );
+}
+
+function EmptyRecordList({ title, actions }: { title: string; actions: ReactNode }) {
+  return (
+    <div className="rounded-xl border border-border bg-card">
+      <TableState
+        icon={Tray}
+        title={title}
+        action={
+          actions && (
+            <div className="flex flex-wrap justify-center gap-2 empty:hidden">{actions}</div>
+          )
+        }
+      />
     </div>
   );
 }

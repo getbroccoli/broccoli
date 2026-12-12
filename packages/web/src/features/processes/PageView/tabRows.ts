@@ -1,4 +1,4 @@
-import { createContext } from "react";
+import { createContext, use, useEffect, useRef } from "react";
 
 export type ListCount = { rows: number; more: boolean; keepVisible?: boolean };
 
@@ -8,6 +8,17 @@ export const TabRows = createContext<{
   report(list: object, count: ListCount): void;
   keepVisible(): () => void;
 } | null>(null);
+
+/** The first list of a tab counts it, using the first page of rows. */
+export function useTabRowCount(rows: number | undefined, more: boolean, main: boolean) {
+  const tab = use(TabRows);
+  const list = useRef({});
+  useEffect(() => tab?.claim(list.current), [tab]);
+  useEffect(() => (main ? tab?.keepVisible() : undefined), [tab, main]);
+  useEffect(() => {
+    if (rows !== undefined) tab?.report(list.current, { rows, more });
+  }, [tab, rows, more]);
+}
 
 /** The counts after a tab reports: the same object when the tab already holds this count. */
 export function nextTabCounts(
