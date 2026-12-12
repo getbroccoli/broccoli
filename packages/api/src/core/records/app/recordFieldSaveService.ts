@@ -10,7 +10,7 @@ import type {
   RecordTypeRegistration,
   RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { registrationOf } from "../domain";
 import { createRecordHistoryService, type RecordHistoryService } from "./recordHistoryService";
@@ -26,9 +26,9 @@ import {
 /** Saves the plain fields of a module's records, checked against the type's fields and rights. */
 export interface RecordFieldSaveService {
   /**
-   * Saves one plain field inside `tx`: checks the type's storage, its `editableFields` and its
-   * `editableIds` or grants, validates the value by the field's kind, locks the row and leaves an
-   * unchanged value alone. Then writes the column, appends one UPDATED history line with
+   * Saves one plain field inside `tx`: refuses a connected agent without write scope, checks the
+   * type's storage, its `editableFields` and its `editableIds` or grants, validates the value by
+   * the field's kind, locks the row and leaves an unchanged value alone. Then writes the column, appends one UPDATED history line with
    * EDITED_DIRECTLY, and calls the type's `fieldSaved` in the same transaction.
    */
   saveField: (
@@ -92,6 +92,7 @@ async function save(
   const registry = recordTypes();
   const source = sourceOf(registry, recordType, recordId, sent);
   try {
+    requireAgentWriteScope(ctx);
     await requireEditable(
       ctx,
       source,
