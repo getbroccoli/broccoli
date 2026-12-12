@@ -54,6 +54,7 @@ export async function markRecordsStale(
     updateCache: (cache) => {
       for (const record of records) {
         markStale(cache, record);
+        forgetHistoryOf(cache, record);
         for (const handler of changedRecordHandlers) handler(cache, record);
       }
       for (const typename of new Set(listed.map(({ type }) => typenameOf(type)))) {
@@ -113,6 +114,32 @@ function recordRowIdsOf(cache: ApolloCache, record: ChangedRecord): string[] {
   // Ends with the separator, so a record type that starts the same does not match.
   const prefix = `RecordRow:${JSON.stringify({ recordType: record.type }).slice(0, -1)},`;
   return Object.keys(cache.extract() as object).filter((id) => id.startsWith(prefix));
+}
+
+/**
+ * Drops the record's cached history, which is no object of the record's: a line another person
+ * added reads again when the history shows next.
+ */
+function forgetHistoryOf(cache: ApolloCache, record: ChangedRecord): void {
+  const root = (cache.extract() as Record<string, Record<string, unknown>>).ROOT_QUERY ?? {};
+  // History names a core type in capitals and a namespaced one in its exact case.
+  const type = record.type.includes(".") ? record.type : record.type.toUpperCase();
+  const name = `"recordType":${JSON.stringify(type)}`;
+  const id = `"recordId":${JSON.stringify(record.id)}`;
+  const fields = new Set(
+    Object.keys(root).filter(
+      (field) =>
+        field.startsWith("recordHistory(") &&
+        field.includes(name) &&
+        (record.id === undefined || field.includes(id)),
+    ),
+  );
+  if (fields.size === 0) return;
+  cache.modify({
+    id: "ROOT_QUERY",
+    fields: (value: unknown, { storeFieldName, DELETE }) =>
+      fields.has(storeFieldName) ? DELETE : value,
+  });
 }
 
 /**

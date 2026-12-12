@@ -61,6 +61,17 @@ const PAGE_RECORD = gql`
     }
   }
 `;
+const HISTORY = gql`
+  query RecordHistory {
+    recordHistory(recordType: "EMPLOYEE", recordId: "amira") {
+      edges {
+        node {
+          id
+        }
+      }
+    }
+  }
+`;
 const AGENT_ACTIVITY = gql`
   query YourAgentActivity {
     myAgentActivity(first: 3) {
@@ -197,6 +208,16 @@ it("reads only what shows an agent's own rows when its call arrives", async () =
   locations.unsubscribe();
 });
 
+it("reads a hidden record's history again when the record changes", async () => {
+  const { client } = clientAnswering();
+  await client.query({ query: HISTORY });
+  expect(client.readQuery({ query: HISTORY })).not.toBeNull();
+
+  await markRecordsStale(client, [{ type: "employee", id: "amira", operation: "UPDATED" }]);
+
+  expect(client.readQuery({ query: HISTORY })).toBeNull();
+});
+
 it("reads a hidden agent activity list again when the agent calls a tool", async () => {
   const { client } = clientAnswering();
   await client.query({ query: AGENT_ACTIVITY });
@@ -226,6 +247,11 @@ function clientAnswering() {
         access: { __typename: "RecordAccess", canUpdate: true },
       },
     ];
+    const recordHistory = {
+      __typename: "RecordHistoryConnection",
+      edges: [{ __typename: "RecordHistoryEdge", node: { __typename: "HistoryLine", id: "1" } }],
+      pageInfo: { __typename: "PageInfo", hasNextPage: false, endCursor: null },
+    };
     const myAgentActivity = {
       __typename: "AgentActivityConnection",
       edges: [
@@ -244,6 +270,7 @@ function clientAnswering() {
         employees: [amira],
         locations,
         recordsByIds,
+        recordHistory,
         taskPage: { task },
         myAgentActivity,
       },
