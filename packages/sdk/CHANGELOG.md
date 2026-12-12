@@ -5,6 +5,7 @@
 ### Added
 
 - `recordConditionSql` applies a parsed record filter to a SQL expression and field kind.
+- The module guide describes `RecordList.filterBar` in catalog `^0.1.24`.
 
 ## 0.1.15
 

@@ -29,7 +29,7 @@ export function RecordListToolbar({ query, changeSearch, actions }: Props) {
   const {
     views,
     view,
-    hasToolbar,
+    hasToolbarFilters,
     hasColumnMenu,
     allowedFields,
     defaultColumns,
@@ -48,7 +48,7 @@ export function RecordListToolbar({ query, changeSearch, actions }: Props) {
     changeSearch({ columns: isDefault ? undefined : next });
   };
   return (
-    <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden">
       {views.length > 0 && (
         <Tabs
           className="min-w-0"
@@ -67,7 +67,7 @@ export function RecordListToolbar({ query, changeSearch, actions }: Props) {
           </TabsList>
         </Tabs>
       )}
-      {hasToolbar && (
+      {hasToolbarFilters && (
         <ListFilterPicker
           fields={allowedFields}
           disabled={viewerFilter.length >= filterSlots}

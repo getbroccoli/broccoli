@@ -26,6 +26,17 @@ it("combines the list, view and viewer conditions in that order", () => {
   ]);
 });
 
+it("keeps the author's conditions and reserves the remaining slots for local chips", () => {
+  const search = { view: "planned-jobs", filter: [viewerCondition] };
+
+  const query = listQueryOf(search, { ...list, filterBar: true }, fields);
+
+  expect(query.filter).toEqual([listCondition, viewCondition]);
+  expect(query.filterSlots).toBe(18);
+  expect(query.hasToolbarFilters).toBe(false);
+  expect(query.hasColumnMenu).toBe(true);
+});
+
 it.each([
   ["date", "ASC"],
   ["-date", "DESC"],

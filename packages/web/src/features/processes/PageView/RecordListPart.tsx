@@ -1,32 +1,31 @@
-import { useQuery } from "@apollo/client/react";
 import { LockSimple, Tray, WarningCircle } from "@phosphor-icons/react";
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
-import { useNavigate, useSearch } from "@tanstack/react-router";
-import { portFilterOf, type RecordListProps } from "@getbroccoli/web-sdk/pages";
+import { type RecordListProps } from "@getbroccoli/web-sdk/pages";
 import {
   Button,
   DataTable,
+  FilterBar,
   type DataTableColumn,
   type DataTableSort,
   TableState,
 } from "@getbroccoli/web-sdk/ui";
 import { use, useEffect, useRef, useState } from "react";
 
-import { RecordListRowsDocument, RecordListTypeDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
+import { filterBarText } from "@/lib/filterBarText";
 
 import { EditableCell } from "./EditableCell";
 import { FieldValue } from "./FieldValue";
 import { FoldHeading } from "./FoldHeading";
 import { foldTitleOf } from "./foldTitleOf";
-import { CELL_EDIT_KINDS, CREATED_BY, fieldsOf, type ListField } from "./listField";
-import { listQueryOf, type ListSearch } from "./listQueryOf";
+import { CELL_EDIT_KINDS, fieldsOf, type ListField } from "./listField";
 import { PickButton } from "./PickButton";
 import { type ListRow, RecordListRows } from "./RecordListRows";
 import { RecordListToolbar } from "./RecordListToolbar";
 import { RowCheck } from "./RowCheck";
 import { TabRows } from "./tabRows";
 import { useLinkedLabels } from "./useLinkedLabels";
+import { useRecordList } from "./useRecordList";
 import { withCreatedBy } from "./usePageRecord";
 
 type Row = ListRow;
@@ -65,19 +64,30 @@ export function RecordListPart({
         }
       : undefined;
   const [open, setOpen] = useState(false);
-  const { types, type, query, after, setAfter, changeSearch, records } = useRecordList(
-    element.props,
-    Boolean(bindings?.checkState) || changeEvent.bound,
-  );
+  const {
+    types,
+    type,
+    query,
+    after,
+    setAfter,
+    changeSearch,
+    records,
+    chips,
+    setChips,
+    chipFields,
+    chipFilters,
+  } = useRecordList(element.props, Boolean(bindings?.checkState) || changeEvent.bound);
   const { columns, sort } = query;
   const main = query.hasToolbar || query.views.length > 0;
-  const filtered = query.viewerFilter.length > 0;
+  const hasFilterBar = Boolean(element.props.filterBar && type);
+  const showControls = main || hasFilterBar;
+  const filtered = query.viewerFilter.length > 0 || chipFilters.length > 0;
   const connection = records.data?.records;
   // The first list of a tab counts it; it reports after each load.
   const tab = use(TabRows);
   const self = useRef({});
   useEffect(() => tab?.claim(self.current), [tab]);
-  useEffect(() => (main ? tab?.keepVisible() : undefined), [tab, main]);
+  useEffect(() => (showControls ? tab?.keepVisible() : undefined), [tab, showControls]);
   const loaded = connection?.edges.length;
   const more = connection?.pageInfo.hasNextPage ?? false;
   useEffect(() => {
@@ -171,7 +181,7 @@ export function RecordListPart({
     onFirst: () => setAfter(null),
   };
   const foldedEmpty = fold && !notice && !rows?.length && after === null;
-  const showEmptyFold = foldedEmpty && (query.views.length > 0 || filtered);
+  const showEmptyFold = foldedEmpty && (query.views.length > 0 || filtered || hasFilterBar);
   const showResults = !fold || (foldedEmpty ? showEmptyFold && noRows : open);
   const emptyList = (
     <div className="rounded-xl border border-border bg-card">
@@ -229,62 +239,40 @@ export function RecordListPart({
           actions={slots?.actions}
         />
       )}
-      {(main || (!fold && !noRows && slots?.actions)) && (
+      {(showControls || (!fold && !noRows && slots?.actions)) && (
         <div hidden={!showResults && !showEmptyFold}>
-          <RecordListToolbar
-            query={query}
-            changeSearch={(patch) => {
-              if (foldedEmpty) setOpen(true);
-              changeSearch(patch);
-            }}
-            actions={!fold && !noRows && slots?.actions}
-          />
+          {hasFilterBar ? (
+            <FilterBar
+              fields={chipFields}
+              chips={chips}
+              onChange={(next) => {
+                if (foldedEmpty) setOpen(true);
+                setChips(next);
+              }}
+              maxChips={query.filterSlots}
+              text={filterBarText()}
+            >
+              <RecordListToolbar
+                query={query}
+                changeSearch={changeSearch}
+                actions={!fold && !noRows && slots?.actions}
+              />
+            </FilterBar>
+          ) : (
+            <RecordListToolbar
+              query={query}
+              changeSearch={(patch) => {
+                if (foldedEmpty) setOpen(true);
+                changeSearch(patch);
+              }}
+              actions={!fold && !noRows && slots?.actions}
+            />
+          )}
         </div>
       )}
       {showResults && (noRows ? emptyList : list)}
     </div>
   );
-}
-
-function useRecordList(props: RecordListProps, withAccess: boolean) {
-  const { recordType, selectionField, checkField } = props;
-  const types = useQuery(RecordListTypeDocument, { fetchPolicy: "cache-first" });
-  const type = types.data?.recordTypes.find((each) => each.recordType === recordType);
-  const search = useSearch({ strict: false });
-  const navigate = useNavigate();
-  const query = listQueryOf(search, props, fieldsOf(type));
-  const { columns, filter, order } = query;
-  // Who created a row is read beside its values, not as one of them.
-  const createdBy = columns.includes(CREATED_BY.name) && fieldsOf(type).includes(CREATED_BY);
-  const queryKey = JSON.stringify([recordType, query.view, columns, filter, order]);
-  const [position, setPosition] = useState({ queryKey, after: null as string | null });
-  const after = position.queryKey === queryKey ? position.after : null;
-  const setAfter = (next: string | null) => setPosition({ queryKey, after: next });
-  if (position.queryKey !== queryKey) setAfter(null);
-  const changeSearch = (patch: ListSearch) =>
-    void navigate({
-      to: ".",
-      search: (previous: Record<string, unknown>) => ({ ...previous, ...patch }),
-      replace: true,
-    });
-  const records = useQuery(RecordListRowsDocument, {
-    variables: {
-      recordType,
-      filter: filter.map(portFilterOf),
-      fields: [
-        ...new Set([...columns, ...[selectionField, checkField].flatMap((name) => name ?? [])]),
-      ].filter((name) => !(name === CREATED_BY.name && createdBy)),
-      order,
-      after,
-      withAccess,
-      withCreatedBy: createdBy,
-    },
-    skip: !type,
-    // Rows hold only the fields asked for: kept out of the cache, two lists of one record type
-    // showing different fields never overwrite each other's values.
-    fetchPolicy: "no-cache",
-  });
-  return { types, type, query, after, setAfter, changeSearch, records };
 }
 
 const CHECK_COLUMN = "$check";

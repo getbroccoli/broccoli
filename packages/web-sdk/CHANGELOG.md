@@ -5,6 +5,7 @@
 ### Added
 
 - `FilterBar` lets viewers find fields and choice values and edit filter chips. It shares the record filter shape.
+- Set `filterBar: true` on a catalog `RecordList` to let viewers narrow its results with filter chips.
 
 ## 0.1.23
 
