@@ -236,8 +236,8 @@ input RecordSaveFieldInput {
   recordId: ID!
   "The field's name, one of the type's editable fields."
   field: String!
-  "The new value, JSON-encoded; null clears a field that is not required."
-  valueJson: JSON!
+  "The new value, as it arrives from a page; null clears a field that is not required."
+  valueJson: JSON
 }
 
 type RecordSaveFieldPayload {

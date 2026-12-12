@@ -142,7 +142,7 @@ export function AppPage({ page }: Props) {
             recordType: write.recordType,
             recordId: write.recordId,
             field: write.field,
-            valueJson: JSON.stringify(write.value),
+            valueJson: write.value,
           },
         },
       });

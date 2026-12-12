@@ -28,7 +28,7 @@ export function saveFieldResolver({
           recordType,
           recordId: input.recordId,
           field: input.field,
-          value: parseValueJson(input.valueJson),
+          value: input.valueJson,
         }),
       );
       const [record] = await port.readRecordsByIds(context.getActor(), recordType, [
@@ -36,14 +36,4 @@ export function saveFieldResolver({
       ]);
       return { record: record ?? null };
     }, ["INVALID_INPUT", "NOT_FOUND"]);
-}
-
-/** A value a client encoded as JSON text; any other JSON value is the value itself. */
-function parseValueJson(valueJson: unknown): unknown {
-  if (typeof valueJson !== "string") return valueJson;
-  try {
-    return JSON.parse(valueJson);
-  } catch {
-    throw invalidInput([{ field: "valueJson", code: "invalid" }]);
-  }
 }
