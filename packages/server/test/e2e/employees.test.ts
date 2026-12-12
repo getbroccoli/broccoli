@@ -151,8 +151,8 @@ test("sets a department and filters employees by it through the API", async ({ e
 
   const response = await browser.graphql(
     `
-    query EmployeesByDepartment($departmentId: ID!) {
-      employees(filter: { departmentId: $departmentId }) {
+    query EmployeesByDepartment($departmentId: JSON!) {
+      employees(filter: { fields: [{ field: "department", equalsJson: $departmentId }] }) {
         edges { node { id department { id name } } }
       }
     }
@@ -172,6 +172,30 @@ test("sets a department and filters employees by it through the API", async ({ e
   expect(page.data.employees.edges.map((edge) => edge.node)).toEqual([
     { id: emily.id, department: { id: department.id, name: "Engineering" } },
   ]);
+});
+
+test("returns an invalid-input error for a refused employee filter", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+
+  const response = await browser.graphql(`query EmployeesByInvalidField {
+    employees(filter: { fields: [{ field: "startDate", contains: "2026" }] }) {
+      edges { node { id } }
+    }
+  }`);
+
+  expect(await response.json()).toMatchObject({
+    data: null,
+    errors: [
+      {
+        message: "The input is invalid.",
+        path: ["employees"],
+        extensions: {
+          code: "INVALID_INPUT",
+          fieldErrors: [{ field: "filter.startDate", code: "invalid" }],
+        },
+      },
+    ],
+  });
 });
 
 test("employee history resolves the session author, cause and UTC time", async ({ env }) => {

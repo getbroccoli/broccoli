@@ -62,7 +62,7 @@ it("drops an empty cursor", () => {
 });
 
 it("maps name order to the first page of 50", () => {
-  const variables = toEmployeeListVariables({ sort: "name", dir: "asc" });
+  const variables = toEmployeeListVariables({ sort: "name", dir: "asc", filter: [] });
 
   expect(variables).toEqual({
     first: 50,
@@ -71,7 +71,7 @@ it("maps name order to the first page of 50", () => {
 });
 
 it("maps email descending", () => {
-  const variables = toEmployeeListVariables({ sort: "email", dir: "desc" });
+  const variables = toEmployeeListVariables({ sort: "email", dir: "desc", filter: [] });
 
   expect(variables).toEqual({
     first: 50,
@@ -80,7 +80,7 @@ it("maps email descending", () => {
 });
 
 it("maps start date", () => {
-  const variables = toEmployeeListVariables({ sort: "startDate", dir: "asc" });
+  const variables = toEmployeeListVariables({ sort: "startDate", dir: "asc", filter: [] });
 
   expect(variables).toEqual({
     first: 50,
@@ -94,6 +94,7 @@ it("passes the search text as a filter and the cursor as after", () => {
     sort: "name",
     dir: "asc",
     after: "cursor",
+    filter: [],
   });
 
   expect(variables).toEqual({
@@ -108,6 +109,7 @@ it("keeps a custom field sort on the People list", () => {
   expect(peopleListSearch.parse({ sort: "example.territory" })).toEqual({
     sort: "example.territory",
     dir: "asc",
+    filter: [],
   });
 });
 
@@ -119,7 +121,7 @@ it("falls back to name order for a custom field sort on the import review", () =
 });
 
 it("sends a custom field sort with its field ID and direction", () => {
-  const variables = toEmployeeListVariables({ sort: "example.territory", dir: "desc" });
+  const variables = toEmployeeListVariables({ sort: "example.territory", dir: "desc", filter: [] });
 
   expect(variables).toEqual({
     first: 50,
@@ -127,29 +129,65 @@ it("sends a custom field sort with its field ID and direction", () => {
   });
 });
 
-it("keeps the department a People URL narrows to", () => {
-  expect(peopleListSearch.parse({ department: "department-id" })).toEqual({
-    sort: "name",
-    dir: "asc",
-    department: "department-id",
+it("defaults to no People filter chips", () => {
+  expect(peopleListSearch.parse({}).filter).toEqual([]);
+});
+
+it("keeps the valid chips on either side of a malformed People filter chip", () => {
+  const department = { field: "department", operator: "isAnyOf", value: ["sales"] };
+  const jobTitle = { field: "jobTitle", operator: "contains", value: "Lead" };
+
+  const search = peopleListSearch.parse({
+    filter: [department, { field: "location", operator: "isAny", value: [] }, jobTitle],
   });
+
+  expect(search.filter).toEqual([department, jobTitle]);
 });
 
-it("drops an empty department", () => {
-  expect(peopleListSearch.parse({ department: "" })).toEqual({ sort: "name", dir: "asc" });
-});
-
-it("passes the department as a filter with the search text", () => {
+it("sends complete field conditions alongside the search text", () => {
   const variables = toEmployeeListVariables({
     q: "Avery",
     sort: "name",
     dir: "asc",
-    department: "department-id",
+    filter: [
+      { field: "department", operator: "isAnyOf", value: ["sales"] },
+      { field: "jobTitle", operator: "contains", value: "" },
+      { field: "manager", operator: "isMe", value: null },
+    ],
   });
 
   expect(variables).toEqual({
     first: 50,
     orderBy: { field: "NAME", direction: "ASC" },
-    filter: { search: "Avery", departmentId: "department-id" },
+    filter: {
+      search: "Avery",
+      fields: [
+        { field: "department", inJson: ["sales"] },
+        { field: "manager", isMe: true },
+      ],
+    },
+  });
+});
+
+it("omits fields when no People filter chip is complete", () => {
+  const variables = toEmployeeListVariables({
+    q: "Avery",
+    sort: "name",
+    dir: "asc",
+    filter: [{ field: "department", operator: "isAnyOf", value: [] }],
+  });
+
+  expect(variables.filter).toStrictEqual({ search: "Avery" });
+});
+
+it("sends a complete field condition without search text", () => {
+  const variables = toEmployeeListVariables({
+    sort: "name",
+    dir: "asc",
+    filter: [{ field: "department", operator: "isAnyOf", value: ["sales"] }],
+  });
+
+  expect(variables.filter).toStrictEqual({
+    fields: [{ field: "department", inJson: ["sales"] }],
   });
 });

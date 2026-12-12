@@ -184,12 +184,20 @@ test("lists the field for HR and not for Bob", async ({ orm, seed }) => {
   expect(await listedFor(bob.ctx)).not.toContain(id);
 });
 
-test("refuses Bob a filter and a sort on the field", async ({ orm, seed }) => {
+test("refuses Bob a filter on the field", async ({ orm, seed }) => {
   const { employees, id, bob } = await salaryBandForHr(orm, seed);
 
   await expect(
-    employees.listEmployees(bob.ctx, { filter: { fields: [{ fieldId: id, equalsJson: "B3" }] } }),
-  ).rejects.toMatchObject(notFound("filter.fields.0.fieldId"));
+    employees.listEmployees(bob.ctx, { filter: { fields: [{ field: id, equalsJson: "B3" }] } }),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: `filter.${id}`, code: "not_filterable" }],
+  });
+});
+
+test("refuses Bob a sort on the field", async ({ orm, seed }) => {
+  const { employees, id, bob } = await salaryBandForHr(orm, seed);
+
   await expect(
     employees.listEmployees(bob.ctx, { orderBy: { field: "CUSTOM_FIELD", customFieldId: id } }),
   ).rejects.toMatchObject(notFound("orderBy.customFieldId"));

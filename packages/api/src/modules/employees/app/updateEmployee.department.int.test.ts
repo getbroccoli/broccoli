@@ -184,7 +184,9 @@ test("lists employees filtered by department", async ({ orm, seed }) => {
   await seed.employee({ firstName: "Sam", departmentId: sales.id });
   const { listEmployees } = employeeServices(orm);
 
-  const page = await listEmployees(OWNER, { filter: { departmentId: engineering.id } });
+  const page = await listEmployees(OWNER, {
+    filter: { fields: [{ field: "department", equalsJson: engineering.id }] },
+  });
 
   expect(page.edges.map((edge) => edge.node.id)).toEqual([emily.id]);
 });

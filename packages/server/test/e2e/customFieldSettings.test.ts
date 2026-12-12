@@ -54,7 +54,7 @@ test("an admin adds T-shirt size to people, sets it, sorts by it and makes it in
 
   const sorted = await admin.graphql(`query {
     employees(orderBy: { field: CUSTOM_FIELD, customFieldId: "custom.tShirtSize" },
-              filter: { fields: [{ fieldId: "custom.tShirtSize", isEmpty: false }] }) {
+              filter: { fields: [{ field: "custom.tShirtSize", isEmpty: false }] }) {
       edges { node { id } }
     }
   }`);

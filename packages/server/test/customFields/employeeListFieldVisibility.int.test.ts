@@ -23,7 +23,7 @@ test("returns only matching reports to a manager filtering by territory", async 
   const ctx = reportsReader(orm, manager.id);
 
   const page = await employees.listEmployees(ctx, {
-    filter: { fields: [{ fieldId: "example.territory", equalsJson: "north" }] },
+    filter: { fields: [{ field: "example.territory", equalsJson: "north" }] },
   });
 
   expect(page.edges.map(({ node }) => node.id)).toEqual([report.id]);

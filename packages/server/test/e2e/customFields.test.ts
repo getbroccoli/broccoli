@@ -150,15 +150,19 @@ test("returns an empty Employee.fields list in a build without the declaring mod
   expect(await response.json()).toEqual({ data: { employee: { fields: [] } } });
 });
 
-test("an admin lists custom fields and the people holding a territory in option order", async () => {
+test("lists people matching a department and a custom field, in territory option order", async () => {
   const env = await startWithExampleFields();
   await env.seed.owner();
   const { browser } = await signInEmployee(env, "Avery", ["ADMIN"]);
-  const south = await env.seed.employee({ firstName: "Ada" });
-  const north = await env.seed.employee({ firstName: "Zoe" });
+  const department = await env.seed.department("Sales");
+  const south = await env.seed.employee({ firstName: "Ada", departmentId: department.id });
+  const north = await env.seed.employee({ firstName: "Zoe", departmentId: department.id });
+  const outsideDepartment = await env.seed.employee();
+  await env.seed.employee({ departmentId: department.id });
   for (const [id, territory] of [
     [south.id, "south"],
     [north.id, "north"],
+    [outsideDepartment.id, "north"],
   ]) {
     const saved = await browser.graphql(update, {
       input: { id, fields: [{ fieldId: "example.territory", valueJson: territory }] },
@@ -168,14 +172,22 @@ test("an admin lists custom fields and the people holding a territory in option 
     });
   }
 
-  const response = await browser.graphql(`query {
-    customFields(on: "Employee") { id inList }
-    taskFields: customFields(on: "Task") { id }
-    employees(orderBy: { field: CUSTOM_FIELD, customFieldId: "example.territory" },
-              filter: { fields: [{ fieldId: "example.territory", isEmpty: false }] }) {
-      edges { node { id } }
-    }
-  }`);
+  const response = await browser.graphql(
+    `query EmployeesByFields($fields: [RecordFieldFilter!]!) {
+      customFields(on: "Employee") { id inList }
+      taskFields: customFields(on: "Task") { id }
+      employees(orderBy: { field: CUSTOM_FIELD, customFieldId: "example.territory" },
+                filter: { fields: $fields }) {
+        edges { node { id } }
+      }
+    }`,
+    {
+      fields: [
+        { field: "department", inJson: [department.id] },
+        { field: "example.territory", isEmpty: false },
+      ],
+    },
+  );
 
   expect(await response.json()).toEqual({
     data: {

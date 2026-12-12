@@ -12,7 +12,7 @@ import {
   test,
 } from "#test/support";
 
-const salaryFilter = { fields: [{ fieldId: salary.fieldId, equalsJson: salary.valueJson }] };
+const salaryFilter = { fields: [{ field: salary.fieldId, equalsJson: salary.valueJson }] };
 const salaryOrder = { field: "CUSTOM_FIELD", customFieldId: salary.fieldId } as const;
 
 test("a wildcard admin sees only ordinary employee list fields", async ({ orm }) => {
@@ -26,12 +26,24 @@ test("a wildcard admin sees only ordinary employee list fields", async ({ orm })
 });
 
 test.for([
-  { operation: "filtering", args: { filter: salaryFilter }, field: "filter.fields.0.fieldId" },
-  { operation: "sorting", args: { orderBy: salaryOrder }, field: "orderBy.customFieldId" },
-])("refuses $operation by salary for a wildcard admin", async ({ args, field }, { orm }) => {
+  {
+    operation: "filtering",
+    args: { filter: salaryFilter },
+    field: `filter.${salary.fieldId}`,
+    code: "not_filterable",
+  },
+  {
+    operation: "sorting",
+    args: { orderBy: salaryOrder },
+    field: "orderBy.customFieldId",
+    code: "not_found",
+  },
+])("refuses $operation by salary for a wildcard admin", async ({ args, field, code }, { orm }) => {
   const { employees } = await salaryServices(orm);
 
-  await expect(employees.listEmployees(ADMIN, args)).rejects.toMatchObject(notFound(field));
+  await expect(employees.listEmployees(ADMIN, args)).rejects.toMatchObject(
+    invalidInput(field, code),
+  );
 });
 
 test("an admin with an all-scope salary read grant sees the salary list field", async ({ orm }) => {
@@ -87,7 +99,7 @@ test("refuses salary filtering for a self-only reader who can read their own sal
   );
 
   await expect(employees.listEmployees(self, { filter: salaryFilter })).rejects.toMatchObject(
-    notFound("filter.fields.0.fieldId"),
+    invalidInput(`filter.${salary.fieldId}`, "not_filterable"),
   );
 });
 
@@ -123,10 +135,10 @@ test("a named reports grant leaves salary out of all-scope list fields", async (
   expect(fields.map(({ id }) => id)).not.toContain(salary.fieldId);
 });
 
-function notFound(field: string) {
+function invalidInput(field: string, code: string) {
   return {
     code: "INVALID_INPUT",
     message: "The input is invalid.",
-    fieldErrors: [{ field, code: "not_found" }],
+    fieldErrors: [{ field, code }],
   };
 }
