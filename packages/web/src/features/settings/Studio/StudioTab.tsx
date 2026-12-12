@@ -16,6 +16,7 @@ type Props = {
   /** The owner's name, whose agent is connected. */
   personName: string;
   dismissedAttemptId: string | null;
+  publishRequested: boolean;
   unreachable: boolean;
   onPublish: (values: PublishValues) => void;
   onDismiss: () => void;
@@ -26,12 +27,13 @@ export function StudioTab({
   overview,
   personName,
   dismissedAttemptId,
+  publishRequested,
   unreachable,
   onPublish,
   onDismiss,
 }: Props) {
   const previewed = usePreview();
-  const card = studioCard(overview, new Date(), dismissedAttemptId);
+  const card = studioCard(overview, new Date(), dismissedAttemptId, publishRequested);
   if (card.kind === "none") {
     return <FirstChange personName={personName} title={card.message ?? ""} />;
   }

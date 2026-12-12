@@ -30,6 +30,8 @@ query Studio($after: String) {
       buildDigest
       module
       version
+      liveVersion
+      startingDatabase
       menuLabel
       markedReady
       startedByAgent
@@ -38,52 +40,12 @@ query Studio($after: String) {
       readyAt
     }
     lastPublishAttempt {
-      id
-      module
-      version
-      outcome
-      phase
-      refusal
-      failure
-      failedMigration {
-        moduleId
-        migrations
-      }
-      requestedBy
-      requestedByViewer
-      requestedAt
-      releasedAt
-      revert {
-        requestedBy
-        requestedAt
-        refusal
-        revertedAt
-      }
+      ...StudioAttempt @unmask
     }
     publishAttempts(first: 20, after: $after) {
       edges {
         node {
-          id
-          module
-          version
-          outcome
-          phase
-          refusal
-          failure
-          failedMigration {
-            moduleId
-            migrations
-          }
-          requestedBy
-          requestedByViewer
-          requestedAt
-          releasedAt
-          revert {
-            requestedBy
-            requestedAt
-            refusal
-            revertedAt
-          }
+          ...StudioAttempt @unmask
         }
       }
       pageInfo {
@@ -92,29 +54,34 @@ query Studio($after: String) {
       }
     }
     activeRelease {
-      id
-      module
-      version
-      outcome
-      phase
-      refusal
-      failure
-      failedMigration {
-        moduleId
-        migrations
-      }
-      requestedBy
-      requestedByViewer
-      requestedAt
-      releasedAt
-      revert {
-        requestedBy
-        requestedAt
-        refusal
-        revertedAt
-      }
+      ...StudioAttempt @unmask
     }
     releaseRefusal
+  }
+}
+
+fragment StudioAttempt on SandboxBuildReleaseAttempt {
+  id
+  module
+  version
+  note
+  outcome
+  phase
+  refusal
+  failure
+  failedMigration {
+    moduleId
+    migrations
+  }
+  requestedBy
+  requestedByViewer
+  requestedAt
+  releasedAt
+  revert {
+    requestedBy
+    requestedAt
+    refusal
+    revertedAt
   }
 }
 

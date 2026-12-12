@@ -1,4 +1,5 @@
 import type { StartingData, StudioQuery } from "@/__generated__/graphql";
+import { t } from "@/i18n";
 import { describe, expect, it } from "vitest";
 
 import { studioCard } from "./studioCard";
@@ -104,6 +105,38 @@ describe("studioCard", () => {
     );
   });
 
+  it("uses the module's live version for the ready preview's note", () => {
+    const overview = studioOverview({
+      preview: preview({ liveVersion: "0.1.1", note: "Adds expense approvals" }),
+    });
+
+    const card = studioCard(overview, now);
+
+    expect(card).toMatchObject({ kind: "ready", noteSince: "0.1.1" });
+  });
+
+  it("has no earlier version for the ready preview's note when the module is new", () => {
+    const overview = studioOverview({
+      preview: preview({ liveVersion: null, note: "Adds expense approvals" }),
+    });
+
+    const card = studioCard(overview, now);
+
+    expect(card).toMatchObject({ kind: "ready", noteSince: null });
+  });
+
+  it.each([
+    ["KEPT_DATABASE", "studio.card.keptData"],
+    ["FRESH_DATABASE_AFTER_CHANGED_MIGRATION", "studio.card.dataResetAfterChangedMigration"],
+    ["FRESH_DATABASE", null],
+  ] as const)("shows the ready preview's data note for %s", (startingDatabase, message) => {
+    const overview = studioOverview({ preview: preview({ startingDatabase }) });
+
+    const card = studioCard(overview, now);
+
+    expect(card).toMatchObject({ kind: "ready", dataNote: message === null ? null : t(message) });
+  });
+
   it("offers Open preview to restart a stopped preview", () => {
     const stopped = preview({ state: "PREVIEW_STOPPED", runId: null, readyAt: null });
     const overview = studioOverview({ preview: stopped });
@@ -151,6 +184,14 @@ describe("studioCard", () => {
     });
 
     const card = studioCard(overview, now);
+
+    expect(card).toMatchObject({ kind: "publishing", version: "0.1.2" });
+  });
+
+  it("shows publishing before the requested attempt arrives", () => {
+    const overview = studioOverview({ preview: preview() });
+
+    const card = studioCard(overview, now, null, true);
 
     expect(card).toMatchObject({ kind: "publishing", version: "0.1.2" });
   });
@@ -331,6 +372,8 @@ function preview(overrides: Partial<Preview> = {}, data: StartingData = "DEMO_DA
     buildDigest: digest,
     module: "acme.expenses",
     version: "0.1.2",
+    liveVersion: null,
+    startingDatabase: "FRESH_DATABASE",
     menuLabel: null,
     markedReady: true,
     startedByAgent: true,

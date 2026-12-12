@@ -14,6 +14,7 @@ import { t } from "@/i18n";
 import { historyMoment, releaseMoment } from "./moment";
 import { type ModuleMenu, type ModuleMenuEntry, moduleMenuEntryOf } from "./moduleMenu";
 import { historyOutcome, isPublishing, publishedBy } from "./publishAttempt";
+import { WhatItAdds } from "./WhatItAdds";
 
 type HistoryNode = NonNullable<
   StudioQuery["sandboxes"]
@@ -94,6 +95,7 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
             )}
           </p>
           <OpenMenuEntry entry={liveEntry} />
+          {live.note && <WhatItAdds note={live.note} />}
         </section>
       ) : (
         <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
@@ -162,15 +164,18 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
 function HistoryRow({ node, menu, now }: { node: HistoryNode; menu: ModuleMenu; now: Date }) {
   const entry = moduleMenuEntryOf(menu, node.module);
   return (
-    <li className="flex items-center gap-3 px-4 py-3 text-sm">
-      <span className="w-12 shrink-0 text-muted-foreground tabular-nums">{node.version}</span>
-      <span className="min-w-0 flex-1 wrap-anywhere">
-        <ModuleName entry={entry} module={node.module} /> · {historyOutcome(node)}
-      </span>
-      <OpenMenuEntry entry={entry} />
-      <span className="shrink-0 text-muted-foreground">
-        {historyMoment(node.releasedAt ?? node.requestedAt, now)}
-      </span>
+    <li className="px-4 py-3 text-sm">
+      <div className="flex items-center gap-3">
+        <span className="w-12 shrink-0 text-muted-foreground tabular-nums">{node.version}</span>
+        <span className="min-w-0 flex-1 wrap-anywhere">
+          <ModuleName entry={entry} module={node.module} /> · {historyOutcome(node)}
+        </span>
+        <OpenMenuEntry entry={entry} />
+        <span className="shrink-0 text-muted-foreground">
+          {historyMoment(node.releasedAt ?? node.requestedAt, now)}
+        </span>
+      </div>
+      {node.releasedAt && node.note && <WhatItAdds note={node.note} />}
     </li>
   );
 }

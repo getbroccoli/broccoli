@@ -11,6 +11,17 @@ import { useTaskActions } from "./features/tasks";
 import { loadPackagedWebModules } from "./modulePackages";
 import { composeWebModules } from "./modules";
 
+// The sandbox shell marks itself with the script that disables zod's eval probe.
+if (
+  import.meta.env.PROD &&
+  "serviceWorker" in navigator &&
+  !document.querySelector('script[src="/zod-config.js"]')
+) {
+  void navigator.serviceWorker.register("/sw.js").catch(() => {
+    console.warn("Could not register the updating page service worker.");
+  });
+}
+
 // Package caches and pages must be known before the one-shot client and router are created.
 const { routeTree, moduleCaches } = composeWebModules(await loadPackagedWebModules());
 // The client tells the router to re-check the session when the API refuses a request
