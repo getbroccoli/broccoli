@@ -86,6 +86,23 @@ it("answers a tool for a running sandbox before the first sandbox by pointing to
   expect(JSON.stringify(answered.content)).toContain("start one with sandbox_start");
 });
 
+it.for([
+  { reason: "missing", noteArgs: {} },
+  { reason: "blank", noteArgs: { note: "   " } },
+])("refuses sandbox_request_review when the release note is $reason", async ({ noteArgs }) => {
+  const client = await agentBeforeTheFirstSandbox(() => Promise.resolve());
+
+  const answered = await client.callTool({
+    name: "sandbox_request_review",
+    arguments: { sandboxId: "00000000-0000-4000-8000-000000000001", ...noteArgs },
+  });
+
+  expect(answered).toMatchObject({
+    isError: true,
+    content: [{ type: "text", text: expect.stringContaining("Pass a release note") as string }],
+  });
+});
+
 /** An agent with write scope, connected to an installation that can only ask for its agent slot. */
 async function agentBeforeTheFirstSandbox(prepare: () => Promise<void>): Promise<Client> {
   const server = new McpServer({ name: "test", version: "1" });

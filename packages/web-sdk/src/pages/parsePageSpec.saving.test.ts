@@ -42,7 +42,7 @@ it("refuses saveField on a button press", () => {
   };
 
   expect(appElement(button).problem).toBe(
-    "element part runs action saveField, which only a RecordForm's change can run.",
+    "element part runs action saveField, which only a RecordForm's or RecordList's change can run.",
   );
 });
 
@@ -53,7 +53,7 @@ it("refuses saveField on a form's Save button", () => {
   };
 
   expect(appElement(element).problem).toBe(
-    "element part runs action saveField, which only a RecordForm's change can run.",
+    "element part runs action saveField, which only a RecordForm's or RecordList's change can run.",
   );
 });
 

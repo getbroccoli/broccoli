@@ -15,6 +15,8 @@ A module adds to Broccoli through the server SDK, `@getbroccoli/sdk`, and the we
 
 A module states the versions it accepts as semver ranges in its manifest: `sdk` for the SDK, `webSdk` for the web SDK. Use caret ranges of the versions above, `^{{sdkVersion}}` and `^{{webSdkVersion}}`, and the same ranges for the two packages in `package.json`. A feature marked with a version, such as catalog `^0.1.16` (the page catalog's version is the web SDK's), needs at least that version.
 
+To upgrade a module, read what changed at `/api/sdk-changelog` on this Broccoli: each version lists what it adds, what it changes and what to change in your module. Raise both ranges to the versions above, apply "What to change in your module" of every version since yours, then `sandbox_update` and check the preview.
+
 ## The workflow
 
 1. **Understand.** Ask the person a few questions, one at a time, and only those whose answer changes what you build: what the module is for, who uses it (employees, managers, admins), what records it keeps, its screens, the emails it sends and the agent tools it offers. Skip what their request already answers.
@@ -36,7 +38,7 @@ A module states the versions it accepts as semver ranges in its manifest: `sdk` 
    3. After each fix, raise the module's version, build, upload and `sandbox_update`.
    4. Commit each version that works.
 6. **Check the whole flow** as each kind of demo person: every page, button, process step and email in the design that a demo person reaches; see "Test by eye".
-7. **Ask for review** with `sandbox_request_review`. It marks the running build ready: the mark, `readyDigest` in `sandbox_status`, stays through restarts with the same packages, and an update to new packages clears it. Its `note` follows "The release note": what the module does, its key pages and its tables. In your chat reply to the person, say what you checked and what is left for them to check, and end with the `studioUrl` the tool returns: open it, press Preview, try it, then Publish. You can't publish it: the person previews it and publishes it in Studio. After they publish, read `lastPublish` in `sandbox_status`: on `PUBLISH_FAILED_AND_PUT_BACK`, fix the module and `sandbox_update` the preview, then ask for review again.
+7. **Ask for review** with `sandbox_request_review`. It marks the running build ready: the mark, `readyDigest` in `sandbox_status`, stays through restarts with the same packages, and an update to new packages clears it. Its `note` is required and follows "The release note": a short summary, then its key pages and its tables. In your chat reply to the person, say what you checked and what is left for them to check, and end with the `studioUrl` the tool returns: open it, press Preview, try it, then Publish. You can't publish it: the person previews it and publishes it in Studio. After they publish, read `lastPublish` in `sandbox_status`: on `PUBLISH_FAILED_AND_PUT_BACK`, fix the module and `sandbox_update` the preview, then ask for review again.
 
 ### Talking to the owner
 
@@ -117,14 +119,14 @@ Tracks IT and office requests as numbered issues, grouped into projects.
 - Project: name, lead, status, target date
 ```
 
-- **First paragraph:** one or two plain sentences on what the app does.
+- **First paragraph:** at most three short sentences on what the app does, or on what this version changes. Studio shows it on the card and its first line in History, so put the most important change first.
 - **Key pages:** a line per page: where it is and what it holds. No route paths or component names.
 - **Tables:** a line per record type with its main fields in plain words.
 - **Agent tools:** if the module gives agents tools, a last item under Key pages, "Your agent can …", without tool names.
 - Leave out the version, package names and ids: the card shows the version.
 - What you tested and what is left for the owner to check go in your chat reply to the owner, never in the note.
 
-Studio shows the first paragraph as text, each `## ` line as a group label and each `- ` line as a checked item.
+Studio shows the first paragraph as text, and folds Key pages and Tables under "Pages and tables": each `## ` line as a group label and each `- ` line as a checked item.
 
 ## Debugging
 

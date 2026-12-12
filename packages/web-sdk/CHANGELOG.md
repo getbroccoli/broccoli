@@ -1,0 +1,164 @@
+# @getbroccoli/web-sdk
+
+## 0.1.23
+
+### Added
+
+- A `RecordList` binds `change` to `saveField` (catalog `^0.1.23`), so a viewer who may update a row changes its choice, person, date and checkbox cells in place; the list's record type needs a port `storage`.
+- `RecordDetail`, `Field` and a `RecordList` column show `createdBy`, who created the record, as its history names them.
+- The package ships this `CHANGELOG.md`.
+
+## 0.1.22
+
+### Added
+
+- A `RecordList` takes `views` (2 to 6 named views, each with its own filter, order and columns) or `toolbar: true`, with filters and optional columns, and keeps the open view, sort, filters and shown columns in the page address; its `actions` slot holds Buttons above the rows.
+- A Markdown field takes pasted, dropped or picked PNG and JPEG images through `MarkdownField`'s `onImage`, fed by `useRecordAttachments(...).upload`: the upload inserts an attachment reference into the text.
+- `MAX_LIST_FILTERS` states how many conditions a list may take.
+
+## 0.1.21
+
+### Added
+
+- Bind an app page `RecordForm`'s `change` to `saveField`: Broccoli saves each changed field itself, so the form may hold several fields and needs no page action.
+
+## 0.1.20
+
+### Changed
+
+- A dialog with no body puts its header and footer together, without the empty band between them.
+
+## 0.1.19
+
+### Added
+
+- `StatusPill` shows a status in one of four `StatusTone`s, and `formatMoney` and `formatNumber` format money and plain numbers.
+
+## 0.1.18
+
+### Changed
+
+- The Markdown editor's whole box takes a click and puts the cursor where it was clicked, and a clickable table row shows the hand cursor over its buttons too.
+
+## 0.1.17
+
+### Added
+
+- `TableSkeleton` takes a `columns` count, for a table of another width.
+
+### Changed
+
+- Toasts read calmer: a step's result shows one short message, attachments say "File added" or "File deleted", and an upload shows its percentage.
+
+## 0.1.16
+
+### Added
+
+- An app page `RecordForm` shows a date field (`YYYY-MM-DD`, `null` once cleared) and starts a choice field at its `default`.
+- `DatePicker` takes `disabled`.
+
+## 0.1.15
+
+### Added
+
+- `usePayloadMutation` takes `awaitRefetch`, which resolves before the refresh finishes, and `TaskDecision`'s `onSettled` receives the outcome that ended the task.
+
+## 0.1.14
+
+### Added
+
+- `useRefetchOnFocus` reads a query again when the window regains focus.
+
+## 0.1.13
+
+### Changed
+
+- The page catalog's descriptions say that `Page.titleField` names a text field, and that a form saves a text or number field on Enter or when it loses focus.
+
+## 0.1.12
+
+### Changed
+
+- Every dialog shares one frame with three widths (`s`, `m`, `l`), and Enter in a one-line field of a page's dialog presses its first primary Button.
+
+## 0.1.11
+
+### Changed
+
+- Tables take the prototype's look: the first column stays put while the rows scroll sideways, rows are denser and open on a click, and a group's heading folds its rows and shows their count.
+
+## 0.1.10
+
+### Added
+
+- `Tabs` and `Tab` in the page catalog, with an optional row count and tabs hidden while empty; `Page.titleField` shows a form's field as the page title, and a `RecordList` takes an `empty` line.
+- A `RecordForm` takes `save` (`as_you_go` or `on_button`) and `hints`, and gives the `change` and `save` events; an `InputForm` input takes a `hint`.
+- `FilePreview` and `useRecordAttachments` upload a record's files with progress, cancel and retry, and `tabSlugOf` gives a tab's part of the address.
+
+## 0.1.9
+
+### Added
+
+- `byteSizeText` writes a file's size for a screen.
+
+## 0.1.8
+
+### Added
+
+- Attachments on a record: `RecordAttachments`, `useRecordAttachments`, and the catalog's `Attachments` and `History` components.
+- `Progress` in the page catalog, and a `RecordList` that takes `order`, `fold`, `checkField` and `checkState`; an app page's `RecordForm` shows every kind of field and gives `change`.
+- A menu item takes an `operation`, so only a person who may do it sees it.
+
+## 0.1.7
+
+### Added
+
+- `Dialog` in the page catalog, for an app page only: a form over the page, whose Buttons save, and whose state starts empty each time it opens.
+
+## 0.1.6
+
+### Added
+
+- `@getbroccoli/web-sdk/markdown`: `Markdown` shows a record's Markdown, `MarkdownField` edits it with a toolbar, and `MAX_MARKDOWN_LENGTH` is what a field holds.
+- The catalog's `Markdown` component shows one Markdown field formatted, and a `RecordForm` edits a Markdown field.
+
+## 0.1.5
+
+### Added
+
+- `defineWebModule` takes `pages` in the app shell, in Settings or in setup, with typed paths, search and nested pages; `webSdkRange` and `WEB_SDK_VERSION` state which web SDK a module was built for.
+- `parsePageSpec(input, { kind })` checks a page as a process page or as an app page: named slots, the `call` and `navigate` actions, a subtitle and side column on `Page`, `Button.requires` with `access: "create"`, and `RecordList.selectionField`.
+- A setup part may give `freshFinishInput`, and setup's `SetupFrame` and `BackToReview` say where going back leads.
+
+## 0.1.4
+
+### Added
+
+- `InputForm` in the page catalog: text, email and long text inputs that read no record, each checked against its kind; `pageInputsOf` and `inputStateOf` read the state a page's inputs write, and `MAX_INPUT_LENGTHS` holds each kind's limit.
+
+## 0.1.3
+
+### Added
+
+- `TaskList` in the page catalog shows the viewer's own open tasks, soonest due first, each opening its page or the task.
+- `Button.requires` shows a button only to a viewer who may update the record.
+
+## 0.1.2
+
+### Added
+
+- `RecordForm` in the page catalog: inputs for a record type's fields, each writing its state path and starting from the record's values.
+
+## 0.1.1
+
+### Added
+
+- `@getbroccoli/web-sdk/pages`: the page catalog, `parsePageSpec`, `stateValueAt` and `portFilterOf`, so a module describes its process pages in one place.
+- Task screens: `TaskDecision`, `TaskResultForm` and `TaskResultButtons`, with `useAppTaskActions` to mark a task done.
+- `defineWebModule` takes pages in the app shell, Settings and setup; `useViewer` gives the signed-in person, and a setup part lets a module add its own setup step.
+
+## 0.1.0
+
+### Added
+
+- First release.

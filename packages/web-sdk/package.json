@@ -1,6 +1,6 @@
 {
   "name": "@getbroccoli/web-sdk",
-  "version": "0.1.22",
+  "version": "0.1.23",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
@@ -98,13 +98,15 @@
       "types": "./dist/ui/index.d.ts",
       "default": "./dist/ui/index.js"
     },
-    "./styles.css": "./src/styles.css"
+    "./styles.css": "./src/styles.css",
+    "./CHANGELOG.md": "./CHANGELOG.md"
   },
   "files": [
     "dist",
     "src",
     "!src/**/*.test.ts",
-    "!src/**/*.test.tsx"
+    "!src/**/*.test.tsx",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "tsdown",

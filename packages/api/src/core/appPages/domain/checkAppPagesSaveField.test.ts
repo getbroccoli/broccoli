@@ -43,6 +43,28 @@ it("refuses saveField on a form with a read-only field", () => {
   );
 });
 
+it("accepts saveField on a list of a record type with storage", () => {
+  const page = listJobs({ action: "saveField" });
+
+  expect(() => checkAppPages([{ ...fleetWithStorage, appPages: [page] }])).not.toThrow();
+});
+
+it("refuses saveField on a list of a record type without storage", () => {
+  const page = listJobs({ action: "saveField" });
+
+  expect(() => checkAppPages([{ ...fleet(), appPages: [page] }])).toThrow(
+    "binds change to saveField, but acme.fleet.Job keeps no storage Broccoli can save",
+  );
+});
+
+it("refuses navigate on a list's change event", () => {
+  const page = listJobs({ action: "navigate", params: { page: "/jobs", params: {} } });
+
+  expect(() => checkAppPages([{ ...fleetWithStorage, appPages: [page] }])).toThrow(
+    "binds change to navigate, which a list can't run; bind saveField",
+  );
+});
+
 const recordType = "acme.fleet.Job";
 const jobs = pgTable("jobs", {
   id: uuid().primaryKey(),
@@ -92,6 +114,24 @@ function editJob(recordId?: { $state: string }, fields = ["reference"]): AppPage
             state: { $bindState: "/edit" },
           },
           on: { change: { action: "saveField" } },
+        },
+      },
+    },
+  };
+}
+
+function listJobs(change: object): AppPageDeclaration {
+  return {
+    path: "/jobs",
+    frame: "app",
+    catalog: "^0.1.5",
+    spec: {
+      root: "list",
+      elements: {
+        list: {
+          type: "RecordList",
+          props: { recordType, columns: ["reference"] },
+          on: { change },
         },
       },
     },

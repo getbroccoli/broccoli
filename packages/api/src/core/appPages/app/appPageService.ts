@@ -115,6 +115,7 @@ export function createAppPageService({
       if (!match) return null;
       const { page, values } = match;
       const route: Record<string, unknown> = {};
+      const titles: Record<string, string> = {};
       for (const [name, value] of Object.entries(values)) {
         const param = Object.hasOwn(page.recordParams, name) ? page.recordParams[name] : undefined;
         const record = param ? await routeRecord(ctx, page, param, value) : value;
@@ -126,13 +127,14 @@ export function createAppPageService({
           return null;
         }
         route[name] = record;
+        if (typeof record === "object") titles[name] = record.title;
       }
       const state = { me: ctx.user?.employeeId ?? null, route };
       return {
         address,
         moduleId: page.moduleId,
         spec: withToday(page.spec, dateInLondon(new Date())),
-        trail: trailOf(pages, page),
+        trail: trailOf(pages, page, values, titles),
         state,
       };
     },

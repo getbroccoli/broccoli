@@ -29,7 +29,7 @@ import type { AgentToolDefinition } from "./mcpAgentToolDefinitions";
 import { modulePackageUploadHandlers } from "./modulePackageUpload";
 import { SANDBOX_INSTRUCTION, SANDBOX_TOOLS, SANDBOX_TOOL_AREA } from "./sandboxToolDefinitions";
 import type { SandboxTools } from "./sandboxTools";
-import { MODULE_GUIDE } from "./moduleGuide";
+import { MODULE_GUIDE, SDK_CHANGELOG } from "./moduleGuide";
 
 /** Small enough to refuse anything but a tool call. */
 const MAX_BODY_BYTES = 64 * 1024;
@@ -98,6 +98,9 @@ export function mcpAgentRouter(
     )
     .get("/module-guide", (_request, response) => {
       response.set("Cache-Control", "no-store").type("text/markdown").send(MODULE_GUIDE);
+    })
+    .get("/sdk-changelog", (_request, response) => {
+      response.set("Cache-Control", "no-store").type("text/markdown").send(SDK_CHANGELOG);
     })
     .use(mcpErrorHandler(logger));
 }

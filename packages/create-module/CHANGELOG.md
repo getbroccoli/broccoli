@@ -1,0 +1,49 @@
+# @getbroccoli/create-module
+
+## 0.1.6
+
+### Added
+
+- The package ships this `CHANGELOG.md`.
+
+## 0.1.5
+
+### Changed
+
+- The template's spaces page is one list with views ("All spaces" and "Mine"), a toolbar and optional columns, with "New space" in the list's `actions` slot, instead of two tabbed lists.
+
+## 0.1.4
+
+### Changed
+
+- The template saves a space's description and holder as you go: the record type names its `recordStorage` and its `fieldSaved` keeps the bookkeeping the page action did, in the save's own transaction.
+- Setting a holder publishes `acme.parking.space_assigned` from `src/spaceAssigned.ts`, so the holder's confirmation starts from the save.
+
+## 0.1.3
+
+### Changed
+
+- `npm create @getbroccoli/module <folder>` writes into a folder that already exists and refuses only the files the template would overwrite; a file that appears during the copy stops it rather than being overwritten.
+- The template's `create` returns `ModuleContribution`, so the compiler checks what the module adds.
+
+## 0.1.2
+
+### Added
+
+- The template gained bookings and rules: two more record types, and three app pages — the spaces list with a filter and a "New space" dialog, a page per space, and the parking rules saved with a button.
+
+### Changed
+
+- The template's `README.md` says to raise the module's version with every build you upload.
+
+## 0.1.1
+
+### Changed
+
+- Internal changes only.
+
+## 0.1.0
+
+### Added
+
+- First release.

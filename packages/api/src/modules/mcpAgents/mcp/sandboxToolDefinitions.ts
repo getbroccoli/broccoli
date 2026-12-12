@@ -50,6 +50,8 @@ const MAX_NAME_LENGTH = 80;
 const MAX_PACKAGES = 10;
 /** A few paragraphs for the owner. */
 const MAX_NOTE_LENGTH = 1_000;
+const NO_NOTE =
+  'Pass a release note: a short summary of what this version changes, then ## Key pages and ## Tables. See "The release note" in the guide.';
 
 const SANDBOX_ID = z.uuid();
 const PACKAGE_IDS = z.array(z.uuid()).max(MAX_PACKAGES);
@@ -208,8 +210,11 @@ export const SANDBOX_STATUS = {
 export const SANDBOX_REQUEST_REVIEW = {
   title: "Ask for review",
   description:
-    "Marks the build running in your ready preview as ready and asks the owner to review it: a task on their Today. Pass a release note in the form the module guide's release note section gives; Studio shows it to the owner and keeps it with the published version. When a version of this module is live, the note says what changed since that version. The mark stays through restarts with the same packages and shows in sandbox_status. A preview on other data restarts on a copy of live, so the owner reviews on their own data; restartingOnLiveCopy says so. You never publish: end your reply to the owner with studioUrl and ask them to try the preview there and press Publish. Afterwards read lastPublish in sandbox_status.",
-  inputSchema: { sandboxId: SANDBOX_ID, note: z.string().max(MAX_NOTE_LENGTH).optional() },
+    "Marks the build running in your ready preview as ready and asks the owner to review it: a task on their Today. Pass a release note, required, in the form the module guide's release note section gives: a short summary, then key pages and tables. Studio shows it to the owner and keeps it with the published version. When a version of this module is live, the note says what changed since that version. The mark stays through restarts with the same packages and shows in sandbox_status. A preview on other data restarts on a copy of live, so the owner reviews on their own data; restartingOnLiveCopy says so. You never publish: end your reply to the owner with studioUrl and ask them to try the preview there and press Publish. Afterwards read lastPublish in sandbox_status.",
+  inputSchema: {
+    sandboxId: SANDBOX_ID,
+    note: z.string({ error: NO_NOTE }).trim().min(1, { error: NO_NOTE }).max(MAX_NOTE_LENGTH),
+  },
   outputSchema: { taskId: z.string(), restartingOnLiveCopy: z.boolean(), studioUrl: z.string() },
   annotations: CHANGES_THINGS,
 };

@@ -178,8 +178,11 @@ function parseBindings(
     if (!Object.hasOwn(PAGE_ACTIONS, action) || !offersAction(kind, action as PageActionName)) {
       return `runs action ${action}, which pages do not offer.`;
     }
-    if (action === "saveField" && (type !== "RecordForm" || event !== "change"))
-      return `runs action ${action}, which only a RecordForm's change can run.`;
+    const saving = type === "RecordForm" || type === "RecordList";
+    if (action === "saveField" && (!saving || event !== "change"))
+      return `runs action ${action}, which only a RecordForm's or RecordList's change can run.`;
+    if (type === "RecordList" && event === "change" && action !== "saveField")
+      return `binds change to ${action}, which a list can't run; bind saveField.`;
     const parsedParams = PAGE_ACTIONS[action as PageActionName].safeParse(params);
     if (!parsedParams.success) {
       const path = parsedParams.error.issues[0]?.path.join(".");

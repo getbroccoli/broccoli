@@ -1,6 +1,6 @@
 {
   "name": "@getbroccoli/sdk",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
@@ -108,7 +108,8 @@
       "types": "./dist/testing/index.d.ts",
       "default": "./dist/testing/index.js"
     },
-    "./moduleGuide.md": "./moduleGuide.md"
+    "./moduleGuide.md": "./moduleGuide.md",
+    "./CHANGELOG.md": "./CHANGELOG.md"
   },
   "files": [
     "dist",
@@ -116,7 +117,8 @@
     "recipes",
     "src",
     "!src/**/*.test.ts",
-    "!src/**/*.test.tsx"
+    "!src/**/*.test.tsx",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "tsdown",

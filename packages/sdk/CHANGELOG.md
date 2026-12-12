@@ -1,0 +1,120 @@
+# @getbroccoli/sdk
+
+## 0.1.15
+
+### Added
+
+- The package ships this `CHANGELOG.md`, and Broccoli serves the SDK and web SDK changelogs at `/api/sdk-changelog`; the module guide says how to move a module to newer SDK versions.
+- The module guide names `createdBy`, which shows who created a record on a page.
+
+### Changed
+
+- `sandbox_request_review` requires the release note: a short summary of what the version changes, then its key pages and its tables.
+
+### What to change in your module
+
+- Pass `note` to `sandbox_request_review`.
+- Show a record's creator with `createdBy` instead of a text field the module fills itself.
+
+## 0.1.14
+
+### Added
+
+- The module guide documents the page catalog's list `views`, list `toolbar` and list `actions` slot (catalog `^0.1.22`), and pasting or dropping a PNG or JPEG into a Markdown field (web SDK `^0.1.22`).
+
+## 0.1.13
+
+### Changed
+
+- `sandbox_update` keeps the preview's test data: only migrations the data has not applied run, and only a module new to the preview, or one whose demo part failed, writes its demo data. Never edit a migration that already ran.
+
+## 0.1.12
+
+### Added
+
+- `recordStorage({ table, id, columns })` names a record type's table and column once; give the port that `storage` and pass it to `listRecords` in place of `table`, `id` and `columns`, and Broccoli lists and saves those plain fields itself.
+- `Records.saveField` and `Records.saveFields` save a record's fields with the caller's rights, and a record type's `fieldSaved(ctx, tx, { recordId, field, oldValue, newValue })` runs in the same transaction for the save's side effects.
+- A `RecordForm` on an app page binds `change` to `saveField` (catalog `^0.1.21`), so each field saves as the person edits it and the form may hold several fields.
+
+## 0.1.11
+
+### Added
+
+- `@getbroccoli/sdk/recipes/approvalRequest.md`: ask the manager of the person a request is about to approve a record, write the decision onto the record before the commit, and offer asking again once rejected and withdrawing while it waits.
+
+## 0.1.10
+
+### Changed
+
+- `sandbox_start` opens a preview before the module has packages, and the module guide explains the release note `sandbox_request_review` takes: a first paragraph, its key pages and its tables.
+
+## 0.1.9
+
+### Added
+
+- A choice field's options take a `tone` (`POSITIVE`, `NEGATIVE`, `PENDING` or `NEUTRAL`), which screens show as a coloured pill, and a `number` field takes `currency`, an ISO 4217 code, so screens show its value as money.
+
+## 0.1.8
+
+### Changed
+
+- A page action's result without a `message` saves quietly: the page reads again and shows no toast.
+
+## 0.1.7
+
+### Added
+
+- A `choice` field takes a `default` option id: a blank `RecordForm` starts with it, so a create dialog needs no pick for it.
+- The guide documents a record type that decides its own readers and editors with `readableIds`, `editableIds`, `deletableIds` and `editableFields`, instead of grants.
+
+## 0.1.6
+
+### Added
+
+- `ModuleContribution` types everything `defineModule`'s `create` may return, with `DemoPart`, `SetupPart`, `ResetPart` and `ModuleParts`; give `create` that return type so the compiler checks what the module adds.
+- The guide shows a create dialog: a blank `RecordForm` in a `Dialog`, with a Button that calls the create action with the form's values.
+- While a sandbox is prepared, `sandbox_start` and `sandbox_submit_candidate` answer `state: "PREPARING"` with `retryAfterSeconds` to call again after.
+
+## 0.1.5
+
+### Changed
+
+- `sandbox_update` restarts the preview on fresh starting data, and `sandbox_start` takes `startingData`: `"DEMO_DATA"` for the demo people, or a copy of live data where the installation can copy it.
+
+## 0.1.4
+
+### Added
+
+- A `FieldError` takes an optional `message`, shown under its field, to say what to do.
+- `appendHistory` takes the `ADDED_WITH_DEMO` cause, so a demo row's history line reads "Added with demo".
+- `reachesRecordValue` from `@getbroccoli/sdk/security` checks whether a grant's `onlyRecords` reaches a record value.
+
+## 0.1.3
+
+### Added
+
+- Recipes for numbered records, emailing someone when a record changes, demo history, and a choice a person must set.
+- A `choice` field marked `required`, whose form offers no None, and `optionPosition`, which sorts a choice by the order its options show.
+- A grant's `onlyRecords` narrows it to records whose registered property holds one of the values, and a record type's `deletableIds` decides who may delete its records through the type's own rules.
+
+## 0.1.2
+
+### Added
+
+- `people` fields, and a list that filters and orders by custom fields through `listRecords`'s `customFields`.
+- Record attachments: turn them on with `attachments: true`, read them with `Records.listAttachments`, and give an agent a one-time upload link with `Records.attachmentUploadLink`.
+- `Records.setFields` writes custom field values, with `customFieldsColumn` and `recordCustomFields` storing and reading them; `NotificationEmailTemplate` draws a module's process email in Broccoli's layout.
+
+## 0.1.1
+
+### Added
+
+- `defineModule` from `@getbroccoli/sdk/module`: a module's id, version, SDK range, the modules whose handles it takes, and the `create` that builds what it adds.
+- New subpaths: `employees`, `bankHolidays`, `approvals`, `tasks`, `records`, `processes`, `customFields`, `notifications`, `agents`, `ai` and `testing`.
+- App pages and their page actions, settings admins change (`ModuleOptionsContribution`), record types with `listRecords` and `paginate`, and `moduleGuide.md` shipped with the package.
+
+## 0.1.0
+
+### Added
+
+- First release.

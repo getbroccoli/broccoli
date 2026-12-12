@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { noteSections } from "./noteSections";
+import { noteSections, summaryLineOf } from "./noteSections";
 
 const templateNote = `Tracks IT and office requests as numbered issues, grouped into projects.
 
@@ -104,5 +104,23 @@ describe("noteSections", () => {
     const sections = noteSections(templateNote.replaceAll("\n", "\r\n"));
 
     expect(sections).toEqual(noteSections(templateNote));
+  });
+});
+
+describe("summaryLineOf", () => {
+  it("returns the first text line of a release note", () => {
+    const note = "Numbered issues.\nAssign emails.\n\n## Key pages\n- Issues";
+
+    const summary = summaryLineOf(note);
+
+    expect(summary).toBe("Numbered issues.");
+  });
+
+  it("returns null for a note with only list items", () => {
+    const note = "## Key pages\n- Issues\n- Projects";
+
+    const summary = summaryLineOf(note);
+
+    expect(summary).toBeNull();
   });
 });

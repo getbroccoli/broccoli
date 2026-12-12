@@ -1,6 +1,8 @@
 import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 import { expect, it } from "vitest";
 
+import { fleet } from "#test/support";
+
 import { trailOf } from "./appPageTrail";
 import { type AppPageModule, checkAppPages } from "./checkAppPages";
 
@@ -13,7 +15,7 @@ it("lists ancestors shortest first with their page titles and addresses", () => 
     ),
   ]);
 
-  const trail = trailOf(pages, pages[0]!);
+  const trail = trailOf(pages, pages[0]!, {}, {});
 
   expect(trail).toEqual([
     { title: "Issues", address: "/issues" },
@@ -31,23 +33,72 @@ it("requires a strict prefix of whole path segments", () => {
     ),
   ]);
 
-  const trail = trailOf(pages, pages[0]!);
+  const trail = trailOf(pages, pages[0]!, {}, {});
 
   expect(trail).toEqual([{ title: "Issues", address: "/issues" }]);
 });
 
-it("skips ancestors with path params", () => {
+it("uses a record param's title and fills its address in the trail", () => {
+  const project = { recordType: "acme.fleet.Job" };
+  const issue = { recordType: "acme.fleet.Job", field: "reference" };
+  const pages = checkAppPages([
+    {
+      ...fleet(),
+      appPages: [
+        { ...appPage("/projects/:project/issues/:issue", "Issue"), params: { project, issue } },
+        { ...appPage("/projects/:project", "Project"), params: { project } },
+        appPage("/projects", "Projects"),
+      ],
+    },
+  ]);
+
+  const trail = trailOf(
+    pages,
+    pages[0]!,
+    { project: "p1", issue: "ISSUE-4" },
+    { project: "Office move", issue: "Fix printer" },
+  );
+
+  expect(trail).toEqual([
+    { title: "Projects", address: "/projects" },
+    { title: "Office move", address: "/projects/p1" },
+  ]);
+});
+
+it("omits an untitled param ancestor and keeps the other ancestors", () => {
+  const project = {
+    ...appPage("/projects/:project", "Project"),
+    spec: { root: "content", elements: { content: { type: "Section", props: {} } } },
+  };
   const pages = checkAppPages([
     issuesPages(
-      appPage("/issues/:key/activity", "Activity"),
-      appPage("/issues/:key", "Issue"),
-      appPage("/issues", "Issues"),
+      appPage("/projects/:project/issues/:issue", "Issue"),
+      appPage("/projects/:project/issues", "Issues"),
+      project,
+      appPage("/projects", "Projects"),
     ),
   ]);
 
-  const trail = trailOf(pages, pages[0]!);
+  const trail = trailOf(pages, pages[0]!, { project: "p1", issue: "ISSUE-4" }, {});
 
-  expect(trail).toEqual([{ title: "Issues", address: "/issues" }]);
+  expect(trail).toEqual([
+    { title: "Projects", address: "/projects" },
+    { title: "Issues", address: "/projects/p1/issues" },
+  ]);
+});
+
+it("skips an ancestor with a different param name at the same path segment", () => {
+  const pages = checkAppPages([
+    issuesPages(
+      appPage("/projects/:project/issues", "Issues"),
+      appPage("/projects/:other", "Other project"),
+      appPage("/projects", "Projects"),
+    ),
+  ]);
+
+  const trail = trailOf(pages, pages[0]!, { project: "p1" }, {});
+
+  expect(trail).toEqual([{ title: "Projects", address: "/projects" }]);
 });
 
 it("skips ancestors declared by another module", () => {
@@ -56,7 +107,7 @@ it("skips ancestors declared by another module", () => {
     { id: "acme.support", dependsOn: [], appPages: [appPage("/issues", "Issues")] },
   ]);
 
-  const trail = trailOf(pages, pages[0]!);
+  const trail = trailOf(pages, pages[0]!, {}, {});
 
   expect(trail).toEqual([]);
 });
@@ -74,7 +125,7 @@ it("skips an ancestor whose root is a Section", () => {
   };
   const pages = checkAppPages([issuesPages(appPage("/issues/reports", "Reports"), section)]);
 
-  const trail = trailOf(pages, pages[0]!);
+  const trail = trailOf(pages, pages[0]!, {}, {});
 
   expect(trail).toEqual([]);
 });
@@ -87,7 +138,7 @@ it("skips an ancestor whose Page root has no title", () => {
   // The catalog requires a Page title at startup.
   Reflect.deleteProperty(parent.spec.elements[parent.spec.root]!.props, "title");
 
-  const trail = trailOf(pages, pages[0]!);
+  const trail = trailOf(pages, pages[0]!, {}, {});
 
   expect(trail).toEqual([]);
 });
@@ -95,7 +146,7 @@ it("skips an ancestor whose Page root has no title", () => {
 it("returns an empty trail for a top-level page", () => {
   const pages = checkAppPages([issuesPages(appPage("/issues", "Issues"))]);
 
-  const trail = trailOf(pages, pages[0]!);
+  const trail = trailOf(pages, pages[0]!, {}, {});
 
   expect(trail).toEqual([]);
 });
@@ -105,7 +156,7 @@ it("includes the issues list in the trail of an issue page with a param", () => 
     issuesPages(appPage("/issues/:key", "Issue"), appPage("/issues", "Issues")),
   ]);
 
-  const trail = trailOf(pages, pages[0]!);
+  const trail = trailOf(pages, pages[0]!, { key: "ISSUE-4" }, {});
 
   expect(trail).toEqual([{ title: "Issues", address: "/issues" }]);
 });

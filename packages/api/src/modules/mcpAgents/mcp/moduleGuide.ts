@@ -14,6 +14,11 @@ export const MODULE_GUIDE = readFileSync(require.resolve("@getbroccoli/sdk/modul
   .replaceAll("{{sdkVersion}}", SDK_VERSION)
   .replaceAll("{{webSdkVersion}}", WEB_SDK_VERSION);
 
+/** What changed in each version of the SDK and the web SDK, newest first, as the packages ship it. */
+export const SDK_CHANGELOG = ["@getbroccoli/sdk", "@getbroccoli/web-sdk"]
+  .map((name) => readFileSync(require.resolve(`${name}/CHANGELOG.md`), "utf8"))
+  .join("\n");
+
 // The tool's part ends where the folder section starts; a guide without it does not start the build.
 const START_END = MODULE_GUIDE.indexOf("\n## Your module's folder");
 if (START_END < 0) throw new Error("The module guide has no section Your module's folder");

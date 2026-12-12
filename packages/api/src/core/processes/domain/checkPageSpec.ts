@@ -7,6 +7,7 @@ import type {
   RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
 import {
+  CREATED_BY_FIELD,
   PAGE_CATALOG_VERSION,
   type PageElement,
   type PageKind,
@@ -136,10 +137,15 @@ function recordReadProblem(
       return recordListProblem(element.props, portOf, canonicalId);
     case "RecordDetail": {
       const name = element.props.recordType;
-      return recordFieldsProblem(name, element.props.fields, portOf, takesCustomFields(name));
+      return recordFieldsProblem(name, element.props.fields, portOf, {
+        customFields: takesCustomFields(name),
+        createdBy: true,
+      });
     }
     case "Field":
-      return recordFieldsProblem(element.props.recordType, [element.props.field], portOf);
+      return recordFieldsProblem(element.props.recordType, [element.props.field], portOf, {
+        createdBy: true,
+      });
     case "RecordForm":
       return recordFormProblem(element, kind, portOf, titleField);
     case "Button": {
@@ -221,19 +227,24 @@ function kindedFieldProblem(
   return other ? `shows field ${other} as ${shown.refusal}` : null;
 }
 
-/** Why the fields cannot be read from the record type: no port the module reaches, or a field it does not describe. */
+/**
+ * Why the fields cannot be read from the record type: no port the module reaches, or a field it
+ * does not describe; a Settings field when `customFields`, and `createdBy` when it shows who
+ * created the record, count as described.
+ */
 function recordFieldsProblem(
   recordType: string,
   fieldNames: readonly string[],
   portOf: PortOf,
-  customFields = false,
+  { customFields = false, createdBy = false } = {},
 ): string | null {
   const port = portOf(recordType);
   if (!port) return `names record type ${recordType}, ${UNREACHED}`;
   const unknown = fieldNames.find(
     (name) =>
       !port.fields.some((field) => field.name === name) &&
-      !(customFields && isCustomFieldName(name)),
+      !(customFields && isCustomFieldName(name)) &&
+      !(createdBy && name === CREATED_BY_FIELD),
   );
   return unknown ? `shows field ${unknown}, which ${recordType} does not describe` : null;
 }
@@ -264,6 +275,7 @@ function recordListProblem(
       recordType,
       [...columns, ...(optionalColumns ?? []), ...views.flatMap((view) => view.columns ?? [])],
       portOf,
+      { createdBy: true },
     ) ??
     (checkField === undefined
       ? null

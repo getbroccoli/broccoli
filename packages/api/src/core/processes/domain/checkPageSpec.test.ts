@@ -35,6 +35,21 @@ it("refuses a column absent from the record port", () => {
   );
 });
 
+it("accepts createdBy as a list column", () => {
+  const page = board({ ...jobList, props: { ...jobList.props, columns: ["createdBy"] } });
+
+  expect(() => checkManualProcesses([fleet({ processes: [], pages: [page] })])).not.toThrow();
+});
+
+it("refuses sorting a list by createdBy", () => {
+  const order = { field: "createdBy", direction: "ASC" };
+  const page = board({ ...jobList, props: { ...jobList.props, order } });
+
+  expect(() => checkManualProcesses([fleet({ processes: [], pages: [page] })])).toThrow(
+    "sorts on field createdBy",
+  );
+});
+
 it("refuses a filter on a field the port does not mark filterable", () => {
   const page = board({
     type: "RecordList",
@@ -210,6 +225,32 @@ it("refuses a detail field absent from the record port", () => {
     new Error(
       "Module acme.fleet: page job element details shows field colour, which acme.fleet.Job does not describe.",
     ),
+  );
+});
+
+it("accepts createdBy in RecordDetail fields", () => {
+  const details = { type: "RecordDetail", props: { ...selectedJob, fields: ["createdBy"] } };
+  const page = job({ details });
+
+  expect(() => checkManualProcesses([fleet({ processes: [], pages: [page] })])).not.toThrow();
+});
+
+it("accepts createdBy in a Field", () => {
+  const reference = { type: "Field", props: { ...selectedJob, field: "createdBy" } };
+  const page = job({ reference });
+
+  expect(() => checkManualProcesses([fleet({ processes: [], pages: [page] })])).not.toThrow();
+});
+
+it("refuses createdBy in RecordForm fields", () => {
+  const details = {
+    type: "RecordForm",
+    props: { ...selectedJob, fields: ["createdBy"], state: { $bindState: "/edit" } },
+  };
+  const page = job({ details });
+
+  expect(() => checkManualProcesses([fleet({ processes: [], pages: [page] })])).toThrow(
+    "shows field createdBy, which acme.fleet.Job does not describe",
   );
 });
 
