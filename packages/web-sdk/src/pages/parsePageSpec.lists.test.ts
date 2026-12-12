@@ -25,6 +25,46 @@ it("refuses a Text in a RecordList's actions slot", () => {
   );
 });
 
+it("refuses a Menu in a Dialog's actions slot", () => {
+  const elements = {
+    dialog: {
+      type: "Dialog",
+      props: { title: "Edit job", open: { $bindState: "/dialog/open" } },
+      slots: { actions: ["menu"] },
+    },
+    menu: { type: "Menu", props: {}, children: ["rename"] },
+    rename: { type: "Button", props: { label: "Rename" } },
+  };
+
+  expect(parsePageSpec({ root: "dialog", elements }, { kind: "app" }).problem).toBe(
+    "element dialog puts menu in slot actions, which takes only Button.",
+  );
+});
+
+it("refuses a RecordList with bulkSelection and checkField", () => {
+  const elements = {
+    list: {
+      ...list,
+      props: { ...list.props, bulkSelection: { $bindState: "/picked" }, checkField: "done" },
+    },
+  };
+
+  expect(parsePageSpec({ root: "list", elements }, { kind: "app" }).problem).toBe(
+    "element list has both bulkSelection and checkField; a list has one checkbox column.",
+  );
+});
+
+it("refuses a RecordList with bulkActions but no bulkSelection", () => {
+  const elements = {
+    list: { ...list, slots: { bulkActions: ["close"] } },
+    close: { type: "Button", props: { label: "Close jobs" } },
+  };
+
+  expect(parsePageSpec({ root: "list", elements }, { kind: "app" }).problem).toMatch(
+    /\bbulkActions\b.*\bbulkSelection\b/,
+  );
+});
+
 it.each([1, 7])("refuses a RecordList with %i views", (count) => {
   const views = Array.from({ length: count }, (_, index) => ({ name: `View ${index + 1}` }));
   const elements = { list: { ...list, props: { ...list.props, views } } };

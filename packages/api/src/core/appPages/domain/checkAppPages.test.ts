@@ -164,6 +164,14 @@ it("refuses a blank menu label", () => {
   );
 });
 
+it("refuses an unknown menu icon", () => {
+  const menu = { ...jobs.menu, icon: "rocket" as never };
+
+  expect(() => checkAppPages([fleetPages([{ ...jobs, menu }, job])])).toThrow(
+    'menu icon "rocket" is not one of: kanban, list-checks,',
+  );
+});
+
 it("refuses a param its path does not name", () => {
   const params = { ...job.params, truck: { recordType: "acme.fleet.Truck" } };
 
