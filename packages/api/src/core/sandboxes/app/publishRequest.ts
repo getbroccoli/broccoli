@@ -33,7 +33,7 @@ export async function requestPublish(
 ) {
   const releases = moduleBuildsRepository(tx);
   await releases.lockReleases();
-  const pending = await releases.pendingRelease();
+  const pending = await releases.pendingPublishAttempt();
   if (pending?.testedInRun === input.runId && pending.buildDigest === input.buildDigest) {
     return { attempt: pending, created: false };
   }

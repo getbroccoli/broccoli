@@ -199,8 +199,8 @@ describe("studioCard", () => {
   it("keeps the agent's summary on the live card while the preview matches live", () => {
     const note = "Adds expense approvals";
     const overview = studioOverview({
-      preview: preview({ state: "PREVIEW_SAME_AS_LIVE", module: null, version: null, note }),
-      lastPublishAttempt: publishedAttempt(),
+      preview: preview({ state: "PREVIEW_SAME_AS_LIVE", module: null, version: null }),
+      lastPublishAttempt: { ...publishedAttempt(), note },
     });
 
     const card = studioCard(overview, now);
@@ -216,8 +216,9 @@ describe("studioCard", () => {
     });
   });
 
-  it("shows the live card without a summary when there is no preview", () => {
-    const overview = studioOverview({ lastPublishAttempt: publishedAttempt() });
+  it("shows the published summary when there is no preview", () => {
+    const note = "Adds expense approvals";
+    const overview = studioOverview({ lastPublishAttempt: { ...publishedAttempt(), note } });
 
     const card = studioCard(overview, now);
 
@@ -225,7 +226,7 @@ describe("studioCard", () => {
       kind: "published",
       module: "acme.expenses",
       version: "0.1.2",
-      note: null,
+      note,
       time: "today 16:33",
       openPreview: "hidden",
       publish: "hidden",

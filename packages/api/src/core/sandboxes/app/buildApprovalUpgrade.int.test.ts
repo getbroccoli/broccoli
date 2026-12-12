@@ -5,8 +5,10 @@ import { NodePgSession } from "drizzle-orm/node-postgres";
 import { PgDialect } from "drizzle-orm/pg-core";
 import pg from "pg";
 import { inject, onTestFinished } from "vitest";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import {
+  buildApproval,
   confirmedBuild,
   connectDatabase,
   createEmptyTestDatabase,
@@ -18,6 +20,7 @@ import {
   testLiveImage,
 } from "#test/support";
 import { readStartupLiveBuild } from "./liveBuildStartup";
+import { revertPendingRelease } from "./revertRelease";
 
 const releaseIdentity = "sha256:" + "1".repeat(64);
 const migrationsFolder = fileURLToPath(new URL("../../../../drizzle/", import.meta.url));
@@ -32,6 +35,58 @@ const upgradeTest = sandboxTest.extend<{ databaseUrl: string }>({
     await use(db.url);
   },
 });
+
+upgradeTest(
+  "startup reads a released build before the note column is added",
+  async ({ databaseUrl, orm }) => {
+    await migrateThrough(databaseUrl, migrations.length - 2);
+    const build = { ...testLiveImage, packages: ["sha256:" + "a".repeat(64)] };
+    await seedReleaseWithoutNote(orm, buildApproval(build), confirmedBuild());
+
+    await expect(
+      readStartupLiveBuild({ orm, logger: createLogger("silent"), ...testLiveImage }),
+    ).resolves.toEqual(build);
+  },
+);
+
+upgradeTest(
+  "startup can refuse a pending revert before the note column is added",
+  async ({ databaseUrl, orm, transact }) => {
+    await migrateThrough(databaseUrl, migrations.length - 2);
+    const previous = buildApproval();
+    await seedReleaseWithoutNote(orm, previous, confirmedBuild());
+    const active = { ...buildApproval(), baseReleasedBuildId: previous.id };
+    await seedReleaseWithoutNote(orm, active, confirmedBuild(2n));
+    const revert = {
+      requestedBy: "former-owner",
+      requestedAt: "2026-01-03T00:00:00Z",
+      evidence: "0",
+      refusal: null,
+      revertedAt: null,
+    };
+    await orm.execute(
+      sql`update module_builds set revert = ${JSON.stringify(revert)} where id = ${active.id}`,
+    );
+    const unexpectedBackup = () => Promise.reject(new Error("Revert should have been refused"));
+
+    await revertPendingRelease({
+      transact,
+      image: testLiveImage,
+      backup: {
+        refusal: unexpectedBackup,
+        publishUndo: unexpectedBackup,
+        restore: unexpectedBackup,
+      },
+      lost: new AbortController().signal,
+      logger: createLogger("silent"),
+    });
+
+    const { rows } = await orm.execute(
+      sql`select revert->>'refusal' as refusal from module_builds where id = ${active.id}`,
+    );
+    expect(rows).toEqual([{ refusal: "REQUESTER_NO_LONGER_OWNER" }]);
+  },
+);
 
 upgradeTest(
   "a repeatable-read startup waiting on the migration lock sees the newly confirmed build",
@@ -79,6 +134,27 @@ sandboxTest.for(["ledger missing", "release columns missing"] as const)(
     ).rejects.toThrow();
   },
 );
+
+async function seedReleaseWithoutNote(
+  orm: Orm,
+  approval: ReturnType<typeof buildApproval> & { baseReleasedBuildId?: string },
+  release: ReturnType<typeof confirmedBuild>,
+) {
+  await orm.execute(sql`
+    insert into module_builds (
+      id, build, build_digest, tested_in_run, sandbox_name, starting_data, started_by_agent,
+      approved_by, approved_at, base_released_build_id, base_build_digest, module, version, phase,
+      release_id, release_requested_at, release_requested_by, activation_order, released_at
+    ) values (
+      ${approval.id}, ${JSON.stringify(approval.build)}, ${approval.buildDigest}, ${approval.testedInRun},
+      ${approval.sandboxName}, ${approval.startingData}, ${approval.startedByAgent}, ${approval.approvedBy},
+      ${approval.approvedAt.toISOString()}, ${approval.baseReleasedBuildId ?? null},
+      ${approval.baseBuildDigest}, ${approval.module}, ${approval.version}, ${release.phase},
+      ${release.releaseId}, ${release.releaseRequestedAt.toISOString()}, ${release.releaseRequestedBy},
+      ${release.activationOrder}, ${release.releasedAt.toISOString()}
+    )
+  `);
+}
 
 async function migrateThrough(databaseUrl: string, lastIndex: number) {
   const client = new pg.Client({ connectionString: databaseUrl });

@@ -15,7 +15,7 @@ export interface BuildBaseline {
 export interface EffectiveLiveBuild {
   build: SandboxBuild;
   baseline: BuildBaseline;
-  confirmed: ModuleBuild | null;
+  confirmed: Omit<ModuleBuild, "note"> | null;
 }
 
 export class LiveBuildRefused extends ApplicationError {
@@ -48,7 +48,7 @@ export async function effectiveLiveBuildOf(
 
 export function projectEffectiveLiveBuild(
   image: LiveImage,
-  confirmed: ModuleBuild | null,
+  confirmed: Omit<ModuleBuild, "note"> | null,
 ): EffectiveLiveBuild {
   if (!confirmed) return liveBuildOf(image);
   if (confirmed.phase === "RELEASE_ACTIVATED") {

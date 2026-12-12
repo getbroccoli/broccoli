@@ -96,7 +96,7 @@ function attemptCard(attempt: Attempt, preview: Preview | null, now: Date): Stud
         ...card,
         kind: "published",
         module: attempt.module,
-        note: preview?.note ?? null,
+        note: attempt.note,
         time: releaseMoment(attempt.releasedAt ?? attempt.requestedAt, now),
       };
     case "PUBLISH_FAILED_AND_PUT_BACK":

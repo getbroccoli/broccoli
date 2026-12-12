@@ -199,6 +199,7 @@ function openDatabase(dependencies: PreparationDependencies, runId: string, gene
       // Upkeep clears `preparedAt` before it drops; only a lost sandbox server gets here.
       logger.warn({ runId, sandboxId: sandbox.id }, "Kept sandbox database is gone");
       await runs.updateRun(runId, { startingDatabase: "FRESH_DATABASE" });
+      await runs.clearPreparedAt(sandbox.id);
     }
     const sizes = { runId, sandboxId: sandbox.id, limitBytes: sizeLimit };
     // The previous database is rebuilt, so its room counts; a refusal drops nothing.

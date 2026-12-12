@@ -159,6 +159,25 @@ test("prepares a fresh database when the kept database is gone", async ({ live, 
   ]);
 });
 
+test("starts fresh again when rebuilding a lost database fails", async ({ live, orm }) => {
+  const { service, sandboxId } = await previewWithRow(live);
+  const { runId } = await service.update(live.agent, { sandboxId, packageIds: [] });
+  const runs = sandboxRepository(orm);
+  expect(await runs.findRun(runId)).toMatchObject({ startingDatabase: "KEPT_DATABASE" });
+  await live.dependencies.databases.drop(sandboxId);
+  const failing = createSandboxService({
+    ...live.dependencies,
+    ...testLiveImage,
+    prepareLauncher: { run: () => Promise.resolve({ code: 1, signal: null }) },
+  });
+
+  await failing.prepareRun(SYSTEM, runId);
+  const retry = await service.start(live.agent, demoSandbox);
+
+  expect(await sandboxRunState(orm, runId)).toMatchObject({ state: "FAILED", preparedAt: null });
+  expect(await runs.findRun(retry.runId)).toMatchObject({ startingDatabase: "FRESH_DATABASE" });
+});
+
 test("starts fresh on the next follow-live check after a kept database rejects a changed migration", async ({
   live,
   orm,
