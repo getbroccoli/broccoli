@@ -1,6 +1,6 @@
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
 import { cn } from "@getbroccoli/web-sdk/ui";
-import { type FocusEvent, use, useEffect, useId, useLayoutEffect, useState } from "react";
+import { type FocusEvent, use, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { type PersonOption, personName } from "@/features/employees";
@@ -41,8 +41,9 @@ type Props = {
  * Inputs for a record's fields, showing its values: the first change writes every field to
  * `<state>`, the record's values with the change, and saves nothing, as a step's action does. Until
  * then `<state>` stays empty, so a page shows Save only after a deliberate change. With its
- * `change` event bound, it holds one field and saves as you go: each committed change, or Markdown
- * when focus leaves it, writes the field and gives `change`, whose call the field follows on its own.
+ * `change` event bound, it saves each change as you go: each committed change, or Markdown when
+ * focus leaves it, writes the field and gives `change`, whose call the field follows on its own;
+ * a `saveField` binding saves any number of fields, a `call` binding holds one.
  * With save "on_button" on a page, Save writes every field and gives `save`; inside a Dialog, its
  * Buttons save instead. Where the page names this form's field as its title, a form outside a
  * Dialog edits it in the page's heading instead of the body; in the side slot the fields read as
@@ -51,6 +52,8 @@ type Props = {
 export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<Props>) {
   const { recordType, recordId, fields, state, save: saveMode, hints } = element.props;
   const [form, setForm] = useBoundProp<FormValues | undefined>(state, bindings?.state);
+  // The draft's newest form, so a save that lands drops only the field it saved.
+  const draft = useRef(form);
   const pageTitle = use(PageTitle);
   const inSide = use(PageSide);
   const change = on("change");
@@ -63,8 +66,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   );
   const inDialog = use(InDialog);
   const withButtons = saveMode === "on_button" && !inDialog;
-  // Such a form holds one field, which the page checks.
-  const fieldSave = useFieldSave(fields[0] ?? "");
+  const fieldSave = useFieldSave();
   const buttonSave = useButtonSave({ fields, setForm, saveEvent: on("save") });
   const pageErrors = use(PageCall).fieldErrors;
   const { errorOf, markChanged } = useFieldErrors(
@@ -84,6 +86,9 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
     // Picks belong to the record they were made for: another record starts with none, before it paints.
     return () => setForm(undefined);
   }, [id, setForm]);
+  useEffect(() => {
+    draft.current = form;
+  }, [form]);
   // A blank form's state holds the defaults it shows, so a create action gets them without an edit.
   const defaults = blankWithoutId && record.status === "ready" ? record.values : {};
   const seed = form === undefined && Object.keys(defaults).length > 0;
@@ -92,9 +97,10 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   }, [seed, record, fields, setForm]);
   if (record.status !== "ready") return <RecordUnavailable record={record} />;
   const start = startValuesOf(record, fields);
-  const values = form ?? start;
+  // The draft holds only the fields the person changed, so a saved field shows the record's own value again.
+  const values = form === undefined ? start : { ...start, ...form };
   const changed = changedFieldsOf(start, values).length > 0;
-  const locked = asYouGo ? fieldSave.save.status === "saving" : buttonSave.saving;
+  const locked = asYouGo ? fieldSave.saving : buttonSave.saving;
   const personOf = (id: string) => picked.get(id) ?? record.labels.people.get(id);
   const nameOf = (id: string) => {
     const person = personOf(id);
@@ -116,10 +122,12 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
       savesField && id ? { recordType, recordId: id, field: field.name, value } : null;
     try {
       fieldSave.start(
+        field.name,
         () => change.emit(),
         field === titleField ? { from: start[field.name], to: value } : undefined,
         describe(field),
-        () => setForm(undefined),
+        // The saved field follows the record again; another field keeps its draft, refused or not.
+        () => setForm(withoutField(draft.current, field.name)),
       );
     } finally {
       fieldWriteRef.current = null;
@@ -127,14 +135,15 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   };
   const edit = (field: ListField, value: FormValue) => {
     markChanged(field.name);
-    setForm({ ...values, [field.name]: value });
+    // A form that saves as you go drafts only the fields it changed, so a save keeps the others.
+    setForm(asYouGo ? { ...form, [field.name]: value } : { ...values, [field.name]: value });
     // Markdown saves once focus leaves it, not on each key.
     if (asYouGo && field.kind !== "MARKDOWN") saveAsYouGo(field, value);
   };
   const undo = (field: ListField) => {
-    setForm({ ...values, [field.name]: start[field.name] ?? null });
+    setForm(withoutField(form, field.name));
     setResets((count) => count + 1);
-    fieldSave.undo();
+    fieldSave.undo(field.name);
   };
   const cancel = () => {
     buttonSave.cancel();
@@ -144,11 +153,16 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const leave = (field: ListField) => (event: FocusEvent<HTMLElement>) => {
     if (field.kind !== "MARKDOWN" || event.currentTarget.contains(event.relatedTarget)) return;
     // A save on its way, or the record's own text, needs no save.
-    if (fieldSave.save.status === "saving" || values[field.name] === start[field.name]) return;
+    if (
+      fieldSave.saveOf(field.name).status === "saving" ||
+      values[field.name] === start[field.name]
+    )
+      return;
     saveAsYouGo(field, values[field.name]);
   };
   const errorTextOf = (field: ListField) => {
-    if (asYouGo && fieldSave.save.status === "refused") return fieldSave.save.reason;
+    const save = fieldSave.saveOf(field.name);
+    if (asYouGo && save.status === "refused") return save.reason;
     const error = errorOf(field.name);
     return error && describe(field)(error);
   };
@@ -162,7 +176,11 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
             error={errorTextOf(titleField)}
             editable={record.canUpdate}
             disabled={locked}
-            save={asYouGo ? { state: fieldSave.save, onUndo: () => undo(titleField) } : undefined}
+            save={
+              asYouGo
+                ? { state: fieldSave.saveOf(titleField.name), onUndo: () => undo(titleField) }
+                : undefined
+            }
             onChange={(value) => edit(titleField, value)}
           />,
           pageTitle.host,
@@ -191,7 +209,9 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
                 setPicked((names) => new Map(names).set(person.id, person))
               }
             />
-            {asYouGo && <FieldSaveNote save={fieldSave.save} onUndo={() => undo(field)} />}
+            {asYouGo && (
+              <FieldSaveNote save={fieldSave.saveOf(field.name)} onUndo={() => undo(field)} />
+            )}
           </div>
         ))}
       {withButtons && record.canUpdate && (
@@ -249,6 +269,13 @@ function startOf(field: ListField | undefined, value: unknown): FormValue {
   if (field?.kind === "NUMBER") return typeof value === "number" ? value : null;
   if (field?.kind === "PEOPLE") return memberIdsOf(value);
   return idOf(value);
+}
+
+/** The draft without one field, so that field follows the record's value again. */
+function withoutField(form: FormValues | undefined, name: string): FormValues | undefined {
+  const rest = { ...form };
+  delete rest[name];
+  return Object.keys(rest).length > 0 ? rest : undefined;
 }
 
 /** A people field's stored ids, or none when the record holds anything else. */
