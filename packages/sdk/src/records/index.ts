@@ -21,6 +21,7 @@ export type {
   RecordTypes,
 } from "./recordHistory";
 export type {
+  RecordDelete,
   RecordFieldSave,
   RecordFieldsSave,
   Records,

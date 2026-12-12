@@ -4,12 +4,13 @@ import type {
   HistoryLine,
   RecordAttachment,
   RecordAttachmentInput,
+  RecordStorage,
   RecordType,
 } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import type { FileStorageService } from "../../files";
-import { ATTACHMENT_SORT_VALUES, recordAttachmentRepository } from "../db";
+import { ATTACHMENT_SORT_VALUES, lockRecordRow, recordAttachmentRepository } from "../db";
 import { registrationOf } from "../domain";
 import {
   createRecordAttachmentLinkService,
@@ -129,7 +130,7 @@ export function createRecordAttachmentService(
       listMany(ctx, recordType, recordIds, { orm, registry, reader }),
 
     add: async (ctx, input) => {
-      const recordId = await addTarget(ctx, input, { registry, reader, logger });
+      const { recordId, storage } = await addTarget(ctx, input, { registry, reader, logger });
       const uploaded = checkedOrRefused(input.name, input.bytes, logger);
       // Again after the content check, so a right lost while the bytes were read stores nothing.
       if (!(await canChangeRecord(ctx, reader, input.recordType, recordId))) {
@@ -138,8 +139,9 @@ export function createRecordAttachmentService(
           recordId,
         });
       }
-      const added = await transact((tx) =>
-        storeAttachment({
+      const added = await transact(async (tx) => {
+        await lockAttachmentRecord(tx, storage, { recordType: input.recordType, recordId }, logger);
+        return storeAttachment({
           ctx,
           tx,
           recordType: input.recordType,
@@ -149,8 +151,8 @@ export function createRecordAttachmentService(
           files,
           history,
           clock,
-        }),
-      );
+        });
+      });
       logger.info(attachmentForLog(added), "Record attachment added");
       return added;
     },
@@ -230,6 +232,12 @@ export function createRecordAttachmentService(
         throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType: input.recordType });
       }
       const uploaded = checkedOrRefused(input.name, input.bytes, logger);
+      await lockAttachmentRecord(
+        tx,
+        registration.port?.storage,
+        { recordType: input.recordType, recordId },
+        logger,
+      );
       return storeAttachment({
         ctx,
         tx,
@@ -265,12 +273,12 @@ export function createRecordAttachmentService(
   };
 }
 
-/** The canonical id of a record the caller may read and change, or NOT_FOUND, FORBIDDEN as `add` refuses. */
+/** The record the caller may read and change, or NOT_FOUND, FORBIDDEN as `add` refuses. */
 async function addTarget(
   ctx: SecurityContext,
   { recordType, recordId: askedId }: Pick<RecordAttachmentInput, "recordType" | "recordId">,
   { registry, reader, logger }: Pick<AttachmentLookup, "registry" | "reader" | "logger">,
-): Promise<string> {
+) {
   const registration = writableType(registry, recordType, logger);
   const recordId = await existingRecord(registration, recordType, askedId, logger);
   if (!(await canRead(ctx, reader, recordType, recordId))) {
@@ -279,7 +287,19 @@ async function addTarget(
   if (!(await canChangeRecord(ctx, reader, recordType, recordId))) {
     throw refuse(logger, "FORBIDDEN", CHANGE_REFUSAL, { recordType, recordId });
   }
-  return recordId;
+  return { recordId, storage: registration.port?.storage };
+}
+
+async function lockAttachmentRecord(
+  tx: Tx,
+  storage: RecordStorage | undefined,
+  target: Pick<RecordAttachmentInput, "recordType" | "recordId">,
+  logger: AttachmentLookup["logger"],
+): Promise<void> {
+  // An upload that races records.delete must finish first or see that the record is gone.
+  if (storage && !(await lockRecordRow(tx, storage, target.recordId, {}))) {
+    throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, target);
+  }
 }
 
 /** Each requested record's readable attachments, by canonical id, in one query for all of them. */

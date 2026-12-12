@@ -9,7 +9,9 @@ test("deletes an issue and its attachment while keeping its history", async ({ o
   const { records, read } = await issueRecords(orm);
   const caller = signedIn(orm, {
     employeeId: null,
-    grants: [{ key: "example.delete.all", object: "example", actions: ["delete"], scope: "all" }],
+    grants: [
+      { key: "example.delete.all", object: "example", actions: ["read", "delete"], scope: "all" },
+    ],
   });
   const attachment = await transact((tx) =>
     records.trusted(tx).addAttachment(OWNER, {
@@ -24,7 +26,7 @@ test("deletes an issue and its attachment while keeping its history", async ({ o
   await transact((tx) => records.delete(caller, tx, target));
 
   expect(await read()).toBeUndefined();
-  const { edges } = await records.readHistory(OWNER, target.recordType, target.recordId, {});
+  const { edges } = await records.readHistory(caller, target.recordType, target.recordId, {});
   expect(edges.map(({ node }) => node.operation).sort()).toEqual(["DELETED", "UPDATED"]);
   expect(await attachments.findById(attachment.id)).toBeNull();
   expect(await fileStorage.readFile(orm, fileId)).toBeNull();

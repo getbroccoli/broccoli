@@ -4,8 +4,10 @@ import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import {
   createRecordAttachmentService,
+  type RecordAttachmentService,
   type RecordAttachmentServiceDependencies,
 } from "./recordAttachmentService";
+import { createRecordDeleteService } from "./recordDeleteService";
 import { createRecordFieldSaveService } from "./recordFieldSaveService";
 import { createRecordHistoryReaderService } from "./recordHistoryReaderService";
 import { createRecordHistoryService } from "./recordHistoryService";
@@ -39,6 +41,8 @@ export function createRecordsHandle(
   // A new service each call, so it reads the record types registered after the handle was built.
   const attachmentService = () =>
     createRecordAttachmentService({ orm, registry: recordTypes(), ...attachments });
+  const deleteAttachments: RecordAttachmentService["deleteForRecords"] = (tx, recordType, ids) =>
+    attachmentService().deleteForRecords(tx, recordType, ids);
   return {
     // Hidden as GraphQL hides them, so a module reads no value its caller may not.
     readHistory: async (ctx, recordType, recordId, args) => {
@@ -57,6 +61,11 @@ export function createRecordsHandle(
     requireCreate,
     saveField: fieldSaves.saveField,
     saveFields: fieldSaves.saveFields,
+    delete: createRecordDeleteService({
+      recordTypes,
+      deleteAttachments,
+      logger: attachments.logger,
+    }),
     setFields,
     listAttachments: (ctx, recordType, recordIds) =>
       attachmentService().listMany(ctx, recordType, recordIds),
@@ -65,8 +74,7 @@ export function createRecordsHandle(
       appendHistory: (ctx, append) => history.append(ctx, tx, append),
       purgeHistory: (recordType) => history.purge(tx, recordType),
       addAttachment: (ctx, input) => attachmentService().addTrusted(ctx, tx, input),
-      deleteAttachments: (recordType, recordIds) =>
-        attachmentService().deleteForRecords(tx, recordType, recordIds),
+      deleteAttachments: (recordType, recordIds) => deleteAttachments(tx, recordType, recordIds),
     }),
   };
 }

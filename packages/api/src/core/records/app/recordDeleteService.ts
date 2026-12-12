@@ -1,0 +1,75 @@
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+import type { Records, RecordTypeRegistration, RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
+
+import { deleteRecordRow, lockRecordRow } from "../db";
+import type { RecordAttachmentService } from "./recordAttachmentService";
+import { createRecordHistoryService } from "./recordHistoryService";
+import { recordSourceOf } from "./recordSourceOf";
+
+/** Deletes a record and its attachments, keeping its history, inside the caller's transaction. */
+export function createRecordDeleteService({
+  recordTypes,
+  deleteAttachments,
+  logger,
+}: {
+  recordTypes: () => RecordTypeRegistry;
+  deleteAttachments: RecordAttachmentService["deleteForRecords"];
+  logger: Logger;
+}): Records["delete"] {
+  const history = createRecordHistoryService();
+  return async (ctx, tx, target) => {
+    const { recordType, recordId } = target;
+    try {
+      requireAgentWriteScope(ctx);
+      const { registration, storage, id, label } = recordSourceOf(recordTypes(), target);
+      if (!registration || !storage) {
+        throw new ApplicationError("INVALID_INPUT", `${label} has no record storage.`);
+      }
+      if (!id || !(await lockRecordRow(tx, storage, id, {}))) throw cannotDelete(label);
+      await requireDeletable(ctx, registration, id, label);
+      await deleteRecordRow(tx, storage, id);
+      await history.append(ctx, tx, {
+        recordType,
+        operation: "DELETED",
+        cause: { kind: "EDITED_DIRECTLY" },
+        records: [{ recordId: id, changes: [] }],
+      });
+      await deleteAttachments(tx, recordType, [id]);
+      logger.info({ recordType, recordId: id, outcome: "deleted" }, "Record deletion written");
+    } catch (error) {
+      const code = error instanceof ApplicationError ? error.code.toLowerCase() : "unexpected";
+      if (code === "forbidden" || code === "invalid_input") {
+        logger.info({ recordType, recordId, outcome: "refused", code }, "Record delete refused");
+      } else {
+        logger.error({ recordType, recordId, outcome: "failed", code }, "Record delete failed");
+      }
+      throw error;
+    }
+  };
+}
+
+async function requireDeletable(
+  ctx: SecurityContext,
+  registration: RecordTypeRegistration,
+  id: string,
+  label: string,
+): Promise<void> {
+  if ("readableIds" in registration) {
+    const deletable = await registration.deletableIds?.(ctx, [id]);
+    if (!deletable?.has(id)) throw cannotDelete(label);
+    return;
+  }
+  const subject = (await registration.subjectsOf([id])).get(id);
+  if (!subject) throw cannotDelete(label);
+  try {
+    await ctx.requireInScope(registration.permissions.object, "delete", subject);
+  } catch (error) {
+    if (error instanceof ApplicationError && error.code === "FORBIDDEN") throw cannotDelete(label);
+    throw error;
+  }
+}
+
+function cannotDelete(label: string): ApplicationError {
+  return new ApplicationError("FORBIDDEN", `You can't delete this ${label.toLowerCase()}.`);
+}
