@@ -95,7 +95,8 @@ export function CandidateReview({ runId, returnPath }: Props) {
 
 /** The review page's Cancel: back to the page the owner came from, or Studio when it came alone. */
 function cancelReview() {
-  // Only the preview's banner links here with the page to return to; a bookmarked page has none.
-  if (new URL(window.location.href).searchParams.has("return")) window.history.back();
+  // Only the preview's banner links here with the page to return to; a bookmark or a new tab has none behind it.
+  const cameFromPreview = new URL(window.location.href).searchParams.has("return");
+  if (cameFromPreview && window.history.length > 1) window.history.back();
   else window.location.assign("/settings/studio");
 }

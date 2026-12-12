@@ -23,7 +23,7 @@ A manual check that the self-hosted Compose stack starts an agent's preview, ope
 A test-only script, `packages/server/test/stockImage/startSandbox.mjs`, starts a sandbox as the owner with an agent connection it seeds, waits until it is ready and prints its one link. It needs `SELF_HOSTED_PUBLIC_URL=http://localhost:8080` in its container.
 
 - [ ] `docker compose -p sandbox-qa run --rm -e SELF_HOSTED_PUBLIC_URL=http://localhost:8080 -v "$PWD/packages/server/test/stockImage/startSandbox.mjs:/app/server/startSandbox.mjs:ro" broccoli node startSandbox.mjs` prints the run id, then one link `http://localhost:8082/sign-in#…`.
-- [ ] Opening the link signs in to the sandbox as the demo company's owner, Oliver Bennett; the address bar keeps only `/sign-in` until the app opens, and the amber banner reads **Preview** · `Broccoli <release> · your team doesn’t see this` (with packages: `<module>, version <version>` for each), then `Viewing as Oliver Bennett (Owner)` and **Back to Broccoli**, on every page.
+- [ ] Opening the link signs in to the sandbox as the demo company's owner, Oliver Bennett; the address bar keeps only `/sign-in` until the app opens, and the amber banner reads **Preview** · `<preview name> · your team doesn’t see this` (no package ids), then `Viewing as Oliver Bennett (Owner)` and **Back to Broccoli**, on every page.
 - [ ] Inside the sandbox, the workspace menu button beside the company logo shows a **Sandbox** pill; on live the button shows none.
 - [ ] Opening the same link again shows "This sign-in link has expired or was already used. Open the sandbox again from Broccoli."
 - [ ] Live at `http://localhost:8080` is still signed in as the owner, and its People list is unchanged.

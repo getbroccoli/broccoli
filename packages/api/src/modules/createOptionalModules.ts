@@ -57,6 +57,7 @@ export function createOptionalModules(
     // journal a copy of live already holds, so prepare can claim it without knowing the modules.
     parts: ordered.flatMap(({ definition: { id }, migrations, web }) => {
       const demo = web === undefined ? undefined : created.get(id)?.parts?.demo;
+      // shortcut: a published module with no journal looks new to a copy of live and fills again; record live's module ids if one ships sample data.
       const key = migrations ? postgresName(migrations.table) : id;
       return demo ? [{ moduleId: id, key, demo }] : [];
     }),
