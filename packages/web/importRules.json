@@ -165,6 +165,7 @@
       "src/lib/modules",
       "src/lib/sentenceCase"
     ],
+    "src/features/labels": ["src/__generated__", "src/i18n"],
     "src/features/settings": [
       "src/__generated__",
       "src/apollo",
@@ -174,6 +175,7 @@
       "src/features/mcpAgents",
       "src/features/records",
       "src/features/termsDisplay",
+      "src/features/labels",
       "src/i18n",
       "src/lib/listPage",
       "src/lib/modules",
@@ -217,6 +219,7 @@
       "src/__generated__",
       "src/features/employees",
       "src/features/records",
+      "src/features/labels",
       "src/i18n",
       "src/lib/postJson",
       "src/shell"

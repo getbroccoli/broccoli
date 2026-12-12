@@ -28,6 +28,7 @@ import {
   DEPARTMENTS_ITEM,
   DOCUMENTS_ITEM,
   EMAIL_ITEM,
+  LABELS_ITEM,
   LOCATIONS_ITEM,
   PERMISSIONS_ITEM,
   STUDIO_ITEM,
@@ -93,6 +94,7 @@ export function LeftNav({ agentActivity }: Props) {
     ...(me.operations.includes("documents.MANAGE_CATEGORIES") && !session?.actingAs
       ? [DOCUMENTS_ITEM]
       : []),
+    ...(me.operations.includes("MANAGE_LABELS") ? [LABELS_ITEM] : []),
     ...(me.operations.includes("MANAGE_PERMISSIONS") && !session?.actingAs
       ? [PERMISSIONS_ITEM]
       : []),

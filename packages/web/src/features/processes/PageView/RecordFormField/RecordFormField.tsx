@@ -51,6 +51,7 @@ export function RecordFormField(props: Props) {
 
 /** The control each kind of field takes, with the form's value in that kind's shape. */
 const CONTROL_OF: Record<ListField["kind"], (props: Props) => ReactNode> = {
+  LABELS: () => null,
   PERSON: ({ id, field, value, error, hint, shown, disabled, onChange, onPersonPicked }) => (
     <PersonInput
       id={id}

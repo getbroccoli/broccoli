@@ -9,6 +9,7 @@ import { documentsEn } from "./en/documents";
 import { externalAgentsEn } from "./en/externalAgents";
 import { importsEn } from "./en/imports";
 import { invitesEn } from "./en/invites";
+import { labelsEn } from "./en/labels";
 import { mcpAgentsEn } from "./en/mcpAgents";
 import { navEn } from "./en/nav";
 import { notFoundEn } from "./en/notFound";
@@ -50,6 +51,7 @@ export const en = {
   ...peopleEn,
   ...documentsEn,
   ...invitesEn,
+  ...labelsEn,
   ...recordsEn,
   ...tasksEn,
   ...notFoundEn,

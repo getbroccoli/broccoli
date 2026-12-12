@@ -8,6 +8,7 @@ import { DialogPart } from "./DialogPart";
 import { draftActionBlocked, DraftUploads } from "./draftUploads";
 import { FieldPart } from "./FieldPart";
 import { HistoryPart } from "./HistoryPart";
+import { LabelsPart } from "./LabelsPart";
 import { InputFormPart } from "./InputFormPart";
 import { MarkdownPart } from "./MarkdownPart";
 import { MenuPart } from "./MenuPart";
@@ -43,6 +44,7 @@ export const PAGE_REGISTRY: ComponentRegistry = {
   Menu: MenuPart,
   Dialog: DialogPart,
   Attachments: AttachmentsPart,
+  Labels: LabelsPart,
   History: HistoryPart,
 };
 
