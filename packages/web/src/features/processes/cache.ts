@@ -18,3 +18,8 @@ export function evictScreenRun(cache: ApolloCache, id: string): void {
 function screenRunCacheId(cache: ApolloCache, id: string): string {
   return cache.identify({ __typename: "ScreenRun", id })!;
 }
+
+/** Drops the page a task gave, so going back to it after its answer asks the server again. */
+export function forgetTaskPage(cache: ApolloCache, taskId: string): void {
+  cache.evict({ fieldName: "taskPage", args: { taskId } });
+}

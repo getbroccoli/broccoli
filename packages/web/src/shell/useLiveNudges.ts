@@ -5,6 +5,14 @@ import { useEffect } from "react";
 
 import { type ChangedRecord, forgetSession, markRecordsStale, TAB_ID } from "@/apollo";
 
+/** The person's own agent rows, which only the fields that hold them show. */
+const AGENT_RECORD_TYPES = new Set([
+  "agent_activity",
+  "agent_connection",
+  "ended_agent_connection",
+  "agent_token",
+]);
+
 /** How long to wait before reopening a stream the browser gave up on. */
 const REOPEN_MS = 10_000;
 
@@ -26,8 +34,11 @@ export function useLiveNudges(): void {
   const router = useRouter();
   useEffect(() => {
     const onMessage = async (message: LiveMessage) => {
-      if (message.type === "records.changed") await markRecordsStale(apolloClient, message.records);
-      else {
+      if (message.type === "records.changed") {
+        // An agent's rows show only where the fields that hold them do, so the rest stays as it is.
+        const everyOpenQuery = !message.records.every(({ type }) => AGENT_RECORD_TYPES.has(type));
+        await markRecordsStale(apolloClient, message.records, { everyOpenQuery });
+      } else {
         forgetSession();
         await router.invalidate();
         // Hidden queries may hold what the person may no longer read.

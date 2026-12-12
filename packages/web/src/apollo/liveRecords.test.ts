@@ -48,6 +48,19 @@ const TASK_PAGE = gql`
     }
   }
 `;
+const PAGE_RECORD = gql`
+  query PageRecord {
+    recordsByIds(recordType: "employee", ids: ["amira"]) {
+      id
+      recordType
+      title
+      valuesJson
+      access {
+        canUpdate
+      }
+    }
+  }
+`;
 const AGENT_ACTIVITY = gql`
   query YourAgentActivity {
     myAgentActivity(first: 3) {
@@ -137,6 +150,53 @@ it("reads a hidden page again when its task changes", async () => {
   expect(client.readQuery({ query: TASK_PAGE })).toBeNull();
 });
 
+it("reads an open record-port row again when its record changes", async () => {
+  const { api, client } = clientAnswering();
+  const values: unknown[] = [];
+  const row = client
+    .watchQuery({ query: PAGE_RECORD })
+    .subscribe(({ data }) =>
+      values.push(
+        (data as { recordsByIds?: { valuesJson: unknown }[] } | undefined)?.recordsByIds?.[0]
+          ?.valuesJson,
+      ),
+    );
+  await vi.waitFor(() => expect(values).toContainEqual({ jobTitle: "Engineer" }));
+  api.jobTitle = "Lead engineer";
+
+  await markRecordsStale(client, [{ type: "employee", id: "amira", operation: "UPDATED" }]);
+
+  await vi.waitFor(() => expect(values.at(-1)).toEqual({ jobTitle: "Lead engineer" }));
+  row.unsubscribe();
+});
+
+it("reads a hidden record-port row again when its record changes", async () => {
+  const { client } = clientAnswering();
+  await client.query({ query: PAGE_RECORD });
+  expect(client.readQuery({ query: PAGE_RECORD })).not.toBeNull();
+
+  await markRecordsStale(client, [{ type: "employee", id: "amira", operation: "UPDATED" }]);
+
+  expect(client.readQuery({ query: PAGE_RECORD })).toBeNull();
+});
+
+it("reads only what shows an agent's own rows when its call arrives", async () => {
+  const { api, client } = clientAnswering();
+  const activity = client.watchQuery({ query: AGENT_ACTIVITY }).subscribe(() => undefined);
+  const locations = client.watchQuery({ query: LOCATIONS }).subscribe(() => undefined);
+  await vi.waitFor(() => expect(client.readQuery({ query: LOCATIONS })).not.toBeNull());
+  await vi.waitFor(() => expect(client.readQuery({ query: AGENT_ACTIVITY })).not.toBeNull());
+  api.sent.length = 0;
+
+  await markRecordsStale(client, [{ type: "agent_activity", operation: "CREATED" }], {
+    everyOpenQuery: false,
+  });
+
+  await vi.waitFor(() => expect(api.sent).toEqual(["YourAgentActivity"]));
+  activity.unsubscribe();
+  locations.unsubscribe();
+});
+
 it("reads a hidden agent activity list again when the agent calls a tool", async () => {
   const { client } = clientAnswering();
   await client.query({ query: AGENT_ACTIVITY });
@@ -156,6 +216,16 @@ function clientAnswering() {
     const amira = { __typename: "Employee", id: "amira", jobTitle: api.jobTitle, timeOff };
     const locations = [{ __typename: "Location", id: "london", name: "London" }];
     const task = { __typename: "Task", id: "task-1", status: "to_do" };
+    const recordsByIds = [
+      {
+        __typename: "RecordRow",
+        id: "amira",
+        recordType: "employee",
+        title: "Amira",
+        valuesJson: { jobTitle: api.jobTitle },
+        access: { __typename: "RecordAccess", canUpdate: true },
+      },
+    ];
     const myAgentActivity = {
       __typename: "AgentActivityConnection",
       edges: [
@@ -169,11 +239,19 @@ function clientAnswering() {
     };
     // Later, as a real API answers.
     return of({
-      data: { employee: amira, employees: [amira], locations, taskPage: { task }, myAgentActivity },
+      data: {
+        employee: amira,
+        employees: [amira],
+        locations,
+        recordsByIds,
+        taskPage: { task },
+        myAgentActivity,
+      },
     }).pipe(delay(0));
   });
   const cache = new InMemoryCache({
     possibleTypes: { AnyRecord: ["Employee", "Task", "TimeOff"] },
+    typePolicies: { RecordRow: { keyFields: ["recordType", "id"] } },
   });
   return { api, client: new ApolloClient({ link, cache }) };
 }

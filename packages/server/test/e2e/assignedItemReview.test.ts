@@ -246,6 +246,8 @@ exampleTest(
   },
 );
 
+type ChangedRecord = { type: string; id?: string; operation?: string };
+
 exampleTest(
   "answering a page task tells its assignee's tabs the task changed, and nobody else",
   async ({ env }) => {
@@ -256,18 +258,14 @@ exampleTest(
     try {
       await answer(sam.browser, taskId, "finished");
 
-      const message = JSON.parse((await otherTab.next())!) as {
-        type: string;
-        records: { type: string; id?: string }[];
-      };
-      expect(message.type).toBe("records.changed");
-      expect(message.records).toContainEqual({ type: "task", id: taskId, operation: "UPDATED" });
-      const seen = await colleague.next(300);
-      expect(
-        seen === null
-          ? []
-          : (JSON.parse(seen) as { records: { type: string; id?: string }[] }).records,
-      ).not.toContainEqual(expect.objectContaining({ type: "task", id: taskId }));
+      expect(await changedRecords(otherTab, 2_000)).toContainEqual({
+        type: "task",
+        id: taskId,
+        operation: "UPDATED",
+      });
+      expect(await changedRecords(colleague, 300)).not.toContainEqual(
+        expect.objectContaining({ type: "task", id: taskId }),
+      );
     } finally {
       await Promise.all([otherTab.cancel(), colleague.cancel()]);
     }
@@ -279,4 +277,20 @@ async function openTab(browser: Browser, tab: string) {
   const response = await browser.get(`/api/live?tab=${tab}`);
   expect(response.status).toBe(200);
   return sseMessages(response);
+}
+
+/** Every record the tab is told changed until its stream goes quiet. */
+async function changedRecords(
+  stream: ReturnType<typeof sseMessages>,
+  timeoutMs: number,
+): Promise<ChangedRecord[]> {
+  const records: ChangedRecord[] = [];
+  for (
+    let message = await stream.next(timeoutMs);
+    message;
+    message = await stream.next(timeoutMs)
+  ) {
+    records.push(...(JSON.parse(message) as { records: ChangedRecord[] }).records);
+  }
+  return records;
 }

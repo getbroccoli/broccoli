@@ -5,6 +5,7 @@ import { useRef } from "react";
 import { SubmitTaskPageResultDocument, type TaskPageQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { forgetTaskPage } from "./cache";
 import { PageView } from "./PageView";
 
 type Props = { taskPage: NonNullable<TaskPageQuery["taskPage"]> };
@@ -14,7 +15,10 @@ type Props = { taskPage: NonNullable<TaskPageQuery["taskPage"]> };
  * to the viewer's next page when it is theirs too, else back to the app.
  */
 export function TaskPageView({ taskPage: { task, process, page } }: Props) {
-  const [submit, submitted] = usePayloadMutation(SubmitTaskPageResultDocument);
+  const [submit, submitted] = usePayloadMutation(SubmitTaskPageResultDocument, {
+    // The task moved on: going back to this page must ask the server, not show the answered page.
+    update: (cache) => forgetTaskPage(cache, task.id),
+  });
   // One result at a time: a row's click is no control the fieldset disables.
   const submitting = useRef(false);
   const answered = submitted.data?.processes.submitTaskPageResult;
