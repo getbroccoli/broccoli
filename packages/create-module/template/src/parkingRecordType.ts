@@ -5,6 +5,7 @@ import {
   listRecords,
   type PortRecord,
   type RecordTypeRegistration,
+  recordStorage,
 } from "@getbroccoli/sdk/records";
 import { isInRecordScope, type PermissionObject } from "@getbroccoli/sdk/security";
 
@@ -20,6 +21,18 @@ const PARKING_SPACE_FIELDS: FieldDescription[] = [
   { name: "holder", label: "Holder", kind: "person", filterable: true },
   { name: "assignedBy", label: "Assigned by", kind: "person" },
 ];
+
+/** Where a space's plain fields are stored, so Broccoli lists and saves them itself. */
+const PARKING_SPACE_STORAGE = recordStorage({
+  table: parkingSpaces,
+  id: parkingSpaces.id,
+  columns: {
+    label: parkingSpaces.label,
+    description: parkingSpaces.description,
+    holder: parkingSpaces.holderId,
+    assignedBy: parkingSpaces.assignedById,
+  },
+});
 
 /** How screens list and read parking spaces, and how processes find the people of one. */
 export function parkingSpaceRecordType(orm: Orm): RecordTypeRegistration {
@@ -37,20 +50,14 @@ export function parkingSpaceRecordType(orm: Orm): RecordTypeRegistration {
       labelPlural: "Parking spaces",
       title: "label",
       fields: PARKING_SPACE_FIELDS,
+      storage: PARKING_SPACE_STORAGE,
       list: (ctx, args) =>
         listRecords(ctx, args, {
           db: orm,
-          table: parkingSpaces,
-          id: parkingSpaces.id,
+          storage: PARKING_SPACE_STORAGE,
           title: parkingSpaces.label,
           scope: { object: PARKING_SPACE },
           fields: PARKING_SPACE_FIELDS,
-          columns: {
-            label: parkingSpaces.label,
-            description: parkingSpaces.description,
-            holder: parkingSpaces.holderId,
-            assignedBy: parkingSpaces.assignedById,
-          },
           toRecord: spaceRecord,
         }),
       read: async (ctx, ids) => {

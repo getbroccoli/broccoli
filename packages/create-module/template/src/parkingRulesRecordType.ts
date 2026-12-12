@@ -5,6 +5,7 @@ import {
   listRecords,
   type PortRecord,
   type RecordTypeRegistration,
+  recordStorage,
 } from "@getbroccoli/sdk/records";
 import { isInRecordScope, type PermissionObject } from "@getbroccoli/sdk/security";
 
@@ -18,6 +19,13 @@ const PARKING_RULES_FIELDS: FieldDescription[] = [
   { name: "name", label: "Name", kind: "text" },
   { name: "askToConfirm", label: "Ask the new holder to confirm", kind: "boolean" },
 ];
+
+/** Where the rules' plain fields are stored, so Broccoli lists and saves them itself. */
+const PARKING_RULES_STORAGE = recordStorage({
+  table: parkingRules,
+  id: parkingRules.id,
+  columns: { name: parkingRules.name, askToConfirm: parkingRules.askToConfirm },
+});
 
 /** How the rules page reads the module's one settings row. */
 export function parkingRulesRecordType(orm: Orm): RecordTypeRegistration {
@@ -35,15 +43,14 @@ export function parkingRulesRecordType(orm: Orm): RecordTypeRegistration {
       labelPlural: "Parking rules",
       title: "name",
       fields: PARKING_RULES_FIELDS,
+      storage: PARKING_RULES_STORAGE,
       list: (ctx, args) =>
         listRecords(ctx, args, {
           db: orm,
-          table: parkingRules,
-          id: parkingRules.id,
+          storage: PARKING_RULES_STORAGE,
           title: parkingRules.name,
           scope: { object: PARKING_RULES },
           fields: PARKING_RULES_FIELDS,
-          columns: { name: parkingRules.name, askToConfirm: parkingRules.askToConfirm },
           toRecord: rulesRecord,
         }),
       read: async (ctx, ids) => {
