@@ -45,7 +45,7 @@ export function ListFilterChips({ filters, fields, onRemove }: Props) {
         <button
           type="button"
           className="shrink-0 rounded-r-md border-l p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-          aria-label={t("processes.list.removeFilter", { field: field.label })}
+          aria-label={t("processes.list.removeFilter", { field: field.label, value })}
           onClick={() => onRemove(index)}
         >
           <X size={12} aria-hidden />

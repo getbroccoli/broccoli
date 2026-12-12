@@ -36,7 +36,7 @@ export const processesEn = {
   "processes.list.contains": "Contains",
   "processes.list.backToFields": "Back to fields",
   "processes.list.filterChip": "{field}: {value}",
-  "processes.list.removeFilter": "Remove filter for {field}",
+  "processes.list.removeFilter": "Remove filter: {field}, {value}",
   "processes.list.range": "{from} to {to}",
   "processes.list.rangeFrom": "From {value}",
   "processes.list.rangeTo": "Up to {value}",
