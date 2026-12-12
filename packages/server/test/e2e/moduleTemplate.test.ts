@@ -108,6 +108,24 @@ test("saves a space's holder with who assigned it and asks them to confirm", asy
   expect(tasks.rows).toEqual([{ assignee_employee_id: holder.id }]);
 });
 
+test("clears a space's description for both blank and null values", async () => {
+  const { env, orm } = await startParking();
+  const { browser } = await signInDescriptionEditor(env);
+
+  for (const [label, value] of [
+    ["A1", ""],
+    ["A2", null],
+  ] as const) {
+    const spaceId = await seedSpace(orm, label);
+    const response = await saveSpaceField(browser, spaceId, "description", value);
+
+    expect.soft(response).toMatchObject({
+      data: { records: { saveField: { error: null, record: { id: spaceId } } } },
+    });
+    expect.soft(await spaceValues(browser, spaceId)).toEqual({ label, description: null });
+  }
+});
+
 test("refuses a space description longer than 4,000 characters", async () => {
   const { env, orm } = await startParking();
   const spaceId = await seedSpace(orm);
@@ -193,9 +211,9 @@ async function startParking() {
   return { env, orm };
 }
 
-async function seedSpace(orm: ReturnType<typeof databaseFor>): Promise<string> {
+async function seedSpace(orm: ReturnType<typeof databaseFor>, label = "A1"): Promise<string> {
   const { rows } = await orm.execute<{ id: string }>(
-    sql`insert into parking_spaces (label, description) values ('A1', 'Near the lift') returning id`,
+    sql`insert into parking_spaces (label, description) values (${label}, 'Near the lift') returning id`,
   );
   return rows[0]!.id;
 }

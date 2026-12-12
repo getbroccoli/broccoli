@@ -3,6 +3,7 @@ import { pgTable, text, uuid } from "@getbroccoli/sdk/db";
 import { customFieldsColumn, recordCustomFields } from "@getbroccoli/sdk/records";
 import type {
   FieldDescription,
+  RecordStorage,
   RecordType,
   RecordTypeRegistration,
 } from "@getbroccoli/sdk/records";
@@ -177,12 +178,19 @@ it("requires an own-reading port to name its permission object", () => {
   );
 });
 
-it("refuses an editable field with no storage column", () => {
+it.for([
+  { reason: "missing", columns: {} },
+  { reason: "undefined", columns: { description: undefined } },
+])("refuses an editable field whose storage column is $reason", ({ columns }) => {
   const { port } = jobWith({ name: "description", label: "Description", kind: "text" });
+  const storage = {
+    ...jobStorage,
+    columns: { ...jobStorage.columns, ...columns } as unknown as RecordStorage["columns"],
+  };
   const registration = {
     ...ownReading,
     editableFields: ["description"],
-    port: { ...port, object: jobObject, storage: jobStorage },
+    port: { ...port, object: jobObject, storage },
   };
 
   expect(() => checkRecordPorts([fleet({ [job]: registration })])).toThrow(
