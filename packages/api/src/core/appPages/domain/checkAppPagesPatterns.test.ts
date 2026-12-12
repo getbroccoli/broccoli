@@ -5,7 +5,20 @@ import { fleet } from "#test/support";
 
 import { type AppPageModule, checkAppPages } from "./checkAppPages";
 
-it("refuses a list column whose record port label is blank", () => {
+it.each([
+  { source: "list columns", props: { columns: ["reference"] } },
+  {
+    source: "view columns",
+    props: {
+      columns: ["date"],
+      views: [{ name: "All" }, { name: "References", columns: ["reference"] }],
+    },
+  },
+  {
+    source: "optional columns",
+    props: { columns: ["date"], toolbar: true, optionalColumns: ["reference"] },
+  },
+])("refuses a blank record port label in $source", ({ props }) => {
   const recordTypes = fleet().recordTypes!;
   const job = recordTypes["acme.fleet.Job"];
   if (!job?.port || !("permissions" in job)) throw new Error("Missing scoped job record port");
@@ -15,7 +28,7 @@ it("refuses a list column whose record port label is blank", () => {
   );
   const list = {
     type: "RecordList",
-    props: { recordType: "acme.fleet.Job", columns: ["reference"] },
+    props: { recordType: "acme.fleet.Job", ...props },
   };
   const spec = { root: "list", elements: { list } };
 

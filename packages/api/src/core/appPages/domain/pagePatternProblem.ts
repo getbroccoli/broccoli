@@ -27,9 +27,14 @@ function firstOf<T>(items: readonly T[], problemOf: (item: T) => string | null):
 
 function blankColumnProblem(key: string, element: PageElement, portOf: PortOf): string | null {
   if (element.type !== "RecordList") return null;
-  const { recordType, columns } = element.props;
+  const { recordType, columns, views, optionalColumns } = element.props;
   const described = portOf(recordType)?.fields ?? [];
-  const blank = columns.find(
+  const shown = [
+    ...columns,
+    ...(views ?? []).flatMap((view) => view.columns ?? []),
+    ...(optionalColumns ?? []),
+  ];
+  const blank = shown.find(
     (column) => described.find((field) => field.name === column)?.label.trim() === "",
   );
   return blank === undefined
