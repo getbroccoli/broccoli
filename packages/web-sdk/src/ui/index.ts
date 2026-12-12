@@ -24,6 +24,20 @@ export {
   TableSearchField,
   TableSkeleton,
   TableState,
+  FilterBar,
+  type FilterBarText,
+  type FilterPersonPickerProps,
+  fieldFilterOf,
+  filterChipSchema,
+  isAvailable,
+  newChip,
+  operatorsOf,
+  withOperator,
+  type FieldFilter,
+  type FilterChip,
+  type FilterField,
+  type FilterKind,
+  type FilterOperator,
 } from "./dataTable";
 export { DatePicker } from "./date-picker";
 export {

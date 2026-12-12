@@ -1,5 +1,11 @@
 # @getbroccoli/web-sdk
 
+## 0.1.24
+
+### Added
+
+- `FilterBar` lets viewers find fields and choice values and edit filter chips. It shares the record filter shape.
+
 ## 0.1.23
 
 ### Added

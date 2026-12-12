@@ -22,6 +22,7 @@ import { Switch as Switch_2 } from '@base-ui/react/switch';
 import { Tabs as Tabs_2 } from '@base-ui/react/tabs';
 import { ToasterProps } from 'sonner';
 import { VariantProps } from 'class-variance-authority';
+import { z } from 'zod';
 
 // @public (undocumented)
 export function AlertDialog(input: AlertDialog_2.Root.Props): React_2.JSX.Element;
@@ -237,14 +238,109 @@ export function FieldError(input: {
     message: string | undefined;
 }): JSX.Element | null;
 
+// @public
+export interface FieldFilter {
+    // (undocumented)
+    contains?: string;
+    // (undocumented)
+    equalsJson?: unknown;
+    // (undocumented)
+    field: string;
+    // (undocumented)
+    fromJson?: unknown;
+    // (undocumented)
+    inJson?: unknown[];
+    // (undocumented)
+    isEmpty?: boolean;
+    // (undocumented)
+    isMe?: true;
+    // (undocumented)
+    toJson?: unknown;
+}
+
+// @public
+export function fieldFilterOf(input: FilterChip): FieldFilter | null;
+
+// @public
+export function FilterBar(input: Props_4): JSX.Element;
+
+// @public (undocumented)
+export type FilterBarText = {
+    filter: string;
+    search: string;
+    properties: string;
+    values: string;
+    noMatches: string;
+    select: string;
+    clear: string;
+    unavailable: string;
+    remove: (field: string) => string;
+    operator: (field: FilterField, operator: FilterChip["operator"]) => string;
+    from: string;
+    to: string;
+    yes: string;
+    no: string;
+};
+
+// @public
+export interface FilterChip {
+    // (undocumented)
+    field: string;
+    // (undocumented)
+    operator: FilterOperator;
+    // (undocumented)
+    value: unknown;
+}
+
+// @public
+export const filterChipSchema: z.ZodType<FilterChip>;
+
+// @public
+export interface FilterField {
+    // (undocumented)
+    kind: FilterKind;
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    name: string;
+    // (undocumented)
+    options?: readonly {
+        id: string;
+        label: string;
+        className?: string;
+    }[];
+}
+
+// @public (undocumented)
+export type FilterKind = "text" | "number" | "date" | "boolean" | "choice" | "person";
+
+// @public (undocumented)
+export type FilterOperator = "contains" | "is" | "isAnyOf" | "isMe" | "atLeast" | "atMost" | "between" | "isEmpty" | "isNotEmpty";
+
+// @public (undocumented)
+export type FilterPersonPickerProps = {
+    field: FilterField;
+    ids: readonly string[];
+    onChange: (ids: string[]) => void;
+};
+
 // @public (undocumented)
 export function Input(input: React_2.ComponentProps<"input">): React_2.JSX.Element;
+
+// @public
+export function isAvailable(chip: FilterChip, fields: readonly FilterField[]): boolean;
 
 // @public (undocumented)
 export function Label(input: React_2.ComponentProps<"label">): React_2.JSX.Element;
 
 // @public
-export function OptionCard<Value extends string>(input: Props_4<Value>): JSX.Element;
+export function newChip(field: FilterField): FilterChip;
+
+// @public
+export function operatorsOf(kind: FilterKind): readonly FilterOperator[];
+
+// @public
+export function OptionCard<Value extends string>(input: Props_5<Value>): JSX.Element;
 
 // @public (undocumented)
 export function Popover(input: Popover_2.Root.Props): React_2.JSX.Element;
@@ -294,7 +390,19 @@ type Props_3 = {
 };
 
 // @public (undocumented)
-type Props_4<Value extends string> = {
+type Props_4 = {
+    fields: readonly FilterField[];
+    chips: readonly FilterChip[];
+    onChange: (chips: FilterChip[]) => void;
+    maxChips: number;
+    text: FilterBarText;
+    children?: ReactNode;
+    renderPersonPicker?: (props: FilterPersonPickerProps) => ReactNode;
+    personLabel?: (id: string) => string | undefined;
+};
+
+// @public (undocumented)
+type Props_5<Value extends string> = {
     name: string;
     value: Value;
     selected: Value;
@@ -306,7 +414,7 @@ type Props_4<Value extends string> = {
 };
 
 // @public (undocumented)
-type Props_5 = {
+type Props_6 = {
     id: string;
     label: string;
     value: string | null;
@@ -320,13 +428,13 @@ type Props_5 = {
 };
 
 // @public (undocumented)
-type Props_6 = {
+type Props_7 = {
     tone: StatusTone;
     children: ReactNode;
 };
 
 // @public
-export function SecretField(input: Props_5): JSX.Element;
+export function SecretField(input: Props_6): JSX.Element;
 
 // @public
 export function Sheet(input: Dialog_2.Root.Props): React_2.JSX.Element;
@@ -344,7 +452,7 @@ export function SheetTitle(input: Dialog_2.Title.Props): React_2.JSX.Element;
 export function Skeleton(input: React.ComponentProps<"div">): JSX.Element;
 
 // @public
-export function StatusPill(input: Props_6): JSX.Element;
+export function StatusPill(input: Props_7): JSX.Element;
 
 // @public
 export type StatusTone = "POSITIVE" | "NEGATIVE" | "PENDING" | "NEUTRAL";
@@ -414,6 +522,9 @@ type TabsVariant = "underline" | "segmented";
 
 // @public
 export const Toaster: (input: ToasterProps) => JSX.Element;
+
+// @public
+export function withOperator(chip: FilterChip, operator: FilterOperator): FilterChip;
 
 // (No @packageDocumentation comment for this package)
 

@@ -1,0 +1,171 @@
+import { z } from "zod";
+
+export type FilterKind = "text" | "number" | "date" | "boolean" | "choice" | "person";
+
+export type FilterOperator =
+  | "contains"
+  | "is"
+  | "isAnyOf"
+  | "isMe"
+  | "atLeast"
+  | "atMost"
+  | "between"
+  | "isEmpty"
+  | "isNotEmpty";
+
+/** A field the bar offers and, for a choice, its options. */
+export interface FilterField {
+  name: string;
+  label: string;
+  kind: FilterKind;
+  options?: readonly { id: string; label: string; className?: string }[];
+}
+
+/** One chip, including incomplete chips the bar can show before sending a condition. */
+export interface FilterChip {
+  field: string;
+  operator: FilterOperator;
+  value: unknown;
+}
+
+/** One condition in the server's RecordFieldFilter input. */
+export interface FieldFilter {
+  field: string;
+  equalsJson?: unknown;
+  inJson?: unknown[];
+  isEmpty?: boolean;
+  fromJson?: unknown;
+  toJson?: unknown;
+  contains?: string;
+  isMe?: true;
+}
+
+/** The operators for a kind, default first. */
+export function operatorsOf(kind: FilterKind): readonly FilterOperator[] {
+  return OPERATORS[kind];
+}
+
+/** A new chip on this field, with its kind's default operator and an empty value. */
+export function newChip(field: FilterField): FilterChip {
+  const operator = operatorsOf(field.kind)[0]!;
+  return { field: field.name, operator, value: emptyValue(operator) };
+}
+
+/** Keeps the previous value when both operators take the same shape. */
+export function withOperator(chip: FilterChip, operator: FilterOperator): FilterChip {
+  return {
+    ...chip,
+    operator,
+    value: SHAPES[chip.operator] === SHAPES[operator] ? chip.value : emptyValue(operator),
+  };
+}
+
+/** The condition the chip sends, or null until its value is ready. */
+export function fieldFilterOf({ field, operator, value }: FilterChip): FieldFilter | null {
+  switch (operator) {
+    case "contains":
+      return typeof value === "string" && value !== "" ? { field, contains: value } : null;
+    case "is":
+      return value == null ? null : { field, equalsJson: value };
+    case "isAnyOf":
+      return Array.isArray(value) && value.length ? { field, inJson: value } : null;
+    case "isMe":
+      return { field, isMe: true };
+    case "atLeast":
+      return value == null ? null : { field, fromJson: value };
+    case "atMost":
+      return value == null ? null : { field, toJson: value };
+    case "between": {
+      if (!Array.isArray(value)) return null;
+      const [from, to] = value;
+      if (from == null && to == null) return null;
+      return { field, ...(from != null && { fromJson: from }), ...(to != null && { toJson: to }) };
+    }
+    case "isEmpty":
+      return { field, isEmpty: true };
+    case "isNotEmpty":
+      return { field, isEmpty: false };
+  }
+}
+
+/** Whether the field, operator and values are still offered by the bar. */
+export function isAvailable(chip: FilterChip, fields: readonly FilterField[]): boolean {
+  const field = fields.find(({ name }) => name === chip.field);
+  if (!field || !operatorsOf(field.kind).includes(chip.operator)) return false;
+  if (!CHIP_VALUES[SHAPES[chip.operator]].safeParse(chip.value).success) return false;
+  const values = Array.isArray(chip.value) ? chip.value : [chip.value];
+  switch (field.kind) {
+    case "choice":
+      return values.every(
+        (value) => value === null || field.options?.some(({ id }) => id === value),
+      );
+    case "person":
+      return values.every((value) => value === null || z.guid().safeParse(value).success);
+    case "number":
+      return values.every((value) => value === null || typeof value === "number");
+    case "date":
+      return values.every((value) => value === null || calendarDate.safeParse(value).success);
+    case "boolean":
+      return chip.value === null || typeof chip.value === "boolean";
+    case "text":
+      return true;
+  }
+}
+
+const RANGE_OPERATORS = ["atLeast", "atMost", "between", "is", "isEmpty", "isNotEmpty"] as const;
+
+const OPERATORS: Record<FilterKind, readonly FilterOperator[]> = {
+  text: ["contains", "isEmpty", "isNotEmpty"],
+  number: RANGE_OPERATORS,
+  date: RANGE_OPERATORS,
+  boolean: ["is"],
+  choice: ["isAnyOf", "isEmpty", "isNotEmpty"],
+  person: ["isAnyOf", "isMe", "isEmpty", "isNotEmpty"],
+};
+
+const SHAPES = {
+  contains: "text",
+  is: "scalar",
+  atLeast: "scalar",
+  atMost: "scalar",
+  between: "range",
+  isAnyOf: "list",
+  isEmpty: "none",
+  isNotEmpty: "none",
+  isMe: "none",
+} as const;
+
+function emptyValue(operator: FilterOperator): unknown {
+  switch (SHAPES[operator]) {
+    case "text":
+      return "";
+    case "list":
+      return [];
+    case "range":
+      return [null, null];
+    default:
+      return null;
+  }
+}
+
+const calendarDate = z.iso.date().refine((value) => value >= "0001-01-01");
+const scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const CHIP_VALUES = {
+  text: z
+    .string()
+    .max(1000)
+    .refine((value) => value.isWellFormed() && !value.includes("\0")),
+  scalar,
+  list: z.array(z.string().min(1)).max(100),
+  range: z.tuple([scalar, scalar]),
+  none: z.null(),
+};
+
+/** Parses one chip from a saved URL so malformed chips can be dropped individually. */
+export const filterChipSchema: z.ZodType<FilterChip> = z
+  .object({
+    field: z.string().min(1),
+    operator: z.enum(Object.keys(SHAPES) as FilterOperator[]),
+    value: z.unknown(),
+  })
+  .refine(({ operator, value }) => CHIP_VALUES[SHAPES[operator]].safeParse(value).success);
