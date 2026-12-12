@@ -12,9 +12,9 @@ export interface PackageDemoPart {
   demo: DemoPart;
 }
 
-/** Fills package demo parts once per sandbox database, at its first server start. */
+/** Fills each package's demo part once per sandbox database, at its first server start. */
 export interface PackageDemoFillService {
-  /** Claims the database's one fill, then writes each package's part in its own transaction. */
+  /** Claims the fill of the modules new to this database, then writes each won part in its own transaction. */
   fillOnce: () => Promise<void>;
 }
 
@@ -33,14 +33,20 @@ export function createPackageDemoFill({
   const system = PrincipalSecurityContext.system();
   return {
     async fillOnce() {
-      const claimed = await transact((tx) => claimPackageDemo(tx));
-      if (!claimed) {
+      const claimed = await transact((tx) =>
+        claimPackageDemo(
+          tx,
+          parts.map(({ moduleId }) => moduleId),
+        ),
+      );
+      if (claimed.size === 0) {
         logger.debug({ moduleIds: parts.map(({ moduleId }) => moduleId) }, "Module demo data kept");
         return;
       }
       // Before any fill transaction: reading people inside one would need another connection.
       const people = await readPeople(employees, system);
       for (const { moduleId, demo } of parts) {
+        if (!claimed.has(moduleId)) continue;
         try {
           await transact((tx) => demo.fill(system, tx, people));
           logger.info({ moduleId }, "Module demo data written");

@@ -1,25 +1,27 @@
-import { boolean, pgTable, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { ormOf, type Tx } from "@getbroccoli/sdk/db";
 
 /**
- * Whether a sandbox database had the package demo parts filled; kept in the sandbox's own database
- * through the sandbox journal, so the fill runs once per database. Its file name keeps it out of
+ * Which modules had their package demo part filled; kept in the sandbox's own database through the
+ * sandbox journal, so each module's fill runs once per database. Its file name keeps it out of
  * core's drizzle-kit schema.
  */
 export const sandboxPackageDemo = pgTable("sandbox_package_demo", {
-  id: boolean("id").primaryKey().default(true),
+  moduleId: text("module_id").primaryKey(),
   filledAt: timestamp("filled_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 /**
- * Claims the sandbox database's one demo fill with a single insert and returns whether this call won;
- * the single row makes a later claim lose.
+ * Claims these modules' one demo fill, each with an insert that leaves a row already there; returns
+ * the modules this call won, whose demo parts are the only ones to run.
  */
-export async function claimPackageDemo(tx: Tx): Promise<boolean> {
-  const [claimed] = await ormOf(tx)
+export async function claimPackageDemo(tx: Tx, moduleIds: readonly string[]): Promise<Set<string>> {
+  const claimed = [...new Set(moduleIds)];
+  if (claimed.length === 0) return new Set();
+  const rows = await ormOf(tx)
     .insert(sandboxPackageDemo)
-    .values({})
+    .values(claimed.map((moduleId) => ({ moduleId })))
     .onConflictDoNothing()
-    .returning({ id: sandboxPackageDemo.id });
-  return claimed !== undefined;
+    .returning({ moduleId: sandboxPackageDemo.moduleId });
+  return new Set(rows.map(({ moduleId }) => moduleId));
 }
