@@ -191,6 +191,7 @@ What `create` may return; each key is optional except `name`:
   const ITEM_STORAGE = recordStorage({ table: items, id: items.id,
     columns: { reference: items.reference, points: items.points, status: items.status } });
 
+  permissions: { object: ITEM, editableFields: ["reference", "points", "status"] },
   port: {
     label: "Item", labelPlural: "Items", title: "reference", fields: ITEM_FIELDS,
     storage: ITEM_STORAGE,
@@ -282,12 +283,12 @@ A `Dialog` (catalog `^0.1.7`, app pages only) is a form over the page: its child
           "on": { "press": { "action": "call", "params": { "name": "acme.example.addAsset", "values": { "name": { "$state": "/form/name" } } } } } }
 ```
 
-Fields that save on change (catalog `^0.1.21`) bind an app page `RecordForm`'s `on.change` to `saveField`: Broccoli saves the changed field itself, so the page needs no page action. The form names the record's `recordId` and may hold several fields; each change saves its own field at the moment the form uses: a choice, person or flag when it changes, text or a number on Enter or when it loses focus, Markdown when it loses focus. A refused value shows under its field with Undo. Broccoli checks the caller's right, validates the value by its kind, writes the column, keeps one history line with `EDITED_DIRECTLY`, and calls the type's optional `fieldSaved(ctx, tx, { recordId, field, oldValue, newValue })` in the same transaction, so a module can publish from there, such as `acme.issues.issue_assigned`. A save of an unchanged value writes nothing.
+Fields that save on change (catalog `^0.1.21`) bind an app page `RecordForm`'s `on.change` to `saveField`: Broccoli saves the changed field itself, so the page needs no page action. The record type's port must hold a `storage`, as the storage example above declares, and the field must be one of the registration's `editableFields`. The form names the record's `recordId` and may hold several fields; each change saves its own field at the moment the form uses: a choice, person or flag when it changes, text or a number on Enter or when it loses focus, Markdown when it loses focus. A refused value shows under its field with Undo. Broccoli checks the caller's right, validates the value by its kind, writes the column, keeps one history line with `EDITED_DIRECTLY`, and calls the type's optional `fieldSaved(ctx, tx, { recordId, field, oldValue, newValue })` in the same transaction, so a module can publish from there, such as `acme.issues.issue_assigned`. A save of an unchanged value writes nothing.
 
 ```json
 "fields": { "type": "RecordForm",
             "props": { "recordType": "acme.example.Item", "recordId": { "$state": "/route/item/id" },
-                       "fields": ["title", "points", "status"], "state": { "$bindState": "/edit" } },
+                       "fields": ["reference", "points", "status"], "state": { "$bindState": "/edit" } },
             "on": { "change": { "action": "saveField" } } }
 ```
 
