@@ -27,8 +27,8 @@ import {
 export interface RecordFieldSaveService {
   /**
    * Saves one plain field inside `tx`: refuses a connected agent without write scope, checks the
-   * type's storage, its `editableFields` and its `editableIds` or grants, validates the value by
-   * the field's kind, locks the row and leaves an unchanged value alone. Then writes the column, appends one UPDATED history line with
+   * type's storage and `editableFields`, locks the row, then judges the caller's `editableIds` or
+   * grants on it and validates the value by the field's kind, leaving an unchanged value alone. Then writes the column, appends one UPDATED history line with
    * EDITED_DIRECTLY, and calls the type's `fieldSaved` in the same transaction.
    */
   saveField: (
@@ -93,13 +93,13 @@ async function save(
   const source = sourceOf(registry, recordType, recordId, sent);
   try {
     requireAgentWriteScope(ctx);
+    const current = await lockRow(tx, source.storage, source.id);
+    if (!current) throw new ApplicationError("NOT_FOUND", "There is no such record.");
     await requireEditable(
       ctx,
       source,
       sent.map(([field]) => field),
     );
-    const current = await lockRow(tx, source.storage, source.id);
-    if (!current) throw new ApplicationError("NOT_FOUND", "There is no such record.");
     const changed = await changedFieldsOf(dependencies, ctx, registry, source, sent, current);
     if (changed.length === 0) return;
     await writeFields(tx, source.storage, source.id, changed);
