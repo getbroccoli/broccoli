@@ -85,7 +85,8 @@ function useRecordListChips(
   const chipFilters = chips.flatMap((chip) =>
     isAvailable(chip, chipFields) ? (fieldFilterOf(chip) ?? []) : [],
   );
-  return { chips, setChips, chipFields, chipFilters };
+  const canFilter = chips.length > 0 || (query.filterSlots > 0 && chipFields.length > 0);
+  return { chips, setChips, chipFields, chipFilters, canFilter };
 }
 
 const FILTER_KINDS: Partial<Record<ListField["kind"], FilterKind>> = {

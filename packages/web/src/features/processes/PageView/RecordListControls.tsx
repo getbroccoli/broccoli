@@ -20,7 +20,7 @@ export function RecordListControls({ list, hidden, filterBar, reopen, actions }:
     <RecordListToolbar
       query={query}
       changeSearch={(patch) => {
-        if (!filterBar) reopen?.();
+        reopen?.();
         changeSearch(patch);
       }}
       actions={actions}

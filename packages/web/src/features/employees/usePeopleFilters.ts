@@ -30,12 +30,25 @@ export function usePeopleFilters(chips: readonly FilterChip[]) {
     departmentColourById,
   );
   const filter = chips.filter((chip) => isAvailable(chip, fields));
-  const waitingForFilters = chips.some(({ field }) => {
-    if (field === "department") return departments.loading && !departments.data;
-    if (field === "location") return locations.loading && !locations.data;
-    return field.includes(".") && customFields.loading && !customFields.data;
-  });
-  return { customFields, departments, departmentColourById, fields, filter, waitingForFilters };
+  const required = [
+    ...(chips.some(({ field }) => field === "department") ? [departments] : []),
+    ...(chips.some(({ field }) => field === "location") ? [locations] : []),
+    ...(chips.some(({ field }) => field.includes(".")) ? [customFields] : []),
+  ].filter(({ data }) => !data);
+  const waitingForFilters = required.some(({ loading }) => loading);
+  const failed = required.filter(({ error }) => error);
+  return {
+    customFields,
+    departments,
+    departmentColourById,
+    fields,
+    filter,
+    waitingForFilters,
+    filterError: failed[0]?.error,
+    retryFilters: () => {
+      for (const query of failed) void query.refetch().catch(() => undefined);
+    },
+  };
 }
 
 const CUSTOM_KINDS: Partial<Record<CustomFieldType, FilterKind>> = {

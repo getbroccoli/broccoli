@@ -268,7 +268,7 @@ An app page is a page spec with its own address, shown in the main layout, with 
 - From catalog `^0.1.24`, set `RecordList.filterBar: true` to offer editable chips for filterable text, number, date, boolean, choice and person fields. They replace the optional toolbar's filter picker and narrow the list's own filter and active view, with up to 20 combined conditions. Viewer chips clear on reload or view change.
 - From catalog `^0.1.22`, a list's `actions` slot puts Buttons above its rows or below its empty message. A folded list puts them beside its title.
 - Give one list per page `views` or `toolbar: true`. Each of its two to six views can set its own columns and order, and add filters to the list's base filters. On that list, viewers can press a sortable column header to cycle through ascending, descending and the view's order.
-- `toolbar: true` lets viewers filter eligible fields and choose which columns to show when `optionalColumns` is set. On the example asset's item list, the filterable `person` field Assignee accepts a person or **Me**. Members is an optional column. Filters combine with AND. The address holds the open view, sort, filters and shown columns. Opening a different view clears the viewer's choices.
+- `toolbar: true` lets viewers filter eligible fields and choose which columns to show when `optionalColumns` is set. On the example asset's item list, the filterable `person` field Assignee accepts a person or **Me**. Members is an optional column. Filters combine with AND. The address holds the open view, sort and shown columns. It also holds toolbar filters when `filterBar` is off. Opening a different view clears the viewer's choices.
 
 Buttons and rows run two actions, besides the state actions:
 

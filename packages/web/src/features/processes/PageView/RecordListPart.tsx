@@ -70,6 +70,7 @@ export function RecordListPart({
   const { columns, sort } = query;
   const main = query.hasToolbar || query.views.length > 0;
   const hasFilterBar = Boolean(element.props.filterBar && type);
+  const canFilter = listState.viewer.canFilter;
   const showControls = main || hasFilterBar;
   const filtered = query.viewerFilter.length > 0 || listState.viewer.chipFilters.length > 0;
   const connection = records.data?.records;
@@ -77,7 +78,8 @@ export function RecordListPart({
   const tab = use(TabRows);
   const self = useRef({});
   useEffect(() => tab?.claim(self.current), [tab]);
-  useEffect(() => (showControls ? tab?.keepVisible() : undefined), [tab, showControls]);
+  const keepsVisible = main || canFilter;
+  useEffect(() => (keepsVisible ? tab?.keepVisible() : undefined), [tab, keepsVisible]);
   const loaded = connection?.edges.length;
   const more = connection?.pageInfo.hasNextPage ?? false;
   useEffect(() => {
@@ -171,7 +173,7 @@ export function RecordListPart({
     onFirst: () => setAfter(null),
   };
   const foldedEmpty = fold && !notice && !rows?.length && after === null;
-  const showEmptyFold = foldedEmpty && (query.views.length > 0 || filtered || hasFilterBar);
+  const showEmptyFold = foldedEmpty && (query.views.length > 0 || filtered || canFilter);
   const showResults = !fold || (foldedEmpty ? showEmptyFold && noRows : open);
   const emptyList = (
     <div className="rounded-xl border border-border bg-card">

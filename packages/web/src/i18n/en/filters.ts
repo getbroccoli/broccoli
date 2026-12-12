@@ -1,8 +1,8 @@
 export const filtersEn = {
   "filters.add": "Filter…",
-  "filters.search": "Search properties or values…",
-  "filters.properties": "Properties",
-  "filters.values": "Values",
+  "filters.search": "Search fields or choice values…",
+  "filters.properties": "Fields",
+  "filters.values": "Choice values",
   "filters.noMatches": "No matches",
   "filters.select": "select…",
   "filters.clear": "Clear",

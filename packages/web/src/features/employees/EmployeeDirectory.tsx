@@ -1,4 +1,4 @@
-import { useQuery } from "@apollo/client/react";
+import { useQuery, useReactiveVar } from "@apollo/client/react";
 import { UserCircle, WarningCircle } from "@phosphor-icons/react";
 import {
   useNavigate,
@@ -10,12 +10,13 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { Button, DataTable, TableState, type FilterChip } from "@getbroccoli/web-sdk/ui";
 
-import { EmployeesDocument } from "@/__generated__/graphql";
+import { EmployeesDocument, type EmployeesQueryVariables } from "@/__generated__/graphql";
 import { InviteDialog } from "@/features/invites";
 import { t } from "@/i18n";
 import { useListPage } from "@/lib/listPage";
 
 import { PeopleToolbar } from "./PeopleToolbar";
+import { employeeListsRevision } from "./cache";
 import {
   isCustomSort,
   toEmployeeListVariables,
@@ -79,17 +80,19 @@ export function EmployeeDirectory() {
       }),
     [navigate],
   );
-  const { customFields, departments, departmentColourById, fields, filter, waitingForFilters } =
-    usePeopleFilters(search.filter);
+  const {
+    customFields,
+    departments,
+    departmentColourById,
+    fields,
+    filter,
+    waitingForFilters,
+    filterError,
+    retryFilters,
+  } = usePeopleFilters(search.filter);
   const changeFilter = (filter: FilterChip[]) => writeSearch({ filter, after: undefined }, true);
   const variables = toEmployeeListVariables({ ...search, filter });
-  // Selection can span pages of one filter.
-  const filterKey = JSON.stringify([search.q, search.filter, variables.filter?.fields]);
-  const [selection, setSelection] = useState({ filterKey, ids: NO_IDS });
-  const select = (ids: ReadonlySet<string>) => setSelection({ filterKey, ids });
-  const selected = useCachedEmployeeRows(
-    selection.filterKey === filterKey ? selection.ids : NO_IDS,
-  );
+  const { selected, select } = usePeopleSelection(variables.filter);
   const listed = customFields.data?.customFields.filter(({ inList }) => inList);
   const customSort = isCustomSort(search.sort);
   const sortListed = !!listed?.some(({ id }) => id === search.sort);
@@ -103,37 +106,32 @@ export function EmployeeDirectory() {
   const { data, previousData, error, loading, refetch } = useQuery(EmployeesDocument, {
     variables,
     // A custom sort waits until the fields say People still shows it.
-    skip: waitingForFilters || (customSort && !sortListed),
+    skip: waitingForFilters || !!filterError || (customSort && !sortListed),
   });
+  const canAct = !!data && !waitingForFilters && !filterError && !error;
   const list = useListPage({
     search,
     writeSearch,
     current: data?.employees,
     previous: previousData?.employees,
     // Without the fields a custom sort can't be shown, so the list offers to try again.
-    error: error ?? (customSort && !sortListed ? customFields.error : undefined),
+    error: filterError ?? error ?? (customSort && !sortListed ? customFields.error : undefined),
   });
   const rows = useEmployeeRows(list.rows);
   // A readable row, or departments read with access, proves the existing people grant, also when a
   // filter leaves the table empty.
   const canOpenChart = (data?.employees.edges.length ?? 0) > 0 || Boolean(departments.data);
   // Until the current query returns, the table shows the previous filter's rows; nobody can act on them.
-  const selectable = data ? selected : [];
+  const selectable = canAct ? selected : [];
   const listedPeople = new Set(listed?.flatMap(({ id, type }) => (type === "PERSON" ? [id] : [])));
   // The names of the people the page's person columns hold, in one read.
-  const personFields = new Set(
-    fields.filter(({ kind }) => kind === "person").map(({ name }) => name),
-  );
-  const namesLoading = useCustomFieldPeople([
-    ...filter.flatMap((chip) =>
-      personFields.has(chip.field) && Array.isArray(chip.value) ? (chip.value as string[]) : [],
-    ),
-    ...(rows ?? []).flatMap(({ fields }) =>
+  const namesLoading = useCustomFieldPeople(
+    (rows ?? []).flatMap(({ fields }) =>
       fields.flatMap(({ field, valueJson }) =>
         listedPeople.has(field.id) ? [valueJson as string | null] : [],
       ),
     ),
-  ]);
+  );
   return (
     <>
       <DataTable
@@ -142,7 +140,7 @@ export function EmployeeDirectory() {
           ...(canInvite ? [SIGN_IN_COLUMN] : []),
           ...(listed ?? []).map((field) => customFieldColumn(field, namesLoading)),
         ]}
-        selection={employeeSelection(isAdmin, selectable, select, !data)}
+        selection={employeeSelection(isAdmin, selectable, select, !canAct)}
         bulkBar={
           <PeopleBulkBar
             employeeIds={selectable.map(({ id }) => id)}
@@ -181,14 +179,18 @@ export function EmployeeDirectory() {
         notice={
           list.error
             ? // Only what failed: the list waits for the fields its custom sort needs.
-              errorNotice(() => void (error ? refetch() : customFields.refetch()))
+              errorNotice(
+                filterError
+                  ? retryFilters
+                  : () => void (error ? refetch() : customFields.refetch()),
+              )
             : undefined
         }
         emptyState={
-          variables.filter?.fields ? (
-            <NoFilteredEmployees onClear={() => changeFilter([])} />
-          ) : search.after ? (
+          search.after ? (
             <TableState icon={UserCircle} title={t("people.emptyPage.title")} />
+          ) : variables.filter?.fields ? (
+            <NoFilteredEmployees onClear={() => changeFilter([])} />
           ) : search.q ? (
             <NoMatchingEmployees query={search.q} onClear={() => list.changeQuery(undefined)} />
           ) : (
@@ -248,6 +250,19 @@ function errorNotice(retry: () => void) {
 
 /** Nobody selected, for a selection that belongs to another filter. */
 const NO_IDS: ReadonlySet<string> = new Set();
+
+/** Keeps a selection across pages until its filter or list membership changes. */
+function usePeopleSelection(filter: EmployeesQueryVariables["filter"]) {
+  const revision = useReactiveVar(employeeListsRevision);
+  const filterKey = JSON.stringify([filter, filter ? revision : 0]);
+  const [selection, setSelection] = useState({ filterKey, ids: NO_IDS });
+  const select = (ids: ReadonlySet<string>) => setSelection({ filterKey, ids });
+  if (selection.filterKey !== filterKey) select(NO_IDS);
+  const selected = useCachedEmployeeRows(
+    selection.filterKey === filterKey ? selection.ids : NO_IDS,
+  );
+  return { selected, select };
+}
 
 /** The table's checkboxes: admins only, and nobody can be picked while another filter's rows show. */
 function employeeSelection(

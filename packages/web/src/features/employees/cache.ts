@@ -1,4 +1,4 @@
-import type { ApolloCache } from "@apollo/client";
+import { type ApolloCache, makeVar } from "@apollo/client";
 
 import {
   DepartmentNameFragmentDoc,
@@ -92,8 +92,12 @@ export function forgetModuleParts(cache: ApolloCache, employeeId: string): void 
 
 /** Drops every cached list of employees, so a change that moves someone in a sorted list, such as People by Territory, reads them again. */
 export function forgetEmployeeLists(cache: ApolloCache): void {
+  employeeListsRevision(employeeListsRevision() + 1);
   cache.evict({ id: "ROOT_QUERY", fieldName: "employees" });
 }
+
+/** A new revision means a selected employee may have left the current filter. */
+export const employeeListsRevision = makeVar(0);
 
 /**
  * Drops cached people lists and holder counts after profiles are given or removed, and the
