@@ -29,7 +29,12 @@ const NO_SORT = { key: "title", direction: "asc" } as const;
  * its `selectionField` value, to the selection, then gives `select`. With `fold`, the list starts
  * folded under its title and row count, and shows nothing when it has no rows.
  */
-export function RecordListPart({ element, bindings, on }: ComponentRenderProps<RecordListProps>) {
+export function RecordListPart({
+  element,
+  bindings,
+  on,
+  slots,
+}: ComponentRenderProps<RecordListProps>) {
   const {
     recordType,
     columns,
@@ -175,13 +180,29 @@ export function RecordListPart({ element, bindings, on }: ComponentRenderProps<R
       />
     </>
   );
+  const actions = slots?.actions && (
+    <div className="flex flex-wrap justify-end gap-2 empty:hidden">{slots.actions}</div>
+  );
   if (!fold)
     return noRows ? (
       <div className="rounded-xl border border-border bg-card">
-        <TableState icon={Tray} title={empty ?? t("processes.list.empty")} />
+        <TableState
+          icon={Tray}
+          title={empty ?? t("processes.list.empty")}
+          action={
+            slots?.actions && (
+              <div className="flex flex-wrap justify-center gap-2 empty:hidden">
+                {slots.actions}
+              </div>
+            )
+          }
+        />
       </div>
     ) : (
-      list
+      <div className="grid gap-2">
+        {actions}
+        {list}
+      </div>
     );
   // Folded, a list waits for its rows to count, and one empty from its first page shows nothing.
   if (!notice && !rows?.length && after === null) return null;
@@ -192,15 +213,18 @@ export function RecordListPart({ element, bindings, on }: ComponentRenderProps<R
       : foldTitleOf(fold.title, rows!.length, Boolean(connection?.pageInfo.hasNextPage));
   return (
     <div className="grid gap-2">
-      <Button
-        variant="ghost"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="h-auto min-h-11 w-full justify-start text-left whitespace-normal md:min-h-8 md:w-fit"
-      >
-        <CaretRight className={cn("transition-transform", open && "rotate-90")} aria-hidden />
-        {title}
-      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button
+          variant="ghost"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="h-auto min-h-11 w-full justify-start text-left whitespace-normal md:min-h-8 md:w-fit"
+        >
+          <CaretRight className={cn("transition-transform", open && "rotate-90")} aria-hidden />
+          {title}
+        </Button>
+        {actions}
+      </div>
       {open && list}
     </div>
   );

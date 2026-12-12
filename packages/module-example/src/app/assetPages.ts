@@ -43,7 +43,6 @@ const assetsPage: AppPageDeclaration = {
       page: {
         type: "Page",
         props: { title: "Assets", subtitle: "What we look after." },
-        slots: { actions: ["new"] },
         children: ["list", "newAsset"],
       },
       new: {
@@ -81,6 +80,7 @@ const assetsPage: AppPageDeclaration = {
       },
       list: {
         type: "RecordList",
+        slots: { actions: ["new"] },
         props: {
           recordType: "acme.example.Asset",
           columns: ["name"],

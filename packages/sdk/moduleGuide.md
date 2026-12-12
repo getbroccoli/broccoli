@@ -252,9 +252,11 @@ Buttons and rows run two actions, besides the state actions:
 - `navigate`, `{ "page": "/assets/:asset", "params": { "asset": { "$state": "/selected/asset" } } }`: opens another app page of the same module, each param encoded into the address. A missing or empty param does nothing.
 - `call`, `{ "name": "acme.example.addAsset", "values": { "name": { "$state": "/form/name" } }, "then": { "navigate": { "page": "/assets/:asset", "params": { "asset": { "$result": "name" } } } } }`: runs a page action with the values; `then.navigate` opens a page after it succeeds, `{ "$result": key }` reading the page action's result. Without `then`, the page reads again and shows the result's `message` as a toast, such as "Asset added"; a result without `message` saves quietly.
 
-A `Dialog` (catalog `^0.1.7`, app pages only) is a form over the page: its children, then Cancel and the Buttons of its `actions` slot. `open` binds the state that shows it, and a Button opens it with `setState`. Closing it in any way puts `form`'s state back as it was when it opened, and a successful `call` from it closes it, so the next one starts empty. Its `open` and `form` states may not hold one another. In `spec.elements`, put the opening Button in `Page`'s `actions` slot and the Dialog last among `Page`'s children:
+A `Dialog` (catalog `^0.1.7`, app pages only) is a form over the page: its children, then Cancel and the Buttons of its `actions` slot. `open` binds the state that shows it, and a Button opens it with `setState`. Closing it in any way puts `form`'s state back as it was when it opened, and a successful `call` from it closes it, so the next one starts empty. Its `open` and `form` states may not hold one another. In `spec.elements`, put the opening Button in the list's `actions` slot and the Dialog last among the page's children:
 
 ```json
+"list": { "type": "RecordList", "props": { "recordType": "acme.example.Asset", "columns": ["name"] },
+          "slots": { "actions": ["new"] } },
 "new": { "type": "Button", "props": { "label": "New asset" },
          "on": { "press": { "action": "setState", "params": { "statePath": "/dialog/newAsset", "value": true } } } },
 "newAsset": { "type": "Dialog",
@@ -303,7 +305,7 @@ A page action, in `pageActions` by its full name `<module id>.<name>`, is `PageA
 
 - Show no slugs or ids in forms or lists; people pick records by name.
 - Never repeat the title in a label: the page says "Parking space", not "Space label".
-- One main action per page, in the header's actions; other actions are secondary.
+- Put a list's main action beside that list. Put actions for the whole page in the header.
 - Empty parts stay small: give a `RecordList` an `empty` line; `Progress` hides itself at 0.
 - Pick a save mode per form. A Save button when saving starts something (a process, an email, an approval) or the fields only make sense together; saves as you go otherwise. Never add a Button that saves what a form beside it saves as you go.
 - Use only house parts from the catalog; Tabs need two tabs or more.
