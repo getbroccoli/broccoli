@@ -26,10 +26,12 @@ import {
 /** Saves the plain fields of a module's records, checked against the type's fields and rights. */
 export interface RecordFieldSaveService {
   /**
-   * Saves one plain field inside `tx`: refuses a connected agent without write scope, checks the
-   * type's storage and `editableFields`, locks the row, then judges the caller's `editableIds` or
-   * grants on it and validates the value by the field's kind, leaving an unchanged value alone. Then writes the column, appends one UPDATED history line with
-   * EDITED_DIRECTLY, and calls the type's `fieldSaved` in the same transaction.
+   * Saves one plain field inside `tx`: refuses a connected agent without write scope, then locks the
+   * row and judges the type's `editableFields` and the caller's `editableIds` or grants on it; a
+   * record that is gone or not the caller's is refused alike, as a field they cannot change. It then
+   * validates the value by the field's kind, leaving an unchanged value alone, writes the column,
+   * appends one UPDATED history line with EDITED_DIRECTLY, and calls the type's `fieldSaved` in the
+   * same transaction.
    */
   saveField: (
     ctx: SecurityContext,
@@ -94,7 +96,7 @@ async function save(
   try {
     requireAgentWriteScope(ctx);
     const current = await lockRow(tx, source.storage, source.id);
-    if (!current) throw new ApplicationError("NOT_FOUND", "There is no such record.");
+    if (!current) throw cannotChange(source.label, sent[0]?.[0] ?? "");
     await requireEditable(
       ctx,
       source,
