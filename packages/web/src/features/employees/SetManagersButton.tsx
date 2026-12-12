@@ -6,7 +6,7 @@ import { Button, Popover, PopoverContent, PopoverTrigger } from "@getbroccoli/we
 import { SetManagersDocument, type SetManagersMutation } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { addEmployeeHistoryLines } from "./cache";
+import { addEmployeeHistoryLines, forgetEmployeeLists } from "./cache";
 import { EmployeeSearch } from "./EmployeePicker";
 import { type PersonOption, personName } from "./PersonSearch";
 
@@ -20,8 +20,11 @@ type Props = {
 export function SetManagersButton({ employeeIds, onSet }: Props) {
   const [open, setOpen] = useState(false);
   const [setManagers, { loading }] = usePayloadMutation(SetManagersDocument, {
-    update: (cache, { data }) =>
-      addEmployeeHistoryLines(cache, data?.employees.setManagers.historyLines ?? []),
+    // A new manager can move people out of a list filtered by manager, so lists are read again.
+    update: (cache, { data }) => {
+      addEmployeeHistoryLines(cache, data?.employees.setManagers.historyLines ?? []);
+      forgetEmployeeLists(cache);
+    },
   });
 
   const pick = (manager: PersonOption | null) => {
