@@ -107,7 +107,13 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
           </h3>
           <ul className="divide-y rounded-xl border">
             {attempts.edges.map(({ node }) => (
-              <HistoryRow key={node.id} node={node} now={now} isLive={node.id === live?.id} />
+              <HistoryRow
+                key={node.id}
+                node={node}
+                label={moduleMenuEntryOf(menu, node.module)?.label ?? node.module}
+                now={now}
+                isLive={node.id === live?.id}
+              />
             ))}
           </ul>
           {attempts.pageInfo.hasNextPage && attempts.pageInfo.endCursor && (
@@ -158,14 +164,24 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
   );
 }
 
-/** One publish since: its version, outcome, the first line of its note unless it is live's, and time. */
-function HistoryRow({ node, now, isLive }: { node: HistoryNode; now: Date; isLive: boolean }) {
+/** One publish since: its version, module, outcome, the first line of its note unless it is live's, and time. */
+function HistoryRow({
+  node,
+  label,
+  now,
+  isLive,
+}: {
+  node: HistoryNode;
+  label: string;
+  now: Date;
+  isLive: boolean;
+}) {
   const summary = node.releasedAt && node.note && !isLive ? summaryLineOf(node.note) : null;
   return (
     <li className="flex items-start gap-3 px-4 py-3 text-sm">
       <span className="w-12 shrink-0 text-muted-foreground tabular-nums">{node.version}</span>
       <span className="min-w-0 flex-1 wrap-anywhere">
-        {historyOutcome(node)}
+        {label} · {historyOutcome(node)}
         {summary && <span className="mt-0.5 block truncate text-muted-foreground">{summary}</span>}
       </span>
       <span className="shrink-0 text-muted-foreground">
@@ -176,6 +192,8 @@ function HistoryRow({ node, now, isLive }: { node: HistoryNode; now: Date; isLiv
 }
 
 /** The version live replaced: its module's newest publish below live's in History that stayed; null when none shows. */
+// shortcut: reads only History's loaded pages, so many other modules' publishes in between hide it;
+// have the server return the previous version with the live release if that shows up in use.
 function versionBefore(edges: readonly { node: HistoryNode }[], liveId: string): string | null {
   const at = edges.findIndex(({ node }) => node.id === liveId);
   const live = edges[at]?.node;

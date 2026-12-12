@@ -4,7 +4,7 @@
 
 ### Added
 
-- A `RecordList` binds `change` to `saveField` (catalog `^0.1.23`), so a viewer who may update a row changes its choice, person, date and checkbox cells in place; the list's record type needs a port `storage`.
+- A `RecordList` binds `change` to `saveField` (catalog `^0.1.23`), so a viewer who may update a row changes its choice, person, people, date and checkbox cells in place; the list's record type needs a port `storage`. In a list whose rows can be picked, the first column picks the row and stays read-only.
 - `RecordDetail`, `Field` and a `RecordList` column show `createdBy`, who created the record, as its history names them.
 - The package ships this `CHANGELOG.md`.
 

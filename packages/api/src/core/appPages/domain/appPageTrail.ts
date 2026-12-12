@@ -1,3 +1,4 @@
+import { matchAddress } from "./appPagePath";
 import type { CheckedAppPage, RecordParam } from "./checkAppPages";
 
 /**
@@ -40,7 +41,8 @@ export function trailOf(
           segment.kind === "static" ? segment.text : encodeURIComponent(params[segment.name] ?? ""),
         )
         .join("/")}`;
-      return title ? [{ title, address }] : [];
+      // A crumb leads to its ancestor only: a static page can win the filled address.
+      return title && matchAddress(pages, address)?.page === ancestor ? [{ title, address }] : [];
     });
 }
 

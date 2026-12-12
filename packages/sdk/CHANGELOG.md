@@ -14,7 +14,7 @@
 ### What to change in your module
 
 - Pass `note` to `sandbox_request_review`.
-- Show a record's creator with `createdBy` where a text field the module fills holds the same person; keep a stored field you filter, sort or edit, or whose person may differ.
+- Optionally show a record's creator with `createdBy` where a text field the module fills holds the same person and every record has a creation line in its history; keep a stored field you filter, sort or edit, or whose person may differ.
 
 ## 0.1.14
 

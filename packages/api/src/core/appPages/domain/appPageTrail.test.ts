@@ -122,6 +122,25 @@ it("skips an ancestor that finds the same param's record another way", () => {
   expect(trail).toEqual([{ title: "Projects", address: "/projects" }]);
 });
 
+it("skips a record crumb whose address opens another page", () => {
+  const project = { recordType: "acme.fleet.Job" };
+  const pages = checkAppPages([
+    {
+      ...fleet(),
+      appPages: [
+        { ...appPage("/projects/:project/issues", "Issues"), params: { project } },
+        { ...appPage("/projects/:project", "Project"), params: { project } },
+        appPage("/projects/new", "New project"),
+        appPage("/projects", "Projects"),
+      ],
+    },
+  ]);
+
+  const trail = trailOf(pages, pages[0]!, { project: "new" }, { project: "Office move" });
+
+  expect(trail).toEqual([{ title: "Projects", address: "/projects" }]);
+});
+
 it("skips ancestors declared by another module", () => {
   const pages = checkAppPages([
     issuesPages(appPage("/issues/reports", "Reports")),

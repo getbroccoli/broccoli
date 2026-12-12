@@ -33,18 +33,23 @@ export function EditableCell({ field, recordType, recordId, value, labels, on, e
   const [edited, setEdited] = useState<{ base: unknown; value: FormValue }>();
   const [resets, setResets] = useState(0);
   const [picked, setPicked] = useState<ReadonlyMap<string, PersonOption>>(new Map());
+  // Once the list reads the record again, its value replaces the draft for good, even one equal to
+  // the draft's base; a failed read keeps the draft, so the next change starts from it.
+  if (edited && edited.base !== value) setEdited(undefined);
   const shown = edited && edited.base === value ? edited.value : (value as FormValue);
   const save = fieldSave.saveOf(field.name);
   const personOf = (personId: string) => picked.get(personId) ?? labels.people.get(personId);
   const describe = (error: PageFieldError) =>
     fieldErrorText(error, { choice: field.kind === "CHOICE", value: shown ?? null });
   const change = (next: FormValue) => {
-    const draft = { base: value, value: next };
-    setEdited(draft);
-    // A saved change is read back with the page, so its draft must not show again later.
-    const settled = (saved: boolean) =>
-      saved && setEdited((current) => (current === draft ? undefined : current));
-    fieldSave.start(field.name, () => emitField(field.name, next), undefined, describe, settled);
+    setEdited({ base: value, value: next });
+    fieldSave.start(
+      field.name,
+      () => emitField(field.name, next),
+      undefined,
+      describe,
+      () => {},
+    );
   };
   const undo = () => {
     setEdited(undefined);
