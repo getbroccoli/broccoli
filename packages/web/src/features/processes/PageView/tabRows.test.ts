@@ -17,6 +17,16 @@ it("adds a tab's first count even when it reports no rows", () => {
   expect(updated).toEqual({ bookings: { rows: 0, more: false } });
 });
 
+it("replaces an empty tab's count when it asks to stay visible", () => {
+  const counts = { bookings: { rows: 0, more: false } };
+  const visible = { ...counts.bookings, keepVisible: true };
+
+  const updated = nextTabCounts(counts, "bookings", visible);
+
+  expect(updated).toEqual({ bookings: visible });
+  expect(updated).not.toBe(counts);
+});
+
 it.each([
   { rows: 6, more: true },
   { rows: 5, more: false },

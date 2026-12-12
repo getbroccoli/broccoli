@@ -1,6 +1,6 @@
 import { createContext } from "react";
 
-export type ListCount = { rows: number; more: boolean };
+export type ListCount = { rows: number; more: boolean; keepVisible?: boolean };
 
 /** How a tab learns its first list's row count: the list claims the tab once, then reports. */
 export const TabRows = createContext<{
@@ -15,7 +15,9 @@ export function nextTabCounts(
   count: ListCount,
 ): Record<string, ListCount> {
   const held = counts[slug];
-  return held?.rows === count.rows && held.more === count.more
+  return held?.rows === count.rows &&
+    held.more === count.more &&
+    held.keepVisible === count.keepVisible
     ? counts
     : { ...counts, [slug]: count };
 }

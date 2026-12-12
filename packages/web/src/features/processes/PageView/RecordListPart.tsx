@@ -75,8 +75,8 @@ export function RecordListPart({
   const loaded = connection?.edges.length;
   const more = connection?.pageInfo.hasNextPage ?? false;
   useEffect(() => {
-    if (loaded !== undefined && after === null && (!main || (!filtered && loaded > 0))) {
-      tab?.report(self.current, { rows: loaded, more });
+    if (loaded !== undefined && after === null && !filtered) {
+      tab?.report(self.current, { rows: loaded, more, keepVisible: main });
     }
   }, [tab, loaded, more, after, filtered, main]);
   const rows: Row[] | undefined = connection?.edges.map(({ node }) => ({

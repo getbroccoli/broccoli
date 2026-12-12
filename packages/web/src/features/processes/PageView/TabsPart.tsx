@@ -24,7 +24,10 @@ export function TabsPart({ element, children }: ComponentRenderProps) {
       { label: string; count?: boolean; hideWhenEmpty?: boolean } | undefined;
     return props ? { ...props, slug: tabSlugOf(props.label) } : [];
   });
-  const shown = tabs.filter((tab) => !(tab.hideWhenEmpty && counts[tab.slug]?.rows === 0));
+  const shown = tabs.filter((tab) => {
+    const count = counts[tab.slug];
+    return !tab.hideWhenEmpty || count?.rows !== 0 || count.keepVisible;
+  });
   const open = openTabOf(
     asked,
     shown.map(({ slug }) => slug),
