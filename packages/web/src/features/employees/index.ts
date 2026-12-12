@@ -2,6 +2,7 @@ export { addEmployeeHistoryLines, forgetProfileAssignments } from "./cache";
 export { type DepartmentColour, departmentColours } from "./departmentColour";
 export { profileChangeFailure } from "./givePermissionsText";
 export { EmployeeDirectory } from "./EmployeeDirectory";
+export { EmployeeFilterBar } from "./EmployeeFilterBar";
 export {
   DEFAULT_EMPLOYEE_PANEL_SEARCH,
   DiscardChangesDialog,

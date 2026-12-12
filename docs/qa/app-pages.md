@@ -105,7 +105,7 @@ On the same stack, at 1440 and 390 px.
 
 ## Viewer filter chips
 
-- [ ] On a test page set `filterBar: true` on an Item `RecordList` with an author's filter excluding Done. Search for Planned in Filter… and pick it from Values. The row set narrows to the author's Planned items. Link, Markdown and person fields stay out of Properties.
+- [ ] On a test page set `filterBar: true` on an Item `RecordList` with an author's filter excluding Done. Search for Planned in Filter… and pick it from Values. The row set narrows to the author's Planned items. Add an Assignee chip and narrow the results further. Link, Markdown and multi-person fields stay out of Properties.
 - [ ] Add a second chip and check that both apply together from the first page. Filter to zero rows and use Clear to restore the author's results. Reload with a chip active and confirm the viewer's chips clear.
 - [ ] With 19 author and active-view conditions, add one chip and check that Filter… is disabled. Change the view and check that the chip clears. On a page without `filterBar`, check the existing toolbar and URL filters.
 - [ ] At 390 px, add several chips and open a value picker with the keyboard. Check that the chips wrap and Clear stays reachable.

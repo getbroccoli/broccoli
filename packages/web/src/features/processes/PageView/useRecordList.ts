@@ -24,19 +24,8 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
   const navigate = useNavigate();
   const query = listQueryOf(search, props, fieldsOf(type));
   const { columns, order } = query;
-  const scope = JSON.stringify([recordType, query.view]);
-  const [selected, setSelected] = useState<{ scope: string; chips: FilterChip[] }>({
-    scope,
-    chips: [],
-  });
-  const chips = selected.scope === scope ? selected.chips.slice(0, query.filterSlots) : [];
-  const setChips = (next: FilterChip[]) => setSelected({ scope, chips: next });
-  if (selected.scope !== scope) setChips([]);
-  const chipFields = props.filterBar ? recordFilterFields(type?.fields ?? []) : [];
-  const chipFilters = chips.flatMap((chip) =>
-    isAvailable(chip, chipFields) ? (fieldFilterOf(chip) ?? []) : [],
-  );
-  const filter = [...query.filter.map(portFilterOf), ...chipFilters];
+  const viewer = useRecordListChips(props, query, type?.fields ?? []);
+  const filter = [...query.filter.map(portFilterOf), ...viewer.chipFilters];
   // Who created a row is read beside its values, not as one of them.
   const createdBy = columns.includes(CREATED_BY.name) && fieldsOf(type).includes(CREATED_BY);
   const queryKey = JSON.stringify([recordType, query.view, columns, filter, order]);
@@ -75,11 +64,28 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
     setAfter,
     changeSearch,
     records,
-    chips,
-    setChips,
-    chipFields,
-    chipFilters,
+    viewer,
   };
+}
+
+function useRecordListChips(
+  { recordType, filterBar }: RecordListProps,
+  query: ReturnType<typeof listQueryOf<ListField>>,
+  fields: readonly ListField[],
+) {
+  const scope = JSON.stringify([recordType, query.view]);
+  const [selected, setSelected] = useState<{ scope: string; chips: FilterChip[] }>({
+    scope,
+    chips: [],
+  });
+  const chips = selected.scope === scope ? selected.chips.slice(0, query.filterSlots) : [];
+  const setChips = (next: FilterChip[]) => setSelected({ scope, chips: next });
+  if (selected.scope !== scope) setChips([]);
+  const chipFields = filterBar ? recordFilterFields(fields) : [];
+  const chipFilters = chips.flatMap((chip) =>
+    isAvailable(chip, chipFields) ? (fieldFilterOf(chip) ?? []) : [],
+  );
+  return { chips, setChips, chipFields, chipFilters };
 }
 
 const FILTER_KINDS: Partial<Record<ListField["kind"], FilterKind>> = {
@@ -88,6 +94,7 @@ const FILTER_KINDS: Partial<Record<ListField["kind"], FilterKind>> = {
   DATE: "date",
   BOOLEAN: "boolean",
   CHOICE: "choice",
+  PERSON: "person",
 };
 
 function recordFilterFields(fields: readonly ListField[]): FilterField[] {

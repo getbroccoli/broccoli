@@ -4,7 +4,6 @@ import { type RecordListProps } from "@getbroccoli/web-sdk/pages";
 import {
   Button,
   DataTable,
-  FilterBar,
   type DataTableColumn,
   type DataTableSort,
   TableState,
@@ -12,7 +11,6 @@ import {
 import { use, useEffect, useRef, useState } from "react";
 
 import { t } from "@/i18n";
-import { filterBarText } from "@/lib/filterBarText";
 
 import { EditableCell } from "./EditableCell";
 import { FieldValue } from "./FieldValue";
@@ -21,7 +19,7 @@ import { foldTitleOf } from "./foldTitleOf";
 import { CELL_EDIT_KINDS, fieldsOf, type ListField } from "./listField";
 import { PickButton } from "./PickButton";
 import { type ListRow, RecordListRows } from "./RecordListRows";
-import { RecordListToolbar } from "./RecordListToolbar";
+import { RecordListControls } from "./RecordListControls";
 import { RowCheck } from "./RowCheck";
 import { TabRows } from "./tabRows";
 import { useLinkedLabels } from "./useLinkedLabels";
@@ -64,24 +62,16 @@ export function RecordListPart({
         }
       : undefined;
   const [open, setOpen] = useState(false);
-  const {
-    types,
-    type,
-    query,
-    after,
-    setAfter,
-    changeSearch,
-    records,
-    chips,
-    setChips,
-    chipFields,
-    chipFilters,
-  } = useRecordList(element.props, Boolean(bindings?.checkState) || changeEvent.bound);
+  const listState = useRecordList(
+    element.props,
+    Boolean(bindings?.checkState) || changeEvent.bound,
+  );
+  const { types, type, query, after, setAfter, changeSearch, records } = listState;
   const { columns, sort } = query;
   const main = query.hasToolbar || query.views.length > 0;
   const hasFilterBar = Boolean(element.props.filterBar && type);
   const showControls = main || hasFilterBar;
-  const filtered = query.viewerFilter.length > 0 || chipFilters.length > 0;
+  const filtered = query.viewerFilter.length > 0 || listState.viewer.chipFilters.length > 0;
   const connection = records.data?.records;
   // The first list of a tab counts it; it reports after each load.
   const tab = use(TabRows);
@@ -240,35 +230,13 @@ export function RecordListPart({
         />
       )}
       {(showControls || (!fold && !noRows && slots?.actions)) && (
-        <div hidden={!showResults && !showEmptyFold}>
-          {hasFilterBar ? (
-            <FilterBar
-              fields={chipFields}
-              chips={chips}
-              onChange={(next) => {
-                if (foldedEmpty) setOpen(true);
-                setChips(next);
-              }}
-              maxChips={query.filterSlots}
-              text={filterBarText()}
-            >
-              <RecordListToolbar
-                query={query}
-                changeSearch={changeSearch}
-                actions={!fold && !noRows && slots?.actions}
-              />
-            </FilterBar>
-          ) : (
-            <RecordListToolbar
-              query={query}
-              changeSearch={(patch) => {
-                if (foldedEmpty) setOpen(true);
-                changeSearch(patch);
-              }}
-              actions={!fold && !noRows && slots?.actions}
-            />
-          )}
-        </div>
+        <RecordListControls
+          list={listState}
+          hidden={!showResults && !showEmptyFold}
+          filterBar={hasFilterBar}
+          reopen={foldedEmpty ? () => setOpen(true) : undefined}
+          actions={!fold && !noRows && slots?.actions}
+        />
       )}
       {showResults && (noRows ? emptyList : list)}
     </div>

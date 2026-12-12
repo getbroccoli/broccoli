@@ -1,20 +1,16 @@
 import { TreeStructure } from "@phosphor-icons/react";
-import { useCache } from "@getbroccoli/web-sdk/data";
 import { MAX_LIST_FILTERS } from "@getbroccoli/web-sdk/pages";
 import {
   Button,
-  FilterBar,
   type FilterChip,
   type FilterField,
   TableSearchField,
 } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
-import { filterBarText } from "@/lib/filterBarText";
 import { SEARCH_MAX_LENGTH } from "@/lib/listPage";
 
-import { cachedEmployeeName } from "./cache";
-import { EmployeeFilterPeople } from "./EmployeeFilterPeople";
+import { EmployeeFilterBar } from "./EmployeeFilterBar";
 
 type Props = {
   query: string | undefined;
@@ -42,17 +38,13 @@ export function PeopleToolbar({
   customFieldsFailed,
   onRetryCustomFields,
 }: Props) {
-  const cache = useCache();
   return (
     <>
-      <FilterBar
+      <EmployeeFilterBar
         fields={fields}
         chips={chips}
         onChange={onFilterChange}
         maxChips={MAX_LIST_FILTERS}
-        text={filterBarText()}
-        renderPersonPicker={(props) => <EmployeeFilterPeople {...props} />}
-        personLabel={(id) => cachedEmployeeName(cache, id) ?? undefined}
       >
         <TableSearchField
           query={query}
@@ -67,7 +59,7 @@ export function PeopleToolbar({
             {t("people.orgChart.open")}
           </Button>
         )}
-      </FilterBar>
+      </EmployeeFilterBar>
       {customFieldsFailed && (
         <p role="alert" className="flex items-center gap-2 text-sm text-muted-foreground">
           {t("people.error.customFields")}
