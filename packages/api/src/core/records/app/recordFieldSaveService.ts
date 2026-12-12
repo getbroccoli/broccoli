@@ -12,7 +12,7 @@ import type {
 } from "@getbroccoli/sdk/records";
 import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
-import { registrationOf } from "../domain";
+import { editableFieldsOf, registrationOf } from "../domain";
 import { createRecordHistoryService, type RecordHistoryService } from "./recordHistoryService";
 import {
   type FieldValueChange,
@@ -273,13 +273,6 @@ function sourceOf(
     return { description, column };
   });
   return { registration, storage, id, label, fields };
-}
-
-/** The fields a record type's updates may change, as a scoped type or its own rule names them. */
-function editableFieldsOf(registration: RecordTypeRegistration): readonly string[] {
-  return "permissions" in registration
-    ? registration.permissions.editableFields
-    : (registration.editableFields ?? []);
 }
 
 /** Calls the type's `fieldSaved` for one change; an ApplicationError becomes a refusal under its field. */

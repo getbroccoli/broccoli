@@ -5,6 +5,7 @@ import type {
   RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
 import { checkEach, isNamespacedBy, moduleProblem } from "../../../utils";
+import { editableFieldsOf } from "./editableFieldsOf";
 import { fieldProblem } from "./fieldProblem";
 import { portReferences } from "./withPortReferences";
 
@@ -100,10 +101,7 @@ function checkEditableColumns(
 ): void {
   const storage = registration.port?.storage;
   if (!storage) return;
-  const fields =
-    "permissions" in registration
-      ? registration.permissions.editableFields
-      : (registration.editableFields ?? []);
+  const fields = editableFieldsOf(registration);
   const custom = (field: string) =>
     registration.customFields !== undefined &&
     (field.startsWith("custom.") ||
