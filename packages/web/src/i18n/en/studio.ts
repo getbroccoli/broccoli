@@ -91,7 +91,8 @@ export const studioEn = {
   "studio.publish.description": "Everyone at {company} gets {module}, as their access allows.",
   "studio.publish.descriptionNoModule":
     "Everyone at {company} gets this version, as their access allows.",
-  "studio.publish.sample": "Sample data from the preview stays behind.",
+  "studio.publish.sample":
+    "Nothing made in the preview comes along: sample data and anything you added there stay behind.",
   "studio.publish.pause":
     "Broccoli pauses for about a minute while it updates. You can undo it from Published.",
   "studio.publish.version": "Version {version}",
