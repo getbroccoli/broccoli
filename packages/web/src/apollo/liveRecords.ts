@@ -26,19 +26,20 @@ export const TAB_ID = Array.from(crypto.getRandomValues(new Uint8Array(12)), (by
 /**
  * Marks what shows the changed records stale. A query on screen that reads a changed record reads
  * again and keeps showing the old values meanwhile; a hidden one reads from the API when shown next.
- * A created or deleted record, or a type this page cannot place, such as a module's own, re-reads
- * every query on screen too, as any list or count may hold it.
+ * A created or deleted record re-reads every query on screen too, as any list or count may hold it.
+ * So does a type this page cannot place, such as a module's own, and every hidden query that holds
+ * the type reads again when shown, as the page cannot tell where its values show.
  */
 export async function markRecordsStale(
   client: ApolloClient,
   records: readonly ChangedRecord[],
 ): Promise<void> {
   const cache = client.cache as InMemoryCache;
-  const placed = records.filter((record) => isPlaced(cache, record));
-  const everyQuery = placed.length < records.length || placed.some(changesLists);
+  const placed = new Set(records.filter((record) => isPlaced(cache, record)));
+  const everyQuery = records.some((record) => !placed.has(record) || changesLists(record));
   await client.refetchQueries({
     updateCache: (cache) => {
-      for (const record of placed) markStale(cache, record);
+      for (const record of records) markStale(cache, record, placed.has(record));
     },
     ...(everyQuery ? { include: "active" } : {}),
   });
@@ -54,7 +55,7 @@ function changesLists({ id, operation }: ChangedRecord): boolean {
   return id === undefined || operation !== "UPDATED";
 }
 
-function markStale(cache: ApolloCache, record: ChangedRecord): void {
+function markStale(cache: ApolloCache, record: ChangedRecord, placed: boolean): void {
   const typename = typenameOf(record.type);
   const ids =
     record.id === undefined
@@ -71,17 +72,22 @@ function markStale(cache: ApolloCache, record: ChangedRecord): void {
           KEY_FIELDS.has(fieldName) ? value : DELETE,
       });
   }
-  if (changesLists(record)) forgetListsOf(cache, typename);
+  if (!placed || changesLists(record)) forgetListsOf(cache, typename);
 }
 
-/** Drops the root fields that hold objects of the type, so a hidden list reads again when shown. */
+/**
+ * Drops the root fields that hold objects of the type, cached apart or inside, so a hidden list reads
+ * again when shown. A type whose name starts with it counts too, such as `DocumentCategorySetting`.
+ */
 function forgetListsOf(cache: ApolloCache, typename: string): void {
   const root = (cache.extract() as Record<string, Record<string, unknown> | undefined>).ROOT_QUERY;
-  const holds = `"__ref":"${typename}:`;
+  const holds = [`"__ref":"${typename}`, `"__typename":"${typename}`];
   cache.modify({
     id: "ROOT_QUERY",
-    fields: (value: unknown, { storeFieldName, DELETE }) =>
-      JSON.stringify(root?.[storeFieldName] ?? null).includes(holds) ? DELETE : value,
+    fields: (value: unknown, { storeFieldName, DELETE }) => {
+      const json = JSON.stringify(root?.[storeFieldName] ?? null);
+      return holds.some((held) => json.includes(held)) ? DELETE : value;
+    },
   });
 }
 

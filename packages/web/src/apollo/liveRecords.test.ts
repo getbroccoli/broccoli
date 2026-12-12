@@ -86,3 +86,12 @@ it("reads every query on screen again for a record type the page cannot place", 
   expect(api.sent).toEqual(["Locations", "Locations"]);
   locations.unsubscribe();
 });
+
+it("reads a hidden list of a type the page cannot place from the API when shown again", async () => {
+  const { client } = clientAnswering();
+  await client.query({ query: LOCATIONS });
+
+  await markRecordsStale(client, [{ type: "location", id: "london", operation: "UPDATED" }]);
+
+  expect(client.readQuery({ query: LOCATIONS })).toBeNull();
+});
