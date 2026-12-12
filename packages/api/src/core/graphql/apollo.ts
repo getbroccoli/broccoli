@@ -11,6 +11,7 @@ import { GraphQLError } from "graphql";
 import type { Logger } from "@getbroccoli/sdk";
 import { GraphqlContext, readSdl, type Resolvers } from "@getbroccoli/sdk/graphql";
 
+import { fromTab, TAB_HEADER, tabOf } from "../events";
 import type { SecurityResolver } from "../security";
 import { depthLimit } from "./depthLimit";
 import { errorLoggingPlugin } from "./errorLogging";
@@ -60,13 +61,7 @@ export async function startGraphqlApi(
   requestReleaseStop?: (request: ReleaseStopRequest) => void | Promise<void>,
   trustedPublicOrigin?: PublicOrigin,
 ): Promise<GraphqlApi> {
-  const stop =
-    requestReleaseStop &&
-    ((request: ReleaseStopRequest) => {
-      void Promise.resolve()
-        .then(() => requestReleaseStop(request))
-        .catch(() => logger.error(request, "Live could not stop after a release request"));
-    });
+  const stop = requestReleaseStop && releaseStopOf(requestReleaseStop, logger);
   const apollo = new ApolloServer<GraphqlContext>({
     schema: requireSessionOutsidePublicFields(
       makeExecutableSchema({
@@ -97,6 +92,7 @@ export async function startGraphqlApi(
     router: express.Router().use(
       "/api/graphql",
       express.json(),
+      fromRequestTab,
       expressMiddleware(apollo, {
         context: createContext(resolveSecurity, publicOrigin, stop, trustedPublicOrigin),
       }),
@@ -189,3 +185,19 @@ class BrowserGraphqlContext extends GraphqlContext {
     super(security, publicOrigin);
   }
 }
+
+/** Asks for the release stop without the request waiting for it; a failure is logged. */
+function releaseStopOf(
+  requestReleaseStop: (request: ReleaseStopRequest) => void | Promise<void>,
+  logger: Logger,
+) {
+  return (request: ReleaseStopRequest) => {
+    void Promise.resolve()
+      .then(() => requestReleaseStop(request))
+      .catch(() => logger.error(request, "Live could not stop after a release request"));
+  };
+}
+
+/** Runs the rest of the request for the tab it names; after the body is read, whose stream would lose it. */
+const fromRequestTab: express.RequestHandler = (request, _response, next) =>
+  fromTab(tabOf(request.get(TAB_HEADER)), next);

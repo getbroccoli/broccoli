@@ -1,0 +1,132 @@
+import {
+  type Browser,
+  expect,
+  REQUEST_TIME_OFF,
+  setUpRequests,
+  signInEmployee,
+  sseMessages,
+  test,
+} from "#test/support";
+
+const SET_MANAGERS = `mutation SetManagers($input: EmployeeSetManagersInput!) {
+  employees { setManagers(input: $input) { error { __typename } } }
+}`;
+
+const CHANGE_PERMISSION_PROFILES = `mutation Change($input: EmployeeChangePermissionProfilesInput!) {
+  employees { changePermissionProfiles(input: $input) { error { __typename } } }
+}`;
+
+/** Opens the live stream of one browser tab. */
+async function openTab(browser: Browser, tab: string) {
+  const response = await browser.get(`/api/live?tab=${tab}`);
+  expect(response.status).toBe(200);
+  return sseMessages(response);
+}
+
+/** Calls GraphQL from one browser tab. */
+function graphqlFromTab(
+  browser: Browser,
+  tab: string,
+  query: string,
+  variables: Record<string, unknown>,
+) {
+  return browser.post("/api/graphql", { query, variables }, { "x-broccoli-tab": tab });
+}
+
+async function requestTimeOff(browser: Browser, tab: string, input: Record<string, unknown>) {
+  const response = await graphqlFromTab(browser, tab, REQUEST_TIME_OFF, { input });
+  const body = (await response.json()) as {
+    data: { timeOff: { requestTimeOff: { timeOff: { id: string } } } };
+  };
+  return body.data.timeOff.requestTimeOff.timeOff.id;
+}
+
+test("a change reaches every tab whose user reads the record, except the tab that made it", async ({
+  env,
+}) => {
+  const { amira, rachel, input } = await setUpRequests(env);
+  const carl = await signInEmployee(env, "Carl");
+  const saving = await openTab(amira.browser, "amira-1");
+  const other = await openTab(amira.browser, "amira-2");
+  const manager = await openTab(rachel.browser, "rachel");
+  const colleague = await openTab(carl.browser, "carl");
+  try {
+    const id = await requestTimeOff(amira.browser, "amira-1", input);
+
+    // The request's approval task comes in the same message.
+    const message = {
+      type: "records.changed",
+      records: expect.arrayContaining([{ type: "time_off", id, operation: "CREATED" }]),
+    };
+    expect(JSON.parse((await other.next())!)).toEqual(message);
+    expect(JSON.parse((await manager.next())!)).toEqual(message);
+    expect(await saving.next(300)).toBeNull();
+    expect(await colleague.next(300)).toBeNull();
+  } finally {
+    await Promise.all([saving, other, manager, colleague].map((tab) => tab.cancel()));
+  }
+});
+
+test("a former manager's tab no longer hears of their former report's changes", async ({ env }) => {
+  const { amira, rachel, input } = await setUpRequests(env);
+  const { browser: owner } = await signInEmployee(env, "Olivia", ["ADMIN"]);
+  const formerManager = await openTab(rachel.browser, "rachel");
+  try {
+    const moved = await graphqlFromTab(owner, "owner", SET_MANAGERS, {
+      input: { employeeIds: [amira.id], managerId: null },
+    });
+    expect(await moved.json()).toEqual({
+      data: { employees: { setManagers: { error: null } } },
+    });
+    expect(await formerManager.next()).toMatch(/"type":"employee"/);
+
+    await requestTimeOff(amira.browser, "amira", input);
+
+    expect(await formerManager.next(300)).toBeNull();
+  } finally {
+    await formerManager.cancel();
+  }
+});
+
+test("a save of more than a hundred records sends each tab one message naming their type", async ({
+  env,
+}) => {
+  const { browser: owner } = await env.signInAsOwner();
+  const employeeIds: string[] = [];
+  for (let index = 0; index < 101; index += 1) {
+    const user = await env.seed.user({ email: `person${index}@example.com` });
+    employeeIds.push((await env.seed.employee({ userId: user.id })).id);
+  }
+  const other = await openTab(owner, "owner-2");
+  try {
+    const gave = await graphqlFromTab(owner, "owner-1", CHANGE_PERMISSION_PROFILES, {
+      input: { employeeIds, give: ["ADMIN"], remove: [] },
+    });
+    expect(await gave.json()).toEqual({
+      data: { employees: { changePermissionProfiles: { error: null } } },
+    });
+
+    expect(await other.next()).toBe('{"type":"records.changed","records":[{"type":"employee"}]}');
+    expect(await other.next(300)).toBeNull();
+  } finally {
+    await other.cancel();
+  }
+});
+
+test("a change of a person's permission profiles tells their tabs to read the session again", async ({
+  env,
+}) => {
+  const { browser: owner } = await env.signInAsOwner();
+  const ana = await signInEmployee(env, "Ana");
+  const tab = await openTab(ana.browser, "ana");
+  try {
+    await graphqlFromTab(owner, "owner", CHANGE_PERMISSION_PROFILES, {
+      input: { employeeIds: [ana.id], give: ["ADMIN"], remove: [] },
+    });
+
+    expect(await tab.next()).toBe('{"type":"session.changed"}');
+    expect(await tab.next(300)).toBeNull();
+  } finally {
+    await tab.cancel();
+  }
+});

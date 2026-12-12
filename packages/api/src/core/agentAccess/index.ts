@@ -13,7 +13,7 @@ export {
   agentResourceMetadataOf,
   MCP_PATH,
 } from "./domain";
-export { agentDiscoveryRouter, createLiveNudges } from "./http";
+export { agentDiscoveryRouter } from "./http";
 
 // Public types.
 export type {
@@ -25,4 +25,3 @@ export type {
 export type { AgentSecurityResolver } from "./betterAuth";
 export type { StoredEndedAgentConnection } from "./db";
 export type { AgentActivityOutcome } from "./domain";
-export type { LiveNudges } from "./http";

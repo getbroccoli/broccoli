@@ -47,6 +47,8 @@ export interface Modules {
   /** The composition's app menu paths, which a preview's landing page adds to. */
   sandboxAppMenu?: () => ReviewAppMenuPage;
   manifests: readonly BuiltInModuleManifest[];
+  /** Every record type that keeps history, the modules' own and custom fields' included. */
+  recordTypes: RecordTypeRegistry;
   setupDemo: SetupDemo;
   addApprovedPeople: AddApprovedPeople;
   /** The services that resolve a person's agent call, whose areas are the module composition's. */

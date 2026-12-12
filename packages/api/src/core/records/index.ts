@@ -41,6 +41,7 @@ export {
   parseRecordListArgs,
   permissionObjectOf,
   readableAmong,
+  readableChanges,
   registrationOf,
   takesWritableCustomFields,
   withPortReferences,
