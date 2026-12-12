@@ -89,9 +89,9 @@ function checkRecordType(
 }
 
 /**
- * Refuses a field whose update the type allows but whose storage has no column, naming the field, so
- * a save never writes into the wrong column. A custom field's value lives in the type's fields
- * column, so it needs none. A port without storage saves nothing itself.
+ * Refuses a field whose update the type allows but whose storage has no defined column, naming the
+ * field, so a save never writes into the wrong column. A custom field's value lives in the type's
+ * fields column, so it needs none. A port without storage saves nothing itself.
  */
 function checkEditableColumns(
   module: PortModule,
@@ -110,7 +110,7 @@ function checkEditableColumns(
       module.fields?.some(
         ({ id, on }) => id === field && (on === registration.graphqlType || on === recordType),
       ) === true);
-  const missing = fields.find((field) => !custom(field) && !Object.hasOwn(storage.columns, field));
+  const missing = fields.find((field) => !custom(field) && storage.columns[field] === undefined);
   if (missing !== undefined) {
     throw moduleProblem(
       module.id,
