@@ -6,22 +6,19 @@ import { LinkedTitle } from "./LinkedTitle";
 import { type ListField, textValueOf } from "./listField";
 import type { LinkedLabels } from "./useLinkedLabels";
 
-type Props = { field: ListField; value: unknown; labels: LinkedLabels; plain?: boolean };
+type Props = {
+  field: ListField;
+  value: unknown;
+  labels: LinkedLabels;
+  /** Shows a choice as its label, without the pill, as a side column does. */
+  plain?: boolean;
+};
 
 /**
  * One value in a list cell, by its field's kind: a person's name and photo, a linked record's
  * title, a choice's label, a choice with a tone as a pill.
  */
 export function FieldValue({ field, value, labels, plain }: Props) {
-  if (plain && (field.kind === "PERSON" || field.kind === "PEOPLE")) {
-    const ids = Array.isArray(value) ? value.map(String) : [String(value)];
-    return ids
-      .flatMap((id) => {
-        const person = labels.people.get(id);
-        return person ? [`${person.firstName} ${person.lastName}`] : [];
-      })
-      .join(", ");
-  }
   if (field.kind === "PEOPLE") {
     const ids = Array.isArray(value) ? value.map(String) : [];
     return (

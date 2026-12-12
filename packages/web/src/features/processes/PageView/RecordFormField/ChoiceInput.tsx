@@ -14,6 +14,7 @@ import { t } from "@/i18n";
 import { describedByOf } from "../describedByOf";
 import { FieldLabel } from "../FieldLabel";
 import type { ListField } from "../listField";
+import { ToneLabel } from "../ToneLabel";
 
 type Props = {
   id: string;
@@ -27,7 +28,7 @@ type Props = {
   onChange: (value: string | null) => void;
 };
 
-/** A choice field: the field's options in a menu, with one that empties it unless it is required. */
+/** A choice field: the field's options in a menu, each after a dot in its tone's colour, with one that empties it unless it is required. */
 export function ChoiceInput({ id, field, value, error, hint, disabled, onChange }: Props) {
   const current = typeof value === "string" && value !== "" ? value : null;
   const picked = field.options.find((option) => option.id === current);
@@ -42,7 +43,14 @@ export function ChoiceInput({ id, field, value, error, hint, disabled, onChange 
             <PickerButton
               id={id}
               label={field.label}
-              shown={picked?.label ?? current ?? emptyText}
+              shown={
+                picked ? (
+                  <ToneLabel label={picked.label} tone={picked.tone} />
+                ) : (
+                  (current ?? emptyText)
+                )
+              }
+              shownLabel={picked?.label ?? current ?? emptyText}
               empty={!current}
               disabled={disabled}
               aria-invalid={error !== undefined}
@@ -57,7 +65,7 @@ export function ChoiceInput({ id, field, value, error, hint, disabled, onChange 
           >
             {field.options.map((option) => (
               <DropdownMenuRadioItem key={option.id} value={option.id} closeOnClick>
-                {option.label}
+                <ToneLabel label={option.label} tone={option.tone} />
               </DropdownMenuRadioItem>
             ))}
             {!field.required && (

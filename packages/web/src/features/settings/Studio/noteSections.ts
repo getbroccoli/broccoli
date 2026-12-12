@@ -34,3 +34,13 @@ export function noteSections(note: string): NoteSection[] {
 function itemOf(line: string): string | null {
   return /^[-*•]\s+(.*)$/.exec(line)?.[1] ?? null;
 }
+
+/** The note's first line of summary text, as a History row shows it; null when the note has none. */
+export function summaryLineOf(note: string): string | null {
+  return (
+    note
+      .split("\n")
+      .map((line) => line.trim())
+      .find((line) => line && !line.startsWith("## ") && itemOf(line) === null) ?? null
+  );
+}

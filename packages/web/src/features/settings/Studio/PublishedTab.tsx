@@ -1,6 +1,5 @@
 import { useQuery } from "@apollo/client/react";
 import { Button } from "@getbroccoli/web-sdk/ui";
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import {
@@ -12,7 +11,8 @@ import {
 import { t } from "@/i18n";
 
 import { historyMoment, releaseMoment } from "./moment";
-import { type ModuleMenu, type ModuleMenuEntry, moduleMenuEntryOf } from "./moduleMenu";
+import { moduleMenuEntryOf } from "./moduleMenu";
+import { summaryLineOf } from "./noteSections";
 import { historyOutcome, isPublishing, publishedBy } from "./publishAttempt";
 import { WhatItAdds } from "./WhatItAdds";
 
@@ -39,6 +39,7 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
   const live = overview?.activeRelease ?? null;
   const liveEntry = live ? moduleMenuEntryOf(menu, live.module) : null;
   const attempts = overview?.publishAttempts;
+  const previous = live && attempts ? versionBefore(attempts.edges, live.id) : null;
   const publishing = isPublishing(overview?.lastPublishAttempt ?? null);
   const now = new Date();
 
@@ -76,26 +77,23 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
     <div className="flex flex-col gap-6">
       {live ? (
         <section className="rounded-xl border bg-card p-5">
-          <p className="text-sm wrap-anywhere">
-            <span className="font-semibold">
-              {t("studio.card.version", { version: live.version })}
-            </span>{" "}
-            · <ModuleName entry={liveEntry} module={live.module} /> ·{" "}
-            {live.outcome === "PUBLISH_UNDO_IN_PROGRESS" ? (
-              undoPrevious ? (
-                t("studio.undo.puttingBack", { previous: undoPrevious })
-              ) : (
-                t("studio.undo.puttingBackShort")
-              )
-            ) : (
-              <span className="text-muted-foreground">
-                {t("studio.published.uses")} · {publishedBy(live)}{" "}
-                {releaseMoment(live.releasedAt ?? live.requestedAt, now)}
-              </span>
-            )}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h3 className="text-lg font-semibold wrap-anywhere">
+              {liveEntry?.label ?? live.module}
+            </h3>
+            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+              {t("studio.published.live")}
+            </span>
+          </div>
+          <p className="text-sm text-muted-foreground wrap-anywhere">
+            {t("studio.card.version", { version: live.version })} ·{" "}
+            {live.outcome === "PUBLISH_UNDO_IN_PROGRESS"
+              ? undoPrevious
+                ? t("studio.undo.puttingBack", { previous: undoPrevious })
+                : t("studio.undo.puttingBackShort")
+              : `${t("studio.published.uses")} · ${publishedBy(live)} ${releaseMoment(live.releasedAt ?? live.requestedAt, now)}`}
           </p>
-          <OpenMenuEntry entry={liveEntry} />
-          {live.note && <WhatItAdds note={live.note} />}
+          {live.note && <WhatItAdds note={live.note} noteSince={previous} />}
         </section>
       ) : (
         <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
@@ -109,7 +107,7 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
           </h3>
           <ul className="divide-y rounded-xl border">
             {attempts.edges.map(({ node }) => (
-              <HistoryRow key={node.id} node={node} menu={menu} now={now} />
+              <HistoryRow key={node.id} node={node} now={now} isLive={node.id === live?.id} />
             ))}
           </ul>
           {attempts.pageInfo.hasNextPage && attempts.pageInfo.endCursor && (
@@ -160,52 +158,29 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
   );
 }
 
-/** One publish since, naming the module it published and opening it. */
-function HistoryRow({ node, menu, now }: { node: HistoryNode; menu: ModuleMenu; now: Date }) {
-  const entry = moduleMenuEntryOf(menu, node.module);
+/** One publish since: its version, outcome, the first line of its note unless it is live's, and time. */
+function HistoryRow({ node, now, isLive }: { node: HistoryNode; now: Date; isLive: boolean }) {
+  const summary = node.releasedAt && node.note && !isLive ? summaryLineOf(node.note) : null;
   return (
-    <li className="px-4 py-3 text-sm">
-      <div className="flex items-center gap-3">
-        <span className="w-12 shrink-0 text-muted-foreground tabular-nums">{node.version}</span>
-        <span className="min-w-0 flex-1 wrap-anywhere">
-          <ModuleName entry={entry} module={node.module} /> · {historyOutcome(node)}
-        </span>
-        <OpenMenuEntry entry={entry} />
-        <span className="shrink-0 text-muted-foreground">
-          {historyMoment(node.releasedAt ?? node.requestedAt, now)}
-        </span>
-      </div>
-      {node.releasedAt && node.note && <WhatItAdds note={node.note} />}
+    <li className="flex items-start gap-3 px-4 py-3 text-sm">
+      <span className="w-12 shrink-0 text-muted-foreground tabular-nums">{node.version}</span>
+      <span className="min-w-0 flex-1 wrap-anywhere">
+        {historyOutcome(node)}
+        {summary && <span className="mt-0.5 block truncate text-muted-foreground">{summary}</span>}
+      </span>
+      <span className="shrink-0 text-muted-foreground">
+        {historyMoment(node.releasedAt ?? node.requestedAt, now)}
+      </span>
     </li>
   );
 }
 
-/** The module's menu label, else its id while live's menu does not show it. */
-function ModuleName({ entry, module }: { entry: ModuleMenuEntry | null; module: string }) {
-  return <>{entry?.label ?? module}</>;
-}
-
-/** Opens the module's first menu entry; nothing when live's menu does not show it yet. */
-function OpenMenuEntry({ entry }: { entry: ModuleMenuEntry | null }) {
-  if (!entry) return null;
-  const label = t("studio.published.open");
+/** The version live replaced: the newest publish below live's in History that stayed; null when none shows. */
+function versionBefore(edges: readonly { node: HistoryNode }[], liveId: string): string | null {
+  const at = edges.findIndex(({ node }) => node.id === liveId);
+  if (at < 0) return null;
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="shrink-0"
-      render={
-        entry.kind === "page" ? (
-          <Link to="/$" params={{ _splat: entry.path.slice(1) }} />
-        ) : (
-          <Link
-            to="/apps/$moduleId/$processKey/{-$recordId}"
-            params={{ moduleId: entry.moduleId, processKey: entry.key }}
-          />
-        )
-      }
-    >
-      {label}
-    </Button>
+    edges.slice(at + 1).find(({ node }) => node.releasedAt && !node.revert?.revertedAt)?.node
+      .version ?? null
   );
 }

@@ -40,6 +40,7 @@ export const studioEn = {
   "studio.card.ready": "Version {version} · built by {agent} · {time}",
   "studio.card.adds": "What it adds",
   "studio.card.newSince": "What's new since v{version}",
+  "studio.card.pagesAndTables": "Pages and tables",
   "studio.card.keptData": "Keeps your test data from the last version.",
   "studio.card.dataResetAfterChangedMigration":
     "Test data was reset because a migration that already ran has changed.",
@@ -109,7 +110,7 @@ export const studioEn = {
   "studio.changed.description": "Nothing was published. Preview the new version, then publish.",
   "studio.changed.close": "Close",
   "studio.published.uses": "your team uses it",
-  "studio.published.open": "Open",
+  "studio.published.live": "Live",
   "studio.published.byYou": "published by you",
   "studio.published.by": "published by {name}",
   "studio.published.none": "Nothing is published yet.",
