@@ -219,7 +219,9 @@ export function createEmployeeSetupService(): EmployeeSetupService {
       await recordHistory.purge(tx, "working_pattern");
       await recordHistory.purge(tx, "terms");
       await departmentRepository(tx).deleteAll();
+      await recordHistory.purge(tx, "department");
       await locationRepository(tx).deleteAll();
+      await recordHistory.purge(tx, "location");
       await permissionProfilesRepository(tx).lockForWrites();
       await permissionProfilesRepository(tx).deleteAll();
       // After the profiles delete, which waits for a profile write, so its line goes too.

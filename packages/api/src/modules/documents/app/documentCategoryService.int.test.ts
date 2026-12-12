@@ -4,6 +4,7 @@ import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 import {
   actingAs,
   addDocuments,
+  createRecordHistoryService,
   documentCategoryService,
   documentReaders,
   EMPLOYEE,
@@ -252,3 +253,33 @@ function everyMember(categories: Categories): ((ctx: Caller) => Promise<unknown>
 function employeeKeys(settings: readonly Setting[]) {
   return settings.filter(({ kind }) => kind === "EMPLOYEE_DOCUMENTS").map(({ key }) => key);
 }
+
+test("keeps a category's history, so open tabs learn of its changes", async ({ orm, seed }) => {
+  const hr = await hrHolder(orm, seed);
+  const categories = documentCategoryService(orm, () => VISA_CATEGORY_ID);
+
+  await categories.create(hr, { name: "Visa letters", kind: "EMPLOYEE_DOCUMENTS" });
+  await categories.rename(hr, { key: VISA_CATEGORY_KEY, name: "Visas" });
+  await categories.setSensitive(hr, { key: VISA_CATEGORY_KEY, sensitive: true });
+  await categories.reorder(hr, {
+    kind: "EMPLOYEE_DOCUMENTS",
+    keys: [VISA_CATEGORY_KEY, ...EMPLOYEE_DOCUMENT_CATEGORIES],
+  });
+  await categories.delete(hr, VISA_CATEGORY_KEY);
+
+  const history = createRecordHistoryService();
+  const { edges } = await history.read(orm, "document_category", VISA_CATEGORY_KEY, {});
+  expect(edges.map(({ node }) => [node.operation, node.changes])).toEqual([
+    ["DELETED", [{ field: "name", oldValue: "Visas", newValue: null }]],
+    ["UPDATED", [{ field: "position", oldValue: "10", newValue: "1" }]],
+    ["UPDATED", [{ field: "sensitive", oldValue: "false", newValue: "true" }]],
+    ["UPDATED", [{ field: "name", oldValue: "Visa letters", newValue: "Visas" }]],
+    [
+      "CREATED",
+      [
+        { field: "name", oldValue: null, newValue: "Visa letters" },
+        { field: "kind", oldValue: null, newValue: "EMPLOYEE_DOCUMENTS" },
+      ],
+    ],
+  ]);
+});

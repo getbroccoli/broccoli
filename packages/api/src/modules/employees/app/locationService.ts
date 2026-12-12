@@ -5,6 +5,7 @@ import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { parseLocationName } from "@getbroccoli/sdk/employees";
 
+import { createRecordHistoryService } from "../../../core/records";
 import { locationRepository, termsRepository } from "../db";
 import { type Location, LocationNameTakenError } from "../domain";
 
@@ -46,6 +47,8 @@ export interface LocationService {
   ) => Promise<{ deletedLocationId: string }>;
 }
 
+const recordHistory = createRecordHistoryService();
+
 export function createLocationService({
   orm,
   transact,
@@ -63,7 +66,17 @@ export function createLocationService({
       const { location, termsId } = await refuseTakenName(() =>
         transact(async (tx) => {
           const termsId = await requireTerms(tx, input.termsId ?? null);
-          return { location: await locationRepository(tx).insert(name, termsId), termsId };
+          const location = await locationRepository(tx).insert(name, termsId);
+          await recordHistory.appendEdits(ctx, tx, "location", "CREATED", [
+            {
+              recordId: location.id,
+              changes: [
+                { field: "name", oldValue: null, newValue: name },
+                { field: "termsId", oldValue: null, newValue: termsId },
+              ],
+            },
+          ]);
+          return { location, termsId };
         }),
       );
       logger.info({ locationId: location.id, termsId }, "Added a location");
@@ -88,6 +101,14 @@ export function createLocationService({
           };
           if (Object.keys(changes).length > 0) {
             await locationRepository(tx).update(id, changes);
+            const edits = Object.entries(changes).map(([field, newValue]) => ({
+              field,
+              oldValue: before[field as keyof typeof changes],
+              newValue,
+            }));
+            await recordHistory.appendEdits(ctx, tx, "location", "UPDATED", [
+              { recordId: id, changes: edits },
+            ]);
           }
           return { before, changes };
         }),
@@ -120,6 +141,9 @@ export function createLocationService({
           throw new ApplicationError("CONFLICT", `Move everyone out of ${location.name} first.`);
         }
         await locationRepository(tx).delete(id);
+        await recordHistory.appendEdits(ctx, tx, "location", "DELETED", [
+          { recordId: id, changes: [{ field: "name", oldValue: location.name, newValue: null }] },
+        ]);
       });
       logger.info({ locationId: id }, "Deleted a location");
       return { deletedLocationId: id };

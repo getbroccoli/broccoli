@@ -22,6 +22,7 @@ import {
   parseDocumentCategoryName,
   type DocumentCategoryReach,
 } from "../domain";
+import { createDocumentCategoryHistory } from "./documentCategoryHistory";
 
 /** A document category with what managing it needs. */
 export interface DocumentCategorySetting {
@@ -118,7 +119,11 @@ export function createDocumentCategoryService({
       const key = `custom.${newId()}`;
       const position = (await highestPosition(orm, input.kind)) + 1;
       await refuseTakenName(logger, () =>
-        documentRepository(orm).insertCategory({ key, name, kind: input.kind, position }),
+        transact(async (tx) => {
+          await documentRepository(tx).insertCategory({ key, name, kind: input.kind, position });
+          const edits = { name: [null, name], kind: [null, input.kind] } as const;
+          await categoryHistory.appendEdit(ctx, tx, "CREATED", key, edits);
+        }),
       );
       logger.info({ categoryKey: key, kind: input.kind }, "Document category created");
       return settingOfKey(orm, profiles, key);
@@ -127,10 +132,16 @@ export function createDocumentCategoryService({
     async rename(ctx, { key, name: rawName }) {
       requireCategoryManager(ctx);
       const name = parseDocumentCategoryName(rawName);
-      const renamed = await refuseTakenName(logger, () =>
-        documentRepository(orm).updateCategory(key, { name }),
+      await refuseTakenName(logger, () =>
+        transact(async (tx) => {
+          const [category] = await documentRepository(tx).lockCategories({ key });
+          if (!category) throw categoryNotFound(logger, key);
+          await documentRepository(tx).updateCategory(key, { name });
+          await categoryHistory.appendEdit(ctx, tx, "UPDATED", key, {
+            name: [category.name, name],
+          });
+        }),
       );
-      if (!renamed) throw categoryNotFound(logger, key);
       logger.info({ categoryKey: key }, "Document category renamed");
       return settingOfKey(orm, profiles, key);
     },
@@ -148,6 +159,7 @@ export function createDocumentCategoryService({
           throw refuseCategory(logger, "CONFLICT", ORDER_CHANGED, "order_changed", { kind });
         }
         await documentRepository(tx).reorderCategories(kind, keys);
+        await categoryHistory.appendReorder(ctx, tx, categories, keys);
       });
       logger.info({ kind, count: keys.length }, "Document categories reordered");
       return (await readSettings(orm, profiles)).filter(({ kind: each }) => each === kind);
@@ -175,6 +187,8 @@ export function createDocumentCategoryService({
           });
         }
         await documentRepository(tx).updateCategory(key, { sensitive });
+        const edits = { sensitive: [String(category.sensitive), String(sensitive)] } as const;
+        await categoryHistory.appendEdit(ctx, tx, "UPDATED", key, edits);
       });
       logger.info(
         { categoryKey: key, sensitive, gainingProfileCount },
@@ -191,12 +205,15 @@ export function createDocumentCategoryService({
         const counts = await documentRepository(tx).findDocumentCounts();
         if ((counts.get(key) ?? 0) > 0) throw hasDocuments(logger, key);
         await deleteWithoutDocuments(tx, logger, key);
+        await categoryHistory.appendEdit(ctx, tx, "DELETED", key, { name: [category.name, null] });
       });
       logger.info({ categoryKey: key }, "Document category deleted");
       return key;
     },
   };
 }
+
+const categoryHistory = createDocumentCategoryHistory();
 
 /** Every category with its documents and who reaches it, reading the workspace's profiles once. */
 async function readSettings(

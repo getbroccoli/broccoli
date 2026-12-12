@@ -1,16 +1,18 @@
 import type { Logger } from "@getbroccoli/sdk";
 import { invalidInput } from "@getbroccoli/sdk";
-import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
+import type { FieldChange } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { createFileStorageService, type StoredFile } from "../../../core/files";
+import { createRecordHistoryService } from "../../../core/records";
 import {
   createInstanceService,
   createOwnerService,
   createSetupStepService,
 } from "../../../core/instance";
 import type { BrandLookup } from "../../../integrations/brandLookup";
-import { normalizeImage } from "../../../utils";
+import { normalizeImage, type RasterImage } from "../../../utils";
 import { type CompanyRecord, companyRepository } from "../db";
 import { companyDomain, parseCompanyName, suggestName } from "../domain";
 
@@ -18,6 +20,7 @@ const fileStorage = createFileStorageService();
 const instances = createInstanceService();
 const owners = createOwnerService();
 const setupSteps = createSetupStepService();
+const recordHistory = createRecordHistoryService();
 
 /** The largest company logo Broccoli stores. */
 export const MAX_LOGO_BYTES = 5 * 1024 * 1024;
@@ -73,7 +76,9 @@ export function createCompanyService({
       ctx.requireSetupAccess("MANAGE_WORKSPACE");
       const name = parseCompanyName(input.name);
       await transact(async (tx) => {
+        const before = await companyRepository(tx).read();
         await companyRepository(tx).saveName(name);
+        await appendCompanyEdit(ctx, tx, { field: "name", oldValue: before.name, newValue: name });
         await setupSteps.completeCompanyStep(ctx, tx);
       });
       return readCompany(orm);
@@ -84,12 +89,12 @@ export function createCompanyService({
       if (!logo) {
         throw invalidInput([{ field: "logo", code: "invalid" }]);
       }
-      await transact((tx) => companyRepository(tx).replaceLogo(logo));
+      await transact((tx) => replaceLogo(ctx, tx, logo));
       return readCompany(orm);
     },
     async removeLogo(ctx) {
       ctx.requireSetupAccess("MANAGE_WORKSPACE");
-      await transact((tx) => companyRepository(tx).replaceLogo(null));
+      await transact((tx) => replaceLogo(ctx, tx, null));
       return readCompany(orm);
     },
     async readLogo(ctx, fileId) {
@@ -122,6 +127,26 @@ export function createCompanyService({
       return companies.read();
     },
   };
+}
+
+/** Replaces the logo, or removes it with null, and appends the change to the company's history. */
+async function replaceLogo(ctx: SecurityContext, tx: Tx, logo: RasterImage | null): Promise<void> {
+  const companies = companyRepository(tx);
+  const before = await companies.read();
+  await companies.replaceLogo(logo);
+  const after = await companies.read();
+  await appendCompanyEdit(ctx, tx, {
+    field: "logoFileId",
+    oldValue: before.logoFileId,
+    newValue: after.logoFileId,
+  });
+}
+
+/** Appends someone's edit of the company, so open tabs learn of it. */
+function appendCompanyEdit(ctx: SecurityContext, tx: Tx, change: FieldChange): Promise<void> {
+  return recordHistory.appendEdits(ctx, tx, "company", "UPDATED", [
+    { recordId: "company", changes: [change] },
+  ]);
 }
 
 /** Everyone signed in sees the company in their workspace menu. */

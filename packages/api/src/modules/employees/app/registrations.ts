@@ -40,6 +40,10 @@ declare module "@getbroccoli/sdk/records" {
     working_pattern: true;
     /** A set of terms; the record id is the terms'. */
     terms: true;
+    /** A place people work; the record id is the location's. */
+    location: true;
+    /** A named part of the company; the record id is the department's. */
+    department: true;
   }
   interface CauseKinds {
     /** The person's manager was removed, so they have none; the line's `manager` change names them. No ref. */

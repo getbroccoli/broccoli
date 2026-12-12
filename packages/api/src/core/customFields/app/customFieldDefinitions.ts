@@ -1,5 +1,6 @@
 import type { Transact, Tx } from "@getbroccoli/sdk/db";
 import type {
+  FieldChange,
   FieldDescription,
   RecordType,
   RecordTypeRegistration,
@@ -20,6 +21,8 @@ import {
   SETTINGS_MODULE,
 } from "../domain";
 import { offeredBy } from "./withProcessFields";
+
+const recordHistory = createRecordHistoryService();
 
 /** A record type that takes custom fields, as Settings lists it. */
 export interface CustomFieldRecord {
@@ -122,9 +125,13 @@ export function createCustomFieldDefinitions(
       draft: DefinitionDraft,
     ) => DefinitionChange<Result> | Promise<DefinitionChange<Result>>,
     ctx: SecurityContext,
-    signal?: AbortSignal,
+    { signal, history = false }: { signal?: AbortSignal; history?: boolean } = {},
   ): Promise<Result> => {
-    const decided = await transact((tx) => storeChange(dependencies, tx, change, ctx, signal));
+    const decided = await transact(async (tx) => {
+      const { stored, decided } = await storeChange(dependencies, tx, change, ctx, signal);
+      if (history) await appendDefinitionChanges(ctx, tx, stored, decided.next);
+      return decided;
+    });
     known = decided.next;
     served = decided.next.filter((field) => isServed(field) && field.active).toSorted(byPosition);
     return decided.result;
@@ -134,11 +141,12 @@ export function createCustomFieldDefinitions(
       await apply(
         ({ stored }) => ({ next: withDeclared(stored, declared), result: undefined }),
         PrincipalSecurityContext.system(),
-        signal,
+        { signal },
       );
       return served;
     },
-    change: (change, ctx) => apply(change, ctx),
+    // Settings changes only: the start's own adds no line, as no tab is open before it.
+    change: (change, ctx) => apply(change, ctx, { history: true }),
     served: (recordType) => served.filter((field) => field.recordType === recordType),
     known: (recordType) => known?.filter((field) => field.recordType === recordType) ?? null,
     records: () => Promise.resolve(recordsOf(known ?? [], recordTypes, isServed)),
@@ -152,7 +160,7 @@ async function storeChange<Result>(
   change: (draft: DefinitionDraft) => DefinitionChange<Result> | Promise<DefinitionChange<Result>>,
   ctx: SecurityContext,
   signal?: AbortSignal,
-): Promise<DefinitionChange<Result>> {
+): Promise<{ stored: readonly CustomField[]; decided: DefinitionChange<Result> }> {
   const definitions = customFieldDefinitionRepository(tx);
   await definitions.lock();
   signal?.throwIfAborted();
@@ -169,7 +177,48 @@ async function storeChange<Result>(
   if (changed.length > 0) await dependencies.appendFieldNamesRemoved(ctx, tx, changed);
   await definitions.save(decided.next);
   signal?.throwIfAborted();
-  return decided;
+  return { stored, decided };
+}
+
+/** Appends a line on each field the change added, changed or removed, so open tabs learn of it. */
+async function appendDefinitionChanges(
+  ctx: SecurityContext,
+  tx: Tx,
+  stored: readonly CustomField[],
+  next: readonly CustomField[],
+): Promise<void> {
+  const before = new Map(stored.map((field) => [field.id, field]));
+  const after = new Map(next.map((field) => [field.id, field]));
+  const ids = [...new Set([...before.keys(), ...after.keys()])];
+  for (const operation of ["CREATED", "UPDATED", "DELETED"] as const) {
+    const records = ids
+      .filter((id) => operationOf(before.get(id), after.get(id)) === operation)
+      .map((id) => ({ recordId: id, changes: propertyChanges(before.get(id), after.get(id)) }));
+    await recordHistory.appendEdits(ctx, tx, "custom_field", operation, records);
+  }
+}
+
+function operationOf(before: CustomField | undefined, after: CustomField | undefined) {
+  if (!before) return "CREATED";
+  return after ? "UPDATED" : "DELETED";
+}
+
+/** Each property's old and new value, text as it is and any other value as JSON. */
+function propertyChanges(
+  before: CustomField | undefined,
+  after: CustomField | undefined,
+): FieldChange[] {
+  const keys = Object.keys({ ...before, ...after }) as (keyof CustomField)[];
+  const valueOf = (field: CustomField | undefined, key: keyof CustomField) => {
+    const value = field?.[key];
+    if (value === undefined) return null;
+    return typeof value === "string" ? value : JSON.stringify(value);
+  };
+  return keys.map((field) => ({
+    field,
+    oldValue: valueOf(before, field),
+    newValue: valueOf(after, field),
+  }));
 }
 
 /** Refuses what storing this state would lose: the fields processes use first, so no advice to make one inactive covers it. */
@@ -275,7 +324,7 @@ async function holdsValue(
   if (!column) return false;
   return (
     (await customFieldDefinitionRepository(tx).holdsValues(column, field.id)) ||
-    (await createRecordHistoryService().holdsValue(tx, field.recordType, historyField(field.id)))
+    (await recordHistory.holdsValue(tx, field.recordType, historyField(field.id)))
   );
 }
 
