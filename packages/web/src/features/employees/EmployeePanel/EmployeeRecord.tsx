@@ -1,6 +1,6 @@
 import { useBlocker, useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
-import { Tabs, TabsList, TabsPanel, TabsTab } from "@getbroccoli/web-sdk/ui";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { cn, Tabs, TabsList, TabsPanel, TabsTab } from "@getbroccoli/web-sdk/ui";
 
 import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
 import { EmployeeDocuments } from "@/features/documents";
@@ -61,6 +61,7 @@ export function EmployeeRecord({ employee, onClose }: Props) {
   }, [blocker, unsaved]);
   const fullName = `${employee.firstName} ${employee.lastName}`;
   const { tab } = useSearch({ from: "/_authenticated/people/$employeeId" });
+  const shown = shownTab(tab, { canReadTerms: employee.employmentTerms !== null });
   const navigate = useNavigate({ from: "/people/$employeeId" });
   const { me } = useRouteContext({ from: "/_authenticated" });
   const { operations } = me;
@@ -91,7 +92,7 @@ export function EmployeeRecord({ employee, onClose }: Props) {
       />
 
       <Tabs
-        value={shownTab(tab, { canReadTerms: employee.employmentTerms !== null })}
+        value={shown}
         onValueChange={(value: typeof tab) => {
           // An edit with nothing picked closes with its tab; a changed one asks first.
           if (tabEdits === 0) edits.close();
@@ -112,10 +113,7 @@ export function EmployeeRecord({ employee, onClose }: Props) {
             {t("people.panel.tab.history")}
           </TabsTab>
         </TabsList>
-        <TabsPanel
-          value="overview"
-          className="subtle-scrollbar flex flex-1 flex-col gap-6 overflow-y-auto px-6 py-6"
-        >
+        <VisitedPanel value="overview" shown={shown} className="flex flex-col gap-6">
           <KeyFacts
             startDate={employee.startDate ?? null}
             email={
@@ -156,9 +154,9 @@ export function EmployeeRecord({ employee, onClose }: Props) {
           <EmployeeDocuments employeeId={employee.id} />
 
           <EmployeeDetails employee={employee} draft={draft} canEdit={canEdit} canTest={canTest} />
-        </TabsPanel>
+        </VisitedPanel>
         {employee.employmentTerms && (
-          <TabsPanel value="terms" className="subtle-scrollbar flex-1 overflow-y-auto px-6 py-6">
+          <VisitedPanel value="terms" shown={shown}>
             <EmploymentTermsTab
               employeeId={employee.id}
               firstName={employee.firstName}
@@ -168,11 +166,11 @@ export function EmployeeRecord({ employee, onClose }: Props) {
               weekEdit={termsTab.weekEdit ? weekEdit : null}
               partEdits={termsTab.partEdits ? partEdits : null}
             />
-          </TabsPanel>
+          </VisitedPanel>
         )}
-        <TabsPanel value="history" className="subtle-scrollbar flex-1 overflow-y-auto px-6 py-6">
+        <VisitedPanel value="history" shown={shown}>
           <EmployeeHistory employeeId={employee.id} customFields={customFields} />
-        </TabsPanel>
+        </VisitedPanel>
       </Tabs>
 
       <TermsTabFooter
@@ -225,3 +223,28 @@ export function EmployeeRecord({ employee, onClose }: Props) {
 }
 
 const EMAIL_FIELD = EMPLOYEE_DESCRIPTION.fields.find((field) => field.key === "email")!;
+
+/** A tab's panel that mounts on its first visit and then stays, so switching back neither reloads nor redraws it. */
+function VisitedPanel({
+  value,
+  shown,
+  className,
+  children,
+}: {
+  value: string;
+  shown: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [visited, setVisited] = useState(value === shown);
+  if (!visited && value === shown) setVisited(true);
+  return (
+    <TabsPanel
+      value={value}
+      keepMounted
+      className={cn("subtle-scrollbar flex-1 overflow-y-auto px-6 py-6", className)}
+    >
+      {visited && children}
+    </TabsPanel>
+  );
+}

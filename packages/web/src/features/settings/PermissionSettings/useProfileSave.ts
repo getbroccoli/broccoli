@@ -8,6 +8,7 @@ import {
   RecordHistoryDocument,
   SavePermissionProfileDocument,
 } from "@/__generated__/graphql";
+import { forgetSession } from "@/apollo";
 import { t } from "@/i18n";
 
 import { type PermissionProfile, rememberProfile } from "../cache";
@@ -45,6 +46,8 @@ export function useProfileSave({ profile, objects, operations, label, descriptio
     update: (cache, { data }) => {
       const saved = data?.permissions.saveProfile.profile;
       if (saved) rememberProfile(cache, saved);
+      // The caller may hold this profile, so their own operations may have changed.
+      forgetSession();
     },
     // The editor's own history is open below it, and its save line is already in the server's answer.
     refetch: [RecordHistoryDocument],

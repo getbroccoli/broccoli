@@ -25,6 +25,7 @@ import {
   personName,
   profileChangeFailure,
 } from "@/features/employees";
+import { forgetSession } from "@/apollo";
 import { t } from "@/i18n";
 import { SEARCH_MAX_LENGTH } from "@/lib/listPage";
 
@@ -55,6 +56,8 @@ export function WhoHasIt({ profile }: Props) {
         if (!changed || changed.error) return;
         if (changed.historyLines?.length) addEmployeeHistoryLines(cache, changed.historyLines);
         forgetProfileHolders(cache, profile.id);
+        // The caller may have given or taken this profile from themselves.
+        forgetSession();
       },
     },
   );
