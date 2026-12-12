@@ -20,7 +20,8 @@ export {
   withSent,
 } from "./customFieldChanges";
 export { parseCustomFieldValue } from "./customFieldValue";
-export { parseFilters, parseOrderField } from "./customFieldFilter";
+export { parseOrderField } from "./parseOrderField";
+export { descriptionOfField } from "./descriptionOfField";
 export {
   nextPosition,
   optionIds,
@@ -31,5 +32,4 @@ export {
 
 // Public types.
 export type { CustomField, CustomFieldHosts, DeclaringModule } from "./customField";
-export type { CustomFieldCondition, CustomFieldFilterInput } from "./customFieldFilter";
 export type { ProcessFieldUses } from "./definitionChanges";

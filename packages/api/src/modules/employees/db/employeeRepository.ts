@@ -22,9 +22,8 @@ import type { RasterImage } from "../../../utils";
 import { EmailTakenError, EmployeeHasDocumentsError, type NewEmployee } from "../domain";
 import { EMPLOYEE_COLUMNS, employees } from "./employeesTable";
 import { employmentRepository } from "./employmentRepository";
-import { customFieldCondition } from "./employeeCustomFieldQuery";
 import {
-  employeeDepartmentCondition,
+  employeeFieldCondition,
   type EmployeePageQuery,
   employeePermissionProfileCondition,
   employeeSearchCondition,
@@ -306,7 +305,6 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
       after,
       limit,
       search,
-      departmentId,
       permissionProfile,
       scope,
       conditions = [],
@@ -322,16 +320,12 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
         .select({ employee: EMPLOYEE_COLUMNS, ...keys })
         .from(employees)
         .where(
-          sql.join(
-            [
-              inRecordScope(scope, employees.id),
-              ...(search ? [employeeSearchCondition(search)] : []),
-              ...employeeDepartmentCondition(departmentId),
-              ...employeePermissionProfileCondition(orm(), permissionProfile),
-              ...conditions.map(customFieldCondition),
-              ...(after ? [afterKeyset(columns, after.slice(prefix.length))] : []),
-            ],
-            sql` and `,
+          and(
+            inRecordScope(scope, employees.id),
+            search ? employeeSearchCondition(search) : undefined,
+            ...employeePermissionProfileCondition(orm(), permissionProfile),
+            ...conditions.map((condition) => employeeFieldCondition(orm(), condition, scope)),
+            after ? afterKeyset(columns, after.slice(prefix.length)) : undefined,
           ),
         )
         .orderBy(...orderByKeyset(columns))

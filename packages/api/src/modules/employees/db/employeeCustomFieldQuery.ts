@@ -2,18 +2,11 @@ import { type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { type KeysetColumn, nullsLast } from "@getbroccoli/sdk/db";
-import { optionPosition } from "@getbroccoli/sdk/records";
+import { type FieldKind, optionPosition } from "@getbroccoli/sdk/records";
 import { inRecordScope, type RecordScope } from "@getbroccoli/sdk/security";
 
-import type { CustomField, CustomFieldCondition } from "../../../core/customFields";
+import type { CustomField } from "../../../core/customFields";
 import { employees } from "./employeesTable";
-
-/** What a page of employees asks of their custom fields: filters that must all match, and the field it sorts by. */
-export interface EmployeeCustomQuery {
-  conditions: readonly CustomFieldCondition[];
-  /** Null unless the order is `CUSTOM_FIELD`. */
-  sortField: CustomField | null;
-}
 
 // The employee a person field names, apart from the employee listed.
 const PERSON = "custom_field_person";
@@ -21,15 +14,14 @@ const person = alias(employees, PERSON);
 // An alias renders as its name alone, so a subquery names the table it stands for.
 const personTable = sql`${employees} as ${sql.identifier(PERSON)}`;
 
-/** Employees matching a condition; values compare as JSON, so `false`, `0` and `0.0` are values, and equal. */
-export function customFieldCondition(condition: CustomFieldCondition): SQL {
-  const empty = isEmpty(condition.field);
-  if ("equals" in condition) {
-    // A person who no longer exists reads as empty, so their id matches nobody.
-    const held = condition.field.type === "person" ? sql` and not (${empty})` : sql``;
-    return sql`${jsonOf(condition.field)} = ${JSON.stringify(condition.equals)}::jsonb${held}`;
+/** The stored value to filter by; a deleted person reads as empty. */
+export function customFieldFilterExpression(name: string, kind: FieldKind): SQL {
+  const text = textOf(name);
+  if (kind === "boolean") return sql`(${text})::boolean`;
+  if (kind === "person") {
+    return sql`(select ${person.id} from ${personTable} where ${person.id} = ${text}::uuid)`;
   }
-  return condition.isEmpty ? empty : sql`not (${empty})`;
+  return text;
 }
 
 /**
@@ -41,7 +33,7 @@ export function customFieldSortColumns(
   descending: boolean,
   scope: RecordScope,
 ): KeysetColumn[] {
-  const text = textOf(field);
+  const text = textOf(field.id);
   switch (field.type) {
     case "number":
       return nullsLast(sql`(${jsonOf(field)})::float8`, descending, sql`0::float8`);
@@ -63,14 +55,8 @@ function jsonOf(field: CustomField): SQL {
   return sql`(${employees.fields} -> ${field.id}::text)`;
 }
 
-function textOf(field: CustomField): SQL {
-  return sql`(${employees.fields} ->> ${field.id}::text)`;
-}
-
-/** No value, or a person who no longer exists, as readers see them. */
-function isEmpty(field: CustomField): SQL {
-  if (field.type !== "person") return sql`${jsonOf(field)} is null`;
-  return sql`not exists (select 1 from ${personTable} where ${person.id} = ${textOf(field)}::uuid)`;
+function textOf(name: string): SQL {
+  return sql`(${employees.fields} ->> ${name}::text)`;
 }
 
 function readablePersonName(text: SQL, scope: RecordScope): SQL {

@@ -18,6 +18,7 @@ export {
 export {
   MAX_RECORD_PORT_FIELDS,
   parseRecordListArgs,
+  type RecordFieldFilterInput,
   type RecordListInput,
 } from "./recordListArgs";
 export { withPortReferences } from "./withPortReferences";

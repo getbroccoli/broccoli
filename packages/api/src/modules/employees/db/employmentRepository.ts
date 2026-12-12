@@ -127,7 +127,7 @@ export function employmentRepository(db: Orm | Tx): EmploymentRepository {
         .from(employments)
         .where(
           sql`${employments.employeeId} = any(${sql.param([...employeeIds])}::uuid[])
-            and ${employments.directManagerId} is not null and ${heldOn(date)}`,
+            and ${employments.directManagerId} is not null and ${employmentHeldOn(date)}`,
         );
       return new Map(rows.map(({ employeeId, managerId }) => [employeeId, managerId!]));
     },
@@ -136,7 +136,7 @@ export function employmentRepository(db: Orm | Tx): EmploymentRepository {
       const rows = await orm()
         .selectDistinct({ id: employments.directManagerId })
         .from(employments)
-        .where(and(inArray(employments.directManagerId, employeeIds), heldOn(date)));
+        .where(and(inArray(employments.directManagerId, employeeIds), employmentHeldOn(date)));
       return new Set(rows.flatMap(({ id }) => (id === null ? [] : [id])));
     },
 
@@ -146,11 +146,11 @@ export function employmentRepository(db: Orm | Tx): EmploymentRepository {
         with recursive above(start, id, depth) as (
           select ${employments.employeeId}, ${employments.directManagerId}, 1 from ${employments}
           where ${employments.employeeId} = any(${sql.param([...employeeIds])}::uuid[])
-            and ${heldOn(date)}
+            and ${employmentHeldOn(date)}
           union all
           select above.start, e.direct_manager_id, above.depth + 1 from ${employments} e
           join above on e.employee_id = above.id
-          where ${heldOn(date, sql`e`)}
+          where ${employmentHeldOn(date, sql`e`)}
         ) cycle id set is_loop using path
         select start, id from above where id is not null and not is_loop order by start, depth`);
       const above = new Map<string, string[]>();
@@ -165,11 +165,11 @@ export function employmentRepository(db: Orm | Tx): EmploymentRepository {
       const rows = await orm().execute<{ id: string; depth: number }>(sql`
         with recursive below(id, depth) as (
           select ${employments.employeeId}, 1 from ${employments}
-          where ${employments.directManagerId} = ${managerId} and ${heldOn(date)}
+          where ${employments.directManagerId} = ${managerId} and ${employmentHeldOn(date)}
           union all
           select e.employee_id, below.depth + 1 from ${employments} e
           join below on e.direct_manager_id = below.id
-          where ${heldOn(date, sql`e`)}
+          where ${employmentHeldOn(date, sql`e`)}
         ) cycle id set is_loop using path
         select id, min(depth)::int as depth from below where not is_loop group by id`);
       return rows.rows;
@@ -186,7 +186,7 @@ export function employmentRepository(db: Orm | Tx): EmploymentRepository {
         .from(
           sql`unnest(${sql.param([...managerIds.keys()])}::uuid[], ${sql.param([...managerIds.values()])}::uuid[]) as changed (employee_id, manager_id)`,
         )
-        .where(sql`${employments.employeeId} = changed.employee_id and ${heldOn(date)}`)
+        .where(sql`${employments.employeeId} = changed.employee_id and ${employmentHeldOn(date)}`)
         .returning({ employeeId: employments.employeeId });
       if (updated.length !== managerIds.size) {
         throw new Error(
@@ -223,7 +223,7 @@ export function firstEmploymentOf(
  * Whether `employment` is the one its person holds on `date`: the one active then or, before it
  * starts, their next one.
  */
-function heldOn(date: CalendarDate, employment: SQL = sql`${employments}`) {
+export function employmentHeldOn(date: CalendarDate, employment: SQL = sql`${employments}`) {
   const held = alias(employments, "held");
   const heldEmployment = new QueryBuilder()
     .select({ id: held.id })

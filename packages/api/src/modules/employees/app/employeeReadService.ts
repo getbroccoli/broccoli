@@ -1,5 +1,4 @@
-import { ApplicationError } from "@getbroccoli/sdk";
-import { parseUuid } from "@getbroccoli/sdk";
+import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import type { CalendarDate } from "@getbroccoli/sdk/dates";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
@@ -7,25 +6,22 @@ import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
 import type { Employee } from "@getbroccoli/sdk/employees";
 import type { HistoryLine } from "@getbroccoli/sdk/records";
 
-import {
-  type CustomField,
-  type CustomFieldFilterInput,
-  type CustomFields,
-  parseFilters,
-  parseOrderField,
-} from "../../../core/customFields";
+import { type CustomFields, parseOrderField } from "../../../core/customFields";
 import { createFileStorageService, type StoredFile } from "../../../core/files";
 import { type ListArgs, paginate } from "@getbroccoli/sdk/db";
 import { parseSearch } from "../../../core/pagination";
-import { createRecordHistoryReaderService } from "../../../core/records";
 import {
-  type EmployeeCustomQuery,
+  createRecordHistoryReaderService,
+  type RecordFieldFilterInput,
+} from "../../../core/records";
+import {
   employeeRepository,
   findEmployeeNamesByUserIds,
   employeeSortValues,
   employmentRepository,
 } from "../db";
 import type { EmployeeOrder, EmployeeOrderField } from "../domain";
+import { parseEmployeeConditions } from "./parseEmployeeConditions";
 import { employeeRecordType } from "./employeeRecordType";
 
 const fileStorage = createFileStorageService();
@@ -35,14 +31,12 @@ export interface EmployeeListArgs extends ListArgs<EmployeeOrderField> {
   orderBy?:
     | (NonNullable<ListArgs<EmployeeOrderField>["orderBy"]> & { customFieldId?: string | null })
     | null;
-  /** `fields`: custom field filters, every one of which must match. */
+  /** `fields`: built-in and custom field filters, every one of which must match. */
   filter?: {
     search?: string | null;
-    /** The department whose people to list; an id that is no uuid lists nobody. */
-    departmentId?: string | null;
     /** The permission profile whose holders to list; a key nobody holds lists nobody. */
     permissionProfile?: string | null;
-    fields?: readonly CustomFieldFilterInput[] | null;
+    fields?: readonly RecordFieldFilterInput[] | null;
   } | null;
 }
 
@@ -115,30 +109,38 @@ export function createEmployeeReadService({
     async listEmployees(ctx, { filter, ...listArgs }) {
       const scope = await ctx.recordScope("employee", "read");
       const search = parseSearch(filter?.search);
-      const askedDepartmentId = filter?.departmentId ?? null;
-      const departmentId = askedDepartmentId === null ? undefined : parseUuid(askedDepartmentId);
       const askedPermissionProfile = filter?.permissionProfile;
       if (askedPermissionProfile != null) {
         ctx.requireOwnIdentity();
         ctx.require("MANAGE_PERMISSIONS");
       }
       const permissionProfile = askedPermissionProfile ?? undefined;
-      const custom = await customQuery(filter?.fields ?? [], listArgs.orderBy?.customFieldId, {
-        sorted: listArgs.orderBy?.field === "CUSTOM_FIELD",
-        readable: async () =>
-          (await customFields?.readableCustomFields(ctx, "employee", scope)) ?? [],
-      });
+      const filters = filter?.fields ?? [];
+      const sortsByCustomField = listArgs.orderBy?.field === "CUSTOM_FIELD";
+      const fields =
+        filters.length || sortsByCustomField
+          ? ((await customFields?.readableCustomFields(ctx, "employee", scope)) ?? [])
+          : [];
+      const conditions = await parseEmployeeConditions(
+        orm,
+        filters,
+        fields,
+        ctx.user?.employeeId ?? null,
+      );
+      const sortField = sortsByCustomField
+        ? parseOrderField(fields, listArgs.orderBy?.customFieldId)
+        : null;
       return paginate(listArgs, {
         order: DEFAULT_ORDER,
-        keysetValues: employeeSortValues(custom.sortField),
+        keysetValues: employeeSortValues(sortField),
         fetch: (query) =>
           employees.findPage({
             ...query,
             search,
             scope,
-            departmentId,
             permissionProfile,
-            ...custom,
+            conditions,
+            sortField,
           }),
       });
     },
@@ -188,17 +190,3 @@ export function createEmployeeReadService({
 }
 
 const DEFAULT_ORDER: EmployeeOrder = { field: "NAME", direction: "ASC" };
-
-/** The custom field filters and sort checked against the fields the caller may read, read only when asked for. */
-async function customQuery(
-  filters: readonly CustomFieldFilterInput[],
-  customFieldId: string | null | undefined,
-  { sorted, readable }: { sorted: boolean; readable: () => Promise<CustomField[]> },
-): Promise<EmployeeCustomQuery> {
-  if (filters.length === 0 && !sorted) return { conditions: [], sortField: null };
-  const fields = await readable();
-  return {
-    conditions: parseFilters(fields, filters),
-    sortField: sorted ? parseOrderField(fields, customFieldId) : null,
-  };
-}

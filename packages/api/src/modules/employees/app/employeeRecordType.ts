@@ -24,7 +24,7 @@ const EDITABLE_FIELDS = [
 ];
 
 /** The employee's own fields, as the panel shows them; Settings lists them as built-in. */
-const BUILT_IN_FIELDS: FieldDescription[] = [
+export const BUILT_IN_FIELDS: FieldDescription[] = [
   { name: "department", label: "Department", kind: "choice" },
   { name: "employmentTerms", label: "Employment terms", kind: "choice" },
   { name: "firstName", label: "First name", kind: "text" },

@@ -40,6 +40,7 @@ export {
   moduleOfRecordType,
   parseChangeReason,
   parseRecordListArgs,
+  type RecordFieldFilterInput,
   permissionObjectOf,
   readableAmong,
   readableChanges,

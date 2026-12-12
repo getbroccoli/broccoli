@@ -2,7 +2,6 @@ import { ApplicationError } from "@getbroccoli/sdk";
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type {
-  FieldDescription,
   PortRecord,
   RecordCustomFields,
   RecordPort,
@@ -11,7 +10,7 @@ import type {
 } from "@getbroccoli/sdk/records";
 import type { SecurityContext, Subject } from "@getbroccoli/sdk/security";
 
-import { type CustomField, historyField } from "../domain";
+import { type CustomField, descriptionOfField, historyField } from "../domain";
 import { createCustomFieldVisibility } from "./customFieldVisibility";
 import { withProcessFields } from "./withProcessFields";
 
@@ -151,21 +150,6 @@ function withCustomFieldsPort<Port extends RecordPort>(
       );
       return new Map(records.map((record) => [record.id, record]));
     },
-  };
-}
-
-/** A served custom field as screens see it: filterable, and sortable unless it holds a person. */
-function descriptionOfField(field: CustomField): FieldDescription {
-  return {
-    name: field.id,
-    label: field.label,
-    kind: field.type,
-    ...(field.type === "choice" && {
-      options: field.options.map(({ id, label }) => ({ id, label })),
-    }),
-    filterable: true,
-    // A person's value is an employee id, which no reader knows the order of.
-    sortable: field.type !== "person",
   };
 }
 

@@ -1,23 +1,30 @@
-import { eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
+import { and, eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
 import {
   containsPattern,
   type KeysetQuery,
   type Orm,
   type OrmTransaction,
 } from "@getbroccoli/sdk/db";
-import type { RecordScope } from "@getbroccoli/sdk/security";
+import { todayInUtc } from "@getbroccoli/sdk/dates";
+import { type FieldKind, type RecordCondition, recordConditionSql } from "@getbroccoli/sdk/records";
+import { inRecordScope, type RecordScope } from "@getbroccoli/sdk/security";
+
+import type { CustomField } from "../../../core/customFields";
 
 import { userPermissionProfiles } from "../../../core/security";
 import type { EmployeeOrderField } from "../domain";
-import type { EmployeeCustomQuery } from "./employeeCustomFieldQuery";
+import { customFieldFilterExpression } from "./employeeCustomFieldQuery";
 import { employees } from "./employeesTable";
+import { employmentHeldOn, firstEmploymentOf } from "./employmentRepository";
+import { employments } from "./employmentsTable";
 
-export interface EmployeePageQuery
-  extends KeysetQuery<EmployeeOrderField, unknown[]>, Partial<EmployeeCustomQuery> {
+export type EmployeeCondition = RecordCondition & { kind: FieldKind };
+
+export interface EmployeePageQuery extends KeysetQuery<EmployeeOrderField, unknown[]> {
   /** Trimmed and non-blank, or null for no filter. */
   search: string | null;
-  /** The department whose people to list; null matches nobody, for a filter id that is no uuid; absent lists everyone. */
-  departmentId?: string | null;
+  conditions?: readonly EmployeeCondition[];
+  sortField?: CustomField | null;
   /** The profile whose holders to list; absent lists everyone, a key nobody holds lists nobody. */
   permissionProfile?: string | null;
   /** The employees the caller may read; `inRecordScope` refuses "none". */
@@ -33,10 +40,17 @@ export function employeeSearchCondition(search: string): SQL {
   )!;
 }
 
-/** The condition a department filter adds; absent filters nothing, null matches nobody. */
-export function employeeDepartmentCondition(departmentId: string | null | undefined): SQL[] {
-  if (departmentId === undefined) return [];
-  return [departmentId === null ? sql`false` : eq(employees.departmentId, departmentId)];
+/** A checked field condition, with a manager outside the caller's scope counted as empty. */
+export function employeeFieldCondition(
+  db: Orm,
+  condition: EmployeeCondition,
+  scope: RecordScope,
+): SQL | undefined {
+  return recordConditionSql(
+    employeeFieldExpression(db, condition, scope),
+    condition.kind,
+    condition,
+  );
 }
 
 /** The condition a permission profile filter adds: people whose user holds it; absent filters nothing, null matches nobody. */
@@ -55,4 +69,36 @@ export function employeePermissionProfileCondition(
         .where(eq(userPermissionProfiles.profile, profile)),
     ),
   ];
+}
+
+function employeeFieldExpression(
+  db: Orm,
+  { field, kind }: EmployeeCondition,
+  scope: RecordScope,
+): SQL {
+  switch (field) {
+    case "department":
+      return sql`${employees.departmentId}`;
+    case "location":
+      return sql`${employees.locationId}`;
+    case "jobTitle":
+      return sql`${employees.jobTitle}`;
+    case "startDate":
+      return sql`${firstEmploymentOf(employees.id, employments.startDate)}`;
+    case "manager": {
+      const manager = db
+        .select({ id: employments.directManagerId })
+        .from(employments)
+        .where(
+          and(
+            eq(employments.employeeId, employees.id),
+            employmentHeldOn(todayInUtc()),
+            inRecordScope(scope, employments.directManagerId),
+          ),
+        );
+      return sql`${manager}`;
+    }
+    default:
+      return customFieldFilterExpression(field, kind);
+  }
 }

@@ -7,11 +7,11 @@ import { createResolvers } from "./graphql";
 
 // Public values.
 export { createCustomFields } from "./app";
-export { CustomFieldDefinitionsRefused, parseFilters, parseOrderField } from "./domain";
+export { CustomFieldDefinitionsRefused, descriptionOfField, parseOrderField } from "./domain";
 
 // Public types.
 export type { CustomFieldReading, CustomFields, CustomFieldValueInput } from "./app";
-export type { CustomField, CustomFieldCondition, CustomFieldFilterInput } from "./domain";
+export type { CustomField } from "./domain";
 
 /** The custom field types in the API; the record types that hold fields add `fields` themselves. */
 export function customFieldsManifest(customFields: CustomFields): {

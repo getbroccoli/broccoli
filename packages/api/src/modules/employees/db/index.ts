@@ -2,7 +2,7 @@ export { employeeRepository, type EmployeeRepository } from "./employeeRepositor
 export { findEmployeeNamesByUserIds } from "./findEmployeeNamesByUserIds";
 export { findSandboxSampleUserId } from "./findSandboxSampleUserId";
 export { employeeSortValues } from "./employeeOrder";
-export type { EmployeeCustomQuery } from "./employeeCustomFieldQuery";
+export type { EmployeeCondition } from "./employeePageQuery";
 export { employmentRepository, type EmploymentRepository } from "./employmentRepository";
 export { employeeFieldValuesRepository } from "./employeeFieldValuesRepository";
 export { employees } from "./employeesTable";

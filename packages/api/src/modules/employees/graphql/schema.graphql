@@ -189,12 +189,10 @@ input EmployeeOrder {
 input EmployeeFilter {
   "Matches full name or email containing it, ignoring case; at most 100 characters."
   search: String
-  "Only people in this department; an id that is no uuid lists nobody."
-  departmentId: ID
   "Only people whose user holds this permission profile. Needs `MANAGE_PERMISSIONS` and own identity."
   permissionProfile: ID
-  "Only employees matching every one, each on a custom field `customFields` lists; at most 20."
-  fields: [CustomFieldFilter!]
+  "Only employees matching every condition on department, location, jobTitle, startDate, manager or a readable custom field; at most 20."
+  fields: [RecordFieldFilter!]
 }
 
 input EmployeeCreateInput {
