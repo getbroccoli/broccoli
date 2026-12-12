@@ -14,7 +14,7 @@ export function forgetPersonTimeOff(cache: ApolloCache, employeeId: string): voi
   forgetPersonTimeOffFigures(cache, employeeId);
 }
 
-/** Drops a person's figures and requests after a decision already refreshed the calendar. */
+/** Drops a person's figures and requests, so whatever shows them reads them again. */
 function forgetPersonTimeOffFigures(cache: ApolloCache, employeeId: string): void {
   const id = cache.identify({ __typename: "Employee", id: employeeId });
   // No garbage collection: a bulk change calls this for each person moved.

@@ -12,6 +12,8 @@ type Props = { employee: { id: string; firstName: string } };
 export function PersonTimeOff({ employee }: Props) {
   const { data, error, refetch } = useQuery(PersonTimeOffDocument, {
     variables: { id: employee.id },
+    // An admin's allowance adjustment changes the figures here and sends no nudge.
+    fetchPolicy: "cache-and-network",
   });
   const timeOff = data?.employee;
   if (error && !timeOff) {

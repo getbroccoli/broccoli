@@ -127,6 +127,8 @@ function useBookingTypes(employeeId: string): {
   const ownQuery = useQuery(BookingPersonTypesDocument, {
     variables: { id: employeeId },
     skip: !employeeId,
+    // An admin's allowance adjustment changes the figures here and sends no nudge.
+    fetchPolicy: "cache-and-network",
   });
   const own = ownQuery.data?.employee?.timeOffTypes;
   const company = useQuery(BookingCompanyTypesDocument, { skip: !admin }).data?.timeOffSettings
