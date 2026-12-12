@@ -115,7 +115,7 @@ function conditionOf(
         ? { field: name, contains: operators.contains! }
         : null;
     case "isMe":
-      if ((field.kind !== "person" && field.kind !== "people") || !operators.isMe) return null;
+      if (field.kind !== "person" || !operators.isMe) return null;
       return { field: name, in: parsing.employeeId ? [parsing.employeeId] : [] };
     default:
       return null;
@@ -143,7 +143,6 @@ function storedValue(
     case "choice":
       return field.options?.some(({ id }) => id === value) ? value : undefined;
     case "person":
-    case "people":
       return typeof value === "string" ? (parseUuid(value) ?? undefined) : undefined;
     case "link":
       return typeof value === "string" ? (canonicalId(field.to!, value) ?? undefined) : undefined;

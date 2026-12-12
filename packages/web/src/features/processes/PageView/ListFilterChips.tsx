@@ -21,7 +21,7 @@ export function ListFilterChips({ filters, fields, onRemove }: Props) {
     ...new Set(
       filters.flatMap(({ field, equals }) =>
         typeof equals === "string" &&
-        fields.some(({ name, kind }) => name === field && (kind === "PERSON" || kind === "PEOPLE"))
+        fields.some(({ name, kind }) => name === field && kind === "PERSON")
           ? [equals]
           : [],
       ),
@@ -65,6 +65,6 @@ function filterValueText(condition: RecordListFilter, field: ListField, today: s
   if (condition.from !== undefined)
     return t("processes.list.rangeFrom", { value: text(condition.from) });
   if (condition.to !== undefined) return t("processes.list.rangeTo", { value: text(condition.to) });
-  if (field.kind === "PERSON" || field.kind === "PEOPLE") return t("processes.form.nameUnknown");
+  if (field.kind === "PERSON") return t("processes.form.nameUnknown");
   return condition.contains ?? text(condition.equals);
 }

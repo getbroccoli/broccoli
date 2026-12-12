@@ -38,7 +38,6 @@ export function viewerFilterSchema(
       return z.strictObject({ field: name, in: z.array(option).min(1).max(100) });
     }
     case "PERSON":
-    case "PEOPLE":
       return z.union([
         z.strictObject({ field: name, equals: z.guid().transform((id) => id.toLowerCase()) }),
         z.strictObject({ field: name, isMe: z.literal(true) }),

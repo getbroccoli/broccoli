@@ -16,7 +16,7 @@ export function ListFilterValue({ field, onAdd }: Props) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const name = field.name;
-  if (field.kind === "PERSON" || field.kind === "PEOPLE") {
+  if (field.kind === "PERSON") {
     return (
       <div className="grid gap-2">
         <Button

@@ -1,12 +1,4 @@
-import {
-  arrayContains,
-  arrayOverlaps,
-  getTableColumns,
-  gte,
-  ilike,
-  lte,
-  type SQL,
-} from "drizzle-orm";
+import { getTableColumns, gte, ilike, lte, type SQL } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
@@ -115,7 +107,7 @@ export interface RecordListSource<Table extends PgTable> {
   fields: readonly FieldDescription[];
   /**
    * The column of each field a filter or the order may name, holding the field's stored value as
-   * `toRecord` returns it, which cursors hold. A filterable `people` field uses a UUID array.
+   * `toRecord` returns it, which cursors hold.
    */
   columns: Readonly<Record<string, AnyPgColumn>>;
   /** The JSONB column holding each custom field's value by field id, for the fields `args.customFields` names. */
@@ -238,14 +230,6 @@ function conditionSql<Table extends PgTable>(
 ): SQL | undefined {
   const field = fieldValueOf(source, customFields, condition.field);
   if (!field) throw missingFieldError(source, customFields, condition.field, "filter");
-  if (field.kind === "people") {
-    const column = source.columns[condition.field]!;
-    if ("equals" in condition) return arrayContains(column, [condition.equals]);
-    if ("in" in condition)
-      return condition.in.length ? arrayOverlaps(column, [...condition.in]) : sql`false`;
-    if ("isEmpty" in condition)
-      return eq(sql`coalesce(cardinality(${column}), 0) = 0`, condition.isEmpty);
-  }
   if ("contains" in condition) return ilike(field.expression, containsPattern(condition.contains));
   if ("isEmpty" in condition) {
     return condition.isEmpty ? isNull(field.expression) : isNotNull(field.expression);
