@@ -1,1 +1,6 @@
-export { FilterBar, type FilterBarText, type FilterPersonPickerProps } from "./FilterBar";
+export {
+  FilterBar,
+  type FilterBarText,
+  type FilterLinkPickerProps,
+  type FilterPersonPickerProps,
+} from "./FilterBar";

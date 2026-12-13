@@ -1,6 +1,7 @@
 import { useQuery } from "@apollo/client/react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { portFilterOf, type RecordListProps } from "@getbroccoli/web-sdk/pages";
+import { useCache } from "@getbroccoli/web-sdk/data";
 import {
   fieldFilterOf,
   isAvailable,
@@ -8,10 +9,14 @@ import {
   type FilterField,
   type FilterKind,
 } from "@getbroccoli/web-sdk/ui";
+import { type ApolloCache } from "@apollo/client";
 import { useState } from "react";
 
 import { RecordListRowsDocument, RecordListTypeDocument } from "@/__generated__/graphql";
+import { type LabelColour } from "@/__generated__/graphql";
+import { COLOUR_CLASSES, useLabels } from "@/features/labels";
 
+import { cachedRecordTitle } from "../cache";
 import { CREATED_BY, fieldsOf, type ListField } from "./listField";
 import { listQueryOf, type ListSearch } from "./listQueryOf";
 
@@ -81,7 +86,11 @@ function useRecordListChips(
   const chips = selected.scope === scope ? selected.chips.slice(0, query.filterSlots) : [];
   const setChips = (next: FilterChip[]) => setSelected({ scope, chips: next });
   if (selected.scope !== scope) setChips([]);
-  const chipFields = filterBar ? recordFilterFields(fields) : [];
+  const cache = useCache();
+  const catalogue = useLabels(!filterBar || !fields.some(({ kind }) => kind === "LABELS"));
+  const chipFields = filterBar
+    ? recordFilterFields(fields, chips, cache, labelOptionsOf(catalogue.data?.labels ?? []))
+    : [];
   const chipFilters = chips.flatMap((chip) =>
     isAvailable(chip, chipFields) ? (fieldFilterOf(chip) ?? []) : [],
   );
@@ -96,11 +105,57 @@ const FILTER_KINDS: Partial<Record<ListField["kind"], FilterKind>> = {
   BOOLEAN: "boolean",
   CHOICE: "choice",
   PERSON: "person",
+  LABELS: "labels",
+  LINK: "link",
 };
 
-function recordFilterFields(fields: readonly ListField[]): FilterField[] {
-  return fields.flatMap(({ filterable, name, label, kind, options }) => {
+/** A label as its picked chip shows it: its name in its colour. */
+type LabelOption = NonNullable<FilterField["options"]>[number];
+
+/** The bar's fields, each with the labels or records it picks: a gone one is no option, so not applied. */
+function recordFilterFields(
+  fields: readonly ListField[],
+  chips: readonly FilterChip[],
+  cache: ApolloCache,
+  labels: readonly LabelOption[],
+): FilterField[] {
+  return fields.flatMap(({ filterable, name, label, kind, options, to }) => {
     const filterKind = FILTER_KINDS[kind];
-    return filterable && filterKind ? [{ name, label, kind: filterKind, options }] : [];
+    if (!filterable || !filterKind) return [];
+    if (kind === "LABELS") return [{ name, label, kind: filterKind, options: labels }];
+    if (kind === "LINK") {
+      const picked = pickedRecordsOf(chips, name, to ?? null, cache);
+      return [{ name, label, kind: filterKind, to, options: picked }];
+    }
+    return [{ name, label, kind: filterKind, options }];
   });
+}
+
+/** The records this link field's chips name, each with the title its picker cached. */
+function pickedRecordsOf(
+  chips: readonly FilterChip[],
+  field: string,
+  recordType: string | null,
+  cache: ApolloCache,
+) {
+  if (!recordType) return [];
+  const ids = new Set(
+    chips.flatMap((chip) =>
+      chip.field === field && chip.operator === "isAnyOf" && Array.isArray(chip.value)
+        ? chip.value.filter((id): id is string => typeof id === "string")
+        : [],
+    ),
+  );
+  return [...ids].flatMap((id) => {
+    const title = cachedRecordTitle(cache, recordType, id);
+    return title === null ? [] : [{ id, label: title }];
+  });
+}
+
+function labelOptionsOf(labels: readonly { id: string; name: string; colour: LabelColour }[]) {
+  return labels.map(({ id, name, colour }) => ({
+    id,
+    label: name,
+    className: COLOUR_CLASSES[colour],
+  }));
 }

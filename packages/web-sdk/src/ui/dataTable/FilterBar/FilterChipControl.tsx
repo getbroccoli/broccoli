@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "../../dropdown-menu";
 import { type FilterChip, type FilterField, operatorsOf, withOperator } from "../filterChips";
-import type { FilterBarText, FilterPersonPickerProps } from "./FilterBar";
+import type { FilterBarText, FilterLinkPickerProps, FilterPersonPickerProps } from "./FilterBar";
 import { FilterValuePicker } from "./FilterValuePicker";
 
 type Props = {
@@ -20,6 +20,7 @@ type Props = {
   text: FilterBarText;
   renderPersonPicker?: (props: FilterPersonPickerProps) => ReactNode;
   personLabel?: (id: string) => string | undefined;
+  renderLinkPicker?: (props: FilterLinkPickerProps) => ReactNode;
 };
 
 export function FilterChipControl({
@@ -31,6 +32,7 @@ export function FilterChipControl({
   text,
   renderPersonPicker,
   personLabel,
+  renderLinkPicker,
 }: Props) {
   const value =
     chip.operator === "contains" ? (typeof chip.value === "string" ? chip.value : "") : null;
@@ -89,6 +91,7 @@ export function FilterChipControl({
               text={text}
               renderPersonPicker={renderPersonPicker}
               personLabel={personLabel}
+              renderLinkPicker={renderLinkPicker}
             />
           )}
         </>

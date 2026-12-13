@@ -145,13 +145,17 @@ query RecordListPeople($ids: [ID!]!) {
   }
 }
 
+fragment RecordRowTitle on RecordRow {
+  id
+  title
+}
+
 query RecordPickerOptions($recordType: ID!, $titleContains: String) {
   records(recordType: $recordType, titleContains: $titleContains, first: 8) {
     edges {
       node {
-        id
+        ...RecordRowTitle @unmask
         recordType
-        title
       }
     }
   }

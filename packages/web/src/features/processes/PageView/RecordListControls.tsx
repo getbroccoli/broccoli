@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { EmployeeFilterBar } from "@/features/employees";
 
+import { LinkFilterPicker } from "./LinkFilterPicker";
 import { RecordListToolbar } from "./RecordListToolbar";
 import type { useRecordList } from "./useRecordList";
 
@@ -37,6 +38,7 @@ export function RecordListControls({ list, hidden, filterBar, reopen, actions }:
             viewer.setChips(next);
           }}
           maxChips={query.filterSlots}
+          renderLinkPicker={(picker) => <LinkFilterPicker {...picker} />}
         >
           {toolbar}
         </EmployeeFilterBar>

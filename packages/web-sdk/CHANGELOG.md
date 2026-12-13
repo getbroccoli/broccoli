@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.28
+
+### Added
+
+- `FilterBar` offers a `labels` kind, whose chip picks from the shared labels, and a `link` kind, whose chip picks the linked record type's records through `renderLinkPicker`.
+
+### Changed
+
+- The page catalog's `RecordList` text names the labels and link fields a `filterBar` filters on.
+
+### What to change in your module
+
+- A list with `filterBar: true` now offers chips on its filterable labels and link fields too; nothing changes in the page spec.
+
 ## 0.1.27
 
 ### Added

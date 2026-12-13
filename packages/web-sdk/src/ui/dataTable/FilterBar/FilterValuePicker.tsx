@@ -6,7 +6,7 @@ import { DatePicker } from "../../date-picker";
 import { Input } from "../../input";
 import { Popover, PopoverContent, PopoverTrigger } from "../../popover";
 import type { FilterChip, FilterField } from "../filterChips";
-import type { FilterBarText, FilterPersonPickerProps } from "./FilterBar";
+import type { FilterBarText, FilterLinkPickerProps, FilterPersonPickerProps } from "./FilterBar";
 
 type Props = {
   field: FilterField;
@@ -16,6 +16,7 @@ type Props = {
   text: FilterBarText;
   renderPersonPicker?: (props: FilterPersonPickerProps) => ReactNode;
   personLabel?: (id: string) => string | undefined;
+  renderLinkPicker?: (props: FilterLinkPickerProps) => ReactNode;
 };
 
 export function FilterValuePicker({
@@ -26,6 +27,7 @@ export function FilterValuePicker({
   text,
   renderPersonPicker,
   personLabel,
+  renderLinkPicker,
 }: Props) {
   const { value, operator } = chip;
   const values: unknown[] = Array.isArray(value) ? value : [];
@@ -91,10 +93,12 @@ export function FilterValuePicker({
           : shown || text.select}
       </PopoverTrigger>
       <PopoverContent align="start" className="max-w-[90vw]" aria-label={field.label}>
-        {field.kind === "choice" ? (
+        {field.kind === "choice" || field.kind === "labels" ? (
           <ChoiceOptions options={field.options} ids={ids} onChange={onChange} />
         ) : field.kind === "person" ? (
           renderPersonPicker?.({ field, ids, onChange })
+        ) : field.kind === "link" ? (
+          renderLinkPicker?.({ field, ids, onChange })
         ) : field.kind === "boolean" ? (
           <div className="flex gap-2">
             {[true, false].map((choice) => (

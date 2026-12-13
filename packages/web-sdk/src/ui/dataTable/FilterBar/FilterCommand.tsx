@@ -78,7 +78,7 @@ export function FilterCommand({ fields, text, disabled, onAdd }: Props) {
             {term && (
               <CommandGroup heading={text.values}>
                 {fields.flatMap((field) =>
-                  (field.kind === "choice" ? (field.options ?? []) : [])
+                  (field.kind === "choice" || field.kind === "labels" ? (field.options ?? []) : [])
                     .filter(({ label }) => matches(label))
                     .map((option) => (
                       <CommandItem

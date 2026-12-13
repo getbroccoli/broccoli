@@ -4,7 +4,12 @@ export { type DataTableSort } from "./SortableHeader";
 export { type DataTablePager, TablePager } from "./TablePager";
 export { TableSearchField } from "./TableSearchField";
 export { TableSkeleton, TableState } from "./TableStates";
-export { FilterBar, type FilterBarText, type FilterPersonPickerProps } from "./FilterBar";
+export {
+  FilterBar,
+  type FilterBarText,
+  type FilterLinkPickerProps,
+  type FilterPersonPickerProps,
+} from "./FilterBar";
 export {
   fieldFilterOf,
   filterChipSchema,

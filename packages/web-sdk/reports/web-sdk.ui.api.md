@@ -310,10 +310,14 @@ export interface FilterField {
         label: string;
         className?: string;
     }[];
+    to?: string | null;
 }
 
 // @public (undocumented)
-export type FilterKind = "text" | "number" | "date" | "boolean" | "choice" | "person";
+export type FilterKind = "text" | "number" | "date" | "boolean" | "choice" | "person" | "labels" | "link";
+
+// @public
+export type FilterLinkPickerProps = FilterPersonPickerProps;
 
 // @public (undocumented)
 export type FilterOperator = "contains" | "is" | "isAnyOf" | "isMe" | "atLeast" | "atMost" | "between" | "isEmpty" | "isNotEmpty";
@@ -400,6 +404,7 @@ type Props_4 = {
     children?: ReactNode;
     renderPersonPicker?: (props: FilterPersonPickerProps) => ReactNode;
     personLabel?: (id: string) => string | undefined;
+    renderLinkPicker?: (props: FilterLinkPickerProps) => ReactNode;
 };
 
 // @public (undocumented)

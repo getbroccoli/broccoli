@@ -26,6 +26,7 @@ export {
   TableState,
   FilterBar,
   type FilterBarText,
+  type FilterLinkPickerProps,
   type FilterPersonPickerProps,
   fieldFilterOf,
   filterChipSchema,

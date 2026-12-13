@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-export type FilterKind = "text" | "number" | "date" | "boolean" | "choice" | "person";
+export type FilterKind =
+  "text" | "number" | "date" | "boolean" | "choice" | "person" | "labels" | "link";
 
 export type FilterOperator =
   | "contains"
@@ -13,12 +14,14 @@ export type FilterOperator =
   | "isEmpty"
   | "isNotEmpty";
 
-/** A field the bar offers and, for a choice, its options. */
+/** A field the bar offers and, for a choice or labels field, its options. */
 export interface FilterField {
   name: string;
   label: string;
   kind: FilterKind;
   options?: readonly { id: string; label: string; className?: string }[];
+  /** For a link field, the record type it links to, which its picker searches. */
+  to?: string | null;
 }
 
 /** One chip, including incomplete chips the bar can show before sending a condition. */
@@ -97,6 +100,8 @@ export function isAvailable(chip: FilterChip, fields: readonly FilterField[]): b
   const values: unknown[] = Array.isArray(chip.value) ? chip.value : [chip.value];
   switch (field.kind) {
     case "choice":
+    case "labels":
+    case "link":
       return values.every(
         (value) => value === null || field.options?.some(({ id }) => id === value),
       );
@@ -122,6 +127,8 @@ const OPERATORS: Record<FilterKind, readonly FilterOperator[]> = {
   boolean: ["is"],
   choice: ["isAnyOf", "isEmpty", "isNotEmpty"],
   person: ["isAnyOf", "isMe", "isEmpty", "isNotEmpty"],
+  labels: ["isAnyOf"],
+  link: ["isAnyOf", "isEmpty", "isNotEmpty"],
 };
 
 const SHAPES = {
