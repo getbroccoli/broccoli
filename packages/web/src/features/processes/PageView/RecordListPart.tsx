@@ -183,8 +183,12 @@ export function RecordListPart({
       />
     </>
   );
+  // A part that shows nothing renders nothing, so a page's side column keeps no empty box of its
+  // own: an aside holding only this list is :empty and collapses.
+  const showsControls = !selecting && Boolean(showControls || (!fold && !noRows && slots?.actions));
+  if (!(fold && !foldedEmpty) && !selecting && !showsControls && !showResults) return null;
   return (
-    <div className="grid grid-cols-1 gap-2 empty:hidden">
+    <div className="grid grid-cols-1 gap-2">
       {fold && !foldedEmpty && (
         <FoldHeading
           title={
