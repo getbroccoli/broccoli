@@ -15,7 +15,7 @@ import { createJobRunner } from "./core/jobs";
 import { claimPackageDemo, prepareSeedError, type PrepareSeed } from "./core/sandboxes";
 import { createSecretBox, ensureSecret } from "./core/secrets";
 import { createModules, type ModuleSettings, type OptionalModule } from "./modules";
-import { demoPeople, prepareDemoPeople } from "./modules/demo";
+import { DEMO_PEOPLE_PARTNER_KEY, demoPeople, prepareDemoPeople } from "./modules/demo";
 import { createEmployeeSetupService } from "./modules/employees";
 import { demoStartWith } from "./modules/imports";
 import { prepareSettingsImport, type SettingsImport, type TimeOffSeedPart } from "./sandboxSeed";
@@ -112,7 +112,7 @@ async function prepareLiveCopy(
   await transact(async (tx) => {
     if (await setup.hasDemoEmployees(system, tx)) await claimPackageDemo(tx, liveDemoKeys);
     const linked = await setup.linkDemoPeopleToUsers(system, tx, sandboxEmail);
-    await giveDemoAdmin(system, tx, linked, profiles);
+    await giveDemoSandboxProfiles(system, tx, linked, profiles);
   });
 }
 
@@ -147,29 +147,30 @@ async function startSandboxDemo(
       tx,
       sandboxEmail,
     );
-    await giveDemoAdmin(system, tx, linked, profiles);
+    await giveDemoSandboxProfiles(system, tx, linked, profiles);
   });
 }
 
 /**
- * Gives the demo person whose job is an HR admin's the Admin profile, never the owner, so an agent
- * checks admin-only screens and flows in its sandbox's sample data.
+ * Gives the demo company's sandbox profiles, never the owner: Admin to the admin sample person and
+ * the People Partner profile to the HR person, so an agent checks admin-only screens and everyone's
+ * time off.
  */
-async function giveDemoAdmin(
+async function giveDemoSandboxProfiles(
   system: SecurityContext,
   tx: Tx,
   linked: readonly { id: string; email: string }[],
   profiles: ProfileDefinitions,
 ) {
-  const adminEmail = demoPeople(todayInUtc()).find(({ isAdmin }) => isAdmin)?.employee.email;
-  const admin = linked.find(({ email }) => email === adminEmail);
-  if (!admin) return;
-  await createEmployeeSetupService().giveDemoProfiles(
-    system,
-    tx,
-    [{ employeeId: admin.id, profile: "ADMIN" }],
-    profiles,
-  );
+  const people = demoPeople(todayInUtc());
+  const grants = linked.flatMap(({ id: employeeId, email }) => {
+    const person = people.find(({ employee }) => employee.email === email);
+    if (person?.isAdmin) return [{ employeeId, profile: "ADMIN" }];
+    if (person?.isPeoplePartner) return [{ employeeId, profile: DEMO_PEOPLE_PARTNER_KEY }];
+    return [];
+  });
+  if (grants.length === 0) return;
+  await createEmployeeSetupService().giveDemoProfiles(system, tx, grants, profiles);
 }
 
 /** A snapshot seed keeps the copy's data; a destination with none must fail before migrating it. */

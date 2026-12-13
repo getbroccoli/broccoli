@@ -5,6 +5,7 @@ import type {
   SecurityContext,
 } from "@getbroccoli/sdk/security";
 
+import { isCustomProfileKey, permissionProfilesRepository } from "../../../core/security";
 import { findDemoEmployeeIdsWithUsers } from "../db";
 import { changePermissionProfiles } from "./changePermissionProfiles";
 
@@ -21,7 +22,8 @@ export async function giveDemoProfiles(
   ctx.requireSystem();
   const ids = [...new Set(grants.map(({ employeeId }) => employeeId))];
   const eligible = new Set(await findDemoEmployeeIdsWithUsers(tx, ids));
-  for (const [profile, employeeIds] of grantsByProfile(grants, eligible)) {
+  const stored = await grantsWithStoredProfiles(tx, grants);
+  for (const [profile, employeeIds] of grantsByProfile(stored, eligible)) {
     await changePermissionProfiles(tx, ctx, {
       employeeIds,
       give: [profile],
@@ -30,6 +32,26 @@ export async function giveDemoProfiles(
       inactive: new Set(),
     });
   }
+}
+
+/**
+ * The grants whose custom profile is still stored: a sandbox copied from a live that predates the
+ * profile has none, so its people keep only the profiles they can hold.
+ */
+async function grantsWithStoredProfiles(
+  tx: Tx,
+  grants: readonly { employeeId: string; profile: PermissionProfile }[],
+): Promise<readonly { employeeId: string; profile: PermissionProfile }[]> {
+  const keys = [
+    ...new Set(
+      grants.map(({ profile }) => profile).filter((profile) => isCustomProfileKey(profile)),
+    ),
+  ];
+  if (keys.length === 0) return grants;
+  const stored = new Set(
+    (await permissionProfilesRepository(tx).findByKeys(keys)).map(({ key }) => key),
+  );
+  return grants.filter(({ profile }) => !isCustomProfileKey(profile) || stored.has(profile));
 }
 
 /** The eligible people's ids by profile, each id once, in the order the grants name them. */

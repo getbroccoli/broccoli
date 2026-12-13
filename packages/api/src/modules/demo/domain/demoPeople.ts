@@ -12,6 +12,8 @@ export interface DemoPerson {
   isOwner: boolean;
   /** The person who holds Admin in a sandbox, where demo people have accounts. */
   isAdmin: boolean;
+  /** The person who holds the demo People Partner profile in a sandbox, where demo people have accounts. */
+  isPeoplePartner: boolean;
 }
 
 /** The demo company's people, with start dates counted from `today`. */
@@ -26,6 +28,7 @@ export function demoPeople(today: CalendarDate): DemoPerson[] {
         startedDaysAgo,
         isOwner = false,
         isAdmin = false,
+        isPeoplePartner = false,
       },
       index,
     ) => ({
@@ -41,6 +44,7 @@ export function demoPeople(today: CalendarDate): DemoPerson[] {
       locationName: DEMO_LOCATIONS[index % DEMO_LOCATIONS.length]!,
       isOwner,
       isAdmin,
+      isPeoplePartner,
     }),
   );
 }
