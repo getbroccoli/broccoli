@@ -14,8 +14,8 @@ export function RecordListToolbarStart({
   list: { query, changeSearch, viewer },
   filterBar,
   titleField,
-  actions,
-}: RecordListToolbarProps & { actions?: ReactNode }) {
+  trailing,
+}: RecordListToolbarProps & { trailing?: ReactNode }) {
   const { views, view, hasToolbarFilters, viewerFilter, filterSlots, allowedFields } = query;
   const changeView = (slug: string) =>
     changeSearch({
@@ -54,10 +54,10 @@ export function RecordListToolbarStart({
               ? { views, onChange: changeView, heading: t("processes.list.savedViews") }
               : undefined
           }
-          trailing={actions}
+          trailing={trailing}
         />
       )}
-      {!filterBar && actions}
+      {!filterBar && trailing}
       {hasToolbarFilters && (
         <ListFilterPicker
           fields={allowedFields}

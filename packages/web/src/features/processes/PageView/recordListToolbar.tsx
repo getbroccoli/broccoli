@@ -51,7 +51,7 @@ export function recordListToolbar({
   const main = hasToolbar || views.length > 0;
   const sorts = main && props.columns.some(({ sortKey }) => sortKey);
   return {
-    start: (actions: ReactNode) => <RecordListToolbarStart {...parts} actions={actions} />,
+    start: (actions: ReactNode) => <RecordListToolbarStart {...parts} trailing={actions} />,
     end: (props.actions || sorts || hasColumnMenu) && (
       <RecordListToolbarEnd {...parts} sorts={sorts} />
     ),
