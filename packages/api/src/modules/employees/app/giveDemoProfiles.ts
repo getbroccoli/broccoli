@@ -35,8 +35,9 @@ export async function giveDemoProfiles(
 }
 
 /**
- * The grants whose custom profile is still stored: a sandbox copied from a live that predates the
- * profile has none, so its people keep only the profiles they can hold.
+ * The grants whose custom profile is still stored and active: a sandbox copied from a live that
+ * predates the profile has none, and one whose owner deactivated it has a deactivated row, skipped
+ * as a missing one is, so its people keep only the profiles they can hold.
  */
 async function grantsWithStoredProfiles(
   tx: Tx,
@@ -49,7 +50,9 @@ async function grantsWithStoredProfiles(
   ];
   if (keys.length === 0) return grants;
   const stored = new Set(
-    (await permissionProfilesRepository(tx).findByKeys(keys)).map(({ key }) => key),
+    (await permissionProfilesRepository(tx).findByKeys(keys))
+      .filter(({ active }) => active)
+      .map(({ key }) => key),
   );
   return grants.filter(({ profile }) => !isCustomProfileKey(profile) || stored.has(profile));
 }

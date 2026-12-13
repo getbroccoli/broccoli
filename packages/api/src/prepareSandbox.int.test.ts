@@ -4,8 +4,16 @@ import { join } from "node:path";
 import { ormOf, sql } from "@getbroccoli/sdk/db";
 import { onTestFinished } from "vitest";
 
-import { createJobRunner, createLogger, expect, test, TEST_SECRET_BOX } from "#test/support";
-import { connectDatabase } from "./core/db";
+import {
+  createJobRunner,
+  createLogger,
+  expect,
+  test,
+  TEST_SECRET_BOX,
+  type TestSeed,
+} from "#test/support";
+import { connectDatabase, type Database } from "./core/db";
+import { permissionProfiles } from "./core/security";
 import { createModules, type OptionalModule } from "./modules";
 import { prepareSandbox } from "./prepareSandbox";
 
@@ -74,6 +82,39 @@ test("a live copy fills only the package whose journal is new to the copy", asyn
   expect(rows).toEqual([{ module: "acme.candidate" }]);
 });
 
+test("prepares a live copy whose demo person has no People Partner profile", async ({
+  databaseUrl,
+  seed,
+}) => {
+  using folder = mkdtempDisposableSync(join(tmpdir(), "broccoli-prepare-sandbox-"));
+  const held = await heldProfilesAfterPrepare({ databaseUrl, dataDir: folder.path, seed });
+
+  expect(held).toEqual([]);
+});
+
+test("never gives a deactivated People Partner profile in a live copy", async ({
+  databaseUrl,
+  seed,
+}) => {
+  using folder = mkdtempDisposableSync(join(tmpdir(), "broccoli-prepare-sandbox-"));
+  const held = await heldProfilesAfterPrepare({
+    databaseUrl,
+    dataDir: folder.path,
+    seed,
+    beforePrepare: async (database) => {
+      await database.orm.insert(permissionProfiles).values({
+        key: PEOPLE_PARTNER_KEY,
+        builtIn: false,
+        active: false,
+        label: "People Partner",
+        description: "Books and manages time off for everyone, as HR does.",
+      });
+    },
+  });
+
+  expect(held.map(({ profile }) => profile)).not.toContain(PEOPLE_PARTNER_KEY);
+});
+
 function samplePackage(id: string, table: string, folder: string) {
   return {
     definition: {
@@ -100,4 +141,53 @@ function samplePackage(id: string, table: string, folder: string) {
     },
     web: { digest: `sha256:${"0".repeat(64)}`, folder, entry: "web/index.js", files: [] },
   } satisfies OptionalModule;
+}
+
+/** The fixed key of the demo People Partner profile a live may already store, active or not. */
+const PEOPLE_PARTNER_KEY = "custom.0193f5e2-8a4b-7c3d-9e1f-2a3b4c5d6e70";
+
+/** Nadia Hussain, the demo HR person prepare looks up. */
+const HR_PERSON_EMAIL = "nadia.hussain@example.com";
+
+/**
+ * Prepares a FULL_SNAPSHOT copy of a database holding Nadia Hussain as the demo HR person — running
+ * `beforePrepare` on the copy first — and returns the permission profiles she holds afterwards.
+ */
+async function heldProfilesAfterPrepare({
+  databaseUrl,
+  dataDir,
+  seed,
+  beforePrepare = async () => {},
+}: {
+  databaseUrl: string;
+  dataDir: string;
+  seed: TestSeed;
+  beforePrepare?: (database: Database) => Promise<void>;
+}): Promise<{ profile: string }[]> {
+  const logger = createLogger("silent");
+  const database = connectDatabase(databaseUrl, logger);
+  onTestFinished(() => database.close());
+  const owner = await seed.owner();
+  await seed.employee({
+    firstName: "Nadia",
+    lastName: "Hussain",
+    email: HR_PERSON_EMAIL,
+    isDemo: true,
+  });
+  await beforePrepare(database);
+  await prepareSandbox({
+    databaseUrl,
+    dataDir,
+    ownerUserId: owner.user!.userId,
+    release: "1.0",
+    modules: [],
+    logger,
+    seed: { startingData: "FULL_SNAPSHOT" },
+  });
+  const { rows } = await database.orm.execute<{ profile: string }>(
+    sql`select profile from user_permission_profiles up
+        join employees e on e.user_id = up.user_id
+        where e.email = ${HR_PERSON_EMAIL}`,
+  );
+  return rows;
 }

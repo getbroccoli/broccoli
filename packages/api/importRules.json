@@ -374,6 +374,7 @@
     "*": ["test/support"],
     "src/core/db": ["src/core/instance"],
     "src/core/managedSignIn": ["src/core/events"],
-    "src/core/notifications": ["src/modules/employees"]
+    "src/core/notifications": ["src/modules/employees"],
+    "src/prepareSandbox": ["src/core/security"]
   }
 }
