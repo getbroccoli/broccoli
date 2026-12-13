@@ -29,7 +29,8 @@ const BULK_SET_MAX = 500;
 /** One "Set field" menu for each field a list lets the viewer change on every checked row. */
 export function BulkSetFields({ recordType, fields, selectedIds, onChanged, refresh }: Props) {
   const [save] = usePayloadMutation(SaveRecordFieldOfManyDocument);
-  const disabled = use(BulkActionsDisabled);
+  const [saving, setSaving] = useState(false);
+  const disabled = use(BulkActionsDisabled) || saving;
   const setField = async (field: string, values: FieldValue[]) => {
     try {
       const { saved, refusedIds } = await save({
@@ -57,15 +58,18 @@ export function BulkSetFields({ recordType, fields, selectedIds, onChanged, refr
     }
   };
   const apply = async (field: string, value: unknown) => {
+    // An open picker sits outside the disabled bar, so a reload or a pending Set refuses here too.
+    if (disabled) return;
     const total = selectedIds.size;
     if (total > BULK_SET_MAX) {
       toast.error(t("processes.list.bulkSet.tooMany", { max: String(BULK_SET_MAX) }));
       return;
     }
+    setSaving(true);
     const result = await setField(
       field,
       [...selectedIds].map((recordId) => ({ recordId, valueJson: value })),
-    );
+    ).finally(() => setSaving(false));
     if (!result) return;
     const { saved, refused } = result;
     if (saved.length > 0) onChanged();
