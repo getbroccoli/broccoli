@@ -136,7 +136,6 @@ test("hides archived labels by default until they are unarchived", async ({ orm,
 test("replaces a record's labels and adds one history line with names in order", async ({
   orm,
   seed,
-  transact,
 }) => {
   const { labels, records } = labelServices(orm);
   const owner = await seed.owner();
@@ -144,11 +143,9 @@ test("replaces a record's labels and adds one history line with names in order",
   const bug = await labels.create(owner, { name: "Bug" });
   const urgent = await labels.create(owner, { name: "Urgent" });
   const backend = await labels.create(owner, { name: "Backend" });
-  await transact((tx) => records.setLabels(owner, tx, recordType, recordId, [urgent.id, bug.id]));
+  await records.setLabels(owner, recordType, recordId, [urgent.id, bug.id]);
 
-  const replaced = await transact((tx) =>
-    records.setLabels(owner, tx, recordType, recordId, [bug.id, backend.id]),
-  );
+  const replaced = await records.setLabels(owner, recordType, recordId, [bug.id, backend.id]);
 
   expect(replaced).toEqual([backend, bug]);
   expect((await records.listLabels(owner, recordType, [recordId])).get(recordId)).toEqual(replaced);
@@ -177,14 +174,12 @@ test("a concurrent replacement overwrites the first set and records it as the ol
   let replacement: Promise<unknown> | undefined;
   try {
     await transact(async (tx) => {
-      await records.setLabels(owner, tx, recordType, recordId, [bug.id]);
+      await records.trusted(tx).setLabels(owner, recordType, recordId, [bug.id]);
       // Hold the second label so its assignment overlaps the uncommitted first one.
       const { rows } = await ormOf(tx).execute<{ pid: number }>(sql`
         select pg_backend_pid() as pid from labels where id = ${urgent.id} for update
       `);
-      replacement = transact((otherTx) =>
-        records.trusted(otherTx).setLabels(owner, recordType, recordId, [urgent.id]),
-      );
+      replacement = records.setLabels(owner, recordType, recordId, [urgent.id]);
       await Promise.race([expectBlockedBy(orm, rows[0]!.pid), replacement]);
     });
   } finally {
@@ -200,20 +195,16 @@ test("a concurrent replacement overwrites the first set and records it as the ol
   ]);
 });
 
-test("setting the same labels in another order adds no history line", async ({
-  orm,
-  seed,
-  transact,
-}) => {
+test("setting the same labels in another order adds no history line", async ({ orm, seed }) => {
   const { labels, records } = labelServices(orm);
   const owner = await seed.owner();
   const { id: recordId } = await seed.employee();
   const bug = await labels.create(owner, { name: "Bug" });
   const urgent = await labels.create(owner, { name: "Urgent" });
-  await transact((tx) => records.setLabels(owner, tx, recordType, recordId, [bug.id, urgent.id]));
+  await records.setLabels(owner, recordType, recordId, [bug.id, urgent.id]);
   const before = await recordHistory.read(orm, recordType, recordId, {});
 
-  await transact((tx) => records.setLabels(owner, tx, recordType, recordId, [urgent.id, bug.id]));
+  await records.setLabels(owner, recordType, recordId, [urgent.id, bug.id]);
 
   expect(await recordHistory.read(orm, recordType, recordId, {})).toEqual(before);
 });
@@ -221,45 +212,35 @@ test("setting the same labels in another order adds no history line", async ({
 test("refuses unknown and newly added archived labels but keeps an assigned archived label", async ({
   orm,
   seed,
-  transact,
 }) => {
   const { labels, records } = labelServices(orm);
   const owner = await seed.owner();
   const { id: recordId } = await seed.employee();
   const { id: otherId } = await seed.employee();
   const { id } = await labels.create(owner, { name: "Bug" });
-  await transact((tx) => records.setLabels(owner, tx, recordType, recordId, [id]));
+  await records.setLabels(owner, recordType, recordId, [id]);
   const archived = await labels.update(owner, { id, archived: true });
   const urgent = await labels.create(owner, { name: "Urgent" });
 
   await expect(
-    transact((tx) =>
-      records.setLabels(owner, tx, recordType, recordId, ["01900000-0000-7000-8000-000000000001"]),
-    ),
+    records.setLabels(owner, recordType, recordId, ["01900000-0000-7000-8000-000000000001"]),
   ).rejects.toMatchObject({ code: "INVALID_INPUT", message: "Label not found." });
-  await expect(
-    transact((tx) => records.setLabels(owner, tx, recordType, otherId, [id])),
-  ).rejects.toMatchObject({ code: "INVALID_INPUT", message: "This label is archived." });
-  const kept = await transact((tx) =>
-    records.setLabels(owner, tx, recordType, recordId, [urgent.id, id]),
-  );
+  await expect(records.setLabels(owner, recordType, otherId, [id])).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    message: "This label is archived.",
+  });
+  const kept = await records.setLabels(owner, recordType, recordId, [urgent.id, id]);
 
   expect(kept).toEqual([archived, urgent]);
   expect((await records.listLabels(owner, recordType, [recordId])).get(recordId)).toEqual(kept);
 });
 
-test("refuses reading and changing labels on a type with labels off", async ({
-  orm,
-  seed,
-  transact,
-}) => {
+test("refuses reading and changing labels on a type with labels off", async ({ orm, seed }) => {
   const { records } = labelServices(orm);
   const owner = await seed.owner();
   const { id: recordId } = await seed.employee();
 
-  await expect(
-    transact((tx) => records.setLabels(owner, tx, "employee", recordId, [])),
-  ).rejects.toMatchObject({
+  await expect(records.setLabels(owner, "employee", recordId, [])).rejects.toMatchObject({
     code: "FORBIDDEN",
     message: "You cannot change labels on this record.",
   });
@@ -269,21 +250,15 @@ test("refuses reading and changing labels on a type with labels off", async ({
   });
 });
 
-test("lists labels only for readable records, keyed by canonical id", async ({
-  orm,
-  seed,
-  transact,
-}) => {
+test("lists labels only for readable records, keyed by canonical id", async ({ orm, seed }) => {
   const { labels, records } = labelServices(orm);
   const owner = await seed.owner();
   const { id: ownId } = await seed.employee();
   const { id: otherId } = await seed.employee();
   const reader = employeeReadingSelf(orm, ownId);
   const bug = await labels.create(owner, { name: "Bug" });
-  await transact(async (tx) => {
-    await records.setLabels(owner, tx, recordType, ownId, [bug.id]);
-    await records.setLabels(owner, tx, recordType, otherId, [bug.id]);
-  });
+  await records.setLabels(owner, recordType, ownId, [bug.id]);
+  await records.setLabels(owner, recordType, otherId, [bug.id]);
 
   const listed = await records.listLabels(reader, recordType, [ownId.toUpperCase(), otherId]);
 

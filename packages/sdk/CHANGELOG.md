@@ -14,6 +14,7 @@
 ### What to change in your module
 
 - To add labels, set `labels: true` on the registration, pass list arguments through to `listRecords` and call `records.trusted(tx).deleteLabels` in the transaction that deletes records. See the labels recipe.
+- In a tool, call `records.setLabels(ctx, recordType, recordId, labelIds)` on a committed record and pass the full set of labels to keep.
 
 ## 0.1.16
 

@@ -384,7 +384,7 @@ export interface Records {
     saveField(ctx: SecurityContext, tx: Tx, change: RecordFieldSave): Promise<void>;
     saveFields(ctx: SecurityContext, tx: Tx, change: RecordFieldsSave): Promise<void>;
     setFields(ctx: SecurityContext, tx: Tx, recordType: RecordType, recordId: string, values: Readonly<Record<string, unknown>>): Promise<void>;
-    setLabels(ctx: SecurityContext, tx: Tx, recordType: RecordType, recordId: string, labelIds: readonly string[]): Promise<Label[]>;
+    setLabels(ctx: SecurityContext, recordType: RecordType, recordId: string, labelIds: readonly string[]): Promise<Label[]>;
     trusted(tx: Tx): TrustedRecords;
     writeModes(ctx: SecurityContext, object: PermissionObject, action: RecordAction, subjects: readonly Subject[]): Promise<Map<Subject, WriteMode>>;
 }

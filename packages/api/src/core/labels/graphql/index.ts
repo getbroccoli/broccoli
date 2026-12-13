@@ -70,11 +70,7 @@ export function createResolvers(labels: LabelService): Resolvers {
             input.recordType,
             "You cannot change labels on this record.",
           );
-          const assigned = await labels.assign(
-            ctx,
-            { recordType, recordId: input.recordId },
-            input.labelIds,
-          );
+          const assigned = await labels.setLabels(ctx, recordType, input.recordId, input.labelIds);
           return { recordLabels: { canChange: true, labels: assigned.map(presentLabel) } };
         }, ["INVALID_INPUT"]),
     },

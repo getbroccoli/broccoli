@@ -21,7 +21,10 @@ export type RecordAttachmentHandleDependencies = Omit<
 
 /** The label operations core connects once the module registrations are known. */
 interface RecordLabels extends Pick<Records, "listLabels" | "setLabels"> {
-  setTrusted: Records["setLabels"];
+  setTrusted(
+    tx: Tx,
+    ...args: Parameters<TrustedRecords["setLabels"]>
+  ): ReturnType<TrustedRecords["setLabels"]>;
   deleteLabels(tx: Tx, ...args: Parameters<TrustedRecords["deleteLabels"]>): Promise<void>;
 }
 
@@ -84,7 +87,7 @@ export function createRecordsHandle(
       purgeHistory: (recordType) => history.purge(tx, recordType),
       addAttachment: (ctx, input) => attachmentService().addTrusted(ctx, tx, input),
       deleteAttachments: (recordType, recordIds) => deleteAttachments(tx, recordType, recordIds),
-      setLabels: (ctx, ...args) => labels().setTrusted(ctx, tx, ...args),
+      setLabels: (...args) => labels().setTrusted(tx, ...args),
       deleteLabels: (...args) => labels().deleteLabels(tx, ...args),
     }),
   };

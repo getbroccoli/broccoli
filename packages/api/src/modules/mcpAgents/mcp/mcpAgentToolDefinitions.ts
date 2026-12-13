@@ -140,7 +140,7 @@ export const FIND_PEOPLE = {
 export const LIST_LABELS = {
   title: "List labels",
   description:
-    "Active labels shared across record types, by name. Use their ids when setting labels through a module tool.",
+    "Active labels shared across record types, by name. To update a committed record, read its current labels first and pass the complete desired set in labelIds to the module tool, including any archived labels you want to keep.",
   outputSchema: {
     labels: z.array(
       z.object({

@@ -122,12 +122,11 @@ export interface Records {
     recordIds: readonly string[],
   ): Promise<Map<string, Label[]>>;
   /**
-   * Checks the caller's access to a committed record and replaces its labels in `tx`.
-   * For a record created in `tx`, check access yourself and use `trusted(tx).setLabels`.
+   * Checks the caller's access to a committed record, then replaces its complete set of labels.
+   * Pass every label to keep, including archived ones.
    */
   setLabels(
     ctx: SecurityContext,
-    tx: Tx,
     recordType: RecordType,
     recordId: string,
     labelIds: readonly string[],

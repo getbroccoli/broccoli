@@ -39,6 +39,7 @@ extend type Query {
 extend type Mutation {
   createLabel(input: CreateLabelInput!): LabelPayload! @directMutation
   updateLabel(input: UpdateLabelInput!): LabelPayload! @directMutation
+  "Read the current labels first and pass the complete desired set in labelIds, including any archived labels to keep."
   setRecordLabels(input: SetRecordLabelsInput!): RecordLabelsPayload! @directMutation
 }
 

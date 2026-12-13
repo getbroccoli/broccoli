@@ -20,12 +20,7 @@ import { assignedLabelIds, labelOf } from "../domain";
 export interface RecordLabelService {
   listLabels: Records["listLabels"];
   setLabels: Records["setLabels"];
-  setTrusted: Records["setLabels"];
-  assign: (
-    ctx: SecurityContext,
-    record: LabelRecord,
-    labelIds: readonly string[],
-  ) => Promise<Label[]>;
+  setTrusted: (tx: Tx, ...args: Parameters<TrustedRecords["setLabels"]>) => Promise<Label[]>;
   deleteLabels: (tx: Tx, ...args: Parameters<TrustedRecords["deleteLabels"]>) => Promise<void>;
   requireChange: (ctx: SecurityContext, record: LabelRecord) => Promise<LabelRecord>;
   readRecord: (
@@ -64,33 +59,25 @@ export function createRecordLabelService({
     recordTypes,
     requireType,
   );
-  const set = (
-    ctx: SecurityContext,
-    tx: Tx | undefined,
-    asked: LabelRecord,
-    ids: readonly string[],
-    check: boolean,
-  ) =>
-    logRefusal(logger, "set", asked.recordType, async () => {
-      const record = check
-        ? await requireChange(ctx, asked)
-        : canonicalRecord(asked, requireType(asked.recordType, CHANGE_REFUSAL));
-      if (check && !(await canRead(ctx, record))) {
-        throw new ApplicationError("FORBIDDEN", CHANGE_REFUSAL);
-      }
-      // shortcut: Record deletion can leave hidden links. Labels are never hard-deleted and record IDs are never reused.
-      const labelIds = assignedLabelIds(ids);
-      const write = (tx: Tx) => replaceLabels(ctx, tx, record, labelIds);
-      return tx ? write(tx) : transact(write);
-    });
   return {
     listLabels,
     requireChange,
-    assign: (ctx, record, ids) => set(ctx, undefined, record, ids, true),
-    setLabels: (ctx, tx, recordType, recordId, ids) =>
-      set(ctx, tx, { recordType, recordId }, ids, true),
-    setTrusted: (ctx, tx, recordType, recordId, ids) =>
-      set(ctx, tx, { recordType, recordId }, ids, false),
+    setLabels: (ctx, recordType, recordId, ids) =>
+      logRefusal(logger, "set", recordType, async () => {
+        const record = await requireChange(ctx, { recordType, recordId });
+        if (!(await canRead(ctx, record))) {
+          throw new ApplicationError("FORBIDDEN", CHANGE_REFUSAL);
+        }
+        const labelIds = assignedLabelIds(ids);
+        // shortcut: Record deletion can leave hidden links. Labels are never hard-deleted and record IDs are never reused.
+        return transact((tx) => replaceLabels(ctx, tx, record, labelIds));
+      }),
+    setTrusted: (tx, ctx, recordType, recordId, ids) =>
+      logRefusal(logger, "set", recordType, () => {
+        const registration = requireType(recordType, CHANGE_REFUSAL);
+        const record = canonicalRecord({ recordType, recordId }, registration);
+        return replaceLabels(ctx, tx, record, assignedLabelIds(ids));
+      }),
     deleteLabels: (tx, recordType, recordIds) =>
       logRefusal(logger, "delete", recordType, async () => {
         const registration = registered(recordType);
@@ -103,7 +90,7 @@ export function createRecordLabelService({
       const recordId = registration.canonicalId(askedId);
       const labels = recordId && (await listLabels(ctx, recordType, [recordId])).get(recordId);
       if (!recordId || !labels) throw new ApplicationError("FORBIDDEN", READ_REFUSAL);
-      return { labels, canChange: await canChange(ctx, { recordType, recordId }) };
+      return { labels, canChange: await canChange(ctx, registration, recordId) };
     },
   };
 }
@@ -117,8 +104,21 @@ function labelAccess(
   ) => NonNullable<ReturnType<typeof registrationOf>>,
 ) {
   const reader = createRecordHistoryReaderService(orm, recordTypes);
-  const canChange = async (ctx: SecurityContext, { recordType, recordId }: LabelRecord) =>
-    (await reader.readAccess(ctx, recordType, [recordId])).get(recordId)?.canUpdate === true;
+  const canChange = async (
+    ctx: SecurityContext,
+    registration: NonNullable<ReturnType<typeof registrationOf>>,
+    recordId: string,
+  ) => {
+    if ("readableIds" in registration) {
+      const editable = await registration.editableIds?.(ctx, [recordId]);
+      return editable?.has(recordId) === true;
+    }
+    const subjects = await registration.subjectsOf([recordId]);
+    const subject = subjects.get(recordId);
+    if (subject === undefined) return false;
+    const access = await ctx.recordAccess(registration.permissions.object, [subject]);
+    return access.get(subject)?.canUpdate === true;
+  };
   const canRead = async (ctx: SecurityContext, { recordType, recordId }: LabelRecord) =>
     (await reader.filterReadable(ctx, recordType, [recordId])).includes(recordId);
   const requireChange = async (ctx: SecurityContext, asked: LabelRecord) => {
@@ -126,7 +126,7 @@ function labelAccess(
     const registration = requireType(asked.recordType, CHANGE_REFUSAL);
     const record = canonicalRecord(asked, registration);
     if (
-      !(await canChange(ctx, record)) ||
+      !(await canChange(ctx, registration, record.recordId)) ||
       !(await registration.loadRecords([record.recordId])).has(record.recordId)
     ) {
       throw new ApplicationError("FORBIDDEN", CHANGE_REFUSAL);

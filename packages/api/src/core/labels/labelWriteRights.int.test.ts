@@ -1,14 +1,52 @@
 import type { Orm } from "@getbroccoli/sdk/db";
+import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import {
+  createLogger,
+  employeeRecordType,
   expect,
   labelServices,
   LABEL_TEST_RECORD_TYPE as recordType,
   recordHistory,
+  recordsHandle,
   signedIn,
   test,
   type TestSeed,
 } from "#test/support";
+
+import { createLabelService } from "./app/labelService";
+
+test("lets the record's editor assign labels when the type has no editable fields", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { id: recordId } = await seed.employee();
+  const editor = signedIn(orm, { employeeId: recordId, grants: [] });
+  await seed.user({ id: editor.user!.userId, email: editor.user!.email });
+  const { canonicalId, graphqlType, loadRecords } = employeeRecordType(orm);
+  const recordTypes: RecordTypeRegistry = {
+    [recordType]: {
+      canonicalId,
+      graphqlType,
+      loadRecords,
+      labels: true,
+      readableIds: async (_ctx, ids) => new Set((await loadRecords(ids)).keys()),
+      editableIds: (ctx, ids) =>
+        Promise.resolve(new Set(ids.filter((id) => id === ctx.user?.employeeId))),
+    },
+  };
+  const records = recordsHandle(orm, recordTypes);
+  const labels = createLabelService({ orm, recordTypes, logger: createLogger("silent"), transact });
+  const bug = await labels.create(await seed.owner(), { name: "Bug" });
+
+  await records.setLabels(editor, recordType, recordId, [bug.id]);
+
+  expect(await labels.readRecord(editor, { recordType, recordId })).toEqual({
+    labels: [bug],
+    canChange: true,
+  });
+});
 
 test("refuses a read-only agent creating a label from a record its user may edit", async ({
   orm,
@@ -30,7 +68,6 @@ test("refuses a read-only agent creating a label from a record its user may edit
 test("refuses a read-only agent setting labels on a record its user may edit", async ({
   orm,
   seed,
-  transact,
 }) => {
   const { labels, records } = labelServices(orm);
   const owner = await seed.owner();
@@ -38,9 +75,7 @@ test("refuses a read-only agent setting labels on a record its user may edit", a
   const agent = await readOnlyAgent(orm, seed, recordId);
   const bug = await labels.create(owner, { name: "Bug" });
 
-  await expect(
-    transact((tx) => records.setLabels(agent, tx, recordType, recordId, [bug.id])),
-  ).rejects.toMatchObject({
+  await expect(records.setLabels(agent, recordType, recordId, [bug.id])).rejects.toMatchObject({
     code: "FORBIDDEN",
     message: "Allow your agent to change things in Broccoli first.",
   });
@@ -51,13 +86,12 @@ test("refuses a read-only agent setting labels on a record its user may edit", a
 test("refuses keeping an archived label when the caller can update but cannot read the record", async ({
   orm,
   seed,
-  transact,
 }) => {
   const { labels, records } = labelServices(orm);
   const owner = await seed.owner();
   const { id: recordId } = await seed.employee();
   const { id } = await labels.create(owner, { name: "Bug" });
-  await transact((tx) => records.setLabels(owner, tx, recordType, recordId, [id]));
+  await records.setLabels(owner, recordType, recordId, [id]);
   await labels.update(owner, { id, archived: true });
   const editor = signedIn(orm, {
     employeeId: recordId,
@@ -66,9 +100,7 @@ test("refuses keeping an archived label when the caller can update but cannot re
     ],
   });
 
-  await expect(
-    transact((tx) => records.setLabels(editor, tx, recordType, recordId, [id])),
-  ).rejects.toMatchObject({
+  await expect(records.setLabels(editor, recordType, recordId, [id])).rejects.toMatchObject({
     code: "FORBIDDEN",
     message: "You cannot change labels on this record.",
   });
