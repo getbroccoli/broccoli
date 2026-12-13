@@ -13,6 +13,8 @@ A manual check of the left menu, the workspace menu, Settings and the profile me
 - [ ] "Today" is highlighted only on Today, not on other pages.
 - [ ] The workspace menu opens with the company's logo and name, then "Settings"; with demo data, "Exit demo" under "Demo". It never shows "Reset setup", which is in Settings, "Workspace".
 - [ ] Signed in as a person who holds no `MANAGE_WORKSPACE` but an operation that opens a settings page, such as Time off settings, the workspace menu has "Settings". With demo data and no `RESET_WORKSPACE`, it has no "Demo" section.
+- [ ] On a fresh load the workspace menu and the profile button show a placeholder bar in place of the company's name and the person's name, never "Broccoli", an email or an id, and the loaded values appear when their queries answer.
+- [ ] Dropping the live connection and forming it again leaves the menu, the page and the profile in place: no flash of "Broccoli", an id, missing menu items or empty cards, and a change made while the connection was down shows once it is back.
 
 ## Settings
 
