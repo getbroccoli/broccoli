@@ -6,10 +6,11 @@ import {
 import { satisfies } from "semver";
 
 import {
+  CORE_PERSON_TAB_IDS,
   employmentTermsParts,
   personCacheParts,
   personHistoryParts,
-  personOverviewParts,
+  personTabs,
 } from "@/features/employees";
 import { agentParts } from "@/features/mcpAgents";
 import { historyCauses } from "@/features/records";
@@ -20,7 +21,8 @@ import { appMenuItems, settingsMenuItems } from "@/shell";
 
 /**
  * Adds each definition's parts to the app's extension points, in the definitions' order; two
- * definitions with one id, or one built for another web SDK, are refused before any part is added.
+ * definitions with one id, a person tab the panel already has, or one built for another web SDK,
+ * are refused before any part is added.
  */
 export function addWebModules(definitions: readonly WebModuleDefinition[]): void {
   const ids = definitions.map(({ id }) => id);
@@ -36,10 +38,40 @@ export function addWebModules(definitions: readonly WebModuleDefinition[]): void
       `The web module ${incompatible.id} was built for web SDK ${incompatible.webSdkRange}, but this app has web SDK ${WEB_SDK_VERSION}.`,
     );
   }
+  checkNoLegacyPersonOverview(definitions);
+  checkPersonTabIds(definitions);
   for (const { id, parts } of definitions) {
     for (const key of Object.keys(EXTENSION_POINTS) as (keyof Parts)[]) {
       const part = parts[key];
       if (part !== undefined) addPart(key, id, part);
+    }
+  }
+}
+
+/**
+ * Refuses a module built against an older web SDK that still adds a person's overview: this app
+ * would otherwise run it without that part, which reads as a missing screen rather than a refusal.
+ */
+function checkNoLegacyPersonOverview(definitions: readonly WebModuleDefinition[]): void {
+  const legacy = definitions.find(({ parts }) => "personOverview" in parts);
+  if (legacy !== undefined) {
+    throw new Error(
+      `The web module ${legacy.id} adds a person overview, which this web SDK no longer takes; it adds person tabs instead`,
+    );
+  }
+}
+
+/** Refuses a module's tab whose id the panel already has, a core tab's or another module's. */
+function checkPersonTabIds(definitions: readonly WebModuleDefinition[]): void {
+  const taken = new Set<string>(CORE_PERSON_TAB_IDS);
+  for (const { id, parts } of definitions) {
+    for (const tab of parts.personTabs ?? []) {
+      if (taken.has(tab.id)) {
+        throw new Error(
+          `The web module ${id} adds the person tab ${tab.id}, which the panel already has`,
+        );
+      }
+      taken.add(tab.id);
     }
   }
 }
@@ -52,7 +84,7 @@ const EXTENSION_POINTS: {
 } = {
   appMenu: appMenuItems,
   settingsMenu: settingsMenuItems,
-  personOverview: personOverviewParts,
+  personTabs,
   personCache: personCacheParts,
   personHistory: personHistoryParts,
   employmentTerms: employmentTermsParts,

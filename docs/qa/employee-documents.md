@@ -75,8 +75,8 @@ printf 'PK\003\004' > notes.docx
 
 ## As Priya, an admin
 
-- [ ] Ana's panel Overview shows "Documents" with "Add document" and every employee category, each "None".
-- [ ] Add document: drop `Ana Silva contract.pdf`; Name fills with "Ana Silva contract.pdf"; choose Contract; Add. Toast "Document added"; it lists under Contract with size and date.
+- [ ] On Ana's panel, the Documents tab shows "Add document" and every employee category, each "None".
+- [ ] Add document: drop `Ana Silva contract.pdf`; Name fills with "Ana Silva contract.pdf"; choose Contract; Add. Toast "Document added."; it lists under Contract with size and date.
 - [ ] Clicking the row opens the preview sheet; the PDF shows inline; below it "Contract" and "Added by Priya Shah on <today>".
 - [ ] DevTools Network: the PDF response has `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox; frame-ancestors 'self'`, `Content-Disposition: inline; …`.
 - [ ] Add `large.pdf`: a field error "This file is larger than 10 MB." under File, before upload; nothing listed.
@@ -99,7 +99,7 @@ Add one document to each of Ana's Contract, Payslips, Fit notes, Performance rev
 - [ ] `/documents` shows only **My documents**. It lists Contract, Payslips, Fit notes, Performance review and Other with her files, and Certificates and training with "None". No Disciplinary and grievance, Right to work or Identity category shows, and there is no Add document.
 - [ ] `/documents?tab=people` falls back to Company, the first tab: she has no People tab.
 - [ ] Previewing her payslip shows it; her rows have no menu, because she may not change a document.
-- [ ] Her own panel's Overview shows the same Documents section, with no Add document and no row menu.
+- [ ] Her own panel's Documents tab shows the same section, with no Add document and no row menu.
 
 ## As Ben, Ana's manager
 
@@ -107,7 +107,7 @@ Add one document to each of Ana's Contract, Payslips, Fit notes, Performance rev
 - [ ] People lists Ana's performance review and nothing of Chris. The Category filter offers only Certificates and training and Performance review, no Fit notes.
 - [ ] Searching "payslip" lists nothing.
 - [ ] Previewing Ana's performance review opens it; its row has no menu, because Ben may not change a document.
-- [ ] On Ana's panel, Documents shows Certificates and training ("None") and Performance review only. Chris's panel has no Documents section.
+- [ ] On Ana's panel, Documents shows Certificates and training ("None") and Performance review only. Chris's panel has no Documents tab.
 - [ ] Ana's History tab shows the Fit notes and Disciplinary and grievance lines with Hidden values, and the Performance review line with its name.
 
 ## As Priya, the People tab
@@ -128,19 +128,19 @@ Add one document to each of Ana's Contract, Payslips, Fit notes, Performance rev
 - [ ] `/documents` shows **Company** first, then My documents. Handbook lists "Employee handbook.pdf"; Policies is empty.
 - [ ] There is no Add document and no row menu, because she may only read it.
 - [ ] Clicking the row opens the preview; the PDF shows inline. Download saves "Employee handbook.pdf".
-- [ ] Her own panel's Documents section has no handbook.
+- [ ] Her own panel's Documents tab has no handbook.
 
 ## As Priya, the company document
 
 - [ ] Rename it "Handbook 2027"; move it to Policies, then back to Handbook; each change shows without a reload.
 - [ ] Open its history from the preview, if offered: added, renamed, moved, moved.
-- [ ] Ana's panel Overview has no handbook; Documents → People lists no handbook, with and without a search or the category filter; Ana's History tab has no handbook line.
-- [ ] Delete it; the confirmation names no employee; toast "Document deleted"; Ana's Company tab is empty after a reload, and its old URL answers 404.
+- [ ] Ana's panel Documents tab has no handbook; Documents → People lists no handbook, with and without a search or the category filter; Ana's History tab has no handbook line.
+- [ ] Delete it; the confirmation names no employee; toast "Document deleted."; Ana's Company tab is empty after a reload, and its old URL answers 404.
 
 ## At 390 px
 
 - [ ] The Documents page's tabs, filters and table fit without sideways scrolling, and the preview sheet is full width.
-- [ ] On an employee's panel at 390 px, the Documents section, its row menu and Add document fit without sideways scrolling.
+- [ ] On an employee's panel at 390 px, the tab strip scrolls to reveal Documents, and its categories, row menu and Add document fit without sideways scrolling.
 - [ ] The dialog's file picker opens the system picker; Category and Name fit; field errors wrap.
 - [ ] The preview sheet fills the width; the PDF shows (iOS Safari may show the first page only: note it) and Download is reachable.
 - [ ] Repeat the Company tab's add, open and delete at 390 px: the tabs fit or scroll and the category cards stack.

@@ -1,10 +1,11 @@
 /** English copy of time off's parts of the app: menus, a person's panel, Today and agents. */
 export const appEn = {
   "nav.timeOff": "Time off",
+  "people.panel.tab.timeOff": "Time off",
   "people.panel.timeOff.title": "Time off · {period}",
   "people.panel.timeOff.book": "Book time off",
   "people.panel.timeOff.titleWithoutPeriod": "Time off",
-  "people.panel.timeOff.empty": "No time off this year.",
+  "people.panel.timeOff.empty": "No time off types are assigned.",
   "people.panel.timeOff.entitlement": "Allowance",
   "people.panel.timeOff.bankHolidays": "− Bank holidays taken",
   "people.panel.timeOff.used": "− Used",

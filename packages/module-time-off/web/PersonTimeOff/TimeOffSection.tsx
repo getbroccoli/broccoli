@@ -47,7 +47,8 @@ export function TimeOffSection({ person, timeOffTypes, permit, requests }: Props
             ? t("people.panel.timeOff.title", { period: periodOf(first) })
             : t("people.panel.timeOff.titleWithoutPeriod")}
         </h2>
-        {mode && (
+        {/* Without a type to book against, the dialog would have nothing to offer. */}
+        {first && mode && (
           <Button
             variant="ghost"
             size="sm"

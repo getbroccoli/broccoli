@@ -7,10 +7,14 @@ import { t } from "@/i18n";
 import { forgetHistoryLines } from "./cache";
 import { DocumentCategories } from "./DocumentCategories";
 
-type Props = { employeeId: string };
+type Props = {
+  employeeId: string;
+  /** The heading above the grid; a panel's Documents tab names the section instead. */
+  title?: string;
+};
 
-/** The Documents section of one employee's overview: every category, Add document, a row's preview. */
-export function EmployeeDocuments({ employeeId }: Props) {
+/** One employee's documents: every category the viewer reads, Add document and a row's preview. */
+export function EmployeeDocuments({ employeeId, title }: Props) {
   const cache = useCache();
   const { data, error, refetch } = useQuery(EmployeeDocumentsDocument, {
     variables: { id: employeeId },
@@ -19,7 +23,7 @@ export function EmployeeDocuments({ employeeId }: Props) {
   const documents = employee?.documents;
 
   if (error && !documents) {
-    // In place: the overview may hold unsaved edits.
+    // In place: the panel may hold unsaved edits.
     return (
       <p role="alert" className="flex items-center gap-2 text-sm text-muted-foreground">
         {t("documents.section.error")}
@@ -38,7 +42,7 @@ export function EmployeeDocuments({ employeeId }: Props) {
       canAdd={documents.canAdd}
       sections={documents.categories}
       label={t("documents.section.title")}
-      title={t("documents.section.title")}
+      title={title}
       empty={t("documents.section.empty")}
       onAdded={() => {
         // The route's answer lacks what a row needs, such as its access; the list reloads once.

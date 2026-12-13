@@ -82,7 +82,9 @@ export function DocumentsPage({ header }: { header: (tabs: ReactNode) => ReactNo
       {shown === null && <TableState icon={File} title={t("documents.list.empty")} />}
       <TabsPanel value="company">{listsCompany && <CompanyDocuments />}</TabsPanel>
       <TabsPanel value="mine">
-        {viewer.employee && <EmployeeDocuments employeeId={viewer.employee.id} />}
+        {viewer.employee && (
+          <EmployeeDocuments employeeId={viewer.employee.id} title={t("documents.section.title")} />
+        )}
       </TabsPanel>
       <TabsPanel value="people">
         {listsPeople && (

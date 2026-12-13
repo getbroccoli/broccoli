@@ -1,8 +1,18 @@
-# A person's time off in their current leave year, as their overview shows it.
+# A person's time off in their current leave year, on their panel's Time off tab.
 query PersonTimeOff($id: ID!) {
   employee(id: $id) {
     id
     ...PersonTimeOff_employee @unmask
+  }
+}
+
+# Whether a person has time off to show, so their panel shows its tab only when they do.
+query PersonTimeOffTab($id: ID!) {
+  employee(id: $id) {
+    id
+    timeOffTypes {
+      id
+    }
   }
 }
 

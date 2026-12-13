@@ -14,23 +14,28 @@ it("keeps History filtered to Employment terms", () => {
   expect(search).toEqual({ tab: "history", changes: "employmentTerms" });
 });
 
-it("falls back to Overview and all changes for unknown values", () => {
-  const search = employeePanelSearch.parse({ tab: "unknown", changes: "unknown" });
+it("keeps a module's tab for the panel to show or fall back on", () => {
+  const search = employeePanelSearch.parse({ tab: "overtime" });
 
-  expect(search).toEqual({ tab: "overview", changes: "all" });
+  expect(search.tab).toBe("overtime");
 });
 
-it("opens Overview when the reader may not read the requested Employment terms tab", () => {
-  const tab = shownTab("terms", { canReadTerms: false });
+it("opens Overview for a tab that is not text", () => {
+  const search = employeePanelSearch.parse({ tab: 123 });
 
-  expect(tab).toBe("overview");
+  expect(search.tab).toBe("overview");
+});
+
+it("falls back to all changes for an unknown filter", () => {
+  const search = employeePanelSearch.parse({ changes: "unknown" });
+
+  expect(search.changes).toBe("all");
 });
 
 it.each([
-  { tab: "terms", canReadTerms: true },
-  { tab: "history", canReadTerms: false },
-] as const)("keeps $tab with canReadTerms=$canReadTerms", ({ tab, canReadTerms }) => {
-  const shown = shownTab(tab, { canReadTerms });
-
-  expect(shown).toBe(tab);
+  { asked: "overtime", shownTabs: ["overview", "overtime", "history"], shown: "overtime" },
+  { asked: "overtime", shownTabs: ["overview", "history"], shown: "overview" },
+  { asked: "unknown", shownTabs: ["overview", "history"], shown: "overview" },
+] as const)("shows $shown for $asked among $shownTabs", ({ asked, shownTabs, shown }) => {
+  expect(shownTab(asked, shownTabs)).toBe(shown);
 });

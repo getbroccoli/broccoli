@@ -1,5 +1,15 @@
 # @getbroccoli/sdk
 
+## 0.1.20
+
+### Changed
+
+- The module guide explains a person’s panel tabs: `personTabs`, each tab’s `useShown` hook, and the ids the panel reserves.
+
+### What to change in your module
+
+- A module that shows its own tab on a person’s panel adds a `personTabs` part built for web SDK 0.1.28 or later, instead of a `personOverview` part.
+
 ## 0.1.19
 
 ### Added

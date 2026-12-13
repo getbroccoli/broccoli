@@ -4,6 +4,7 @@ export {
   type HistoryChange,
   type PersonCachePart,
   type PersonHistoryPart,
-  type PersonOverviewPart,
+  type PersonTabPart,
+  type PersonTabPerson,
 } from "./personParts";
 export { useViewer, type Viewer, ViewerProvider } from "./viewer";

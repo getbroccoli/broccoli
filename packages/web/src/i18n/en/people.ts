@@ -60,6 +60,7 @@ export const peopleEn = {
   "people.panel.fact.email": "Work email",
   "people.panel.section.details": "Details",
   "people.panel.tab.overview": "Overview",
+  "people.panel.tab.documents": "Documents",
   "people.panel.tab.terms": "Employment terms",
   "people.panel.tab.history": "History",
   "people.panel.terms.title": "Employment terms",

@@ -122,12 +122,23 @@ interface PersonHistoryPart {
 }
 
 // @public
-type PersonOverviewPart = ComponentType<{
-    employee: {
-        id: string;
-        firstName: string;
-    };
-}>;
+interface PersonTabPart {
+    // (undocumented)
+    Component: ComponentType<{
+        employee: PersonTabPerson;
+    }>;
+    id: string;
+    label: string;
+    useShown: (person: PersonTabPerson) => boolean;
+}
+
+// @public
+interface PersonTabPerson {
+    // (undocumented)
+    firstName: string;
+    // (undocumented)
+    id: string;
+}
 
 // @public (undocumented)
 interface PublishChange {
@@ -310,8 +321,7 @@ export interface WebModuleParts {
     personCache?: PersonCachePart;
     // (undocumented)
     personHistory?: PersonHistoryPart;
-    // (undocumented)
-    personOverview?: PersonOverviewPart;
+    personTabs?: readonly PersonTabPart[];
     settingsMenu?: MenuItem[];
     // (undocumented)
     setup?: SetupPart;
