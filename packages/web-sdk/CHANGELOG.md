@@ -9,12 +9,14 @@
 ### Changed
 
 - `TableViews` reports a pick of the open view too, so a caller puts back what that view sets.
+- A page spec allows one list whose views, toolbar or filter bar uses the page address: chips live in the address, as views and sort do, so a page with a second such list is refused.
 - Segmented `TabsTab`s carry their side padding, so a label no longer touches its pill's edge.
 - The page catalog's `RecordList` text says a view's conditions on chip fields show as its chips, that a chip row lives in the page address and comes back on the next visit.
 
 ### What to change in your module
 
-- Nothing.
+- If a page has more than one list with `filterBar: true`, keep one: their chips would share one address. Split the page, or drop the filter bar on the other list.
+- If you render `TableViews` yourself, its `onChange` also fires for the open view; ignore a pick equal to `active` when it must not repeat.
 
 ## 0.1.32
 

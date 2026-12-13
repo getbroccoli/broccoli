@@ -221,7 +221,19 @@ it("refuses a second list with views or a toolbar", () => {
   };
 
   expect(parsePageSpec({ root: "page", elements }, { kind: "app" }).problem).toBe(
-    "element other is a second list with views or a toolbar; a page has at most one.",
+    "element other is a second list with views, a toolbar or a filter bar; a page has at most one.",
+  );
+});
+
+it("refuses a second list with a filter bar", () => {
+  const elements = {
+    page: { type: "Page", props: { title: "Jobs" }, children: ["list", "other"] },
+    list: { ...list, props: { ...list.props, views: [{ name: "All" }, { name: "Planned" }] } },
+    other: { ...list, props: { ...list.props, filterBar: true } },
+  };
+
+  expect(parsePageSpec({ root: "page", elements }, { kind: "app" }).problem).toBe(
+    "element other is a second list with views, a toolbar or a filter bar; a page has at most one.",
   );
 });
 
@@ -229,7 +241,7 @@ it.each([
   {
     toolbar: true,
     problem:
-      "element list shows more than once; a page has at most one list with views or a toolbar.",
+      "element list shows more than once; a page has at most one list with views, a toolbar or a filter bar.",
   },
   { toolbar: false, problem: null },
 ])("checks a list shared by two sections with toolbar=$toolbar", ({ toolbar, problem }) => {
@@ -247,7 +259,7 @@ it.each([
   {
     toolbar: true,
     problem:
-      "element list shows more than once; a page has at most one list with views or a toolbar.",
+      "element list shows more than once; a page has at most one list with views, a toolbar or a filter bar.",
   },
   { toolbar: false, problem: null },
 ])("checks a list in a repeated section with toolbar=$toolbar", ({ toolbar, problem }) => {

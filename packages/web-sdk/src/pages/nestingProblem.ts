@@ -22,7 +22,7 @@ export function nestingProblem(root: string, elements: Record<string, PageElemen
       return `element ${key} is a Menu, which belongs in Page.actions, RecordList.actions or RecordList.bulkActions.`;
     if (isMainList(element)) {
       if (repeated || shownMainLists.has(key))
-        return `element ${key} shows more than once; a page has at most one list with views or a toolbar.`;
+        return `element ${key} shows more than once; a page has at most one list with views, a toolbar or a filter bar.`;
       shownMainLists.add(key);
     }
     for (const child of childKeysOf(element)) {
