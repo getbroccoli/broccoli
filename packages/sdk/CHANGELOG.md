@@ -1,5 +1,15 @@
 # @getbroccoli/sdk
 
+## 0.1.26
+
+### Changed
+
+- A sandbox's demo admin sample person is Laura Simmons, the Operations Manager, and Nadia Hussain, the People Partner, holds the People Partner profile with time off for everyone.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.25
 
 ### Added
