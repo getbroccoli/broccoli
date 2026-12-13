@@ -20,6 +20,7 @@ export {
   type DataTableColumn,
   type DataTablePager,
   type DataTableSort,
+  splitViews,
   TablePager,
   TableSearchField,
   TableSkeleton,

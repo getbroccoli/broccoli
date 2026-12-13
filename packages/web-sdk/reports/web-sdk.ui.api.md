@@ -454,6 +454,15 @@ export function SheetTitle(input: Dialog_2.Title.Props): React_2.JSX.Element;
 export function Skeleton(input: React.ComponentProps<"div">): JSX.Element;
 
 // @public
+export function splitViews<V extends {
+    slug: string;
+}>(views: readonly V[], activeSlug: string, maxShown?: number): {
+    shown: V[];
+    more: V[];
+    activeInMore: boolean;
+};
+
+// @public
 export function StatusPill(input: Props_7): JSX.Element;
 
 // @public

@@ -1,5 +1,20 @@
 # @getbroccoli/web-sdk
 
+## 0.1.30
+
+### Added
+
+- A `RecordList` takes `bulkSetFields`, the choice, person, people, date and checkbox fields the viewer can change on every checked row. The bulk bar then starts with a "Set `<field>`" menu for each, says how many rows it could not change, and offers Undo. It needs `bulkSelection` and a record type with `storage`.
+- Lists with more than five `views` show the first four and a "More…" menu for the rest.
+
+### Changed
+
+- None.
+
+### What to change in your module
+
+- Nothing. Add `bulkSetFields` to a list to replace a bulk action that only sets one field.
+
 ## 0.1.29
 
 ### Added
