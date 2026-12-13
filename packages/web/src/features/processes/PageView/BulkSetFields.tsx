@@ -1,14 +1,27 @@
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@getbroccoli/web-sdk/ui";
+import {
+  Button,
+  CalendarDayPicker,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@getbroccoli/web-sdk/ui";
 import { use, useId, useState } from "react";
 import { toast } from "sonner";
 
 import { SaveRecordFieldOfManyDocument } from "@/__generated__/graphql";
+import { EmployeeSearch } from "@/features/employees";
 import { t } from "@/i18n";
 
 import { BulkActionsDisabled } from "./bulkAction";
-import type { ListField } from "./listField";
+import { type ListField } from "./listField";
 import { type FormValue, RecordFormField } from "./RecordFormField";
+import { ToneLabel } from "./ToneLabel";
 
 type Props = {
   recordType: string;
@@ -110,9 +123,25 @@ type SetFieldMenuProps = {
   onSet: (value: FormValue) => void;
 };
 
+/** The widest default; the calendar and the people search size themselves. */
+const POPOVER_CLASS_OF: Partial<Record<ListField["kind"], string>> = {
+  PERSON: "w-72 p-0",
+  DATE: "w-auto p-0",
+};
+
+/**
+ * "Set <field>", whose values open with it and take one click: a choice's options, a person's
+ * search or a day's calendar. A flag keeps its two buttons; any other kind keeps its form field.
+ */
 function SetFieldMenu({ field, disabled, onSet }: SetFieldMenuProps) {
-  const id = useId();
   const [open, setOpen] = useState(false);
+  const choose = (value: FormValue) => {
+    setOpen(false);
+    onSet(value);
+  };
+  if (field.kind === "CHOICE") {
+    return <ChoiceMenu field={field} disabled={disabled} onSet={choose} />;
+  }
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -121,40 +150,84 @@ function SetFieldMenu({ field, disabled, onSet }: SetFieldMenuProps) {
       >
         {t("processes.list.bulkSet.set", { field: field.label })}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64">
-        {field.kind === "BOOLEAN" ? (
-          <div className="flex gap-2">
-            {[true, false].map((value) => (
-              <Button
-                key={String(value)}
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setOpen(false);
-                  onSet(value);
-                }}
-              >
-                {t(value ? "processes.list.bulkSet.check" : "processes.list.bulkSet.uncheck")}
-              </Button>
-            ))}
-          </div>
-        ) : (
-          <RecordFormField
-            id={id}
-            field={field}
-            value={null}
-            shown={(personId) => personId}
-            personOf={() => undefined}
-            disabled={false}
-            onChange={(value) => {
-              setOpen(false);
-              onSet(value);
-            }}
-            onPersonPicked={() => {}}
+      <PopoverContent align="start" className={POPOVER_CLASS_OF[field.kind] ?? "w-64"}>
+        {field.kind === "PERSON" && (
+          <EmployeeSearch
+            label={field.label}
+            selectedId=""
+            onPick={(person) => choose(person?.id ?? null)}
           />
+        )}
+        {field.kind === "DATE" && (
+          <CalendarDayPicker value="" onPick={(day) => day && choose(day)} autoFocus />
+        )}
+        {field.kind !== "PERSON" && field.kind !== "DATE" && (
+          <FieldChoices field={field} onSet={choose} />
         )}
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** A choice field's options with their colour dots, and "None" when the field may be emptied. */
+function ChoiceMenu({ field, disabled, onSet }: SetFieldMenuProps) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        disabled={disabled}
+        render={<Button type="button" variant="outline" size="sm" />}
+      >
+        {t("processes.list.bulkSet.set", { field: field.label })}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {field.options.map((option) => (
+          <DropdownMenuItem key={option.id} onClick={() => onSet(option.id)}>
+            <ToneLabel label={option.label} tone={option.tone} />
+          </DropdownMenuItem>
+        ))}
+        {!field.required && (
+          <>
+            {field.options.length > 0 && <DropdownMenuSeparator />}
+            <DropdownMenuItem onClick={() => onSet(null)}>
+              {t("processes.form.none")}
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** A flag's two buttons, or any other field kind's own form field. */
+function FieldChoices({ field, onSet }: Pick<SetFieldMenuProps, "field" | "onSet">) {
+  const id = useId();
+  if (field.kind !== "BOOLEAN") {
+    return (
+      <RecordFormField
+        id={id}
+        field={field}
+        value={null}
+        shown={(personId) => personId}
+        personOf={() => undefined}
+        disabled={false}
+        onChange={onSet}
+        onPersonPicked={() => {}}
+      />
+    );
+  }
+  return (
+    <div className="flex gap-2">
+      {[true, false].map((value) => (
+        <Button
+          key={String(value)}
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => onSet(value)}
+        >
+          {t(value ? "processes.list.bulkSet.check" : "processes.list.bulkSet.uncheck")}
+        </Button>
+      ))}
+    </div>
   );
 }
