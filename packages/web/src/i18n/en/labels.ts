@@ -5,7 +5,6 @@ export const labelsEn = {
   "labels.editRecord": "Edit labels",
   "labels.addRecord": "Add labels",
   "labels.manage": "Manage labels",
-  "labels.search": "Search labels",
   "labels.searchOrCreate": "Search or create…",
   "labels.noMatches": "No matching labels",
   "labels.create": "Create {name}",

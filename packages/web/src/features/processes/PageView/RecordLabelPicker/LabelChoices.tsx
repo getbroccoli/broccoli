@@ -1,6 +1,6 @@
 import { Plus } from "@phosphor-icons/react";
 import { Button, Checkbox, cn, Input } from "@getbroccoli/web-sdk/ui";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import type { LabelColour } from "@/__generated__/graphql";
 import {
@@ -26,6 +26,7 @@ type Props = {
 
 /** The labels a record may take: a search over the shared labels, and a new label named from it. */
 export function LabelChoices({ record, selectedIds, canChange, busy, save }: Props) {
+  const colourGroupId = useId();
   const [search, setSearch] = useState("");
   const [colour, setColour] = useState<LabelColour>();
   const catalogue = useLabels();
@@ -112,27 +113,29 @@ export function LabelChoices({ record, selectedIds, canChange, busy, save }: Pro
       {offerCreate && chosen && (
         <div className="grid gap-2 rounded-md border border-border p-2">
           <LabelChipView name={name} colour={chosen} />
-          <div
-            role="radiogroup"
-            aria-label={t("labels.colour")}
-            className="flex items-center gap-1.5"
-          >
+          <fieldset className="flex items-center gap-1.5">
+            <legend className="sr-only">{t("labels.colour")}</legend>
             {colours.map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={option === chosen}
-                aria-label={t(`labels.colour.${option}`)}
-                className={cn(
-                  "size-5 shrink-0 rounded-full ring-offset-2 ring-offset-background",
-                  SWATCH_CLASSES[option],
-                  option === chosen && "ring-2 ring-foreground",
-                )}
-                onClick={() => setColour(option)}
-              />
+              <label key={option} className="inline-flex">
+                <input
+                  type="radio"
+                  name={colourGroupId}
+                  value={option}
+                  checked={option === chosen}
+                  onChange={() => setColour(option)}
+                  aria-label={t(`labels.colour.${option}`)}
+                  className="peer sr-only"
+                />
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-5 rounded-full ring-offset-2 ring-offset-background peer-checked:ring-2 peer-checked:ring-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring",
+                    SWATCH_CLASSES[option],
+                  )}
+                />
+              </label>
             ))}
-          </div>
+          </fieldset>
           <Button
             type="button"
             variant="outline"

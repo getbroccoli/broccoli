@@ -97,6 +97,7 @@ export function PeopleInput({
               <button
                 id={id}
                 type="button"
+                aria-label={t("processes.form.editField", { field: field.label })}
                 aria-invalid={error !== undefined}
                 aria-describedby={describedByOf(id, hint, error)}
                 className="group/field flex w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
