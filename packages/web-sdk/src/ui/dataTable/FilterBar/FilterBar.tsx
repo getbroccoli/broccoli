@@ -64,47 +64,49 @@ export function FilterBar({
         views={views}
       />
       {chips.length > 0 || search?.query ? (
-        <div className="order-last flex basis-full flex-wrap items-center gap-1.5">
-          {search?.query && (
-            <span className="inline-flex h-7 items-center gap-1 rounded-full border border-border bg-muted/40 pr-1 pl-2.5 text-xs">
-              “{search.query}”
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={text.remove(text.search)}
-                onClick={() => search.onFind(undefined)}
-              >
-                <X aria-hidden />
-              </Button>
-            </span>
-          )}
-          {chips.map((chip, index) => (
-            <FilterChipControl
-              key={`${chip.field}:${keys[index]}`}
-              chip={chip}
-              field={offered.find(({ name }) => name === chip.field)}
-              available={isAvailable(chip, offered)}
-              onChange={(next) => onChange(chips.map((item, i) => (i === index ? next : item)))}
-              onRemove={() => {
-                remove(index);
-                onChange(chips.filter((_, i) => i !== index));
+        <div className="order-last flex basis-full items-center gap-1.5">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            {search?.query && (
+              <span className="inline-flex h-7 items-center gap-1 rounded-full border border-border bg-muted/40 pr-1 pl-2.5 text-xs">
+                “{search.query}”
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={text.remove(text.search)}
+                  onClick={() => search.onFind(undefined)}
+                >
+                  <X aria-hidden />
+                </Button>
+              </span>
+            )}
+            {chips.map((chip, index) => (
+              <FilterChipControl
+                key={`${chip.field}:${keys[index]}`}
+                chip={chip}
+                field={offered.find(({ name }) => name === chip.field)}
+                available={isAvailable(chip, offered)}
+                onChange={(next) => onChange(chips.map((item, i) => (i === index ? next : item)))}
+                onRemove={() => {
+                  remove(index);
+                  onChange(chips.filter((_, i) => i !== index));
+                }}
+                text={text}
+                renderPersonPicker={renderPersonPicker}
+                personLabel={personLabel}
+                renderLinkPicker={renderLinkPicker}
+              />
+            ))}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                onChange([]);
+                if (search?.query) search.onFind(undefined);
               }}
-              text={text}
-              renderPersonPicker={renderPersonPicker}
-              personLabel={personLabel}
-              renderLinkPicker={renderLinkPicker}
-            />
-          ))}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              onChange([]);
-              if (search?.query) search.onFind(undefined);
-            }}
-          >
-            {text.clear}
-          </Button>
+            >
+              {text.clear}
+            </Button>
+          </div>
           {trailing}
         </div>
       ) : (
