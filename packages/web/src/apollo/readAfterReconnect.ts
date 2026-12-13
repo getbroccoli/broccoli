@@ -12,14 +12,20 @@ type QueryVariables = Record<string, unknown> | undefined;
 
 /**
  * Re-reads every query on screen after the live stream reopens, keeping what each shows until its
- * new answer arrives, and drops every answer no query on screen shows, so it reads from the API
- * when shown next. A change made while the stream was closed then shows without emptying the page.
+ * new answer arrives. A change made while the stream was closed then shows without emptying the page.
  *
- * Answers are told apart by their root field, as a nudge over records tells them apart by type: an
- * answer no query on screen asks for is dropped whole, so it cannot show values the stream missed.
+ * Answers are told apart by their root field, as a nudge over records tells apart a record type: an
+ * answer no query on screen reads that root field of is dropped, so it reads from the API when next
+ * shown. A field an on-screen query shares with a hidden one still keeps its values, as dropping it
+ * would empty the screen too.
  */
 export async function readAfterReconnect(client: ApolloClient): Promise<void> {
+  const cache = client.cache as InMemoryCache;
   const shown = rootFieldsShown(client);
+  const attempted = new Set<string>();
+  const answered = new Set<string>();
+  const failed = new Set<string>();
+  let failure: Error | undefined;
   await client.refetchQueries({
     include: "active",
     updateCache: (cache) => {
@@ -29,24 +35,37 @@ export async function readAfterReconnect(client: ApolloClient): Promise<void> {
           shown.has(storeFieldName) ? value : DELETE,
       });
     },
-    // A new read: one in flight may have asked before the stream dropped.
-    onQueryUpdated: (query) =>
-      client
+    onQueryUpdated: (query) => {
+      const fields = rootFieldsOf(query.query, query.variables, cache);
+      for (const field of fields) attempted.add(field);
+      return client
         .query({
           query: query.query,
           variables: query.variables,
+          // A new read: one in flight may have asked before the stream dropped.
           fetchPolicy: "network-only",
           context: { queryDeduplication: false },
         })
-        .catch((error: unknown) => {
-          // A refused or failed read gives no answer: drop what it showed, as emptying the page would.
-          forgetRootFields(
-            client,
-            rootFieldsOf(query.query, query.variables, client.cache as InMemoryCache),
-          );
-          throw error;
-        }),
+        .then(
+          () => {
+            for (const field of fields) answered.add(field);
+          },
+          (error: unknown) => {
+            failure ??=
+              error instanceof Error ? error : new Error("A read after a reconnect failed");
+            for (const field of fields) failed.add(field);
+          },
+        );
+    },
   });
+  // A failed read gives no answer, so drop what it showed, unless another read answered it, or a
+  // query on screen read it here only from the cache and has no way to read it again.
+  const unread = new Set([...shown].filter((field) => !attempted.has(field)));
+  forgetRootFields(
+    client,
+    [...failed].filter((field) => !answered.has(field) && !unread.has(field)),
+  );
+  if (failure) throw failure;
 }
 
 /** The root fields the queries on screen read, as the cache names them. */

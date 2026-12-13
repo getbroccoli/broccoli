@@ -13,6 +13,15 @@ const COMPANY = gql`
     }
   }
 `;
+const COMPANY_LOGO = gql`
+  query CompanyLogo {
+    company {
+      id
+      name
+      logoUrl
+    }
+  }
+`;
 const LOCATIONS = gql`
   query Locations {
     locations {
@@ -75,6 +84,7 @@ it("keeps the company on screen while it reads it again after a reconnect", asyn
 it("keeps the person's name readable while a reconnect reads the page again", async () => {
   const { client } = clientAnswering();
   const { data } = await client.query({ query: SESSION });
+  const session = client.watchQuery({ query: SESSION }).subscribe(() => undefined);
   const complete: boolean[] = [];
   const profile = client
     .watchFragment({
@@ -91,6 +101,7 @@ it("keeps the person's name readable while a reconnect reads the page again", as
   expect(complete).toContain(true);
   expect(complete).not.toContain(false);
   profile.unsubscribe();
+  session.unsubscribe();
 });
 
 it("keeps an answer whose field a type policy names without its arguments", async () => {
@@ -112,6 +123,20 @@ it("keeps an answer whose field a type policy names without its arguments", asyn
 
   await reconnecting;
   employees.unsubscribe();
+});
+
+it("keeps an answer another screen read while one read of it fails", async () => {
+  const { api, client } = clientAnswering();
+  const company = client.watchQuery({ query: COMPANY }).subscribe(() => undefined);
+  const logo = client.watchQuery({ query: COMPANY_LOGO }).subscribe(() => undefined);
+  await vi.waitFor(() => expect(client.readQuery({ query: COMPANY })).not.toBeNull());
+  api.failedRead = "CompanyLogo";
+
+  await expect(readAfterReconnect(client)).rejects.toThrow();
+
+  expect(client.readQuery({ query: COMPANY })).not.toBeNull();
+  company.unsubscribe();
+  logo.unsubscribe();
 });
 
 it("reads a screen nobody shows from the API when it shows next", async () => {
@@ -141,10 +166,12 @@ it("drops what a screen showed when its read fails after a reconnect", async () 
 
 /** A client whose API answers with the company and people as they are now, and counts what it sends. */
 function clientAnswering(typePolicies = {}) {
-  const api = { company: "Broccoli", refused: false, sent: [] as string[] };
+  const api = { company: "Broccoli", refused: false, failedRead: "", sent: [] as string[] };
   const link = new ApolloLink((operation) => {
     api.sent.push(operation.operationName ?? "");
-    if (api.refused) return throwError(() => new Error("Refused"));
+    if (api.refused || api.failedRead === operation.operationName) {
+      return throwError(() => new Error("Refused"));
+    }
     const company = { __typename: "Company", id: "company", name: api.company, logoUrl: null };
     const amira = { __typename: "Employee", id: "amira", firstName: "Amira", lastName: "Haddad" };
     const me = {
