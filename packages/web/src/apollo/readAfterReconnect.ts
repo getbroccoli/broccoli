@@ -65,13 +65,12 @@ function fieldsOf(
 ): string[] {
   return selectionSet.selections.flatMap((selection) => {
     if (selection.kind === Kind.FIELD) {
-      const { name, arguments: args } = selection;
+      const { name } = selection;
       return [
         cache.policies.getStoreFieldName({
           typename: "ROOT_QUERY",
           fieldName: name.value,
           field: selection,
-          args,
           variables,
         }),
       ];
