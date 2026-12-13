@@ -7,6 +7,7 @@ import { extensionPoint } from "@/lib/modules";
 import { sentenceCase } from "@/lib/sentenceCase";
 
 import type { RecordDescription } from "../recordDescription";
+import { labelsSentenceOf } from "./labelsSentenceOf";
 import { diffSummary, isLongChange } from "./textDiff";
 
 /** A history line as the `RecordHistory` query reads it; `occurredAt` is an ISO instant in UTC. */
@@ -97,20 +98,22 @@ export function summaryOf(
   description: RecordDescription,
 ): Summary {
   const labelOf = (key: string) => fieldLabel(description, key);
-  const labels = line.changes.map(({ field }) => labelOf(field));
+  const fieldLabels = line.changes.map(({ field }) => labelOf(field));
   const titleChange = line.changes.find(({ field }) => field === description.titleField);
   switch (line.operation) {
     case "CREATED": {
       const createdAs = description.createdAs?.[line.cause.kind];
       return createdAs
         ? { kind: "sentence", text: t(createdAs, { title: titleChange?.newValue ?? "" }) }
-        : { kind: "created", title: titleChange?.newValue ?? null, labels };
+        : { kind: "created", title: titleChange?.newValue ?? null, labels: fieldLabels };
     }
     case "DELETED":
       return { kind: "deleted", title: titleChange?.oldValue ?? null };
     case "UPDATED": {
+      const labelsSentence = labelsSentenceOf(line.changes);
+      if (labelsSentence) return { kind: "sentence", text: labelsSentence };
       if (line.changes.length !== 1) {
-        return { kind: "updatedMany", labels };
+        return { kind: "updatedMany", labels: fieldLabels };
       }
       const [change] = line.changes as [FieldChange];
       const sentence = description.changedAs?.(

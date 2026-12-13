@@ -133,7 +133,7 @@ test("hides archived labels by default until they are unarchived", async ({ orm,
   expect(await labels.list(EMPLOYEE, {})).toEqual([created]);
 });
 
-test("replaces a record's labels and adds one history line with names in order", async ({
+test("replaces a record's labels and adds one change per label added or removed", async ({
   orm,
   seed,
 }) => {
@@ -152,11 +152,8 @@ test("replaces a record's labels and adds one history line with names in order",
   const history = await recordHistory.read(orm, recordType, recordId, {});
   expect(history.edges).toHaveLength(2);
   expect(history.edges[0]?.node.changes).toEqual([
-    {
-      field: "labels",
-      oldValue: JSON.stringify(["Bug", "Urgent"]),
-      newValue: JSON.stringify(["Backend", "Bug"]),
-    },
+    { field: "labels", oldValue: null, newValue: "Backend" },
+    { field: "labels", oldValue: "Urgent", newValue: null },
   ]);
 });
 
@@ -191,7 +188,8 @@ test("a concurrent replacement overwrites the first set and records it as the ol
   const history = await recordHistory.read(orm, recordType, recordId, {});
   expect(history.edges).toHaveLength(2);
   expect(history.edges[0]?.node.changes).toEqual([
-    { field: "labels", oldValue: JSON.stringify(["Bug"]), newValue: JSON.stringify(["Urgent"]) },
+    { field: "labels", oldValue: null, newValue: "Urgent" },
+    { field: "labels", oldValue: "Bug", newValue: null },
   ]);
 });
 

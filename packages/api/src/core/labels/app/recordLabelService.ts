@@ -157,6 +157,9 @@ function canonicalRecord(
 const READ_REFUSAL = "You cannot read these labels.";
 const CHANGE_REFUSAL = "You cannot change labels on this record.";
 
+/** The history field a record's labels change, one change per label added or removed. */
+const LABELS_FIELD = "labels";
+
 async function replaceLabels(
   ctx: SecurityContext,
   tx: Tx,
@@ -188,12 +191,10 @@ async function replaceLabels(
     await createRecordHistoryService().appendEdits(ctx, tx, recordType, "UPDATED", [
       {
         recordId,
+        // One change per label, as attachments do, so history reads "added the label Bug".
         changes: [
-          {
-            field: "labels",
-            oldValue: JSON.stringify(previous.map(({ name }) => name)),
-            newValue: JSON.stringify(next.map(({ name }) => name)),
-          },
+          ...added.map(({ name }) => ({ field: LABELS_FIELD, oldValue: null, newValue: name })),
+          ...removed.map(({ name }) => ({ field: LABELS_FIELD, oldValue: name, newValue: null })),
         ],
       },
     ]);

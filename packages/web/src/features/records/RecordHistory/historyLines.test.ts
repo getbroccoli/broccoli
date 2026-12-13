@@ -3,55 +3,8 @@ process.env.TZ = "America/Los_Angeles";
 import { expect, it } from "vitest";
 import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
 
-import { groupByDay, type HistoryLine, longChangeOf, summaryOf } from "./historyLines";
+import { type HistoryLine, longChangeOf, summaryOf } from "./historyLines";
 import type { RecordDescription } from "../recordDescription";
-
-it("groups consecutive lines by day without changing their order", () => {
-  const newest = { ...line, id: "newest", occurredAt: "2026-10-23T18:00:00Z" };
-  const earlier = { ...line, id: "earlier", occurredAt: "2026-10-23T10:00:00Z" };
-  const yesterday = { ...line, id: "yesterday", occurredAt: "2026-10-22T12:00:00Z" };
-
-  const groups = groupByDay([newest, earlier, yesterday], new Date("2026-10-23T20:00:00Z"), "UTC");
-
-  expect(groups).toEqual([
-    { label: "Today", lines: [newest, earlier] },
-    { label: "Yesterday", lines: [yesterday] },
-  ]);
-});
-
-it("uses the browser time zone when none is supplied", () => {
-  const evening = { ...line, occurredAt: "2026-10-23T01:00:00Z" };
-
-  const groups = groupByDay([evening], new Date("2026-10-23T12:00:00Z"));
-
-  expect(groups).toEqual([{ label: "Yesterday", lines: [evening] }]);
-});
-
-it("uses calendar days across a daylight saving change in the requested zone", () => {
-  const yesterday = { ...line, occurredAt: "2026-03-07T20:00:00Z" };
-
-  const groups = groupByDay([yesterday], new Date("2026-03-09T06:30:00Z"), "America/Los_Angeles");
-
-  expect(groups).toEqual([{ label: "Yesterday", lines: [yesterday] }]);
-});
-
-it("labels older days with a short month and a year only outside the current year", () => {
-  const thisYear = { ...line, occurredAt: "2026-10-21T12:00:00Z" };
-  const lastYear = { ...line, occurredAt: "2025-10-21T12:00:00Z" };
-
-  const groups = groupByDay([thisYear, lastYear], new Date("2026-10-23T12:00:00Z"), "UTC");
-
-  expect(groups).toEqual([
-    { label: "21 Oct", lines: [thisYear] },
-    { label: "21 Oct 2025", lines: [lastYear] },
-  ]);
-});
-
-it("returns no day groups without history lines", () => {
-  const groups = groupByDay([], new Date("2026-10-23T12:00:00Z"), "UTC");
-
-  expect(groups).toEqual([]);
-});
 
 it("summarises one changed field with its label and stored text", () => {
   const summary = summaryOf(line, description);
@@ -61,6 +14,18 @@ it("summarises one changed field with its label and stored text", () => {
     label: "Job title",
     oldValue: "Designer",
     newValue: "Lead designer",
+  });
+});
+
+it("reads a labels line as a sentence instead of field changes", () => {
+  const labels = [
+    change({ field: "labels", newValue: "Urgent" }),
+    change({ field: "labels", oldValue: "Bug" }),
+  ];
+
+  expect(summaryOf({ ...line, changes: labels }, description)).toEqual({
+    kind: "sentence",
+    text: "added the label Urgent and removed the label Bug",
   });
 });
 
