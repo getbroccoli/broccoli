@@ -7,6 +7,7 @@ import { callCommand, getMarkdown } from "@milkdown/utils";
 import { expect, it, onTestFinished, vi } from "vitest";
 
 import { createMarkdownEditor, textToSave } from "./markdownEditor";
+import { attachmentImageIdsOf, createMarkdownImagePreviews } from "./markdownImagePreviews";
 import { uploadImageAtCursor } from "./markdownImageUpload";
 
 it("writes agent-written Markdown in normal form back byte-identical", async () => {
@@ -77,6 +78,41 @@ it("draws an image as a chip with its alt text and loads nothing", async () => {
 
   expect(root.querySelector("img[src]")).toBeNull();
   expect(root.querySelector('span[data-type="image"]')?.textContent).toBe("a");
+});
+
+it("returns each attachment ID used by an image in the editor once, in lowercase", async () => {
+  const imageId = "abcd1234-0000-4000-8000-000000000001";
+  const otherId = "abcd1234-0000-4000-8000-000000000002";
+  const { view } = await editorOf(
+    [
+      `![Plan [front]](attachment:${imageId.toUpperCase()})`,
+      `![Plan [copy]](attachment:${imageId})`,
+      `[Download](attachment:${otherId})`,
+      `~~~markdown\n![Example](attachment:${otherId})\n~~~`,
+    ].join("\n\n"),
+  );
+
+  expect(attachmentImageIdsOf(view.state.doc)).toEqual([imageId]);
+});
+
+it("shows an image when its attachment arrives without changing the Markdown", async () => {
+  const previews = createMarkdownImagePreviews();
+  const markdown = "![Screenshot](attachment:screenshot)";
+  const onText = vi.fn();
+  const { root, editor } = await editorOf(markdown, onText, undefined, previews);
+  expect(root.querySelector("img[src]")).toBeNull();
+
+  previews.setAttachments([{ id: "screenshot", mimeType: "image/png", url: "/files/screen.png" }]);
+  const preview = root.querySelector("img[alt=Screenshot]");
+  expect(preview?.getAttribute("src")).toBe("/files/screen.png");
+  expect(preview?.getAttribute("loading")).toBe("lazy");
+
+  previews.setAttachments([
+    { id: "screenshot", mimeType: "image/png", url: "/\\elsewhere.test/img" },
+  ]);
+  expect(root.querySelector("img[src]")).toBeNull();
+  expect(editor.action(getMarkdown()).trim()).toBe(markdown);
+  expect(onText).not.toHaveBeenCalled();
 });
 
 it("keeps uploads pending until onText receives the final attachment", async () => {
@@ -267,9 +303,10 @@ async function editorOf(
   text: string,
   onText: (text: string) => void = () => {},
   images?: Parameters<typeof createMarkdownEditor>[0]["images"],
+  previews?: Parameters<typeof createMarkdownEditor>[0]["previews"],
 ) {
   const root = document.createElement("div");
-  const editor = await createMarkdownEditor({ root, text, onText, images });
+  const editor = await createMarkdownEditor({ root, text, onText, images, previews });
   onTestFinished(async () => {
     await editor.destroy();
   });

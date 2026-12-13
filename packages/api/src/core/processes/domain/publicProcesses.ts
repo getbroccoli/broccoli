@@ -144,6 +144,7 @@ const READS_NOTHING: { [Component in PageComponent]: (props: PagePropsOf<Compone
     Tab: () => true,
     Text: () => true,
     Button: (props) => !props.requires,
+    Menu: () => true,
     RecordForm: () => false,
     InputForm: () => true,
     RecordList: () => false,
@@ -156,6 +157,7 @@ const READS_NOTHING: { [Component in PageComponent]: (props: PagePropsOf<Compone
     TaskList: () => false,
     Dialog: () => true,
     Attachments: () => false,
+    Labels: () => false,
   };
 
 /** Whether the entry is an HTTPS origin alone, with a plain host name: what `frame-ancestors` may list. */

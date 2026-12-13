@@ -133,6 +133,14 @@ it("refuses duplicate field names", () => {
   );
 });
 
+it("refuses a module field of the labels kind even when the record type has labels off", () => {
+  const registration = jobWith({ name: "tags", label: "Tags", kind: "labels" });
+
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).toThrow(
+    "field tags uses the labels kind reserved for core",
+  );
+});
+
 it("refuses a field of a kind Broccoli doesn't know", () => {
   const contact = {
     name: "contact",

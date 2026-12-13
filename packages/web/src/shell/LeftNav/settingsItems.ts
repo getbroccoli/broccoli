@@ -20,6 +20,8 @@ export const DOCUMENTS_ITEM: NavItem = {
   to: "/settings/documents",
   label: t("settings.documents.title"),
 };
+export const LABELS_ITEM: NavItem = { to: "/settings/labels", label: t("labels.title") };
+
 /** For admins, who alone change permission profiles and give them. */
 export const PERMISSIONS_ITEM: NavItem = {
   to: "/settings/permissions",
@@ -41,6 +43,7 @@ export const BUILT_IN_SETTINGS_ITEMS: NavItem[] = [
   LOCATIONS_ITEM,
   DEPARTMENTS_ITEM,
   DOCUMENTS_ITEM,
+  LABELS_ITEM,
   PERMISSIONS_ITEM,
   EMAIL_ITEM,
   STUDIO_ITEM,

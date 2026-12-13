@@ -16,6 +16,7 @@ import {
   APPROVAL_CARD_URI,
   DECIDE_APPROVAL,
   FIND_PEOPLE,
+  LIST_LABELS,
   LIST_MODULE_OPTIONS,
   LIST_MY_TASKS,
   MCP_AGENT_TOOLS,
@@ -108,6 +109,14 @@ function registerBuiltInTools(
         tool: "find_people",
         answer: () => tools.findPeople(ctx, input),
         countOf: (found) => found.people.length,
+      }),
+    );
+  if (reaches(MCP_AGENT_TOOLS.list_labels.area, reach))
+    server.registerTool("list_labels", LIST_LABELS, () =>
+      run({
+        tool: "list_labels",
+        answer: () => tools.listLabels(ctx),
+        countOf: (found) => found.labels.length,
       }),
     );
   if (reaches(MCP_AGENT_TOOLS.list_module_options.area, reach))

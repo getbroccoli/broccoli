@@ -15,7 +15,7 @@ export const Route = createFileRoute("/tasks/$taskId/page")({
     const taskPage = Route.useLoaderData();
     // A new key per visit, so each page starts from its own state.
     const page = (
-      <TaskPageView key={`${taskPage.taskId}/${taskPage.page.visit}`} taskPage={taskPage} />
+      <TaskPageView key={`${taskPage.task.id}/${taskPage.page.visit}`} taskPage={taskPage} />
     );
     return taskPage.process.layout === "FULL_SCREEN" ? (
       <FullScreenShell>{page}</FullScreenShell>

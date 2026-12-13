@@ -8,6 +8,8 @@ import { t } from "../copy";
 import { FieldError, Label } from "../ui";
 import { MARKDOWN_STYLES } from "./Markdown";
 import { createMarkdownEditor, textToSave } from "./markdownEditor";
+import type { MarkdownAttachment } from "./markdownImage";
+import { attachmentImageIdsOf, createMarkdownImagePreviews } from "./markdownImagePreviews";
 import { type UploadMarkdownImage, uploadImageAtCursor } from "./markdownImageUpload";
 import { MarkdownToolbar } from "./MarkdownToolbar";
 import { tooComplexToFormat } from "./tooComplexToFormat";
@@ -21,6 +23,10 @@ type Props = {
   defaultValue: string;
   /** Called with the Markdown only after a deliberate change, and with the original text on undo. */
   onChange: (text: string) => void;
+  /** Existing record attachments the editor may show as images. */
+  attachments?: readonly MarkdownAttachment[];
+  /** Reports the attachment ids referenced by the editor's current images. */
+  onAttachmentImagesChange?: (ids: readonly string[]) => void;
   /** Uploads a PNG or JPEG to the record and returns its id or a refusal to show. */
   onImage?: UploadMarkdownImage;
   /** Reports when image uploads start and when the editor has applied their results or closed. */
@@ -36,6 +42,8 @@ export function MarkdownField({
   hint,
   defaultValue,
   onChange,
+  attachments,
+  onAttachmentImagesChange,
   onImage,
   onImagePendingChange,
   error,
@@ -49,8 +57,10 @@ export function MarkdownField({
   const onChangeRef = useRef(onChange);
   const onImageRef = useRef(onImage);
   const onImagePendingChangeRef = useRef(onImagePendingChange);
+  const onAttachmentImagesChangeRef = useRef(onAttachmentImagesChange);
   const [imageRefusal, setImageRefusal] = useState<string>();
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [previews] = useState(createMarkdownImagePreviews);
   const [length, setLength] = useState(initialText.length);
   const [, setRevision] = useState(0);
 
@@ -58,7 +68,10 @@ export function MarkdownField({
     onChangeRef.current = onChange;
     onImageRef.current = onImage;
     onImagePendingChangeRef.current = onImagePendingChange;
-  }, [onChange, onImage, onImagePendingChange]);
+    onAttachmentImagesChangeRef.current = onAttachmentImagesChange;
+  }, [onChange, onImage, onImagePendingChange, onAttachmentImagesChange]);
+
+  useLayoutEffect(() => previews.setAttachments(attachments), [attachments, previews]);
 
   useLayoutEffect(() => {
     // Too complex to edit: no editor, so a save can never write over the text.
@@ -72,6 +85,7 @@ export function MarkdownField({
     void createMarkdownEditor({
       root: element,
       text: initialText,
+      previews,
       images: {
         uploadOf: () => onImageRef.current,
         showRefusal: setImageRefusal,
@@ -97,7 +111,20 @@ export function MarkdownField({
       created = made;
       loaded.current = made.action(getMarkdown());
       setLength(loaded.current.length);
-      made.action((ctx) => ctx.get(listenerCtx).stateUpdated(() => setRevision((it) => it + 1)));
+      made.action((ctx) => {
+        const listeners = ctx.get(listenerCtx);
+        listeners.stateUpdated(() => setRevision((it) => it + 1));
+        if (!onAttachmentImagesChangeRef.current) return;
+        const doc = ctx.get(editorViewCtx).state.doc;
+        let reported = attachmentImageIdsOf(doc);
+        onAttachmentImagesChangeRef.current(reported);
+        listeners.updated((_ctx, updated) => {
+          const ids = attachmentImageIdsOf(updated);
+          if (ids.length === reported.length && ids.every((id, i) => id === reported[i])) return;
+          reported = ids;
+          onAttachmentImagesChangeRef.current?.(ids);
+        });
+      });
       setEditor(made);
     });
 
@@ -108,7 +135,7 @@ export function MarkdownField({
       void created?.destroy();
     };
     // Mounted once per record: the record form keys the field, so a new record mounts a new editor.
-  }, [initialText, complex]);
+  }, [initialText, complex, previews]);
 
   const lengthError =
     maxLength !== undefined && length > maxLength

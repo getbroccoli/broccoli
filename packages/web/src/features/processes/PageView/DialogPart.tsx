@@ -11,6 +11,7 @@ import { use, useEffect, useRef } from "react";
 
 import { t } from "@/i18n";
 
+import { BulkDialogs, ClearBulkSelection } from "./bulkAction";
 import { InDialog } from "./inDialog";
 import { PageCall } from "./pageCall";
 
@@ -28,11 +29,32 @@ export function DialogPart({ element, bindings, children, slots }: ComponentRend
   const formPath = bindings?.form;
   const { get, set } = useStateStore();
   const { busy, refusal, saves, takeRefusal } = use(PageCall);
+  const bulkDialogs = use(BulkDialogs);
+  useEffect(() => {
+    if (!open && openPath) bulkDialogs?.delete(openPath);
+  }, [bulkDialogs, open, openPath]);
+  const restoreDraft = useRef<() => void>(undefined);
+  const clearPicked = openPath
+    ? () => {
+        const clear = bulkDialogs?.get(openPath);
+        if (!clear) return;
+        const restore = restoreDraft.current;
+        restoreDraft.current = undefined;
+        // The restored draft may also contain the picks.
+        restore?.();
+        clear();
+      }
+    : null;
 
   useEffect(() => {
     if (!open || !formPath) return;
     const before = get(formPath);
-    return () => set(formPath, before);
+    restoreDraft.current = () => set(formPath, before);
+    return () => {
+      const restore = restoreDraft.current;
+      restoreDraft.current = undefined;
+      restore?.();
+    };
   }, [open, formPath, get, set]);
 
   useEffect(() => (open ? takeRefusal() : undefined), [open, takeRefusal]);
@@ -55,25 +77,27 @@ export function DialogPart({ element, bindings, children, slots }: ComponentRend
         </DialogHeader>
         {/* A portal puts the dialog outside the page's fieldset, so it disables its own controls. */}
         <form onSubmit={(event) => event.preventDefault()} className="contents">
-          <fieldset disabled={busy} className="contents">
-            <InDialog value="body">
-              <div className="flex min-w-0 flex-col gap-4">{children}</div>
-            </InDialog>
-            {refusal && (
-              <p
-                role="alert"
-                className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
-              >
-                {refusal}
-              </p>
-            )}
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={dismiss}>
-                {t("processes.page.dialogCancel")}
-              </Button>
-              <InDialog value="actions">{slots?.actions}</InDialog>
-            </DialogFooter>
-          </fieldset>
+          <ClearBulkSelection value={clearPicked}>
+            <fieldset disabled={busy} className="contents">
+              <InDialog value="body">
+                <div className="flex min-w-0 flex-col gap-4">{children}</div>
+              </InDialog>
+              {refusal && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
+                >
+                  {refusal}
+                </p>
+              )}
+              <DialogFooter>
+                <Button type="button" variant="ghost" onClick={dismiss}>
+                  {t("processes.page.dialogCancel")}
+                </Button>
+                <InDialog value="actions">{slots?.actions}</InDialog>
+              </DialogFooter>
+            </fieldset>
+          </ClearBulkSelection>
         </form>
       </DialogContent>
     </Dialog>

@@ -1,5 +1,8 @@
+import type { ManualProcessDeclaration } from "@getbroccoli/sdk/processes";
+
 import { processRepository } from "../db";
 import {
+  createStep,
   dispatch,
   expect,
   screenRunPerson,
@@ -56,6 +59,40 @@ test("a stored run cannot resume against a changed declaration", async ({ orm, s
   await expect(rebuilt.service.resumeScreenRun(starter, input)).rejects.toMatchObject({
     code: "NOT_FOUND",
     message: "There is no such screen run.",
+  });
+});
+
+test("a stored run resumes with the new menu icon", async ({ orm, seed }) => {
+  const starter = await screenRunPerson(orm, seed);
+  const menu = { label: "Dispatch", position: 10 };
+  const process = {
+    ...dispatch,
+    trigger: { ...dispatch.trigger, menu },
+    subject: { recordType: "example" },
+    steps: [
+      { kind: "page", key: "review", page: "review", results: ["save"] },
+      createStep,
+      { kind: "page", key: "follow", page: "review", after: ["save"], results: ["finish"] },
+    ],
+  } satisfies ManualProcessDeclaration;
+  const original = screenRunProcess(orm, starter, { processes: [process] });
+  const { id } = await original.start();
+  await original.answer(id, 1, "save");
+
+  const revised = {
+    ...process,
+    trigger: { ...process.trigger, menu: { ...menu, icon: "kanban" } },
+  } satisfies ManualProcessDeclaration;
+  const { service } = screenRunProcess(orm, starter, { processes: [revised] });
+  const resumed = await service.resumeScreenRun(starter, {
+    moduleId: "example",
+    processKey: process.key,
+    id,
+  });
+  expect(resumed.screenRun).toMatchObject({
+    id,
+    process: { menu: { icon: "kanban" } },
+    page: { stepKey: "follow" },
   });
 });
 

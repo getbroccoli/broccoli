@@ -16,10 +16,9 @@ type Call = AgentCallBubblesQuery["myAgentActivity"]["edges"][number]["node"];
  * the dot's box) that leaves after about 4 seconds. Decoration only: Your agent lists every call.
  */
 export function AgentCallBubbles() {
-  const calls = useQuery(AgentCallBubblesDocument, {
-    // Agent nudges re-read only open queries, so a hidden one reads afresh when shown.
-    fetchPolicy: "network-only",
-  }).data?.myAgentActivity.edges.map(({ node }) => node);
+  const calls = useQuery(AgentCallBubblesDocument).data?.myAgentActivity.edges.map(
+    ({ node }) => node,
+  );
   // undefined until the first read; the calls it finds are from before and never show.
   const [startId, setStartId] = useState<string | null>();
   // Each id once, as parallel calls may commit out of order.

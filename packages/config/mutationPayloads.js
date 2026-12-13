@@ -23,22 +23,31 @@ export function mutationPayloadsConfig(schemaExtended = [], documents = undefine
 }
 
 /**
- * Where a schema's mutations break the payload rules: every operation in a mutation namespace
+ * Where a schema's mutations break the payload rules: every direct or namespaced mutation
  * returns a non-null `…Payload` object, and a payload's `error`, if it has one, is a nullable
  * union of `Error` types.
  * @param {import("graphql").GraphQLSchema} schema
  * @returns {{ type: string; field: string; message: string }[]}
  */
 export function mutationPayloadProblems(schema) {
-  const namespaces = Object.values(schema.getMutationType()?.getFields() ?? {})
-    .map(({ type }) => getNamedType(type))
-    .filter(isObjectType);
-  return namespaces.flatMap((namespace) =>
-    Object.values(namespace.getFields()).flatMap((operation) => {
-      const message = problemOf(namespace, operation);
-      return message ? [{ type: namespace.name, field: operation.name, message }] : [];
-    }),
-  );
+  const root = schema.getMutationType();
+  if (!root) return [];
+  return Object.values(root.getFields()).flatMap((field) => {
+    if (field.astNode?.directives?.some(({ name }) => name.value === "directMutation")) {
+      return problemsOf(root, [field]);
+    }
+    const namespace = getNamedType(field.type);
+    return isObjectType(namespace)
+      ? problemsOf(namespace, Object.values(namespace.getFields()))
+      : [];
+  });
+}
+
+function problemsOf(owner, operations) {
+  return operations.flatMap((operation) => {
+    const message = problemOf(owner, operation);
+    return message ? [{ type: owner.name, field: operation.name, message }] : [];
+  });
 }
 
 /** Reports each problem on the operation's field in the file that defines it. */

@@ -59,6 +59,7 @@ test("describes only the record types the caller may read", async ({ env }) => {
               kind: "PEOPLE",
               filterable: false,
             },
+            { ...fieldDefaults, name: "labels", label: "Labels", kind: "LABELS" },
           ],
         },
       ],

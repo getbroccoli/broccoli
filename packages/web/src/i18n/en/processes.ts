@@ -7,6 +7,9 @@ export const processesEn = {
   "processes.page.saving": "This page is still being saved. Wait a moment, then refresh this page.",
   "processes.page.dialogClose": "Close",
   "processes.page.dialogCancel": "Cancel",
+  "processes.page.retryMenuAction": "Retry loading {label}",
+  "processes.page.imagePreviewsFailed": "Some image previews couldn’t load.",
+  "processes.page.moreActions": "More actions",
   "processes.page.resultRefused": "That can't be saved as it is. Change your choice and try again.",
   "processes.run.waiting":
     "This process is with someone else now. Come back to this page once it returns to you.",
@@ -21,6 +24,8 @@ export const processesEn = {
   "processes.page.startAgain":
     "This process can't go on from here. Reload the page to start it again.",
   "processes.list.pick": "Choose {title}",
+  "processes.list.selectRow": "Select {title}",
+  "processes.list.selectPage": "Select this page",
   "processes.record.refused": "You cannot see this record.",
   "processes.record.missing": "This record is not there, or you cannot see it.",
   "processes.record.loadFailed": "The record could not load.",

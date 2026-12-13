@@ -36,6 +36,8 @@ export type PageCallState = {
    * null when `emit` started no call, or the viewer left before it ended. A refusal resolves, never rejects.
    */
   callFrom: (emit: () => void, options: CallOptions) => Promise<TrackedCallOutcome | null>;
+  /** Runs a normal page call and follows its success without changing its busy or refusal state. */
+  emitWithSuccess: (emit: () => void, onSaved: () => void) => void;
 };
 
 /** How a tracked call ends: whether it toasts, and the page title it changes, if one. */
@@ -55,6 +57,7 @@ export const PageCall = createContext<PageCallState>({
   fieldErrors: NO_FIELD_ERRORS,
   saves: 0,
   takeRefusal: () => () => undefined,
+  emitWithSuccess: (emit) => emit(),
   callFrom: (emit) => {
     emit();
     return Promise.resolve(null);

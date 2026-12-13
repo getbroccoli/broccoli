@@ -1,11 +1,13 @@
-import type { Orm } from "@getbroccoli/sdk/db";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
-import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { Records, RecordTypeRegistry, TrustedRecords } from "@getbroccoli/sdk/records";
 
 import {
   createRecordAttachmentService,
+  type RecordAttachmentService,
   type RecordAttachmentServiceDependencies,
 } from "./recordAttachmentService";
+import { createRecordDeleteService } from "./recordDeleteService";
 import { createRecordFieldSaveService } from "./recordFieldSaveService";
 import { createRecordHistoryReaderService } from "./recordHistoryReaderService";
 import { createRecordHistoryService } from "./recordHistoryService";
@@ -17,10 +19,19 @@ export type RecordAttachmentHandleDependencies = Omit<
   "orm" | "registry"
 >;
 
+/** The label operations core connects once the module registrations are known. */
+interface RecordLabels extends Pick<Records, "listLabels" | "setLabels"> {
+  setTrusted(
+    tx: Tx,
+    ...args: Parameters<TrustedRecords["setLabels"]>
+  ): ReturnType<TrustedRecords["setLabels"]>;
+  deleteLabels(tx: Tx, ...args: Parameters<TrustedRecords["deleteLabels"]>): Promise<void>;
+}
+
 /**
  * The records handle other modules receive: history, with what the caller may not read hidden,
- * write modes, field writes and attachments checked against the record. `recordTypes` is read on
- * each attachment read or write, as it holds the record types of modules built after the handle.
+ * write modes, field writes, attachments and labels checked against the record. The registry is
+ * read on each call, as it holds the record types of modules built after the handle.
  */
 export function createRecordsHandle(
   orm: Orm,
@@ -28,6 +39,7 @@ export function createRecordsHandle(
   attachments: RecordAttachmentHandleDependencies,
   setFields: Records["setFields"],
   employees: Employees,
+  labels: () => RecordLabels,
 ): Records {
   const history = createRecordHistoryService();
   const fieldSaves = createRecordFieldSaveService({
@@ -39,6 +51,9 @@ export function createRecordsHandle(
   // A new service each call, so it reads the record types registered after the handle was built.
   const attachmentService = () =>
     createRecordAttachmentService({ orm, registry: recordTypes(), ...attachments });
+  const deleteAttachments: RecordAttachmentService["deleteForRecords"] = (tx, recordType, ids) =>
+    attachmentService().deleteForRecords(tx, recordType, ids);
+  const deleteLabels: RecordLabels["deleteLabels"] = (...args) => labels().deleteLabels(...args);
   return {
     // Hidden as GraphQL hides them, so a module reads no value its caller may not.
     readHistory: async (ctx, recordType, recordId, args) => {
@@ -57,16 +72,25 @@ export function createRecordsHandle(
     requireCreate,
     saveField: fieldSaves.saveField,
     saveFields: fieldSaves.saveFields,
+    delete: createRecordDeleteService({
+      recordTypes,
+      deleteAttachments,
+      deleteLabels,
+      logger: attachments.logger,
+    }),
     setFields,
     listAttachments: (ctx, recordType, recordIds) =>
       attachmentService().listMany(ctx, recordType, recordIds),
     attachmentUploadLink: (ctx, input) => attachmentService().attachmentUploadLink(ctx, input),
+    listLabels: (...args) => labels().listLabels(...args),
+    setLabels: (...args) => labels().setLabels(...args),
     trusted: (tx) => ({
       appendHistory: (ctx, append) => history.append(ctx, tx, append),
       purgeHistory: (recordType) => history.purge(tx, recordType),
       addAttachment: (ctx, input) => attachmentService().addTrusted(ctx, tx, input),
-      deleteAttachments: (recordType, recordIds) =>
-        attachmentService().deleteForRecords(tx, recordType, recordIds),
+      deleteAttachments: (recordType, recordIds) => deleteAttachments(tx, recordType, recordIds),
+      setLabels: (...args) => labels().setTrusted(tx, ...args),
+      deleteLabels: (...args) => deleteLabels(tx, ...args),
     }),
   };
 }

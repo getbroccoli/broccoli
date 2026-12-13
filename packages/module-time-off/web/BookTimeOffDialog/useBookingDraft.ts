@@ -127,8 +127,6 @@ function useBookingTypes(employeeId: string): {
   const ownQuery = useQuery(BookingPersonTypesDocument, {
     variables: { id: employeeId },
     skip: !employeeId,
-    // A decision in Tasks changes the figures without a write here.
-    fetchPolicy: "cache-and-network",
   });
   const own = ownQuery.data?.employee?.timeOffTypes;
   const company = useQuery(BookingCompanyTypesDocument, { skip: !admin }).data?.timeOffSettings

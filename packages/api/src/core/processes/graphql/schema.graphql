@@ -72,7 +72,7 @@ type Query {
 
 "A page of a process's run that a task gives its assignee."
 type TaskPage {
-  taskId: ID!
+  task: Task!
   process: ManualProcess!
   page: ScreenRunPage!
 }
@@ -119,6 +119,7 @@ enum ManualProcessLayout {
 "A manual process's entry in the app menu."
 type ManualProcessMenuEntry {
   label: String!
+  icon: String
   "Entries show in ascending position."
   position: Int!
 }

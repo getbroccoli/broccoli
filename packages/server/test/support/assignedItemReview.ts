@@ -114,5 +114,5 @@ export async function readItem(browser: Browser, item: string) {
   ).json();
 }
 
-export const taskPage = `query($taskId:ID!){taskPage(taskId:$taskId){taskId process{id layout} page{visit stepKey title specJson stateJson}}}`;
+export const taskPage = `query($taskId:ID!){taskPage(taskId:$taskId){task{id status} process{id layout} page{visit stepKey title specJson stateJson}}}`;
 export const readRun = `query($id:ID!){manualProcessRun(id:$id){id status visits{visit stepKey result}}}`;

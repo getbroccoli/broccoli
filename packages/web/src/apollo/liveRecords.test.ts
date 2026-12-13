@@ -38,6 +38,52 @@ const LOCATIONS = gql`
     }
   }
 `;
+const TASK_PAGE = gql`
+  query TaskPage {
+    taskPage(taskId: "task-1") {
+      task {
+        id
+        status
+      }
+    }
+  }
+`;
+const PAGE_RECORD = gql`
+  query PageRecord {
+    recordsByIds(recordType: "employee", ids: ["amira"]) {
+      id
+      recordType
+      title
+      valuesJson
+      access {
+        canUpdate
+      }
+    }
+  }
+`;
+const HISTORY = gql`
+  query RecordHistory {
+    recordHistory(recordType: "EMPLOYEE", recordId: "amira") {
+      edges {
+        node {
+          id
+        }
+      }
+    }
+  }
+`;
+const AGENT_ACTIVITY = gql`
+  query YourAgentActivity {
+    myAgentActivity(first: 3) {
+      edges {
+        node {
+          id
+          tool
+        }
+      }
+    }
+  }
+`;
 
 it("reads a query on screen again when a record it shows changed, showing the old value meanwhile", async () => {
   const { api, client } = clientAnswering();
@@ -105,6 +151,83 @@ it("reads a hidden list held by another record from the API when a record of its
   expect(client.readQuery({ query: PANEL })).not.toBeNull();
 });
 
+it("reads a hidden page again when its task changes", async () => {
+  const { client } = clientAnswering();
+  await client.query({ query: TASK_PAGE });
+  expect(client.readQuery({ query: TASK_PAGE })).not.toBeNull();
+
+  await markRecordsStale(client, [{ type: "task", id: "task-1", operation: "UPDATED" }]);
+
+  expect(client.readQuery({ query: TASK_PAGE })).toBeNull();
+});
+
+it("reads an open record-port row again when its record changes", async () => {
+  const { api, client } = clientAnswering();
+  const values: unknown[] = [];
+  const row = client
+    .watchQuery({ query: PAGE_RECORD })
+    .subscribe(({ data }) =>
+      values.push(
+        (data as { recordsByIds?: { valuesJson: unknown }[] } | undefined)?.recordsByIds?.[0]
+          ?.valuesJson,
+      ),
+    );
+  await vi.waitFor(() => expect(values).toContainEqual({ jobTitle: "Engineer" }));
+  api.jobTitle = "Lead engineer";
+
+  await markRecordsStale(client, [{ type: "employee", id: "amira", operation: "UPDATED" }]);
+
+  await vi.waitFor(() => expect(values.at(-1)).toEqual({ jobTitle: "Lead engineer" }));
+  row.unsubscribe();
+});
+
+it("reads a hidden record-port row again when its record changes", async () => {
+  const { client } = clientAnswering();
+  await client.query({ query: PAGE_RECORD });
+  expect(client.readQuery({ query: PAGE_RECORD })).not.toBeNull();
+
+  await markRecordsStale(client, [{ type: "employee", id: "amira", operation: "UPDATED" }]);
+
+  expect(client.readQuery({ query: PAGE_RECORD })).toBeNull();
+});
+
+it("reads only what shows an agent's own rows when its call arrives", async () => {
+  const { api, client } = clientAnswering();
+  const activity = client.watchQuery({ query: AGENT_ACTIVITY }).subscribe(() => undefined);
+  const locations = client.watchQuery({ query: LOCATIONS }).subscribe(() => undefined);
+  await vi.waitFor(() => expect(client.readQuery({ query: LOCATIONS })).not.toBeNull());
+  await vi.waitFor(() => expect(client.readQuery({ query: AGENT_ACTIVITY })).not.toBeNull());
+  api.sent.length = 0;
+
+  await markRecordsStale(client, [{ type: "agent_activity", operation: "CREATED" }], {
+    everyOpenQuery: false,
+  });
+
+  await vi.waitFor(() => expect(api.sent).toEqual(["YourAgentActivity"]));
+  activity.unsubscribe();
+  locations.unsubscribe();
+});
+
+it("reads a hidden record's history again when the record changes", async () => {
+  const { client } = clientAnswering();
+  await client.query({ query: HISTORY });
+  expect(client.readQuery({ query: HISTORY })).not.toBeNull();
+
+  await markRecordsStale(client, [{ type: "employee", id: "amira", operation: "UPDATED" }]);
+
+  expect(client.readQuery({ query: HISTORY })).toBeNull();
+});
+
+it("reads a hidden agent activity list again when the agent calls a tool", async () => {
+  const { client } = clientAnswering();
+  await client.query({ query: AGENT_ACTIVITY });
+  expect(client.readQuery({ query: AGENT_ACTIVITY })).not.toBeNull();
+
+  await markRecordsStale(client, [{ type: "agent_activity", operation: "CREATED" }]);
+
+  expect(client.readQuery({ query: AGENT_ACTIVITY })).toBeNull();
+});
+
 /** A client whose API answers with Amira's current job title, and which counts what it sends. */
 function clientAnswering() {
   const api = { jobTitle: "Engineer", sent: [] as string[] };
@@ -113,9 +236,49 @@ function clientAnswering() {
     const timeOff = [{ __typename: "TimeOff", id: "holiday" }];
     const amira = { __typename: "Employee", id: "amira", jobTitle: api.jobTitle, timeOff };
     const locations = [{ __typename: "Location", id: "london", name: "London" }];
+    const task = { __typename: "Task", id: "task-1", status: "to_do" };
+    const recordsByIds = [
+      {
+        __typename: "RecordRow",
+        id: "amira",
+        recordType: "employee",
+        title: "Amira",
+        valuesJson: { jobTitle: api.jobTitle },
+        access: { __typename: "RecordAccess", canUpdate: true },
+      },
+    ];
+    const recordHistory = {
+      __typename: "RecordHistoryConnection",
+      edges: [{ __typename: "RecordHistoryEdge", node: { __typename: "HistoryLine", id: "1" } }],
+      pageInfo: { __typename: "PageInfo", hasNextPage: false, endCursor: null },
+    };
+    const myAgentActivity = {
+      __typename: "AgentActivityConnection",
+      edges: [
+        {
+          __typename: "AgentActivityEdge",
+          cursor: "1",
+          node: { __typename: "AgentActivity", id: "1", tool: "who_am_i" },
+        },
+      ],
+      pageInfo: { __typename: "PageInfo", hasNextPage: false, endCursor: null },
+    };
     // Later, as a real API answers.
-    return of({ data: { employee: amira, employees: [amira], locations } }).pipe(delay(0));
+    return of({
+      data: {
+        employee: amira,
+        employees: [amira],
+        locations,
+        recordsByIds,
+        recordHistory,
+        taskPage: { task },
+        myAgentActivity,
+      },
+    }).pipe(delay(0));
   });
-  const cache = new InMemoryCache({ possibleTypes: { AnyRecord: ["Employee", "TimeOff"] } });
+  const cache = new InMemoryCache({
+    possibleTypes: { AnyRecord: ["Employee", "Task", "TimeOff"] },
+    typePolicies: { RecordRow: { keyFields: ["recordType", "id"] } },
+  });
   return { api, client: new ApolloClient({ link, cache }) };
 }

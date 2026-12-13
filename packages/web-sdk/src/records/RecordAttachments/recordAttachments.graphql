@@ -26,6 +26,19 @@ query RecordAttachments($recordType: String!, $recordId: ID!, $after: String) {
   }
 }
 
+query RecordAttachmentImages($recordType: String!, $recordId: ID!, $ids: [ID!]!) {
+  recordAttachments(recordType: $recordType, recordId: $recordId) {
+    canChange
+    byIds(ids: $ids) {
+      id
+      name
+      mimeType
+      sizeBytes
+      url
+    }
+  }
+}
+
 mutation RecordAttachmentDelete($id: ID!) {
   records {
     deleteAttachment(input: { id: $id }) {

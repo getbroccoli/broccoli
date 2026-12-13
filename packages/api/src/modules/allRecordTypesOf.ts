@@ -1,4 +1,7 @@
+import type { Orm } from "@getbroccoli/sdk/db";
+
 import type { CustomFields } from "../core/customFields";
+import { withLabels } from "../core/labels";
 import type { BuiltInModuleManifest } from "../core/moduleManifest";
 import { withPortReferences } from "../core/records";
 import { collectRegistrations } from "../utils";
@@ -7,13 +10,17 @@ import { collectRegistrations } from "../utils";
 export function allRecordTypesOf(
   manifests: readonly BuiltInModuleManifest[],
   customFields: CustomFields,
+  orm: Orm,
 ) {
   return customFields.addTo(
-    withPortReferences(
-      collectRegistrations(
-        "record type",
-        manifests.flatMap(({ recordTypes }) => (recordTypes ? [recordTypes] : [])),
+    withLabels(
+      withPortReferences(
+        collectRegistrations(
+          "record type",
+          manifests.flatMap(({ recordTypes }) => (recordTypes ? [recordTypes] : [])),
+        ),
       ),
+      orm,
     ),
   );
 }

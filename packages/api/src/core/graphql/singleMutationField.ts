@@ -14,7 +14,8 @@ const MESSAGE = "A request may contain only one mutation field.";
  * Lets a mutation run exactly one operation. Mutations are namespaced
  * (`absence { request }`): GraphQL runs the root fields one after another but the
  * fields inside a namespace in parallel, so a request may select one namespace and one
- * operation in it. The operation's payload is unrestricted; `__typename` does not count.
+ * operation in it. A root field marked `@directMutation` selects its payload directly.
+ * The operation's payload is unrestricted; `__typename` does not count.
  */
 export const singleMutationField: ValidationRule = (context) => {
   const collector = new FieldCollector(context);
@@ -23,9 +24,16 @@ export const singleMutationField: ValidationRule = (context) => {
       if (operation.operation !== OperationTypeNode.MUTATION) {
         return;
       }
-      const namespaces = [...collector.collect(operation.selectionSet).values()];
-      const operations = collector.collectAll(namespaces.flatMap((nodes) => [...nodes]));
-      if (namespaces.length > 1 || operations.size > 1) {
+      const roots = [...collector.collect(operation.selectionSet).values()];
+      const fields = context.getSchema().getMutationType()?.getFields();
+      const namespaces = roots
+        .flatMap((nodes) => [...nodes])
+        .filter(({ name }) => {
+          const directives = fields?.[name.value]?.astNode?.directives;
+          return !directives?.some((directive) => directive.name.value === "directMutation");
+        });
+      const operations = collector.collectAll(namespaces);
+      if (roots.length > 1 || operations.size > 1) {
         context.reportError(new GraphQLError(MESSAGE, { nodes: operation }));
       }
     },

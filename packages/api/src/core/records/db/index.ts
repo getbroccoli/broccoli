@@ -16,5 +16,6 @@ export {
   type StoredRecordAttachment,
 } from "./recordAttachmentRepository";
 export { recordAttachments } from "./recordAttachmentsTable";
+export { deleteRecordRow, lockRecordRow, recordVersion } from "./recordStorage";
 export { type Author, findAuthors } from "./findAuthors";
 export { findCreators } from "./findCreators";

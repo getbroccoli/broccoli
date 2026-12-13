@@ -4,6 +4,7 @@
 
 ```ts
 
+import { ErrorLike } from '@apollo/client';
 import { JSX } from 'react';
 
 // @public
@@ -33,7 +34,7 @@ export const RECORD_HISTORY_QUERY = "RecordHistory";
 export function RecordAttachments(input: Props_2): JSX.Element;
 
 // @public
-export function useRecordAttachments(recordType: string, recordId: string): {
+export function useRecordAttachments(recordType: string, recordId: string, attachmentIds?: readonly string[]): {
     attachments: {
         id: string;
         name: string;
@@ -51,6 +52,7 @@ export function useRecordAttachments(recordType: string, recordId: string): {
         refusal: string;
     }>) | undefined;
     loading: boolean;
+    error: ErrorLike | undefined;
     hasMore: boolean;
     loadMore: () => Promise<void>;
 };

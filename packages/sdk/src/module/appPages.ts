@@ -2,6 +2,7 @@ import type { z } from "zod";
 
 import type { Tx } from "../db";
 import type { SecurityContext } from "../security";
+import type { MenuIcon } from "./menuIcons";
 
 /**
  * A page a module shows in the main layout at its own address, with an optional menu entry and no
@@ -16,7 +17,7 @@ export interface AppPageDeclaration {
   /** Where the page shows: `app`, the main layout with its menu. */
   frame: "app";
   /** Its menu entry, only on a page whose path has no params; entries show by position, then path. */
-  menu?: { label: string; position: number };
+  menu?: { label: string; position: number; icon?: MenuIcon };
   /**
    * The params that address a record, by name: the record's id, or the value of `field`, a
    * filterable text field of its record type. A param without an entry is plain text.

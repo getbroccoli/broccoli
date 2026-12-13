@@ -3,12 +3,13 @@ import type { ApplicationErrorCode, Logger } from "@getbroccoli/sdk";
 import type { Orm } from "@getbroccoli/sdk/db";
 import type {
   RecordType,
+  RecordStorage,
   RecordTypeRegistration,
   RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { recordAttachmentRepository, type StoredRecordAttachment } from "../db";
+import { recordAttachmentRepository, recordVersion, type StoredRecordAttachment } from "../db";
 import { registrationOf } from "../domain";
 import type { RecordHistoryReaderService } from "./recordHistoryReaderService";
 
@@ -23,6 +24,41 @@ export interface AttachmentLookup {
   registry: RecordTypeRegistry;
   reader: Pick<RecordHistoryReaderService, "filterReadable" | "readAccess">;
   logger: Logger;
+}
+
+export interface AttachmentTarget {
+  recordType: RecordType;
+  recordId: string;
+  storage?: RecordStorage;
+  version?: string;
+}
+
+/**
+ * Checks the canonical record. Store calls also take its version before invoking the module's
+ * permission callbacks, which are free to read on the pool.
+ */
+export async function checkedAttachmentTarget(
+  ctx: SecurityContext,
+  { recordType, recordId: askedId }: Pick<AttachmentTarget, "recordType" | "recordId">,
+  { orm, registry, reader, logger }: AttachmentLookup,
+  options?: { forStore?: true; changeRefusal?: "NOT_FOUND" },
+): Promise<AttachmentTarget> {
+  const registration = writableType(registry, recordType, logger);
+  const recordId = await existingRecord(registration, recordType, askedId, logger);
+  const storage = registration.port?.storage;
+  const version =
+    options?.forStore && storage ? await recordVersion(orm, storage, recordId) : undefined;
+  if (options?.forStore && storage && version === undefined) {
+    throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType, recordId });
+  }
+  await requireAttachmentChange(
+    ctx,
+    recordType,
+    recordId,
+    { reader, logger },
+    options?.changeRefusal,
+  );
+  return { recordType, recordId, storage, version };
 }
 
 /** The type when it turns attachments on; undefined when it is unregistered or has them off. */
@@ -57,7 +93,7 @@ export function writableType(
 }
 
 /** The canonical id of a record that still exists, or NOT_FOUND: a person cannot attach to nothing. */
-export async function existingRecord(
+async function existingRecord(
   registration: RecordTypeRegistration,
   recordType: RecordType,
   askedId: string,
@@ -92,6 +128,25 @@ export async function canChange(
 ): Promise<boolean> {
   const access = await reader.readAccess(ctx, recordType, [recordId]);
   return access.get(recordId)?.canUpdate === true;
+}
+
+/** Check upload rights in the same order as the initial lookup, preserving each route's refusal. */
+async function requireAttachmentChange(
+  ctx: SecurityContext,
+  recordType: RecordType,
+  recordId: string,
+  { reader, logger }: Pick<AttachmentLookup, "reader" | "logger">,
+  changeRefusal: "FORBIDDEN" | "NOT_FOUND" = "FORBIDDEN",
+): Promise<void> {
+  if (!(await canRead(ctx, reader, recordType, recordId))) {
+    throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType });
+  }
+  if (!(await canChange(ctx, reader, recordType, recordId))) {
+    if (changeRefusal === "NOT_FOUND") {
+      throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType });
+    }
+    throw refuse(logger, "FORBIDDEN", CHANGE_REFUSAL, { recordType, recordId });
+  }
 }
 
 /** An attachment whose record the caller may read; NOT_FOUND otherwise, naming nothing. */

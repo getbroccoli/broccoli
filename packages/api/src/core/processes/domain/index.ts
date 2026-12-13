@@ -72,12 +72,11 @@ export {
   type ManualProcessModule,
 } from "./checkManualProcesses";
 export {
-  type CanonicalId,
-  canonicalIdOf,
   checkPageSpec,
   type PageModule,
+  pageRecordChecks,
+  type PageRecordChecks,
   type PortOf,
-  reachedRegistrations,
   UNREACHED,
 } from "./checkPageSpec";
 export { bindingsOf, type ValueBindings } from "./pageSteps";

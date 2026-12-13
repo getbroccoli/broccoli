@@ -19,13 +19,10 @@ import { actionProblem } from "./actionParams";
 import type { TriggeringEvents } from "./eventTrigger";
 import { assigneeProblem, triggerProblem } from "./processTriggerChecks";
 import {
-  type AttachmentsOn,
-  type CanonicalId,
-  canonicalIdOf,
   checkPageSpec,
+  pageRecordChecks,
+  type PageRecordChecks,
   type PortOf,
-  reachedRegistrations,
-  type TakesCustomFields,
   UNREACHED,
 } from "./checkPageSpec";
 import { type PublicLink, publicLinkOf, publicPagesProblem } from "./publicProcesses";
@@ -75,17 +72,10 @@ export function checkManualProcesses(
   actions: RegisteredActions = {},
   triggeringEvents: TriggeringEvents = {},
 ): CheckedManualProcess[] {
-  const reachedBy = reachedRegistrations(modules);
-  const canonicalId = canonicalIdOf(modules);
+  const checksFor = pageRecordChecks(modules);
   return checkEach(modules, (module) => {
     const refuse = (reason: string) => moduleProblem(module.id, reason);
-    const reachedOf = reachedBy(module);
-    const portOf = (recordType: string) => reachedOf(recordType)?.port;
-    const attachmentsOn = (recordType: string) => reachedOf(recordType)?.attachments === true;
-    const takesCustomFields = (recordType: string) =>
-      reachedOf(recordType)?.customFields !== undefined;
-    const employeeFieldsOf = (recordType: string) =>
-      reachedOf(recordType)?.processes?.employeeFields ?? [];
+    const checks = checksFor(module);
     const problems = collectProblems();
     const pageIds = problems.need(() =>
       uniqueKeys(module.pages ?? [], ({ id }) => id, "two pages have the id", refuse),
@@ -95,12 +85,14 @@ export function checkManualProcesses(
     );
     const reach = {
       pageIds,
-      portOf,
-      employeeFieldsOf,
+      portOf: checks.portOf,
+      employeeFieldsOf: (recordType: string) =>
+        checks.registrationOf(recordType)?.processes?.employeeFields ?? [],
       // A type without processes has no readEmployees, so a custom assignee field would pass
       // startup and fail at run time; only a type that processes reach may name one.
       takesCustomFields: (recordType: string) =>
-        takesCustomFields(recordType) && reachedOf(recordType)?.processes !== undefined,
+        checks.takesCustomFields(recordType) &&
+        checks.registrationOf(recordType)?.processes !== undefined,
       actions,
       triggeringEvents,
     };
@@ -113,7 +105,7 @@ export function checkManualProcesses(
     const pages = new Map<string, CheckedPageStep["page"]>();
     problems.check(() =>
       checkEach(module.pages ?? [], (page) => {
-        const spec = parsePage(page, portOf, canonicalId, attachmentsOn, takesCustomFields);
+        const spec = parsePage(page, checks);
         if (typeof spec === "string") throw refuse(`page ${page.id} ${spec}`);
         pages.set(page.id, { title: page.title, spec });
       }),
@@ -121,7 +113,7 @@ export function checkManualProcesses(
     // The steps read the pages, so they are checked once every declaration passed.
     problems.throwIfAny();
     return checkEach(module.processes ?? [], (declaration) =>
-      checkedProcessOf(module.id, declaration, pages, portOf, refuse),
+      checkedProcessOf(module.id, declaration, pages, checks.portOf, refuse),
     );
   }).flat();
 }
@@ -219,19 +211,9 @@ function processProblem(process: ProcessDeclaration, reach: ProcessReach): strin
 /** The page's spec as parsed, or why it was refused: as any page's, and its heading its declared title. */
 function parsePage(
   page: PageDeclaration,
-  portOf: PortOf,
-  canonicalId: CanonicalId,
-  attachmentsOn: AttachmentsOn,
-  takesCustomFields: TakesCustomFields,
+  { portOf, canonicalId, capabilityOn, takesCustomFields }: PageRecordChecks,
 ): PageSpec | string {
-  const spec = checkPageSpec(
-    page,
-    "process",
-    portOf,
-    canonicalId,
-    attachmentsOn,
-    takesCustomFields,
-  );
+  const spec = checkPageSpec(page, "process", portOf, canonicalId, capabilityOn, takesCustomFields);
   if (typeof spec === "string") return spec;
   // The declaration's title names the page in the app; its heading may not say otherwise.
   for (const [key, element] of Object.entries(spec.elements)) {

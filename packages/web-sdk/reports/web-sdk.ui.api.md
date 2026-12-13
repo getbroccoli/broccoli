@@ -202,7 +202,7 @@ export function DropdownMenuCheckboxItem(input: Menu.CheckboxItem.Props & {
 }): React_2.JSX.Element;
 
 // @public (undocumented)
-export function DropdownMenuContent(input: Menu.Popup.Props & Pick<Menu.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">): React_2.JSX.Element;
+export function DropdownMenuContent(input: Menu.Popup.Props & Pick<Menu.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset"> & Pick<Menu.Portal.Props, "keepMounted">): React_2.JSX.Element;
 
 // @public (undocumented)
 export function DropdownMenuGroup(input: Menu.Group.Props): React_2.JSX.Element;

@@ -2,6 +2,8 @@ import { Avatar } from "@getbroccoli/web-sdk/people";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { StatusPill } from "@getbroccoli/web-sdk/ui";
 
+import { LabelChips } from "@/features/labels";
+
 import { LinkedTitle } from "./LinkedTitle";
 import { CREATED_BY, type ListField, textValueOf } from "./listField";
 import { CreatedByValue, type RecordAuthor } from "./CreatedByValue";
@@ -21,6 +23,9 @@ type Props = {
  */
 export function FieldValue({ field, value, labels, plain }: Props) {
   if (field === CREATED_BY) return <CreatedByValue author={value as RecordAuthor | null} />;
+  if (field.kind === "LABELS") {
+    return Array.isArray(value) && value.length > 0 && <LabelChips ids={value.map(String)} />;
+  }
   if (field.kind === "PEOPLE") {
     const ids = Array.isArray(value) ? value.map(String) : [];
     return (

@@ -39,13 +39,8 @@ export function AgentActivity({
   personName,
   tokenOnly = false,
 }: Props) {
-  // Agent nudges re-read only open queries, so a hidden one reads afresh when shown.
-  const { data, error } = useQuery(YourAgentActivityDocument, { fetchPolicy: "network-only" });
-  const { data: tokenData } = useQuery(AgentTokensDocument, {
-    skip: !tokenOnly,
-    // Agent nudges re-read only open queries, so a hidden one reads afresh when shown.
-    fetchPolicy: "cache-and-network",
-  });
+  const { data, error } = useQuery(YourAgentActivityDocument);
+  const { data: tokenData } = useQuery(AgentTokensDocument, { skip: !tokenOnly });
   const lines = data?.myAgentActivity.edges.map(({ node }) => node);
   const hasTokens = (tokenData?.myAgentTokens.edges.length ?? 0) > 0;
   const hasTokenCalls = lines?.some(({ tokenName }) => tokenName !== null) ?? false;

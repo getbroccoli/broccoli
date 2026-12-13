@@ -33,6 +33,7 @@ const REFUSALS = {
   invalid_name: [400, "Choose a file with a name."],
   forbidden: [403, "You cannot change attachments on this record."],
   not_found: [404, "Record not found."],
+  record_changed: [409, "The record changed during the upload. Try again."],
   unauthenticated: [401, "Sign in to continue."],
   LINK_REFUSED: [401, "This upload link has expired or was already used."],
 } as const satisfies Record<string, readonly [number, string]>;

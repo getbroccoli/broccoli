@@ -166,12 +166,24 @@ query PageRecord($recordType: ID!, $ids: [ID!]!, $withCreatedBy: Boolean! = fals
     valuesJson
     access {
       canUpdate
+      canDelete
     }
     createdBy @include(if: $withCreatedBy) {
       kind
       userId
       email
       name
+    }
+  }
+}
+
+query PageRecordAccess($recordType: ID!, $ids: [ID!]!) {
+  recordsByIds(recordType: $recordType, ids: $ids, fields: []) {
+    id
+    recordType
+    access {
+      canUpdate
+      canDelete
     }
   }
 }
@@ -198,7 +210,11 @@ mutation ResumeScreenRun($input: ScreenRunResumeInput!) {
 
 query TaskPage($taskId: ID!) {
   taskPage(taskId: $taskId) {
-    taskId
+    # The task is what the page is about: a change to it reads the page again.
+    task {
+      id
+      status
+    }
     process {
       id
       moduleId

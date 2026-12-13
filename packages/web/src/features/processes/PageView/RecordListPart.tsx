@@ -1,30 +1,25 @@
 import { LockSimple, Tray, WarningCircle } from "@phosphor-icons/react";
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
 import { type RecordListProps } from "@getbroccoli/web-sdk/pages";
-import {
-  Button,
-  DataTable,
-  type DataTableColumn,
-  type DataTableSort,
-  TableState,
-} from "@getbroccoli/web-sdk/ui";
-import { use, useEffect, useRef, useState } from "react";
+import { Button, DataTable, type DataTableSort, TableState } from "@getbroccoli/web-sdk/ui";
+import { type ReactNode, useState } from "react";
 
 import { t } from "@/i18n";
 
-import { EditableCell } from "./EditableCell";
-import { FieldValue } from "./FieldValue";
+import { bulkScopeOf } from "./bulkAction";
 import { FoldHeading } from "./FoldHeading";
 import { foldTitleOf } from "./foldTitleOf";
-import { CELL_EDIT_KINDS, fieldsOf, type ListField } from "./listField";
-import { PickButton } from "./PickButton";
-import { type ListRow, RecordListRows } from "./RecordListRows";
+import { fieldsOf } from "./listField";
+import { RecordListBulkBar, RecordListPageCheck } from "./RecordListBulkBar";
 import { RecordListControls } from "./RecordListControls";
+import { recordListColumns } from "./recordListColumns";
+import { type ListRow, RecordListRows } from "./RecordListRows";
 import { RowCheck } from "./RowCheck";
-import { TabRows } from "./tabRows";
+import { useTabRowCount } from "./tabRows";
 import { useLinkedLabels } from "./useLinkedLabels";
 import { useRecordList } from "./useRecordList";
 import { withCreatedBy } from "./usePageRecord";
+import { useRecordListBulk } from "./useRecordListBulk";
 
 type Row = ListRow;
 
@@ -66,27 +61,17 @@ export function RecordListPart({
     element.props,
     Boolean(bindings?.checkState) || changeEvent.bound,
   );
-  const { types, type, query, after, setAfter, changeSearch, records } = listState;
+  const { types, type, query, after, setAfter, changeSearch, records, viewer } = listState;
   const { columns, sort } = query;
   const main = query.hasToolbar || query.views.length > 0;
   const hasFilterBar = Boolean(element.props.filterBar && type);
-  const canFilter = listState.viewer.canFilter;
+  const canFilter = viewer.canFilter;
   const showControls = main || hasFilterBar;
-  const filtered = query.viewerFilter.length > 0 || listState.viewer.chipFilters.length > 0;
+  const filtered = query.viewerFilter.length > 0 || viewer.chipFilters.length > 0;
   const connection = records.data?.records;
-  // The first list of a tab counts it; it reports after each load.
-  const tab = use(TabRows);
-  const self = useRef({});
-  useEffect(() => tab?.claim(self.current), [tab]);
-  const keepsVisible = main || canFilter;
-  useEffect(() => (keepsVisible ? tab?.keepVisible() : undefined), [tab, keepsVisible]);
-  const loaded = connection?.edges.length;
   const more = connection?.pageInfo.hasNextPage ?? false;
-  useEffect(() => {
-    if (loaded !== undefined && after === null) {
-      tab?.report(self.current, { rows: loaded, more });
-    }
-  }, [tab, loaded, more, after]);
+  // The first list of a tab counts it; it reports after each load.
+  useTabRowCount(after === null ? connection?.edges.length : undefined, more, main || canFilter);
   const rows: Row[] | undefined = connection?.edges.map(({ node }) => ({
     id: node.id,
     title: node.title,
@@ -116,44 +101,16 @@ export function RecordListPart({
           />
         );
 
-  const fieldColumns: DataTableColumn<Row>[] = fields.map((field: ListField, index) => ({
-    id: field.name,
-    header: field.label,
-    sortKey: main && field.sortable ? field.name : undefined,
-    cell: (row) => {
-      // The first cell of a list that picks rows stays the keyboard's way to pick one.
-      const editable =
-        !(index === 0 && pick) &&
-        changeEvent.bound &&
-        CELL_EDIT_KINDS.has(field.kind) &&
-        field.name !== type?.titleField &&
-        row.editableFields?.includes(field.name);
-      if (editable) {
-        return (
-          <EditableCell
-            field={field}
-            recordType={element.props.recordType}
-            recordId={row.id}
-            value={row.values[field.name]}
-            labels={labels}
-            on={element.on}
-            emit={changeEvent.emit}
-          />
-        );
-      }
-      const value = <FieldValue field={field} value={row.values[field.name]} labels={labels} />;
-      // Keyboard users pick a row through its first cell; a click anywhere in the row picks it too.
-      if (index > 0 || !pick) return value;
-      return (
-        <PickButton title={row.title} onPick={() => pick(row)}>
-          {value}
-        </PickButton>
-      );
-    },
-  }));
-  const tableColumns = check
-    ? [{ id: CHECK_COLUMN, header: "", className: "w-10", cell: check }, ...fieldColumns]
-    : fieldColumns;
+  const tableColumns = recordListColumns({
+    fields,
+    main,
+    pick,
+    check,
+    changeEvent,
+    titleField: type?.titleField,
+    element,
+    labels,
+  });
   const shownRows = refused || failed ? [] : rows;
   const notice = listNotice({
     refused,
@@ -162,6 +119,17 @@ export function RecordListPart({
     retry: () => void (types.error ? types.refetch() : records.refetch()),
   });
   const isLoading = records.loading && Boolean(records.data);
+  const bulk = useRecordListBulk(
+    element.props.bulkSelection,
+    bindings?.bulkSelection,
+    bulkScopeOf({
+      recordType: element.props.recordType,
+      filter: query.filter,
+      chips: viewer.chipFilters,
+    }),
+    Boolean(notice) || !records.data || records.loading,
+  );
+  const selecting = bulk && bulk.selectedIds.size > 0;
   // A list with no rows on its first page says so in one line, without headers or an illustration.
   const noRows = !notice && after === null && records.data !== undefined && !rows?.length;
   const pager = connection && {
@@ -176,18 +144,10 @@ export function RecordListPart({
   const showEmptyFold = foldedEmpty && (query.views.length > 0 || filtered || canFilter);
   const showResults = !fold || (foldedEmpty ? showEmptyFold && noRows : open);
   const emptyList = (
-    <div className="rounded-xl border border-border bg-card">
-      <TableState
-        icon={Tray}
-        title={filtered ? t("processes.list.noMatches") : (empty ?? t("processes.list.empty"))}
-        action={
-          !fold &&
-          slots?.actions && (
-            <div className="flex flex-wrap justify-center gap-2 empty:hidden">{slots.actions}</div>
-          )
-        }
-      />
-    </div>
+    <EmptyRecordList
+      title={filtered ? t("processes.list.noMatches") : (empty ?? t("processes.list.empty"))}
+      actions={!selecting && !fold && slots?.actions}
+    />
   );
   const list = (
     <>
@@ -197,6 +157,7 @@ export function RecordListPart({
           rows={shownRows}
           getRowId={({ id }) => id}
           onRowClick={pick}
+          selection={bulk}
           sort={sort ?? NO_SORT}
           onSortChange={(next) => changeSearch({ sort: nextSortOf(sort, next) })}
           isLoading={isLoading}
@@ -211,7 +172,10 @@ export function RecordListPart({
         rows={shownRows}
         fields={fields}
         labels={labels}
-        check={check}
+        check={bulk?.check ?? check}
+        pageCheck={
+          bulk && shownRows?.length ? <RecordListPageCheck bulk={bulk} rows={shownRows} /> : null
+        }
         pick={pick}
         notice={notice}
         isLoading={isLoading}
@@ -228,10 +192,11 @@ export function RecordListPart({
           }
           open={open}
           toggle={() => setOpen(!open)}
-          actions={slots?.actions}
+          actions={!selecting && slots?.actions}
         />
       )}
-      {(showControls || (!fold && !noRows && slots?.actions)) && (
+      {selecting && <RecordListBulkBar bulk={bulk} actions={slots?.bulkActions} />}
+      {!selecting && (showControls || (!fold && !noRows && slots?.actions)) && (
         <RecordListControls
           list={listState}
           hidden={!showResults && !showEmptyFold}
@@ -245,7 +210,21 @@ export function RecordListPart({
   );
 }
 
-const CHECK_COLUMN = "$check";
+function EmptyRecordList({ title, actions }: { title: string; actions: ReactNode }) {
+  return (
+    <div className="rounded-xl border border-border bg-card">
+      <TableState
+        icon={Tray}
+        title={title}
+        action={
+          actions && (
+            <div className="flex flex-wrap justify-center gap-2 empty:hidden">{actions}</div>
+          )
+        }
+      />
+    </div>
+  );
+}
 
 function nextSortOf(current: DataTableSort | undefined, { key, direction }: DataTableSort) {
   if (current?.key === key && current.direction === "desc") return undefined;

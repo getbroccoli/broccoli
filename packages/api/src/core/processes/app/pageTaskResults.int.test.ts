@@ -25,7 +25,7 @@ test("the holder sees the assigned page with its unreadable subject and earlier 
   const run = await assignedPageProcess(orm, seed);
   const { taskId } = await run.handOff();
   expect(await run.service.readTaskPage(run.manager, taskId)).toMatchObject({
-    taskId,
+    task: { id: taskId },
     process: { id: "example/dispatch" },
     page: {
       visit: 3,

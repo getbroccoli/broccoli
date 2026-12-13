@@ -1,11 +1,44 @@
 # @getbroccoli/web-sdk
 
-## 0.1.24
+## 0.1.26
 
 ### Added
 
 - `FilterBar` lets viewers find fields and choice values and edit filter chips. It shares the record filter shape.
 - Set `filterBar: true` on a catalog `RecordList` to let viewers narrow its results with filter chips.
+
+## 0.1.25
+
+### Added
+
+- A page’s `Labels` block shows a record’s labels and lets people who can change the record create, assign and remove labels.
+
+### Changed
+
+- `Field` and `RecordList` show the built-in `labels` field as coloured chips.
+- `usePayloadMutation` also reads the payload of a root mutation that selects its `error` field.
+
+### What to change in your module
+
+- Use page catalog `^0.1.25` for `Labels`, and turn labels on for its record type in the server entry.
+
+## 0.1.24
+
+### Added
+
+- The page catalog offers an overflow `Menu`, a destructive Button variant and a delete-access check for Buttons.
+- `RecordList` can bind bulk selection to page state and show Buttons or Menus for the selected rows.
+- `MarkdownField` accepts attachments and previews their images as they arrive. It can report the attachment ids its images reference.
+
+### Changed
+
+- Editable picker cells omit the trailing chevron.
+- The page catalog explains breadcrumbs and what a Markdown form needs to accept an image.
+
+### What to change in your module
+
+- Use catalog `^0.1.24` to add menus, destructive Buttons, delete-access checks or bulk actions.
+- If you render `MarkdownField` directly, pass `attachments={attachments}` and `onImage={upload}` from `useRecordAttachments` to show and upload images. To load just the referenced attachments, pass the ids reported by `onAttachmentImagesChange` to the hook.
 
 ## 0.1.23
 

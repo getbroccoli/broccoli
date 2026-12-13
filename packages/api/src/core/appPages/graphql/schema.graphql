@@ -16,6 +16,7 @@ type AppMenuEntry {
   "The page's path, also its cache key."
   id: ID!
   label: String!
+  icon: String
   position: Int!
   path: String!
   "The module whose page it opens."

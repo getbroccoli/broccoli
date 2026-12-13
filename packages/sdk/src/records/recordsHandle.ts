@@ -1,5 +1,6 @@
 import type { Connection, PageArgs, Tx } from "../db";
 import type { PermissionObject, RecordAction, SecurityContext, Subject } from "../security";
+import type { Label } from "./label";
 import type { HistoryAppend, HistoryLine, RecordType } from "./recordHistory";
 import type {
   RecordAttachment,
@@ -21,6 +22,12 @@ export interface RecordFieldsSave {
   recordType: RecordType;
   recordId: string;
   values: Readonly<Record<string, unknown>>;
+}
+
+/** One module record to delete. */
+export interface RecordDelete {
+  recordType: RecordType;
+  recordId: string;
 }
 
 /** How the caller may write a record: straight away, only by asking for approval, or not at all. */
@@ -72,6 +79,14 @@ export interface Records {
    */
   saveFields(ctx: SecurityContext, tx: Tx, change: RecordFieldsSave): Promise<void>;
   /**
+   * Deletes one module record inside `tx`. When `readableIds` is registered, `deletableIds`
+   * must include the id. Omitting `deletableIds` denies deletion. Otherwise the delete grant
+   * must cover the record's subject. Missing storage gives INVALID_INPUT. A missing or
+   * unauthorized record, or an agent without write scope, gives FORBIDDEN.
+   * Removes attachments and label links, keeps history, and appends one DELETED line with `records.changed`.
+   */
+  delete(ctx: SecurityContext, tx: Tx, target: RecordDelete): Promise<void>;
+  /**
    * Stores custom field values on one record inside `tx`, checked: the caller's update grant must
    * reach the record and, through `requireWrite`, each field. Refuses a field the record type does
    * not serve as INVALID_INPUT and appends the history line of each change.
@@ -100,6 +115,22 @@ export interface Records {
     ctx: SecurityContext,
     input: RecordAttachmentUploadLinkInput,
   ): Promise<RecordAttachmentUploadLink>;
+  /** The labels, including archived ones, of each readable record, by canonical id. */
+  listLabels(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    recordIds: readonly string[],
+  ): Promise<Map<string, Label[]>>;
+  /**
+   * Checks the caller's access to a committed record, then replaces its complete set of labels.
+   * Pass every label to keep, including archived ones.
+   */
+  setLabels(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    recordId: string,
+    labelIds: readonly string[],
+  ): Promise<Label[]>;
   /** Runs as the system in `tx`: never from GraphQL resolvers, MCP tools or agent tools. */
   trusted(tx: Tx): TrustedRecords;
 }
@@ -128,4 +159,13 @@ export interface TrustedRecords {
    * resetting its records calls it in the same transaction, so no orphan rows stay.
    */
   deleteAttachments(recordType: RecordType, recordIds: readonly string[]): Promise<void>;
+  /** Replaces a record's labels when the module already checked the write, with `ctx` as author. */
+  setLabels(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    recordId: string,
+    labelIds: readonly string[],
+  ): Promise<Label[]>;
+  /** Removes label links without history when a module deletes or resets its records. */
+  deleteLabels(recordType: RecordType, recordIds: readonly string[]): Promise<void>;
 }

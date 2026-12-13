@@ -97,9 +97,20 @@ export function declaredAsStored(process: CheckedManualProcess, stored: StoredMa
   // As stored: JSON, which drops what the build leaves undefined.
   const asStored = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
   return (
-    isDeepStrictEqual(asStored(process.declaration), stored.definition) &&
-    isDeepStrictEqual(asStored(bindingsOf(process.steps)), stored.valueBindings)
+    isDeepStrictEqual(
+      asStored(withoutMenuIcon(process.declaration)),
+      withoutMenuIcon(stored.definition),
+    ) && isDeepStrictEqual(asStored(bindingsOf(process.steps)), stored.valueBindings)
   );
+}
+
+/** A sidebar icon can change without altering a run's pages or answers. */
+function withoutMenuIcon(definition: StoredManualRun["definition"]): StoredManualRun["definition"] {
+  const { trigger } = definition;
+  if (trigger.kind !== "manual" || !trigger.menu) return definition;
+  const menu = { ...trigger.menu };
+  delete menu.icon;
+  return { ...definition, trigger: { ...trigger, menu } };
 }
 
 /**

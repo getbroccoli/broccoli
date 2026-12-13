@@ -32,14 +32,25 @@ it("resolves explicitly undefined public limits to their defaults", () => {
   });
 });
 
-it("accepts a public page of copy, named inputs and a Send button", () => {
+it.for(["body", "menu"])("accepts a public page with a Send button in the %s", (location) => {
+  const menu = location === "menu";
   const page = {
     ...board(),
     spec: {
       root: "page",
       elements: {
-        page: { type: "Page", props: { title: "Jobs today" }, children: ["section"] },
-        section: { type: "Section", props: {}, children: ["intro", "copy", "form", "send"] },
+        page: {
+          type: "Page",
+          props: { title: "Jobs today" },
+          children: ["section"],
+          ...(menu ? { slots: { actions: ["more"] } } : {}),
+        },
+        section: {
+          type: "Section",
+          props: {},
+          children: menu ? ["intro", "copy", "form"] : ["intro", "copy", "form", "send"],
+        },
+        ...(menu ? { more: { type: "Menu", props: {}, children: ["send"] } } : {}),
         intro: { type: "Text", props: { text: "Send a request" } },
         copy: { type: "Text", props: { text: { $state: "/request/name" } } },
         form: {
@@ -202,6 +213,7 @@ it.for([
     props: { ...selectedJob, fields: ["driver"], state: { $bindState: "/form" } },
   },
   { type: "Button", props: { label: "Edit", requires: { ...selectedJob, access: "update" } } },
+  { type: "Button", props: { label: "Delete", requires: { ...selectedJob, access: "delete" } } },
   { type: "TaskList", props: {} },
   { type: "Progress", props: { ...selectedJob, done: "stops", total: "stops" } },
 ])("refuses a public page that reads records through $type", (element) => {

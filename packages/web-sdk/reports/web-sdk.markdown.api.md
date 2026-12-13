@@ -32,6 +32,8 @@ type Props_2 = {
     hint?: string;
     defaultValue: string;
     onChange: (text: string) => void;
+    attachments?: readonly MarkdownAttachment[];
+    onAttachmentImagesChange?: (ids: readonly string[]) => void;
     onImage?: UploadMarkdownImage;
     onImagePendingChange?: (pending: boolean) => void;
     error?: string;

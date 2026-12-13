@@ -129,6 +129,7 @@ export const sharedEn: {
     readonly "attachments.invalidName": "Choose a file with a name.";
     readonly "attachments.forbidden": "You cannot change attachments on this record.";
     readonly "attachments.notFound": "Record not found.";
+    readonly "attachments.recordChanged": "The record changed during the upload. Try again.";
     readonly "attachments.encodedBody": "Upload the file without compression.";
     readonly "attachments.rateLimited": "Too many uploads. Try again later.";
     readonly "attachments.uploadFailed": "The file could not be uploaded.";

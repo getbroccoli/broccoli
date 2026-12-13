@@ -14,8 +14,13 @@ import type { SecurityResolver } from "../security";
 /** Often enough that proxies never close a quiet stream. */
 const HEARTBEAT_MS = 25_000;
 /** The messages a stream sends, each only telling the page what to read again. Never data. */
-const AGENT_CONNECTION_CHANGED = nudge("agentConnection.changed");
-const AGENT_ACTIVITY_RECORDED = nudge("agentActivity.recorded");
+const AGENT_CONNECTION_CHANGED = recordsChanged([
+  { type: "agent_connection" },
+  { type: "ended_agent_connection" },
+  { type: "agent_token" },
+]);
+/** A call is the person's own row, so its type alone tells their streams what to read again. */
+const AGENT_ACTIVITY_RECORDED = recordsChanged([{ type: "agent_activity" }]);
 const SESSION_CHANGED = nudge("session.changed");
 /** Above this many changed records, a message names their types only. */
 const RECORDS_CAP = 100;
@@ -109,6 +114,7 @@ export function createLiveNudges(
   return {
     router,
     events: {
+      // Sent only to the person's own streams, which is their whole read reach for these rows.
       "agentAccess.connection_changed": ({ userId }) => send(userId, AGENT_CONNECTION_CHANGED),
       "agentAccess.activity_recorded": ({ userId }) => send(userId, AGENT_ACTIVITY_RECORDED),
     },
@@ -220,4 +226,9 @@ function openEventStream(response: express.Response): void {
 
 function nudge(type: string): string {
   return `data: ${JSON.stringify({ type })}\n\n`;
+}
+
+/** A records.changed message naming only types, for rows no reach check filters. */
+function recordsChanged(records: readonly { type: string }[]): string {
+  return `data: ${JSON.stringify({ type: "records.changed", records })}\n\n`;
 }

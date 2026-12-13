@@ -1,35 +1,23 @@
-// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- A nudge refetches open queries, which the cache alone cannot.
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- A nudge re-reads open queries, which the cache alone cannot.
 import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 
 import { type ChangedRecord, forgetSession, markRecordsStale, TAB_ID } from "@/apollo";
 
-/** The open queries that show the person's agent connection and what their agent does. */
-const AGENT_CONNECTION_QUERIES = new Set([
-  "YourAgent",
-  "YourAgentActivity",
-  "LeftNavAgentConnection",
-  "AgentCallBubbles",
-  "AgentTokens",
-  "Studio",
-]);
-
 /** How long to wait before reopening a stream the browser gave up on. */
 const REOPEN_MS = 10_000;
 
 /** A message of the live stream: what to read again, never data. */
 type LiveMessage =
-  | { type: "records.changed"; records: ChangedRecord[] }
-  | { type: "session.changed" }
-  | { type: "agentConnection.changed" | "agentActivity.recorded" };
+  { type: "records.changed"; records: ChangedRecord[] } | { type: "session.changed" };
 
 /**
  * Keeps what the page shows current while the person is signed in, as the server tells this tab:
  * - records someone else changed, which the queries that show them read again;
- * - a change of what the person may do, after which the session reads again and nothing cached stays;
- * - their agent connecting, a connection ending or their agent calling a tool, after which the
- *   open queries that show it read again.
+ * - a change of what the person may do, after which the session reads again and nothing cached stays.
+ * A person's own agent connection and calls arrive as record changes too, so they read again the
+ * same way, and a hidden query reads from the server when shown next.
  *
  * A dropped stream reopens, and the whole cache reads again then, for a change made while it was closed.
  */
@@ -37,44 +25,19 @@ export function useLiveNudges(): void {
   const apolloClient = useApolloClient();
   const router = useRouter();
   useEffect(() => {
-    // One read at a time, so an older answer never lands after a newer one; nudges that arrive
-    // meanwhile make one more read once it ends.
-    let reading: Promise<unknown> | null = null;
-    let readAgain = false;
-    const readAgentQueries = () =>
-      apolloClient.refetchQueries({
-        include: "active",
-        onQueryUpdated: (query) =>
-          AGENT_CONNECTION_QUERIES.has(query.queryName ?? "") &&
-          // A new read: one already in flight may have read the state before the change.
-          apolloClient.query({
-            query: query.query,
-            variables: query.variables,
-            fetchPolicy: "network-only",
-            context: { queryDeduplication: false },
-          }),
-      });
-    const readAgentAgain = () => {
-      if (reading) {
-        readAgain = true;
-        return;
-      }
-      reading = Promise.resolve(readAgentQueries()).finally(() => {
-        reading = null;
-        if (readAgain) {
-          readAgain = false;
-          readAgentAgain();
-        }
-      });
-    };
     const onMessage = async (message: LiveMessage) => {
-      if (message.type === "records.changed") await markRecordsStale(apolloClient, message.records);
-      else if (message.type === "session.changed") {
+      if (message.type === "records.changed") {
+        // An agent's calls show only through the fields that hold them, so only those read again.
+        // Connecting, ending and a token change also clear a cached empty connection, which only
+        // the queries that show it see: those rare messages re-read every open query instead.
+        const everyOpenQuery = !message.records.every(({ type }) => type === "agent_activity");
+        await markRecordsStale(apolloClient, message.records, { everyOpenQuery });
+      } else {
         forgetSession();
         await router.invalidate();
         // Hidden queries may hold what the person may no longer read.
         await apolloClient.resetStore();
-      } else readAgentAgain();
+      }
     };
     // Hidden queries missed what changed while the stream was closed, so nothing cached stays.
     return openLiveStream(onMessage, () => void apolloClient.resetStore().catch(() => undefined));

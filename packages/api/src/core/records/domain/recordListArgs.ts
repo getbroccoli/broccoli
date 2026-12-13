@@ -149,6 +149,7 @@ function storedValue(
     case "choice":
       return field.options?.some(({ id }) => id === value) ? value : undefined;
     case "person":
+    case "labels":
       return typeof value === "string" ? (parseUuid(value) ?? undefined) : undefined;
     case "link":
       return typeof value === "string" ? (canonicalId(field.to!, value) ?? undefined) : undefined;

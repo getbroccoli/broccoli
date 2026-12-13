@@ -1,4 +1,4 @@
-import { parseUuid } from "@getbroccoli/sdk";
+import { invalidInput, parseUuid } from "@getbroccoli/sdk";
 import { paginate, type Connection, type PageArgs, type Tx } from "@getbroccoli/sdk/db";
 import type {
   HistoryLine,
@@ -20,8 +20,8 @@ import {
   canChange as canChangeRecord,
   canRead,
   CHANGE_REFUSAL,
+  checkedAttachmentTarget,
   enabledRegistration,
-  existingRecord,
   readableType,
   READ_REFUSAL,
   RECORD_NOT_FOUND,
@@ -35,6 +35,7 @@ import {
   checkedOrRefused,
   deletion,
   storeAttachment,
+  storeOnCheckedRecord,
 } from "./recordAttachmentStore";
 import { createRecordHistoryReaderService } from "./recordHistoryReaderService";
 import { createRecordHistoryService } from "./recordHistoryService";
@@ -64,6 +65,13 @@ export interface RecordAttachmentService extends RecordAttachmentLinkService {
     recordId: string,
     args: PageArgs,
   ): Promise<Connection<RecordAttachment>>;
+  /** The requested attachments on a record the caller may read. Missing ids are omitted. */
+  readByIds(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    recordId: string,
+    ids: readonly string[],
+  ): Promise<RecordAttachment[]>;
   /** Each of these records' attachments the caller may read, by canonical id; inaccessible records are left out. */
   listMany(
     ctx: SecurityContext,
@@ -102,14 +110,18 @@ export function createRecordAttachmentService(
   const history = createRecordHistoryService();
   const lookup: AttachmentLookup = { orm, registry, reader, logger };
   const link = createRecordAttachmentLinkService({ ...dependencies, logger, clock });
+  const requireReadableRecord = async (ctx: SecurityContext, type: RecordType, id: string) => {
+    const registration = readableType(registry, type, logger);
+    const canonicalId = registration.canonicalId(id);
+    if (!canonicalId || !(await canRead(ctx, reader, type, canonicalId))) {
+      throw refuse(logger, "FORBIDDEN", READ_REFUSAL, { recordType: type });
+    }
+    return canonicalId;
+  };
   return {
     ...link,
     list: async (ctx, recordType, recordId, args) => {
-      const registration = readableType(registry, recordType, logger);
-      const canonicalId = registration.canonicalId(recordId);
-      if (!canonicalId || !(await canRead(ctx, reader, recordType, canonicalId))) {
-        throw refuse(logger, "FORBIDDEN", READ_REFUSAL, { recordType });
-      }
+      const canonicalId = await requireReadableRecord(ctx, recordType, recordId);
       return paginate(
         { ...args, first: args.first ?? ATTACHMENT_PAGE_SIZE },
         {
@@ -125,46 +137,48 @@ export function createRecordAttachmentService(
       );
     },
 
+    readByIds: async (ctx, recordType, recordId, ids) => {
+      // One bounded lookup covers every reference that fits a 20,000-character Markdown field.
+      if (ids.length > 1_000) throw invalidInput([{ field: "ids", code: "too_many" }]);
+      const canonicalId = await requireReadableRecord(ctx, recordType, recordId);
+      const parsed = [...new Set(ids.flatMap((id) => parseUuid(id) ?? []))];
+      return recordAttachmentRepository(orm).findForRecordByIds(recordType, canonicalId, parsed);
+    },
+
     listMany: (ctx, recordType, recordIds) =>
       listMany(ctx, recordType, recordIds, { orm, registry, reader }),
 
     add: async (ctx, input) => {
-      const recordId = await addTarget(ctx, input, { registry, reader, logger });
-      const uploaded = checkedOrRefused(input.name, input.bytes, logger);
-      // Again after the content check, so a right lost while the bytes were read stores nothing.
-      if (!(await canChangeRecord(ctx, reader, input.recordType, recordId))) {
-        throw refuse(logger, "FORBIDDEN", CHANGE_REFUSAL, {
-          recordType: input.recordType,
-          recordId,
-        });
-      }
-      const added = await transact((tx) =>
-        storeAttachment({
-          ctx,
-          tx,
-          recordType: input.recordType,
-          recordId,
-          bytes: input.bytes,
-          uploaded,
-          files,
-          history,
-          clock,
-        }),
+      const added = await storeOnCheckedRecord(
+        () => checkedAttachmentTarget(ctx, input, lookup, { forStore: true }),
+        (target) => {
+          const uploaded = checkedOrRefused(input.name, input.bytes, logger);
+          return transact((tx) =>
+            storeAttachment({
+              ...target,
+              ctx,
+              tx,
+              bytes: input.bytes,
+              uploaded,
+              files,
+              history,
+              clock,
+              logger,
+            }),
+          );
+        },
+        logger,
       );
       logger.info(attachmentForLog(added), "Record attachment added");
       return added;
     },
 
     authorizeAdd: async (ctx, recordType, recordId) => {
-      await addTarget(ctx, { recordType, recordId }, { registry, reader, logger });
+      await checkedAttachmentTarget(ctx, { recordType, recordId }, lookup);
     },
 
     canChange: async (ctx, recordType, recordId) => {
-      const registration = readableType(registry, recordType, logger);
-      const canonicalId = registration.canonicalId(recordId);
-      if (!canonicalId || !(await canRead(ctx, reader, recordType, canonicalId))) {
-        throw refuse(logger, "FORBIDDEN", READ_REFUSAL, { recordType });
-      }
+      const canonicalId = await requireReadableRecord(ctx, recordType, recordId);
       return canChangeRecord(ctx, reader, recordType, canonicalId);
     },
 
@@ -235,11 +249,13 @@ export function createRecordAttachmentService(
         tx,
         recordType: input.recordType,
         recordId,
+        storage: registration.port?.storage,
         bytes: input.bytes,
         uploaded,
         files,
         history,
         clock,
+        logger,
       });
     },
 
@@ -263,23 +279,6 @@ export function createRecordAttachmentService(
       );
     },
   };
-}
-
-/** The canonical id of a record the caller may read and change, or NOT_FOUND, FORBIDDEN as `add` refuses. */
-async function addTarget(
-  ctx: SecurityContext,
-  { recordType, recordId: askedId }: Pick<RecordAttachmentInput, "recordType" | "recordId">,
-  { registry, reader, logger }: Pick<AttachmentLookup, "registry" | "reader" | "logger">,
-): Promise<string> {
-  const registration = writableType(registry, recordType, logger);
-  const recordId = await existingRecord(registration, recordType, askedId, logger);
-  if (!(await canRead(ctx, reader, recordType, recordId))) {
-    throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType });
-  }
-  if (!(await canChangeRecord(ctx, reader, recordType, recordId))) {
-    throw refuse(logger, "FORBIDDEN", CHANGE_REFUSAL, { recordType, recordId });
-  }
-  return recordId;
 }
 
 /** Each requested record's readable attachments, by canonical id, in one query for all of them. */

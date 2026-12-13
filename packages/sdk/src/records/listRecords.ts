@@ -23,6 +23,7 @@ import {
   sql,
 } from "../db";
 import { inRecordScope, type PermissionObject, type SecurityContext } from "../security";
+import { labelConditions } from "./labelConditions";
 import { optionPosition } from "./optionPosition";
 import type { RecordStorage } from "./recordStorage";
 import type {
@@ -40,7 +41,14 @@ import type {
  */
 export function listRecords<Table extends PgTable>(
   ctx: SecurityContext,
-  { filter = [], titleContains, order: fieldOrder, customFields = [], ...page }: RecordListArgs,
+  {
+    filter = [],
+    titleContains,
+    order: fieldOrder,
+    customFields = [],
+    labels,
+    ...page
+  }: RecordListArgs,
   source: RecordListSource<Table>,
 ): Promise<Connection<PortRecord>> {
   const { db, title, scope, fields, customFields: customColumn, toRecord } = source;
@@ -91,6 +99,7 @@ export function listRecords<Table extends PgTable>(
             and(
               inScope,
               ...filter.map((condition) => conditionSql(listSource, customFields, condition)),
+              labels && labelConditions(id, labels),
               titleContains ? ilike(title, containsPattern(titleContains)) : undefined,
               after ? afterKeyset(order, after) : undefined,
             ),
@@ -184,10 +193,10 @@ interface FieldValue {
   options?: readonly { id: string; position?: number }[];
 }
 
-type SortableKind = Exclude<FieldKind, "person" | "people" | "link" | "markdown">;
+type SortableKind = Exclude<FieldKind, "person" | "people" | "link" | "markdown" | "labels">;
 
 /** The kinds a sort cannot compare. */
-const UNSORTABLE_KINDS: readonly FieldKind[] = ["person", "people", "link", "markdown"];
+const UNSORTABLE_KINDS: readonly FieldKind[] = ["person", "people", "link", "markdown", "labels"];
 
 /**
  * What an empty value sorts and pages as, under its null flag: any value of the field's kind, since

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import type express from "express";
 import type { Logger } from "@getbroccoli/sdk";
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import type { EventHandlers } from "@getbroccoli/sdk/events";
 import { readSdl } from "@getbroccoli/sdk/graphql";
 import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
@@ -85,6 +86,7 @@ export function recordsManifest(
   name: string;
   typeDefs: string;
   resolvers: Resolvers;
+  events: EventHandlers;
   router: (
     resolveSecurity: SecurityResolver,
     publicOrigin: (request: express.Request) => Promise<string>,
@@ -95,6 +97,14 @@ export function recordsManifest(
   return {
     name: "records",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
+    events: {
+      "records.changed": ({ recordType, recordId, checkedDelete }) => {
+        if (checkedDelete) {
+          logger.info({ recordType, recordId, outcome: "deleted" }, "Record deleted");
+        }
+        return Promise.resolve();
+      },
+    },
     resolvers: createResolvers(registry, {
       reader: createRecordHistoryReaderService(orm, registry),
       cloner: createRecordCloneService({ orm, transact, logger, registry }),

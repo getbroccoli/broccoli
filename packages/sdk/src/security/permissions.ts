@@ -60,6 +60,7 @@ export const OPERATIONS = [
   "RESET_WORKSPACE",
   "DEVELOP_MODULES",
   "MANAGE_MODULE_OPTIONS",
+  "MANAGE_LABELS",
   "employees.MANAGE_TERMS",
   "documents.MANAGE_CATEGORIES",
 ] as const;
@@ -207,6 +208,7 @@ const ADMIN: ProfileDefinition = {
     "MANAGE_WORKSPACE",
     "MANAGE_PERMISSIONS",
     "MANAGE_MODULE_OPTIONS",
+    "MANAGE_LABELS",
     "employees.MANAGE_TERMS",
     "documents.MANAGE_CATEGORIES",
   ],

@@ -54,7 +54,7 @@ it("reloads the page and fetches its record lists, records and history again, sk
   );
   const router = { invalidate: vi.fn(() => Promise.resolve()) };
 
-  await refreshPage(router, apolloClient);
+  await refreshPage(router, apolloClient, "acme.example/asset/A-1");
 
   expect(router.invalidate).toHaveBeenCalledOnce();
   expect(sent.toSorted()).toEqual([

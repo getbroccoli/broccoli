@@ -2,7 +2,9 @@ import { type CalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { NO_EMPLOYEE } from "@getbroccoli/sdk/agents";
+import type { Label } from "@getbroccoli/sdk/records";
 
+import { createLabelService } from "../../../core/labels";
 import type { ModuleOptionsService } from "../../../core/moduleOptions";
 import type { Task, TaskService } from "../../../core/tasks";
 import {
@@ -36,6 +38,8 @@ export interface McpAgentToolService {
   ) => Promise<PeoplePage>;
   /** The modules whose options the caller may change, each with its options' values and rules. */
   listModuleOptions: (ctx: SecurityContext) => Promise<{ modules: AgentModuleOptions[] }>;
+  /** Shared active labels an agent may suggest or pass to a module tool. */
+  listLabels: (ctx: SecurityContext) => Promise<{ labels: Omit<Label, "archived">[] }>;
   /** Changes some of a module's options, as Settings does. */
   updateModuleOptions: (
     ctx: SecurityContext,
@@ -67,6 +71,7 @@ export function createMcpAgentToolService({
 }): McpAgentToolService {
   const employees = createEmployeeReadService(dependencies);
   const managers = createEmployeeManagerService(dependencies);
+  const labels = createLabelService({ ...dependencies, recordTypes: {} });
   return {
     async whoAmI(ctx) {
       const user = ctx.user!;
@@ -95,6 +100,14 @@ export function createMcpAgentToolService({
     },
     listModuleOptions: async (ctx) => ({
       modules: (await moduleOptions.list(ctx)).map(agentModuleOptionsOf),
+    }),
+    listLabels: async (ctx) => ({
+      labels: (await labels.list(ctx, {})).map(({ id, name, colour, description }) => ({
+        id,
+        name,
+        colour,
+        description,
+      })),
     }),
     updateModuleOptions: async (ctx, input) =>
       agentModuleOptionsOf(await moduleOptions.update(ctx, input)),

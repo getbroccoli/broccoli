@@ -27,6 +27,8 @@ interface RecordTypeBasics {
    * rights; a type with them off refuses every attachment path as a type nobody registered.
    */
   attachments?: boolean;
+  /** True when people may label these records with the instance's shared labels. */
+  labels?: boolean;
   /**
    * The change fields in each record's history whose values the caller may not read, such as a
    * sensitive custom field's, by record id; `subjects` holds the ones the caller already read.
@@ -232,7 +234,16 @@ export type FieldOptionTone = "POSITIVE" | "NEGATIVE" | "PENDING" | "NEUTRAL";
  * screens show formatted.
  */
 export type FieldKind =
-  "text" | "number" | "date" | "boolean" | "choice" | "person" | "people" | "link" | "markdown";
+  | "text"
+  | "number"
+  | "date"
+  | "boolean"
+  | "choice"
+  | "person"
+  | "people"
+  | "link"
+  | "markdown"
+  | "labels";
 
 /** What `RecordPort.list` takes, checked by core against the port's fields before the call. */
 export interface RecordListArgs extends PageArgs {
@@ -244,6 +255,14 @@ export interface RecordListArgs extends PageArgs {
   order?: RecordOrder;
   /** The custom fields a filter or the order may name, beside the port's own fields. */
   customFields?: readonly FieldDescription[];
+  /** Label filters supplied by core. With no ids or `none`, a record must have a label. */
+  labels?: {
+    recordType: RecordType;
+    anyOf?: readonly string[];
+    none?: true;
+    /** Each further set of ids must also match at least one of the record's labels. */
+    alsoAnyOf?: readonly (readonly string[])[];
+  };
 }
 
 /**

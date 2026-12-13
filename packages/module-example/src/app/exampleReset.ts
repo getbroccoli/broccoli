@@ -8,15 +8,16 @@ export function exampleReset(records: Records) {
   return {
     reset: async (ctx: SecurityContext, tx: Tx) => {
       ctx.requireSetupAccess("MANAGE_WORKSPACE");
-      await records
-        .trusted(tx)
-        .deleteAttachments("acme.example.Item", await itemRepository(tx).ids());
+      const trusted = records.trusted(tx);
+      const itemIds = await itemRepository(tx).ids();
+      await trusted.deleteAttachments("acme.example.Item", itemIds);
+      await trusted.deleteLabels("acme.example.Item", itemIds);
       await itemRepository(tx).deleteAll();
       await assetRepository(tx).deleteAll();
       await requestRepository(tx).deleteAll();
-      await records.trusted(tx).purgeHistory("acme.example.Item");
-      await records.trusted(tx).purgeHistory("acme.example.Asset");
-      await records.trusted(tx).purgeHistory("acme.example.Request");
+      await trusted.purgeHistory("acme.example.Item");
+      await trusted.purgeHistory("acme.example.Asset");
+      await trusted.purgeHistory("acme.example.Request");
     },
   };
 }

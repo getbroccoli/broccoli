@@ -10,6 +10,7 @@ const LABELS: Partial<Record<string, MessageKey>> = {
   MANAGE_WORKSPACE: "settings.permissions.operationLabel.manageWorkspace",
   MANAGE_PERMISSIONS: "settings.permissions.operationLabel.managePermissions",
   MANAGE_MODULE_OPTIONS: "settings.permissions.operationLabel.moduleOptions",
+  MANAGE_LABELS: "settings.permissions.operationLabel.labels",
   "employees.MANAGE_TERMS": "settings.permissions.operationLabel.terms",
   "documents.MANAGE_CATEGORIES": "settings.permissions.operationLabel.documentCategories",
   RESET_WORKSPACE: "settings.permissions.operationLabel.resetWorkspace",
@@ -21,6 +22,7 @@ const DESCRIPTIONS: Partial<Record<string, MessageKey>> = {
   MANAGE_WORKSPACE: "settings.permissions.operationDescription.manageWorkspace",
   MANAGE_PERMISSIONS: "settings.permissions.operationDescription.managePermissions",
   MANAGE_MODULE_OPTIONS: "settings.permissions.operationDescription.moduleOptions",
+  MANAGE_LABELS: "settings.permissions.operationDescription.labels",
   "employees.MANAGE_TERMS": "settings.permissions.operationDescription.terms",
   "documents.MANAGE_CATEGORIES": "settings.permissions.operationDescription.documentCategories",
 };

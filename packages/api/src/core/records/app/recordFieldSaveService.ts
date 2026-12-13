@@ -12,7 +12,8 @@ import type {
 } from "@getbroccoli/sdk/records";
 import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
-import { editableFieldsOf, registrationOf } from "../domain";
+import { lockRecordRow } from "../db";
+import { editableFieldsOf } from "../domain";
 import { createRecordHistoryService, type RecordHistoryService } from "./recordHistoryService";
 import {
   type FieldValueChange,
@@ -22,6 +23,7 @@ import {
   sameFieldValue,
   storedFieldValue,
 } from "./recordFieldValue";
+import { recordSourceOf } from "./recordSourceOf";
 
 /** Saves the plain fields of a module's records, checked against the type's fields and rights. */
 export interface RecordFieldSaveService {
@@ -95,7 +97,7 @@ async function save(
   const source = sourceOf(registry, recordType, recordId, sent);
   try {
     requireAgentWriteScope(ctx);
-    const current = await lockRow(tx, source.storage, source.id);
+    const current = await lockRecordRow(tx, source.storage, source.id);
     if (!current) throw cannotChange(source.label, sent[0]?.[0] ?? "");
     await requireEditable(
       ctx,
@@ -110,29 +112,13 @@ async function save(
       await callFieldSaved(ctx, tx, source.registration, source.id, change);
     }
     logger.info(
-      { recordType, recordId: source.id, fields: fieldNamesOf(changed), outcome: "saved" },
-      "Record fields saved",
+      { recordType, recordId: source.id, fields: fieldNamesOf(changed), outcome: "pending_commit" },
+      "Record field changes pending commit",
     );
   } catch (error) {
     logRefused(logger, { recordType, recordId, fields: sent.map(([field]) => field) }, error);
     throw error;
   }
-}
-
-/** The record's row under its lock, each mapped column under its field name, or null when it is gone. */
-async function lockRow(
-  tx: Tx,
-  storage: RecordStorage,
-  id: string,
-): Promise<Record<string, unknown> | null> {
-  // Drizzle cannot select from a generic table type, only from a table.
-  const table: PgTable = storage.table;
-  const [row] = await ormOf(tx)
-    .select({ ...storage.columns })
-    .from(table)
-    .where(eq(storage.id, id))
-    .for("update");
-  return row ?? null;
 }
 
 /** The fields whose value changed, each normalized as its column stores it. */
@@ -252,11 +238,10 @@ function sourceOf(
   recordId: string,
   sent: readonly (readonly [string, unknown])[],
 ): RecordSource {
-  const registration = registrationOf(registry, recordType);
-  const port = registration?.port;
-  const storage = port?.storage;
-  const id = registration?.canonicalId(recordId) ?? null;
-  const label = port?.label ?? recordType;
+  const { registration, port, storage, id, label } = recordSourceOf(registry, {
+    recordType,
+    recordId,
+  });
   const names = sent.map(([field]) => field);
   if (!registration || !port || !storage || !id) {
     throw cannotChange(label, names[0] ?? "");

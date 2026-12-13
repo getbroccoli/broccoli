@@ -10,10 +10,8 @@ type Props = { employee: { id: string; firstName: string } };
 
 /** Time off's part of a person's overview: their allowances and requests, read on their own. */
 export function PersonTimeOff({ employee }: Props) {
-  // Read again each time the overview opens, as the whole panel was, so a decision made elsewhere shows.
   const { data, error, refetch } = useQuery(PersonTimeOffDocument, {
     variables: { id: employee.id },
-    fetchPolicy: "cache-and-network",
   });
   const timeOff = data?.employee;
   if (error && !timeOff) {

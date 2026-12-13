@@ -5,6 +5,7 @@ import { useRef } from "react";
 import { SubmitTaskPageResultDocument, type TaskPageQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { forgetTaskPage } from "./cache";
 import { PageView } from "./PageView";
 
 type Props = { taskPage: NonNullable<TaskPageQuery["taskPage"]> };
@@ -13,8 +14,11 @@ type Props = { taskPage: NonNullable<TaskPageQuery["taskPage"]> };
  * The page a process's task gives the viewer: its result marks the task done and moves the run on,
  * to the viewer's next page when it is theirs too, else back to the app.
  */
-export function TaskPageView({ taskPage: { taskId, process, page } }: Props) {
-  const [submit, submitted] = usePayloadMutation(SubmitTaskPageResultDocument);
+export function TaskPageView({ taskPage: { task, process, page } }: Props) {
+  const [submit, submitted] = usePayloadMutation(SubmitTaskPageResultDocument, {
+    // The task moved on: going back to this page must ask the server, not show the answered page.
+    update: (cache) => forgetTaskPage(cache, task.id),
+  });
   // One result at a time: a row's click is no control the fieldset disables.
   const submitting = useRef(false);
   const answered = submitted.data?.processes.submitTaskPageResult;
@@ -27,7 +31,9 @@ export function TaskPageView({ taskPage: { taskId, process, page } }: Props) {
   const giveResult = (result: string, state: unknown) => {
     if (submitting.current) return;
     submitting.current = true;
-    void submit({ variables: { input: { taskId, visit: page.visit, result, stateJson: state } } })
+    void submit({
+      variables: { input: { taskId: task.id, visit: page.visit, result, stateJson: state } },
+    })
       // A failure shows through `payloadError` or `error`.
       .catch(() => undefined)
       .finally(() => (submitting.current = false));

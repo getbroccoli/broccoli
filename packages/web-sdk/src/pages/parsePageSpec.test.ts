@@ -31,6 +31,7 @@ it.for([
   },
   { type: "Field", props: { recordType: "acme.fleet.Job", recordId: "A", field: "reference" } },
   { type: "Status", props: { recordType: "acme.fleet.Job", recordId: "A", field: "status" } },
+  { type: "Labels", props: { recordType: "acme.fleet.Job", recordId: "A" } },
 ])("accepts a $type element", (element) => {
   expect(parsePage({ root: "a", elements: { a: element } }).problem).toBeNull();
 });
@@ -246,8 +247,7 @@ it("names an empty result code in invalid action params", () => {
 });
 
 it("refuses more than one binding on a press", () => {
-  const press = [{ action: "result", params: { code: "back" } }];
-  const back = { ...button, on: { press } };
+  const back = { ...button, on: { press: [{ action: "result", params: { code: "back" } }] } };
   expect(parsePage({ root: "back", elements: { back } }).problem).toBe(
     "element back has invalid action params.",
   );

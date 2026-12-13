@@ -6,15 +6,18 @@ import {
   attachmentItems,
   expect,
   ITEM_TYPE,
+  lockWait,
   PDF,
   recordAttachmentService,
   recordHistory,
+  recordsHandle,
   signedIn,
   storedFileIds,
   SYSTEM,
   test,
   type TestSeed,
 } from "#test/support";
+import { exampleItems } from "../db";
 
 const REFUSED = {
   code: "LINK_REFUSED",
@@ -138,6 +141,35 @@ test("using a link adds only to its item and records the agent as author", async
   expect(history.edges.map(({ node }) => node.author)).toEqual([
     { kind: "CONNECTED_AGENT", id: agent.user!.userId },
   ]);
+});
+
+test("deleting an item leaves no attachment bytes or upload history from an in-flight link", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { agent, registry, input } = await attachmentAgent(orm, seed);
+  registry[ITEM_TYPE].port!.storage = {
+    table: exampleItems,
+    id: exampleItems.id,
+    columns: { reference: exampleItems.reference },
+  };
+  const records = recordsHandle(orm, registry);
+  const service = recordAttachmentService(orm, registry);
+  const { command } = await service.attachmentUploadLink(agent, input);
+  const ticket = (await service.readUploadTicket(ticketOf(command)))!;
+  const wait = lockWait(orm);
+
+  const [deletion, upload] = await wait.during(
+    wait.beforeCommit(transact)((tx) => records.delete(SYSTEM, tx, input)),
+    () => service.addByLink(agent, { ticket, bytes: PDF }),
+  );
+
+  if (deletion.status === "rejected") throw deletion.reason;
+  expect(upload).toMatchObject({ status: "rejected", reason: { code: "NOT_FOUND" } });
+  expect(await storedFileIds(orm)).toEqual([]);
+  const history = await recordHistory.read(orm, ITEM_TYPE, input.recordId, {});
+  expect(history.edges.map(({ node }) => node.operation)).toEqual(["DELETED"]);
 });
 
 test("a used link is refused before the body and again at commit", async ({ orm, seed }) => {

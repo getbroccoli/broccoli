@@ -8,6 +8,7 @@ import { createAiSettingsService } from "../core/instance";
 import { type CustomFields, customFieldsManifest } from "../core/customFields";
 import { SANDBOX_JOURNAL } from "../core/db";
 import { findPendingJobValues } from "../core/jobs";
+import { createLabelService, labelsManifest, withLabels } from "../core/labels";
 import type { BuiltInModuleManifest, Modules } from "../core/moduleManifest";
 import { moduleOptionsManifest } from "../core/moduleOptions";
 import {
@@ -124,6 +125,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     attachmentDeps(core),
     setFields,
     employees,
+    () => labels,
   );
   // What every optional module gets, beside the built-in modules it may depend on by id.
   const shared: Omit<OptionalModuleDependencies, "options"> = {
@@ -143,6 +145,10 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   // Both run, so one start names the problems of each; registering record types and templates
   // below reads their ports and names, so both must pass first.
   checkEach([checkRecordPorts, checkModuleEmailTemplates], (check) => check(moduleDeclarations));
+  const pageDeclarations = moduleDeclarations.map((module) => ({
+    ...module,
+    recordTypes: module.recordTypes && withLabels(module.recordTypes, core.orm),
+  }));
   // What the optional modules the build runs add to the modules they extend.
   const partsOf = <Key extends keyof ModuleParts>(key: Key): ModuleParts[Key][] =>
     optionalModules.flatMap(({ parts }) => parts?.[key] ?? []);
@@ -210,12 +216,12 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   });
   // After the ports, so a page's record list meets only well-formed ones; before the notify steps,
   // which read the process steps.
-  const checkedProcesses = checkManualProcesses(moduleDeclarations, actions, triggeringEvents);
+  const checkedProcesses = checkManualProcesses(pageDeclarations, actions, triggeringEvents);
   // Collects the problems of checks that do not need each other to pass, so one start names them all.
   const problems = collectProblems();
   problems.check(() => checkModuleNotifySteps(moduleDeclarations, emailTemplates));
   // Live's menu, which a preview's landing page must add to; empty until the pages check passes.
-  const appMenu = problems.check(() => appMenuOf(checkAppPages(moduleDeclarations))) ?? [];
+  const appMenu = problems.check(() => appMenuOf(checkAppPages(pageDeclarations))) ?? [];
   const appMenuPaths = appMenu.map(({ path }) => path);
   const manualProcesses = createManualProcessService({
     ...core,
@@ -314,13 +320,15 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     customFieldsManifest(customFields),
     moduleOptionsManifest(core.orm, moduleOptions),
   ];
-  const allRecordTypes = allRecordTypesOf(manifests, customFields);
-  const pages = problems.need(() => appPagesModule(core, moduleDeclarations, allRecordTypes));
+  const allRecordTypes = allRecordTypesOf(manifests, customFields, core.orm);
+  const labels = createLabelService({ ...core, recordTypes: allRecordTypes });
+  const pages = problems.need(() => appPagesModule(core, pageDeclarations, allRecordTypes));
   problems.throwIfAny();
   const sandboxPeople = createSandboxPeopleService(core.orm, profiles);
   return {
     manifests: [
       ...manifests,
+      labelsManifest(labels, core.logger),
       recordsModule(core, allRecordTypes, (ctx, tx, change) => records.saveField(ctx, tx, change)),
       pages,
     ],

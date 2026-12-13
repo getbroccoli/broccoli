@@ -1,6 +1,7 @@
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
+import { createLabelService } from "../../src/core/labels";
 import { createLogger } from "../../src/core/logger";
 import { createRecordsHandle } from "../../src/core/records";
 import { createEmployeesHandle } from "../../src/modules/employees";
@@ -10,18 +11,22 @@ import { testTransactor } from "./testTransactor";
 
 /** The records handle, reading history and attachments of `recordTypes`. */
 export function recordsHandle(orm: Orm, recordTypes: RecordTypeRegistry = {}): Records {
+  const logger = createLogger("silent");
+  const transact = testTransactor(orm);
+  const labels = createLabelService({ orm, recordTypes, logger, transact });
   return createRecordsHandle(
     orm,
     () => recordTypes,
     {
-      transact: testTransactor(orm),
-      logger: createLogger("silent"),
+      transact,
+      logger,
       files: fileStorage,
       connections: agentConnectionService(orm),
       uploadKey: () => Promise.resolve("11".repeat(32)),
     },
     fieldWritesUnwired,
     createEmployeesHandle({ orm }),
+    () => labels,
   );
 }
 

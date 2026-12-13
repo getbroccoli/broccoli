@@ -132,6 +132,8 @@ export function createResolvers(
           first,
           after: after ?? undefined,
         }),
+      byIds: (parent, { ids }, context) =>
+        attachments.readByIds(context.getActor(), parent.recordType, parent.recordId, ids),
     },
     RecordAttachment: {
       opensInline: ({ mimeType }) => opensInline(mimeType),
@@ -321,6 +323,7 @@ const FIELD_KINDS = {
   people: "PEOPLE",
   link: "LINK",
   markdown: "MARKDOWN",
+  labels: "LABELS",
 } as const;
 
 /** The GraphQL types that implement `AnyRecord`, as the generated resolver types list them. */

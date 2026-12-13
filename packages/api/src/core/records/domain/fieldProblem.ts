@@ -11,6 +11,7 @@ const KINDS: Record<FieldKind, true> = {
   people: true,
   link: true,
   markdown: true,
+  labels: true,
 };
 
 /** An ISO 4217 code as the browser formats it: `Intl.NumberFormat` refuses any other currency. */
@@ -53,6 +54,8 @@ export function fieldProblem(
     const flag = field.sortable ? "sortable" : "filterable";
     return `is ${flag}, which a Markdown or people field cannot be`;
   }
+  if (field.sortable && field.kind === "labels")
+    return "is sortable, which a labels field cannot be";
   if (field.kind === "link" && !reaches(field.to)) {
     return "must link to a record type with a port of this module or one it depends on";
   }

@@ -3,9 +3,13 @@ import { notFound } from "@tanstack/react-router";
 
 import { type AppPageQuery, AppPageDocument } from "@/__generated__/graphql";
 
+// Registers the page's stale marking for a changed record it names.
+import "./cache";
+
 /**
- * The app page at this address, read from the server each time, as the viewer, before it renders.
- * Throws the router's not found when no page of a running module matches, or its record can't be read.
+ * The app page at this address, as the viewer, before it renders. Its own save evicts it before the
+ * router reads it again. Throws the router's not found when no page of a running module matches,
+ * or its record can't be read.
  */
 export async function readAppPage(
   apolloClient: ApolloClient,
@@ -14,8 +18,6 @@ export async function readAppPage(
   const { data } = await apolloClient.query({
     query: AppPageDocument,
     variables: { path },
-    // A page shows what its module computes for the viewer now, which no nudge names.
-    fetchPolicy: "network-only",
   });
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.
   if (!data?.appPage) throw notFound();

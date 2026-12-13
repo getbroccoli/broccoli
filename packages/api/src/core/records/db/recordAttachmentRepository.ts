@@ -25,6 +25,12 @@ export interface RecordAttachmentRepository {
     recordType: RecordType,
     recordIds: readonly string[],
   ): Promise<StoredRecordAttachment[]>;
+  /** Matches the requested attachments belonging to this record. */
+  findForRecordByIds(
+    recordType: RecordType,
+    recordId: string,
+    ids: readonly string[],
+  ): Promise<StoredRecordAttachment[]>;
   /** The attachment with this id, or null. */
   findById(id: string): Promise<StoredRecordAttachment | null>;
   /** Deletes the attachment and returns it, or null when it is already gone. */
@@ -119,6 +125,21 @@ export function recordAttachmentRepository(db: Orm | Tx): RecordAttachmentReposi
           ),
         )
         .orderBy(asc(recordAttachments.id));
+      return rows.map(toStored);
+    },
+
+    findForRecordByIds: async (recordType, recordId, ids) => {
+      if (ids.length === 0) return [];
+      const rows = await orm()
+        .select()
+        .from(recordAttachments)
+        .where(
+          and(
+            eq(recordAttachments.recordType, recordType),
+            eq(recordAttachments.recordId, recordId),
+            inArray(recordAttachments.id, [...ids]),
+          ),
+        );
       return rows.map(toStored);
     },
 

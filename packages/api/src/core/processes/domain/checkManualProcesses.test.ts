@@ -138,6 +138,17 @@ it("refuses a blank menu label", () => {
   );
 });
 
+it("refuses an unknown menu icon", () => {
+  const trigger = {
+    ...dispatch.trigger,
+    menu: { label: "Dispatch", position: 10, icon: "rocket" as never },
+  };
+
+  expect(() => checkManualProcesses([fleet({ processes: [{ ...dispatch, trigger }] })])).toThrow(
+    'menu icon "rocket" is not one of: kanban, list-checks,',
+  );
+});
+
 it("refuses duplicate page ids", () => {
   expect(() => checkManualProcesses([fleet({ pages: [board(), board()] })])).toThrow(
     new Error("Module acme.fleet: two pages have the id board."),

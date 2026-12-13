@@ -14,6 +14,7 @@ import {
   type TaskErrorFragment,
   type TaskResultInput,
 } from "@/__generated__/graphql";
+import { forgetModuleParts } from "@/features/employees";
 import { t } from "@/i18n";
 
 import { addTaskHistoryLine, forgetStaleTask } from "./cache";
@@ -26,7 +27,12 @@ import { taskOutcome } from "./taskText";
 export function useTaskActions({ refetch }: { refetch?: RefetchQuery[] } = {}) {
   const cache = useCache();
   const [markDone, markDoneState] = usePayloadMutation(MarkTaskDoneDocument, {
-    update: (cache, { data }) => addTaskHistoryLine(cache, data?.tasks.markDone),
+    update: (cache, { data }) => {
+      addTaskHistoryLine(cache, data?.tasks.markDone);
+      // A decision's actions may change what a module shows of the person it is about.
+      const subjectId = data?.tasks.markDone.task?.subject?.id;
+      if (subjectId) forgetModuleParts(cache, subjectId);
+    },
     refetch: [MyTasksDocument, ...(refetch ?? [])],
     // Today loses the completed button: its focus handoff must not wait for the next tasks.
     awaitRefetch: Boolean(refetch?.length),

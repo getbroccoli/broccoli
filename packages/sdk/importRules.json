@@ -25,11 +25,13 @@
       "src/graphql",
       "src/jobs",
       "src/customFields",
+      "src/module/menuIcons",
       "src/notifications",
       "src/processes",
       "src/records",
       "src/security"
     ],
+    "src/module/menuIcons": [],
     "src/fieldErrors": ["src/applicationError"],
     "src/bankHolidays": ["src/applicationError", "src/dates", "src/security"],
     "src/employees": [
@@ -53,7 +55,7 @@
       "src/uuid"
     ],
     "src/notifications": ["src/db", "src/security"],
-    "src/processes": ["src/db", "src/records", "src/security"],
+    "src/processes": ["src/db", "src/module/menuIcons", "src/records", "src/security"],
     "src/agents": ["src/security"],
     "src/ai": [],
     "src/customFields": []

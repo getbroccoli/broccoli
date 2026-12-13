@@ -30,6 +30,7 @@ import { forgetRecordAttachment } from "./cache";
 import {
   attachmentsOf,
   loadMoreAttachments,
+  RECORD_ATTACHMENT_IMAGES_QUERY,
   RECORD_ATTACHMENTS_QUERY,
   refreshAfterUpload,
   useAttachmentsQuery,
@@ -45,7 +46,7 @@ const ACCEPT = ".pdf,.png,.jpg,.jpeg,.heic,.docx,.xlsx,.txt,.md,.csv,.json";
 
 /** One record's attachments and its running uploads, both gone when the viewer leaves the record. */
 export function RecordAttachmentsSection({ recordType, recordId }: Props) {
-  const { data, refetch, fetchMore, client } = useAttachmentsQuery(recordType, recordId);
+  const { data, fetchMore, client } = useAttachmentsQuery(recordType, recordId);
   const [rows, dispatch] = useReducer(uploadRowsReducer, []);
   const [loadingMore, setLoadingMore] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -57,7 +58,7 @@ export function RecordAttachmentsSection({ recordType, recordId }: Props) {
     update: (cache, _result, { variables }) => {
       if (variables?.id) forgetRecordAttachment(cache, String(variables.id));
     },
-    refetch: [RECORD_ATTACHMENTS_QUERY, RECORD_HISTORY_QUERY],
+    refetch: [RECORD_ATTACHMENTS_QUERY, RECORD_ATTACHMENT_IMAGES_QUERY, RECORD_HISTORY_QUERY],
   });
   const { attachments, canChange, hasNextPage } = attachmentsOf(data);
   const opened = attachments.find(({ id }) => id === openedId) ?? null;
@@ -85,7 +86,7 @@ export function RecordAttachmentsSection({ recordType, recordId }: Props) {
       }
       dispatch({ type: "remove", id });
       toast.success(t("attachments.added"));
-      refreshAfterUpload({ refetch, client });
+      refreshAfterUpload({ client, recordType, recordId });
     });
   };
 

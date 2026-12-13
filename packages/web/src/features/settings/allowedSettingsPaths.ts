@@ -9,6 +9,7 @@ export interface SettingsMenuItem {
 /** The operations that open a Settings page of their own, besides workspace settings and module options. */
 const TERMS_OPERATION = "employees.MANAGE_TERMS";
 const DOCUMENTS_OPERATION = "documents.MANAGE_CATEGORIES";
+const LABELS_OPERATION = "MANAGE_LABELS";
 const PERMISSIONS_OPERATION = "MANAGE_PERMISSIONS";
 
 /**
@@ -26,6 +27,7 @@ export function allowedSettingsPaths(
   return [
     ...(holds(TERMS_OPERATION) ? ["/settings/terms"] : []),
     ...(holds(DOCUMENTS_OPERATION) && !actingAs ? ["/settings/documents"] : []),
+    ...(holds(LABELS_OPERATION) ? ["/settings/labels"] : []),
     ...parts.flatMap(({ to, operation }) =>
       to !== undefined && operation !== undefined && holds(operation) ? [to] : [],
     ),

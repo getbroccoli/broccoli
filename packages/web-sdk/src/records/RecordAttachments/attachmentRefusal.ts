@@ -30,6 +30,7 @@ const UPLOAD_ERROR_KEYS: Record<string, MessageKey> = {
   invalid_name: "attachments.invalidName",
   forbidden: "attachments.forbidden",
   not_found: "attachments.notFound",
+  record_changed: "attachments.recordChanged",
   encoded_body: "attachments.encodedBody",
   rate_limited: "attachments.rateLimited",
 };

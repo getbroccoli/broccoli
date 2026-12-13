@@ -1,13 +1,5 @@
 import { useQuery } from "@apollo/client/react";
-import {
-  AppWindow,
-  CaretLeft,
-  CheckSquare,
-  FileText,
-  House,
-  Robot,
-  Users,
-} from "@phosphor-icons/react";
+import { CaretLeft, CheckSquare, FileText, House, Robot, Users } from "@phosphor-icons/react";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { type ReactNode } from "react";
 import { useViewer } from "@getbroccoli/web-sdk/people";
@@ -28,6 +20,7 @@ import { appMenuItems, settingsMenuItems } from "../moduleMenus";
 import { ProfileMenu } from "../ProfileMenu";
 import { useInSettings } from "../useInSettings";
 import { WorkspaceMenu } from "../WorkspaceMenu";
+import { menuIconOf } from "./menuIconOf";
 import { NavList, type NavItem } from "./NavList";
 
 import {
@@ -35,6 +28,7 @@ import {
   DEPARTMENTS_ITEM,
   DOCUMENTS_ITEM,
   EMAIL_ITEM,
+  LABELS_ITEM,
   LOCATIONS_ITEM,
   PERMISSIONS_ITEM,
   STUDIO_ITEM,
@@ -100,6 +94,7 @@ export function LeftNav({ agentActivity }: Props) {
     ...(me.operations.includes("documents.MANAGE_CATEGORIES") && !session?.actingAs
       ? [DOCUMENTS_ITEM]
       : []),
+    ...(me.operations.includes("MANAGE_LABELS") ? [LABELS_ITEM] : []),
     ...(me.operations.includes("MANAGE_PERMISSIONS") && !session?.actingAs
       ? [PERMISSIONS_ITEM]
       : []),
@@ -179,12 +174,12 @@ function useModuleOptionsItems(inSettings: boolean): NavItem[] {
 /** One entry per app page with a menu entry, of the modules that run, in menu order. */
 function useAppPageItems(): NavItem[] {
   const entries = useQuery(AppMenuDocument, { fetchPolicy: "cache-first" }).data?.appMenu;
-  return (entries ?? []).map(({ id, path, label }) => ({
+  return (entries ?? []).map(({ id, path, label, icon }) => ({
     id,
     to: "/$",
     params: { _splat: path.slice(1) },
     label,
-    icon: AppWindow,
+    icon: menuIconOf(icon),
   }));
 }
 
@@ -199,7 +194,7 @@ function useManualProcessItems(): NavItem[] {
             to: "/apps/$moduleId/$processKey/{-$recordId}",
             params: { moduleId, processKey: key },
             label: menu.label,
-            icon: AppWindow,
+            icon: menuIconOf(menu.icon),
           },
         ]
       : [],

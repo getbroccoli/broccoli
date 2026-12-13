@@ -1,11 +1,44 @@
 # @getbroccoli/sdk
 
-## 0.1.16
+## 0.1.18
 
 ### Added
 
 - `recordConditionSql` applies a parsed record filter to a SQL expression and field kind.
-- The module guide describes `RecordList.filterBar` in catalog `^0.1.24`.
+- The module guide describes `RecordList.filterBar` in catalog `^0.1.26`.
+
+## 0.1.17
+
+### Added
+
+- Record types can opt into shared labels. `Records` reads and replaces a record’s labels with the caller’s rights. `TrustedRecords` assigns labels for demo data and imports and removes links for module-managed deletes and resets.
+- `list_labels` gives agents the active catalogue. `MANAGE_LABELS` opens Settings › Labels.
+
+### Changed
+
+- `listRecords` filters by labels before pagination on participating record types.
+- `records.delete` removes the record's label links in the same transaction.
+
+### What to change in your module
+
+- To add labels, set `labels: true` on the registration and pass list arguments through to `listRecords`. See the labels recipe.
+- In a tool, call `records.setLabels(ctx, recordType, recordId, labelIds)` on a committed record and pass the full set of labels to keep.
+
+## 0.1.16
+
+### Added
+
+- `records.delete(ctx, tx, target)` checks delete access, removes the record and its attachments, and keeps a deletion history line.
+- App pages and manual processes accept an optional sidebar icon from `MENU_ICONS`.
+
+### Changed
+
+- The module guide covers delete and bulk actions, breadcrumbs, and attachments in Markdown forms.
+
+### What to change in your module
+
+- To offer deletion, give the type's port a `storage` and call `records.delete` from your page action after handling related records.
+- To choose a sidebar icon, set `menu.icon` on your page or manual trigger.
 
 ## 0.1.15
 

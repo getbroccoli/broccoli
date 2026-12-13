@@ -1,9 +1,9 @@
+import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
+
 import type { CheckedAppPage } from "./checkAppPages";
 
 /** One page's place in the app menu. */
-export interface AppMenuEntry {
-  label: string;
-  position: number;
+export interface AppMenuEntry extends NonNullable<AppPageDeclaration["menu"]> {
   path: string;
   /** The module whose page it opens. */
   moduleId: string;

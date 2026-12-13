@@ -43,19 +43,33 @@ export function checkRecordPorts(modules: readonly PortModule[]): void {
 
 type PortOwners = ReadonlyMap<string, { moduleId: string; ported: boolean }>;
 
+function checkManagedFields(
+  module: PortModule,
+  recordType: string,
+  registration: RecordTypeRegistration | undefined,
+): void {
+  // A history line of an attachment changes the field `attachments`; no record may name one too.
+  if (registration?.attachments === true && namesRecordField(registration, "attachments")) {
+    throw moduleProblem(
+      module.id,
+      `record type ${recordType} turns attachments on and names a field attachments`,
+    );
+  }
+  if (registration?.labels === true && namesRecordField(registration, "labels")) {
+    throw moduleProblem(
+      module.id,
+      `record type ${recordType} turns labels on and declares its own labels field`,
+    );
+  }
+}
+
 function checkRecordType(
   module: PortModule,
   recordType: string,
   registration: RecordTypeRegistration | undefined,
   owners: PortOwners,
 ): void {
-  // A history line of an attachment changes the field `attachments`; no record may name one too.
-  if (registration?.attachments === true && namesAttachmentsField(registration)) {
-    throw moduleProblem(
-      module.id,
-      `record type ${recordType} turns attachments on and names a field attachments`,
-    );
-  }
+  checkManagedFields(module, recordType, registration);
   if (!registration?.port) return;
   const refuse = (reason: string) =>
     moduleProblem(module.id, `record type ${recordType} ${reason}`);
@@ -117,11 +131,9 @@ function checkEditableColumns(
   }
 }
 
-function namesAttachmentsField(registration: RecordTypeRegistration): boolean {
-  if (registration.port?.fields.some(({ name }) => name === "attachments")) return true;
-  return (
-    "permissions" in registration && registration.permissions.editableFields.includes("attachments")
-  );
+function namesRecordField(registration: RecordTypeRegistration, field: string): boolean {
+  if (registration.port?.fields.some(({ name }) => name === field)) return true;
+  return "permissions" in registration && registration.permissions.editableFields.includes(field);
 }
 
 function checkPort(
@@ -133,6 +145,8 @@ function checkPort(
   for (const field of port.fields) {
     if (names.has(field.name)) throw refuse(`has two fields named ${field.name}`);
     names.add(field.name);
+    if (field.kind === "labels")
+      throw refuse(`field ${field.name} uses the labels kind reserved for core`);
     const fieldReason = fieldProblem(field, reaches);
     if (fieldReason) throw refuse(`field ${field.name} ${fieldReason}`);
   }

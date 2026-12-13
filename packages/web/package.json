@@ -15,6 +15,7 @@
   },
   "devDependencies": {
     "@getbroccoli/config": "workspace:*",
+    "@getbroccoli/sdk": "workspace:*",
     "@graphql-codegen/cli": "7.4.3",
     "@graphql-codegen/client-preset": "6.2.2",
     "@graphql-codegen/fragment-matcher": "7.1.0",

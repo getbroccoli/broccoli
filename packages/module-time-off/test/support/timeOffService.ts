@@ -59,10 +59,16 @@ export function timeOffService(orm: Orm, { today = "2026-06-01" }: { today?: str
 }
 
 /** The allowance history and adjustment service with the same date as its figures. */
-export function allowanceService(orm: Orm, { today = "2026-11-26" }: { today?: string } = {}) {
+export function allowanceService(
+  orm: Orm,
+  {
+    today = "2026-11-26",
+    transact = testTransactor(orm),
+  }: { today?: string; transact?: Transact } = {},
+) {
   return createAllowanceService({
     employees: employeesHandle(orm),
-    transact: testTransactor(orm),
+    transact,
     logger: createLogger("silent"),
     today: () => calendarDate(today),
   });

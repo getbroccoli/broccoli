@@ -1,0 +1,47 @@
+import { useQuery } from "@apollo/client/react";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+
+import {
+  CreateLabelDocument,
+  LabelRecordCountsDocument,
+  LabelsDocument,
+  PageRecordDocument,
+  RecordHistoryDocument,
+  RecordListRowsDocument,
+  SetRecordLabelsDocument,
+  UpdateLabelDocument,
+} from "@/__generated__/graphql";
+
+import { invalidateLabelCatalogue, writeRecordLabels } from "./cache";
+
+/** Archived labels remain visible on records; all consumers share a single cached catalogue. */
+export function useLabels(skip = false) {
+  return useQuery(LabelsDocument, { variables: { includeArchived: true }, skip });
+}
+
+export function useCreateLabel() {
+  return usePayloadMutation(CreateLabelDocument, {
+    update: invalidateLabelCatalogue,
+    refetch: [LabelsDocument],
+    awaitRefetch: false,
+  });
+}
+
+export function useUpdateLabel() {
+  // Renaming a label changes its position in the database's sort order.
+  return usePayloadMutation(UpdateLabelDocument, { refetch: [LabelsDocument] });
+}
+
+export function useSetRecordLabels() {
+  return usePayloadMutation(SetRecordLabelsDocument, {
+    update: writeRecordLabels,
+    // These results include server-computed fields, filters, history or counts.
+    refetch: [
+      PageRecordDocument,
+      RecordListRowsDocument,
+      RecordHistoryDocument,
+      LabelRecordCountsDocument,
+    ],
+    awaitRefetch: false,
+  });
+}

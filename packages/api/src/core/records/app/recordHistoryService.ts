@@ -27,7 +27,11 @@ export interface RecordHistoryService {
    * Appends one history line per record in `tx`, made by the author of `ctx`, and publishes one
    * `records.changed` per line. Returns the lines in the order of `append.records`.
    */
-  append: (ctx: SecurityContext, tx: Tx, append: HistoryAppend) => Promise<HistoryLine[]>;
+  append: (
+    ctx: SecurityContext,
+    tx: Tx,
+    append: HistoryAppend & { checkedDelete?: true },
+  ) => Promise<HistoryLine[]>;
   /**
    * Appends someone's direct edit of these records: only the changes whose value differs, and
    * no line for a record left without one, so a write that changes nothing appends nothing.
@@ -99,6 +103,7 @@ export interface RecordChanged {
   fields: string[];
   causeKind: CauseKind;
   causeRef: string | null;
+  checkedDelete?: true;
 }
 
 declare module "@getbroccoli/sdk/events" {
@@ -111,7 +116,7 @@ export function createRecordHistoryService(): RecordHistoryService {
   const append: RecordHistoryService["append"] = async (
     ctx,
     tx,
-    { recordType, operation, cause, reason = null, records },
+    { recordType, operation, cause, reason = null, records, checkedDelete },
   ) => {
     const author = authorOf(ctx);
     const lines = await recordHistoryRepository(tx).insert(
@@ -134,6 +139,7 @@ export function createRecordHistoryService(): RecordHistoryService {
         fields: line.changes.map(({ field }) => field),
         causeKind: line.cause.kind,
         causeRef: line.cause.ref,
+        ...(checkedDelete && { checkedDelete }),
       });
     }
     return lines;

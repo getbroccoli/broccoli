@@ -78,6 +78,7 @@ export interface ManualTrigger {
     menu?: {
         label: string;
         position: number;
+        icon?: MenuIcon;
     };
     publicLimits?: {
         requestsPerAddressPerMinute?: number;

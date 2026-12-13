@@ -2,6 +2,8 @@ import { useQuery } from "@apollo/client/react";
 
 import { RecordListPeopleDocument, type RecordListPeopleQuery } from "@/__generated__/graphql";
 
+import { useLabels } from "@/features/labels";
+
 import type { ListField } from "./listField";
 
 /** What a list shows for the ids it holds: people's names, and the ids each link column holds. */
@@ -30,6 +32,8 @@ export function useLinkedLabels(
     variables: { ids: personIds },
     skip: personIds.length === 0,
   });
+  // LabelChip reads the normalized labels by ID.
+  useLabels(!fields.some((field) => field.kind === "LABELS"));
   const links = fields.filter((field) => field.kind === "LINK");
   return {
     people: new Map(people.data?.employeesByIds.map((person) => [person.id, person])),

@@ -1,13 +1,17 @@
 import { MarkdownField } from "@getbroccoli/web-sdk/markdown";
 import { MAX_MARKDOWN_LENGTH } from "@getbroccoli/web-sdk/pages";
 import { useRecordAttachments } from "@getbroccoli/web-sdk/records";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+
+import { t } from "@/i18n";
 
 import type { ListField } from "../listField";
 
 type Props = {
   id: string;
   field: ListField;
-  attachmentRecord?: { recordType: string; recordId: string };
+  attachmentRecord?: { recordType: string; recordId: string; canUpload: boolean };
   value: unknown;
   /** The page action's refusal of this field's value, which the Markdown field shows and links. */
   error?: string;
@@ -30,21 +34,30 @@ export function MarkdownInput({
   onImagePendingChange,
   attachmentRecord,
 }: Props) {
-  const { upload } = useRecordAttachments(
-    attachmentRecord?.recordType ?? "",
-    attachmentRecord?.recordId ?? "",
-  );
+  const { recordType = "", recordId = "" } = attachmentRecord ?? {};
+  const [imageIds, setImageIds] = useState<readonly string[]>();
+  const {
+    attachments,
+    upload,
+    error: previewError,
+  } = useRecordAttachments(recordType, imageIds ? recordId : "", imageIds);
+  const text = typeof value === "string" ? value : "";
+  useEffect(() => {
+    if (previewError && imageIds?.length) toast.error(t("processes.page.imagePreviewsFailed"));
+  }, [previewError, imageIds]);
   return (
     <fieldset className="min-w-0" disabled={disabled}>
       <MarkdownField
         id={id}
         label={field.label}
         hint={hint}
-        defaultValue={typeof value === "string" ? value : ""}
+        defaultValue={text}
         maxLength={MAX_MARKDOWN_LENGTH}
         error={error}
         onChange={onChange}
-        onImage={upload}
+        attachments={attachments}
+        onAttachmentImagesChange={setImageIds}
+        onImage={attachmentRecord?.canUpload && !disabled ? upload : undefined}
         onImagePendingChange={onImagePendingChange}
       />
     </fieldset>

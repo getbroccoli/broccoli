@@ -19,6 +19,7 @@ import {
 import { extendListItemSchemaForTask, gfm, taskCheckboxPlugin } from "@milkdown/preset-gfm";
 
 import { t } from "../copy";
+import { createMarkdownImagePreviews } from "./markdownImagePreviews";
 import {
   cancelImageUploads,
   type MarkdownImageOptions,
@@ -31,6 +32,7 @@ type MarkdownEditorOptions = {
   text: string;
   onText: (text: string) => void;
   images?: MarkdownImageOptions;
+  previews?: ReturnType<typeof createMarkdownImagePreviews>;
 };
 
 /** Creates the Markdown editor on `root`, calling `onText` with the Markdown after each edit. */
@@ -39,6 +41,7 @@ export async function createMarkdownEditor({
   text,
   onText,
   images,
+  previews = createMarkdownImagePreviews(),
 }: MarkdownEditorOptions): Promise<Editor> {
   const editor = Editor.make()
     .config((ctx) => {
@@ -59,6 +62,7 @@ export async function createMarkdownEditor({
     .use(history)
     .use(clipboard)
     .use(imageChip)
+    .use(previews.plugin)
     .use(htmlAsText)
     .use(safeLink)
     .use(emptyParagraphChildren)
@@ -78,7 +82,7 @@ export function textToSave(original: string, loaded: string, current: string): s
   return current === loaded ? original : current;
 }
 
-/** An image is a chip with its alt text, so the editor never loads an image address. */
+/** The image's HTML form is inert, including when copied out of the editor. */
 const imageChip = imageSchema.extendSchema((previous) => (ctx) => ({
   ...previous(ctx),
   parseDOM: [],

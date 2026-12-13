@@ -112,6 +112,8 @@ type RecordAttachments {
   canChange: Boolean!
   "The record's attachments, oldest first."
   attachments("Page size, 1 to 10000." first: Int = 50, after: String): RecordAttachmentConnection!
+  "Attachments belonging to this record among up to 1000 requested ids. Missing ids are omitted."
+  byIds(ids: [ID!]!): [RecordAttachment!]!
 }
 
 "One file attached to a record."
@@ -318,6 +320,7 @@ enum FieldKind {
   PEOPLE
   LINK
   MARKDOWN
+  LABELS
 }
 
 type FieldOption {

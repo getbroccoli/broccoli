@@ -3,7 +3,7 @@ import type { Tx } from "@getbroccoli/sdk/db";
 import type { PublishedEvent } from "@getbroccoli/sdk/events";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import type { TaskService } from "../../tasks";
+import type { Task, TaskService } from "../../tasks";
 import {
   type CheckedManualProcess,
   type CheckedPageStep,
@@ -91,7 +91,7 @@ export function createPageTaskService(dependencies: PageTaskServiceDependencies)
       if (found.found !== "open") return null;
       const open = openVisitOf(found.run);
       return {
-        taskId,
+        task: found.task,
         process: manualProcessOf(found.process),
         page: await pageOf(
           ctx,
@@ -152,7 +152,13 @@ type TaskRun =
   | { found: "no_task" }
   | { found: "answered" }
   | { found: "changed"; stored: StoredManualRun }
-  | { found: "open"; process: CheckedManualProcess; stored: StoredManualRun; run: ScreenRun };
+  | {
+      found: "open";
+      task: Task;
+      process: CheckedManualProcess;
+      stored: StoredManualRun;
+      run: ScreenRun;
+    };
 
 /** The task's run as its assignee sees it, or why there is none. */
 async function readTaskRun(
@@ -173,7 +179,7 @@ async function readTaskRun(
   if (!declaredAsStored(process, stored)) return { found: "changed", stored };
   const starter = { userId: ctx.user!.userId, employeeId: employeeId! };
   const run = rebuiltRun(process, stored, starter, now);
-  return run ? { found: "open", process, stored, run } : { found: "no_task" };
+  return run ? { found: "open", task, process, stored, run } : { found: "no_task" };
 }
 
 /** Stores the assignee's result for the task's open page; the error for a task or visit not open. */

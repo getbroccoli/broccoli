@@ -40,9 +40,6 @@ export function usePageRecord(
       withCreatedBy: fields.includes(CREATED_BY),
     },
     skip: !type || !recordId,
-    // Asked again on each page, and through the cache, which lists keep their partial rows out of,
-    // so the page's other parts reading this record, such as a guarded button, see the same result.
-    fetchPolicy: "network-only",
   });
   const record = records.data?.recordsByIds[0];
   const values = record && withCreatedBy(record);

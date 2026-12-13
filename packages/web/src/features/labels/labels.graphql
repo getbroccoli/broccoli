@@ -1,0 +1,79 @@
+fragment LabelDetails on Label {
+  ...LabelChip_label @unmask
+  description
+}
+
+fragment LabelMutationError on LabelError {
+  __typename
+  ... on Error {
+    message
+  }
+  ... on InvalidInputError {
+    fields {
+      field
+      code
+      message
+    }
+  }
+}
+
+query Labels($includeArchived: Boolean!) {
+  labels(includeArchived: $includeArchived) {
+    ...LabelDetails @unmask
+  }
+}
+
+query RecordLabels($recordType: String!, $recordId: ID!) {
+  recordLabels(recordType: $recordType, recordId: $recordId) {
+    canChange
+    labels {
+      ...LabelDetails @unmask
+    }
+  }
+}
+
+query LabelRecordCounts {
+  labelRecordCounts {
+    labelId
+    count
+  }
+}
+
+mutation CreateLabel($input: CreateLabelInput!) {
+  createLabel(input: $input) {
+    label {
+      ...LabelDetails @unmask
+    }
+    error {
+      ...LabelMutationError @unmask
+    }
+  }
+}
+
+mutation UpdateLabel($input: UpdateLabelInput!) {
+  updateLabel(input: $input) {
+    label {
+      ...LabelDetails @unmask
+    }
+    error {
+      ...LabelMutationError @unmask
+    }
+  }
+}
+
+mutation SetRecordLabels($input: SetRecordLabelsInput!) {
+  setRecordLabels(input: $input) {
+    recordLabels {
+      canChange
+      labels {
+        ...LabelDetails @unmask
+      }
+    }
+    error {
+      __typename
+      ... on Error {
+        message
+      }
+    }
+  }
+}

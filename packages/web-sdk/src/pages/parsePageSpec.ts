@@ -16,7 +16,7 @@ import {
   type PagePropsOf,
 } from "./pageCatalog";
 import { mainListProblem } from "./mainListProblem";
-import { MAX_ELEMENTS, nestingProblem } from "./nestingProblem";
+import { childTypeProblem, MAX_ELEMENTS, nestingProblem, slotsOf } from "./nestingProblem";
 import { childKeysOf, isServerFilledPath } from "./pageState";
 import { tabsProblem } from "./tabsProblem";
 
@@ -78,7 +78,7 @@ export function parsePageSpec(input: unknown, { kind }: { kind: PageKind }): Pag
   const problem =
     missingChild(parsed) ??
     repeatedChild(parsed) ??
-    slotProblem(parsed) ??
+    childTypeProblem(parsed) ??
     nestingProblem(root, parsed) ??
     unboundSaveProblem(parsed) ??
     structuralProblem(spec);
@@ -123,8 +123,10 @@ function parseElement(key: string, element: unknown, kind: PageKind): PageElemen
     const path = parsedProps.error.issues[0]?.path.join(".");
     return path ? `has invalid props at ${path}.` : "has invalid props.";
   }
-  if (type === "Dialog" && sharesState(parsedProps.data as PagePropsOf<"Dialog">)) {
-    return "keeps its open and form states in one place, which neither can share.";
+  if (type === "Dialog") {
+    const { open, form } = parsedProps.data as PagePropsOf<"Dialog">;
+    if (form && pathsOverlap(open.$bindState, form.$bindState))
+      return "keeps its open and form states in one place, which neither can share.";
   }
   if (!component.takesChildren && children.length > 0) {
     return `is a ${type}, which takes no children.`;
@@ -154,11 +156,11 @@ function parseElement(key: string, element: unknown, kind: PageKind): PageElemen
   return written ? `writes ${written}, which the server fills.` : parsed;
 }
 
-/** Whether a dialog's `open` and `form` states hold one another: putting the form back would set open again, or opening would overwrite the form. */
-function sharesState({ open, form }: PagePropsOf<"Dialog">): boolean {
-  if (!form) return false;
-  const [openPath, formPath] = [`${open.$bindState}/`, `${form.$bindState}/`];
-  return openPath.startsWith(formPath) || formPath.startsWith(openPath);
+/** Whether either state path addresses the same place or holds the other. */
+function pathsOverlap(left: string, right: string): boolean {
+  const a = `${left.replace(/^\//, "")}/`;
+  const b = `${right.replace(/^\//, "")}/`;
+  return a.startsWith(b) || b.startsWith(a);
 }
 
 /** Each event's action, or why one was refused: an event the component does not give, an action this kind of page does not offer, or invalid params. */
@@ -222,7 +224,13 @@ function formOrCheckProblem(
     return bindings.change?.action === "call" && fields.length > 1 ? ONE_FIELD_SAVING : null;
   }
   if (type !== "RecordList") return null;
-  const { checkField, checkState } = props as PagePropsOf<"RecordList">;
+  const { bulkSelection, selection, checkField, checkState } = props as PagePropsOf<"RecordList">;
+  if (bulkSelection && !/^\/[^/]+(?:\/[^/]+)*$/.test(bulkSelection.$bindState))
+    return "has an invalid bulkSelection path; use a state path such as /picked.";
+  if (bulkSelection && selection && pathsOverlap(bulkSelection.$bindState, selection.$bindState))
+    return "has overlapping selection and bulkSelection paths; give each its own state.";
+  if (bulkSelection && checkField)
+    return "has both bulkSelection and checkField; a list has one checkbox column.";
   if (checkField) return null;
   if (checkState) return "writes checkState, which needs a checkField.";
   return bindings.check ? "handles event check, which needs a checkField." : null;
@@ -232,7 +240,11 @@ function formOrCheckProblem(
 function writtenPaths(element: PageElement): string[] {
   const bound =
     element.type === "RecordList"
-      ? [element.props.selection?.$bindState, element.props.checkState?.$bindState]
+      ? [
+          element.props.selection?.$bindState,
+          element.props.checkState?.$bindState,
+          element.props.bulkSelection?.$bindState,
+        ]
       : element.type === "RecordForm" || element.type === "InputForm"
         ? [element.props.state.$bindState]
         : element.type === "Dialog"
@@ -273,19 +285,6 @@ function repeatedChild(elements: Record<string, PageElement>): string | null {
   return null;
 }
 
-/** The first slot child of a type its slot does not take, as the catalog names them. */
-function slotProblem(elements: Record<string, PageElement>): string | null {
-  for (const [key, { type, slots }] of Object.entries(elements)) {
-    for (const [slot, keys] of Object.entries(slots ?? {})) {
-      const takes = slotsOf(type)[slot];
-      const wrong = takes && keys.find((child) => !takes.includes(elements[child]!.type));
-      if (wrong)
-        return `element ${key} puts ${wrong} in slot ${slot}, which takes only ${takes.join(", ")}.`;
-    }
-  }
-  return null;
-}
-
 /** The first RecordForm outside a Dialog that saves with a button and binds no save: its Save would do nothing. */
 function unboundSaveProblem(elements: Record<string, PageElement>): string | null {
   const inDialogs = new Set(
@@ -308,7 +307,10 @@ function unboundSaveProblem(elements: Record<string, PageElement>): string | nul
 
 /** json-render's own structural check, for any rule of its own the checks above do not repeat. */
 function structuralProblem(spec: PageSpec): string | null {
-  const problem = tabsProblem(spec.elements) ?? mainListProblem(spec.elements);
+  const problem =
+    tabsProblem(spec.elements) ??
+    mainListProblem(spec.elements) ??
+    bulkSelectionProblem(spec.elements);
   if (problem) return problem;
   const issue = validateSpec(spec).issues.find(({ severity }) => severity === "error");
   if (!issue) return null;
@@ -316,16 +318,24 @@ function structuralProblem(spec: PageSpec): string | null {
   return `${where}fails a structural check: ${issue.message}`;
 }
 
+/** Each list's checked ids belong to that list and its own filter and actions. */
+function bulkSelectionProblem(elements: Record<string, PageElement>): string | null {
+  const bound: { key: string; path: string }[] = [];
+  for (const [key, element] of Object.entries(elements)) {
+    if (element.type !== "RecordList" || !element.props.bulkSelection) continue;
+    const path = element.props.bulkSelection.$bindState;
+    const overlap = bound.find((list) => pathsOverlap(list.path, path));
+    if (overlap)
+      return `elements ${JSON.stringify(overlap.key)} and ${JSON.stringify(key)} have overlapping bulkSelection paths.`;
+    bound.push({ key, path });
+  }
+  return null;
+}
+
 function containsComputed(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(containsComputed);
   if (!isRecord(value)) return false;
   return "$computed" in value || Object.values(value).some(containsComputed);
-}
-
-/** A component's slots by name, each with the components it takes, or null for any. */
-function slotsOf(type: PageComponent): Record<string, readonly string[] | null> {
-  const component = PAGE_CATALOG[type];
-  return "slots" in component ? component.slots : {};
 }
 
 function isComponent(type: string): type is PageComponent {

@@ -11,12 +11,11 @@ import { TimeOffSettingsDocument } from "./__generated__/graphql";
 export function forgetPersonTimeOff(cache: ApolloCache, employeeId: string): void {
   const id = cache.identify({ __typename: "Employee", id: employeeId });
   cache.evict({ id, fieldName: "whosOut" });
-  cache.evict({ id, fieldName: "canCreate" });
   forgetPersonTimeOffFigures(cache, employeeId);
 }
 
-/** Drops a person's figures and requests after a decision already refreshed the calendar. */
-export function forgetPersonTimeOffFigures(cache: ApolloCache, employeeId: string): void {
+/** Drops a person's figures and requests, so whatever shows them reads them again. */
+function forgetPersonTimeOffFigures(cache: ApolloCache, employeeId: string): void {
   const id = cache.identify({ __typename: "Employee", id: employeeId });
   // No garbage collection: a bulk change calls this for each person moved.
   for (const fieldName of ["timeOffTypes", "timeOffRequests", "employmentTerms"]) {
@@ -30,6 +29,11 @@ export function forgetPersonTimeOffFigures(cache: ApolloCache, employeeId: strin
  */
 export function forgetEmployeeTimeOff(cache: ApolloCache, employeeId: string): void {
   forgetPersonTimeOff(cache, employeeId);
+  // A week, terms or profile change can change what the viewer may book for them.
+  cache.evict({
+    id: cache.identify({ __typename: "Employee", id: employeeId }),
+    fieldName: "canCreate",
+  });
   // Only time off's rules leave their terms: the week and periods that change returned stay.
   cache.modify<{ employmentTerms: Record<string, unknown> | null }>({
     id: cache.identify({ __typename: "Employee", id: employeeId }),

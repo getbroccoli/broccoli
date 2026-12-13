@@ -20,6 +20,7 @@ export interface AppPageDeclaration {
     menu?: {
         label: string;
         position: number;
+        icon?: MenuIcon;
     };
     params?: Readonly<Record<string, {
         recordType: string;
@@ -52,6 +53,12 @@ export interface IntegerModuleOptionDeclaration {
     // (undocumented)
     min?: number;
 }
+
+// @public
+export const MENU_ICONS: readonly ["kanban", "list-checks", "folder", "briefcase", "calendar", "clock", "receipt", "package", "truck", "laptop", "ticket", "bug", "book", "lightbulb", "target", "buildings", "wrench", "chat", "chart", "flag"];
+
+// @public (undocumented)
+export type MenuIcon = (typeof MENU_ICONS)[number];
 
 // @public
 export interface ModuleContribution extends ModuleManifest {

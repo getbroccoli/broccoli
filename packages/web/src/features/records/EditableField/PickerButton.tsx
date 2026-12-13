@@ -36,7 +36,7 @@ export function PickerButton({
       {...props}
     >
       <span className="truncate">{shown}</span>
-      <CaretDown aria-hidden className="text-muted-foreground" />
+      <CaretDown aria-hidden data-caret className="text-muted-foreground" />
     </Button>
   );
 }

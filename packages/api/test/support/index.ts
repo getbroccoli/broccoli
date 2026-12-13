@@ -19,6 +19,7 @@ export {
 } from "../../src/modules/employees/db";
 export { customFieldSettingsService } from "./customFieldSettingsService";
 export { customFieldsService } from "./customFieldsService";
+export { withLabels } from "../../src/core/labels";
 export {
   eventDefinition,
   processCatalog,
@@ -93,6 +94,7 @@ export { mcpAgentToolService } from "./mcpAgentToolService";
 export { startDisconnectingProxy, type DisconnectingProxy } from "./disconnectingProxy";
 export { employeesHandle } from "./employeesHandle";
 export { recordsHandle } from "./recordsHandle";
+export { labelServices, LABEL_TEST_RECORD_TYPE } from "./labelServices";
 export { test, slackTest } from "./fixture";
 export { startFakeBrandServer } from "./fakeBrandServer";
 export {
