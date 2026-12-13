@@ -63,12 +63,7 @@ export function TableViews({ views, active, onChange }: Props) {
           <DropdownMenuContent align="start">
             <DropdownMenuRadioGroup value={active} onValueChange={onChange}>
               {more.map(({ name, slug }) => (
-                <DropdownMenuRadioItem
-                  key={slug}
-                  value={slug}
-                  closeOnClick
-                  onClick={slug === active ? () => onChange(slug) : undefined}
-                >
+                <DropdownMenuRadioItem key={slug} value={slug} closeOnClick>
                   {name}
                 </DropdownMenuRadioItem>
               ))}
