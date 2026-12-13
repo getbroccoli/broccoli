@@ -86,10 +86,7 @@ it.each<{ name: string; condition: RecordListFilter; chip: FilterChip }>([
 });
 
 it.each<{ name: string; condition: RecordListFilter }>([
-  {
-    name: "a value read from the page state",
-    condition: { field: "status", equals: { $state: "pick" } },
-  },
+  { name: "a value the field does not take", condition: { field: "owner", equals: "everyone" } },
   { name: "an unknown field", condition: { field: "truck", equals: "truck-1" } },
   { name: "a field with no chip", condition: { field: "notes", equals: "urgent" } },
   { name: "a date the chips cannot show", condition: { field: "date", from: "$today" } },

@@ -225,6 +225,18 @@ it("refuses a second list with views or a toolbar", () => {
   );
 });
 
+it("refuses a view condition that reads page state", () => {
+  const views = [
+    { name: "All jobs" },
+    { name: "Mine", filter: [{ field: "status", equals: { $state: "/me" } }] },
+  ];
+  const elements = { list: { ...list, props: { ...list.props, views } } };
+
+  expect(parsePageSpec({ root: "list", elements }, { kind: "app" }).problem).toBe(
+    "element list has a view condition that reads page state on field status; put it on the list's filter.",
+  );
+});
+
 it("refuses a second list with a filter bar", () => {
   const elements = {
     page: { type: "Page", props: { title: "Jobs" }, children: ["list", "other"] },

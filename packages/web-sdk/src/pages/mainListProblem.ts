@@ -1,4 +1,4 @@
-import { MAX_LIST_FILTERS } from "./pageCatalog";
+import { MAX_LIST_FILTERS, type RecordListFilter } from "./pageCatalog";
 import type { PageElement } from "./parsePageSpec";
 import { tabSlugOf } from "./tabSlugOf";
 
@@ -20,9 +20,20 @@ export function mainListProblem(elements: Record<string, PageElement>): string |
       if (filter.length + (view.filter?.length ?? 0) > MAX_LIST_FILTERS) {
         return `element ${key} has more than ${MAX_LIST_FILTERS} combined filters in view ${view.name}.`;
       }
+      const fromState = view.filter?.find(readsState);
+      if (fromState) {
+        return `element ${key} has a view condition that reads page state on field ${fromState.field}; put it on the list's filter.`;
+      }
     }
   }
   return null;
+}
+
+/** Whether a condition's value is read from the page state, which a saved view cannot hold. */
+function readsState({ equals, in: values = [], from, to }: RecordListFilter): boolean {
+  return [equals, from, to, ...values].some(
+    (value) => typeof value === "object" && value !== null && "$state" in value,
+  );
 }
 
 /** Whether the list's views, toolbar or filter bar use the page address. */
