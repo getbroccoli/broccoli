@@ -1,5 +1,15 @@
 # @getbroccoli/sdk
 
+## 0.1.20
+
+### Added
+
+- `ilike` from Drizzle's query builders, for a search that `containsPattern` turns into a literal match.
+
+### What to change in your module
+
+- A record port with its own list method may search titles with `ilike(table.title, containsPattern(text))`.
+
 ## 0.1.19
 
 ### Added

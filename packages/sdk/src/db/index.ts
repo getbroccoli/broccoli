@@ -8,6 +8,7 @@ export {
   desc,
   eq,
   gte,
+  ilike,
   inArray,
   isNotNull,
   isNull,

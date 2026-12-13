@@ -16,6 +16,7 @@ import { desc } from 'drizzle-orm';
 import { eq } from 'drizzle-orm';
 import { foreignKey } from 'drizzle-orm/pg-core';
 import { gte } from 'drizzle-orm';
+import { ilike } from 'drizzle-orm';
 import { inArray } from 'drizzle-orm';
 import { index } from 'drizzle-orm/pg-core';
 import { integer } from 'drizzle-orm/pg-core';
@@ -84,6 +85,8 @@ export { eq }
 export { foreignKey }
 
 export { gte }
+
+export { ilike }
 
 export { inArray }
 
