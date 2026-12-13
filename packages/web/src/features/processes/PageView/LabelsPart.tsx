@@ -14,7 +14,7 @@ type Props = { recordType: string; recordId: unknown };
 export function LabelsPart({ element }: ComponentRenderProps<Props>) {
   const { recordType, recordId } = element.props;
   const id = idOf(recordId);
-  const { data } = useQuery(
+  const { data, refetch } = useQuery(
     RecordLabelsDocument,
     id ? { variables: { recordType, recordId: id } } : skipToken,
   );
@@ -34,6 +34,7 @@ export function LabelsPart({ element }: ComponentRenderProps<Props>) {
             key={JSON.stringify([recordType, id])}
             record={{ recordType, recordId: id }}
             labels={labels}
+            refetch={refetch}
           />
         )}
       </div>

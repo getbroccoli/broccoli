@@ -8,15 +8,16 @@ import { t } from "@/i18n";
 type Props = {
   record: { recordType: string; recordId: string };
   labels: readonly LabelDetailsFragment[];
+  busy: boolean;
+  save: (write: () => Promise<unknown>) => void;
 };
 
-export function LabelChoices({ record, labels }: Props) {
+export function LabelChoices({ record, labels, busy, save }: Props) {
   const [search, setSearch] = useState("");
   const catalogue = useLabels();
   const [createLabel, creation] = useCreateLabel();
   const [setLabels, setting] = useSetRecordLabels();
   const selected = labels.map(({ id }) => id);
-  const busy = creation.loading || setting.loading;
   const name = search.trim();
   const match = name.toLowerCase();
   const all = catalogue.data?.labels ?? [];
@@ -68,8 +69,10 @@ export function LabelChoices({ record, labels }: Props) {
               checked={selected.includes(label.id)}
               onCheckedChange={(checked) => {
                 creation.reset();
-                void change(
-                  checked ? [...selected, label.id] : selected.filter((id) => id !== label.id),
+                save(() =>
+                  change(
+                    checked ? [...selected, label.id] : selected.filter((id) => id !== label.id),
+                  ),
                 );
               }}
             />
@@ -81,7 +84,7 @@ export function LabelChoices({ record, labels }: Props) {
         )}
       </div>
       {offerCreate && (
-        <Button type="button" variant="ghost" disabled={busy} onClick={() => void create()}>
+        <Button type="button" variant="ghost" disabled={busy} onClick={() => save(create)}>
           {t("labels.createNamed", { name })}
         </Button>
       )}

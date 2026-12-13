@@ -6,6 +6,7 @@ export const labelsEn = {
   "labels.search": "Search labels",
   "labels.noMatches": "No matching labels",
   "labels.createNamed": "Create “{name}”",
+  "labels.loading": "Loading labels…",
   "labels.loadFailed": "Could not load labels.",
   "labels.saveFailed": "Could not save labels.",
   "labels.retry": "Try again",
