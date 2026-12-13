@@ -18,8 +18,12 @@ export function LinkFilterPicker({ field, ids, onChange }: Props) {
     fetchPolicy: "cache-and-network",
   });
   const records = (data ?? previousData)?.records.edges.map(({ node }) => node) ?? [];
-  const toggle = (id: string, checked: boolean) =>
+  // The rows on screen answer the previous search until this one settles, so they pick nothing.
+  const settled = query === typed && !loading && Boolean(data);
+  const toggle = (id: string, checked: boolean) => {
+    if (!settled) return;
     onChange(checked ? [...ids, id] : ids.filter((each) => each !== id));
+  };
   return (
     <div className="flex flex-col gap-2">
       <Input
@@ -39,7 +43,7 @@ export function LinkFilterPicker({ field, ids, onChange }: Props) {
             >
               <Checkbox
                 checked={checked}
-                disabled={ids.length >= MAX_IDS && !checked}
+                disabled={!settled || (ids.length >= MAX_IDS && !checked)}
                 onCheckedChange={(next) => toggle(record.id, next)}
               />
               <span className="truncate">{record.title}</span>
@@ -51,7 +55,7 @@ export function LinkFilterPicker({ field, ids, onChange }: Props) {
             {t("processes.form.recordsFailed")}
           </p>
         )}
-        {query === typed && !loading && records.length === 0 && (
+        {settled && records.length === 0 && (
           <p className="px-2 py-1.5 text-xs text-muted-foreground">
             {t("processes.form.noRecords")}
           </p>
