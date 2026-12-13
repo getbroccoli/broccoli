@@ -1,5 +1,5 @@
 import DataLoader from "dataloader";
-import { ApplicationError, invalidInput, type Logger } from "@getbroccoli/sdk";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import { type GraphqlContext, mutationPayload } from "@getbroccoli/sdk/graphql";
 import type { Connection, Transact } from "@getbroccoli/sdk/db";
 import {
@@ -21,6 +21,7 @@ import type {
   LoadedRecord,
   RecordAttachmentService,
   RecordCloneService,
+  RecordFieldSaveOfManyService,
   RecordHistoryReaderService,
   RecordPortService,
   VisibleHistoryLine,
@@ -44,7 +45,7 @@ export function createResolvers(
     readEmployeeNamesByUser,
     saveField,
     transact,
-    logger,
+    fieldSavesOfMany,
   }: {
     reader: RecordHistoryReaderService;
     cloner: RecordCloneService;
@@ -53,7 +54,7 @@ export function createResolvers(
     readEmployeeNamesByUser: ReadEmployeeNamesByUser;
     saveField: Records["saveField"];
     transact: Transact;
-    logger: Logger;
+    fieldSavesOfMany: RecordFieldSaveOfManyService;
   },
 ): Resolvers {
   const records = perRequest(
@@ -113,7 +114,7 @@ export function createResolvers(
     },
     RecordsMutations: {
       saveField: saveFieldResolver({ saveField, transact, port }),
-      saveFieldOfMany: saveFieldOfManyResolver({ saveField, transact, port, logger }),
+      saveFieldOfMany: saveFieldOfManyResolver(fieldSavesOfMany),
       clone: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["RecordClonePayload"]>(async () => {
           const recordType = parseRecordType(input.recordType);

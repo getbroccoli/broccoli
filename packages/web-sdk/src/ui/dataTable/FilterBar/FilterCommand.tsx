@@ -11,7 +11,7 @@ import {
 } from "../../command";
 import { Popover, PopoverContent, PopoverTrigger } from "../../popover";
 import { type FilterChip, type FilterField, newChip } from "../filterChips";
-import { FilterPillButton } from "../TableToolbar";
+import { FilterPillButton } from "./FilterPillButton";
 import type { FilterBarSearch, FilterBarText, FilterBarViews } from "./FilterBar";
 
 type Props = {

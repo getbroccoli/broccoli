@@ -19,7 +19,7 @@ import { foldTitleOf } from "./foldTitleOf";
 import { PageCall } from "./pageCall";
 import { fieldsOf, type ListRecordType } from "./listField";
 import { RecordListBulkBar, RecordListPageCheck } from "./RecordListBulkBar";
-import { recordListToolbar } from "./recordListToolbarParts";
+import { recordListToolbar } from "./recordListToolbar";
 import { useRowCheck, useRowPick } from "./rowControls";
 import { recordListColumns } from "./recordListColumns";
 import { type ListRow, RecordListRows } from "./RecordListRows";

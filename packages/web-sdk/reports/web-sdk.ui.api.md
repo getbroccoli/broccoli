@@ -390,6 +390,19 @@ type Props = {
 };
 
 // @public (undocumented)
+type Props_10 = ComponentProps<typeof Button> & {
+    icon: ReactNode;
+    label: string;
+};
+
+// @public (undocumented)
+type Props_11 = {
+    views: readonly View[];
+    active: string;
+    onChange: (slug: string) => void;
+};
+
+// @public (undocumented)
 type Props_2 = {
     title: string;
     action?: ReactNode;
@@ -452,9 +465,27 @@ type Props_6 = {
 };
 
 // @public (undocumented)
-type Props_7 = {
+type Props_7<SortKey extends string> = {
+    columns: readonly {
+        sortKey: SortKey;
+        header: string;
+    }[];
+    sort: DataTableSort<SortKey>;
+    onSortChange: (sort: DataTableSort<SortKey>) => void;
+};
+
+// @public (undocumented)
+type Props_8 = {
     tone: StatusTone;
     children: ReactNode;
+};
+
+// @public (undocumented)
+type Props_9 = {
+    start?: ReactNode;
+    end?: ReactNode;
+    menu?: ReactNode;
+    className?: string;
 };
 
 // @public
@@ -476,14 +507,7 @@ export function SheetTitle(input: Dialog_2.Title.Props): React_2.JSX.Element;
 export function Skeleton(input: React.ComponentProps<"div">): JSX.Element;
 
 // @public
-export function SortMenu<SortKey extends string>(input: {
-    columns: readonly {
-        sortKey: SortKey;
-        header: string;
-    }[];
-    sort: DataTableSort<SortKey>;
-    onSortChange: (sort: DataTableSort<SortKey>) => void;
-}): JSX.Element;
+export function SortMenu<SortKey extends string>(input: Props_7<SortKey>): JSX.Element;
 
 // @public
 export function splitViews<V extends {
@@ -495,7 +519,7 @@ export function splitViews<V extends {
 };
 
 // @public
-export function StatusPill(input: Props_7): JSX.Element;
+export function StatusPill(input: Props_8): JSX.Element;
 
 // @public
 export type StatusTone = "POSITIVE" | "NEGATIVE" | "PENDING" | "NEUTRAL";
@@ -545,25 +569,13 @@ interface TableStateProps {
 }
 
 // @public
-export function TableToolbar(input: {
-    start?: ReactNode;
-    end?: ReactNode;
-    menu?: ReactNode;
-    className?: string;
-}): JSX.Element;
+export function TableToolbar(input: Props_9): JSX.Element;
 
 // @public
-export function TableToolbarButton(input: ComponentProps<typeof Button> & {
-    icon: ReactNode;
-    label: string;
-}): JSX.Element;
+export function TableToolbarButton(input: Props_10): JSX.Element;
 
 // @public
-export function TableViews(input: {
-    views: readonly View[];
-    active: string;
-    onChange: (slug: string) => void;
-}): JSX.Element;
+export function TableViews(input: Props_11): JSX.Element;
 
 // @public (undocumented)
 export function Tabs(input: Tabs_2.Root.Props): JSX.Element;

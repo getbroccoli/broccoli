@@ -5,7 +5,10 @@ export { type DataTablePager, TablePager } from "./TablePager";
 export { splitViews } from "./splitViews";
 export { TableSearchField } from "./TableSearchField";
 export { TableSkeleton, TableState } from "./TableStates";
-export { SortMenu, TableToolbar, TableToolbarButton, TableViews } from "./TableToolbar";
+export { SortMenu } from "./SortMenu";
+export { TableToolbar } from "./TableToolbar";
+export { TableToolbarButton } from "./TableToolbarButton";
+export { TableViews } from "./TableViews";
 export {
   FilterBar,
   type FilterBarSearch,

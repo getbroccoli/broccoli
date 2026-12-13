@@ -15,7 +15,8 @@ import { InviteDialog } from "@/features/invites";
 import { t } from "@/i18n";
 import { useListPage } from "@/lib/listPage";
 
-import { PeopleToolbar, PeopleToolbarEnd } from "./PeopleToolbar";
+import { PeopleToolbar } from "./PeopleToolbar";
+import { PeopleToolbarEnd } from "./PeopleToolbarEnd";
 import { employeeListsRevision } from "./cache";
 import {
   DEFAULT_EMPLOYEE_LIST_SEARCH,

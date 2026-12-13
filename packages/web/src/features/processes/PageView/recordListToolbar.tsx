@@ -1,9 +1,24 @@
-import {
-  RecordListToolbarEnd,
-  RecordListToolbarMenu,
-  type RecordListToolbarProps,
-  RecordListToolbarStart,
-} from "./RecordListToolbar";
+import type { ReactNode } from "react";
+
+import { RecordListToolbarEnd } from "./RecordListToolbarEnd";
+import { RecordListToolbarMenu } from "./RecordListToolbarMenu";
+import { RecordListToolbarStart } from "./RecordListToolbarStart";
+import type { useRecordList } from "./useRecordList";
+
+export type RecordListToolbarProps = {
+  list: RecordListToolbarList;
+  /** The table's columns; those with a sort key fill the Sort menu. */
+  columns: readonly { sortKey?: string; header: string }[];
+  filterBar: boolean;
+  /** The record type's title field, which the filter field offers to find typed text in. */
+  titleField: string | undefined;
+  actions?: ReactNode;
+};
+
+export type RecordListToolbarList = Pick<
+  ReturnType<typeof useRecordList>,
+  "query" | "changeSearch" | "viewer"
+>;
 
 /**
  * A record list's toolbar parts, its changes reopening a folded list first, for `DataTable` or `TableToolbar`: views and filters on the left;

@@ -1,13 +1,5 @@
 import { MAX_LIST_FILTERS } from "@getbroccoli/web-sdk/pages";
-import {
-  Button,
-  type DataTableSort,
-  type FilterChip,
-  type FilterField,
-  SortMenu,
-  TableToolbarButton,
-} from "@getbroccoli/web-sdk/ui";
-import { TreeStructure } from "@phosphor-icons/react";
+import { Button, type FilterChip, type FilterField } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 import { SEARCH_MAX_LENGTH } from "@/lib/listPage";
@@ -59,36 +51,6 @@ export function PeopleToolbar({
           </Button>
         </p>
       )}
-    </>
-  );
-}
-
-/** The right of the People toolbar: the org chart, when the caller may open it, and Sort. */
-export function PeopleToolbarEnd<SortKey extends string>({
-  columns,
-  sort,
-  onSortChange,
-  onOpenChart,
-}: {
-  columns: readonly { sortKey?: SortKey; header: string }[];
-  sort: DataTableSort<SortKey>;
-  onSortChange: (sort: DataTableSort<SortKey>) => void;
-  onOpenChart?: () => void;
-}) {
-  return (
-    <>
-      {onOpenChart && (
-        <TableToolbarButton
-          icon={<TreeStructure aria-hidden />}
-          label={t("people.orgChart.open")}
-          onClick={onOpenChart}
-        />
-      )}
-      <SortMenu
-        columns={columns.flatMap(({ sortKey, header }) => (sortKey ? [{ sortKey, header }] : []))}
-        sort={sort}
-        onSortChange={onSortChange}
-      />
     </>
   );
 }

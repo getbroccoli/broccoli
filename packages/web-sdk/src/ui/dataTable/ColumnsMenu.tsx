@@ -10,7 +10,7 @@ import {
 } from "../dropdown-menu";
 
 import type { ColumnsState } from "./tableColumns";
-import { TableToolbarButton } from "./TableToolbar";
+import { TableToolbarButton } from "./TableToolbarButton";
 
 interface Props {
   /** The columns after the pinned one, in the order shown, with their headings. */

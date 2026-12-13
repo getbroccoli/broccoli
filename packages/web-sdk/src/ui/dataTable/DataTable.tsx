@@ -1,4 +1,4 @@
-import { type ComponentProps, type ReactNode, useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Checkbox } from "../checkbox";
 import { TableBody, TableHeader, TableRow } from "../table";
@@ -10,11 +10,8 @@ import { BodyRow, PINNED_COLUMN, PINNED_EDGE } from "./BodyRow";
 import { GroupHeading } from "./GroupHeading";
 import { TablePager, type DataTablePager } from "./TablePager";
 import { TableSkeleton } from "./TableStates";
-import { ColumnsMenu } from "./ColumnsMenu";
 import { useSavedColumns } from "./useSavedColumns";
-import type { ColumnsState } from "./tableColumns";
-import { TableToolbar } from "./TableToolbar";
-import { DropdownMenuItem } from "../dropdown-menu";
+import { DataTableBar } from "./DataTableBar";
 
 /** Compact lists such as the directory, or comfortable ones with fewer, taller rows. */
 type DataTableDensity = "compact" | "comfortable";
@@ -245,58 +242,6 @@ export function DataTable<Row, SortKey extends string>({
         </div>
       )}
     </section>
-  );
-}
-
-/** The bulk bar while rows are selected, else the toolbar with Columns and the "…" menu. */
-function DataTableBar({
-  bulkBar,
-  toolbar,
-  toolbarEnd,
-  menu,
-  columns,
-  onColumnsChange,
-}: {
-  bulkBar: ReactNode;
-  toolbar: ReactNode;
-  toolbarEnd: ReactNode;
-  menu: ReactNode;
-  /** The columns a person may choose, when the table offers Columns. */
-  columns: ComponentProps<typeof ColumnsMenu>["columns"] | undefined;
-  onColumnsChange: (state: ColumnsState | undefined) => void;
-}) {
-  if (bulkBar) {
-    return (
-      <div className="flex min-h-[53px] flex-wrap items-center gap-3 border-b border-border/60 bg-row-selected px-3 py-2.5">
-        {bulkBar}
-      </div>
-    );
-  }
-  const menuItems = (columns || menu) && (
-    <>
-      {columns && (
-        <DropdownMenuItem onClick={() => onColumnsChange(undefined)}>
-          {t("table.resetColumns")}
-        </DropdownMenuItem>
-      )}
-      {menu}
-    </>
-  );
-  if (!toolbar && !toolbarEnd && !menuItems) return null;
-  return (
-    <TableToolbar
-      className="min-h-[53px] border-b border-border/60 px-3 py-2.5"
-      start={toolbar}
-      end={
-        (toolbarEnd || columns) && (
-          <>
-            {toolbarEnd}
-            {columns && <ColumnsMenu columns={columns} onChange={onColumnsChange} />}
-          </>
-        )
-      }
-      menu={menuItems}
-    />
   );
 }
 
