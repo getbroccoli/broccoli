@@ -60,7 +60,7 @@ export function EditableCell({ field, recordType, recordId, value, labels, on, e
     // A change inside the cell, its menus included, is not a pick of the row. Its controls read
     // as the cell's value until hovered, without a picker's caret, which sits below the text.
     <div
-      className="min-w-32 [&_button]:border-transparent [&_button]:bg-transparent [&_button]:shadow-none [&_button:hover]:border-border [&_[data-caret]]:hidden"
+      className="-ml-2.5 min-w-32 [&_button]:border-transparent [&_button]:bg-transparent [&_button]:shadow-none [&_button:hover]:border-border [&_[data-caret]]:hidden"
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
     >
