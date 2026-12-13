@@ -1,5 +1,11 @@
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
-import type { Records, RecordTypeRegistration, RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type {
+  Records,
+  RecordType,
+  RecordTypeRegistration,
+  RecordTypeRegistry,
+} from "@getbroccoli/sdk/records";
 import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { deleteRecordRow, lockRecordRow } from "../db";
@@ -7,14 +13,16 @@ import type { RecordAttachmentService } from "./recordAttachmentService";
 import { createRecordHistoryService } from "./recordHistoryService";
 import { recordSourceOf } from "./recordSourceOf";
 
-/** Deletes a record and its attachments, keeping its history, inside the caller's transaction. */
+/** Deletes a record, its attachments and label links in the caller's transaction, keeping history. */
 export function createRecordDeleteService({
   recordTypes,
   deleteAttachments,
+  deleteLabels,
   logger,
 }: {
   recordTypes: () => RecordTypeRegistry;
   deleteAttachments: RecordAttachmentService["deleteForRecords"];
+  deleteLabels: (tx: Tx, recordType: RecordType, recordIds: readonly string[]) => Promise<void>;
   logger: Logger;
 }): Records["delete"] {
   const history = createRecordHistoryService();
@@ -39,6 +47,7 @@ export function createRecordDeleteService({
         records: [{ recordId: id, changes: [] }],
       });
       await deleteAttachments(tx, recordType, [id]);
+      await deleteLabels(tx, recordType, [id]);
     } catch (error) {
       const code = error instanceof ApplicationError ? error.code.toLowerCase() : "unexpected";
       if (code === "forbidden" || code === "invalid_input") {

@@ -53,6 +53,7 @@ export function createRecordsHandle(
     createRecordAttachmentService({ orm, registry: recordTypes(), ...attachments });
   const deleteAttachments: RecordAttachmentService["deleteForRecords"] = (tx, recordType, ids) =>
     attachmentService().deleteForRecords(tx, recordType, ids);
+  const deleteLabels: RecordLabels["deleteLabels"] = (...args) => labels().deleteLabels(...args);
   return {
     // Hidden as GraphQL hides them, so a module reads no value its caller may not.
     readHistory: async (ctx, recordType, recordId, args) => {
@@ -74,6 +75,7 @@ export function createRecordsHandle(
     delete: createRecordDeleteService({
       recordTypes,
       deleteAttachments,
+      deleteLabels,
       logger: attachments.logger,
     }),
     setFields,
@@ -88,7 +90,7 @@ export function createRecordsHandle(
       addAttachment: (ctx, input) => attachmentService().addTrusted(ctx, tx, input),
       deleteAttachments: (recordType, recordIds) => deleteAttachments(tx, recordType, recordIds),
       setLabels: (...args) => labels().setTrusted(tx, ...args),
-      deleteLabels: (...args) => labels().deleteLabels(tx, ...args),
+      deleteLabels: (...args) => deleteLabels(tx, ...args),
     }),
   };
 }

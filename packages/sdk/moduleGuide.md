@@ -320,7 +320,7 @@ With catalog `^0.1.24`, put a `Menu` in a Page or RecordList's `actions` slot. A
 }
 ```
 
-In the module's `deleteProject` action, handle the project's issues first in the same transaction. Then call `await records.delete(ctx, tx, { recordType: "acme.issues.Project", recordId: id })`. The record type needs a port `storage`. When `readableIds` is registered, `deletableIds` must include the id. Omitting `deletableIds` denies deletion. Otherwise the delete grant must cover the record's subject. Broccoli removes the record and its attachments and keeps its history.
+In the module's `deleteProject` action, handle the project's issues first in the same transaction. Then call `await records.delete(ctx, tx, { recordType: "acme.issues.Project", recordId: id })`. The record type needs a port `storage`. When `readableIds` is registered, `deletableIds` must include the id. Omitting `deletableIds` denies deletion. Otherwise the delete grant must cover the record's subject. Broccoli removes the record, its attachments and its label links, and keeps its history.
 
 ### Changing selected rows
 

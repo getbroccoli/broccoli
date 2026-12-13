@@ -1,12 +1,35 @@
-import { anyOf, eq, type Orm, ormOf, pgTable, sql, text, uuid } from "@getbroccoli/sdk/db";
+import {
+  anyOf,
+  eq,
+  type Orm,
+  ormOf,
+  pgTable,
+  sql,
+  text,
+  type Transact,
+  uuid,
+} from "@getbroccoli/sdk/db";
 import { listRecords, type FieldDescription, type RecordPort } from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { expect, fileStorage, OWNER, recordsHandle, signedIn, test } from "#test/support";
+import {
+  expect,
+  fileStorage,
+  labelServices,
+  OWNER,
+  recordsHandle,
+  signedIn,
+  test,
+} from "#test/support";
 
 import { recordAttachmentRepository } from "./db";
 
-test("deletes an issue and its attachment while keeping its history", async ({ orm, transact }) => {
-  const { records, read } = await issueRecords(orm);
+test("deletes an issue, its attachment and its label link while keeping its history", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { records, read, countLabelLinks } = await labelledIssue(orm, transact, await seed.owner());
   const caller = issueDeleter(orm);
   const attachment = await transact((tx) =>
     records.trusted(tx).addAttachment(OWNER, {
@@ -22,16 +45,18 @@ test("deletes an issue and its attachment while keeping its history", async ({ o
 
   expect(await read()).toBeUndefined();
   const { edges } = await records.readHistory(caller, target.recordType, target.recordId, {});
-  expect(edges.map(({ node }) => node.operation).sort()).toEqual(["DELETED", "UPDATED"]);
+  expect(edges.map(({ node }) => node.operation).sort()).toEqual(["DELETED", "UPDATED", "UPDATED"]);
   expect(await attachments.findById(attachment.id)).toBeNull();
   expect(await fileStorage.readFile(orm, fileId)).toBeNull();
+  expect(await countLabelLinks()).toBe(0);
 });
 
-test("refuses a delete vetoed by the module and preserves the issue, attachment and history", async ({
+test("refuses a delete vetoed by the module and preserves the issue, attachment, label link and history", async ({
   orm,
+  seed,
   transact,
 }) => {
-  const { records, read } = await issueRecords(orm);
+  const { records, read, countLabelLinks } = await labelledIssue(orm, transact, await seed.owner());
   const caller = issueDeleter(orm);
   await orm.execute(sql`
     create function keep_issue() returns trigger language plpgsql as $$
@@ -61,6 +86,7 @@ test("refuses a delete vetoed by the module and preserves the issue, attachment 
   expect.soft(await read()).toEqual({ id: target.recordId, title: "Original" });
   expect.soft(await attachments.findById(attachment.id)).toEqual(link);
   expect.soft((await fileStorage.readFile(orm, link.fileId))?.content).toEqual(bytes);
+  expect.soft(await countLabelLinks()).toBe(1);
   expect(await readHistory()).toEqual(history);
 });
 
@@ -144,6 +170,17 @@ function issueDeleter(orm: Orm) {
   });
 }
 
+async function labelledIssue(orm: Orm, transact: Transact, owner: SecurityContext) {
+  const issue = await issueRecords(orm);
+  const { labels } = labelServices(orm);
+  const label = await labels.create(owner, { name: "Bug" });
+  await transact((tx) =>
+    issue.records.trusted(tx).setLabels(owner, target.recordType, target.recordId, [label.id]),
+  );
+  const countLabelLinks = async () => (await labels.countByLabel(owner)).get(label.id) ?? 0;
+  return { ...issue, countLabelLinks };
+}
+
 async function issueRecords(orm: Orm) {
   await orm.execute(sql`create table test_issues (id uuid primary key, title text not null)`);
   await orm.insert(issues).values({ id: target.recordId, title: "Original" });
@@ -174,6 +211,7 @@ async function issueRecords(orm: Orm) {
     canonicalId: (id: string) => id,
     loadRecords,
     attachments: true,
+    labels: true,
     port,
   };
   const records = recordsHandle(orm, {

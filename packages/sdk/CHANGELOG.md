@@ -4,16 +4,17 @@
 
 ### Added
 
-- Record types can opt into shared labels. `Records` reads and replaces a record’s labels with the caller’s rights. `TrustedRecords` assigns labels for demo data and imports and removes links when records are deleted.
+- Record types can opt into shared labels. `Records` reads and replaces a record’s labels with the caller’s rights. `TrustedRecords` assigns labels for demo data and imports and removes links for module-managed deletes and resets.
 - `list_labels` gives agents the active catalogue. `MANAGE_LABELS` opens Settings › Labels.
 
 ### Changed
 
 - `listRecords` filters by labels before pagination on participating record types.
+- `records.delete` removes the record's label links in the same transaction.
 
 ### What to change in your module
 
-- To add labels, set `labels: true` on the registration, pass list arguments through to `listRecords` and call `records.trusted(tx).deleteLabels` in the transaction that deletes records. See the labels recipe.
+- To add labels, set `labels: true` on the registration and pass list arguments through to `listRecords`. See the labels recipe.
 - In a tool, call `records.setLabels(ctx, recordType, recordId, labelIds)` on a committed record and pass the full set of labels to keep.
 
 ## 0.1.16

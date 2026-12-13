@@ -83,7 +83,7 @@ export interface Records {
    * must include the id. Omitting `deletableIds` denies deletion. Otherwise the delete grant
    * must cover the record's subject. Missing storage gives INVALID_INPUT. A missing or
    * unauthorized record, or an agent without write scope, gives FORBIDDEN.
-   * Removes its attachments, keeps its history, and appends one DELETED line with `records.changed`.
+   * Removes attachments and label links, keeps history, and appends one DELETED line with `records.changed`.
    */
   delete(ctx: SecurityContext, tx: Tx, target: RecordDelete): Promise<void>;
   /**

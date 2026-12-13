@@ -16,7 +16,7 @@ Use `@getbroccoli/sdk` `^0.1.17` and page catalog `^0.1.25`. If your module depe
 
    In application code that already checked access, call `records.trusted(tx).setLabels(ctx, ISSUE_TYPE, issueId, labelIds)` to label a record created in the same transaction.
 
-5. In the transaction that deletes issues, remove their links:
+5. Use `records.delete(ctx, tx, target)` to delete an issue and remove its label links in the same transaction. When your module deletes rows itself, such as during a demo reset, remove their links in that transaction:
 
    ```ts
    await records.trusted(tx).deleteLabels(ISSUE_TYPE, issueIds);
