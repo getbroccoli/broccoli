@@ -36,5 +36,7 @@ export const sandboxEn = {
   "sandbox.signIn.refusedTitle": "Couldn’t sign you in",
   "sandbox.signIn.refused":
     "This sign-in link has expired or was already used. Open the sandbox again from Broccoli.",
+  "sandbox.signIn.unknownPerson": "No sample person is named {name} in this run.",
+  "sandbox.signIn.ambiguousPerson": "{name} doesn’t name one sample person in this run.",
   "sandbox.login.description": "Open this sandbox from Broccoli to sign in.",
 } as const;
