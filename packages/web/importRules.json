@@ -216,6 +216,7 @@
       "src/i18n"
     ],
     "src/features/processes": [
+      "src/lib/listPage",
       "src/__generated__",
       "src/features/employees",
       "src/features/records",

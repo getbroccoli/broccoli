@@ -81,20 +81,13 @@ it.each([
     "timestamp",
     sql`update drizzle.__drizzle_migrations set created_at = created_at + 1 where id = (select min(id) from drizzle.__drizzle_migrations)`,
   ],
-] as const)("refuses an edited %s when checking migration lineage", async (_, edit) => {
+] as const)("refuses an edited %s", async (_, edit) => {
   const database = await emptyDatabase();
   await database.migrate([]);
   await database.orm.execute(edit);
-  const migration = database.migrate([], { checkLineage: true });
+  const migration = database.migrate([]);
   await expect(migration).rejects.toBeInstanceOf(MigrationFailed);
   await expect(migration).rejects.toMatchObject({ reason: "APPLIED_MIGRATION_DIFFERS" });
-});
-
-it("accepts an edited hash when lineage checking is omitted", async () => {
-  const database = await emptyDatabase();
-  await database.migrate([]);
-  await database.orm.execute(sql`update drizzle.__drizzle_migrations set hash = repeat('0',64)`);
-  await database.migrate([]);
 });
 
 it("returns the recorded counts in apply order, including journals already applied", async () => {

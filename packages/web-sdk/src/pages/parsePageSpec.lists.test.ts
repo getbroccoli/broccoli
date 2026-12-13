@@ -88,6 +88,41 @@ it("refuses a RecordList with bulkActions but no bulkSelection", () => {
   );
 });
 
+it("parses a RecordList's bulkSetFields with bulkSelection", () => {
+  const props = {
+    ...list.props,
+    bulkSelection: { $bindState: "/picked" },
+    bulkSetFields: ["status", "driver"],
+  };
+  const elements = { list: { ...list, props } };
+
+  const { spec } = parsePageSpec({ root: "list", elements }, { kind: "app" });
+
+  expect(spec?.elements.list?.props).toMatchObject({ bulkSetFields: ["status", "driver"] });
+});
+
+it("refuses a RecordList with bulkSetFields but no bulkSelection", () => {
+  const props = { ...list.props, bulkSetFields: ["status"] };
+  const elements = { list: { ...list, props } };
+
+  const { problem } = parsePageSpec({ root: "list", elements }, { kind: "app" });
+
+  expect(problem).toContain("bulkSetFields");
+  expect(problem).toContain("bulkSelection");
+});
+
+it.each([
+  { invalid: "an empty bulkSetFields list", bulkSetFields: [] },
+  { invalid: "a duplicate bulkSetFields name", bulkSetFields: ["status", "status"] },
+])("refuses a RecordList with $invalid", ({ bulkSetFields }) => {
+  const props = { ...list.props, bulkSelection: { $bindState: "/picked" }, bulkSetFields };
+  const elements = { list: { ...list, props } };
+
+  const { problem } = parsePageSpec({ root: "list", elements }, { kind: "app" });
+
+  expect(problem).toContain("bulkSetFields");
+});
+
 it("refuses a RecordList with bulk actions bound to an empty bulkSelection path", () => {
   const elements = {
     list: {

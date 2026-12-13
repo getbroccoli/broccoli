@@ -1,6 +1,20 @@
 query EmployeePanel($id: ID!) {
   employee(id: $id) {
     ...EmployeePanel_employee @unmask
+    ...EmployeePanelTabs_documents @unmask
+  }
+}
+
+# Whether the viewer reaches any of the person's document categories, so the panel shows its tab.
+# Aliased to a field of its own, so it never replaces the list its Documents tab reads.
+fragment EmployeePanelTabs_documents on Employee {
+  id
+  readableDocumentCategories: documents {
+    categories {
+      category {
+        key
+      }
+    }
   }
 }
 

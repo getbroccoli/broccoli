@@ -39,12 +39,23 @@ export interface PersonHistoryPart {
 }
 
 // @public
-export type PersonOverviewPart = ComponentType<{
-    employee: {
-        id: string;
-        firstName: string;
-    };
-}>;
+export interface PersonTabPart {
+    // (undocumented)
+    Component: ComponentType<{
+        employee: PersonTabPerson;
+    }>;
+    id: string;
+    label: string;
+    useShown: (person: PersonTabPerson) => boolean;
+}
+
+// @public
+export interface PersonTabPerson {
+    // (undocumented)
+    firstName: string;
+    // (undocumented)
+    id: string;
+}
 
 // @public (undocumented)
 type Props = {

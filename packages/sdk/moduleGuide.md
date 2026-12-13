@@ -333,6 +333,8 @@ In the module's `deleteProject` action, handle the project's issues first in the
 
 With catalog `^0.1.24`, bind `RecordList.bulkSelection` to `{ "$bindState": "/picked" }` and give its `bulkActions` slot a Button or Menu. The list stores checked row ids as a `string[]` at `/picked` and shows **Clear** beside the actions. Use one checkbox feature per list, `bulkSelection` or `checkField`. Use separate, non-overlapping paths for row-click `selection` and each list's `bulkSelection`.
 
+With catalog `^0.1.30`, name fields in `RecordList.bulkSetFields` (choice, person, date or checkbox fields of a record type with `storage`, which a viewer's update grant covers) to get a built-in "Set `<field>`" menu for each at the start of the bulk bar. It needs `bulkSelection`, saves through Broccoli with no action of your own, skips rows the viewer may not change and says how many, and offers Undo. Write a `bulkActions` Button only for what a field menu cannot do.
+
 Have the bulk Button open a Dialog with `setState`, as above. Put these elements in the Dialog's children and `actions` slot, respectively:
 
 ```json
@@ -506,7 +508,7 @@ A process step of kind `action` emails the people of the process run's record by
 
 - `id`: the manifest's `id`.
 - `webSdkRange`: the manifest's `webSdk`.
-- `parts`: what it adds to the app's extension points, each optional: `appMenu`, `settingsMenu`, `personOverview`, `personCache`, `personHistory`, `employmentTerms`, `termsSettings`, `historyCauses`, `today`, `setup` and `agent` (`WebModuleParts`).
+- `parts`: what it adds to the app's extension points, each optional: `appMenu`, `settingsMenu`, `personTabs`, `personCache`, `personHistory`, `employmentTerms`, `termsSettings`, `historyCauses`, `today`, `setup` and `agent` (`WebModuleParts`). A person tab is `{ id, label, useShown, Component }`: `id` names it in the URL's `tab` parameter (`overview`, `documents`, `terms` and `history` are the panel's own, and no two modules may use one id), `useShown` runs on each render and reads only what decides whether this person's panel shows the tab, and `Component` reads what it shows when the tab mounts.
 - `cache`, optional: its Apollo cache settings.
 - `pages`, optional: pages under the `app`, `settings` or `setup` frame (`WebModulePage`); a `setup` page needs the module's `setup` part.
 

@@ -1,6 +1,11 @@
-import { defineWebModule, WEB_SDK_VERSION } from "@getbroccoli/web-sdk/module";
+import {
+  defineWebModule,
+  type WebModuleDefinition,
+  WEB_SDK_VERSION,
+} from "@getbroccoli/web-sdk/module";
 import { expect, it } from "vitest";
 
+import { personTabs } from "@/features/employees";
 import { agentParts } from "@/features/mcpAgents";
 import { historyCauses } from "@/features/records";
 import { appMenuItems, settingsMenuItems } from "@/shell";
@@ -67,6 +72,39 @@ it("ignores a part no extension point takes", () => {
   expect(appMenuItems.partsOf(new Set(["reviews"]))).toEqual([reviews.parts.appMenu]);
 });
 
+it("refuses a person tab whose id the panel already has before adding any part", () => {
+  const newsletters = menuModule("newsletters", "Newsletters");
+  const rosters = defineWebModule({
+    id: "rosters",
+    webSdkRange: "^0.1.0",
+    parts: { personTabs: [personTab("documents")] },
+  });
+  const beforeMenu = appMenuItems.allParts();
+  const beforeTabs = personTabs.allParts();
+
+  expect(() => addWebModules([newsletters, rosters])).toThrow(
+    new Error("The web module rosters adds the person tab documents, which the panel already has"),
+  );
+  expect(appMenuItems.allParts()).toEqual(beforeMenu);
+  expect(personTabs.allParts()).toEqual(beforeTabs);
+});
+
+it("refuses a definition that still adds a person overview", () => {
+  const legacy = {
+    id: "legacy-overview",
+    webSdkRange: "^0.1.0",
+    parts: { personOverview: () => null },
+  } as unknown as WebModuleDefinition;
+  const before = personTabs.allParts();
+
+  expect(() => addWebModules([legacy])).toThrow(
+    new Error(
+      "The web module legacy-overview adds a person overview, which this web SDK no longer takes; it adds person tabs instead",
+    ),
+  );
+  expect(personTabs.allParts()).toEqual(before);
+});
+
 it("refuses duplicate module ids before adding either menu part", () => {
   const balances = menuModule("allowances", "Balances");
   const adjustments = menuModule("allowances", "Adjustments");
@@ -93,4 +131,8 @@ it("refuses an incompatible web SDK range before adding either menu part", () =>
 
 function menuModule(id: string, label: string, webSdkRange = "^0.1.0") {
   return defineWebModule({ id, webSdkRange, parts: { appMenu: [{ to: "/time-off", label }] } });
+}
+
+function personTab(id: string) {
+  return { id, label: "Rota", useShown: () => true, Component: () => null };
 }

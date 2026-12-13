@@ -1,6 +1,6 @@
 # @getbroccoli/sdk
 
-## 0.1.20
+## 0.1.22
 
 ### Added
 
@@ -10,6 +10,30 @@
 ### What to change in your module
 
 - A record port with its own list method may search titles with `ilike(table.title, containsPattern(text))`.
+
+## 0.1.21
+
+### Added
+
+- The module guide explains `RecordList.bulkSetFields`, the built-in "Set field" menus in a list's bulk bar, for web SDK 0.1.30 or later.
+
+### Changed
+
+- None.
+
+### What to change in your module
+
+- Nothing. Use `bulkSetFields` instead of a bulk action that only sets one field.
+
+## 0.1.20
+
+### Changed
+
+- The module guide explains a person’s panel tabs: `personTabs`, each tab’s `useShown` hook, and the ids the panel reserves.
+
+### What to change in your module
+
+- A module that shows its own tab on a person’s panel adds a `personTabs` part built for web SDK 0.1.28 or later, instead of a `personOverview` part.
 
 ## 0.1.19
 

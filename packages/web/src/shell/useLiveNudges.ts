@@ -5,7 +5,13 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { evictRecord } from "@getbroccoli/web-sdk/data";
 
-import { type ChangedRecord, forgetSession, markRecordsStale, TAB_ID } from "@/apollo";
+import {
+  type ChangedRecord,
+  forgetSession,
+  markRecordsStale,
+  readAfterReconnect,
+  TAB_ID,
+} from "@/apollo";
 import { TaskPanelDocument, type TaskPanelQuery } from "@/__generated__/graphql";
 
 import { queueLiveRead } from "./queueLiveRead";
@@ -40,7 +46,9 @@ type LiveMessage =
  * A person's own agent connection and calls arrive as record changes too, so they read again the
  * same way, and a hidden query reads from the server when shown next.
  *
- * A dropped stream reopens, and the whole cache reads again then, for a change made while it was closed.
+ * A dropped stream reopens, and every query on screen reads again then, keeping what it shows until
+ * the new answer, for a change made while it was closed; an answer no query on screen reads that
+ * root field of reads from the API when it shows next.
  */
 export function useLiveNudges(signedIn: boolean): void {
   const apolloClient = useApolloClient();
@@ -55,8 +63,8 @@ export function useLiveNudges(signedIn: boolean): void {
     const readPanel = queueLiveRead(async () => {
       if (reconnecting) {
         reconnecting = false;
-        // The store refresh includes the task panel, so wait for the preceding panel read.
-        await apolloClient.resetStore().finally(() => readAppPage.request());
+        // The read of every open query includes the task panel, so wait for the preceding panel read.
+        await readAfterReconnect(apolloClient).finally(() => readAppPage.request());
         return;
       }
       const taskId = openTaskId(router.state.matches);

@@ -31,7 +31,7 @@ export function queueLiveRead(read: () => Promise<void>, delayMs: number): LiveR
     try {
       await read();
     } catch {
-      // A failed read leaves what the page shows as it was, and the next message reads again.
+      // The read itself says what a failure means; the queue keeps going, so the next message reads.
     } finally {
       reading = false;
       if (queued) void run();

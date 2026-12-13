@@ -38,9 +38,6 @@ test(
           web?.digest,
         ]),
       ).toEqual([[selected.entry.moduleId, selected.entry.version, selected.entry.digest]]);
-      // Ordinary live still accepts edits to built-in migration history.
-      await orm.execute(sql`update drizzle.__drizzle_migrations set hash = repeat('0',64)
-      where id = (select min(id) from drizzle.__drizzle_migrations)`);
       const boot = () => startTestBroccoliServer(databaseUrl, { modules: loaded.modules });
       const running = await boot();
       try {

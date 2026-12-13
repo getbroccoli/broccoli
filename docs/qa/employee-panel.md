@@ -11,11 +11,12 @@ A manual check of opening a person from People, their tabs, editing them in plac
 
 - [ ] Clicking anywhere in a row opens that person's panel over the list; the URL becomes `/people/<id>` and keeps the list's search and sort.
 - [ ] Tab to a name and press Enter: the same panel opens.
-- [ ] The panel shows the avatar, name and job title, then the tabs Overview and History, on Overview: Start date, Tenure ("2 yrs 1 mo", "Starts in 3 days" for a future start) and Work email; Time off; Details in Job and Personal.
-- [ ] Choosing History adds `?tab=history` to the URL; reloading keeps History open; Overview removes it again. Closing the panel leaves no tab in the People URL.
+- [ ] The panel shows the avatar, name and job title, then the tabs Overview, Time off, Documents, Employment terms (when the viewer may read it) and History; on Overview: Start date, Tenure ("2 yrs 1 mo", "Starts in 3 days" for a future start), Work email and Details in Job and Personal.
+- [ ] Choosing Time off, Documents or History adds `?tab=timeOff`, `?tab=documents` or `?tab=history` to the URL; reloading keeps it open; Overview removes it again. Closing the panel leaves no tab in the People URL.
+- [ ] A viewer who may read neither a person's time off nor any of their documents sees neither tab, and at phone width the tab strip scrolls sideways.
 - [ ] Close (×), Escape and the browser Back button close the panel and return to the same list.
 - [ ] Reloading `/people/<id>` opens the panel again; an unknown id shows "This person doesn’t exist." with Back to People.
-- [ ] The Documents section on Overview is checked in [employee documents](employee-documents.md).
+- [ ] The Time off tab is checked in [Time off](time-off.md) and the Documents tab in [employee documents](employee-documents.md).
 
 ## Edit in place
 
@@ -125,7 +126,7 @@ Add terms "Scotland" in Settings › Employment terms first, and a location "Gla
 
 - [ ] As the owner, each type row has "Edit"; on Annual leave it opens the rules editor in the row (How it counts, Allowance, Bank holidays on top, Leave year, Applies from: 1 Jan <this year>, 1 Jan <next year>, Other date…), prefilled from the terms' rules. "Change terms" and the Working week row's buttons grey out while it is open.
 - [ ] 25 days from 1 Jan next year: the footer reads "Saving gives <first name> their own Annual leave rules from 1 Jan <year>."; Save toasts "<first name>’s own Annual leave saved." and the row gains "From 1 Jan <year>: 25 days a year, bank holidays on top" with "Cancel change".
-- [ ] 25 days from 1 Jan this year: the row shows 25 days with the "<first name>’s own" pill, the footer had added "<first name>’s allowance is worked out again from that date.", and Overview's Annual leave card shows the new entitlement.
+- [ ] 25 days from 1 Jan this year: the row shows 25 days with the "<first name>’s own" pill, the footer had added "<first name>’s allowance is worked out again from that date.", and the Time off tab's Annual leave card shows the new allowance.
 - [ ] Changing how it counts (Unlimited) with Other date set to a day that is not 1 January shows "How it counts changes only from the start of a leave year." and Save stays disabled.
 - [ ] A type the terms don't offer reads "Not offered on England and Wales" and has "Offer to <first name>"; the footer reads "Saving offers Family leave to <first name> from …".
 - [ ] With own rules, "Use England and Wales’s rules" asks only for Applies from; the footer reads "Saving puts <first name> back on England and Wales’s Annual leave rules from …", or "Saving takes Family leave away from <first name> from …, as England and Wales doesn’t offer it." for an offered type; saving toasts "<first name> is back on England and Wales’s Annual leave from <date>.".
@@ -137,12 +138,12 @@ Add terms "Scotland" in Settings › Employment terms first, and a location "Gla
 
 ## Time off
 
-- [ ] A demo person who started before this year shows "Time off · <this year>" between the key facts and Details: an Annual leave card with Entitlement 28, Bank holidays 8, Used 0, Remaining 20, then Sickness, Family leave and Other, each "0 days recorded".
-- [ ] A demo person who started this year shows their pro-rated figures, and entitlement − bank holidays − used equals remaining.
-- [ ] After Reset setup, a person added without turning time off on shows "Time off" with "No time off this year."
-- [ ] Invite a person (see [Invites](invites.md)) and sign in as them: their own panel shows the section; a colleague's panel who is not their report shows no Time off section; once they manage that colleague (Manager above), it shows.
+- [ ] A demo person who started before this year shows "Time off · <this year>" on their Time off tab: an Annual leave card with Allowance 28, Bank holidays 8, Used 0, Left 20, then Sickness, Family leave and Other, each "0 days recorded".
+- [ ] A demo person who started this year shows their pro-rated figures, and allowance − bank holidays − used equals left.
+- [ ] After Reset setup, a person added without turning time off on shows the Time off tab with "No time off types are assigned." and no Book time off.
+- [ ] Invite a person (see [Invites](invites.md)) and sign in as them: their own panel shows the Time off tab; a colleague's panel who is not their report shows no Time off tab; once they manage that colleague (Manager above), it shows.
 - [ ] History on the Annual leave card lists "Time off turned on" with "+28 granted, −8 bank holidays", "+20" and "20 days left"; after booking 7–9 Dec with a morning on the 9th, "Booked 7–9 Dec <year>", "−2.5", "17.5 days left" sits above it.
-- [ ] As the owner, Adjust opens "Adjust <first name>’s Annual leave · <year>"; typing 2 shows "17.5 days left now → 19.5 days left after this" and the button "Add 2 days"; it stays disabled until "Why" has text. Saving toasts "<first name>’s Annual leave adjusted.", the card reads Entitlement 30 and Remaining 19.5 (17.5 after the booking above, plus 2), and History's first row reads "Adjusted by you", the comment, "+2" and "19.5 days left".
+- [ ] As the owner, Adjust opens "Adjust <first name>’s Annual leave · <year>"; typing 2 shows "17.5 days left now → 19.5 days left after this" and the button "Add 2 days"; it stays disabled until "Why" has text. Saving toasts "<first name>’s Annual leave adjusted.", the card reads Allowance 30 and Left 19.5 (17.5 after the booking above, plus 2), and History's first row reads "Adjusted by you", the comment, "+2" and "19.5 days left".
 - [ ] Typing −1.5 reads "Take away 1.5 days"; 0, 1.234 and 367 keep the button disabled and say why under the field.
 - [ ] Signed in as that person, and as their manager: no Adjust; History shows the adjustment with the owner's email and the comment.
 - [ ] Adjusting your own balance says "You, your managers and admins see this." under Why.

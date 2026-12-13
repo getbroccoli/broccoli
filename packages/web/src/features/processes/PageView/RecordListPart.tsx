@@ -9,7 +9,7 @@ import { t } from "@/i18n";
 import { bulkScopeOf } from "./bulkAction";
 import { FoldHeading } from "./FoldHeading";
 import { foldTitleOf } from "./foldTitleOf";
-import { fieldsOf } from "./listField";
+import { fieldsOf, type ListRecordType } from "./listField";
 import { RecordListBulkBar, RecordListPageCheck } from "./RecordListBulkBar";
 import { RecordListControls } from "./RecordListControls";
 import { recordListColumns } from "./recordListColumns";
@@ -59,7 +59,7 @@ export function RecordListPart({
   const [open, setOpen] = useState(false);
   const listState = useRecordList(
     element.props,
-    Boolean(bindings?.checkState) || changeEvent.bound,
+    Boolean(bindings?.checkState) || changeEvent.bound || Boolean(element.props.bulkSetFields),
   );
   const { types, type, query, after, setAfter, changeSearch, records, viewer } = listState;
   const { columns, sort } = query;
@@ -132,14 +132,7 @@ export function RecordListPart({
   const selecting = bulk && bulk.selectedIds.size > 0;
   // A list with no rows on its first page says so in one line, without headers or an illustration.
   const noRows = !notice && after === null && records.data !== undefined && !rows?.length;
-  const pager = connection && {
-    hasNextPage: connection.pageInfo.hasNextPage,
-    isFirstPage: after === null,
-    onNext: connection.pageInfo.endCursor
-      ? () => setAfter(connection.pageInfo.endCursor ?? null)
-      : undefined,
-    onFirst: () => setAfter(null),
-  };
+  const pager = connection && pagerOf(connection, after, setAfter);
   const foldedEmpty = fold && !notice && !rows?.length && after === null;
   const showEmptyFold = foldedEmpty && (query.views.length > 0 || filtered || canFilter);
   const showResults = !fold || (foldedEmpty ? showEmptyFold && noRows : open);
@@ -199,7 +192,14 @@ export function RecordListPart({
           actions={!selecting && slots?.actions}
         />
       )}
-      {selecting && <RecordListBulkBar bulk={bulk} actions={slots?.bulkActions} />}
+      {selecting && (
+        <RecordListBulkBar
+          bulk={bulk}
+          setFields={rows && bulkSetOf(element.props, type, rows)}
+          onChanged={() => void records.refetch()}
+          actions={slots?.bulkActions}
+        />
+      )}
       {!selecting && (showControls || (!fold && !noRows && slots?.actions)) && (
         <RecordListControls
           list={listState}
@@ -212,6 +212,29 @@ export function RecordListPart({
       {showResults && (noRows ? emptyList : list)}
     </div>
   );
+}
+
+/** What a list's bulk bar sets: the fields its `bulkSetFields` name, as the record type describes them. */
+function bulkSetOf(
+  { recordType, bulkSetFields = [] }: RecordListProps,
+  type: ListRecordType | undefined,
+  rows: Row[],
+) {
+  const fields = bulkSetFields.flatMap((name) => fieldsOf(type).find((f) => f.name === name) ?? []);
+  return { recordType, fields, rows };
+}
+
+function pagerOf(
+  { pageInfo }: { pageInfo: { hasNextPage: boolean; endCursor?: string | null } },
+  after: string | null,
+  setAfter: (cursor: string | null) => void,
+) {
+  return {
+    hasNextPage: pageInfo.hasNextPage,
+    isFirstPage: after === null,
+    onNext: pageInfo.endCursor ? () => setAfter(pageInfo.endCursor ?? null) : undefined,
+    onFirst: () => setAfter(null),
+  };
 }
 
 function EmptyRecordList({ title, actions }: { title: string; actions: ReactNode }) {

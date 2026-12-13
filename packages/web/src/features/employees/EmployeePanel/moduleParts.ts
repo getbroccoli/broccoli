@@ -1,14 +1,14 @@
 import type {
   PersonCachePart,
   PersonHistoryPart,
-  PersonOverviewPart,
+  PersonTabPart,
 } from "@getbroccoli/web-sdk/people";
 import type { EmploymentTermsPart, MoveFacts, TermsMove } from "@getbroccoli/web-sdk/terms";
 
 import { extensionPoint } from "@/lib/modules";
 
-/** Modules' parts of a person's overview, under their key facts; each reads its own data. */
-export const personOverviewParts = extensionPoint<PersonOverviewPart>("a person's overview");
+/** Modules' tabs in a person's panel, after Overview; a tab shows only for the people its hook names. */
+export const personTabs = extensionPoint<readonly PersonTabPart[]>("a person's tabs");
 
 /** How each module drops what it cached about a person, after a change to them that can change it. */
 export const personCacheParts = extensionPoint<PersonCachePart>("a person's cache");

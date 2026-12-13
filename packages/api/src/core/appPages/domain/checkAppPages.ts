@@ -1,6 +1,6 @@
 import type { AppPageDeclaration, PageActionRegistration } from "@getbroccoli/sdk/module";
 import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
-import type { PageActionBinding, PageSpec } from "@getbroccoli/web-sdk/pages";
+import type { PageActionBinding, PageElement, PageSpec } from "@getbroccoli/web-sdk/pages";
 
 import {
   checkPageSpec,
@@ -172,14 +172,45 @@ function unsaveableFieldProblem(
   portOf: PortOf,
 ): string | null {
   for (const [key, element] of Object.entries(spec.elements)) {
-    if (element.type !== "RecordForm" || element.on?.change?.action !== "saveField") continue;
-    const { recordType, fields } = element.props;
+    const named = savedFieldsOf(element);
+    if (!named) continue;
+    const { recordType, fields, prop } = named;
     const field = fields.find((name) => !editableFields(recordType).includes(name));
     if (field === undefined) continue;
     const label = portOf(recordType)?.label ?? recordType;
-    return `element ${key} binds change to saveField for field ${field}, which ${label}'s updates can't change`;
+    return `element ${key} ${prop} for field ${field}, which ${label}'s updates can't change`;
+  }
+  return bulkKindProblem(spec, portOf);
+}
+
+const BULK_SET_KINDS = ["choice", "person", "date", "boolean"];
+
+/** Why a list's bulk bar cannot set a field: only choice, person, date and checkbox fields have a menu. */
+function bulkKindProblem(spec: PageSpec, portOf: PortOf): string | null {
+  for (const [key, element] of Object.entries(spec.elements)) {
+    if (element.type !== "RecordList") continue;
+    const { recordType, bulkSetFields = [] } = element.props;
+    const described = portOf(recordType)?.fields ?? [];
+    const field = bulkSetFields.find(
+      (name) => !BULK_SET_KINDS.includes(described.find((one) => one.name === name)?.kind ?? ""),
+    );
+    if (field !== undefined)
+      return `element ${key} sets bulkSetFields for field ${field}, which is no choice, person, date or checkbox field`;
   }
   return null;
+}
+
+/** The fields an element saves one by one, with how its message names the binding. */
+function savedFieldsOf(element: PageElement) {
+  if (element.type === "RecordForm" && element.on?.change?.action === "saveField") {
+    const { recordType, fields } = element.props;
+    return { recordType, fields, prop: "binds change to saveField" };
+  }
+  if (element.type === "RecordList" && element.props.bulkSetFields) {
+    const { recordType, bulkSetFields: fields } = element.props;
+    return { recordType, fields, prop: "sets bulkSetFields" };
+  }
+  return undefined;
 }
 
 /** The fields a record type's updates change, or none when the page's module does not reach it. */

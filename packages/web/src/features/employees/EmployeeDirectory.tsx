@@ -18,6 +18,7 @@ import { useListPage } from "@/lib/listPage";
 import { PeopleToolbar } from "./PeopleToolbar";
 import { employeeListsRevision } from "./cache";
 import {
+  DEFAULT_EMPLOYEE_LIST_SEARCH,
   isCustomSort,
   toEmployeeListVariables,
   type EmployeeListSearch,
@@ -114,6 +115,7 @@ export function EmployeeDirectory() {
     writeSearch,
     current: data?.employees,
     previous: previousData?.employees,
+    saved: SAVED_VIEW,
     // Without the fields a custom sort can't be shown, so the list offers to try again.
     error: filterError ?? error ?? (customSort && !sortListed ? customFields.error : undefined),
   });
@@ -135,6 +137,7 @@ export function EmployeeDirectory() {
   return (
     <>
       <DataTable
+        tableId="people"
         columns={[
           ...employeeColumns(departmentColourById),
           ...(canInvite ? [SIGN_IN_COLUMN] : []),
@@ -249,6 +252,12 @@ function errorNotice(retry: () => void) {
 }
 
 /** Nobody selected, for a selection that belongs to another filter. */
+/** People opens on the view its person left it in; the filters start empty. */
+const SAVED_VIEW = {
+  listId: "people",
+  defaults: { ...DEFAULT_EMPLOYEE_LIST_SEARCH, filter: [] },
+};
+
 const NO_IDS: ReadonlySet<string> = new Set();
 
 /** Keeps a selection across pages until its filter or list membership changes. */

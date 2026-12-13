@@ -57,6 +57,28 @@ it("refuses saveField on a list of a record type without storage", () => {
   );
 });
 
+it("accepts bulkSetFields when the record type's updates can change every field", () => {
+  const page = bulkEditJobs(["status", "driver"]);
+
+  expect(() => checkAppPages([{ ...fleetWithStorage, appPages: [page] }])).not.toThrow();
+});
+
+it("refuses bulkSetFields with a read-only field", () => {
+  const page = bulkEditJobs(["status", "assignedBy"]);
+
+  expect(() => checkAppPages([{ ...fleetWithStorage, appPages: [page] }])).toThrow(
+    /element jobs\b(?=.*\bbulkSetFields\b)(?=.*\bassignedBy\b)/,
+  );
+});
+
+it("refuses bulkSetFields on a list of a record type without storage", () => {
+  const page = bulkEditJobs(["status"]);
+
+  expect(() => checkAppPages([{ ...fleet(), appPages: [page] }])).toThrow(
+    "acme.fleet.Job keeps no storage Broccoli can save",
+  );
+});
+
 it("refuses navigate on a list's change event", () => {
   const page = listJobs({ action: "navigate", params: { page: "/jobs", params: {} } });
 
@@ -69,6 +91,8 @@ const recordType = "acme.fleet.Job";
 const jobs = pgTable("jobs", {
   id: uuid().primaryKey(),
   reference: text().notNull(),
+  status: text(),
+  driverId: uuid("driver_id"),
   assignedById: uuid("assigned_by_id"),
 });
 const registration = fleet().recordTypes![recordType]!;
@@ -83,14 +107,22 @@ const jobPort = {
   storage: {
     table: jobs,
     id: jobs.id,
-    columns: { reference: jobs.reference, assignedBy: jobs.assignedById },
+    columns: {
+      reference: jobs.reference,
+      status: jobs.status,
+      driver: jobs.driverId,
+      assignedBy: jobs.assignedById,
+    },
   },
 };
 const fleetWithStorage = fleet({
   recordTypes: {
     [recordType]: {
       ...registration,
-      permissions: { ...registration.permissions, editableFields: ["reference"] },
+      permissions: {
+        ...registration.permissions,
+        editableFields: ["reference", "status", "driver"],
+      },
       port: jobPort,
     },
   },
@@ -132,6 +164,28 @@ function listJobs(change: object): AppPageDeclaration {
           type: "RecordList",
           props: { recordType, columns: ["reference"] },
           on: { change },
+        },
+      },
+    },
+  };
+}
+
+function bulkEditJobs(bulkSetFields: string[]): AppPageDeclaration {
+  return {
+    path: "/jobs",
+    frame: "app",
+    catalog: "^0.1.5",
+    spec: {
+      root: "jobs",
+      elements: {
+        jobs: {
+          type: "RecordList",
+          props: {
+            recordType,
+            columns: ["reference"],
+            bulkSelection: { $bindState: "/picked" },
+            bulkSetFields,
+          },
         },
       },
     },

@@ -44,6 +44,8 @@ export function childTypeProblem(elements: Record<string, PageElement>): string 
     const { type, slots } = element;
     if (type === "RecordList" && slots?.bulkActions && !element.props.bulkSelection)
       return `element ${key} fills slot bulkActions, which needs bulkSelection.`;
+    if (type === "RecordList" && element.props.bulkSetFields && !element.props.bulkSelection)
+      return `element ${key} sets bulkSetFields, which needs bulkSelection.`;
     const wrongChild = element.children.find((child) =>
       type === "Menu" ? elements[child]!.type !== "Button" : elements[child]!.type === "Menu",
     );

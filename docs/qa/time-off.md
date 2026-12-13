@@ -20,13 +20,13 @@ A manual check of the Time off page, booking time off for someone, asking for on
 - [ ] Click a free weekday on a person's row: Book time off opens with them and that day, and Day by day open.
 - [ ] Widen the dates to Mon 7 – Wed 9 Dec in Pick the dates, set Wed 9 Dec to Morning: "That's 2.5 days." and "20 free now → 17.5 free after this"; the button reads "Book 2.5 days".
 - [ ] Book: the toast reads "2.5 days booked for <name>.", the bar covers 7, 8 and the morning of 9 Dec, and the counts above those days go up by one.
-- [ ] The person's panel shows Annual leave Used 2.5, Remaining 17.5.
-- [ ] From the panel, Book time off opens the Time off page with the dialog for that person.
+- [ ] The person's Time off tab shows Annual leave Used 2.5, Left 17.5.
+- [ ] From the Time off tab, Book time off opens the Time off page with the dialog for that person.
 - [ ] 24 Dec – 4 Jan: "That's 5 days, not 8. Fri 25 Dec is Christmas Day, Mon 28 Dec is Boxing Day, Fri 1 Jan is New Year's Day." and one balance line per year.
 - [ ] A Saturday and Sunday only: "These dates are all days <name> doesn't work." and Book stays disabled.
 - [ ] Over the balance (book more days than are left): the strip turns amber and says how many more; booking still works and Remaining goes below zero.
 - [ ] Sickness over booked Annual leave: "<name> already has time off on <day>. Change the dates." with Open that booking; Book stays disabled.
-- [ ] Sickness on a free day: "Sickness doesn't count against a balance."; the panel's Sickness days recorded goes up.
+- [ ] Sickness on a free day: "Sickness doesn't count against a balance."; the Time off tab's Sickness days recorded goes up.
 
 ## Details and cancel
 
@@ -39,7 +39,7 @@ For the dated booking, balance and open-tab checks, see [Changes after booking t
 
 - [ ] A lone afternoon shows in the right half of its day, wide enough to click; a morning in the left half.
 - [ ] For another person on Monday to Friday, book a single future Thursday, then give them Thursdays off from before it: its bar stays, so it can still be opened; the booking reads "0 days deducted from Annual leave"; Off each day leaves them out; cancelling it leaves Remaining unchanged.
-- [ ] Cancel time off asks "Cancel this time off?"; Keep time off leaves it; Cancel time off removes the bar, shows "Time off cancelled." and gives the days back on the panel.
+- [ ] Cancel time off asks "Cancel this time off?"; Keep time off leaves it; Cancel time off removes the bar, shows "Time off cancelled." and gives the days back on the Time off tab.
 
 ## Reverse an adjustment
 
@@ -55,12 +55,12 @@ Add two people with `example.com` addresses (demo people can't be invited), make
 - [ ] The page's button reads "Request time off"; it opens the dialog with "Request time off" as its title and the employee as Who, with no picker. A day click on their own row opens it too; colleagues' rows have no day buttons.
 - [ ] Type lists every type offered to them, Sickness included; the note field reads "Note for your approver". Enter "Family visit". Mon 7 – Wed 9 Dec with a morning: "20 free now → 17.5 free after this"; the footer reads "Sent for approval." and the button "Request 2.5 days".
 - [ ] Request: the toast reads "2.5 days requested."; the bar is hatched; its tooltip ends "Waiting for approval"; the Off each day counts don't change.
-- [ ] Their panel: Annual leave Remaining 20 with "2.5 days waiting for approval", and a Requests row with "Waiting for approval".
+- [ ] Their Time off tab: Annual leave Left 20 with "2.5 days waiting for approval", and a Requests row with "Waiting for approval".
 - [ ] A second request on Tue 8 Dec is refused as a clash.
 - [ ] Booking details show "Waiting for approval", "Waiting for approval since …" and Withdraw request.
 - [ ] As the colleague outside the line, before any decision: the hatched bar isn't there.
 - [ ] As the manager: the task "Approve <name>'s Annual leave, 7–9 Dec" is in Needs you, with the days, the balance and the note.
-- [ ] Approve: the bar turns solid, the counts go up, the employee's panel shows Used 2.5, Remaining 17.5 and the row "Approved", and booking details "Approved by <manager> on …".
+- [ ] Approve: the bar turns solid, the counts go up, the employee's Time off tab shows Used 2.5, Left 17.5 and the row "Approved", and booking details "Approved by <manager> on …".
 - [ ] Another request, then Reject with a comment: the bar disappears; the row reads "Rejected" with the comment.
 - [ ] As the manager, click a waiting request on the Time off calendar: its card shows Approve and Reject, and no Cancel request. Approve closes the card, the bar turns solid, and the task leaves Needs you.
 - [ ] On another waiting request's card, Reject asks for a comment and Send stays off until one is typed; sending it removes the bar.

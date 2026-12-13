@@ -35,11 +35,6 @@ export interface ModuleJournal {
 
 /** How a migration run checks the history it finds. */
 export interface MigrationOptions {
-  /**
-   * Refuses a recorded migration that differs from its journal entry. Only sandboxes check it:
-   * live edits migrations in place before production.
-   */
-  checkLineage?: boolean;
   /** Verifies loaded live package journals before any migration can write. */
   strictModuleJournals?: readonly { moduleId: string }[];
   /** Trusted preparation applies these prepared package journals once, from an absent history. */
@@ -131,7 +126,7 @@ export class MigrationRun {
       for (const owned of [{ moduleId: undefined, journal: CORE_JOURNAL }, ...ordinary]) {
         try {
           signal?.throwIfAborted();
-          counts.push(await migrateJournal(db, owned, options));
+          counts.push(await migrateJournal(db, owned));
         } catch (error) {
           if (!(error instanceof MigrationFailed)) throw error;
           throw new MigrationFailed({ ...error, journals: counts }, error.cause);
@@ -254,11 +249,10 @@ interface OwnedJournal {
 async function migrateJournal(
   db: NodePgDatabase & { $client: pg.Client },
   owned: OwnedJournal,
-  { checkLineage = false }: MigrationOptions,
 ): Promise<JournalCount> {
   try {
     const { journal } = owned;
-    if (checkLineage) await checkRecordedLineage(db, owned);
+    await checkRecordedLineage(db, owned);
     if (journal.prepared) {
       await migratePrepared(db.$client, journal.table, journal.prepared);
     } else {

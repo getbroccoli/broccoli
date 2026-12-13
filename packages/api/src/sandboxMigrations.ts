@@ -84,9 +84,8 @@ export async function applySandboxPackageMigrations({
     lock_timeout: 5_000,
     statement_timeout: 20_000,
   }).apply([SANDBOX_JOURNAL, ...migrations], {
-    checkLineage: true,
     freshPackageJournals,
-    // A copy of live or a kept database holds applied journals: lineage checks them and only new entries run.
+    // A copy of live or a kept database holds applied journals: only new entries run.
     appliedPackageJournalsAllowed,
   });
 }

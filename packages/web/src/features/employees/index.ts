@@ -4,6 +4,7 @@ export { profileChangeFailure } from "./givePermissionsText";
 export { EmployeeDirectory } from "./EmployeeDirectory";
 export { EmployeeFilterBar } from "./EmployeeFilterBar";
 export {
+  CORE_PERSON_TAB_IDS,
   DEFAULT_EMPLOYEE_PANEL_SEARCH,
   DiscardChangesDialog,
   EmployeePanel,
@@ -23,7 +24,7 @@ export {
   employmentTermsParts,
   personCacheParts,
   personHistoryParts,
-  personOverviewParts,
+  personTabs,
 } from "./EmployeePanel/moduleParts";
 export {
   type CustomField,

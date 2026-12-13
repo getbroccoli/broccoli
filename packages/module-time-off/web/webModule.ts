@@ -27,7 +27,7 @@ import { timeOffSearch } from "./timeOffSearch";
 import { TimeOffTermsRows } from "./PersonTerms/TimeOffTermsRows";
 import { useOwnRulesEdit } from "./PersonTerms/useOwnRulesEdit";
 import { useTimeOffMoveFacts } from "./PersonTerms/useTimeOffMoveFacts";
-import { PersonTimeOff } from "./PersonTimeOff/PersonTimeOff";
+import { PersonTimeOff, usePersonTimeOffShown } from "./PersonTimeOff/PersonTimeOff";
 import { termsRulesChangeSentence } from "./TermsSettings/termsRulesHistoryText";
 import { TermsTimeOffSection } from "./TermsSettings/TermsTimeOffSection";
 import { useAnnualLeaveColumn } from "./TermsSettings/useAnnualLeaveColumn";
@@ -90,7 +90,14 @@ export const timeOffWebModule: WebModuleDefinition<typeof timeOffPages> = define
     settingsMenu: [
       { to: "/settings/time-off", label: t("settings.timeOff.title"), operation: MANAGE_SETTINGS },
     ],
-    personOverview: PersonTimeOff,
+    personTabs: [
+      {
+        id: "timeOff",
+        label: t("people.panel.tab.timeOff"),
+        useShown: usePersonTimeOffShown,
+        Component: PersonTimeOff,
+      },
+    ],
     personCache: forgetEmployeeTimeOff,
     personHistory: { fields: ["timeOff.*"], changedAs: ownRulesChangeSentence },
     employmentTerms: {

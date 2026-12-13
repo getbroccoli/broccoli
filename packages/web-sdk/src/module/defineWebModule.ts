@@ -4,7 +4,7 @@ import type { LinkProps, RouteComponent, SearchMiddleware } from "@tanstack/reac
 // eslint-disable-next-line boundaries/no-unknown-dependencies -- the package's own metadata, outside its source folders.
 import packageJson from "../../package.json" with { type: "json" };
 import type { AgentPart } from "../agents";
-import type { PersonCachePart, PersonHistoryPart, PersonOverviewPart } from "../people";
+import type { PersonCachePart, PersonHistoryPart, PersonTabPart } from "../people";
 import type { HistoryCausesPart } from "../records";
 import type { SetupPart } from "../setup";
 import type { EmploymentTermsPart, TermsSettingsPart } from "../terms";
@@ -91,7 +91,8 @@ export interface WebModuleParts {
   appMenu?: MenuItem[];
   /** Items in Settings' Areas menu, after Terms. */
   settingsMenu?: MenuItem[];
-  personOverview?: PersonOverviewPart;
+  /** Tabs in a person's panel, after Overview; each shows for the people its hook says. */
+  personTabs?: readonly PersonTabPart[];
   personCache?: PersonCachePart;
   personHistory?: PersonHistoryPart;
   employmentTerms?: EmploymentTermsPart;

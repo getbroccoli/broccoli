@@ -1,6 +1,6 @@
 # @getbroccoli/web-sdk
 
-## 0.1.28
+## 0.1.31
 
 ### Added
 
@@ -14,6 +14,46 @@
 ### What to change in your module
 
 - A list with `filterBar: true` now offers chips on its filterable labels and link fields too; nothing changes in the page spec.
+
+## 0.1.30
+
+### Added
+
+- A `RecordList` takes `bulkSetFields`, the choice, person, date and checkbox fields the viewer can change on every checked row. The bulk bar then starts with a "Set `<field>`" menu for each, says how many rows it could not change, and offers Undo. It needs `bulkSelection` and a record type with `storage`.
+- Lists with more than five `views` show the first four and a "More…" menu for the rest.
+
+### Changed
+
+- None.
+
+### What to change in your module
+
+- Nothing. Add `bulkSetFields` to a list to replace a bulk action that only sets one field.
+
+## 0.1.29
+
+### Added
+
+- `DataTable` takes an optional `tableId`. The table then shows a Columns menu where each person hides, shows and reorders its columns, and the browser remembers the choice per person.
+
+### Changed
+
+- None.
+
+### What to change in your module
+
+- Nothing.
+
+## 0.1.28
+
+### Changed
+
+- A person’s panel takes a module’s own tabs through `personTabs` (`PersonTabPart`) instead of parts under their key facts through `personOverview` (`PersonOverviewPart`). Each tab names its `id` in the panel’s `tab` parameter, says with `useShown` whether this person has it, and reads what it shows with its `Component`.
+
+### What to change in your module
+
+- Replace `personOverview` with `personTabs`, and a `PersonOverviewPart` with a `PersonTabPart` whose `useShown` reads only what decides the tab’s visibility. A definition that still adds `personOverview` is refused at start, so nobody runs a module missing its screen.
+- The panel’s own tab ids `overview`, `documents`, `terms` and `history` are taken, and two modules may not use one tab id.
 
 ## 0.1.27
 

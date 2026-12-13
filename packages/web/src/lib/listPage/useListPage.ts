@@ -3,6 +3,7 @@ import type { DataTablePager, DataTableSort } from "@getbroccoli/web-sdk/ui";
 
 import { applicationErrorOf } from "@/apollo";
 
+import { useSavedView, type SavedView } from "./useSavedView";
 import { listSearchChange, type ListAction, type ListSearch } from "./listSearch";
 
 /** The Relay connection fields a list page reads. */
@@ -20,6 +21,11 @@ export interface ListPageInput<SortKey extends string, Node> {
   /** The connection of the previous query, shown while the current one loads. */
   previous: Connection<Node> | undefined;
   error: unknown;
+  /**
+   * Makes the list open on the view its person left it in, kept in the browser. `defaults` are
+   * the search values the route leaves out of the URL; keep them a constant.
+   */
+  saved?: SavedView;
 }
 
 export interface ListPage<SortKey extends string, Node> {
@@ -39,7 +45,9 @@ export function useListPage<SortKey extends string, Node>({
   current,
   previous,
   error,
+  saved,
 }: ListPageInput<SortKey, Node>): ListPage<SortKey, Node> {
+  useSavedView(search, writeSearch, saved);
   const apply = useCallback(
     (action: ListAction<SortKey>) => {
       const { patch, replace } = listSearchChange(action);

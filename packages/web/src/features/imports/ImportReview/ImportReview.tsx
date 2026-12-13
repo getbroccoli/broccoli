@@ -33,13 +33,19 @@ import { t } from "@/i18n";
 import { SEARCH_MAX_LENGTH, useListPage } from "@/lib/listPage";
 
 import { IMPORT_REVIEW_COLUMNS, useImportReviewRows } from "./importReviewColumns";
-import { type ImportReviewSearch, toImportReviewVariables } from "./importReviewSearch";
+import {
+  DEFAULT_IMPORT_REVIEW_SEARCH,
+  type ImportReviewSearch,
+  toImportReviewVariables,
+} from "./importReviewSearch";
 import { ApproveNote } from "./ApproveNote";
 import { CheckFilterLine } from "./CheckFilterLine";
 import { ChooseManagerButton } from "./ChooseManagerButton";
 import { employeeNameOf } from "./employeeFields";
 import { SourceChips } from "./SourceChips";
 import { ThingsToCheck } from "./ThingsToCheck";
+
+const SAVED_VIEW = { listId: "import-review", defaults: DEFAULT_IMPORT_REVIEW_SEARCH };
 
 /**
  * The setup review step: one row per import employee, where the owner settles what the
@@ -66,6 +72,7 @@ export function ImportReview() {
     current: data?.import.employees,
     previous: previousData?.import.employees,
     error,
+    saved: SAVED_VIEW,
   });
   const rows = useImportReviewRows(list.rows);
   // Kept across pages and searches, so a selection can span them.
