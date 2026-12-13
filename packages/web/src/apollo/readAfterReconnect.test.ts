@@ -1,5 +1,5 @@
 import { ApolloClient, ApolloLink, gql, InMemoryCache } from "@apollo/client";
-import { delay, of } from "rxjs";
+import { delay, of, throwError } from "rxjs";
 import { expect, it, vi } from "vitest";
 
 import { readAfterReconnect } from "./readAfterReconnect";
@@ -28,6 +28,18 @@ const PROFILE = gql`
     lastName
   }
 `;
+const EMPLOYEES = gql`
+  query Employees {
+    employees(first: 100) {
+      edges {
+        node {
+          id
+          firstName
+        }
+      }
+    }
+  }
+`;
 const SESSION = gql`
   query Session {
     me {
@@ -42,38 +54,64 @@ const SESSION = gql`
   ${PROFILE}
 `;
 
-it("keeps the company on screen and the person's name readable while a reconnect reads again", async () => {
+it("keeps the company on screen while it reads it again after a reconnect", async () => {
   const { api, client } = clientAnswering();
   const shown: (string | undefined)[] = [];
   const company = client.watchQuery({ query: COMPANY }).subscribe(({ data }) => {
     shown.push((data as { company?: { name: string } } | undefined)?.company?.name);
   });
-  const { data } = await client.query({ query: SESSION });
-  const profileShown: boolean[] = [];
-  const profile = client
-    .watchFragment({
-      fragment: PROFILE,
-      from: (data as { me: { employee: { __typename: "Employee"; id: string } } }).me.employee,
-    })
-    .subscribe(({ complete }) => {
-      profileShown.push(complete);
-    });
   await vi.waitFor(() => expect(shown).toContain("Broccoli"));
-  await vi.waitFor(() => expect(profileShown).toContain(true));
-
   api.company = "Acme Corp";
+
   await readAfterReconnect(client);
 
   await vi.waitFor(() => expect(shown.at(-1)).toBe("Acme Corp"));
   // Nothing between the old name and the new one: only the first read showed none while loading.
   expect(shown).toEqual([undefined, "Broccoli", "Acme Corp"]);
-  // The profile menu keeps the person's name readable rather than falling back to a placeholder.
-  expect(profileShown.every(Boolean)).toBe(true);
-  // The session, which no component on screen reads, reads from the API when it reads next.
-  expect(client.readQuery({ query: SESSION })).toBeNull();
   expect(api.sent.filter((name) => name === "Company")).toHaveLength(2);
   company.unsubscribe();
+});
+
+it("keeps the person's name readable while a reconnect reads the page again", async () => {
+  const { client } = clientAnswering();
+  const { data } = await client.query({ query: SESSION });
+  const complete: boolean[] = [];
+  const profile = client
+    .watchFragment({
+      fragment: PROFILE,
+      from: (data as { me: { employee: { __typename: "Employee"; id: string } } }).me.employee,
+    })
+    .subscribe(({ complete: isComplete }) => {
+      complete.push(isComplete);
+    });
+
+  await readAfterReconnect(client);
+
+  // Never incomplete, which the profile menu would show as a placeholder instead of the name.
+  expect(complete).toContain(true);
+  expect(complete).not.toContain(false);
   profile.unsubscribe();
+});
+
+it("keeps an answer whose field a type policy names without its arguments", async () => {
+  const { client } = clientAnswering({
+    Query: { fields: { employees: { keyArgs: false } } },
+  });
+  const shown: (string | undefined)[] = [];
+  const employees = client.watchQuery({ query: EMPLOYEES }).subscribe(({ data }) => {
+    const people = (
+      data as { employees?: { edges: { node: { firstName: string } }[] } } | undefined
+    )?.employees;
+    shown.push(people?.edges[0]?.node.firstName);
+  });
+  await vi.waitFor(() => expect(shown).toContain("Amira"));
+
+  const reconnecting = readAfterReconnect(client);
+  // The policy names the answer `employees`, so the reconnect must keep it while it reads it again.
+  expect(client.readQuery({ query: EMPLOYEES })).not.toBeNull();
+
+  await reconnecting;
+  employees.unsubscribe();
 });
 
 it("reads a screen nobody shows from the API when it shows next", async () => {
@@ -89,11 +127,24 @@ it("reads a screen nobody shows from the API when it shows next", async () => {
   expect(api.sent).toEqual(["Locations", "Locations"]);
 });
 
+it("drops what a screen showed when its read fails after a reconnect", async () => {
+  const { api, client } = clientAnswering();
+  const locations = client.watchQuery({ query: LOCATIONS }).subscribe(() => undefined);
+  await vi.waitFor(() => expect(client.readQuery({ query: LOCATIONS })).not.toBeNull());
+  api.refused = true;
+
+  await expect(readAfterReconnect(client)).rejects.toThrow();
+
+  expect(client.readQuery({ query: LOCATIONS })).toBeNull();
+  locations.unsubscribe();
+});
+
 /** A client whose API answers with the company and people as they are now, and counts what it sends. */
-function clientAnswering() {
-  const api = { company: "Broccoli", sent: [] as string[] };
+function clientAnswering(typePolicies = {}) {
+  const api = { company: "Broccoli", refused: false, sent: [] as string[] };
   const link = new ApolloLink((operation) => {
     api.sent.push(operation.operationName ?? "");
+    if (api.refused) return throwError(() => new Error("Refused"));
     const company = { __typename: "Company", id: "company", name: api.company, logoUrl: null };
     const amira = { __typename: "Employee", id: "amira", firstName: "Amira", lastName: "Haddad" };
     const me = {
@@ -104,10 +155,19 @@ function clientAnswering() {
     };
     const locations = [{ __typename: "Location", id: "london", name: "London" }];
     // Later, as a real API answers.
-    return of({ data: { company, me, locations } }).pipe(delay(0));
+    const employees = {
+      __typename: "EmployeeConnection",
+      edges: [{ __typename: "EmployeeEdge", node: amira }],
+      pageInfo: { __typename: "PageInfo", hasNextPage: false, endCursor: null },
+    };
+    return of({ data: { company, me, locations, employees } }).pipe(delay(0));
   });
   return {
     api,
-    client: new ApolloClient({ link, cache: new InMemoryCache(), dataMasking: true }),
+    client: new ApolloClient({
+      link,
+      cache: new InMemoryCache({ typePolicies }),
+      dataMasking: true,
+    }),
   };
 }
