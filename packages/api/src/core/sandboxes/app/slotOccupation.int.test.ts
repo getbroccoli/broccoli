@@ -18,6 +18,18 @@ test("a restart takes the slot from a failed run the caller may stop", async ({ 
   ]);
 });
 
+test("a stored sandbox restart ends its own failed run", async ({ live, orm }) => {
+  const failed = await live.start();
+  await orm.update(sandboxRuns).set({ state: "FAILED" }).where(eq(sandboxRuns.id, failed.runId));
+
+  const next = await live.service.startStored(live.agent, { sandboxId: failed.sandboxId });
+
+  expect(next.state).toBe("PREPARING");
+  expect(await runRows(orm, failed.runId)).toEqual([
+    { state: "ENDED", endedAt: expect.any(Date) as Date, endReason: "SLOT_TAKEN" },
+  ]);
+});
+
 test("a failed run the agent may not stop still holds the slot", async ({ live, orm }) => {
   const { otherRunId } = await failedRunHeldByAnotherPerson(live, orm);
 

@@ -38,11 +38,16 @@ export function createSlotOccupation({
   const occupation: SlotOccupation = {
     async occupy(ctx, { slot, replaceRunId, restarting, rebase }, insert) {
       const seen = await sandboxRepository(orm).findSlotRun(slot);
-      const holds = Boolean(seen && !replaceRunId && seen.sandboxId !== restarting);
-      const stoppable = holds ? await access.mayStop(orm, ctx, seen!) : false;
+      // The slot's run is the caller's own when it is the sandbox being restarted, whose run the
+      // transaction below reads: a running one keeps the restart's conflict.
+      const own = Boolean(seen && seen.sandboxId === restarting);
+      const holds = Boolean(seen && !replaceRunId && !own);
+      const failed = seen?.state === "FAILED";
       // A run that failed without ending holds no work: the caller may take the slot from it, as
       // it may take the run it names, and the transaction below ends it.
-      const takingFailed = stoppable && seen!.state === "FAILED";
+      const stoppable =
+        seen && !replaceRunId && (holds || failed) ? await access.mayStop(orm, ctx, seen) : false;
+      const takingFailed = stoppable && failed;
       if (holds && !takingFailed) {
         throw new SandboxSlotBusy(slot, stoppable ? seen!.id : null);
       }
