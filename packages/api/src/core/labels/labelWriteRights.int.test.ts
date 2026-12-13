@@ -14,7 +14,7 @@ import {
   type TestSeed,
 } from "#test/support";
 
-import { createLabelService } from "./app/labelService";
+import { createLabelService } from "./app";
 
 test("lets the record's editor assign labels when the type has no editable fields", async ({
   orm,
@@ -24,14 +24,14 @@ test("lets the record's editor assign labels when the type has no editable field
   const { id: recordId } = await seed.employee();
   const editor = signedIn(orm, { employeeId: recordId, grants: [] });
   await seed.user({ id: editor.user!.userId, email: editor.user!.email });
-  const { canonicalId, graphqlType, loadRecords } = employeeRecordType(orm);
+  const employeeType = employeeRecordType(orm);
   const recordTypes: RecordTypeRegistry = {
     [recordType]: {
-      canonicalId,
-      graphqlType,
-      loadRecords,
+      canonicalId: (id) => employeeType.canonicalId(id),
+      graphqlType: employeeType.graphqlType,
+      loadRecords: (ids) => employeeType.loadRecords(ids),
       labels: true,
-      readableIds: async (_ctx, ids) => new Set((await loadRecords(ids)).keys()),
+      readableIds: async (_ctx, ids) => new Set((await employeeType.loadRecords(ids)).keys()),
       editableIds: (ctx, ids) =>
         Promise.resolve(new Set(ids.filter((id) => id === ctx.user?.employeeId))),
     },

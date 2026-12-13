@@ -4,6 +4,7 @@ import type {
   Label,
   Records,
   RecordType,
+  RecordTypeRegistration,
   RecordTypeRegistry,
   TrustedRecords,
 } from "@getbroccoli/sdk/records";
@@ -54,11 +55,7 @@ export function createRecordLabelService({
     if (!registration) throw new ApplicationError("FORBIDDEN", refusal);
     return registration;
   };
-  const { canChange, canRead, requireChange, listLabels } = labelAccess(
-    orm,
-    recordTypes,
-    requireType,
-  );
+  const { canRead, requireChange, listLabels } = labelAccess(orm, recordTypes, requireType);
   return {
     listLabels,
     requireChange,
@@ -98,27 +95,9 @@ export function createRecordLabelService({
 function labelAccess(
   orm: Orm,
   recordTypes: RecordTypeRegistry,
-  requireType: (
-    recordType: RecordType,
-    refusal: string,
-  ) => NonNullable<ReturnType<typeof registrationOf>>,
+  requireType: (recordType: RecordType, refusal: string) => RecordTypeRegistration,
 ) {
   const reader = createRecordHistoryReaderService(orm, recordTypes);
-  const canChange = async (
-    ctx: SecurityContext,
-    registration: NonNullable<ReturnType<typeof registrationOf>>,
-    recordId: string,
-  ) => {
-    if ("readableIds" in registration) {
-      const editable = await registration.editableIds?.(ctx, [recordId]);
-      return editable?.has(recordId) === true;
-    }
-    const subjects = await registration.subjectsOf([recordId]);
-    const subject = subjects.get(recordId);
-    if (subject === undefined) return false;
-    const access = await ctx.recordAccess(registration.permissions.object, [subject]);
-    return access.get(subject)?.canUpdate === true;
-  };
   const canRead = async (ctx: SecurityContext, { recordType, recordId }: LabelRecord) =>
     (await reader.filterReadable(ctx, recordType, [recordId])).includes(recordId);
   const requireChange = async (ctx: SecurityContext, asked: LabelRecord) => {
@@ -147,12 +126,28 @@ function labelAccess(
     const stillReadable = await reader.filterReadable(ctx, recordType, visible);
     return new Map(stillReadable.map((id) => [id, byId.get(id)!.map(labelOf)]));
   };
-  return { canChange, canRead, requireChange, listLabels };
+  return { canRead, requireChange, listLabels };
+}
+
+async function canChange(
+  ctx: SecurityContext,
+  registration: RecordTypeRegistration,
+  recordId: string,
+): Promise<boolean> {
+  if ("readableIds" in registration) {
+    const editable = await registration.editableIds?.(ctx, [recordId]);
+    return editable?.has(recordId) === true;
+  }
+  const subjects = await registration.subjectsOf([recordId]);
+  const subject = subjects.get(recordId);
+  if (subject === undefined) return false;
+  const access = await ctx.recordAccess(registration.permissions.object, [subject]);
+  return access.get(subject)?.canUpdate === true;
 }
 
 function canonicalRecord(
   { recordType, recordId }: LabelRecord,
-  registration: NonNullable<ReturnType<typeof registrationOf>>,
+  registration: RecordTypeRegistration,
 ): LabelRecord {
   const canonicalId = registration.canonicalId(recordId);
   if (!canonicalId) throw new ApplicationError("FORBIDDEN", CHANGE_REFUSAL);
