@@ -10,6 +10,7 @@ import { Checkbox as Checkbox_2 } from '@base-ui/react/checkbox';
 import { ClassProp } from 'class-variance-authority/types';
 import { ClassValue } from 'clsx';
 import { Command as Command_2 } from 'cmdk';
+import { ComponentProps } from 'react';
 import { DayPicker } from 'react-day-picker';
 import { Dialog as Dialog_2 } from '@base-ui/react/dialog';
 import { Icon } from '@phosphor-icons/react';
@@ -134,6 +135,7 @@ interface DataTableProps<Row, SortKey extends string> {
     getRowId: (row: Row) => string;
     groupOf?: (row: Row) => string;
     isLoading?: boolean;
+    menu?: ReactNode;
     notice?: ReactNode;
     onRowClick?: (row: Row) => void;
     // (undocumented)
@@ -147,6 +149,7 @@ interface DataTableProps<Row, SortKey extends string> {
     summary?: ReactNode;
     tableId?: string;
     toolbar?: ReactNode;
+    toolbarEnd?: ReactNode;
 }
 
 // @public
@@ -266,6 +269,13 @@ export function fieldFilterOf(input: FilterChip): FieldFilter | null;
 export function FilterBar(input: Props_4): JSX.Element;
 
 // @public (undocumented)
+export type FilterBarSearch = {
+    query?: string;
+    onFind: (text: string | undefined) => void;
+    label: (text: string) => string;
+};
+
+// @public (undocumented)
 export type FilterBarText = {
     filter: string;
     search: string;
@@ -282,6 +292,16 @@ export type FilterBarText = {
     to: string;
     yes: string;
     no: string;
+};
+
+// @public (undocumented)
+export type FilterBarViews = {
+    views: readonly {
+        slug: string;
+        name: string;
+    }[];
+    onChange: (slug: string) => void;
+    heading: string;
 };
 
 // @public
@@ -401,6 +421,8 @@ type Props_4 = {
     children?: ReactNode;
     renderPersonPicker?: (props: FilterPersonPickerProps) => ReactNode;
     personLabel?: (id: string) => string | undefined;
+    search?: FilterBarSearch;
+    views?: FilterBarViews;
 };
 
 // @public (undocumented)
@@ -452,6 +474,16 @@ export function SheetTitle(input: Dialog_2.Title.Props): React_2.JSX.Element;
 
 // @public (undocumented)
 export function Skeleton(input: React.ComponentProps<"div">): JSX.Element;
+
+// @public
+export function SortMenu<SortKey extends string>(input: {
+    columns: readonly {
+        sortKey: SortKey;
+        header: string;
+    }[];
+    sort: DataTableSort<SortKey>;
+    onSortChange: (sort: DataTableSort<SortKey>) => void;
+}): JSX.Element;
 
 // @public
 export function splitViews<V extends {
@@ -512,6 +544,27 @@ interface TableStateProps {
     title: string;
 }
 
+// @public
+export function TableToolbar(input: {
+    start?: ReactNode;
+    end?: ReactNode;
+    menu?: ReactNode;
+    className?: string;
+}): JSX.Element;
+
+// @public
+export function TableToolbarButton(input: ComponentProps<typeof Button> & {
+    icon: ReactNode;
+    label: string;
+}): JSX.Element;
+
+// @public
+export function TableViews(input: {
+    views: readonly View[];
+    active: string;
+    onChange: (slug: string) => void;
+}): JSX.Element;
+
 // @public (undocumented)
 export function Tabs(input: Tabs_2.Root.Props): JSX.Element;
 
@@ -533,6 +586,12 @@ type TabsVariant = "underline" | "segmented";
 
 // @public
 export const Toaster: (input: ToasterProps) => JSX.Element;
+
+// @public (undocumented)
+type View = {
+    slug: string;
+    name: string;
+};
 
 // @public
 export function withOperator(chip: FilterChip, operator: FilterOperator): FilterChip;

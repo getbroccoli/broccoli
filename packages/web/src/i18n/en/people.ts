@@ -1,8 +1,7 @@
 /** English copy under `people.*`. */
 export const peopleEn = {
   "people.title": "People",
-  "people.search.placeholder": "Search people…",
-  "people.search.label": "Search people",
+  "people.search.find": "Find “{text}” in people",
   "people.filter.department.label": "Filter by department",
   "people.filter.department.title": "Department",
   "people.filter.department.short": "Dept",

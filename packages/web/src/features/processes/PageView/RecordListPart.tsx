@@ -1,7 +1,14 @@
 import { LockSimple, Tray, WarningCircle } from "@phosphor-icons/react";
-import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
+import { type ComponentRenderProps } from "@json-render/react";
 import { type RecordListProps } from "@getbroccoli/web-sdk/pages";
-import { Button, DataTable, type DataTableSort, TableState } from "@getbroccoli/web-sdk/ui";
+import {
+  Button,
+  cn,
+  DataTable,
+  type DataTableSort,
+  TableState,
+  TableToolbar,
+} from "@getbroccoli/web-sdk/ui";
 import { type ReactNode, useContext, useState } from "react";
 
 import { t } from "@/i18n";
@@ -12,10 +19,10 @@ import { foldTitleOf } from "./foldTitleOf";
 import { PageCall } from "./pageCall";
 import { fieldsOf, type ListRecordType } from "./listField";
 import { RecordListBulkBar, RecordListPageCheck } from "./RecordListBulkBar";
-import { RecordListControls } from "./RecordListControls";
+import { recordListToolbar } from "./recordListToolbarParts";
+import { useRowCheck, useRowPick } from "./rowControls";
 import { recordListColumns } from "./recordListColumns";
 import { type ListRow, RecordListRows } from "./RecordListRows";
-import { RowCheck } from "./RowCheck";
 import { useTabRowCount } from "./tabRows";
 import { useLinkedLabels } from "./useLinkedLabels";
 import { useRecordList } from "./useRecordList";
@@ -24,6 +31,9 @@ import { useRecordListBulk } from "./useRecordListBulk";
 
 type Row = ListRow;
 
+/** The bulk bar's box above the rows, where it is not in the table's card. */
+const BULK_BAR_BOX =
+  "flex min-h-[53px] flex-wrap items-center gap-3 rounded-xl bg-row-selected px-3 py-2.5";
 const NO_SORT = { key: "", direction: "asc" } as const;
 
 /**
@@ -42,21 +52,8 @@ export function RecordListPart({
   slots,
 }: ComponentRenderProps<RecordListProps>) {
   const { fold, checkField, selectionField, empty } = element.props;
-  const [, select] = useBoundProp<string>(undefined, bindings?.selection);
-  const selectEvent = on("select");
-  const [, setCheck] = useBoundProp<{ id: string; value: boolean }>(
-    undefined,
-    bindings?.checkState,
-  );
-  const checkEvent = on("check");
   const changeEvent = on("change");
-  const pick =
-    bindings?.selection || selectEvent.bound
-      ? ({ id, values }: Row) => {
-          select(selectionField ? textOf(values[selectionField]) : id);
-          selectEvent.emit();
-        }
-      : undefined;
+  const pick = useRowPick(bindings?.selection, selectionField, on("select"));
   const [open, setOpen] = useState(false);
   const listState = useRecordList(
     element.props,
@@ -87,21 +84,12 @@ export function RecordListPart({
   const labels = useLinkedLabels(fields, rows);
   const refused = types.data && !type;
   const failed = (types.error && !types.data) || (records.error && !records.data);
-  const checkLabel = type?.fields.find(({ name }) => name === checkField)?.label ?? "";
-  const check =
-    checkField === undefined
-      ? undefined
-      : (row: Row) => (
-          <RowCheck
-            checked={row.values[checkField] === true}
-            label={t("processes.list.check", { field: checkLabel, title: row.title })}
-            disabled={!bindings?.checkState || !row.canUpdate}
-            onChange={(value) => {
-              setCheck({ id: row.id, value });
-              checkEvent.emit();
-            }}
-          />
-        );
+  const check = useRowCheck(
+    checkField,
+    type?.fields.find(({ name }) => name === checkField)?.label ?? "",
+    bindings?.checkState,
+    on("check"),
+  );
 
   const tableColumns = recordListColumns({
     fields,
@@ -144,6 +132,28 @@ export function RecordListPart({
       actions={!selecting && !fold && slots?.actions}
     />
   );
+  // On a wide screen the toolbar and bulk bar sit in the table's card; elsewhere above the rows.
+  const inCard = showResults && !noRows;
+  const toolbar =
+    !selecting && (showControls || (!fold && !noRows && slots?.actions))
+      ? recordListToolbar({
+          list: listState,
+          columns: tableColumns,
+          filterBar: hasFilterBar,
+          titleField: type?.titleField,
+          reopen: foldedEmpty ? () => setOpen(true) : undefined,
+          actions: !fold && !noRows && slots?.actions,
+        })
+      : undefined;
+  const bulkBar = selecting && (
+    <RecordListBulkBar
+      bulk={bulk}
+      setFields={bulkSetOf(element.props, type)}
+      // The whole page reads again, so its other lists show the change too.
+      onChanged={() => void (refreshPage ? refreshPage() : records.refetch())}
+      actions={slots?.bulkActions}
+    />
+  );
   const list = (
     <>
       <div className="hidden md:block">
@@ -153,6 +163,10 @@ export function RecordListPart({
           getRowId={({ id }) => id}
           onRowClick={pick}
           selection={bulk}
+          bulkBar={bulkBar}
+          toolbar={toolbar?.start}
+          toolbarEnd={toolbar?.end}
+          menu={toolbar?.menu}
           sort={sort ?? NO_SORT}
           onSortChange={(next) => changeSearch({ sort: nextSortOf(sort, next) })}
           isLoading={isLoading}
@@ -190,23 +204,9 @@ export function RecordListPart({
           actions={!selecting && slots?.actions}
         />
       )}
-      {selecting && (
-        <RecordListBulkBar
-          bulk={bulk}
-          setFields={bulkSetOf(element.props, type)}
-          // The whole page reads again, so its other lists show the change too.
-          onChanged={() => void (refreshPage ? refreshPage() : records.refetch())}
-          actions={slots?.bulkActions}
-        />
-      )}
-      {!selecting && (showControls || (!fold && !noRows && slots?.actions)) && (
-        <RecordListControls
-          list={listState}
-          hidden={!showResults && !showEmptyFold}
-          filterBar={hasFilterBar}
-          reopen={foldedEmpty ? () => setOpen(true) : undefined}
-          actions={!fold && !noRows && slots?.actions}
-        />
+      {bulkBar && <div className={cn(BULK_BAR_BOX, inCard && "md:hidden")}>{bulkBar}</div>}
+      {toolbar && (showResults || showEmptyFold) && (
+        <TableToolbar className={cn(inCard && "md:hidden")} {...toolbar} />
       )}
       {showResults && (noRows ? emptyList : list)}
     </div>
@@ -281,9 +281,4 @@ function listNotice({
       }
     />
   );
-}
-
-/** A field's value as a selection's text; empty when it is no text or number, so nothing opens. */
-function textOf(value: unknown): string {
-  return typeof value === "string" || typeof value === "number" ? String(value) : "";
 }

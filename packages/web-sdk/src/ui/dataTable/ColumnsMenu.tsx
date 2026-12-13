@@ -6,17 +6,16 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../dropdown-menu";
 
 import type { ColumnsState } from "./tableColumns";
+import { TableToolbarButton } from "./TableToolbar";
 
 interface Props {
   /** The columns after the pinned one, in the order shown, with their headings. */
   columns: { id: string; header: string; visible: boolean }[];
-  onChange: (state: ColumnsState | undefined) => void;
+  onChange: (state: ColumnsState) => void;
 }
 
 /** Lets a person choose which of a table's columns show and in what order. */
@@ -39,10 +38,9 @@ export function ColumnsMenu({ columns, onChange }: Props) {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
-        <Columns />
-        {t("table.columns")}
-      </DropdownMenuTrigger>
+      <DropdownMenuTrigger
+        render={<TableToolbarButton icon={<Columns aria-hidden />} label={t("table.columns")} />}
+      />
       <DropdownMenuContent align="end" className="w-64">
         {columns.map(({ id, header, visible }, index) => (
           <div key={id} className="flex items-center">
@@ -75,10 +73,6 @@ export function ColumnsMenu({ columns, onChange }: Props) {
             </Button>
           </div>
         ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => onChange(undefined)}>
-          {t("table.resetColumns")}
-        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

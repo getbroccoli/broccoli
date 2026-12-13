@@ -1,5 +1,24 @@
 # @getbroccoli/web-sdk
 
+## 0.1.31
+
+### Added
+
+- `TableToolbar`, `TableToolbarButton`, `TableViews` and `SortMenu` build a table's one-row toolbar: views as tabs with a "More…" menu, a Sort menu and icon buttons whose labels hide on narrow screens.
+- `DataTable` takes `toolbarEnd`, shown before Columns, and `menu`, items of a "…" menu after Reset columns.
+- `FilterBar` takes `search`, to find typed text as a removable chip, and `views`, to open a saved view from its command.
+
+### Changed
+
+- `FilterBar` opens from a "Filter…" pill and renders no box of its own: put it in a toolbar or another wrapping flex row. Its chips wrap onto their own line.
+- `ColumnsMenu` no longer has Reset columns; `DataTable` puts it in the "…" menu.
+- A `DataTable`'s bulk bar stays while its rows reload.
+- A `RecordList`'s toolbar is one row: views, the Filter pill, actions, Sort, Columns and a "…" menu with Reset columns and Reset view. Typing in the pill finds text in the title field. "Set `<field>`" in the bulk bar changes every checked row, on other pages too, and the page's other lists show the change.
+
+### What to change in your module
+
+- If you render `FilterBar` yourself, wrap it in `TableToolbar` or a `flex flex-wrap` row.
+
 ## 0.1.30
 
 ### Added

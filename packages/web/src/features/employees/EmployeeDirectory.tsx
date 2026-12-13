@@ -15,7 +15,7 @@ import { InviteDialog } from "@/features/invites";
 import { t } from "@/i18n";
 import { useListPage } from "@/lib/listPage";
 
-import { PeopleToolbar } from "./PeopleToolbar";
+import { PeopleToolbar, PeopleToolbarEnd } from "./PeopleToolbar";
 import { employeeListsRevision } from "./cache";
 import {
   DEFAULT_EMPLOYEE_LIST_SEARCH,
@@ -24,10 +24,8 @@ import {
   type EmployeeListSearch,
 } from "./employeeListSearch";
 import {
-  customFieldColumn,
   employeeColumns,
   type EmployeeRow,
-  SIGN_IN_COLUMN,
   useCachedEmployeeRows,
   useEmployeeRows,
 } from "./employeeColumns";
@@ -56,14 +54,7 @@ export function EmployeeDirectory() {
   const canGivePermissions = me.operations.includes("MANAGE_PERMISSIONS") && !me.actingAs;
   const [inviting, setInviting] = useState(false);
   const [changingTerms, setChangingTerms] = useState(false);
-  // The chart belongs to the history entry it was opened on, so any navigation, including Back to
-  // a profile, closes it instead of stacking the profile over it; its open state stays local.
-  const router = useRouter();
-  const [chartOpenedOn, setChartOpenedOn] = useState<string>();
-  // Selected as a yes or no, so the list doesn't redraw on every navigation, such as a panel's tab.
-  const chartOpen = useRouterState({
-    select: (state) => chartOpenedOn !== undefined && state.location.state.key === chartOpenedOn,
-  });
+  const chart = useOrgChartOpen();
   // Only the list's own fields, so a panel's tab doesn't redraw the list.
   const search = useSearch({
     from: "/_authenticated/people",
@@ -134,15 +125,12 @@ export function EmployeeDirectory() {
       ),
     ),
   );
+  const columns = employeeColumns(departmentColourById, canInvite, listed ?? [], namesLoading);
   return (
     <>
       <DataTable
         tableId="people"
-        columns={[
-          ...employeeColumns(departmentColourById),
-          ...(canInvite ? [SIGN_IN_COLUMN] : []),
-          ...(listed ?? []).map((field) => customFieldColumn(field, namesLoading)),
-        ]}
+        columns={columns}
         selection={employeeSelection(isAdmin, selectable, select, !canAct)}
         bulkBar={
           <PeopleBulkBar
@@ -166,6 +154,14 @@ export function EmployeeDirectory() {
         sort={list.sort}
         onSortChange={list.changeSort}
         isLoading={loading || waitingForFilters}
+        toolbarEnd={
+          <PeopleToolbarEnd
+            columns={columns}
+            sort={list.sort}
+            onSortChange={list.changeSort}
+            onOpenChart={canOpenChart ? chart.open : undefined}
+          />
+        }
         toolbar={
           <PeopleToolbar
             query={search.q}
@@ -173,8 +169,6 @@ export function EmployeeDirectory() {
             fields={fields}
             chips={search.filter}
             onFilterChange={changeFilter}
-            canOpenChart={canOpenChart}
-            onOpenChart={() => setChartOpenedOn(router.state.location.state.key)}
             customFieldsFailed={!listed && !customSort && !!customFields.error}
             onRetryCustomFields={() => void customFields.refetch()}
           />
@@ -214,14 +208,14 @@ export function EmployeeDirectory() {
           onChanged={() => select(new Set())}
         />
       )}
-      {chartOpen && (
+      {chart.isOpen && (
         <OrgChart
           canManage={isAdmin}
           tableSearch={search.q}
           departments={departments.data?.departments ?? []}
           departmentsLoading={departments.loading}
           colourById={departmentColourById}
-          onOpenChange={() => setChartOpenedOn(undefined)}
+          onOpenChange={chart.close}
         />
       )}
       <InviteDialog
@@ -259,6 +253,24 @@ const SAVED_VIEW = {
 };
 
 const NO_IDS: ReadonlySet<string> = new Set();
+
+/**
+ * The org chart's open state. The chart belongs to the history entry it was opened on, so any
+ * navigation, including Back to a profile, closes it instead of stacking the profile over it.
+ */
+function useOrgChartOpen() {
+  const router = useRouter();
+  const [openedOn, setOpenedOn] = useState<string>();
+  // Selected as a yes or no, so the list doesn't redraw on every navigation, such as a panel's tab.
+  const isOpen = useRouterState({
+    select: (state) => openedOn !== undefined && state.location.state.key === openedOn,
+  });
+  return {
+    isOpen,
+    open: () => setOpenedOn(router.state.location.state.key),
+    close: () => setOpenedOn(undefined),
+  };
+}
 
 /** Keeps a selection across pages until its filter or list membership changes. */
 function usePeopleSelection(filter: EmployeesQueryVariables["filter"]) {

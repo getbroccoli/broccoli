@@ -1,5 +1,7 @@
 import { type ReactNode, useState } from "react";
 
+import { X } from "@phosphor-icons/react";
+
 import { Button } from "../../button";
 import { type FilterChip, type FilterField, isAvailable } from "../filterChips";
 import { FilterChipControl } from "./FilterChipControl";
@@ -14,9 +16,16 @@ type Props = {
   children?: ReactNode;
   renderPersonPicker?: (props: FilterPersonPickerProps) => ReactNode;
   personLabel?: (id: string) => string | undefined;
+  /** Offers to find the typed text, such as in names; an active query shows as a chip. */
+  search?: FilterBarSearch;
+  /** Saved views the field offers under a heading. */
+  views?: FilterBarViews;
 };
 
-/** A toolbar that adds field filters and shows their editable chips underneath. */
+/**
+ * The filter field of a table toolbar and its editable chips. It renders no box of its own: place
+ * it in a wrapping flex row such as `DataTable`'s toolbar; the chips take a line of their own below.
+ */
 export function FilterBar({
   fields,
   chips,
@@ -26,22 +35,37 @@ export function FilterBar({
   children,
   renderPersonPicker,
   personLabel,
+  search,
+  views,
 }: Props) {
   const offered = renderPersonPicker ? fields : fields.filter(({ kind }) => kind !== "person");
   const { keys, remove } = useChipKeys(chips.length);
   return (
-    <div className="flex w-full min-w-0 flex-col gap-2">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        {children}
-        <FilterCommand
-          fields={offered}
-          text={text}
-          disabled={chips.length >= maxChips || offered.length === 0}
-          onAdd={(chip) => onChange([...chips, chip])}
-        />
-      </div>
-      {chips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">
+    <>
+      {children}
+      <FilterCommand
+        fields={offered}
+        text={text}
+        canAdd={chips.length < maxChips && offered.length > 0}
+        onAdd={(chip) => onChange([...chips, chip])}
+        search={search}
+        views={views}
+      />
+      {(chips.length > 0 || search?.query) && (
+        <div className="order-last flex basis-full flex-wrap items-center gap-1.5">
+          {search?.query && (
+            <span className="inline-flex h-7 items-center gap-1 rounded-full border border-border bg-muted/40 pr-1 pl-2.5 text-xs">
+              “{search.query}”
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={text.remove(text.search)}
+                onClick={() => search.onFind(undefined)}
+              >
+                <X aria-hidden />
+              </Button>
+            </span>
+          )}
           {chips.map((chip, index) => (
             <FilterChipControl
               key={`${chip.field}:${keys[index]}`}
@@ -58,12 +82,19 @@ export function FilterBar({
               personLabel={personLabel}
             />
           ))}
-          <Button variant="ghost" size="sm" onClick={() => onChange([])}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              onChange([]);
+              if (search?.query) search.onFind(undefined);
+            }}
+          >
             {text.clear}
           </Button>
         </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -110,6 +141,21 @@ export type FilterBarText = {
   to: string;
   yes: string;
   no: string;
+};
+
+export type FilterBarSearch = {
+  /** The active query, shown as a chip; leave out when finding adds a field filter instead. */
+  query?: string;
+  /** Finds the text, or clears the query with undefined. */
+  onFind: (text: string | undefined) => void;
+  /** Names the find item and the query chip, such as `Find “Ann” in names`. */
+  label: (text: string) => string;
+};
+
+export type FilterBarViews = {
+  views: readonly { slug: string; name: string }[];
+  onChange: (slug: string) => void;
+  heading: string;
 };
 
 export type FilterPersonPickerProps = {

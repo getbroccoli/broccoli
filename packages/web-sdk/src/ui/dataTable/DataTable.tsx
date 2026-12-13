@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 
 import { Checkbox } from "../checkbox";
 import { TableBody, TableHeader, TableRow } from "../table";
@@ -12,6 +12,9 @@ import { TablePager, type DataTablePager } from "./TablePager";
 import { TableSkeleton } from "./TableStates";
 import { ColumnsMenu } from "./ColumnsMenu";
 import { useSavedColumns } from "./useSavedColumns";
+import type { ColumnsState } from "./tableColumns";
+import { TableToolbar } from "./TableToolbar";
+import { DropdownMenuItem } from "../dropdown-menu";
 
 /** Compact lists such as the directory, or comfortable ones with fewer, taller rows. */
 type DataTableDensity = "compact" | "comfortable";
@@ -53,8 +56,12 @@ interface DataTableProps<Row, SortKey extends string> {
   notice?: ReactNode;
   /** True while rows load; rows already shown stay, dimmed. */
   isLoading?: boolean;
-  /** The left side of the toolbar. */
+  /** The left side of the toolbar, such as views and the filter field; it may wrap chips onto a second line. */
   toolbar?: ReactNode;
+  /** The right side of the toolbar, before Columns, such as a Sort menu. */
+  toolbarEnd?: ReactNode;
+  /** Items of the toolbar's "…" menu after Reset columns, such as Reset view. */
+  menu?: ReactNode;
   pager?: DataTablePager;
   /** Shown at the left of the footer, such as how many rows there are. */
   summary?: ReactNode;
@@ -84,6 +91,8 @@ export function DataTable<Row, SortKey extends string>({
   notice,
   isLoading = false,
   toolbar,
+  toolbarEnd,
+  menu,
   pager,
   summary,
   density = "compact",
@@ -103,22 +112,17 @@ export function DataTable<Row, SortKey extends string>({
     ? [...shown, ...allColumns.filter(({ header }) => header === "")]
     : allColumns;
   // A table with one column to choose from has nothing to configure.
-  const picker = tableId && arranged.length > 2 && (
-    <ColumnsMenu
-      columns={arranged.slice(1).map(({ id, visible }) => ({
-        id,
-        visible,
-        header: byId.get(id)!.header,
-      }))}
-      onChange={save}
-    />
-  );
+  const chosen =
+    tableId && arranged.length > 2
+      ? arranged.slice(1).map(({ id, visible }) => ({ id, visible, header: byId.get(id)!.header }))
+      : undefined;
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(new Set());
   const placeholder = notice ?? (rows?.length === 0 ? emptyState : undefined);
   const comfortable = density === "comfortable";
   // The pager shows only when there is another page to move to.
   const showPager = pager && !notice && (pager.hasNextPage || !pager.isFirstPage);
-  const selecting = selection && !selection.disabled && selection.selectedIds.size > 0;
+  // The bar stays while the rows reload, its actions disabled, so the toolbar does not flash back.
+  const selecting = selection && selection.selectedIds.size > 0;
   const isShown = (group: string | undefined) => group === undefined || !collapsedGroups.has(group);
   // "Select this page" takes only the rows shown, not those in collapsed groups.
   const pageRows =
@@ -142,18 +146,14 @@ export function DataTable<Row, SortKey extends string>({
 
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-      {selecting && bulkBar ? (
-        <div className="flex min-h-[53px] flex-wrap items-center gap-3 border-b border-border/60 bg-row-selected px-3 py-2.5">
-          {bulkBar}
-        </div>
-      ) : (
-        (toolbar || picker) && (
-          <div className="flex items-center justify-between gap-3 border-b border-border/60 px-3 py-2.5">
-            {toolbar}
-            {picker}
-          </div>
-        )
-      )}
+      <DataTableBar
+        bulkBar={selecting && bulkBar}
+        toolbar={toolbar}
+        toolbarEnd={toolbarEnd}
+        menu={menu}
+        columns={chosen}
+        onColumnsChange={save}
+      />
       <div className="subtle-scrollbar max-h-[70vh] overflow-auto">
         <table
           aria-busy={isLoading}
@@ -245,6 +245,58 @@ export function DataTable<Row, SortKey extends string>({
         </div>
       )}
     </section>
+  );
+}
+
+/** The bulk bar while rows are selected, else the toolbar with Columns and the "…" menu. */
+function DataTableBar({
+  bulkBar,
+  toolbar,
+  toolbarEnd,
+  menu,
+  columns,
+  onColumnsChange,
+}: {
+  bulkBar: ReactNode;
+  toolbar: ReactNode;
+  toolbarEnd: ReactNode;
+  menu: ReactNode;
+  /** The columns a person may choose, when the table offers Columns. */
+  columns: ComponentProps<typeof ColumnsMenu>["columns"] | undefined;
+  onColumnsChange: (state: ColumnsState | undefined) => void;
+}) {
+  if (bulkBar) {
+    return (
+      <div className="flex min-h-[53px] flex-wrap items-center gap-3 border-b border-border/60 bg-row-selected px-3 py-2.5">
+        {bulkBar}
+      </div>
+    );
+  }
+  const menuItems = (columns || menu) && (
+    <>
+      {columns && (
+        <DropdownMenuItem onClick={() => onColumnsChange(undefined)}>
+          {t("table.resetColumns")}
+        </DropdownMenuItem>
+      )}
+      {menu}
+    </>
+  );
+  if (!toolbar && !toolbarEnd && !menuItems) return null;
+  return (
+    <TableToolbar
+      className="min-h-[53px] border-b border-border/60 px-3 py-2.5"
+      start={toolbar}
+      end={
+        (toolbarEnd || columns) && (
+          <>
+            {toolbarEnd}
+            {columns && <ColumnsMenu columns={columns} onChange={onColumnsChange} />}
+          </>
+        )
+      }
+      menu={menuItems}
+    />
   );
 }
 

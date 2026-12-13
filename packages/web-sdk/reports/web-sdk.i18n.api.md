@@ -51,6 +51,13 @@ export const sharedEn: {
     readonly "setup.reopenFailed": "Couldn’t go back to the review. Try again.";
     readonly "table.columns": "Columns";
     readonly "table.resetColumns": "Reset columns";
+    readonly "table.views": "Views";
+    readonly "table.moreViews": "More…";
+    readonly "table.sort": "Sort";
+    readonly "table.sortedBy": "Sort · {count}";
+    readonly "table.ascending": "Ascending";
+    readonly "table.descending": "Descending";
+    readonly "table.menu": "More table options";
     readonly "table.moveUp": "Move {name} up";
     readonly "table.moveDown": "Move {name} down";
     readonly "table.loading": "Loading…";

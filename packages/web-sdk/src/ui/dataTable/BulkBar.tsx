@@ -10,24 +10,22 @@ type Props = {
   onClear: () => void;
 };
 
-/** Replaces a table's toolbar while rows are selected: how many, what to do with them, and Clear. */
+/** Replaces a table's toolbar while rows are selected: how many, what to do with them, and Clear at the right. */
 export function BulkBar({ count, actions, onClear }: Props) {
   return (
     <>
       <span className="text-[12.5px] font-semibold text-foreground" aria-live="polite">
         {t("table.selected", { count: String(count) })}
       </span>
-      <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-        {actions}
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={onClear}
-          className="text-muted-foreground hover:text-foreground"
-        >
-          {t("table.clearSelection")}
-        </Button>
-      </div>
+      <div className="flex flex-wrap items-center gap-1.5 empty:hidden">{actions}</div>
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={onClear}
+        className="ml-auto text-muted-foreground hover:text-foreground"
+      >
+        {t("table.clearSelection")}
+      </Button>
     </>
   );
 }

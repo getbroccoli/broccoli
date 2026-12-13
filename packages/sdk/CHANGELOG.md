@@ -1,5 +1,15 @@
 # @getbroccoli/sdk
 
+## 0.1.22
+
+### Changed
+
+- The module guide describes a list's one-row toolbar from web SDK 0.1.31: views as tabs, the Filter pill that also finds title text, a Sort menu, and Reset view in its "…" menu.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.21
 
 ### Added
