@@ -7,7 +7,7 @@ import {
 } from "@getbroccoli/sdk/security";
 
 import { createInstanceService } from "../../../core/instance";
-import { permissionProfileRepository } from "../../../core/security";
+import { permissionProfileRepository, readProfileDefinitions } from "../../../core/security";
 import {
   REVIEW_PEOPLE_LIMIT,
   REVIEW_PERSON_JOB_TITLE_MAX_LENGTH,
@@ -50,6 +50,7 @@ export function createSandboxPeopleService(
           employeeId === null ? [] : [[employeeId, id] as const],
         ),
       );
+      const definitions = await readProfileDefinitions(orm, profiles);
       return {
         people: page.map(({ id, employeeId, name, sample, jobTitle }) => ({
           id,
@@ -63,7 +64,7 @@ export function createSandboxPeopleService(
           label: roleOf(
             id === ownerId,
             held.get(id) ?? [],
-            profiles,
+            definitions,
             managers.has(employeeId ?? ""),
           ),
         })),
