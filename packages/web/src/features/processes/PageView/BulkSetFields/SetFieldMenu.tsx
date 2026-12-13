@@ -50,11 +50,7 @@ export function SetFieldMenu({ field, disabled, onSet }: Props) {
       </PopoverTrigger>
       <PopoverContent align="start" className={POPOVER_CLASS_OF[field.kind] ?? "w-64"}>
         {field.kind === "PERSON" && (
-          <EmployeeSearch
-            label={field.label}
-            selectedId=""
-            onPick={(person) => choose(person?.id ?? null)}
-          />
+          <EmployeeSearch label={field.label} onPick={(person) => choose(person?.id ?? null)} />
         )}
         {field.kind === "DATE" && (
           <CalendarDayPicker value="" onPick={(day) => day && choose(day)} autoFocus />

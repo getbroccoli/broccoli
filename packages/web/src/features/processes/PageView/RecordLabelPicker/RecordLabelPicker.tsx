@@ -76,7 +76,8 @@ export function RecordLabelPicker({ record, labelIds, canChange, refetch }: Prop
           </ChipFieldTrigger>
         }
       />
-      <PopoverContent className="w-72 p-0" aria-label={t("labels.editRecord")}>
+      {/* Aligned to the trigger's end, so a picker beside the page's edge stays inside the card. */}
+      <PopoverContent align="end" className="w-72 p-0" aria-label={t("labels.editRecord")}>
         <div className="p-2.5">
           {open && refresh === "loading" && (
             <p role="status" className="text-sm text-muted-foreground">

@@ -11,8 +11,10 @@ type Props = {
   search: string;
   onSearchChange: (search: string) => void;
   people: PersonOption[];
-  /** The picked person's id; "" is none. */
-  selectedId: string;
+  /** The picked person's id; "" is none, and leaving it out says no option is the current value. */
+  selectedId?: string;
+  /** Whether the search offers the empty choice; a field of several people leaves it out. */
+  offersNone?: boolean;
   /** Whether `people` answer what is typed now, so Enter never picks from a stale list. */
   settled: boolean;
   failed: boolean;
@@ -32,6 +34,7 @@ export function PersonSearch({
   onSearchChange,
   people,
   selectedId,
+  offersNone = true,
   settled,
   failed,
   onPick,
@@ -39,7 +42,7 @@ export function PersonSearch({
 }: Props) {
   const [highlighted, setHighlighted] = useState(selectedId || NONE);
   const typing = search.trim() !== "";
-  const options = [...(typing ? [] : [NONE]), ...people.map(({ id }) => id)];
+  const options = [...(typing || !offersNone ? [] : [NONE]), ...people.map(({ id }) => id)];
   // New results replace the list, so the highlight falls back to its first row.
   const active = options.includes(highlighted) ? highlighted : (options[0] ?? "");
   const pick = (person: PersonOption | null) => {
@@ -55,12 +58,12 @@ export function PersonSearch({
         autoFocus
       />
       <CommandList>
-        {!typing && (
+        {!typing && offersNone && (
           <CommandItem value={NONE} onSelect={() => pick(null)}>
             <span className="text-muted-foreground">
               {noneLabel ?? t("people.panel.employeePicker.none")}
             </span>
-            {!selectedId && <Check aria-hidden className="ml-auto size-3.5" />}
+            {selectedId === "" && <Check aria-hidden className="ml-auto size-3.5" />}
           </CommandItem>
         )}
         {people.map((person) => (

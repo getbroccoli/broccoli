@@ -52,7 +52,7 @@ export function SetManagersButton({ employeeIds, onSet }: Props) {
         {t("people.bulk.setManager")}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 p-0">
-        <EmployeeSearch label={t("people.bulk.setManager")} selectedId="" onPick={pick} />
+        <EmployeeSearch label={t("people.bulk.setManager")} onPick={pick} />
       </PopoverContent>
     </Popover>
   );

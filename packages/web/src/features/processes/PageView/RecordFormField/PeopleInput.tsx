@@ -117,7 +117,11 @@ export function PeopleInput({
               </ChipFieldTrigger>
             }
           />
-          <PopoverContent align="start" className="w-72 p-0">
+          {/* Beside the page card rather than over it, and scrolling within the room below. */}
+          <PopoverContent
+            align="end"
+            className="max-h-[calc(var(--available-height)-0.5rem)] w-72 overflow-y-auto p-0"
+          >
             {value.length > 0 && (
               <ul className="max-h-48 overflow-y-auto border-b border-border p-1">
                 {value.map((personId) => {
@@ -143,7 +147,7 @@ export function PeopleInput({
             <EmployeeSearch
               label={field.label}
               excludedIds={value}
-              selectedId=""
+              offersNone={false}
               onPick={(person) => {
                 if (!person) return;
                 onPersonPicked(person);

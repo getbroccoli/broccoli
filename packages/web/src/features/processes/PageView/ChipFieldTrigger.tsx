@@ -28,7 +28,9 @@ export function ChipFieldTrigger({
       aria-invalid={invalid}
       aria-describedby={describedBy}
       className={cn(
-        "group/field flex w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+        // Its padding keeps the hover background off the value, and the negative margin lines the
+        // value up with the rows around it, whose controls carry the same padding.
+        "group/field -ml-1.5 flex w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
         className,
       )}
     >
