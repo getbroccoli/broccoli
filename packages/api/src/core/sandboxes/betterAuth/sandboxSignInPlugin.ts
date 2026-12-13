@@ -31,9 +31,17 @@ export interface SandboxSignInOptions {
 /** A ticket that may not sign in here: wrong run, missing user, used before or expired. */
 class TicketRefusedError extends Error {}
 
+/** A valid ticket naming a sample person this run does not hold with that exact name. */
+class UnknownSamplePersonError extends Error {
+  constructor(readonly personName: string) {
+    super(`No sample person is named ${personName} in this run.`);
+  }
+}
+
 /**
  * `POST /api/auth/sandbox/sign-in` takes a one-time ticket that live signed and signs its user in:
- * a 303 to `/` with the session cookie, or 401 with one refusal whatever the reason.
+ * a 303 to `/` with the session cookie, 401 with one refusal for a ticket that may not sign in,
+ * or 422 with the name in its message for a valid ticket that names nobody in this run.
  */
 export function sandboxSignInPlugin(options: SandboxSignInOptions) {
   return {
@@ -71,6 +79,14 @@ async function exchangeTicket(
     if (!kind) headers.set("location", "/");
     return new Response(null, { status: kind ? 204 : 303, headers });
   } catch (error) {
+    if (error instanceof UnknownSamplePersonError) {
+      ctx.context.logger.warn("Sandbox sign-in refused", {
+        runId: options.run.runId,
+        sandboxId: options.run.sandboxId,
+        outcome: "unknown_person",
+      });
+      return unknownPerson(error.personName);
+    }
     if (!(error instanceof TicketRefusedError)) {
       ctx.context.logger.error("Sandbox sign-in failed", {
         runId: options.run.runId,
@@ -100,13 +116,8 @@ function signIn(
   return transact((tx) =>
     runWithAdapter(authDatabase(ormOf(tx))(options), async () => {
       if (kind) await limitReviewTransaction(tx, ticket.expiresAt, clock());
-      const userId =
-        ticket.personName === undefined
-          ? ticket.userId
-          : await findSampleUserId?.(tx, ticket.personName);
-      const user = userId ? await internalAdapter.findUserById(userId) : null;
+      const user = await userOf(ctx, tx, ticket, findSampleUserId);
       const tickets = managedTicketRepository(tx);
-      if (!user) throw new TicketRefusedError();
       if (priorToken) {
         const prior = await browserSessionRepository(tx).retire(priorToken);
         if (
@@ -128,6 +139,25 @@ function signIn(
   );
 }
 
+/** The user a ticket is for: its own, or the one sample person named, who may be nobody. */
+async function userOf(
+  ctx: GenericEndpointContext,
+  tx: Tx,
+  ticket: SandboxTicket,
+  findSampleUserId: SandboxSignInOptions["findSampleUserId"],
+) {
+  const { internalAdapter } = ctx.context;
+  if (ticket.personName !== undefined) {
+    const userId = await findSampleUserId?.(tx, ticket.personName);
+    const user = userId ? await internalAdapter.findUserById(userId) : null;
+    if (!user) throw new UnknownSamplePersonError(ticket.personName);
+    return user;
+  }
+  const user = await internalAdapter.findUserById(ticket.userId);
+  if (!user) throw new TicketRefusedError();
+  return user;
+}
+
 async function limitReviewTransaction(tx: Tx, expiresAt: Date, now: Date) {
   const remaining = Math.min(+expiresAt - +now, REVIEW_DEADLINE_MS);
   if (remaining <= 0) throw new TicketRefusedError();
@@ -141,5 +171,13 @@ function refused(): Response {
   return Response.json(
     { message: REFUSAL },
     { status: 401, headers: { "Cache-Control": "no-store" } },
+  );
+}
+
+/** The answer for a valid ticket naming nobody: the name came from the caller, so saying it leaks nothing. */
+function unknownPerson(personName: string): Response {
+  return Response.json(
+    { message: `No sample person is named ${personName} in this run.` },
+    { status: 422, headers: { "Cache-Control": "no-store" } },
   );
 }

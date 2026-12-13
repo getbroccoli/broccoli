@@ -52,3 +52,6 @@ export const graphqlRelayReply = z.strictObject({
     .refine(({ data, errors }) => data !== undefined || errors !== undefined),
 });
 export type GraphqlRelayReply = z.infer<typeof graphqlRelayReply>;
+
+/** The sandbox's answer for a valid ticket naming nobody: the words the agent reads, with the name. */
+export const sandboxPersonRefusal = z.strictObject({ message: z.string().min(1).max(300) });

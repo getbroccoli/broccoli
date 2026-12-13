@@ -114,6 +114,7 @@ export {
   READOUT_TIMEOUT_MS,
   requireRelayTime,
   sandboxApiUnavailable,
+  sandboxPersonRefusal,
   SANDBOX_PERSON_REFUSED_STATUS,
 } from "./sandboxGraphql";
 export type { GraphqlDeadline, GraphqlOperation, GraphqlRelayReply } from "./sandboxGraphql";

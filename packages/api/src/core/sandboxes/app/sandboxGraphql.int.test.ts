@@ -2,7 +2,11 @@ import { eq } from "drizzle-orm";
 import { vi } from "vitest";
 import { expect, sandboxTest, type SandboxLive } from "#test/support";
 import { sandboxRuns } from "../db";
-import { MAX_GRAPHQL_RELAY_REQUEST_BYTES, READOUT_TIMEOUT_MS } from "../domain";
+import {
+  MAX_GRAPHQL_RELAY_REQUEST_BYTES,
+  READOUT_TIMEOUT_MS,
+  SANDBOX_PERSON_REFUSED_STATUS,
+} from "../domain";
 import type { ReadoutTransport } from "../ports";
 import { createSandboxReadoutService } from "./sandboxReadoutService";
 
@@ -86,6 +90,20 @@ test("expiry before ticket issuance preserves the last-used time and sends no Gr
   });
   expect(sent).toBe(0);
   expect(await lastUsedAt()).toEqual(before);
+});
+
+test("passes the sandbox's refusal of an unknown sample person to the caller", async ({
+  live,
+  runId,
+}) => {
+  const message = "No sample person is named Nobody Here in this run.";
+  const service = readout(live, () =>
+    Promise.resolve({ status: SANDBOX_PERSON_REFUSED_STATUS, body: { message } }),
+  );
+
+  await expect(
+    service.callGraphql(live.agent, { runId, ...identity }, live.service.sampleTicket),
+  ).rejects.toMatchObject({ code: "NOT_FOUND", message });
 });
 
 test("refuses a GraphQL envelope over the byte limit before sending it to the slot", async ({

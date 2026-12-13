@@ -35,6 +35,7 @@ import {
   runnerLogPageSchema,
   sandboxApiUnavailable,
   sandboxLogModule,
+  sandboxPersonRefusal,
   SANDBOX_PERSON_REFUSED_STATUS,
 } from "../domain";
 import type { ReadoutTransport, SlotReadouts } from "../ports";
@@ -239,7 +240,11 @@ async function relayOperation(
   });
   if (reply?.status === 404) throw new SandboxReadoutRefused("RUN_NOT_SERVED");
   if (reply?.status === SANDBOX_PERSON_REFUSED_STATUS) {
-    throw new ApplicationError("NOT_FOUND", "Sandbox person is unavailable.");
+    const refusal = sandboxPersonRefusal.safeParse(reply.body);
+    throw new ApplicationError(
+      "NOT_FOUND",
+      refusal.success ? refusal.data.message : "Sandbox person is unavailable.",
+    );
   }
   const parsed = reply?.status === 200 ? graphqlRelayReply.safeParse(reply.body) : null;
   checkDeadline();

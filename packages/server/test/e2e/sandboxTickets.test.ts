@@ -150,7 +150,7 @@ test.for([
 });
 
 test.for(["Missing Person", "sophie turner", "Oliver Bennett"])(
-  "refuses the ineligible sample name %s",
+  "refuses the sample name %s with the name it was given",
   async (personName, { prepared, live }) => {
     const host = await sandboxHost(live, prepared);
     const ticket = signSandboxTicket(
@@ -158,7 +158,14 @@ test.for(["Missing Person", "sophie turner", "Oliver Bennett"])(
       host.sandboxKey,
       new Date(),
     );
-    await expectRefusal(host, ticket);
+    const sessions = () => sandboxRows(host.databaseUrl, "select id from session order by id");
+    const before = await sessions();
+    const response = await sandboxSignIn(host.url, ticket);
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({
+      message: `No sample person is named ${personName} in this run.`,
+    });
+    expect(await sessions()).toEqual(before);
   },
 );
 
@@ -179,7 +186,10 @@ test("refuses a sample name that became ambiguous before redemption", async ({
     [personName, "Sophie Turner"],
   );
   expect(renamed).toEqual([{ name: personName }]);
-  await expectRefusal(host, ticket);
+  const response = await sandboxSignIn(host.url, ticket);
+  expect(await response.json()).toEqual({
+    message: `No sample person is named ${personName} in this run.`,
+  });
 });
 
 function sessionCookie(response: Response, runId: string) {

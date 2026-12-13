@@ -8,6 +8,7 @@ import {
   MAX_READOUT_RESPONSE_BYTES,
   READOUT_TIMEOUT_MS,
   sandboxCookiePrefix,
+  sandboxPersonRefusal,
   SANDBOX_PERSON_REFUSED_STATUS,
 } from "../domain";
 import { readBody, requestBody } from "../helpers";
@@ -54,6 +55,7 @@ export async function relayGraphql(
     await requireReady(run, requireServing, relaySignal);
     const exchange = await exchangeTicket(child, ticket, relaySignal);
     if (exchange.status === 401) return refused(SANDBOX_PERSON_REFUSED_STATUS);
+    if (exchange.status === SANDBOX_PERSON_REFUSED_STATUS) return personRefused(exchange.body);
     const cookie =
       exchange.status === 303 ? sessionCookie(exchange.cookies, run.runId, child) : null;
     if (!cookie) return refused(502);
@@ -106,7 +108,6 @@ function exchangeTicket(child: GraphqlChild, ticket: string, signal: AbortSignal
     {
       signal,
       maxBytes: MAX_READOUT_PAGE_BYTES,
-      discard: true,
     },
   );
 }
@@ -171,4 +172,17 @@ function isGraphqlReply({
 
 function refused(status: number) {
   return { status, body: {} };
+}
+
+/** The child's refusal for a ticket naming nobody, with the words its sandbox wrote for the agent. */
+function personRefused(body: Buffer) {
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(body);
+    return {
+      status: SANDBOX_PERSON_REFUSED_STATUS,
+      body: sandboxPersonRefusal.parse(JSON.parse(text)),
+    };
+  } catch {
+    return refused(502);
+  }
 }
