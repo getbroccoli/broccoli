@@ -15,16 +15,14 @@ export function RecordListToolbarStart({
   titleField,
 }: RecordListToolbarProps) {
   const { views, view, hasToolbarFilters, viewerFilter, filterSlots, allowedFields } = query;
-  const changeView = (slug: string) => {
-    if (slug !== view)
-      changeSearch({
-        view: slug,
-        sort: undefined,
-        filter: undefined,
-        columns: undefined,
-        chips: undefined,
-      });
-  };
+  const changeView = (slug: string) =>
+    changeSearch({
+      view: slug,
+      sort: undefined,
+      filter: undefined,
+      columns: undefined,
+      chips: undefined,
+    });
   const title = viewer.chipFields.find(({ name, kind }) => name === titleField && kind === "text");
   return (
     <>

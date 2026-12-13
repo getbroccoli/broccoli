@@ -21,7 +21,10 @@ type Props = {
 
 type View = { slug: string; name: string };
 
-/** A table's views as segments; more than five show four and a "More…" menu naming the open one. */
+/**
+ * A table's views as segments; more than five show four and a "More…" menu naming the open one.
+ * A pick of the open view reports it too, so a caller can put back what the view sets.
+ */
 export function TableViews({ views, active, onChange }: Props) {
   const { shown, more, activeInMore } = splitViews(views, active);
   return (
@@ -29,7 +32,12 @@ export function TableViews({ views, active, onChange }: Props) {
       <Tabs className="min-w-0" value={activeInMore ? "" : active} onValueChange={onChange}>
         <TabsList aria-label={t("table.views")} variant="segmented">
           {shown.map(({ name, slug }) => (
-            <TabsTab key={slug} value={slug} variant="segmented">
+            <TabsTab
+              key={slug}
+              value={slug}
+              variant="segmented"
+              onClick={slug === active ? () => onChange(slug) : undefined}
+            >
               {name}
             </TabsTab>
           ))}
@@ -55,7 +63,12 @@ export function TableViews({ views, active, onChange }: Props) {
           <DropdownMenuContent align="start">
             <DropdownMenuRadioGroup value={active} onValueChange={onChange}>
               {more.map(({ name, slug }) => (
-                <DropdownMenuRadioItem key={slug} value={slug} closeOnClick>
+                <DropdownMenuRadioItem
+                  key={slug}
+                  value={slug}
+                  closeOnClick
+                  onClick={slug === active ? () => onChange(slug) : undefined}
+                >
                   {name}
                 </DropdownMenuRadioItem>
               ))}
