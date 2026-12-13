@@ -43,7 +43,7 @@ function TabsTab({
       data-slot="tabs-tab"
       className={cn(
         variant === "segmented"
-          ? "rounded-lg px-1.5 text-sm font-medium text-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-active:bg-background data-active:shadow-xs"
+          ? "shrink-0 rounded-lg px-1.5 text-sm font-medium whitespace-nowrap text-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-active:bg-background data-active:shadow-xs"
           : "-mb-px border-b-2 border-transparent pb-2 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50 data-active:border-primary data-active:text-foreground",
         className,
       )}

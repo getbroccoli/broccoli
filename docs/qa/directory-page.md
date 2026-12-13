@@ -30,7 +30,7 @@ A manual check of the People page against a development stack.
 - [ ] Open a saved Location filter with its metadata request failing. The list shows a retry. Retry after restoring the metadata request and check the location still applies.
 - [ ] Add two Job title chips. Type in the first, then immediately remove it. The second stays empty. Repeat, typing in the second and removing the first. The second keeps the typed value.
 - [ ] Type in a new Job title chip, immediately switch to “is empty”, then switch back to “contains”. The discarded text stays empty.
-- [ ] The toolbar is one row in the table's card: the "Filter…" pill on the left; Org chart, Sort, Columns and "…" on the right. Column headers are uppercase.
+- [ ] The toolbar is one row in the table's card: the "Filter…" pill on the left; Diagram, Sort, Columns and "…" on the right. Column headers are uppercase.
 - [ ] Typing in Filter… offers "Find “…” in people" first; picking it filters by first name, last name, full name or email, ignoring case, adds a “…” chip, puts `q` in the URL and goes back to the first page. The chip's remove button and Clear both drop it.
 - [ ] Sort shows "Sort · 1" while a column sorts; picking a column and Descending matches the header caret and the URL.
 - [ ] "…" has Reset columns, which restores hidden and moved columns.
@@ -38,7 +38,7 @@ A manual check of the People page against a development stack.
 
 ## Diagram
 
-- [ ] "Org chart" sits at the right of the toolbar, before Sort, and opens "People · Org chart"; it is there for anyone the People data proves may read people, also when the search or chips leaves the table empty.
+- [ ] "Diagram" sits at the right of the toolbar, before Sort, and opens "People · Org chart"; it is there for anyone the People data proves may read people, also when the search or chips leaves the table empty.
 - [ ] With a search active, the chart ignores it: it reads everyone the caller may read and shows "All people · table search does not apply". The chips stay on the table and the chart ignores them.
 - [ ] Closing the chart returns to the same search, chips, sort and page. The chart's checks are in [People org chart](people-org-chart.md).
 
@@ -79,7 +79,7 @@ As an admin, with terms "Scotland" added in Settings › Employment terms (the d
 
 - [ ] `/people?sort=bogus&dir=sideways&after=junk&q=` opens the normal list.
 - [ ] With the API failing, the page shows "Couldn’t load people" and "Try again" reloads the list once the API is back.
-- [ ] At a narrow canvas the table scrolls sideways inside its frame, the Name column and header row stay pinned, the Department and Manager columns are readable, and the Filter… pill stays reachable and the chips wrap. Below 900 px the toolbar's Org chart, Sort and Columns show icons only, each with its label for a screen reader.
+- [ ] At a narrow canvas the table scrolls sideways inside its frame, the Name column and header row stay pinned, the Department and Manager columns are readable, and the Filter… pill stays reachable and the chips wrap. Below 900 px the toolbar's Diagram, Sort and Columns show icons only, each with its label for a screen reader.
 
 ## Reset setup
 
