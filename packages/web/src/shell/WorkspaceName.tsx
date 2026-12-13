@@ -11,7 +11,8 @@ type Props = {
 
 /**
  * The company's name: a placeholder until the company is read, so the shell never shows Broccoli's
- * own name, or another made-up value, in the company's place.
+ * own name, or another made-up value, in its place. A page with no company reads `name: null`, and
+ * then shows Broccoli's name as the page's own.
  */
 export function WorkspaceName({ company, className }: Props) {
   if (!company) return <Skeleton className={cn("h-4 w-24", className)} />;

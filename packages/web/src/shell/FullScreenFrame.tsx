@@ -6,7 +6,7 @@ import { useFocusHeadingOnNavigation } from "./useFocusHeadingOnNavigation";
 import { WorkspaceName } from "./WorkspaceName";
 
 type Props = {
-  /** Who the page belongs to; a placeholder for the name until it reads. */
+  /** Who the page belongs to: a placeholder for the name until it reads, or null for no company. */
   company: { name: string | null; logoUrl: string | null } | undefined;
   /** Across the top, such as the acting-as banner. */
   banner?: ReactNode;

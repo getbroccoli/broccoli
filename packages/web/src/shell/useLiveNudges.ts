@@ -47,8 +47,8 @@ type LiveMessage =
  * same way, and a hidden query reads from the server when shown next.
  *
  * A dropped stream reopens, and every query on screen reads again then, keeping what it shows until
- * the new answer, for a change made while it was closed; what no query on screen shows reads from
- * the API when it shows next.
+ * the new answer, for a change made while it was closed; an answer no query on screen reads that
+ * root field of reads from the API when it shows next.
  */
 export function useLiveNudges(signedIn: boolean): void {
   const apolloClient = useApolloClient();
