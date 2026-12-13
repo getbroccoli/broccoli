@@ -20,7 +20,10 @@ export const Route = createFileRoute("/f/$moduleId/$processKey")({
     const start = Route.useLoaderData();
     const { moduleId, processKey } = Route.useParams();
     return (
-      <FullScreenFrame company={start.outcome === "opened" ? start.company : undefined}>
+      // A refused start names no company: the frame shows Broccoli's own name for its page.
+      <FullScreenFrame
+        company={start.outcome === "opened" ? start.company : { name: null, logoUrl: null }}
+      >
         {/* A new key per opened run, so each starts on its own first page. */}
         <PublicProcessPage
           key={start.outcome === "opened" ? start.screenRun.id : "refused"}

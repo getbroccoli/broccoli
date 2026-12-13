@@ -20,6 +20,7 @@ import { t } from "@/i18n";
 
 import { CompanyLogo } from "./CompanyLogo";
 import { useMenuFinalFocus } from "./useMenuFinalFocus";
+import { WorkspaceName } from "./WorkspaceName";
 
 /** The operations, besides workspace settings and module options, that open a Settings page of their own. */
 const SETTINGS_OPERATIONS = [
@@ -39,7 +40,6 @@ export function WorkspaceMenu() {
   const { onOpenChange, finalFocus } = useMenuFinalFocus();
   // Outside the menu, which closes when an item is chosen.
   const [exitingDemo, setExitingDemo] = useState(false);
-  const name = company?.name ?? t("workspace.name");
   const logo = <CompanyLogo url={company?.logoUrl} />;
   const managesWorkspace = me.operations.includes("MANAGE_WORKSPACE");
   // Without workspace settings, Settings opens on the module settings and module options the person changes.
@@ -61,12 +61,10 @@ export function WorkspaceMenu() {
               className="group/workspace flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-foreground/5 aria-expanded:bg-foreground/5"
             >
               {logo}
-              <span
-                title={name}
+              <WorkspaceName
+                company={company}
                 className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight"
-              >
-                {name}
-              </span>
+              />
               {mode === "SANDBOX" && (
                 <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
                   {t("sandbox.banner.label")}
@@ -84,7 +82,10 @@ export function WorkspaceMenu() {
           <DropdownMenuGroup>
             <DropdownMenuLabel className="flex items-center gap-2 px-2 py-2">
               {logo}
-              <span className="truncate text-[13px] font-semibold text-foreground">{name}</span>
+              <WorkspaceName
+                company={company}
+                className="truncate text-[13px] font-semibold text-foreground"
+              />
             </DropdownMenuLabel>
           </DropdownMenuGroup>
           {canManage && <DropdownMenuSeparator />}

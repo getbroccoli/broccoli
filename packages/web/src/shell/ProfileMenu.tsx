@@ -11,6 +11,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Skeleton,
 } from "@getbroccoli/web-sdk/ui";
 
 import { ProfileMenu_EmployeeFragmentDoc } from "@/__generated__/graphql";
@@ -45,16 +46,19 @@ export function ProfileMenu() {
   useReloadOnIdentityChange(SIGN_OUT_CHANNEL);
   // From the cache, so edits to your own panel show here at once.
   const employee = useFragment({ fragment: ProfileMenu_EmployeeFragmentDoc, from: me.employee });
-  // A user without a person record, such as the owner, goes by their email.
-  const person = (employee.complete && employee.data) || {
-    firstName: me.email,
-    lastName: "",
-    jobTitle: null,
-    avatarUrl: null,
-  };
-  const name = `${person.firstName} ${person.lastName}`.trim();
-  const avatar = (
+  // A user without a person record, such as the owner, goes by their email. One whose record is
+  // still being read shows a placeholder, so the menu never shows an id or another value instead.
+  const person =
+    employee.complete && employee.data
+      ? employee.data
+      : me.employee
+        ? null
+        : { firstName: me.email, lastName: "", jobTitle: null, avatarUrl: null };
+  const name = person ? `${person.firstName} ${person.lastName}`.trim() : "";
+  const avatar = person ? (
     <Avatar url={person.avatarUrl} firstName={person.firstName} lastName={person.lastName} />
+  ) : (
+    <Skeleton className="size-8 shrink-0 rounded-full" />
   );
 
   return (
@@ -74,8 +78,12 @@ export function ProfileMenu() {
               {avatar}
               {/* Narrow screens show the avatar only. */}
               <span className="flex min-w-0 flex-1 flex-col max-md:sr-only">
-                <span className="truncate text-xs font-medium">{name}</span>
-                {person.jobTitle && (
+                {person ? (
+                  <span className="truncate text-xs font-medium">{name}</span>
+                ) : (
+                  <Skeleton className="h-3 w-24" />
+                )}
+                {person?.jobTitle && (
                   <span className="truncate text-[11px] text-muted-foreground">
                     {person.jobTitle}
                   </span>
@@ -100,7 +108,11 @@ export function ProfileMenu() {
             <DropdownMenuLabel className="flex items-center gap-2 px-2 py-2">
               {avatar}
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-[13px] font-semibold text-foreground">{name}</span>
+                {person ? (
+                  <span className="truncate text-[13px] font-semibold text-foreground">{name}</span>
+                ) : (
+                  <Skeleton className="h-3 w-24" />
+                )}
                 {/* The sign-in email is the signed-in user's, not the person acted as. */}
                 {me.employee && !me.actingAs && (
                   <span className="truncate text-[11px] text-muted-foreground">{me.email}</span>

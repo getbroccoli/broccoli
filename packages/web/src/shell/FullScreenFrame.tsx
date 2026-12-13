@@ -1,13 +1,12 @@
 import { useRef, type ReactNode } from "react";
 import { Toaster } from "@getbroccoli/web-sdk/ui";
 
-import { t } from "@/i18n";
-
 import { CompanyLogo } from "./CompanyLogo";
 import { useFocusHeadingOnNavigation } from "./useFocusHeadingOnNavigation";
+import { WorkspaceName } from "./WorkspaceName";
 
 type Props = {
-  /** Who the page belongs to; Broccoli's name and sprout until it loads. */
+  /** Who the page belongs to; a placeholder for the name until it reads. */
   company: { name: string | null; logoUrl: string | null } | undefined;
   /** Across the top, such as the acting-as banner. */
   banner?: ReactNode;
@@ -23,7 +22,6 @@ type Props = {
 export function FullScreenFrame({ company, banner, backLink, children }: Props) {
   const main = useRef<HTMLElement>(null);
   useFocusHeadingOnNavigation(main);
-  const name = company?.name ?? t("workspace.name");
 
   return (
     <div className="flex h-full flex-col">
@@ -31,12 +29,10 @@ export function FullScreenFrame({ company, banner, backLink, children }: Props) 
       <div className="surface-grain flex min-h-0 w-full flex-1 flex-col bg-app-backdrop">
         <header className="flex shrink-0 items-center gap-3 px-3 py-2 md:px-4 md:py-3">
           <CompanyLogo url={company?.logoUrl} />
-          <span
-            title={name}
+          <WorkspaceName
+            company={company}
             className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight"
-          >
-            {name}
-          </span>
+          />
           {backLink}
         </header>
         <main ref={main} className="flex min-h-0 min-w-0 flex-1 p-2 pt-0 md:p-3 md:pt-0">
