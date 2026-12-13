@@ -57,7 +57,6 @@ export function RecordListToolbarStart({
           trailing={trailing}
         />
       )}
-      {!filterBar && trailing}
       {hasToolbarFilters && (
         <ListFilterPicker
           fields={allowedFields}
@@ -65,6 +64,7 @@ export function RecordListToolbarStart({
           onAdd={(condition) => changeSearch({ filter: [...viewerFilter, condition] })}
         />
       )}
+      {!filterBar && trailing}
       {viewerFilter.length > 0 && (
         <div className="order-last basis-full">
           <ListFilterChips

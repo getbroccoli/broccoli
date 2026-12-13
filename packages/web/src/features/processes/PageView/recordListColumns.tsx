@@ -38,9 +38,11 @@ export function recordListColumns({
     header: field.label,
     sortKey: main && field.sortable ? field.name : undefined,
     cell: (row) => {
+      // The first cell of a list that picks rows stays the keyboard's way to pick one.
+      const pickable = !(index === 0 && pick);
       // Labels change through their own save, which checks the record's update right rather than a
       // field's, so a list whose cells save at all shows them as the button that opens their picker.
-      if (field.kind === "LABELS" && changeEvent.bound && row.canUpdate) {
+      if (field.kind === "LABELS" && pickable && changeEvent.bound && row.canUpdate) {
         const value = row.values[field.name];
         return (
           <div className="-ml-1.5 min-w-32">
@@ -52,9 +54,8 @@ export function recordListColumns({
           </div>
         );
       }
-      // The first cell of a list that picks rows stays the keyboard's way to pick one.
       const editable =
-        !(index === 0 && pick) &&
+        pickable &&
         changeEvent.bound &&
         CELL_EDIT_KINDS.has(field.kind) &&
         field.name !== titleField &&
