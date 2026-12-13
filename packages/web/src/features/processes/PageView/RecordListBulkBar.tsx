@@ -40,7 +40,7 @@ export function RecordListBulkBar({
 }: {
   bulk: NonNullable<ReturnType<typeof useRecordListBulk>>;
   /** The built-in "Set field" menus, which come before the module's own actions. */
-  setFields?: Omit<ComponentProps<typeof BulkSetFields>, "selectedIds" | "onChanged">;
+  setFields?: Omit<ComponentProps<typeof BulkSetFields>, "selectedIds" | "onChanged" | "refresh">;
   /** Reads the list again after a "Set field" changed rows. */
   onChanged?: () => void;
   actions: ReactNode;
@@ -56,6 +56,7 @@ export function RecordListBulkBar({
                 <BulkSetFields
                   {...setFields}
                   selectedIds={bulk.selectedIds}
+                  refresh={() => onChanged?.()}
                   onChanged={() => {
                     bulk.clear();
                     onChanged?.();

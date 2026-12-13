@@ -4,7 +4,7 @@
 
 ### Added
 
-- A `RecordList` takes `bulkSetFields`, the choice, person, people, date and checkbox fields the viewer can change on every checked row. The bulk bar then starts with a "Set `<field>`" menu for each, says how many rows it could not change, and offers Undo. It needs `bulkSelection` and a record type with `storage`.
+- A `RecordList` takes `bulkSetFields`, the choice, person, date and checkbox fields the viewer can change on every checked row. The bulk bar then starts with a "Set `<field>`" menu for each, says how many rows it could not change, and offers Undo. It needs `bulkSelection` and a record type with `storage`.
 - Lists with more than five `views` show the first four and a "More…" menu for the rest.
 
 ### Changed

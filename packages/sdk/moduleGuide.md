@@ -331,7 +331,7 @@ In the module's `deleteProject` action, handle the project's issues first in the
 
 With catalog `^0.1.24`, bind `RecordList.bulkSelection` to `{ "$bindState": "/picked" }` and give its `bulkActions` slot a Button or Menu. The list stores checked row ids as a `string[]` at `/picked` and shows **Clear** beside the actions. Use one checkbox feature per list, `bulkSelection` or `checkField`. Use separate, non-overlapping paths for row-click `selection` and each list's `bulkSelection`.
 
-With catalog `^0.1.30`, name fields in `RecordList.bulkSetFields` (choice, person, people, date or checkbox fields of a record type with `storage`, which a viewer's update grant covers) to get a built-in "Set `<field>`" menu for each at the start of the bulk bar. It needs `bulkSelection`, saves through Broccoli with no action of your own, skips rows the viewer may not change and says how many, and offers Undo. Write a `bulkActions` Button only for what a field menu cannot do.
+With catalog `^0.1.30`, name fields in `RecordList.bulkSetFields` (choice, person, date or checkbox fields of a record type with `storage`, which a viewer's update grant covers) to get a built-in "Set `<field>`" menu for each at the start of the bulk bar. It needs `bulkSelection`, saves through Broccoli with no action of your own, skips rows the viewer may not change and says how many, and offers Undo. Write a `bulkActions` Button only for what a field menu cannot do.
 
 Have the bulk Button open a Dialog with `setState`, as above. Put these elements in the Dialog's children and `actions` slot, respectively:
 

@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.1.21
+
+### Added
+
+- The module guide explains `RecordList.bulkSetFields`, the built-in "Set field" menus in a list's bulk bar, for web SDK 0.1.30 or later.
+
+### Changed
+
+- None.
+
+### What to change in your module
+
+- Nothing. Use `bulkSetFields` instead of a bulk action that only sets one field.
+
 ## 0.1.20
 
 ### Changed

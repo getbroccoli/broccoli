@@ -30,6 +30,8 @@ export const processesEn = {
   "processes.list.bulkSet.done": "{count} changed",
   "processes.list.bulkSet.notChanged": "{count} of {total} not changed",
   "processes.list.bulkSet.undo": "Undo",
+  "processes.list.bulkSet.check": "Check",
+  "processes.list.bulkSet.uncheck": "Uncheck",
   "processes.record.refused": "You cannot see this record.",
   "processes.record.missing": "This record is not there, or you cannot see it.",
   "processes.record.loadFailed": "The record could not load.",
