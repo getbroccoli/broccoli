@@ -1,6 +1,6 @@
 # Label records
 
-Use `@getbroccoli/sdk` `^0.1.16` and page catalog `^0.1.24`. If your module depends on `@getbroccoli/web-sdk`, use `^0.1.24`.
+Use `@getbroccoli/sdk` `^0.1.17` and page catalog `^0.1.25`. If your module depends on `@getbroccoli/web-sdk`, use `^0.1.25`.
 
 1. Set `labels: true` on the record type registration. Core supplies the `labels` field. In the port’s list method, pass the caller’s `args` through to `listRecords` so filters apply before pagination.
 
