@@ -7,7 +7,6 @@ import { FieldSaveNote } from "./FieldSaveNote";
 import { fieldErrorText } from "./fieldErrorText";
 import { formPersonName, type ListField } from "./listField";
 import type { PageFieldError } from "./pageCall";
-import { RecordLabelPicker } from "./RecordLabelPicker";
 import { type FormValue, RecordFormField } from "./RecordFormField";
 import { useFieldEmitter, useFieldSave } from "./useFieldSave";
 import type { LinkedLabels } from "./useLinkedLabels";
@@ -57,15 +56,6 @@ export function EditableCell({ field, recordType, recordId, value, labels, on, e
     setResets((count) => count + 1);
     fieldSave.undo(field.name);
   };
-  // Labels save through their own picker, which reads the record's labels and sets them together.
-  if (field.kind === "LABELS") {
-    const labelIds = Array.isArray(value) ? value.map(String) : [];
-    return (
-      <div className="min-w-32" onClick={(event) => event.stopPropagation()}>
-        <RecordLabelPicker record={{ recordType, recordId }} labelIds={labelIds} canChange />
-      </div>
-    );
-  }
   return (
     // A change inside the cell, its menus included, is not a pick of the row. Its controls read
     // as the cell's value until hovered, without a picker's caret, which sits below the text.

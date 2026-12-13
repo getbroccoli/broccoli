@@ -104,7 +104,6 @@ export const CELL_EDIT_KINDS: ReadonlySet<ListField["kind"]> = new Set([
   "CHOICE",
   "PERSON",
   "PEOPLE",
-  "LABELS",
   "DATE",
   "BOOLEAN",
 ]);

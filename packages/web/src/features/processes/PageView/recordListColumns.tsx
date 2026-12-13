@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { EditableCell } from "./EditableCell";
 import { FieldValue } from "./FieldValue";
+import { RecordLabelPicker } from "./RecordLabelPicker";
 import { CELL_EDIT_KINDS, type ListField } from "./listField";
 import { PickButton } from "./PickButton";
 import type { ListRow } from "./RecordListRows";
@@ -37,6 +38,20 @@ export function recordListColumns({
     header: field.label,
     sortKey: main && field.sortable ? field.name : undefined,
     cell: (row) => {
+      // Labels change through their own save, which checks the record's update right rather than a
+      // field save, so an updatable cell shows them as the button that opens their picker.
+      if (field.kind === "LABELS" && row.canUpdate) {
+        const value = row.values[field.name];
+        return (
+          <div className="-ml-1.5 min-w-32">
+            <RecordLabelPicker
+              record={{ recordType: element.props.recordType, recordId: row.id }}
+              labelIds={Array.isArray(value) ? value.map(String) : []}
+              canChange
+            />
+          </div>
+        );
+      }
       // The first cell of a list that picks rows stays the keyboard's way to pick one.
       const editable =
         !(index === 0 && pick) &&
