@@ -121,7 +121,10 @@ export interface Records {
     recordType: RecordType,
     recordIds: readonly string[],
   ): Promise<Map<string, Label[]>>;
-  /** Replaces a record's labels with the caller's update rights, in the caller's transaction. */
+  /**
+   * Checks the caller's access to a committed record and replaces its labels in `tx`.
+   * For a record created in `tx`, check access yourself and use `trusted(tx).setLabels`.
+   */
   setLabels(
     ctx: SecurityContext,
     tx: Tx,
