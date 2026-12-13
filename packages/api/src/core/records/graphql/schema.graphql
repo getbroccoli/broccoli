@@ -210,6 +210,12 @@ type RecordsMutations {
   """
   saveField(input: RecordSaveFieldInput!): RecordSaveFieldPayload!
   """
+  Saves one plain field on each listed record of one type, as `saveField` does, each record in its
+  own transaction: a record the caller may not change, that is gone, or whose value is refused stays
+  as it was and is named in `refusedIds`, while the others save. At most 500 records.
+  """
+  saveFieldOfMany(input: RecordSaveFieldOfManyInput!): RecordSaveFieldOfManyPayload!
+  """
   Starts a new record from this one under a new name. Terms get today's working week, and each
   type's time off rules from the start of the current leave year; planned changes to both keep
   their dates. Nobody is on the new terms and no location starts people on them. Refused on
@@ -256,6 +262,36 @@ type RecordSaveFieldPayload {
 }
 
 union RecordSaveFieldError = InvalidInputError | NotFoundError
+
+input RecordSaveFieldOfManyInput {
+  "A record type without a dot in capitals, such as EMPLOYEE or TIME_OFF; a namespaced one in its exact case, such as acme.fleet.Job."
+  recordType: String!
+  "The field's name, one of the type's editable fields."
+  field: String!
+  "Each record with its new value."
+  values: [RecordFieldValueInput!]!
+}
+
+input RecordFieldValueInput {
+  recordId: ID!
+  "The new value, as it arrives from a page; null clears a field that is not required."
+  valueJson: JSON
+}
+
+"One record's value of one field."
+type RecordFieldValue {
+  recordId: ID!
+  valueJson: JSON
+}
+
+type RecordSaveFieldOfManyPayload {
+  "The records that saved, each with the field's value before, as `records` reads it, to put back; null on failure."
+  saved: [RecordFieldValue!]
+  "The records left as they were; null on failure."
+  refusedIds: [ID!]
+  "The refusal of the whole request; null when it ran."
+  error: RecordSaveFieldError
+}
 
 input RecordCloneInput {
   "A record type without a dot in capitals, such as EMPLOYEE or TIME_OFF; a namespaced one in its exact case, such as acme.fleet.Job."

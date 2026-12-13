@@ -65,3 +65,21 @@ mutation SaveRecordField($input: RecordSaveFieldInput!) {
     }
   }
 }
+
+mutation SaveRecordFieldOfMany($input: RecordSaveFieldOfManyInput!) {
+  records {
+    saveFieldOfMany(input: $input) {
+      saved {
+        recordId
+        valueJson
+      }
+      refusedIds
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}

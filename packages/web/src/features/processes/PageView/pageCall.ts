@@ -80,6 +80,8 @@ export type PageCallState = {
   emitWithSuccess: (emit: () => void, onSaved: () => void) => void;
   /** The page's forms, which a refusal reaches. */
   forms: PageForms;
+  /** Reads the page's lists, records and history again after a write outside its calls; absent off an app page. */
+  refresh?: () => Promise<void>;
 };
 
 /** How a tracked call ends: whether it toasts, and the page title it changes, if one. */

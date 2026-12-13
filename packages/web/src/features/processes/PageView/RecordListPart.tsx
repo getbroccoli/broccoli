@@ -2,13 +2,14 @@ import { LockSimple, Tray, WarningCircle } from "@phosphor-icons/react";
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
 import { type RecordListProps } from "@getbroccoli/web-sdk/pages";
 import { Button, DataTable, type DataTableSort, TableState } from "@getbroccoli/web-sdk/ui";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useContext, useState } from "react";
 
 import { t } from "@/i18n";
 
 import { bulkScopeOf } from "./bulkAction";
 import { FoldHeading } from "./FoldHeading";
 import { foldTitleOf } from "./foldTitleOf";
+import { PageCall } from "./pageCall";
 import { fieldsOf, type ListRecordType } from "./listField";
 import { RecordListBulkBar, RecordListPageCheck } from "./RecordListBulkBar";
 import { RecordListControls } from "./RecordListControls";
@@ -62,6 +63,7 @@ export function RecordListPart({
     Boolean(bindings?.checkState) || changeEvent.bound || Boolean(element.props.bulkSetFields),
   );
   const { types, type, query, after, setAfter, changeSearch, records, viewer } = listState;
+  const { refresh: refreshPage } = useContext(PageCall);
   const { columns, sort } = query;
   const main = query.hasToolbar || query.views.length > 0;
   const hasFilterBar = Boolean(element.props.filterBar && type);
@@ -191,8 +193,9 @@ export function RecordListPart({
       {selecting && (
         <RecordListBulkBar
           bulk={bulk}
-          setFields={rows && bulkSetOf(element.props, type, rows)}
-          onChanged={() => void records.refetch()}
+          setFields={bulkSetOf(element.props, type)}
+          // The whole page reads again, so its other lists show the change too.
+          onChanged={() => void (refreshPage ? refreshPage() : records.refetch())}
           actions={slots?.bulkActions}
         />
       )}
@@ -214,10 +217,9 @@ export function RecordListPart({
 function bulkSetOf(
   { recordType, bulkSetFields = [] }: RecordListProps,
   type: ListRecordType | undefined,
-  rows: Row[],
 ) {
   const fields = bulkSetFields.flatMap((name) => fieldsOf(type).find((f) => f.name === name) ?? []);
-  return { recordType, fields, rows };
+  return { recordType, fields };
 }
 
 function pagerOf(

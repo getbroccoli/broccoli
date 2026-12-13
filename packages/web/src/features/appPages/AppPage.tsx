@@ -246,6 +246,7 @@ export function AppPage({ page }: Props) {
                 callFrom,
                 forms,
                 emitWithSuccess: (emit, onSaved) => emitFollowing(emit, { onSaved }),
+                refresh: () => refreshAfter({ toast: false }, undefined),
               }}
             >
               <PageView

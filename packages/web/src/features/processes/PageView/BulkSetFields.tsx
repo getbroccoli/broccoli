@@ -3,71 +3,63 @@ import { Button, Popover, PopoverContent, PopoverTrigger } from "@getbroccoli/we
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
-import { SaveRecordFieldDocument } from "@/__generated__/graphql";
+import { SaveRecordFieldOfManyDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import type { ListField } from "./listField";
 import { type FormValue, RecordFormField } from "./RecordFormField";
-import type { ListRow } from "./RecordListRows";
 
 type Props = {
   recordType: string;
   fields: ListField[];
-  rows: ListRow[];
+  /** Every checked row, on this page or another. */
   selectedIds: ReadonlySet<string>;
-  /** Reads the list again and ends the selection once something changed. */
+  /** Reads the page again and ends the selection once something changed. */
   onChanged: () => void;
-  /** Reads the list again, keeping the selection. */
+  /** Reads the page again, keeping the selection. */
   refresh: () => void;
 };
 
+type FieldValue = { recordId: string; valueJson?: unknown };
+
 /** One "Set field" menu for each field a list lets the viewer change on every checked row. */
-export function BulkSetFields({
-  recordType,
-  fields,
-  rows,
-  selectedIds,
-  onChanged,
-  refresh,
-}: Props) {
-  const [save] = usePayloadMutation(SaveRecordFieldDocument);
-  const setField = async (
-    field: string,
-    targets: ListRow[],
-    valueOf: (row: ListRow) => unknown,
-  ) => {
-    const results = await Promise.all(
-      targets.map((row) =>
-        save({
-          variables: { input: { recordType, recordId: row.id, field, valueJson: valueOf(row) } },
-        }).then(
-          () => row,
-          () => undefined,
-        ),
-      ),
-    );
-    return results.filter((row) => row !== undefined);
+export function BulkSetFields({ recordType, fields, selectedIds, onChanged, refresh }: Props) {
+  const [save] = usePayloadMutation(SaveRecordFieldOfManyDocument);
+  const setField = async (field: string, values: FieldValue[]) => {
+    try {
+      const { saved, refusedIds } = await save({
+        variables: { input: { recordType, field, values } },
+      });
+      return { saved: saved ?? [], refused: refusedIds?.length ?? 0 };
+    } catch {
+      // The whole request was refused or failed: nothing saved.
+      return { saved: [], refused: values.length };
+    }
   };
   const apply = async (field: string, value: unknown) => {
-    const targets = rows.filter(
-      (row) => selectedIds.has(row.id) && row.canUpdate && row.editableFields?.includes(field),
+    const total = selectedIds.size;
+    const { saved, refused } = await setField(
+      field,
+      [...selectedIds].map((recordId) => ({ recordId, valueJson: value })),
     );
-    const saved = await setField(field, targets, () => value);
-    const notChanged = selectedIds.size - saved.length;
     if (saved.length > 0) onChanged();
     const message = t("processes.list.bulkSet.done", { count: String(saved.length) });
-    // Undo needs every old value; a field the list did not load has none to put back.
-    const undo = saved.every((row) => field in row.values) && {
-      label: t("processes.list.bulkSet.undo"),
-      onClick: () => void setField(field, saved, (row) => row.values[field]).then(refresh),
-    };
-    const action = saved.length > 0 && undo ? { action: undo } : undefined;
-    if (notChanged > 0) {
+    const action =
+      saved.length > 0
+        ? {
+            action: {
+              label: t("processes.list.bulkSet.undo"),
+              onClick: () =>
+                void setField(
+                  field,
+                  saved.map(({ recordId, valueJson }) => ({ recordId, valueJson })),
+                ).then(refresh),
+            },
+          }
+        : undefined;
+    if (refused > 0) {
       toast.warning(
-        t("processes.list.bulkSet.notChanged", {
-          count: String(notChanged),
-          total: String(selectedIds.size),
-        }),
+        t("processes.list.bulkSet.notChanged", { count: String(refused), total: String(total) }),
         saved.length > 0 ? { description: message, ...action } : undefined,
       );
     } else toast.success(message, action);

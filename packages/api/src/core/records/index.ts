@@ -118,6 +118,7 @@ export function recordsManifest(
         readEmployeeNamesByUser,
         saveField,
         transact,
+        logger,
       }),
       ...causeResolvers(historyCauseLabels),
     },

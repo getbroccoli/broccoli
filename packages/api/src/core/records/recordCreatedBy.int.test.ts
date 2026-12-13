@@ -128,6 +128,7 @@ async function readRecordCreator(orm: Orm, transact: Transact, viewer: SecurityC
       },
       saveField: (ctx, tx, input) => records.saveField(ctx, tx, input),
       transact,
+      logger,
     }),
   });
   onTestFinished(() => server.stop());
