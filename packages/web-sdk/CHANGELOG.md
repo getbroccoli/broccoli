@@ -12,9 +12,9 @@
 
 - `FilterBar` opens from a "Filter…" pill and renders no box of its own: put it in a toolbar or another wrapping flex row. Its chips wrap onto their own line.
 - `ColumnsMenu` no longer has Reset columns; `DataTable` puts it in the "…" menu.
-- A `DataTable`'s bulk bar stays while its rows reload.
+- A `DataTable`'s bulk bar stays while its rows reload, its buttons disabled.
 - Segmented `TabsTab`s keep their label on one line; a strip too wide for its row scrolls.
-- A `RecordList`'s toolbar is one row: views, the Filter pill, actions, Sort, Columns and a "…" menu with Reset columns and Reset view. Typing in the pill finds text in the title field. "Set `<field>`" in the bulk bar changes every checked row, on other pages too, and the page's other lists show the change.
+- A `RecordList`'s toolbar is one row: views, the Filter pill, actions, Sort, Columns and a "…" menu with Reset columns and Reset view. Typing in the pill finds text in the title field. "Set `<field>`" in the bulk bar changes every checked row (at most 500), on other pages too, and the page's other lists show the change.
 
 ### What to change in your module
 

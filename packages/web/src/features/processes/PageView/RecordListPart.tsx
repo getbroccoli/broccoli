@@ -122,27 +122,29 @@ export function RecordListPart({
   const selecting = bulk && bulk.selectedIds.size > 0;
   // A list with no rows on its first page says so in one line, without headers or an illustration.
   const noRows = !notice && after === null && records.data !== undefined && !rows?.length;
+  // A filter that matches nothing keeps the table, so the toolbar and the chip being typed stay put.
+  const emptyLine = noRows && !filtered;
   const pager = connection && pagerOf(connection, after, setAfter);
   const foldedEmpty = fold && !notice && !rows?.length && after === null;
   const showEmptyFold = foldedEmpty && (query.views.length > 0 || filtered || canFilter);
   const showResults = !fold || (foldedEmpty ? showEmptyFold && noRows : open);
   const emptyList = (
     <EmptyRecordList
-      title={filtered ? t("processes.list.noMatches") : (empty ?? t("processes.list.empty"))}
+      title={empty ?? t("processes.list.empty")}
       actions={!selecting && !fold && slots?.actions}
     />
   );
   // On a wide screen the toolbar and bulk bar sit in the table's card; elsewhere above the rows.
-  const inCard = showResults && !noRows;
+  const inCard = showResults && !emptyLine;
   const toolbar =
-    !selecting && (showControls || (!fold && !noRows && slots?.actions))
+    !selecting && (showControls || (!fold && !emptyLine && slots?.actions))
       ? recordListToolbar({
           list: listState,
           columns: tableColumns,
           filterBar: hasFilterBar,
           titleField: type?.titleField,
           reopen: foldedEmpty ? () => setOpen(true) : undefined,
-          actions: !fold && !noRows && slots?.actions,
+          actions: !fold && !emptyLine && slots?.actions,
         })
       : undefined;
   const bulkBar = selecting && (
@@ -154,6 +156,9 @@ export function RecordListPart({
       actions={slots?.bulkActions}
     />
   );
+  const rowsNotice =
+    notice ??
+    (noRows ? <TableState icon={Tray} title={t("processes.list.noMatches")} /> : undefined);
   const list = (
     <>
       <div className="hidden md:block">
@@ -172,7 +177,7 @@ export function RecordListPart({
           isLoading={isLoading}
           // The empty line shows in place of the table, so the table has none of its own.
           emptyState={null}
-          notice={notice}
+          notice={rowsNotice}
           pager={pager}
         />
       </div>
@@ -186,7 +191,7 @@ export function RecordListPart({
           bulk && shownRows?.length ? <RecordListPageCheck bulk={bulk} rows={shownRows} /> : null
         }
         pick={pick}
-        notice={notice}
+        notice={rowsNotice}
         isLoading={isLoading}
         pager={pager}
       />
@@ -208,7 +213,7 @@ export function RecordListPart({
       {toolbar && (showResults || showEmptyFold) && (
         <TableToolbar className={cn(inCard && "md:hidden")} {...toolbar} />
       )}
-      {showResults && (noRows ? emptyList : list)}
+      {showResults && (emptyLine ? emptyList : list)}
     </div>
   );
 }

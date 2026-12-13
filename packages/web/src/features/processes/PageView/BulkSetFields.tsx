@@ -1,11 +1,12 @@
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@getbroccoli/web-sdk/ui";
-import { useId, useState } from "react";
+import { use, useId, useState } from "react";
 import { toast } from "sonner";
 
 import { SaveRecordFieldOfManyDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { BulkActionsDisabled } from "./bulkAction";
 import type { ListField } from "./listField";
 import { type FormValue, RecordFormField } from "./RecordFormField";
 
@@ -22,9 +23,13 @@ type Props = {
 
 type FieldValue = { recordId: string; valueJson?: unknown };
 
+/** The most rows one "Set field" changes, as the server allows. */
+const BULK_SET_MAX = 500;
+
 /** One "Set field" menu for each field a list lets the viewer change on every checked row. */
 export function BulkSetFields({ recordType, fields, selectedIds, onChanged, refresh }: Props) {
   const [save] = usePayloadMutation(SaveRecordFieldOfManyDocument);
+  const disabled = use(BulkActionsDisabled);
   const setField = async (field: string, values: FieldValue[]) => {
     try {
       const { saved, refusedIds } = await save({
@@ -32,16 +37,37 @@ export function BulkSetFields({ recordType, fields, selectedIds, onChanged, refr
       });
       return { saved: saved ?? [], refused: refusedIds?.length ?? 0 };
     } catch {
-      // The whole request was refused or failed: nothing saved.
-      return { saved: [], refused: values.length };
+      // Some rows may have saved before the request failed: the list reads them again.
+      refresh();
+      toast.error(t("processes.list.bulkSet.failed"));
+      return undefined;
+    }
+  };
+  const undo = async (field: string, saved: FieldValue[]) => {
+    const result = await setField(field, saved);
+    if (!result) return;
+    refresh();
+    if (result.refused > 0) {
+      toast.warning(
+        t("processes.list.bulkSet.notRestored", {
+          count: String(result.refused),
+          total: String(saved.length),
+        }),
+      );
     }
   };
   const apply = async (field: string, value: unknown) => {
     const total = selectedIds.size;
-    const { saved, refused } = await setField(
+    if (total > BULK_SET_MAX) {
+      toast.error(t("processes.list.bulkSet.tooMany", { max: String(BULK_SET_MAX) }));
+      return;
+    }
+    const result = await setField(
       field,
       [...selectedIds].map((recordId) => ({ recordId, valueJson: value })),
     );
+    if (!result) return;
+    const { saved, refused } = result;
     if (saved.length > 0) onChanged();
     const message = t("processes.list.bulkSet.done", { count: String(saved.length) });
     const action =
@@ -50,10 +76,10 @@ export function BulkSetFields({ recordType, fields, selectedIds, onChanged, refr
             action: {
               label: t("processes.list.bulkSet.undo"),
               onClick: () =>
-                void setField(
+                void undo(
                   field,
                   saved.map(({ recordId, valueJson }) => ({ recordId, valueJson })),
-                ).then(refresh),
+                ),
             },
           }
         : undefined;
@@ -65,16 +91,30 @@ export function BulkSetFields({ recordType, fields, selectedIds, onChanged, refr
     } else toast.success(message, action);
   };
   return fields.map((field) => (
-    <SetFieldMenu key={field.name} field={field} onSet={(value) => void apply(field.name, value)} />
+    <SetFieldMenu
+      key={field.name}
+      field={field}
+      disabled={disabled}
+      onSet={(value) => void apply(field.name, value)}
+    />
   ));
 }
 
-function SetFieldMenu({ field, onSet }: { field: ListField; onSet: (value: FormValue) => void }) {
+type SetFieldMenuProps = {
+  field: ListField;
+  disabled: boolean;
+  onSet: (value: FormValue) => void;
+};
+
+function SetFieldMenu({ field, disabled, onSet }: SetFieldMenuProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button type="button" variant="outline" size="sm" />}>
+      <PopoverTrigger
+        disabled={disabled}
+        render={<Button type="button" variant="outline" size="sm" />}
+      >
         {t("processes.list.bulkSet.set", { field: field.label })}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64">

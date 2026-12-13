@@ -145,6 +145,7 @@ export function DataTable<Row, SortKey extends string>({
     <section className="overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
       <DataTableBar
         bulkBar={selecting && bulkBar}
+        bulkDisabled={Boolean(selection?.disabled)}
         toolbar={toolbar}
         toolbarEnd={toolbarEnd}
         menu={menu}

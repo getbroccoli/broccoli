@@ -9,6 +9,8 @@ import { TableToolbar } from "./TableToolbar";
 
 type Props = {
   bulkBar: ReactNode;
+  /** The rows reload, so the bulk bar's actions wait. */
+  bulkDisabled: boolean;
   toolbar: ReactNode;
   toolbarEnd: ReactNode;
   menu: ReactNode;
@@ -20,6 +22,7 @@ type Props = {
 /** The bulk bar while rows are selected, else the toolbar with Columns and the "…" menu. */
 export function DataTableBar({
   bulkBar,
+  bulkDisabled,
   toolbar,
   toolbarEnd,
   menu,
@@ -29,7 +32,9 @@ export function DataTableBar({
   if (bulkBar) {
     return (
       <div className="flex min-h-[53px] flex-wrap items-center gap-3 border-b border-border/60 bg-row-selected px-3 py-2.5">
-        {bulkBar}
+        <fieldset disabled={bulkDisabled} className="contents">
+          {bulkBar}
+        </fieldset>
       </div>
     );
   }
