@@ -4,7 +4,12 @@ import {
   type RecordListProps,
   tabSlugOf,
 } from "@getbroccoli/web-sdk/pages";
-import { filterChipSchema, type FilterChip, type FilterField } from "@getbroccoli/web-sdk/ui";
+import {
+  filterChipSchema,
+  operatorsOf,
+  type FilterChip,
+  type FilterField,
+} from "@getbroccoli/web-sdk/ui";
 
 import { openTabOf } from "./openTabOf";
 import { viewerFilterOf, type ViewerFilterField } from "./viewerFilterOf";
@@ -103,7 +108,7 @@ function toolbarQueryOf<F extends Field>(
   };
 }
 
-/** The chips the address names, or the open view's; only those this list's bar can show. */
+/** The chips the address names, or the open view's; only those this list's bar can offer. */
 function chipsOf(
   asked: unknown,
   viewChips: readonly FilterChip[],
@@ -113,11 +118,18 @@ function chipsOf(
   if (!Array.isArray(asked)) return viewChips.slice(0, filterSlots);
   const chips = asked.flatMap((input) => {
     const parsed = filterChipSchema.safeParse(input);
-    return parsed.success && fields.some(({ name }) => name === parsed.data.field)
-      ? [parsed.data]
-      : [];
+    return parsed.success && offeredBy(parsed.data, fields) ? [parsed.data] : [];
   });
   return chips.slice(0, filterSlots);
+}
+
+/**
+ * Whether the bar offers this chip on its field. Only the field and operator are checked, so a chip
+ * whose labels or options still load stays visible instead of vanishing between two reads.
+ */
+function offeredBy(chip: FilterChip, fields: readonly FilterField[]): boolean {
+  const field = fields.find(({ name }) => name === chip.field);
+  return Boolean(field) && operatorsOf(field!.kind).includes(chip.operator);
 }
 
 function columnsOf(asked: unknown, available: string[], defaults: string[]): string[] {

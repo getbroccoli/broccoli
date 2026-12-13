@@ -98,6 +98,7 @@ it.each<{ name: string; condition: RecordListFilter }>([
     condition: { field: "status", equals: "planned", contains: "plan" },
   },
   { name: "a number's several values", condition: { field: "score", in: [5, 7] } },
+  { name: "an empty list", condition: { field: "status", in: [] } },
   { name: "a text field's equality", condition: { field: "reference", equals: "acme" } },
 ])("keeps $name hidden", ({ condition }) => {
   expect(viewChipsOf([condition], fields)).toEqual({ chips: [], hidden: [condition] });

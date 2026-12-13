@@ -71,12 +71,13 @@ function oneValueChip(
   return null;
 }
 
-/** Several values as the field's chips take them, one by one or as a list. */
+/** Several values as the field's chips take them, one by one or as a list; no value is no chip. */
 function manyValuesChip(
   offered: readonly FilterOperator[],
   field: string,
   values: readonly unknown[],
 ): FilterChip | null {
+  if (values.length === 0) return null;
   if (offered.includes("isAnyOf")) return { field, operator: "isAnyOf", value: [...values] };
   if (values.length === 1 && offered.includes("is"))
     return { field, operator: "is", value: values[0] };

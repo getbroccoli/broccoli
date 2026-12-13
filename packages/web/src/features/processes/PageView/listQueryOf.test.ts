@@ -62,9 +62,14 @@ it("keeps no chips for an empty chip list in the address", () => {
   expect(listQueryOf(search, filteredList, fields, chipFields).chips).toEqual([]);
 });
 
-it("drops malformed chips and chips on fields the bar does not offer", () => {
+it("drops malformed chips, chips on other fields and chips the field's kind does not offer", () => {
   const search = {
-    chips: [chips[0], { field: "status" }, { field: "notes", operator: "contains", value: "x" }],
+    chips: [
+      chips[0],
+      { field: "status" },
+      { field: "notes", operator: "contains", value: "x" },
+      { field: "status", operator: "is", value: "planned" },
+    ],
   };
 
   expect(listQueryOf(search, filteredList, fields, chipFields).chips).toEqual([chips[0]]);
