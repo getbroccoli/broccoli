@@ -67,6 +67,7 @@ export const processesEn = {
   "processes.form.nameLoading": "Loading…",
   "processes.form.nameUnknown": "Name unavailable",
   "processes.form.add": "Add",
+  "processes.form.addPeople": "Add people",
   "processes.form.addToField": "Add to {field}",
   "processes.form.removeMember": "Remove {name} from {field}",
   "processes.form.searchRecords": "Find a record…",

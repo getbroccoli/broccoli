@@ -1,32 +1,49 @@
+import { Plus } from "@phosphor-icons/react";
+import { Button, Checkbox, cn, Input } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
-import { Button, Checkbox, Input } from "@getbroccoli/web-sdk/ui";
 
-import type { LabelDetailsFragment } from "@/__generated__/graphql";
-import { LabelChip, useCreateLabel, useLabels, useSetRecordLabels } from "@/features/labels";
+import type { LabelColour } from "@/__generated__/graphql";
+import {
+  LabelChip,
+  LabelChipView,
+  labelColoursForNew,
+  SWATCH_CLASSES,
+  useCreateLabel,
+  useLabels,
+  useSetRecordLabels,
+} from "@/features/labels";
 import { t } from "@/i18n";
 
 type Props = {
   record: { recordType: string; recordId: string };
-  labels: readonly LabelDetailsFragment[];
+  /** The ids of the labels the record holds. */
+  selectedIds: readonly string[];
+  /** Whether the viewer may change the record, so may create a label from here too. */
+  canChange: boolean;
   busy: boolean;
   save: (write: () => Promise<unknown>) => void;
 };
 
-export function LabelChoices({ record, labels, busy, save }: Props) {
+/** The labels a record may take: a search over the shared labels, and a new label named from it. */
+export function LabelChoices({ record, selectedIds, canChange, busy, save }: Props) {
   const [search, setSearch] = useState("");
+  const [colour, setColour] = useState<LabelColour>();
   const catalogue = useLabels();
   const [createLabel, creation] = useCreateLabel();
   const [setLabels, setting] = useSetRecordLabels();
-  const selected = labels.map(({ id }) => id);
   const name = search.trim();
   const match = name.toLowerCase();
   const all = catalogue.data?.labels ?? [];
   const matches = all.filter(
     (label) =>
-      (!label.archived || selected.includes(label.id)) && label.name.toLowerCase().includes(match),
+      (!label.archived || selectedIds.includes(label.id)) &&
+      label.name.toLowerCase().includes(match),
   );
-  const offerCreate =
-    catalogue.data && name && !all.some((label) => label.name.toLowerCase() === match);
+  const offerCreate = Boolean(
+    canChange && catalogue.data && name && !all.some((label) => label.name.toLowerCase() === match),
+  );
+  const colours = labelColoursForNew(all.map((label) => label.colour));
+  const chosen = colour && colours.includes(colour) ? colour : colours[0];
   const error =
     setting.payloadError?.message ??
     creation.payloadError?.message ??
@@ -35,10 +52,12 @@ export function LabelChoices({ record, labels, busy, save }: Props) {
     setLabels({ variables: { input: { ...record, labelIds } } }).catch(() => undefined);
   const create = async () => {
     try {
-      const { label } = await createLabel({ variables: { input: { ...record, name } } });
+      const { label } = await createLabel({
+        variables: { input: { ...record, name, colour: chosen } },
+      });
       if (label) {
         setSearch("");
-        await change([...selected, label.id]);
+        await change([...selectedIds, label.id]);
       }
     } catch {
       void catalogue.refetch().catch(() => undefined);
@@ -50,12 +69,17 @@ export function LabelChoices({ record, labels, busy, save }: Props) {
       <Input
         value={search}
         disabled={busy}
-        placeholder={t("labels.search")}
-        aria-label={t("labels.search")}
+        placeholder={t("labels.searchOrCreate")}
+        aria-label={t("labels.searchOrCreate")}
         onChange={(event) => {
           setSearch(event.target.value);
           creation.reset();
           setting.reset();
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || !offerCreate) return;
+          event.preventDefault();
+          save(create);
         }}
       />
       <div className="max-h-56 overflow-y-auto p-1">
@@ -66,12 +90,14 @@ export function LabelChoices({ record, labels, busy, save }: Props) {
           >
             <Checkbox
               disabled={busy}
-              checked={selected.includes(label.id)}
+              checked={selectedIds.includes(label.id)}
               onCheckedChange={(checked) => {
                 creation.reset();
                 save(() =>
                   change(
-                    checked ? [...selected, label.id] : selected.filter((id) => id !== label.id),
+                    checked
+                      ? [...selectedIds, label.id]
+                      : selectedIds.filter((id) => id !== label.id),
                   ),
                 );
               }}
@@ -83,10 +109,41 @@ export function LabelChoices({ record, labels, busy, save }: Props) {
           <p className="px-2 py-1.5 text-sm text-muted-foreground">{t("labels.noMatches")}</p>
         )}
       </div>
-      {offerCreate && (
-        <Button type="button" variant="ghost" disabled={busy} onClick={() => save(create)}>
-          {t("labels.createNamed", { name })}
-        </Button>
+      {offerCreate && chosen && (
+        <div className="grid gap-2 rounded-md border border-border p-2">
+          <LabelChipView name={name} colour={chosen} />
+          <div
+            role="radiogroup"
+            aria-label={t("labels.colour")}
+            className="flex items-center gap-1.5"
+          >
+            {colours.map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={option === chosen}
+                aria-label={t(`labels.colour.${option}`)}
+                className={cn(
+                  "size-5 shrink-0 rounded-full ring-offset-2 ring-offset-background",
+                  SWATCH_CLASSES[option],
+                  option === chosen && "ring-2 ring-foreground",
+                )}
+                onClick={() => setColour(option)}
+              />
+            ))}
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => save(create)}
+          >
+            <Plus aria-hidden />
+            {t("labels.create", { name })}
+          </Button>
+        </div>
       )}
       {(error || catalogue.error) && (
         <p role="alert" className="text-sm text-destructive">

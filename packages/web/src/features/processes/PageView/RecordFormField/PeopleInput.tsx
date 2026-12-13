@@ -1,5 +1,4 @@
-import { X } from "@phosphor-icons/react";
-import { Avatar } from "@getbroccoli/web-sdk/people";
+import { PencilSimple, X } from "@phosphor-icons/react";
 import {
   Button,
   FieldError,
@@ -15,6 +14,7 @@ import { t } from "@/i18n";
 import { describedByOf } from "../describedByOf";
 import { FieldLabel } from "../FieldLabel";
 import type { ListField } from "../listField";
+import { PersonChip } from "./PersonChip";
 
 /** A person as a people field shows them: their photo, and their names when known. */
 export type PersonShown = {
@@ -43,7 +43,10 @@ type Props = {
   onPersonPicked: (person: PersonOption) => void;
 };
 
-/** A people field: the record's people as avatar rows, added through the people search and removed one by one. */
+/**
+ * A people field: the record's people as chips, which open the people search to add one and
+ * the same rows to take one off. A viewer who may not change the record reads the chips.
+ */
 export function PeopleInput({
   id,
   field,
@@ -57,83 +60,104 @@ export function PeopleInput({
   onPersonPicked,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const nameOf = (personId: string) => {
+    const person = personOf(personId);
+    return person ? personName(person) : shown(personId);
+  };
+  if (disabled) {
+    return (
+      <div className="grid gap-1.5">
+        <FieldLabel htmlFor={id} label={field.label} hint={hint} />
+        <div
+          id={id}
+          role="group"
+          aria-labelledby={`${id}-label`}
+          aria-describedby={describedByOf(id, hint, error)}
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {value.length ? (
+            value.map((personId) => (
+              <PersonChip key={personId} name={nameOf(personId)} person={personOf(personId)} />
+            ))
+          ) : (
+            <span className="text-sm text-muted-foreground">{t("processes.form.none")}</span>
+          )}
+        </div>
+        <FieldError id={`${id}-error`} message={error} />
+      </div>
+    );
+  }
   return (
     <div className="grid gap-1.5">
       <FieldLabel htmlFor={id} label={field.label} hint={hint} />
-      <div
-        id={id}
-        role="group"
-        aria-labelledby={`${id}-label`}
-        aria-invalid={error !== undefined}
-        aria-describedby={describedByOf(id, hint, error)}
-        className="grid gap-1"
-      >
-        {value.length === 0 ? (
-          <span className="text-sm text-muted-foreground">{t("processes.form.none")}</span>
-        ) : (
-          <ul className="grid gap-1">
-            {value.map((personId) => {
-              const person = personOf(personId);
-              const name = person ? personName(person) : shown(personId);
-              return (
-                <li key={personId} className="flex min-h-11 items-center gap-2 md:min-h-8">
-                  {person && (
-                    <Avatar
-                      url={person.avatarUrl}
-                      firstName={person.firstName ?? ""}
-                      lastName={person.lastName ?? ""}
-                      className="size-6"
-                    />
+      <div>
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger
+            render={
+              <button
+                id={id}
+                type="button"
+                aria-invalid={error !== undefined}
+                aria-describedby={describedByOf(id, hint, error)}
+                className="group/field flex w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                  {value.length ? (
+                    value.map((personId) => (
+                      <PersonChip
+                        key={personId}
+                        name={nameOf(personId)}
+                        person={personOf(personId)}
+                      />
+                    ))
+                  ) : (
+                    <span className="text-sm text-muted-foreground">
+                      {t("processes.form.addPeople")}
+                    </span>
                   )}
-                  <span className="truncate">{name}</span>
-                  {!disabled && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t("processes.form.removeMember", { name, field: field.label })}
-                      className="ml-auto size-11 md:size-8"
-                      onClick={() => onChange(value.filter((each) => each !== personId))}
-                    >
-                      <X aria-hidden />
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {!disabled && (
-          <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="lg"
-                  className="min-h-11 w-fit md:min-h-9"
-                  aria-label={t("processes.form.addToField", { field: field.label })}
-                >
-                  {t("processes.form.add")}
-                </Button>
-              }
+                </span>
+                <PencilSimple
+                  aria-hidden
+                  className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/field:opacity-100 group-focus-visible/field:opacity-100"
+                />
+              </button>
+            }
+          />
+          <PopoverContent align="start" className="w-72 p-0">
+            {value.length > 0 && (
+              <ul className="max-h-48 overflow-y-auto border-b border-border p-1">
+                {value.map((personId) => {
+                  const name = nameOf(personId);
+                  return (
+                    <li key={personId} className="flex items-center gap-2 rounded-md px-2 py-1.5">
+                      <PersonChip name={name} person={personOf(personId)} />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t("processes.form.removeMember", { name, field: field.label })}
+                        className="ml-auto size-8"
+                        onClick={() => onChange(value.filter((each) => each !== personId))}
+                      >
+                        <X aria-hidden />
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <EmployeeSearch
+              label={field.label}
+              excludedIds={value}
+              selectedId=""
+              onPick={(person) => {
+                if (!person) return;
+                onPersonPicked(person);
+                onChange([...value, person.id]);
+              }}
             />
-            <PopoverContent align="start" className="w-72 p-0">
-              <EmployeeSearch
-                label={field.label}
-                excludedIds={value}
-                selectedId=""
-                onPick={(person) => {
-                  if (person) {
-                    onPersonPicked(person);
-                    onChange([...value, person.id]);
-                  }
-                  setOpen(false);
-                }}
-              />
-            </PopoverContent>
-          </Popover>
-        )}
+          </PopoverContent>
+        </Popover>
       </div>
       <FieldError id={`${id}-error`} message={error} />
     </div>
