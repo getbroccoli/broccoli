@@ -1,4 +1,5 @@
 import { TableViews } from "@getbroccoli/web-sdk/ui";
+import type { ReactNode } from "react";
 
 import { EmployeeFilterBar } from "@/features/employees";
 import { t } from "@/i18n";
@@ -13,7 +14,8 @@ export function RecordListToolbarStart({
   list: { query, changeSearch, viewer },
   filterBar,
   titleField,
-}: RecordListToolbarProps) {
+  actions,
+}: RecordListToolbarProps & { actions?: ReactNode }) {
   const { views, view, hasToolbarFilters, viewerFilter, filterSlots, allowedFields } = query;
   const changeView = (slug: string) =>
     changeSearch({
@@ -52,8 +54,10 @@ export function RecordListToolbarStart({
               ? { views, onChange: changeView, heading: t("processes.list.savedViews") }
               : undefined
           }
+          trailing={actions}
         />
       )}
+      {!filterBar && actions}
       {hasToolbarFilters && (
         <ListFilterPicker
           fields={allowedFields}

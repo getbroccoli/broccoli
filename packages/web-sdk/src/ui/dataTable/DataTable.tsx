@@ -53,8 +53,12 @@ interface DataTableProps<Row, SortKey extends string> {
   notice?: ReactNode;
   /** True while rows load; rows already shown stay, dimmed. */
   isLoading?: boolean;
-  /** The left side of the toolbar, such as views and the filter field; it may wrap chips onto a second line. */
-  toolbar?: ReactNode;
+  /**
+   * The left side of the toolbar, such as views and the filter field; it may wrap chips onto a
+   * second line. A function takes the toolbar's right side, so its chips keep those actions beside
+   * them.
+   */
+  toolbar?: ReactNode | ((actions: ReactNode) => ReactNode);
   /** The right side of the toolbar, before Columns, such as a Sort menu. */
   toolbarEnd?: ReactNode;
   /** Items of the toolbar's "…" menu after Reset columns, such as Reset view. */

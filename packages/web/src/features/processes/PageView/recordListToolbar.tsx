@@ -21,8 +21,9 @@ export type RecordListToolbarList = Pick<
 >;
 
 /**
- * A record list's toolbar parts, its changes reopening a folded list first, for `DataTable` or `TableToolbar`: views and filters on the left;
- * the list's actions, Sort and Columns on the right; resets in the "…" menu.
+ * A record list's toolbar parts, its changes reopening a folded list first, for `DataTable` or
+ * `TableToolbar`: views and filters on the left, their chips beside the actions' row; resets in
+ * the "…" menu.
  */
 export function recordListToolbar({
   list,
@@ -50,7 +51,7 @@ export function recordListToolbar({
   const main = hasToolbar || views.length > 0;
   const sorts = main && props.columns.some(({ sortKey }) => sortKey);
   return {
-    start: <RecordListToolbarStart {...parts} />,
+    start: (actions: ReactNode) => <RecordListToolbarStart {...parts} actions={actions} />,
     end: (props.actions || sorts || hasColumnMenu) && (
       <RecordListToolbarEnd {...parts} sorts={sorts} />
     ),

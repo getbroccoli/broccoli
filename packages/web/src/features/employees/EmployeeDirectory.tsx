@@ -119,13 +119,7 @@ export function EmployeeDirectory() {
   const selectable = canAct ? selected : [];
   const listedPeople = new Set(listed?.flatMap(({ id, type }) => (type === "PERSON" ? [id] : [])));
   // The names of the people the page's person columns hold, in one read.
-  const namesLoading = useCustomFieldPeople(
-    (rows ?? []).flatMap(({ fields }) =>
-      fields.flatMap(({ field, valueJson }) =>
-        listedPeople.has(field.id) ? [valueJson as string | null] : [],
-      ),
-    ),
-  );
+  const namesLoading = useCustomFieldPeople(personColumnValues(rows, listedPeople));
   const columns = employeeColumns(departmentColourById, canInvite, listed ?? [], namesLoading);
   return (
     <>
@@ -163,7 +157,7 @@ export function EmployeeDirectory() {
             onOpenChart={canOpenChart ? chart.open : undefined}
           />
         }
-        toolbar={
+        toolbar={(actions) => (
           <PeopleToolbar
             query={search.q}
             onQueryChange={list.changeQuery}
@@ -172,8 +166,9 @@ export function EmployeeDirectory() {
             onFilterChange={changeFilter}
             customFieldsFailed={!listed && !customSort && !!customFields.error}
             onRetryCustomFields={() => void customFields.refetch()}
+            actions={actions}
           />
-        }
+        )}
         notice={
           list.error
             ? // Only what failed: the list waits for the fields its custom sort needs.
@@ -226,6 +221,18 @@ export function EmployeeDirectory() {
         onInvited={() => select(new Set())}
       />
     </>
+  );
+}
+
+/** The values of the page's person columns, whose names one read fetches. */
+function personColumnValues(
+  rows: readonly { fields: readonly { field: { id: string }; valueJson: unknown }[] }[] | undefined,
+  listedPeople: ReadonlySet<string>,
+) {
+  return (rows ?? []).flatMap(({ fields }) =>
+    fields.flatMap(({ field, valueJson }) =>
+      listedPeople.has(field.id) ? [valueJson as string | null] : [],
+    ),
   );
 }
 

@@ -11,7 +11,7 @@ type Props = {
   bulkBar: ReactNode;
   /** The rows reload, so the bulk bar's actions wait. */
   bulkDisabled: boolean;
-  toolbar: ReactNode;
+  toolbar: ReactNode | ((actions: ReactNode) => ReactNode);
   toolbarEnd: ReactNode;
   menu: ReactNode;
   /** The columns a person may choose, when the table offers Columns. */

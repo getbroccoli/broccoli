@@ -22,6 +22,11 @@ type Props = {
   search?: FilterBarSearch;
   /** Saved views the field offers under a heading. */
   views?: FilterBarViews;
+  /**
+   * The toolbar's actions, so the chips row keeps them beside the chips instead of on a row of its
+   * own; with no chips they sit at the end of the field's row.
+   */
+  trailing?: ReactNode;
 };
 
 /**
@@ -40,6 +45,7 @@ export function FilterBar({
   renderLinkPicker,
   search,
   views,
+  trailing,
 }: Props) {
   const offered = fields.filter(
     ({ kind }) =>
@@ -57,7 +63,7 @@ export function FilterBar({
         search={search}
         views={views}
       />
-      {(chips.length > 0 || search?.query) && (
+      {chips.length > 0 || search?.query ? (
         <div className="order-last flex basis-full flex-wrap items-center gap-1.5">
           {search?.query && (
             <span className="inline-flex h-7 items-center gap-1 rounded-full border border-border bg-muted/40 pr-1 pl-2.5 text-xs">
@@ -99,7 +105,10 @@ export function FilterBar({
           >
             {text.clear}
           </Button>
+          {trailing}
         </div>
+      ) : (
+        trailing
       )}
     </>
   );
