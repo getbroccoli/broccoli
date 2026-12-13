@@ -7,8 +7,9 @@ import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk
 
 import { parseRasterImage, type RasterImage } from "../../../utils";
 import { createEmployeeSetupService } from "../../employees";
+import { permissionProfilesRepository } from "../../../core/security";
 import type { TaskService } from "../../../core/tasks";
-import { type DemoTask, demoPeople, demoTasks } from "../domain";
+import { type DemoTask, DEMO_PEOPLE_PARTNER, demoPeople, demoTasks } from "../domain";
 
 const employeeSetup = createEmployeeSetupService();
 
@@ -45,6 +46,7 @@ export function createDemoFillService({
           const demoEmployees = await employees.trusted(tx).read([...idsByEmail.values()]);
           for (const { fill } of demoParts) await fill(ctx, tx, [...demoEmployees.values()]);
           await addDemoTasks(ctx, tx, tasks, demoTasks(today), idsByEmail);
+          await addDemoPeoplePartnerProfile(tx);
         }
       };
     },
@@ -88,6 +90,20 @@ async function addDemoTasks(
       askedByEmployeeId: idsByEmail.get(askedByEmail)!,
     });
   }
+}
+
+/**
+ * Writes the demo's People Partner profile with nobody holding it: a self-hosted demo signs in only
+ * the owner, and a sandbox gives it to the HR person.
+ */
+async function addDemoPeoplePartnerProfile(tx: Tx) {
+  await permissionProfilesRepository(tx).insert({
+    key: DEMO_PEOPLE_PARTNER.key,
+    label: DEMO_PEOPLE_PARTNER.label,
+    description: DEMO_PEOPLE_PARTNER.description,
+    added: [...DEMO_PEOPLE_PARTNER.grants],
+    operationsAdded: [],
+  });
 }
 
 /** The shipped avatars are 256 px WebP files of about 10 KB. */

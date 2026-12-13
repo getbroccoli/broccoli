@@ -12,7 +12,12 @@ export {
   createPackageDemoFill,
   prepareDemoPeople,
 } from "./app";
-export { DEMO_OWNER_NAME, demoPeople } from "./domain";
+export {
+  DEMO_OWNER_NAME,
+  DEMO_PEOPLE_PARTNER,
+  DEMO_PEOPLE_PARTNER_KEY,
+  demoPeople,
+} from "./domain";
 export type { PackageDemoFillService } from "./app";
 
 /** The sample company an owner can start with instead of importing their people; and exiting it. */
