@@ -13,6 +13,7 @@ import type { SecurityResolver } from "../security";
 import {
   createRecordAttachmentService,
   createRecordCloneService,
+  createRecordFieldSaveOfManyService,
   createRecordHistoryReaderService,
   createRecordPortService,
   type RecordAttachmentHandleDependencies,
@@ -98,6 +99,7 @@ export function recordsManifest(
   ) => express.Router;
 } {
   const attachmentService = createRecordAttachmentService({ orm, registry, ...attachments });
+  const port = createRecordPortService(registry);
   return {
     name: "records",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
@@ -113,11 +115,12 @@ export function recordsManifest(
       ...createResolvers(registry, {
         reader: createRecordHistoryReaderService(orm, registry),
         cloner: createRecordCloneService({ orm, transact, logger, registry }),
-        port: createRecordPortService(registry),
+        port,
         attachments: attachmentService,
         readEmployeeNamesByUser,
         saveField,
         transact,
+        fieldSavesOfMany: createRecordFieldSaveOfManyService({ saveField, transact, port, logger }),
       }),
       ...causeResolvers(historyCauseLabels),
     },

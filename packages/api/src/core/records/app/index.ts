@@ -26,6 +26,10 @@ export {
   type RecordAttachmentServiceDependencies,
 } from "./recordAttachmentService";
 export { createRecordCloneService, type RecordCloneService } from "./recordCloneService";
+export {
+  createRecordFieldSaveOfManyService,
+  type RecordFieldSaveOfManyService,
+} from "./recordFieldSaveOfManyService";
 export { recordProcessActions } from "./recordProcessActions";
 export { createRecordsHandle, type RecordAttachmentHandleDependencies } from "./recordsHandle";
 export { createWriteModeService, type WriteModeService } from "./writeModeService";

@@ -1,20 +1,28 @@
 import { LockSimple, Tray, WarningCircle } from "@phosphor-icons/react";
-import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
+import { type ComponentRenderProps } from "@json-render/react";
 import { type RecordListProps } from "@getbroccoli/web-sdk/pages";
-import { Button, DataTable, type DataTableSort, TableState } from "@getbroccoli/web-sdk/ui";
-import { type ReactNode, useState } from "react";
+import {
+  Button,
+  cn,
+  DataTable,
+  type DataTableSort,
+  TableState,
+  TableToolbar,
+} from "@getbroccoli/web-sdk/ui";
+import { type ReactNode, useContext, useState } from "react";
 
 import { t } from "@/i18n";
 
 import { bulkScopeOf } from "./bulkAction";
 import { FoldHeading } from "./FoldHeading";
 import { foldTitleOf } from "./foldTitleOf";
+import { PageCall } from "./pageCall";
 import { fieldsOf, type ListRecordType } from "./listField";
 import { RecordListBulkBar, RecordListPageCheck } from "./RecordListBulkBar";
-import { RecordListControls } from "./RecordListControls";
+import { recordListToolbar } from "./recordListToolbar";
+import { useRowCheck, useRowPick } from "./rowControls";
 import { recordListColumns } from "./recordListColumns";
 import { type ListRow, RecordListRows } from "./RecordListRows";
-import { RowCheck } from "./RowCheck";
 import { useTabRowCount } from "./tabRows";
 import { useLinkedLabels } from "./useLinkedLabels";
 import { useRecordList } from "./useRecordList";
@@ -23,6 +31,9 @@ import { useRecordListBulk } from "./useRecordListBulk";
 
 type Row = ListRow;
 
+/** The bulk bar's box above the rows, where it is not in the table's card. */
+const BULK_BAR_BOX =
+  "flex min-h-[53px] flex-wrap items-center gap-3 rounded-xl bg-row-selected px-3 py-2.5";
 const NO_SORT = { key: "", direction: "asc" } as const;
 
 /**
@@ -41,27 +52,16 @@ export function RecordListPart({
   slots,
 }: ComponentRenderProps<RecordListProps>) {
   const { fold, checkField, selectionField, empty } = element.props;
-  const [, select] = useBoundProp<string>(undefined, bindings?.selection);
-  const selectEvent = on("select");
-  const [, setCheck] = useBoundProp<{ id: string; value: boolean }>(
-    undefined,
-    bindings?.checkState,
-  );
-  const checkEvent = on("check");
   const changeEvent = on("change");
-  const pick =
-    bindings?.selection || selectEvent.bound
-      ? ({ id, values }: Row) => {
-          select(selectionField ? textOf(values[selectionField]) : id);
-          selectEvent.emit();
-        }
-      : undefined;
+  const pick = useRowPick(bindings?.selection, selectionField, on("select"));
   const [open, setOpen] = useState(false);
   const listState = useRecordList(
     element.props,
     Boolean(bindings?.checkState) || changeEvent.bound || Boolean(element.props.bulkSetFields),
   );
   const { types, type, query, after, setAfter, changeSearch, records, viewer } = listState;
+  const { refresh: refreshPage } = useContext(PageCall);
+  const { columns, sort } = query;
   const main = query.hasToolbar || query.views.length > 0;
   const hasFilterBar = Boolean(element.props.filterBar && type);
   const canFilter = viewer.canFilter;
@@ -78,27 +78,18 @@ export function RecordListPart({
     canUpdate: node.access?.canUpdate,
     editableFields: node.access?.editableFields,
   }));
-  const fields = query.columns.flatMap(
+  const fields = columns.flatMap(
     (name) => fieldsOf(type).find((field) => field.name === name) ?? [],
   );
   const labels = useLinkedLabels(fields, rows);
   const refused = types.data && !type;
   const failed = (types.error && !types.data) || (records.error && !records.data);
-  const checkLabel = type?.fields.find(({ name }) => name === checkField)?.label ?? "";
-  const check =
-    checkField === undefined
-      ? undefined
-      : (row: Row) => (
-          <RowCheck
-            checked={row.values[checkField] === true}
-            label={t("processes.list.check", { field: checkLabel, title: row.title })}
-            disabled={!bindings?.checkState || !row.canUpdate}
-            onChange={(value) => {
-              setCheck({ id: row.id, value });
-              checkEvent.emit();
-            }}
-          />
-        );
+  const check = useRowCheck(
+    checkField,
+    type?.fields.find(({ name }) => name === checkField)?.label ?? "",
+    bindings?.checkState,
+    on("check"),
+  );
 
   const tableColumns = recordListColumns({
     fields,
@@ -131,16 +122,44 @@ export function RecordListPart({
   const selecting = bulk && bulk.selectedIds.size > 0;
   // A list with no rows on its first page says so in one line, without headers or an illustration.
   const noRows = !notice && after === null && records.data !== undefined && !rows?.length;
+  // A filter that matches nothing keeps the table, so the toolbar and the chip being typed stay put.
+  const emptyLine = noRows && !filtered;
   const pager = connection && pagerOf(connection, after, setAfter);
   const foldedEmpty = fold && !notice && !rows?.length && after === null;
   const showEmptyFold = foldedEmpty && (query.views.length > 0 || filtered || canFilter);
   const showResults = !fold || (foldedEmpty ? showEmptyFold && noRows : open);
   const emptyList = (
     <EmptyRecordList
-      title={filtered ? t("processes.list.noMatches") : (empty ?? t("processes.list.empty"))}
+      title={empty ?? t("processes.list.empty")}
       actions={!selecting && !fold && slots?.actions}
     />
   );
+  // On a wide screen the toolbar and bulk bar sit in the table's card; elsewhere above the rows.
+  // A folded list hides its rows while they reload, so its toolbar stays above them and keeps focus.
+  const inCard = !fold && showResults && !emptyLine;
+  const toolbar =
+    !selecting && (showControls || (!fold && !emptyLine && slots?.actions))
+      ? recordListToolbar({
+          list: listState,
+          columns: tableColumns,
+          filterBar: hasFilterBar,
+          titleField: type?.titleField,
+          reopen: foldedEmpty ? () => setOpen(true) : undefined,
+          actions: !fold && !emptyLine && slots?.actions,
+        })
+      : undefined;
+  const bulkBar = selecting && (
+    <RecordListBulkBar
+      bulk={bulk}
+      setFields={bulkSetOf(element.props, type)}
+      // The whole page reads again, so its other lists show the change too.
+      onChanged={() => void (refreshPage ? refreshPage() : records.refetch())}
+      actions={slots?.bulkActions}
+    />
+  );
+  const rowsNotice =
+    notice ??
+    (noRows ? <TableState icon={Tray} title={t("processes.list.noMatches")} /> : undefined);
   const list = (
     <>
       <div className="hidden md:block">
@@ -150,12 +169,16 @@ export function RecordListPart({
           getRowId={({ id }) => id}
           onRowClick={pick}
           selection={bulk}
-          sort={query.sort ?? NO_SORT}
-          onSortChange={(next) => changeSearch({ sort: nextSortOf(query.sort, next) })}
+          bulkBar={inCard && bulkBar}
+          toolbar={inCard && toolbar?.start}
+          toolbarEnd={inCard && toolbar?.end}
+          menu={inCard && toolbar?.menu}
+          sort={sort ?? NO_SORT}
+          onSortChange={(next) => changeSearch({ sort: nextSortOf(sort, next) })}
           isLoading={isLoading}
           // The empty line shows in place of the table, so the table has none of its own.
           emptyState={null}
-          notice={notice}
+          notice={rowsNotice}
           pager={pager}
         />
       </div>
@@ -169,7 +192,7 @@ export function RecordListPart({
           bulk && shownRows?.length ? <RecordListPageCheck bulk={bulk} rows={shownRows} /> : null
         }
         pick={pick}
-        notice={notice}
+        notice={rowsNotice}
         isLoading={isLoading}
         pager={pager}
       />
@@ -177,8 +200,8 @@ export function RecordListPart({
   );
   // A part that shows nothing renders nothing, so a page's side column keeps no empty box of its
   // own: an aside holding only this list is :empty and collapses.
-  const showsControls = !selecting && Boolean(showControls || (!fold && !noRows && slots?.actions));
-  if (!(fold && !foldedEmpty) && !selecting && !showsControls && !showResults) return null;
+  const showsToolbar = Boolean(toolbar) && (showResults || showEmptyFold);
+  if (!(fold && !foldedEmpty) && !bulkBar && !showsToolbar && !showResults) return null;
   return (
     <div className="grid grid-cols-1 gap-2">
       {fold && !foldedEmpty && (
@@ -191,24 +214,11 @@ export function RecordListPart({
           actions={!selecting && slots?.actions}
         />
       )}
-      {selecting && (
-        <RecordListBulkBar
-          bulk={bulk}
-          setFields={rows && bulkSetOf(element.props, type, rows)}
-          onChanged={() => void records.refetch()}
-          actions={slots?.bulkActions}
-        />
+      {bulkBar && <div className={cn(BULK_BAR_BOX, inCard && "md:hidden")}>{bulkBar}</div>}
+      {toolbar && showsToolbar && (
+        <TableToolbar className={cn(inCard && "md:hidden")} {...toolbar} />
       )}
-      {showsControls && (
-        <RecordListControls
-          list={listState}
-          hidden={!showResults && !showEmptyFold}
-          filterBar={hasFilterBar}
-          reopen={foldedEmpty ? () => setOpen(true) : undefined}
-          actions={!fold && !noRows && slots?.actions}
-        />
-      )}
-      {showResults && (noRows ? emptyList : list)}
+      {showResults && (emptyLine ? emptyList : list)}
     </div>
   );
 }
@@ -217,10 +227,9 @@ export function RecordListPart({
 function bulkSetOf(
   { recordType, bulkSetFields = [] }: RecordListProps,
   type: ListRecordType | undefined,
-  rows: Row[],
 ) {
   const fields = bulkSetFields.flatMap((name) => fieldsOf(type).find((f) => f.name === name) ?? []);
-  return { recordType, fields, rows };
+  return { recordType, fields };
 }
 
 function pagerOf(
@@ -282,9 +291,4 @@ function listNotice({
       }
     />
   );
-}
-
-/** A field's value as a selection's text; empty when it is no text or number, so nothing opens. */
-function textOf(value: unknown): string {
-  return typeof value === "string" || typeof value === "number" ? String(value) : "";
 }

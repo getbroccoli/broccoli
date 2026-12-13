@@ -95,12 +95,17 @@ On the same stack, at 1440 and 390 px.
 
 ## List views and side details
 
+- [ ] The list's toolbar is one row in its card: view tabs, Filter…, then actions, Sort, Columns and "…" at the right. Rename a view in the page to a 60-character name, make it the sixth, open it from "More…", and check the trigger shows it cut off with "…" on one line.
+- [ ] With `filterBar: true`, type an item reference in Filter… and pick "Find “…” in Reference": a Reference contains chip appears and the rows match. Typing a view's name offers it under Saved views.
+- [ ] Sort's column and Descending set `sort=-date`; the header caret agrees. "…" › Reset view clears sort, filters, chips and columns.
 - [ ] On an asset with both open and done items, All items shows both. Open items shows the open rows for that asset. Reload `?view=open-items`; an unknown view opens All items.
 - [ ] Press Date three times. The address gets `sort=date`, then `sort=-date`, then drops `sort` and restores the original order.
 - [ ] Use Filter to add Status and a Points range. Add an Assignee filter with a person and repeat with Me. Check the chips and that the rows satisfy all active filters. Clear one chip with its remove button.
-- [ ] Filter until the list says "No matches." Verify the filter controls and chips are still available. Reload with an invalid filter alongside a valid one and check that only the valid chip applies.
+- [ ] Filter until the list says "No matches." Verify the filter controls and chips are still available, inside the table card. Keep typing in a text chip after it matches nothing: the chip keeps focus and its text. Reload with an invalid filter alongside a valid one and check that only the valid chip applies.
 - [ ] Use Columns to add Members and hide other columns. The last visible column cannot be hidden. Reload to check the shown columns. Changing view clears filters, sort and column choices, and takes the list back to its first page.
 - [ ] At 390 px, the controls wrap and the list fits. A folded list with rows puts its action next to its title and a folded list without rows stays hidden.
+- [ ] Give the Item list `bulkSelection` and `bulkSetFields: ["status"]`, with at least two pages, and open the same items in a second list on the page. Check a row on page one and another on page two, then Set Status › Done. Both rows change, the bulk bar says nothing was refused, and the second list shows the new status without a reload. As Ben, set a field on rows he may not update and check "N of M not changed", then Undo restores the rows that changed.
+- [ ] Checking a row swaps the toolbar for the bulk bar in the same place; the bar stays while the rows reload after Set, its buttons disabled until they load.
 - [ ] Open a page with tabs and check the active underline and any tab counts. On an asset page the read-only side values share the edit rows' label alignment and show as plain text. A `RecordDetail` in the main column still shows its card.
 
 ## Viewer filter chips

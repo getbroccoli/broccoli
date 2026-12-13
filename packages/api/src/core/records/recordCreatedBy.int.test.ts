@@ -24,6 +24,7 @@ import {
   createRecordHistoryReaderService,
   createRecordPortService,
 } from ".";
+import { createRecordFieldSaveOfManyService } from "./app";
 import { createResolvers } from "./graphql";
 
 test("names the signed-in user who created the record row", async ({ orm, seed, transact }) => {
@@ -128,6 +129,12 @@ async function readRecordCreator(orm: Orm, transact: Transact, viewer: SecurityC
       },
       saveField: (ctx, tx, input) => records.saveField(ctx, tx, input),
       transact,
+      fieldSavesOfMany: createRecordFieldSaveOfManyService({
+        saveField: (ctx, tx, input) => records.saveField(ctx, tx, input),
+        transact,
+        port: createRecordPortService(registry),
+        logger,
+      }),
     }),
   });
   onTestFinished(() => server.stop());

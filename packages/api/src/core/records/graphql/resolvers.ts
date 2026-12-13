@@ -16,11 +16,12 @@ import { opensInline } from "../../files";
 import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
 import { authorResolvers, type ReadEmployeeNamesByUser } from "./authorResolvers";
 import { keyOf, perTypeLoader, type RecordKey } from "./perTypeLoader";
-import { saveFieldResolver } from "./saveFieldResolver";
+import { saveFieldOfManyResolver, saveFieldResolver } from "./saveFieldResolver";
 import type {
   LoadedRecord,
   RecordAttachmentService,
   RecordCloneService,
+  RecordFieldSaveOfManyService,
   RecordHistoryReaderService,
   RecordPortService,
   VisibleHistoryLine,
@@ -44,6 +45,7 @@ export function createResolvers(
     readEmployeeNamesByUser,
     saveField,
     transact,
+    fieldSavesOfMany,
   }: {
     reader: RecordHistoryReaderService;
     cloner: RecordCloneService;
@@ -52,6 +54,7 @@ export function createResolvers(
     readEmployeeNamesByUser: ReadEmployeeNamesByUser;
     saveField: Records["saveField"];
     transact: Transact;
+    fieldSavesOfMany: RecordFieldSaveOfManyService;
   },
 ): Resolvers {
   const records = perRequest(
@@ -111,6 +114,7 @@ export function createResolvers(
     },
     RecordsMutations: {
       saveField: saveFieldResolver({ saveField, transact, port }),
+      saveFieldOfMany: saveFieldOfManyResolver(fieldSavesOfMany),
       clone: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["RecordClonePayload"]>(async () => {
           const recordType = parseRecordType(input.recordType);

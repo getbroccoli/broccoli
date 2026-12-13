@@ -1,7 +1,6 @@
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import { useState } from "react";
 
-import { Button } from "../../button";
 import {
   Command,
   CommandEmpty,
@@ -12,25 +11,35 @@ import {
 } from "../../command";
 import { Popover, PopoverContent, PopoverTrigger } from "../../popover";
 import { type FilterChip, type FilterField, newChip } from "../filterChips";
-import type { FilterBarText } from "./FilterBar";
+import { FilterPillButton } from "./FilterPillButton";
+import type { FilterBarSearch, FilterBarText, FilterBarViews } from "./FilterBar";
 
 type Props = {
   fields: readonly FilterField[];
   text: FilterBarText;
-  disabled: boolean;
+  /** Whether field filters can be added; search and views stay offered. */
+  canAdd: boolean;
   onAdd: (chip: FilterChip) => void;
+  search?: FilterBarSearch;
+  views?: FilterBarViews;
 };
 
-export function FilterCommand({ fields, text, disabled, onAdd }: Props) {
+/** The pill "Filter…" field: finds typed text, adds field filters and opens saved views. */
+export function FilterCommand({ fields, text, canAdd, onAdd, search: find, views }: Props) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const term = search.trim().toLocaleLowerCase();
   const matches = (label: string) => label.toLocaleLowerCase().includes(term);
-  const select = (chip: FilterChip) => {
-    onAdd(chip);
+  const close = () => {
     setOpen(false);
     setSearch("");
   };
+  const select = (chip: FilterChip) => {
+    onAdd(chip);
+    close();
+  };
+  const offered = canAdd ? fields : [];
+  const shownViews = views?.views.filter(({ name }) => matches(name)) ?? [];
   return (
     <Popover
       open={open}
@@ -40,17 +49,7 @@ export function FilterCommand({ fields, text, disabled, onAdd }: Props) {
       }}
     >
       <PopoverTrigger
-        render={
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={disabled}
-            className="w-44 justify-start gap-2 font-normal text-muted-foreground"
-          >
-            <MagnifyingGlass aria-hidden />
-            {text.filter}
-          </Button>
-        }
+        render={<FilterPillButton label={text.filter} disabled={!canAdd && !find && !views} />}
       />
       <PopoverContent align="start" className="w-80 max-w-[90vw] p-0">
         <Command shouldFilter={false}>
@@ -62,8 +61,22 @@ export function FilterCommand({ fields, text, disabled, onAdd }: Props) {
           />
           <CommandList>
             <CommandEmpty>{text.noMatches}</CommandEmpty>
+            {find && term && (
+              <CommandGroup heading={text.search}>
+                <CommandItem
+                  value="find"
+                  onSelect={() => {
+                    find.onFind(search.trim());
+                    close();
+                  }}
+                >
+                  <MagnifyingGlass aria-hidden />
+                  {find.label(search.trim())}
+                </CommandItem>
+              </CommandGroup>
+            )}
             <CommandGroup heading={text.properties}>
-              {fields
+              {offered
                 .filter(({ label }) => matches(label))
                 .map((field) => (
                   <CommandItem
@@ -77,7 +90,7 @@ export function FilterCommand({ fields, text, disabled, onAdd }: Props) {
             </CommandGroup>
             {term && (
               <CommandGroup heading={text.values}>
-                {fields.flatMap((field) =>
+                {offered.flatMap((field) =>
                   (field.kind === "choice" || field.kind === "labels" ? (field.options ?? []) : [])
                     .filter(({ label }) => matches(label))
                     .map((option) => (
@@ -91,6 +104,22 @@ export function FilterCommand({ fields, text, disabled, onAdd }: Props) {
                       </CommandItem>
                     )),
                 )}
+              </CommandGroup>
+            )}
+            {shownViews.length > 0 && (
+              <CommandGroup heading={views!.heading}>
+                {shownViews.map(({ slug, name }) => (
+                  <CommandItem
+                    key={slug}
+                    value={`view:${slug}`}
+                    onSelect={() => {
+                      views!.onChange(slug);
+                      close();
+                    }}
+                  >
+                    {name}
+                  </CommandItem>
+                ))}
               </CommandGroup>
             )}
           </CommandList>

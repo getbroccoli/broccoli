@@ -10,6 +10,7 @@ import { Checkbox as Checkbox_2 } from '@base-ui/react/checkbox';
 import { ClassProp } from 'class-variance-authority/types';
 import { ClassValue } from 'clsx';
 import { Command as Command_2 } from 'cmdk';
+import { ComponentProps } from 'react';
 import { DayPicker } from 'react-day-picker';
 import { Dialog as Dialog_2 } from '@base-ui/react/dialog';
 import { Icon } from '@phosphor-icons/react';
@@ -134,6 +135,7 @@ interface DataTableProps<Row, SortKey extends string> {
     getRowId: (row: Row) => string;
     groupOf?: (row: Row) => string;
     isLoading?: boolean;
+    menu?: ReactNode;
     notice?: ReactNode;
     onRowClick?: (row: Row) => void;
     // (undocumented)
@@ -147,6 +149,7 @@ interface DataTableProps<Row, SortKey extends string> {
     summary?: ReactNode;
     tableId?: string;
     toolbar?: ReactNode;
+    toolbarEnd?: ReactNode;
 }
 
 // @public
@@ -266,6 +269,13 @@ export function fieldFilterOf(input: FilterChip): FieldFilter | null;
 export function FilterBar(input: Props_4): JSX.Element;
 
 // @public (undocumented)
+export type FilterBarSearch = {
+    query?: string;
+    onFind: (text: string | undefined) => void;
+    label: (text: string) => string;
+};
+
+// @public (undocumented)
 export type FilterBarText = {
     filter: string;
     search: string;
@@ -282,6 +292,16 @@ export type FilterBarText = {
     to: string;
     yes: string;
     no: string;
+};
+
+// @public (undocumented)
+export type FilterBarViews = {
+    views: readonly {
+        slug: string;
+        name: string;
+    }[];
+    onChange: (slug: string) => void;
+    heading: string;
 };
 
 // @public
@@ -311,14 +331,10 @@ export interface FilterField {
         label: string;
         className?: string;
     }[];
-    to?: string | null;
 }
 
 // @public (undocumented)
-export type FilterKind = "text" | "number" | "date" | "boolean" | "choice" | "person" | "labels" | "link";
-
-// @public
-export type FilterLinkPickerProps = FilterPersonPickerProps;
+export type FilterKind = "text" | "number" | "date" | "boolean" | "choice" | "person";
 
 // @public (undocumented)
 export type FilterOperator = "contains" | "is" | "isAnyOf" | "isMe" | "atLeast" | "atMost" | "between" | "isEmpty" | "isNotEmpty";
@@ -374,6 +390,19 @@ type Props = {
 };
 
 // @public (undocumented)
+type Props_10 = ComponentProps<typeof Button> & {
+    icon: ReactNode;
+    label: string;
+};
+
+// @public (undocumented)
+type Props_11 = {
+    views: readonly View[];
+    active: string;
+    onChange: (slug: string) => void;
+};
+
+// @public (undocumented)
 type Props_2 = {
     title: string;
     action?: ReactNode;
@@ -405,7 +434,8 @@ type Props_4 = {
     children?: ReactNode;
     renderPersonPicker?: (props: FilterPersonPickerProps) => ReactNode;
     personLabel?: (id: string) => string | undefined;
-    renderLinkPicker?: (props: FilterLinkPickerProps) => ReactNode;
+    search?: FilterBarSearch;
+    views?: FilterBarViews;
 };
 
 // @public (undocumented)
@@ -435,9 +465,27 @@ type Props_6 = {
 };
 
 // @public (undocumented)
-type Props_7 = {
+type Props_7<SortKey extends string> = {
+    columns: readonly {
+        sortKey: SortKey;
+        header: string;
+    }[];
+    sort: DataTableSort<SortKey>;
+    onSortChange: (sort: DataTableSort<SortKey>) => void;
+};
+
+// @public (undocumented)
+type Props_8 = {
     tone: StatusTone;
     children: ReactNode;
+};
+
+// @public (undocumented)
+type Props_9 = {
+    start?: ReactNode;
+    end?: ReactNode;
+    menu?: ReactNode;
+    className?: string;
 };
 
 // @public
@@ -459,6 +507,9 @@ export function SheetTitle(input: Dialog_2.Title.Props): React_2.JSX.Element;
 export function Skeleton(input: React.ComponentProps<"div">): JSX.Element;
 
 // @public
+export function SortMenu<SortKey extends string>(input: Props_7<SortKey>): JSX.Element;
+
+// @public
 export function splitViews<V extends {
     slug: string;
 }>(views: readonly V[], activeSlug: string, maxShown?: number): {
@@ -468,7 +519,7 @@ export function splitViews<V extends {
 };
 
 // @public
-export function StatusPill(input: Props_7): JSX.Element;
+export function StatusPill(input: Props_8): JSX.Element;
 
 // @public
 export type StatusTone = "POSITIVE" | "NEGATIVE" | "PENDING" | "NEUTRAL";
@@ -517,6 +568,15 @@ interface TableStateProps {
     title: string;
 }
 
+// @public
+export function TableToolbar(input: Props_9): JSX.Element;
+
+// @public
+export function TableToolbarButton(input: Props_10): JSX.Element;
+
+// @public
+export function TableViews(input: Props_11): JSX.Element;
+
 // @public (undocumented)
 export function Tabs(input: Tabs_2.Root.Props): JSX.Element;
 
@@ -538,6 +598,12 @@ type TabsVariant = "underline" | "segmented";
 
 // @public
 export const Toaster: (input: ToasterProps) => JSX.Element;
+
+// @public (undocumented)
+type View = {
+    slug: string;
+    name: string;
+};
 
 // @public
 export function withOperator(chip: FilterChip, operator: FilterOperator): FilterChip;

@@ -23,9 +23,22 @@ export type EmployeeRow = EmployeeColumns_EmployeeFragment;
 
 /**
  * The directory's columns, built from every department's colour so a department's chip matches
- * its filter.
+ * its filter; then who can sign in, when shown, and the listed custom fields.
  */
 export function employeeColumns(
+  departmentColourById: ReadonlyMap<string, DepartmentColour>,
+  showSignIn: boolean,
+  listed: readonly ListedCustomField[],
+  namesLoading: boolean,
+): DataTableColumn<EmployeeRow, PeopleSortKey>[] {
+  return [
+    ...builtInColumns(departmentColourById),
+    ...(showSignIn ? [SIGN_IN_COLUMN] : []),
+    ...listed.map((field) => customFieldColumn(field, namesLoading)),
+  ];
+}
+
+function builtInColumns(
   departmentColourById: ReadonlyMap<string, DepartmentColour>,
 ): DataTableColumn<EmployeeRow, PeopleSortKey>[] {
   return [
@@ -91,7 +104,7 @@ export function employeeColumns(
 }
 
 /** Whether each person can sign in; only admins see it. */
-export const SIGN_IN_COLUMN: DataTableColumn<EmployeeRow, PeopleSortKey> = {
+const SIGN_IN_COLUMN: DataTableColumn<EmployeeRow, PeopleSortKey> = {
   id: "signIn",
   header: t("people.column.signIn"),
   cell: ({ signInStatus }) => <SignInCell status={signInStatus} />,
@@ -104,7 +117,7 @@ export type ListedCustomField = PeopleCustomFieldsQuery["customFields"][number];
  * A custom field's column, after the built-in ones: sorted by the field, each value as the
  * person's panel shows it; `namesLoading` while the names of the people it holds load.
  */
-export function customFieldColumn(
+function customFieldColumn(
   field: ListedCustomField,
   namesLoading: boolean,
 ): DataTableColumn<EmployeeRow, PeopleSortKey> {
