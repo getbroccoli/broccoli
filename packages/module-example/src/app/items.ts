@@ -86,7 +86,7 @@ export const boardPage: PageDeclaration = {
         type: "RecordList",
         props: {
           recordType: "acme.example.Item",
-          columns: ["asset", "assignee", "status", "labels"],
+          columns: ["asset", "assignee", "status"],
           filter: [{ field: "date", from: "$today", to: "$today" }],
           selection: { $bindState: "/selected/itemId" },
         },
