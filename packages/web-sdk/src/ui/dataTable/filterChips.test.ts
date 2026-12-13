@@ -13,6 +13,10 @@ import {
   withOperator,
 } from "./filterChips";
 
+/** A linked record's id, which a chip keeps whatever its cached title. */
+const LAPTOP = "4b7d2b90-8a2e-4a1e-8a7c-2f6f6c0f2b1d";
+const PROJECTOR = "6a1f8e40-3c1b-4c4e-9a4d-9f19b3a3d0a1";
+
 it.each<{ kind: FilterKind; operators: FilterOperator[] }>([
   { kind: "text", operators: ["contains", "isEmpty", "isNotEmpty"] },
   { kind: "number", operators: ["atLeast", "atMost", "between", "is", "isEmpty", "isNotEmpty"] },
@@ -139,9 +143,13 @@ it.each([
 });
 
 it.each([
-  { name: "available when every linked record exists", value: ["a"], available: true },
-  { name: "unavailable when a linked record is gone", value: ["a", "gone"], available: false },
-])("marks a link chip $name", ({ value, available }) => {
+  { name: "keeps a link chip's ids while their titles refresh", options: [] },
+  {
+    name: "keeps a link chip's ids while only some of their titles are cached",
+    options: [{ id: LAPTOP, label: "A laptop" }],
+  },
+])("$name", ({ options }) => {
+  const value = [LAPTOP, PROJECTOR];
   const chip = { field: "asset", operator: "isAnyOf", value } satisfies FilterChip;
   const fields: FilterField[] = [
     {
@@ -149,11 +157,12 @@ it.each([
       label: "Asset",
       kind: "link",
       to: "acme.example.Asset",
-      options: [{ id: "a", label: "A laptop" }],
+      options,
     },
   ];
 
-  expect(isAvailable(chip, fields)).toBe(available);
+  expect(isAvailable(chip, fields)).toBe(true);
+  expect(fieldFilterOf(chip)).toEqual({ field: "asset", inJson: value });
 });
 
 it.each([

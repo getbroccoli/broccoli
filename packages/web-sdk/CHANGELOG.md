@@ -8,6 +8,7 @@
 
 ### Changed
 
+- A link chip keeps the ids its picker selected while their titles are missing from the cache, showing a fallback label until the titles come back; only its label changes, never the condition it sends.
 - The page catalog's `RecordList` text names the labels and link fields a `filterBar` filters on.
 
 ### What to change in your module

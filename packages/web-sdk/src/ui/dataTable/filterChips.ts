@@ -101,11 +101,13 @@ export function isAvailable(chip: FilterChip, fields: readonly FilterField[]): b
   switch (field.kind) {
     case "choice":
     case "labels":
-    case "link":
       return values.every(
         (value) => value === null || field.options?.some(({ id }) => id === value),
       );
+    case "link":
     case "person":
+      // A link's options are the titles its picker cached, so a chip holds its ids whatever the
+      // cache knows: a title that went away only leaves the chip showing a fallback label.
       return values.every((value) => value === null || z.guid().safeParse(value).success);
     case "number":
       return values.every((value) => value === null || typeof value === "number");
