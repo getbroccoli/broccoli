@@ -1,4 +1,4 @@
-import { PencilSimple, X } from "@phosphor-icons/react";
+import { X } from "@phosphor-icons/react";
 import {
   Button,
   FieldError,
@@ -11,6 +11,7 @@ import { useState } from "react";
 import { EmployeeSearch, type PersonOption, personName } from "@/features/employees";
 import { t } from "@/i18n";
 
+import { ChipFieldTrigger } from "../ChipFieldTrigger";
 import { describedByOf } from "../describedByOf";
 import { FieldLabel } from "../FieldLabel";
 import type { ListField } from "../listField";
@@ -94,34 +95,26 @@ export function PeopleInput({
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger
             render={
-              <button
+              <ChipFieldTrigger
                 id={id}
-                type="button"
-                aria-label={t("processes.form.editField", { field: field.label })}
-                aria-invalid={error !== undefined}
-                aria-describedby={describedByOf(id, hint, error)}
-                className="group/field flex w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                label={t("processes.form.editField", { field: field.label })}
+                invalid={error !== undefined}
+                describedBy={describedByOf(id, hint, error)}
               >
-                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                  {value.length ? (
-                    value.map((personId) => (
-                      <PersonChip
-                        key={personId}
-                        name={nameOf(personId)}
-                        person={personOf(personId)}
-                      />
-                    ))
-                  ) : (
-                    <span className="text-sm text-muted-foreground">
-                      {t("processes.form.addPeople")}
-                    </span>
-                  )}
-                </span>
-                <PencilSimple
-                  aria-hidden
-                  className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/field:opacity-100 group-focus-visible/field:opacity-100"
-                />
-              </button>
+                {value.length ? (
+                  value.map((personId) => (
+                    <PersonChip
+                      key={personId}
+                      name={nameOf(personId)}
+                      person={personOf(personId)}
+                    />
+                  ))
+                ) : (
+                  <span className="text-sm text-muted-foreground">
+                    {t("processes.form.addPeople")}
+                  </span>
+                )}
+              </ChipFieldTrigger>
             }
           />
           <PopoverContent align="start" className="w-72 p-0">

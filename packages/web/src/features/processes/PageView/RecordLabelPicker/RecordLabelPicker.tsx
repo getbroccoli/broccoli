@@ -1,12 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { useViewer } from "@getbroccoli/web-sdk/people";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@getbroccoli/web-sdk/ui";
-import { PencilSimple } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 
 import { LabelChips } from "@/features/labels";
 import { t } from "@/i18n";
 
+import { ChipFieldTrigger } from "../ChipFieldTrigger";
 import { LabelChoices } from "./LabelChoices";
 
 type Props = {
@@ -67,23 +67,13 @@ export function RecordLabelPicker({ record, labelIds, canChange, refetch }: Prop
     >
       <PopoverTrigger
         render={
-          <button
-            type="button"
-            aria-label={t("labels.editRecord")}
-            className="group/field flex w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-          >
-            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-              {labelIds.length ? (
-                <LabelChips ids={labelIds} />
-              ) : (
-                <span className="text-sm text-muted-foreground">{t("labels.addRecord")}</span>
-              )}
-            </span>
-            <PencilSimple
-              aria-hidden
-              className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover/field:opacity-100 group-focus-visible/field:opacity-100"
-            />
-          </button>
+          <ChipFieldTrigger label={t("labels.editRecord")}>
+            {labelIds.length ? (
+              <LabelChips ids={labelIds} />
+            ) : (
+              <span className="text-sm text-muted-foreground">{t("labels.addRecord")}</span>
+            )}
+          </ChipFieldTrigger>
         }
       />
       <PopoverContent className="w-72 p-0" aria-label={t("labels.editRecord")}>
