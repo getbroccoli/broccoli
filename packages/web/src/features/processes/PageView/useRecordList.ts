@@ -14,13 +14,14 @@ import { RecordListRowsDocument, RecordListTypeDocument } from "@/__generated__/
 
 import { CREATED_BY, fieldsOf, type ListField } from "./listField";
 import { listQueryOf, type ListSearch } from "./listQueryOf";
+import { useSavedRecordListView } from "./useSavedRecordListView";
 
 /** Reads one page of a record list, starting again when its query changes. */
 export function useRecordList(props: RecordListProps, withAccess: boolean) {
   const { recordType, selectionField, checkField } = props;
   const types = useQuery(RecordListTypeDocument, { fetchPolicy: "cache-first" });
   const type = types.data?.recordTypes.find((each) => each.recordType === recordType);
-  const search = useSearch({ strict: false });
+  const search: ListSearch = useSearch({ strict: false });
   const navigate = useNavigate();
   const query = listQueryOf(search, props, fieldsOf(type));
   const { columns, order } = query;
@@ -39,6 +40,7 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
       search: (previous: Record<string, unknown>) => ({ ...previous, ...patch }),
       replace: true,
     });
+  useSavedRecordListView(search, recordType, changeSearch);
   const records = useQuery(RecordListRowsDocument, {
     variables: {
       recordType,
