@@ -135,7 +135,8 @@ export function RecordListPart({
     />
   );
   // On a wide screen the toolbar and bulk bar sit in the table's card; elsewhere above the rows.
-  const inCard = showResults && !emptyLine;
+  // A folded list hides its rows while they reload, so its toolbar stays above them and keeps focus.
+  const inCard = !fold && showResults && !emptyLine;
   const toolbar =
     !selecting && (showControls || (!fold && !emptyLine && slots?.actions))
       ? recordListToolbar({
@@ -168,10 +169,10 @@ export function RecordListPart({
           getRowId={({ id }) => id}
           onRowClick={pick}
           selection={bulk}
-          bulkBar={bulkBar}
-          toolbar={toolbar?.start}
-          toolbarEnd={toolbar?.end}
-          menu={toolbar?.menu}
+          bulkBar={inCard && bulkBar}
+          toolbar={inCard && toolbar?.start}
+          toolbarEnd={inCard && toolbar?.end}
+          menu={inCard && toolbar?.menu}
           sort={sort ?? NO_SORT}
           onSortChange={(next) => changeSearch({ sort: nextSortOf(sort, next) })}
           isLoading={isLoading}

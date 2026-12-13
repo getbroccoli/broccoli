@@ -32,7 +32,8 @@ export const processesEn = {
   "processes.list.bulkSet.undo": "Undo",
   "processes.list.bulkSet.notRestored": "{count} of {total} not changed back",
   "processes.list.bulkSet.tooMany": "Choose at most {max} rows to change at once.",
-  "processes.list.bulkSet.failed": "The change could not be confirmed. Some rows may have changed; check them before trying again.",
+  "processes.list.bulkSet.failed":
+    "The change could not be confirmed. Some rows may have changed; check them before trying again.",
   "processes.list.bulkSet.check": "Check",
   "processes.list.bulkSet.uncheck": "Uncheck",
   "processes.record.refused": "You cannot see this record.",
