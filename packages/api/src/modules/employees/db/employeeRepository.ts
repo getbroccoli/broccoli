@@ -33,6 +33,9 @@ import { keysetColumns } from "./employeeOrder";
 
 const fileStorage = createFileStorageService();
 
+/** The demo people, by the id of each one's employee and the address demo data names them by. */
+type LinkedDemoPeople = { id: string; email: string }[];
+
 /** Employees stored in Postgres, through the pool or inside a transaction, which inserts need. */
 export interface EmployeeRepository {
   /** Throws `EmailTakenError` when another employee has the email. */
@@ -64,9 +67,9 @@ export interface EmployeeRepository {
   linkUser(id: string, userId: string): Promise<void>;
   /**
    * Gives each demo employee without a user a new one, with no account to sign in with, named
-   * after them and with `emailOf` its id as the address.
+   * after them and with `emailOf` its id as the address; returns the person each user signs in as.
    */
-  linkNewUsersToDemo(emailOf: (userId: string) => string): Promise<void>;
+  linkNewUsersToDemo(emailOf: (userId: string) => string): Promise<LinkedDemoPeople>;
   /** The employee linked to this user, or null. */
   findByUserId(userId: string): Promise<Employee | null>;
   /** The employees linked to these users that exist. */
@@ -215,7 +218,12 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
 
     linkNewUsersToDemo: async (emailOf) => {
       const people = await orm()
-        .select({ id: employees.id, firstName: employees.firstName, lastName: employees.lastName })
+        .select({
+          id: employees.id,
+          email: employees.email,
+          firstName: employees.firstName,
+          lastName: employees.lastName,
+        })
         .from(employees)
         .where(and(eq(employees.isDemo, true), isNull(employees.userId)))
         .orderBy(employees.id);
@@ -231,6 +239,7 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
           });
         await orm().update(employees).set({ userId }).where(eq(employees.id, person.id));
       }
+      return people;
     },
 
     findByUserId: async (userId) => {

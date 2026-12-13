@@ -5,6 +5,7 @@
 ### Added
 
 - `ilike` from Drizzle's query builders, for a search that `containsPattern` turns into a literal match.
+- A sandbox's demo company holds one admin, Nadia Hussain, the People Partner, so an agent can check a screen, flow or operation only admins can use before asking for review.
 
 ### What to change in your module
 

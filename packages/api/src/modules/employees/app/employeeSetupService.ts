@@ -95,13 +95,14 @@ export interface EmployeeSetupService {
   ) => Promise<ReadonlyMap<string, string> | null>;
   /**
    * Gives every demo employee without a user a credentialless one, so a sandbox can sign in as
-   * any demo person; `emailOf` makes each user's address from its id.
+   * any demo person, and returns the people their new users sign in as; `emailOf` makes each
+   * user's address from its id.
    */
   linkDemoPeopleToUsers: (
     ctx: SecurityContext,
     tx: Tx,
     emailOf: (userId: string) => string,
-  ) => Promise<void>;
+  ) => Promise<{ id: string; email: string }[]>;
   /**
    * Gives the named profiles to the demo people among these grants who have a user, skipping every
    * other grant, and records each change in the person's history in `tx`.
@@ -205,7 +206,7 @@ export function createEmployeeSetupService(): EmployeeSetupService {
     },
     async linkDemoPeopleToUsers(ctx, tx, emailOf) {
       ctx.requireSystem();
-      await employeeRepository(tx).linkNewUsersToDemo(emailOf);
+      return employeeRepository(tx).linkNewUsersToDemo(emailOf);
     },
     giveDemoProfiles: giveDemoProfilesToPeople,
     async findSandboxSampleUserId(ctx, tx, name) {

@@ -234,6 +234,7 @@ export const DEMO_PEOPLE: readonly DemoPersonEntry[] = [
     manager: "James Whitfield",
     jobTitle: "People Partner",
     startedDaysAgo: 870,
+    isAdmin: true,
   },
   {
     firstName: "Mark",
@@ -279,6 +280,8 @@ export interface DemoPersonEntry {
   startedDaysAgo?: number;
   /** The person the workspace's owner is in the demo, so their own pages and tasks show. */
   isOwner?: true;
+  /** The person who holds Admin in a sandbox, where demo people have accounts; never the owner. */
+  isAdmin?: true;
 }
 
 /** A demo person's display name. */

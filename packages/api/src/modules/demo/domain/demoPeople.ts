@@ -10,13 +10,23 @@ export interface DemoPerson {
   managerEmail: string | null;
   locationName: string;
   isOwner: boolean;
+  /** The person who holds Admin in a sandbox, where demo people have accounts. */
+  isAdmin: boolean;
 }
 
 /** The demo company's people, with start dates counted from `today`. */
 export function demoPeople(today: CalendarDate): DemoPerson[] {
   return DEMO_PEOPLE.map(
     (
-      { firstName, lastName, jobTitle = null, manager, startedDaysAgo, isOwner = false },
+      {
+        firstName,
+        lastName,
+        jobTitle = null,
+        manager,
+        startedDaysAgo,
+        isOwner = false,
+        isAdmin = false,
+      },
       index,
     ) => ({
       key: `${firstName}-${lastName}`.toLowerCase(),
@@ -30,6 +40,7 @@ export function demoPeople(today: CalendarDate): DemoPerson[] {
       managerEmail: manager === undefined ? null : emailOf(manager),
       locationName: DEMO_LOCATIONS[index % DEMO_LOCATIONS.length]!,
       isOwner,
+      isAdmin,
     }),
   );
 }

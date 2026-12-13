@@ -1,7 +1,11 @@
 import type { Logger } from "@getbroccoli/sdk";
+import type { Transact, Tx } from "@getbroccoli/sdk/db";
+import {
+  PrincipalSecurityContext,
+  type ProfileDefinitions,
+  type SecurityContext,
+} from "@getbroccoli/sdk/security";
 import { sql } from "drizzle-orm";
-import type { Transact } from "@getbroccoli/sdk/db";
-import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import { todayInUtc } from "@getbroccoli/sdk/dates";
 
 import { connectDatabase, createBeforeCommitBus, MIGRATIONS_SCHEMA, transactor } from "./core/db";
@@ -73,13 +77,13 @@ export async function prepareSandbox(input: PrepareSandboxInput): Promise<void> 
     if (liveDemoKeys) {
       // The copy holds live's people and settings: its demo people sign in, and only a module live
       // doesn't run yet gets sample data.
-      await prepareLiveCopy(transact, liveDemoKeys);
+      await prepareLiveCopy(transact, liveDemoKeys, created.profiles);
       return;
     }
     const startDemo = importSettings
       ? await prepareSettingsDemo(importSettings)
       : await created.setupDemo.prepareStart();
-    await startSandboxDemo(transact, ownerUserId, startDemo);
+    await startSandboxDemo(transact, ownerUserId, startDemo, created.profiles);
   } finally {
     try {
       await jobRunner.stop();
@@ -98,12 +102,17 @@ type SandboxDemoStart = Parameters<
  * the sample data of every key live already holds. Only a key new to live gets sample data, and
  * the fill itself writes nothing without demo people.
  */
-async function prepareLiveCopy(transact: Transact, liveDemoKeys: readonly string[]) {
+async function prepareLiveCopy(
+  transact: Transact,
+  liveDemoKeys: readonly string[],
+  profiles: ProfileDefinitions,
+) {
   const setup = createEmployeeSetupService();
   const system = PrincipalSecurityContext.system();
   await transact(async (tx) => {
     if (await setup.hasDemoEmployees(system, tx)) await claimPackageDemo(tx, liveDemoKeys);
-    await setup.linkDemoPeopleToUsers(system, tx, sandboxEmail);
+    const linked = await setup.linkDemoPeopleToUsers(system, tx, sandboxEmail);
+    await giveDemoAdmin(system, tx, linked, profiles);
   });
 }
 
@@ -128,12 +137,39 @@ async function startSandboxDemo(
   transact: Transact,
   ownerUserId: string,
   startDemo: SandboxDemoStart,
+  profiles: ProfileDefinitions,
 ) {
   const system = PrincipalSecurityContext.system();
   await transact(async (tx) => {
     await createSetupDemoService().startSandboxDemo(system, tx, ownerOf(ownerUserId), startDemo);
-    await createEmployeeSetupService().linkDemoPeopleToUsers(system, tx, sandboxEmail);
+    const linked = await createEmployeeSetupService().linkDemoPeopleToUsers(
+      system,
+      tx,
+      sandboxEmail,
+    );
+    await giveDemoAdmin(system, tx, linked, profiles);
   });
+}
+
+/**
+ * Gives the demo person whose job is an HR admin's the Admin profile, never the owner, so an agent
+ * checks admin-only screens and flows in its sandbox's sample data.
+ */
+async function giveDemoAdmin(
+  system: SecurityContext,
+  tx: Tx,
+  linked: readonly { id: string; email: string }[],
+  profiles: ProfileDefinitions,
+) {
+  const adminEmail = demoPeople(todayInUtc()).find(({ isAdmin }) => isAdmin)?.employee.email;
+  const admin = linked.find(({ email }) => email === adminEmail);
+  if (!admin) return;
+  await createEmployeeSetupService().giveDemoProfiles(
+    system,
+    tx,
+    [{ employeeId: admin.id, profile: "ADMIN" }],
+    profiles,
+  );
 }
 
 /** A snapshot seed keeps the copy's data; a destination with none must fail before migrating it. */
