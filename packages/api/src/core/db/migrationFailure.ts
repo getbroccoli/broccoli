@@ -69,6 +69,6 @@ function failureMessage({ moduleId, reason, missingTag }: MigrationFailure): str
     case "KNOWN_MIGRATION_NOT_APPLIED":
       return `${subject} are incomplete; ${missingTag} is not applied`;
     case "APPLIED_MIGRATION_DIFFERS":
-      return `${subject} differ from the build's; reset the sandbox`;
+      return `${subject} differ from the build's`;
   }
 }

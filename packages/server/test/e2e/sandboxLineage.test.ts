@@ -14,7 +14,6 @@ import {
   SYSTEM,
   test,
   waitForRun,
-  waitForStartup,
   type ChildLauncher,
 } from "#test/support";
 
@@ -119,17 +118,15 @@ preparedSandboxTest.for([
   },
 );
 
-test("a self-hosted server starts with an edited migration hash", async ({ databaseUrl }) => {
+test("a self-hosted server refuses an edited migration hash", async ({ databaseUrl }) => {
   await sandboxRows(
     databaseUrl,
     "update drizzle.__drizzle_migrations set hash=repeat('0',64) where id=(select min(id) from drizzle.__drizzle_migrations)",
   );
-  const server = await startTestBroccoliServer(databaseUrl);
-  try {
-    expect(await waitForStartup(server)).toEqual({ httpStatus: 200, status: "ready" });
-  } finally {
-    await server.stop();
-  }
+  await expect(startTestBroccoliServer(databaseUrl)).rejects.toMatchObject({
+    reason: "APPLIED_MIGRATION_DIFFERS",
+    journal: "__drizzle_migrations",
+  });
 });
 
 async function portResult(port: number): Promise<string> {

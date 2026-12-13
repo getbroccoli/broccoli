@@ -136,7 +136,6 @@ export async function startServer(
     if (slotServers) eventBus.subscribe(slotServers.events);
     const mode = env.deployment.mode;
     const releaseStep = migrateBeforeServing(database, modules.migrations, logger, {
-      checkLineage: mode === "sandbox",
       strictModuleJournals: mode === "sandbox" ? undefined : modules.packageWeb,
       signal: supervised?.lost,
     });
