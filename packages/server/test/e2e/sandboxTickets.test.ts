@@ -150,7 +150,7 @@ test.for([
 });
 
 test.for(["Missing Person", "sophie turner", "Oliver Bennett"])(
-  "refuses the sample name %s with the name it was given",
+  "refuses the sample name %s as nobody's, with the name it was given",
   async (personName, { prepared, live }) => {
     const host = await sandboxHost(live, prepared);
     const ticket = signSandboxTicket(
@@ -162,9 +162,7 @@ test.for(["Missing Person", "sophie turner", "Oliver Bennett"])(
     const before = await sessions();
     const response = await sandboxSignIn(host.url, ticket);
     expect(response.status).toBe(422);
-    expect(await response.json()).toEqual({
-      message: `No sample person is named ${personName} in this run.`,
-    });
+    expect(await response.json()).toEqual({ reason: "UNKNOWN_PERSON", personName });
     expect(await sessions()).toEqual(before);
   },
 );
@@ -187,9 +185,34 @@ test("refuses a sample name that became ambiguous before redemption", async ({
   );
   expect(renamed).toEqual([{ name: personName }]);
   const response = await sandboxSignIn(host.url, ticket);
-  expect(await response.json()).toEqual({
-    message: `No sample person is named ${personName} in this run.`,
-  });
+  expect(await response.json()).toEqual({ reason: "AMBIGUOUS_PERSON", personName });
+});
+
+test("uses a ticket it refused for its sample name", async ({ prepared, live }) => {
+  const host = await sandboxHost(live, prepared);
+  const ticket = signSandboxTicket(
+    { sandboxId: prepared.sandboxId, runId: prepared.runId, personName: "Missing Person" },
+    host.sandboxKey,
+    new Date(),
+  );
+  expect((await sandboxSignIn(host.url, ticket)).status).toBe(422);
+  await expectRefusal(host, ticket);
+});
+
+test("refuses an expired ticket naming a sample person as an expired link", async ({
+  prepared,
+  live,
+}) => {
+  const issued = new Date("2026-01-10T10:00:00Z");
+  let now = issued;
+  const host = await sandboxHost(live, prepared, { clock: () => now });
+  const ticket = signSandboxTicket(
+    { sandboxId: prepared.sandboxId, runId: prepared.runId, personName: "Missing Person" },
+    host.sandboxKey,
+    issued,
+  );
+  now = new Date("2026-01-10T10:02:01Z");
+  await expectRefusal(host, ticket);
 });
 
 function sessionCookie(response: Response, runId: string) {

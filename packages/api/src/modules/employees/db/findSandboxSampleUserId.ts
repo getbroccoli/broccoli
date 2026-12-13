@@ -2,14 +2,19 @@ import { and, eq, ne, notExists, or, sql } from "drizzle-orm";
 import { ormOf, type Tx } from "@getbroccoli/sdk/db";
 
 import { account, user } from "../../../core/auth";
+import type { SamplePerson } from "../../../core/sandboxes";
 import { employees } from "./employeesTable";
 
-/** Returns the one linked sample user (demo person or copied person) with the exact account name, if there is one. */
+/**
+ * The one linked sample user (demo person or copied person) with the exact account name, or why the
+ * name reaches none: nobody holds it, or more than one person does.
+ */
 export async function findSandboxSampleUserId(
   tx: Tx,
   name: string,
-  ownerUserId: string,
-): Promise<string | null> {
+  ownerUserId: string | null,
+): Promise<SamplePerson> {
+  if (ownerUserId === null) return { reason: "UNKNOWN_PERSON" };
   const orm = ormOf(tx);
   const accounts = orm.select({ id: account.id }).from(account).where(eq(account.userId, user.id));
   const matches = await orm
@@ -29,5 +34,6 @@ export async function findSandboxSampleUserId(
       ),
     )
     .limit(2);
-  return matches.length === 1 ? matches[0]!.id : null;
+  if (matches.length === 1) return { id: matches[0]!.id };
+  return { reason: matches.length === 0 ? "UNKNOWN_PERSON" : "AMBIGUOUS_PERSON" };
 }

@@ -113,11 +113,19 @@ export {
   MAX_GRAPHQL_RELAY_REQUEST_BYTES,
   READOUT_TIMEOUT_MS,
   requireRelayTime,
+  personRefusalMessageOf,
   sandboxApiUnavailable,
-  sandboxPersonRefusal,
+  sandboxPersonRefused,
   SANDBOX_PERSON_REFUSED_STATUS,
+  SANDBOX_PERSON_REFUSALS,
 } from "./sandboxGraphql";
-export type { GraphqlDeadline, GraphqlOperation, GraphqlRelayReply } from "./sandboxGraphql";
+export type {
+  GraphqlDeadline,
+  GraphqlOperation,
+  GraphqlRelayReply,
+  SamplePerson,
+  SandboxPersonRefusal,
+} from "./sandboxGraphql";
 export {
   buildDigest,
   configuredSlotUrl,

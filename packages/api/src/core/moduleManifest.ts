@@ -14,6 +14,7 @@ import type {
 import { CORE_JOURNAL_TABLE, type ModuleJournal, postgresName, SANDBOX_JOURNAL_TABLE } from "./db";
 import { checkEach, ModuleDefinitionInvalid } from "../utils";
 import type { Resolvers } from "./graphql";
+import type { SamplePerson } from "./sandboxes";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "./instance";
 import type {
   AppMenuWarning,
@@ -65,8 +66,8 @@ export interface Modules {
   };
   /** What permission checks read about people. */
   employeeDirectory: EmployeeDirectory;
-  /** The unique credentialless sample account with this display name in the sandbox database. */
-  findSandboxSampleUserId?: (tx: Tx, name: string) => Promise<string | null>;
+  /** The unique credentialless sample account with this display name in the sandbox database, or why there is none. */
+  findSandboxSampleUserId?: (tx: Tx, name: string) => Promise<SamplePerson>;
   /** The built-in permission profiles with the grants the build's modules add. */
   profiles: ProfileDefinitions;
   passwordResetEmail: Pick<PasswordResetEmailService, "queue">;

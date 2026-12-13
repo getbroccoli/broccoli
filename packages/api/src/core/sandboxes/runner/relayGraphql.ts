@@ -8,7 +8,7 @@ import {
   MAX_READOUT_RESPONSE_BYTES,
   READOUT_TIMEOUT_MS,
   sandboxCookiePrefix,
-  sandboxPersonRefusal,
+  sandboxPersonRefused,
   SANDBOX_PERSON_REFUSED_STATUS,
 } from "../domain";
 import { readBody, requestBody } from "../helpers";
@@ -50,7 +50,7 @@ export async function relayGraphql(
     await requireReady(run, requireServing, relaySignal);
     const exchange = await exchangeTicket(child, ticket, relaySignal);
     if (exchange.status === 401) return refused(SANDBOX_PERSON_REFUSED_STATUS);
-    if (exchange.status === SANDBOX_PERSON_REFUSED_STATUS) return personRefused(exchange.body);
+    if (exchange.status === SANDBOX_PERSON_REFUSED_STATUS) return nameRefused(exchange.body);
     const cookie =
       exchange.status === 303 ? sessionCookie(exchange.cookies, run.runId, child) : null;
     if (!cookie) return refused(502);
@@ -132,12 +132,10 @@ function postToChild(
     signal,
     cookie,
     maxBytes,
-    discard,
   }: {
     signal: AbortSignal;
     cookie?: string;
     maxBytes: number;
-    discard?: boolean;
   },
 ) {
   return requestBody(
@@ -154,7 +152,7 @@ function postToChild(
       },
       signal,
     },
-    { payload: JSON.stringify(body), maxBytes, discard },
+    { payload: JSON.stringify(body), maxBytes },
   );
 }
 
@@ -186,13 +184,16 @@ function refused(status: number) {
   return { status, body: {} };
 }
 
-/** The child's refusal for a ticket naming nobody, with the words its sandbox wrote for the agent. */
-function personRefused(body: Buffer) {
+/**
+ * The child's refusal for a ticket naming nobody, reduced to its fixed reason: the words live in
+ * live's own code and name the person the caller asked about, never a sandbox's text.
+ */
+function nameRefused(body: Buffer) {
   try {
     const text = new TextDecoder("utf-8", { fatal: true }).decode(body);
     return {
       status: SANDBOX_PERSON_REFUSED_STATUS,
-      body: sandboxPersonRefusal.parse(JSON.parse(text)),
+      body: sandboxPersonRefused.parse(JSON.parse(text)),
     };
   } catch {
     return refused(502);

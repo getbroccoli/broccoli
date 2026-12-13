@@ -130,9 +130,11 @@ export type {
   SandboxBuild,
   SandboxEndReason,
   SandboxRunFailure,
+  SandboxPersonRefusal,
   SandboxRunState,
   SandboxSlot,
   SandboxTicket,
+  SamplePerson,
   StartingData,
   SupportedStartingData,
 } from "./domain";

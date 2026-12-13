@@ -53,5 +53,22 @@ export const graphqlRelayReply = z.strictObject({
 });
 export type GraphqlRelayReply = z.infer<typeof graphqlRelayReply>;
 
-/** The sandbox's answer for a valid ticket naming nobody: the words the agent reads, with the name. */
-export const sandboxPersonRefusal = z.strictObject({ message: z.string().min(1).max(300) });
+/** Why a valid ticket's sample name reached nobody: nobody has it, or more than one person does. */
+export const SANDBOX_PERSON_REFUSALS = ["UNKNOWN_PERSON", "AMBIGUOUS_PERSON"] as const;
+export type SandboxPersonRefusal = (typeof SANDBOX_PERSON_REFUSALS)[number];
+
+/** The one sample person a name reaches, or why it reaches none. */
+export type SamplePerson = { id: string } | { reason: SandboxPersonRefusal };
+
+/**
+ * What the relay tells live about a ticket naming nobody: the reason, never the sandbox's words,
+ * which its answer may carry beside it.
+ */
+export const sandboxPersonRefused = z.object({ reason: z.enum(SANDBOX_PERSON_REFUSALS) });
+
+/** The sentence live gives the agent for a sample name the sandbox refused, named as it was asked for. */
+export function personRefusalMessageOf(reason: SandboxPersonRefusal, personName: string): string {
+  return reason === "AMBIGUOUS_PERSON"
+    ? `${personName} doesn't name one sample person in this run.`
+    : `No sample person is named ${personName} in this run.`;
+}

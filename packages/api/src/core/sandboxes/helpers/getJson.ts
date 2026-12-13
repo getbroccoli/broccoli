@@ -100,7 +100,7 @@ function sentOptions({
 /** One HTTP request with a bounded response, without following a redirect. */
 export function requestBody(
   options: RequestOptions,
-  { maxBytes, payload, discard }: { maxBytes: number; payload?: string; discard?: boolean },
+  { maxBytes, payload }: { maxBytes: number; payload?: string },
 ): Promise<{
   status: number;
   body: Buffer;
@@ -110,7 +110,7 @@ export function requestBody(
 }> {
   return new Promise((resolve, reject) => {
     const call = request(options, (response) => {
-      readBody(response, maxBytes, { discard }).then(
+      readBody(response, maxBytes).then(
         ({ body, bytes }) =>
           resolve({
             status: response.statusCode ?? 0,

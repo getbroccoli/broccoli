@@ -33,9 +33,10 @@ import {
   type ReviewAppMenuPage,
   reviewAppMenuPage,
   runnerLogPageSchema,
+  personRefusalMessageOf,
   sandboxApiUnavailable,
   sandboxLogModule,
-  sandboxPersonRefusal,
+  sandboxPersonRefused,
   SANDBOX_PERSON_REFUSED_STATUS,
 } from "../domain";
 import type { ReadoutTransport, SlotReadouts } from "../ports";
@@ -239,17 +240,22 @@ async function relayOperation(
     throw error instanceof ApplicationError ? error : sandboxApiUnavailable();
   });
   if (reply?.status === 404) throw new SandboxReadoutRefused("RUN_NOT_SERVED");
-  if (reply?.status === SANDBOX_PERSON_REFUSED_STATUS) {
-    const refusal = sandboxPersonRefusal.safeParse(reply.body);
-    throw new ApplicationError(
-      "NOT_FOUND",
-      refusal.success ? refusal.data.message : "Sandbox person is unavailable.",
-    );
-  }
+  if (reply?.status === SANDBOX_PERSON_REFUSED_STATUS) sampleNameRefused(reply.body, personName);
   const parsed = reply?.status === 200 ? graphqlRelayReply.safeParse(reply.body) : null;
   checkDeadline();
   if (!parsed?.success) throw sandboxApiUnavailable();
   return parsed.data;
+}
+
+/** Throws the refusal of a sample name: the sandbox says why, and the words name the caller's person. */
+function sampleNameRefused(body: unknown, personName: string | undefined): never {
+  const refusal = sandboxPersonRefused.safeParse(body);
+  throw new ApplicationError(
+    "NOT_FOUND",
+    refusal.success && personName !== undefined
+      ? personRefusalMessageOf(refusal.data.reason, personName)
+      : "Sandbox person is unavailable.",
+  );
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

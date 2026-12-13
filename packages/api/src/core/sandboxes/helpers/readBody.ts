@@ -5,7 +5,7 @@ import type { IncomingMessage } from "node:http";
 export async function readBody(
   message: IncomingMessage,
   maxBytes: number,
-  { signal, discard = false }: { signal?: AbortSignal; discard?: boolean } = {},
+  { signal }: { signal?: AbortSignal } = {},
 ): Promise<{ body: Buffer; bytes: number }> {
   signal?.throwIfAborted();
   const chunks: Buffer[] = [];
@@ -15,7 +15,7 @@ export async function readBody(
     for await (const chunk of message as AsyncIterable<Buffer>) {
       bytes += chunk.length;
       if (bytes > maxBytes) throw new Error("Sandbox HTTP body exceeds its limit");
-      if (!discard) chunks.push(chunk);
+      chunks.push(chunk);
     }
     signal?.throwIfAborted();
     return { body: Buffer.concat(chunks), bytes };

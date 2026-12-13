@@ -179,15 +179,15 @@ it("returns the child's identity result for a ready run", async () => {
   expect(forwards).toEqual(["POST /api/auth/sandbox/sign-in", "POST /api/graphql"]);
 });
 
-it("passes the child's refusal of an unknown sample person through with its message", async () => {
-  const personRefused = "No sample person is named Nobody Here in this run.";
+it("tells live a sample person was refused without the sandbox's words", async () => {
+  const childWords = "No sample person is named Nobody Here in this run.";
   const { call } = await graphqlReadout(
     () => "RUN_READY",
     () => true,
-    personRefused,
+    childWords,
   );
 
-  expect(await call()).toEqual({ status: 422, body: { message: personRefused } });
+  expect(await call()).toEqual({ status: 422, body: { reason: "UNKNOWN_PERSON" } });
 });
 
 it("refuses a locally unready child even when live reports the run ready", async () => {
@@ -299,7 +299,7 @@ async function readout(overrides: Partial<ReadoutRun> = {}) {
 async function graphqlReadout(
   stateAfter: (childRequests: number) => RunCheck,
   childReady: (childRequests: number) => boolean = () => true,
-  personRefused?: string,
+  childRefusal?: string,
 ) {
   const runId = randomUUID();
   const cookie = `broccoli-sandbox-agent-${runId}.session_token=demo`;
@@ -309,10 +309,14 @@ async function graphqlReadout(
     void text(req)
       .then((body) => {
         const { ticket, query } = JSON.parse(body) as { ticket?: string; query?: string };
-        if (req.url === "/api/auth/sandbox/sign-in" && ticket === "demo-ticket" && personRefused) {
-          res
-            .writeHead(422, { "content-type": "application/json" })
-            .end(JSON.stringify({ message: personRefused }));
+        if (req.url === "/api/auth/sandbox/sign-in" && ticket === "demo-ticket" && childRefusal) {
+          res.writeHead(422, { "content-type": "application/json" }).end(
+            JSON.stringify({
+              reason: "UNKNOWN_PERSON",
+              personName: "Nobody Here",
+              message: childRefusal,
+            }),
+          );
         } else if (req.url === "/api/auth/sandbox/sign-in" && ticket === "demo-ticket") {
           res.writeHead(303, { location: "/", "set-cookie": cookie + "; Path=/; HttpOnly" }).end();
         } else if (

@@ -92,19 +92,35 @@ test("expiry before ticket issuance preserves the last-used time and sends no Gr
   expect(await lastUsedAt()).toEqual(before);
 });
 
-test("passes the sandbox's refusal of an unknown sample person to the caller", async ({
-  live,
-  runId,
-}) => {
-  const message = "No sample person is named Nobody Here in this run.";
-  const service = readout(live, () =>
-    Promise.resolve({ status: SANDBOX_PERSON_REFUSED_STATUS, body: { message } }),
-  );
+test.for([
+  {
+    reason: "UNKNOWN_PERSON",
+    message: "No sample person is named Sophie Turner in this run.",
+  },
+  {
+    reason: "AMBIGUOUS_PERSON",
+    message: "Sophie Turner doesn't name one sample person in this run.",
+  },
+])(
+  "names the refused sample person $reason as the caller asked for it",
+  async ({ reason, message }, { live, runId }) => {
+    // The sandbox's own words name somebody else, and never reach the caller.
+    const service = readout(live, () =>
+      Promise.resolve({
+        status: SANDBOX_PERSON_REFUSED_STATUS,
+        body: {
+          reason,
+          personName: "Nobody Here",
+          message: "No sample person is named Nobody Here.",
+        },
+      }),
+    );
 
-  await expect(
-    service.callGraphql(live.agent, { runId, ...identity }, live.service.sampleTicket),
-  ).rejects.toMatchObject({ code: "NOT_FOUND", message });
-});
+    await expect(
+      service.callGraphql(live.agent, { runId, ...identity }, live.service.sampleTicket),
+    ).rejects.toMatchObject({ code: "NOT_FOUND", message });
+  },
+);
 
 test("refuses a GraphQL envelope over the byte limit before sending it to the slot", async ({
   live,
