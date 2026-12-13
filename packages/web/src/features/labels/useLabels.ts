@@ -12,7 +12,7 @@ import {
   UpdateLabelDocument,
 } from "@/__generated__/graphql";
 
-import { writeRecordLabels } from "./cache";
+import { invalidateLabelCatalogue, writeRecordLabels } from "./cache";
 
 /** Archived labels remain visible on records; all consumers share a single cached catalogue. */
 export function useLabels(skip = false) {
@@ -20,7 +20,11 @@ export function useLabels(skip = false) {
 }
 
 export function useCreateLabel() {
-  return usePayloadMutation(CreateLabelDocument, { refetch: [LabelsDocument] });
+  return usePayloadMutation(CreateLabelDocument, {
+    update: invalidateLabelCatalogue,
+    refetch: [LabelsDocument],
+    awaitRefetch: false,
+  });
 }
 
 export function useUpdateLabel() {
@@ -38,5 +42,6 @@ export function useSetRecordLabels() {
       RecordHistoryDocument,
       LabelRecordCountsDocument,
     ],
+    awaitRefetch: false,
   });
 }
