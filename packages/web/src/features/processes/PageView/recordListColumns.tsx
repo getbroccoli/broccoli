@@ -39,8 +39,8 @@ export function recordListColumns({
     sortKey: main && field.sortable ? field.name : undefined,
     cell: (row) => {
       // Labels change through their own save, which checks the record's update right rather than a
-      // field save, so an updatable cell shows them as the button that opens their picker.
-      if (field.kind === "LABELS" && row.canUpdate) {
+      // field's, so a list whose cells save at all shows them as the button that opens their picker.
+      if (field.kind === "LABELS" && changeEvent.bound && row.canUpdate) {
         const value = row.values[field.name];
         return (
           <div className="-ml-1.5 min-w-32">
