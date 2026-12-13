@@ -1,14 +1,23 @@
 import DataLoader from "dataloader";
-import { mutationPayload, toEnum } from "@getbroccoli/sdk/graphql";
+import { type GraphqlContext, mutationPayload, toEnum } from "@getbroccoli/sdk/graphql";
+import { publicRecordType } from "@getbroccoli/sdk/records";
 
 import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
 import type { TaskService } from "../../tasks";
-import type { ManualProcessService, ProcessService } from "../app";
+import {
+  type ManualProcessService,
+  type ProcessService,
+  type ReadTaskApprovalRecords,
+  type TaskApprovalRecord,
+  type TaskApprovalSubjectKey,
+  UNREADABLE_TASK_APPROVAL,
+} from "../app";
 
 export function createResolvers(
   processes: ProcessService,
   manualProcesses: ManualProcessService,
   tasks: TaskService,
+  readTaskApprovalRecords: ReadTaskApprovalRecords,
 ): Resolvers {
   // The process runs behind a list of tasks, read together; a manual run read once per request, however often a query names it.
   const loaders = perRequest((context) => ({
@@ -23,6 +32,7 @@ export function createResolvers(
       const causes = await processes.readRunCauses(runIds);
       return runIds.map((id) => causes.get(id) ?? null);
     }),
+    approvalRecord: taskApprovalLoader(context, readTaskApprovalRecords),
   }));
   return {
     Query: {
@@ -81,6 +91,15 @@ export function createResolvers(
     },
     Task: {
       processRun: ({ id }, _args, context) => loaders(context).run.load(id),
+      approval: async ({ id }, _args, context) => {
+        const subject = (await loaders(context).run.load(id))?.approval;
+        if (!subject) return null;
+        const found = await loaders(context).approvalRecord.load(subject);
+        return found ?? UNREADABLE_TASK_APPROVAL;
+      },
+    },
+    TaskApproval: {
+      recordType: ({ recordType }) => (recordType === null ? null : publicRecordType(recordType)),
     },
     ManualProcess: {
       layout: ({ layout }) => toEnum(layout),
@@ -104,4 +123,34 @@ export function createResolvers(
       decidedAt: ({ at }) => at,
     },
   };
+}
+
+/** The approval subject behind each of a request's records, read once per type and request. */
+function taskApprovalLoader(
+  context: GraphqlContext,
+  readTaskApprovalRecords: ReadTaskApprovalRecords,
+) {
+  return new DataLoader<TaskApprovalSubjectKey, TaskApprovalRecord | null, string>(
+    async (subjects) => {
+      const found = new Map<string, TaskApprovalRecord>();
+      for (const [recordType, keys] of Map.groupBy(subjects, ({ recordType }) => recordType)) {
+        const read = await readTaskApprovalRecords(
+          context.getActor(),
+          recordType,
+          keys.map(({ recordId }) => recordId),
+        );
+        for (const [recordId, record] of read) {
+          found.set(subjectKey({ recordType, recordId }), record);
+        }
+      }
+      return subjects.map((subject) => found.get(subjectKey(subject)) ?? null);
+    },
+    { cacheKeyFn: subjectKey },
+  );
+}
+
+/** One approval subject as the loader caches and reads it: its type and id. */
+function subjectKey({ recordType, recordId }: TaskApprovalSubjectKey): string {
+  // A record type's id never holds a line break, so the two parts never run together.
+  return `${recordType}\n${recordId}`;
 }

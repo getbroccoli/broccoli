@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -14,12 +15,17 @@ import {
   expect,
   fileStorage,
   type SandboxLive,
+  sandboxRuns,
   sandboxTest,
   taskService,
 } from "#test/support";
 import { createAgentActivityService } from "../../../core/agentAccess";
 import { createModuleOptionsService } from "../../../core/moduleOptions";
-import { createSandboxService } from "../../../core/sandboxes";
+import {
+  createSandboxReadoutService,
+  createSandboxService,
+  type SandboxReadoutService,
+} from "../../../core/sandboxes";
 import { createModulePackageService } from "../../modulePackages";
 import { createMcpAgentToolService, createSandboxReviewService } from "../app";
 import { registerMcpAgentTools } from "./mcpAgentTools";
@@ -79,6 +85,30 @@ sandboxTest(
   },
 );
 
+sandboxTest(
+  "sandbox_mail distinguishes a run the slot is not serving from an ended run",
+  async ({ live, orm }) => {
+    const { runId } = await live.start();
+    await orm.update(sandboxRuns).set({ state: "READY" }).where(eq(sandboxRuns.id, runId));
+    const readouts = createSandboxReadoutService({
+      ...live.dependencies,
+      readouts: { transportFor: () => ({ get: () => Promise.resolve({ status: 404, body: {} }) }) },
+    });
+    const agent = await sandboxClient(live, live.agent, live.service, readouts);
+    const mail = () => agent.callTool({ name: "sandbox_mail", arguments: { runId } });
+
+    expect.soft(await mail()).toMatchObject({
+      isError: true,
+      _meta: { "broccoli/errorCode": "CONFLICT", "broccoli/errorReason": "RUN_NOT_SERVED" },
+    });
+    await live.end(runId);
+    expect.soft(await mail()).toMatchObject({
+      isError: true,
+      _meta: { "broccoli/errorCode": "CONFLICT", "broccoli/errorReason": "RUN_ENDED" },
+    });
+  },
+);
+
 async function sandboxClient(
   live: SandboxLive,
   ctx: SecurityContext,
@@ -86,6 +116,7 @@ async function sandboxClient(
     ...live.dependencies,
     copyLive: () => Promise.resolve({ bytes: 0, imagesSkipped: 0 }),
   }),
+  readouts?: SandboxReadoutService,
 ) {
   const core = live.dependencies;
   const tasks = taskService(core.orm);
@@ -104,6 +135,7 @@ async function sandboxClient(
       logger: core.logger,
       sandboxes: {
         sandboxes,
+        readouts,
         demoOwnerName: "Avery Stone",
         packages: createModulePackageService({
           ...core,

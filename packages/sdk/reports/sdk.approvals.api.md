@@ -31,8 +31,7 @@ export type ApprovalProcessKey = typeof MANAGER_APPROVAL | typeof OWNER_APPROVAL
 export interface ApprovalRequest {
     // (undocumented)
     approvalProcessKey: string;
-    // (undocumented)
-    description: string | null;
+    description?: string | null;
     // (undocumented)
     record: {
         recordType: string;

@@ -14,8 +14,16 @@ it("labels demo data as Added with demo", () => {
   expect(causeLabel({ kind: "ADDED_WITH_DEMO" })).toBe("Added with demo");
 });
 
-it("labels an unknown cause in sentence case", () => {
-  expect(causeLabel({ kind: "APPLIED_SCHEDULED_CHANGE" })).toBe("Applied scheduled change");
+it("uses the registered cause label or Changed for an unrecognized cause", () => {
+  const moduleCause = {
+    kind: "UNKNOWN",
+    key: "acme.example.submitted",
+    label: "Submitted for approval",
+  };
+  const unknownCause = { kind: "UNKNOWN", key: "LEGACY_ISSUES_CHANGE", label: null };
+
+  expect(causeLabel(moduleCause)).toBe("Submitted for approval");
+  expect(causeLabel(unknownCause)).toBe("Changed");
 });
 
 it("names a cause a module added, whether the build runs the module or not", () => {

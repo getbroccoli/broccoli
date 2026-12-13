@@ -16,7 +16,7 @@ import {
 import { RecordHistory } from "@/features/records";
 import { t } from "@/i18n";
 
-import type { TaskCustomFieldsFragment } from "@/__generated__/graphql";
+import type { TaskPanelQuery } from "@/__generated__/graphql";
 
 import { taskDescriptionWith } from "../taskDescription";
 import { TaskStatus } from "../TaskStatus";
@@ -33,18 +33,21 @@ import {
 import { useTaskActions } from "../useTaskActions";
 import { DeleteTaskDialog } from "./DeleteTaskDialog";
 import { PanelCloseButton } from "./PanelCloseButton";
+import { TaskApprovalDetails } from "./TaskApprovalDetails";
 import { TaskCustomFields } from "./TaskCustomFields";
 import { TaskProcessRun } from "./TaskProcessRun";
 import { TasksCrumb } from "./TasksCrumb";
 
 type Props = {
-  task: TaskRow & TaskCustomFieldsFragment;
+  task: NonNullable<TaskPanelQuery["task"]>;
+  /** Adds the next page of the approval's attachments to the panel. */
+  onLoadMoreAttachments: () => void;
   /** Closes the panel once the task is deleted. */
   onDeleted: () => void;
 };
 
 /** A loaded task: what is asked and by whom on the left, what acting does and where it came from on the right. */
-export function TaskDetails({ task, onDeleted }: Props) {
+export function TaskDetails({ task, onLoadMoreAttachments, onDeleted }: Props) {
   const { me } = useRouteContext({ from: "/_authenticated" });
   const viewerId = me.employee?.id ?? null;
   const actions = useTaskActions();
@@ -57,6 +60,7 @@ export function TaskDetails({ task, onDeleted }: Props) {
   const decides = task.processRun?.decidesOutcome ?? false;
   const outcome = taskOutcome(task);
   const form = task.resultForm;
+  const approval = task.approval;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -85,27 +89,16 @@ export function TaskDetails({ task, onDeleted }: Props) {
             </p>
           )}
           {/* Clamped so a long comment never pushes the body away; history keeps it whole. */}
-          {task.result && (
+          {task.result && !approval && (
             <p className="line-clamp-2 text-[13px] break-words">{resultLine(task, outcome)}</p>
           )}
         </div>
-        {canFinish && !form && (
-          <FinishControl
+        {canFinish && (
+          <DecideControls
             task={task}
-            pending={actions.isPending}
-            onMarkDone={() => void actions.markDone(task.id)}
-          />
-        )}
-        {canFinish && form?.display === "BUTTONS" && (
-          <TaskResultButtons
-            options={form.options}
             chosenCode={chosenCode}
-            isPending={actions.isPending}
-            onChoose={(option) =>
-              option.commentRequired
-                ? setChosenCode(option.code)
-                : void actions.markDone(task.id, { code: option.code, comment: null })
-            }
+            setChosenCode={setChosenCode}
+            actions={actions}
           />
         )}
         {canDelete && (
@@ -126,23 +119,27 @@ export function TaskDetails({ task, onDeleted }: Props) {
       </header>
       <div className="subtle-scrollbar grid flex-1 content-start gap-8 overflow-y-auto px-6 py-6 md:grid-cols-[minmax(0,1fr)_16rem]">
         <div className="flex flex-col gap-8">
-          <section className="flex flex-col gap-3">
-            <h3 className={SECTION_LABEL}>
-              {asked
-                ? t("tasks.panel.youAsk")
-                : task.askedBy
-                  ? t("tasks.panel.asks", { name: task.askedBy.firstName })
-                  : t("tasks.panel.asksProcess")}
-            </h3>
-            <p className="text-[15px] leading-relaxed whitespace-pre-line">
-              {task.description ?? t("tasks.panel.noDescription")}
-            </p>
-            {task.dueDate && (
-              <p className="text-sm text-muted-foreground">
-                {t("tasks.panel.due", { date: formatTaskDay(task.dueDate) })}
+          {approval ? (
+            <TaskApprovalDetails task={task} onLoadMoreAttachments={onLoadMoreAttachments} />
+          ) : (
+            <section className="flex flex-col gap-3">
+              <h3 className={SECTION_LABEL}>
+                {asked
+                  ? t("tasks.panel.youAsk")
+                  : task.askedBy
+                    ? t("tasks.panel.asks", { name: task.askedBy.firstName })
+                    : t("tasks.panel.asksProcess")}
+              </h3>
+              <p className="text-[15px] leading-relaxed whitespace-pre-line">
+                {task.description ?? t("tasks.panel.noDescription")}
               </p>
-            )}
-          </section>
+              {task.dueDate && (
+                <p className="text-sm text-muted-foreground">
+                  {t("tasks.panel.due", { date: formatTaskDay(task.dueDate) })}
+                </p>
+              )}
+            </section>
+          )}
           {canFinish && form && (
             <TaskResultForm
               form={form}
@@ -237,6 +234,43 @@ function originLine(task: TaskRow, asked: boolean): string {
   const date = formatTaskDay(task.createdAt);
   if (asked) return t("tasks.panel.youAsked", { name: task.assignee.firstName, date });
   return t("tasks.panel.askedBy", { name: personName(task.askedBy), date });
+}
+
+/** How the holder decides: a form's own buttons, or Mark done for a task without a form. */
+function DecideControls({
+  task,
+  chosenCode,
+  setChosenCode,
+  actions,
+}: {
+  task: TaskRow;
+  chosenCode: string | null;
+  setChosenCode: (code: string) => void;
+  actions: ReturnType<typeof useTaskActions>;
+}) {
+  const form = task.resultForm;
+  if (!form) {
+    return (
+      <FinishControl
+        task={task}
+        pending={actions.isPending}
+        onMarkDone={() => void actions.markDone(task.id)}
+      />
+    );
+  }
+  if (form.display !== "BUTTONS") return null;
+  return (
+    <TaskResultButtons
+      options={form.options}
+      chosenCode={chosenCode}
+      isPending={actions.isPending}
+      onChoose={(option) =>
+        option.commentRequired
+          ? setChosenCode(option.code)
+          : void actions.markDone(task.id, { code: option.code, comment: null })
+      }
+    />
+  );
 }
 
 /** How the holder finishes a task without a form: its page for a process's page task, else Mark done. */

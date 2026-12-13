@@ -1,14 +1,28 @@
+/* eslint-disable max-lines -- Keep the runner cases on the shared claim fixture. */
+
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Readable } from "node:stream";
+import { PassThrough, Readable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { createLogger, type ClaimedRun } from "#test/support";
-import { buildDigest, MIGRATION_WITNESS_TTL_MS, SandboxMigrationProofFailed } from "../domain";
+import { createLogger, startSimpleHttpServer, type ClaimedRun } from "#test/support";
+// eslint-disable-next-line boundaries/dependencies -- Exercise the warnings that application startup gives the runner.
+import { appMenuWarnings } from "../../appPages";
+import { unixSocketReadoutTransport } from "../adapters";
+import {
+  buildDigest,
+  MIGRATION_WITNESS_TTL_MS,
+  runnerLogPageSchema,
+  SandboxMigrationProofFailed,
+} from "../domain";
 import type { ControlRequest } from "../http";
+import type { ChildExit, ChildLauncher } from "./childLauncher";
+import { createLogBuffer } from "./logBuffer";
+import { closeRun } from "./runSupervision";
+import { recordReleaseStep } from "./releaseStepFile";
 import { startSlotRunner, type SlotRunnerOptions } from "./slotRunner";
 
 vi.mock("node:timers/promises", { spy: true });
@@ -23,6 +37,19 @@ const credential = "run-credential";
 const releaseIdentity = "sha256:" + "1".repeat(64);
 const databaseUrl = "postgres://sandbox@127.0.0.1/none";
 const runId = "00000000-0000-4000-8000-000000000001";
+const demoRun: ClaimedRun = {
+  id: runId,
+  sandboxId: "sandbox",
+  name: "Demo",
+  slot: "AGENT",
+  purpose: "SERVE",
+  appliedPackageJournalsAllowed: false,
+  credential,
+  ownSite: false,
+  origin: null,
+  build: { release: "1.0", packages: [] },
+  packages: [],
+};
 const startFailed = {
   method: "POST",
   path: "/v1/run/state",
@@ -217,6 +244,215 @@ it.each(["fetch", "proof", "ACK", "staging expiry", "staging revocation"] as con
   },
 );
 
+it("reports combined app menu warnings on a ready run", async () => {
+  const expectedWarnings = [
+    { code: "APP_MENU_LABEL_REPEATED", moduleId: "acme.issues", path: "/issues" },
+    { code: "APP_MENU_ICON_REPEATED", moduleId: "acme.issues", path: "/issues" },
+    { code: "APP_MENU_LABEL_REPEATED", moduleId: "acme.fleet", path: "/fleet" },
+    { code: "APP_MENU_ICON_REPEATED", moduleId: "acme.fleet", path: "/fleet" },
+    { code: "APP_MENU_LABEL_REPEATED", moduleId: "acme.notes", path: "/notes" },
+    { code: "APP_MENU_ICON_MISSING", moduleId: "acme.notes", path: "/notes" },
+    { code: "APP_MENU_LABEL_REPEATED", moduleId: "acme/expenses", path: "/expenses" },
+    { code: "APP_MENU_ICON_MISSING", moduleId: "acme/expenses", path: "/expenses" },
+  ];
+  const warnings = appMenuWarnings([
+    {
+      label: " Issues  board ",
+      position: 1,
+      moduleId: "acme.issues",
+      path: "/issues",
+      icon: "receipt",
+    },
+    { label: "issues board", position: 2, moduleId: "acme.fleet", path: "/fleet", icon: "receipt" },
+    { label: "Notes", position: 3, moduleId: "acme.notes", path: "/notes" },
+    { label: "Notes", position: 4, moduleId: "acme/expenses", path: "/expenses" },
+  ]);
+  const readyFile = Promise.withResolvers<void>();
+  const child = await startSimpleHttpServer((_req, res) => {
+    void readyFile.promise.then(() => res.writeHead(200).end());
+  });
+  onTestFinished(() => child.stop());
+  const reports = Promise.withResolvers<unknown>();
+  const exited = Promise.withResolvers<ChildExit>();
+  const run = await runClaim(
+    { ownSite: false, origin: null, packages: [] },
+    {
+      childPort: Number(new URL(child.url).port),
+      child: (_env, folder) => {
+        void recordReleaseStep(
+          folder,
+          Promise.resolve([{ journal: "core", applied: 2 }]),
+          createLogger("silent"),
+          warnings,
+        ).then(readyFile.resolve, readyFile.reject);
+        return {
+          pid: 1,
+          exited: exited.promise,
+          stdout: Readable.from([]),
+          stderr: Readable.from([]),
+        };
+      },
+      readyReported: reports.resolve,
+    },
+  );
+
+  try {
+    const report = await Promise.race([reports.promise, run.retired]);
+    expect(report).toMatchObject({ state: "READY", warnings: expectedWarnings });
+    const readout = slotReadout(run.slotFolder);
+    const path = `/v1/runs/${runId}/logs`;
+    for (const filter of ["minLevel=warn", "module=acme.notes"]) {
+      const page = await readout.get(path + "?" + filter);
+      expect(page.status).toBe(200);
+      const { entries } = runnerLogPageSchema.parse(page.body);
+      expect
+        .soft(
+          entries.some(({ text }) => text.includes("APP_MENU_ICON_MISSING")),
+          filter,
+        )
+        .toBe(true);
+    }
+  } finally {
+    exited.resolve({ code: 0, signal: null });
+    await run.retired;
+  }
+});
+
+it("retains a failed child's readout across a runner restart", async () => {
+  const run = await runClaim(
+    { ownSite: false, origin: null, packages: [] },
+    {
+      child: () => ({
+        pid: 1,
+        exited: Promise.resolve({ code: 1, signal: null }),
+        stdout: Readable.from([Buffer.from("startup detail\nfinal partial line")]),
+        stderr: Readable.from([]),
+      }),
+    },
+  );
+  await run.retired;
+  await runClaim(null, { slotFolder: run.slotFolder });
+  const readout = slotReadout(run.slotFolder);
+
+  expect(await readout.get(`/v1/runs/${runId}/ended-logs`)).toEqual({
+    status: 200,
+    body: {
+      entries: [
+        expect.objectContaining({ text: "startup detail" }),
+        expect.objectContaining({ text: "final partial line" }),
+      ],
+      evicted: 0,
+      nextBefore: null,
+    },
+  });
+});
+
+it("keeps the failed start report's menu warning in the retired run's readout", async () => {
+  const run = await runClaim(
+    { ownSite: false, origin: null, packages: [] },
+    {
+      child: (_env, folder) => ({
+        pid: 1,
+        exited: recordReleaseStep(folder, Promise.resolve([]), createLogger("silent"), [
+          { code: "APP_MENU_ICON_MISSING", moduleId: "acme.notes", path: "/notes" },
+        ]).then(() => ({ code: 1, signal: null })),
+        stdout: Readable.from([]),
+        stderr: Readable.from([]),
+      }),
+    },
+  );
+  await run.retired;
+  await runClaim(null, { slotFolder: run.slotFolder });
+
+  const page = await slotReadout(run.slotFolder).get(
+    `/v1/runs/${runId}/ended-logs?module=acme.notes`,
+  );
+  expect(page).toMatchObject({
+    status: 200,
+    body: { entries: [{ text: expect.stringContaining("APP_MENU_ICON_MISSING") as string }] },
+  });
+});
+
+it.each(["staging", "serving"])(
+  "keeps the package check's diagnostics when %s the same run fails",
+  async (phase) => {
+    const fields = { ownSite: true, origin: "https://demo.runs.test", packages: [fleet] };
+    const check = await runClaim(fields, {
+      purpose: "CHECK_PACKAGES",
+      child: () => ({
+        pid: 1,
+        exited: Promise.resolve({ code: 0, signal: null }),
+        stdout: Readable.from([Buffer.from("package checked\n")]),
+        stderr: Readable.from([]),
+      }),
+    });
+    await check.retired;
+    expect(check.requests).toContainEqual({ ...startFailed, body: { state: "PACKAGES_CHECKED" } });
+
+    const serve = await runClaim(fields, {
+      slotFolder: check.slotFolder,
+      ...(phase === "staging" && { handOver: () => Promise.reject(new Error("Staging failed")) }),
+      child: () => ({
+        pid: 1,
+        exited: Promise.resolve({ code: 1, signal: null }),
+        stdout: Readable.from([Buffer.from("serving failed\n")]),
+        stderr: Readable.from([]),
+      }),
+    });
+    await serve.retired;
+    expect(serve.requests).toContainEqual(startFailed);
+    expect(serve.start).toHaveBeenCalledTimes(phase === "staging" ? 0 : 1);
+
+    await runClaim(null, { slotFolder: check.slotFolder });
+    expect(await slotReadout(check.slotFolder).get(`/v1/runs/${runId}/ended-logs`)).toMatchObject({
+      status: 200,
+      body: {
+        entries: [
+          { seq: 1, text: "package checked" },
+          ...(phase === "serving" ? [{ seq: 2, text: "serving failed" }] : []),
+        ],
+      },
+    });
+  },
+);
+
+it("stops serving an exited run while its output is still draining", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "broccoli-runner-"));
+  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  const stdout = new PassThrough();
+  stdout.resume();
+  const exit = { code: 0, signal: null };
+  let serving = true;
+  const closing = closeRun(demoRun, {
+    end: "exited",
+    exit,
+    ready: true,
+    child: { pid: 1, exited: Promise.resolve(exit), stdout, stderr: stdout },
+    logs: createLogBuffer(),
+    archiveFolder: folder,
+    releaseStep: () => Promise.resolve({}),
+    logger: createLogger("silent"),
+    send: () => Promise.resolve(null),
+    abandoned: () => false,
+    stopServing: () => {
+      serving = false;
+    },
+  });
+
+  try {
+    expect(serving).toBe(false);
+  } finally {
+    stdout.end();
+    await closing;
+  }
+});
+
+function slotReadout(slotFolder: string) {
+  return unixSocketReadoutTransport(join(slotFolder, "readout.sock"), () =>
+    Promise.resolve("slot-credential"),
+  );
+}
+
 function witnessedPackage() {
   return {
     ownSite: true,
@@ -231,48 +467,53 @@ function witnessedPackage() {
 }
 
 async function runClaim(
-  fields: Pick<ClaimedRun, "ownSite" | "origin" | "packages" | "migrationWitness">,
+  fields: Pick<ClaimedRun, "ownSite" | "origin" | "packages" | "migrationWitness"> | null,
   options: Pick<SlotRunnerOptions, "releaseIdentity" | "proveMigrations"> & {
     slot?: ClaimedRun["slot"];
+    purpose?: ClaimedRun["purpose"];
     receipt?: () => Promise<number>;
     heartbeat?: () => Promise<number>;
     handOver?: () => Promise<void>;
     fetchBytes?: () => Promise<{ status: number; bytes: Buffer }>;
+    slotFolder?: string;
+    childPort?: number;
+    child?: ChildLauncher["start"];
+    readyReported?: (report: unknown) => void;
   } = {},
 ) {
-  const slotFolder = await mkdtemp(join(tmpdir(), "broccoli-runner-"));
-  onTestFinished(() => rm(slotFolder, { recursive: true, force: true }));
+  const slotFolder = options.slotFolder ?? (await mkdtemp(join(tmpdir(), "broccoli-runner-")));
+  if (!options.slotFolder) onTestFinished(() => rm(slotFolder, { recursive: true, force: true }));
   await writeFile(join(slotFolder, "slot-credential"), "slot-credential", { mode: 0o600 });
-  let claim: ClaimedRun | null = {
-    slot: options.slot ?? "AGENT",
-    purpose: "SERVE",
+  let claim: ClaimedRun | null = fields && {
+    ...demoRun,
     ...fields,
-    id: runId,
-    sandboxId: "sandbox",
-    name: "Demo",
-    appliedPackageJournalsAllowed: false,
-    credential,
+    slot: options.slot ?? demoRun.slot,
+    purpose: options.purpose ?? demoRun.purpose,
     build: {
       release: "1.0",
       releaseIdentity: options.releaseIdentity,
       packages: fields.packages.map((pkg) => pkg.digest),
     },
   };
+  let state = "RELEASING";
   const requests: ControlRequest[] = [];
   const fetchBytes = vi.fn(options.fetchBytes ?? (() => Promise.resolve({ status: 200, bytes })));
   const handOver = vi.fn(options.handOver ?? (() => Promise.resolve()));
-  const start = vi.fn(() => ({
-    pid: 1,
-    exited: Promise.resolve({ code: 1, signal: null }),
-    stdout: Readable.from([]),
-    stderr: Readable.from([]),
-  }));
+  const start = vi.fn(
+    options.child ??
+      (() => ({
+        pid: 1,
+        exited: Promise.resolve({ code: 1, signal: null }),
+        stdout: Readable.from([]),
+        stderr: Readable.from([]),
+      })),
+  );
   const runner = await startSlotRunner({
     slot: "AGENT",
     slotFolder,
     runsFolder: join(slotFolder, "runs"),
     statusFile: join(slotFolder, "status"),
-    childPort: 9,
+    childPort: options.childPort ?? 9,
     importMapHash: "x",
     logger: createLogger("silent"),
     launcher: { handOver, start },
@@ -290,10 +531,17 @@ async function runClaim(
         if (request.method === "GET" && request.path === "/v1/run") {
           const status =
             request.credential === credential ? ((await options.heartbeat?.()) ?? 200) : 401;
-          return { status, body: status === 200 ? { state: "RELEASING" } : {} };
+          return { status, body: status === 200 ? { state } : {} };
         }
         if (request.path === "/v1/run/migration-witness" && options.receipt)
           return { status: await options.receipt(), body: {} };
+        if (
+          request.path === "/v1/run/state" &&
+          (request.body as { state: string }).state === "READY"
+        ) {
+          state = "READY";
+          options.readyReported?.(request.body);
+        }
         const body = request.path === "/v1/run/secrets" ? { databaseUrl, sandboxKey: "key" } : {};
         return { status: 200, body };
       },
@@ -302,5 +550,5 @@ async function runClaim(
   });
   onTestFinished(() => runner.stop());
   const folder = join(slotFolder, "runs", runId);
-  return { requests, fetchBytes, handOver, start, retired: runner.retired, folder };
+  return { requests, fetchBytes, handOver, start, retired: runner.retired, folder, slotFolder };
 }

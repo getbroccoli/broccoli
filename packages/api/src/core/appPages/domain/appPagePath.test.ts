@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { matchAddress, parseAppPagePath, type PathSegment } from "./appPagePath";
+import { parseAppPagePath, type PathSegment } from "../../../utils";
+import { matchAddress } from "./appPagePath";
 
 describe("parseAppPagePath", () => {
   it("reads static segments and params", () => {

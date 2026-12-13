@@ -142,13 +142,14 @@ function withCustomFieldsPort<Port extends RecordPort>(
     },
     read: async (ctx, ids) => {
       const found = await port.read(ctx, ids);
+      const entries = [...found].filter(([key, record]) => key === record.id);
       const records = await withCustomFieldValues(
-        [...found.values()],
+        entries.map(([, record]) => record),
         ordinaryFields(),
         customFields,
         orm,
       );
-      return new Map(records.map((record) => [record.id, record]));
+      return new Map(entries.map(([key], index) => [key, records[index]!]));
     },
   };
 }

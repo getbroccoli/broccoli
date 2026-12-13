@@ -8,7 +8,6 @@ import type { ReviewPerson } from "../reviewApi";
 type Props = {
   row: ReviewPerson;
   manager?: ReviewPerson;
-  managerIsCurrent?: boolean;
   duplicated: boolean;
   ownerId?: string;
   current: boolean;
@@ -21,7 +20,6 @@ type Props = {
 export function ReviewPersonRow({
   row,
   manager,
-  managerIsCurrent,
   duplicated,
   ownerId,
   current,
@@ -59,19 +57,7 @@ export function ReviewPersonRow({
             {row.jobTitle && manager && " · "}
             {manager && (
               <>
-                {t("sandbox.review.reportsTo")}{" "}
-                <button
-                  type="button"
-                  className="underline underline-offset-2 disabled:no-underline"
-                  disabled={disabled || managerIsCurrent}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    onPick(manager);
-                  }}
-                >
-                  <bdi>{manager.name}</bdi>
-                </button>
+                {t("sandbox.review.reportsTo")} <bdi>{manager.name}</bdi>
               </>
             )}
           </span>

@@ -46,6 +46,16 @@ export interface Records {
     args: PageArgs,
   ): Promise<Connection<HistoryLine>>;
   /**
+   * Markdown describing each record among these ids the caller may read, by canonical id, at most
+   * 2,000 characters; a type without a port or read grant, and a record it does not find, read as
+   * empty. A type's own `describe` answers first; core describes the rest from its fields.
+   */
+  describe(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    ids: readonly string[],
+  ): Promise<Map<string, string>>;
+  /**
    * The write mode of each subject's record for the caller, by subject; one reporting-line read for
    * them all. Out of the caller's scope for the action is refused; in scope, someone else's record
    * is written straight away and your own one is asked for, unless your grants reach everyone.

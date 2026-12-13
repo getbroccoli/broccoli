@@ -39,7 +39,14 @@ export type {
 } from "./app";
 import type { TaskService } from "../tasks";
 import type { BuiltInModuleManifest } from "../moduleManifest";
-export type { PeoplePort, RunSubject, WorkingCalendarsPort } from "./ports";
+import type { ReadTaskApprovalRecords } from "./ports";
+export type {
+  PeoplePort,
+  ReadTaskApprovalRecords,
+  RunSubject,
+  TaskApprovalRecord,
+  WorkingCalendarsPort,
+} from "./ports";
 export type {
   PageModule,
   PageRecordChecks,
@@ -57,15 +64,17 @@ export function processesModule({
   processes,
   manualProcesses,
   tasks,
+  readTaskApprovalRecords,
 }: Pick<ModuleDependencies, "logger"> & {
   processes: ProcessService;
   manualProcesses: ManualProcessService;
   tasks: TaskService;
+  readTaskApprovalRecords: ReadTaskApprovalRecords;
 }): BuiltInModuleManifest {
   return {
     name: "processes",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
-    resolvers: createResolvers(processes, manualProcesses, tasks),
+    resolvers: createResolvers(processes, manualProcesses, tasks, readTaskApprovalRecords),
     jobs: {
       ...startDueRunsJob({ processes, logger }),
       ...cancelIdleRunsJob({ manualProcesses, logger }),

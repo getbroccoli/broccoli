@@ -1,23 +1,25 @@
 import { File as FileIcon } from "@phosphor-icons/react";
 
 import { addedText } from "./addedText";
+import { isCsvMimeType } from "./csvPreviewRows";
 import type { RecordAttachmentsQuery } from "../../__generated__/graphql";
 import { t } from "../../copy";
 import { byteSizeText } from "../../format";
-import { Button } from "../../ui";
+import { Button, buttonVariants } from "../../ui";
 
-/** One attachment already stored: its name, size and who added it, with Delete to a viewer who may change it. */
-type File = RecordAttachmentsQuery["recordAttachments"]["attachments"]["edges"][number]["node"];
+/** One stored attachment as the attachments query answers it: its name, size and who added it. */
+export type RecordAttachmentFile =
+  RecordAttachmentsQuery["recordAttachments"]["attachments"]["edges"][number]["node"];
 
 type Props = {
-  file: File;
-  canChange: boolean;
+  file: RecordAttachmentFile;
   onOpen: () => void;
-  onDelete: () => void;
+  /** The viewer's Delete; absent when they may only read the record's attachments. */
+  onDelete?: () => void;
 };
 
 /** A stored attachment as a list row; its name opens the preview. */
-export function AttachmentFileRow({ file, canChange, onOpen, onDelete }: Props) {
+export function AttachmentFileRow({ file, onOpen, onDelete }: Props) {
   return (
     <li className="flex items-center gap-2.5 px-3 py-2.5">
       <FileMark />
@@ -34,7 +36,17 @@ export function AttachmentFileRow({ file, canChange, onOpen, onDelete }: Props) 
           {byteSizeText(file.sizeBytes)} · {addedText(file.addedBy, file.addedAt)}
         </p>
       </div>
-      {canChange && (
+      {isCsvMimeType(file.mimeType) && (
+        <a
+          href={file.url}
+          download={file.name}
+          aria-label={t("attachments.downloadFile", { name: file.name })}
+          className={buttonVariants({ size: "sm", variant: "ghost" })}
+        >
+          {t("filePreview.download")}
+        </a>
+      )}
+      {onDelete && (
         <Button
           type="button"
           size="sm"

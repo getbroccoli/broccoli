@@ -24,6 +24,8 @@ export function SandboxBanner({ name, subject }: Props) {
   const [review, setReview] = useState<ReviewStatus>({ kind: "UNAVAILABLE" });
   const [reopen, setReopen] = useState(false);
   const subjectId = subject?.id;
+  // The picker's label follows what the person may do, so a profile change reads it again.
+  const profileKey = subject?.permissionProfiles.join(",") ?? "";
   useReloadOnIdentityChange(SANDBOX_SESSION_CHANNEL);
   useEffect(() => {
     if (!subjectId) return;
@@ -37,23 +39,29 @@ export function SandboxBanner({ name, subject }: Props) {
       },
     );
     return () => request.abort();
-  }, [subjectId]);
+  }, [subjectId, profileKey]);
   const status = subject ? review : { kind: "UNAVAILABLE" as const };
   const employee = useFragment({
     fragment: ProfileMenu_EmployeeFragmentDoc,
     from: subject?.employee ?? null,
   });
-  const person = status.kind === "DEMO" ? status.person : null;
+  const person = status.kind === "DEMO" || status.kind === "CANDIDATE" ? status.person : null;
   const label = subject?.isOwner
     ? "owner"
     : subject?.permissionProfiles.includes("ADMIN")
       ? "admin"
       : "employee";
-  const subjectName =
-    person?.name ??
-    (employee.complete && employee.data?.firstName
+  // Before the review answers, the signed-in person's own details stand in; afterwards only the
+  // picker's name and label show, so the banner and the picker never name a role differently.
+  const reviewed = status.kind !== "UNAVAILABLE";
+  const subjectName = reviewed
+    ? (person?.name ?? t("sandbox.review.previewAccount"))
+    : employee.complete && employee.data?.firstName
       ? `${employee.data.firstName} ${employee.data.lastName}`.trim()
-      : t(`sandbox.review.${label}`));
+      : t(`sandbox.review.${label}`);
+  const subjectLabel = reviewed
+    ? (person?.label ?? t("sandbox.review.previewAccount"))
+    : t(`sandbox.review.${label}`);
 
   return (
     <section
@@ -75,14 +83,15 @@ export function SandboxBanner({ name, subject }: Props) {
       )}
       {subject && (
         <p role="status" className="min-w-0 truncate">
-          {t("sandbox.review.subject", {
-            name: subjectName,
-            label: person?.label ?? t(`sandbox.review.${label}`),
-          })}
+          {t("sandbox.review.subject", { name: subjectName, label: subjectLabel })}
         </p>
       )}
       {status.kind === "DEMO" && (
-        <DemoReviewPicker ownerId={status.ownerId} currentUserId={status.userId} />
+        <DemoReviewPicker
+          ownerId={status.ownerId}
+          currentUserId={status.userId}
+          profileKey={profileKey}
+        />
       )}
       {subject && reopen && <p role="status">{t("sandbox.review.reopen")}</p>}
       {status.kind === "CANDIDATE" && (

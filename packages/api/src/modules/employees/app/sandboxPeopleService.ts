@@ -80,11 +80,19 @@ function roleOf(
   manager: boolean,
 ): string {
   const effective = profilesOf(held, owner, profiles);
-  if (owner) return "Owner";
-  if (effective.includes("ADMIN")) return manager ? "Admin · Manager" : "Admin";
-  if (manager) return "Manager";
-  const custom = effective.find((profile) => profiles[profile]?.label);
-  return (
-    (custom && profiles[custom]?.label?.slice(0, REVIEW_PERSON_LABEL_MAX_LENGTH)) || "Employee"
-  );
+  const role = owner
+    ? "Owner"
+    : effective.includes("ADMIN")
+      ? manager
+        ? "Admin · Manager"
+        : "Admin"
+      : manager
+        ? "Manager"
+        : undefined;
+  const moduleLabels = effective.flatMap((profile) => {
+    const label = profiles[profile]?.label;
+    return label ? [label] : [];
+  });
+  const labels = [...new Set([...(role ? [role] : []), ...moduleLabels])];
+  return labels.join(" · ").slice(0, REVIEW_PERSON_LABEL_MAX_LENGTH) || "Employee";
 }

@@ -19,6 +19,11 @@ export function formatTaskDay(value: string): string {
   return DAY_FORMAT.format(utcDay(day));
 }
 
+/** "10 Dec 2026, 14:05", in the viewer's time zone. */
+export function formatTaskMoment(value: string): string {
+  return MOMENT_FORMAT.format(new Date(value));
+}
+
 /** The tasks to do the viewer holds: one marked done on this page stays listed until Tasks next loads. */
 export function countTasksNeedingYou(
   groups: { needsYou: TaskRow[] },
@@ -153,4 +158,12 @@ const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
   timeZone: "UTC",
+});
+
+const MOMENT_FORMAT = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
 });

@@ -234,7 +234,7 @@ async function recordDecision(
   await records.trusted(tx).appendHistory(SYSTEM, {
     recordType: ISSUE_TYPE,
     operation: "UPDATED",
-    cause: { kind: "ISSUE_APPROVAL_DECIDED", ref: finished.runId },
+    cause: { kind: "acme.issues.approval_decided", ref: finished.runId },
     records: [
       {
         recordId: issue.id,
@@ -310,23 +310,16 @@ const approvalGrants = [
 //   grants: approvalGrants,
 //   pageActions: { ...askForApproval({ approvals, records }) },
 //   eventsBeforeCommit: finishIssueApproval({ employees, records }),
+//   historyCauses: { "acme.issues.approval_decided": "Decision recorded" },
 ```
 
 - A person's own grant writes their record by request, so the page's save stores the issue and asks in one transaction; anyone whose grant reaches everyone saves it directly, and no approval is asked.
 - `subjectsOf` names the person each issue is about, here its requester: that is whose manager `MANAGER_APPROVAL` asks, so a manager's `direct_reports` grant reads their reports' requests too.
-- Declare the cause kind in `src/registrations.ts`, and label it in the web entry's `historyCauses`, or the decision's history line shows its bare key:
-
-  ```ts
-  declare module "@getbroccoli/sdk/records" {
-    interface CauseKinds {
-      /** A manager's decision on an issue's approval; the ref is the approval run. */
-      ISSUE_APPROVAL_DECIDED: true;
-    }
-  }
-  ```
+- The decision's cause is the module's own lowercase namespaced id, `acme.issues.approval_decided`, with its words in `create`'s `historyCauses`: History shows "Decision recorded" instead of the bare id. A build that no longer runs the module keeps its words in the web entry's `historyCauses`, which History reads whether the module runs or not.
 
 - The handler runs before the commit: if it throws, the decision rolls back and the task stays to do, so check again there what may still be approved.
 - `endedWithoutOutcome` is `run_cancelled` when the requester withdraws or the daily check cancels a run whose approver is gone, and `no_approver` when the decision step had nobody: both cancel the request.
 - A request whose approval process is off fails the save with a conflict, and nothing is written: the page saves the issue and asks in one transaction.
-- The approver decides on the task in Today, not on the module's page; a `RecordList` filtered on `status` is where the manager reads the queue and the requester reads their own.
+- The requester's own words show in the approver's task, under the record's description: `description` holds them, and leaving it out or passing `null` shows the record's description alone. Give the issue's record type a `describe` hook (`^0.1.16`) when its fields need more than Broccoli's fallback, such as the amount and the date it is needed by; the hook must read only what this approver may read.
+- The approver decides on the task in Today, not on the module's page; a `RecordList` filtered on `status` is where the manager reads the queue and the requester reads their own. The task shows the requester, the record's Markdown description and its attachments, and links to the page that addresses the issue by id when the module declares exactly one such page.
 - `amount` is a whole number of pounds here, and its field label says so. Money with a `currency` in its field description, and a choice field's `tone`, arrive with a later SDK version; switch when it is available.

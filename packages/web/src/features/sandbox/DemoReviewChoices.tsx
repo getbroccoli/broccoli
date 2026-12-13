@@ -6,13 +6,21 @@ import { useReviewPeople } from "./useReviewPeople";
 type Props = {
   ownerId: string;
   currentUserId: string;
+  profileKey: string;
   pending: boolean;
   error: "FAILED" | "REOPEN" | null;
   onPick: (id: string) => void;
 };
 
-export function DemoReviewChoices({ ownerId, currentUserId, pending, error, onPick }: Props) {
-  const people = useReviewPeople("/api/sandbox-review/people");
+export function DemoReviewChoices({
+  ownerId,
+  currentUserId,
+  profileKey,
+  pending,
+  error,
+  onPick,
+}: Props) {
+  const people = useReviewPeople("/api/sandbox-review/people", profileKey);
   return (
     <>
       <ReviewPeople

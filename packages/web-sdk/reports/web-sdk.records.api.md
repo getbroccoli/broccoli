@@ -23,15 +23,68 @@ type Props = {
 
 // @public (undocumented)
 type Props_2 = {
+    files: readonly RecordAttachmentFile[];
+    hasNextPage: boolean;
+    onLoadMore: () => void;
+};
+
+// @public (undocumented)
+type Props_3 = {
     recordType: string;
     recordId: string;
 };
 
 // @public
+export function ReadOnlyRecordAttachments(input: Props_2): JSX.Element;
+
+// @public
 export const RECORD_HISTORY_QUERY = "RecordHistory";
 
 // @public
-export function RecordAttachments(input: Props_2): JSX.Element;
+export type RecordAttachmentFile = RecordAttachmentsQuery["recordAttachments"]["attachments"]["edges"][number]["node"];
+
+// @public
+export function RecordAttachments(input: Props_3): JSX.Element;
+
+// @public (undocumented)
+type RecordAttachmentsQuery = {
+    recordAttachments: {
+        canChange: boolean;
+        attachments: {
+            edges: Array<{
+                node: {
+                    id: string;
+                    name: string;
+                    sizeBytes: number;
+                    mimeType: string;
+                    opensInline: boolean;
+                    url: string;
+                    addedAt: string;
+                    addedBy: {
+                        kind: RecordChangeAuthorKind;
+                        email: string | null;
+                        name: string | null;
+                    };
+                };
+            }>;
+            pageInfo: {
+                hasNextPage: boolean;
+                endCursor: string | null;
+            };
+        };
+    };
+};
+
+// @public (undocumented)
+type RecordChangeAuthorKind = 'BROCCOLI_ITSELF' |
+/** A signed-in user's connected agent, acting as them; the user is the author. */
+'CONNECTED_AGENT' |
+/** The owner's own coding agent during setup. */
+'EXTERNAL_AGENT' |
+/** Someone who sent a public process's form without signing in. */
+'PUBLIC_VISITOR' |
+/** The browser holding setup before the owner exists. */
+'SETUP_HOLDER' | 'SIGNED_IN_USER';
 
 // @public
 export function useRecordAttachments(recordType: string, recordId: string, attachmentIds?: readonly string[]): {

@@ -35,7 +35,10 @@ export function defineModule<Dependencies, Contribution>(definition: ModuleDefin
 
 // @public
 export interface DemoPart {
-    fill: (ctx: SecurityContext, tx: Tx, people: readonly Employee[]) => Promise<void>;
+    fill: (ctx: SecurityContext, tx: Tx, people: readonly Employee[]) => Promise<void | readonly {
+        employeeId: string;
+        profile: PermissionProfile;
+    }[]>;
 }
 
 // @public
@@ -65,6 +68,7 @@ export interface ModuleContribution extends ModuleManifest {
     appPages?: readonly AppPageDeclaration[];
     emailTemplates?: Readonly<Record<string, NotificationEmailTemplate<any>>>;
     exports?: object;
+    historyCauses?: Readonly<Record<string, string>>;
     pageActions?: Readonly<Record<string, PageActionRegistration<unknown>>>;
     pages?: readonly PageDeclaration[];
     parts?: Partial<ModuleParts>;

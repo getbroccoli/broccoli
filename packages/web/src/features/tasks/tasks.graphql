@@ -86,10 +86,44 @@ fragment TaskCustomFields on Task {
   }
 }
 
-query TaskPanel($id: ID!) {
+query TaskPanel($id: ID!, $after: String) {
   task(id: $id) {
     ...TaskFields @unmask
     ...TaskCustomFields @unmask
+    approval {
+      recordType
+      recordId
+      descriptionMarkdown
+      openPage {
+        label
+        path
+      }
+      attachments {
+        canChange
+        attachments(first: 50, after: $after) {
+          edges {
+            node {
+              id
+              name
+              sizeBytes
+              mimeType
+              opensInline
+              url
+              addedBy {
+                kind
+                email
+                name
+              }
+              addedAt
+            }
+          }
+          pageInfo {
+            hasNextPage
+            endCursor
+          }
+        }
+      }
+    }
   }
 }
 

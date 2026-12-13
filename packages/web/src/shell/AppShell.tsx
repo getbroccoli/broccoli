@@ -7,7 +7,6 @@ import { DemoBanner } from "@/features/demo";
 import { LeftNav } from "./LeftNav";
 import { useFocusHeadingOnNavigation } from "./useFocusHeadingOnNavigation";
 import { useInSettings } from "./useInSettings";
-import { useLiveNudges } from "./useLiveNudges";
 
 type Props = {
   children: ReactNode;
@@ -23,7 +22,6 @@ export function AppShell({ children, agentActivity }: Props) {
   const main = useRef<HTMLElement>(null);
   const inSettings = useInSettings();
   useFocusHeadingOnNavigation(main);
-  useLiveNudges();
 
   return (
     <div className="flex h-full flex-col">

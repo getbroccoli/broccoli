@@ -47,7 +47,6 @@ export function ReviewPeople({
                   key={row.id}
                   row={row}
                   manager={manager}
-                  managerIsCurrent={!!manager && manager.id === currentUserId}
                   duplicated={(nameCounts.get(row.name) ?? 0) > 1}
                   ownerId={ownerId}
                   current={row.id === currentUserId}

@@ -30,6 +30,7 @@ export const recordsEn = {
   "records.history.cause.inviteSent": "Invited",
   "records.history.cause.inviteCancelled": "Invite cancelled",
   "records.history.cause.inviteAccepted": "Joined",
+  "records.history.cause.changed": "Changed",
   "records.history.changed": "changed {field}",
   "records.history.set": "set {field} to",
   "records.history.cleared": "cleared {field}",

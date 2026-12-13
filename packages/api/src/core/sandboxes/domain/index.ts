@@ -55,7 +55,10 @@ export { PreviewChangedError } from "./previewChanged";
 export { previewStateOf, type PreviewState } from "./previewState";
 export { PUBLISH_OUTCOMES, publishOutcomeOf, type PublishOutcome } from "./publishOutcome";
 export {
+  APP_MENU_WARNING_CODES,
+  appMenuWarningsSchema,
   guidanceOf,
+  MAX_APP_MENU_WARNINGS,
   MAX_REFUSAL_PROBLEM,
   MAX_REFUSAL_PROBLEMS,
   PACKAGE_BUDGET_GUIDANCE,
@@ -96,6 +99,7 @@ export {
   readLogQuery,
   readMailCursor,
   readMailQuery,
+  runnerLogEntrySchema,
   runnerLogPageSchema,
   sandboxLogLevel,
   sandboxLogModule,
@@ -167,6 +171,7 @@ export type { AdmissionDecision, BrowserAdmission, BrowserRequest } from "./brow
 export type { RunSites, SandboxSlot, SitePolicy } from "../../sandboxSites";
 export type { SandboxAction } from "./sandboxAuthority";
 export type { PackageBudgetRefusal, ReportedMigrations, RunMigrations } from "./runMigrations";
+export type { AppMenuWarning } from "./runMigrations";
 export {
   migrationLaunchGeneration,
   migrationReceipt,

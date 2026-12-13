@@ -7,3 +7,4 @@ export { PageHeader, type Crumb } from "./PageHeader";
 export { SettingsHeader } from "./SettingsHeader";
 export { UnreachablePage } from "./UnreachablePage";
 export { appMenuItems, settingsMenuItems } from "./moduleMenus";
+export { useLiveNudges } from "./useLiveNudges";

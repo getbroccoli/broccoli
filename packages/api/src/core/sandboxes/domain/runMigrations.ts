@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { isStaticAppPagePath, moduleIdSchema } from "../../../utils";
 import type { SandboxRunFailure } from "./sandboxValues";
 
 /** A Postgres identifier, as a migration journal's table name is. */
@@ -8,17 +9,38 @@ const JOURNAL_NAME = /^[a-z_][a-z0-9_]{0,62}$/;
 const MAX_JOURNALS = 32;
 /** Far more migrations than any journal holds. */
 const MAX_APPLIED = 100_000;
-/** A module ID, as a package manifest's `id` is. */
-const MODULE_ID = /^[\w.-]{1,128}$/;
+/** The bound on a refused package's identifier in a child report. */
+const REFUSED_MODULE_ID = /^[\w.-]{1,128}$/;
 /** A start refusal's reason, such as `SERVER_ENTRY_INVALID`. */
 const REFUSAL_REASON = /^[A-Z_]{1,64}$/;
 /** As much of each start check's problem, and as many problems, as a report carries within 16 KiB. */
 export const MAX_REFUSAL_PROBLEM = 300;
 export const MAX_REFUSAL_PROBLEMS = 10;
 
+/** What a preview's start reports of its app menu, each code fixed so no candidate text travels. */
+export const APP_MENU_WARNING_CODES = [
+  "APP_MENU_ICON_MISSING",
+  "APP_MENU_LABEL_REPEATED",
+  "APP_MENU_ICON_REPEATED",
+] as const;
+
+/** The most app menu warnings a report carries. */
+export const MAX_APP_MENU_WARNINGS = 10;
+
+/** One thing a start reports about the app menu it runs, named by checked ids and a fixed code. */
+export const appMenuWarningSchema = z.strictObject({
+  code: z.enum(APP_MENU_WARNING_CODES),
+  moduleId: moduleIdSchema,
+  path: z.string().refine(isStaticAppPagePath),
+});
+export type AppMenuWarning = z.infer<typeof appMenuWarningSchema>;
+
+export const appMenuWarningsSchema = z.array(appMenuWarningSchema).max(MAX_APP_MENU_WARNINGS);
+
 /**
  * What a run's child reported of its release step: how many migrations each journal has applied,
- * the journal whose applied history the build changed, and the module package its start refused.
+ * the journal whose applied history the build changed, the module package its start refused, and
+ * what a preview's start warns of its app menu.
  * Untrusted display data from candidate code: live stores and shows it, and decides nothing from it.
  */
 export const reportedMigrations = z.object({
@@ -32,9 +54,10 @@ export const reportedMigrations = z.object({
     .max(MAX_JOURNALS)
     .optional(),
   differs: z.string().regex(JOURNAL_NAME).optional(),
+  warnings: appMenuWarningsSchema.optional(),
   refusedPackage: z
     .strictObject({
-      moduleId: z.string().regex(MODULE_ID),
+      moduleId: z.string().regex(REFUSED_MODULE_ID),
       reason: z.string().regex(REFUSAL_REASON),
       /** The start checks' problems, which name only what the packages declare. */
       problems: z

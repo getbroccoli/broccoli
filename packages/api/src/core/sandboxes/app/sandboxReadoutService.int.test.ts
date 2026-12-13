@@ -1,3 +1,5 @@
+/* eslint-disable max-lines -- Keep the live and retained readout cases on the same fixtures. */
+
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -11,6 +13,7 @@ import {
   ADMIN,
   emptyEmployeeDirectory,
   expect,
+  nextSandboxRun,
   sandboxTest,
   type SandboxLive,
   unixSocketReadoutTransport,
@@ -86,6 +89,86 @@ test("a reconnected agent can read its person's run logs", async ({ live, runId 
   });
   const service = readout(live, { get: () => Promise.resolve({ status: 200, body: logsPage }) });
   expect(await service.readLogs(agent, { ...logQuery, runId })).toMatchObject(logsPage);
+});
+
+test("reads only the latest ended run's archived page with the existing audience", async ({
+  live,
+  runId,
+}) => {
+  await live.end(runId);
+  const archivedPage = { ...logsPage, entries: [{ ...entry, source: "runner" }] };
+  const otherAgent = PrincipalSecurityContext.user(
+    { ...live.owner.user!, userId: randomUUID() },
+    emptyEmployeeDirectory,
+    { agentConnection: { ...live.agent.agentConnection!, id: randomUUID() } },
+  );
+  const calls: string[] = [];
+  const service = readout(live, {
+    get: (path) => {
+      calls.push(path);
+      return Promise.resolve({ status: 200, body: archivedPage });
+    },
+  });
+
+  expect(await service.readLogs(live.agent, { ...logQuery, runId })).toEqual(archivedPage);
+  await expect(service.readLogs(otherAgent, { ...logQuery, runId })).rejects.toMatchObject(missing);
+  await expect(service.readMail(live.agent, { ...read, runId })).rejects.toMatchObject({
+    reason: "RUN_ENDED",
+  });
+  expect(calls).toEqual([expect.stringMatching(`^/v1/runs/${runId}/ended-logs\\?`)]);
+});
+
+test.for([
+  { failure: "closed connection", reason: "SLOT_UNREACHABLE" },
+  { failure: "404", reason: "RUN_NOT_SERVED" },
+])(
+  "reports $reason when the latest ended run's archive read gets a $failure",
+  async ({ failure, reason }, { live, runId }) => {
+    await live.end(runId);
+    const service = readout(live, {
+      get: () =>
+        failure === "404"
+          ? Promise.resolve({ status: 404, body: {} })
+          : Promise.reject(new Error("Connection closed")),
+    });
+
+    await expect(service.readLogs(live.agent, { ...logQuery, runId })).rejects.toMatchObject({
+      reason,
+    });
+  },
+);
+
+test("withholds the ended page when another run starts while the read is pending", async ({
+  live,
+  orm,
+  runId,
+}) => {
+  await live.end(runId);
+  const called = Promise.withResolvers<string>();
+  const response = Promise.withResolvers<{ status: number; body: typeof logsPage }>();
+  const service = readout(live, {
+    get: (path) => {
+      called.resolve(path);
+      return response.promise;
+    },
+  });
+  const query = { ...logQuery, runId };
+
+  const pendingPage = service.readLogs(live.agent, query);
+  try {
+    const path = await Promise.race([called.promise, pendingPage]);
+    expect(path).toMatch(`/v1/runs/${runId}/ended-logs?`);
+    const successorId = await nextSandboxRun(orm, runId);
+    response.resolve({ status: 200, body: logsPage });
+    await expect(pendingPage).rejects.toMatchObject({ reason: "RUN_ENDED" });
+
+    await live.end(successorId);
+    await expect(service.readLogs(live.agent, query)).rejects.toMatchObject({
+      reason: "RUN_ENDED",
+    });
+  } finally {
+    response.resolve({ status: 200, body: logsPage });
+  }
 });
 
 test("refuses a read while acting as someone else", async ({ live, runId }) => {

@@ -1,9 +1,11 @@
 import type { ManualProcessDeclaration } from "@getbroccoli/sdk/processes";
 
-import { processRepository } from "../db";
+import { pageTaskVisitRepository, processRepository } from "../db";
 import {
   createStep,
   dispatch,
+  EXAMPLE_RECORD,
+  recordHistory,
   expect,
   screenRunPerson,
   selectionTask,
@@ -153,3 +155,69 @@ test("a page-only binding change creates a new process version", async ({ orm, s
   expect(newRun?.processId).toBe(oldRun!.processId);
   expect(newRun!.processVersionId).not.toBe(oldRun!.processVersionId);
 });
+
+test("submits a month from a task page", async ({ orm, seed }) => {
+  const starter = await screenRunPerson(orm, seed);
+  const process = {
+    ...dispatch,
+    subject: { recordType: "example" },
+    steps: [
+      {
+        kind: "page",
+        key: "review",
+        page: "review",
+        results: ["save"],
+        assignee: { kind: "subject" },
+        values: { month: "/report/month", optionalMonth: "/report/optionalMonth" },
+      },
+      {
+        ...saveStep,
+        action: { name: "test.note", params: { note: { $step: "review.values.month" } } },
+      },
+    ],
+  } as const;
+  const run = screenRunProcess(orm, starter, { processes: [process], pages: [monthTaskPage] });
+  const { nextTaskId } = await run.startMove(starter.user!.employeeId);
+
+  await run.service.submitTaskPageResult(starter, {
+    taskId: nextTaskId!,
+    visit: 1,
+    result: "save",
+    state: { report: { month: "2026-12", optionalMonth: "" } },
+  });
+
+  expect(
+    (await recordHistory.read(orm, "example", EXAMPLE_RECORD.recordId, {})).edges[0]?.node.changes,
+  ).toMatchObject([{ newValue: "2026-12" }]);
+  const runId = await pageTaskVisitRepository(orm).findRunOfTask(nextTaskId!);
+  expect(await run.read(runId!)).toMatchObject({
+    visits: [{ stepKey: "review", values: { optionalMonth: null } }, { stepKey: "save" }],
+  });
+});
+
+const monthTaskPage = {
+  id: "review",
+  title: "Report",
+  catalog: "^0.1.7",
+  spec: {
+    root: "page",
+    elements: {
+      page: { type: "Page", props: { title: "Report" }, children: ["form", "save"] },
+      form: {
+        type: "InputForm",
+        props: {
+          state: { $bindState: "/report" },
+          inputs: [
+            { name: "month", label: "Month", kind: "month", required: true },
+            { name: "optionalMonth", label: "Comparison month", kind: "month" },
+          ],
+        },
+      },
+      save: {
+        type: "Button",
+        props: { label: "Save", variant: "primary" },
+        on: { press: { action: "result", params: { code: "save" } } },
+      },
+    },
+  },
+};

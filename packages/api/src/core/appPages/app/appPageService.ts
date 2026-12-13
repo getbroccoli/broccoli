@@ -7,7 +7,7 @@ import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/s
 import type { PageSpec } from "@getbroccoli/web-sdk/pages";
 
 import { withToday } from "../../processes";
-import type { RecordPortService } from "../../records";
+import { moduleOfRecordType, type RecordPortService } from "../../records";
 import {
   type AppMenuEntry,
   appMenuOf,
@@ -30,6 +30,16 @@ export interface AppPageService {
   /** The menu entries of app pages, by position, then path. */
   menu(): AppMenuEntry[];
   /**
+   * The page that opens each of these records at its own address, by record id: the only page whose
+   * path has one param that addresses this type by id, when that address opens that page and the
+   * checked read confirms the record. Empty for a record type with no such page.
+   */
+  openRecordPage(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    records: readonly { id: string }[],
+  ): Promise<Map<string, OpenedRecordPage>>;
+  /**
    * Runs the named page action as the caller in one transaction and returns its result. Refuses
    * with NOT_FOUND an action no running module registers, as INVALID_INPUT values over 64 KB or
    * its schema refuses, and passes on the action's own refusals.
@@ -47,6 +57,12 @@ export interface OpenedAppPage {
   /** The module's pages above this one, shortest first. */
   trail: { title: string; address: string }[];
   state: { me: string | null; route: Record<string, unknown> };
+}
+
+/** A link to one record on its module's page. */
+export interface OpenedRecordPage {
+  label: string;
+  path: string;
 }
 
 /** The most bytes a call's values take, serialized. */
@@ -139,6 +155,32 @@ export function createAppPageService({
       };
     },
     menu: () => menu,
+    openRecordPage: async (ctx, recordType, recordsToOpen) => {
+      const route = recordPageRoute(pages, recordType);
+      if (!route || recordsToOpen.length === 0) return new Map();
+      const addresses = recordsToOpen.flatMap(({ id }) => {
+        const path = route.page.path.replace(`:${route.paramName}`, encodeURIComponent(id));
+        const match = matchAddress(pages, path);
+        // Another page taking the address, or another record named, is no link to this one.
+        const opens = match?.page === route.page && match.values[route.paramName] === id;
+        return opens ? [{ id, path }] : [];
+      });
+      if (addresses.length === 0) return new Map();
+      const found = await readableOrNone(() =>
+        records.readRecordsByIds(
+          ctx,
+          recordType,
+          addresses.map(({ id }) => id),
+          [],
+        ),
+      );
+      const readable = new Set(found.map(({ id }) => id));
+      return new Map(
+        addresses.flatMap(({ id, path }) =>
+          readable.has(id) ? [[id, { label: openLabelOf(route.label), path }]] : [],
+        ),
+      );
+    },
     call: async (ctx, { action, values }) => {
       const registration = Object.hasOwn(actions, action) ? actions[action]! : null;
       try {
@@ -172,6 +214,32 @@ export function createAppPageService({
       }
     },
   };
+}
+
+/** What a link to a record on its module's page says, such as "Open item" for an Item. */
+function openLabelOf(typeLabel: string): string {
+  return `Open ${typeLabel.charAt(0).toLowerCase()}${typeLabel.slice(1)}`;
+}
+
+/**
+ * The only page whose path has one param, addressing a record of this type by its id, with that
+ * param's name and the type's label; null when no page or several do.
+ */
+function recordPageRoute(
+  pages: readonly CheckedAppPage[],
+  recordType: RecordType,
+): { page: CheckedAppPage; paramName: string; label: string } | null {
+  const moduleId = moduleOfRecordType(recordType);
+  const routes = pages.flatMap((page) => {
+    if (page.moduleId !== moduleId) return [];
+    const names = page.segments.flatMap((segment) =>
+      segment.kind === "param" ? [segment.name] : [],
+    );
+    const param = names.length === 1 ? page.recordParams[names[0]!] : undefined;
+    const byId = param?.recordType === recordType && param.field === null;
+    return byId ? [{ page, paramName: names[0]!, label: param.label }] : [];
+  });
+  return routes.length === 1 ? routes[0]! : null;
 }
 
 /** Logs why a page action saved nothing: a refusal the caller sees, or a failure. */

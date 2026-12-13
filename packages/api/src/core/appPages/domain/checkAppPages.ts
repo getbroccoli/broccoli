@@ -12,9 +12,16 @@ import {
   UNREACHED,
 } from "../../processes";
 import { editableFieldsOf } from "../../records";
-import { checkEach, collectProblems, isNamespacedBy, moduleProblem } from "../../../utils";
+import {
+  checkEach,
+  collectProblems,
+  isNamespacedBy,
+  moduleProblem,
+  parseAppPagePath,
+  type PathSegment,
+} from "../../../utils";
+import { addressShapeOf, paramNamesOf } from "./appPagePath";
 import { pagePatternProblem } from "./pagePatternProblem";
-import { addressShapeOf, paramNamesOf, parseAppPagePath, type PathSegment } from "./appPagePath";
 
 /** A module as the check reads it: its record types, the app pages it declares and the page actions it registers. */
 export interface AppPageModule extends PageModule {
@@ -26,6 +33,8 @@ export interface AppPageModule extends PageModule {
 export interface RecordParam {
   recordType: string;
   field: string | null;
+  /** What the record type is called, as a link to one of its records names it. */
+  label: string;
 }
 
 /** Reads the fields a record type's updates may change, if its module reaches it. */
@@ -124,7 +133,7 @@ function checkedPage(
       );
     if (!found)
       return `finds param ${name} by field ${field}, which is no filterable text field of ${recordType}`;
-    recordParams[name] = { recordType, field: field ?? null };
+    recordParams[name] = { recordType, field: field ?? null, label: port.label };
   }
   const spec = checkPageSpec(page, "app", portOf, canonicalId, capabilityOn, takesCustomFields);
   if (typeof spec === "string") return spec;
@@ -136,7 +145,21 @@ function checkedPage(
     portOf,
   );
   if (saveReason) return saveReason;
-  return { moduleId, path: page.path, segments, menu: page.menu ?? null, recordParams, spec };
+  return {
+    moduleId,
+    path: page.path,
+    segments,
+    menu: checkedMenu(page.menu),
+    recordParams,
+    spec,
+  };
+}
+
+/** The menu entry with its icon only when it is a string, since an older or untyped package may send anything. */
+function checkedMenu(menu: AppPageDeclaration["menu"]): CheckedAppPage["menu"] {
+  if (!menu) return null;
+  const { label, position, icon } = menu;
+  return typeof icon === "string" ? { label, position, icon } : { label, position };
 }
 
 /**

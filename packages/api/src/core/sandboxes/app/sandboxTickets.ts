@@ -6,7 +6,7 @@ import { sandboxRepository, type StoredSandboxRun } from "../db";
 import { runOrigin, signSandboxTicket, type SandboxSlot, type SlotSites } from "../domain";
 import type { SandboxAccess } from "./sandboxAccess";
 import { RUN_IMAGE_CHANGED, runBuildMatchesImage } from "./sandboxBuilds";
-import { checkReadoutRun } from "./sandboxReadoutService";
+import { checkReadoutRun } from "./sandboxReadoutRefusals";
 import { createSampleTicketIssuer } from "./sandboxSampleTicket";
 import { readSandboxSecrets } from "./sandboxSecrets";
 import type { SandboxService } from "./sandboxService";

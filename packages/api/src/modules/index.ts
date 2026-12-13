@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { readSdl } from "@getbroccoli/sdk/graphql";
 import type { ModuleDependencies, ModuleParts } from "@getbroccoli/sdk/module";
-import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
+import {
+  type ProfileDefinitions,
+  PERMISSION_PROFILES,
+  PrincipalSecurityContext,
+} from "@getbroccoli/sdk/security";
 import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 
 import { createAiSettingsService } from "../core/instance";
@@ -21,9 +25,21 @@ import {
   checkModuleNotifySteps,
   notificationsModule,
 } from "../core/notifications";
-import { appMenuOf, appPagesModule, checkAppPages } from "../core/appPages";
+import {
+  appMenuOf,
+  appMenuWarnings as appMenuWarningsOf,
+  appPagesModule,
+  checkAppPages,
+  createAppPages,
+} from "../core/appPages";
 import { perRequest } from "../core/graphql";
-import { checkRecordPorts, createRecordsHandle, recordProcessActions } from "../core/records";
+import {
+  checkHistoryCauses,
+  checkRecordPorts,
+  createRecordsHandle,
+  historyCausesOf,
+  recordProcessActions,
+} from "../core/records";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { companyModule, createCompany } from "./company";
 import { createInstanceMail } from "./instanceMail";
@@ -62,10 +78,13 @@ import {
   moduleProcessFieldUses,
   type ProcessActionRegistration,
   processesModule,
+  type ReadTaskApprovalRecords,
+  type TaskApprovalRecord,
   type TriggeringEventRegistration,
 } from "../core/processes";
 import { createSlack, slackModule } from "./slack";
 import { sandboxesModule } from "./sandboxes";
+import { createTaskApprovalRecords } from "./taskApprovalRecords";
 import { systemModule } from "./system";
 import {
   moduleFiles,
@@ -112,6 +131,12 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   // Processes are built below, so a task reads its run's outcome only once the start has made them.
   const outcomeLabels: ReadOutcomeLabels = (db, taskId) => processes.readOutcomeLabels(db, taskId);
   const tasks = createTaskService({ ...core, outcomeLabels });
+  // Built below, once the start has the app pages and the record types they open; a task reads it
+  // only once the start finished.
+  let readTaskApprovalRecords: ReadTaskApprovalRecords = () =>
+    Promise.resolve(new Map<string, TaskApprovalRecord>());
+  const taskApprovalRecords: ReadTaskApprovalRecords = (ctx, recordType, ids) =>
+    readTaskApprovalRecords(ctx, recordType, ids);
   // Approvals cancel through processes, which first need the record types the modules register.
   const approvals = createApprovalService({
     processes: { cancelRunOfRecord: (tx, cancel) => processes.cancelRunOfRecord(tx, cancel) },
@@ -137,14 +162,25 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
   };
   const ordered = orderOptionalModules(settings.modules);
-  const { created, moduleOptions, packageDemo } = createOptionalModules(core, ordered, shared);
+  // Assembled below; a package's demo part reads them when the sandbox starts its loadDeclarations.
+  let buildProfiles: ProfileDefinitions = PERMISSION_PROFILES;
+  const { created, moduleOptions, packageDemo } = createOptionalModules(
+    core,
+    ordered,
+    shared,
+    () => buildProfiles,
+  );
   const agentAccess = createAgentAccess(core, ordered, created);
   const optionalModules = [...created.values()];
   // The definition's id and dependencies, which startup ordered by, whatever the contribution holds.
   const moduleDeclarations = moduleDeclarationsOf(ordered, created);
-  // Both run, so one start names the problems of each; registering record types and templates
-  // below reads their ports and names, so both must pass first.
-  checkEach([checkRecordPorts, checkModuleEmailTemplates], (check) => check(moduleDeclarations));
+  // All run, so one start names the problems of each; registering record types and templates below
+  // reads their ports and names, so all must pass first. The records manifest below reads the labels.
+  checkEach([checkRecordPorts, checkModuleEmailTemplates, checkHistoryCauses], (check) =>
+    check(moduleDeclarations),
+  );
+  // The words the modules give their own causes, which a record's History shows.
+  const historyCauseLabels = historyCausesOf(moduleDeclarations);
   const pageDeclarations = moduleDeclarations.map((module) => ({
     ...module,
     recordTypes: module.recordTypes && withLabels(module.recordTypes, core.orm),
@@ -174,6 +210,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   });
   // After the declarations parse, so a grant names fields already known to be well formed.
   const { profiles, operations } = moduleProfiles(created, customFields.grantableFields());
+  buildProfiles = profiles;
   // Processes and notifications read the custom date and person fields through these.
   const recordTypesWithFields = customFields.addTo(recordTypes);
   const system = PrincipalSecurityContext.system();
@@ -223,6 +260,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   // Live's menu, which a preview's landing page must add to; empty until the pages check passes.
   const appMenu = problems.check(() => appMenuOf(checkAppPages(pageDeclarations))) ?? [];
   const appMenuPaths = appMenu.map(({ path }) => path);
+  const menuWarnings = appMenuWarningsOf(appMenu);
   const manualProcesses = createManualProcessService({
     ...core,
     processes: checkedProcesses,
@@ -314,7 +352,13 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     sandboxesModule(core, settings, modulePackageCatalog, appMenuPaths, employeeNamesByUserIds),
     ...optionalModules,
     tasksModule({ ...core, tasks, customFields }),
-    processesModule({ logger: core.logger, processes, manualProcesses, tasks }),
+    processesModule({
+      logger: core.logger,
+      processes,
+      manualProcesses,
+      tasks,
+      readTaskApprovalRecords: taskApprovalRecords,
+    }),
     notificationsModule({ logger: core.logger, notifications }),
     approvalsModule({ logger: core.logger, approvals }),
     customFieldsManifest(customFields),
@@ -322,14 +366,28 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   ];
   const allRecordTypes = allRecordTypesOf(manifests, customFields, core.orm);
   const labels = createLabelService({ ...core, recordTypes: allRecordTypes });
-  const pages = problems.need(() => appPagesModule(core, pageDeclarations, allRecordTypes));
+  // One app-page service: the manifest opens records through it, and so does a task's approval link.
+  const appPages = problems.need(() => createAppPages(core, pageDeclarations, allRecordTypes));
+  readTaskApprovalRecords = createTaskApprovalRecords({
+    orm: core.orm,
+    logger: core.logger,
+    registry: allRecordTypes,
+    records,
+    pages: appPages,
+  });
+  const pages = appPagesModule(appPages);
   problems.throwIfAny();
   const sandboxPeople = createSandboxPeopleService(core.orm, profiles);
   return {
     manifests: [
       ...manifests,
       labelsManifest(labels, core.logger),
-      recordsModule(core, allRecordTypes, (ctx, tx, change) => records.saveField(ctx, tx, change)),
+      recordsModule(
+        core,
+        allRecordTypes,
+        (ctx, tx, change) => records.saveField(ctx, tx, change),
+        historyCauseLabels,
+      ),
       pages,
     ],
     recordTypes: allRecordTypes,
@@ -338,6 +396,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       paths: appMenuPaths,
       entries: appMenu.map(({ label, moduleId, path }) => ({ label, moduleId, path })),
     }),
+    appMenuWarnings: menuWarnings,
     setupDemo: { prepareStart: importServices.prepareDemoStart, deleteAllEmployees },
     addApprovedPeople: importServices.addApprovedPeople,
     agentAccess: { connections: agentAccess.connections, tokens: agentAccess.tokens },

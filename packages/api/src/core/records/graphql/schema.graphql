@@ -69,6 +69,10 @@ enum RecordChangeAuthorKind {
 "Why a change happened."
 type RecordChangeCause {
   kind: RecordChangeCauseKind!
+  "Its key: the enum value, or the module's own lowercase namespaced id."
+  key: String!
+  "The words the module that declared the cause gave it; null for a cause without one."
+  label: String
   "The id of what caused it, such as a scheduled change; its kind says what it is."
   ref: ID
 }
@@ -79,6 +83,8 @@ enum RecordChangeCauseKind {
   EDITED_DIRECTLY
   "Broccoli added the record with the demo company's data."
   ADDED_WITH_DEMO
+  "A cause whose key is not one of this enum's values, such as one a module no longer declares."
+  UNKNOWN
 }
 
 "One field's value before and after a change, as the API writes it; null when empty."

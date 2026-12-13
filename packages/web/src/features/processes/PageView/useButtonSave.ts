@@ -1,4 +1,4 @@
-import { use, useState } from "react";
+import { use, useState, useSyncExternalStore } from "react";
 
 import {
   NO_FIELD_ERRORS,
@@ -22,29 +22,31 @@ export type ButtonSave = {
 };
 
 type Form = {
-  fields: readonly string[];
   setForm: (values: Readonly<Record<string, FormValue>> | undefined) => void;
   /** The form's `save` event. */
   saveEvent: { emit: () => void };
 };
 
 /** The Save button form's save: one call with the whole values map, then the record as saved. */
-export function useButtonSave({ fields, setForm, saveEvent }: Form): ButtonSave {
-  const { callFrom } = use(PageCall);
+export function useButtonSave({ setForm, saveEvent }: Form): ButtonSave {
+  const { callFrom, forms } = use(PageCall);
+  const { action } = useSyncExternalStore(forms.subscribe, forms.snapshot);
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<Refused | null>(null);
-  const named = refusal?.fieldErrors.some(({ field }) => fields.includes(field)) ?? false;
   return {
     saving,
     fieldErrors: refusal?.fieldErrors ?? NO_FIELD_ERRORS,
-    reason: refusal && !named ? refusal.reason : null,
+    reason: refusal?.alert && refusal.action === action ? refusal.reason : null,
     save: (values) => {
       setForm(values);
       setSaving(true);
-      void callFrom(() => saveEvent.emit(), { toast: true }).then((outcome) => {
+      setRefusal(null);
+      const pending = callFrom(() => saveEvent.emit(), { toast: true });
+      const submittedAction = forms.snapshot().action;
+      void pending.then((outcome) => {
         // The refreshed record shows once the draft is gone.
         if (outcome?.status === "saved") setForm(undefined);
-        setRefusal(outcome?.status === "refused" ? outcome : null);
+        setRefusal(outcome?.status === "refused" ? { ...outcome, action: submittedAction } : null);
         setSaving(false);
       });
     },
@@ -55,4 +57,4 @@ export function useButtonSave({ fields, setForm, saveEvent }: Form): ButtonSave 
   };
 }
 
-type Refused = Extract<TrackedCallOutcome, { status: "refused" }>;
+type Refused = Extract<TrackedCallOutcome, { status: "refused" }> & { action: number };

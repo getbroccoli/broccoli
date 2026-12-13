@@ -4,8 +4,6 @@ import { type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 import type {
   AuthorKind,
   CauseKind,
-  HistoryAuthor,
-  HistoryCause,
   HistoryLine,
   RecordOperation,
   RecordType,
@@ -334,16 +332,14 @@ function toRow({ author, cause, operation, ...line }: NewHistoryLine) {
 }
 
 function toHistoryLine(row: HistoryRow): HistoryLine {
-  const author: HistoryAuthor = { kind: uppercase<AuthorKind>(row.authorKind), id: row.authorId };
-  const cause: HistoryCause = { kind: uppercase<CauseKind>(row.causeKind), ref: row.causeRef };
   return {
     id: String(row.id),
     recordType: row.recordType as RecordType,
     recordId: row.recordId,
     operation: uppercase<RecordOperation>(row.operation),
     occurredAt: row.occurredAt,
-    author,
-    cause,
+    author: { kind: uppercase<AuthorKind>(row.authorKind), id: row.authorId },
+    cause: { kind: causeKindOf(row.causeKind), ref: row.causeRef },
     reason: row.reason,
     changes: row.changes,
   };
@@ -352,6 +348,11 @@ function toHistoryLine(row: HistoryRow): HistoryLine {
 // Stored values are the snake-case form of their names (RULE54).
 function lowercase<Value extends string>(value: Value): Lowercase<Value> {
   return value.toLowerCase() as Lowercase<Value>;
+}
+
+/** A stored cause kind: a module's namespaced id as it is, else a declared kind in its upper-case form. */
+function causeKindOf(stored: Lowercase<CauseKind>): CauseKind {
+  return stored.includes(".") ? (stored as CauseKind) : uppercase<CauseKind>(stored);
 }
 
 function uppercase<Value extends string>(value: Lowercase<Value>): Value {

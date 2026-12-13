@@ -11,6 +11,7 @@ import { createRecordDeleteService } from "./recordDeleteService";
 import { createRecordFieldSaveService } from "./recordFieldSaveService";
 import { createRecordHistoryReaderService } from "./recordHistoryReaderService";
 import { createRecordHistoryService } from "./recordHistoryService";
+import { describeRecords } from "./recordDescriptions";
 import { createWriteModeService } from "./writeModeService";
 
 /** What record attachments need from the composition root; the store and type registry come from the handle. */
@@ -55,6 +56,9 @@ export function createRecordsHandle(
     attachmentService().deleteForRecords(tx, recordType, ids);
   const deleteLabels: RecordLabels["deleteLabels"] = (...args) => labels().deleteLabels(...args);
   return {
+    // The registry is read now, so a record type registered after the handle is described too.
+    describe: (ctx, recordType, ids) =>
+      describeRecords(ctx, recordTypes(), employees, recordType, ids),
     // Hidden as GraphQL hides them, so a module reads no value its caller may not.
     readHistory: async (ctx, recordType, recordId, args) => {
       const reader = createRecordHistoryReaderService(orm, recordTypes());

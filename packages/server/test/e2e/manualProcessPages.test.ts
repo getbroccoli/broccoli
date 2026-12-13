@@ -1,3 +1,10 @@
+import { onTestFinished } from "vitest";
+import { exampleMigrations, exampleModule } from "@getbroccoli/module-example";
+import type {
+  ManualProcessDeclaration,
+  PageDeclaration,
+  ProcessActionRegistration,
+} from "@getbroccoli/sdk/processes";
 import { todayInLondon } from "@getbroccoli/sdk/dates";
 import { seedItem } from "@getbroccoli/module-example/testing";
 import {
@@ -11,6 +18,8 @@ import {
   signInEmployee,
   startScreenRun,
   submitScreenRunResult,
+  TestEnv,
+  test,
 } from "#test/support";
 
 exampleTest(
@@ -161,3 +170,112 @@ exampleTest("returns NotFoundError for a result on a closed run", async ({ env }
     error: notFound(),
   });
 });
+
+test("submits a month from a screen run", async () => {
+  let actionMonth: string | null = null;
+  const env = await TestEnv.start({
+    modules: [
+      screenMonthExample((month) => {
+        actionMonth = month;
+      }),
+    ],
+  });
+  onTestFinished(() => env.stop());
+  const { browser } = await env.signInAsOwner();
+  const { screenRun, error } = await startScreenRun(browser, { processKey: "report-month" });
+  expect(error).toBeNull();
+
+  const invalid = await submitScreenRunResult(browser, {
+    screenRunId: screenRun!.id,
+    visit: 1,
+    result: "save",
+    stateJson: { report: { month: "2026-12", comparisonMonth: "2026-13" } },
+  });
+  const result = await submitScreenRunResult(browser, {
+    screenRunId: screenRun!.id,
+    visit: 1,
+    result: "save",
+    stateJson: { report: { month: "2026-12", comparisonMonth: "" } },
+  });
+
+  expect(invalid.error).toMatchObject({ __typename: "InvalidInputError" });
+  expect(result.error).toBeNull();
+  expect(actionMonth).toBe("2026-12");
+});
+
+function screenMonthExample(report: (month: string) => void) {
+  return {
+    migrations: exampleMigrations,
+    definition: {
+      ...exampleModule,
+      create: (dependencies: Parameters<typeof exampleModule.create>[0]) => {
+        const example = exampleModule.create(dependencies);
+        const save = example.pageActions["acme.example.saveItem"].params;
+        const params = save.extend({ month: save.shape.reference }).pick({ month: true });
+        const action: ProcessActionRegistration<{ month: string }> = {
+          params,
+          run: (_ctx, _tx, { params: { month } }) => {
+            report(month);
+            return Promise.resolve();
+          },
+        };
+        return {
+          ...example,
+          processes: [...example.processes, monthProcess],
+          pages: [...example.pages, monthPage],
+          processActions: { ...example.processActions, "acme.example.reportMonth": action },
+        };
+      },
+    },
+  };
+}
+
+const monthProcess: ManualProcessDeclaration = {
+  key: "report-month",
+  trigger: { kind: "manual", visibility: ["in_app"] },
+  steps: [
+    {
+      kind: "page",
+      key: "report",
+      page: "month",
+      results: ["save"],
+      values: { month: "/report/month" },
+    },
+    {
+      kind: "action",
+      key: "save",
+      after: [{ step: "report", when: { result: "save" } }],
+      action: {
+        name: "acme.example.reportMonth",
+        params: { month: { $step: "report.values.month" } },
+      },
+    },
+  ],
+};
+
+const monthPage: PageDeclaration = {
+  id: "month",
+  title: "Report",
+  catalog: "^0.1.7",
+  spec: {
+    root: "page",
+    elements: {
+      page: { type: "Page", props: { title: "Report" }, children: ["form", "save"] },
+      form: {
+        type: "InputForm",
+        props: {
+          state: { $bindState: "/report" },
+          inputs: [
+            { name: "month", label: "Month", kind: "month", required: true },
+            { name: "comparisonMonth", label: "Comparison month", kind: "month" },
+          ],
+        },
+      },
+      save: {
+        type: "Button",
+        props: { label: "Save", variant: "primary" },
+        on: { press: { action: "result", params: { code: "save" } } },
+      },
+    },
+  },
+};

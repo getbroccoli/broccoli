@@ -1,10 +1,11 @@
 // Public values.
 export { sandboxJobs } from "./sandboxJobs";
+export { createSandboxReadoutService } from "./sandboxReadoutService";
 export {
-  createSandboxReadoutService,
   SANDBOX_READOUT_REFUSALS,
   SandboxReadoutRefused,
-} from "./sandboxReadoutService";
+  type SandboxReadoutRefusal,
+} from "./sandboxReadoutRefusals";
 export { createSandboxService } from "./sandboxService";
 export { createSlotControlService } from "./slotControlService";
 export { LiveBuildStartupError, readStartupLiveBuild } from "./liveBuildStartup";
@@ -13,7 +14,7 @@ export { LiveBuildStartupError, readStartupLiveBuild } from "./liveBuildStartup"
 export type { BuildPackageEntry } from "./sandboxBuilds";
 export type { SandboxPackage, SandboxService, SandboxStatus } from "./sandboxService";
 export type { SandboxesOverview, SandboxSummary, SlotRunners } from "./sandboxOverview";
-export type { SandboxReadoutRefusal, SandboxReadoutService } from "./sandboxReadoutService";
+export type { SandboxReadoutService } from "./sandboxReadoutService";
 export type { StartedRun } from "./sandboxStarts";
 export type { ClaimedRun, RunHosts, SlotControlService } from "./slotControlService";
 export { createBuildApprovals, type BuildApprovals } from "./buildApprovals";

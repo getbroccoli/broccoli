@@ -1,12 +1,32 @@
+import { type ApolloClient } from "@apollo/client";
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- A nudge re-reads open queries, which the cache alone cannot.
 import { useApolloClient } from "@apollo/client/react";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { evictRecord } from "@getbroccoli/web-sdk/data";
 
 import { type ChangedRecord, forgetSession, markRecordsStale, TAB_ID } from "@/apollo";
+import { TaskPanelDocument, type TaskPanelQuery } from "@/__generated__/graphql";
+
+import { queueLiveRead } from "./queueLiveRead";
+
+/** The route of a module's app page, the catch-all for any address no other route takes. */
+const APP_PAGE_ROUTE_ID = "/_authenticated/$";
+
+/** The route of a task's panel, which opens over the task list. */
+const TASK_PANEL_ROUTE_ID = "/_authenticated/tasks/$taskId";
+
+/** The open task panel's query, which the shell refreshes through one queue. */
+const TASK_PANEL_QUERY_NAME = "TaskPanel";
+
+/** How long messages gather before the page and the panel read once more, as they often come in bursts. */
+const LIVE_READ_DELAY_MS = 100;
 
 /** How long to wait before reopening a stream the browser gave up on. */
 const REOPEN_MS = 10_000;
+
+/** The part of a route match that says which route it is and what its address names. */
+type TaskPanelMatch = { routeId: string; params: object };
 
 /** A message of the live stream: what to read again, never data. */
 type LiveMessage =
@@ -14,34 +34,80 @@ type LiveMessage =
 
 /**
  * Keeps what the page shows current while the person is signed in, as the server tells this tab:
- * - records someone else changed, which the queries that show them read again;
+ * - records someone else changed, which the queries that show them read again, and the open app page
+ *   and approval panel with them;
  * - a change of what the person may do, after which the session reads again and nothing cached stays.
  * A person's own agent connection and calls arrive as record changes too, so they read again the
  * same way, and a hidden query reads from the server when shown next.
  *
  * A dropped stream reopens, and the whole cache reads again then, for a change made while it was closed.
  */
-export function useLiveNudges(): void {
+export function useLiveNudges(signedIn: boolean): void {
   const apolloClient = useApolloClient();
   const router = useRouter();
   useEffect(() => {
+    if (!signedIn) return;
+    const readAppPage = queueLiveRead(
+      () => refreshOpenPage(router, apolloClient),
+      LIVE_READ_DELAY_MS,
+    );
+    let reconnecting = false;
+    const readPanel = queueLiveRead(async () => {
+      if (reconnecting) {
+        reconnecting = false;
+        // The store refresh includes the task panel, so wait for the preceding panel read.
+        await apolloClient.resetStore().finally(() => readAppPage.request());
+        return;
+      }
+      const taskId = openTaskId(router.state.matches);
+      if (taskId) await readTaskPanel(apolloClient, taskId);
+    }, LIVE_READ_DELAY_MS);
+    /** Reads the open app page and approval panel again, and everything else that shows the records. */
+    const readChangedRecords = async (records: readonly ChangedRecord[]): Promise<void> => {
+      // An agent's calls show only through the fields that hold them, so only those read again.
+      // Connecting, ending and a token change also clear a cached empty connection, which only
+      // the queries that show it see: those rare messages re-read every open query instead.
+      const everyOpenQuery = !records.every(({ type }) => type === "agent_activity");
+      if (namesOpenApproval(apolloClient, router.state.matches, records)) readPanel.request();
+      if (everyOpenQuery) readAppPage.request();
+      await markRecordsStale(apolloClient, records, {
+        everyOpenQuery,
+        readElsewhere: (queryName) => {
+          if (queryName !== TASK_PANEL_QUERY_NAME) return false;
+          readPanel.request();
+          return true;
+        },
+      });
+    };
     const onMessage = async (message: LiveMessage) => {
-      if (message.type === "records.changed") {
-        // An agent's calls show only through the fields that hold them, so only those read again.
-        // Connecting, ending and a token change also clear a cached empty connection, which only
-        // the queries that show it see: those rare messages re-read every open query instead.
-        const everyOpenQuery = !message.records.every(({ type }) => type === "agent_activity");
-        await markRecordsStale(apolloClient, message.records, { everyOpenQuery });
-      } else {
+      if (message.type === "records.changed") await readChangedRecords(message.records);
+      else if (message.type === "session.changed") {
         forgetSession();
         await router.invalidate();
         // Hidden queries may hold what the person may no longer read.
         await apolloClient.resetStore();
       }
     };
-    // Hidden queries missed what changed while the stream was closed, so nothing cached stays.
-    return openLiveStream(onMessage, () => void apolloClient.resetStore().catch(() => undefined));
-  }, [apolloClient, router]);
+    const closeStream = openLiveStream(onMessage, () => {
+      reconnecting = true;
+      readPanel.requestNow();
+    });
+    return () => {
+      readAppPage.dispose();
+      readPanel.dispose();
+      closeStream();
+    };
+  }, [apolloClient, router, signedIn]);
+}
+
+function refreshOpenPage(router: ReturnType<typeof useRouter>, apolloClient: ApolloClient) {
+  // The page reads from the cache first, so the open one is dropped to read from the server.
+  evictRecord(apolloClient.cache, "AppPage", router.state.location.pathname);
+  return router.invalidate({
+    filter: ({ routeId }) => routeId === APP_PAGE_ROUTE_ID,
+    // Keep the current page mounted while its new data loads.
+    forcePending: false,
+  });
 }
 
 /**
@@ -73,4 +139,52 @@ function openLiveStream(
     clearTimeout(reopen);
     stream.close();
   };
+}
+
+/** Whether a change names the record the open task's approval is about, so the panel reads again. */
+function namesOpenApproval(
+  apolloClient: ApolloClient,
+  matches: readonly TaskPanelMatch[],
+  records: readonly ChangedRecord[],
+): boolean {
+  const taskId = openTaskId(matches);
+  if (!taskId) return false;
+  const panel = apolloClient.readQuery<TaskPanelQuery>({
+    query: TaskPanelDocument,
+    variables: { id: taskId },
+  });
+  const subject = panel?.task?.approval;
+  const { recordId } = subject ?? {};
+  // The viewer may not read the subject, which the panel shows without it.
+  if (!subject?.recordType || !recordId) return false;
+  const recordType = recordTypeOf(subject.recordType);
+  return records.some((record) => namesSubject(record, recordType, recordId));
+}
+
+/** Whether a change is of this record: its type, and its id when the message names one. */
+function namesSubject(record: ChangedRecord, recordType: string, recordId: string): boolean {
+  return record.type === recordType && (record.id === undefined || record.id === recordId);
+}
+
+/** The stored record type behind the id a client names it by: `EMPLOYEE` is `employee`, a module's stays. */
+function recordTypeOf(publicId: string): string {
+  return publicId.includes(".") ? publicId : publicId.toLowerCase();
+}
+
+/** The task whose panel is open over the task list, if any. */
+function openTaskId(matches: readonly TaskPanelMatch[]): string | null {
+  const panel = matches.find(({ routeId }) => routeId === TASK_PANEL_ROUTE_ID);
+  if (!panel || !("taskId" in panel.params)) return null;
+  return typeof panel.params.taskId === "string" ? panel.params.taskId : null;
+}
+
+/** Reads one task's panel again as the viewer, without joining a read already on its way. */
+function readTaskPanel(apolloClient: ApolloClient, taskId: string): Promise<unknown> {
+  return apolloClient.query({
+    query: TaskPanelDocument,
+    variables: { id: taskId },
+    // A new read: one already in flight may have read the record before it changed.
+    fetchPolicy: "network-only",
+    context: { queryDeduplication: false },
+  });
 }

@@ -144,9 +144,7 @@ test("a coordinator's empty or unknown status is refused naming the status field
   });
 });
 
-test("a coordinator's taken reference is refused with the action's message under the reference field", async ({
-  env,
-}) => {
+test("returns the action's field refusal with its wording and code", async ({ env }) => {
   await env.seed.owner();
   const { browser } = await signInEmployee(env, "Ben", ["acme.example.COORDINATOR"]);
   const orm = databaseFor(env);

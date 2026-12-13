@@ -39,6 +39,8 @@ fragment RecordHistory_line on RecordChange {
   }
   cause {
     kind
+    key
+    label
     processRun {
       processName
       outcome {

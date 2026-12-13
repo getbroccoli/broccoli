@@ -163,9 +163,8 @@ export function RecordAttachmentsSection({ recordType, recordId }: Props) {
             <AttachmentFileRow
               key={file.id}
               file={file}
-              canChange={canChange}
               onOpen={() => setOpenedId(file.id)}
-              onDelete={() => setDeletingId(file.id)}
+              onDelete={canChange ? () => setDeletingId(file.id) : undefined}
             />
           ))}
         </ul>

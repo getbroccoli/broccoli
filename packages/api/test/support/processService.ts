@@ -175,5 +175,11 @@ export function processServicesWithoutModules(orm: Orm, transact = testTransacto
     recordTypes: () => ({}),
     logger,
   });
-  return { logger, manualProcesses, tasks };
+  return {
+    logger,
+    manualProcesses,
+    tasks,
+    // A build without modules has no record types, so no approval has a record to show.
+    readTaskApprovalRecords: () => Promise.resolve(new Map()),
+  };
 }

@@ -1,4 +1,7 @@
+import type { Readable } from "node:stream";
+
 import {
+  type AppMenuWarning,
   itemsThatFit,
   LOG_LEVELS,
   type LogEntry,
@@ -16,8 +19,20 @@ export interface LogBuffer {
   write(stream: LogEntry["stream"], chunk: Buffer): void;
   /** Appends a bounded audit entry from the runner. */
   appendRunner(text: string): void;
+  /** Appends a checked warning reported by the child. */
+  appendMenuWarning(warning: AppMenuWarning): void;
   /** The newest entries matching `query`, oldest first, in a page that fits the wire. */
   read(query: LogQuery): LogPage;
+  /** The entries so far, oldest first, each with the module its line names. */
+  snapshot(): LogBufferSnapshot;
+  /** Ends the buffer: a line its stream left without a newline becomes an entry. */
+  finish(): void;
+}
+
+/** One buffer's entries at an instant, and how many it had already evicted. */
+export interface LogBufferSnapshot {
+  entries: readonly { entry: LogEntry; moduleId: string | null }[];
+  evicted: number;
 }
 
 /** The buffer's memory bound, so a noisy child cannot grow the runner without limit. */
@@ -25,16 +40,29 @@ const MAX_LOG_BUFFER_BYTES = 16 * 1024 * 1024;
 /** Charged per entry beside its text, so many tiny lines also reach the memory bound. */
 const LOG_ENTRY_OVERHEAD_BYTES = 128;
 /** The entry bound, which tiny lines reach before the byte bound. */
-const MAX_LOG_ENTRIES = 50_000;
+export const MAX_LOG_ENTRIES = 50_000;
 
 const NEWLINE = 0x0a;
 
-export function createLogBuffer(clock: () => Date = () => new Date()): LogBuffer {
+export function createLogBuffer(
+  clock: () => Date = () => new Date(),
+  initial?: LogBufferSnapshot,
+): LogBuffer {
   const entries = entryQueue();
   const partials = { stdout: newPartial(), stderr: newPartial() };
-  let nextSeq = 1;
+  let nextSeq = (initial?.entries.at(-1)?.entry.seq ?? 0) + 1;
   let bytes = 0;
-  let evicted = 0;
+  let evicted = initial?.evicted ?? 0;
+
+  const keep = (buffered: BufferedLog) => {
+    entries.push(buffered);
+    bytes += chargeOf(buffered);
+    while (entries.size() > MAX_LOG_ENTRIES || bytes > MAX_LOG_BUFFER_BYTES) {
+      bytes -= chargeOf(entries.shift());
+      evicted++;
+    }
+  };
+  initial?.entries.forEach(keep);
 
   const add = (stream: LogEntry["stream"], line: string, truncated: boolean, source?: "runner") => {
     const text = line.endsWith("\r") ? line.slice(0, -1) : line;
@@ -51,16 +79,22 @@ export function createLogBuffer(clock: () => Date = () => new Date()): LogBuffer
       truncated,
       ...(source ? { source } : {}),
     };
-    const buffered = { entry, moduleId };
-    entries.push(buffered);
-    bytes += chargeOf(buffered);
-    while (entries.size() > MAX_LOG_ENTRIES || bytes > MAX_LOG_BUFFER_BYTES) {
-      bytes -= chargeOf(entries.shift());
-      evicted++;
-    }
+    keep({ entry, moduleId });
   };
 
   return {
+    appendMenuWarning(warning) {
+      add(
+        "stdout",
+        JSON.stringify({
+          level: LOG_LEVELS.warn,
+          event: "sandbox_app_menu_warning",
+          reportedBy: "child",
+          ...warning,
+        }),
+        false,
+      );
+    },
     appendRunner(text) {
       const bounded = utf8Prefix(text, MAX_LOG_LINE_BYTES);
       add("stdout", bounded, bounded !== text, "runner");
@@ -77,28 +111,84 @@ export function createLogBuffer(clock: () => Date = () => new Date()): LogBuffer
       partial.append(chunk.subarray(start));
     },
 
-    read({ minLevel, since, before, limit, module }) {
-      const sinceIso = since?.toISOString();
-      const newest: LogEntry[] = [];
-      for (const { entry, moduleId } of entries.newestBefore(before)) {
-        if (sinceIso !== undefined && entry.at < sinceIso) continue;
-        if (module !== undefined && moduleId !== module) continue;
-        if (!atLeast(entry.level, minLevel)) continue;
-        newest.push(entry);
-        if (newest.length > limit) break;
-      }
-      const page = newest.slice(
-        0,
-        itemsThatFit(newest.slice(0, limit), { entries: [], evicted, nextBefore: null }),
-      );
-      const oldestSent = page.at(-1);
-      return {
-        entries: page.reverse(),
-        evicted,
-        nextBefore: oldestSent && page.length < newest.length ? oldestSent.seq : null,
-      };
+    read(query) {
+      return pageOf(matchingNewestFirst(entries.newest(), query), evicted, query.limit);
+    },
+
+    snapshot() {
+      return { entries: [...entries.oldest()], evicted };
+    },
+
+    finish() {
+      const stdout = partials.stdout.take();
+      add("stdout", stdout.line, stdout.truncated);
+      const stderr = partials.stderr.take();
+      add("stderr", stderr.line, stderr.truncated);
     },
   };
+}
+
+/** The newest entries of `snapshot` matching `query`, oldest first, in a page that fits the wire. */
+export function readLogPage(snapshot: LogBufferSnapshot, query: LogQuery): LogPage {
+  return pageOf(
+    matchingNewestFirst(reversed(snapshot.entries), query),
+    snapshot.evicted,
+    query.limit,
+  );
+}
+
+/** Buffers a child's stdout and stderr, from its first byte, in the run's one buffer. */
+export function bufferChildOutput(
+  logs: LogBuffer,
+  { stdout, stderr }: { stdout: Readable; stderr: Readable },
+): void {
+  stdout.on("data", (chunk: Buffer) => logs.write("stdout", chunk));
+  stderr.on("data", (chunk: Buffer) => logs.write("stderr", chunk));
+}
+
+/** The entries matching `query`, newest first, up to one past its limit. */
+function* matchingNewestFirst(
+  entries: Iterable<LogBufferSnapshot["entries"][number]>,
+  { minLevel, since, before, limit, module }: LogQuery,
+): Generator<LogBufferSnapshot["entries"][number]> {
+  const sinceIso = since?.toISOString();
+  let matched = 0;
+  for (const buffered of entries) {
+    const { entry, moduleId } = buffered;
+    if (before !== null && entry.seq >= before) continue;
+    if (sinceIso !== undefined && entry.at < sinceIso) continue;
+    if (module !== undefined && moduleId !== module) continue;
+    if (!atLeast(entry.level, minLevel)) continue;
+    yield buffered;
+    if (++matched > limit) return;
+  }
+}
+
+/** `newest`, given newest first, cut to the requested and wire bounds, oldest first with its cursor. */
+function pageOf(
+  newest: Iterable<LogBufferSnapshot["entries"][number]>,
+  evicted: number,
+  limit: number,
+): LogPage {
+  const kept: LogEntry[] = [];
+  for (const { entry } of newest) {
+    kept.push(entry);
+    if (kept.length > limit) break;
+  }
+  const page = kept.slice(
+    0,
+    itemsThatFit(kept.slice(0, limit), { entries: [], evicted, nextBefore: null }),
+  );
+  const oldestSent = page.at(-1);
+  return {
+    entries: page.reverse(),
+    evicted,
+    nextBefore: oldestSent && page.length < kept.length ? oldestSent.seq : null,
+  };
+}
+
+function* reversed<T>(items: readonly T[]): Generator<T> {
+  for (let index = items.length - 1; index >= 0; index--) yield items[index]!;
 }
 
 /** A stream's unfinished line: its first `MAX_LOG_LINE_BYTES`, and whether more were dropped. */
@@ -155,11 +245,11 @@ function entryQueue() {
       count--;
       return oldest;
     },
-    *newestBefore(before: number | null): IterableIterator<BufferedLog> {
-      const oldest = slots[head];
-      if (!oldest) return;
-      const end = before === null ? count : Math.min(count, before - oldest.entry.seq);
-      for (let i = end - 1; i >= 0; i--) yield slots[(head + i) % slots.length]!;
+    *oldest(): IterableIterator<BufferedLog> {
+      for (let i = 0; i < count; i++) yield slots[(head + i) % slots.length]!;
+    },
+    *newest(): IterableIterator<BufferedLog> {
+      for (let i = count - 1; i >= 0; i--) yield slots[(head + i) % slots.length]!;
     },
   };
 }

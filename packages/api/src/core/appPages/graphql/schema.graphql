@@ -16,8 +16,9 @@ type AppMenuEntry {
   "The page's path, also its cache key."
   id: ID!
   label: String!
-  icon: String
   position: Int!
+  "The sidebar icon the module named, one of the SDK's menu icons; null when it named none."
+  icon: String
   path: String!
   "The module whose page it opens."
   moduleId: String

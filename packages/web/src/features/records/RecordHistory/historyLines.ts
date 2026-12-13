@@ -14,9 +14,13 @@ export type HistoryLine = RecordHistoryQuery["recordHistory"]["edges"][number]["
 
 type FieldChange = HistoryLine["changes"][number];
 
-/** The part of a line's cause history reads: what kind it is, and the process run behind it. */
+/** The part of a line's cause history reads: what kind it is, its key and words, and the process run behind it. */
 type Cause = {
   kind: string;
+  /** The stored key, such as a legacy kind the server's enum no longer has; absent from older servers. */
+  key?: string;
+  /** The words the module that declared the cause gave it; null for a cause without one. */
+  label?: string | null;
   processRun?: {
     processName: string;
     outcome?: {
@@ -168,12 +172,21 @@ export function shownValues(
 /** Why a change happened, in words; null for a direct edit, the usual case. */
 export function causeLabel(cause: Cause): string | null {
   if (cause.kind === "EDITED_DIRECTLY") return null;
+  // The words the module that declared the cause gave it come before any the web knows itself.
+  if (cause.label) return cause.label;
   if (cause.kind === "PROCESS_RUN" && cause.processRun) return cause.processRun.processName;
-  const known = KNOWN_CAUSES[cause.kind];
+  // A legacy key names the cause an older server's enum has no value for, and an older web map knows it.
+  const key = cause.key ?? cause.kind;
+  const known = KNOWN_CAUSES[key];
   if (known) return t(known);
-  const fromModule = historyCauses.allParts().find((causes) => Object.hasOwn(causes, cause.kind));
-  return fromModule?.[cause.kind] ?? sentenceCase(cause.kind);
+  const fromModule = historyCauses.allParts().find((causes) => Object.hasOwn(causes, key));
+  if (fromModule) return fromModule[key]!;
+  if (cause.kind === UNKNOWN_CAUSE) return t("records.history.cause.changed");
+  return sentenceCase(key);
 }
+
+/** The kind the server gives a cause it has no enum value for. */
+const UNKNOWN_CAUSE = "UNKNOWN";
 
 /** A decision a history line shows: who gave it and the outcome its run gave; null when none was given. */
 export type Decision = {

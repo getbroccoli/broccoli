@@ -107,8 +107,7 @@ export async function startApplication(entryUrl: string) {
   };
   if (deployment.mode === "sandbox" && deployment.checkPackages) {
     await checkModules(env, logger, composeModules).catch(async (error: unknown) => {
-      await reportRefusedDefinition(env.dataDir, error, logger);
-      return stopOnFailedStart(error, logger);
+      return stopOnFailedSandboxStart(env.dataDir, error, logger);
     });
     // Ends even when a module leaves a timer or socket open.
     process.exit();
@@ -133,7 +132,7 @@ export async function startApplication(entryUrl: string) {
       : undefined,
   }).catch(async (error: unknown) => {
     await cleanLiveStaging();
-    if (deployment.mode === "sandbox") await reportRefusedDefinition(env.dataDir, error, logger);
+    if (deployment.mode === "sandbox") return stopOnFailedSandboxStart(env.dataDir, error, logger);
     return stopOnFailedStart(error, logger);
   });
 
@@ -157,6 +156,19 @@ export async function startApplication(entryUrl: string) {
       logger.warn("Live module package staging could not be removed");
     }
   }
+}
+
+async function stopOnFailedSandboxStart(
+  dataDir: string,
+  error: unknown,
+  logger: ReturnType<typeof createLogger>,
+): Promise<undefined> {
+  const refusal = await reportRefusedDefinition(dataDir, error, logger);
+  if (!refusal) return stopOnFailedStart(error, logger);
+  const message = "Start stopped; module package definition refused";
+  writeTerminationReason(message, logger);
+  logger.fatal(refusal, message);
+  process.exitCode = 1;
 }
 
 /** Ends the process for a known package or migration refusal with a safe reason. */

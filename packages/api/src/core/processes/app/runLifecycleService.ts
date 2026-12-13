@@ -1,11 +1,13 @@
 import { ApplicationError } from "@getbroccoli/sdk";
+import { MANAGER_APPROVAL, OWNER_APPROVAL } from "@getbroccoli/sdk/approvals";
 import { type CalendarDate, laterOf } from "@getbroccoli/sdk/dates";
 import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
 import type { PublishedEvent } from "@getbroccoli/sdk/events";
+import type { RecordType } from "@getbroccoli/sdk/records";
 import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import type { Task, TaskService } from "../../tasks";
-import { processRepository, runStepRepository } from "../db";
+import { processRepository, runStepRepository, type StoredProcess } from "../db";
 import {
   type CancelCause,
   openTaskIdsOf,
@@ -16,8 +18,9 @@ import {
   type StepStatus,
   SUBJECT_REMOVED,
 } from "../domain";
-import { runOutcomeView } from "./runOutcomeView";
+import type { TaskApprovalSubjectKey } from "../ports";
 import type { StepProgress } from "./processViews";
+import { runOutcomeView } from "./runOutcomeView";
 import type { RunEndings } from "./runEndings";
 import type { RunStarter } from "./runStarter";
 import type { StepStarter } from "./stepStarter";
@@ -146,11 +149,8 @@ export function createRunLifecycleService({
           if (!task) continue;
           const run = runOf.get(step.runId)!;
           const rule = ruleOf.get(run.processVersionId)!;
-          const processName = processOf.get(run.processId)!.name;
-          progress.set(
-            task.id,
-            progressOf(run, processName, rule, { task, stepKey: step.stepKey }),
-          );
+          const process = processOf.get(run.processId)!;
+          progress.set(task.id, progressOf(run, process, rule, { task, stepKey: step.stepKey }));
         }
         return progress;
       });
@@ -266,7 +266,7 @@ async function findRunInProgress(
 /** How far the run is, and its outcome when the task is its outcome step's. */
 function progressOf(
   run: ProcessRun,
-  processName: string,
+  { key, builtIn, name }: StoredProcess,
   rule: OutcomeRule | null,
   { task, stepKey }: { task: Task; stepKey: string },
 ): StepProgress {
@@ -276,7 +276,7 @@ function progressOf(
   const decides = stepKey === rule?.step;
   const given = decides ? outcomeOf(rule, run) : null;
   return {
-    processName,
+    processName: name,
     subjectEmployeeId: run.subjectEmployeeId,
     status: run.status,
     endedAt: run.finishedAt ?? run.cancelledAt,
@@ -284,7 +284,28 @@ function progressOf(
     totalSteps: counted.length,
     decidesOutcome: decides,
     outcome: given && runOutcomeView(given, rule!, task, given.finishedAt!),
+    approval: approvalSubjectOf(run, { key, builtIn }, stepKey),
   };
+}
+
+/** The step key every built-in approval process gives its deciding step. */
+const APPROVAL_DECIDE_STEP = "decide";
+
+/** The processes Broccoli builds for asking one of its own approvals. */
+const APPROVAL_PROCESS_KEYS: readonly string[] = [MANAGER_APPROVAL, OWNER_APPROVAL];
+
+/**
+ * The record the task's step decides, for the decide step of a built-in manager or owner approval
+ * only: a module's own process with a similar result form is no approval.
+ */
+function approvalSubjectOf(
+  run: ProcessRun,
+  { key, builtIn }: Pick<StoredProcess, "key" | "builtIn">,
+  stepKey: string,
+): TaskApprovalSubjectKey | undefined {
+  const isApproval = builtIn && APPROVAL_PROCESS_KEYS.includes(key);
+  if (!isApproval || stepKey !== APPROVAL_DECIDE_STEP) return undefined;
+  return { recordType: run.recordType as RecordType, recordId: run.recordId };
 }
 
 function byIds<Item extends { id: string }>(items: readonly Item[]): Map<string, Item> {

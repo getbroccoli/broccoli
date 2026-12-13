@@ -190,6 +190,11 @@ export interface RecordPort {
   /** The records among these canonical ids the caller may read, by id. */
   read(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, PortRecord>>;
   /**
+   * Markdown describing these records to `ctx`, by canonical id; absent when core's own description
+   * is enough. It must honour the reader's access to the fields and related records it reads.
+   */
+  describe?(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, string>>;
+  /**
    * The table and columns its plain fields are stored in; absent while a module writes its own
    * saves. With it, Broccoli saves those fields itself and `listRecords` takes it in place of
    * `table`, `id` and `columns`.

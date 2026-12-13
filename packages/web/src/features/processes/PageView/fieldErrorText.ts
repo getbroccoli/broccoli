@@ -9,11 +9,11 @@ import type { PageFieldError } from "./pageCall";
  */
 export function fieldErrorText(
   error: PageFieldError,
-  field: { choice: boolean; value: unknown },
+  field?: { choice: boolean; value: unknown },
 ): string {
   const message = error.message?.trim();
   if (message) return message;
-  if (!hasValue(field.value)) {
+  if (field && !hasValue(field.value)) {
     return t(field.choice ? "processes.form.error.chooseOne" : "processes.form.error.fillIn");
   }
   if (error.code === "invalid_value") return t("processes.form.error.notAnOption");

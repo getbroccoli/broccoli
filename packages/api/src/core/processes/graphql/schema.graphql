@@ -16,6 +16,33 @@ extend enum TaskType {
 extend type Task {
   "The run of the process that created it, as its readers may see it; null for a task no process created."
   processRun: TaskProcessRun
+  """
+  The record a built-in manager or owner approval's decide step approves, as this reader sees it;
+  null for every other task, a module's own process with a similar result form included.
+  """
+  approval: TaskApproval
+}
+
+"A built-in approval's record, as the task's reader sees it; every field null when they cannot read it or it is gone."
+type TaskApproval {
+  "The record type in its public form, such as EMPLOYEE or acme.example.Item; null when unreadable."
+  recordType: ID
+  "The record's id; null when unreadable."
+  recordId: ID
+  "Markdown describing the record to this reader; null when it has no description."
+  descriptionMarkdown: String
+  "The record's attachments, which this reader may open but not change; null when its type has attachments off."
+  attachments: RecordAttachments
+  "A link opening the record's own page; null when no single page opens it."
+  openPage: ApprovalRecordPage
+}
+
+"A link to the record an approval decides, on its module's page."
+type ApprovalRecordPage {
+  "Such as \"Open item\"."
+  label: String!
+  "An address inside the app, with the record's id as one encoded segment."
+  path: String!
 }
 
 "How far a task's process run is, never its other steps."

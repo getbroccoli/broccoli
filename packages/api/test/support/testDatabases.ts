@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import pg from "pg";
 
+import type { Orm } from "@getbroccoli/sdk/db";
+
 import { connectDatabase, type ModuleJournal } from "../../src/core/db";
 import { createLogger } from "../../src/core/logger";
 
@@ -27,13 +29,20 @@ export async function createTemplateDatabase(
   const database = connectDatabase(databaseUrl(run, name), createLogger("silent"));
   try {
     await database.migrate(journals);
-    // Off in tests, so creating a task starts no notification run unless a test turns one on.
-    await database.orm.execute(
-      sql`update processes set turned_on_at = null where "key" in ('notifications.task_created', 'notifications.task_done')`,
-    );
+    await silenceNotificationProcesses(database.orm);
   } finally {
     await database.close();
   }
+}
+
+/**
+ * Turns the built-in notification processes off for tests, so creating a task starts no
+ * notification run unless a test turns one on.
+ */
+export async function silenceNotificationProcesses(orm: Orm): Promise<void> {
+  await orm.execute(
+    sql`update processes set turned_on_at = null where "key" in ('notifications.task_created', 'notifications.task_done')`,
+  );
 }
 
 /** A fresh database cloned from the run's migrated template. */

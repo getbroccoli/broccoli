@@ -15,7 +15,12 @@ import { CORE_JOURNAL_TABLE, type ModuleJournal, postgresName, SANDBOX_JOURNAL_T
 import { checkEach, ModuleDefinitionInvalid } from "../utils";
 import type { Resolvers } from "./graphql";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "./instance";
-import type { ReviewAppMenuPage, ReviewPeoplePage, ReviewPeopleQuery } from "./sandboxes";
+import type {
+  AppMenuWarning,
+  ReviewAppMenuPage,
+  ReviewPeoplePage,
+  ReviewPeopleQuery,
+} from "./sandboxes";
 import type { SecurityResolver } from "./security";
 
 /**
@@ -46,6 +51,8 @@ export interface Modules {
   sandboxPeople?: (query: ReviewPeopleQuery) => Promise<ReviewPeoplePage>;
   /** The composition's app menu paths, which a preview's landing page adds to. */
   sandboxAppMenu?: () => ReviewAppMenuPage;
+  /** What a sandbox's start reports of the composed app menu, as fixed start warnings. */
+  appMenuWarnings: readonly AppMenuWarning[];
   manifests: readonly BuiltInModuleManifest[];
   /** Every record type that keeps history, the modules' own and custom fields' included. */
   recordTypes: RecordTypeRegistry;

@@ -1,8 +1,9 @@
 import { useQuery } from "@apollo/client/react";
 import { useEffect, useRef } from "react";
+import { toast } from "sonner";
 import { Button, Sheet, SheetContent, SheetTitle, Skeleton } from "@getbroccoli/web-sdk/ui";
 
-import { TaskPanelDocument } from "@/__generated__/graphql";
+import { type TaskPanelQuery, TaskPanelDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { PanelCloseButton } from "./PanelCloseButton";
@@ -22,17 +23,29 @@ export function TaskPanel({ taskId, onClose }: Props) {
       mounted.current = false;
     };
   }, []);
-  const { data, error, loading, refetch } = useQuery(TaskPanelDocument, {
+  const { data, error, loading, previousData, refetch, fetchMore } = useQuery(TaskPanelDocument, {
     variables: { id: taskId },
     // A run moves on as its other tasks are done, which this task's cached copy never sees.
     fetchPolicy: "cache-and-network",
   });
+  // A live read may empty the cache before it answers; the panel keeps showing its task meanwhile.
+  const task = data === undefined && loading ? previousData?.task : data?.task;
+  const loadMoreAttachments = () => {
+    const after = task?.approval?.attachments?.attachments.pageInfo.endCursor;
+    if (!after) return;
+    void fetchMore({
+      variables: { id: taskId, after },
+      updateQuery: (current, { fetchMoreResult }) =>
+        withAttachmentPage(current, fetchMoreResult, after),
+    }).catch(() => toast.error(t("tasks.panel.attachmentsFailed")));
+  };
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent aria-describedby={undefined} className={PANEL}>
-        {data?.task ? (
+        {task ? (
           <TaskDetails
-            task={data.task}
+            task={task}
+            onLoadMoreAttachments={loadMoreAttachments}
             onDeleted={() => {
               if (mounted.current) onClose();
             }}
@@ -64,6 +77,35 @@ export function TaskPanel({ taskId, onClose }: Props) {
       </SheetContent>
     </Sheet>
   );
+}
+
+/** The task as it was, with the page after `after` added to its approval's attachments. */
+function withAttachmentPage(
+  current: TaskPanelQuery,
+  fetched: TaskPanelQuery,
+  after: string,
+): TaskPanelQuery {
+  const shown = current.task?.approval?.attachments;
+  const more = fetched.task?.approval?.attachments;
+  const sameSubject = fetched.task?.approval?.recordId === current.task?.approval?.recordId;
+  if (!shown || !more || !sameSubject) return current;
+  if (shown.attachments.pageInfo.endCursor !== after) return current;
+  return {
+    ...current,
+    task: current.task && {
+      ...current.task,
+      approval: current.task.approval && {
+        ...current.task.approval,
+        attachments: {
+          ...more,
+          attachments: {
+            ...more.attachments,
+            edges: [...shown.attachments.edges, ...more.attachments.edges],
+          },
+        },
+      },
+    },
+  };
 }
 
 /** Full screen on a phone. */

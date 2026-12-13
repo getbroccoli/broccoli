@@ -1,16 +1,16 @@
 import { X } from "@phosphor-icons/react";
 
-import type { RecordAttachmentsQuery } from "../../__generated__/graphql";
 import { t } from "../../copy";
 import { byteSizeText } from "../../format";
 import { Button, buttonVariants, Sheet, SheetClose, SheetContent, SheetTitle } from "../../ui";
 import { FilePreview } from "../FilePreview";
 import { addedText } from "./addedText";
-
-type File = RecordAttachmentsQuery["recordAttachments"]["attachments"]["edges"][number]["node"];
+import type { RecordAttachmentFile } from "./AttachmentFileRow";
+import { CsvAttachmentPreview } from "./CsvAttachmentPreview";
+import { isCsvMimeType } from "./csvPreviewRows";
 
 type Props = {
-  file: File;
+  file: RecordAttachmentFile;
   onClose: () => void;
 };
 
@@ -40,12 +40,16 @@ export function AttachmentPreviewSheet({ file, onClose }: Props) {
           </SheetClose>
         </header>
         <div className="flex min-h-0 flex-1 flex-col">
-          <FilePreview
-            name={file.name}
-            url={file.url}
-            mimeType={file.mimeType}
-            opensInline={file.opensInline}
-          />
+          {isCsvMimeType(file.mimeType) ? (
+            <CsvAttachmentPreview key={file.url} url={file.url} sizeBytes={file.sizeBytes} />
+          ) : (
+            <FilePreview
+              name={file.name}
+              url={file.url}
+              mimeType={file.mimeType}
+              opensInline={file.opensInline}
+            />
+          )}
         </div>
         <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border p-4 text-sm text-muted-foreground">
           <p>{byteSizeText(file.sizeBytes)}</p>

@@ -4,7 +4,7 @@ import type { ClaimedRun } from "../app";
 import type { ControlSender } from "../http";
 import { createBrowserReview } from "./browserReview";
 import type { ChildIngress } from "./childIngress";
-import type { StartedChild } from "./childLauncher";
+import type { LogBuffer } from "./logBuffer";
 import { readoutRunOf, type RunReadout } from "./runReadout";
 
 interface RunBrowserOptions {
@@ -18,12 +18,12 @@ interface RunBrowserOptions {
   serving: AbortSignal;
   isReady: () => boolean;
   revoke: AbortController;
+  logs: LogBuffer;
 }
 
 /** Shares a run's private readout and audit with its browser ingress once live reports it ready. */
 export function connectRunBrowser(
   run: ClaimedRun,
-  child: StartedChild,
   {
     control,
     readout,
@@ -35,10 +35,11 @@ export function connectRunBrowser(
     serving,
     isReady,
     revoke,
+    logs,
   }: RunBrowserOptions,
-): () => void {
+): { openIngress: () => void } {
   const credential = run.credential;
-  const served = readoutRunOf(run, child, {
+  const served = readoutRunOf(run, logs, {
     childPort,
     readoutToken,
     // Reads do not touch the status file shared with claim and heartbeat.
@@ -60,16 +61,18 @@ export function connectRunBrowser(
     importMapHash,
   };
   readout.serve(served);
-  return () =>
-    ingress.open(
-      admission,
-      createBrowserReview({
-        run: admission,
-        control,
-        child: { port: childPort, token: readoutToken },
-        logs: served.logs,
-        serving,
-        logger,
-      }),
-    );
+  return {
+    openIngress: () =>
+      ingress.open(
+        admission,
+        createBrowserReview({
+          run: admission,
+          control,
+          child: { port: childPort, token: readoutToken },
+          logs,
+          serving,
+          logger,
+        }),
+      ),
+  };
 }

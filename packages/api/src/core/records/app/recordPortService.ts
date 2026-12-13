@@ -117,7 +117,7 @@ export function createRecordPortService(registry: RecordTypeRegistry): RecordPor
 const PAGE_SIZE_MAX = 100;
 
 /** A ported record type: its id, its registration and the registration's port. */
-interface PortSource {
+export interface PortSource {
   recordType: RecordType;
   registration: RecordTypeRegistration;
   port: RecordPort;
@@ -141,12 +141,25 @@ export async function readPortRows(
     canonical.length > 0 ? await port.read(ctx, canonical) : new Map<string, PortRecord>();
   return canonical.flatMap((id) => {
     const record = found.get(id);
-    return record ? [rowOf(recordType, record, shown)] : [];
+    return record?.id === id ? [rowOf(recordType, record, shown)] : [];
   });
 }
 
 async function hasReadGrant(ctx: SecurityContext, object: PermissionObject): Promise<boolean> {
   return (await ctx.recordScope(object, "read")) !== "none";
+}
+
+/**
+ * The type's port and registration, or null when nobody registered it with a port. Its port's read
+ * checks what the caller may see, so a description reads its records through that alone.
+ */
+export function portSourceOf(
+  registry: RecordTypeRegistry,
+  recordType: RecordType,
+): PortSource | null {
+  const registration = registrationOf(registry, recordType);
+  const port = registration?.port;
+  return registration && port ? { recordType, registration, port } : null;
 }
 
 /** The type's port; refuses with FORBIDDEN a type without one, or a caller with no read grant on it. */

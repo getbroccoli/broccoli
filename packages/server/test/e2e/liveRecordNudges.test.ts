@@ -1,5 +1,10 @@
+import { TestEnv } from "@getbroccoli/api/testing";
+import { seedItem } from "@getbroccoli/module-example/testing";
+import { onTestFinished } from "vitest";
+
 import {
   type Browser,
+  databaseFor,
   expect,
   REQUEST_TIME_OFF,
   setUpRequests,
@@ -7,6 +12,8 @@ import {
   sseMessages,
   test,
 } from "#test/support";
+// eslint-disable-next-line boundaries/dependencies -- Read the item by id through the shared approval page fixture.
+import { approvalExample } from "../support/example";
 
 const SET_MANAGERS = `mutation SetManagers($input: EmployeeSetManagersInput!) {
   employees { setManagers(input: $input) { error { __typename } } }
@@ -122,6 +129,55 @@ test("a nudge leaves a session due for renewal for the tab's own next request to
       .getSetCookie()
       .find((cookie) => cookie.startsWith("better-auth.session_token="));
     expect(cookie).toContain("Max-Age=604800");
+  } finally {
+    await tab.cancel();
+  }
+});
+
+test("can read the changed record through the open app page after a streamed nudge", async () => {
+  const env = await TestEnv.start({ modules: [approvalExample] });
+  onTestFinished(() => env.stop());
+  await env.seed.owner();
+  const megan = await signInEmployee(env, "Megan");
+  const aisha = await signInEmployee(env, "Aisha", ["ADMIN"]);
+  const id = await seedItem(databaseFor(env), { reference: "I-2", assigneeId: megan.id });
+  const page = "query($path: String!) { appPage(path: $path) { stateJson } }";
+  const address = { path: "/approval-items/" + encodeURIComponent(id) };
+  expect(await (await megan.browser.graphql(page, address)).json()).toMatchObject({
+    data: { appPage: { stateJson: { route: { item: { id, title: "I-2" } } } } },
+  });
+  const tab = await openTab(megan.browser, "megan");
+  try {
+    const saved = await graphqlFromTab(
+      aisha.browser,
+      "aisha",
+      `mutation($input: AppPageCallInput!) {
+        appPages { call(input: $input) { error { __typename } } }
+      }`,
+      {
+        input: {
+          action: "acme.example.saveItem",
+          valuesJson: {
+            itemId: id,
+            reference: "I-3",
+            status: "planned",
+            points: null,
+            notes: null,
+          },
+        },
+      },
+    );
+    expect(await saved.json()).toEqual({ data: { appPages: { call: { error: null } } } });
+    const nudge: unknown = JSON.parse((await tab.next())!);
+
+    expect(nudge).toMatchObject({
+      records: expect.arrayContaining([
+        { type: "acme.example.Item", id, operation: "UPDATED" },
+      ]) as unknown,
+    });
+    expect(await (await megan.browser.graphql(page, address)).json()).toMatchObject({
+      data: { appPage: { stateJson: { route: { item: { id, title: "I-3" } } } } },
+    });
   } finally {
     await tab.cancel();
   }

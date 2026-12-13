@@ -1,7 +1,13 @@
+/* eslint-disable max-lines -- Keep the app-page HTTP contracts on the shared page fixtures. */
+
+import { onTestFinished } from "vitest";
+import { exampleModule, exampleMigrations } from "@getbroccoli/module-example";
+import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 import { seedAsset, seedItem } from "@getbroccoli/module-example/testing";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import { recordsHandle, type Browser } from "@getbroccoli/api/testing";
 import {
+  TestEnv,
   databaseFor,
   employeeDirectory,
   exampleItems,
@@ -216,6 +222,132 @@ exampleTest("Sam cannot open Ben's item page or read its history", async ({ env 
     errors: [{ extensions: { code: "FORBIDDEN" } }],
   });
 });
+
+test("includes the declared menu icon and returns null for older declarations", async () => {
+  const env = await TestEnv.start({ modules: [reportsExample] });
+  onTestFinished(() => env.stop());
+  const { browser } = await env.signInAsOwner();
+
+  const response = await browser.graphql("{ appMenu { path icon } }");
+
+  expect(await response.json()).toMatchObject({
+    data: {
+      appMenu: expect.arrayContaining([
+        { path: "/claims", icon: "receipt" },
+        { path: "/assets", icon: null },
+      ]) as unknown,
+    },
+  });
+});
+
+test("calls an app page action with a month string", async () => {
+  const env = await TestEnv.start({ modules: [monthExample] });
+  onTestFinished(() => env.stop());
+  const { browser } = await env.signInAsOwner();
+  expect(await appPage(browser, "/claims")).toMatchObject({
+    specJson: { elements: { form: { props: { inputs: [{ name: "month", kind: "month" }] } } } },
+  });
+  const call = (month: string) =>
+    browser.graphql(
+      `mutation($input: AppPageCallInput!) {
+      appPages { call(input: $input) {
+        resultJson error { __typename ... on InvalidInputError { fields { field } } }
+      } }
+    }`,
+      { input: { action: "acme.example.report", valuesJson: { month } } },
+    );
+
+  const valid = await call("2026-12");
+  const invalid = await call("2026-13");
+
+  expect(await valid.json()).toEqual({
+    data: { appPages: { call: { resultJson: { month: "2026-12" }, error: null } } },
+  });
+  expect(await invalid.json()).toMatchObject({
+    data: {
+      appPages: {
+        call: { error: { __typename: "InvalidInputError", fields: [{ field: "month" }] } },
+      },
+    },
+  });
+});
+
+const claimsPage = {
+  path: "/claims",
+  frame: "app",
+  catalog: "^0.1.7",
+  spec: {
+    root: "page",
+    elements: { page: { type: "Page", props: { title: "Claims" }, children: [] } },
+  },
+} satisfies AppPageDeclaration;
+
+const reportsExample = {
+  migrations: exampleMigrations,
+  definition: {
+    ...exampleModule,
+    create: (dependencies: Parameters<typeof exampleModule.create>[0]) => {
+      const example = exampleModule.create(dependencies);
+      const menu = { label: "Claims", position: 15, icon: "receipt" } as const;
+      return { ...example, appPages: [...example.appPages, { ...claimsPage, menu }] };
+    },
+  },
+};
+
+const monthExample = {
+  migrations: exampleMigrations,
+  definition: {
+    ...exampleModule,
+    create: (dependencies: Parameters<typeof exampleModule.create>[0]) => {
+      const example = exampleModule.create(dependencies);
+      const save = example.pageActions["acme.example.saveItem"].params;
+      const params = save
+        .extend({ month: save.shape.reference.regex(/^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$/) })
+        .pick({ month: true });
+      const page = {
+        ...claimsPage,
+        spec: {
+          root: "page",
+          elements: {
+            page: { type: "Page", props: { title: "Claims" }, children: ["form", "report"] },
+            form: {
+              type: "InputForm",
+              props: {
+                inputs: [{ name: "month", label: "Month", kind: "month", required: true }],
+                state: { $bindState: "/report" },
+              },
+            },
+            report: {
+              type: "Button",
+              props: { label: "Report", variant: "primary" },
+              on: {
+                press: {
+                  action: "call",
+                  params: {
+                    name: "acme.example.report",
+                    values: { month: { $state: "/report/month" } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      };
+      return {
+        ...example,
+        appPages: [...example.appPages, page],
+        pageActions: {
+          ...example.pageActions,
+          "acme.example.report": {
+            params,
+            run: (_ctx: unknown, _tx: unknown, input: { month: string }) =>
+              Promise.resolve({ month: input.month }),
+          },
+        },
+      };
+    },
+  },
+};
 
 async function itemHistory(browser: Browser, id: string) {
   const response = await browser.graphql(

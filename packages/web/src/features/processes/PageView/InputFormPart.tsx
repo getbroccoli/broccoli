@@ -1,14 +1,18 @@
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
-import { use, useId } from "react";
+import { use, useCallback, useId, useRef } from "react";
 import { DatePicker, FieldError, Input } from "@getbroccoli/web-sdk/ui";
-import { type InputFormProps, MAX_INPUT_LENGTHS } from "@getbroccoli/web-sdk/pages";
+import {
+  type InputFormProps,
+  MAX_INPUT_LENGTHS,
+  MONTH_INPUT_PATTERN,
+} from "@getbroccoli/web-sdk/pages";
 
 import { t } from "@/i18n";
 
 import { fieldErrorText } from "./fieldErrorText";
 import { describedByOf } from "./describedByOf";
 import { FieldLabel } from "./FieldLabel";
-import { PageCall } from "./pageCall";
+import { PageCall, useFormInstance, useMountFields } from "./pageCall";
 import { useFieldErrors } from "./useFieldErrors";
 
 /** Each input's text, as the form writes it into its state. */
@@ -24,7 +28,22 @@ type Props = Pick<InputFormProps, "inputs"> & { state?: FormValues };
 export function InputFormPart({ element, bindings }: ComponentRenderProps<Props>) {
   const { inputs, state } = element.props;
   const [form, setForm] = useBoundProp<FormValues | undefined>(state, bindings?.state);
-  const { errorOf, markChanged } = useFieldErrors(use(PageCall).fieldErrors);
+  const instance = useFormInstance();
+  const controls = useRef<HTMLDivElement>(null);
+  const reportValidity = useCallback(
+    () =>
+      Array.from(
+        controls.current?.querySelectorAll<HTMLInputElement>("input[pattern]") ?? [],
+      ).every((input) => input.reportValidity()),
+    [],
+  );
+  useMountFields(
+    instance,
+    bindings?.state,
+    inputs.map(({ name }) => name),
+    reportValidity,
+  );
+  const { errorOf, markChanged } = useFieldErrors(use(PageCall).fieldErrorsOf(instance));
   // Per form, so two forms on a page with an input of the same name keep their labels apart.
   const formId = useId();
   const edit = (name: string, value: string) => {
@@ -32,7 +51,7 @@ export function InputFormPart({ element, bindings }: ComponentRenderProps<Props>
     setForm({ ...form, [name]: value });
   };
   return (
-    <div className="grid gap-4">
+    <div ref={controls} className="grid gap-4">
       {inputs.map(({ name, label, kind, hint, required }) => {
         const id = `${formId}-${name}`;
         const value = form?.[name] ?? "";
@@ -49,7 +68,9 @@ export function InputFormPart({ element, bindings }: ComponentRenderProps<Props>
           onChange: (event: { target: { value: string } }) => edit(name, event.target.value),
         };
         const control =
-          kind === "date" ? (
+          kind === "month" ? (
+            <Input {...common} {...MONTH_INPUT_PROPS} />
+          ) : kind === "date" ? (
             <DatePicker
               id={id}
               value={value}
@@ -80,6 +101,14 @@ export function InputFormPart({ element, bindings }: ComponentRenderProps<Props>
     </div>
   );
 }
+
+/** The native range and the pattern browsers use when month falls back to text. */
+const MONTH_INPUT_PROPS = {
+  type: "month",
+  min: "0001-01",
+  max: "9999-12",
+  pattern: MONTH_INPUT_PATTERN.source,
+};
 
 /** The UI kit's input look, for the one long text box pages have. */
 const TEXTAREA_CLASSES =
