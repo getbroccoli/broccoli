@@ -11,7 +11,7 @@
 ### Changed
 
 - `TableToolbar` and `DataTable`'s `toolbar` take a function that receives the actions, so a toolbar whose chips wrap keeps Sort, Columns and the "…" menu beside the chips.
-- The page catalog says a bulk "Set <field>" opens its values for one click, that a labels cell changes in place, and that a label is created from the picker with a colour of its own.
+- The page catalog says a bulk "Set <field>" opens its values for one click, that a labels cell changes in place and follows the record's update right rather than a storage column, and that a label is created from the picker with a colour of its own.
 
 ### What to change in your module
 

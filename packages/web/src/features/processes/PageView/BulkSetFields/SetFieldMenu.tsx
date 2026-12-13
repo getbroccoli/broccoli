@@ -15,7 +15,7 @@ import type { FormValue } from "../RecordFormField";
 import { ChoiceMenu } from "./ChoiceMenu";
 import { FieldChoices } from "./FieldChoices";
 
-export type SetFieldMenuProps = {
+type Props = {
   field: ListField;
   disabled: boolean;
   onSet: (value: FormValue) => void;
@@ -31,7 +31,7 @@ const POPOVER_CLASS_OF: Partial<Record<ListField["kind"], string>> = {
  * "Set <field>", whose values open with it and take one click: a choice's options, a person's
  * search or a day's calendar. A flag keeps its two buttons; any other kind keeps its form field.
  */
-export function SetFieldMenu({ field, disabled, onSet }: SetFieldMenuProps) {
+export function SetFieldMenu({ field, disabled, onSet }: Props) {
   const [open, setOpen] = useState(false);
   const choose = (value: FormValue) => {
     setOpen(false);
