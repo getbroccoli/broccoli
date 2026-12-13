@@ -108,6 +108,7 @@ export function DocumentsList({
   return (
     <>
       <DataTable
+        tableId="documents"
         columns={columns}
         rows={list.rows}
         getRowId={({ id }) => id}

@@ -123,6 +123,7 @@ export function MyTasks() {
   // Grouped, unless it shows the completed ones under their own fold.
   const table = (shown: Row[] | undefined, grouped = true) => (
     <DataTable
+      tableId="my-tasks"
       columns={columns}
       rows={shown}
       getRowId={({ task }) => task.id}

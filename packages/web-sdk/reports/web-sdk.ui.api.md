@@ -145,6 +145,7 @@ interface DataTableProps<Row, SortKey extends string> {
     // (undocumented)
     sort: DataTableSort<SortKey>;
     summary?: ReactNode;
+    tableId?: string;
     toolbar?: ReactNode;
 }
 

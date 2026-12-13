@@ -11,6 +11,20 @@
 - Replace `personOverview` with `personTabs`, and a `PersonOverviewPart` with a `PersonTabPart` whose `useShown` reads only what decides the tab’s visibility. A definition that still adds `personOverview` is refused at start, so nobody runs a module missing its screen.
 - The panel’s own tab ids `overview`, `documents`, `terms` and `history` are taken, and two modules may not use one tab id.
 
+## 0.1.29
+
+### Added
+
+- `DataTable` takes an optional `tableId`. The table then shows a Columns menu where each person hides, shows and reorders its columns, and the browser remembers the choice per person.
+
+### Changed
+
+- None.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.27
 
 ### Added

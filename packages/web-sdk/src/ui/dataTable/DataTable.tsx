@@ -10,6 +10,8 @@ import { BodyRow, PINNED_COLUMN, PINNED_EDGE } from "./BodyRow";
 import { GroupHeading } from "./GroupHeading";
 import { TablePager, type DataTablePager } from "./TablePager";
 import { TableSkeleton } from "./TableStates";
+import { ColumnsMenu } from "./ColumnsMenu";
+import { useSavedColumns } from "./useSavedColumns";
 
 /** Compact lists such as the directory, or comfortable ones with fewer, taller rows. */
 type DataTableDensity = "compact" | "comfortable";
@@ -35,6 +37,11 @@ export interface DataTableSelection<Row> {
 
 interface DataTableProps<Row, SortKey extends string> {
   columns: DataTableColumn<Row, SortKey>[];
+  /**
+   * Names the table so a person can choose its columns and the browser remembers the choice.
+   * The first column stays; columns without a heading, such as row actions, stay too.
+   */
+  tableId?: string;
   /** Undefined while the first page loads. */
   rows: Row[] | undefined;
   getRowId: (row: Row) => string;
@@ -67,7 +74,8 @@ interface DataTableProps<Row, SortKey extends string> {
  * the first column that stay pinned while the rows scroll, and a pager.
  */
 export function DataTable<Row, SortKey extends string>({
-  columns,
+  columns: allColumns,
+  tableId,
   rows,
   getRowId,
   sort,
@@ -84,6 +92,27 @@ export function DataTable<Row, SortKey extends string>({
   bulkBar,
   groupOf,
 }: DataTableProps<Row, SortKey>) {
+  const listed = allColumns.filter(({ header }) => header !== "");
+  const { arranged, save } = useSavedColumns(
+    tableId,
+    listed.map(({ id }) => id),
+  );
+  const byId = new Map(allColumns.map((column) => [column.id, column]));
+  const shown = arranged.filter(({ visible }) => visible).map(({ id }) => byId.get(id)!);
+  const columns = tableId
+    ? [...shown, ...allColumns.filter(({ header }) => header === "")]
+    : allColumns;
+  // A table with one column to choose from has nothing to configure.
+  const picker = tableId && arranged.length > 2 && (
+    <ColumnsMenu
+      columns={arranged.slice(1).map(({ id, visible }) => ({
+        id,
+        visible,
+        header: byId.get(id)!.header,
+      }))}
+      onChange={save}
+    />
+  );
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(new Set());
   const placeholder = notice ?? (rows?.length === 0 ? emptyState : undefined);
   const comfortable = density === "comfortable";
@@ -118,9 +147,10 @@ export function DataTable<Row, SortKey extends string>({
           {bulkBar}
         </div>
       ) : (
-        toolbar && (
+        (toolbar || picker) && (
           <div className="flex items-center justify-between gap-3 border-b border-border/60 px-3 py-2.5">
             {toolbar}
+            {picker}
           </div>
         )
       )}

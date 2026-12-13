@@ -317,6 +317,10 @@ const sharedEn: {
     readonly "settings.email.retry": "Try again";
     readonly "setup.back": "Back";
     readonly "setup.reopenFailed": "Couldn’t go back to the review. Try again.";
+    readonly "table.columns": "Columns";
+    readonly "table.resetColumns": "Reset columns";
+    readonly "table.moveUp": "Move {name} up";
+    readonly "table.moveDown": "Move {name} down";
     readonly "table.loading": "Loading…";
     readonly "table.firstPage": "First page";
     readonly "table.nextPage": "Next page";

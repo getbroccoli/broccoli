@@ -1,8 +1,10 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef, use } from "react";
+import { ViewerProvider } from "@getbroccoli/web-sdk/people";
 import type { DataTablePager, DataTableSort } from "@getbroccoli/web-sdk/ui";
 
 import { applicationErrorOf } from "@/apollo";
 
+import { listViewToSave, shouldRestoreListView } from "./savedListView";
 import { listSearchChange, type ListAction, type ListSearch } from "./listSearch";
 
 /** The Relay connection fields a list page reads. */
@@ -20,6 +22,11 @@ export interface ListPageInput<SortKey extends string, Node> {
   /** The connection of the previous query, shown while the current one loads. */
   previous: Connection<Node> | undefined;
   error: unknown;
+  /**
+   * Makes the list open on the view its person left it in, kept in the browser. `defaults` are
+   * the search values the route leaves out of the URL; keep them a constant.
+   */
+  saved?: { listId: string; defaults: Record<string, unknown> };
 }
 
 export interface ListPage<SortKey extends string, Node> {
@@ -39,7 +46,9 @@ export function useListPage<SortKey extends string, Node>({
   current,
   previous,
   error,
+  saved,
 }: ListPageInput<SortKey, Node>): ListPage<SortKey, Node> {
+  useSavedView(search, writeSearch, saved);
   const apply = useCallback(
     (action: ListAction<SortKey>) => {
       const { patch, replace } = listSearchChange(action);
@@ -79,4 +88,50 @@ export function useListPage<SortKey extends string, Node>({
     },
     error: hasInvalidCursor ? undefined : error,
   };
+}
+
+/** Restores a list's saved view on entry and saves each change after it. */
+function useSavedView<SortKey extends string>(
+  search: ListSearch<SortKey>,
+  writeSearch: ListPageInput<SortKey, unknown>["writeSearch"],
+  saved: ListPageInput<SortKey, unknown>["saved"],
+) {
+  const userId = use(ViewerProvider)?.id;
+  const listId = saved?.listId;
+  const defaults = saved?.defaults;
+  const key = listId && userId ? `broccoli:list:${userId}:${listId}:view` : undefined;
+  // Only a visit with no search params restores, so a shared link or Back keeps its own view.
+  const restoring = useRef(shouldRestoreListView(window.location.search));
+  const searchText = JSON.stringify(search);
+  const firstSearch = useRef(searchText);
+  useEffect(() => {
+    if (!key || !defaults) return;
+    if (restoring.current && searchText === firstSearch.current) {
+      const view = readView(key);
+      // Saving waits until the restored view shows, so it doesn't erase what it restores.
+      if (view) return writeSearch(view, true);
+    }
+    restoring.current = false;
+    writeView(key, listViewToSave({ ...search }, defaults));
+  }, [key, defaults, search, searchText, writeSearch]);
+}
+
+function readView(key: string): Record<string, unknown> | undefined {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeView(key: string, view: Record<string, unknown> | undefined) {
+  try {
+    if (view) localStorage.setItem(key, JSON.stringify(view));
+    else localStorage.removeItem(key);
+  } catch {
+    // Storage may be full or refused; the view then lasts until the page closes.
+  }
 }
