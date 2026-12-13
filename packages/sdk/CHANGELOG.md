@@ -1,5 +1,15 @@
 # @getbroccoli/sdk
 
+## 0.1.24
+
+### Changed
+
+- The module guide describes a list's filter chips from web SDK 0.1.33: a view's conditions show as its chips, chips live in the page address and come back on the next visit, the open view puts its own back, and one list per page carries a filter bar.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.23
 
 ### Added
