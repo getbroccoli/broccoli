@@ -72,17 +72,12 @@ test("records.saveFieldOfMany refuses more than 500 records and saves none", asy
       Array.from({ length: 501 }, () => ({ recordId: visit!.id, valueJson: "Done" })),
     );
 
-    expect(await response.json()).toEqual({
-      data: {
-        records: {
-          saveFieldOfMany: expect.objectContaining({
-            error: {
-              __typename: "InvalidInputError",
-              fields: [{ field: "values", code: "too_many" }],
-            },
-          }),
-        },
-      },
+    const body = (await response.json()) as {
+      data: { records: { saveFieldOfMany: { error: unknown } } };
+    };
+    expect(body.data.records.saveFieldOfMany.error).toEqual({
+      __typename: "InvalidInputError",
+      fields: [{ field: "values", code: "too_many" }],
     });
     expect(await orm.select({ notes: visits.notes }).from(visits)).toEqual([{ notes: "A" }]);
   } finally {
