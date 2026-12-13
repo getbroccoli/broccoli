@@ -7,7 +7,7 @@ import type { RecordListToolbarList } from "./recordListToolbar";
 type Props = { list: RecordListToolbarList };
 
 /** A record list's "…" menu items: Reset columns and Reset view. */
-export function RecordListToolbarMenu({ list: { query, changeSearch, viewer } }: Props) {
+export function RecordListToolbarMenu({ list: { query, changeSearch } }: Props) {
   return (
     <>
       {query.hasColumnMenu && (
@@ -16,10 +16,9 @@ export function RecordListToolbarMenu({ list: { query, changeSearch, viewer } }:
         </DropdownMenuItem>
       )}
       <DropdownMenuItem
-        onClick={() => {
-          changeSearch({ sort: undefined, filter: undefined, columns: undefined });
-          if (viewer.chips.length > 0) viewer.setChips([]);
-        }}
+        onClick={() =>
+          changeSearch({ sort: undefined, filter: undefined, columns: undefined, chips: undefined })
+        }
       >
         {t("processes.list.resetView")}
       </DropdownMenuItem>

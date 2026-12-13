@@ -27,33 +27,35 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
   const types = useQuery(RecordListTypeDocument, { fetchPolicy: "cache-first" });
   const type = types.data?.recordTypes.find((each) => each.recordType === recordType);
   const search: ListSearch = useSearch({ strict: false });
-  const navigate = useNavigate();
-  const query = listQueryOf(search, props, fieldsOf(type));
-  const { columns, order } = query;
-  const viewer = useRecordListChips(props, query, type?.fields ?? []);
+  const changeSearch = useChangeSearch();
+  const fields = fieldsOf(type);
+  const cache = useCache();
+  const labelOptions = useFilterLabels(fields, props.filterBar);
+  // A view's chips only need each field's kind and options, not the records a link chip names.
+  const viewFields = props.filterBar
+    ? recordFilterFields(type?.fields ?? [], [], cache, labelOptions)
+    : [];
+  const query = listQueryOf(search, props, fields, viewFields);
+  const viewer = useRecordListChips({
+    filterBar: props.filterBar,
+    query,
+    fields: type?.fields ?? [],
+    labelOptions,
+    cache,
+    changeSearch,
+  });
   const filter = [...query.filter.map(portFilterOf), ...viewer.chipFilters];
   // Who created a row is read beside its values, not as one of them.
-  const createdBy = columns.includes(CREATED_BY.name) && fieldsOf(type).includes(CREATED_BY);
-  const queryKey = JSON.stringify([recordType, query.view, columns, filter, order]);
-  const [position, setPosition] = useState({ queryKey, after: null as string | null });
-  const after = position.queryKey === queryKey ? position.after : null;
-  const setAfter = (next: string | null) => setPosition({ queryKey, after: next });
-  if (position.queryKey !== queryKey) setAfter(null);
-  const changeSearch = (patch: ListSearch) =>
-    void navigate({
-      to: ".",
-      search: (previous: Record<string, unknown>) => ({ ...previous, ...patch }),
-      replace: true,
-    });
+  const createdBy = query.columns.includes(CREATED_BY.name) && fields.includes(CREATED_BY);
+  const queryKey = JSON.stringify([recordType, query.view, query.columns, filter, query.order]);
+  const { after, setAfter } = usePageCursor(queryKey);
   useSavedRecordListView(search, recordType, changeSearch);
   const records = useQuery(RecordListRowsDocument, {
     variables: {
       recordType,
       filter,
-      fields: [
-        ...new Set([...columns, ...[selectionField, checkField].flatMap((name) => name ?? [])]),
-      ].filter((name) => !(name === CREATED_BY.name && createdBy)),
-      order,
+      fields: rowFieldsOf(query.columns, [selectionField, checkField], createdBy),
+      order: query.order,
       after,
       withAccess,
       withCreatedBy: createdBy,
@@ -75,29 +77,73 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
   };
 }
 
-function useRecordListChips(
-  { recordType, filterBar }: RecordListProps,
-  query: ReturnType<typeof listQueryOf<ListField>>,
-  fields: readonly ListField[],
+/** The shared labels a labels chip picks from, read only for a filter bar that offers them. */
+function useFilterLabels(fields: readonly ListField[], filterBar: boolean | undefined) {
+  const offersLabels = Boolean(filterBar) && fields.some(({ kind }) => kind === "LABELS");
+  return labelOptionsOf(useLabels(!offersLabels).data?.labels ?? []);
+}
+
+/** Writes a list's view, chips, sort and columns into the page address, replacing the entry. */
+function useChangeSearch() {
+  const navigate = useNavigate();
+  return (patch: ListSearch) =>
+    void navigate({
+      to: ".",
+      search: (previous: Record<string, unknown>) => ({ ...previous, ...patch }),
+      replace: true,
+    });
+}
+
+/** The next page's cursor, kept only while the query it belongs to is still the open one. */
+function usePageCursor(queryKey: string) {
+  const [position, setPosition] = useState({ queryKey, after: null as string | null });
+  const after = position.queryKey === queryKey ? position.after : null;
+  const setAfter = (next: string | null) => setPosition({ queryKey, after: next });
+  if (position.queryKey !== queryKey) setAfter(null);
+  return { after, setAfter };
+}
+
+/** The fields a list's rows read: its columns, the fields its selection and check use, not who created them. */
+function rowFieldsOf(
+  columns: readonly string[],
+  controlFields: readonly (string | null | undefined)[],
+  createdBy: boolean,
 ) {
-  const scope = JSON.stringify([recordType, query.view]);
-  const [selected, setSelected] = useState<{ scope: string; chips: FilterChip[] }>({
-    scope,
-    chips: [],
-  });
-  const chips = selected.scope === scope ? selected.chips.slice(0, query.filterSlots) : [];
-  const setChips = (next: FilterChip[]) => setSelected({ scope, chips: next });
-  if (selected.scope !== scope) setChips([]);
-  const cache = useCache();
-  const catalogue = useLabels(!filterBar || !fields.some(({ kind }) => kind === "LABELS"));
-  const chipFields = filterBar
-    ? recordFilterFields(fields, chips, cache, labelOptionsOf(catalogue.data?.labels ?? []))
-    : [];
+  const fields = [...new Set([...columns, ...controlFields.flatMap((name) => name ?? [])])];
+  return fields.filter((name) => !(name === CREATED_BY.name && createdBy));
+}
+
+type ChipsInput = {
+  filterBar: RecordListProps["filterBar"];
+  query: ReturnType<typeof listQueryOf<ListField>>;
+  fields: readonly ListField[];
+  labelOptions: readonly LabelOption[];
+  cache: ApolloCache;
+  changeSearch: (patch: ListSearch) => void;
+};
+
+/** The filter bar's chips, the address's or the open view's, and where a change writes them. */
+function useRecordListChips({
+  filterBar,
+  query,
+  fields,
+  labelOptions,
+  cache,
+  changeSearch,
+}: ChipsInput) {
+  const { chips, filterSlots } = query;
+  const chipFields = filterBar ? recordFilterFields(fields, chips, cache, labelOptions) : [];
   const chipFilters = chips.flatMap((chip) =>
     isAvailable(chip, chipFields) ? (fieldFilterOf(chip) ?? []) : [],
   );
-  const canFilter = chips.length > 0 || (query.filterSlots > 0 && chipFields.length > 0);
-  return { chips, setChips, chipFields, chipFilters, canFilter };
+  const canFilter = chips.length > 0 || (filterSlots > 0 && chipFields.length > 0);
+  return {
+    chips,
+    setChips: (next: FilterChip[]) => changeSearch({ chips: next }),
+    chipFields,
+    chipFilters,
+    canFilter,
+  };
 }
 
 const FILTER_KINDS: Partial<Record<ListField["kind"], FilterKind>> = {

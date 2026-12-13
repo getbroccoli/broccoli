@@ -32,6 +32,12 @@ it.each([
   expect(saved).toStrictEqual({ q: "Avery" });
 });
 
+it("keeps an emptied chip row when it is a choice", () => {
+  const saved = listViewToSave({ view: "mine", chips: [] }, {}, ["chips"]);
+
+  expect(saved).toStrictEqual({ view: "mine", chips: [] });
+});
+
 it("drops values equal to their defaults", () => {
   const saved = listViewToSave({ sort: "name", dir: "desc" }, { sort: "name", dir: "asc" });
 

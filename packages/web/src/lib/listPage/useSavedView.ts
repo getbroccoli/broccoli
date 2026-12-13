@@ -8,6 +8,8 @@ export interface SavedView {
   listId: string;
   /** Keep it a constant, so the view is not saved again on every render. */
   defaults: Record<string, unknown>;
+  /** Search keys whose empty value is still a choice, such as a chip row the viewer emptied. */
+  keepEmpty?: readonly string[];
 }
 
 /** Restores a list's saved view on entry and saves each change after it. */
@@ -19,6 +21,7 @@ export function useSavedView<Search extends object>(
   const userId = use(ViewerProvider)?.id;
   const listId = saved?.listId;
   const defaults = saved?.defaults;
+  const keepEmpty = saved?.keepEmpty;
   const key = listId && userId ? `broccoli:list:${userId}:${listId}:view` : undefined;
   // Only a visit with no search params restores, so a shared link or Back keeps its own view.
   const restoring = useRef(shouldRestoreListView(window.location.search));
@@ -35,8 +38,8 @@ export function useSavedView<Search extends object>(
       if (view) return writeSearch(view as Partial<Search>, true);
     }
     restoring.current = false;
-    writeView(key, listViewToSave(Object.fromEntries(Object.entries(search)), defaults));
-  }, [key, defaults, search, searchText, writeSearch]);
+    writeView(key, listViewToSave(Object.fromEntries(Object.entries(search)), defaults, keepEmpty));
+  }, [key, defaults, keepEmpty, search, searchText, writeSearch]);
 }
 
 function readView(key: string): Record<string, unknown> | undefined {
