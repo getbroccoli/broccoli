@@ -38,14 +38,9 @@ export async function relayGraphql(
   },
 ): Promise<{ status: number; body: unknown }> {
   try {
-    const incoming = AbortSignal.any([signal, AbortSignal.timeout(READOUT_TIMEOUT_MS)]);
-    const { body } = await readBody(request, MAX_GRAPHQL_RELAY_REQUEST_BYTES, { signal: incoming });
-    const input = graphqlRelayRequest.parse(JSON.parse(body.toString("utf8")));
-    const { ticket, deadlineAt, ...operation } = input;
-    const remaining = deadlineAt - Date.now();
-    if (remaining <= 0 || remaining > READOUT_TIMEOUT_MS) return refused(503);
-    const deadline = AbortSignal.timeout(remaining);
-    const relaySignal = AbortSignal.any([signal, child.signal, deadline]);
+    const call = await readCall(request, child, signal);
+    if (!call) return refused(503);
+    const { ticket, operation, deadlineAt, relaySignal } = call;
     const requireServing = () => {
       if (!isServed() || !child.isReady() || child.signal.aborted) throw new RunUnavailable(404);
       if (Date.now() >= deadlineAt) throw new RunUnavailable(503);
@@ -75,6 +70,23 @@ export async function relayGraphql(
   } catch (error) {
     return refused(error instanceof RunUnavailable ? error.status : 503);
   }
+}
+
+/** The bounded request's operation and ticket, with the time its caller allows; null once past. */
+async function readCall(request: IncomingMessage, child: GraphqlChild, signal: AbortSignal) {
+  const incoming = AbortSignal.any([signal, AbortSignal.timeout(READOUT_TIMEOUT_MS)]);
+  const { body } = await readBody(request, MAX_GRAPHQL_RELAY_REQUEST_BYTES, { signal: incoming });
+  const { ticket, deadlineAt, ...operation } = graphqlRelayRequest.parse(
+    JSON.parse(body.toString("utf8")),
+  );
+  const remaining = deadlineAt - Date.now();
+  if (remaining <= 0 || remaining > READOUT_TIMEOUT_MS) return null;
+  return {
+    ticket,
+    operation,
+    deadlineAt,
+    relaySignal: AbortSignal.any([signal, child.signal, AbortSignal.timeout(remaining)]),
+  };
 }
 
 function encodeReply(body: Buffer): Buffer {

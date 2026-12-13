@@ -11,7 +11,8 @@ import type { EndedRun, RunEnding } from "./sandboxRunEnding";
 export interface SlotOccupation {
   /**
    * Runs `insert` in one transaction, after reading whether live copy is on, with the slot free, or with exactly `replaceRunId` ended for
-   * it when the caller may stop that run. Locks the running sandbox and `restarting` in id order
+   * it when the caller may stop that run, or with a run that failed without ending ended for it
+   * when the caller may stop that one. Locks the running sandbox and `restarting` in id order
    * first, and refuses when `restarting` is running, unless `rebase` names that run in `replaceRunId`.
    */
   occupy<T>(
@@ -37,8 +38,13 @@ export function createSlotOccupation({
   const occupation: SlotOccupation = {
     async occupy(ctx, { slot, replaceRunId, restarting, rebase }, insert) {
       const seen = await sandboxRepository(orm).findSlotRun(slot);
-      if (seen && !replaceRunId && seen.sandboxId !== restarting) {
-        throw new SandboxSlotBusy(slot, (await access.mayStop(orm, ctx, seen)) ? seen.id : null);
+      const holds = Boolean(seen && !replaceRunId && seen.sandboxId !== restarting);
+      const stoppable = holds ? await access.mayStop(orm, ctx, seen!) : false;
+      // A run that failed without ending holds no work: the caller may take the slot from it, as
+      // it may take the run it names, and the transaction below ends it.
+      const takingFailed = stoppable && seen!.state === "FAILED";
+      if (holds && !takingFailed) {
+        throw new SandboxSlotBusy(slot, stoppable ? seen!.id : null);
       }
       const { replaced, inserted } = await occupation.inserting(slot, () =>
         transact(async (tx) => {
@@ -46,6 +52,9 @@ export function createSlotOccupation({
           const locked = await runs.lockInOrder([
             ...new Set([seen?.sandboxId, restarting].filter((id) => id !== undefined)),
           ]);
+          const takenOver = takingFailed
+            ? await takeSlotRun(tx, ctx, slot, ({ state }) => state === "FAILED")
+            : null;
           let previous: StoredSandboxRun | undefined;
           if (restarting) {
             const sandbox = locked.find(({ id }) => id === restarting);
@@ -58,8 +67,8 @@ export function createSlotOccupation({
               );
             }
           }
-          const replaced = replaceRunId ? await replaceIn(tx, ctx, slot, replaceRunId) : null;
-          return { replaced, inserted: await insert(tx, previous) };
+          const replaced = replaceRunId ? await takeNamedRun(tx, ctx, slot, replaceRunId) : null;
+          return { replaced: replaced ?? takenOver, inserted: await insert(tx, previous) };
         }),
       );
       ending.logEnded([replaced]);
@@ -76,16 +85,32 @@ export function createSlotOccupation({
     },
   };
 
-  /** Ends the slot's run when it is still `replaceRunId` and the caller may stop it. */
-  async function replaceIn(
+  /** Ends the run the caller confirmed, refusing when the slot no longer holds it. */
+  async function takeNamedRun(
     tx: Tx,
     ctx: SecurityContext,
     slot: SandboxSlot,
-    replaceRunId: string,
+    runId: string,
+  ): Promise<EndedRun> {
+    const ended = await takeSlotRun(tx, ctx, slot, ({ id }) => id === runId);
+    if (!ended) throw new SandboxSlotBusy(slot, null);
+    return ended;
+  }
+
+  /**
+   * Ends the slot's run when it is one the caller may take and `isTaken` matches it, refusal
+   * included for any other; null when the slot holds no run any more.
+   */
+  async function takeSlotRun(
+    tx: Tx,
+    ctx: SecurityContext,
+    slot: SandboxSlot,
+    isTaken: (run: StoredSandboxRun) => boolean,
   ): Promise<EndedRun | null> {
     const current = await sandboxRepository(tx).findSlotRun(slot);
-    const stoppable = current !== null && (await access.mayStop(tx, ctx, current));
-    if (!current || current.id !== replaceRunId || !stoppable) {
+    if (!current) return null;
+    const stoppable = await access.mayStop(tx, ctx, current);
+    if (!isTaken(current) || !stoppable) {
       throw new SandboxSlotBusy(slot, stoppable ? current.id : null);
     }
     return ending.endIn(tx, { runId: current.id, reason: "SLOT_TAKEN" });
