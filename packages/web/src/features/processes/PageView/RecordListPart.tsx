@@ -62,7 +62,6 @@ export function RecordListPart({
     Boolean(bindings?.checkState) || changeEvent.bound || Boolean(element.props.bulkSetFields),
   );
   const { types, type, query, after, setAfter, changeSearch, records, viewer } = listState;
-  const { columns, sort } = query;
   const main = query.hasToolbar || query.views.length > 0;
   const hasFilterBar = Boolean(element.props.filterBar && type);
   const canFilter = viewer.canFilter;
@@ -79,7 +78,7 @@ export function RecordListPart({
     canUpdate: node.access?.canUpdate,
     editableFields: node.access?.editableFields,
   }));
-  const fields = columns.flatMap(
+  const fields = query.columns.flatMap(
     (name) => fieldsOf(type).find((field) => field.name === name) ?? [],
   );
   const labels = useLinkedLabels(fields, rows);
@@ -151,8 +150,8 @@ export function RecordListPart({
           getRowId={({ id }) => id}
           onRowClick={pick}
           selection={bulk}
-          sort={sort ?? NO_SORT}
-          onSortChange={(next) => changeSearch({ sort: nextSortOf(sort, next) })}
+          sort={query.sort ?? NO_SORT}
+          onSortChange={(next) => changeSearch({ sort: nextSortOf(query.sort, next) })}
           isLoading={isLoading}
           // The empty line shows in place of the table, so the table has none of its own.
           emptyState={null}
@@ -200,7 +199,7 @@ export function RecordListPart({
           actions={slots?.bulkActions}
         />
       )}
-      {!selecting && (showControls || (!fold && !noRows && slots?.actions)) && (
+      {showsControls && (
         <RecordListControls
           list={listState}
           hidden={!showResults && !showEmptyFold}
