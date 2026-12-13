@@ -24,7 +24,7 @@ type Props = {
   views?: FilterBarViews;
   /**
    * The toolbar's actions, so the chips row keeps them beside the chips instead of on a row of its
-   * own; with no chips they sit at the end of the field's row.
+   * own; with no chips they sit at the end of the field's row. Below `lg` they take that row.
    */
   trailing?: ReactNode;
 };
@@ -64,7 +64,7 @@ export function FilterBar({
         views={views}
       />
       {chips.length > 0 || search?.query ? (
-        <div className="order-last flex basis-full items-center gap-1.5">
+        <div className="order-last flex basis-full flex-wrap items-center gap-x-1.5 gap-y-1">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
             {search?.query && (
               <span className="inline-flex h-7 items-center gap-1 rounded-full border border-border bg-muted/40 pr-1 pl-2.5 text-xs">
@@ -107,7 +107,8 @@ export function FilterBar({
               {text.clear}
             </Button>
           </div>
-          {trailing}
+          {/* A narrow list keeps its chips whole, so their actions take a line of their own. */}
+          {trailing && <div className="flex w-full lg:w-auto">{trailing}</div>}
         </div>
       ) : (
         trailing

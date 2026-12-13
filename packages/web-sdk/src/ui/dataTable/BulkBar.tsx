@@ -14,15 +14,18 @@ type Props = {
 export function BulkBar({ count, actions, onClear }: Props) {
   return (
     <>
-      <span className="text-[12.5px] font-semibold text-foreground" aria-live="polite">
+      <span className="order-1 text-[12.5px] font-semibold text-foreground" aria-live="polite">
         {t("table.selected", { count: String(count) })}
       </span>
-      <div className="flex flex-wrap items-center gap-1.5 empty:hidden">{actions}</div>
+      {/* On a phone the actions take a line of their own, so Clear stays beside the count. */}
+      <div className="order-3 flex basis-full flex-wrap items-center gap-1.5 empty:hidden sm:order-2 sm:basis-auto">
+        {actions}
+      </div>
       <Button
         size="sm"
         variant="ghost"
         onClick={onClear}
-        className="ml-auto text-muted-foreground hover:text-foreground"
+        className="order-2 ml-auto text-muted-foreground hover:text-foreground sm:order-3"
       >
         {t("table.clearSelection")}
       </Button>

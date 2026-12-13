@@ -5,7 +5,7 @@ import { cn } from "../class-names";
 
 import type { DataTableColumn } from "./DataTable";
 
-// The first column stays put while the rows scroll sideways; in a compact list the inset shadow marks its edge.
+// The first column stays put while the rows scroll sideways; a compact list marks its edge only then.
 export const PINNED_COLUMN = "sticky left-0 z-10 bg-card";
 export const PINNED_EDGE = "shadow-[inset_-1px_0_0_var(--color-border)]";
 const INTERACTIVE = "a, button, input, select, textarea, [role=button], [role=checkbox]";
@@ -14,13 +14,22 @@ type Props<Row> = {
   row: Row;
   columns: DataTableColumn<Row, string>[];
   comfortable: boolean;
+  /** Whether the table is scrolled sideways, so its first column needs an edge line. */
+  pinnedEdge: boolean;
   onRowClick: ((row: Row) => void) | undefined;
   /** Shown before the first cell, such as the row's checkbox. */
   leading: ReactNode;
 };
 
 /** A row of the table, opening on a click when it has `onRowClick`. */
-export function BodyRow<Row>({ row, columns, comfortable, onRowClick, leading }: Props<Row>) {
+export function BodyRow<Row>({
+  row,
+  columns,
+  comfortable,
+  pinnedEdge,
+  onRowClick,
+  leading,
+}: Props<Row>) {
   return (
     <TableRow
       onClick={onRowClick && ((event) => openRow(event, () => onRowClick(row)))}
@@ -38,7 +47,7 @@ export function BodyRow<Row>({ row, columns, comfortable, onRowClick, leading }:
             comfortable ? "px-4 py-2.5" : "px-3 py-2.5",
             // Fades with the row, so a pinned cell never lags behind the row's own transition.
             index === 0 && `${PINNED_COLUMN} transition-colors group-hover/row:bg-row-hover`,
-            index === 0 && !comfortable && PINNED_EDGE,
+            index === 0 && !comfortable && pinnedEdge && PINNED_EDGE,
             column.className,
           )}
         >

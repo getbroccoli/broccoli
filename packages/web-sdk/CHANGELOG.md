@@ -1,5 +1,21 @@
 # @getbroccoli/web-sdk
 
+## 0.1.35
+
+### Added
+
+- None.
+
+### Changed
+
+- A table's first column keeps its normal right padding beside a row's checkbox, so its header fits, and shows its edge line only while the rows are scrolled sideways.
+- `FilterBar` wraps a chip's text instead of cutting it, and on a narrow list gives its `trailing` actions a row of their own, so a chip and Clear stay on one line.
+- `BulkBar` keeps Clear on the count's row on a narrow screen.
+
+### What to change in your module
+
+- None.
+
 ## 0.1.34
 
 ### Added

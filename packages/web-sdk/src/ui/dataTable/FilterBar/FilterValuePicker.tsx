@@ -78,13 +78,13 @@ export function FilterValuePicker({
   return (
     <Popover>
       <PopoverTrigger
-        className="flex min-w-0 items-center gap-1 truncate border-l border-border px-2 py-1 font-medium hover:bg-muted/40"
+        className="flex min-w-0 items-center gap-1 border-l border-border px-2 py-1 font-medium hover:bg-muted/40"
         aria-label={`${field.label}: ${(operator === "isAnyOf" ? labels.map(({ label }) => label).join(", ") : shown) || text.select}`}
       >
         {operator === "isAnyOf"
           ? labels.length
             ? labels.map(({ id, label, className }, index) => (
-                <span key={id} className="truncate">
+                <span key={id}>
                   <span className={className}>{label}</span>
                   {index < labels.length - 1 && ", "}
                 </span>

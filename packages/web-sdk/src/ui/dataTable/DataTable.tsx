@@ -118,6 +118,8 @@ export function DataTable<Row, SortKey extends string>({
       ? arranged.slice(1).map(({ id, visible }) => ({ id, visible, header: byId.get(id)!.header }))
       : undefined;
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(new Set());
+  // The pinned column's edge line marks it only while the rows are scrolled sideways.
+  const [scrolled, setScrolled] = useState(false);
   const placeholder = notice ?? (rows?.length === 0 ? emptyState : undefined);
   const comfortable = density === "comfortable";
   // The pager shows only when there is another page to move to.
@@ -156,7 +158,10 @@ export function DataTable<Row, SortKey extends string>({
         columns={chosen}
         onColumnsChange={save}
       />
-      <div className="subtle-scrollbar max-h-[70vh] overflow-auto">
+      <div
+        className="subtle-scrollbar max-h-[70vh] overflow-auto"
+        onScroll={(event) => setScrolled(event.currentTarget.scrollLeft > 0)}
+      >
         <table
           aria-busy={isLoading}
           className={cn("w-full", comfortable ? "text-sm" : "text-[12.5px]")}
@@ -187,7 +192,7 @@ export function DataTable<Row, SortKey extends string>({
                   onSortChange={onSortChange}
                   className={cn(
                     index === 0 && PINNED_COLUMN,
-                    index === 0 && !comfortable && PINNED_EDGE,
+                    index === 0 && !comfortable && scrolled && PINNED_EDGE,
                     column.className,
                   )}
                 />
@@ -219,6 +224,7 @@ export function DataTable<Row, SortKey extends string>({
                       row={row}
                       columns={columns}
                       comfortable={comfortable}
+                      pinnedEdge={scrolled}
                       onRowClick={onRowClick}
                       leading={
                         selection && (
