@@ -20,10 +20,15 @@ export function useSavedColumns(tableId: string | undefined, ids: string[]) {
   const arranged = arrangeColumns(ids, state);
   const save = useCallback(
     (next: ColumnsState | undefined) => {
-      setState(next);
-      if (key) write(key, next);
+      // Columns not on screen now, such as fields still loading, keep their saved place.
+      const kept = next && {
+        order: [...next.order, ...(state?.order ?? []).filter((id) => !next.order.includes(id))],
+        hidden: [...next.hidden, ...(state?.hidden ?? []).filter((id) => !next.order.includes(id))],
+      };
+      setState(kept);
+      if (key) write(key, kept);
     },
-    [key],
+    [key, state],
   );
   return { arranged, save };
 }

@@ -104,11 +104,14 @@ function useSavedView<SortKey extends string>(
   const restoring = useRef(shouldRestoreListView(window.location.search));
   const searchText = JSON.stringify(search);
   const firstSearch = useRef(searchText);
+  const attempted = useRef(false);
   useEffect(() => {
     if (!key || !defaults) return;
     if (restoring.current && searchText === firstSearch.current) {
-      const view = readView(key);
       // Saving waits until the restored view shows, so it doesn't erase what it restores.
+      if (attempted.current) return;
+      attempted.current = true;
+      const view = readView(key);
       if (view) return writeSearch(view, true);
     }
     restoring.current = false;

@@ -176,7 +176,6 @@ export function ImportReview() {
         />
       )}
       <DataTable
-        tableId="import-review"
         columns={IMPORT_REVIEW_COLUMNS}
         selection={{
           selectedIds,
