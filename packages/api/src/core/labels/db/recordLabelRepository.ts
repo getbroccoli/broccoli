@@ -1,5 +1,5 @@
 import { count } from "drizzle-orm";
-import { and, eq, inArray, ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
+import { and, eq, inArray, ormOf, sql, type Orm, type Tx } from "@getbroccoli/sdk/db";
 import type { RecordType } from "@getbroccoli/sdk/records";
 
 import { labelOrder, type StoredLabel } from "./labelRepository";
@@ -70,4 +70,16 @@ export function recordLabelRepository(database: Orm | Tx): RecordLabelRepository
         );
     },
   };
+}
+
+/** Locks the assignment before reading it, even when the record has no labels. */
+export async function listRecordLabelsForReplacement(
+  tx: Tx,
+  recordType: RecordType,
+  recordId: string,
+): Promise<StoredLabel[]> {
+  const key = JSON.stringify(["record_labels", recordType, recordId]);
+  await ormOf(tx).execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+  const byId = await recordLabelRepository(tx).list(recordType, [recordId]);
+  return byId.get(recordId)!;
 }

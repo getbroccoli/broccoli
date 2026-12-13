@@ -1,2 +1,2 @@
 export { isLabelNameTaken, labelRepository, type StoredLabel } from "./labelRepository";
-export { recordLabelRepository } from "./recordLabelRepository";
+export { listRecordLabelsForReplacement, recordLabelRepository } from "./recordLabelRepository";

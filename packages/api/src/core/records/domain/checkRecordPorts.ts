@@ -55,11 +55,7 @@ function checkManagedFields(
       `record type ${recordType} turns attachments on and names a field attachments`,
     );
   }
-  if (
-    registration?.labels === true &&
-    (namesRecordField(registration, "labels") ||
-      registration.port?.fields.some(({ kind }) => kind === "labels"))
-  ) {
+  if (registration?.labels === true && namesRecordField(registration, "labels")) {
     throw moduleProblem(
       module.id,
       `record type ${recordType} turns labels on and declares its own labels field`,
@@ -149,6 +145,8 @@ function checkPort(
   for (const field of port.fields) {
     if (names.has(field.name)) throw refuse(`has two fields named ${field.name}`);
     names.add(field.name);
+    if (field.kind === "labels")
+      throw refuse(`field ${field.name} uses the labels kind reserved for core`);
     const fieldReason = fieldProblem(field, reaches);
     if (fieldReason) throw refuse(`field ${field.name} ${fieldReason}`);
   }

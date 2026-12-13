@@ -1,18 +1,16 @@
-import type { Orm } from "@getbroccoli/sdk/db";
+import { ormOf, sql, type Orm } from "@getbroccoli/sdk/db";
 
 import {
   ADMIN,
-  createLogger,
-  employeeRecordType,
   EMPLOYEE,
   expect,
+  expectBlockedBy,
+  labelServices,
+  LABEL_TEST_RECORD_TYPE as recordType,
   recordHistory,
-  recordsHandle,
   signedIn,
   test,
 } from "#test/support";
-
-import { createLabelService } from ".";
 
 test("creates a label from a record with the next palette colour and lists it by name", async ({
   orm,
@@ -165,6 +163,43 @@ test("replaces a record's labels and adds one history line with names in order",
   ]);
 });
 
+test("a concurrent replacement overwrites the first set and records it as the old value", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { labels, records } = labelServices(orm);
+  const owner = await seed.owner();
+  const { id: recordId } = await seed.employee();
+  const bug = await labels.create(owner, { name: "Bug" });
+  const urgent = await labels.create(owner, { name: "Urgent" });
+
+  let replacement: Promise<unknown> | undefined;
+  try {
+    await transact(async (tx) => {
+      await records.setLabels(owner, tx, recordType, recordId, [bug.id]);
+      // Hold the second label so its assignment overlaps the uncommitted first one.
+      const { rows } = await ormOf(tx).execute<{ pid: number }>(sql`
+        select pg_backend_pid() as pid from labels where id = ${urgent.id} for update
+      `);
+      replacement = transact((otherTx) =>
+        records.trusted(otherTx).setLabels(owner, recordType, recordId, [urgent.id]),
+      );
+      await Promise.race([expectBlockedBy(orm, rows[0]!.pid), replacement]);
+    });
+  } finally {
+    await replacement;
+  }
+
+  const assigned = await records.listLabels(owner, recordType, [recordId]);
+  expect.soft(assigned.get(recordId)).toEqual([urgent]);
+  const history = await recordHistory.read(orm, recordType, recordId, {});
+  expect(history.edges).toHaveLength(2);
+  expect(history.edges[0]?.node.changes).toEqual([
+    { field: "labels", oldValue: JSON.stringify(["Bug"]), newValue: JSON.stringify(["Urgent"]) },
+  ]);
+});
+
 test("setting the same labels in another order adds no history line", async ({
   orm,
   seed,
@@ -278,17 +313,6 @@ test("trusted deletion removes labels only from the selected records without wri
   expect(remaining.get(otherId)).toEqual([bug]);
   expect(await recordHistory.read(orm, recordType, recordId, {})).toEqual(before);
 });
-
-const recordType = "example";
-
-function labelServices(orm: Orm) {
-  const employee = employeeRecordType(orm);
-  const recordTypes = { example: { ...employee, labels: true }, employee };
-  return {
-    labels: createLabelService({ orm, logger: createLogger("silent"), recordTypes }),
-    records: recordsHandle(orm, recordTypes),
-  };
-}
 
 function employeeReadingSelf(orm: Orm, employeeId: string) {
   return signedIn(orm, {

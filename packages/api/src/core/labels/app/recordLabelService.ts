@@ -7,14 +7,14 @@ import type {
   RecordTypeRegistry,
   TrustedRecords,
 } from "@getbroccoli/sdk/records";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   createRecordHistoryReaderService,
   createRecordHistoryService,
   registrationOf,
 } from "../../records";
-import { labelRepository, recordLabelRepository } from "../db";
+import { labelRepository, listRecordLabelsForReplacement, recordLabelRepository } from "../db";
 import { assignedLabelIds, labelOf } from "../domain";
 
 export interface RecordLabelService {
@@ -59,7 +59,11 @@ export function createRecordLabelService({
     if (!registration) throw new ApplicationError("FORBIDDEN", refusal);
     return registration;
   };
-  const { canChange, requireChange, listLabels } = labelAccess(orm, recordTypes, requireType);
+  const { canChange, canRead, requireChange, listLabels } = labelAccess(
+    orm,
+    recordTypes,
+    requireType,
+  );
   const set = (
     ctx: SecurityContext,
     tx: Tx | undefined,
@@ -71,6 +75,9 @@ export function createRecordLabelService({
       const record = check
         ? await requireChange(ctx, asked)
         : canonicalRecord(asked, requireType(asked.recordType, CHANGE_REFUSAL));
+      if (check && !(await canRead(ctx, record))) {
+        throw new ApplicationError("FORBIDDEN", CHANGE_REFUSAL);
+      }
       // shortcut: Record deletion can leave hidden links. Labels are never hard-deleted and record IDs are never reused.
       const labelIds = assignedLabelIds(ids);
       const write = (tx: Tx) => replaceLabels(ctx, tx, record, labelIds);
@@ -112,7 +119,10 @@ function labelAccess(
   const reader = createRecordHistoryReaderService(orm, recordTypes);
   const canChange = async (ctx: SecurityContext, { recordType, recordId }: LabelRecord) =>
     (await reader.readAccess(ctx, recordType, [recordId])).get(recordId)?.canUpdate === true;
+  const canRead = async (ctx: SecurityContext, { recordType, recordId }: LabelRecord) =>
+    (await reader.filterReadable(ctx, recordType, [recordId])).includes(recordId);
   const requireChange = async (ctx: SecurityContext, asked: LabelRecord) => {
+    requireAgentWriteScope(ctx);
     const registration = requireType(asked.recordType, CHANGE_REFUSAL);
     const record = canonicalRecord(asked, registration);
     if (
@@ -137,7 +147,7 @@ function labelAccess(
     const stillReadable = await reader.filterReadable(ctx, recordType, visible);
     return new Map(stillReadable.map((id) => [id, byId.get(id)!.map(labelOf)]));
   };
-  return { canChange, requireChange, listLabels };
+  return { canChange, canRead, requireChange, listLabels };
 }
 
 function canonicalRecord(
@@ -158,8 +168,7 @@ async function replaceLabels(
   { recordType, recordId }: LabelRecord,
   ids: readonly string[],
 ): Promise<Label[]> {
-  const repository = recordLabelRepository(tx);
-  const previous = (await repository.list(recordType, [recordId])).get(recordId)!;
+  const previous = await listRecordLabelsForReplacement(tx, recordType, recordId);
   const next = await labelRepository(tx).findForAssignment(ids);
   if (next.length !== ids.length) throw new ApplicationError("INVALID_INPUT", "Label not found.");
   const had = new Set(previous.map(({ id }) => id));
@@ -170,6 +179,7 @@ async function replaceLabels(
   }
   const removed = previous.filter(({ id }) => !kept.has(id));
   if (added.length || removed.length) {
+    const repository = recordLabelRepository(tx);
     await repository.remove(
       recordType,
       recordId,
