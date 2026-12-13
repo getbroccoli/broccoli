@@ -100,7 +100,7 @@ Tests in your folder cannot show a page. Start the preview with `startingData: "
 
 On a `FULL_SNAPSHOT` run, take no screenshots; it holds real people. Its people are your company's, not the demo people named here.
 
-Demo people are employees, managers and one admin, Nadia Hussain, the People Partner. Step 1 and 2 above as her to check a screen, flow or operation only admins can use, such as the template's space assignment. Owner-only checks, such as changing the workspace or publishing, go back to the owner: `sandbox_sign_in_as` and `sandbox_call` refuse the owner, who opens the sandbox from Studio. A module's agent tools are for the person to check in review; list them in your chat reply when you ask for review.
+Demo people are employees, managers and one admin, Nadia Hussain, the People Partner. Step 1 and 2 above as her to check a screen, flow or operation only admins can use, such as the template's space assignment; in a copy of live, sign in as an admin from that copy. Only the owner resets the workspace or publishes a preview, so those checks go back to the owner: `sandbox_sign_in_as` and `sandbox_call` refuse the owner, who opens the sandbox from Studio. A module's agent tools are for the person to check in review; list them in your chat reply when you ask for review.
 
 ## The release note
 

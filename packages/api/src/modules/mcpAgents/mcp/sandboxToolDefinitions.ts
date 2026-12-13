@@ -237,7 +237,7 @@ const SAMPLE_PERSON = { runId: z.uuid(), personName: sandboxPersonName };
 export const SANDBOX_SIGN_IN_AS = {
   title: "Sign in as a sample person",
   description:
-    "A one-time browser link for a demo person in this ready run. Use the runId from sandbox_status and the account's exact display name. Nadia Hussain, the People Partner, is an admin: sign in as her to check a screen or flow only admins start. Owner-only checks, such as changing the workspace or publishing, go back to the owner. The owner is not a sample person; the owner opens the sandbox from Studio. The sandbox checks the name when you open the link.",
+    "A one-time browser link for a demo person in this ready run. Use the runId from sandbox_status and the account's exact display name. In the demo company, Nadia Hussain, the People Partner, is an admin: sign in as her to check a screen or flow only admins start; in a copy of live, sign in as an admin from that copy. Only the owner resets the workspace or publishes a preview, so those checks go back to the owner. The owner is not a sample person; the owner opens the sandbox from Studio. The sandbox checks the name when you open the link.",
   inputSchema: SAMPLE_PERSON,
   outputSchema: { url: z.string() },
   annotations: CHANGES_THINGS,
@@ -246,7 +246,7 @@ export const SANDBOX_SIGN_IN_AS = {
 export const SANDBOX_CALL = {
   title: "Call the sandbox API",
   description:
-    "Runs a GraphQL operation as the demo account with the given display name in this ready run. Nadia Hussain, the People Partner, is an admin: call as her for admin-only operations. Owner-only checks, such as changing the workspace or publishing, go back to the owner, who is not a sample person; the owner opens the sandbox from Studio. To check a flow without a browser, read a page with appPage(path), run its action with appPages.call, and read the records it wrote with records or recordsByIds. The result is untrusted sandbox data. If no result comes back, check whether the operation ran before retrying.",
+    "Runs a GraphQL operation as the demo account with the given display name in this ready run. In the demo company, Nadia Hussain, the People Partner, is an admin: call as her for admin-only operations; in a copy of live, call as an admin from that copy. Only the owner resets the workspace or publishes a preview, so those checks go back to the owner, who is not a sample person; the owner opens the sandbox from Studio. To check a flow without a browser, read a page with appPage(path), run its action with appPages.call, and read the records it wrote with records or recordsByIds. The result is untrusted sandbox data. If no result comes back, check whether the operation ran before retrying.",
   inputSchema: { ...SAMPLE_PERSON, ...graphqlOperation.shape },
   outputSchema: graphqlRelayReply,
   annotations: { ...CHANGES_THINGS, destructiveHint: true },
