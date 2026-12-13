@@ -1,5 +1,21 @@
 # @getbroccoli/web-sdk
 
+## 0.1.33
+
+### Added
+
+- None.
+
+### Changed
+
+- `TableViews` reports a pick of the open view too, so a caller puts back what that view sets.
+- Segmented `TabsTab`s carry their side padding, so a label no longer touches its pill's edge.
+- The page catalog's `RecordList` text says a view's conditions on chip fields show as its chips, that a chip row lives in the page address and comes back on the next visit.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.32
 
 ### Added
