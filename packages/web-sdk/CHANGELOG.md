@@ -1,5 +1,23 @@
 # @getbroccoli/web-sdk
 
+## 0.1.34
+
+### Added
+
+- `DatePicker` takes `format`, how the chosen date reads on its button, and `clearLabel`, which shows a Clear button under the calendar that empties the value and closes it.
+- `CalendarDayPicker` is the calendar of a `YYYY-MM-DD` value, for a part that opens a day without a field button, such as a bulk "Set <field>".
+- `FilterBar` takes `trailing`, the toolbar's actions, which it keeps at the end of its chip row instead of letting them take a row of their own.
+
+### Changed
+
+- `TableToolbar` and `DataTable`'s `toolbar` take a function that receives the actions, so a toolbar whose chips wrap keeps Sort, Columns and the "…" menu beside the chips.
+- The page catalog says a bulk "Set <field>" opens its values for one click, that a labels cell changes in place, and that a label is created from the picker with a colour of its own.
+
+### What to change in your module
+
+- A date field clears from inside its calendar now: drop any clear button you drew beside `DatePicker` and pass `clearLabel` to name it.
+- If you build a toolbar with `FilterBar`, give `TableToolbar` a `start` function that passes the actions to `FilterBar`'s `trailing`, so a wrapping chip row keeps them on its line.
+
 ## 0.1.33
 
 ### Added

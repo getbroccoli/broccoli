@@ -297,6 +297,7 @@ const sharedEn: {
     readonly "people.panel.terms.cancelled": "Change cancelled.";
     readonly "people.panel.terms.cancelFailed": "The change could not be cancelled. Try again.";
     readonly "changeTerms.appliesFrom": "Applies from";
+    readonly "datePicker.clear": "Clear";
     readonly "markdown.image": "Image";
     readonly "markdown.toolbar.bold": "Bold";
     readonly "markdown.toolbar.italic": "Italic";

@@ -69,6 +69,17 @@ export const buttonVariants: ButtonVariants;
 // @public
 export function Calendar(input: CalendarProps): React_2.JSX.Element;
 
+// @public
+export function CalendarDayPicker(input: CalendarDayPickerProps): JSX.Element;
+
+// @public (undocumented)
+type CalendarDayPickerProps = {
+    value: string;
+    onPick: (value: string) => void;
+    fromDate?: string;
+    autoFocus?: boolean;
+};
+
 // @public (undocumented)
 type CalendarProps = React_2.ComponentProps<typeof DayPicker>;
 
@@ -148,7 +159,7 @@ interface DataTableProps<Row, SortKey extends string> {
     sort: DataTableSort<SortKey>;
     summary?: ReactNode;
     tableId?: string;
-    toolbar?: ReactNode;
+    toolbar?: ReactNode | ((actions: ReactNode) => ReactNode);
     toolbarEnd?: ReactNode;
 }
 
@@ -426,6 +437,8 @@ type Props_3 = {
     autoFocus?: boolean;
     disabled?: boolean;
     fromDate?: string;
+    format?: (value: string) => string | null;
+    clearLabel?: string;
     "aria-label"?: string;
     "aria-describedby"?: string;
     "aria-invalid"?: boolean;
@@ -444,6 +457,7 @@ type Props_4 = {
     renderLinkPicker?: (props: FilterLinkPickerProps) => ReactNode;
     search?: FilterBarSearch;
     views?: FilterBarViews;
+    trailing?: ReactNode;
 };
 
 // @public (undocumented)
@@ -490,7 +504,7 @@ type Props_8 = {
 
 // @public (undocumented)
 type Props_9 = {
-    start?: ReactNode;
+    start?: ReactNode | ((actions: ReactNode) => ReactNode);
     end?: ReactNode;
     menu?: ReactNode;
     className?: string;
