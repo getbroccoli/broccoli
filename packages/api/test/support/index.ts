@@ -227,7 +227,7 @@ export { startFakeMailRelay } from "./fakeMailRelay";
 export { startMailTestEnv, SAVE_MAIL_SETTINGS, RESEND_CHOICE } from "./mailTestEnv";
 
 export { createGraphqlContext } from "./graphqlContext";
-export { demoPeople } from "../../src/modules/demo";
+export { demoPeople, prepareDemoPeople } from "../../src/modules/demo";
 export { demoFillService } from "./demoFillService";
 export { deleteAllEmployees } from "./deleteAllEmployees";
 export { perRequest } from "../../src/core/graphql";

@@ -46,20 +46,22 @@ export function createDemoFillService({
           const demoEmployees = await employees.trusted(tx).read([...idsByEmail.values()]);
           for (const { fill } of demoParts) await fill(ctx, tx, [...demoEmployees.values()]);
           await addDemoTasks(ctx, tx, tasks, demoTasks(today), idsByEmail);
-          await addDemoPeoplePartnerProfile(tx);
         }
       };
     },
   };
 }
 
-/** Reads the bundled avatars and returns the sample roster's usual setup, including managers. */
+/**
+ * Reads the bundled avatars and returns the sample roster's usual setup, including managers, which
+ * also writes the demo company's People Partner profile.
+ */
 export async function prepareDemoPeople(today = todayInUtc()) {
   const people = demoPeople(today);
   const avatars = await readAvatars(people.map(({ key }) => key));
   const ctx = PrincipalSecurityContext.system();
-  return (tx: Tx) =>
-    employeeSetup.createDemoEmployees(
+  return async (tx: Tx) => {
+    const idsByEmail = await employeeSetup.createDemoEmployees(
       ctx,
       tx,
       people.map(({ employee, managerEmail, locationName, isOwner }, index) => ({
@@ -71,6 +73,9 @@ export async function prepareDemoPeople(today = todayInUtc()) {
       })),
       { kind: "ADDED_WITH_DEMO" },
     );
+    if (idsByEmail) await addDemoPeoplePartnerProfile(tx);
+    return idsByEmail;
+  };
 }
 
 async function addDemoTasks(

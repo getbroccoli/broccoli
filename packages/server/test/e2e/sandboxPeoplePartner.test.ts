@@ -43,8 +43,14 @@ test("Nadia may book a day of Priya's leave straight away in a fresh demo previe
     .join("; ");
 
   const me = (
-    (await sandboxGraphql(host.url, "{ me { permissionProfiles employee { id } } }", cookie)) as {
-      data: { me: { permissionProfiles: string[]; employee: { id: string } } };
+    (await sandboxGraphql(
+      host.url,
+      `{ me { permissionProfiles employee { id canCreate(recordType: "TIME_OFF") } } }`,
+      cookie,
+    )) as {
+      data: {
+        me: { permissionProfiles: string[]; employee: { id: string; canCreate: string } };
+      };
     }
   ).data.me;
   expect(me.permissionProfiles).toEqual(expect.arrayContaining(["EMPLOYEE", PEOPLE_PARTNER]));
@@ -72,6 +78,7 @@ test("Nadia may book a day of Priya's leave straight away in a fresh demo previe
     }
   ).data.employee;
   expect(calendar.canCreate).toBe("ALLOWED");
+  expect(me.employee.canCreate).toBe("ALLOWED");
   const day = calendar.whosOut.days.find(({ kind }) => kind === "WORKING_DAY")!.date;
 
   const booked = (

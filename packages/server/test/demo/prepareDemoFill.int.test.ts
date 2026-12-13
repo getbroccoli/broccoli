@@ -1,5 +1,9 @@
 import { parseCalendarDate } from "@getbroccoli/sdk/dates";
-import { employeeRepository } from "@getbroccoli/api/testing";
+import {
+  employeeRepository,
+  permissionProfileService,
+  prepareDemoPeople,
+} from "@getbroccoli/api/testing";
 import { sql, type Tx } from "@getbroccoli/sdk/db";
 import type { Employee } from "@getbroccoli/sdk/employees";
 
@@ -65,6 +69,29 @@ test("filling the demo links England and Wales terms' time off policies and gran
   expect(await readAllowances(orm, edges[0]!.node.id)).toMatchObject([
     { typeKey: "annual_leave", leaveYearStart: "2026-01-01", leaveYearEnd: "2026-12-31" },
   ]);
+});
+
+test("fills a People Partner profile with time off for everyone", async ({ orm, transact }) => {
+  await transact(await prepareDemoPeople(today));
+
+  const profiles = await permissionProfileService(orm).readProfiles(OWNER);
+
+  const peoplePartner = profiles.find(({ label }) => label === "People Partner");
+  expect(peoplePartner).toMatchObject({
+    builtIn: false,
+    active: true,
+    peopleCount: 0,
+    operations: [],
+  });
+  expect(
+    peoplePartner!.grants.map(({ object, actions, scope }) => ({ object, actions, scope })),
+  ).toEqual(
+    expect.arrayContaining([
+      { object: "time_off", actions: ["read", "delete"], scope: "all" },
+      { object: "time_off", actions: ["create"], scope: "all" },
+      { object: "time_off", actions: ["update"], scope: "all" },
+    ]),
+  );
 });
 
 test("adds nothing when demo data has already been filled", async ({ orm, transact }) => {
