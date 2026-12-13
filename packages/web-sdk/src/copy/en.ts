@@ -14,6 +14,7 @@ export const sharedEn = {
   "people.panel.terms.cancelled": "Change cancelled.",
   "people.panel.terms.cancelFailed": "The change could not be cancelled. Try again.",
   "changeTerms.appliesFrom": "Applies from",
+  "datePicker.clear": "Clear",
   "markdown.image": "Image",
   "markdown.toolbar.bold": "Bold",
   "markdown.toolbar.italic": "Italic",

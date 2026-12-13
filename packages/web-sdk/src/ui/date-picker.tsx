@@ -5,6 +5,7 @@ import { Button } from "./button";
 import { Calendar } from "./calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { cn } from "./class-names";
+import { t } from "../copy";
 import { formatCalendarDate } from "../format";
 
 type Props = {
@@ -16,6 +17,10 @@ type Props = {
   disabled?: boolean;
   /** The earliest `YYYY-MM-DD` date that can be picked. */
   fromDate?: string;
+  /** How the chosen date reads on the button; the shared short format unless the app shows its own. */
+  format?: (value: string) => string | null;
+  /** Names the Clear button under the calendar, which empties the value; no button without it. */
+  clearLabel?: string;
   "aria-label"?: string;
   "aria-describedby"?: string;
   "aria-invalid"?: boolean;
@@ -33,13 +38,15 @@ export function DatePicker({
   autoFocus,
   disabled,
   fromDate,
+  format = formatCalendarDate,
+  clearLabel,
   "aria-label": label,
   "aria-describedby": describedBy,
   "aria-invalid": invalid,
 }: Props) {
   const [open, setOpen] = useState(false);
   const selected = toDate(value);
-  const shown = selected ? formatCalendarDate(value) : placeholder;
+  const shown = selected ? (format(value) ?? placeholder) : placeholder;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -65,19 +72,58 @@ export function DatePicker({
         }
       />
       <PopoverContent className="w-auto p-0" align="start">
-        <Calendar
-          mode="single"
-          selected={selected}
-          defaultMonth={selected}
-          disabled={fromDate ? { before: toDate(fromDate)! } : undefined}
-          onSelect={(date) => {
-            onChange(date ? toCalendarDate(date) : "");
+        <CalendarDayPicker
+          value={value}
+          onPick={(next) => {
+            onChange(next);
             setOpen(false);
           }}
+          fromDate={fromDate}
           autoFocus
         />
+        {clearLabel && selected && (
+          <div className="border-t p-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="w-full justify-start"
+              aria-label={clearLabel}
+              onClick={() => {
+                onChange("");
+                setOpen(false);
+              }}
+            >
+              {t("datePicker.clear")}
+            </Button>
+          </div>
+        )}
       </PopoverContent>
     </Popover>
+  );
+}
+
+type CalendarDayPickerProps = {
+  /** The `YYYY-MM-DD` day picked, or "" for none. */
+  value: string;
+  onPick: (value: string) => void;
+  /** The earliest `YYYY-MM-DD` date that can be picked. */
+  fromDate?: string;
+  autoFocus?: boolean;
+};
+
+/** The calendar of a `YYYY-MM-DD` value, picking one day; another part of a page may open it without a field button. */
+export function CalendarDayPicker({ value, onPick, fromDate, autoFocus }: CalendarDayPickerProps) {
+  const selected = toDate(value);
+  return (
+    <Calendar
+      mode="single"
+      selected={selected}
+      defaultMonth={selected}
+      disabled={fromDate ? { before: toDate(fromDate)! } : undefined}
+      onSelect={(date) => onPick(date ? toCalendarDate(date) : "")}
+      autoFocus={autoFocus}
+    />
   );
 }
 
