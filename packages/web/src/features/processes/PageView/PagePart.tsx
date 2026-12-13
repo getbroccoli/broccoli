@@ -18,7 +18,9 @@ type Props = { title: string; subtitle?: string; titleField?: string };
  */
 export function PagePart({ element, children, slots }: ComponentRenderProps<Props>) {
   const { title, subtitle, titleField } = element.props;
-  const side = slots?.side;
+  // A side slot with no parts leaves the page one column: an empty side column only narrows the children.
+  const parts = slots?.side;
+  const side = Array.isArray(parts) && parts.length === 0 ? undefined : parts;
   const notice = use(PageNotice);
   const trail = use(PageTrail);
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -34,8 +36,8 @@ export function PagePart({ element, children, slots }: ComponentRenderProps<Prop
         />
         {notice}
         {side ? (
-          <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-            <aside className="flex min-w-0 flex-col gap-6 lg:col-start-2 lg:row-start-1">
+          <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
+            <aside className="flex min-w-0 flex-col gap-6 empty:hidden lg:col-start-2 lg:row-start-1 lg:w-80">
               <PageSide value>{side}</PageSide>
             </aside>
             <div className="flex min-w-0 flex-col gap-6 lg:col-start-1 lg:row-start-1">
