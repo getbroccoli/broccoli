@@ -8,6 +8,7 @@ import {
   type FilterOperator,
   fieldFilterOf,
   isAvailable,
+  isOffered,
   newChip,
   operatorsOf,
   withOperator,
@@ -68,6 +69,18 @@ it.each([
   const chip = { field: "quota", operator: "between", value } satisfies FilterChip;
 
   expect(fieldFilterOf(chip)).toStrictEqual({ field: "quota", ...condition });
+});
+
+it.each<{ offered: boolean; chip: FilterChip }>([
+  { offered: true, chip: { field: "status", operator: "isAnyOf", value: ["planned"] } },
+  { offered: false, chip: { field: "status", operator: "is", value: "planned" } },
+  { offered: false, chip: { field: "missing", operator: "contains", value: "x" } },
+])("says whether the bar offers a $chip.operator chip on $chip.field", ({ offered, chip }) => {
+  const fields: FilterField[] = [
+    { name: "status", label: "Status", kind: "choice", options: [{ id: "planned", label: "P" }] },
+  ];
+
+  expect(isOffered(chip, fields)).toBe(offered);
 });
 
 it.each<{ operator: FilterOperator; value: unknown }>([

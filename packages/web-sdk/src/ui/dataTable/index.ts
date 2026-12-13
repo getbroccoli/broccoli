@@ -21,6 +21,7 @@ export {
   fieldFilterOf,
   filterChipSchema,
   isAvailable,
+  isOffered,
   newChip,
   operatorsOf,
   withOperator,

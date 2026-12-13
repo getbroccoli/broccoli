@@ -356,6 +356,9 @@ export function Input(input: React_2.ComponentProps<"input">): React_2.JSX.Eleme
 // @public
 export function isAvailable(chip: FilterChip, fields: readonly FilterField[]): boolean;
 
+// @public
+export function isOffered(chip: FilterChip, fields: readonly FilterField[]): boolean;
+
 // @public (undocumented)
 export function Label(input: React_2.ComponentProps<"label">): React_2.JSX.Element;
 

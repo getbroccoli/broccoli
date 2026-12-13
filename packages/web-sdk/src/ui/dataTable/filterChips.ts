@@ -92,10 +92,16 @@ export function fieldFilterOf({ field, operator, value }: FilterChip): FieldFilt
   }
 }
 
+/** Whether the bar offers this chip's field and operator, whatever its value. */
+export function isOffered(chip: FilterChip, fields: readonly FilterField[]): boolean {
+  const field = fields.find(({ name }) => name === chip.field);
+  return Boolean(field) && operatorsOf(field!.kind).includes(chip.operator);
+}
+
 /** Whether the field, operator and values are still offered by the bar. */
 export function isAvailable(chip: FilterChip, fields: readonly FilterField[]): boolean {
   const field = fields.find(({ name }) => name === chip.field);
-  if (!field || !operatorsOf(field.kind).includes(chip.operator)) return false;
+  if (!field || !isOffered(chip, fields)) return false;
   if (!CHIP_VALUES[SHAPES[chip.operator]].safeParse(chip.value).success) return false;
   const values: unknown[] = Array.isArray(chip.value) ? chip.value : [chip.value];
   switch (field.kind) {
