@@ -46,6 +46,8 @@ export function SummaryText({ summary }: Props) {
           <span className="text-muted-foreground">{summary.labels.join(", ")}</span>
         </>
       );
+    case "labels":
+      return <LabelNames added={summary.added} removed={summary.removed} />;
     case "sentence":
       return <>{summary.text}</>;
     case "deleted":
@@ -57,6 +59,43 @@ export function SummaryText({ summary }: Props) {
         </>
       );
   }
+}
+
+/** The labels a line added and removed, each name rendered as itself, never as part of the copy. */
+function LabelNames({ added, removed }: { added: string[]; removed: string[] }) {
+  return (
+    <>
+      {added.length > 0 && (
+        <>
+          {t(added.length === 1 ? "records.history.labelAdded" : "records.history.labelsAdded")}{" "}
+          <Names names={added} />
+        </>
+      )}
+      {added.length > 0 && removed.length > 0 && " and "}
+      {removed.length > 0 && (
+        <>
+          {t(
+            removed.length === 1 ? "records.history.labelRemoved" : "records.history.labelsRemoved",
+          )}{" "}
+          <Names names={removed} />
+        </>
+      )}
+    </>
+  );
+}
+
+/** Each name in its own token, so a name that reads like the copy stays one name. */
+function Names({ names }: { names: string[] }) {
+  return (
+    <>
+      {names.map((name, index) => (
+        <span key={index}>
+          <span className="font-medium">{name}</span>
+          {index < names.length - 1 && ", "}
+        </span>
+      ))}
+    </>
+  );
 }
 
 function changeVerb({ oldValue, newValue }: Extract<Summary, { kind: "changed" }>): MessageKey {

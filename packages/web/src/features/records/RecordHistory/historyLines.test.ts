@@ -17,15 +17,16 @@ it("summarises one changed field with its label and stored text", () => {
   });
 });
 
-it("reads a labels line as a sentence instead of field changes", () => {
+it("reads a labels line as the names it added and removed", () => {
   const labels = [
     change({ field: "labels", newValue: "Urgent" }),
     change({ field: "labels", oldValue: "Bug" }),
   ];
 
   expect(summaryOf({ ...line, changes: labels }, description)).toEqual({
-    kind: "sentence",
-    text: "added the label Urgent and removed the label Bug",
+    kind: "labels",
+    added: ["Urgent"],
+    removed: ["Bug"],
   });
 });
 

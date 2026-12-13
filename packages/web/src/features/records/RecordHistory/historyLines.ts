@@ -49,6 +49,7 @@ export type Summary =
     }
   | { kind: "updatedMany"; labels: string[] }
   | { kind: "created"; title: string | null; labels: string[] }
+  | { kind: "labels"; added: string[]; removed: string[] }
   | { kind: "sentence"; text: string }
   | { kind: "deleted"; title: string | null };
 
@@ -110,8 +111,8 @@ export function summaryOf(
     case "DELETED":
       return { kind: "deleted", title: titleChange?.oldValue ?? null };
     case "UPDATED": {
-      const labelsSentence = labelsSentenceOf(line.changes);
-      if (labelsSentence) return { kind: "sentence", text: labelsSentence };
+      const labels = labelsSentenceOf(line.changes);
+      if (labels) return { kind: "labels", ...labels };
       if (line.changes.length !== 1) {
         return { kind: "updatedMany", labels: fieldLabels };
       }
