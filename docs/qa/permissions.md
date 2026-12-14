@@ -153,9 +153,9 @@ Run this after Deactivating, where Ana holds Employee and HR. Signed in as the o
 - [ ] Selecting Permissions under Workspace shows the caption "Workspace" and the description "Edit profiles and give them to people. Holders can give themselves anything, so this asks for confirmation."
 - [ ] Giving it to Ana from her panel works as under Giving a profile.
 - [ ] Open Admin: every Allowed checkbox is ticked, Permissions included. Untick Permissions: its panel shows **Edited** with **Reset to built-in**. Reset to built-in and Save changes: reopening Admin ticks it again with no **Edited**, and its History shows no operations line.
-- [ ] In `packages/server/src/enabledModules.ts`, set `timeOff: false` and restart `pnpm dev` keeping the database: switching a module off on a database in use is otherwise not supported yet, so put it back before continuing. Reopening Time off coordinator lists the Workspace and People items and, below them, "timeOff.MANAGE_SETTINGS: no longer available" with no Time off group and no ticked operation.
+- [ ] In Settings › Modules, turn Time off off and wait for Broccoli to restart. Reopening Time off coordinator lists the Workspace and People items and, below them, "timeOff.MANAGE_SETTINGS: no longer available" with no Time off group and no ticked operation.
 - [ ] Signed in as Ana meanwhile, the workspace menu has no Settings, and `/settings` opens Today.
-- [ ] Set `timeOff` back to `true` and restart: Time off coordinator ticks Time off settings again, and Ana's Settings opens Time off.
+- [ ] Turn Time off on again in Settings › Modules: after the restart, Time off coordinator ticks Time off settings again, and Ana's Settings opens Time off.
 - [ ] At phone width (390 px) the Allowed rows and their checkboxes stay inside the screen, and "Save changes" stays reachable in the header.
 
 ## Access

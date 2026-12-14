@@ -1,12 +1,12 @@
 # QA: Broccoli without time off
 
-A manual check that a build without the time off module sets up and runs, against a development stack.
+A manual check that Broccoli sets up and runs with the time off module turned off, against a development stack.
 
 ## Setup
 
-1. In `packages/server/src/enabledModules.ts`, set `timeOff: false`.
-2. Start the stack on a fresh database as in [QA setup](setup.md) (`pnpm dev --drop-db`); turning a module off is for fresh databases.
-3. Afterwards, set `timeOff` back to `true`.
+1. Start the stack as in [QA setup](setup.md) and sign in as the owner.
+2. In Settings › Modules, turn Time off off and confirm; Broccoli restarts without it.
+3. Afterwards, turn it on again there.
 
 ## Setup and demo
 
