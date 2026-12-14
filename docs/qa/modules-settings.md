@@ -1,6 +1,6 @@
 # QA: Settings › Modules
 
-A manual check that an admin turns optional modules off and on, that a module that stopped working shows why, and that others cannot switch modules, against the Docker image.
+A manual check that an admin turns optional modules off and on, that a module that stopped working shows why, and that others cannot switch modules, against the Docker image. Under `pnpm dev` a switch stops the API until a source file changes, since `tsx watch` does not restart a process that exits; save any file to start it again.
 
 ## Set up
 
