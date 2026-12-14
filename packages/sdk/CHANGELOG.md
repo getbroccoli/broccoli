@@ -13,7 +13,6 @@
 
 - Nothing. Find a person by name with `employees.list(ctx, { search })` instead of paging through everyone, and read a history line's author with `employees.read(ctx, line.author.employeeId ? [line.author.employeeId] : [])`.
 
-
 ## 0.1.26
 
 ### Changed
