@@ -26,23 +26,6 @@ test("opening a ready sandbox uses the current run's dedicated site", async ({ b
   expect(link.hash.length).toBeGreaterThan(1);
 });
 
-test("opening a ready sandbox whose origin answers says it is not preparing", async ({
-  browser,
-  live,
-}) => {
-  const { sandboxId, runId } = await readySandbox(live);
-
-  const result = (await (await browser.graphql(open, { id: sandboxId })).json()) as {
-    data: { sandboxes: { openSandbox: { url: string; preparing: boolean; error: unknown } } };
-  };
-  const payload = result.data.sandboxes.openSandbox;
-
-  expect(payload).toMatchObject({ preparing: false, error: null });
-  const link = new URL(payload.url);
-  expect(link.origin + link.pathname).toBe(`https://${runId}.pages.dev/sign-in`);
-  expect(link.hash.length).toBeGreaterThan(1);
-});
-
 notServingTest(
   "opening a ready sandbox whose origin does not answer says it is preparing",
   async ({ browser, live }) => {

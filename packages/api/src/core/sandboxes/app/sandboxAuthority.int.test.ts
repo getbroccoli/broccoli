@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 import {
   ADMIN,
+  createSandboxService,
   emptyEmployeeDirectory,
   expect,
   sandboxTest as test,
@@ -73,6 +74,25 @@ test.for(["update", "sign in"] as const)(
     }
   },
 );
+
+test("refuses a sample sign-in link while the ready run's origin is not serving", async ({
+  live,
+  orm,
+}) => {
+  const { runId } = await live.start();
+  await orm.update(sandboxRuns).set({ state: "READY" }).where(eq(sandboxRuns.id, runId));
+  const service = createSandboxService({
+    ...live.dependencies,
+    runServing: () => Promise.resolve(false),
+  });
+
+  await expect(
+    service.openSampleTicket(live.agent, { runId, personName: "Avery Stone" }, origin),
+  ).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "The preview is still starting. Try again in a moment.",
+  });
+});
 
 test("the database refuses a slot other than the agent slot", async ({ live, orm }) => {
   const { sandboxId } = await live.start();

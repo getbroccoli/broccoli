@@ -18,10 +18,8 @@ type OpenPreview = (options: { variables: { id: string } }) => Promise<{
 }>;
 
 /**
- * Opens a running preview in a new tab with a one-time sign-in link. The tab opens first, from the
- * click, so a blocked pop-up mints no link; the preview gets no opener and no referrer, and the link
- * never enters this page's history. While the preview is still starting, the tab says so and this
- * page keeps polling until the link arrives or the wait times out.
+ * Opens a running preview in a new tab from the click, so a blocked pop-up mints no link, and keeps
+ * polling while the preview is still starting.
  */
 export function useOpenPreview() {
   const [openPreview, opening] = usePayloadMutation(StudioOpenPreviewDocument);
@@ -38,7 +36,8 @@ export function useOpenPreview() {
     showPreparing(tab);
     setWaiting(true);
     try {
-      const opened = await linkWhenServing(openPreview, id);
+      const opened = await linkWhenServing(openPreview, id, tab);
+      if (tab.closed) return;
       if (opened?.url) goWithoutReferrer(tab, opened.url);
       else {
         tab.close();
@@ -59,15 +58,16 @@ export function useOpenPreview() {
   return { open, opening: opening.loading || waiting, error };
 }
 
-/** Polls until the preview serves, or the wait runs out and the answer is null. */
-async function linkWhenServing(openPreview: OpenPreview, id: string) {
+/** Polls until the preview serves, the tab closes, or the wait runs out and the answer is null. */
+async function linkWhenServing(openPreview: OpenPreview, id: string, tab: Window) {
   const deadline = Date.now() + PREVIEW_WAIT_LIMIT_MS;
-  while (true) {
+  while (!tab.closed) {
     const opened = await openPreview({ variables: { id } });
     if (!opened.preparing) return opened;
     if (Date.now() >= deadline) return null;
     await wait(PREVIEW_POLL_INTERVAL_MS);
   }
+  return null;
 }
 
 /** Writes the waiting page into the blank tab, from this page's own copy. */

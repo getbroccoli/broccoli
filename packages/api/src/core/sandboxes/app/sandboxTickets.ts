@@ -3,7 +3,7 @@ import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type { SecretBox } from "@getbroccoli/sdk/module";
 
 import { sandboxRepository, type StoredSandboxRun } from "../db";
-import { runOrigin, signSandboxTicket, type SandboxSlot, type SlotSites } from "../domain";
+import { runOrigin, signSandboxTicket, type SlotSites } from "../domain";
 import { originServing } from "../helpers";
 import type { SandboxAccess } from "./sandboxAccess";
 import { RUN_IMAGE_CHANGED, runBuildMatchesImage } from "./sandboxBuilds";
@@ -42,15 +42,21 @@ export function createSandboxTickets(
         clock(),
       );
       if (managedOrigin) await touchReadyRun(transact, run, clock);
-      return { url: `${origin}/sign-in#${ticket}` };
+      return { url: ticketUrl(ticket, origin) };
     },
 
     sampleTicket,
     async openSampleTicket(ctx, input, liveOrigin) {
       const { ticket, runId } = await sampleTicket(ctx, input);
-      const link = ticketUrl(ticket, { id: runId, slot: "AGENT" }, await liveOrigin(), slotSites);
       await checkReadoutRun(orm, runId);
-      return link;
+      const origin = runOrigin({ id: runId, slot: "AGENT" }, await liveOrigin(), slotSites);
+      if (!(await runServing(origin))) {
+        throw new ApplicationError(
+          "CONFLICT",
+          "The preview is still starting. Try again in a moment.",
+        );
+      }
+      return { url: ticketUrl(ticket, origin) };
     },
   };
 }
@@ -83,12 +89,6 @@ async function touchReadyRun(
   });
 }
 
-function ticketUrl(
-  ticket: string,
-  run: { id: string; slot: SandboxSlot },
-  liveOrigin: string,
-  slotSites: SlotSites,
-) {
-  const origin = runOrigin(run, liveOrigin, slotSites);
-  return { url: `${origin}/sign-in#${ticket}` };
+function ticketUrl(ticket: string, origin: string): string {
+  return `${origin}/sign-in#${ticket}`;
 }
