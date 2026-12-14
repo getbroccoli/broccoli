@@ -22,6 +22,7 @@ import { index } from 'drizzle-orm/pg-core';
 import { integer } from 'drizzle-orm/pg-core';
 import { isNotNull } from 'drizzle-orm';
 import { isNull } from 'drizzle-orm';
+import { lte } from 'drizzle-orm';
 import { min } from 'drizzle-orm';
 import { ne } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -182,6 +183,8 @@ export interface ListOrder<Field extends string> {
     // (undocumented)
     field: Field;
 }
+
+export { lte }
 
 export { min }
 

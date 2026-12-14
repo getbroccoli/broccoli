@@ -12,6 +12,7 @@ export {
   inArray,
   isNotNull,
   isNull,
+  lte,
   min,
   ne,
   or,
