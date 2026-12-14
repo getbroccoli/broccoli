@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.1.28
+
+### Added
+
+- `TURN_MODULES_ON_AND_OFF`, the operation of Settings › Modules, held by the Admin profile: an admin turns optional modules off and on there.
+
+### Changed
+
+- A live start leaves out a module package Broccoli refuses, or whose SDK range does not include the server's SDK version, and keeps it off as stopped working until a new version is published, Broccoli updates, or an admin tries again. A failed migration or start of one package does the same on the next start.
+
+### What to change in your module
+
+- Keep the module's `sdkRange` up to date with the SDK it is built with, so an update of Broccoli does not switch it off.
+
 ## 0.1.27
 
 ### Added
