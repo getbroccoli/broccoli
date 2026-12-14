@@ -6,7 +6,7 @@ import { type ReadEmployeesByUser, recordsManifest } from "../core/records";
 import { createRecordPersonNames } from "./employees";
 import { attachmentDeps } from "./recordAttachments";
 
-/** The core records manifest, wired with the files, connections and people's names it reads. */
+/** The core records manifest, wired with the files, connections and people it reads. */
 export function recordsModule(
   core: ModuleDependencies,
   recordTypes: RecordTypeRegistry,
