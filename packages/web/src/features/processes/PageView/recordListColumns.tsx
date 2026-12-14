@@ -1,6 +1,6 @@
 import type { ComponentRenderProps } from "@json-render/react";
 import type { RecordListProps } from "@getbroccoli/web-sdk/pages";
-import type { DataTableColumn } from "@getbroccoli/web-sdk/ui";
+import { cn, type DataTableColumn } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
 import { EditableCell } from "./EditableCell";
@@ -44,11 +44,19 @@ export function recordListColumns({
       // field's, so a list whose cells save at all shows them as the button that opens their picker.
       if (field.kind === "LABELS" && pickable && changeEvent.bound && row.canUpdate) {
         const value = row.values[field.name];
+        const labelIds = Array.isArray(value) ? value.map(String) : [];
         return (
-          <div className="-ml-1.5 min-w-32">
+          // An empty cell shows nothing until the row is hovered or the cell has the keyboard.
+          <div
+            className={cn(
+              "min-w-32",
+              labelIds.length === 0 &&
+                "opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100",
+            )}
+          >
             <RecordLabelPicker
               record={{ recordType: element.props.recordType, recordId: row.id }}
-              labelIds={Array.isArray(value) ? value.map(String) : []}
+              labelIds={labelIds}
               canChange
             />
           </div>
@@ -84,6 +92,6 @@ export function recordListColumns({
     },
   }));
   return check
-    ? [{ id: "$check", header: "", className: "w-10", cell: check }, ...fieldColumns]
+    ? [{ id: "$check", header: "", className: "w-10 pr-0", cell: check }, ...fieldColumns]
     : fieldColumns;
 }

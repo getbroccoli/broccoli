@@ -107,7 +107,9 @@ export function LabelChoices({ record, selectedIds, canChange, busy, save }: Pro
           </label>
         ))}
         {catalogue.data && !matches.length && !offerCreate && (
-          <p className="px-2 py-1.5 text-sm text-muted-foreground">{t("labels.noMatches")}</p>
+          <p className="px-2 py-1.5 text-sm text-muted-foreground">
+            {all.length === 0 && canChange ? t("labels.noLabels") : t("labels.noMatches")}
+          </p>
         )}
       </div>
       {offerCreate && chosen && (
