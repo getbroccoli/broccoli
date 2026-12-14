@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { fleet, garage } from "#test/support";
 
+import { appMenuOf } from "./appMenu";
 import { type AppPageModule, checkAppPages } from "./checkAppPages";
 
 const jobs = {
@@ -145,6 +146,29 @@ it("refuses a menu entry without a position, which a module written in JavaScrip
 it("refuses a menu entry on a page with params", () => {
   expect(refusal(fleetPages([jobs, { ...job, menu: { label: "Job", position: 1 } }]))).toBe(
     "Module acme.fleet: page /jobs/:job has a menu entry, but its path has params.",
+  );
+});
+
+it("keeps a menu entry whose requiresProfile the module declares", () => {
+  const menu = { ...jobs.menu, requiresProfile: "HR" };
+  const gated = { ...jobs, menu };
+  const permissions = {
+    profiles: [{ key: "acme.fleet.HR", label: "HR", description: "Sees the HR page.", grants: [] }],
+  };
+
+  const pages = checkAppPages([fleetPages([gated, job], { permissions })]);
+
+  expect(appMenuOf(pages)).toEqual([{ ...menu, path: "/jobs", moduleId: "acme.fleet" }]);
+});
+
+it("refuses a menu entry requiring a profile the module does not declare", () => {
+  const gated = { ...jobs, menu: { ...jobs.menu, requiresProfile: "Manager" } };
+  const permissions = {
+    profiles: [{ key: "acme.fleet.HR", label: "HR", description: "Sees the HR page.", grants: [] }],
+  };
+
+  expect(refusal(fleetPages([gated, job], { permissions }))).toBe(
+    "Module acme.fleet: page /jobs has a menu entry requiring profile Manager, which the module does not declare.",
   );
 });
 

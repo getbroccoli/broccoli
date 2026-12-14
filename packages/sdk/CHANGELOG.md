@@ -1,5 +1,15 @@
 # @getbroccoli/sdk
 
+## 0.1.31
+
+### Added
+
+- `menu.requiresProfile` on an app page declaration: the name of one of the module's own profiles, such as `"HR"` for `<module id>.HR`. Only holders of that profile see the menu entry; the start refuses a profile the module does not declare. The module guide's Pages in the main layout section describes it.
+
+### What to change in your module
+
+- Add `requiresProfile` to a page's menu entry to list it only for holders of that module profile. A direct visit to the page keeps the page's own checks.
+
 ## 0.1.30
 
 ### Changed

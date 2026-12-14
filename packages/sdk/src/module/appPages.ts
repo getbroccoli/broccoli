@@ -17,7 +17,16 @@ export interface AppPageDeclaration {
   /** Where the page shows: `app`, the main layout with its menu. */
   frame: "app";
   /** Its menu entry, only on a page whose path has no params; entries show by position, then path. */
-  menu?: { label: string; position: number; icon?: MenuIcon };
+  menu?: {
+    label: string;
+    position: number;
+    icon?: MenuIcon;
+    /**
+     * The name of one of the module's own profiles, such as `"HR"` for `<module id>.HR`; only its
+     * holders see the entry. The start refuses one the module does not declare.
+     */
+    requiresProfile?: string;
+  };
   /**
    * The params that address a record, by name: the record's id, or the value of `field`, a
    * filterable text field of its record type. A param without an entry is plain text.

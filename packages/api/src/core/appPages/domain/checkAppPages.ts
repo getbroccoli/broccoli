@@ -1,5 +1,6 @@
 import type { AppPageDeclaration, PageActionRegistration } from "@getbroccoli/sdk/module";
 import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
+import type { ModulePermissions } from "@getbroccoli/sdk/security";
 import type { PageActionBinding, PageElement, PageSpec } from "@getbroccoli/web-sdk/pages";
 
 import {
@@ -27,6 +28,7 @@ import { pagePatternProblem } from "./pagePatternProblem";
 export interface AppPageModule extends PageModule {
   appPages?: readonly AppPageDeclaration[];
   pageActions?: Readonly<Record<string, PageActionRegistration<unknown>>>;
+  permissions?: ModulePermissions;
 }
 
 /** A param that addresses a record: by its id, or by the value of `field`. */
@@ -75,7 +77,7 @@ export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage
     const pages =
       problems.check(() =>
         checkEach(module.appPages ?? [], (page) => {
-          const checked = checkedPage(module.id, page, checks);
+          const checked = checkedPage(module.id, module.permissions, page, checks);
           if (typeof checked === "string") throw refuse(`page ${page.path} ${checked}`);
           const shape = addressShapeOf(checked.segments);
           const taken = shapes.get(shape);
@@ -109,6 +111,7 @@ function checkBindings(
 
 function checkedPage(
   moduleId: string,
+  permissions: ModulePermissions | undefined,
   page: AppPageDeclaration,
   { canonicalId, capabilityOn, portOf, registrationOf, takesCustomFields }: PageRecordChecks,
 ): CheckedAppPage | string {
@@ -120,21 +123,12 @@ function checkedPage(
   if (page.menu && page.menu.position === undefined) return "has a menu entry without a position";
   const menuReason = menuProblem(page.menu);
   if (menuReason) return menuReason;
-  const recordParams: Record<string, RecordParam> = {};
-  for (const [name, { recordType, field }] of Object.entries(page.params ?? {})) {
-    if (!names.includes(name)) return `has param ${name}, which its path does not name`;
-    const port = portOf(recordType);
-    if (!port) return `has param ${name} of record type ${recordType}, ${UNREACHED}`;
-    const found =
-      field === undefined ||
-      port.fields.some(
-        (described) =>
-          described.name === field && described.kind === "text" && described.filterable,
-      );
-    if (!found)
-      return `finds param ${name} by field ${field}, which is no filterable text field of ${recordType}`;
-    recordParams[name] = { recordType, field: field ?? null, label: port.label };
+  const profile = page.menu?.requiresProfile;
+  if (profile !== undefined && !declaresProfile(moduleId, profile, permissions)) {
+    return `has a menu entry requiring profile ${profile}, which the module does not declare`;
   }
+  const recordParams = checkedRecordParams(names, page.params, portOf);
+  if (typeof recordParams === "string") return recordParams;
   const spec = checkPageSpec(page, "app", portOf, canonicalId, capabilityOn, takesCustomFields);
   if (typeof spec === "string") return spec;
   const patternReason = pagePatternProblem(spec, portOf);
@@ -155,11 +149,48 @@ function checkedPage(
   };
 }
 
-/** The menu entry with its icon only when it is a string, since an older or untyped package may send anything. */
+function checkedRecordParams(
+  names: readonly string[],
+  params: AppPageDeclaration["params"],
+  portOf: PortOf,
+): Record<string, RecordParam> | string {
+  const recordParams: Record<string, RecordParam> = {};
+  for (const [name, { recordType, field }] of Object.entries(params ?? {})) {
+    if (!names.includes(name)) return `has param ${name}, which its path does not name`;
+    const port = portOf(recordType);
+    if (!port) return `has param ${name} of record type ${recordType}, ${UNREACHED}`;
+    const found =
+      field === undefined ||
+      port.fields.some(
+        (described) =>
+          described.name === field && described.kind === "text" && described.filterable,
+      );
+    if (!found)
+      return `finds param ${name} by field ${field}, which is no filterable text field of ${recordType}`;
+    recordParams[name] = { recordType, field: field ?? null, label: port.label };
+  }
+  return recordParams;
+}
+
+/** Whether the module declares `name` among its own profiles, keyed `<module id>.<name>`. */
+function declaresProfile(
+  moduleId: string,
+  name: string,
+  permissions: ModulePermissions | undefined,
+): boolean {
+  return permissions?.profiles?.some(({ key }) => key === `${moduleId}.${name}`) ?? false;
+}
+
+/** The menu entry with its text fields only when they are strings, since an older or untyped package may send anything. */
 function checkedMenu(menu: AppPageDeclaration["menu"]): CheckedAppPage["menu"] {
   if (!menu) return null;
-  const { label, position, icon } = menu;
-  return typeof icon === "string" ? { label, position, icon } : { label, position };
+  const { label, position, icon, requiresProfile } = menu;
+  return {
+    label,
+    position,
+    ...(typeof icon === "string" ? { icon } : {}),
+    ...(typeof requiresProfile === "string" ? { requiresProfile } : {}),
+  };
 }
 
 /**
