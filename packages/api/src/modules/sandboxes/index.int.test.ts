@@ -10,29 +10,32 @@ import {
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 
 import { modulePackageCatalog } from "../modulePackages";
-import { sandboxesModule } from "./index";
+import { liveBuildApprovals, sandboxesModule } from "./index";
 
 test("a managed instance with release backups can release", async ({ orm, transact }) => {
-  const { resolvers } = sandboxesModule(
-    buildApprovalDependencies(orm, transact) as unknown as ModuleDependencies,
-    {
-      deployment: {
-        mode: "managed",
-        instanceId: "test-instance",
-        accountsOrigin: "https://accounts.example.com",
-        mailRelayUrl: "http://127.0.0.1:9",
-      },
-      release: testedBuild.release,
-      releaseIdentity: testedBuild.releaseIdentity,
-      releaseCapability: {
-        refusal: () => Promise.resolve(null),
-        readBackup: () => Promise.resolve(null),
-        transact,
-      },
+  const settings = {
+    deployment: {
+      mode: "managed" as const,
+      instanceId: "test-instance",
+      accountsOrigin: "https://accounts.example.com",
+      mailRelayUrl: "http://127.0.0.1:9",
     },
+    release: testedBuild.release,
+    releaseIdentity: testedBuild.releaseIdentity,
+    releaseCapability: {
+      refusal: () => Promise.resolve(null),
+      readBackup: () => Promise.resolve(null),
+      transact,
+    },
+  };
+  const approvals = liveBuildApprovals(
+    buildApprovalDependencies(orm, transact) as unknown as ModuleDependencies,
+    settings,
     modulePackageCatalog,
     [],
-    () => Promise.resolve(new Map<string, string>()),
+  );
+  const { resolvers } = sandboxesModule(settings, approvals, [], () =>
+    Promise.resolve(new Map<string, string>()),
   );
   type Resolve = (parent: unknown, args: unknown, context: unknown) => unknown;
   const { Query, SandboxesOverview } = resolvers as unknown as {

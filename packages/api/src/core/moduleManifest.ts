@@ -11,6 +11,7 @@ import type {
   AgentSecurityResolver,
   AgentTokenService,
 } from "./agentAccess";
+import type { StopRequest } from "./liveStop";
 import { CORE_JOURNAL_TABLE, type ModuleJournal, postgresName, SANDBOX_JOURNAL_TABLE } from "./db";
 import { checkEach, ModuleDefinitionInvalid } from "../utils";
 import type { Resolvers } from "./graphql";
@@ -35,13 +36,15 @@ export interface BuiltInModuleManifest extends ModuleManifest {
   recordTypes?: RecordTypeRegistry;
   /**
    * HTTP routes under `/api/` that GraphQL cannot serve, such as images; `publicOrigin` is the
-   * origin browsers reach the instance at, and `resolveAgentSecurity` resolves a
-   * person's own agent from its token or from its connection.
+   * origin browsers reach the instance at, `resolveAgentSecurity` resolves a
+   * person's own agent from its token or from its connection, and `requestStop` stops live
+   * so the supervisor applies a newly committed release.
    */
   router?: (
     resolveSecurity: SecurityResolver,
     publicOrigin: (request: express.Request) => Promise<string>,
     resolveAgentSecurity: AgentSecurityResolver,
+    requestStop: (request: StopRequest) => void | Promise<void>,
   ) => express.Router;
   /** Endpoints under `/api/auth/` that sign people in, on both modes; the module's router mounts first. */
   authPlugin?: BetterAuthPlugin;

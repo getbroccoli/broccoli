@@ -5,6 +5,7 @@ import type { ZodRawShape, ZodType } from "zod";
 import { requireAgentWriteScope } from "@getbroccoli/sdk/security";
 
 import {
+  type BuildApprovals,
   type SandboxReadoutService,
   type SandboxService,
   type SandboxStatus,
@@ -15,15 +16,18 @@ import {
 import { SDK_VERSION } from "@getbroccoli/sdk/module";
 import type { ModuleOffRow } from "../../../core/moduleOff";
 import { WEB_SDK_VERSION } from "../../../core/modulePackageWeb";
+import type { ReleaseStopRequest } from "../../../core/liveStop";
 import type { ModulePackageService } from "../../modulePackages";
 import type { SandboxReviewService } from "../app";
 import type { AgentCaller } from "./mcpAgentTools";
+import { mayPublish, registerPublishTool } from "./sandboxPublishTool";
 import { registerSandboxRunTools } from "./sandboxRunTools";
 import {
   LIVE_COPY_WARNING,
   SANDBOX_CALL,
   SANDBOX_LOGS,
   SANDBOX_MAIL,
+  SANDBOX_PUBLISH,
   SANDBOX_REQUEST_REVIEW,
   SANDBOX_RESET,
   SANDBOX_SIGN_IN_AS,
@@ -49,6 +53,8 @@ interface LiveSandboxTools {
   sandboxes: SandboxService;
   packages: ModulePackageService;
   review: SandboxReviewService;
+  /** Publishes a ready preview to live; absent where this server is not live. */
+  approvals?: BuildApprovals;
   /** Asks for the agent slot, where the instance has none. */
   preparation?: SlotPreparation;
   readouts?: SandboxReadoutService;
@@ -56,6 +62,8 @@ interface LiveSandboxTools {
   demoOwnerName: string;
   /** Live's modules that are off. */
   readModulesOff: () => Promise<readonly ModuleOffRow[]>;
+  /** Stops live once this call's answer is sent, so the supervisor applies a new release. */
+  stopAfterRelease?: (request: ReleaseStopRequest) => void;
 }
 
 /** Every sandbox tool, listed whatever the agent slot's state, since agents keep the list they first read. */
@@ -67,6 +75,7 @@ const SANDBOX_TOOL_DEFINITIONS = {
   sandbox_stop: SANDBOX_STOP,
   sandbox_status: SANDBOX_STATUS,
   sandbox_request_review: SANDBOX_REQUEST_REVIEW,
+  sandbox_publish: SANDBOX_PUBLISH,
   sandbox_sign_in_as: SANDBOX_SIGN_IN_AS,
   sandbox_call: SANDBOX_CALL,
   sandbox_logs: SANDBOX_LOGS,
@@ -104,6 +113,7 @@ function registerSlotRequests(
     { inputSchema?: ZodRawShape; outputSchema: ZodRawShape | ZodType },
   ][] = Object.entries(SANDBOX_TOOL_DEFINITIONS);
   for (const [tool, definition] of definitions) {
+    if (tool === "sandbox_publish" && !mayPublish(ctx)) continue;
     server.registerTool(tool, definition, () =>
       run({ tool, answer: () => answerBeforeSlot(preparation, ctx, tool) }),
     );
@@ -113,7 +123,16 @@ function registerSlotRequests(
 function registerLiveTools(
   server: McpServer,
   caller: AgentCaller,
-  { sandboxes, packages, review, readouts, demoOwnerName, readModulesOff }: LiveSandboxTools,
+  {
+    sandboxes,
+    packages,
+    review,
+    approvals,
+    readouts,
+    demoOwnerName,
+    stopAfterRelease,
+    readModulesOff,
+  }: LiveSandboxTools,
   run: AgentToolRun,
 ): void {
   const { ctx, clientId, origin } = caller;
@@ -178,6 +197,7 @@ function registerLiveTools(
       }),
     }),
   );
+  registerPublishTool(server, ctx, { approvals, stopAfterRelease }, run);
   registerSandboxRunTools(server, caller, { sandboxes, readouts, demoOwnerName }, run);
 }
 

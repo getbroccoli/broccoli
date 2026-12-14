@@ -15,7 +15,11 @@ import {
 import { z } from "zod";
 
 import { user } from "../../auth";
-import { type AgentTokenAccess, AgentTokenNameTakenError } from "../domain";
+import {
+  type AgentTokenAccess,
+  AgentTokenNameTakenError,
+  type AgentTokenPermission,
+} from "../domain";
 import { AGENT_TOKEN_LIVE_NAME_UNIQUE, agentTokens } from "./agentTokensTable";
 
 /** People's scoped agent tokens: creating them, listing them, revoking them and checking a secret. */
@@ -33,7 +37,7 @@ export interface AgentTokenRepository {
   ): Promise<KeysetRow<StoredAgentToken, AgentTokenSortValues>[]>;
   /** The token a secret's hash names, its person's email and whether it still lives. */
   findBySecretHash(secretHash: string): Promise<AgentTokenOfSecret | null>;
-  /** The person's token `id` with the email and access of a call it makes, when live at `now`. */
+  /** The person's token `id` with the email, access and permissions of a call it makes, when live at `now`. */
   findLiveById(userId: string, id: string, now: Date): Promise<AgentTokenInUse | null>;
   /** Notes that the token was used at `now`. */
   touchLastUse(tokenId: string, now: Date): Promise<void>;
@@ -44,6 +48,7 @@ export interface StoredAgentToken {
   name: string;
   modules: string[];
   access: AgentTokenAccess;
+  permissions: AgentTokenPermission[];
   createdAt: Date;
   expiresAt: Date;
   lastUsedAt: Date | null;
@@ -56,6 +61,7 @@ export interface NewAgentToken {
   secretHash: string;
   modules: string[];
   access: AgentTokenAccess;
+  permissions: AgentTokenPermission[];
   createdAt: Date;
   expiresAt: Date;
 }
@@ -66,6 +72,7 @@ export interface AgentTokenOfSecret {
   email: string;
   modules: string[];
   access: AgentTokenAccess;
+  permissions: AgentTokenPermission[];
   expiresAt: Date;
   revokedAt: Date | null;
 }
@@ -75,6 +82,7 @@ export interface AgentTokenInUse {
   id: string;
   email: string;
   access: AgentTokenAccess;
+  permissions: AgentTokenPermission[];
 }
 
 /** A token's sort values in a cursor: its creation time, then its id. */
@@ -140,6 +148,7 @@ export function agentTokenRepository(db: Orm | Tx): AgentTokenRepository {
           email: user.email,
           modules: agentTokens.modules,
           access: agentTokens.access,
+          permissions: agentTokens.permissions,
           expiresAt: agentTokens.expiresAt,
           revokedAt: agentTokens.revokedAt,
         })
@@ -154,6 +163,7 @@ export function agentTokenRepository(db: Orm | Tx): AgentTokenRepository {
           id: agentTokens.id,
           email: user.email,
           access: agentTokens.access,
+          permissions: agentTokens.permissions,
           expiresAt: agentTokens.expiresAt,
         })
         .from(agentTokens)
@@ -166,7 +176,7 @@ export function agentTokenRepository(db: Orm | Tx): AgentTokenRepository {
           ),
         );
       return row && row.expiresAt > now
-        ? { id: row.id, email: row.email, access: row.access }
+        ? { id: row.id, email: row.email, access: row.access, permissions: row.permissions }
         : null;
     },
     async touchLastUse(tokenId, now) {
@@ -181,6 +191,7 @@ const TOKEN_COLUMNS = {
   name: agentTokens.name,
   modules: agentTokens.modules,
   access: agentTokens.access,
+  permissions: agentTokens.permissions,
   createdAt: agentTokens.createdAt,
   expiresAt: agentTokens.expiresAt,
   lastUsedAt: agentTokens.lastUsedAt,

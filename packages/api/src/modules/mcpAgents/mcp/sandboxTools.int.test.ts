@@ -1,37 +1,9 @@
 import { eq, sql } from "drizzle-orm";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { SDK_VERSION } from "@getbroccoli/sdk/module";
-import {
-  PERMISSION_PROFILES,
-  PrincipalSecurityContext,
-  type SecurityContext,
-} from "@getbroccoli/sdk/security";
-import { onTestFinished } from "vitest";
 
-import {
-  agentConnectionService,
-  employeeDirectory,
-  expect,
-  fileStorage,
-  type SandboxLive,
-  sandboxRuns,
-  sandboxTest,
-  taskService,
-} from "#test/support";
-import { createAgentActivityService } from "../../../core/agentAccess";
-import { moduleOffRepository } from "../../../core/moduleOff";
-import { createModuleOptionsService } from "../../../core/moduleOptions";
+import { developerAgent, expect, sandboxRuns, sandboxClient, sandboxTest } from "#test/support";
 import { WEB_SDK_VERSION } from "../../../core/modulePackageWeb";
-import {
-  createSandboxReadoutService,
-  createSandboxService,
-  type SandboxReadoutService,
-} from "../../../core/sandboxes";
-import { createModulePackageService } from "../../modulePackages";
-import { createMcpAgentToolService, createSandboxReviewService } from "../app";
-import { registerMcpAgentTools } from "./mcpAgentTools";
+import { createSandboxReadoutService } from "../../../core/sandboxes";
 
 sandboxTest("sandbox_start defaults to a full snapshot for the owner's agent", async ({ live }) => {
   const agent = await sandboxClient(live, live.agent);
@@ -58,26 +30,8 @@ sandboxTest(
 
 sandboxTest(
   "sandbox_start defaults to demo data for a non-owner's agent",
-  async ({ live, orm, seed }) => {
-    const developer = await seed.user({ email: "developer@example.com" });
-    const { connectionId } = await seed.agentConnection({ userId: developer.id });
-    const ctx = PrincipalSecurityContext.user(
-      {
-        userId: developer.id,
-        email: developer.email,
-        isOwner: false,
-        employeeId: null,
-        permissionProfiles: ["EMPLOYEE"],
-      },
-      employeeDirectory(orm),
-      {
-        agentConnection: { id: connectionId, scopes: live.agent.agentConnection!.scopes },
-        profiles: {
-          ...PERMISSION_PROFILES,
-          EMPLOYEE: { ...PERMISSION_PROFILES.EMPLOYEE, operations: ["DEVELOP_MODULES"] },
-        },
-      },
-    );
+  async ({ live, seed }) => {
+    const ctx = await developerAgent(live, seed);
     const agent = await sandboxClient(live, ctx);
 
     const started = await agent.callTool({ name: "sandbox_start", arguments: { name: "Preview" } });
@@ -97,7 +51,7 @@ sandboxTest(
       ...live.dependencies,
       readouts: { transportFor: () => ({ get: () => Promise.resolve({ status: 404, body: {} }) }) },
     });
-    const agent = await sandboxClient(live, live.agent, live.service, readouts);
+    const agent = await sandboxClient(live, live.agent, live.service, { readouts });
     const mail = () => agent.callTool({ name: "sandbox_mail", arguments: { runId } });
 
     expect.soft(await mail()).toMatchObject({
@@ -140,56 +94,3 @@ sandboxTest(
     });
   },
 );
-
-async function sandboxClient(
-  live: SandboxLive,
-  ctx: SecurityContext,
-  sandboxes = createSandboxService({
-    ...live.dependencies,
-    copyLive: () => Promise.resolve({ bytes: 0, imagesSkipped: 0 }),
-  }),
-  readouts?: SandboxReadoutService,
-) {
-  const core = live.dependencies;
-  const tasks = taskService(core.orm);
-  const server = new McpServer({ name: "Broccoli", version: "1" });
-  registerMcpAgentTools(
-    server,
-    { ctx, clientId: "client", origin: "https://example.com", reach: null },
-    {
-      tools: createMcpAgentToolService({
-        ...core,
-        tasks,
-        moduleOptions: createModuleOptionsService({ ...core, declarations: () => new Map() }),
-      }),
-      toolParts: [],
-      activity: createAgentActivityService(core),
-      logger: core.logger,
-      sandboxes: {
-        sandboxes,
-        readouts,
-        demoOwnerName: "Avery Stone",
-        readModulesOff: async () => [...(await moduleOffRepository(core.orm).readAll()).values()],
-        packages: createModulePackageService({
-          ...core,
-          connections: agentConnectionService(core.orm),
-          files: fileStorage,
-          uploadKey: () => Promise.resolve("test-upload-key"),
-        }),
-        review: createSandboxReviewService({
-          ...core,
-          sandboxes,
-          tasks,
-          directoryOf: employeeDirectory,
-        }),
-      },
-    },
-  );
-  const [serverEnd, clientEnd] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: "agent", version: "1" });
-  onTestFinished(async () => {
-    await Promise.all([client.close(), server.close()]);
-  });
-  await Promise.all([server.connect(serverEnd), client.connect(clientEnd)]);
-  return client;
-}

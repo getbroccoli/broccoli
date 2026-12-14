@@ -26,6 +26,7 @@ import {
   reaches,
   registerMcpAgentTools,
 } from "./mcpAgentTools";
+import { type StopRequest, stopOnceAfter } from "../../../core/liveStop";
 import type { AgentToolDefinition } from "./mcpAgentToolDefinitions";
 import { modulePackageUploadHandlers } from "./modulePackageUpload";
 import { RATE_LIMIT_WINDOW_MS, rateLimitRefusal } from "./mcpRateLimit";
@@ -56,6 +57,8 @@ interface McpAgentRouterOptions {
   logger: Logger;
   /** The sandbox tools where live has an agent slot or can ask for one. */
   sandboxes?: SandboxTools;
+  /** Stops live for a newly committed release, as Studio's Publish does. */
+  requestStop?: (request: StopRequest) => void;
 }
 
 /**
@@ -127,6 +130,7 @@ interface ToolAnswer {
   activity: AgentActivityService;
   logger: Logger;
   sandboxes?: SandboxTools;
+  requestStop?: (request: StopRequest) => void;
   offered: OfferedTools;
 }
 
@@ -143,6 +147,7 @@ async function answerCall({
   response,
   activity,
   offered,
+  requestStop,
   ...registered
 }: ToolAnswer & { request: express.Request; response: express.Response }): Promise<void> {
   const caller = agentOf(response);
@@ -160,7 +165,11 @@ async function answerCall({
     },
   };
   const server = new McpServer({ name: "broccoli", version: "1" }, { instructions });
-  registerMcpAgentTools(server, caller, { ...registered, activity: recording });
+  const sandboxes = registered.sandboxes && {
+    ...registered.sandboxes,
+    stopAfterRelease: requestStop && stopOnceAfter(response, requestStop),
+  };
+  registerMcpAgentTools(server, caller, { ...registered, sandboxes, activity: recording });
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

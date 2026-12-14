@@ -1,2 +1,2 @@
 export { mcpAgentRouter } from "./mcpAgentRouter";
-export type { ModuleToolPart } from "./mcpAgentTools";
+export { type ModuleToolPart, registerMcpAgentTools } from "./mcpAgentTools";

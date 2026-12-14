@@ -13,7 +13,9 @@ import {
 import {
   type AgentTokenAccess,
   type AgentTokenArea,
+  type AgentTokenPermission,
   AgentTokenNameTakenError,
+  grantablePermissions,
   hashAgentTokenSecret,
   newAgentTokenSecret,
   type NewAgentTokenInput,
@@ -38,6 +40,8 @@ export interface AgentTokenService {
   revokeToken: (ctx: SecurityContext, input: { id: string }) => Promise<StoredAgentToken>;
   /** The caller's live and expired tokens, newest first, paged; empty for a caller who is no person. */
   listMyTokens: (ctx: SecurityContext, page: PageArgs) => Promise<Connection<StoredAgentToken>>;
+  /** The permissions the caller may give a token: PUBLISH only the owner. */
+  grantablePermissions: (ctx: SecurityContext) => AgentTokenPermission[];
   /** Who and what a live token's secret names, noting the use; null when it is unknown, revoked or expired. */
   useToken: (ctx: SecurityContext, input: { secret: string }) => Promise<AgentTokenUse | null>;
 }
@@ -49,6 +53,7 @@ export interface AgentTokenUse {
   tokenId: string;
   modules: string[];
   access: AgentTokenAccess;
+  permissions: AgentTokenPermission[];
 }
 
 export function createAgentTokenService({
@@ -66,6 +71,10 @@ export function createAgentTokenService({
     areas,
     async createToken(ctx, input) {
       const userId = ownUserIdOf(ctx);
+      const grantable = grantablePermissions(ctx);
+      if (input.permissions?.some((permission) => !grantable.includes(permission))) {
+        throw invalidInput([{ field: "permissions", code: "not_allowed" }]);
+      }
       const parsed = parseNewAgentToken(
         input,
         areas.map(({ id }) => id),
@@ -81,6 +90,7 @@ export function createAgentTokenService({
             secretHash: hashAgentTokenSecret(secret),
             modules: parsed.modules,
             access: parsed.access,
+            permissions: parsed.permissions,
             createdAt,
             expiresAt,
           });
@@ -119,6 +129,7 @@ export function createAgentTokenService({
           agentTokenRepository(orm).findPage(userId, { after, limit }),
       });
     },
+    grantablePermissions,
     async useToken(ctx, { secret }) {
       ctx.requireSystem();
       const tokens = agentTokenRepository(orm);
@@ -143,6 +154,7 @@ export function createAgentTokenService({
         tokenId: token.id,
         modules: token.modules,
         access: token.access,
+        permissions: token.permissions,
       };
     },
   };

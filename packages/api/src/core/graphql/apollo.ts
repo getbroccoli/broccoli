@@ -12,6 +12,7 @@ import type { Logger } from "@getbroccoli/sdk";
 import { GraphqlContext, readSdl, type Resolvers } from "@getbroccoli/sdk/graphql";
 
 import { fromTab, TAB_HEADER, tabOf } from "../events";
+import { type StopRequest, stopOf, stopOnceAfter } from "../liveStop";
 import type { SecurityResolver } from "../security";
 import { depthLimit } from "./depthLimit";
 import { errorLoggingPlugin } from "./errorLogging";
@@ -38,9 +39,6 @@ export interface GraphqlApi {
   /** Drains in-flight requests and closes the HTTP server. */
   stop(): Promise<void>;
 }
-
-/** A release, or a module switch, whose change the next start takes. */
-type StopRequest = { buildId: string; releaseId: string } | { moduleId: string };
 
 const stopRequest = Symbol("stopRequest");
 type HttpGraphqlContext = GraphqlContext & {
@@ -139,14 +137,7 @@ export function createContext(
           trustedLiveOrigin: () => trustedPublicOrigin?.(req) ?? Promise.resolve(null),
         },
       );
-      if (requestStop) {
-        let scheduled = false;
-        context[stopRequest] = (request) => {
-          if (scheduled) return;
-          scheduled = true;
-          afterResponse(res, () => requestStop(request));
-        };
-      }
+      if (requestStop) context[stopRequest] = stopOnceAfter(res, requestStop);
       return context;
     } catch (error) {
       // Apollo reports context failures without a path, which formatError would pass
@@ -157,20 +148,6 @@ export function createContext(
       });
     }
   };
-}
-
-function afterResponse(response: ServerResponse, complete: () => void) {
-  if (response.writableFinished || response.destroyed) {
-    complete();
-    return;
-  }
-  const done = () => {
-    response.off("finish", done);
-    response.off("close", done);
-    complete();
-  };
-  response.once("finish", done);
-  response.once("close", done);
 }
 
 export function graphqlBrowserSession(context: GraphqlContext) {
@@ -188,15 +165,6 @@ class BrowserGraphqlContext extends GraphqlContext {
   ) {
     super(security, publicOrigin);
   }
-}
-
-/** Asks for the stop without the request waiting for it; a failure is logged. */
-function stopOf(requestStop: (request: StopRequest) => void | Promise<void>, logger: Logger) {
-  return (request: StopRequest) => {
-    void Promise.resolve()
-      .then(() => requestStop(request))
-      .catch(() => logger.error(request, "Live could not stop after a request"));
-  };
 }
 
 /** Runs the rest of the request for the tab it names; after the body is read, whose stream would lose it. */

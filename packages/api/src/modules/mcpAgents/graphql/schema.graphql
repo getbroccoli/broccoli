@@ -42,6 +42,7 @@ type AgentToken {
   modules: [String!]!
   "Whether it may only read, or also change things."
   access: AgentTokenAccess!
+  permissions: [AgentTokenPermission!]!
   createdAt: DateTime!
   "When it stops working; every token has one."
   expiresAt: DateTime!
@@ -56,6 +57,12 @@ enum AgentTokenAccess {
   READ_ONLY
   "The token may read and change things."
   READ_AND_WRITE
+}
+
+"A power a token may hold beyond its access."
+enum AgentTokenPermission {
+  "The token may publish a build its person marked ready in their own preview. Only the owner, the user who set up the instance, may give it; it needs access READ_AND_WRITE and the sandboxes area."
+  PUBLISH
 }
 
 type AgentTokenEdge {
@@ -74,12 +81,14 @@ type AgentTokenArea {
   name: String!
 }
 
-"The areas and lifetimes a person may choose for a token."
+"The areas, lifetimes and permissions a person may choose for a token."
 type AgentTokenOptions {
   areas: [AgentTokenArea!]!
   "How many days a token lives when the person picks none."
   defaultDays: Int!
   maxDays: Int!
+  "The permissions the caller may give a token."
+  permissions: [AgentTokenPermission!]!
 }
 
 "One tool call of the caller's agent: which tool and how Broccoli ended it, never what it read."
@@ -135,6 +144,8 @@ input CreateAgentTokenInput {
   "At least one area from agentTokenOptions."
   modules: [String!]!
   access: AgentTokenAccess!
+  "From agentTokenOptions; none when left out."
+  permissions: [AgentTokenPermission!]
   "1 to maxDays days; defaultDays when left out."
   expiresInDays: Int
 }

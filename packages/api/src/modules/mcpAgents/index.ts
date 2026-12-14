@@ -12,6 +12,7 @@ import type { Deployment } from "../../core/env";
 import { createFileStorageService } from "../../core/files";
 import {
   managedSlotPreparation,
+  type BuildApprovals,
   type SandboxReadoutService,
   type SandboxService,
 } from "../../core/sandboxes";
@@ -25,6 +26,7 @@ import { closeReviewOnPublish, createMcpAgentToolService, createSandboxReviewSer
 import { createResolvers } from "./graphql";
 import { mcpAgentRouter, type ModuleToolPart } from "./mcp";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
+import { stopOf } from "../../core/liveStop";
 
 // Public values.
 export { createMcpAgentToolService } from "./app";
@@ -48,6 +50,8 @@ type McpAgentsDependencies = Pick<
     sandboxes?: SandboxService;
     sandboxReadouts?: SandboxReadoutService;
   };
+  /** Live's build approvals, through which an owner's token that may publish publishes; none in a sandbox. */
+  buildApprovals?: BuildApprovals;
   /** The demo owner's name, which the sample tools refuse to sign in as. */
   demoOwnerName: string;
 };
@@ -66,13 +70,14 @@ export function mcpAgentsModule(dependencies: McpAgentsDependencies): BuiltInMod
     name: "mcpAgents",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(connections, activity, dependencies.agentTokens),
-    router: (_resolveSecurity, publicOrigin, resolveAgentSecurity) =>
+    router: (_resolveSecurity, publicOrigin, resolveAgentSecurity, requestStop) =>
       mcpAgentRouter(publicOrigin, resolveAgentSecurity, {
         tools,
         toolParts: dependencies.toolParts,
         activity,
         logger,
         sandboxes: sandboxTools,
+        requestStop: stopOf(requestStop, logger),
       }),
     eventsBeforeCommit: closeReviewOnPublish(dependencies),
     jobs: deleteOldAgentActivityJob({ activity, logger }),
@@ -97,6 +102,7 @@ function sandboxToolsOf(
     sandboxes,
     preparation,
     readouts: sandboxReadouts,
+    approvals: dependencies.buildApprovals,
     demoOwnerName: dependencies.demoOwnerName,
     readModulesOff: async () => [
       ...(await moduleOffRepository(dependencies.orm).readAll()).values(),

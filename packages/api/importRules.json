@@ -71,6 +71,7 @@
       "src/core/notifications",
       "src/core/records",
       "src/core/processes",
+      "src/core/liveStop",
       "src/core/sandboxes",
       "src/core/secrets",
       "src/core/security",
@@ -190,6 +191,7 @@
       "src/core/graphql",
       "src/core/instance",
       "src/core/records",
+      "src/core/liveStop",
       "src/core/sandboxes",
       "src/core/security",
       "src/utils"
@@ -198,6 +200,7 @@
       "src/core/db",
       "src/core/events",
       "src/core/logger",
+      "src/core/liveStop",
       "src/core/security",
       "src/resolvers.gen"
     ],
@@ -275,6 +278,7 @@
     "src/core/health": ["src/core/readiness"],
     "src/core/logger": ["src/core/env"],
     "src/core/sendApplicationError": [],
+    "src/core/liveStop": [],
     "src/core/env": [
       "src/utils",
       "src/core/managedBackupEnv",
@@ -299,6 +303,8 @@
       "src/modules/employees/db",
       "src/modules/imports/db",
       "src/modules/imports/domain",
+      "src/modules/mcpAgents/app",
+      "src/modules/mcpAgents/mcp",
       "src/core/processes/db",
       "src/core/processes/domain",
       "src/core/sandboxes/adapters",

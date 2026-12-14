@@ -6,6 +6,7 @@ query AgentTokens {
         name
         modules
         access
+        permissions
         createdAt
         expiresAt
         lastUsedAt
@@ -19,6 +20,7 @@ query AgentTokens {
     }
     defaultDays
     maxDays
+    permissions
   }
 }
 

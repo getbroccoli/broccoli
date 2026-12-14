@@ -38,7 +38,7 @@ To upgrade a module, read what changed at `/api/sdk-changelog` on this Broccoli:
    3. After each fix, raise the module's version, build, upload and `sandbox_update`.
    4. Commit each version that works.
 6. **Check the whole flow** as each kind of demo person: every page, button, process step and email in the design that a demo person reaches; see "Test by eye".
-7. **Ask for review** with `sandbox_request_review`. It marks the running build ready: the mark, `readyDigest` in `sandbox_status`, stays through restarts with the same packages, and an update to new packages clears it. Its `note` is required and follows "The release note": a short summary, then its key pages and its tables. In your chat reply to the person, say what you checked and what is left for them to check, and end with the `studioUrl` the tool returns: open it, press Preview, try it, then Publish. You can't publish it: the person previews it and publishes it in Studio. After they publish, read `lastPublish` in `sandbox_status`: on `PUBLISH_FAILED_AND_PUT_BACK`, fix the module and `sandbox_update` the preview, then ask for review again.
+7. **Ask for review** with `sandbox_request_review`. It marks the running build ready: the mark, `readyDigest` in `sandbox_status`, stays through restarts with the same packages, and an update to new packages clears it. Its `note` is required and follows "The release note": a short summary, then its key pages and its tables. In your chat reply to the person, say what you checked and what is left for them to check. If your tools include `sandbox_publish` and they asked you to publish, wait until `run.state` is `READY` and publish it with that tool. Otherwise end with the `studioUrl` the tool returns: open it, press Preview, try it, then Publish. After a publish, read `lastPublish` in `sandbox_status`: on `PUBLISH_FAILED_AND_PUT_BACK`, fix the module and `sandbox_update` the preview, then ask for review again.
 
 ### Talking to the owner
 
@@ -104,7 +104,7 @@ Tests in your folder cannot show a page. Start the preview with `startingData: "
 
 On a `FULL_SNAPSHOT` run, take no screenshots; it holds real people. Its people are your company's, not the demo people named here.
 
-Demo people are employees, managers and one admin, Laura Simmons, the Operations Manager. Step 1 and 2 above as her to check a screen, flow or operation only admins can use, such as the template's space assignment; in a copy of live, sign in as an admin from that copy. Only the owner resets the workspace or publishes a preview, so those checks go back to the owner: `sandbox_sign_in_as` and `sandbox_call` refuse the owner, who opens the sandbox from Studio. A module's agent tools are for the person to check in review; list them in your chat reply when you ask for review.
+Demo people are employees, managers and one admin, Laura Simmons, the Operations Manager. Step 1 and 2 above as her to check a screen, flow or operation only admins can use, such as the template's space assignment; in a copy of live, sign in as an admin from that copy. Only the owner resets the workspace or publishes in Studio, so those checks go back to the owner: `sandbox_sign_in_as` and `sandbox_call` refuse the owner, who opens the sandbox from Studio. A module's agent tools are for the person to check in review; list them in your chat reply when you ask for review.
 
 ## The release note
 

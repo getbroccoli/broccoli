@@ -1,5 +1,15 @@
 # @getbroccoli/sdk
 
+## 0.1.30
+
+### Changed
+
+- The module guide's review step says an agent publishes a ready preview itself only when it has `sandbox_publish` and the person asked it to; otherwise the person publishes it in Studio.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.29
 
 ### Changed

@@ -214,7 +214,7 @@ export { eventPageProcess } from "./eventPageProcess";
 export { lockWait } from "./lockWait";
 export { expectBlockedBy } from "./expectBlockedBy";
 export { recordChangedEvents } from "./recordChangedEvents";
-export { actingAs, signedIn } from "./signedIn";
+export { actingAs, developerAgent, publishingAgent, sandboxClient, signedIn } from "./signedIn";
 export { bankHolidayService } from "./bankHolidayService";
 export { workingPatternService } from "./workingPatternService";
 
@@ -288,7 +288,7 @@ export {
   type SlotControlService,
 } from "../../src/core/sandboxes";
 export { migrationPackage } from "./migrationPackage";
-export { buildApproval, buildApprovalDependencies, testedBuild } from "./buildApproval";
+export { buildApproval, buildApprovalDependencies, readyRun, testedBuild } from "./buildApproval";
 export { availableReleaseCapability, confirmedBuild } from "./sandboxBuildApproval";
 export { seedBuildApproval, seedRequestedRelease, testLiveImage } from "./sandboxBuildApproval";
 export { holdTableLock, liveState, PG_RESTORE, snapshot, tableExists } from "./liveDatabaseState";

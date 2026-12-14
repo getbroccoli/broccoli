@@ -60,6 +60,12 @@ export const mcpAgentsEn = {
   "mcpAgents.tokens.accessReadOnlyHint": "It reads, and changes nothing.",
   "mcpAgents.tokens.accessReadAndWrite": "Read and write",
   "mcpAgents.tokens.accessReadAndWriteHint": "It can also change things, such as asking for leave.",
+  "mcpAgents.tokens.canPublish": "Can publish",
+  "mcpAgents.tokens.canPublishHint":
+    "It can publish its preview to live without you pressing Publish. Needs Read and write and Sandboxes.",
+  "mcpAgents.tokens.publishNeedsWrite": "To publish, the token needs Read and write.",
+  "mcpAgents.tokens.publishNeedsSandboxes": "To publish, the token needs the Sandboxes area.",
+  "mcpAgents.tokens.publishOwnerOnly": "Only the owner can make a token that publishes.",
   "mcpAgents.tokens.expiry": "Expires after",
   "mcpAgents.tokens.expiryDays": "{days} days",
   "mcpAgents.tokens.cancel": "Cancel",

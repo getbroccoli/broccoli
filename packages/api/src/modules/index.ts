@@ -92,7 +92,7 @@ import {
   type TriggeringEventRegistration,
 } from "../core/processes";
 import { createSlack, slackModule } from "./slack";
-import { sandboxesModule } from "./sandboxes";
+import { liveBuildApprovals, sandboxesModule } from "./sandboxes";
 import { createTaskApprovalRecords } from "./taskApprovalRecords";
 import { systemModule } from "./system";
 import {
@@ -280,6 +280,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   const appMenu = problems.check(() => appMenuOf(checkAppPages(pageDeclarations))) ?? [];
   const appMenuPaths = appMenu.map(({ path }) => path);
   const menuWarnings = appMenuWarningsOf(appMenu);
+  const buildApprovals = liveBuildApprovals(core, settings, modulePackageCatalog, appMenuPaths);
   const manualProcesses = createManualProcessService({
     ...core,
     processes: checkedProcesses,
@@ -366,9 +367,10 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       toolParts: agentAccess.toolParts,
       agentTokens: agentAccess.tokens,
       sandboxSettings: settings,
+      buildApprovals,
       demoOwnerName: DEMO_OWNER_NAME,
     }),
-    sandboxesModule(core, settings, modulePackageCatalog, appMenuPaths, employeeNamesByUserIds),
+    sandboxesModule(settings, buildApprovals, appMenuPaths, employeeNamesByUserIds),
     ...optionalModules,
     tasksModule({ ...core, tasks, customFields }),
     processesModule({

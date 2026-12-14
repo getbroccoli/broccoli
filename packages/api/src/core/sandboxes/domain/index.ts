@@ -50,7 +50,7 @@ export {
   SANDBOX_NOT_FOUND,
   sandboxesShownTo,
 } from "./sandboxAuthority";
-export { requireBuildOwner } from "./buildOwner";
+export { requireBuildOwner, requireVersionPublisher } from "./buildOwner";
 export { PreviewChangedError } from "./previewChanged";
 export { previewStateOf, type PreviewState } from "./previewState";
 export { PUBLISH_OUTCOMES, publishOutcomeOf, type PublishOutcome } from "./publishOutcome";

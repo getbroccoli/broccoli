@@ -39,8 +39,9 @@ export function createResolvers(
           edges: page.edges.map(({ cursor, node }) => ({ cursor, node: agentTokenOf(node) })),
         };
       },
-      agentTokenOptions: () => ({
+      agentTokenOptions: (_parent, _args, context) => ({
         areas: [...tokens.areas],
+        permissions: tokens.grantablePermissions(context.getActor()),
         defaultDays: AGENT_TOKEN_DEFAULT_DAYS,
         maxDays: AGENT_TOKEN_MAX_DAYS,
       }),

@@ -29,6 +29,7 @@ export function AgentTokenRow({ token, areas, onRevoke }: Props) {
           {areaNames(token.modules, areas).join(", ")}
           {" · "}
           {t(AGENT_TOKEN_ACCESS_LABELS[token.access])}
+          {token.permissions.includes("PUBLISH") && ` · ${t("mcpAgents.tokens.canPublish")}`}
         </p>
         <p className="text-[13px] text-muted-foreground">
           <span className={expired ? "text-destructive" : undefined}>

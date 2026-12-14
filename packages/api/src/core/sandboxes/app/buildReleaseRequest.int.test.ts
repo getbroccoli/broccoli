@@ -4,11 +4,12 @@ import type { Transact } from "@getbroccoli/sdk/db";
 import {
   ADMIN,
   availableReleaseCapability,
-  claimFreshPackageRun,
   demoSandbox,
   expect,
   lockWait,
   nextSandboxRun,
+  publishingAgent,
+  readyRun,
   type SandboxLive,
   sandboxTest as test,
   SYSTEM,
@@ -44,8 +45,60 @@ test("publishes the ready run in one pending attempt", async ({ live, orm }) => 
   });
 });
 
+test("returns the pending attempt to a repeat with uppercase ids", async ({ live }) => {
+  const input = await markedPreview(live);
+  const upper = {
+    ...input,
+    sandboxId: input.sandboxId.toUpperCase(),
+    runId: input.runId.toUpperCase(),
+  };
+
+  const first = await publishing(live).publishVersion(live.owner, upper);
+  const repeated = await publishing(live).publishVersion(live.owner, upper);
+
+  expect(repeated).toEqual({ attempt: first.attempt, created: false });
+});
+
+test("publishes the ready run in one pending attempt for the owner's agent with publish scope", async ({
+  live,
+  orm,
+}) => {
+  const input = await markedPreview(live);
+  const agent = publishingAgent(orm, live.owner, live.agent.agentConnection!.id);
+
+  const { attempt, created } = await publishing(live).publishVersion(agent, input);
+
+  expect(created).toBe(true);
+  expect(await moduleBuildsRepository(orm).pendingPublishAttempt()).toMatchObject({
+    id: attempt.id,
+    testedInRun: input.runId,
+    buildDigest: input.buildDigest,
+    releaseRequestedBy: live.owner.user!.userId,
+  });
+  expect((await orm.execute(sql`select id from module_builds`)).rows).toEqual([{ id: attempt.id }]);
+});
+
+test("refuses a non-owner's agent with publish scope", async ({ live, orm, seed }) => {
+  const input = await markedPreview(live);
+  const { connectionId } = await seed.agentConnection({ userId: ADMIN.user!.userId });
+  const agent = publishingAgent(orm, ADMIN, connectionId);
+
+  await expect(publishing(live).publishVersion(agent, input)).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+  expect(await moduleBuildsRepository(orm).pendingPublishAttempt()).toBeNull();
+});
+
+test("refuses release readback to the owner's agent with publish scope", async ({ live, orm }) => {
+  const agent = publishingAgent(orm, live.owner, live.agent.agentConnection!.id);
+
+  await expect(publishing(live).releaseReadback(agent)).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+});
+
 test("refuses to publish a preview before the agent marks it ready", async ({ live, orm }) => {
-  const input = await readyPreview(live);
+  const { input } = await readyRun(live);
 
   await expect(publishing(live).publishVersion(live.owner, input)).rejects.toMatchObject({
     code: "PREVIEW_CHANGED",
@@ -57,7 +110,7 @@ test("refuses to publish a preview before the agent marks it ready", async ({ li
 test.for(["digest", "run"] as const)(
   "refuses a stale %s without writing an attempt",
   async (changed, { live, orm }) => {
-    const input = await readyPreview(live);
+    const { input } = await readyRun(live);
     if (changed === "digest") input.buildDigest = "sha256:" + "f".repeat(64);
     else {
       await live.end(input.runId);
@@ -96,7 +149,7 @@ test("returns the same pending attempt to a concurrent publish of the same run a
 test.for(["an agent", "a non-owner"] as const)(
   "refuses a publish from %s",
   async (caller, { live, orm }) => {
-    const input = await readyPreview(live);
+    const { input } = await readyRun(live);
 
     await expect(
       publishing(live).publishVersion(caller === "an agent" ? live.agent : ADMIN, input),
@@ -154,22 +207,10 @@ function publishing(live: SandboxLive, transact: Transact = live.dependencies.tr
   });
 }
 
-async function readyPreview(live: SandboxLive) {
-  return (await readyRun(live)).input;
-}
-
 async function markedPreview(live: SandboxLive, note?: string) {
   const { input, service } = await readyRun(live);
   await live.dependencies.transact((tx) =>
     service.requestReview(live.agent, tx, { ...input, note }),
   );
   return input;
-}
-
-async function readyRun(live: SandboxLive) {
-  const { claim, service, control, receipt } = await claimFreshPackageRun(live, releaseIdentity);
-  await control.acknowledgeMigration(SYSTEM, claim.credential, receipt);
-  await control.reportRunState(SYSTEM, claim.credential, { state: "READY", releaseIdentity });
-  const input = { sandboxId: claim.sandboxId, runId: claim.id, buildDigest: receipt.buildDigest };
-  return { input, service };
 }

@@ -29,6 +29,7 @@ call '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"who_am_i",
 - [ ] Create token shows Name, Areas, Access and Expires after; Areas lists Time off, People, Tasks, Module options and Sandboxes; Read only is chosen, Expires after is 90 days, and Create token stays disabled until there is a name and an area.
 - [ ] Name "Factory", tick Time off, choose Read and write, keep 90 days, Create token: "Copy Factory" shows the token once, its **Copy** button, named Copy token, copies it, and the example MCP config holds this address plus `/api/mcp` with `Authorization: Bearer <token>`, above "You will not see it again." and **Done**.
 - [ ] Done: the list shows Factory with "Time off · Read and write", "Expires in 90 days" and "Never used"; the secret is gone, also after a reload.
+- [ ] As the owner, under Access a "Can publish" box shows, greyed out and unticked until Read and write and Sandboxes are both chosen; choosing Read only or unticking Sandboxes greys it again and the token is made without it. A token made with it lists "Read and write · Can publish". A person who is not the owner sees no such box.
 
 ## The token's calls
 

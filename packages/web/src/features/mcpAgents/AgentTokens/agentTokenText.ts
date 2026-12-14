@@ -26,4 +26,7 @@ const REFUSAL_MESSAGES: Record<string, MessageKey> = {
   "modules:required": "mcpAgents.tokens.modulesRequired",
   "modules:invalid": "mcpAgents.tokens.modulesInvalid",
   "expiresInDays:invalid": "mcpAgents.tokens.expiryInvalid",
+  "permissions:needs_write": "mcpAgents.tokens.publishNeedsWrite",
+  "permissions:needs_sandboxes": "mcpAgents.tokens.publishNeedsSandboxes",
+  "permissions:not_allowed": "mcpAgents.tokens.publishOwnerOnly",
 };

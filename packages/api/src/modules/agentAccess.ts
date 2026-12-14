@@ -1,7 +1,11 @@
 import type { AgentToolPart } from "@getbroccoli/sdk/agents";
 import type { ModuleContribution, ModuleDependencies } from "@getbroccoli/sdk/module";
 
-import { createAgentConnectionService, createAgentTokenService } from "../core/agentAccess";
+import {
+  createAgentConnectionService,
+  createAgentTokenService,
+  SANDBOXES_AREA,
+} from "../core/agentAccess";
 import type { AgentConnectionService, AgentTokenService } from "../core/agentAccess";
 import { moduleAreaName } from "./moduleAreaName";
 import type { OptionalModule } from "./optionalModule";
@@ -11,7 +15,7 @@ const CORE_AREAS = [
   { id: "employees", name: "People" },
   { id: "tasks", name: "Tasks" },
   { id: "moduleOptions", name: "Module options" },
-  { id: "sandboxes", name: "Sandboxes" },
+  { id: SANDBOXES_AREA, name: "Sandboxes" },
 ];
 
 /** The services that resolve a person's agent call, and the agent tools the build's modules offer. */

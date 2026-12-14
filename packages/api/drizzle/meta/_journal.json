@@ -414,6 +414,13 @@
       "when": 1797255568961,
       "tag": "0058_module_off",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797270936022,
+      "tag": "0059_agent_token_permissions",
+      "breakpoints": true
     }
   ]
 }

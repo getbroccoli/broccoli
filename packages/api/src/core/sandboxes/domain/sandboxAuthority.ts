@@ -15,6 +15,7 @@ export const SANDBOX_ACTIONS = [
   "UPDATE",
   "RESET",
   "REQUEST_REVIEW",
+  "PUBLISH",
 ] as const;
 export type SandboxAction = (typeof SANDBOX_ACTIONS)[number];
 

@@ -4,14 +4,24 @@ import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import { createLogger } from "../../src/core/logger";
 import { buildDigest, type SandboxBuild } from "../../src/core/sandboxes";
 import { modulePackageCatalog } from "../../src/modules/modulePackages";
-import { demoSandbox } from "./sandboxes";
-import { OWNER } from "./testSecurityContext";
+import { claimFreshPackageRun, demoSandbox, type SandboxLive } from "./sandboxes";
+import { OWNER, SYSTEM } from "./testSecurityContext";
 
 export const testedBuild = {
   release: "1.0",
   releaseIdentity: "sha256:" + "1".repeat(64),
   packages: ["sha256:" + "b".repeat(64), "sha256:" + "a".repeat(64)],
 };
+
+/** A ready run with one candidate module and the input to publish it. */
+export async function readyRun(live: SandboxLive) {
+  const { releaseIdentity } = testedBuild;
+  const { claim, service, control, receipt } = await claimFreshPackageRun(live, releaseIdentity);
+  await control.acknowledgeMigration(SYSTEM, claim.credential, receipt);
+  await control.reportRunState(SYSTEM, claim.credential, { state: "READY", releaseIdentity });
+  const input = { sandboxId: claim.sandboxId, runId: claim.id, buildDigest: receipt.buildDigest };
+  return { input, service };
+}
 
 export function buildApproval(build: SandboxBuild & { releaseIdentity: string } = testedBuild) {
   return {

@@ -2,6 +2,8 @@ import { z } from "zod";
 import type { AgentScope } from "@getbroccoli/sdk/agents";
 import { LABEL_COLOURS } from "@getbroccoli/sdk/records";
 
+import type { AGENT_PUBLISH_SCOPE } from "../../../core/agentAccess";
+
 /** The tools offered to a person's own agent: names, descriptions and the shapes of their answers. */
 
 /** Longer than any name or email a person searches for. */
@@ -14,7 +16,7 @@ export type AgentToolArea = string;
 
 /** A tool's scope and the area a token must reach to call it; a tool without an area fails type-checking. */
 export interface AgentToolDefinition {
-  scope: AgentScope;
+  scope: AgentScope | typeof AGENT_PUBLISH_SCOPE;
   area: AgentToolArea;
 }
 
