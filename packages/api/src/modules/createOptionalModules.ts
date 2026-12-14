@@ -40,16 +40,10 @@ export function createOptionalModules(
       return provider ? [[id, provider.exports] as const] : [];
     });
     const options = moduleOptions.readerOf(definition.id);
-    try {
-      created.set(
-        definition.id,
-        definition.create({ ...shared, options, ...Object.fromEntries(providers) }),
-      );
-    } catch (error) {
-      if (error instanceof ModuleDefinitionInvalid) throw error;
-      // Names the module, so a package that throws here goes off as stopped working.
-      throw moduleProblem(definition.id, "could not be created", { cause: error });
-    }
+    created.set(
+      definition.id,
+      createModule(definition, { ...shared, options, ...Object.fromEntries(providers) }),
+    );
   }
   const declarations = parseModuleOptionDeclarations(
     [...created].map(([id, { options, permissions }]) => ({
@@ -78,6 +72,19 @@ export function createOptionalModules(
     profileDefinitions,
   });
   return { created, moduleOptions, packageDemo };
+}
+
+/** Names the module whose `create` throws, so a package that throws goes off as stopped working. */
+function createModule(
+  definition: OptionalModule["definition"],
+  dependencies: Parameters<OptionalModule["definition"]["create"]>[0],
+): ModuleContribution {
+  try {
+    return definition.create(dependencies);
+  } catch (error) {
+    if (error instanceof ModuleDefinitionInvalid) throw error;
+    throw moduleProblem(definition.id, "could not be created", { cause: error });
+  }
 }
 
 /**
