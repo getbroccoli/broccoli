@@ -1,12 +1,11 @@
 {
   "elements": {
     "src/main": ["src/application"],
-    "src/application": ["src/enabledModules", "src/modules"],
-    "src/sandboxPrepare": ["src/enabledModules", "src/modules"],
+    "src/application": ["src/modules"],
+    "src/sandboxPrepare": ["src/modules"],
     "src/sandboxRunner": [],
-    "src/modules": ["src/enabledModules"],
-    "src/enabledModules": [],
-    "test/support": ["src/enabledModules", "src/modules"],
+    "src/modules": [],
+    "test/support": ["src/modules"],
     "test/demo": [],
     "test/e2e": [],
     "test/employees": [],
