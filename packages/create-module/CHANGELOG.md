@@ -1,5 +1,11 @@
 # @getbroccoli/create-module
 
+## 0.1.9
+
+### Added
+
+- `--sdk <version>` and `--web-sdk <version>` write the SDK and web SDK ranges the instance runs into the generated `package.json` and `broccoli-module.json`. Pass both flags or neither; a version not in `X.Y.Z` form is refused before anything is copied.
+
 ## 0.1.8
 
 ### Changed
