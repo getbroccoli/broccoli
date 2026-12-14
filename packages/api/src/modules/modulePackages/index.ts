@@ -9,6 +9,7 @@ export {
   modulePackageCatalog,
   PACKAGE_TOO_LARGE,
   prepareClaimedPackageMigrations,
+  recordModuleStartFailure,
   reportRefusedDefinition,
   UploadLinkRefused,
 } from "./app";

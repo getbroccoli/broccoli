@@ -5,16 +5,28 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 
+export interface PackageCandidate {
+  moduleId: string;
+  version: string;
+  digest: string;
+  bytes: Buffer;
+  manifest?: { sdk: string; webSdk: string; dependsOn: readonly string[] };
+}
+
 /** A small module archive with no build step, using read-only SQL by default. */
 export function migrationPackage(
   moduleId: string,
   journal: "declared" | "none" | "legacy" | "missing SQL" = "declared",
-  { sdk = "^0.1.0", dependsOn = [], migrationSql }: {
+  {
+    sdk = "^0.1.0",
+    dependsOn = [],
+    migrationSql,
+  }: {
     sdk?: string;
     dependsOn?: readonly string[];
     migrationSql?: string;
   } = {},
-) {
+): PackageCandidate {
   using folder = mkdtempDisposableSync(join(tmpdir(), "broccoli-migration-package-"));
   const version = "0.1.0";
   const definition = { id: moduleId, version, sdkRange: sdk, dependsOn };

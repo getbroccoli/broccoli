@@ -3,6 +3,7 @@ import { findPackageJSON } from "node:module";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Logger } from "@getbroccoli/sdk";
+import { SDK_VERSION } from "@getbroccoli/sdk/module";
 import { satisfies } from "semver";
 
 import { WEB_SDK_VERSION } from "../../../core/modulePackageWeb";
@@ -30,6 +31,8 @@ import { gunzipWithin } from "../helpers";
 export interface LoadedModulePackages {
   /** In selection order. */
   modules: OptionalModule[];
+  /** The packages a lenient load left out, in selection order; empty for a strict load. */
+  refused: ModulePackageRefused[];
   /** Removes this load's staging only; call it once the server composed with these modules has stopped. */
   removeStaging: () => Promise<void>;
 }
@@ -41,8 +44,15 @@ export interface LoadedModulePackages {
  * package's archive and manifest have passed. Each entry's export is checked once imported.
  */
 export interface ModulePackageLoader {
-  /** Refuses the first package that fails with `ModulePackageRefused`, removing this load's staging. */
-  load: (packages: readonly BuildPackage[]) => Promise<LoadedModulePackages>;
+  /**
+   * Refuses the first package that fails with `ModulePackageRefused`, removing this load's staging.
+   * A lenient load leaves such a package out and returns its refusal instead, unless its file is
+   * missing: that is the file store's failure, not the package's.
+   */
+  load: (
+    packages: readonly BuildPackage[],
+    options?: { lenient: boolean },
+  ) => Promise<LoadedModulePackages>;
 }
 
 export function createModulePackageLoader({
@@ -56,18 +66,29 @@ export function createModulePackageLoader({
   logger: Logger;
 }): ModulePackageLoader {
   return {
-    load: async (packages) => {
-      if (packages.length === 0) return { modules: [], removeStaging: async () => {} };
+    load: async (packages, { lenient } = { lenient: false }) => {
+      if (packages.length === 0) return { modules: [], refused: [], removeStaging: async () => {} };
       const parent = join(dataDir, STAGING_FOLDER);
       await mkdir(parent, { recursive: true, mode: PRIVATE_FOLDER });
       // A new folder per load, so loads never share files and Node's module cache never returns another load's module.
       const staging = await mkdtemp(join(parent, "load-"));
       try {
-        const modules = await loadInto(staging, packages, readFile);
-        for (const { moduleId, version, digest } of packages) {
-          logger.info({ moduleId, version, digest }, "Module package loaded");
+        const refused: ModulePackageRefused[] = [];
+        const refuse = (refusal: unknown) => {
+          if (!lenient || !(refusal instanceof ModulePackageRefused)) throw refusal;
+          // Stored bytes gone or changed are the store's failure, not the module's.
+          if (STORE_FAILURES.includes(refusal.reason)) throw refusal;
+          refused.push(refusal);
+        };
+        const modules = await loadInto(staging, packages, readFile, refuse);
+        for (const { moduleId, version, digest, reason } of refused) {
+          logger.warn({ moduleId, version, digest, reason }, "Module package left out");
         }
-        return { modules, removeStaging: () => removeFolder(staging) };
+        for (const { definition } of modules) {
+          const { version, digest } = packages.find(({ moduleId }) => moduleId === definition.id)!;
+          logger.info({ moduleId: definition.id, version, digest }, "Module package loaded");
+        }
+        return { modules, refused, removeStaging: () => removeFolder(staging) };
       } catch (error) {
         await removeFolder(staging);
         throw error;
@@ -77,6 +98,7 @@ export function createModulePackageLoader({
 }
 
 const STAGING_FOLDER = "module-packages";
+const STORE_FAILURES: readonly ModulePackageRefusal[] = ["PACKAGE_FILE_MISSING", "DIGEST_MISMATCH"];
 const WEB_ROOT = "web";
 /** A package's own built stylesheet, at a fixed path so the package format needs no key for it. */
 const MODULE_STYLESHEET = "web/styles.css";
@@ -94,25 +116,39 @@ interface StagedPackage {
   webFiles: string[];
 }
 
-/** Stages every package, one at a time, before any import, then imports them in selection order. */
+/**
+ * Stages every package, one at a time, before any import, then imports them in selection order;
+ * `refuse` throws a refusal, or takes it and the package is left out.
+ */
 async function loadInto(
   staging: string,
   packages: readonly BuildPackage[],
   readFile: (fileId: string) => Promise<Buffer | null>,
+  refuse: (refusal: unknown) => void,
 ): Promise<OptionalModule[]> {
   const staged: StagedPackage[] = [];
   let unpackedBytes = 0;
   for (const [index, selected] of packages.entries()) {
     const folder = join(staging, `package-${index}`);
-    const bytes = await readFile(selected.fileId);
-    if (bytes === null) throw new ModulePackageRefused(selected, "PACKAGE_FILE_MISSING");
-    const checked = readCheckedPackage(selected, bytes, MAX_BUILD_UNPACKED_BYTES - unpackedBytes);
-    unpackedBytes += checked.unpackedBytes;
-    staged.push({ selected, folder, ...(await stagePackage(checked, folder)) });
+    try {
+      const bytes = await readFile(selected.fileId);
+      if (bytes === null) throw new ModulePackageRefused(selected, "PACKAGE_FILE_MISSING");
+      const checked = readCheckedPackage(selected, bytes, MAX_BUILD_UNPACKED_BYTES - unpackedBytes);
+      unpackedBytes += checked.unpackedBytes;
+      staged.push({ selected, folder, ...(await stagePackage(checked, folder)) });
+    } catch (error) {
+      refuse(error);
+    }
   }
   await linkSharedPackages(staging);
   const modules: OptionalModule[] = [];
-  for (const stagedPackage of staged) modules.push(await importModule(stagedPackage));
+  for (const stagedPackage of staged) {
+    try {
+      modules.push(await importModule(stagedPackage));
+    } catch (error) {
+      refuse(error);
+    }
+  }
   return modules;
 }
 
@@ -159,6 +195,9 @@ function readCheckedPackage(selected: BuildPackage, bytes: Buffer, room: number)
   }
   if (!satisfies(WEB_SDK_VERSION, manifest.webSdk)) {
     throw new ModulePackageRefused(selected, "WEB_SDK_RANGE_UNMET");
+  }
+  if (!satisfies(SDK_VERSION, manifest.sdk)) {
+    throw new ModulePackageRefused(selected, "SDK_RANGE_UNMET");
   }
   return { entries, manifest, migrations, unpackedBytes: tar.length };
 }

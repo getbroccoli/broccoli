@@ -25,6 +25,7 @@ export {
   loadStoredBuildPackages,
   modulePackageCatalog,
   ModulePackageRefused,
+  recordModuleStartFailure,
   reportRefusedDefinition,
 } from "./modules/modulePackages";
 export {

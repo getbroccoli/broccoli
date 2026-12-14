@@ -191,10 +191,7 @@ class BrowserGraphqlContext extends GraphqlContext {
 }
 
 /** Asks for the stop without the request waiting for it; a failure is logged. */
-function stopOf(
-  requestStop: (request: StopRequest) => void | Promise<void>,
-  logger: Logger,
-) {
+function stopOf(requestStop: (request: StopRequest) => void | Promise<void>, logger: Logger) {
   return (request: StopRequest) => {
     void Promise.resolve()
       .then(() => requestStop(request))

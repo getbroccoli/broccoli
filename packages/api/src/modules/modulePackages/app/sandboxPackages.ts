@@ -34,7 +34,7 @@ export async function loadSandboxPackages({
   dataDir: string;
   logger: Logger;
 }): Promise<LoadedModulePackages> {
-  if (deployment.mode !== "sandbox") return { modules: [], removeStaging: () => Promise.resolve() };
+  if (deployment.mode !== "sandbox") return { modules: [], refused: [], removeStaging: () => Promise.resolve() };
   const folder = join(dataDir, "packages");
   const selection = await readSelection(folder);
   return createModulePackageLoader({

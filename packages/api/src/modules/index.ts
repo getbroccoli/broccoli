@@ -132,12 +132,10 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   }).readEmployeeNamesByUserIds;
   // Processes are built below, so a task reads its run's outcome only once the start has made them.
   const outcomeLabels: ReadOutcomeLabels = (db, taskId) => processes.readOutcomeLabels(db, taskId);
-  // Built below; a task is listed only once the start has the record types.
-  let composedRecordTypes: ReturnType<typeof allRecordTypesOf> | undefined;
   const tasks = createTaskService({
     ...core,
     outcomeLabels,
-    isRecordTypeComposed: (recordType) => !composedRecordTypes || Object.hasOwn(composedRecordTypes, recordType),
+    isRecordTypeComposed: (recordType) => Object.hasOwn(allRecordTypes, recordType),
   });
   // Built below, once the start has the app pages and the record types they open; a task reads it
   // only once the start finished.
@@ -380,7 +378,6 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       : [moduleOffManifest(createModuleOffService({ ...core, catalogue: catalogueOf(settings) }))]),
   ];
   const allRecordTypes = allRecordTypesOf(manifests, customFields, core.orm);
-  composedRecordTypes = allRecordTypes;
   const labels = createLabelService({ ...core, recordTypes: allRecordTypes });
   // One app-page service: the manifest opens records through it, and so does a task's approval link.
   const appPages = problems.need(() => createAppPages(core, pageDeclarations, allRecordTypes));

@@ -7,11 +7,12 @@ import { createResolvers } from "./graphql";
 
 // Public values.
 export { createModuleOffService } from "./app";
-export { moduleNameOf } from "./domain";
+export { moduleOffRepository } from "./db";
+export { moduleNameOf, modulesOffOf } from "./domain";
 
 // Public types.
 export type { ModuleOffService, OptionalModuleView } from "./app";
-export type { CatalogueModule } from "./domain";
+export type { CatalogueModule, ModuleOffRow } from "./domain";
 
 /** Settings › Modules in the API: which optional modules are off, and the switches. */
 export function moduleOffManifest(service: ModuleOffService): BuiltInModuleManifest {

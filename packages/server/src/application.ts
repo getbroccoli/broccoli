@@ -21,14 +21,16 @@ import {
   modulePackageCatalog,
   ModulePackageRefused,
   liveDatabaseCopy,
+  recordModuleStartFailure,
   reportRefusedDefinition,
   selfHostedSlots,
   sqlStateOf,
   startServer,
 } from "@getbroccoli/api";
 
-import { ENABLED_MODULES } from "./enabledModules";
-import { builtInTimeOffSeed, optionalModules } from "./modules";
+import { timeOffSandboxSeed } from "@getbroccoli/module-time-off";
+
+import { optionalModules } from "./modules";
 
 export async function startApplication(entryUrl: string) {
   const env = loadEnv();
@@ -72,21 +74,34 @@ export async function startApplication(entryUrl: string) {
           release,
           releaseIdentity,
           prepareCommand: entryCommand("sandboxPrepare", entryUrl),
-          exportLiveSettings: (orm) =>
-            createLiveSettingsExporter(orm, builtInTimeOffSeed(ENABLED_MODULES)),
+          exportLiveSettings: (orm) => createLiveSettingsExporter(orm, timeOffSandboxSeed),
           copyLive: liveDatabaseCopy(env.databaseUrl),
           publicUrl: selfHosted?.publicUrl,
           admission: configuredCandidateAdmission(deployment),
           packages: modulePackageCatalog,
         });
   let removeLiveStaging: (() => Promise<void>) | undefined;
+  // The live build's packages, for a failed start to name the one that stopped working.
+  let livePackages: { moduleId: string; digest: string }[] = [];
   const composeModules: Parameters<typeof startServer>[2] = async (core, releaseStartup) => {
+    const builtIn = optionalModules();
     const loaded = releaseStartup?.build
-      ? await loadStoredBuildPackages({ ...core, digests: releaseStartup.build.packages })
+      ? await loadStoredBuildPackages({ ...core, digests: releaseStartup.build.packages, builtIn })
       : deployment.mode === "sandbox"
-        ? await loadSandboxPackages({ deployment, dataDir: env.dataDir, logger })
-        : await loadLiveBuildPackages({ ...core, release, releaseIdentity });
+        ? await loadSandboxPackages({ deployment, dataDir: env.dataDir, logger }).then(
+            (sandbox) => ({
+              ...sandbox,
+              modules: [...builtIn, ...sandbox.modules],
+              catalogue: undefined,
+            }),
+          )
+        : await loadLiveBuildPackages({ ...core, release, releaseIdentity, builtIn });
     if (deployment.mode !== "sandbox") removeLiveStaging = loaded.removeStaging;
+    if (!releaseStartup && deployment.mode !== "sandbox") {
+      livePackages = loaded.modules.flatMap(({ definition, web }) =>
+        web ? [{ moduleId: definition.id, digest: web.digest }] : [],
+      );
+    }
     return createModules(core, {
       deployment,
       brandLookupUrl: env.brandLookupUrl,
@@ -97,7 +112,8 @@ export async function startApplication(entryUrl: string) {
       openRouter: { url: "https://openrouter.ai/api", key: env.openRouterKey },
       broccoliAiUrl: env.broccoliAiUrl,
       resendApiUrl: "https://api.resend.com",
-      modules: [...optionalModules(ENABLED_MODULES), ...loaded.modules],
+      modules: loaded.modules,
+      catalogue: loaded.catalogue,
       sandboxes: sandboxSlots?.sandboxes(core),
       sandboxReadouts: sandboxSlots?.readouts(core),
       release,
@@ -115,6 +131,8 @@ export async function startApplication(entryUrl: string) {
   const server = await startServer(env, logger, composeModules, {
     slots: sandboxSlots?.slots,
     afterStop: cleanLiveStaging,
+    recordFailedStart: (orm, error) =>
+      recordModuleStartFailure(orm, error, { release, packages: livePackages }),
     supervisedJobs: supervisedRelease
       ? {
           liveRelease: async () => {

@@ -12,8 +12,9 @@ import {
   readPrepareSeed,
 } from "@getbroccoli/api";
 
-import { ENABLED_MODULES } from "./enabledModules";
-import { builtInTimeOffSeed, optionalModules } from "./modules";
+import { timeOffSandboxSeed } from "@getbroccoli/module-time-off";
+
+import { optionalModules } from "./modules";
 
 const { DATABASE_URL, DATA_DIR, PREPARE_OWNER_USER_ID } = process.env;
 if (process.argv[2] === "--declared-migrations") {
@@ -26,7 +27,7 @@ if (process.argv[2] === "--declared-migrations") {
   try {
     await applySandboxPackageMigrations({
       databaseUrl: DATABASE_URL,
-      modules: optionalModules(ENABLED_MODULES),
+      modules: optionalModules(),
       input: process.stdin as AsyncIterable<Buffer>,
       appliedPackageJournalsAllowed: process.env.APPLIED_PACKAGE_JOURNALS_ALLOWED === "true",
     });
@@ -56,9 +57,9 @@ try {
         version: string;
       }
     ).version,
-    modules: optionalModules(ENABLED_MODULES),
+    modules: optionalModules(),
     seed,
-    timeOffSeed: builtInTimeOffSeed(ENABLED_MODULES),
+    timeOffSeed: timeOffSandboxSeed,
     logger: createLogger("silent"),
   });
 } catch (error) {

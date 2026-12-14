@@ -199,7 +199,9 @@ export function createTaskService({
         employeeId,
         resolvedRecentlySince(new Date()),
       );
-      const composed = tasks.filter(({ record }) => !record || isRecordTypeComposed(record.recordType));
+      const composed = tasks.filter(
+        ({ record }) => !record || isRecordTypeComposed(record.recordType),
+      );
       return groupMyTasks(composed, employeeId);
     },
 

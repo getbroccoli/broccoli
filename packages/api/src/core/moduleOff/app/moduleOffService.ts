@@ -61,102 +61,114 @@ export function createModuleOffService({
   logger: Logger;
   catalogue: readonly CatalogueModule[];
 }): ModuleOffService {
-  const catalogueIds = new Set(catalogue.map(({ moduleId }) => moduleId));
-
-  const viewsOf = (rows: ReadonlyMap<string, ModuleOffRow>) => {
-    const off = modulesOffOf(catalogue, rows);
-    return catalogue.map(({ moduleId, origin, dependsOn }): OptionalModuleView => {
-      const state = off.get(moduleId);
-      return {
-        moduleId,
-        name: moduleNameOf(moduleId),
-        origin,
-        needs: dependsOn.filter((id) => catalogueIds.has(id)),
-        off: !state
-          ? null
-          : "row" in state
-            ? {
-                cause: state.row.cause,
-                reason: state.row.reason,
-                neededModuleId: null,
-                detail: state.row.detail,
-                offAt: state.row.offAt,
-              }
-            : {
-                cause: "stopped_working",
-                reason: "dependency_off",
-                neededModuleId: state.neededModuleId,
-                detail: null,
-                offAt: null,
-              },
-      };
-    });
-  };
-
-  const requireModule = (moduleId: string) => {
-    const module = catalogue.find((entry) => entry.moduleId === moduleId);
-    if (!module) throw new ApplicationError("NOT_FOUND", "No module has this id.");
-    return module;
-  };
-
   const switchModule = async (
     ctx: SecurityContext,
     moduleId: string,
     turn: "off" | "on",
   ): Promise<ModuleSwitch> => {
     ctx.require("TURN_MODULES_ON_AND_OFF");
-    const module = requireModule(moduleId);
+    const module = catalogue.find((entry) => entry.moduleId === moduleId);
+    if (!module) throw new ApplicationError("NOT_FOUND", "No module has this id.");
     const result = await transact(async (tx): Promise<ModuleSwitch> => {
       const repository = moduleOffRepository(tx);
       await repository.lockSwitches();
-      const rows = await repository.readAll();
-      const views = viewsOf(rows);
-      if (turn === "off") {
-        const dependent = views.find((view) => view.off === null && view.needs.includes(moduleId));
-        if (dependent) {
-          throw new ApplicationError(
-            "CONFLICT",
-            `${moduleNameOf(moduleId)} is needed. ${dependent.name} needs it. Turn off ${dependent.name} first.`,
-          );
-        }
-        if (rows.get(moduleId)?.cause === "turned_off_by_admin") {
-          return { optionalModule: views.find((view) => view.moduleId === moduleId)!, changed: false };
-        }
-        await repository.save({
-          moduleId,
-          cause: "turned_off_by_admin",
-          reason: null,
-          digest: null,
-          release: null,
-          detail: null,
-        });
-      } else {
-        const neededOff = module.dependsOn.find(
-          (id) => views.find((view) => view.moduleId === id)?.off,
-        );
-        if (neededOff) {
-          throw new ApplicationError(
-            "CONFLICT",
-            `${moduleNameOf(moduleId)} needs ${moduleNameOf(neededOff)}. Turn on ${moduleNameOf(neededOff)} first.`,
-          );
-        }
-        if (!(await repository.delete(moduleId))) {
-          return { optionalModule: views.find((view) => view.moduleId === moduleId)!, changed: false };
-        }
-      }
-      const switched = viewsOf(await repository.readAll());
-      return { optionalModule: switched.find((view) => view.moduleId === moduleId)!, changed: true };
+      const views = viewsOf(catalogue, await repository.readAll());
+      const changed =
+        turn === "off"
+          ? await turnOffIn(repository, views, moduleId)
+          : await turnOnIn(repository, views, module);
+      const after = changed ? viewsOf(catalogue, await repository.readAll()) : views;
+      return { optionalModule: after.find((view) => view.moduleId === moduleId)!, changed };
     });
-    if (result.changed) logger.info({ moduleId, turn, userId: ctx.user?.userId }, "Module switched");
+    if (result.changed)
+      logger.info({ moduleId, turn, userId: ctx.user?.userId }, "Module switched");
     return result;
   };
 
   return {
     async list(ctx) {
       ctx.require("TURN_MODULES_ON_AND_OFF");
-      return viewsOf(await moduleOffRepository(orm).readAll());
+      return viewsOf(catalogue, await moduleOffRepository(orm).readAll());
     },
     turnOff: (ctx, moduleId) => switchModule(ctx, moduleId, "off"),
     turnOn: (ctx, moduleId) => switchModule(ctx, moduleId, "on"),
   };
+}
+
+type Repository = ReturnType<typeof moduleOffRepository>;
+
+/** Saves an admin row; false when the admin had already turned it off. */
+async function turnOffIn(
+  repository: Repository,
+  views: readonly OptionalModuleView[],
+  moduleId: string,
+): Promise<boolean> {
+  const dependent = views.find((view) => view.off === null && view.needs.includes(moduleId));
+  if (dependent) {
+    throw new ApplicationError(
+      "CONFLICT",
+      `${moduleNameOf(moduleId)} is needed. ${dependent.name} needs it. Turn off ${dependent.name} first.`,
+    );
+  }
+  if (views.find((view) => view.moduleId === moduleId)?.off?.cause === "turned_off_by_admin") {
+    return false;
+  }
+  await repository.save({
+    moduleId,
+    cause: "turned_off_by_admin",
+    reason: null,
+    digest: null,
+    release: null,
+    detail: null,
+  });
+  return true;
+}
+
+/** Removes its row, whatever the cause; false when it had none. */
+async function turnOnIn(
+  repository: Repository,
+  views: readonly OptionalModuleView[],
+  module: CatalogueModule,
+): Promise<boolean> {
+  const neededOff = module.dependsOn.find((id) => views.find((view) => view.moduleId === id)?.off);
+  if (neededOff) {
+    const needed = moduleNameOf(neededOff);
+    throw new ApplicationError(
+      "CONFLICT",
+      `${moduleNameOf(module.moduleId)} needs ${needed}. Turn on ${needed} first.`,
+    );
+  }
+  return repository.delete(module.moduleId);
+}
+
+function viewsOf(
+  catalogue: readonly CatalogueModule[],
+  rows: ReadonlyMap<string, ModuleOffRow>,
+): OptionalModuleView[] {
+  const catalogueIds = new Set(catalogue.map(({ moduleId }) => moduleId));
+  const off = modulesOffOf(catalogue, rows);
+  return catalogue.map(({ moduleId, origin, dependsOn }) => {
+    const state = off.get(moduleId);
+    return {
+      moduleId,
+      name: moduleNameOf(moduleId),
+      origin,
+      needs: dependsOn.filter((id) => catalogueIds.has(id)),
+      off: state ? offViewOf(state) : null,
+    };
+  });
+}
+
+function offViewOf(state: { row: ModuleOffRow } | { neededModuleId: string }): ModuleOffView {
+  if ("neededModuleId" in state) {
+    return {
+      cause: "stopped_working",
+      reason: "dependency_off",
+      neededModuleId: state.neededModuleId,
+      detail: null,
+      offAt: null,
+    };
+  }
+  const { cause, reason, detail, offAt } = state.row;
+  return { cause, reason, neededModuleId: null, detail, offAt };
 }

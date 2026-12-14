@@ -1,6 +1,6 @@
 import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
-import { MODULE_OFF_CAUSES, MODULE_STOP_REASONS_STORED } from "../domain/moduleOff";
+import { MODULE_OFF_CAUSES, MODULE_STOP_REASONS_STORED } from "../domain";
 
 /**
  * One row per optional module that is off: turned off by an admin, or stopped working at a start.

@@ -1,6 +1,7 @@
 import type { Server } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Logger } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
 import type { EventHandlers } from "@getbroccoli/sdk/events";
 import type { JobHandlers } from "@getbroccoli/sdk/jobs";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
@@ -39,6 +40,8 @@ export interface StartOptions {
   clock?: () => Date;
   slots?: (dependencies: ModuleDependencies) => SlotServers;
   afterStop?: () => Promise<void>;
+  /** Called when the start fails, before its database connection closes. */
+  recordFailedStart?: (orm: Orm, error: unknown) => Promise<unknown>;
   supervisedJobs?:
     | { release?: JobAdmissionRelease; liveRelease?: never }
     | { liveRelease: () => Promise<SupervisedLiveRelease | undefined>; release?: never };
