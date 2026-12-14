@@ -85,19 +85,31 @@ export async function startApplication(entryUrl: string) {
   let livePackages: { moduleId: string; digest: string }[] = [];
   const composeModules: Parameters<typeof startServer>[2] = async (core, releaseStartup) => {
     const builtIn = optionalModules();
-    const loaded = releaseStartup?.build
-      ? await loadStoredBuildPackages({ ...core, digests: releaseStartup.build.packages, builtIn })
-      : deployment.mode === "sandbox"
-        ? await loadSandboxPackages({ deployment, dataDir: env.dataDir, logger }).then(
-            (sandbox) => ({
-              ...sandbox,
-              modules: [...builtIn, ...sandbox.modules],
-              catalogue: undefined,
-            }),
-          )
-        : await loadLiveBuildPackages({ ...core, release, releaseIdentity, builtIn });
+    // Only a release being activated loads strictly: its failure rolls the release back.
+    const loaded =
+      releaseStartup?.release && releaseStartup.build
+        ? await loadStoredBuildPackages({
+            ...core,
+            digests: releaseStartup.build.packages,
+            builtIn,
+          })
+        : deployment.mode === "sandbox"
+          ? await loadSandboxPackages({ deployment, dataDir: env.dataDir, logger }).then(
+              (sandbox) => ({
+                ...sandbox,
+                modules: [...builtIn, ...sandbox.modules],
+                catalogue: undefined,
+              }),
+            )
+          : await loadLiveBuildPackages({
+              ...core,
+              release,
+              releaseIdentity,
+              digests: releaseStartup?.build?.packages,
+              builtIn,
+            });
     if (deployment.mode !== "sandbox") removeLiveStaging = loaded.removeStaging;
-    if (!releaseStartup && deployment.mode !== "sandbox") {
+    if (!releaseStartup?.release && deployment.mode !== "sandbox") {
       livePackages = loaded.modules.flatMap(({ definition, web }) =>
         web ? [{ moduleId: definition.id, digest: web.digest }] : [],
       );

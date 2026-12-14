@@ -1,4 +1,4 @@
-import { sql, type Orm } from "@getbroccoli/sdk/db";
+import { sql, type Orm, type Tx } from "@getbroccoli/sdk/db";
 
 import { ADMIN, createLogger, EMPLOYEE, expect, test, testTransactor } from "#test/support";
 
@@ -64,6 +64,19 @@ test("refuses to turn off a module an on module needs", async ({ orm }) => {
     code: "CONFLICT",
     message: "Time off is needed. Leave reports needs it. Turn off Leave reports first.",
   });
+});
+
+test("refuses to turn off a module while a process uses its fields", async ({ orm }) => {
+  const moduleId = "acme.leaveReports";
+  const service = moduleOffService(orm, (_tx, id) =>
+    Promise.resolve(id === moduleId ? ["onboarding"] : []),
+  );
+
+  await expect(service.turnOff(ADMIN, moduleId)).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "Leave reports must stay on while process onboarding uses its fields.",
+  });
+  expect((await orm.execute(sql`select module_id from module_off`)).rows).toEqual([]);
 });
 
 test("turns a stopped module on by removing its off row", async ({ orm }) => {
@@ -140,11 +153,16 @@ test("refuses an employee's switch", async ({ orm }) => {
 // eslint-disable-next-line broccoli-modules/module-id -- An id in the test catalogue only.
 const TIME_OFF = "timeOff";
 
-function moduleOffService(orm: Orm) {
-  return createModuleOffService({
+function moduleOffService(
+  orm: Orm,
+  processesUsingFieldsOf: (tx: Tx, moduleId: string) => Promise<string[]> = () =>
+    Promise.resolve([]),
+) {
+  const dependencies = {
     orm,
     transact: testTransactor(orm),
     logger: createLogger("silent"),
+    processesUsingFieldsOf,
     catalogue: [
       { moduleId: TIME_OFF, origin: "built_in_module", dependsOn: [] },
       {
@@ -152,6 +170,7 @@ function moduleOffService(orm: Orm) {
         origin: "agent_built_module",
         dependsOn: [TIME_OFF, "employees"],
       },
-    ],
-  });
+    ] as const,
+  };
+  return createModuleOffService(dependencies);
 }

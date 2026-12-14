@@ -1,4 +1,5 @@
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+import type { Tx } from "@getbroccoli/sdk/db";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
@@ -46,7 +47,10 @@ export interface ModuleSwitch {
 export interface ModuleOffService {
   /** Every catalogue module, in catalogue order. */
   list(ctx: SecurityContext): Promise<OptionalModuleView[]>;
-  /** Writes an admin's row, replacing a stopped one; refused while an on module needs it. */
+  /**
+   * Writes an admin's row, replacing a stopped one; refused while an on module needs it or a
+   * process uses its fields.
+   */
   turnOff(ctx: SecurityContext, moduleId: string): Promise<ModuleSwitch>;
   /** Removes its row, whatever the cause; refused while it needs a module that is off. */
   turnOn(ctx: SecurityContext, moduleId: string): Promise<ModuleSwitch>;
@@ -57,9 +61,12 @@ export function createModuleOffService({
   transact,
   logger,
   catalogue,
+  processesUsingFieldsOf,
 }: Pick<ModuleDependencies, "orm" | "transact"> & {
   logger: Logger;
   catalogue: readonly CatalogueModule[];
+  /** The keys of the processes that use the module's custom fields, which must stay declared. */
+  processesUsingFieldsOf: (tx: Tx, moduleId: string) => Promise<string[]>;
 }): ModuleOffService {
   const switchModule = async (
     ctx: SecurityContext,
@@ -75,7 +82,7 @@ export function createModuleOffService({
       const views = viewsOf(catalogue, await repository.readAll());
       const changed =
         turn === "off"
-          ? await turnOffIn(repository, views, moduleId)
+          ? await turnOffIn(repository, views, moduleId, () => processesUsingFieldsOf(tx, moduleId))
           : await turnOnIn(repository, views, module);
       const after = changed ? viewsOf(catalogue, await repository.readAll()) : views;
       return { optionalModule: after.find((view) => view.moduleId === moduleId)!, changed };
@@ -102,6 +109,7 @@ async function turnOffIn(
   repository: Repository,
   views: readonly OptionalModuleView[],
   moduleId: string,
+  processesUsingFields: () => Promise<string[]>,
 ): Promise<boolean> {
   const dependent = views.find((view) => view.off === null && view.needs.includes(moduleId));
   if (dependent) {
@@ -112,6 +120,13 @@ async function turnOffIn(
   }
   if (views.find((view) => view.moduleId === moduleId)?.off?.cause === "turned_off_by_admin") {
     return false;
+  }
+  const [process] = await processesUsingFields();
+  if (process) {
+    throw new ApplicationError(
+      "CONFLICT",
+      `${moduleNameOf(moduleId)} must stay on while process ${process} uses its fields.`,
+    );
   }
   await repository.save({
     moduleId,

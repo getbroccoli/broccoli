@@ -21,6 +21,7 @@ import {
   stoppedModuleEmailsJob,
 } from "../core/moduleOff";
 import { moduleOptionsManifest } from "../core/moduleOptions";
+import { SANDBOX_REVIEW_RECORD_TYPE } from "../core/sandboxes";
 import {
   APPROVAL_TRIGGERING_EVENTS,
   approvalsModule,
@@ -115,6 +116,9 @@ export type { OptionalModule, OptionalModuleDependencies };
 export { createOptionalModules };
 
 // Both setup services hold no dependency; a workspace reset and the sandbox lookup use them.
+/** Task subjects that are no module's record type, so turning a module off never hides them. */
+const CORE_TASK_SUBJECTS = new Set([SANDBOX_REVIEW_RECORD_TYPE, "user", "public_visitor"]);
+
 const setup = { employee: createEmployeeSetupService(), document: createDocumentSetupService() };
 
 /** Every module of the API, each given only the dependencies it uses. */
@@ -140,7 +144,8 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   const tasks = createTaskService({
     ...core,
     outcomeLabels,
-    isRecordTypeComposed: (recordType) => Object.hasOwn(allRecordTypes, recordType),
+    isRecordTypeComposed: (recordType) =>
+      Object.hasOwn(allRecordTypes, recordType) || CORE_TASK_SUBJECTS.has(recordType),
   });
   // Built below, once the start has the app pages and the record types they open; a task reads it
   // only once the start finished.
@@ -382,7 +387,24 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       ? []
       : [
           moduleOffManifest(
-            createModuleOffService({ ...core, catalogue: catalogueOf(settings) }),
+            createModuleOffService({
+              ...core,
+              catalogue: catalogueOf(settings),
+              processesUsingFieldsOf: async (tx, moduleId) => {
+                const fields = new Set(
+                  customFields
+                    .grantableFields()
+                    .flatMap(({ id, module }) => (module === moduleId ? [id] : [])),
+                );
+                return (await processes.fieldsInUse(tx))
+                  .filter((use) =>
+                    [...use.dateFields, ...use.employeeFields, ...use.customFields].some((id) =>
+                      fields.has(id),
+                    ),
+                  )
+                  .map(({ processKey }) => processKey);
+              },
+            }),
             stoppedModuleEmailsJob({
               ...core,
               readOwnerEmail: async () =>

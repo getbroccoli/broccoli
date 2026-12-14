@@ -9,8 +9,8 @@ export class ModuleDefinitionInvalid extends Error {
   // Private, so the error compares to a plain Error of the same message, as tests assert it.
   readonly #problems: readonly ModuleProblem[];
 
-  constructor(problems: readonly ModuleProblem[]) {
-    super(problems.map(({ message }) => message).join("\n"));
+  constructor(problems: readonly ModuleProblem[], options?: ErrorOptions) {
+    super(problems.map(({ message }) => message).join("\n"), options);
     this.#problems = problems;
   }
 
@@ -20,8 +20,15 @@ export class ModuleDefinitionInvalid extends Error {
 }
 
 /** The refusal of one problem, naming the module as every refused declaration reads. */
-export function moduleProblem(moduleId: string, reason: string): ModuleDefinitionInvalid {
-  return new ModuleDefinitionInvalid([{ moduleId, message: `Module ${moduleId}: ${reason}.` }]);
+export function moduleProblem(
+  moduleId: string,
+  reason: string,
+  options?: ErrorOptions,
+): ModuleDefinitionInvalid {
+  return new ModuleDefinitionInvalid(
+    [{ moduleId, message: `Module ${moduleId}: ${reason}.` }],
+    options,
+  );
 }
 
 /**

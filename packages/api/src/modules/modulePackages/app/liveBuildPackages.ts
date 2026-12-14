@@ -17,9 +17,10 @@ import { type BuildPackage, ModulePackageRefused, type ModulePackageRefusal } fr
 import { createModulePackageLoader, type LoadedModulePackages } from "./modulePackageLoader";
 
 /**
- * The live build's modules, with the built-in `builtIn` ones first: of those, the ones that are
- * off are left out, and so is a package the loader refuses, which goes off as stopped working on
- * this release. `catalogue` names them all, those left out too.
+ * The live build's modules, or those of `digests` when a supervised start chose them, with the
+ * built-in `builtIn` ones first: of those, the ones that are off are left out, and so is a package
+ * the loader refuses, which goes off as stopped working on this release. `catalogue` names them
+ * all, those left out too.
  */
 export async function loadLiveBuildPackages({
   orm,
@@ -27,28 +28,25 @@ export async function loadLiveBuildPackages({
   logger,
   release,
   releaseIdentity,
+  digests,
   builtIn = [],
 }: StoredBuildFiles & {
   release: string;
   releaseIdentity?: string;
+  digests?: readonly string[];
   builtIn?: readonly OptionalModule[];
 }): Promise<LoadedModulePackages & { catalogue: CatalogueModule[] }> {
-  const { packages: digests } = await readStartupLiveBuild({
-    orm,
-    logger,
-    release,
-    releaseIdentity,
-  });
+  const selection =
+    digests ?? (await readStartupLiveBuild({ orm, logger, release, releaseIdentity })).packages;
   return withPackageErrors(logger, async () => {
-    const stored = await storedSelection(orm, logger, digests);
+    const stored = await storedSelection(orm, logger, selection);
     const catalogue = catalogueOf(builtIn, stored);
     const offRows = moduleOffRepository(orm);
     // The release that adds the table starts before core migrations make it: nothing is off yet.
-    if (!(await offRows.exists())) {
-      const loaded = await loaderOf(orm, dataDir, logger).load(stored);
-      return { ...loaded, modules: [...builtIn, ...loaded.modules], catalogue };
-    }
-    const rows = await currentRows(offRows, stored, release);
+    const recording = await offRows.exists();
+    const rows = recording
+      ? await currentRows(offRows, stored, release)
+      : new Map<string, ModuleOffRow>();
     const offBefore = modulesOffOf(catalogue, rows);
     const loaded = await loaderOf(orm, dataDir, logger).load(
       stored.filter(({ moduleId }) => !offBefore.has(moduleId)),
@@ -56,7 +54,7 @@ export async function loadLiveBuildPackages({
     );
     for (const refusal of loaded.refused) {
       const row = stoppedRowOf(refusal, release);
-      await offRows.save(row);
+      if (recording) await offRows.save(row);
       rows.set(row.moduleId, { ...row, offAt: new Date(), notifiedAt: null });
     }
     const off = modulesOffOf(catalogue, rows);
@@ -134,8 +132,12 @@ export async function recordModuleStartFailure(
   return true;
 }
 
+/** Lost connections, deadlocks, exhausted resources and shutdowns: the next start may pass. */
+const TRANSIENT_SQL_STATE = /^(08|40|53|55|57)/;
+
 function startFailureOf(error: unknown) {
   if (error instanceof MigrationFailed && error.moduleId !== undefined) {
+    if (error.sqlState && TRANSIENT_SQL_STATE.test(error.sqlState)) return null;
     const detail = error.sqlState ? `${error.reason} ${error.sqlState}` : error.reason;
     return { moduleId: error.moduleId, reason: "migration_failed" as const, detail };
   }

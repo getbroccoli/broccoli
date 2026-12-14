@@ -11,6 +11,7 @@ import {
   type ModuleOptionsService,
   parseModuleOptionDeclarations,
 } from "../core/moduleOptions";
+import { ModuleDefinitionInvalid, moduleProblem } from "../utils";
 import { createPackageDemoFill, type PackageDemoFillService } from "./demo";
 import { createEmployeeSetupService } from "./employees";
 import type { OptionalModule, OptionalModuleDependencies } from "./optionalModule";
@@ -39,10 +40,16 @@ export function createOptionalModules(
       return provider ? [[id, provider.exports] as const] : [];
     });
     const options = moduleOptions.readerOf(definition.id);
-    created.set(
-      definition.id,
-      definition.create({ ...shared, options, ...Object.fromEntries(providers) }),
-    );
+    try {
+      created.set(
+        definition.id,
+        definition.create({ ...shared, options, ...Object.fromEntries(providers) }),
+      );
+    } catch (error) {
+      if (error instanceof ModuleDefinitionInvalid) throw error;
+      // Names the module, so a package that throws here goes off as stopped working.
+      throw moduleProblem(definition.id, "could not be created", { cause: error });
+    }
   }
   const declarations = parseModuleOptionDeclarations(
     [...created].map(([id, { options, permissions }]) => ({
