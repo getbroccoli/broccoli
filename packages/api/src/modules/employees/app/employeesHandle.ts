@@ -12,7 +12,7 @@ export function createEmployeesHandle({ orm }: Pick<ModuleDependencies, "orm">):
   const reads = createEmployeeReadService({ orm });
   return {
     read: reads.readEmployees,
-    list: reads.listEmployees,
+    list: (ctx, { search, ...page }) => reads.listEmployees(ctx, { ...page, filter: { search } }),
     setUpTerms: createEmployeeSetupService().setUpTerms,
     trusted: (tx) => ({
       async read(employeeIds) {

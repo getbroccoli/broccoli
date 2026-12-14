@@ -6,12 +6,18 @@ import type { TermsSetup } from "./termsSetup";
 import type { WorkingWeek } from "./workingPattern";
 import type { TermsMembership } from "./workingPatternTimeline";
 
+/** What `Employees.list` pages: its arguments, and optionally only the people whose name or email matches. */
+export interface EmployeePageArgs extends PageArgs {
+  /** The full name or email contains it, ignoring case; `%` and `_` match literally. */
+  search?: string | null;
+}
+
 /** Other modules read, set up and lock employees through this: checked by default, trusted by name. */
 export interface Employees {
   /** Each employee among `employeeIds` the caller may read, by lowercase id; missing and unreadable ids are left out. */
   read(ctx: SecurityContext, employeeIds: readonly string[]): Promise<Map<string, Employee>>;
-  /** One page of the employees the caller may read, by name. */
-  list(ctx: SecurityContext, args: PageArgs): Promise<Connection<Employee>>;
+  /** One page of the employees the caller may read, by name, optionally only those matching `search`. */
+  list(ctx: SecurityContext, args: EmployeePageArgs): Promise<Connection<Employee>>;
   /**
    * Sets up each nation's terms on its working week in the caller's transaction; refuses a caller
    * without setup access to manage the workspace.

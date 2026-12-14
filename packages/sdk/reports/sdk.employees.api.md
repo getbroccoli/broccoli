@@ -92,8 +92,13 @@ export interface Employee {
 export function employeeNotFound(): ApplicationError;
 
 // @public
+export interface EmployeePageArgs extends PageArgs {
+    search?: string | null;
+}
+
+// @public
 export interface Employees {
-    list(ctx: SecurityContext, args: PageArgs): Promise<Connection<Employee>>;
+    list(ctx: SecurityContext, args: EmployeePageArgs): Promise<Connection<Employee>>;
     read(ctx: SecurityContext, employeeIds: readonly string[]): Promise<Map<string, Employee>>;
     setUpTerms(ctx: SecurityContext, tx: Tx, setup: TermsSetup): Promise<SetUpTerms>;
     trusted(tx: Tx): TrustedEmployees;

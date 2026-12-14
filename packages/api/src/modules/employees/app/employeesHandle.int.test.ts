@@ -89,6 +89,16 @@ test("trusted reads see out-of-scope employees and employees inserted in the cal
   });
 });
 
+test("lists only the employees whose name contains the search", async ({ orm, seed }) => {
+  const aisha = await seed.employee({ firstName: "Aisha", lastName: "Khan" });
+  await seed.employee({ firstName: "Ben", lastName: "Okafor" });
+  const caller = signedIn(orm, { employeeId: aisha.id, profiles: ["OWNER"] });
+
+  const page = await employeesHandle(orm).list(caller, { search: "aish" });
+
+  expect(page.edges.map(({ node }) => node)).toEqual([aisha]);
+});
+
 test("locks existing employees in id order", async ({ orm, seed, transact }) => {
   const ids = (await seed.employees(3)).map(({ id }) => id).sort();
   const employees = employeesHandle(orm);
