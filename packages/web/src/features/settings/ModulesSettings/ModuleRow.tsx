@@ -34,7 +34,7 @@ export function ModuleRow({ module, nameOf, onSwitch, onWhy }: Props) {
             <StatusPill tone="NEUTRAL">{t(ORIGIN_LABELS[module.origin])}</StatusPill>
           </span>
           {stopped && (
-            <StatusPill tone="PENDING">{t("settings.modules.stoppedWorking")}</StatusPill>
+            <StatusPill tone="NEGATIVE">{t("settings.modules.stoppedWorking")}</StatusPill>
           )}
         </span>
         {needs && (
