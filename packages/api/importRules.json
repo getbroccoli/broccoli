@@ -350,7 +350,7 @@
       "src/core/security",
       "src/utils"
     ],
-    "src/core/moduleOff": ["src/core/graphql", "src/core/moduleManifest"],
+    "src/core/moduleOff": ["src/core/graphql", "src/core/moduleManifest", "src/integrations/mail"],
     "src/core/moduleOptions": [
       "src/core/graphql",
       "src/core/moduleManifest",

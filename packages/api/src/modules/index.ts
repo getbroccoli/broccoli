@@ -8,13 +8,18 @@ import {
 } from "@getbroccoli/sdk/security";
 import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 
-import { createAiSettingsService } from "../core/instance";
+import { createAiSettingsService, createOwnerService } from "../core/instance";
 import { type CustomFields, customFieldsManifest } from "../core/customFields";
 import { SANDBOX_JOURNAL } from "../core/db";
 import { findPendingJobValues } from "../core/jobs";
 import { createLabelService, labelsManifest, withLabels } from "../core/labels";
 import type { BuiltInModuleManifest, Modules } from "../core/moduleManifest";
-import { type CatalogueModule, createModuleOffService, moduleOffManifest } from "../core/moduleOff";
+import {
+  type CatalogueModule,
+  createModuleOffService,
+  moduleOffManifest,
+  stoppedModuleEmailsJob,
+} from "../core/moduleOff";
 import { moduleOptionsManifest } from "../core/moduleOptions";
 import {
   APPROVAL_TRIGGERING_EVENTS,
@@ -375,7 +380,17 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     // A sandbox runs every module its build has; only live turns them off.
     ...(deployment.mode === "sandbox"
       ? []
-      : [moduleOffManifest(createModuleOffService({ ...core, catalogue: catalogueOf(settings) }))]),
+      : [
+          moduleOffManifest(
+            createModuleOffService({ ...core, catalogue: catalogueOf(settings) }),
+            stoppedModuleEmailsJob({
+              ...core,
+              readOwnerEmail: async () =>
+                (await createOwnerService().readOwner(core.orm))?.email ?? null,
+              readMailer: () => mail.mailSettings.readMailer(system),
+            }),
+          ),
+        ]),
   ];
   const allRecordTypes = allRecordTypesOf(manifests, customFields, core.orm);
   const labels = createLabelService({ ...core, recordTypes: allRecordTypes });

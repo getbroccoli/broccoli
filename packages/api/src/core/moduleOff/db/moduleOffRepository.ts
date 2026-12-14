@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
 
 import type { ModuleOffRow } from "../domain";
@@ -20,6 +20,8 @@ export interface ModuleOffRepository {
   delete(moduleId: string): Promise<boolean>;
   /** Removes these modules' rows. */
   deleteAll(moduleIds: readonly string[]): Promise<void>;
+  /** Records that the owner was told the module stopped working. */
+  markNotified(moduleId: string): Promise<void>;
 }
 
 export function moduleOffRepository(db: Orm | Tx): ModuleOffRepository {
@@ -55,6 +57,13 @@ export function moduleOffRepository(db: Orm | Tx): ModuleOffRepository {
     async deleteAll(moduleIds) {
       if (moduleIds.length === 0) return;
       await orm.delete(moduleOff).where(inArray(moduleOff.moduleId, [...moduleIds]));
+    },
+    async markNotified(moduleId) {
+      // shortcut: a row a start replaces while its email sends is marked too; starts write rows only at boot, add an off_at match if serving instances ever write them.
+      await orm
+        .update(moduleOff)
+        .set({ notifiedAt: new Date() })
+        .where(and(eq(moduleOff.moduleId, moduleId), isNull(moduleOff.notifiedAt)));
     },
   };
 }
