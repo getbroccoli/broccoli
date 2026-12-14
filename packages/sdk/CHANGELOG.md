@@ -1,5 +1,18 @@
 # @getbroccoli/sdk
 
+## 0.1.27
+
+### Added
+
+- `lte` from Drizzle's query builders, beside `gte`, for a filter "on or before".
+- `EmployeePageArgs`, which `Employees.list` takes: its `search` keeps the employees whose full name or email contains the text, ignoring case.
+- `HistoryAuthor.employeeId`, which `Records.readHistory` sets to the employee behind a signed-in person or their connected agent, or to null for the other kinds and for a person without an employee.
+- A call over an agent's rate limit now answers HTTP 429 with a JSON-RPC error whose `data.retryAfterSeconds` says how long to wait, and the module guide gives both limits.
+
+### What to change in your module
+
+- Nothing. Find a person by name with `employees.list(ctx, { search })` instead of paging through everyone, and read a history line's author with `employees.read(ctx, line.author.employeeId ? [line.author.employeeId] : [])`.
+
 ## 0.1.26
 
 ### Changed
