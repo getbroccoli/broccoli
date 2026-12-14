@@ -2,7 +2,7 @@ import type { Logger } from "@getbroccoli/sdk";
 import type express from "express";
 import type { AugmentedRequest } from "express-rate-limit";
 
-import type { AgentCaller } from "./mcpAgentTools";
+import type { AgentLocals } from "./mcpAgentTools";
 
 /** Both call limits count the calls of one minute. */
 export const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -10,14 +10,17 @@ export const RATE_LIMIT_WINDOW_MS = 60_000;
 /** Which limit a call ran out of. */
 type LimitedBy = "person" | "address";
 
+/** How the refusal says whom the limit counts. */
+const ABOUT_CALLER: Record<LimitedBy, string> = {
+  person: "for each person",
+  address: "from one address",
+};
+
 /**
  * Answers a call over the limit with how long to wait before the next one, as a JSON-RPC error the
  * model reads. express-rate-limit sets `Retry-After` from the same reset time.
  */
-export function rateLimitRefusal(
-  logger: Logger,
-  { limitedBy, about }: { limitedBy: LimitedBy; about: "for each person" | "from one address" },
-): express.RequestHandler {
+export function rateLimitRefusal(logger: Logger, limitedBy: LimitedBy): express.RequestHandler {
   return (request, response) => {
     const limited = (request as AugmentedRequest).rateLimit!;
     const retryAfterSeconds = retryAfterSecondsOf(limited.resetTime);
@@ -29,7 +32,7 @@ export function rateLimitRefusal(
       jsonrpc: "2.0",
       error: {
         code: -32000,
-        message: `Too many Broccoli calls: at most ${limited.limit} a minute ${about}. Wait ${waitOf(retryAfterSeconds)}, then try again.`,
+        message: `Too many Broccoli calls: at most ${limited.limit} a minute ${ABOUT_CALLER[limitedBy]}. Wait ${waitOf(retryAfterSeconds)}, then try again.`,
         data: {
           reason: "RATE_LIMITED",
           retryAfterSeconds,
@@ -62,5 +65,5 @@ function jsonRpcIdOf(body: unknown): string | number | null {
 
 /** The person the call acts for, once it signed in; only the person limit runs after that. */
 function userIdOf(response: express.Response): string | undefined {
-  return (response.locals as { agent?: AgentCaller }).agent?.ctx.user?.userId;
+  return (response.locals as AgentLocals).agent?.ctx.user?.userId;
 }

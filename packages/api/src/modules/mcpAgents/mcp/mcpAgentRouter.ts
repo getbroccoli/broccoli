@@ -19,6 +19,7 @@ import {
 } from "./mcpAgentRefusal";
 import {
   type AgentCaller,
+  type AgentLocals,
   agentTokenIdOf,
   MCP_AGENT_TOOLS,
   type ModuleToolPart,
@@ -72,7 +73,7 @@ export function mcpAgentRouter(
     windowMs: RATE_LIMIT_WINDOW_MS,
     limit: CALLS_PER_PERSON_PER_MINUTE,
     keyGenerator: (_request, response) => agentOf(response).ctx.user!.userId,
-    handler: rateLimitRefusal(logger, { limitedBy: "person", about: "for each person" }),
+    handler: rateLimitRefusal(logger, "person"),
   });
   const offered = offeredTools(toolParts, sandboxes);
   const router = express.Router();
@@ -92,7 +93,7 @@ export function mcpAgentRouter(
         limit: CALLS_PER_ADDRESS_PER_MINUTE,
         // Without a trusted proxy the socket address counts; a forwarded header is ignored.
         validate: { xForwardedForHeader: false },
-        handler: rateLimitRefusal(logger, { limitedBy: "address", about: "from one address" }),
+        handler: rateLimitRefusal(logger, "address"),
       }),
       express.json({ limit: MAX_BODY_BYTES }),
       refuseBatches,
@@ -275,13 +276,9 @@ function asAgent(
   };
 }
 
-interface AgentLocals {
-  agent: AgentCaller;
-}
-
 /** The person and agent `asAgent` resolved for this call. */
 function agentOf(response: express.Response): AgentCaller {
-  return (response.locals as AgentLocals).agent;
+  return (response.locals as AgentLocals).agent!;
 }
 
 /**

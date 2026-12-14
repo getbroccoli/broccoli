@@ -45,6 +45,11 @@ export interface AgentCaller {
   reach: ReadonlySet<string> | null;
 }
 
+/** What a request keeps about the person and agent its sign-in resolved; the address limit answers before that. */
+export interface AgentLocals {
+  agent?: AgentCaller;
+}
+
 /** The card a chat app shows for a task to decide; read once, shipped next to this file. */
 const APPROVAL_CARD_HTML = readFileSync(new URL("./approvalCard.html", import.meta.url), "utf8");
 
