@@ -421,6 +421,13 @@
       "when": 1797270936022,
       "tag": "0059_agent_token_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797283188891,
+      "tag": "0060_broccoli_updates",
+      "breakpoints": true
     }
   ]
 }
