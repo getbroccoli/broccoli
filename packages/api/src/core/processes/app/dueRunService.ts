@@ -49,7 +49,10 @@ export function createDueRunService(dependencies: DueRunDependencies): DueRunSer
           runsStarted += await startDueRunsOf(dependencies, process, process.turnedOnAt, today);
         } catch (error) {
           // Such as a process whose action belongs to a module that is off: the others still run.
-          logger.error({ processId: process.id, kind: errorKind(error) }, "Process due runs failed");
+          logger.error(
+            { processId: process.id, kind: errorKind(error) },
+            "Process due runs failed",
+          );
         }
       }
       let runsCancelled = 0;

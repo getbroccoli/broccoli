@@ -96,7 +96,9 @@ export function checkFieldsInUse(input: {
       const offered = input.offered(recordType);
       if (!offered) continue;
       for (const kind of ["dateFields", "employeeFields"] as const) {
-        const id = used[kind].find((field) => !offered[kind].includes(field) && !leftOut.has(field));
+        const id = used[kind].find(
+          (field) => !offered[kind].includes(field) && !leftOut.has(field),
+        );
         if (id === undefined) continue;
         const field = declaredById.get(id) ?? storedById.get(id);
         const module = field?.module ?? id.split(".")[0]!;
