@@ -1,6 +1,8 @@
 import type { ApolloClient } from "@apollo/client";
 import type { Viewer } from "@getbroccoli/web-sdk/people";
 
+import type { Mode } from "@/__generated__/graphql";
+
 import { allowedSettingsPaths, type SettingsMenuItem } from "./allowedSettingsPaths";
 import { readModuleOptionsPages } from "./ModuleOptionsSettings";
 
@@ -13,6 +15,7 @@ export async function readAllowedSettingsPaths(
   me: Pick<Viewer, "operations">,
   parts: readonly SettingsMenuItem[],
   actingAs: boolean,
+  mode: Mode,
 ): Promise<string[]> {
   const moduleIds = await readModuleOptionsPages(apolloClient);
   return allowedSettingsPaths(
@@ -20,5 +23,6 @@ export async function readAllowedSettingsPaths(
     parts,
     moduleIds.map((moduleId) => `/settings/modules/${encodeURIComponent(moduleId)}`),
     actingAs,
+    mode,
   );
 }

@@ -5,7 +5,7 @@ import { settingsMenuItems } from "@/shell";
 
 /** Settings opens on the first page the person may open, or Today when their operations open none. */
 export const Route = createFileRoute("/_authenticated/settings/")({
-  beforeLoad: async ({ context: { me, apolloClient, enabledModules } }) => {
+  beforeLoad: async ({ context: { me, apolloClient, enabledModules, mode } }) => {
     // Workspace settings open every page, and Terms comes first.
     const [first] = me.operations.includes("MANAGE_WORKSPACE")
       ? ["/settings/terms"]
@@ -14,6 +14,7 @@ export const Route = createFileRoute("/_authenticated/settings/")({
           me,
           settingsMenuItems.partsOf(enabledModules).flat(),
           Boolean(me.actingAs),
+          mode,
         );
     throw redirect({ to: first ?? "/", replace: true });
   },

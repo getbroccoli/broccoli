@@ -114,7 +114,9 @@ export function LeftNav({ agentActivity }: Props) {
   ];
   const systemItems = [
     ...(managesWorkspace ? [EMAIL_ITEM] : []),
-    ...(me.operations.includes("TURN_MODULES_ON_AND_OFF") ? [MODULES_ITEM] : []),
+    ...(me.operations.includes("TURN_MODULES_ON_AND_OFF") && mode !== "SANDBOX"
+      ? [MODULES_ITEM]
+      : []),
     ...(managesWorkspace && session?.isOwner && mode !== "SANDBOX" ? [STUDIO_ITEM] : []),
     ...(managesWorkspace && me.operations.includes("RESET_WORKSPACE") && demoPresent === false
       ? [WORKSPACE_ITEM]

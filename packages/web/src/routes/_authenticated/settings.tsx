@@ -11,7 +11,7 @@ const SETTINGS_INDEX = "/settings";
  * person's operations open.
  */
 export const Route = createFileRoute("/_authenticated/settings")({
-  beforeLoad: async ({ context: { me, apolloClient, enabledModules }, location }) => {
+  beforeLoad: async ({ context: { me, apolloClient, enabledModules, mode }, location }) => {
     if (me.operations.includes("MANAGE_WORKSPACE")) return;
     const pathname = location.pathname.replace(/\/+$/, "");
     // The index sends the person on to the first page they may open.
@@ -21,6 +21,7 @@ export const Route = createFileRoute("/_authenticated/settings")({
       me,
       settingsMenuItems.partsOf(enabledModules).flat(),
       Boolean(me.actingAs),
+      mode,
     );
     if (allowed.some((path) => opensPath(pathname, path))) return;
     throw redirect({ to: allowed[0] ?? "/", replace: true });

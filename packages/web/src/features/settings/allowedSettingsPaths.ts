@@ -1,5 +1,7 @@
 import type { Viewer } from "@getbroccoli/web-sdk/people";
 
+import type { Mode } from "@/__generated__/graphql";
+
 /** What Settings' gate needs of a module's menu item: where it leads and the operation that opens it. */
 export interface SettingsMenuItem {
   to?: string;
@@ -23,6 +25,7 @@ export function allowedSettingsPaths(
   parts: readonly SettingsMenuItem[],
   optionsPages: readonly string[],
   actingAs: boolean,
+  mode: Mode,
 ): string[] {
   const holds = (operation: string) => me.operations.includes(operation);
   return [
@@ -34,6 +37,6 @@ export function allowedSettingsPaths(
     ),
     ...optionsPages,
     ...(holds(PERMISSIONS_OPERATION) && !actingAs ? ["/settings/permissions"] : []),
-    ...(holds(MODULES_OPERATION) ? ["/settings/modules"] : []),
+    ...(holds(MODULES_OPERATION) && mode !== "SANDBOX" ? ["/settings/modules"] : []),
   ];
 }
