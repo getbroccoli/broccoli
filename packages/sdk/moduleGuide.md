@@ -54,12 +54,16 @@ Pick a folder that lasts, such as `~/broccoli-modules/<name>` or one the person 
 You need Node 24, pnpm, and GNU tar as `tar`. On macOS, `brew install gnu-tar` and put its `gnubin` folder first on `PATH`.
 
 ```sh
-npm create @getbroccoli/module@latest ~/broccoli-modules/parking
+npm create @getbroccoli/module@latest ~/broccoli-modules/parking -- --sdk {{sdkVersion}} --web-sdk {{webSdkVersion}}
 cd ~/broccoli-modules/parking
 pnpm install
 pnpm typecheck
 pnpm package
 ```
+
+The `--sdk` and `--web-sdk` flags write the two versions printed above into the generated
+`package.json` and `broccoli-module.json`; without them the template asks for the newest published
+versions, which an older Broccoli may not run.
 
 The template is a working parking module:
 

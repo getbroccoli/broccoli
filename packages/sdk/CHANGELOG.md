@@ -1,5 +1,15 @@
 # @getbroccoli/sdk
 
+## 0.1.29
+
+### Changed
+
+- The module guide's scaffold step passes `--sdk` and `--web-sdk` with this Broccoli's versions to `npm create @getbroccoli/module@latest`, so the generated module asks for the SDK and web SDK versions this Broccoli runs.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.28
 
 ### Added
