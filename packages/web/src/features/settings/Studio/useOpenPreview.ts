@@ -27,24 +27,27 @@ export function useOpenPreview() {
   const [waiting, setWaiting] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
 
-  const open = async (id: string) => {
+  const open = async (id: string): Promise<boolean> => {
     setTimedOut(false);
     const tab = window.open("", "_blank");
     setBlocked(!tab);
-    if (!tab) return;
+    if (!tab) return false;
     tab.opener = null;
     showPreparing(tab);
     setWaiting(true);
     try {
       const opened = await linkWhenServing(openPreview, id, tab);
-      if (tab.closed) return;
-      if (opened?.url) goWithoutReferrer(tab, opened.url);
-      else {
-        tab.close();
-        if (!opened) setTimedOut(true);
+      if (tab.closed) return false;
+      if (opened?.url) {
+        goWithoutReferrer(tab, opened.url);
+        return true;
       }
+      tab.close();
+      if (!opened) setTimedOut(true);
+      return false;
     } catch {
       tab.close();
+      return false;
     } finally {
       setWaiting(false);
     }
