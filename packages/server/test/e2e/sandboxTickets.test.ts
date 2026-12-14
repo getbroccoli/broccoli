@@ -14,7 +14,8 @@ test("the live owner's link signs in to the sandbox as its owner", async ({ prep
   const { url } = await live.service.openTicket(live.owner, { sandboxId: prepared.sandboxId }, () =>
     Promise.resolve("https://hr.example.com/company"),
   );
-  const link = new URL(url);
+  expect(url).not.toBeNull();
+  const link = new URL(url!);
   expect(link.origin + link.pathname + link.search).toBe("https://hr.example.com:8082/sign-in");
   const response = await sandboxSignIn(host.url, link.hash.slice(1));
   expect(response.status).toBe(303);

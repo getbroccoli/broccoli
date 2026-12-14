@@ -125,6 +125,7 @@ export {
 } from "./managedSignInFlow";
 export { holdMigrationLock, type MigrationLockHolder } from "./migrationLock";
 export { createEmptyTestDatabase, createTestDatabase, type TestDatabase } from "./testDatabases";
+export { testSandboxDatabases } from "./testDatabases";
 export { TEST_OWNER, TestEnv, type SignedInOwner, type TestEnvOptions } from "./testEnv";
 export { TestSeed } from "./testSeed";
 export { createSecretBox, TEST_SECRET_BOX } from "./testSecretBox";
@@ -261,7 +262,6 @@ export {
   nextSandboxRun,
   sandboxAgentTest,
   sandboxTest,
-  testSandboxDatabases,
 } from "./sandboxes";
 export {
   configuredCandidateAdmission,

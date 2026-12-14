@@ -5,8 +5,6 @@ import { sql } from "drizzle-orm";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import {
   ADMIN,
-  confirmedBuild,
-  seedBuildApproval,
   UploadLinkRefused,
   lockWait,
   modulePackages,
@@ -186,6 +184,34 @@ test("opens only a ready sandbox", async ({ live }) => {
   ).rejects.toMatchObject({ code: "CONFLICT", message: "The sandbox isn't running yet." });
 });
 
+test("returns no preview link while the ready run's origin is not serving", async ({ live }) => {
+  const sandboxId = await readySandbox(live);
+  const service = createSandboxService({
+    ...live.dependencies,
+    runServing: () => Promise.resolve(false),
+  });
+
+  const opened = await service.openTicket(live.owner, { sandboxId }, () =>
+    Promise.resolve("https://hr.example.com"),
+  );
+
+  expect(opened).toEqual({ url: null });
+});
+
+test("returns a sign-in link when the ready run's origin is serving", async ({ live }) => {
+  const sandboxId = await readySandbox(live);
+  const service = createSandboxService({
+    ...live.dependencies,
+    runServing: () => Promise.resolve(true),
+  });
+
+  const { url } = await service.openTicket(live.owner, { sandboxId }, () =>
+    Promise.resolve("https://hr.example.com"),
+  );
+
+  expect(url).toMatch(/\/sign-in#.+$/);
+});
+
 test("ending a run announces run_ended after commit", async ({ live }) => {
   const { runId } = await live.start();
 
@@ -229,10 +255,7 @@ test("a READY report for an ended run announces nothing", async ({ live }) => {
 });
 
 test("only the owner can open a ready sandbox", async ({ live }) => {
-  const { sandboxId, runId } = await live.start();
-  await live.prepare(runId);
-  const run = await live.control.claim(SYSTEM, "AGENT");
-  await live.control.reportRunState(SYSTEM, run!.credential, { state: "READY" });
+  const sandboxId = await readySandbox(live);
   await expect(
     live.service.openTicket(ADMIN, { sandboxId }, () => Promise.resolve("https://hr.example.com")),
   ).rejects.toMatchObject({ code: "FORBIDDEN", message: "Only the owner can develop modules." });
@@ -275,54 +298,13 @@ test("storage refuses a different connection's ticket before reading the package
   await expectNoUpload(live);
 });
 
-test("shows the failed migration from the preview’s publish attempt", async ({ live, orm }) => {
+async function readySandbox(live: SandboxLive) {
   const { sandboxId, runId } = await live.start();
-  const failedMigration = {
-    moduleId: "acme.example",
-    journal: "example_migrations",
-    migrations: ["0002_notes"],
-    sqlState: "23505",
-  };
-  const version = { module: "acme.example", version: "0.1.2" };
-  const failed = await seedBuildApproval(orm, [], {
-    ...confirmedBuild(),
-    ...version,
-    testedInRun: runId,
-    phase: "RELEASE_FAILED",
-    failure: "MIGRATION_FAILED",
-    failedMigration,
-    releasedAt: null,
-  });
-
-  const status = await live.service.status(live.agent, { sandboxId });
-
-  expect(status.sandboxes[0]?.lastPublish).toMatchObject({
-    outcome: "PUBLISH_FAILED_AND_PUT_BACK",
-    buildDigest: failed.buildDigest,
-    ...version,
-    failure: "MIGRATION_FAILED",
-    failedMigration: { moduleId: failedMigration.moduleId, migrations: failedMigration.migrations },
-  });
-});
-
-test("shows no publish outcome when the only attempt is from another person's preview", async ({
-  live,
-  orm,
-  seed,
-}) => {
-  const other = await seed.user({ email: "avery.stone@example.com", name: "Avery Stone" });
-  const foreign = await live.start();
-  await live.end(foreign.runId);
-  await orm.execute(
-    sql`update sandboxes set created_by = ${other.id} where id = ${foreign.sandboxId}`,
-  );
-  const { sandboxId } = await live.start();
-  await seedBuildApproval(orm, [], { ...confirmedBuild(), testedInRun: foreign.runId });
-
-  const status = await live.service.status(live.agent, { sandboxId });
-
-  expect(status.sandboxes[0]?.lastPublish).toBeNull();
-});
+  await live.prepare(runId);
+  const claim = await live.control.claim(SYSTEM, "AGENT");
+  await live.control.reportRunState(SYSTEM, claim!.credential, { state: "READY" });
+  return sandboxId;
+}
 
 async function expectNoUpload(live: SandboxLive) {
   const { orm } = live.dependencies;

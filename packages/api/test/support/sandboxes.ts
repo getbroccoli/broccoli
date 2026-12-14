@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { expect, inject, onTestFinished } from "vitest";
@@ -20,14 +19,12 @@ import {
   sandboxRuns,
   selfHostedSlots,
   createSandboxService,
-  createPostgresSandboxDatabases,
   createProcessPrepareLauncher,
   createSlotControlService,
-  type SandboxDatabases,
 } from "../../src/core/sandboxes";
 import { test } from "./fixture";
 import { domainEvents } from "./domainEvents";
-import { createTestDatabase } from "./testDatabases";
+import { createTestDatabase, testSandboxDatabases } from "./testDatabases";
 import { connectDatabase } from "../../src/core/db";
 import { WRITE_SCOPES, seedAgentConnection } from "./seedAgentConnection";
 import { emptyEmployeeDirectory, SYSTEM } from "./testSecurityContext";
@@ -114,31 +111,6 @@ async function connectSlotAgent(env: TestEnv) {
   return { browser, user, clientId, accessToken };
 }
 
-export function testSandboxDatabases(databaseServerUrl: string): SandboxDatabases {
-  const url = new URL(databaseServerUrl);
-  const databases = createPostgresSandboxDatabases({
-    server: { host: url.hostname, port: Number(url.port || 5432) },
-    dataFolder: tmpdir(),
-    admin: () =>
-      Promise.resolve({
-        user: decodeURIComponent(url.username),
-        password: decodeURIComponent(url.password) || undefined,
-      }),
-  });
-  const ids = new Set<string>();
-  onTestFinished(async () => {
-    for (const id of ids) await databases.drop(id);
-  });
-  return {
-    ...databases,
-    freeBytes: () => Promise.resolve(Number.MAX_SAFE_INTEGER),
-    create: async (id, password) => {
-      ids.add(id);
-      await databases.create(id, password);
-    },
-  };
-}
-
 async function sandboxLive(orm: Orm, databaseUrl: string, owner: SecurityContext) {
   const { transact, events } = domainEvents(orm);
   const { userId } = owner.user!;
@@ -167,6 +139,7 @@ async function sandboxLive(orm: Orm, databaseUrl: string, owner: SecurityContext
     secretBox: TEST_SECRET_BOX,
     logger,
     release: "1.0",
+    runServing: () => Promise.resolve(true),
     exportLiveSettings: createLiveSettingsExporter(orm),
     prepareLauncher: createProcessPrepareLauncher({
       command: [process.execPath, "-e", "process.exit(0)"],

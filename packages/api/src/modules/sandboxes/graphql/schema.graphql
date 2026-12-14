@@ -319,6 +319,8 @@ type SandboxPayload {
 "The sandbox's one-time sign-in link, or why there is none."
 type OpenSandboxPayload {
   url: String
+  "Whether the ready run's origin is not serving yet, so no link was minted."
+  preparing: Boolean!
   error: SandboxError
 }
 

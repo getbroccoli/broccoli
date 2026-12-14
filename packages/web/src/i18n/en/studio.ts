@@ -137,6 +137,8 @@ export const studioEn = {
   "studio.confirm.cancel": "Cancel",
   "studio.openBlocked":
     "Your browser blocked the new tab. Allow pop-ups for this site, then select Preview again.",
+  "studio.preview.preparing": "Preparing the preview…",
+  "studio.preview.timeout": "The preview didn't start in time. Try again.",
   "studio.actionFailed": "That didn't work. Try again.",
   "studio.ownerOnly": "Only the owner can use Studio.",
   "studio.release.failure.migration":
