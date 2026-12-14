@@ -5,7 +5,7 @@ const POLL_INTERVAL_MS = 2_000;
 const RESTART_TIMEOUT_MS = 3 * 60_000;
 
 /**
- * Waits for Broccoli to stop answering `/healthz` and answer again, then reloads the tab so its
+ * Waits for Broccoli to stop answering `/readyz` and be ready again, then reloads the tab so its
  * menus and routes match the modules that run now. Resolves false when stopped or after timeout.
  */
 export async function reloadAfterRestart(signal: AbortSignal): Promise<boolean> {
@@ -14,8 +14,8 @@ export async function reloadAfterRestart(signal: AbortSignal): Promise<boolean> 
   while (!signal.aborted && Date.now() < deadline) {
     await pause(POLL_INTERVAL_MS, signal);
     if (signal.aborted) break;
-    const answers = await healthResponds(signal);
-    if (!answers) stopped = true;
+    const ready = await isReady(signal);
+    if (!ready) stopped = true;
     else if (stopped) {
       window.location.reload();
       return true;
@@ -24,9 +24,9 @@ export async function reloadAfterRestart(signal: AbortSignal): Promise<boolean> 
   return false;
 }
 
-async function healthResponds(signal: AbortSignal): Promise<boolean> {
+async function isReady(signal: AbortSignal): Promise<boolean> {
   try {
-    const response = await fetch("/healthz", { cache: "no-store", signal });
+    const response = await fetch("/readyz", { cache: "no-store", signal });
     return response.ok;
   } catch {
     return false;
