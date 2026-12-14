@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 
-import { SDK_VERSION } from "@getbroccoli/sdk/module";
 import { WEB_SDK_VERSION } from "../../../core/modulePackageWeb";
 
 /** One module package of a build, as the source Broccoli trusts names it. */
@@ -94,5 +93,6 @@ const REFUSAL_PHRASES: Record<ModulePackageRefusal, string> = {
   MANIFEST_DIFFERS_FROM_DEFINITION: "its manifest differs from its server definition",
   SERVER_ENTRY_INVALID: "its server entry is invalid",
   WEB_SDK_RANGE_UNMET: `its web SDK range doesn't include this server's web SDK ${WEB_SDK_VERSION}`,
-  SDK_RANGE_UNMET: `its SDK range doesn't include this server's SDK ${SDK_VERSION}`,
+  // No version here: the manifest worker loads this file, and the SDK is not resolvable there.
+  SDK_RANGE_UNMET: "its SDK range doesn't include this server's SDK",
 };
