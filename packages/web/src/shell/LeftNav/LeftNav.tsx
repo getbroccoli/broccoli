@@ -38,6 +38,7 @@ import {
   EMAIL_ITEM,
   LABELS_ITEM,
   LOCATIONS_ITEM,
+  MODULES_ITEM,
   PERMISSIONS_ITEM,
   STUDIO_ITEM,
   TERMS_ITEM,
@@ -111,15 +112,14 @@ export function LeftNav({ agentActivity }: Props) {
       ? [PERMISSIONS_ITEM]
       : []),
   ];
-  const systemItems = managesWorkspace
-    ? [
-        EMAIL_ITEM,
-        ...(session?.isOwner && mode !== "SANDBOX" ? [STUDIO_ITEM] : []),
-        ...(me.operations.includes("RESET_WORKSPACE") && demoPresent === false
-          ? [WORKSPACE_ITEM]
-          : []),
-      ]
-    : [];
+  const systemItems = [
+    ...(managesWorkspace ? [EMAIL_ITEM] : []),
+    ...(me.operations.includes("TURN_MODULES_ON_AND_OFF") ? [MODULES_ITEM] : []),
+    ...(managesWorkspace && session?.isOwner && mode !== "SANDBOX" ? [STUDIO_ITEM] : []),
+    ...(managesWorkspace && me.operations.includes("RESET_WORKSPACE") && demoPresent === false
+      ? [WORKSPACE_ITEM]
+      : []),
+  ];
   return (
     <aside className="shrink-0 md:h-full md:w-56 md:overflow-hidden">
       <div

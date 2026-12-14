@@ -24,6 +24,7 @@ import { sandboxEn } from "./en/sandbox";
 import { settingsEn } from "./en/settings";
 import { settingsCustomFieldsEn } from "./en/settingsCustomFields";
 import { settingsDocumentsEn } from "./en/settingsDocuments";
+import { settingsModulesEn } from "./en/settingsModules";
 import { setupEn } from "./en/setup";
 import { setupWhoEn } from "./en/setupWho";
 import { studioEn } from "./en/studio";
@@ -64,6 +65,7 @@ export const en = {
   ...permissionCheckEn,
   ...settingsCustomFieldsEn,
   ...settingsDocumentsEn,
+  ...settingsModulesEn,
   ...permissionsEn,
   ...testPermissionsEn,
   ...termsEn,

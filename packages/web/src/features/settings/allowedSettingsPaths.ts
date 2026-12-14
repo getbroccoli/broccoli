@@ -10,12 +10,13 @@ export interface SettingsMenuItem {
 const TERMS_OPERATION = "employees.MANAGE_TERMS";
 const DOCUMENTS_OPERATION = "documents.MANAGE_CATEGORIES";
 const LABELS_OPERATION = "MANAGE_LABELS";
+const MODULES_OPERATION = "TURN_MODULES_ON_AND_OFF";
 const PERMISSIONS_OPERATION = "MANAGE_PERMISSIONS";
 
 /**
  * The Settings paths the person may open without `MANAGE_WORKSPACE`, in menu order: Terms, Documents,
- * the module settings they hold, the module options pages and Permissions. The rest of the workspace
- * stays closed.
+ * Labels, the module settings they hold, the module options pages, Permissions and Modules. The rest
+ * of the workspace stays closed.
  */
 export function allowedSettingsPaths(
   me: Pick<Viewer, "operations">,
@@ -33,5 +34,6 @@ export function allowedSettingsPaths(
     ),
     ...optionsPages,
     ...(holds(PERMISSIONS_OPERATION) && !actingAs ? ["/settings/permissions"] : []),
+    ...(holds(MODULES_OPERATION) ? ["/settings/modules"] : []),
   ];
 }

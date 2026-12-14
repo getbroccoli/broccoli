@@ -29,6 +29,7 @@ const SETTINGS_OPERATIONS = [
   "timeOff.MANAGE_SETTINGS",
   "documents.MANAGE_CATEGORIES",
   "MANAGE_LABELS",
+  "TURN_MODULES_ON_AND_OFF",
 ];
 
 /** The workspace menu: the company's name and logo, and the actions on the whole workspace. */

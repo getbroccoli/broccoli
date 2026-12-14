@@ -21,6 +21,11 @@ export const DOCUMENTS_ITEM: NavItem = {
   label: t("settings.documents.title"),
 };
 export const LABELS_ITEM: NavItem = { to: "/settings/labels", label: t("labels.title") };
+/** For holders of the operation: the optional modules they turn off and on. */
+export const MODULES_ITEM: NavItem = {
+  to: "/settings/modules",
+  label: t("settings.modules.title"),
+};
 
 /** For admins, who alone change permission profiles and give them. */
 export const PERMISSIONS_ITEM: NavItem = {
@@ -44,6 +49,7 @@ export const BUILT_IN_SETTINGS_ITEMS: NavItem[] = [
   DEPARTMENTS_ITEM,
   DOCUMENTS_ITEM,
   LABELS_ITEM,
+  MODULES_ITEM,
   PERMISSIONS_ITEM,
   EMAIL_ITEM,
   STUDIO_ITEM,

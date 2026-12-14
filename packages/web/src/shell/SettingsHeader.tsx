@@ -21,8 +21,8 @@ export function SettingsHeader() {
     ?.moduleOptions;
   const inside = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
   const section =
-    [...BUILT_IN_SETTINGS_ITEMS, ...moduleItems].find(({ to }) => inside(String(to)))?.label ??
-    modules?.find(({ id }) => pathname.startsWith(`${MODULES_PATH}${id}`))?.label;
+    modules?.find(({ id }) => pathname.startsWith(`${MODULES_PATH}${id}`))?.label ??
+    [...BUILT_IN_SETTINGS_ITEMS, ...moduleItems].find(({ to }) => inside(String(to)))?.label;
   // A permission profile's page shows its own header, which carries its tabs.
   if (pathname.startsWith("/settings/permissions/")) return null;
   return section ? <PageHeader title={section} /> : <PageHeader title={t("settings.title")} />;
