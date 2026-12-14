@@ -333,6 +333,7 @@ const OPERATION_REFUSALS: Partial<Record<Operation, string>> = {
   DEVELOP_MODULES: "Only the owner can develop modules.",
   MANAGE_MODULE_OPTIONS: "Only admins can do this.",
   MANAGE_LABELS: "Only admins can do this.",
+  TURN_MODULES_ON_AND_OFF: "Only admins can do this.",
 };
 
 const NOT_ALLOWED = "You are not allowed to do this.";

@@ -14,6 +14,7 @@ import { SANDBOX_JOURNAL } from "../core/db";
 import { findPendingJobValues } from "../core/jobs";
 import { createLabelService, labelsManifest, withLabels } from "../core/labels";
 import type { BuiltInModuleManifest, Modules } from "../core/moduleManifest";
+import { type CatalogueModule, createModuleOffService, moduleOffManifest } from "../core/moduleOff";
 import { moduleOptionsManifest } from "../core/moduleOptions";
 import {
   APPROVAL_TRIGGERING_EVENTS,
@@ -131,7 +132,13 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   }).readEmployeeNamesByUserIds;
   // Processes are built below, so a task reads its run's outcome only once the start has made them.
   const outcomeLabels: ReadOutcomeLabels = (db, taskId) => processes.readOutcomeLabels(db, taskId);
-  const tasks = createTaskService({ ...core, outcomeLabels });
+  // Built below; a task is listed only once the start has the record types.
+  let composedRecordTypes: ReturnType<typeof allRecordTypesOf> | undefined;
+  const tasks = createTaskService({
+    ...core,
+    outcomeLabels,
+    isRecordTypeComposed: (recordType) => !composedRecordTypes || Object.hasOwn(composedRecordTypes, recordType),
+  });
   // Built below, once the start has the app pages and the record types they open; a task reads it
   // only once the start finished.
   let readTaskApprovalRecords: ReadTaskApprovalRecords = () =>
@@ -367,8 +374,13 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     approvalsModule({ logger: core.logger, approvals }),
     customFieldsManifest(customFields),
     moduleOptionsManifest(core.orm, moduleOptions),
+    // A sandbox runs every module its build has; only live turns them off.
+    ...(deployment.mode === "sandbox"
+      ? []
+      : [moduleOffManifest(createModuleOffService({ ...core, catalogue: catalogueOf(settings) }))]),
   ];
   const allRecordTypes = allRecordTypesOf(manifests, customFields, core.orm);
+  composedRecordTypes = allRecordTypes;
   const labels = createLabelService({ ...core, recordTypes: allRecordTypes });
   // One app-page service: the manifest opens records through it, and so does a task's approval link.
   const appPages = problems.need(() => createAppPages(core, pageDeclarations, allRecordTypes));
@@ -427,4 +439,16 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       },
     }),
   };
+}
+
+/** The catalogue `settings` names, or one built from the modules it runs. */
+function catalogueOf({ catalogue, modules }: ModuleSettings): readonly CatalogueModule[] {
+  return (
+    catalogue ??
+    modules.map(({ definition, web }) => ({
+      moduleId: definition.id,
+      origin: web ? "agent_built_module" : "built_in_module",
+      dependsOn: definition.dependsOn,
+    }))
+  );
 }

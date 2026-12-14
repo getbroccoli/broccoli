@@ -42,7 +42,7 @@ export interface CompositionServices {
   coreRoutes: express.Router;
   webShell: WebShell | undefined;
   sandbox: boolean;
-  requestReleaseStop: () => Promise<void>;
+  requestStop: () => Promise<void>;
 }
 
 /** Builds one composition: the people, resolvers, routes, GraphQL and handlers `modules` declare. */
@@ -70,7 +70,7 @@ export async function composeServer(
     logger,
     resolveSecurity,
     deployment.publicOrigin,
-    services.requestReleaseStop,
+    services.requestStop,
     deployment.trustedPublicOrigin,
   );
   mountServedRoutes(router, { graphql, modules, packageWeb, webApp, services });

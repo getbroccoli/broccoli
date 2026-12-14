@@ -61,6 +61,7 @@ export const OPERATIONS = [
   "DEVELOP_MODULES",
   "MANAGE_MODULE_OPTIONS",
   "MANAGE_LABELS",
+  "TURN_MODULES_ON_AND_OFF",
   "employees.MANAGE_TERMS",
   "documents.MANAGE_CATEGORIES",
 ] as const;
@@ -209,6 +210,7 @@ const ADMIN: ProfileDefinition = {
     "MANAGE_PERMISSIONS",
     "MANAGE_MODULE_OPTIONS",
     "MANAGE_LABELS",
+    "TURN_MODULES_ON_AND_OFF",
     "employees.MANAGE_TERMS",
     "documents.MANAGE_CATEGORIES",
   ],

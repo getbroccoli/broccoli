@@ -39,16 +39,17 @@ export interface GraphqlApi {
   stop(): Promise<void>;
 }
 
-type ReleaseStopRequest = { buildId: string; releaseId: string };
+/** A release, or a module switch, whose change the next start takes. */
+type StopRequest = { buildId: string; releaseId: string } | { moduleId: string };
 
-const releaseStop = Symbol("releaseStop");
+const stopRequest = Symbol("stopRequest");
 type HttpGraphqlContext = GraphqlContext & {
-  [releaseStop]?: (request: ReleaseStopRequest) => void;
+  [stopRequest]?: (request: StopRequest) => void;
 };
 
-/** Requests graceful stop after the HTTP response for a newly committed release. */
-export function stopAfterReleaseResponse(context: GraphqlContext, request: ReleaseStopRequest) {
-  (context as HttpGraphqlContext)[releaseStop]?.(request);
+/** Requests graceful stop after the HTTP response for a newly committed release or module switch. */
+export function stopAfterResponse(context: GraphqlContext, request: StopRequest) {
+  (context as HttpGraphqlContext)[stopRequest]?.(request);
 }
 
 /** Builds the schema from the modules' SDL and resolvers and starts Apollo Server. */
@@ -58,10 +59,10 @@ export async function startGraphqlApi(
   logger: Logger,
   resolveSecurity: SecurityResolver,
   publicOrigin: PublicOrigin,
-  requestReleaseStop?: (request: ReleaseStopRequest) => void | Promise<void>,
+  requestStop?: (request: StopRequest) => void | Promise<void>,
   trustedPublicOrigin?: PublicOrigin,
 ): Promise<GraphqlApi> {
-  const stop = requestReleaseStop && releaseStopOf(requestReleaseStop, logger);
+  const stop = requestStop && stopOf(requestStop, logger);
   const apollo = new ApolloServer<GraphqlContext>({
     schema: requireSessionOutsidePublicFields(
       makeExecutableSchema({
@@ -105,7 +106,7 @@ export async function startGraphqlApi(
 export function createContext(
   resolveSecurity: SecurityResolver,
   publicOrigin: PublicOrigin,
-  requestReleaseStop?: (request: ReleaseStopRequest) => void,
+  requestStop?: (request: StopRequest) => void,
   trustedPublicOrigin?: PublicOrigin,
 ) {
   return async ({
@@ -138,12 +139,12 @@ export function createContext(
           trustedLiveOrigin: () => trustedPublicOrigin?.(req) ?? Promise.resolve(null),
         },
       );
-      if (requestReleaseStop) {
+      if (requestStop) {
         let scheduled = false;
-        context[releaseStop] = (request) => {
+        context[stopRequest] = (request) => {
           if (scheduled) return;
           scheduled = true;
-          afterResponse(res, () => requestReleaseStop(request));
+          afterResponse(res, () => requestStop(request));
         };
       }
       return context;
@@ -189,15 +190,15 @@ class BrowserGraphqlContext extends GraphqlContext {
   }
 }
 
-/** Asks for the release stop without the request waiting for it; a failure is logged. */
-function releaseStopOf(
-  requestReleaseStop: (request: ReleaseStopRequest) => void | Promise<void>,
+/** Asks for the stop without the request waiting for it; a failure is logged. */
+function stopOf(
+  requestStop: (request: StopRequest) => void | Promise<void>,
   logger: Logger,
 ) {
-  return (request: ReleaseStopRequest) => {
+  return (request: StopRequest) => {
     void Promise.resolve()
-      .then(() => requestReleaseStop(request))
-      .catch(() => logger.error(request, "Live could not stop after a release request"));
+      .then(() => requestStop(request))
+      .catch(() => logger.error(request, "Live could not stop after a request"));
   };
 }
 

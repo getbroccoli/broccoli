@@ -132,8 +132,11 @@ export function createTaskService({
   transact,
   logger,
   outcomeLabels,
+  isRecordTypeComposed = () => true,
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   outcomeLabels: ReadOutcomeLabels;
+  /** False for the record types of a module that is off, whose tasks wait until it is on again. */
+  isRecordTypeComposed?: (recordType: string) => boolean;
 }): TaskService {
   const historyReader = createRecordHistoryReaderService(orm, { task: taskRecordType(orm) });
   const cancelInTransaction: TaskService["cancelInTransaction"] = async (
@@ -196,7 +199,8 @@ export function createTaskService({
         employeeId,
         resolvedRecentlySince(new Date()),
       );
-      return groupMyTasks(tasks, employeeId);
+      const composed = tasks.filter(({ record }) => !record || isRecordTypeComposed(record.recordType));
+      return groupMyTasks(composed, employeeId);
     },
 
     async readTask(ctx, taskId) {

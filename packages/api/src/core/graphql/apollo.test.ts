@@ -6,13 +6,13 @@ import { expect, it, onTestFinished } from "vitest";
 import type { GraphqlContext } from "@getbroccoli/sdk/graphql";
 
 import { createLogger, OWNER } from "#test/support";
-import { startGraphqlApi, stopAfterReleaseResponse } from "./apollo";
+import { startGraphqlApi, stopAfterResponse } from "./apollo";
 
 const release = { buildId: "approved-build", releaseId: "release-attempt" };
 
 it("hands off the committed release once after sending the GraphQL response", async () => {
   const http = await postMutation((context) => {
-    stopAfterReleaseResponse(context, release);
+    stopAfterResponse(context, release);
     return true;
   });
 
@@ -24,7 +24,7 @@ it("hands off the committed release once after sending the GraphQL response", as
 it("completes the release response when the stop callback throws synchronously", async () => {
   const http = await postMutation(
     (context) => {
-      stopAfterReleaseResponse(context, release);
+      stopAfterResponse(context, release);
       return true;
     },
     () => {
@@ -48,9 +48,9 @@ it.each(["before", "after"] as const)(
     const http = await postMutation(async (context) => {
       entered.resolve();
       try {
-        if (timing === "after") stopAfterReleaseResponse(context, release);
+        if (timing === "after") stopAfterResponse(context, release);
         await resume.promise;
-        if (timing === "before") stopAfterReleaseResponse(context, release);
+        if (timing === "before") stopAfterResponse(context, release);
         return true;
       } finally {
         resolved.resolve();
@@ -80,7 +80,7 @@ async function postMutation(
   const app = express();
   const server = createServer(app);
   const closed = Promise.withResolvers<void>();
-  const stops: { request: typeof release; completed: boolean }[] = [];
+  const stops: { request: unknown; completed: boolean }[] = [];
   let completed = false;
   app.use((_req, res, next) => {
     res.once("finish", () => {
@@ -108,7 +108,7 @@ async function postMutation(
     createLogger("silent"),
     () => Promise.resolve({ security: OWNER, renewedCookies: [] }),
     () => Promise.resolve("http://localhost"),
-    (request: typeof release) => {
+    (request: unknown) => {
       stops.push({ request, completed });
       onStop?.();
     },

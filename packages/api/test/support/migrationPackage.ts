@@ -5,20 +5,24 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 
-/** A small module archive with no build step. The SQL files contain ordinary read-only statements. */
+/** A small module archive with no build step, using read-only SQL by default. */
 export function migrationPackage(
   moduleId: string,
   journal: "declared" | "none" | "legacy" | "missing SQL" = "declared",
+  { sdk = "^0.1.0", dependsOn = [], migrationSql }: {
+    sdk?: string;
+    dependsOn?: readonly string[];
+    migrationSql?: string;
+  } = {},
 ) {
   using folder = mkdtempDisposableSync(join(tmpdir(), "broccoli-migration-package-"));
   const version = "0.1.0";
-  const definition = { id: moduleId, version, sdkRange: "^0.1.0", dependsOn: [] };
+  const definition = { id: moduleId, version, sdkRange: sdk, dependsOn };
+  const requirements = { sdk, webSdk: "^0.1.4", dependsOn };
   const manifest = {
     id: moduleId,
     version,
-    sdk: definition.sdkRange,
-    webSdk: "^0.1.4",
-    dependsOn: [],
+    ...requirements,
     server: "server/index.mjs",
     web: "web/index.js",
     migrations:
@@ -42,7 +46,7 @@ export function migrationPackage(
     });
     if (journal !== "missing SQL") {
       files["drizzle/0000_example.sql"] =
-        `select 'Café "menu"';\r\n--> statement-breakpoint\nselect '茶';\n`;
+        migrationSql ?? `select 'Café "menu"';\r\n--> statement-breakpoint\nselect '茶';\n`;
     }
   }
   for (const [path, content] of Object.entries(files)) {
@@ -58,5 +62,5 @@ export function migrationPackage(
     ),
   );
   const digest = "sha256:" + createHash("sha256").update(bytes).digest("hex");
-  return { moduleId, version, digest, bytes };
+  return { moduleId, version, digest, bytes, manifest: requirements };
 }

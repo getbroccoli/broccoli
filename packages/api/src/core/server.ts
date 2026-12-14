@@ -205,7 +205,7 @@ export async function startServer(
       coreRoutes,
       webShell,
       sandbox: mode === "sandbox",
-      requestReleaseStop: stop,
+      requestStop: stop,
     });
   } catch (error) {
     const stopStartup = () => stopStartupResources(database, jobRunner, owner);

@@ -1,0 +1,73 @@
+enum ModuleOrigin {
+  "Ships in the Broccoli image, such as Time off."
+  BUILT_IN_MODULE
+  "Built by an agent in Studio and published to live."
+  AGENT_BUILT_MODULE
+}
+
+enum ModuleOffCause {
+  TURNED_OFF_BY_ADMIN
+  "A start could not run it; it stays off until it is turned on again or a new version is published."
+  STOPPED_WORKING
+}
+
+enum ModuleStopReason {
+  "The package failed Broccoli's checks."
+  PACKAGE_REFUSED
+  "It was built for another Broccoli SDK version."
+  SDK_RANGE_UNMET
+  "One of its database migrations failed."
+  MIGRATION_FAILED
+  "Its code failed while Broccoli started it."
+  START_FAILED
+  "A module it needs is off."
+  DEPENDENCY_OFF
+}
+
+"A module an admin may turn off and on in Settings › Modules."
+type OptionalModule {
+  moduleId: String!
+  "From the module id, such as `Time off`."
+  name: String!
+  origin: ModuleOrigin!
+  "The ids of the optional modules it needs; core modules are always on."
+  needs: [String!]!
+  "Null while it is on."
+  off: ModuleOff
+}
+
+type ModuleOff {
+  cause: ModuleOffCause!
+  "Why it stopped working; null when an admin turned it off."
+  reason: ModuleStopReason
+  "For DEPENDENCY_OFF: the needed module that is off."
+  neededModuleId: String
+  "A code that explains the reason, such as a refusal or a migration failure and its SQLSTATE."
+  detail: String
+  "Null for DEPENDENCY_OFF."
+  offAt: DateTime
+}
+
+type Query {
+  "Every optional module this instance can run, with whether it is off; admins only."
+  optionalModules: [OptionalModule!]!
+}
+
+type Mutation {
+  optionalModules: OptionalModulesMutations!
+}
+
+"A switch that changes something restarts Broccoli after the response, without or with the module."
+type OptionalModulesMutations {
+  "Refused while an optional module that is on needs it."
+  turnOff(moduleId: String!): OptionalModulePayload!
+  "Also tries a module that stopped working again. Refused while it needs a module that is off."
+  turnOn(moduleId: String!): OptionalModulePayload!
+}
+
+type OptionalModulePayload {
+  optionalModule: OptionalModule
+  error: OptionalModuleSwitchError
+}
+
+union OptionalModuleSwitchError = ConflictError | NotFoundError

@@ -210,7 +210,9 @@ export async function nextSandboxRun(orm: Orm, runId: string) {
 
 export async function storedCandidate(
   live: SandboxLive,
-  candidate = migrationPackage("acme.example"),
+  candidate: { moduleId: string; version: string; digest: string; bytes: Buffer;
+    manifest?: typeof modulePackages.$inferInsert.manifest;
+  } = migrationPackage("acme.example"),
   viaAgentConnection = live.agent.agentConnection!.id,
 ) {
   const { orm } = live.dependencies;
@@ -226,7 +228,7 @@ export async function storedCandidate(
     digest,
     module: moduleId,
     version,
-    manifest: { sdk: "^0.1.0", webSdk: "^0.1.4", dependsOn: [] },
+    manifest: candidate.manifest ?? { sdk: "^0.1.0", webSdk: "^0.1.4", dependsOn: [] },
     submittedBy: live.owner.user!.userId,
     viaAgentConnection,
     submittedAt: new Date("2026-01-01T00:00:00Z"),

@@ -196,6 +196,24 @@ test("keeps tasks closed within fourteen days and excludes tasks closed fifteen 
   expect(tasks.resolvedRecently.map(({ id }) => id)).toEqual([cancelled.id, done.id]);
 });
 
+test("leaves out tasks on record types that are not composed", async ({ orm, seed }) => {
+  const assignee = await seed.employee();
+  const ctx = signedIn(orm, { employeeId: assignee.id, profiles: ["EMPLOYEE"] });
+  const visible = await seed.task({
+    assigneeEmployeeId: assignee.id,
+    record: { recordType: "employee", recordId: assignee.id },
+  });
+  await seed.task({
+    assigneeEmployeeId: assignee.id,
+    record: { recordType: "example", recordId: "example-1" },
+  });
+  const service = taskService(orm, { isRecordTypeComposed: (type) => type === "employee" });
+
+  const tasks = await service.listMyTasks(ctx);
+
+  expect(tasks.needsYou).toEqual([visible]);
+});
+
 test("returns empty groups for a caller without an employee", async ({ orm, seed }) => {
   const assignee = await seed.employee();
   await seed.task({

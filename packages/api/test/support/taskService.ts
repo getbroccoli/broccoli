@@ -14,9 +14,20 @@ export function taskService(
   {
     transact = testTransactor(orm),
     outcomeLabels = () => Promise.resolve(new Map()),
-  }: { transact?: Transact; outcomeLabels?: ReadOutcomeLabels } = {},
+    isRecordTypeComposed,
+  }: {
+    transact?: Transact;
+    outcomeLabels?: ReadOutcomeLabels;
+    isRecordTypeComposed?: (recordType: string) => boolean;
+  } = {},
 ) {
-  return createTaskService({ orm, transact, logger: createLogger("silent"), outcomeLabels });
+  return createTaskService({
+    orm,
+    transact,
+    logger: createLogger("silent"),
+    outcomeLabels,
+    isRecordTypeComposed,
+  });
 }
 
 /** Task custom field writes on `orm`, checked by these custom fields, with silent logs. */
