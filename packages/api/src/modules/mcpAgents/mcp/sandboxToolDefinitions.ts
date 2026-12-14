@@ -18,6 +18,7 @@ import {
   STARTING_DATA,
   SUPPORTED_STARTING_DATA,
 } from "../../../core/sandboxes";
+import { MODULE_OFF_CAUSES, MODULE_STOP_REASONS_STORED } from "../../../core/moduleOff";
 import type { AgentToolDefinition } from "./mcpAgentToolDefinitions";
 
 /** The area a token reaches to call any sandbox tool. */
@@ -139,7 +140,7 @@ export const LIVE_COPY_WARNING =
 export const SANDBOX_STATUS = {
   title: "Sandbox status",
   description:
-    "Your preview, or the one named: the build, its ready mark, what became of publishing it (lastPublish), the newest run's state, and the migration counts reported by the sandbox, with what to do next when its run needs it.",
+    "Your preview, or the one named: the build, its ready mark, what became of publishing it (lastPublish), the newest run's state, and the migration counts reported by the sandbox, with what to do next when its run needs it; and live's modules that are off, with why.",
   inputSchema: { sandboxId: SANDBOX_ID.optional() },
   outputSchema: {
     sandboxes: z.array(
@@ -216,6 +217,23 @@ export const SANDBOX_STATUS = {
           .nullable(),
       }),
     ),
+    live: z
+      .object({
+        sdk: z.string().describe("The Broccoli SDK version live runs."),
+        webSdk: z.string().describe("The web SDK version live runs."),
+        modulesOff: z.array(
+          z.object({
+            moduleId: z.string(),
+            cause: z.enum(MODULE_OFF_CAUSES),
+            reason: z.enum(MODULE_STOP_REASONS_STORED).nullable(),
+            detail: z.string().nullable(),
+            digest: z.string().nullable().describe("The package that stopped working."),
+          }),
+        ),
+      })
+      .describe(
+        "Live's modules that are off. stopped_working ones stay off until a new version is published: fix the reason against these SDK versions, preview, and ask for review. turned_off_by_admin ones an admin turns on in Settings › Modules.",
+      ),
   },
   annotations: { readOnlyHint: true },
 };

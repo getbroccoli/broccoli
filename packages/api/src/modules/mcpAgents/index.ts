@@ -16,6 +16,7 @@ import {
   type SandboxService,
 } from "../../core/sandboxes";
 import { ensureSecret } from "../../core/secrets";
+import { moduleOffRepository } from "../../core/moduleOff";
 import type { ModuleOptionsService } from "../../core/moduleOptions";
 import type { TaskService } from "../../core/tasks";
 import { employeeDirectory } from "../employees";
@@ -97,6 +98,9 @@ function sandboxToolsOf(
     preparation,
     readouts: sandboxReadouts,
     demoOwnerName: dependencies.demoOwnerName,
+    readModulesOff: async () => [
+      ...(await moduleOffRepository(dependencies.orm).readAll()).values(),
+    ],
     packages: createModulePackageService({
       ...dependencies,
       files: createFileStorageService(),

@@ -9,7 +9,12 @@ import { createResolvers } from "./graphql";
 // Public values.
 export { createModuleOffService, stoppedModuleEmailsJob } from "./app";
 export { moduleOffRepository } from "./db";
-export { moduleNameOf, modulesOffOf } from "./domain";
+export {
+  MODULE_OFF_CAUSES,
+  MODULE_STOP_REASONS_STORED,
+  moduleNameOf,
+  modulesOffOf,
+} from "./domain";
 
 // Public types.
 export type { ModuleOffService, OptionalModuleView } from "./app";

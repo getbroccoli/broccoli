@@ -1,7 +1,8 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { SDK_VERSION } from "@getbroccoli/sdk/module";
 import {
   PERMISSION_PROFILES,
   PrincipalSecurityContext,
@@ -20,7 +21,9 @@ import {
   taskService,
 } from "#test/support";
 import { createAgentActivityService } from "../../../core/agentAccess";
+import { moduleOffRepository } from "../../../core/moduleOff";
 import { createModuleOptionsService } from "../../../core/moduleOptions";
+import { WEB_SDK_VERSION } from "../../../core/modulePackageWeb";
 import {
   createSandboxReadoutService,
   createSandboxService,
@@ -109,6 +112,35 @@ sandboxTest(
   },
 );
 
+sandboxTest(
+  "sandbox_status lists live's modules that are off with live's SDK versions",
+  async ({ live, orm }) => {
+    const digest = "sha256:" + "a".repeat(64);
+    await orm.execute(sql`
+      insert into module_off (module_id, cause, reason, detail, digest, release)
+      values ('acme.leaveReports', 'stopped_working', 'sdk_range_unmet',
+        'SDK_RANGE_UNMET', ${digest}, '1.0')
+    `);
+    const agent = await sandboxClient(live, live.agent);
+
+    const status = await agent.callTool({ name: "sandbox_status", arguments: {} });
+
+    expect(status.structuredContent).toHaveProperty("live", {
+      sdk: SDK_VERSION,
+      webSdk: WEB_SDK_VERSION,
+      modulesOff: [
+        {
+          moduleId: "acme.leaveReports",
+          cause: "stopped_working",
+          reason: "sdk_range_unmet",
+          detail: "SDK_RANGE_UNMET",
+          digest,
+        },
+      ],
+    });
+  },
+);
+
 async function sandboxClient(
   live: SandboxLive,
   ctx: SecurityContext,
@@ -137,6 +169,7 @@ async function sandboxClient(
         sandboxes,
         readouts,
         demoOwnerName: "Avery Stone",
+        readModulesOff: async () => [...(await moduleOffRepository(core.orm).readAll()).values()],
         packages: createModulePackageService({
           ...core,
           connections: agentConnectionService(core.orm),

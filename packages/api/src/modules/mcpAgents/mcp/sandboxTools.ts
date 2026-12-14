@@ -12,6 +12,9 @@ import {
   SandboxSlotBusy,
   type SupportedStartingData,
 } from "../../../core/sandboxes";
+import { SDK_VERSION } from "@getbroccoli/sdk/module";
+import type { ModuleOffRow } from "../../../core/moduleOff";
+import { WEB_SDK_VERSION } from "../../../core/modulePackageWeb";
 import type { ModulePackageService } from "../../modulePackages";
 import type { SandboxReviewService } from "../app";
 import type { AgentCaller } from "./mcpAgentTools";
@@ -51,6 +54,8 @@ interface LiveSandboxTools {
   readouts?: SandboxReadoutService;
   /** The demo owner's name, which no sample ticket may name. */
   demoOwnerName: string;
+  /** Live's modules that are off. */
+  readModulesOff: () => Promise<readonly ModuleOffRow[]>;
 }
 
 /** Every sandbox tool, listed whatever the agent slot's state, since agents keep the list they first read. */
@@ -108,7 +113,7 @@ function registerSlotRequests(
 function registerLiveTools(
   server: McpServer,
   caller: AgentCaller,
-  { sandboxes, packages, review, readouts, demoOwnerName }: LiveSandboxTools,
+  { sandboxes, packages, review, readouts, demoOwnerName, readModulesOff }: LiveSandboxTools,
   run: AgentToolRun,
 ): void {
   const { ctx, clientId, origin } = caller;
@@ -147,6 +152,19 @@ function registerLiveTools(
       tool: "sandbox_status",
       answer: async () => ({
         sandboxes: (await sandboxes.status(ctx, input)).sandboxes.map(statusAnswerOf),
+        live: {
+          sdk: SDK_VERSION,
+          webSdk: WEB_SDK_VERSION,
+          modulesOff: (await readModulesOff()).map(
+            ({ moduleId, cause, reason, detail, digest }) => ({
+              moduleId,
+              cause,
+              reason,
+              detail,
+              digest,
+            }),
+          ),
+        },
       }),
       countOf: ({ sandboxes: shown }) => shown.length,
     }),
