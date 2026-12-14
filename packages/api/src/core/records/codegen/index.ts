@@ -6,6 +6,7 @@ export const codegenMappers = {
   RecordChangeAuthor: "@getbroccoli/sdk/records#HistoryAuthor",
   AnyRecord: "./core/records#LoadedRecord",
   RecordRow: "./core/records#RecordRow as RecordRowModel",
+  RecordGroup: "./core/records#RecordGroupRow",
   RecordTypeDescription: "./core/records#RecordTypeDescription as RecordTypeDescriptionModel",
   FieldDescriptionInfo: "@getbroccoli/sdk/records#FieldDescription",
   RecordsMutations: "Record<PropertyKey, never>",

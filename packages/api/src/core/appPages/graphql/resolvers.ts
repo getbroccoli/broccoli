@@ -12,6 +12,7 @@ export function createResolvers(appPages: AppPageService): Resolvers {
           page && {
             id: page.address,
             moduleId: page.moduleId,
+            path: page.path,
             specJson: page.spec,
             stateJson: page.state,
             trailJson: page.trail,

@@ -56,8 +56,14 @@ export function fieldProblem(
   }
   if (field.sortable && field.kind === "labels")
     return "is sortable, which a labels field cannot be";
+  if (field.groupable && !(field.filterable && GROUPABLE_KINDS.includes(field.kind))) {
+    return "is groupable, which only a filterable choice, person or boolean field can be";
+  }
   if (field.kind === "link" && !reaches(field.to)) {
     return "must link to a record type with a port of this module or one it depends on";
   }
   return null;
 }
+
+/** The kinds whose values a list groups its records by. */
+const GROUPABLE_KINDS: readonly FieldKind[] = ["choice", "person", "boolean"];

@@ -53,6 +53,8 @@ export interface AppPageService {
 export interface OpenedAppPage {
   address: string;
   moduleId: string;
+  /** The page's declared pattern, such as `projects/:project/items`. */
+  path: string;
   spec: PageSpec;
   /** The module's pages above this one, shortest first. */
   trail: { title: string; address: string }[];
@@ -149,6 +151,7 @@ export function createAppPageService({
       return {
         address,
         moduleId: page.moduleId,
+        path: page.path,
         spec: withToday(page.spec, dateInLondon(new Date())),
         trail: trailOf(pages, page, values, titles),
         state,

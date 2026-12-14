@@ -204,17 +204,18 @@ it("drops an image queued before the editor is destroyed", async () => {
   expect(upload).not.toHaveBeenCalled();
 });
 
-it("takes away the upload chip and shows the refusal without changing the text", async () => {
-  const showRefusal = vi.fn();
+it("keeps a refused upload in place with its reason without changing the text", async () => {
   const images = {
     uploadOf: () => () => Promise.resolve({ refusal: "Upload refused." }),
-    showRefusal,
+    showRefusal: () => {},
   };
   const { editor, root } = await editorOf("Notes", undefined, images);
 
   uploadImageAtCursor(editor, new File(["image"], "proof.png", { type: "image/png" }));
 
-  await vi.waitFor(() => expect(showRefusal).toHaveBeenLastCalledWith("Upload refused."));
+  await vi.waitFor(() =>
+    expect(root.querySelector("[role=alert]")?.textContent).toBe("Upload refused."),
+  );
   expect(root.querySelector("[role=status]")).toBeNull();
   expect(editor.action(getMarkdown())).toBe("Notes\n");
 });

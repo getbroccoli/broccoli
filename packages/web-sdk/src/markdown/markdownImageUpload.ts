@@ -5,6 +5,7 @@ import { $prose } from "@milkdown/utils";
 
 import { t } from "../copy";
 import { imageMarkdownOf, IMAGE_MIME_TYPES } from "./markdownImage";
+import { createUploadBlock } from "./markdownImageUploadBlock";
 
 export type UploadMarkdownImage = (
   file: File,
@@ -16,6 +17,9 @@ export type MarkdownImageOptions = {
   showRefusal: (refusal: string | undefined) => void;
   onPendingChange?: (pending: boolean) => void;
 };
+
+/** An image upload's result, or nothing when the editor closed before it finished. */
+type UploadResult = Awaited<ReturnType<UploadMarkdownImage>> | undefined;
 
 /** Keeps an upload's place mapped through edits without putting a placeholder in the saved text. */
 export function markdownImageUpload(options: MarkdownImageOptions) {
@@ -103,75 +107,106 @@ function receiveImages(
 ): boolean {
   const session = uploadSessions.get(view);
   if (!session || !view.editable || files.length === 0) return false;
-  const { uploadOf, showRefusal, onPendingChange } = session.options;
-  const upload = uploadOf();
-  if (!upload) return false;
-  const { signal } = session.controller;
-  showRefusal(undefined);
+  if (!session.options.uploadOf()) return false;
+  session.options.showRefusal(undefined);
   for (const file of files) {
     if (!IMAGE_MIME_TYPES.includes(file.type)) {
-      showRefusal(t("attachments.unsupportedFile"));
+      session.options.showRefusal(t("attachments.unsupportedFile"));
       continue;
     }
-    session.pending += 1;
-    if (session.pending === 1) onPendingChange?.(true);
-    void uploadAt(view, file, pos, upload, signal, parse, showRefusal).finally(() => {
-      if (signal.aborted) return;
-      session.pending -= 1;
-      if (session.pending === 0) onPendingChange?.(false);
-    });
+    void uploadAt(view, file, pos, session, parse);
   }
   return true;
 }
 
 type UploadChange = { add: Decoration } | { remove: symbol };
 const uploads = new PluginKey<DecorationSet>("markdownImages");
-const uploadSessions = new WeakMap<
-  EditorView,
-  {
-    controller: AbortController;
-    pending: number;
-    options: MarkdownImageOptions;
-  }
->();
+type UploadSession = {
+  controller: AbortController;
+  pending: number;
+  options: MarkdownImageOptions;
+};
+const uploadSessions = new WeakMap<EditorView, UploadSession>();
 
+/**
+ * Shows a block where the image will land, and keeps it there through the upload until it becomes
+ * the image, is refused, or the person removes it.
+ */
 async function uploadAt(
   view: EditorView,
   file: File,
   pos: number,
-  upload: UploadMarkdownImage,
-  signal: AbortSignal,
+  session: UploadSession,
   parse: ParseMarkdown,
-  showRefusal: MarkdownImageOptions["showRefusal"],
 ) {
   const uploadId = Symbol();
-  const widget = Decoration.widget(
-    pos,
-    () => {
-      const chip = document.createElement("span");
-      chip.dataset.type = "image";
-      chip.setAttribute("role", "status");
-      chip.textContent = t("attachments.uploading", { name: file.name });
-      return chip;
-    },
-    { uploadId },
-  );
-  view.dispatch(view.state.tr.setMeta(uploads, { add: widget } satisfies UploadChange));
+  const block = createUploadBlock(file, view.dom.clientWidth);
+  const widget = Decoration.widget(pos, () => block.dom, { uploadId });
+  view.dispatch(view.state.tr.setMeta(uploads, { add: widget }));
 
-  const result = await Promise.resolve()
-    .then(() => (signal.aborted ? undefined : upload(file, signal)))
-    .catch(() => ({ refusal: t("attachments.uploadFailed") }));
-  if (!result || signal.aborted || view.isDestroyed) return;
-  if ("refusal" in result) showRefusal(result.refusal);
+  const placeOf = () =>
+    uploads
+      .getState(view.state)
+      ?.find(undefined, undefined, (spec: { uploadId?: symbol }) => spec.uploadId === uploadId)[0];
+  const removeBlock = () => {
+    if (!placeOf()) return;
+    view.dispatch(view.state.tr.setMeta(uploads, { remove: uploadId }));
+  };
 
-  const place = uploads
-    .getState(view.state)
-    ?.find(undefined, undefined, (spec: { uploadId?: symbol }) => spec.uploadId === uploadId)[0];
-  if (!place) return;
-  const transaction = view.state.tr.setMeta(uploads, { remove: uploadId } satisfies UploadChange);
-  if ("id" in result) {
-    const image = parse(imageMarkdownOf(file.name, result.id)).firstChild?.firstChild;
-    if (image?.type.name === "image") transaction.replaceRangeWith(place.from, place.from, image);
+  const upload = async (): Promise<void> => {
+    const uploadFile = session.options.uploadOf();
+    if (!uploadFile || session.controller.signal.aborted || view.isDestroyed) return;
+    block.showUploading();
+    startPending(session);
+    try {
+      const result = await attemptUpload(file, uploadFile, session);
+      if (!result || session.controller.signal.aborted || view.isDestroyed) return;
+      if ("refusal" in result) {
+        block.showFailure(result.refusal, { retry: () => void upload(), remove: removeBlock });
+        return;
+      }
+
+      const place = placeOf();
+      if (!place) return;
+      const transaction = view.state.tr.setMeta(uploads, { remove: uploadId });
+      const image = parse(imageMarkdownOf(file.name, result.id)).firstChild?.firstChild;
+      if (image?.type.name === "image") transaction.replaceRangeWith(place.from, place.from, image);
+      view.dispatch(transaction);
+    } finally {
+      settlePending(session);
+    }
+  };
+
+  await upload();
+}
+
+/** Counts a file's upload as pending, so the form knows a save is not final yet. */
+function startPending(session: UploadSession) {
+  session.pending += 1;
+  if (session.pending === 1) session.options.onPendingChange?.(true);
+}
+
+/** Ends an upload's wait only once its result is in the text, or once it is refused. */
+function settlePending(session: UploadSession) {
+  if (session.controller.signal.aborted) return;
+  session.pending -= 1;
+  if (session.pending === 0) session.options.onPendingChange?.(false);
+}
+
+/** Uploads the file once, reporting a refusal in place of an error so the block can offer Retry. */
+async function attemptUpload(
+  file: File,
+  upload: UploadMarkdownImage,
+  session: UploadSession,
+): Promise<UploadResult> {
+  const { controller } = session;
+  try {
+    // Let a teardown that starts in the same tick abort the upload before it is sent.
+    return await Promise.resolve().then(() =>
+      controller.signal.aborted ? undefined : upload(file, controller.signal),
+    );
+  } catch {
+    if (controller.signal.aborted) return undefined;
+    return { refusal: t("attachments.uploadFailed") };
   }
-  view.dispatch(transaction);
 }

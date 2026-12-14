@@ -66,6 +66,7 @@ export function RecordListBulkBar({
           </BulkActionsDisabled>
         }
         onClear={bulk.clear}
+        selectAll={bulk.selectAll}
       />
     </ClearBulkSelection>
   );

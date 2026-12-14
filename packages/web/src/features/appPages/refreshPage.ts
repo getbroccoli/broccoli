@@ -4,6 +4,7 @@ import {
   PageRecordAccessDocument,
   PageRecordDocument,
   RecordHistoryDocument,
+  RecordListGroupsDocument,
   RecordListRowsDocument,
 } from "@/__generated__/graphql";
 
@@ -28,6 +29,7 @@ export async function refreshPage(
     apolloClient.refetchQueries({
       include: [
         RecordListRowsDocument,
+        RecordListGroupsDocument,
         PageRecordDocument,
         PageRecordAccessDocument,
         RecordHistoryDocument,

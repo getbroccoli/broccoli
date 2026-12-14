@@ -28,6 +28,7 @@ export const CREATED_BY: ListField = {
   kind: "TEXT",
   filterable: false,
   sortable: false,
+  groupable: false,
   to: null,
   required: false,
   default: null,

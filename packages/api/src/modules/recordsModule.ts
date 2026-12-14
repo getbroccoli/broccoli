@@ -3,7 +3,7 @@ import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import type { BuiltInModuleManifest } from "../core/moduleManifest";
 import { recordsManifest } from "../core/records";
-import { createRecordAuthorNames } from "./employees";
+import { createRecordAuthorNames, createRecordPersonNames } from "./employees";
 import { attachmentDeps } from "./recordAttachments";
 
 /** The core records manifest, wired with the files, connections and people's names it reads. */
@@ -18,6 +18,7 @@ export function recordsModule(
     recordTypes,
     attachmentDeps(core),
     createRecordAuthorNames(core),
+    createRecordPersonNames(core),
     saveField,
     historyCauseLabels,
   );

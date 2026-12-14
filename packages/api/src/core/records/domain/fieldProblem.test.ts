@@ -87,3 +87,19 @@ it.for<FieldDescription>([
 ])("accepts the $kind field $name", (field) => {
   expect(fieldProblem(field, reachable)).toBeNull();
 });
+
+it.for<FieldDescription>([
+  { name: "reference", label: "Reference", kind: "text", filterable: true, groupable: true },
+  { name: "members", label: "Members", kind: "people", groupable: true },
+  { ...stage, filterable: false, groupable: true },
+])("refuses to group the $kind field $name", (field) => {
+  expect(fieldProblem(field, reachable)).not.toBeNull();
+});
+
+it.for<FieldDescription>([
+  { ...stage, filterable: true, groupable: true },
+  { name: "driver", label: "Driver", kind: "person", filterable: true, groupable: true },
+  { name: "done", label: "Done", kind: "boolean", filterable: true, groupable: true },
+])("accepts grouping by the filterable $kind field", (field) => {
+  expect(fieldProblem(field, reachable)).toBeNull();
+});

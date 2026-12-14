@@ -1,5 +1,11 @@
 # @getbroccoli/create-module
 
+## 0.1.8
+
+### Changed
+
+- The template depends on `@getbroccoli/sdk` 0.1.25, and the parking space list groups by Holder.
+
 ## 0.1.7
 
 ### Changed

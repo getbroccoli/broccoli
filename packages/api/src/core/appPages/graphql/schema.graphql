@@ -3,6 +3,8 @@ type AppPage {
   "The address, also its cache key."
   id: ID!
   moduleId: String!
+  "The page's declared pattern, such as projects/:project/items, which every address it matches shares."
+  path: String!
   "The checked page spec the browser renders."
   specJson: JSON!
   "The page's state: me, the viewer's employee id, and route, each address param's text or record."

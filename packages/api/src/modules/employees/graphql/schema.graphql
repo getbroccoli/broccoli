@@ -604,6 +604,8 @@ type Query {
     orderBy: EmployeeOrder = { field: NAME, direction: ASC }
     filter: EmployeeFilter
   ): EmployeeConnection!
+  "How many of the employees employees would list with this filter are in each department, by department name ignoring case, with the employees in none last."
+  employeeDepartmentGroups(filter: EmployeeFilter): [EmployeeDepartmentGroup!]!
   "Every set of terms, the default first, then by name. Admins only."
   allTerms: [Terms!]!
   "One set of terms; null when none has this id. Admins only."
@@ -790,6 +792,13 @@ type LocationDeletePayload {
 }
 
 union LocationDeleteError = NotFoundError | ConflictError
+
+"How many filtered employees are in one department."
+type EmployeeDepartmentGroup {
+  "Null for the employees in no department."
+  department: Department
+  count: Int!
+}
 
 "A named part of the company each person may belong to, one at a time."
 type Department {

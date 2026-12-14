@@ -1,4 +1,10 @@
-import { type ApolloCache, type ApolloClient, gql, type InMemoryCache } from "@apollo/client";
+import {
+  type ApolloCache,
+  type ApolloClient,
+  gql,
+  type InMemoryCache,
+  makeVar,
+} from "@apollo/client";
 import type { FragmentDefinitionNode } from "graphql";
 
 /** Marks what a feature caches beyond the graph stale when a record changes. */
@@ -10,6 +16,9 @@ export interface ChangedRecord {
   id?: string;
   operation?: "CREATED" | "UPDATED" | "DELETED";
 }
+
+/** Grows with every live record change, for lists whose rows the cache does not hold, such as a grouped list's. */
+export const recordListsRevision = makeVar(0);
 
 /** Matches the app's own record objects, by the interface they implement. */
 const ANY_RECORD = gql`
@@ -51,6 +60,7 @@ export async function markRecordsStale(
     readElsewhere = () => false,
   }: { everyOpenQuery?: boolean; readElsewhere?: (queryName: string) => boolean } = {},
 ): Promise<void> {
+  recordListsRevision(recordListsRevision() + 1);
   const cache = client.cache as InMemoryCache;
   const placed = new Set(records.filter((record) => isPlaced(cache, record)));
   const listed = records.filter((record) => !placed.has(record) || changesLists(record));

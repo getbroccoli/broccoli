@@ -187,6 +187,11 @@ export interface RecordPort {
   fields: readonly FieldDescription[];
   /** One keyset page of the records the caller may read that meet `args`, in its order. */
   list(ctx: SecurityContext, args: RecordListArgs): Promise<Connection<PortRecord>>;
+  /**
+   * How many records the caller may read that meet `args` hold each value of a field marked
+   * `groupable`, in no set order; required when a field is groupable. `countRecordGroups` builds it.
+   */
+  groups?(ctx: SecurityContext, args: RecordGroupArgs): Promise<RecordGroup[]>;
   /** The records among these canonical ids the caller may read, by id. */
   read(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, PortRecord>>;
   /**
@@ -220,6 +225,8 @@ export interface FieldDescription {
   to?: string;
   filterable?: boolean;
   sortable?: boolean;
+  /** A filterable choice, person or boolean field a list may group its records by. */
+  groupable?: boolean;
 }
 
 /** One value a choice field offers. */
@@ -268,6 +275,21 @@ export interface RecordListArgs extends PageArgs {
     /** Each further set of ids must also match at least one of the record's labels. */
     alsoAnyOf?: readonly (readonly string[])[];
   };
+}
+
+/** What `RecordPort.groups` takes: the list's conditions, without order or page, and the field to group by. */
+export type RecordGroupArgs = Pick<
+  RecordListArgs,
+  "filter" | "titleContains" | "customFields" | "labels"
+> & { field: string };
+
+/**
+ * One value of a field among the records that meet the conditions, and how many hold it: the value
+ * a filter's `equals` takes; null for the records without one.
+ */
+export interface RecordGroup {
+  value: string | boolean | null;
+  count: number;
 }
 
 /**

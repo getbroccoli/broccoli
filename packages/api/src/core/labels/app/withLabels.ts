@@ -1,7 +1,9 @@
 import type { Orm } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 import type {
   FieldDescription,
   PortRecord,
+  RecordGroupArgs,
   RecordListArgs,
   RecordPort,
   RecordType,
@@ -51,6 +53,10 @@ function labelPort<Port extends RecordPort>(port: Port, orm: Orm, recordType: Re
       const fill = await withValues(page.edges.map(({ node }) => node));
       return { ...page, edges: page.edges.map((edge) => ({ ...edge, node: fill(edge.node) })) };
     },
+    ...(port.groups && {
+      groups: (ctx: SecurityContext, args: RecordGroupArgs) =>
+        port.groups!(ctx, listArgs(recordType, args)),
+    }),
     read: async (ctx, ids) => {
       const rows = await port.read(ctx, ids);
       const fill = await withValues([...rows.values()]);
@@ -59,7 +65,10 @@ function labelPort<Port extends RecordPort>(port: Port, orm: Orm, recordType: Re
   };
 }
 
-function listArgs(recordType: RecordType, args: RecordListArgs): RecordListArgs {
+function listArgs<Args extends RecordListArgs | RecordGroupArgs>(
+  recordType: RecordType,
+  args: Args,
+): Args {
   const conditions = args.filter?.filter(({ field }) => field === "labels") ?? [];
   if (!conditions.length) return args;
   const [anyOf, ...alsoAnyOf] = conditions.flatMap((condition) => {

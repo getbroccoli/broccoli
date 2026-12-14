@@ -18,7 +18,7 @@ import type {
   TermsService,
   WorkingPatternService,
 } from "../app";
-import { employeeResolvers } from "./employeeResolvers";
+import { departmentGroupResolvers, employeeResolvers } from "./employeeResolvers";
 import { employmentTermsResolvers } from "./employmentTermsResolvers";
 import { WEEK_FIELDS } from "./weekFields";
 import { ALL_DEPARTMENTS, DEFAULT_TERMS, type EmployeeLoaders } from "./loaders";
@@ -58,17 +58,15 @@ export function createResolvers(
         const found = await Promise.all(parseAskedEmployeeIds(ids).map((id) => employee.load(id)));
         return found.filter((person) => person !== null);
       },
-      employees: (_parent, { first, after, orderBy, filter }, context) =>
-        services.listEmployees(context.getActor(), {
-          first: first ?? undefined,
-          after,
-          orderBy,
-          filter,
-        }),
+      employees: (_parent, { first, ...args }, context) =>
+        services.listEmployees(context.getActor(), { ...args, first: first ?? undefined }),
+      employeeDepartmentGroups: (_parent, { filter }, context) =>
+        services.countByDepartment(context.getActor(), filter),
       allTerms: (_parent, _args, context) => services.listTerms(context.getActor()),
       terms: (_parent, { id }, context) => services.readTerms(context.getActor(), id),
       ...terms.Query,
     },
+    EmployeeDepartmentGroup: departmentGroupResolvers(loaders),
     Task: {
       // The assignee's deletion deletes the task, so the assignee is always there.
       assignee: async ({ assigneeEmployeeId }, _args, context) =>

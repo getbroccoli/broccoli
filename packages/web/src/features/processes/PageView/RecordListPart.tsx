@@ -13,7 +13,6 @@ import { type ReactNode, useContext, useState } from "react";
 
 import { t } from "@/i18n";
 
-import { bulkScopeOf } from "./bulkAction";
 import { FoldHeading } from "./FoldHeading";
 import { foldTitleOf } from "./foldTitleOf";
 import { PageCall } from "./pageCall";
@@ -22,14 +21,13 @@ import { RecordListBulkBar, RecordListPageCheck } from "./RecordListBulkBar";
 import { recordListToolbar } from "./recordListToolbar";
 import { useRowCheck, useRowPick } from "./rowControls";
 import { recordListColumns } from "./recordListColumns";
-import { type ListRow, RecordListRows } from "./RecordListRows";
+import { RecordListRows } from "./RecordListRows";
 import { useTabRowCount } from "./tabRows";
 import { useLinkedLabels } from "./useLinkedLabels";
 import { useRecordList } from "./useRecordList";
-import { withCreatedBy } from "./usePageRecord";
+import { shownRowsOf } from "./recordListGroups";
 import { useRecordListBulk } from "./useRecordListBulk";
-
-type Row = ListRow;
+import { useRecordListId } from "./useSavedRecordListView";
 
 /** The bulk bar's box above the rows, where it is not in the table's card. */
 const BULK_BAR_BOX =
@@ -59,31 +57,29 @@ export function RecordListPart({
     element.props,
     Boolean(bindings?.checkState) || changeEvent.bound || Boolean(element.props.bulkSetFields),
   );
-  const { types, type, query, after, setAfter, changeSearch, records, viewer } = listState;
+  const { types, type, query, after, changeSearch, viewer } = listState;
+  const { listRead, connection, groupCount, more, tableGroups, rows, matching, pager } =
+    shownRowsOf(listState, element.props.recordType);
   const { refresh: refreshPage } = useContext(PageCall);
-  const { columns, sort } = query;
-  const main = query.hasToolbar || query.views.length > 0;
+  const listId = useRecordListId(element.props.recordType);
+  const { columns, sort, hasToolbar } = query;
+  const main = hasToolbar || query.views.length > 0;
   const hasFilterBar = Boolean(element.props.filterBar && type);
   const canFilter = viewer.canFilter;
   const showControls = main || hasFilterBar;
   const filtered = query.viewerFilter.length > 0 || viewer.chipFilters.length > 0;
-  const connection = records.data?.records;
-  const more = connection?.pageInfo.hasNextPage ?? false;
   // The first list of a tab counts it; it reports after each load.
-  useTabRowCount(after === null ? connection?.edges.length : undefined, more, main || canFilter);
-  const rows: Row[] | undefined = connection?.edges.map(({ node }) => ({
-    id: node.id,
-    title: node.title,
-    values: withCreatedBy(node),
-    canUpdate: node.access?.canUpdate,
-    editableFields: node.access?.editableFields,
-  }));
+  useTabRowCount(
+    query.group ? groupCount : after === null ? connection?.edges.length : undefined,
+    more,
+    main || canFilter,
+  );
   const fields = columns.flatMap(
     (name) => fieldsOf(type).find((field) => field.name === name) ?? [],
   );
   const labels = useLinkedLabels(fields, rows);
   const refused = types.data && !type;
-  const failed = (types.error && !types.data) || (records.error && !records.data);
+  const failed = (types.error && !types.data) || (listRead.error && !listRead.data);
   const check = useRowCheck(
     checkField,
     type?.fields.find(({ name }) => name === checkField)?.label ?? "",
@@ -106,26 +102,26 @@ export function RecordListPart({
     refused,
     failed,
     // The rows wait on the record type, so a failed type read is the one to try again.
-    retry: () => void (types.error ? types.refetch() : records.refetch()),
+    retry: () => void (types.error ? types.refetch() : listRead.refetch()),
   });
-  const isLoading = records.loading && Boolean(records.data);
+  const isLoading = listRead.loading && Boolean(listRead.data);
   const bulk = useRecordListBulk(
     element.props.bulkSelection,
     bindings?.bulkSelection,
-    bulkScopeOf({
-      recordType: element.props.recordType,
-      filter: query.filter,
-      chips: viewer.chipFilters,
-    }),
-    Boolean(notice) || !records.data || records.loading,
+    Boolean(notice) || !listRead.data || listRead.loading,
+    matching,
   );
   const selecting = bulk && bulk.selectedIds.size > 0;
   // A list with no rows on its first page says so in one line, without headers or an illustration.
-  const noRows = !notice && after === null && records.data !== undefined && !rows?.length;
+  const noRows =
+    !notice &&
+    after === null &&
+    listRead.data !== undefined &&
+    (tableGroups ? tableGroups.length === 0 : !rows?.length);
   // A filter that matches nothing keeps the table, so the toolbar and the chip being typed stay put.
   const emptyLine = noRows && !filtered;
-  const pager = connection && pagerOf(connection, after, setAfter);
-  const foldedEmpty = fold && !notice && !rows?.length && after === null;
+  const foldedEmpty =
+    fold && !notice && after === null && (tableGroups ? groupCount === 0 : !rows?.length);
   const showEmptyFold = foldedEmpty && (query.views.length > 0 || filtered || canFilter);
   const showResults = !fold || (foldedEmpty ? showEmptyFold && noRows : open);
   const emptyList = (
@@ -153,7 +149,7 @@ export function RecordListPart({
       bulk={bulk}
       setFields={bulkSetOf(element.props, type)}
       // The whole page reads again, so its other lists show the change too.
-      onChanged={() => void (refreshPage ? refreshPage() : records.refetch())}
+      onChanged={() => void (refreshPage ? refreshPage() : listRead.refetch())}
       actions={slots?.bulkActions}
     />
   );
@@ -165,7 +161,10 @@ export function RecordListPart({
       <div className="hidden md:block">
         <DataTable
           columns={tableColumns}
+          columnWidthsId={listId}
+          onColumnsReorder={hasToolbar ? (order) => changeSearch({ columns: order }) : undefined}
           rows={shownRows}
+          groups={refused || failed ? undefined : tableGroups}
           getRowId={({ id }) => id}
           onRowClick={pick}
           selection={bulk}
@@ -185,6 +184,7 @@ export function RecordListPart({
       <RecordListRows
         className="md:hidden"
         rows={shownRows}
+        groups={refused || failed ? undefined : tableGroups}
         fields={fields}
         labels={labels}
         check={bulk?.check ?? check}
@@ -207,7 +207,9 @@ export function RecordListPart({
       {fold && !foldedEmpty && (
         <FoldHeading
           title={
-            notice || after !== null ? fold.title : foldTitleOf(fold.title, rows?.length ?? 0, more)
+            notice || after !== null
+              ? fold.title
+              : foldTitleOf(fold.title, groupCount ?? rows?.length ?? 0, more)
           }
           open={open}
           toggle={() => setOpen(!open)}
@@ -230,19 +232,6 @@ function bulkSetOf(
 ) {
   const fields = bulkSetFields.flatMap((name) => fieldsOf(type).find((f) => f.name === name) ?? []);
   return { recordType, fields };
-}
-
-function pagerOf(
-  { pageInfo }: { pageInfo: { hasNextPage: boolean; endCursor?: string | null } },
-  after: string | null,
-  setAfter: (cursor: string | null) => void,
-) {
-  return {
-    hasNextPage: pageInfo.hasNextPage,
-    isFirstPage: after === null,
-    onNext: pageInfo.endCursor ? () => setAfter(pageInfo.endCursor ?? null) : undefined,
-    onFirst: () => setAfter(null),
-  };
 }
 
 function EmptyRecordList({ title, actions }: { title: string; actions: ReactNode }) {

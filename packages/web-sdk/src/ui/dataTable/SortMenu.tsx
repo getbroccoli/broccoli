@@ -19,15 +19,19 @@ type Props<SortKey extends string> = {
   onSortChange: (sort: DataTableSort<SortKey>) => void;
 };
 
-/** "Sort · 1": the sortable columns, and which way the table sorts by the chosen one. */
+/** "Sort · Name ↑": the sortable columns, and which way the table sorts by the chosen one. */
 export function SortMenu<SortKey extends string>({ columns, sort, onSortChange }: Props<SortKey>) {
-  const sorted = columns.some(({ sortKey }) => sortKey === sort.key);
+  const column = columns.find(({ sortKey }) => sortKey === sort.key);
+  const sorted = column !== undefined;
+  const label = column
+    ? t("table.sortedBy", { column: `${column.header} ${sort.direction === "asc" ? "↑" : "↓"}` })
+    : t("table.sort");
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={<TableToolbarButton icon={<ArrowsDownUp aria-hidden />} label={t("table.sort")} />}
       >
-        {sorted ? t("table.sortedBy", { count: "1" }) : t("table.sort")}
+        {label}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuRadioGroup

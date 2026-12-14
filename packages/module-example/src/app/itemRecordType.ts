@@ -1,9 +1,11 @@
 import { parseUuid } from "@getbroccoli/sdk";
 import type { Orm } from "@getbroccoli/sdk/db";
 import {
+  countRecordGroups,
   type FieldDescription,
   listRecords,
   type PortRecord,
+  type RecordListSource,
   type RecordTypeRegistration,
 } from "@getbroccoli/sdk/records";
 
@@ -17,6 +19,25 @@ export const ITEM_RECORD_TYPE = "acme.example.Item";
 
 export function itemRecordType(orm: Orm): RecordTypeRegistration {
   const items = itemRepository(orm);
+  const listSource: RecordListSource<typeof exampleItems> = {
+    db: orm,
+    table: exampleItems,
+    id: exampleItems.id,
+    title: exampleItems.reference,
+    scope: { object: ITEM, subject: exampleItems.assigneeId },
+    fields: ITEM_FIELDS,
+    columns: {
+      reference: exampleItems.reference,
+      asset: exampleItems.assetId,
+      assignee: exampleItems.assigneeId,
+      coordinator: exampleItems.coordinatorId,
+      date: exampleItems.date,
+      status: exampleItems.status,
+      notes: exampleItems.notes,
+      points: exampleItems.points,
+    },
+    toRecord: itemRecord,
+  };
   return {
     graphqlType: "RecordRow",
     canonicalId: parseUuid,
@@ -34,26 +55,8 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
       labelPlural: "Items",
       title: "reference",
       fields: ITEM_FIELDS,
-      list: (ctx, args) =>
-        listRecords(ctx, args, {
-          db: orm,
-          table: exampleItems,
-          id: exampleItems.id,
-          title: exampleItems.reference,
-          scope: { object: ITEM, subject: exampleItems.assigneeId },
-          fields: ITEM_FIELDS,
-          columns: {
-            reference: exampleItems.reference,
-            asset: exampleItems.assetId,
-            assignee: exampleItems.assigneeId,
-            coordinator: exampleItems.coordinatorId,
-            date: exampleItems.date,
-            status: exampleItems.status,
-            notes: exampleItems.notes,
-            points: exampleItems.points,
-          },
-          toRecord: itemRecord,
-        }),
+      list: (ctx, args) => listRecords(ctx, args, listSource),
+      groups: (ctx, args) => countRecordGroups(ctx, args, listSource),
       read: async (ctx, ids) => {
         const found = await items.findByIds(ids, await ctx.recordScope(ITEM, "read"));
         return new Map(found.map((item) => [item.id, itemRecord(item)]));
@@ -87,7 +90,7 @@ const STATUS_OPTIONS = ITEM_STATUSES.map((id) => ({ id, label: STATUS_LABELS[id]
 const ITEM_FIELDS: FieldDescription[] = [
   { name: "reference", label: "Reference", kind: "text", filterable: true },
   { name: "asset", label: "Asset", kind: "link", to: "acme.example.Asset", filterable: true },
-  { name: "assignee", label: "Assignee", kind: "person", filterable: true },
+  { name: "assignee", label: "Assignee", kind: "person", filterable: true, groupable: true },
   { name: "coordinator", label: "Coordinator", kind: "person", filterable: true },
   { name: "date", label: "Date", kind: "date", filterable: true, sortable: true },
   {
@@ -97,6 +100,7 @@ const ITEM_FIELDS: FieldDescription[] = [
     options: STATUS_OPTIONS,
     required: true,
     filterable: true,
+    groupable: true,
   },
   { name: "notes", label: "Notes", kind: "markdown" },
   { name: "points", label: "Points", kind: "number", filterable: true },

@@ -5,9 +5,11 @@ import { t } from "@/i18n";
 
 import { PageSpecRefusal } from "./pageSpecRefusal";
 
-/** Which page this is, for the log when it fails: an app page names only its module. */
+/** Which page this is, for the log when it fails: an app page names its module and pattern. */
 export interface PageIds {
   moduleId: string;
+  /** An app page's declared pattern, which every address it matches shares. */
+  path?: string;
   processKey?: string;
   stepKey?: string;
 }

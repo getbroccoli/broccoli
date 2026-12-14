@@ -16,8 +16,10 @@ export { cn } from "./class-names";
 export { Command, CommandInput, CommandItem, CommandList } from "./command";
 export {
   BulkBar,
+  type BulkSelectAll,
   DataTable,
   type DataTableColumn,
+  type DataTableGroup,
   type DataTablePager,
   type DataTableSort,
   splitViews,
@@ -30,6 +32,7 @@ export {
   type FilterBarText,
   type FilterLinkPickerProps,
   type FilterBarViews,
+  GroupMenu,
   SortMenu,
   TableToolbar,
   TableToolbarButton,

@@ -2,6 +2,7 @@ query AppPage($path: String!) {
   appPage(path: $path) {
     id
     moduleId
+    path
     specJson
     stateJson
     trailJson

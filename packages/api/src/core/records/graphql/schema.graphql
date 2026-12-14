@@ -172,7 +172,7 @@ type Query {
   ): RecordAttachments!
   "The record types that offer a record port and whose records the caller has any read grant on, even when none is readable now."
   recordTypes: [RecordTypeDescription!]!
-  "One page of a type's records the caller may read that meet every filter, by the order's field with empty (null) values last in both directions, then title and id ascending. At most 20 per request. Refused when the type offers no record port or the caller has no read grant on it, and as invalid input, naming the field, a filter on a field not marked filterable or an order on one not marked sortable."
+  "One page of a type's records the caller may read that meet every filter, by the order's field with empty (null) values last in both directions, then title and id ascending. At most 20, with recordGroups, per request. Refused when the type offers no record port or the caller has no read grant on it, and as invalid input, naming the field, a filter on a field not marked filterable or an order on one not marked sortable."
   records(
     recordType: ID!
     "Conditions every record meets, at most 20."
@@ -187,6 +187,16 @@ type Query {
     first: Int = 100
     after: String
   ): RecordRowConnection!
+  "How many of a type's records the caller may read that meet every filter hold each value of a groupable field: a choice's groups in its options' order, true before false, people by name, the records without a value last. Refused as records is, and as invalid input, naming field, a field not marked groupable (not_groupable) or one with more than 50 values (too_many_groups)."
+  recordGroups(
+    recordType: ID!
+    "A field marked groupable."
+    field: String!
+    "Conditions every counted record meets, as records takes them."
+    filter: [RecordFieldFilter!]
+    "Only records whose title contains this text literally, ignoring case."
+    titleContains: String
+  ): [RecordGroup!]!
   "The records among these ids the caller may read, each once, in the order first asked; malformed, missing and unreadable ids left out. Refused when the type offers no record port or the caller has no read grant on it."
   recordsByIds(
     recordType: ID!
@@ -341,6 +351,17 @@ type FieldDescriptionInfo {
   to: ID
   filterable: Boolean!
   sortable: Boolean!
+  "Whether a list may group its records by this field's values."
+  groupable: Boolean!
+}
+
+"One value of a field among the records that meet a list's filters, and how many hold it."
+type RecordGroup {
+  "The value the group's records hold, as a filter's equalsJson takes it; null for the records without one."
+  valueJson: JSON
+  count: Int!
+  "A person group's full name; null for other kinds and for the records without one."
+  label: String
 }
 
 "How a choice option reads in colour."

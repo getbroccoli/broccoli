@@ -16,6 +16,7 @@ import {
   createRecordFieldSaveOfManyService,
   createRecordHistoryReaderService,
   createRecordPortService,
+  type ReadEmployeeNames,
   type RecordAttachmentHandleDependencies,
 } from "./app";
 import { causeResolvers, createResolvers, type ReadEmployeeNamesByUser } from "./graphql";
@@ -75,6 +76,8 @@ export type {
   RecordTypeDescription,
 } from "./app";
 export type { ReadEmployeeNamesByUser, RecordAttachmentsView } from "./graphql";
+export type { RecordGroupRow } from "./domain";
+export type { ReadEmployeeNames } from "./app";
 
 /**
  * The shared record capabilities in the API: the history types, the `recordHistory` query and
@@ -85,6 +88,7 @@ export function recordsManifest(
   registry: RecordTypeRegistry,
   attachments: RecordAttachmentHandleDependencies,
   readEmployeeNamesByUser: ReadEmployeeNamesByUser,
+  readEmployeeNames: ReadEmployeeNames,
   saveField: Records["saveField"],
   historyCauseLabels: Readonly<Record<string, string>>,
 ): {
@@ -99,7 +103,7 @@ export function recordsManifest(
   ) => express.Router;
 } {
   const attachmentService = createRecordAttachmentService({ orm, registry, ...attachments });
-  const port = createRecordPortService(registry);
+  const port = createRecordPortService(registry, readEmployeeNames);
   return {
     name: "records",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),

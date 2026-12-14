@@ -30,6 +30,9 @@ export interface CauseKinds {
 }
 
 // @public
+export function countRecordGroups<Table extends PgTable>(ctx: SecurityContext, input: RecordGroupArgs, source: RecordListSource<Table>): Promise<RecordGroup[]>;
+
+// @public
 export function customFieldsColumn(): HasDefault<NotNull<$Type<PgJsonbBuilderInitial<"fields">, Readonly<Record<string, CustomFieldValue>>>>>;
 
 // @public
@@ -50,6 +53,7 @@ export interface FieldDescription {
     default?: string;
     // (undocumented)
     filterable?: boolean;
+    groupable?: boolean;
     // (undocumented)
     kind: FieldKind;
     // (undocumented)
@@ -189,6 +193,9 @@ export interface PortRecord {
 export function publicRecordType(recordType: RecordType): string;
 
 // @public
+export const RECORD_GROUPS_MAX = 50;
+
+// @public
 export interface RecordAttachment {
     // (undocumented)
     addedAt: Date;
@@ -311,6 +318,19 @@ export interface RecordFieldsSave {
 }
 
 // @public
+export interface RecordGroup {
+    // (undocumented)
+    count: number;
+    // (undocumented)
+    value: string | boolean | null;
+}
+
+// @public
+export type RecordGroupArgs = Pick<RecordListArgs, "filter" | "titleContains" | "customFields" | "labels"> & {
+    field: string;
+};
+
+// @public
 export interface RecordListArgs extends PageArgs {
     customFields?: readonly FieldDescription[];
     filter?: readonly RecordCondition[];
@@ -352,6 +372,7 @@ export interface RecordPort {
     describe?(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, string>>;
     // (undocumented)
     fields: readonly FieldDescription[];
+    groups?(ctx: SecurityContext, args: RecordGroupArgs): Promise<RecordGroup[]>;
     label: string;
     // (undocumented)
     labelPlural: string;

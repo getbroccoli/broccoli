@@ -2,9 +2,11 @@ import { z } from "zod";
 import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import { eq, inArray, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 import {
+  countRecordGroups,
   type FieldDescription,
   listRecords,
   type PortRecord,
+  type RecordListSource,
   type RecordTypeRegistration,
   recordStorage,
 } from "@getbroccoli/sdk/records";
@@ -24,7 +26,7 @@ export const PARKING_SPACE_TYPE = "acme.parking.Space";
 const PARKING_SPACE_FIELDS: FieldDescription[] = [
   { name: "label", label: "Label", kind: "text", filterable: true, sortable: true },
   { name: "description", label: "Description", kind: "markdown" },
-  { name: "holder", label: "Holder", kind: "person", filterable: true },
+  { name: "holder", label: "Holder", kind: "person", filterable: true, groupable: true },
   { name: "assignedBy", label: "Assigned by", kind: "person" },
 ];
 
@@ -48,6 +50,14 @@ const PARKING_SPACE_STORAGE = recordStorage({
 
 /** How screens list and read parking spaces, and how processes find the people of one. */
 export function parkingSpaceRecordType(orm: Orm): RecordTypeRegistration {
+  const listSource = {
+    db: orm,
+    storage: PARKING_SPACE_STORAGE,
+    title: parkingSpaces.label,
+    scope: { object: PARKING_SPACE },
+    fields: PARKING_SPACE_FIELDS,
+    toRecord: spaceRecord,
+  } satisfies RecordListSource<typeof parkingSpaces>;
   return {
     graphqlType: "RecordRow",
     canonicalId: parseUuid,
@@ -76,15 +86,8 @@ export function parkingSpaceRecordType(orm: Orm): RecordTypeRegistration {
       title: "label",
       fields: PARKING_SPACE_FIELDS,
       storage: PARKING_SPACE_STORAGE,
-      list: (ctx, args) =>
-        listRecords(ctx, args, {
-          db: orm,
-          storage: PARKING_SPACE_STORAGE,
-          title: parkingSpaces.label,
-          scope: { object: PARKING_SPACE },
-          fields: PARKING_SPACE_FIELDS,
-          toRecord: spaceRecord,
-        }),
+      list: (ctx, args) => listRecords(ctx, args, listSource),
+      groups: (ctx, args) => countRecordGroups(ctx, args, listSource),
       read: async (ctx, ids) => {
         if (!isInRecordScope(await ctx.recordScope(PARKING_SPACE, "read"), "public")) {
           return new Map();

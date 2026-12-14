@@ -1,4 +1,5 @@
-import { useQuery } from "@apollo/client/react";
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Select all reads the matching ids once, outside any rendered query.
+import { useApolloClient, useQuery } from "@apollo/client/react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { portFilterOf, type RecordListProps } from "@getbroccoli/web-sdk/pages";
 import { useCache } from "@getbroccoli/web-sdk/data";
@@ -10,16 +11,61 @@ import {
   type FilterKind,
 } from "@getbroccoli/web-sdk/ui";
 import { type ApolloCache } from "@apollo/client";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
-import { RecordListRowsDocument, RecordListTypeDocument } from "@/__generated__/graphql";
+import {
+  RecordListIdsDocument,
+  type RecordListIdsQuery,
+  type RecordListIdsQueryVariables,
+  RecordListRowsDocument,
+  type RecordListRowsQueryVariables,
+  RecordListTypeDocument,
+} from "@/__generated__/graphql";
 import { type LabelColour } from "@/__generated__/graphql";
 import { COLOUR_CLASSES, useLabels } from "@/features/labels";
 
 import { cachedRecordTitle } from "../cache";
 import { CREATED_BY, fieldsOf, type ListField } from "./listField";
 import { listQueryOf, type ListSearch } from "./listQueryOf";
+import { useTooManyGroups } from "@/lib/listPage";
+import { useRecordGroups } from "./useRecordGroups";
 import { useSavedRecordListView } from "./useSavedRecordListView";
+
+/**
+ * The list's rows: one page of them, or group by group while the list is grouped; and a reader of
+ * the ids of every row it matches, for select all.
+ */
+function useRecordRows({
+  variables,
+  after,
+  query,
+  skip,
+  clearGroup,
+}: {
+  variables: Omit<RecordListRowsQueryVariables, "after" | "first">;
+  after: string | null;
+  query: Pick<ReturnType<typeof listQueryOf>, "group" | "folded">;
+  skip: boolean;
+  clearGroup: () => void;
+}) {
+  const grouped = useRecordGroups({
+    field: query.group?.name,
+    folded: query.folded,
+    rows: variables,
+    skip,
+  });
+  const records = useQuery(RecordListRowsDocument, {
+    variables: { ...variables, after },
+    // A grouped list reads its rows group by group.
+    skip: skip || Boolean(query.group),
+    // Rows hold only the fields asked for: kept out of the cache, two lists of one record type
+    // showing different fields never overwrite each other's values.
+    fetchPolicy: "no-cache",
+  });
+  const readIds = useReadIds(variables);
+  const tooManyGroups = useTooManyGroups(grouped.error, query.group?.name, clearGroup);
+  return { records, grouped, readIds, tooManyGroups };
+}
 
 /** Reads one page of a record list, starting again when its query changes. */
 export function useRecordList(props: RecordListProps, withAccess: boolean) {
@@ -50,20 +96,19 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
   const queryKey = JSON.stringify([recordType, query.view, query.columns, filter, query.order]);
   const { after, setAfter } = usePageCursor(queryKey);
   useSavedRecordListView(search, recordType, changeSearch);
-  const records = useQuery(RecordListRowsDocument, {
+  const rows = useRecordRows({
     variables: {
       recordType,
       filter,
       fields: rowFieldsOf(query.columns, [selectionField, checkField], createdBy),
       order: query.order,
-      after,
       withAccess,
       withCreatedBy: createdBy,
     },
+    after,
+    query,
     skip: !type,
-    // Rows hold only the fields asked for: kept out of the cache, two lists of one record type
-    // showing different fields never overwrite each other's values.
-    fetchPolicy: "no-cache",
+    clearGroup: () => changeSearch({ group: undefined, folded: undefined }),
   });
   return {
     types,
@@ -72,9 +117,39 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
     after,
     setAfter,
     changeSearch,
-    records,
+    ...rows,
     viewer,
   };
+}
+
+/** Reads the ids of the first `limit` records the list matches, in its order, a hundred at a time. */
+function useReadIds({
+  recordType,
+  filter,
+  order,
+}: Pick<RecordListIdsQueryVariables, "recordType" | "filter" | "order">) {
+  const client = useApolloClient();
+  const queryKey = JSON.stringify({ recordType, filter, order });
+  return useCallback(
+    async (limit: number) => {
+      const ids: string[] = [];
+      const read = (after: string | null) =>
+        client.query({
+          query: RecordListIdsDocument,
+          variables: { ...(JSON.parse(queryKey) as RecordListIdsQueryVariables), after },
+          // The ids must match the server now; they never need the cache.
+          fetchPolicy: "no-cache",
+        });
+      let after: string | null = null;
+      do {
+        const page: RecordListIdsQuery["records"] = (await read(after)).data!.records;
+        ids.push(...page.edges.map(({ node }) => node.id));
+        after = page.pageInfo.hasNextPage ? (page.pageInfo.endCursor ?? null) : null;
+      } while (after && ids.length < limit);
+      return ids.slice(0, limit);
+    },
+    [client, queryKey],
+  );
 }
 
 /** The shared labels a labels chip picks from, read only for a filter bar that offers them. */

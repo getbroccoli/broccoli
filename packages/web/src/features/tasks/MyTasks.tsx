@@ -38,6 +38,7 @@ export function MyTasks() {
   const viewerId = me.employee?.id ?? null;
   const navigate = useNavigate();
   const [completedShown, setCompletedShown] = useState(false);
+  const [folded, setFolded] = useState<ReadonlySet<Group>>(new Set());
   const { data, error, loading, refetch } = useQuery(MyTasksDocument, {});
   const today = companyToday();
   const rows =
@@ -120,6 +121,25 @@ export function MyTasks() {
     },
   ];
 
+  // A group shows only when it holds a task.
+  const groupsOf = (shown: Row[]) =>
+    GROUPS.flatMap((group) => {
+      const inGroup = shown.filter((row) => row.group === group);
+      if (inGroup.length === 0) return [];
+      return {
+        id: group,
+        label: t(`tasks.group.${group}`),
+        count: inGroup.length,
+        rows: inGroup,
+        isCollapsed: folded.has(group),
+        onToggle: () => {
+          const next = new Set(folded);
+          if (!next.delete(group)) next.add(group);
+          setFolded(next);
+        },
+      };
+    });
+
   // Grouped, unless it shows the completed ones under their own fold.
   const table = (shown: Row[] | undefined, grouped = true) => (
     <DataTable
@@ -127,7 +147,7 @@ export function MyTasks() {
       columns={columns}
       rows={shown}
       getRowId={({ task }) => task.id}
-      groupOf={grouped ? ({ group }) => t(`tasks.group.${group}`) : undefined}
+      groups={shown && grouped ? groupsOf(shown) : undefined}
       sort={NO_SORT}
       onSortChange={() => {}}
       isLoading={loading && Boolean(data)}

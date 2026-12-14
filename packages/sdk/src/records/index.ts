@@ -1,5 +1,6 @@
 // Public values.
 export { LABEL_COLOURS } from "./label";
+export { countRecordGroups, RECORD_GROUPS_MAX } from "./countRecordGroups";
 export { listRecords, recordConditionSql } from "./listRecords";
 export { optionPosition } from "./optionPosition";
 export { parseRecordType, publicRecordType } from "./publicRecordType";
@@ -47,6 +48,8 @@ export type {
   PortRecord,
   RecordCondition,
   RecordCustomFields,
+  RecordGroup,
+  RecordGroupArgs,
   RecordListArgs,
   RecordOrder,
   RecordPort,

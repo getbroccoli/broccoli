@@ -11,6 +11,7 @@ const PAGE = {
   __typename: "AppPage",
   id: "/assets/van-1",
   moduleId: "acme.example",
+  path: "/assets/:asset",
   specJson: {},
   stateJson: { route: { asset: { id: "asset-1", title: "Van 1" } } },
   trailJson: [],

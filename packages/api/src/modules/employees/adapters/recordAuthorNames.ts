@@ -1,6 +1,7 @@
 import type { Orm } from "@getbroccoli/sdk/db";
 
-import type { ReadEmployeeNamesByUser } from "../../../core/records";
+import type { ReadEmployeeNames, ReadEmployeeNamesByUser } from "../../../core/records";
+import { createEmployeeReadService } from "../app";
 import { employeeRepository } from "../db";
 
 /** History names a change's author by the employee linked to their user, through this. */
@@ -13,6 +14,18 @@ export function createRecordAuthorNames({ orm }: { orm: Orm }): ReadEmployeeName
       found.flatMap(({ userId, firstName, lastName }) =>
         userId ? [[userId, `${firstName} ${lastName}`] as const] : [],
       ),
+    );
+  };
+}
+
+/** A grouped list names its person groups by the full name of each employee the caller may read. */
+export function createRecordPersonNames({ orm }: { orm: Orm }): ReadEmployeeNames {
+  const employees = createEmployeeReadService({ orm });
+  return async (ctx, employeeIds) => {
+    if (employeeIds.length === 0) return new Map();
+    const found = await employees.readEmployees(ctx, employeeIds);
+    return new Map(
+      [...found.values()].map(({ id, firstName, lastName }) => [id, `${firstName} ${lastName}`]),
     );
   };
 }

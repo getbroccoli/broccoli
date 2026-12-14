@@ -22,7 +22,12 @@ import {
   paginate,
   sql,
 } from "../db";
-import { inRecordScope, type PermissionObject, type SecurityContext } from "../security";
+import {
+  inRecordScope,
+  type PermissionObject,
+  type RecordScope,
+  type SecurityContext,
+} from "../security";
 import { labelConditions } from "./labelConditions";
 import { optionPosition } from "./optionPosition";
 import type { RecordStorage } from "./recordStorage";
@@ -31,6 +36,7 @@ import type {
   FieldKind,
   PortRecord,
   RecordCondition,
+  RecordGroupArgs,
   RecordListArgs,
 } from "./recordTypeRegistration";
 
@@ -41,30 +47,11 @@ import type {
  */
 export function listRecords<Table extends PgTable>(
   ctx: SecurityContext,
-  {
-    filter = [],
-    titleContains,
-    order: fieldOrder,
-    customFields = [],
-    labels,
-    ...page
-  }: RecordListArgs,
+  { order: fieldOrder, customFields = [], ...args }: RecordListArgs,
   source: RecordListSource<Table>,
 ): Promise<Connection<PortRecord>> {
-  const { db, title, scope, fields, customFields: customColumn, toRecord } = source;
-  const { table, id, columns } = "storage" in source ? source.storage : source;
-  // The table and columns in one shape, whether the source names them or a storage does.
-  const listSource: RecordListSource<Table> = {
-    db,
-    table,
-    id,
-    title,
-    scope,
-    fields,
-    columns,
-    ...(customColumn && { customFields: customColumn }),
-    toRecord,
-  };
+  const listSource = tableSourceOf(source);
+  const { db, title, scope, table, id, toRecord } = listSource;
   const sortField = fieldOrder && sortFieldOf(listSource, customFields, fieldOrder.field);
   const descending = fieldOrder?.direction === "DESC";
   const sort: KeysetColumn[] = sortField
@@ -82,14 +69,12 @@ export function listRecords<Table extends PgTable>(
     }),
   };
   return paginate(
-    { ...page, orderBy: fieldOrder },
+    { ...args, orderBy: fieldOrder },
     {
       order: { field: "title", direction: "ASC" },
       keysetValues,
       fetch: async ({ after, limit }) => {
         const readable = await ctx.recordScope(scope.object, "read");
-        // Without a subject column every record is about nobody, which every read grant reaches.
-        const inScope = inRecordScope(readable, scope.subject ?? sql`null::uuid`);
         // Drizzle cannot select from a generic table type, only from a table.
         const anyTable: PgTable = table;
         const rows = await db
@@ -97,10 +82,7 @@ export function listRecords<Table extends PgTable>(
           .from(anyTable)
           .where(
             and(
-              inScope,
-              ...filter.map((condition) => conditionSql(listSource, customFields, condition)),
-              labels && labelConditions(id, labels),
-              titleContains ? ilike(title, containsPattern(titleContains)) : undefined,
+              ...matchingConditions(listSource, readable, { ...args, customFields }),
               after ? afterKeyset(order, after) : undefined,
             ),
           )
@@ -114,6 +96,41 @@ export function listRecords<Table extends PgTable>(
       },
     },
   );
+}
+
+/**
+ * The conditions a listed or counted record meets: readable by the caller, and the list's filters,
+ * labels and title search.
+ */
+export function matchingConditions<Table extends PgTable>(
+  source: ReturnType<typeof tableSourceOf<Table>>,
+  readable: RecordScope,
+  { filter = [], titleContains, customFields = [], labels }: Omit<RecordGroupArgs, "field">,
+): (SQL | undefined)[] {
+  return [
+    // Without a subject column every record is about nobody, which every read grant reaches.
+    inRecordScope(readable, source.scope.subject ?? sql`null::uuid`),
+    ...filter.map((condition) => conditionSql(source, customFields, condition)),
+    labels && labelConditions(source.id, labels),
+    titleContains ? ilike(source.title, containsPattern(titleContains)) : undefined,
+  ];
+}
+
+/** The source with its table and columns in one shape, whether it names them or a storage does. */
+export function tableSourceOf<Table extends PgTable>(source: RecordListSource<Table>) {
+  const { db, title, scope, fields, customFields: customColumn, toRecord } = source;
+  const { table, id, columns } = "storage" in source ? source.storage : source;
+  return {
+    db,
+    table,
+    id,
+    title,
+    scope,
+    fields,
+    columns,
+    ...(customColumn && { customFields: customColumn }),
+    toRecord,
+  } satisfies RecordListSource<Table>;
 }
 
 /** Applies a parsed record condition to a stored field's SQL value. */
@@ -311,7 +328,10 @@ function missingFieldError<Table extends PgTable>(
 }
 
 /** A field's value as filters and cursors compare it: a number as numeric, a custom boolean cast from its JSON text. */
-function valueExpression({ kind, expression }: Pick<FieldValue, "kind" | "expression">): SQL {
+export function valueExpression({
+  kind,
+  expression,
+}: Pick<FieldValue, "kind" | "expression">): SQL {
   return kind === "number" ? sql`(${expression})::numeric` : expression;
 }
 
@@ -324,7 +344,7 @@ function columnsOf<Table extends PgTable>(
     : (source as { columns: Readonly<Record<string, AnyPgColumn>> }).columns;
 }
 
-function fieldValueOf<Table extends PgTable>(
+export function fieldValueOf<Table extends PgTable>(
   source: RecordListSource<Table>,
   customFields: readonly FieldDescription[],
   name: string,

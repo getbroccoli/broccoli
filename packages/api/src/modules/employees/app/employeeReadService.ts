@@ -16,6 +16,8 @@ import {
   type RecordFieldFilterInput,
 } from "../../../core/records";
 import {
+  type DepartmentCount,
+  type EmployeeFilterQuery,
   employeeRepository,
   findEmployeeNamesByUserIds,
   employeeSortValues,
@@ -55,6 +57,14 @@ export interface EmployeeReadService {
     ctx: SecurityContext,
     employeeIds: readonly string[],
   ) => Promise<Map<string, Employee>>;
+  /**
+   * How many of the employees `listEmployees` would list with this filter are in each department,
+   * by department name ignoring case, with the employees in none last.
+   */
+  countByDepartment: (
+    ctx: SecurityContext,
+    filter: EmployeeListArgs["filter"],
+  ) => Promise<DepartmentCount[]>;
   /** How many people the instance has, for counts shown beside assignments; needs a read of every employee. */
   countPeople: (ctx: SecurityContext) => Promise<number>;
   /**
@@ -89,6 +99,42 @@ export function createEmployeeReadService({
 }): EmployeeReadService {
   const employees = employeeRepository(orm);
   const history = createRecordHistoryReaderService(orm, { employee: employeeRecordType(orm) });
+
+  /** The list's filters as the repository takes them, and the custom fields they and a sort need. */
+  async function filterQuery(
+    ctx: SecurityContext,
+    filter: EmployeeListArgs["filter"],
+    sortsByCustomField: boolean,
+  ): Promise<{ filters: EmployeeFilterQuery; fields: readonly CustomField[] }> {
+    const scope = await requireEmployeeRead(ctx);
+    const askedPermissionProfile = filter?.permissionProfile;
+    if (askedPermissionProfile != null) {
+      ctx.requireOwnIdentity();
+      ctx.require("MANAGE_PERMISSIONS");
+    }
+    const fieldFilters = filter?.fields ?? [];
+    assertRecordFilterCount(fieldFilters);
+    const fields =
+      sortsByCustomField || fieldFilters.some(({ field }) => !isBuiltInEmployeeFilter(field))
+        ? ((await customFields?.readableCustomFields(ctx, "employee", scope)) ?? [])
+        : [];
+    const conditions = await parseEmployeeConditions(
+      orm,
+      fieldFilters,
+      fields,
+      ctx.user?.employeeId ?? null,
+    );
+    return {
+      filters: {
+        search: parseSearch(filter?.search),
+        scope,
+        permissionProfile: askedPermissionProfile ?? undefined,
+        conditions,
+      },
+      fields,
+    };
+  }
+
   return {
     async readEmployee(ctx, id) {
       const employeeId = parseUuid(id);
@@ -109,43 +155,20 @@ export function createEmployeeReadService({
       return employeeId ? employees.findById(employeeId) : null;
     },
     async listEmployees(ctx, { filter, ...listArgs }) {
-      const scope = await requireEmployeeRead(ctx);
-      const search = parseSearch(filter?.search);
-      const askedPermissionProfile = filter?.permissionProfile;
-      if (askedPermissionProfile != null) {
-        ctx.requireOwnIdentity();
-        ctx.require("MANAGE_PERMISSIONS");
-      }
-      const permissionProfile = askedPermissionProfile ?? undefined;
-      const filters = filter?.fields ?? [];
-      assertRecordFilterCount(filters);
       const sortsByCustomField = listArgs.orderBy?.field === "CUSTOM_FIELD";
-      const fields =
-        sortsByCustomField || filters.some(({ field }) => !isBuiltInEmployeeFilter(field))
-          ? ((await customFields?.readableCustomFields(ctx, "employee", scope)) ?? [])
-          : [];
-      const conditions = await parseEmployeeConditions(
-        orm,
-        filters,
-        fields,
-        ctx.user?.employeeId ?? null,
-      );
+      const { fields, filters } = await filterQuery(ctx, filter, sortsByCustomField);
       const sortField = sortsByCustomField
         ? parseOrderField(fields, listArgs.orderBy?.customFieldId)
         : null;
       return paginate(listArgs, {
         order: DEFAULT_ORDER,
         keysetValues: employeeSortValues(sortField),
-        fetch: (query) =>
-          employees.findPage({
-            ...query,
-            search,
-            scope,
-            permissionProfile,
-            conditions,
-            sortField,
-          }),
+        fetch: (query) => employees.findPage({ ...query, ...filters, sortField }),
       });
+    },
+    async countByDepartment(ctx, filter) {
+      const { filters } = await filterQuery(ctx, filter, false);
+      return employees.countByDepartment(filters);
     },
     async readEmployees(ctx, employeeIds) {
       const scope = await ctx.recordScope("employee", "read");

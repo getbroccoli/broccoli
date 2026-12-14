@@ -197,11 +197,15 @@ What `create` may return; each key is optional except `name`:
   port: {
     label: "Item", labelPlural: "Items", title: "reference", fields: ITEM_FIELDS,
     storage: ITEM_STORAGE,
-    list: (ctx, args) => listRecords(ctx, args, { db: orm, storage: ITEM_STORAGE,
-      title: items.reference, scope: { object: ITEM }, fields: ITEM_FIELDS, toRecord }),
+    list: (ctx, args) => listRecords(ctx, args, ITEM_SOURCE),
+    groups: (ctx, args) => countRecordGroups(ctx, args, ITEM_SOURCE),
     read: (ctx, ids) => readItems(ctx, ids),
   }
   ```
+
+  `ITEM_SOURCE` is the `RecordListSource` both take: `{ db: orm, storage: ITEM_STORAGE, title: items.reference, scope: { object: ITEM }, fields: ITEM_FIELDS, toRecord }`.
+
+  From SDK `^0.1.25`, mark a filterable `choice`, `person` or `boolean` field `groupable: true` and give the port `groups` through `countRecordGroups`, with the same source as `listRecords`. A list with a toolbar then offers a Group menu with those fields. `people` fields never group. The list shows one group per value with its count: choice options in their order, true before false, people A to Z, and records without a value last, as "—". A field the list's records hold more than 50 values of (`RECORD_GROUPS_MAX`) is refused, and the Group menu shows it as unavailable. Broccoli refuses to start a module whose port marks a field `groupable` without `groups`. A port that writes its own `groups` returns `{ value, count }` for each stored value among the records the caller may read that meet `args`, `value` in the form a filter's `equals` takes, and `null` for the records without one.
 
   A port that writes its own `list` applies `args.titleContains` itself, with `ilike(table.title, containsPattern(args.titleContains))` from `@getbroccoli/sdk/db`, so the search takes `%` and `_` literally.
 
@@ -272,6 +276,7 @@ An app page is a page spec with its own address, shown in the main layout, with 
 - From catalog `^0.1.27`, set `RecordList.filterBar: true` to offer editable chips for filterable text, number, date, boolean, choice and person fields (labels and link fields from `^0.1.32`). They replace the optional toolbar's filter picker and narrow the list's own filter and active view, with up to 20 combined conditions; the list's filter and a view's conditions the chips cannot show take slots too. From web SDK `^0.1.33` a view's conditions on those fields show as its own chips: change or remove them without leaving the view, and press the open view to bring its chips, sort and columns back. Chips live in the page address and come back on the next visit. Give one list per page a filter bar, as its chips use the address.
 - From catalog `^0.1.22`, a list's `actions` slot puts Buttons above its rows or below its empty message. A folded list puts them beside its title.
 - Give one list per page `views`, `toolbar: true` or `filterBar: true`. Each of its two to six views can set its own columns and order, and add filters to the list's base filters. On that list, viewers can press a sortable column header to cycle through ascending, descending and the view's order. From catalog `^0.1.31` the list shows one toolbar row: views as tabs (a "More…" menu past five), a "Filter…" pill that also finds typed text in the title field, the `actions` slot, a Sort menu, Columns and a "…" menu with Reset columns and Reset view.
+- From web SDK `^0.1.36`, viewers drag a column header to move the column and drag its edge to change its width. A list saves its open view, chips, sort, shown columns, their order and widths, and its grouping for the viewer. On a module page with an address parameter, such as `/items/:id`, every record's page shares one saved view.
 - `toolbar: true` lets viewers filter eligible fields and choose which columns to show when `optionalColumns` is set. On the example asset's item list, the filterable `person` field Assignee accepts a person or **Me**. Members is an optional column. Filters combine with AND. The address holds the open view, sort, shown columns and chips. It also holds toolbar filters when `filterBar` is off. Opening a different view replaces the viewer's choices with that view's.
 
 Breadcrumbs link to shorter paths in the same module that match each leading segment, including param names and how they look up records. A link uses the terminal record param's title when available, then the parent root `Page`'s literal title. It is omitted if neither is available. Declare both `/projects` and `/projects/:project` for `/projects/:project/issues/:issue` to show **Projects › Apollo** when the project is called Apollo.

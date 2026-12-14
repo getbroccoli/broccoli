@@ -11,7 +11,6 @@ import {
   orderByKeyset,
   type Tx,
 } from "@getbroccoli/sdk/db";
-import { inRecordScope } from "@getbroccoli/sdk/security";
 import type { CustomFieldValues } from "@getbroccoli/sdk/customFields";
 import type { Employee } from "@getbroccoli/sdk/employees";
 
@@ -20,13 +19,14 @@ import { createFileStorageService } from "../../../core/files";
 import type { KeysetRow } from "@getbroccoli/sdk/db";
 import type { RasterImage } from "../../../utils";
 import { EmailTakenError, EmployeeHasDocumentsError, type NewEmployee } from "../domain";
+import { departments } from "./departmentsTable";
 import { EMPLOYEE_COLUMNS, employees } from "./employeesTable";
 import { employmentRepository } from "./employmentRepository";
 import {
-  employeeFieldCondition,
+  type DepartmentCount,
+  type EmployeeFilterQuery,
+  employeeFilterConditions,
   type EmployeePageQuery,
-  employeePermissionProfileCondition,
-  employeeSearchCondition,
 } from "./employeePageQuery";
 import { openEmployments } from "./openEmployments";
 import { keysetColumns } from "./employeeOrder";
@@ -94,6 +94,11 @@ export interface EmployeeRepository {
   findIdsByAvatar(fileId: string): Promise<string[]>;
   /** Up to `limit` employees after `after`, with their sort values as Postgres computed them. */
   findPage(query: EmployeePageQuery): Promise<KeysetRow<Employee, unknown[]>[]>;
+  /**
+   * How many employees a page query's filters keep are in each department, by department name
+   * ignoring case, with the employees in none last.
+   */
+  countByDepartment(query: EmployeeFilterQuery): Promise<DepartmentCount[]>;
 }
 
 const EMAIL_UNIQUE_CONSTRAINT = "employees_email_unique";
@@ -309,16 +314,8 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
       return rows.map(({ id }) => id);
     },
 
-    findPage: async ({
-      order,
-      after,
-      limit,
-      search,
-      permissionProfile,
-      scope,
-      conditions = [],
-      sortField = null,
-    }: EmployeePageQuery) => {
+    findPage: async ({ order, after, limit, sortField = null, ...filters }: EmployeePageQuery) => {
+      const { scope } = filters;
       const columns = keysetColumns(order, sortField, scope);
       // A custom sort's cursor starts with the field's id, which no column holds.
       const prefix = sortField ? [sortField.id] : [];
@@ -330,10 +327,7 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
         .from(employees)
         .where(
           and(
-            inRecordScope(scope, employees.id),
-            search ? employeeSearchCondition(search) : undefined,
-            ...employeePermissionProfileCondition(orm(), permissionProfile),
-            ...conditions.map((condition) => employeeFieldCondition(orm(), condition, scope)),
+            ...employeeFilterConditions(orm(), filters),
             after ? afterKeyset(columns, after.slice(prefix.length)) : undefined,
           ),
         )
@@ -347,6 +341,15 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
         ],
       }));
     },
+
+    countByDepartment: (filters) =>
+      orm()
+        .select({ departmentId: employees.departmentId, count: count() })
+        .from(employees)
+        .leftJoin(departments, eq(departments.id, employees.departmentId))
+        .where(and(...employeeFilterConditions(orm(), filters)))
+        .groupBy(employees.departmentId, departments.name)
+        .orderBy(sql`lower(${departments.name}) nulls last`),
   };
 }
 

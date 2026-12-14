@@ -218,6 +218,7 @@
     "src/features/processes": [
       "src/lib/listPage",
       "src/__generated__",
+      "src/apollo",
       "src/features/employees",
       "src/features/records",
       "src/features/labels",

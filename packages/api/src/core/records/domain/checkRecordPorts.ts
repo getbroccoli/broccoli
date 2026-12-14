@@ -149,6 +149,8 @@ function checkPort(
       throw refuse(`field ${field.name} uses the labels kind reserved for core`);
     const fieldReason = fieldProblem(field, reaches);
     if (fieldReason) throw refuse(`field ${field.name} ${fieldReason}`);
+    if (field.groupable && !port.groups)
+      throw refuse(`marks ${field.name} groupable without groups`);
   }
   if (!port.fields.some((field) => field.name === port.title && field.kind === "text")) {
     throw refuse(`names title ${port.title}, which is not one of its text fields`);

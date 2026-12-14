@@ -133,6 +133,22 @@ it("refuses duplicate field names", () => {
   );
 });
 
+it("requires a port with a groupable field to count its groups", () => {
+  const driver = {
+    name: "driver",
+    label: "Driver",
+    kind: "person",
+    filterable: true,
+    groupable: true,
+  } as const;
+
+  expect(() => checkRecordPorts([fleet({ [job]: jobWith(driver) })])).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job marks driver groupable without groups.",
+    ),
+  );
+});
+
 it("refuses a module field of the labels kind even when the record type has labels off", () => {
   const registration = jobWith({ name: "tags", label: "Tags", kind: "labels" });
 

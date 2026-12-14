@@ -62,6 +62,7 @@ export {
   createNotificationPeopleAdapter,
   createPeopleAdapter,
   createRecordAuthorNames,
+  createRecordPersonNames,
   createWorkingCalendarsAdapter,
 } from "./adapters";
 export { employeeFieldErrors, parseEmployeeField, parseNewEmployee } from "./domain";

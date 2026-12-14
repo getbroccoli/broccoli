@@ -1,5 +1,23 @@
 # @getbroccoli/web-sdk
 
+## 0.1.36
+
+### Added
+
+- `DataTable` takes `groups`: each group's heading with its count sticks to the top while its rows scroll, folds, and ends with "Show N more" when more rows load on demand.
+- `GroupMenu`, the toolbar's "Group · Status" menu, with fields that may show as unavailable and why.
+- `BulkBar` takes `selectAll`: "Select all N" once the page is selected, then "All N selected".
+- `DataTable` takes `onColumnsReorder` and `columnWidthsId`: viewers drag a header to move its column and drag its edge to change its width, and the widths are kept.
+
+### Changed
+
+- The Sort menu's trigger names the sorted column and its direction.
+- The Markdown editor shows an image upload as a block with a spinner and the file name at the image's size, and a refused upload as its reason with Retry and Remove. An image shows a ring on hover and when selected, with a remove button, and a line shows where a dragged image lands.
+
+### What to change in your module
+
+- None.
+
 ## 0.1.35
 
 ### Added

@@ -8,6 +8,7 @@ import {
 import { clipboard } from "@milkdown/plugin-clipboard";
 import { history } from "@milkdown/plugin-history";
 import { listener, listenerConfigCtx, listenerCtx } from "@milkdown/plugin-listener";
+import { dropCursor } from "@milkdown/prose/dropcursor";
 import {
   commonmark,
   htmlSchema,
@@ -17,6 +18,7 @@ import {
   remarkPreserveEmptyLinePlugin,
 } from "@milkdown/preset-commonmark";
 import { extendListItemSchemaForTask, gfm, taskCheckboxPlugin } from "@milkdown/preset-gfm";
+import { $prose } from "@milkdown/utils";
 
 import { t } from "../copy";
 import { createMarkdownImagePreviews } from "./markdownImagePreviews";
@@ -61,6 +63,7 @@ export async function createMarkdownEditor({
     .use(listener)
     .use(history)
     .use(clipboard)
+    .use(dropLine)
     .use(imageChip)
     .use(previews.plugin)
     .use(htmlAsText)
@@ -81,6 +84,9 @@ export async function createMarkdownEditor({
 export function textToSave(original: string, loaded: string, current: string): string {
   return current === loaded ? original : current;
 }
+
+/** Draws the line where a dragged file or image will land, in the accent colour. */
+const dropLine = $prose(() => dropCursor({ color: "var(--brand)", width: 2 }));
 
 /** The image's HTML form is inert, including when copied out of the editor. */
 const imageChip = imageSchema.extendSchema((previous) => (ctx) => ({

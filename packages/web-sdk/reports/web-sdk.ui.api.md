@@ -54,6 +54,14 @@ export function AlertDialogTitle(input: React_2.ComponentProps<typeof AlertDialo
 // @public
 export function BulkBar(input: Props): JSX.Element;
 
+// @public
+export type BulkSelectAll = {
+    count: number;
+    capped: boolean;
+    isSelected: boolean;
+    onSelect: () => void;
+};
+
 // @public (undocumented)
 export function Button(input: Button_2.Props & VariantProps<typeof buttonVariants>): JSX.Element;
 
@@ -123,6 +131,26 @@ export interface DataTableColumn<Row, SortKey extends string = string> {
 // @public
 type DataTableDensity = "compact" | "comfortable";
 
+// @public
+export interface DataTableGroup<Row> {
+    count: number;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    isCollapsed: boolean;
+    // (undocumented)
+    label: string;
+    more?: {
+        count: number;
+        isLoading: boolean;
+        failed: boolean;
+        onShowMore: () => void;
+    };
+    // (undocumented)
+    onToggle: () => void;
+    rows: Row[] | undefined;
+}
+
 // @public (undocumented)
 export interface DataTablePager {
     // (undocumented)
@@ -139,15 +167,17 @@ interface DataTableProps<Row, SortKey extends string> {
     bulkBar?: ReactNode;
     // (undocumented)
     columns: DataTableColumn<Row, SortKey>[];
+    columnWidthsId?: string;
     // (undocumented)
     density?: DataTableDensity;
     emptyState: ReactNode;
     // (undocumented)
     getRowId: (row: Row) => string;
-    groupOf?: (row: Row) => string;
+    groups?: DataTableGroup<Row>[];
     isLoading?: boolean;
     menu?: ReactNode;
     notice?: ReactNode;
+    onColumnsReorder?: (order: string[]) => void;
     onRowClick?: (row: Row) => void;
     // (undocumented)
     onSortChange: (sort: DataTableSort<SortKey>) => void;
@@ -361,6 +391,9 @@ export type FilterPersonPickerProps = {
     onChange: (ids: string[]) => void;
 };
 
+// @public
+export function GroupMenu(input: Props_5): JSX.Element;
+
 // @public (undocumented)
 export function Input(input: React_2.ComponentProps<"input">): React_2.JSX.Element;
 
@@ -380,7 +413,7 @@ export function newChip(field: FilterField): FilterChip;
 export function operatorsOf(kind: FilterKind): readonly FilterOperator[];
 
 // @public
-export function OptionCard<Value extends string>(input: Props_5<Value>): JSX.Element;
+export function OptionCard<Value extends string>(input: Props_6<Value>): JSX.Element;
 
 // @public (undocumented)
 export function Popover(input: Popover_2.Root.Props): React_2.JSX.Element;
@@ -405,16 +438,25 @@ type Props = {
     count: number;
     actions: ReactNode;
     onClear: () => void;
+    selectAll?: BulkSelectAll;
 };
 
 // @public (undocumented)
-type Props_10 = ComponentProps<typeof Button> & {
+type Props_10 = {
+    start?: ReactNode | ((actions: ReactNode) => ReactNode);
+    end?: ReactNode;
+    menu?: ReactNode;
+    className?: string;
+};
+
+// @public (undocumented)
+type Props_11 = ComponentProps<typeof Button> & {
     icon: ReactNode;
     label: string;
 };
 
 // @public (undocumented)
-type Props_11 = {
+type Props_12 = {
     views: readonly View[];
     active: string;
     onChange: (slug: string) => void;
@@ -461,7 +503,18 @@ type Props_4 = {
 };
 
 // @public (undocumented)
-type Props_5<Value extends string> = {
+type Props_5 = {
+    fields: readonly {
+        name: string;
+        label: string;
+        unavailable?: string;
+    }[];
+    value: string | undefined;
+    onChange: (field: string | undefined) => void;
+};
+
+// @public (undocumented)
+type Props_6<Value extends string> = {
     name: string;
     value: Value;
     selected: Value;
@@ -473,7 +526,7 @@ type Props_5<Value extends string> = {
 };
 
 // @public (undocumented)
-type Props_6 = {
+type Props_7 = {
     id: string;
     label: string;
     value: string | null;
@@ -487,7 +540,7 @@ type Props_6 = {
 };
 
 // @public (undocumented)
-type Props_7<SortKey extends string> = {
+type Props_8<SortKey extends string> = {
     columns: readonly {
         sortKey: SortKey;
         header: string;
@@ -497,21 +550,13 @@ type Props_7<SortKey extends string> = {
 };
 
 // @public (undocumented)
-type Props_8 = {
+type Props_9 = {
     tone: StatusTone;
     children: ReactNode;
 };
 
-// @public (undocumented)
-type Props_9 = {
-    start?: ReactNode | ((actions: ReactNode) => ReactNode);
-    end?: ReactNode;
-    menu?: ReactNode;
-    className?: string;
-};
-
 // @public
-export function SecretField(input: Props_6): JSX.Element;
+export function SecretField(input: Props_7): JSX.Element;
 
 // @public
 export function Sheet(input: Dialog_2.Root.Props): React_2.JSX.Element;
@@ -529,7 +574,7 @@ export function SheetTitle(input: Dialog_2.Title.Props): React_2.JSX.Element;
 export function Skeleton(input: React.ComponentProps<"div">): JSX.Element;
 
 // @public
-export function SortMenu<SortKey extends string>(input: Props_7<SortKey>): JSX.Element;
+export function SortMenu<SortKey extends string>(input: Props_8<SortKey>): JSX.Element;
 
 // @public
 export function splitViews<V extends {
@@ -541,7 +586,7 @@ export function splitViews<V extends {
 };
 
 // @public
-export function StatusPill(input: Props_8): JSX.Element;
+export function StatusPill(input: Props_9): JSX.Element;
 
 // @public
 export type StatusTone = "POSITIVE" | "NEGATIVE" | "PENDING" | "NEUTRAL";
@@ -591,13 +636,13 @@ interface TableStateProps {
 }
 
 // @public
-export function TableToolbar(input: Props_9): JSX.Element;
+export function TableToolbar(input: Props_10): JSX.Element;
 
 // @public
-export function TableToolbarButton(input: Props_10): JSX.Element;
+export function TableToolbarButton(input: Props_11): JSX.Element;
 
 // @public
-export function TableViews(input: Props_11): JSX.Element;
+export function TableViews(input: Props_12): JSX.Element;
 
 // @public (undocumented)
 export function Tabs(input: Tabs_2.Root.Props): JSX.Element;

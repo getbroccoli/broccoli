@@ -17,7 +17,7 @@ export type RecordListToolbarProps = {
 
 export type RecordListToolbarList = Pick<
   ReturnType<typeof useRecordList>,
-  "query" | "changeSearch" | "viewer"
+  "query" | "changeSearch" | "viewer" | "tooManyGroups"
 >;
 
 /**
@@ -49,10 +49,11 @@ export function recordListToolbar({
   };
   const { hasToolbar, views, hasColumnMenu } = list.query;
   const main = hasToolbar || views.length > 0;
-  const sorts = main && props.columns.some(({ sortKey }) => sortKey);
+  // Every field the list may sort by, so hiding the sorted column never hides its sort.
+  const sorts = main && list.query.allowedFields.some(({ sortable }) => sortable);
   return {
     start: (actions: ReactNode) => <RecordListToolbarStart {...parts} trailing={actions} />,
-    end: (props.actions || sorts || hasColumnMenu) && (
+    end: (props.actions || sorts || hasColumnMenu || list.query.groupFields.length > 0) && (
       <RecordListToolbarEnd {...parts} sorts={sorts} />
     ),
     menu: main && <RecordListToolbarMenu list={parts.list} />,

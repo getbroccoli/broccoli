@@ -95,3 +95,28 @@ function employeeFieldExpression(db: Orm, field: string, scope: RecordScope): SQ
     }
   }
 }
+
+/** The filters of a page query, without its order and position. */
+export type EmployeeFilterQuery = Pick<
+  EmployeePageQuery,
+  "search" | "conditions" | "permissionProfile" | "scope"
+>;
+
+/** How many filtered employees a department holds; `departmentId` null for those in none. */
+export interface DepartmentCount {
+  departmentId: string | null;
+  count: number;
+}
+
+/** The conditions an employee a page query's filters keep meets. */
+export function employeeFilterConditions(
+  db: Orm | OrmTransaction,
+  { search, permissionProfile, scope, conditions = [] }: EmployeeFilterQuery,
+): (SQL | undefined)[] {
+  return [
+    inRecordScope(scope, employees.id),
+    search ? employeeSearchCondition(search) : undefined,
+    ...employeePermissionProfileCondition(db, permissionProfile),
+    ...conditions.map((condition) => employeeFieldCondition(db, condition, scope)),
+  ];
+}

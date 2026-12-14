@@ -1,5 +1,17 @@
 # @getbroccoli/sdk
 
+## 0.1.25
+
+### Added
+
+- `groupable` on a record field description: a filterable choice, person or boolean field a list may group its records by.
+- `RecordPort.groups`, which counts the records the caller may read that meet the list's conditions by a groupable field's value, and `countRecordGroups`, which builds it from the same source as `listRecords`. `RECORD_GROUPS_MAX` (50) is the most groups a list shows.
+- The module guide describes the Group menu, column drag and resize, and one saved view for every record's page of a module page pattern.
+
+### What to change in your module
+
+- To let a list group its records, mark the field `groupable: true` and add `groups: (ctx, args) => countRecordGroups(ctx, args, source)` to its port, with the source its `list` gives `listRecords`.
+
 ## 0.1.24
 
 ### Changed

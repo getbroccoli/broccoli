@@ -73,6 +73,7 @@ query RecordListType {
       kind
       filterable
       sortable
+      groupable
       to
       required
       default
@@ -92,6 +93,7 @@ query RecordListRows(
   $fields: [String!]
   $order: RecordOrder
   $after: String
+  $first: Int! = 50
   $withAccess: Boolean! = false
   $withCreatedBy: Boolean! = false
 ) {
@@ -100,7 +102,7 @@ query RecordListRows(
     filter: $filter
     fields: $fields
     order: $order
-    first: 50
+    first: $first
     after: $after
   ) {
     edges {
@@ -252,6 +254,40 @@ mutation SubmitTaskPageResult($input: TaskPageResultInput!) {
           message
         }
       }
+    }
+  }
+}
+
+query RecordListGroups($recordType: ID!, $field: String!, $filter: [RecordFieldFilter!]) {
+  recordGroups(recordType: $recordType, field: $field, filter: $filter) {
+    valueJson
+    count
+    label
+  }
+}
+
+query RecordListIds(
+  $recordType: ID!
+  $filter: [RecordFieldFilter!]
+  $order: RecordOrder
+  $after: String
+) {
+  records(
+    recordType: $recordType
+    filter: $filter
+    order: $order
+    fields: []
+    first: 100
+    after: $after
+  ) {
+    edges {
+      node {
+        id
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
     }
   }
 }

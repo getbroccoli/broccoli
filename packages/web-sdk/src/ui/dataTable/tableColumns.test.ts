@@ -1,6 +1,16 @@
 import { expect, it } from "vitest";
 
-import { arrangeColumns, columnsStorageKey, parseColumnsState } from "./tableColumns";
+import {
+  arrangeColumns,
+  clampWidth,
+  columnsStorageKey,
+  movedColumns,
+  parseColumnsState,
+  parseWidths,
+  widthsStorageKey,
+  withWidth,
+  withoutWidth,
+} from "./tableColumns";
 
 it("shows all columns in their given order without saved state", () => {
   const columns = arrangeColumns(["name", "email", "department"], undefined);
@@ -12,13 +22,22 @@ it("shows all columns in their given order without saved state", () => {
   ]);
 });
 
-it("keeps the pinned column first", () => {
+it("moves the first column like any other", () => {
   const columns = arrangeColumns(["name", "email"], {
     order: ["email", "name"],
     hidden: [],
   });
 
-  expect(columns[0]?.id).toBe("name");
+  expect(columns.map(({ id }) => id)).toEqual(["email", "name"]);
+});
+
+it("keeps a save from before every column could move with its first column first", () => {
+  const columns = arrangeColumns(["name", "email"], {
+    order: ["email"],
+    hidden: [],
+  });
+
+  expect(columns.map(({ id }) => id)).toEqual(["name", "email"]);
 });
 
 it("keeps the pinned column visible", () => {
@@ -78,7 +97,7 @@ it("drops saved ids for columns that are gone", () => {
   ]);
 });
 
-it("keeps the first non-pinned column in saved order visible when all are hidden", () => {
+it("keeps the first column visible when every other one is hidden", () => {
   const columns = arrangeColumns(["name", "email", "department"], {
     order: ["name", "department", "email"],
     hidden: ["email", "department"],
@@ -86,7 +105,7 @@ it("keeps the first non-pinned column in saved order visible when all are hidden
 
   expect(columns).toEqual([
     { id: "name", visible: true },
-    { id: "department", visible: true },
+    { id: "department", visible: false },
     { id: "email", visible: false },
   ]);
 });
@@ -121,4 +140,49 @@ it("keys saved columns by user and table", () => {
   const key = columnsStorageKey("user-1", "people");
 
   expect(key).toBe("broccoli:table:user-1:people:columns");
+});
+
+it("reads saved widths for a list without a table id", () => {
+  expect(parseWidths('{"name":200,"email":"wide"}')).toEqual({ name: 200 });
+});
+
+it("reads no saved widths from a malformed save", () => {
+  expect(parseWidths("{")).toEqual({});
+});
+
+it("moves a dragged column onto the place it is dropped", () => {
+  expect(movedColumns(["name", "email", "department"], "department", "name")).toEqual([
+    "department",
+    "name",
+    "email",
+  ]);
+});
+
+it("keeps the order when a column is dropped on itself or nowhere", () => {
+  expect(movedColumns(["name", "email"], "name", "name")).toEqual(["name", "email"]);
+  expect(movedColumns(["name", "email"], "name", "gone")).toEqual(["name", "email"]);
+});
+
+it.each([
+  [40, false, 80],
+  [120, false, 120],
+  [100.4, false, 100],
+  [40, true, 160],
+  [230, true, 230],
+])("clamps %s pixels for a column that is%s first to %s", (width, isFirst, least) => {
+  expect(clampWidth(width, isFirst)).toBe(least);
+});
+
+it("sets one column's width and keeps the others", () => {
+  expect(withWidth({ email: 200 }, "name", 40, true)).toEqual({ email: 200, name: 160 });
+});
+
+it("takes a column's width away to make it automatic again", () => {
+  expect(withoutWidth({ name: 200, email: 240 }, "name")).toEqual({ email: 240 });
+});
+
+it("keys saved widths by user and list", () => {
+  expect(widthsStorageKey("user-1", "page:acme.example:/items/:item/acme.example.Item")).toBe(
+    "broccoli:table:user-1:page:acme.example:/items/:item/acme.example.Item:widths",
+  );
 });

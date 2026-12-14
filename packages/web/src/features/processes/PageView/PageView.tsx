@@ -1,5 +1,6 @@
 import { CheckedPage, type PageActions } from "./CheckedPage";
 import { PageFailureBoundary, type PageIds } from "./PageFailureBoundary";
+import { PageScopeContext } from "./pageScope";
 
 type Props = {
   /** The page's spec as the server sent it, read here before anything renders. */
@@ -17,10 +18,13 @@ type Props = {
 };
 
 /** A page step's or app page's page, drawn from its spec over the page catalog; a page that fails shows "This page needs fixing". */
-export function PageView({ ids, ...page }: Props) {
+export function PageView({ ids: { path, ...ids }, ...page }: Props) {
+  const scope = path ? { moduleId: ids.moduleId, path } : null;
   return (
     <PageFailureBoundary ids={ids}>
-      <CheckedPage {...page} />
+      <PageScopeContext value={scope}>
+        <CheckedPage {...page} />
+      </PageScopeContext>
     </PageFailureBoundary>
   );
 }

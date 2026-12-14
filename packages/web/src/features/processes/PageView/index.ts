@@ -11,4 +11,5 @@ export type {
 export { PageNotice } from "./pageNotice";
 export { PageTrail } from "./pageTrail";
 export { PageView } from "./PageView";
+export { type PageScope, PageScopeContext } from "./pageScope";
 export type { AppPageHandlers } from "./CheckedPage";

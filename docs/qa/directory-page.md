@@ -32,7 +32,7 @@ A manual check of the People page against a development stack.
 - [ ] Type in a new Job title chip, immediately switch to “is empty”, then switch back to “contains”. The discarded text stays empty.
 - [ ] The toolbar is one row in the table's card: the "Filter…" pill on the left; Diagram, Sort, Columns and "…" on the right. Column headers are uppercase.
 - [ ] Typing in Filter… offers "Find “…” in people" first; picking it filters by first name, last name, full name or email, ignoring case, adds a “…” chip, puts `q` in the URL and goes back to the first page. The chip's remove button and Clear both drop it.
-- [ ] Sort shows "Sort · 1" while a column sorts; picking a column and Descending matches the header caret and the URL.
+- [ ] Sort shows the sorted column and its direction, such as "Sort · Name ↑"; picking a column and Descending matches the header caret and the URL.
 - [ ] "…" has Reset columns, which restores hidden and moved columns.
 - [ ] A search without matches shows "No people match “…”"; "Clear search" empties the search and the URL.
 

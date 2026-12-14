@@ -2,7 +2,7 @@ import { ApolloClient, ApolloLink, gql, InMemoryCache } from "@apollo/client";
 import { delay, of } from "rxjs";
 import { expect, it, vi } from "vitest";
 
-import { markRecordsStale } from "./liveRecords";
+import { markRecordsStale, recordListsRevision } from "./liveRecords";
 
 const PANEL = gql`
   query Panel {
@@ -103,6 +103,15 @@ it("reads a query on screen again when a record it shows changed, showing the ol
   expect(api.sent.toSorted()).toEqual(["Locations", "Panel", "Panel"]);
   panel.unsubscribe();
   locations.unsubscribe();
+});
+
+it("counts a new revision of the record lists, so grouped lists read their groups again", async () => {
+  const { client } = clientAnswering();
+  const before = recordListsRevision();
+
+  await markRecordsStale(client, [{ type: "employee", id: "amira", operation: "UPDATED" }]);
+
+  expect(recordListsRevision()).toBe(before + 1);
 });
 
 it("reads a hidden list from the API when shown again, still holding the changed person", async () => {

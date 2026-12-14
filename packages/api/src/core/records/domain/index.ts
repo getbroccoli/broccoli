@@ -23,7 +23,9 @@ export {
   parseRecordListArgs,
   type RecordFieldFilterInput,
   type RecordListInput,
+  type RecordListParsing,
 } from "./recordListArgs";
+export { orderedGroups, type RecordGroupRow } from "./recordGroups";
 export { withPortReferences } from "./withPortReferences";
 export {
   changeReasonSchema,

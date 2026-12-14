@@ -4,6 +4,7 @@ import type { Employees } from "@getbroccoli/sdk/employees";
 import type {
   PortRecord,
   RecordCustomFields,
+  RecordGroupArgs,
   RecordPort,
   RecordType,
   RecordTypeRegistration,
@@ -140,6 +141,10 @@ function withCustomFieldsPort<Port extends RecordPort>(
       );
       return { ...page, edges: page.edges.map((edge, i) => ({ ...edge, node: nodes[i]! })) };
     },
+    ...(port.groups && {
+      groups: (ctx: SecurityContext, args: RecordGroupArgs) =>
+        port.groups!(ctx, { ...args, customFields: ordinaryFields().map(descriptionOfField) }),
+    }),
     read: async (ctx, ids) => {
       const found = await port.read(ctx, ids);
       const entries = [...found].filter(([key, record]) => key === record.id);

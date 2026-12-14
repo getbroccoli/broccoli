@@ -254,7 +254,7 @@ export function AppPage({ page }: Props) {
                 state={page.stateJson}
                 focusHeading={false}
                 actions={{ kind: "app", handlers }}
-                ids={{ moduleId: page.moduleId }}
+                ids={{ moduleId: page.moduleId, path: page.path }}
               />
             </PageCall>
           </PageFieldWrite>

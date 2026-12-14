@@ -1,5 +1,11 @@
-export { BulkBar } from "./BulkBar";
-export { DataTable, type DataTableColumn, type DataTableSelection } from "./DataTable";
+export { BulkBar, type BulkSelectAll } from "./BulkBar";
+export {
+  DataTable,
+  type DataTableColumn,
+  type DataTableGroup,
+  type DataTableSelection,
+} from "./DataTable";
+export { GroupMenu } from "./GroupMenu";
 export { type DataTableSort } from "./SortableHeader";
 export { type DataTablePager, TablePager } from "./TablePager";
 export { splitViews } from "./splitViews";

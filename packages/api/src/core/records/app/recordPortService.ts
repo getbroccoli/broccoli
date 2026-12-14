@@ -1,5 +1,6 @@
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
+import { RECORD_GROUPS_MAX } from "@getbroccoli/sdk/records";
 import type {
   FieldDescription,
   PortRecord,
@@ -13,11 +14,22 @@ import type { PermissionObject, SecurityContext } from "@getbroccoli/sdk/securit
 import {
   MAX_RECORD_PORT_FIELDS,
   moduleOfRecordType,
+  orderedGroups,
   parseRecordListArgs,
   permissionObjectOf,
+  type RecordGroupRow,
   type RecordListInput,
+  type RecordListParsing,
   registrationOf,
 } from "../domain";
+
+/**
+ * The full name of each employee the caller may read, by employee id; other ids are left out.
+ */
+export type ReadEmployeeNames = (
+  ctx: SecurityContext,
+  employeeIds: readonly string[],
+) => Promise<Map<string, string>>;
 
 /** Lists and reads the records of every record type that offers the port, as the caller may read them. */
 export interface RecordPortService {
@@ -34,6 +46,16 @@ export interface RecordPortService {
     recordType: RecordType,
     args: PageArgs & RecordListInput & { fields?: readonly string[] | null },
   ) => Promise<Connection<RecordRow>>;
+  /**
+   * How many of a type's records the caller may read that meet the filters hold each value of a
+   * groupable field, in the order `orderedGroups` gives. Refuses as `listRecords`, and as invalid
+   * input a field that is not groupable or one with more than RECORD_GROUPS_MAX values.
+   */
+  groupRecords: (
+    ctx: SecurityContext,
+    recordType: RecordType,
+    args: Pick<RecordListInput, "filter" | "titleContains"> & { field: string },
+  ) => Promise<RecordGroupRow[]>;
   /** The records among these ids the caller may read, in their order; refuses as `listRecords`. */
   readRecordsByIds: (
     ctx: SecurityContext,
@@ -64,7 +86,15 @@ export interface RecordRow {
   values: Record<string, unknown>;
 }
 
-export function createRecordPortService(registry: RecordTypeRegistry): RecordPortService {
+export function createRecordPortService(
+  registry: RecordTypeRegistry,
+  readEmployeeNames: ReadEmployeeNames = () => Promise.resolve(new Map<string, string>()),
+): RecordPortService {
+  const parsing = (ctx: SecurityContext): RecordListParsing => ({
+    employeeId: ctx.user?.employeeId ?? null,
+    // The port check made every link reach a registered type.
+    canonicalId: (type, id) => registrationOf(registry, type as RecordType)!.canonicalId(id),
+  });
   const ported = Object.entries(registry).flatMap(([recordType, registration]) =>
     registration?.port ? [{ recordType: recordType as RecordType, registration }] : [],
   );
@@ -91,17 +121,30 @@ export function createRecordPortService(registry: RecordTypeRegistry): RecordPor
       const checked = parseRecordListArgs(
         port.fields,
         { filter, titleContains, order },
-        {
-          employeeId: ctx.user?.employeeId ?? null,
-          // The port check made every link reach a registered type.
-          canonicalId: (type, id) => registrationOf(registry, type as RecordType)!.canonicalId(id),
-        },
+        parsing(ctx),
       );
       const { edges, pageInfo } = await port.list(ctx, { ...page, ...checked });
       return {
         edges: edges.map(({ cursor, node }) => ({ cursor, node: rowOf(recordType, node, shown) })),
         pageInfo,
       };
+    },
+    groupRecords: async (ctx, recordType, { field, filter, titleContains }) => {
+      const port = await readablePort(ctx, recordType, registrationOf(registry, recordType));
+      const grouped = port.fields.find(({ name }) => name === field);
+      if (!grouped?.groupable || !port.groups) {
+        throw invalidInput([{ field: "field", code: "not_groupable" }]);
+      }
+      const checked = parseRecordListArgs(port.fields, { filter, titleContains }, parsing(ctx));
+      const groups = await port.groups(ctx, { ...checked, field });
+      if (groups.length > RECORD_GROUPS_MAX) {
+        throw invalidInput([{ field: "field", code: "too_many_groups" }]);
+      }
+      const people =
+        grouped.kind === "person"
+          ? groups.flatMap(({ value }) => (value === null ? [] : [String(value)]))
+          : [];
+      return orderedGroups(grouped, groups, await readEmployeeNames(ctx, people));
     },
     readRecordsByIds: async (ctx, recordType, ids, fields) => {
       if (ids.length > IDS_MAX) throw invalidInput([{ field: "ids", code: "too_many" }]);

@@ -10,6 +10,7 @@ export {
   type PageForms,
   PageFieldWrite,
   PageNotice,
+  type PageScope,
   PageTrail,
   PageView,
   type TrackedCallOutcome,

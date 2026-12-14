@@ -73,7 +73,7 @@ export function createResolvers(
       ),
   );
   const recordPages = perRequest(() => ({ left: RECORD_PAGES_MAX }));
-  // Refuses a `records` selection beyond the request's allowance, before its filters or module.
+  // Refuses a `records` or `recordGroups` selection beyond the request's allowance, before its filters or module.
   const spendRecordPage = (context: GraphqlContext) => {
     const allowance = recordPages(context);
     if (allowance.left === 0) throw invalidInput([{ field: "records", code: "too_many" }]);
@@ -100,6 +100,10 @@ export function createResolvers(
           ...args,
           first: first ?? undefined,
         });
+      },
+      recordGroups: (_parent, { recordType, ...args }, context) => {
+        spendRecordPage(context);
+        return port.groupRecords(context.getActor(), readableType(recordType), args);
       },
       recordsByIds: (_parent, { recordType, ids, fields }, context) =>
         port.readRecordsByIds(context.getActor(), readableType(recordType), ids, fields),
@@ -164,6 +168,10 @@ export function createResolvers(
       to: ({ to }) => to ?? null,
       filterable: ({ filterable }) => filterable ?? false,
       sortable: ({ sortable }) => sortable ?? false,
+      groupable: ({ groupable }) => groupable ?? false,
+    },
+    RecordGroup: {
+      valueJson: ({ value }) => value,
     },
     RecordRow: {
       recordType: ({ recordType }) => publicRecordType(recordType),

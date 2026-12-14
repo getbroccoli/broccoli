@@ -59,3 +59,13 @@ const PERMITS = {
   request: "ALLOWED_WITH_APPROVAL",
   refused: "NOT_ALLOWED",
 } as const;
+
+/** A department group's department, null for the employees in none. */
+export function departmentGroupResolvers(
+  loaders: (context: GraphqlContext) => EmployeeLoaders,
+): NonNullable<Resolvers["EmployeeDepartmentGroup"]> {
+  return {
+    department: ({ departmentId }, _args, context) =>
+      departmentId ? loaders(context).department.load(departmentId) : null,
+  };
+}

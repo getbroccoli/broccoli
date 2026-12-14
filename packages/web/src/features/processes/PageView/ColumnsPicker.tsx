@@ -9,6 +9,7 @@ import { Columns } from "@phosphor-icons/react";
 
 import { t } from "@/i18n";
 
+import { toggledColumns } from "./listQueryOf";
 import type { RecordListToolbarList } from "./recordListToolbar";
 
 type Props = { list: RecordListToolbarList };
@@ -17,15 +18,8 @@ type Props = { list: RecordListToolbarList };
 export function ColumnsPicker({ list: { query, changeSearch } }: Props) {
   const { allowedFields, defaultColumns, columns } = query;
   const visibleCount = allowedFields.filter(({ name }) => columns.includes(name)).length;
-  const toggleColumn = (name: string) => {
-    const shown = new Set(columns);
-    if (!shown.delete(name)) shown.add(name);
-    const next = allowedFields.map((field) => field.name).filter((field) => shown.has(field));
-    const isDefault =
-      next.length === defaultColumns.length &&
-      next.every((field, at) => field === defaultColumns[at]);
-    changeSearch({ columns: isDefault ? undefined : next });
-  };
+  const toggleColumn = (name: string) =>
+    changeSearch({ columns: toggledColumns(columns, name, defaultColumns) });
   return (
     <DropdownMenu>
       <DropdownMenuTrigger

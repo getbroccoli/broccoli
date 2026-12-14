@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import type { RecordListFilter, RecordListProps } from "@getbroccoli/web-sdk/pages";
 import type { FilterChip, FilterField } from "@getbroccoli/web-sdk/ui";
 
-import { listQueryOf } from "./listQueryOf";
+import { listQueryOf, toggledColumns } from "./listQueryOf";
 
 it("opens the view with the requested slug", () => {
   expect(listQueryOf({ view: "planned-jobs" }, list, fields, chipFields).view).toBe("planned-jobs");
@@ -117,6 +117,19 @@ it.each([
   });
 });
 
+it.each([
+  ["status", "status"],
+  ["date", undefined],
+  ["missing", undefined],
+])("groups by ?group=%s only when the field is groupable", (group, expected) => {
+  expect(listQueryOf({ group }, list, fields, chipFields).group?.name).toBe(expected);
+});
+
+it("does not group a list without a toolbar", () => {
+  const plain = { ...list, toolbar: false };
+  expect(listQueryOf({ group: "status" }, plain, fields, chipFields).group).toBeUndefined();
+});
+
 it.each([undefined, "-notes"])("keeps the view's order for ?sort=%s", (sort) => {
   expect(listQueryOf({ view: "planned-jobs", sort }, list, fields, chipFields).order).toEqual(
     viewOrder,
@@ -144,6 +157,24 @@ it.for([undefined, [], ["missing"], "reference"])(
 
 it("uses the list's columns when the view has none", () => {
   expect(listQueryOf({ view: "all-jobs" }, list, fields, chipFields).columns).toEqual([
+    "reference",
+    "status",
+  ]);
+});
+
+it("lets the address reorder a list without a column menu but not hide its columns", () => {
+  const withoutMenu = { ...list, optionalColumns: undefined };
+
+  expect(listQueryOf({ columns: ["status"] }, withoutMenu, fields, chipFields).columns).toEqual([
+    "status",
+    "reference",
+  ]);
+});
+
+it("keeps the columns of a list without a toolbar, as the address's order belongs to the page's toolbar list", () => {
+  const plain = { ...list, toolbar: false, optionalColumns: undefined };
+
+  expect(listQueryOf({ columns: ["status"] }, plain, fields, chipFields).columns).toEqual([
     "reference",
     "status",
   ]);
@@ -200,7 +231,7 @@ const list = {
 const filteredList = { ...list, filterBar: true as const };
 const fields = [
   { name: "reference", kind: "TEXT", filterable: true, sortable: true },
-  { name: "status", kind: "CHOICE", filterable: true, sortable: false },
+  { name: "status", kind: "CHOICE", filterable: true, sortable: false, groupable: true },
   { name: "date", kind: "DATE", filterable: true, sortable: true },
   { name: "notes", kind: "TEXT", filterable: false, sortable: false },
   { name: "truck", kind: "LINK", filterable: true, sortable: false },
@@ -219,3 +250,21 @@ const chipFields: FilterField[] = [
   },
   { name: "date", label: "Date", kind: "date" },
 ];
+
+it("keeps the dragged order when a column is hidden or shown again", () => {
+  const defaults = ["title", "status"];
+
+  expect(toggledColumns(["date", "title", "status"], "title", defaults)).toEqual([
+    "date",
+    "status",
+  ]);
+  expect(toggledColumns(["date", "status"], "title", defaults)).toEqual([
+    "date",
+    "status",
+    "title",
+  ]);
+});
+
+it("leaves the default columns out of the address", () => {
+  expect(toggledColumns(["title"], "status", ["title", "status"])).toBeUndefined();
+});

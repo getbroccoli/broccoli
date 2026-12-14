@@ -35,6 +35,7 @@ export { createRecordsHandle, type RecordAttachmentHandleDependencies } from "./
 export { createWriteModeService, type WriteModeService } from "./writeModeService";
 export {
   createRecordPortService,
+  type ReadEmployeeNames,
   type RecordPortService,
   type RecordRow,
   type RecordTypeDescription,

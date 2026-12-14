@@ -7,6 +7,7 @@ import {
   LabelsDocument,
   PageRecordDocument,
   RecordHistoryDocument,
+  RecordListGroupsDocument,
   RecordListRowsDocument,
   SetRecordLabelsDocument,
   UpdateLabelDocument,
@@ -39,6 +40,7 @@ export function useSetRecordLabels() {
     refetch: [
       PageRecordDocument,
       RecordListRowsDocument,
+      RecordListGroupsDocument,
       RecordHistoryDocument,
       LabelRecordCountsDocument,
     ],

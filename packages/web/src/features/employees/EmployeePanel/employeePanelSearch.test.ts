@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { employeePanelSearch, shownTab } from "./employeePanelSearch";
+import { employeePanelSearch, listSearchOf, shownTab } from "./employeePanelSearch";
 
 it("opens Overview with all changes for an empty search", () => {
   const search = employeePanelSearch.parse({});
@@ -38,4 +38,10 @@ it.each([
   { asked: "unknown", shownTabs: ["overview", "history"], shown: "overview" },
 ] as const)("shows $shown for $asked among $shownTabs", ({ asked, shownTabs, shown }) => {
   expect(shownTab(asked, shownTabs)).toBe(shown);
+});
+
+it("keeps the list's grouping and folded groups when the panel closes", () => {
+  const search = listSearchOf({ q: "ann", group: "department", folded: ["sales"] });
+
+  expect(search).toMatchObject({ q: "ann", group: "department", folded: ["sales"] });
 });

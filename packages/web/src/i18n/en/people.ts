@@ -4,6 +4,7 @@ export const peopleEn = {
   "people.search.find": "Find “{text}” in people",
   "people.filter.department.label": "Filter by department",
   "people.filter.department.title": "Department",
+  "people.group.noDepartment": "—",
   "people.filter.department.short": "Dept",
   "people.filter.department.all": "All departments",
   "people.filter.department.loading": "Loading…",

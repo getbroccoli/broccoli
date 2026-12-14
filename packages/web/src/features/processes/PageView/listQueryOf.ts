@@ -19,7 +19,7 @@ type List = Pick<
   RecordListProps,
   "columns" | "filter" | "order" | "optionalColumns" | "toolbar" | "views" | "filterBar"
 >;
-type Field = ViewerFilterField & { sortable: boolean };
+type Field = ViewerFilterField & { sortable: boolean; groupable?: boolean };
 type View = NonNullable<RecordListProps["views"]>[number] & { slug: string };
 export type ListSearch = {
   view?: string;
@@ -27,6 +27,10 @@ export type ListSearch = {
   filter?: RecordListFilter[];
   columns?: string[];
   chips?: FilterChip[];
+  /** The groupable field the rows are grouped by. */
+  group?: string;
+  /** The ids of the groups the viewer folded. */
+  folded?: string[];
 };
 type RawSearch = { [K in keyof ListSearch]?: unknown };
 
@@ -97,14 +101,44 @@ function toolbarQueryOf<F extends Field>(
     hasColumnMenu,
     allowedFields,
     defaultColumns,
-    columns: columnsOf(
-      hasColumnMenu ? search.columns : undefined,
-      allowedFields.map(({ name }) => name),
-      defaultColumns,
-    ),
+    columns: hasColumnMenu
+      ? columnsOf(
+          search.columns,
+          allowedFields.map(({ name }) => name),
+          defaultColumns,
+        )
+      : // The address's order is the toolbar list's; the page's other lists keep their own.
+        hasToolbar
+        ? movedColumnsOf(search.columns, defaultColumns)
+        : defaultColumns,
     sort,
     order,
     viewerFilter,
+    ...groupQueryOf(search, fields, hasToolbar),
+  };
+}
+
+/** Without a column menu the address may only move the list's own columns, never hide one. */
+function movedColumnsOf(asked: unknown, defaultColumns: string[]): string[] {
+  return [...new Set([...columnsOf(asked, defaultColumns, defaultColumns), ...defaultColumns])];
+}
+
+/**
+ * The fields a toolbar may group by, the groupable field the address names (one no longer
+ * groupable is dropped, as a sort is) and the groups the viewer folded.
+ */
+function groupQueryOf<F extends Field>(
+  search: RawSearch,
+  fields: readonly F[],
+  hasToolbar: boolean,
+) {
+  const groupFields = hasToolbar ? fields.filter(({ groupable }) => groupable) : [];
+  return {
+    groupFields,
+    group: groupFields.find(({ name }) => name === search.group),
+    folded: Array.isArray(search.folded)
+      ? search.folded.filter((id): id is string => typeof id === "string")
+      : [],
   };
 }
 
@@ -139,4 +173,22 @@ function sortOf(asked: unknown, fields: readonly Field[]) {
   const key = descending ? asked.slice(1) : asked;
   if (!fields.some((field) => field.name === key && field.sortable)) return undefined;
   return { key, direction: descending ? ("desc" as const) : ("asc" as const) };
+}
+
+/**
+ * The columns after the Columns menu hides or shows one: hidden ones leave the order as it is, a
+ * shown one goes last. Undefined when they are the view's defaults, which the address leaves out.
+ */
+export function toggledColumns(
+  columns: readonly string[],
+  name: string,
+  defaultColumns: readonly string[],
+): string[] | undefined {
+  const next = columns.includes(name)
+    ? columns.filter((column) => column !== name)
+    : [...columns, name];
+  const isDefault =
+    next.length === defaultColumns.length &&
+    next.every((column, at) => column === defaultColumns[at]);
+  return isDefault ? undefined : next;
 }

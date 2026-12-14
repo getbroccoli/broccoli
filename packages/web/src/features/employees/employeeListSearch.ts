@@ -41,6 +41,10 @@ export const peopleListSearch = employeeListSearch.extend({
         })
         .slice(0, MAX_LIST_FILTERS),
     ),
+  /** People's one grouping, "department"; a string, as the app's other lists share the key. */
+  group: z.string().optional().catch(undefined),
+  /** The ids of the groups the viewer folded. */
+  folded: z.array(z.string()).optional().catch(undefined),
 });
 
 export type EmployeeListSearch = z.infer<typeof peopleListSearch>;
@@ -63,7 +67,7 @@ export function toEmployeeListVariables({
   dir,
   after,
   filter = [],
-}: Omit<EmployeeListSearch, "filter"> & { filter?: readonly FilterChip[] }) {
+}: Omit<EmployeeListSearch, "filter" | "group" | "folded"> & { filter?: readonly FilterChip[] }) {
   const fields = filter.flatMap((chip) => fieldFilterOf(chip) ?? []);
   return {
     first: PAGE_SIZE,

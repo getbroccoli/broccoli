@@ -16,6 +16,10 @@ type Props<Row> = {
   comfortable: boolean;
   /** Whether the table is scrolled sideways, so its first column needs an edge line. */
   pinnedEdge: boolean;
+  /** Each column's set width, by id. */
+  widths: Readonly<Record<string, number>>;
+  /** Whether the table has set widths, so a long value cuts off with "…". */
+  fixed: boolean;
   onRowClick: ((row: Row) => void) | undefined;
   /** Shown before the first cell, such as the row's checkbox. */
   leading: ReactNode;
@@ -27,6 +31,8 @@ export function BodyRow<Row>({
   columns,
   comfortable,
   pinnedEdge,
+  widths,
+  fixed,
   onRowClick,
   leading,
 }: Props<Row>) {
@@ -43,8 +49,10 @@ export function BodyRow<Row>({
       {columns.map((column, index) => (
         <TableCell
           key={column.id}
+          style={{ width: widths[column.id] }}
           className={cn(
             comfortable ? "px-4 py-2.5" : "px-3 py-2.5",
+            fixed && "overflow-hidden text-ellipsis",
             // Fades with the row, so a pinned cell never lags behind the row's own transition.
             index === 0 && `${PINNED_COLUMN} transition-colors group-hover/row:bg-row-hover`,
             index === 0 && !comfortable && pinnedEdge && PINNED_EDGE,

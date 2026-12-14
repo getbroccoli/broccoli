@@ -17,7 +17,14 @@ export function RecordListToolbarMenu({ list: { query, changeSearch } }: Props) 
       )}
       <DropdownMenuItem
         onClick={() =>
-          changeSearch({ sort: undefined, filter: undefined, columns: undefined, chips: undefined })
+          changeSearch({
+            sort: undefined,
+            filter: undefined,
+            columns: undefined,
+            chips: undefined,
+            group: undefined,
+            folded: undefined,
+          })
         }
       >
         {t("processes.list.resetView")}
