@@ -1,0 +1,34 @@
+# QA: Settings › Modules
+
+A manual check that an admin turns optional modules off and on, that a module that stopped working shows why, and that others cannot switch modules, against the Docker image.
+
+## Set up
+
+1. Start the image as in [QA setup](setup.md) and choose "Demo data", then "Explore the demo"; you are the demo's owner.
+2. Count time off requests with psql, to compare after the switches.
+
+## As the owner, at 1280×800
+
+- [ ] Settings' System menu has **Modules**. It lists Time off with a **Built-in** pill, its Needs and an on switch; under the table: "People, Tasks and Settings are always on."
+- [ ] Flip Time off's switch: "Turn off Time off?" with "It disappears for everyone. Its data is kept. Broccoli pauses for about a minute." Cancel leaves it on.
+- [ ] Turn it off: the toast "Broccoli is restarting…", and the app answers again within about a minute. The app menu and Settings have no Time off, `/time-off` shows not found, and `{ enabledModules { id } }` has no `timeOff`. The request count is unchanged.
+- [ ] Turn it on again: after the restart Time off is back with the same requests.
+- [ ] With a module package that needs Time off on live, turn Time off off: "Time off is needed. <Module> needs it. Turn off <Module> first." in the dialog, and nothing restarts.
+
+## A module that stopped working
+
+1. Load a module package whose SDK range this Broccoli does not meet as in [module packages](module-packages.md), and restart.
+
+- [ ] Broccoli starts without it. Its row shows **Stopped working** and **See why** instead of a switch.
+- [ ] See why: "<Module> stopped working", "Built for an older Broccoli version.", **Try again** and **Update in Studio**. An admin who is not the owner sees no Update in Studio.
+- [ ] Settings › Studio › Published shows **Stopped working** and "Needs an update for the new Broccoli" on that module.
+- [ ] Mailpit has one "<Module> stopped working" email to the owner with a link to Settings › Modules; a later restart sends no second one.
+- [ ] Try again, confirm: Broccoli restarts, tries the module again and shows it stopped working again.
+
+## At 390×844
+
+- [ ] Each row shows its name, its Needs line under it and its switch or See why; the dialogs fit the screen.
+
+## As an employee without the admin profile
+
+- [ ] Settings has no Modules, `/settings/modules` shows not found, and `{ optionalModules { moduleId } }` is refused.
