@@ -1,3 +1,5 @@
+import { sql } from "@getbroccoli/sdk/db";
+
 import {
   ADMIN,
   EMPLOYEE,
@@ -10,11 +12,12 @@ import {
   seedProcess,
   signedIn,
   taskService,
+  taskStep,
   test,
   transactWithProcesses,
 } from "#test/support";
 
-import { WELCOME_NEW_STARTER } from "../domain";
+import { type StoredProcessDefinition, WELCOME_NEW_STARTER } from "../domain";
 
 test("starts a welcome on the new starter's date only once", async ({ orm, seed }) => {
   let today = calendarDate("2026-12-02");
@@ -31,6 +34,42 @@ test("starts a welcome on the new starter's date only once", async ({ orm, seed 
       startDay: "2026-12-03",
       startCause: "started_on_record_date",
     },
+  ]);
+});
+
+test("starts other due runs when a stored process action is unavailable", async ({ orm, seed }) => {
+  const today = calendarDate("2026-12-03");
+  const definition: StoredProcessDefinition = {
+    subject: { recordType: "employee" },
+    trigger: {
+      kind: "on_record_date",
+      recordType: "employee",
+      dateField: "startDate",
+      offset: { amount: 0, unit: "calendar_days" },
+      maxDaysLate: 7,
+    },
+    steps: [taskStep("follow_up")],
+  };
+  const broken = await seedProcess(orm, {
+    key: "a_unavailable_action",
+    definition: {
+      ...definition,
+      steps: [{ key: "notify", kind: "action", action: { name: "example.notify", params: {} } }],
+    },
+  });
+  const healthy = await seedProcess(orm, { key: "z_follow_up", definition });
+  await orm.execute(sql`
+    update processes set turned_on_at = ${`${today}T12:00:00Z`}
+    where id in (${broken.id}, ${healthy.id})
+  `);
+  const employee = await seed.employee({ startDate: today });
+  const processes = processService(orm, { today: () => today });
+
+  const started = await processes.startDueRuns(SYSTEM, today);
+
+  expect(started).toEqual({ runsStarted: 1, runsCancelled: 0 });
+  expect(await processes.listRuns(ADMIN, healthy.key)).toMatchObject([
+    { subjectEmployeeId: employee.id, startCause: "started_on_record_date" },
   ]);
 });
 

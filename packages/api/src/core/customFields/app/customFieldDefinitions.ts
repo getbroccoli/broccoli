@@ -234,6 +234,7 @@ async function refuseLosses(
     stored,
     offered: offeredBy(recordTypes, after),
     uses: await processes.fieldsInUse(tx),
+    moduleIds,
   });
   checkDefinitionChanges({
     declared: after,

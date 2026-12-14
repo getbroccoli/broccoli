@@ -80,15 +80,23 @@ export function checkFieldsInUse(input: {
   /** The fields a host offers processes after this load; undefined for a type no module registers. */
   offered: (recordType: string) => { dateFields: string[]; employeeFields: string[] } | undefined;
   uses: readonly ProcessFieldUses[];
+  /** Every module of the build, with fields or not. */
+  moduleIds: readonly string[];
 }): void {
   const declaredById = new Map(input.declared.map((field) => [field.id, field]));
   const storedById = new Map(input.stored.map((field) => [field.id, field]));
+  // A field of a module this start leaves out waits, with the processes using it, for its return.
+  const leftOut = new Set(
+    input.stored
+      .filter(({ module }) => module !== SETTINGS_MODULE && !input.moduleIds.includes(module))
+      .map(({ id }) => id),
+  );
   for (const { processKey, recordTypes, customFields, ...used } of input.uses) {
     for (const recordType of recordTypes) {
       const offered = input.offered(recordType);
       if (!offered) continue;
       for (const kind of ["dateFields", "employeeFields"] as const) {
-        const id = used[kind].find((field) => !offered[kind].includes(field));
+        const id = used[kind].find((field) => !offered[kind].includes(field) && !leftOut.has(field));
         if (id === undefined) continue;
         const field = declaredById.get(id) ?? storedById.get(id);
         const module = field?.module ?? id.split(".")[0]!;
@@ -104,7 +112,7 @@ export function checkFieldsInUse(input: {
         );
       }
     }
-    for (const id of customFields) {
+    for (const id of customFields.filter((field) => !leftOut.has(field))) {
       const problem = customFieldProblem(id, processKey, declaredById, storedById);
       if (problem) refuse(problem, problem.reason);
     }

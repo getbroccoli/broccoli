@@ -138,6 +138,8 @@ const TRANSIENT_SQL_STATE = /^(08|40|53|55|57)/;
 function startFailureOf(error: unknown) {
   if (error instanceof MigrationFailed && error.moduleId !== undefined) {
     if (error.sqlState && TRANSIENT_SQL_STATE.test(error.sqlState)) return null;
+    // Only PostgreSQL's answer blames the module's SQL; a lost connection has no SQLSTATE.
+    if (error.reason === "JOURNAL_APPLY_FAILED" && !error.sqlState) return null;
     const detail = error.sqlState ? `${error.reason} ${error.sqlState}` : error.reason;
     return { moduleId: error.moduleId, reason: "migration_failed" as const, detail };
   }

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { readSdl } from "@getbroccoli/sdk/graphql";
+import type { Tx } from "@getbroccoli/sdk/db";
 import type { ModuleDependencies, ModuleParts } from "@getbroccoli/sdk/module";
 import {
   type ProfileDefinitions,
@@ -214,18 +215,17 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     ...optionalModules.flatMap((module) => (module.recordTypes ? [module.recordTypes] : [])),
   ]);
   // Fails the start on a malformed declaration; `loadDeclarations` checks them against stored ones.
+  // Built below, as processes read the record types with their custom fields.
+  const fieldsInUse = async (tx: Tx) => [
+    ...(await processes.fieldsInUse(tx)),
+    ...moduleProcessFieldUses(checkedProcesses, actions),
+  ];
   const customFields = createCustomFieldsWithProfileHistory({
     ...core,
     employees,
     recordTypes,
     modules: [...created].map(([id, { fields }]) => ({ id, fields })),
-    // Built below, as processes read the record types with their custom fields.
-    processes: {
-      fieldsInUse: async (tx) => [
-        ...(await processes.fieldsInUse(tx)),
-        ...moduleProcessFieldUses(checkedProcesses, actions),
-      ],
-    },
+    processes: { fieldsInUse },
   });
   // After the declarations parse, so a grant names fields already known to be well formed.
   const { profiles, operations } = moduleProfiles(created, customFields.grantableFields());
@@ -396,7 +396,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
                     .grantableFields()
                     .flatMap(({ id, module }) => (module === moduleId ? [id] : [])),
                 );
-                return (await processes.fieldsInUse(tx))
+                return (await fieldsInUse(tx))
                   .filter((use) =>
                     [...use.dateFields, ...use.employeeFields, ...use.customFields].some((id) =>
                       fields.has(id),

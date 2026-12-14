@@ -38,25 +38,18 @@ interface DueRunDependencies {
 }
 
 export function createDueRunService(dependencies: DueRunDependencies): DueRunService {
-  const { orm, transact, logger, starter, definitionOf } = dependencies;
+  const { orm, transact, logger } = dependencies;
   return {
     async startDueRuns(ctx, today) {
       ctx.requireSystem();
       let runsStarted = 0;
       for (const process of await processRepository(orm).listProcesses()) {
         if (!process.turnedOnAt) continue;
-        const { trigger } = definitionOf(process.activeVersion);
-        if (trigger.kind !== "on_record_date") continue;
-        const turnedOnDay = dateInLondon(process.turnedOnAt);
-        const due = await transact((tx) => starter.findDue(tx, trigger, { today, turnedOnDay }));
-        const withRuns = await processRepository(orm).findRecordsWithRuns(
-          process.id,
-          trigger.recordType,
-          due.map(({ recordId }) => recordId),
-        );
-        for (const { recordId } of due) {
-          if (!withRuns.has(recordId) && (await startOne(dependencies, process, recordId, today)))
-            runsStarted += 1;
+        try {
+          runsStarted += await startDueRunsOf(dependencies, process, process.turnedOnAt, today);
+        } catch (error) {
+          // Such as a process whose action belongs to a module that is off: the others still run.
+          logger.error({ processId: process.id, kind: errorKind(error) }, "Process due runs failed");
         }
       }
       let runsCancelled = 0;
@@ -76,6 +69,31 @@ export function createDueRunService(dependencies: DueRunDependencies): DueRunSer
       return { runsStarted, runsCancelled };
     },
   };
+}
+
+/** Starts the process's runs whose record date has come: how many started. */
+async function startDueRunsOf(
+  dependencies: DueRunDependencies,
+  process: StoredProcess,
+  turnedOnAt: Date,
+  today: CalendarDate,
+): Promise<number> {
+  const { orm, transact, starter, definitionOf } = dependencies;
+  const { trigger } = definitionOf(process.activeVersion);
+  if (trigger.kind !== "on_record_date") return 0;
+  const turnedOnDay = dateInLondon(turnedOnAt);
+  const due = await transact((tx) => starter.findDue(tx, trigger, { today, turnedOnDay }));
+  const withRuns = await processRepository(orm).findRecordsWithRuns(
+    process.id,
+    trigger.recordType,
+    due.map(({ recordId }) => recordId),
+  );
+  let started = 0;
+  for (const { recordId } of due) {
+    if (!withRuns.has(recordId) && (await startOne(dependencies, process, recordId, today)))
+      started += 1;
+  }
+  return started;
 }
 
 /**
