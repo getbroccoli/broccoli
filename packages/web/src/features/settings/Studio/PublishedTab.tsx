@@ -5,7 +5,9 @@ import { useState } from "react";
 import {
   AppMenuDocument,
   ManualProcessesDocument,
+  ModulesSettingsDocument,
   StudioDocument,
+  type ModuleStopReason,
   type StudioQuery,
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
@@ -34,10 +36,21 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
   const pages = useQuery(AppMenuDocument, { fetchPolicy: "cache-first" }).data?.appMenu ?? [];
   const processes =
     useQuery(ManualProcessesDocument, { fetchPolicy: "cache-first" }).data?.manualProcesses ?? [];
+  const optionalModules =
+    useQuery(ModulesSettingsDocument, { fetchPolicy: "cache-first" }).data?.optionalModules ?? [];
   const menu = { pages, processes };
   const overview = data?.sandboxes;
   const live = overview?.activeRelease ?? null;
   const liveEntry = live ? moduleMenuEntryOf(menu, live.module) : null;
+  const liveOff = live
+    ? (optionalModules.find((one) => one.moduleId === live.module)?.off ?? null)
+    : null;
+  const stopped = liveOff?.cause === "STOPPED_WORKING";
+  const neededId = liveOff?.neededModuleId ?? null;
+  const neededName = neededId
+    ? (optionalModules.find((one) => one.moduleId === neededId)?.name ?? neededId)
+    : null;
+  const offReasonLine = stopped ? offReasonText(liveOff?.reason ?? null, neededName) : null;
   const attempts = overview?.publishAttempts;
   const previous = live && attempts ? versionBefore(attempts.edges, live.id) : null;
   const publishing = isPublishing(overview?.lastPublishAttempt ?? null);
@@ -81,9 +94,19 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
             <h3 className="text-lg font-semibold wrap-anywhere">
               {liveEntry?.label ?? live.module}
             </h3>
-            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
-              {t("studio.published.live")}
-            </span>
+            {liveOff?.cause === "TURNED_OFF_BY_ADMIN" ? (
+              <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                {t("studio.published.off")}
+              </span>
+            ) : stopped ? (
+              <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800">
+                {t("studio.published.stoppedWorking")}
+              </span>
+            ) : (
+              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+                {t("studio.published.live")}
+              </span>
+            )}
           </div>
           <p className="text-sm text-muted-foreground wrap-anywhere">
             {t("studio.card.version", { version: live.version })} ·{" "}
@@ -93,6 +116,9 @@ export function PublishedTab({ undoPrevious, onUndo }: Props) {
                 : t("studio.undo.puttingBackShort")
               : `${t("studio.published.uses")} · ${publishedBy(live)} ${releaseMoment(live.releasedAt ?? live.requestedAt, now)}`}
           </p>
+          {offReasonLine && (
+            <p className="text-sm text-muted-foreground wrap-anywhere">{offReasonLine}</p>
+          )}
           {live.note && <WhatItAdds note={live.note} noteSince={previous} />}
         </section>
       ) : (
@@ -189,6 +215,12 @@ function HistoryRow({
       </span>
     </li>
   );
+}
+
+/** The line under a stopped module's version saying why, or null when its reason needs no words. */
+function offReasonText(reason: ModuleStopReason | null, neededName: string | null): string | null {
+  if (reason === null || reason === "START_FAILED") return null;
+  return t(`studio.published.off.${reason}`, { name: neededName ?? "" });
 }
 
 /** The version live replaced: its module's newest publish below live's in History that stayed; null when none shows. */
