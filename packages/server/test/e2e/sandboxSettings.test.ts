@@ -30,14 +30,17 @@ test("opening a ready sandbox whose origin answers says it is not preparing", as
   browser,
   live,
 }) => {
-  const { sandboxId } = await readySandbox(live);
+  const { sandboxId, runId } = await readySandbox(live);
 
   const result = (await (await browser.graphql(open, { id: sandboxId })).json()) as {
     data: { sandboxes: { openSandbox: { url: string; preparing: boolean; error: unknown } } };
   };
+  const payload = result.data.sandboxes.openSandbox;
 
-  expect(result.data.sandboxes.openSandbox).toMatchObject({ preparing: false, error: null });
-  expect(result.data.sandboxes.openSandbox.url).toMatch(/\/sign-in#.+$/);
+  expect(payload).toMatchObject({ preparing: false, error: null });
+  const link = new URL(payload.url);
+  expect(link.origin + link.pathname).toBe(`https://${runId}.pages.dev/sign-in`);
+  expect(link.hash.length).toBeGreaterThan(1);
 });
 
 notServingTest(
