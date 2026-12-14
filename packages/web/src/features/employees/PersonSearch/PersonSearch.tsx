@@ -25,8 +25,9 @@ type Props = {
 };
 
 /**
- * A search box over people and the list it finds, to pick one or, before anything is typed, none.
- * The caller runs the search, so it works over employees and import employees alike.
+ * A search box over people and the list it finds, to pick one or, before anything is typed and
+ * when the caller offers it, none. The caller runs the search, so it works over employees and
+ * import employees alike.
  */
 export function PersonSearch({
   label,

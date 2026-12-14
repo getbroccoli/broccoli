@@ -117,11 +117,9 @@ export function PeopleInput({
               </ChipFieldTrigger>
             }
           />
-          {/* Beside the page card rather than over it, and scrolling within the room below. */}
-          <PopoverContent
-            align="end"
-            className="max-h-[calc(var(--available-height)-0.5rem)] w-72 overflow-y-auto p-0"
-          >
+          {/* Aligned to the trigger's end, and short enough to open below a field near the page's
+              foot instead of over the page's actions; its list scrolls inside. */}
+          <PopoverContent align="end" className="max-h-72 w-72 overflow-y-auto p-0">
             {value.length > 0 && (
               <ul className="max-h-48 overflow-y-auto border-b border-border p-1">
                 {value.map((personId) => {
