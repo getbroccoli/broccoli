@@ -1,0 +1,66 @@
+import type { Logger } from "@getbroccoli/sdk";
+import type express from "express";
+import type { AugmentedRequest } from "express-rate-limit";
+
+import type { AgentCaller } from "./mcpAgentTools";
+
+/** Both call limits count the calls of one minute. */
+export const RATE_LIMIT_WINDOW_MS = 60_000;
+
+/** Which limit a call ran out of. */
+type LimitedBy = "person" | "address";
+
+/**
+ * Answers a call over the limit with how long to wait before the next one, as a JSON-RPC error the
+ * model reads. express-rate-limit sets `Retry-After` from the same reset time.
+ */
+export function rateLimitRefusal(
+  logger: Logger,
+  { limitedBy, about }: { limitedBy: LimitedBy; about: "for each person" | "from one address" },
+): express.RequestHandler {
+  return (request, response) => {
+    const limited = (request as AugmentedRequest).rateLimit!;
+    const retryAfterSeconds = retryAfterSecondsOf(limited.resetTime);
+    logger.warn(
+      { limiter: limitedBy, retryAfterSeconds, userId: userIdOf(response) },
+      "MCP call rate limited",
+    );
+    response.status(429).json({
+      jsonrpc: "2.0",
+      error: {
+        code: -32000,
+        message: `Too many Broccoli calls: at most ${limited.limit} a minute ${about}. Wait ${waitOf(retryAfterSeconds)}, then try again.`,
+        data: {
+          reason: "RATE_LIMITED",
+          retryAfterSeconds,
+          limit: limited.limit,
+          windowSeconds: RATE_LIMIT_WINDOW_MS / 1000,
+        },
+      },
+      id: jsonRpcIdOf(request.body),
+    });
+  };
+}
+
+/** The seconds until the limit resets, at least one so a caller never reads no wait at all. */
+function retryAfterSecondsOf(resetTime: Date | undefined): number {
+  const resetAt = resetTime?.getTime() ?? Date.now() + RATE_LIMIT_WINDOW_MS;
+  return Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
+}
+
+/** A wait as the message says it: "1 second" never reads plural. */
+function waitOf(seconds: number): string {
+  return seconds === 1 ? "1 second" : `${seconds} seconds`;
+}
+
+/** The request's JSON-RPC id when its body was parsed; the address limiter answers before it is. */
+function jsonRpcIdOf(body: unknown): string | number | null {
+  if (typeof body !== "object" || body === null) return null;
+  const { id } = body as { id?: unknown };
+  return typeof id === "string" || typeof id === "number" ? id : null;
+}
+
+/** The person the call acts for, once it signed in; only the person limit runs after that. */
+function userIdOf(response: express.Response): string | undefined {
+  return (response.locals as { agent?: AgentCaller }).agent?.ctx.user?.userId;
+}

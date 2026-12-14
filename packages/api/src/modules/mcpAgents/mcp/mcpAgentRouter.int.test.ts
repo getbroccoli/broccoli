@@ -121,6 +121,31 @@ test("a token with every area is refused deciding an approval", async ({ orm, se
   });
 });
 
+test("a person's 121st call within a minute is refused with the wait", async ({ orm, seed }) => {
+  const sam = await seed.user({ email: "sam@example.com" });
+  const { secret } = await seed.agentToken({ userId: sam.id, modules: ["acme.example"] });
+  const api = await serve(orm);
+  for (let call = 0; call < 120; call++) {
+    expect((await callMcpMethod(api, secret, "tools/list")).status).toBe(200);
+  }
+
+  const refused = await callMcpMethod(api, secret, "tools/list");
+
+  expect(refused.status).toBe(429);
+  expect(Number(refused.headers.get("retry-after"))).toBeGreaterThanOrEqual(1);
+  const answer = (await refused.json()) as {
+    jsonrpc: string;
+    error: { code: number; data: { reason: string; retryAfterSeconds: number } };
+    id: number;
+  };
+  expect(answer).toMatchObject({
+    jsonrpc: "2.0",
+    error: { code: -32000, data: { reason: "RATE_LIMITED" } },
+    id: 1,
+  });
+  expect(answer.error.data.retryAfterSeconds).toBeGreaterThanOrEqual(1);
+});
+
 /** The MCP router on a real server, with a token check that knows no OAuth. */
 async function serve(orm: Orm) {
   const resolver = agentSecurityResolver(

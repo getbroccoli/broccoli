@@ -27,6 +27,7 @@ import {
 } from "./mcpAgentTools";
 import type { AgentToolDefinition } from "./mcpAgentToolDefinitions";
 import { modulePackageUploadHandlers } from "./modulePackageUpload";
+import { RATE_LIMIT_WINDOW_MS, rateLimitRefusal } from "./mcpRateLimit";
 import { SANDBOX_INSTRUCTION, SANDBOX_TOOLS, SANDBOX_TOOL_AREA } from "./sandboxToolDefinitions";
 import type { SandboxTools } from "./sandboxTools";
 import { MODULE_GUIDE, SDK_CHANGELOG } from "./moduleGuide";
@@ -41,6 +42,7 @@ const CALLS_PER_ADDRESS_PER_MINUTE = 600;
 const INSTRUCTIONS = [
   "🥦 You're in Broccoli, acting as the signed-in person: you see and change only what they can.",
   "Start with who_am_i; it gives today's date for working out dates.",
+  `Broccoli takes at most ${CALLS_PER_PERSON_PER_MINUTE} calls a minute for each person. A refused call says how many seconds to wait before trying again.`,
   "To decide a task such as an approval, call show_approval: the person presses a button on its card. You never decide yourself. Also give the person the task's link, since not every chat shows the card.",
   "Before building, changing or debugging a Broccoli module, read sandbox_module_guide.",
   "Begin every answer that uses Broccoli with 🥦.",
@@ -67,9 +69,10 @@ export function mcpAgentRouter(
 ): express.Router {
   const { toolParts, activity, logger, sandboxes } = options;
   const perPerson = rateLimit({
-    windowMs: 60_000,
+    windowMs: RATE_LIMIT_WINDOW_MS,
     limit: CALLS_PER_PERSON_PER_MINUTE,
     keyGenerator: (_request, response) => agentOf(response).ctx.user!.userId,
+    handler: rateLimitRefusal(logger, { limitedBy: "person", about: "for each person" }),
   });
   const offered = offeredTools(toolParts, sandboxes);
   const router = express.Router();
@@ -85,10 +88,11 @@ export function mcpAgentRouter(
     .post(
       "/mcp",
       rateLimit({
-        windowMs: 60_000,
+        windowMs: RATE_LIMIT_WINDOW_MS,
         limit: CALLS_PER_ADDRESS_PER_MINUTE,
         // Without a trusted proxy the socket address counts; a forwarded header is ignored.
         validate: { xForwardedForHeader: false },
+        handler: rateLimitRefusal(logger, { limitedBy: "address", about: "from one address" }),
       }),
       express.json({ limit: MAX_BODY_BYTES }),
       refuseBatches,
