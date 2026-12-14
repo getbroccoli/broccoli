@@ -17,11 +17,14 @@ A manual check that an admin turns optional modules off and on, that a module th
 
 ## A module that stopped working
 
-1. Load a module package whose SDK range this Broccoli does not meet as in [module packages](module-packages.md), and restart.
+1. Publish a module with a database migration in Studio, as in [QA: sandboxes](sandboxes.md) "Previewing and publishing in Studio".
+2. In psql, empty its migration journal so its migration runs again and fails: `delete from drizzle."__<module>_migrations";` (name the table as `\dt drizzle.*` lists it).
+3. `docker compose restart broccoli`.
 
-- [ ] Broccoli starts without it. Its row shows **Stopped working** and **See why** instead of a switch.
-- [ ] See why: "<Module> stopped working", "Built for an older Broccoli version.", **Try again** and **Update in Studio**. An admin who is not the owner sees no Update in Studio.
-- [ ] Settings › Studio › Published shows **Stopped working** and "Needs an update for the new Broccoli" on that module.
+- [ ] The first start fails and records the module; Compose starts Broccoli again, and it starts without the module.
+- [ ] Its row shows **Stopped working** and **See why** instead of a switch.
+- [ ] See why: "<Module> stopped working", "Its data update failed.", **Try again** and **Update in Studio**. An admin who is not the owner sees no Update in Studio.
+- [ ] Settings › Studio › Published shows **Stopped working** and "An update to its data failed" on that module.
 - [ ] Mailpit has one "<Module> stopped working" email to the owner with a link to Settings › Modules; a later restart sends no second one.
 - [ ] Try again, confirm: Broccoli restarts, tries the module again and shows it stopped working again.
 
