@@ -31,7 +31,11 @@ export {
   type RecordFieldSaveOfManyService,
 } from "./recordFieldSaveOfManyService";
 export { recordProcessActions } from "./recordProcessActions";
-export { createRecordsHandle, type RecordAttachmentHandleDependencies } from "./recordsHandle";
+export {
+  createRecordsHandle,
+  type ReadEmployeesByUser,
+  type RecordAttachmentHandleDependencies,
+} from "./recordsHandle";
 export { createWriteModeService, type WriteModeService } from "./writeModeService";
 export {
   createRecordPortService,

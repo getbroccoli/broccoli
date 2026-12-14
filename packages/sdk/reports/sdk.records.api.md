@@ -115,6 +115,7 @@ export interface HistoryAppend {
 
 // @public (undocumented)
 export interface HistoryAuthor {
+    employeeId?: string | null;
     id: string | null;
     // (undocumented)
     kind: AuthorKind;

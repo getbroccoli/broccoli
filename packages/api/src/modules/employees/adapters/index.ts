@@ -1,3 +1,3 @@
 export { createNotificationPeopleAdapter } from "./notificationAdapters";
 export { createPeopleAdapter, createWorkingCalendarsAdapter } from "./processAdapters";
-export { createRecordAuthorNames, createRecordPersonNames } from "./recordAuthorNames";
+export { createRecordAuthorEmployees, createRecordPersonNames } from "./recordAuthorNames";

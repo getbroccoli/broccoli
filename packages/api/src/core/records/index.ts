@@ -17,9 +17,10 @@ import {
   createRecordHistoryReaderService,
   createRecordPortService,
   type ReadEmployeeNames,
+  type ReadEmployeesByUser,
   type RecordAttachmentHandleDependencies,
 } from "./app";
-import { causeResolvers, createResolvers, type ReadEmployeeNamesByUser } from "./graphql";
+import { causeResolvers, createResolvers } from "./graphql";
 import { recordAttachmentsRouter } from "./http";
 
 // Public values.
@@ -75,9 +76,9 @@ export type {
   RecordTypeChanges,
   RecordTypeDescription,
 } from "./app";
-export type { ReadEmployeeNamesByUser, RecordAttachmentsView } from "./graphql";
+export type { RecordAttachmentsView } from "./graphql";
 export type { RecordGroupRow } from "./domain";
-export type { ReadEmployeeNames } from "./app";
+export type { ReadEmployeeNames, ReadEmployeesByUser } from "./app";
 
 /**
  * The shared record capabilities in the API: the history types, the `recordHistory` query and
@@ -87,7 +88,7 @@ export function recordsManifest(
   { orm, transact, logger }: { orm: Orm; transact: Transact; logger: Logger },
   registry: RecordTypeRegistry,
   attachments: RecordAttachmentHandleDependencies,
-  readEmployeeNamesByUser: ReadEmployeeNamesByUser,
+  readEmployeesByUser: ReadEmployeesByUser,
   readEmployeeNames: ReadEmployeeNames,
   saveField: Records["saveField"],
   historyCauseLabels: Readonly<Record<string, string>>,
@@ -121,7 +122,7 @@ export function recordsManifest(
         cloner: createRecordCloneService({ orm, transact, logger, registry }),
         port,
         attachments: attachmentService,
-        readEmployeeNamesByUser,
+        readEmployeesByUser,
         saveField,
         transact,
         fieldSavesOfMany: createRecordFieldSaveOfManyService({ saveField, transact, port, logger }),

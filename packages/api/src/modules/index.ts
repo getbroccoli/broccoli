@@ -56,6 +56,7 @@ import {
   createEmployeeReadService,
   createEmployeeSetupService,
   createEmployeesHandle,
+  createRecordAuthorEmployees,
   createPeopleAdapter,
   createSandboxPeopleService,
   createWorkingCalendarsAdapter,
@@ -143,6 +144,8 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   });
   // Built below; a call reaches it only once the start finished.
   const setFields: CustomFields["setFields"] = (...args) => customFields.setFields(...args);
+  // Names a history line's author by the employee behind their user, for the handle and GraphQL.
+  const recordAuthorEmployees = createRecordAuthorEmployees(core);
   // The record handle modules get and core's own GraphQL mutation saves through.
   const records = createRecordsHandle(
     core.orm,
@@ -151,6 +154,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     setFields,
     employees,
     () => labels,
+    recordAuthorEmployees,
   );
   // What every optional module gets, beside the built-in modules it may depend on by id.
   const shared: Omit<OptionalModuleDependencies, "options"> = {
@@ -385,6 +389,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       recordsModule(
         core,
         allRecordTypes,
+        recordAuthorEmployees,
         (ctx, tx, change) => records.saveField(ctx, tx, change),
         historyCauseLabels,
       ),

@@ -14,11 +14,12 @@ import {
 
 import { opensInline } from "../../files";
 import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
-import { authorResolvers, type ReadEmployeeNamesByUser } from "./authorResolvers";
+import { authorResolvers } from "./authorResolvers";
 import { keyOf, perTypeLoader, type RecordKey } from "./perTypeLoader";
 import { saveFieldOfManyResolver, saveFieldResolver } from "./saveFieldResolver";
 import type {
   LoadedRecord,
+  ReadEmployeesByUser,
   RecordAttachmentService,
   RecordCloneService,
   RecordFieldSaveOfManyService,
@@ -42,7 +43,7 @@ export function createResolvers(
     cloner,
     port,
     attachments,
-    readEmployeeNamesByUser,
+    readEmployeesByUser,
     saveField,
     transact,
     fieldSavesOfMany,
@@ -51,7 +52,7 @@ export function createResolvers(
     cloner: RecordCloneService;
     port: RecordPortService;
     attachments: RecordAttachmentService;
-    readEmployeeNamesByUser: ReadEmployeeNamesByUser;
+    readEmployeesByUser: ReadEmployeesByUser;
     saveField: Records["saveField"];
     transact: Transact;
     fieldSavesOfMany: RecordFieldSaveOfManyService;
@@ -83,7 +84,7 @@ export function createResolvers(
   const histories = historyLoader(reader);
   const creators = perTypeLoader<HistoryAuthor | null>(reader.readCreators, null);
   return {
-    ...authorResolvers(reader, readEmployeeNamesByUser),
+    ...authorResolvers(reader, readEmployeesByUser),
     ...accessResolvers(registry, access),
     Query: {
       recordHistory: (_parent, { recordType, recordId, first, after, ...filter }, context) =>

@@ -30,6 +30,7 @@ export { withPortReferences } from "./withPortReferences";
 export {
   changeReasonSchema,
   type GuardedFieldChange,
+  isUserAuthor,
   parseChangeReason,
   withoutReasonGuard,
   withReasonGuard,

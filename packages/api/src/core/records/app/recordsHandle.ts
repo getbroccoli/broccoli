@@ -2,6 +2,7 @@ import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type { Records, RecordTypeRegistry, TrustedRecords } from "@getbroccoli/sdk/records";
 
+import { isUserAuthor } from "../domain";
 import {
   createRecordAttachmentService,
   type RecordAttachmentService,
@@ -9,10 +10,18 @@ import {
 } from "./recordAttachmentService";
 import { createRecordDeleteService } from "./recordDeleteService";
 import { createRecordFieldSaveService } from "./recordFieldSaveService";
-import { createRecordHistoryReaderService } from "./recordHistoryReaderService";
+import {
+  createRecordHistoryReaderService,
+  type VisibleHistoryLine,
+} from "./recordHistoryReaderService";
 import { createRecordHistoryService } from "./recordHistoryService";
 import { describeRecords } from "./recordDescriptions";
 import { createWriteModeService } from "./writeModeService";
+
+/** The employee linked to each of these users, by user id, for naming a history line's author. */
+export type ReadEmployeesByUser = (
+  userIds: readonly string[],
+) => Promise<Map<string, { employeeId: string; name: string }>>;
 
 /** What record attachments need from the composition root; the store and type registry come from the handle. */
 export type RecordAttachmentHandleDependencies = Omit<
@@ -41,6 +50,7 @@ export function createRecordsHandle(
   setFields: Records["setFields"],
   employees: Employees,
   labels: () => RecordLabels,
+  readEmployeesByUser: ReadEmployeesByUser,
 ): Records {
   const history = createRecordHistoryService();
   const fieldSaves = createRecordFieldSaveService({
@@ -63,9 +73,12 @@ export function createRecordsHandle(
     readHistory: async (ctx, recordType, recordId, args) => {
       const reader = createRecordHistoryReaderService(orm, recordTypes());
       const page = await reader.readHistory(ctx, recordType, recordId, args);
-      const lines = await reader.hideOutOfScopeReferences(
-        ctx,
-        page.edges.map(({ node }) => node),
+      const lines = await withAuthorEmployees(
+        await reader.hideOutOfScopeReferences(
+          ctx,
+          page.edges.map(({ node }) => node),
+        ),
+        readEmployeesByUser,
       );
       return {
         ...page,
@@ -97,4 +110,29 @@ export function createRecordsHandle(
       deleteLabels: (...args) => deleteLabels(tx, ...args),
     }),
   };
+}
+
+/** The lines with each user-made change's employee looked up, once for the page. */
+async function withAuthorEmployees(
+  lines: readonly VisibleHistoryLine[],
+  readEmployeesByUser: ReadEmployeesByUser,
+): Promise<VisibleHistoryLine[]> {
+  const userIds = [
+    ...new Set(
+      lines.flatMap(({ author }) => (isUserAuthor(author.kind) && author.id ? [author.id] : [])),
+    ),
+  ];
+  const employees = userIds.length
+    ? await readEmployeesByUser(userIds)
+    : new Map<string, { employeeId: string }>();
+  return lines.map((line) => ({
+    ...line,
+    author: {
+      ...line.author,
+      employeeId:
+        isUserAuthor(line.author.kind) && line.author.id
+          ? (employees.get(line.author.id)?.employeeId ?? null)
+          : null,
+    },
+  }));
 }

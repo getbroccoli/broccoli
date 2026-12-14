@@ -51,6 +51,11 @@ export interface HistoryAuthor {
    * the public visitor's id; null for Broccoli itself and the setup holder.
    */
   id: string | null;
+  /**
+   * The employee linked to the user, for `SIGNED_IN_USER` and `CONNECTED_AGENT`; null for other
+   * kinds and for a user without an employee, such as the owner. `Records.readHistory` always sets it.
+   */
+  employeeId?: string | null;
 }
 
 export interface HistoryCause {

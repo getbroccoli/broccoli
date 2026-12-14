@@ -61,7 +61,7 @@ export {
 export {
   createNotificationPeopleAdapter,
   createPeopleAdapter,
-  createRecordAuthorNames,
+  createRecordAuthorEmployees,
   createRecordPersonNames,
   createWorkingCalendarsAdapter,
 } from "./adapters";

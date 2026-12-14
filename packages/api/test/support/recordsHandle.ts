@@ -4,7 +4,7 @@ import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 import { createLabelService } from "../../src/core/labels";
 import { createLogger } from "../../src/core/logger";
 import { createRecordsHandle } from "../../src/core/records";
-import { createEmployeesHandle } from "../../src/modules/employees";
+import { createEmployeesHandle, createRecordAuthorEmployees } from "../../src/modules/employees";
 import { agentConnectionService } from "./agentConnectionService";
 import { fileStorage } from "./statelessServices";
 import { testTransactor } from "./testTransactor";
@@ -27,6 +27,7 @@ export function recordsHandle(orm: Orm, recordTypes: RecordTypeRegistry = {}): R
     fieldWritesUnwired,
     createEmployeesHandle({ orm }),
     () => labels,
+    createRecordAuthorEmployees({ orm }),
   );
 }
 

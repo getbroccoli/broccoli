@@ -118,12 +118,12 @@ async function readRecordCreator(orm: Orm, transact: Transact, viewer: SecurityC
       cloner: createRecordCloneService({ orm, transact, logger, registry }),
       port: createRecordPortService(registry),
       attachments: recordAttachmentService(orm, registry),
-      readEmployeeNamesByUser: async (ids) => {
+      readEmployeesByUser: async (ids) => {
         const employees = await employeeRepository(orm).findByUserIds(ids);
         return new Map(
           employees.map((employee) => [
             employee.userId!,
-            `${employee.firstName} ${employee.lastName}`,
+            { employeeId: employee.id, name: `${employee.firstName} ${employee.lastName}` },
           ]),
         );
       },
