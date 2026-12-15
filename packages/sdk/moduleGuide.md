@@ -229,7 +229,7 @@ An agent's calls count against two limits: 120 a minute for each person, every a
 
 ## Agent tools
 
-`parts.agentTools` gives a module's agent tools to people's connected agents. Register each tool with `server.registerTool` as "Agents attach the files" shows, with a `title`, `description`, `inputSchema` and `outputSchema`. The registration's `inputSchema` is the source of truth for both `tools/list` and runtime validation.
+`parts.agentTools` gives a module's agent tools to people's connected agents. Register each tool with `server.registerTool` as "Agents attach the files" shows, with a `title`, `description` and `outputSchema`. Declare an `inputSchema` for tools that take arguments; omit it for tools that take none. The registration's `inputSchema` is the source of truth for both `tools/list` and runtime validation.
 
 Broccoli validates the top-level fields of every call's `arguments` against `inputSchema` before the tool handler runs, after the usual connection, scope and area checks. An input is closed when it is a plain field map or an ordinary `z.object(...)`; a closed input rejects the whole call if any top-level field is unsupported, even beside valid fields: the agent gets an error naming the tool and the unsupported field names, never the values, with a hint to inspect `tools/list`. Declare a field with `.describe(...)` so `tools/list` explains it. An input with no `inputSchema` accepts no arguments. Explicitly open schemas keep their declared behavior: declare an open dictionary on purpose with a `z.record(...)` or a loose or passthrough object. Optional, defaulted, nullable and nested fields keep their declared behavior.
 
