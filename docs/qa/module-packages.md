@@ -7,6 +7,7 @@ A manual check that the test-only example module builds into one package file, a
 - [ ] `pnpm --filter @getbroccoli/module-example package` ends with one line: the path of `packages/module-example/dist/broccoli-module.tgz` and `sha256:` with 64 lowercase hex characters.
 - [ ] `sha256sum packages/module-example/dist/broccoli-module.tgz` prints the same hex digest.
 - [ ] Running the package command again, with no source changed, ends with the same line.
+- [ ] Run the upload checks below on a fresh package store (or remove an existing `acme.example` `0.1.0` archive first): this branch changes the `0.1.0` archive's bytes and the store refuses different contents under the same version.
 
 ## Inspect the archive
 

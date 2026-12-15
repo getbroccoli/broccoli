@@ -156,6 +156,8 @@ const EXAMPLE_PERMISSIONS: ModulePermissions = {
           object: "acme.example.item",
           actions: ["update"],
           scope: "all",
+          // Every ordinary field, so a Coordinator can bulk set and clear an Item's asset.
+          fields: "*",
         },
         {
           key: "acme.example.asset.read.all",

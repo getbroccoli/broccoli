@@ -57,7 +57,7 @@ export function RecordListPart({
     element.props,
     Boolean(bindings?.checkState) || changeEvent.bound || Boolean(element.props.bulkSetFields),
   );
-  const { types, type, query, after, changeSearch, viewer } = listState;
+  const { types, type, query, after, changeSearch, viewer, resetPending } = listState;
   const { listRead, connection, groupCount, more, total, tableGroups, rows, matching, pager } =
     shownRowsOf(listState, element.props.recordType);
   const { refresh: refreshPage } = useContext(PageCall);
@@ -74,6 +74,7 @@ export function RecordListPart({
     more,
     main || canFilter,
     total,
+    resetPending,
   );
   const fields = columns.flatMap(
     (name) => fieldsOf(type).find((field) => field.name === name) ?? [],
@@ -105,7 +106,7 @@ export function RecordListPart({
     // The rows wait on the record type, so a failed type read is the one to try again.
     retry: () => void (types.error ? types.refetch() : listRead.refetch()),
   });
-  const summary = summaryOf(notice, total, type?.labelPlural);
+  const summary = summaryOf(notice, total, type?.label, type?.labelPlural);
   const isLoading = listRead.loading && Boolean(listRead.data);
   const bulk = useRecordListBulk(
     element.props.bulkSelection,
@@ -258,12 +259,14 @@ function nextSortOf(current: DataTableSort | undefined, { key, direction }: Data
 function summaryOf(
   notice: ReactNode,
   total: number | null | undefined,
+  label: string | undefined,
   labelPlural: string | undefined,
 ): string | undefined {
   if (notice || total == null || total <= 0) return undefined;
+  const name = total === 1 ? (label ?? "") : (labelPlural ?? "");
   return t("processes.list.total", {
     count: String(total),
-    label: (labelPlural ?? "").toLowerCase(),
+    label: name.toLowerCase(),
   });
 }
 

@@ -3,5 +3,5 @@ export const NO_RECORD_OPTION = "no-record";
 
 /** The cmdk value of a record picker's record row. */
 export function recordOptionValueOf(recordId: string): string {
-  return `record:${recordId}`;
+  return `record:${JSON.stringify(recordId)}`;
 }

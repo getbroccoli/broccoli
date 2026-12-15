@@ -1,8 +1,11 @@
+import { useReactiveVar } from "@apollo/client/react";
 import { useState } from "react";
+
+import { recordListTotalsReset } from "@/apollo";
 
 import { asksTotalOf, type HeldRecordListTotal, totalRequestKeyOf } from "./recordListTotal";
 
-/** Whether the rows query asks for the total, and keeps a list's total while its membership stays. */
+/** Whether the rows query asks for the total, keeps it for its membership, and hides it on access reset. */
 export function useRecordListTotal({
   membership,
   revision,
@@ -14,12 +17,29 @@ export function useRecordListTotal({
   queryKey: string;
   after: string | null;
 }) {
+  const reset = useReactiveVar(recordListTotalsReset);
+  const [seenReset, setSeenReset] = useState(reset);
   const [held, setHeld] = useState<HeldRecordListTotal>();
-  const key = totalRequestKeyOf(queryKey, after, revision);
   const [request, setRequest] = useState<{ key: string; ask: boolean }>();
-  const ask = request?.key === key ? request.ask : asksTotalOf(held, membership, revision);
+  const [lastData, setLastData] = useState<unknown>(undefined);
+  const [ignoredData, setIgnoredData] = useState<unknown>(undefined);
+  const resetPending = seenReset !== reset;
+  if (resetPending) {
+    setSeenReset(reset);
+    setHeld(undefined);
+    setIgnoredData(lastData);
+  }
+  const key = totalRequestKeyOf(`${queryKey}#${reset}`, after, revision);
+  const ask =
+    resetPending || request?.key !== key
+      ? resetPending || asksTotalOf(held, membership, revision)
+      : request.ask;
   if (request?.key !== key) setRequest({ key, ask });
-  const observe = (asked: number | null | undefined) => {
+  const observe = (data: unknown, asked: number | null | undefined) => {
+    if (data !== lastData) setLastData(data);
+    if (resetPending) return;
+    if (ignoredData !== undefined && data === ignoredData) return;
+    if (ignoredData !== undefined) setIgnoredData(undefined);
     if (
       asked !== undefined &&
       (held?.membership !== membership || held.revision !== revision || held.total !== asked)
@@ -27,5 +47,11 @@ export function useRecordListTotal({
       setHeld({ membership, revision, total: asked });
     }
   };
-  return { ask, total: held?.membership === membership ? held.total : undefined, observe };
+  return {
+    ask,
+    total: resetPending ? undefined : held?.membership === membership ? held.total : undefined,
+    observe,
+    reset,
+    resetPending,
+  };
 }

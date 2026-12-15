@@ -56,6 +56,7 @@ export function LinkMenu({ field, disabled, onSet }: Props) {
     onSet(id);
   };
   const onKeyDownCapture = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.nativeEvent.isComposing || event.key === "Process") return;
     if (["ArrowDown", "ArrowUp", "Home", "End", "PageDown", "PageUp"].includes(event.key)) {
       userNavigated.current = true;
       return;

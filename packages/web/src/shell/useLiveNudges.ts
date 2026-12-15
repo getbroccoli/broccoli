@@ -7,6 +7,7 @@ import { evictRecord } from "@getbroccoli/web-sdk/data";
 
 import {
   type ChangedRecord,
+  clearRecordListTotals,
   forgetSession,
   markRecordsStale,
   readAfterReconnect,
@@ -91,6 +92,7 @@ export function useLiveNudges(signedIn: boolean): void {
       if (message.type === "records.changed") await readChangedRecords(message.records);
       else if (message.type === "session.changed") {
         forgetSession();
+        clearRecordListTotals();
         await router.invalidate();
         // Hidden queries may hold what the person may no longer read.
         await apolloClient.resetStore();

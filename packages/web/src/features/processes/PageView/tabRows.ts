@@ -25,15 +25,17 @@ export function useTabRowCount(
   more: boolean,
   keepsVisible: boolean,
   total?: number | null,
+  suspended = false,
 ) {
   const tab = use(TabRows);
   const list = useRef({});
   useEffect(() => tab?.claim(list.current), [tab]);
   useEffect(() => (keepsVisible ? tab?.keepVisible() : undefined), [tab, keepsVisible]);
   useEffect(() => {
+    if (suspended) return;
     const count = tabCountOf(total, rows, more);
     if (count) tab?.report(list.current, count);
-  }, [tab, total, rows, more]);
+  }, [tab, total, rows, more, suspended]);
 }
 
 /** The counts after a tab reports: the same object when the tab already holds this count. */

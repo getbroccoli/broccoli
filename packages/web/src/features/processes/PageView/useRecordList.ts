@@ -31,6 +31,7 @@ import { listQueryOf, totalMembershipOf, type ListSearch } from "./listQueryOf";
 import { useTooManyGroups } from "@/lib/listPage";
 import { useRecordGroups } from "./useRecordGroups";
 import { useRecordListTotal } from "./useRecordListTotal";
+import { useRefetchOnRevision } from "./useRefetchOnRevision";
 import { useSavedRecordListView } from "./useSavedRecordListView";
 
 /**
@@ -70,10 +71,18 @@ function useRecordRows({
     // showing different fields never overwrite each other's values.
     fetchPolicy: "no-cache",
   });
-  totalState.observe(records.loading ? undefined : records.data?.records.totalCount);
+  totalState.observe(records.data, records.loading ? undefined : records.data?.records.totalCount);
+  useRefetchOnRevision(records.refetch, records.loading, revision, totalState.reset);
   const readIds = useReadIds(variables);
   const tooManyGroups = useTooManyGroups(grouped.error, query.group?.name, clearGroup);
-  return { records, grouped, readIds, tooManyGroups, total: totalState.total };
+  return {
+    records,
+    grouped,
+    readIds,
+    tooManyGroups,
+    total: totalState.total,
+    resetPending: totalState.resetPending,
+  };
 }
 
 /** Reads one page of a record list, starting again when its query changes. */

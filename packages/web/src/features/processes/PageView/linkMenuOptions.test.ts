@@ -26,6 +26,15 @@ it("keeps a record whose id is none apart from the clear option", () => {
   expect(options[0]?.value).not.toBe(options[1]?.value);
 });
 
+it("keeps a record id with trailing spaces apart from its trimmed id and the clear option", () => {
+  const trimmed = recordOptionValueOf("rack");
+  const spaced = recordOptionValueOf("rack ");
+
+  expect(trimmed).not.toBe(spaced);
+  expect(trimmed).not.toBe(NO_RECORD_OPTION);
+  expect(spaced).not.toBe(NO_RECORD_OPTION);
+});
+
 it("picks the highlighted option when it is in the menu", () => {
   const options = linkMenuOptionsOf([{ id: "record-1" }, { id: "record-2" }], false);
   const highlighted = options[2]!.value;
