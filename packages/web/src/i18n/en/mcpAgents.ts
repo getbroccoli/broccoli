@@ -157,7 +157,7 @@ export const mcpAgentsEn = {
   "mcpAgents.activity.details": "Details",
   "mcpAgents.activity.hideDetails": "Hide details",
   "mcpAgents.activity.callCount": "{count} calls",
-  "mcpAgents.activity.hideCalls": "Hide calls",
+  "mcpAgents.activity.hideCalls": "{count} calls — Hide calls",
   "mcpAgents.activity.showOlder": "Show older",
   "mcpAgents.activity.endOfHistory": "That’s all from the last 30 days.",
   "mcpAgents.activity.loadOlderFailed": "Couldn’t load older calls. Try again.",

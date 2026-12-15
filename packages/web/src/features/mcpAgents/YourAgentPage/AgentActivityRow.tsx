@@ -12,13 +12,14 @@ import { OUTCOME_LOOKS } from "./outcomeLooks";
 
 type Props = {
   row: ActivityRow;
+  rowKey: string;
   showCaller: boolean;
   now: Date;
-  freshCallIds: ReadonlySet<string>;
+  freshCalls: ReadonlyMap<string, number>;
 };
 
 /** One call or group of identical answered calls, with its details disclosure. */
-export function AgentActivityRow({ row, showCaller, now, freshCallIds }: Props) {
+export function AgentActivityRow({ row, rowKey, showCaller, now, freshCalls }: Props) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const newest = row.calls[0];
@@ -26,14 +27,23 @@ export function AgentActivityRow({ row, showCaller, now, freshCallIds }: Props) 
   const { Icon, tile } = OUTCOME_LOOKS[row.outcome];
   const count = row.calls.length;
   const grouped = count > 1;
-  const fresh =
-    row.outcome === "ANSWERED_BY_BROCCOLI" && row.calls.some(({ id }) => freshCallIds.has(id));
+  let freshBatch: number | null = null;
+  for (const call of row.calls) {
+    const batch = freshCalls.get(call.id);
+    if (batch !== undefined && (freshBatch === null || batch > freshBatch)) freshBatch = batch;
+  }
+  const freshClass =
+    freshBatch !== null && row.outcome === "ANSWERED_BY_BROCCOLI"
+      ? freshBatch % 2 === 0
+        ? "agent-activity-fresh-b"
+        : "agent-activity-fresh-a"
+      : null;
   const time = agentActivityTime(newest.calledAt, now);
   const outcome = agentActivityOutcomeWord(row.outcome);
   const countLabel = t("mcpAgents.activity.callCount", { count: String(count) });
   const buttonLabel = grouped
     ? open
-      ? t("mcpAgents.activity.hideCalls")
+      ? t("mcpAgents.activity.hideCalls", { count: String(count) })
       : countLabel
     : open
       ? t("mcpAgents.activity.hideDetails")
@@ -41,9 +51,10 @@ export function AgentActivityRow({ row, showCaller, now, freshCallIds }: Props) 
 
   return (
     <li
+      data-activity-key={rowKey}
       className={cn(
         "flex flex-wrap items-center gap-x-3 border-t border-border px-3 py-2.5 pl-4 first:border-t-0",
-        fresh && "agent-activity-fresh",
+        freshClass,
       )}
     >
       <span className={cn("grid size-7 shrink-0 place-items-center rounded-lg", tile)}>

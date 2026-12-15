@@ -5,7 +5,11 @@ import { Button } from "@getbroccoli/web-sdk/ui";
 import { t } from "@/i18n";
 
 import { AgentActivityRow } from "./AgentActivityRow";
-import type { AgentActivityRow as ActivityRow } from "./agentActivityRows";
+import {
+  type AgentActivityRow as ActivityRow,
+  type KeyedAgentActivityRow,
+  keyAgentActivityRows,
+} from "./agentActivityRows";
 
 /** How close to the top counts as reading the newest calls. */
 const TOP_THRESHOLD_PX = 4;
@@ -20,7 +24,7 @@ type Props = {
   rows: ActivityRow[];
   showCallers: boolean;
   now: Date;
-  freshCallIds: ReadonlySet<string>;
+  freshCalls: ReadonlyMap<string, number>;
   arrival: ActivityArrival | null;
   hasOlder: boolean;
   loadingOlder: boolean;
@@ -29,12 +33,21 @@ type Props = {
   showEnd: boolean;
 };
 
+type KeyedRows = { signature: string; rows: KeyedAgentActivityRow[] };
+
+type ScrollPosition = {
+  top: number;
+  firstId: string | undefined;
+  anchorKey: string | undefined;
+  anchorOffset: number;
+};
+
 /** The bounded recent activity list: rows, older-page footer and the scrolled-down new-calls pill. */
 export function AgentActivityList({
   rows,
   showCallers,
   now,
-  freshCallIds,
+  freshCalls,
   arrival,
   hasOlder,
   loadingOlder,
@@ -44,14 +57,27 @@ export function AgentActivityList({
 }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
-  const scrollPosition = useRef({
+  const scrollPosition = useRef<ScrollPosition>({
     top: 0,
-    height: 0,
-    firstId: undefined as string | undefined,
+    firstId: undefined,
+    anchorKey: undefined,
+    anchorOffset: 0,
   });
   const scrolledDown = useRef(false);
   const [unseenIds, setUnseenIds] = useState<string[]>([]);
-  const firstId = rows[0]?.calls[0]?.id;
+  const [keyedRows, setKeyedRows] = useState<KeyedRows>({ signature: "", rows: [] });
+  const rowsSignature = rows
+    .map(
+      (row) =>
+        `${row.id}:${row.title}:${row.caller.label}:${row.calls.map(({ id }) => id).join(",")}`,
+    )
+    .join("|");
+  let displayRows = keyedRows.rows;
+  if (rowsSignature !== keyedRows.signature) {
+    displayRows = keyAgentActivityRows(rows, keyedRows.rows);
+    setKeyedRows({ signature: rowsSignature, rows: displayRows });
+  }
+  const firstId = displayRows[0]?.calls[0]?.id;
 
   useEffect(() => {
     if (!arrival || !scrolledDown.current) return;
@@ -60,20 +86,29 @@ export function AgentActivityList({
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
-    if (!element) return;
+    const list = listRef.current;
+    if (!element || !list) return;
     const previous = scrollPosition.current;
     const stillLoaded =
       previous.firstId !== undefined &&
-      rows.some((row) => row.calls.some(({ id }) => id === previous.firstId));
+      displayRows.some((row) => row.calls.some(({ id }) => id === previous.firstId));
     const prepended = stillLoaded && firstId !== undefined && firstId !== previous.firstId;
-    if (prepended && previous.top > 0) {
-      const grown = element.scrollHeight - previous.height;
-      if (grown > 0) element.scrollTop = previous.top + grown;
+    if (prepended && previous.top > TOP_THRESHOLD_PX && previous.anchorKey) {
+      const anchorRow = Array.from(list.children).find(
+        (child): child is HTMLElement =>
+          child instanceof HTMLElement && child.dataset.activityKey === previous.anchorKey,
+      );
+      if (anchorRow) {
+        const offset = anchorRow.getBoundingClientRect().top - element.getBoundingClientRect().top;
+        element.scrollTop += offset - previous.anchorOffset;
+      }
     }
+    const anchor = measureAnchor(element, list);
     scrollPosition.current = {
       top: element.scrollTop,
-      height: element.scrollHeight,
       firstId,
+      anchorKey: anchor.key,
+      anchorOffset: anchor.offset,
     };
   });
 
@@ -85,6 +120,12 @@ export function AgentActivityList({
     scrollPosition.current.top = top;
     const atTop = top <= TOP_THRESHOLD_PX;
     scrolledDown.current = !atTop;
+    const list = listRef.current;
+    if (list) {
+      const anchor = measureAnchor(element, list);
+      scrollPosition.current.anchorKey = anchor.key;
+      scrollPosition.current.anchorOffset = anchor.offset;
+    }
     if (atTop || top < previousTop) {
       setUnseenIds((current) => (current.length === 0 ? current : []));
     }
@@ -93,7 +134,12 @@ export function AgentActivityList({
   const jumpToNew = () => {
     setUnseenIds([]);
     scrolledDown.current = false;
-    scrollPosition.current.top = 0;
+    scrollPosition.current = {
+      top: 0,
+      firstId,
+      anchorKey: displayRows[0]?.key,
+      anchorOffset: 0,
+    };
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
     listRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
   };
@@ -106,13 +152,14 @@ export function AgentActivityList({
         className="agent-activity-box subtle-scrollbar rounded-2xl border border-border bg-background"
       >
         <ol ref={listRef} className="m-0 list-none p-0">
-          {rows.map((row) => (
+          {displayRows.map((row) => (
             <AgentActivityRow
-              key={row.calls.at(-1)?.id ?? row.id}
+              key={row.key}
+              rowKey={row.key}
               row={row}
               showCaller={showCallers}
               now={now}
-              freshCallIds={freshCallIds}
+              freshCalls={freshCalls}
             />
           ))}
         </ol>
@@ -145,4 +192,28 @@ export function AgentActivityList({
       )}
     </div>
   );
+}
+
+/** Finds the first row still visible at the top of the box and its offset from the box top. */
+function measureAnchor(
+  box: HTMLElement,
+  list: HTMLOListElement,
+): { key: string | undefined; offset: number } {
+  const boxTop = box.getBoundingClientRect().top;
+  const rows = list.children;
+  let low = 0;
+  let high = rows.length - 1;
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2);
+    const row = rows[middle];
+    if (!(row instanceof HTMLElement)) break;
+    if (row.getBoundingClientRect().bottom > boxTop) high = middle - 1;
+    else low = middle + 1;
+  }
+  const row = rows[low];
+  if (!(row instanceof HTMLElement)) return { key: undefined, offset: 0 };
+  return {
+    key: row.dataset.activityKey,
+    offset: row.getBoundingClientRect().top - boxTop,
+  };
 }

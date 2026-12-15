@@ -12,23 +12,22 @@ import {
 import { t } from "@/i18n";
 
 import "./agentActivity.css";
-import { agentActivityAnnouncement, agentActivityHasMixedCallers } from "../agentActivityLabel";
-import { type ActivityArrival, AgentActivityList } from "./AgentActivityList";
+import { agentActivityHasMixedCallers } from "../agentActivityLabel";
+import { AgentActivityList } from "./AgentActivityList";
 import { AgentActivityLoading } from "./AgentActivityLoading";
 import {
   type AgentActivityCall,
+  filterRecentAgentActivityCalls,
   groupAgentActivity,
   mergeAgentActivityCalls,
+  mergeAgentActivityPage,
 } from "./agentActivityRows";
+import { agentActivityNextTimeChange } from "./agentActivityTime";
 import { PromptIdea } from "./PromptIdea";
+import { useAgentActivityLive } from "./useAgentActivityLive";
 
-/** How long a new answered row keeps its tint. */
-const TINT_MS = 1_200;
-/** How often the list's readable times refresh. */
-const TICK_MS = 1_000;
 /** Rows that fit the bounded box; a longer list ends with the 30-day note. */
 const FITTED_ROWS = 7;
-const EMPTY_SET: ReadonlySet<string> = new Set();
 const NO_OLDER: OlderState = { calls: [], hasNextPage: false, endCursor: null, loaded: false };
 
 type OlderState = {
@@ -37,8 +36,6 @@ type OlderState = {
   endCursor: string | null;
   loaded: boolean;
 };
-
-type Announcement = { id: number; text: string };
 
 type StoredPage = { signature: string; calls: AgentActivityCall[] };
 
@@ -57,67 +54,53 @@ type Props = {
 export function AgentActivity({ client, personName, tokenOnly = false }: Props) {
   const { data, error, refetch } = useQuery(YourAgentActivityDocument);
   const { data: tokenData } = useQuery(AgentTokensDocument, { skip: !tokenOnly });
-  const [readOlder] = useLazyQuery(YourAgentActivityHistoryDocument);
+  const [readOlder] = useLazyQuery(YourAgentActivityHistoryDocument, {
+    // Older pages are read once for Show older; a live nudge must not refetch them.
+    fetchPolicy: "no-cache",
+  });
   const [older, setOlder] = useState<OlderState>(NO_OLDER);
   const [storedPage, setStoredPage] = useState<StoredPage>(NO_STORED_PAGE);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderFailed, setOlderFailed] = useState(false);
-  const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(EMPTY_SET);
-  const [arrival, setArrival] = useState<ActivityArrival | null>(null);
-  const [announcement, setAnnouncement] = useState<Announcement | null>(null);
-  const seenIds = useRef<Set<string> | null>(null);
-  const batchId = useRef(0);
+  const { freshCalls, arrival, announcement } = useAgentActivityLive(data);
   const revision = useReactiveVar(recordListsRevision);
   const revisionSeen = useRef(revision);
-  useTicking();
   const now = new Date();
   const page = data?.myAgentActivity;
   const pageCalls = page?.edges.map(({ node }) => node) ?? [];
   const pageSignature = pageCalls.map(({ id }) => id).join("|");
-  if (data && pageSignature !== storedPage.signature) {
-    setStoredPage({
-      signature: pageSignature,
-      calls: mergeAgentActivityCalls(pageCalls, storedPage.calls),
-    });
+  const pageUpdate =
+    data && pageSignature !== storedPage.signature
+      ? mergeAgentActivityPage(pageCalls, storedPage.calls)
+      : null;
+  if (pageUpdate) {
+    setStoredPage({ signature: pageSignature, calls: pageUpdate.calls });
+    if (!pageUpdate.overlaps && older !== NO_OLDER) setOlder(NO_OLDER);
   }
-  const calls = mergeAgentActivityCalls(pageCalls, storedPage.calls, older.calls);
-  const rows = groupAgentActivity(calls, personName);
-  const showCallers = agentActivityHasMixedCallers(calls, personName);
+  const retainedOlder = pageUpdate && !pageUpdate.overlaps ? [] : older.calls;
+  const calls = mergeAgentActivityCalls(
+    pageUpdate ? pageUpdate.calls : storedPage.calls,
+    retainedOlder,
+  );
+  const recentCalls = filterRecentAgentActivityCalls(calls, now);
+  const rows = groupAgentActivity(recentCalls, personName);
+  const showCallers = agentActivityHasMixedCallers(recentCalls, personName);
   const hasTokens = (tokenData?.myAgentTokens.edges.length ?? 0) > 0;
-  const hasTokenCalls = calls.some(({ tokenName }) => tokenName !== null);
+  const hasTokenCalls = recentCalls.some(({ tokenName }) => tokenName !== null);
   const hasNextPage = older.loaded ? older.hasNextPage : (page?.pageInfo.hasNextPage ?? false);
   const nextCursor = older.loaded ? older.endCursor : (page?.pageInfo.endCursor ?? null);
   const canLoadOlder = hasNextPage && nextCursor !== null;
   const showEnd = !hasNextPage && rows.length > 0 && (older.loaded || rows.length > FITTED_ROWS);
-  const isEmpty = Boolean(data) && calls.length === 0;
+  const isEmpty = Boolean(data) && recentCalls.length === 0;
+  const showSection = !tokenOnly || hasTokens || hasTokenCalls || hasNextPage;
+  const [, refreshClock] = useReducer((count: number) => count + 1, 0);
+  const nextTimeChange = agentActivityNextTimeChange(recentCalls, now);
 
   useEffect(() => {
-    if (!data) return;
-    const latest = data.myAgentActivity.edges.map(({ node }) => node);
-    const seen = seenIds.current;
-    if (!seen) {
-      seenIds.current = new Set(latest.map(({ id }) => id));
-      return;
-    }
-    const added = latest.filter(({ id }) => !seen.has(id));
-    if (added.length === 0) return;
-    for (const { id } of added) seen.add(id);
-    const answeredIds = added
-      .filter(({ outcome }) => outcome === "ANSWERED_BY_BROCCOLI")
-      .map(({ id }) => id);
-    if (answeredIds.length > 0) {
-      setFreshIds((current) => new Set([...current, ...answeredIds]));
-    }
-    batchId.current += 1;
-    setAnnouncement({ id: batchId.current, text: agentActivityAnnouncement(added.length) });
-    setArrival({ id: batchId.current, callIds: added.map(({ id }) => id) });
-  }, [data]);
-
-  useEffect(() => {
-    if (freshIds.size === 0) return;
-    const timer = window.setTimeout(() => setFreshIds(EMPTY_SET), TINT_MS);
+    if (nextTimeChange === null) return;
+    const timer = window.setTimeout(refreshClock, Math.max(50, nextTimeChange + 50));
     return () => window.clearTimeout(timer);
-  }, [freshIds]);
+  }, [nextTimeChange]);
 
   useEffect(() => {
     if (revision === revisionSeen.current) return;
@@ -153,7 +136,7 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
       .finally(() => setLoadingOlder(false));
   };
 
-  if (tokenOnly && !hasTokens && !hasTokenCalls) return null;
+  if (!showSection) return null;
 
   return (
     <section aria-labelledby="agent-activity" className="flex flex-col gap-2.5">
@@ -212,7 +195,7 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
           rows={rows}
           showCallers={showCallers}
           now={now}
-          freshCallIds={freshIds}
+          freshCalls={freshCalls}
           arrival={arrival}
           hasOlder={canLoadOlder}
           loadingOlder={loadingOlder}
@@ -226,13 +209,4 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
       </p>
     </section>
   );
-}
-
-/** Renders the component again every second, so readable times keep up. */
-function useTicking(): void {
-  const [, tick] = useReducer((count: number) => count + 1, 0);
-  useEffect(() => {
-    const timer = window.setInterval(tick, TICK_MS);
-    return () => window.clearInterval(timer);
-  }, []);
 }

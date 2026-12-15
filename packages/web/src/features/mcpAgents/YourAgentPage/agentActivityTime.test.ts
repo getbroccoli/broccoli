@@ -2,7 +2,18 @@ process.env.TZ = "America/Los_Angeles";
 
 import { expect, it } from "vitest";
 
-import { agentActivityExactTime, agentActivityTime } from "./agentActivityTime";
+import {
+  agentActivityExactTime,
+  agentActivityNextTimeChange,
+  agentActivityTime,
+} from "./agentActivityTime";
+
+const callAt = (now: Date, offsetMs: number) => ({
+  calledAt: new Date(now.getTime() + offsetMs).toISOString(),
+});
+
+const nextMidnightDelay = (now: Date) =>
+  new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime();
 
 it("says just now for a call less than a minute ago", () => {
   expect(
@@ -90,4 +101,44 @@ it("shows the exact time in the requested time zone", () => {
 
 it("uses the browser time zone for the exact time when none is requested", () => {
   expect(agentActivityExactTime("2026-12-15T17:18:42.000Z")).toBe("09:18:42");
+});
+
+it("returns null next time change without calls", () => {
+  const now = new Date("2026-12-15T20:00:00.000Z");
+
+  expect(agentActivityNextTimeChange([], now)).toBeNull();
+});
+
+it("returns the time until a call 30 seconds old stops saying just now", () => {
+  const now = new Date("2026-12-15T20:00:00.000Z");
+
+  expect(agentActivityNextTimeChange([callAt(now, -30_000)], now)).toBe(30_000);
+});
+
+it("returns the earliest just-now expiry among calls", () => {
+  const now = new Date("2026-12-15T20:00:00.000Z");
+  const calls = [callAt(now, -50_000), callAt(now, -20_000)];
+
+  expect(agentActivityNextTimeChange(calls, now)).toBe(10_000);
+});
+
+it("returns the time until local midnight for a call older than a minute", () => {
+  const now = new Date("2026-12-15T20:00:00.000Z");
+  const calls = [callAt(now, -2 * 60_000)];
+
+  expect(agentActivityNextTimeChange(calls, now)).toBe(nextMidnightDelay(now));
+});
+
+it("returns the time until local midnight when no call still says just now", () => {
+  const now = new Date("2026-12-15T20:00:00.000Z");
+  const calls = [callAt(now, -5 * 60_000), callAt(now, -2 * 60 * 60_000)];
+
+  expect(agentActivityNextTimeChange(calls, now)).toBe(nextMidnightDelay(now));
+});
+
+it("returns the time until a future call stops saying just now", () => {
+  const now = new Date("2026-12-15T20:00:00.000Z");
+  const calls = [callAt(now, 30_000)];
+
+  expect(agentActivityNextTimeChange(calls, now)).toBe(90_000);
 });

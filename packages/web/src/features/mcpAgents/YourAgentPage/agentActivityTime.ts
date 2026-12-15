@@ -20,6 +20,25 @@ export function agentActivityExactTime(calledAt: string, timeZone?: string): str
   return format(new Date(calledAt), EXACT_TIME, timeZone);
 }
 
+/**
+ * Milliseconds until any visible call's readable time can change: the next "Just now" expiry,
+ * else the next local midnight. Null without calls.
+ */
+export function agentActivityNextTimeChange(
+  calls: readonly { calledAt: string }[],
+  now: Date,
+): number | null {
+  if (calls.length === 0) return null;
+  const nowMs = now.getTime();
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+  let next = midnight - nowMs;
+  for (const { calledAt } of calls) {
+    const expiresAt = new Date(calledAt).getTime() + JUST_NOW_MS;
+    if (expiresAt > nowMs) next = Math.min(next, expiresAt - nowMs);
+  }
+  return next;
+}
+
 const TIME: Intl.DateTimeFormatOptions = {
   hour: "2-digit",
   minute: "2-digit",

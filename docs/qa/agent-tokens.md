@@ -39,7 +39,7 @@ call '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"who_am_i",
 - [ ] `find_people` with `{"query":"Sam"}` answers 403 "This token does not reach employees.", and `tools/list` never listed it.
 - [ ] `claude mcp add --transport http --header "Authorization: Bearer $TOKEN" broccoli $URL/api/mcp`, then `/mcp`, shows the same tools, and "Who am I in Broccoli?" names the person.
 - [ ] With Your agent open, another `who_am_i` call appears at the top of "Recent activity" within a second with a soft tint that fades once over about 1.2 s; the hidden polite status line says "1 new call".
-- [ ] Reload Your agent: Factory shows "Last used …". With no connected agent, "Recent activity" lists the calls newest first, each with its plain action, Answered word, time and a Details button. With only Factory as caller, rows don't repeat the caller name; opening Details shows the exact time to the second, the tool name and the outcome word. A refused call (such as `find_people`) is its own row marked "Refused" in ink, with no values.
+- [ ] Reload Your agent: Factory shows "Last used …". With no connected agent, "Recent activity" lists the newest calls first, each with its plain action, its outcome word ("Answered", "Refused" or "Didn’t work"), its time and a Details button or a count button such as "2 calls". With only Factory as caller, rows don't repeat the caller name; opening Details shows the exact time to the second, the tool name and the outcome word. A refused call (such as `find_people`) is its own row marked "Refused" in ink, with no values.
 
 ## Duplicate and revoke
 
