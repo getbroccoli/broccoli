@@ -1,6 +1,7 @@
 export { BackFromSetup } from "./BackFromSetup";
 export { CompanyStepForm } from "./CompanyStepForm";
 export { NewPasswordField } from "./NewPasswordField";
+export { newPasswordSchema } from "./newPasswordSchema";
 export { OwnerNameFields } from "./OwnerNameFields";
 export { ownerNameForRing } from "./ownerName";
 export { OwnerSetupForm } from "./OwnerSetupForm";

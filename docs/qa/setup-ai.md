@@ -48,6 +48,7 @@ A manual check of how a self-hosted owner picks the way Broccoli reads their fil
 ## Managed
 
 - [ ] A managed instance goes from "Setup Company" to "How to start"; "Import your people" then opens `/setup/import`, its sidebar has no "Setup AI", and `/setup/ai` opens `/setup/start`.
+- [ ] Before setup is done, no setup page (including the managed Ready page) shows the profile menu or a "Password" item.
 
 ## Your agent
 

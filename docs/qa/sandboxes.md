@@ -28,6 +28,7 @@ A test-only script, `packages/server/test/stockImage/startSandbox.mjs`, starts a
 - [ ] Opening the same link again shows "This sign-in link has expired or was already used. Open the sandbox again from Broccoli."
 - [ ] Live at `http://localhost:8080` is still signed in as the owner, and its People list is unchanged.
 - [ ] The sandbox's `/login` says "Open this sandbox from Broccoli to sign in." and offers no password form.
+- [ ] The sandbox's profile menu has no "Password" item, and same-origin JSON POST requests to `/api/auth/change-password`, `/api/auth/request-password-reset` and `/api/auth/reset-password` each answer 404.
 
 ## Mail and logs
 

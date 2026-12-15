@@ -13,6 +13,10 @@ interface NewPasswordFieldProps {
   onChange: (value: string) => void;
   onBlur: () => void;
   error: string | undefined;
+  /** The field's label; defaults to "Password". */
+  label?: string;
+  /** Disables Show and Copy, such as while a change request is pending. */
+  actionsDisabled?: boolean;
   /** While true the password cannot be typed or generated; it can still be shown and copied. */
   readOnly: boolean;
   inputRef?: Ref<HTMLInputElement>;
@@ -25,6 +29,8 @@ export function NewPasswordField({
   onChange,
   onBlur,
   error,
+  label,
+  actionsDisabled = false,
   readOnly,
   inputRef,
 }: NewPasswordFieldProps) {
@@ -46,7 +52,7 @@ export function NewPasswordField({
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={id}>
-          {t("setup.owner.password")}
+          {label ?? t("setup.owner.password")}
           <span aria-hidden className="text-destructive">
             *
           </span>
@@ -91,13 +97,19 @@ export function NewPasswordField({
           <Button
             type="button"
             variant="outline"
+            disabled={actionsDisabled}
             aria-label={t(visible ? "setup.owner.hideLabel" : "setup.owner.showLabel")}
             onClick={() => setVisible(!visible)}
           >
             {t(visible ? "setup.owner.hide" : "setup.owner.show")}
           </Button>
           {value && (
-            <Button type="button" variant="outline" onClick={() => void copy(value)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={actionsDisabled}
+              onClick={() => void copy(value)}
+            >
               {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
               <span aria-live="polite">
                 {t(copied ? "setup.owner.copied" : "setup.owner.copy")}

@@ -31,6 +31,7 @@ A manual check of how a self-hosted instance sends email, and of resetting a for
 - [ ] `owner@example.com` shows "If that address has an account, we sent a link…", and Mailpit receives "Reset your Broccoli password" within seconds.
 - [ ] `nobody@example.com` shows the same answer, and Mailpit receives nothing.
 - [ ] A sixth request within a minute shows "Too many attempts. Try again in a moment."
+- [ ] On self-hosted, the owner's profile menu has "Password", which opens the "Change password" dialog; a managed owner's "Set a password" dialog sends the same reset email, as [Login and auth gate](login-and-auth-gate.md) checks.
 
 ## Reset password
 

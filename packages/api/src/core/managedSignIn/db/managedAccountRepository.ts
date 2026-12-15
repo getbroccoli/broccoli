@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { ormOf, type Tx } from "@getbroccoli/sdk/db";
 
-import { account, user } from "../../auth";
+import { account, MANAGED_PROVIDER_ID, user } from "../../auth";
 import type { ManagedTicket } from "../domain";
 
 /** Users who sign in through the accounts service, inside a transaction. */
@@ -13,9 +13,6 @@ export interface ManagedAccountRepository {
   /** A user without a password, linked to the ticket's subject. */
   createUser(ticket: ManagedTicket): Promise<{ id: string; email: string }>;
 }
-
-/** Accounts linked to the accounts service: one per subject, never matched by email. */
-export const MANAGED_PROVIDER_ID = "broccoli-accounts";
 
 export function managedAccountRepository(tx: Tx): ManagedAccountRepository {
   const orm = () => ormOf(tx);

@@ -72,6 +72,22 @@ test("returns the updated email after the owner's email changes", async ({ env }
   expect(await response.json()).toEqual({ data: { me: { email } } });
 });
 
+test("reports that a signed-in password owner has a password", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+
+  const response = await browser.graphql("{ me { hasPassword } }");
+
+  expect(await response.json()).toEqual({ data: { me: { hasPassword: true } } });
+});
+
+test("reports no password for a signed-in user with no account", async ({ env }) => {
+  const { browser } = await env.startDemo();
+
+  const response = await browser.graphql("{ me { hasPassword } }");
+
+  expect(await response.json()).toEqual({ data: { me: { hasPassword: false } } });
+});
+
 test("returns no current user after logout", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
 

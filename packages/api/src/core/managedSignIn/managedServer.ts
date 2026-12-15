@@ -6,7 +6,12 @@ import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type { SecretBox } from "@getbroccoli/sdk/module";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
-import { createBetterAuth, passwordRateLimit, type DeploymentServer } from "../auth";
+import {
+  createBetterAuth,
+  passwordChangeLogPlugin,
+  passwordRateLimit,
+  type DeploymentServer,
+} from "../auth";
 import type { ManagedDeployment } from "../env";
 import { createInstanceService, type PasswordResetEmailService } from "../instance";
 import type { Readiness } from "../readiness";
@@ -27,7 +32,7 @@ export interface ManagedServerOptions {
   secretBox: SecretBox;
   /** The modules' sign-in endpoints. */
   plugins: BetterAuthPlugin[];
-  /** Emails reset links to people who joined by invite; the owner has no password to reset. */
+  /** Emails reset links to users with a password or managed sign-in account. */
   passwordResetEmail: Pick<PasswordResetEmailService, "queue">;
 }
 
@@ -60,7 +65,11 @@ export function managedServer({
       // Better Auth asks for a reset without a signed-in user.
       sendResetPassword: (user, token) =>
         passwordResetEmail.queue(PrincipalSecurityContext.system(), user, token),
-      plugins: [managedSignInPlugin({ transact, assignment, tokenCheck: signer }), ...plugins],
+      plugins: [
+        managedSignInPlugin({ transact, assignment, tokenCheck: signer }),
+        ...plugins,
+        passwordChangeLogPlugin({ logger, mode: "managed" }),
+      ],
       trustedOrigins: callbackOnlyTrust(assignment),
     }),
   );

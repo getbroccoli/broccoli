@@ -78,6 +78,7 @@
       "src/i18n",
       "src/lib/postJson",
       "src/lib/useFragmentToken",
+      "src/lib/useIdentityChange",
       "src/lib/useSessionChange"
     ],
     "src/features/ai": [

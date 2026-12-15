@@ -211,6 +211,7 @@ const admin: NonNullable<SessionQuery["me"]> = {
   id: "admin",
   email: "admin@example.com",
   isOwner: false,
+  hasPassword: true,
   permissionProfiles: ["ADMIN"],
   operations: ["MANAGE_WORKSPACE"],
   employee: null,

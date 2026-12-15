@@ -2,6 +2,8 @@ import type { Orm } from "@getbroccoli/sdk/db";
 import { type ProfileDefinitions, type SecurityContext } from "@getbroccoli/sdk/security";
 import { mutationPayload } from "@getbroccoli/sdk/graphql";
 
+import { readUserHasPassword } from "../../../core/auth";
+import { perRequest } from "../../../core/graphql";
 import type { Mode } from "../../../core/env";
 import type { Resolvers, ResolversTypes } from "../../../core/graphql";
 import {
@@ -71,6 +73,15 @@ export interface SetupView {
   passwordResetByEmail: boolean;
 }
 
+/** The signed-in user as `Query.me` reads it; modules add fields and `User` resolvers add the rest. */
+export interface UserView {
+  id: string;
+  email: string;
+  isOwner: boolean;
+  permissionProfiles: string[];
+  operations: string[];
+}
+
 export function createResolvers(
   {
     orm,
@@ -92,6 +103,7 @@ export function createResolvers(
   system: SystemService,
 ): Resolvers {
   const readSetup = (security: SecurityContext | null) => readSetupView(orm, mode, security);
+  const passwordStatusByUser = perRequest(() => new Map<string, Promise<boolean>>());
   return {
     Query: {
       ping: () => "pong",
@@ -114,6 +126,16 @@ export function createResolvers(
       ai: async (_parent, _args, context) => toGraphql(await aiSettings.read(context.getActor())),
       mail: async (_parent, _args, context) =>
         toMailGraphql(await mailSettings.read(context.getActor())),
+    },
+    User: {
+      hasPassword: (user, _args, context) => {
+        const statuses = passwordStatusByUser(context);
+        const saved = statuses.get(user.id);
+        if (saved) return saved;
+        const status = readUserHasPassword(orm, user.id);
+        statuses.set(user.id, status);
+        return status;
+      },
     },
     Mutation: {
       system: () => ({}),

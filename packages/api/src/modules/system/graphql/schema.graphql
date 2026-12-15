@@ -18,6 +18,8 @@ type User {
   permissionProfiles: [String!]!
   "The operations the user may do, core and module ones, so the app shows only what they can use."
   operations: [String!]!
+  "Whether the signed-in user has a credential account with a password; unchanged while acting as another employee."
+  hasPassword: Boolean!
 }
 
 "Where a new instance is in its first-run flow: company, import, then owner on self-hosted instances or ready on managed ones."

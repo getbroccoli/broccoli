@@ -5,21 +5,16 @@ import { z } from "zod";
 import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { forgetSession } from "@/apollo";
-import { NewPasswordField } from "@/features/setup";
+import { NewPasswordField, newPasswordSchema } from "@/features/setup";
 import { t, type MessageKey } from "@/i18n";
 import { useFragmentToken } from "@/lib/useFragmentToken";
+import { notifySignedOut } from "@/lib/useIdentityChange";
 
 import { DEFAULT_REDIRECT } from "./loginSearch";
 import { resetPassword, type PasswordResetResult } from "./authApi";
 
-// The API's password policy.
-const PASSWORD_LENGTH = { min: 8, max: 128 };
-
 const resetSchema = z.object({
-  password: z
-    .string()
-    .min(PASSWORD_LENGTH.min, t("setup.owner.passwordHint"))
-    .max(PASSWORD_LENGTH.max, t("setup.owner.passwordTooLong")),
+  password: newPasswordSchema,
 });
 
 const FAILURE_MESSAGES: Record<Exclude<PasswordResetResult, "ok">, MessageKey> = {
@@ -43,6 +38,7 @@ export function ResetPasswordForm() {
       if (result === "ok") {
         // The reset signs out every session, this one too.
         forgetSession();
+        notifySignedOut();
         await navigate({
           to: "/login",
           search: { redirect: DEFAULT_REDIRECT, reset: "done" },

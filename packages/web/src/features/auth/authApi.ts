@@ -1,5 +1,8 @@
 import { postJson } from "@/lib/postJson";
 
+/** How long a password request may take before the dialog stops waiting. */
+const PASSWORD_REQUEST_DEADLINE_MS = 30_000;
+
 /** How a sign-in attempt ended, as the login form reports it. */
 export type SignInResult = "ok" | "invalidCredentials" | "tooManyAttempts" | "failed";
 
@@ -25,8 +28,38 @@ export type PasswordResetRequestResult = "ok" | "tooManyAttempts" | "failed";
 /** Asks for a link to reset the password of `email`; the answer never says whether it has an account. */
 export async function requestPasswordReset(email: string): Promise<PasswordResetRequestResult> {
   try {
-    const response = await postJson("/api/auth/request-password-reset", { email });
+    const response = await postJson(
+      "/api/auth/request-password-reset",
+      { email },
+      AbortSignal.timeout(PASSWORD_REQUEST_DEADLINE_MS),
+    );
     return response.ok ? "ok" : response.status === 429 ? "tooManyAttempts" : "failed";
+  } catch {
+    return "failed";
+  }
+}
+
+/** How changing a password ended; `invalidCurrentPassword` for a wrong current password. */
+export type ChangePasswordResult = "ok" | "invalidCurrentPassword" | "tooManyAttempts" | "failed";
+
+/** Changes the signed-in user's password; other sessions stay signed in. */
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<ChangePasswordResult> {
+  try {
+    const response = await postJson(
+      "/api/auth/change-password",
+      { currentPassword, newPassword },
+      AbortSignal.timeout(PASSWORD_REQUEST_DEADLINE_MS),
+    );
+    if (response.ok) return "ok";
+    if (response.status === 429) return "tooManyAttempts";
+    if (response.status === 400) {
+      const body = (await response.json().catch(() => null)) as { code?: string } | null;
+      if (body?.code === "INVALID_PASSWORD") return "invalidCurrentPassword";
+    }
+    return "failed";
   } catch {
     return "failed";
   }

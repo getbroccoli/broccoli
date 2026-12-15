@@ -4,6 +4,16 @@ import { useEffect, useState, useTransition } from "react";
 import { markSessionStale } from "@/apollo";
 import { sameOriginPath } from "@/lib/sameOriginPath";
 
+/** Tells this browser's other tabs that the session ended, so they discard it and sign in. */
+export const SIGN_OUT_CHANNEL = "broccoli-sign-out";
+
+/** Announces the sign-out to this browser's other tabs. */
+export function notifySignedOut(): void {
+  const channel = new BroadcastChannel(SIGN_OUT_CHANNEL);
+  channel.postMessage("signed out");
+  channel.close();
+}
+
 /** Counts switches in this page, so each one's visit to Today is told apart from any other. */
 let switches = 0;
 
