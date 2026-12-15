@@ -11,7 +11,7 @@ import { uploadLogo, type UploadLogoResult } from "@/features/company";
 // The API's limit; larger files are refused here without a request.
 const MAX_LOGO_BYTES = 5 * 1024 * 1024;
 
-const UPLOAD_FAILURES: Record<Exclude<UploadLogoResult, "ok">, MessageKey> = {
+const UPLOAD_FAILURES: Record<Exclude<UploadLogoResult["outcome"], "ok">, MessageKey> = {
   invalidImage: "setup.company.logoInvalid",
   tooLarge: "setup.company.logoInvalid",
   failed: "setup.company.logoFailed",
@@ -21,8 +21,8 @@ interface LogoFieldProps {
   logoUrl: string | null;
   disabled: boolean;
   onBusyChange: (busy: boolean) => void;
-  /** Called after an upload, which goes around Apollo, so the company is read again. */
-  onUploaded: () => Promise<unknown>;
+  /** Called after an upload, which goes around Apollo, with the logo URL it returned. */
+  onUploaded: (logoUrl: string | null) => Promise<unknown>;
 }
 
 /** The company logo: saved as soon as the owner chooses or removes it. */
@@ -53,10 +53,10 @@ export function LogoField({ logoUrl, disabled, onBusyChange, onUploaded }: LogoF
         return "setup.company.logoInvalid";
       }
       const result = await uploadLogo(file);
-      if (result !== "ok") {
-        return UPLOAD_FAILURES[result];
+      if (result.outcome !== "ok") {
+        return UPLOAD_FAILURES[result.outcome];
       }
-      await onUploaded();
+      await onUploaded(result.logoUrl);
       return null;
     });
 

@@ -5,7 +5,7 @@ import { useForm, useStore } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { z } from "zod";
-import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { Button, FieldError, Input, Label, Skeleton } from "@getbroccoli/web-sdk/ui";
 
 import {
@@ -13,6 +13,7 @@ import {
   UpdateCompanyDocument,
   type CompanyStepQuery,
 } from "@/__generated__/graphql";
+import { rememberCompanyLogo } from "@/features/company";
 import { t } from "@/i18n";
 
 import { LogoField } from "./LogoField";
@@ -61,12 +62,17 @@ interface CompanyFormProps {
 /** Saving company details continues setup, including when returning from the AI step. */
 function CompanyForm({ company, onLogoUploaded }: CompanyFormProps) {
   const navigate = useNavigate();
+  const cache = useCache();
   const { next } = useSetupPages("company");
   const [updateCompany, { error: saveError, payloadError }] =
     usePayloadMutation(UpdateCompanyDocument);
   const failed = Boolean(saveError || payloadError);
   const [logoBusy, setLogoBusy] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);
+  const rememberUploadedLogo = (logoUrl: string | null) => {
+    rememberCompanyLogo(cache, company.id, logoUrl);
+    return onLogoUploaded();
+  };
 
   const form = useForm({
     defaultValues: { name: company.name ?? company.suggestedName ?? "" },
@@ -95,7 +101,7 @@ function CompanyForm({ company, onLogoUploaded }: CompanyFormProps) {
           logoUrl={company.logoUrl ?? null}
           disabled={isSubmitting}
           onBusyChange={setLogoBusy}
-          onUploaded={onLogoUploaded}
+          onUploaded={rememberUploadedLogo}
         />
         <form.Field name="name">
           {(field) => {
