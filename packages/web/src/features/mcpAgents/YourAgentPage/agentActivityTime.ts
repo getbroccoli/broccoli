@@ -1,0 +1,53 @@
+import { addDays, calendarDayOf } from "@getbroccoli/web-sdk/format";
+
+const JUST_NOW_MS = 60_000;
+
+/** A call's time: "Just now", "17:21", "Yesterday, 18:40" or "12 Dec, 14:20". */
+export function agentActivityTime(calledAt: string, now: Date, timeZone?: string): string {
+  const called = new Date(calledAt);
+  if (now.getTime() - called.getTime() < JUST_NOW_MS) return "Just now";
+  const day = calendarDayOf(called, timeZone);
+  const today = calendarDayOf(now, timeZone);
+  if (day === today) return format(called, TIME, timeZone);
+  if (day === addDays(today, -1)) {
+    return `Yesterday, ${format(called, TIME, timeZone)}`;
+  }
+  return format(called, DATE_AND_TIME, timeZone);
+}
+
+/** A call's exact time to the second: "17:18:42". */
+export function agentActivityExactTime(calledAt: string, timeZone?: string): string {
+  return format(new Date(calledAt), EXACT_TIME, timeZone);
+}
+
+const TIME: Intl.DateTimeFormatOptions = {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+};
+
+const DATE_AND_TIME: Intl.DateTimeFormatOptions = {
+  day: "numeric",
+  month: "short",
+  ...TIME,
+};
+
+const EXACT_TIME: Intl.DateTimeFormatOptions = {
+  ...TIME,
+  second: "2-digit",
+};
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function format(date: Date, options: Intl.DateTimeFormatOptions, timeZone?: string): string {
+  const key = `${timeZone ?? ""}|${JSON.stringify(options)}`;
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-GB", {
+      ...options,
+      ...(timeZone ? { timeZone } : {}),
+    });
+    formatters.set(key, formatter);
+  }
+  return formatter.format(date);
+}

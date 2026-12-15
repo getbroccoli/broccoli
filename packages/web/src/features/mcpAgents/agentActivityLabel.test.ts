@@ -1,13 +1,36 @@
 import { expect, it } from "vitest";
 
-import { agentActivityAgent, agentActivityLabel } from "./agentActivityLabel";
+import {
+  agentActivityAgent,
+  agentActivityAnnouncement,
+  agentActivityCaller,
+  agentActivityHasMixedCallers,
+  agentActivityLabel,
+  agentActivityOutcomeWord,
+} from "./agentActivityLabel";
+import { agentParts } from "./agentParts";
 
 it.each([
+  ["who_am_i", "Looked you up"],
+  ["sandbox_module_guide", "Read the module guide"],
   ["show_approval", "Showed you an approval"],
   ["decide_approval", "Your decision on the card"],
-  ["sandbox_module_guide", "Read the module guide"],
 ])("describes %s in the person's activity", (tool, label) => {
   expect(agentActivityLabel({ tool })).toBe(label);
+});
+
+it("searches people without a count", () => {
+  expect(agentActivityLabel({ tool: "find_people" })).toBe("Searched people");
+});
+
+it("searches people with a count", () => {
+  expect(agentActivityLabel({ tool: "find_people", resultCount: 3 })).toBe(
+    "Searched people · 3 found",
+  );
+});
+
+it("lists tasks without a count", () => {
+  expect(agentActivityLabel({ tool: "list_my_tasks" })).toBe("Listed your tasks");
 });
 
 it("shows how many tasks the agent listed", () => {
@@ -16,8 +39,40 @@ it("shows how many tasks the agent listed", () => {
   );
 });
 
+it("uses a generic label for an unknown tool without a count", () => {
+  const label = agentActivityLabel({ tool: "secret_tool_name" });
+
+  expect(label).toBe("Used an app tool");
+  expect(label).not.toContain("secret_tool_name");
+});
+
+it("uses a generic label for an unknown tool with a count", () => {
+  const label = agentActivityLabel({ tool: "secret_tool_name", resultCount: 2 });
+
+  expect(label).toBe("Used an app tool");
+  expect(label).not.toContain("secret_tool_name");
+});
+
+it("uses a module's label for its tool", () => {
+  agentParts.add("activity-label-test", {
+    prompts: [],
+    abilities: [],
+    change: "",
+    writePromise: "",
+    toolLabels: { request_leave: "Requested leave" },
+  });
+
+  expect(agentActivityLabel({ tool: "request_leave" })).toBe("Requested leave");
+});
+
 it("names the person and the token for a token's call", () => {
   expect(agentActivityAgent({ clientName: null, tokenName: "Factory" }, "Sam")).toBe(
+    "Sam via Factory",
+  );
+});
+
+it("names the token even when the client is named", () => {
+  expect(agentActivityAgent({ clientName: "Claude Code", tokenName: "Factory" }, "Sam")).toBe(
     "Sam via Factory",
   );
 });
@@ -30,4 +85,110 @@ it("names the connected agent for its call", () => {
 
 it("names an agent that gave no name as your agent", () => {
   expect(agentActivityAgent({ clientName: null, tokenName: null }, "Sam")).toBe("Your agent");
+});
+
+it("uses a token caller key and label for a token call", () => {
+  expect(agentActivityCaller({ clientName: null, tokenName: "Factory" }, "Sam")).toEqual({
+    key: "token:Factory",
+    label: "Sam via Factory",
+  });
+});
+
+it("prefers the token caller when the client is also named", () => {
+  expect(agentActivityCaller({ clientName: "Claude Code", tokenName: "Factory" }, "Sam")).toEqual({
+    key: "token:Factory",
+    label: "Sam via Factory",
+  });
+});
+
+it("uses a client caller key and label for a connected client", () => {
+  expect(agentActivityCaller({ clientName: "Claude Code", tokenName: null }, "Sam")).toEqual({
+    key: "client:Claude Code",
+    label: "Claude Code",
+  });
+});
+
+it("uses an unnamed caller key and label when the caller has no name", () => {
+  expect(agentActivityCaller({ clientName: null, tokenName: null }, "Sam")).toEqual({
+    key: "client:",
+    label: "Your agent",
+  });
+});
+
+it("reports no mixed callers without calls", () => {
+  expect(agentActivityHasMixedCallers([], "Sam")).toBe(false);
+});
+
+it("reports no mixed callers for the same caller repeated", () => {
+  const tokenCall = { clientName: null, tokenName: "Factory" };
+
+  expect(agentActivityHasMixedCallers([tokenCall, tokenCall], "Sam")).toBe(false);
+});
+
+it("reports mixed callers for a connected agent and a token", () => {
+  expect(
+    agentActivityHasMixedCallers(
+      [
+        { clientName: "Claude Code", tokenName: null },
+        { clientName: null, tokenName: "Factory" },
+      ],
+      "Sam",
+    ),
+  ).toBe(true);
+});
+
+it("reports mixed callers for two tokens", () => {
+  expect(
+    agentActivityHasMixedCallers(
+      [
+        { clientName: null, tokenName: "Factory" },
+        { clientName: null, tokenName: "Personal" },
+      ],
+      "Sam",
+    ),
+  ).toBe(true);
+});
+
+it("reports mixed callers for a token and a client with the same name", () => {
+  expect(
+    agentActivityHasMixedCallers(
+      [
+        { clientName: "Factory", tokenName: null },
+        { clientName: null, tokenName: "Factory" },
+      ],
+      "Sam",
+    ),
+  ).toBe(true);
+});
+
+it("reports mixed callers for a named client and an unnamed caller", () => {
+  expect(
+    agentActivityHasMixedCallers(
+      [
+        { clientName: "Claude Code", tokenName: null },
+        { clientName: null, tokenName: null },
+      ],
+      "Sam",
+    ),
+  ).toBe(true);
+});
+
+it.each([
+  ["ANSWERED_BY_BROCCOLI", "Answered"],
+  ["REFUSED_BY_BROCCOLI", "Refused"],
+  ["FAILED_IN_BROCCOLI", "Didn’t work"],
+] as const)("describes %s with a one-word outcome", (outcome, word) => {
+  expect(agentActivityOutcomeWord(outcome)).toBe(word);
+});
+
+it("announces one new call", () => {
+  expect(agentActivityAnnouncement(1)).toBe("1 new call");
+});
+
+it.each([2, 5])("announces %i new calls", (count) => {
+  expect(agentActivityAnnouncement(count)).toBe(`${count} new calls`);
+});
+
+it.each([0, -1])("announces nothing for %i calls", (count) => {
+  expect(agentActivityAnnouncement(count)).toBe("");
 });

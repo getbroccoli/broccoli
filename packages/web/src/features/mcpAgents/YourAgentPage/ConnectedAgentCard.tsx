@@ -18,14 +18,12 @@ const WELCOME_MS = 60 * 60 * 1000;
 
 type Props = {
   connection: NonNullable<YourAgentQuery["myAgentConnection"]>;
-  /** When the page opened, in milliseconds; calls before it are history. */
-  openedAt: number;
   /** Who the agent acts as: the person's name, or their email without an employee. */
   personName: string;
 };
 
-/** The person's connected agent with Disconnect, a welcome right after connecting, and what it is doing. */
-export function ConnectedAgentCard({ connection, openedAt, personName }: Props) {
+/** The person's connected agent with Disconnect, a welcome right after connecting, and its recent activity. */
+export function ConnectedAgentCard({ connection, personName }: Props) {
   const parts = agentParts.useParts();
   const [confirming, setConfirming] = useState(false);
   // Decided once per visit, so the welcome stays put while the person reads it.
@@ -73,12 +71,7 @@ export function ConnectedAgentCard({ connection, openedAt, personName }: Props) 
           </Button>
         </div>
       </section>
-      <AgentActivity
-        client={client}
-        connectedAt={connection.connectedAt}
-        openedAt={openedAt}
-        personName={personName}
-      />
+      <AgentActivity client={client} personName={personName} />
       <DisconnectAgentDialog
         open={confirming}
         onOpenChange={setConfirming}
