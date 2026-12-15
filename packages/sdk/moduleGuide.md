@@ -593,7 +593,7 @@ export function JobFiles({ jobId }: { jobId: string }) {
 
 A viewer who may not read the record sees nothing; an empty list says "No attachments yet".
 
-From web SDK `^0.1.37`, a `.md` attachment or Markdown document previews as formatted Markdown, read from its authorized URL up to 256 KiB; its raw HTML stays text, links open safely, and images load only from the record's own attachments, including those on later pages. `RecordAttachments` also takes `preview: "side"`: below viewport width 64rem it keeps the Sheet over the page, and at wider viewports it shows an inline preview beside the list when the section is at least 42rem wide, stacking it below the list in narrower containers; without it the Sheet stays.
+From web SDK `^0.1.37`, a `.md` attachment or Markdown document previews as formatted Markdown, read from its authorized URL up to 256 KiB; its raw HTML stays text, links open safely, and images load only from the record's own attachments, including those on later pages. `RecordAttachments` also takes `preview: "side"`: below viewport width 64rem it keeps the Sheet over the page, and at wider viewports it shows an inline preview beside the list when the section is at least 42rem wide, stacking it below the list in narrower containers; without it the Sheet stays. `ReadOnlyRecordAttachments`, for a viewer who may only read the record, keeps the Sheet and takes optional `recordType` and `recordId` so its Markdown previews resolve images from that record's attachments.
 
 A page spec uses the `Attachments` component, with `recordType` and `recordId`, and optionally `preview: "sheet"` or `"side"` (catalog `^0.1.37`):
 

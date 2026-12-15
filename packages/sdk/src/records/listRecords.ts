@@ -301,9 +301,9 @@ function sortExpression(field: FieldValue): SQL {
   return field.isCustom && field.kind === "text" ? sql`lower(${value})` : value;
 }
 
-/** A date-time value as exact epoch seconds, or null when stored text is not an instant. */
+/** A date-time value as exact epoch seconds, or null when stored text is not a finite instant. */
 function instantExpression(value: SQL): SQL {
-  return sql`(case when pg_input_is_valid((${value})::text, 'timestamptz') then extract(epoch from (${value})::timestamptz) end)`;
+  return sql`(case when pg_input_is_valid((${value})::text, 'timestamptz') then case when isfinite((${value})::timestamptz) then extract(epoch from (${value})::timestamptz) end end)`;
 }
 
 function isSortableKind(kind: FieldKind): kind is SortableKind {

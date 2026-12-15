@@ -159,6 +159,55 @@ test.for(["ASC", "DESC"] as const)(
 );
 
 test.for(["ASC", "DESC"] as const)(
+  "sorts and pages text-backed date-time rows %s past infinity text",
+  async (direction, { orm }) => {
+    const source = await textMomentsSource(orm);
+    await orm.insert(textMoments).values([
+      { name: "Whole", at: "2026-12-02T12:00:00Z" },
+      { name: "Milli", at: "2026-12-02T12:00:00.001Z" },
+      { name: "Infinity", at: "infinity" },
+      { name: "Negative Infinity", at: "-infinity" },
+      { name: "Bad", at: "TBD" },
+      { name: "Empty", at: null },
+    ]);
+    const storedAt: Record<string, string | null> = {
+      Whole: "2026-12-02T12:00:00Z",
+      Milli: "2026-12-02T12:00:00.001Z",
+      Infinity: "infinity",
+      "Negative Infinity": "-infinity",
+      Bad: "TBD",
+      Empty: null,
+    };
+    const expected =
+      direction === "ASC"
+        ? ["Whole", "Milli", "Bad", "Empty", "Infinity", "Negative Infinity"]
+        : ["Milli", "Whole", "Bad", "Empty", "Infinity", "Negative Infinity"];
+    const titles: string[] = [];
+    const pagesHaveNext: boolean[] = [];
+    let after: string | undefined;
+
+    for (const [index, expectedTitle] of expected.entries()) {
+      const page = await listRecords(
+        SYSTEM,
+        { first: 1, order: { field: "at", direction }, ...(after ? { after } : {}) },
+        source,
+      );
+      const pageTitles = page.edges.map(({ node }) => node.title);
+      titles.push(...pageTitles);
+      pagesHaveNext.push(page.pageInfo.hasNextPage);
+      expect(pageTitles).toEqual([expectedTitle]);
+      expect(page.pageInfo.hasNextPage).toBe(index < expected.length - 1);
+      expect(page.edges[0]?.node.values.at).toBe(storedAt[expectedTitle]);
+      if (page.pageInfo.hasNextPage) after = page.pageInfo.endCursor ?? undefined;
+    }
+
+    expect(titles).toEqual(expected);
+    expect(new Set(titles).size).toBe(expected.length);
+    expect(pagesHaveNext).toEqual([true, true, true, true, true, false]);
+  },
+);
+
+test.for(["ASC", "DESC"] as const)(
   "orders date-time rows %s across the year 10000 boundary",
   async (direction, { orm }) => {
     const source = await textMomentsSource(orm);
