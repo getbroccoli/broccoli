@@ -193,8 +193,9 @@ export interface RecordPort {
    */
   groups?(ctx: SecurityContext, args: RecordGroupArgs): Promise<RecordGroup[]>;
   /**
-   * How many records the caller may read meet `args`, for a list's total; absent means the type
-   * offers no total. `countRecords` builds it.
+   * How many records the caller may read meet `args`, for a list's total: what `list` would
+   * include before pagination, under the same read permissions and conditions including labels;
+   * absent means the type offers no total. `countRecords` builds it.
    */
   count?(ctx: SecurityContext, args: RecordCountArgs): Promise<number>;
   /** The records among these canonical ids the caller may read, by id. */

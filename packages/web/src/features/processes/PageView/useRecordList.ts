@@ -1,5 +1,5 @@
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Select all reads the matching ids once, outside any rendered query.
-import { useApolloClient, useQuery } from "@apollo/client/react";
+import { useApolloClient, useQuery, useReactiveVar } from "@apollo/client/react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { portFilterOf, type RecordListProps } from "@getbroccoli/web-sdk/pages";
 import { useCache } from "@getbroccoli/web-sdk/data";
@@ -22,6 +22,7 @@ import {
   RecordListTypeDocument,
 } from "@/__generated__/graphql";
 import { type LabelColour } from "@/__generated__/graphql";
+import { recordListsRevision } from "@/apollo";
 import { COLOUR_CLASSES, useLabels } from "@/features/labels";
 
 import { cachedRecordTitle } from "../cache";
@@ -43,6 +44,7 @@ function useRecordRows({
   skip,
   clearGroup,
   membership,
+  queryKey,
 }: {
   variables: Omit<RecordListRowsQueryVariables, "after" | "first">;
   after: string | null;
@@ -50,7 +52,10 @@ function useRecordRows({
   skip: boolean;
   clearGroup: () => void;
   membership: string;
+  queryKey: string;
 }) {
+  const revision = useReactiveVar(recordListsRevision);
+  const totalState = useRecordListTotal({ membership, revision, queryKey, after });
   const grouped = useRecordGroups({
     field: query.group?.name,
     folded: query.folded,
@@ -58,19 +63,17 @@ function useRecordRows({
     skip,
   });
   const records = useQuery(RecordListRowsDocument, {
-    variables: { ...variables, after, withTotalCount: after === null },
+    variables: { ...variables, after, withTotalCount: totalState.ask },
     // A grouped list reads its rows group by group.
     skip: skip || Boolean(query.group),
     // Rows hold only the fields asked for: kept out of the cache, two lists of one record type
     // showing different fields never overwrite each other's values.
     fetchPolicy: "no-cache",
   });
-  const askedTotal =
-    after === null && !records.loading ? records.data?.records.totalCount : undefined;
-  const total = useRecordListTotal(membership, askedTotal);
+  totalState.observe(records.loading ? undefined : records.data?.records.totalCount);
   const readIds = useReadIds(variables);
   const tooManyGroups = useTooManyGroups(grouped.error, query.group?.name, clearGroup);
-  return { records, grouped, readIds, tooManyGroups, total };
+  return { records, grouped, readIds, tooManyGroups, total: totalState.total };
 }
 
 /** Reads one page of a record list, starting again when its query changes. */
@@ -114,6 +117,7 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
     skip: !type,
     clearGroup: () => changeSearch({ group: undefined, folded: undefined }),
     membership: totalMembershipOf(recordType, filter),
+    queryKey,
   });
   return {
     types,

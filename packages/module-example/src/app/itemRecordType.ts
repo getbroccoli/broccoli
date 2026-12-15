@@ -53,6 +53,10 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
         (await items.findByIds(ids)).map(({ id, assigneeId }) => [id, assigneeId ?? "public"]),
       ),
     permissions: { object: ITEM, editableFields: ["assignee", "notes", "asset"] },
+    fieldSaved: (_ctx, tx, { recordId, field }) => {
+      tx.publish("acme.example.item_updated", { itemId: recordId, fields: [field] });
+      return Promise.resolve();
+    },
     attachments: true,
     labels: true,
     port: {

@@ -7,6 +7,7 @@ import {
   RecordListGroupsDocument,
   RecordListRowsDocument,
 } from "@/__generated__/graphql";
+import { recordListsRevision } from "@/apollo";
 
 import { forgetAppPage } from "./cache";
 
@@ -24,6 +25,7 @@ export async function refreshPage(
   pageAddress: string,
 ): Promise<void> {
   forgetAppPage(apolloClient.cache, pageAddress);
+  recordListsRevision(recordListsRevision() + 1);
   await Promise.all([
     router.invalidate(),
     apolloClient.refetchQueries({

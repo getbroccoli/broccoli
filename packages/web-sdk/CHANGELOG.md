@@ -4,8 +4,8 @@
 
 ### Added
 
-- Record lists show an optional total when the record type's port offers `count`: the footer shows "N <labelPlural>" for the current view, filters and chips, and a `Tab`'s `count` shows that total without a `+` (`^0.1.38`).
-- `RecordList.bulkSetFields` accepts `link` fields (`^0.1.38`); their menu searches linked records the viewer may read and offers "No <field>" to clear the link.
+- Record lists show an optional total when the record type's port offers `count`: an ungrouped list with a nonzero total shows "N <labelPlural>" in its footer for the current view, filters and chips, and a `Tab`'s `count` shows that total without a `+` (`^0.1.38`). Grouped lists keep their group counts and no footer total; without a port count, lists stay as before and a tab shows `+` only when another page follows.
+- `RecordList.bulkSetFields` accepts `link` fields (`^0.1.38`); their menu searches linked records the viewer may read, and an optional link also offers "No <field>" to clear it.
 
 ### Changed
 

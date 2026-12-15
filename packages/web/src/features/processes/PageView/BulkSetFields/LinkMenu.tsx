@@ -9,14 +9,16 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@getbroccoli/web-sdk/ui";
-import { useState } from "react";
+import { type KeyboardEvent, useRef, useState } from "react";
 
 import { RecordPickerOptionsDocument } from "@/__generated__/graphql";
 import { usePersonSearch } from "@/features/employees";
 import { t } from "@/i18n";
 
 import type { ListField } from "../listField";
+import { activeLinkOptionOf, linkMenuOptionsOf } from "../linkMenuOptions";
 import type { FormValue } from "../RecordFormField";
+import { NO_RECORD_OPTION } from "../recordOptionValue";
 
 type Props = {
   field: ListField;
@@ -27,7 +29,8 @@ type Props = {
 /** A link field's menu: "No <field>", then the readable linked records matching the search. */
 export function LinkMenu({ field, disabled, onSet }: Props) {
   const [open, setOpen] = useState(false);
-  const [highlighted, setHighlighted] = useState(NONE);
+  const [highlighted, setHighlighted] = useState<string | null>(null);
+  const userNavigated = useRef(false);
   const { search, setSearch, typed, query } = usePersonSearch();
   const { data, previousData, loading, error } = useQuery(RecordPickerOptionsDocument, {
     variables: { recordType: field.to ?? "", titleContains: query || null },
@@ -37,12 +40,36 @@ export function LinkMenu({ field, disabled, onSet }: Props) {
   });
   const records = (data ?? previousData)?.records.edges.map(({ node }) => node) ?? [];
   const settled = query === typed && !loading && Boolean(data);
-  const options = [NONE, ...records.map(({ id }) => id)];
-  const active = options.includes(highlighted) ? highlighted : (options[0] ?? NONE);
+  const typing = search.trim() !== "";
+  const options = linkMenuOptionsOf(records, field.required);
+  const active = activeLinkOptionOf(options, highlighted, typing);
+  const activeOption = options.find(({ value }) => value === active);
+  const clearOption = options.find(({ recordId }) => recordId === null);
+  const recordOptions = options.flatMap((option) => {
+    if (option.recordId === null) return [];
+    const record = records.find(({ id }) => id === option.recordId);
+    return record ? [{ ...option, title: record.title }] : [];
+  });
   const pick = (id: string | null) => {
     if (id !== null && !settled) return;
     setOpen(false);
     onSet(id);
+  };
+  const onKeyDownCapture = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (["ArrowDown", "ArrowUp", "Home", "End", "PageDown", "PageUp"].includes(event.key)) {
+      userNavigated.current = true;
+      return;
+    }
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if ((typing && !settled) || !activeOption) return;
+    if (activeOption.recordId !== null && !settled) return;
+    pick(activeOption.recordId);
+  };
+  const highlight = (next: string) => {
+    if (typing && next === NO_RECORD_OPTION && !userNavigated.current) return;
+    setHighlighted(next);
   };
   return (
     <Popover
@@ -51,7 +78,8 @@ export function LinkMenu({ field, disabled, onSet }: Props) {
         setOpen(next);
         if (!next) {
           setSearch("");
-          setHighlighted(NONE);
+          setHighlighted(null);
+          userNavigated.current = false;
         }
       }}
     >
@@ -61,34 +89,39 @@ export function LinkMenu({ field, disabled, onSet }: Props) {
       >
         {t("processes.list.bulkSet.set", { field: field.label })}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 max-w-[calc(100vw-1rem)] p-0">
-        <Command
-          shouldFilter={false}
-          label={field.label}
-          value={active}
-          onValueChange={setHighlighted}
-        >
+      <PopoverContent
+        align="start"
+        className="w-72 max-w-[calc(100vw-1rem)] p-0"
+        onKeyDownCapture={onKeyDownCapture}
+      >
+        <Command shouldFilter={false} label={field.label} value={active} onValueChange={highlight}>
           <CommandInput
             value={search}
-            onValueChange={setSearch}
+            onValueChange={(next) => {
+              setSearch(next);
+              setHighlighted(null);
+              userNavigated.current = false;
+            }}
             placeholder={t("processes.form.searchRecords")}
             aria-label={field.label}
             autoFocus
           />
           <CommandList>
-            <CommandItem value={NONE} onSelect={() => pick(null)}>
-              <span className="text-muted-foreground">
-                {t("processes.list.bulkSet.none", { field: field.label.toLowerCase() })}
-              </span>
-            </CommandItem>
-            {records.map((record) => (
+            {clearOption && (
+              <CommandItem value={clearOption.value} onSelect={() => pick(null)}>
+                <span className="text-muted-foreground">
+                  {t("processes.list.bulkSet.none", { field: field.label.toLowerCase() })}
+                </span>
+              </CommandItem>
+            )}
+            {recordOptions.map((option) => (
               <CommandItem
-                key={record.id}
-                value={record.id}
+                key={option.value}
+                value={option.value}
                 disabled={!settled}
-                onSelect={() => pick(record.id)}
+                onSelect={() => pick(option.recordId)}
               >
-                <span className="truncate">{record.title}</span>
+                <span className="truncate">{option.title}</span>
               </CommandItem>
             ))}
             {error && (
@@ -107,6 +140,3 @@ export function LinkMenu({ field, disabled, onSet }: Props) {
     </Popover>
   );
 }
-
-/** cmdk's value for the "No <field>" row; ids never take it. */
-const NONE = "none";

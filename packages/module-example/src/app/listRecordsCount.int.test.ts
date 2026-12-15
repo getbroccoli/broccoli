@@ -15,9 +15,10 @@ test.for([
   ["no filter", {}, 4],
   ["a status filter", { filter: [{ field: "status", equals: "planned" }] }, 2],
   ["a title search", { titleContains: "alpha" }, 2],
+  ["a done filter", { filter: [{ field: "done", equals: true }] }, 2],
   [
     "a filter and title search",
-    { filter: [{ field: "done", equals: true }], titleContains: "beta" },
+    { filter: [{ field: "done", equals: true }], titleContains: "alpha" },
     1,
   ],
 ] as const)("counts items for %s equal to the list total", async ([, args, expected], { orm }) => {

@@ -79,15 +79,7 @@ const cannotChangeIssue = {
   message: "You can't change this issue.",
 };
 
-test.for<{
-  reason: string;
-  ctx?: typeof OWNER;
-  id?: string;
-  field: string;
-  value: unknown;
-  code: string;
-  message?: string;
-}>([
+test.for([
   { reason: "a field outside editableFields", field: "title", value: "Renamed", code: "unknown" },
   { reason: "an id outside editableIds", ...cannotChangeIssue, ctx: EMPLOYEE },
   { reason: "a missing record", ...cannotChangeIssue, id: "00000000-0000-4000-8000-000000000000" },
@@ -95,53 +87,56 @@ test.for<{
   { reason: "an unknown choice option", field: "status", value: "lost", code: "invalid_value" },
   { reason: "null for a required field", field: "status", value: null, code: "required" },
   { reason: "null for an optional boolean", field: "flagged", value: null, code: "invalid" },
-])(
-  "refuses $reason without changing the row",
-  async ({ ctx = OWNER, id, field, value, code, message }, { orm, transact }) => {
+] as const)("refuses $reason without changing the row", async (row, { orm, transact }) => {
+  const { records, recordId, read } = await issueRecords(orm);
+  const before = await read();
+  const ctx = "ctx" in row ? row.ctx : OWNER;
+  const id = "id" in row ? row.id : recordId;
+  const change = fieldChange(id, row.field, row.value);
+
+  await expect(transact((tx) => records.saveField(ctx, tx, change))).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    ...("message" in row ? { message: row.message } : {}),
+    fieldErrors: [{ field: row.field, code: row.code }],
+  });
+
+  expect(await read()).toEqual(before);
+});
+
+test.for([
+  { reason: "a deleted employee", deleted: true },
+  { reason: "an employee the caller may not read", deleted: false },
+] as const)(
+  "refuses a link to $reason without changing the row",
+  async ({ deleted }, { orm, seed, transact }) => {
     const { records, recordId, read } = await issueRecords(orm);
-    const before = await read();
-    const change: RecordFieldSave = { recordType, recordId: id ?? recordId, field, value };
+    const reporter = await seed.employee(deleted ? {} : { firstName: "Hidden" });
+    if (deleted) await transact((tx) => employeeRepository(tx).delete(reporter.id));
+    const change = fieldChange(recordId, "reporter", reporter.id);
 
-    await expect(transact((tx) => records.saveField(ctx, tx, change))).rejects.toMatchObject({
+    await expect(transact((tx) => records.saveField(OWNER, tx, change))).rejects.toMatchObject({
       code: "INVALID_INPUT",
-      ...(message === undefined ? {} : { message }),
-      fieldErrors: [{ field, code }],
+      fieldErrors: [{ field: "reporter", code: "not_found" }],
     });
-
-    expect(await read()).toEqual(before);
+    expect(await read()).toMatchObject({ reporter: null });
   },
 );
 
-test("refuses a link to a deleted record", async ({ orm, seed, transact }) => {
+test("saves a link to a readable employee", async ({ orm, seed, transact }) => {
   const { records, recordId, read } = await issueRecords(orm);
   const reporter = await seed.employee();
-  await transact((tx) => employeeRepository(tx).delete(reporter.id));
-  const change: RecordFieldSave = { recordType, recordId, field: "reporter", value: reporter.id };
+  await transact((tx) =>
+    records.saveField(OWNER, tx, fieldChange(recordId, "reporter", reporter.id)),
+  );
 
-  await expect(transact((tx) => records.saveField(OWNER, tx, change))).rejects.toMatchObject({
-    code: "INVALID_INPUT",
-    fieldErrors: [{ field: "reporter", code: "not_found" }],
-  });
-  expect(await read()).toMatchObject({ reporter: null });
-});
-
-test("refuses a link to a target the caller may not read", async ({ orm, seed, transact }) => {
-  const { records, recordId, read } = await issueRecords(orm);
-  const reporter = await seed.employee();
-  const change: RecordFieldSave = { recordType, recordId, field: "reporter", value: reporter.id };
-  await expect(transact((tx) => records.saveField(OWNER, tx, change))).rejects.toMatchObject({
-    code: "INVALID_INPUT",
-    fieldErrors: [{ field: "reporter", code: "not_found" }],
-  });
-  expect(await read()).toMatchObject({ reporter: null });
+  expect(await read()).toMatchObject({ reporter: reporter.id });
 });
 
 test.for(["", " \t\n "])(
   "stores optional markdown %j as null",
   async (value, { orm, transact }) => {
     const { records, recordId, read } = await issueRecords(orm);
-    const change: RecordFieldSave = { recordType, recordId, field: "notes", value };
-    await transact((tx) => records.saveField(OWNER, tx, change));
+    await transact((tx) => records.saveField(OWNER, tx, fieldChange(recordId, "notes", value)));
 
     expect(await read()).toMatchObject({ notes: null });
   },
@@ -268,9 +263,7 @@ const fields: FieldDescription[] = [
   },
 ];
 
-type FieldSaved = RecordTypeRegistration["fieldSaved"];
-
-async function issueRecords(orm: Orm, fieldSaved?: FieldSaved) {
+async function issueRecords(orm: Orm, fieldSaved?: RecordTypeRegistration["fieldSaved"]) {
   await orm.execute(
     sql`create table test_issues (id uuid primary key default uuidv7(), title text not null, description text, status text not null, assignee_id uuid, reporter uuid, notes text, flagged boolean default true)`,
   );
@@ -293,7 +286,12 @@ async function issueRecords(orm: Orm, fieldSaved?: FieldSaved) {
           title: "name",
           fields: [],
           list: () => Promise.reject(new Error("Unexpected list")),
-          read: () => Promise.resolve(new Map()),
+          read: async (_ctx, ids) =>
+            new Map(
+              (await employeeRepository(orm).findByIds(ids))
+                .filter(({ firstName }) => firstName !== "Hidden")
+                .map(({ id, firstName }) => [id, { id, title: firstName, values: {} }]),
+            ),
         },
       },
     }),
@@ -302,7 +300,7 @@ async function issueRecords(orm: Orm, fieldSaved?: FieldSaved) {
   };
 }
 
-function issueType(orm: Orm, fieldSaved?: FieldSaved) {
+function issueType(orm: Orm, fieldSaved?: RecordTypeRegistration["fieldSaved"]) {
   const read = async (ids: readonly string[]) =>
     (await orm.select().from(issues).where(anyOf(issues.id, ids))).map(toRecord);
   return {

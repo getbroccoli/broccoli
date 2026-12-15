@@ -13,7 +13,7 @@
 
 ### What to change in your module
 
-- To show a list's total, add `count: (ctx, args) => countRecords(ctx, args, SOURCE)` to the record port with the same source as `listRecords`. Without it, lists show no total and tabs keep their first-page count with a `+`. Raise the page catalog to `^0.1.38` to let `bulkSetFields` name link fields and use the footer total and tab count.
+- To show a list's total, add `count: (ctx, args) => countRecords(ctx, args, SOURCE)` to the record port with the same source as `listRecords`. Without it, lists show no total and tabs keep their first-page count with a `+`. Raise the page catalog to `^0.1.38` to let `bulkSetFields` name link fields and use the footer total and tab count; an ungrouped list shows the footer for a nonzero total only, grouped lists keep their group counts, and a tab shows `+` without a port count only when another page follows.
 
 ## 0.1.33
 
