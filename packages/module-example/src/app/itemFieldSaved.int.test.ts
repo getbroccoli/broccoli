@@ -1,13 +1,14 @@
 import type { Orm } from "@getbroccoli/sdk/db";
-import type { Grant } from "@getbroccoli/sdk/security";
 
 import {
+  assembleProfiles,
   createEventBus,
   createLogger,
   employeeRecordType,
   employeesHandle,
   exampleModule,
   expect,
+  readProfileDefinitions,
   recordsHandle,
   seedAsset,
   seedItem,
@@ -23,23 +24,14 @@ test("saves an item's assignee generically and publishes the item change", async
   orm,
   seed,
 }) => {
-  const { records, asCoordinator, transact, events } = await itemRecords(orm, seed);
-  const coordinator = asCoordinator([
-    {
-      key: "item.update.all",
-      object: "acme.example.item",
-      actions: ["update"],
-      scope: "all",
-      fields: "*",
-    },
-    { key: "employee.read.all", object: "employee", actions: ["read"], scope: "all" },
-  ]);
+  const { records, asAdmin, transact, events } = await itemRecords(orm, seed);
+  const admin = asAdmin();
   const oldAssignee = await seed.employee({ firstName: "Jo", lastName: "Cole" });
   const newAssignee = await seed.employee({ firstName: "Sam", lastName: "Hart" });
   const itemId = await seedItem(orm, { reference: "I-1", assigneeId: oldAssignee.id });
 
   await transact((tx) =>
-    records.saveField(coordinator, tx, {
+    records.saveField(admin, tx, {
       recordType: "acme.example.Item",
       recordId: itemId,
       field: "assignee",
@@ -71,17 +63,17 @@ test("saves an item's assignee generically and publishes the item change", async
   expect(events).toEqual([{ itemId, fields: ["assignee"] }]);
 });
 
-test("lets the shipped coordinator set and clear an item's asset through field saves", async ({
+test("lets the shipped admin set and clear an item's asset through field saves", async ({
   orm,
   seed,
 }) => {
-  const { records, asCoordinator, transact } = await itemRecords(orm, seed);
-  const coordinator = asCoordinator();
+  const { records, asAdmin, transact } = await itemRecords(orm, seed);
+  const admin = asAdmin();
   const assetId = await seedAsset(orm, { name: "North yard" });
   const itemId = await seedItem(orm, { reference: "I-2" });
 
   await transact((tx) =>
-    records.saveField(coordinator, tx, {
+    records.saveField(admin, tx, {
       recordType: "acme.example.Item",
       recordId: itemId,
       field: "asset",
@@ -92,7 +84,7 @@ test("lets the shipped coordinator set and clear an item's asset through field s
   expect(await itemRepository(orm).findByIds([itemId])).toMatchObject([{ assetId }]);
 
   await transact((tx) =>
-    records.saveField(coordinator, tx, {
+    records.saveField(admin, tx, {
       recordType: "acme.example.Item",
       recordId: itemId,
       field: "asset",
@@ -126,9 +118,17 @@ async function itemRecords(orm: Orm, seed: TestSeed) {
     employees: employeesHandle(orm),
     records: recordsHandle(orm),
   });
-  const grants = module.permissions.profiles!.find(
-    ({ key }) => key === "acme.example.COORDINATOR",
-  )!.grants;
+  const profiles = assembleProfiles(
+    [
+      {
+        id: "acme.example",
+        permissions: module.permissions,
+        objects: ["acme.example.item", "acme.example.asset"],
+      },
+    ],
+    [],
+  );
+  const definitions = await readProfileDefinitions(orm, profiles);
   const employeeId = (await seed.employee()).id;
   const records = recordsHandle(orm, {
     ...module.recordTypes,
@@ -144,8 +144,7 @@ async function itemRecords(orm: Orm, seed: TestSeed) {
   });
   return {
     records,
-    asCoordinator: (extraGrants: readonly Grant[] = []) =>
-      signedIn(orm, { employeeId, grants: [...grants, ...extraGrants] }),
+    asAdmin: () => signedIn(orm, { employeeId, profiles: ["EMPLOYEE", "ADMIN"], definitions }),
     transact: transactor(orm, bus),
     events,
   };
