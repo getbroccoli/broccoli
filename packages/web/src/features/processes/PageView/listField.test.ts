@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import type { RecordListTypeQuery } from "@/__generated__/graphql";
 
-import { textValueOf, hasValue } from "./listField";
+import { dateTimeTextOf, hasValue, textValueOf } from "./listField";
 
 type Field = RecordListTypeQuery["recordTypes"][number]["fields"][number];
 
@@ -31,6 +31,33 @@ it("shows another year's date with its year", () => {
 
 it("shows stored text that is no day as it is", () => {
   expect(textValueOf(fieldOf({ kind: "DATE" }), "TBD", today)).toBe("TBD");
+});
+
+it("shows a date-time's local calendar day this year", () => {
+  const instant = new Date(2026, 11, 15, 0, 30).toISOString();
+
+  expect(textValueOf(fieldOf({ kind: "DATETIME" }), instant, today)).toBe("Tue 15 Dec");
+});
+
+it("shows another year's date-time with its year", () => {
+  const instant = new Date(2025, 11, 11, 12).toISOString();
+
+  expect(textValueOf(fieldOf({ kind: "DATETIME" }), instant, today)).toBe("11 Dec 2025");
+});
+
+it("shows a date-time as its exact local instant", () => {
+  const instant = new Date(2026, 11, 15, 14, 32).toISOString();
+
+  expect(dateTimeTextOf(instant)).toBe("15 Dec 2026, 14:32");
+});
+
+it("shows stored date-time text that is no instant as it is", () => {
+  expect(textValueOf(fieldOf({ kind: "DATETIME" }), "TBD", today)).toBe("TBD");
+});
+
+it("returns invalid date-time text unchanged", () => {
+  expect(dateTimeTextOf("2026-02-30T14:32:00.000Z")).toBe("2026-02-30T14:32:00.000Z");
+  expect(dateTimeTextOf("TBD")).toBe("TBD");
 });
 
 it.each([undefined, null, "", " ", []])("counts no value: %j", (value) => {

@@ -5,7 +5,7 @@ import { StatusPill } from "@getbroccoli/web-sdk/ui";
 import { LabelChips } from "@/features/labels";
 
 import { LinkedTitle } from "./LinkedTitle";
-import { CREATED_BY, type ListField, textValueOf } from "./listField";
+import { CREATED_BY, type ListField, instantOf, textValueOf, dateTimeTextOf } from "./listField";
 import { CreatedByValue, type RecordAuthor } from "./CreatedByValue";
 import type { LinkedLabels } from "./useLinkedLabels";
 
@@ -15,13 +15,15 @@ type Props = {
   labels: LinkedLabels;
   /** Shows a choice as its label, without the pill, as a side column does. */
   plain?: boolean;
+  /** Shows a date-time's exact instant; list cells show its date only. */
+  variant?: "list" | "detail";
 };
 
 /**
  * One value in a list cell, by its field's kind: a person's name and photo, a linked record's
  * title, a choice's label, a choice with a tone as a pill.
  */
-export function FieldValue({ field, value, labels, plain }: Props) {
+export function FieldValue({ field, value, labels, plain, variant = "list" }: Props) {
   if (field === CREATED_BY) return <CreatedByValue author={value as RecordAuthor | null} />;
   if (field.kind === "LABELS") {
     return Array.isArray(value) && value.length > 0 && <LabelChips ids={value.map(String)} />;
@@ -53,6 +55,17 @@ export function FieldValue({ field, value, labels, plain }: Props) {
       );
     case "DATE":
       return <span className="tabular-nums">{textValueOf(field, id, today)}</span>;
+    case "DATETIME": {
+      if (!instantOf(id)) return <span>{id}</span>;
+      const exact = dateTimeTextOf(id);
+      if (variant === "detail") return <time dateTime={id}>{exact}</time>;
+      return (
+        <time dateTime={id} title={exact} className="tabular-nums">
+          {textValueOf(field, id, today)}
+          <span className="sr-only">, {exact}</span>
+        </time>
+      );
+    }
     case "CHOICE": {
       const option = field.options.find(({ id: optionId }) => optionId === id);
       return !plain && option?.tone ? (

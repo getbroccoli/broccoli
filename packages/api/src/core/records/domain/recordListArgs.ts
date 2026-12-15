@@ -60,7 +60,7 @@ export function parseRecordListArgs(
   const errors = new Map<string, string>();
   const conditions = (filter ?? []).flatMap((input) => {
     const field = fields.find(({ name }) => name === input.field);
-    if (!field?.filterable) {
+    if (!field?.filterable || field.kind === "datetime") {
       errors.set(`filter.${input.field}`, "not_filterable");
       return [];
     }

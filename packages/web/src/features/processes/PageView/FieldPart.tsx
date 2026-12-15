@@ -17,7 +17,12 @@ export function FieldPart({ element }: ComponentRenderProps<Props>) {
       <dl className="flex flex-col gap-0.5 text-sm">
         <dt className="text-muted-foreground">{field.label}</dt>
         <dd className="font-medium">
-          <FieldValue field={field} value={record.values[name]} labels={record.labels} />
+          <FieldValue
+            field={field}
+            value={record.values[name]}
+            labels={record.labels}
+            variant="detail"
+          />
         </dd>
       </dl>
     )

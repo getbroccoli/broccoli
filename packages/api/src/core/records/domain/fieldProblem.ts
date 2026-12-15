@@ -5,6 +5,7 @@ const KINDS: Record<FieldKind, true> = {
   text: true,
   number: true,
   date: true,
+  datetime: true,
   boolean: true,
   choice: true,
   person: true,
@@ -23,11 +24,26 @@ export function fieldProblem(
   reaches: (to: string | undefined) => boolean,
 ): string | null {
   if (!Object.hasOwn(KINDS, field.kind)) return `has kind ${field.kind}, which is not a field kind`;
+  const propertyProblem = propertyProblemOf(field);
+  if (propertyProblem) return propertyProblem;
+  const flagProblem = flagProblemOf(field);
+  if (flagProblem) return flagProblem;
+  if (field.kind === "link" && !reaches(field.to)) {
+    return "must link to a record type with a port of this module or one it depends on";
+  }
+  return null;
+}
+
+/** Why a field has a prop its kind does not take, or null when its props fit its kind. */
+function propertyProblemOf(field: FieldDescription): string | null {
   if (field.options && field.kind !== "choice") {
     return "has options, which only a choice field has";
   }
   if (field.required && field.kind === "choice" && !field.options?.length) {
     return "is required, which needs options";
+  }
+  if (field.required && field.kind === "datetime") {
+    return "is required, which a date-time field cannot be";
   }
   if (field.default !== undefined && field.kind !== "choice") {
     return "has a default, which only a choice field has";
@@ -44,6 +60,11 @@ export function fieldProblem(
   if (field.to !== undefined && field.kind !== "link") {
     return "has to, which only a link field has";
   }
+  return null;
+}
+
+/** Why a field has a flag its kind cannot be, or null when its flags are allowed. */
+function flagProblemOf(field: FieldDescription): string | null {
   if (field.sortable && (field.kind === "person" || field.kind === "link")) {
     return "is sortable, which a person or link field cannot be";
   }
@@ -56,11 +77,11 @@ export function fieldProblem(
   }
   if (field.sortable && field.kind === "labels")
     return "is sortable, which a labels field cannot be";
+  if (field.filterable && field.kind === "datetime") {
+    return "is filterable, which a date-time field cannot be";
+  }
   if (field.groupable && !(field.filterable && GROUPABLE_KINDS.includes(field.kind))) {
     return "is groupable, which only a filterable choice, person or boolean field can be";
-  }
-  if (field.kind === "link" && !reaches(field.to)) {
-    return "must link to a record type with a port of this module or one it depends on";
   }
   return null;
 }

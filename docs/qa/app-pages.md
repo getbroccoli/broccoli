@@ -118,3 +118,14 @@ On the same stack, at 1440 and 390 px.
 - [ ] Open a link that carries `chips` in its address: it wins over the remembered chips. Open a list after a page's field was removed: its remembered chip for that field is gone. On a page without `filterBar`, check the existing toolbar and URL filters.
 - [ ] Start with a folded list on an empty view, switch to a populated view, and check that its controls and rows stay visible.
 - [ ] At 390 px, add several chips and open a value picker with the keyboard. Check that the chips wrap and Clear stays reachable.
+
+## Date-time fields
+
+On a module page whose record type declares a `datetime` field, such as an issue list's Created column and its issue details:
+
+- [ ] At 1440 px the list cell shows only a date, such as "Tue 15 Dec" (or "11 Dec 2025" for another year), with no clock time.
+- [ ] Hovering the cell shows the exact time in the title tooltip, such as "15 Dec 2026, 14:32"; the cell is a `<time dateTime="…">` whose screen-reader text includes the exact time.
+- [ ] Opening the record's details shows the exact date and time inline, and its History shows the same exact format.
+- [ ] The date and time follow the browser's time zone and the en-GB 24-hour format. In a non-UTC browser time zone the local day and time are shown.
+- [ ] At 390 px the narrow list row keeps the date-only cell with its title and screen-reader text, and the detail line wraps without sideways scroll.
+- [ ] Text that is not an ISO instant (simulated in the Compose database) shows unchanged in the list cell, details and history.

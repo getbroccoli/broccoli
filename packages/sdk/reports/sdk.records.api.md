@@ -67,7 +67,7 @@ export interface FieldDescription {
 }
 
 // @public
-export type FieldKind = "text" | "number" | "date" | "boolean" | "choice" | "person" | "people" | "link" | "markdown" | "labels";
+export type FieldKind = "text" | "number" | "date" | "datetime" | "boolean" | "choice" | "person" | "people" | "link" | "markdown" | "labels";
 
 // @public
 export interface FieldOption {

@@ -4,7 +4,7 @@ import type { FieldDescription } from "@getbroccoli/sdk/records";
 
 import { parseRecordListArgs, type RecordListInput } from "./recordListArgs";
 
-it.for(["notes", "members", "unknown"])(
+it.for(["notes", "members", "createdAt", "unknown"])(
   "refuses a filter on %s, which is not filterable",
   (field) => {
     expectRefusal(
@@ -19,6 +19,13 @@ it("names the field when the requested order is not sortable", () => {
     { order: { field: "reference", direction: "ASC" } },
     { field: "order.reference", code: "not_sortable" },
   );
+});
+
+it("orders by a sortable date-time field", () => {
+  expect(
+    parseRecordListArgs(fields, { order: { field: "createdAt", direction: "DESC" } }, parsing)
+      .order,
+  ).toEqual({ field: "createdAt", direction: "DESC" });
 });
 
 it.for([
@@ -149,6 +156,7 @@ const fields: FieldDescription[] = [
   { name: "ready", label: "Ready", kind: "boolean", filterable: true },
   { name: "distance", label: "Distance", kind: "number", filterable: true },
   { name: "date", label: "Date", kind: "date", filterable: true, sortable: true },
+  { name: "createdAt", label: "Created", kind: "datetime", sortable: true },
   { name: "driver", label: "Driver", kind: "person", filterable: true },
   { name: "truck", label: "Truck", kind: "link", to: "acme.fleet.Truck", filterable: true },
   {

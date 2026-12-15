@@ -330,6 +330,7 @@ const FIELD_KINDS = {
   text: "TEXT",
   number: "NUMBER",
   date: "DATE",
+  datetime: "DATETIME",
   boolean: "BOOLEAN",
   choice: "CHOICE",
   person: "PERSON",

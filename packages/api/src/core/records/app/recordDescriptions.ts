@@ -10,6 +10,7 @@ import type {
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { registrationOf } from "../domain";
+import { parseInstant } from "./recordFieldValue";
 import { portSourceOf, readPortRows, type RecordRow } from "./recordPortService";
 
 /** The most characters one description holds, so a task panel stays one bounded read. */
@@ -196,6 +197,10 @@ function displayValue(
       return field.options?.find(({ id }) => id === value)?.label ?? null;
     case "date":
       return typeof value === "string" ? formatDay(value) : null;
+    case "datetime": {
+      const instant = parseInstant(value);
+      return instant ? MOMENT.format(instant) : null;
+    }
     case "person":
       return typeof value === "string" ? (people.get(value) ?? null) : null;
     case "people": {
@@ -244,3 +249,13 @@ function formatDay(value: string): string | null {
   const date = parseCalendarDate(value);
   return date ? DAY.format(new Date(`${date}T00:00:00Z`)) : null;
 }
+
+/** An instant as a description shows it in London, such as "15 Dec 2026, 14:32". */
+const MOMENT = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/London",
+});

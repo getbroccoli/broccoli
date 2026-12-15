@@ -70,3 +70,34 @@ it.for([
     shown,
   );
 });
+
+const dateTimeField: RecordListTypeQuery["recordTypes"][number]["fields"][number] = {
+  name: "value",
+  label: "Value",
+  kind: "DATETIME",
+  filterable: false,
+  sortable: true,
+  groupable: false,
+  to: null,
+  required: false,
+  default: null,
+  currency: null,
+  options: [],
+};
+
+it("formats a date-time with its exact instant", () => {
+  const instant = new Date(2026, 11, 15, 14, 32).toISOString();
+
+  expect(
+    historyDescriptionOf({ ...type, fields: [dateTimeField] }, today).fields[0]!.format(instant),
+  ).toBe("15 Dec 2026, 14:32");
+});
+
+it("keeps invalid stored date-time text unchanged", () => {
+  const description = historyDescriptionOf({ ...type, fields: [dateTimeField] }, today);
+
+  expect(description.fields[0]!.format("TBD")).toBe("TBD");
+  expect(description.fields[0]!.format("2026-02-30T14:32:00.000Z")).toBe(
+    "2026-02-30T14:32:00.000Z",
+  );
+});

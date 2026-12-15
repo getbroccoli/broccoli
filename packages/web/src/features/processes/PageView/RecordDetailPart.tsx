@@ -36,6 +36,7 @@ export function RecordDetailPart({ element }: ComponentRenderProps<Props>) {
                   value={record.values[field.name]}
                   labels={record.labels}
                   plain
+                  variant="detail"
                 />
               </dd>
             </dl>
@@ -51,7 +52,12 @@ export function RecordDetailPart({ element }: ComponentRenderProps<Props>) {
         <div key={field.name} className="grid min-h-5 gap-0.5 sm:contents">
           <dt className="text-muted-foreground">{field.label}</dt>
           <dd className="min-w-0 font-medium">
-            <FieldValue field={field} value={record.values[field.name]} labels={record.labels} />
+            <FieldValue
+              field={field}
+              value={record.values[field.name]}
+              labels={record.labels}
+              variant="detail"
+            />
           </dd>
         </div>
       ))}

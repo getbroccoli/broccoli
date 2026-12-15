@@ -242,13 +242,16 @@ export type FieldOptionTone = "POSITIVE" | "NEGATIVE" | "PENDING" | "NEUTRAL";
 
 /**
  * How a field's value is stored and shown: a person holds an employee id, people hold several (an
- * array of distinct employee ids, empty when nobody), a link a record id, and Markdown is text
- * screens show formatted.
+ * array of distinct employee ids, empty when nobody), a link a record id, Markdown is text screens
+ * show formatted, and a date-time is an ISO 8601 instant in UTC, shown with its date only in lists
+ * and with the exact time on hover and in details. A date-time field is read-only and may be
+ * sortable, never filterable, groupable or editable.
  */
 export type FieldKind =
   | "text"
   | "number"
   | "date"
+  | "datetime"
   | "boolean"
   | "choice"
   | "person"
