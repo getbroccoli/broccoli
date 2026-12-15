@@ -9,9 +9,9 @@ import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { Button, FieldError, Input, Label, Skeleton } from "@getbroccoli/web-sdk/ui";
 
 import {
-  CompanyStepDocument,
+  SetupWorkspaceDocument,
   UpdateCompanyDocument,
-  type CompanyStepQuery,
+  type SetupWorkspaceQuery,
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
@@ -29,10 +29,10 @@ const companyStepSchema = z.object({
 
 /** The company step: the owner names the company and may add a logo. */
 export function CompanyStepForm() {
-  const { data, error, refetch } = useQuery(CompanyStepDocument);
+  const { data, error, refetch } = useQuery(SetupWorkspaceDocument);
 
   if (data) {
-    return <CompanyForm company={data.company} onLogoUploaded={refetch} />;
+    return <CompanyForm company={data.company} />;
   }
   return (
     <SetupStepForm onSubmit={() => {}} footer={<SubmitButton isSubmitting={false} disabled />}>
@@ -54,12 +54,11 @@ export function CompanyStepForm() {
 }
 
 interface CompanyFormProps {
-  company: CompanyStepQuery["company"];
-  onLogoUploaded: () => Promise<unknown>;
+  company: SetupWorkspaceQuery["company"];
 }
 
 /** Saving company details continues setup, including when returning from the AI step. */
-function CompanyForm({ company, onLogoUploaded }: CompanyFormProps) {
+function CompanyForm({ company }: CompanyFormProps) {
   const navigate = useNavigate();
   const { next } = useSetupPages("company");
   const [updateCompany, { error: saveError, payloadError }] =
@@ -92,10 +91,10 @@ function CompanyForm({ company, onLogoUploaded }: CompanyFormProps) {
     >
       <div className="flex flex-col gap-6 sm:flex-row">
         <LogoField
+          companyId={company.id}
           logoUrl={company.logoUrl ?? null}
           disabled={isSubmitting}
           onBusyChange={setLogoBusy}
-          onUploaded={onLogoUploaded}
         />
         <form.Field name="name">
           {(field) => {

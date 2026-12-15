@@ -15,6 +15,8 @@ A manual check of naming the company and adding its logo in the browser, on a de
 
 ## Logo
 
+- [ ] Before a logo exists, the browser tab shows Broccoli's icon.
+- [ ] Uploading a logo changes the tab icon to the company logo without a reload; removing it brings Broccoli's icon back without a reload.
 - [ ] Choosing a PNG shows it in the preview; choosing a JPEG replaces it; the remove button brings back the placeholder.
 - [ ] A file over 5 MB, and an SVG renamed to `.png`, show "Choose a PNG, JPG or WebP image up to 5 MB."; the previous logo stays.
 - [ ] After a reload the uploaded logo is still there.
@@ -25,7 +27,7 @@ A manual check of naming the company and adding its logo in the browser, on a de
 - [ ] After saving, the sidebar shows the company's name and logo instead of "Your workspace" and the plant; removing the logo brings the plant back.
 - [ ] A 100-character name, and one long word without spaces, end in "…" in the sidebar on desktop and narrow windows; hovering shows the whole name.
 - [ ] "Continue" lands on `/setup/ai`, with "Setup Company" done and "Setup AI" current. Before approving the import, "Back" from AI reopens `/setup/company` with the saved details; saving again returns to AI.
-- [ ] Before saving, a second browser profile lands on `/setup/in-progress`.
+- [ ] Before saving, a second browser profile lands on `/setup/in-progress`, with Broccoli's icon in the browser tab.
 
 ## Layout
 

@@ -59,6 +59,7 @@
       "src/features/tasks",
       "src/i18n",
       "src/lib/modules",
+      "src/lib/useFavicon",
       "src/lib/useIdentityChange",
       "src/lib/useSessionChange"
     ],
@@ -193,6 +194,7 @@
       "src/lib/modules",
       "src/lib/postJson",
       "src/lib/useCopyToClipboard",
+      "src/lib/useFavicon",
       "src/lib/useSessionChange"
     ],
     "src/lib/listPage": ["src/apollo"],
@@ -206,6 +208,7 @@
     "src/styles.css": [],
     "src/lib/useSessionChange": [],
     "src/lib/sentenceCase": [],
+    "src/lib/useFavicon": [],
     "src/lib/tenure": ["src/i18n"],
     "src/lib/useFragmentToken": [],
     "src/lib/modules": [],

@@ -7,6 +7,7 @@ import { cn } from "@getbroccoli/web-sdk/ui";
 
 import { SetupWorkspaceDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
+import { useFavicon } from "@/lib/useFavicon";
 
 import { type SetupFlow, type SetupStepId, stepViews } from "./setupSteps";
 import { StepBars } from "./StepBars";
@@ -39,6 +40,7 @@ export function SetupLayout({
   const steps = stepViews(step, flow === undefined ? setupFlow : { ...setupFlow, ...flow });
   // Shares the company's cache entry, so a saved name or logo shows here at once.
   const company = useQuery(SetupWorkspaceDocument).data?.company;
+  useFavicon(company?.logoUrl);
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });

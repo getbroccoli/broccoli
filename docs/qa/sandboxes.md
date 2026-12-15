@@ -23,7 +23,7 @@ A manual check that the self-hosted Compose stack starts an agent's preview, ope
 A test-only script, `packages/server/test/stockImage/startSandbox.mjs`, starts a sandbox as the owner with an agent connection it seeds, waits until it is ready and prints its one link. It needs `SELF_HOSTED_PUBLIC_URL=http://localhost:8080` in its container.
 
 - [ ] `docker compose -p sandbox-qa run --rm -e SELF_HOSTED_PUBLIC_URL=http://localhost:8080 -v "$PWD/packages/server/test/stockImage/startSandbox.mjs:/app/server/startSandbox.mjs:ro" broccoli node startSandbox.mjs` prints the run id, then one link `http://localhost:8082/sign-in#…`.
-- [ ] Opening the link signs in to the sandbox as the demo company's owner, Oliver Bennett; the address bar keeps only `/sign-in` until the app opens, and the amber banner reads **Preview** · `<preview name> · your team doesn’t see this` (no package ids), then `Viewing as Oliver Bennett (Owner)` and **Back to Broccoli**, on every page.
+- [ ] Opening the link signs in to the sandbox as the demo company's owner, Oliver Bennett; the address bar keeps only `/sign-in` until the app opens, the browser tab shows Broccoli's icon while `/sign-in` shows, and the amber banner reads **Preview** · `<preview name> · your team doesn’t see this` (no package ids), then `Viewing as Oliver Bennett (Owner)` and **Back to Broccoli**, on every page.
 - [ ] Inside the sandbox, the workspace menu button beside the company logo shows a **Sandbox** pill; on live the button shows none.
 - [ ] Opening the same link again shows "This sign-in link has expired or was already used. Open the sandbox again from Broccoli."
 - [ ] Live at `http://localhost:8080` is still signed in as the owner, and its People list is unchanged.
@@ -59,6 +59,8 @@ A second test-only script, `packages/server/test/stockImage/readSandbox.mjs`, pr
 
 ## Browser policy
 
+- [ ] On the sandbox origin, `/favicon.svg` and `/favicon.ico` answer images, not the app shell.
+- [ ] On a signed-in sandbox page, the browser tab shows the company logo when the company has one and Broccoli's icon when it has none, and the console shows no content security policy violation.
 - [ ] Walk the sandbox (People with an employee's details, Time off booking with its toast, a page with the company logo) with the browser console open: no content security policy violation, and every answer of port 8082, a `404` included, has the runner's `Content-Security-Policy`, whose script hash equals SHA-256 of the import map in `/app/web/index.html`, and `Cross-Origin-Opener-Policy: same-origin`.
 - [ ] Live's `/` at `http://localhost:8080` is `/app/web/index.html` byte for byte; the sandbox's `/` adds only `<script src="/zod-config.js"></script>`.
 - [ ] On `http://localhost:8082`, `navigator.serviceWorker.register("/sw.js")` rejects and `navigator.serviceWorker.getRegistrations()` is empty.

@@ -175,6 +175,8 @@ The example module's request form is public at `/f/acme.example/request`. Use a 
 
 - [ ] The page shows the company's name and logo (Broccoli's sprout when it has none), no "Back to Broccoli" and no menu; its heading "Send a request", followed by the "Your name", "Email" and "What do you need?" inputs and Send.
 - [ ] In the network panel, opening or reloading the link makes one `POST …/screen-runs` and no `/api/graphql` request, also in a tab signed in as Ben. With a company logo configured, it loads from `/api/public-processes/acme.example/request/logo/<id>`. With no logo configured, the page shows Broccoli's sprout.
+- [ ] The browser tab shows the company logo from `/api/public-processes/acme.example/request/logo/<id>` when the company has one, and Broccoli's icon with no logo or on a refused link such as `/f/acme.example/nope`.
+- [ ] In the network panel, opening either `/f/acme.example/request` or `/f/acme.example/nope` shows no request to `/api/auth/get-session` or `/api/graphql`.
 - [ ] Send with "Your name" empty: the browser names that field and focuses it, the network panel shows no result `POST`, and no count changes. With all filled, Send shows "Sent" and the counts show one more run and one more service request (`select count(*) from example_requests`); the request's history line names "A visitor to a public form" as author.
 - [ ] Opening the link and leaving changes no count.
 - [ ] In a fresh minute, the 31st start or send from one address (count every `POST …/screen-runs` and result in the network panel; logo reads do not count; reload the page quickly, or `curl -X POST` the start) shows "Too many tries just now. Wait a minute, then try again." (the start answers 429); another address still opens it.
