@@ -33,7 +33,7 @@ export function CompanyStepForm() {
   const { data, error, refetch } = useQuery(CompanyStepDocument);
 
   if (data) {
-    return <CompanyForm company={data.company} onLogoUploaded={refetch} />;
+    return <CompanyForm company={data.company} />;
   }
   return (
     <SetupStepForm onSubmit={() => {}} footer={<SubmitButton isSubmitting={false} disabled />}>
@@ -56,11 +56,10 @@ export function CompanyStepForm() {
 
 interface CompanyFormProps {
   company: CompanyStepQuery["company"];
-  onLogoUploaded: () => Promise<unknown>;
 }
 
 /** Saving company details continues setup, including when returning from the AI step. */
-function CompanyForm({ company, onLogoUploaded }: CompanyFormProps) {
+function CompanyForm({ company }: CompanyFormProps) {
   const navigate = useNavigate();
   const cache = useCache();
   const { next } = useSetupPages("company");
@@ -71,7 +70,6 @@ function CompanyForm({ company, onLogoUploaded }: CompanyFormProps) {
   const nameInput = useRef<HTMLInputElement>(null);
   const rememberUploadedLogo = (logoUrl: string | null) => {
     rememberCompanyLogo(cache, company.id, logoUrl);
-    return onLogoUploaded();
   };
 
   const form = useForm({

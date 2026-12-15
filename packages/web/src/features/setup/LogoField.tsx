@@ -21,8 +21,8 @@ interface LogoFieldProps {
   logoUrl: string | null;
   disabled: boolean;
   onBusyChange: (busy: boolean) => void;
-  /** Called after an upload, which goes around Apollo, with the logo URL it returned. */
-  onUploaded: (logoUrl: string | null) => Promise<unknown>;
+  /** Called with the uploaded logo URL, which goes around Apollo, so the cached company can change. */
+  onUploaded: (logoUrl: string | null) => void;
 }
 
 /** The company logo: saved as soon as the owner chooses or removes it. */
@@ -56,7 +56,7 @@ export function LogoField({ logoUrl, disabled, onBusyChange, onUploaded }: LogoF
       if (result.outcome !== "ok") {
         return UPLOAD_FAILURES[result.outcome];
       }
-      await onUploaded(result.logoUrl);
+      onUploaded(result.logoUrl);
       return null;
     });
 
