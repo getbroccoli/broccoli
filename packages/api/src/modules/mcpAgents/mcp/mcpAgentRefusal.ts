@@ -4,7 +4,7 @@ import type express from "express";
 
 import type { AgentActivityService } from "../../../core/agentAccess";
 import { NEVER_WITH_TOKEN } from "./mcpAgentToolDefinitions";
-import { type CalledTool, reaches } from "./mcpAgentTools";
+import { type CalledTool, agentTokenIdOf, reaches } from "./mcpAgentTools";
 
 /** The body of a refusal whose cause the agent already knows from the challenge. */
 const UNAUTHORIZED_BODY = {
@@ -17,7 +17,6 @@ const UNAUTHORIZED_BODY = {
 interface RefusalDeps {
   ctx: SecurityContext;
   clientId: string;
-  agentTokenId: string | null;
   metadata: string;
   activity: AgentActivityService;
   logger: Logger;
@@ -25,10 +24,7 @@ interface RefusalDeps {
 }
 
 /** What recording a refusal needs, shared by calls refused before or by their tool. */
-export type RefusalRecorder = Pick<
-  RefusalDeps,
-  "ctx" | "clientId" | "agentTokenId" | "activity" | "logger"
->;
+export type RefusalRecorder = Pick<RefusalDeps, "ctx" | "clientId" | "activity" | "logger">;
 
 /** Whether a token's `reach` keeps it from a tool; an OAuth connection reaches every tool. */
 export function unreached(reach: ReadonlySet<string> | null, tool: CalledTool): boolean {
@@ -89,19 +85,18 @@ export async function recordRefusalBeforeToolRan(
   await recordRefusal({ ...deps, reason: "REFUSED_BEFORE_TOOL_RAN" }, toolName);
 }
 
-/** Records a rate-limited offered call, whose refusal the rate limiter already logs. */
-export async function recordRateLimitedRefusal(
-  deps: Pick<RefusalRecorder, "ctx" | "clientId" | "agentTokenId" | "activity">,
+/** Records a refused offered call whose caller already logged why. */
+export async function recordRefusedActivity(
+  deps: Pick<RefusalRecorder, "ctx" | "clientId" | "activity">,
   toolName: string,
 ): Promise<void> {
-  await recordRefusedCall(deps, toolName);
+  await writeRefusalActivity(deps, toolName, agentTokenIdOf(deps));
 }
 
 async function recordRefusal(
   {
     ctx,
     clientId,
-    agentTokenId,
     activity,
     logger,
     reason,
@@ -110,21 +105,18 @@ async function recordRefusal(
   },
   toolName: string,
 ): Promise<void> {
+  const agentTokenId = agentTokenIdOf({ ctx, clientId });
   logger.warn(
     { reason, userId: ctx.user?.userId, agentTokenId, tool: toolName },
     "MCP call refused",
   );
-  await recordRefusedCall({ ctx, clientId, agentTokenId, activity }, toolName);
+  await writeRefusalActivity({ ctx, clientId, activity }, toolName, agentTokenId);
 }
 
-async function recordRefusedCall(
-  {
-    ctx,
-    clientId,
-    agentTokenId,
-    activity,
-  }: Pick<RefusalRecorder, "ctx" | "clientId" | "agentTokenId" | "activity">,
+async function writeRefusalActivity(
+  { ctx, clientId, activity }: Pick<RefusalRecorder, "ctx" | "clientId" | "activity">,
   toolName: string,
+  agentTokenId: string | null,
 ): Promise<void> {
   await activity.recordCall(ctx, {
     clientId,

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { AgentToolPart } from "@getbroccoli/sdk/agents";
 import type { Orm } from "@getbroccoli/sdk/db";
 
@@ -243,6 +244,29 @@ test("a tool whose result assembly fails records one failed activity row", async
   });
 });
 
+test("a tool whose answer fails its output schema records one failed activity row", async ({
+  orm,
+  seed,
+}) => {
+  const { api, secret, owner } = await ownerAgent(
+    orm,
+    seed,
+    ["acme.example"],
+    [...PING_PARTS, { module: "acme.example", part: invalidOutputPart() }],
+  );
+  const response = await callMcpTool(api, secret, "invalid_output");
+
+  expect(response.status).toBe(200);
+  expect(await toolResultOf(response)).toMatchObject({ isError: true });
+  const activity = await agentActivityOf(orm, owner.user!.userId);
+  expect(activity).toHaveLength(1);
+  expect(activity[0]).toMatchObject({
+    tool: "invalid_output",
+    outcome: "failed_in_broccoli",
+    resultCount: null,
+  });
+});
+
 test("an unknown tool with an unsupported argument keeps the unknown-tool error", async ({
   orm,
   seed,
@@ -260,9 +284,9 @@ test("an unknown tool with an unsupported argument keeps the unknown-tool error"
   expect(result.content?.[0]?.text).not.toContain("Unsupported argument");
 });
 
-/** The MCP router with this suite's ping tools and any extra parts. */
-function serve(orm: Orm, extraParts: ModuleToolPart[] = []) {
-  return startAgentMcpServer(orm, [...PING_PARTS, ...extraParts]);
+/** The MCP router with this suite's ping tools. */
+function serve(orm: Orm) {
+  return startAgentMcpServer(orm, PING_PARTS);
 }
 
 function pingPart(tool: string): AgentToolPart {
@@ -286,6 +310,19 @@ function brokenSplitPart(): AgentToolPart {
           split: () => {
             throw new Error("cannot split");
           },
+        }),
+      ),
+  };
+}
+
+function invalidOutputPart(): AgentToolPart {
+  return {
+    scopes: { invalid_output: { scope: "broccoli:read" } },
+    register: (server, _ctx, run) =>
+      server.registerTool("invalid_output", { outputSchema: { ok: z.string() } }, () =>
+        run({
+          tool: "invalid_output",
+          answer: () => Promise.resolve({ ok: 123 }),
         }),
       ),
   };

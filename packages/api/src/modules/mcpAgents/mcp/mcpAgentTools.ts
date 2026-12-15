@@ -51,6 +51,7 @@ export interface AgentCaller {
 /** What a request keeps about the person and agent its sign-in resolved; the address limit answers before that. */
 export interface AgentLocals {
   agent?: AgentCaller;
+  tool?: CalledTool | null;
 }
 
 /** A tool a request calls, with the scope and the area its token must hold. */
@@ -81,6 +82,11 @@ export function agentTokenIdOf({
 /** The person and agent `asAgent` resolved for this call. */
 export function agentOf(response: express.Response): AgentCaller {
   return (response.locals as AgentLocals).agent!;
+}
+
+/** The offered tool `asAgent` resolved for this call, if any. */
+export function toolOf(response: express.Response): CalledTool | null {
+  return (response.locals as AgentLocals).tool ?? null;
 }
 
 /**

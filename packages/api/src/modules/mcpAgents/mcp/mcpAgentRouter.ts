@@ -21,13 +21,13 @@ import {
 import {
   type CalledTool,
   type AgentLocals,
-  agentTokenIdOf,
   agentOf,
   type ModuleToolPart,
   type OfferedTools,
   offeredTools,
   registerMcpAgentTools,
   toolCalledBy,
+  toolOf,
 } from "./mcpAgentTools";
 import { CALLS_PER_ADDRESS_PER_MINUTE, instructionsOf } from "./mcpAgentInstructions";
 import { type StopRequest, stopOnceAfter } from "../../../core/liveStop";
@@ -62,7 +62,7 @@ export function mcpAgentRouter(
 ): express.Router {
   const { toolParts, activity, logger, sandboxes } = options;
   const offered = offeredTools(toolParts, sandboxes);
-  const perPerson = personRateLimit(logger, activity, offered);
+  const perPerson = personRateLimit(logger, activity);
   const router = express.Router();
   if (sandboxes?.packages) {
     router.post(
@@ -86,7 +86,7 @@ export function mcpAgentRouter(
       refuseBatches,
       asAgent(publicOrigin, resolveAgentSecurity, { activity, logger, offered }),
       perPerson,
-      answerWithTools({ ...options, offered }),
+      answerWithTools(options),
     )
     .get("/module-guide", (_request, response) => {
       response.set("Cache-Control", "no-store").type("text/markdown").send(MODULE_GUIDE);
@@ -115,7 +115,6 @@ interface ToolAnswer {
   logger: Logger;
   sandboxes?: SandboxTools;
   requestStop?: (request: StopRequest) => void;
-  offered: OfferedTools;
 }
 
 /**
@@ -130,7 +129,6 @@ async function answerCall({
   request,
   response,
   activity,
-  offered,
   requestStop,
   logger,
   ...registered
@@ -141,7 +139,7 @@ async function answerCall({
     registered.sandboxes !== undefined,
     caller.reach,
   );
-  const recorded = recordedActivity(activity);
+  const recorded = recordedActivity(activity, logger);
   const server = new McpServer({ name: "broccoli", version: "1" }, { instructions });
   const sandboxes = registered.sandboxes && {
     ...registered.sandboxes,
@@ -157,15 +155,12 @@ async function answerCall({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
   });
-  const tool = toolCalledBy(request.body, offered);
-  const refusalDeps = {
+  const tool = toolOf(response);
+  finishCallActivityBeforeAnswer(transport, tool, recorded, {
     ctx: caller.ctx,
     clientId: caller.clientId,
-    agentTokenId: agentTokenIdOf(caller),
-    activity: recorded.activity,
     logger,
-  };
-  refuseUnrecordedCallsBeforeAnswer(transport, tool, recorded, refusalDeps);
+  });
   response.on("close", () => {
     void transport.close();
     void server.close();
@@ -174,38 +169,91 @@ async function answerCall({
   await transport.handleRequest(request, response, request.body);
 }
 
-/** Records a refused offered call before its answer leaves, so the person's page never reads ahead of the line. */
-function refuseUnrecordedCallsBeforeAnswer(
+/** Finishes recording the call's outcome before its answer leaves, so the person's page never reads ahead. */
+function finishCallActivityBeforeAnswer(
   transport: StreamableHTTPServerTransport,
   tool: CalledTool | null,
   recorded: RecordedActivity,
-  refusalDeps: RefusalRecorder,
+  refusal: Omit<RefusalRecorder, "activity">,
 ): void {
   const send = transport.send.bind(transport);
   transport.send = async (message, options) => {
-    if (tool && !recorded.wasRecorded()) await recordRefusalBeforeToolRan(refusalDeps, tool.name);
+    await recorded.finish(message, tool, refusal);
     return send(message, options);
   };
 }
 
 interface RecordedActivity {
   activity: AgentActivityService;
-  wasRecorded: () => boolean;
+  finish: (
+    message: unknown,
+    tool: CalledTool | null,
+    refusal: Omit<RefusalRecorder, "activity">,
+  ) => Promise<void>;
 }
 
-/** Wraps activity recording so the router knows whether the tool call recorded its own outcome. */
-function recordedActivity(activity: AgentActivityService): RecordedActivity {
+interface PendingAnswer {
+  ctx: Parameters<AgentActivityService["recordCall"]>[0];
+  call: Parameters<AgentActivityService["recordCall"]>[1];
+}
+
+/**
+ * Wraps activity recording so an answer is recorded only once the SDK has accepted its output,
+ * and a refused call that recorded nothing gets its refusal row.
+ */
+function recordedActivity(activity: AgentActivityService, logger: Logger): RecordedActivity {
   let wasRecorded = false;
+  let pending: PendingAnswer | null = null;
   return {
     activity: {
       ...activity,
       recordCall: (ctx, call) => {
+        if (call.outcome === "answered_by_broccoli") {
+          pending = { ctx, call };
+          return Promise.resolve();
+        }
         wasRecorded = true;
         return activity.recordCall(ctx, call);
       },
     },
-    wasRecorded: () => wasRecorded,
+    finish: async (message, tool, refusal) => {
+      if (!isResponseMessage(message)) return;
+      const failed = toolAnswerFailed(message);
+      if (pending) {
+        const { ctx, call } = pending;
+        pending = null;
+        wasRecorded = true;
+        if (failed) {
+          // Only identifiers: an output validation message may carry module values.
+          logger.error({ tool: call.tool, userId: ctx.user?.userId }, "MCP tool failed");
+          await activity.recordCall(ctx, {
+            ...call,
+            outcome: "failed_in_broccoli",
+            resultCount: null,
+          });
+        } else {
+          await activity.recordCall(ctx, call);
+        }
+        return;
+      }
+      if (tool && !wasRecorded) {
+        wasRecorded = true;
+        await recordRefusalBeforeToolRan({ ...refusal, activity }, tool.name);
+      }
+    },
   };
+}
+
+function isResponseMessage(message: unknown): boolean {
+  return (
+    typeof message === "object" && message !== null && ("result" in message || "error" in message)
+  );
+}
+
+function toolAnswerFailed(message: unknown): boolean {
+  if (typeof message !== "object" || message === null) return false;
+  const { result, error } = message as { result?: { isError?: unknown }; error?: unknown };
+  return error !== undefined || result?.isError === true;
 }
 
 /**
@@ -277,7 +325,6 @@ function asAgent(
     const refusal = {
       ctx,
       clientId,
-      agentTokenId: agentTokenIdOf({ ctx, clientId }),
       metadata,
       activity,
       logger,
@@ -292,6 +339,7 @@ function asAgent(
       return;
     }
     (response.locals as AgentLocals).agent = { ctx, clientId, reach: agent.reach, origin };
+    (response.locals as AgentLocals).tool = tool;
     next();
   };
 }

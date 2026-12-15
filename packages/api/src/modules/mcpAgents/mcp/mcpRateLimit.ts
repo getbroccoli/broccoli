@@ -4,14 +4,8 @@ import { rateLimit, type AugmentedRequest } from "express-rate-limit";
 
 import type { AgentActivityService } from "../../../core/agentAccess";
 import { CALLS_PER_PERSON_PER_MINUTE } from "./mcpAgentInstructions";
-import { recordRateLimitedRefusal } from "./mcpAgentRefusal";
-import {
-  agentOf,
-  agentTokenIdOf,
-  type AgentLocals,
-  type OfferedTools,
-  toolCalledBy,
-} from "./mcpAgentTools";
+import { recordRefusedActivity } from "./mcpAgentRefusal";
+import { agentOf, type AgentLocals, toolOf } from "./mcpAgentTools";
 
 /** Both call limits count the calls of one minute. */
 export const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -33,16 +27,21 @@ const ABOUT_CALLER: Record<LimitedBy, string> = {
 export function rateLimitRefusal(
   logger: Logger,
   limitedBy: LimitedBy,
-  onLimited?: (request: express.Request, response: express.Response) => Promise<void>,
+  onLimited?: (request: express.Request, response: express.Response) => Promise<string | null>,
 ): express.RequestHandler {
   return async (request, response) => {
     const limited = (request as AugmentedRequest).rateLimit!;
     const retryAfterSeconds = retryAfterSecondsOf(limited.resetTime);
+    const tool = await onLimited?.(request, response);
     logger.warn(
-      { limiter: limitedBy, retryAfterSeconds, userId: userIdOf(response) },
+      {
+        limiter: limitedBy,
+        retryAfterSeconds,
+        userId: userIdOf(response),
+        ...(tool ? { tool } : {}),
+      },
       "MCP call rate limited",
     );
-    await onLimited?.(request, response);
     response.status(429).json({
       jsonrpc: "2.0",
       error: {
@@ -64,25 +63,20 @@ export function rateLimitRefusal(
 export function personRateLimit(
   logger: Logger,
   activity: AgentActivityService,
-  offered: OfferedTools,
 ): express.RequestHandler {
   return rateLimit({
     windowMs: RATE_LIMIT_WINDOW_MS,
     limit: CALLS_PER_PERSON_PER_MINUTE,
     keyGenerator: (_request, response) => agentOf(response).ctx.user!.userId,
-    handler: rateLimitRefusal(logger, "person", async (request, response) => {
+    handler: rateLimitRefusal(logger, "person", async (_request, response) => {
       const caller = agentOf(response);
-      const tool = toolCalledBy(request.body, offered);
-      if (!tool) return;
-      await recordRateLimitedRefusal(
-        {
-          ctx: caller.ctx,
-          clientId: caller.clientId,
-          agentTokenId: agentTokenIdOf(caller),
-          activity,
-        },
+      const tool = toolOf(response);
+      if (!tool) return null;
+      await recordRefusedActivity(
+        { ctx: caller.ctx, clientId: caller.clientId, activity },
         tool.name,
       );
+      return tool.name;
     }),
   });
 }
