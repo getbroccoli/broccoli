@@ -10,15 +10,13 @@ import { useInSettings } from "./useInSettings";
 
 type Props = {
   children: ReactNode;
-  /** What the person's agent is doing, shown at the Your agent menu dot on other pages. */
-  agentActivity: ReactNode;
 };
 
 /**
  * The full-height app frame: navigation above or beside the Canvas, a card that
  * owns its own scroll. The document itself never scrolls.
  */
-export function AppShell({ children, agentActivity }: Props) {
+export function AppShell({ children }: Props) {
   const main = useRef<HTMLElement>(null);
   const inSettings = useInSettings();
   useFocusHeadingOnNavigation(main);
@@ -32,7 +30,7 @@ export function AppShell({ children, agentActivity }: Props) {
           inSettings ? "bg-settings-backdrop" : "bg-app-backdrop",
         )}
       >
-        <LeftNav agentActivity={agentActivity} />
+        <LeftNav />
         <main ref={main} className="flex min-h-0 min-w-0 flex-1 p-2 pt-0 md:p-3">
           <div
             className={cn(

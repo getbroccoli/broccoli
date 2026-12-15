@@ -9,7 +9,6 @@ import {
   Users,
 } from "@phosphor-icons/react";
 import { Link, useRouteContext, useRouterState } from "@tanstack/react-router";
-import { type ReactNode } from "react";
 import { useViewer } from "@getbroccoli/web-sdk/people";
 import { cn } from "@getbroccoli/web-sdk/ui";
 
@@ -45,16 +44,11 @@ import {
   WORKSPACE_ITEM,
 } from "./settingsItems";
 
-type Props = {
-  /** What the person's agent is doing, shown at the Your agent dot while it is connected. */
-  agentActivity: ReactNode;
-};
-
 /**
  * The app menu, or the Settings menu while a settings page is open. On wide screens both
  * sit side by side in one strip that slides between them.
  */
-export function LeftNav({ agentActivity }: Props) {
+export function LeftNav() {
   const me = useViewer();
   const { me: session, mode } = useRouteContext({ from: "__root__" });
   const demoPresent = useDemoPresent();
@@ -87,7 +81,6 @@ export function LeftNav({ agentActivity }: Props) {
       label: t("nav.yourAgent"),
       icon: Robot,
       dotLabel: agentConnected ? t("nav.agentConnected") : undefined,
-      besideDot: agentConnected && !inSettings ? agentActivity : undefined,
     },
   ];
   const moduleOptionsItems = useModuleOptionsItems(inSettings);

@@ -3,7 +3,6 @@ import { createRootRouteWithContext, Outlet, redirect, useMatch } from "@tanstac
 import { ViewerProvider } from "@getbroccoli/web-sdk/people";
 
 import type { SessionQuery } from "@/__generated__/graphql";
-import { AgentCallBubbles } from "@/features/mcpAgents";
 import { SandboxBanner } from "@/features/sandbox";
 import { readSession, setupParts, setupStepPage } from "@/features/setup";
 import { AppShell, NotFoundPage, UnreachablePage, useLiveNudges } from "@/shell";
@@ -55,7 +54,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
           {sandbox && <SandboxBanner name={sandbox.name} subject={me} />}
           <div className="min-h-0 flex-1">
             {withAppShell ? (
-              <AppShell agentActivity={<AgentCallBubbles />}>
+              <AppShell>
                 <Outlet />
               </AppShell>
             ) : (
