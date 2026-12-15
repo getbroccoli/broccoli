@@ -9,6 +9,7 @@ A manual check of signing in and out against a development stack.
 
 ## Login
 
+- [ ] The browser tab shows Broccoli's icon on `/login`, `/invite`, `/reset-password`, `/forgot-password`, `/sign-in` and `/setup/in-progress`.
 - [ ] `/people?q=a` lands on `/login?redirect=%2Fpeople%3Fq%3Da`, shown without the navigation.
 - [ ] Submitting empty fields shows "Enter a valid email address." and "Enter your password."
 - [ ] A wrong password shows "The email or password is incorrect." and keeps the email.

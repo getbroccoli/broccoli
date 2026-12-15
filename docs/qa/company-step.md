@@ -15,6 +15,8 @@ A manual check of naming the company and adding its logo in the browser, on a de
 
 ## Logo
 
+- [ ] Before a logo exists, the browser tab shows Broccoli's icon.
+- [ ] Uploading a logo changes the tab icon to the company logo without a reload; removing it brings Broccoli's icon back without a reload.
 - [ ] Choosing a PNG shows it in the preview; choosing a JPEG replaces it; the remove button brings back the placeholder.
 - [ ] A file over 5 MB, and an SVG renamed to `.png`, show "Choose a PNG, JPG or WebP image up to 5 MB."; the previous logo stays.
 - [ ] After a reload the uploaded logo is still there.
