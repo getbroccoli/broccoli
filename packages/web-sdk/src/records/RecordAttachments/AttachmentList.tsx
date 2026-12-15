@@ -4,20 +4,18 @@ import { AttachmentFileRow, type RecordAttachmentFile } from "./AttachmentFileRo
 
 type Props = {
   files: readonly RecordAttachmentFile[];
-  canChange: boolean;
   hasNextPage: boolean;
-  loadingMore: boolean;
+  loadingMore?: boolean;
   onOpen: (id: string) => void;
-  onDelete: (id: string) => void;
+  onDelete?: (id: string) => void;
   onLoadMore: () => void;
 };
 
 /** A record's stored attachments and Show more, each name opening its preview for any viewer. */
 export function AttachmentList({
   files,
-  canChange,
   hasNextPage,
-  loadingMore,
+  loadingMore = false,
   onOpen,
   onDelete,
   onLoadMore,
@@ -31,7 +29,7 @@ export function AttachmentList({
               key={file.id}
               file={file}
               onOpen={() => onOpen(file.id)}
-              onDelete={canChange ? () => onDelete(file.id) : undefined}
+              onDelete={onDelete ? () => onDelete(file.id) : undefined}
             />
           ))}
         </ul>

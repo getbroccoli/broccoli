@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { RecordAttachmentDeleteDocument } from "../../__generated__/graphql";
@@ -56,8 +56,9 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
     },
     refetch: [RECORD_ATTACHMENTS_QUERY, RECORD_ATTACHMENT_IMAGES_QUERY, RECORD_HISTORY_QUERY],
   });
-  const { attachments, canChange, hasNextPage } = attachmentsOf(data);
+  const { attachments, canChange, hasNextPage } = useMemo(() => attachmentsOf(data), [data]);
   const opened = attachments.find(({ id }) => id === openedId) ?? null;
+  if (openedId !== null && opened === null) setOpenedId(null);
   const chosen = attachments.find(({ id }) => id === deletingId) ?? null;
 
   useEffect(
@@ -120,7 +121,7 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
     void remove({ variables: { id: chosen.id } })
       .then(() => {
         toast.success(t("attachments.deleted"));
-        if (chosen.id === openedId) setOpenedId(null);
+        setOpenedId((current) => (current === chosen.id ? null : current));
         setDeletingId(null);
       })
       .catch(() => toast.error(t("attachments.deleteFailed")));
@@ -129,7 +130,7 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
   // A refused query shows nothing, as the component named in a spec the viewer cannot read.
   if (!data) return null;
   return (
-    <section className="flex flex-col gap-3">
+    <section className="@container flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-heading text-base font-medium">{t("attachments.title")}</h2>
         {canChange && (
@@ -157,22 +158,21 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
       <div
         className={
           showSidePanel
-            ? "grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start"
+            ? "flex flex-col gap-4 @2xl:grid @2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @2xl:items-start"
             : "flex flex-col gap-3"
         }
       >
         <div className="flex min-w-0 flex-col gap-3">
           <AttachmentList
             files={attachments}
-            canChange={canChange}
             hasNextPage={hasNextPage}
             loadingMore={loadingMore}
             onOpen={setOpenedId}
-            onDelete={setDeletingId}
+            onDelete={canChange ? setDeletingId : undefined}
             onLoadMore={loadMore}
           />
         </div>
-        {showSidePanel && (
+        {showSidePanel && attachments.length > 0 && (
           <SideAttachmentPreview
             files={attachments}
             opened={opened}

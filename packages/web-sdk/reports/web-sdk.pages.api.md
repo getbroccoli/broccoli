@@ -442,7 +442,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly [];
-        readonly description: "A record's attachments as the viewer may see them: picking a file previews it, with Add file and Delete shown only to a viewer who may update the record. `preview` (`^0.1.37`) keeps the default right-hand Sheet (`sheet`), or places the preview beside the list from `lg` screens up (`side`), keeping the Sheet on narrower screens. Its record type turns attachments on.";
+        readonly description: "A record's attachments as the viewer may see them: picking a file opens its preview over the page, with Add file and Delete shown only to a viewer who may update the record. `preview` (`^0.1.37`) sets where it opens: `sheet` (default) opens it over the page, while `side` places it beside the list at viewport widths of 64rem or more and opens it over the page below that width. Its record type turns attachments on.";
     };
     readonly History: {
         readonly props: z.ZodObject<{

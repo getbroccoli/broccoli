@@ -5,7 +5,7 @@ import { StatusPill } from "@getbroccoli/web-sdk/ui";
 import { LabelChips } from "@/features/labels";
 
 import { LinkedTitle } from "./LinkedTitle";
-import { CREATED_BY, type ListField, instantOf, textValueOf, dateTimeTextOf } from "./listField";
+import { CREATED_BY, type ListField, dateTimeOf, textValueOf, viewerToday } from "./listField";
 import { CreatedByValue, type RecordAuthor } from "./CreatedByValue";
 import type { LinkedLabels } from "./useLinkedLabels";
 
@@ -56,13 +56,13 @@ export function FieldValue({ field, value, labels, plain, variant = "list" }: Pr
     case "DATE":
       return <span className="tabular-nums">{textValueOf(field, id, today)}</span>;
     case "DATETIME": {
-      if (!instantOf(id)) return <span>{id}</span>;
-      const exact = dateTimeTextOf(id);
-      if (variant === "detail") return <time dateTime={id}>{exact}</time>;
+      const shown = dateTimeOf(id, viewerToday());
+      if (!shown) return <span>{id}</span>;
+      if (variant === "detail") return <time dateTime={id}>{shown.exact}</time>;
       return (
-        <time dateTime={id} title={exact} className="tabular-nums">
-          {textValueOf(field, id, today)}
-          <span className="sr-only">, {exact}</span>
+        <time dateTime={id} title={shown.exact} className="tabular-nums">
+          {shown.date}
+          <span className="sr-only">, {shown.exact}</span>
         </time>
       );
     }

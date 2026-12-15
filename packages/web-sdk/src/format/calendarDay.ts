@@ -1,9 +1,18 @@
+const calendarDayFormatters = new Map<string, Intl.DateTimeFormat>();
+
 /** The calendar day of `date` in `timeZone` (the browser's by default), as `YYYY-MM-DD` (the en-CA format). */
 export function calendarDayOf(date: Date, timeZone?: string): string {
+  const key = timeZone ?? "";
+  let formatter = calendarDayFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      ...(timeZone ? { timeZone } : {}),
+      dateStyle: "short",
+    });
+    calendarDayFormatters.set(key, formatter);
+  }
   // en-CA leaves out a year's leading zeros, such as 999-06-01.
-  return new Intl.DateTimeFormat("en-CA", { timeZone, dateStyle: "short" })
-    .format(date)
-    .padStart(10, "0");
+  return formatter.format(date).padStart(10, "0");
 }
 
 /** A `YYYY-MM-DD` day as its year, zero-based month and date, as `Date.UTC` takes them. */

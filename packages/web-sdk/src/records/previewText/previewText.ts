@@ -14,7 +14,10 @@ export function isMarkdownMimeType(mimeType: string): boolean {
 /** Reads a preview text file at its authorized URL, or null when it is missing, too big or unreadable. */
 export async function readPreviewText(url: string, signal: AbortSignal): Promise<string | null> {
   const response = await fetch(url, { signal, credentials: "same-origin", cache: "no-store" });
-  if (!response.ok) return null;
+  if (!response.ok) {
+    await response.body?.cancel();
+    return null;
+  }
   const bytes = await readCappedBytes(response, signal);
   return bytes ? new TextDecoder().decode(bytes) : null;
 }

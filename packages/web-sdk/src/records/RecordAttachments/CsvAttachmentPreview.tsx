@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+
 import { t } from "../../copy";
 import { usePreviewText } from "../previewText";
 import { csvPreviewRows, MAX_PREVIEW_ROWS } from "./csvPreviewRows";
@@ -7,7 +9,10 @@ type Props = { url: string; sizeBytes: number };
 /** A CSV attachment drawn as a table of its first rows, read from its authorized URL when it opens. */
 export function CsvAttachmentPreview({ url, sizeBytes }: Props) {
   const text = usePreviewText(url, sizeBytes);
-  const preview = text === null || text === undefined ? text : csvPreviewRows(text);
+  const preview = useMemo(
+    () => (text === null || text === undefined ? text : csvPreviewRows(text)),
+    [text],
+  );
   if (preview === null) {
     return (
       <p className="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">

@@ -5,7 +5,7 @@
 ### Added
 
 - Markdown attachments and Markdown documents preview as formatted Markdown, read from the authorized URL up to 256 KiB; an unavailable file shows its message with Download. Raw HTML stays text, links are limited to web and mail addresses, and images load only from the record's own attachments. `FilePreview` takes optional `sizeBytes` and `attachments`.
-- `RecordAttachments` takes `preview: "side"`, showing the list and a preview panel side by side from `lg` screens up and keeping the Sheet below `lg`; without it the Sheet stays. The page catalog's `Attachments` takes the same `preview` prop (`^0.1.37`).
+- `RecordAttachments` takes `preview: "side"`, showing the list and a preview panel side by side at viewport widths of 64rem or more and keeping the Sheet below that width; without it the Sheet stays. The page catalog's `Attachments` takes the same `preview` prop (`^0.1.37`).
 - `filePreview.loading`, `filePreview.markdownUnavailable` and `attachments.previewEmpty` copy strings.
 
 ### Changed
@@ -15,7 +15,7 @@
 
 ### What to change in your module
 
-- Set `preview: "side"` on an `Attachments` element to show the preview beside the list from `lg` screens up; existing callers keep the Sheet. If you render `FilePreview` yourself, pass `sizeBytes` and the record's attachments for Markdown previews.
+- Set `preview: "side"` on an `Attachments` element to show the preview beside the list at viewport widths of 64rem or more, opening it over the page below that width; existing callers keep the Sheet. If you render `FilePreview` yourself, pass `sizeBytes` and the record's attachments for Markdown previews.
 
 ## 0.1.36
 

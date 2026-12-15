@@ -8,6 +8,7 @@ type Props = {
   name: string;
   url: string;
   mimeType: string;
+  /** Whether the URL can be embedded directly; Markdown is fetched and rendered as text regardless. */
   opensInline: boolean;
   sizeBytes?: number;
   attachments?: readonly MarkdownAttachment[];

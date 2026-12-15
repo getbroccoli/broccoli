@@ -56,10 +56,8 @@ export function textValueOf(field: ListField, value: string, today: string): str
       return field.options.find((option) => option.id === value)?.label ?? value;
     case "DATE":
       return isCalendarDay(value) ? dateTextOf(value, today) : value;
-    case "DATETIME": {
-      const instant = instantOf(value);
-      return instant ? dateTextOf(calendarDayOf(instant), today) : value;
-    }
+    case "DATETIME":
+      return dateTimeOf(value, today)?.date ?? value;
     case "NUMBER":
       return numberTextOf(field, value);
     case "BOOLEAN": {
@@ -75,6 +73,19 @@ export function textValueOf(field: ListField, value: string, today: string): str
 /** A stored date-time's instant, or null when the text is no ISO 8601 instant. */
 export function instantOf(value: string): Date | null {
   return instantText.safeParse(value).success ? new Date(value) : null;
+}
+
+/** A stored date-time's local date label and exact time, or null when the text is no instant. */
+export function dateTimeOf(value: string, today: string): { date: string; exact: string } | null {
+  const instant = instantOf(value);
+  return instant
+    ? { date: dateTextOf(calendarDayOf(instant), today), exact: DATE_TIME_FORMAT.format(instant) }
+    : null;
+}
+
+/** Today's date in the viewer's time zone. */
+export function viewerToday(): string {
+  return calendarDayOf(new Date());
 }
 
 /** "15 Dec 2026, 14:32" for an instant in the viewer's time zone, or the stored text as it is. */

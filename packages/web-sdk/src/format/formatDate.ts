@@ -1,5 +1,7 @@
 import { utcDay } from "./calendarDay";
 
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
 // Formatted in UTC from a UTC timestamp, so no time zone moves the calendar day.
 const calendarDateFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "short",
@@ -46,8 +48,12 @@ export function dateRange(from: string, until: string): string {
 }
 
 function format(date: string, options: Intl.DateTimeFormatOptions): string {
+  const key = JSON.stringify(options);
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" });
+    formatters.set(key, formatter);
+  }
   // en-GB puts a comma after the weekday; the copy reads "Tue 8 Dec".
-  return new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" })
-    .format(utcDay(date))
-    .replace(",", "");
+  return formatter.format(utcDay(date)).replace(",", "");
 }
