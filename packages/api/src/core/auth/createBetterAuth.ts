@@ -98,7 +98,7 @@ export function createBetterAuth<Plugins extends BetterAuthPlugin[]>({
     },
     logger: {
       log: (level, message, ...details: unknown[]) => {
-        logger[level]({ details }, message);
+        logger[level]({ details: safeAuthLogDetails(details) }, message);
       },
     },
   });
@@ -110,5 +110,15 @@ export function authDatabase(orm: Orm | OrmTransaction) {
     provider: "pg",
     schema,
     transaction: true,
+  });
+}
+
+/** Keeps error names and codes from Better Auth logs; raw arguments may carry secrets. */
+function safeAuthLogDetails(details: unknown[]): Record<string, string>[] {
+  return details.flatMap((detail) => {
+    if (!(detail instanceof Error)) return [];
+    const safe: Record<string, string> = { name: detail.name };
+    if ("code" in detail && typeof detail.code === "string") safe.code = detail.code;
+    return [safe];
   });
 }

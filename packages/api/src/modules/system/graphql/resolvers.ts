@@ -3,6 +3,7 @@ import { type ProfileDefinitions, type SecurityContext } from "@getbroccoli/sdk/
 import { mutationPayload } from "@getbroccoli/sdk/graphql";
 
 import { readUserHasPassword } from "../../../core/auth";
+import { perRequest } from "../../../core/graphql";
 import type { Mode } from "../../../core/env";
 import type { Resolvers, ResolversTypes } from "../../../core/graphql";
 import {
@@ -102,6 +103,7 @@ export function createResolvers(
   system: SystemService,
 ): Resolvers {
   const readSetup = (security: SecurityContext | null) => readSetupView(orm, mode, security);
+  const passwordStatusByUser = perRequest(() => new Map<string, Promise<boolean>>());
   return {
     Query: {
       ping: () => "pong",
@@ -126,7 +128,14 @@ export function createResolvers(
         toMailGraphql(await mailSettings.read(context.getActor())),
     },
     User: {
-      hasPassword: (user) => readUserHasPassword(orm, user.id),
+      hasPassword: (user, _args, context) => {
+        const statuses = passwordStatusByUser(context);
+        const saved = statuses.get(user.id);
+        if (saved) return saved;
+        const status = readUserHasPassword(orm, user.id);
+        statuses.set(user.id, status);
+        return status;
+      },
     },
     Mutation: {
       system: () => ({}),

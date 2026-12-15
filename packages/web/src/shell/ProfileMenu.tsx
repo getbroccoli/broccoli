@@ -1,7 +1,7 @@
 import { useFragment } from "@apollo/client/react";
 import { CaretUp, Key, SignOut, User } from "@phosphor-icons/react";
 import { Link, useRouteContext } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Avatar } from "@getbroccoli/web-sdk/people";
 import {
   DropdownMenu,
@@ -31,7 +31,8 @@ export function ProfileMenu() {
   if (!me) throw new Error("The profile menu shows only to a signed-in user");
   const { onOpenChange, finalFocus } = useMenuFinalFocus();
   const [signOutFailed, setSignOutFailed] = useState(false);
-  const [passwordDialog, setPasswordDialog] = useState<"set" | "change" | null>(null);
+  const [passwordDialog, setPasswordDialog] = useState<{ userId: string } | null>(null);
+  const suppressMenuFinalFocus = useRef(false);
   // The gate then sends the signed-out user to the login page.
   const [signOutAndReload, signingOut] = useSessionChange(async () => {
     setSignOutFailed(false);
@@ -68,6 +69,10 @@ export function ProfileMenu() {
     demoExpiresAt,
     hasPassword: me.hasPassword,
   });
+  const passwordDialogOpen = passwordDialog?.userId === me.id && passwordAction !== null;
+  if (passwordDialog !== null && !passwordDialogOpen) {
+    setPasswordDialog(null);
+  }
 
   return (
     <div className="shrink-0 md:mt-auto">
@@ -76,7 +81,12 @@ export function ProfileMenu() {
           {t("auth.signOutFailed")}
         </p>
       )}
-      <DropdownMenu onOpenChange={onOpenChange}>
+      <DropdownMenu
+        onOpenChange={(open) => {
+          if (open) suppressMenuFinalFocus.current = false;
+          onOpenChange(open);
+        }}
+      >
         <DropdownMenuTrigger
           render={
             <button
@@ -110,7 +120,7 @@ export function ProfileMenu() {
           side="top"
           sideOffset={8}
           className="w-60"
-          finalFocus={finalFocus}
+          finalFocus={() => !suppressMenuFinalFocus.current && finalFocus()}
         >
           <DropdownMenuGroup>
             <DropdownMenuLabel className="flex items-center gap-2 px-2 py-2">
@@ -134,7 +144,12 @@ export function ProfileMenu() {
             {t("nav.myProfile")}
           </DropdownMenuItem>
           {passwordAction && (
-            <DropdownMenuItem onClick={() => setPasswordDialog(passwordAction)}>
+            <DropdownMenuItem
+              onClick={() => {
+                suppressMenuFinalFocus.current = true;
+                setPasswordDialog({ userId: me.id });
+              }}
+            >
               <Key size={14} />
               {t("auth.password.menu")}
             </DropdownMenuItem>
@@ -148,9 +163,10 @@ export function ProfileMenu() {
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      {passwordDialog && (
+      {passwordDialogOpen && passwordAction && (
         <PasswordDialog
-          mode={passwordDialog}
+          key={`${me.id}:${passwordAction}`}
+          mode={passwordAction}
           email={me.email}
           onClose={() => setPasswordDialog(null)}
         />

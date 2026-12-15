@@ -11,15 +11,10 @@ import { useFragmentToken } from "@/lib/useFragmentToken";
 
 import { DEFAULT_REDIRECT } from "./loginSearch";
 import { resetPassword, type PasswordResetResult } from "./authApi";
-
-// The API's password policy.
-const PASSWORD_LENGTH = { min: 8, max: 128 };
+import { newPasswordSchema } from "./newPasswordSchema";
 
 const resetSchema = z.object({
-  password: z
-    .string()
-    .min(PASSWORD_LENGTH.min, t("setup.owner.passwordHint"))
-    .max(PASSWORD_LENGTH.max, t("setup.owner.passwordTooLong")),
+  password: newPasswordSchema,
 });
 
 const FAILURE_MESSAGES: Record<Exclude<PasswordResetResult, "ok">, MessageKey> = {

@@ -7,20 +7,17 @@ import { NewPasswordField } from "@/features/setup";
 import { t, type MessageKey } from "@/i18n";
 
 import { changePassword, type ChangePasswordResult } from "../authApi";
+import { newPasswordSchema } from "../newPasswordSchema";
 
 type Props = {
-  onBusyChange: (busy: boolean) => void;
+  pending: boolean;
+  onPendingChange: (pending: boolean) => void;
   onClose: () => void;
 };
 
-const PASSWORD_LENGTH = { min: 8, max: 128 };
-
 const changeSchema = z.object({
   currentPassword: z.string().min(1, t("auth.password.currentRequired")),
-  newPassword: z
-    .string()
-    .min(PASSWORD_LENGTH.min, t("setup.owner.passwordHint"))
-    .max(PASSWORD_LENGTH.max, t("setup.owner.passwordTooLong")),
+  newPassword: newPasswordSchema,
 });
 
 const FAILURE_MESSAGES: Record<Exclude<ChangePasswordResult, "ok">, MessageKey> = {
@@ -30,8 +27,7 @@ const FAILURE_MESSAGES: Record<Exclude<ChangePasswordResult, "ok">, MessageKey> 
 };
 
 /** Changes the signed-in user's password after checking the current one. */
-export function ChangePasswordForm({ onBusyChange, onClose }: Props) {
-  const [pending, setPending] = useState(false);
+export function ChangePasswordForm({ pending, onPendingChange, onClose }: Props) {
   const [failure, setFailure] = useState<Exclude<ChangePasswordResult, "ok"> | null>(null);
   const [changed, setChanged] = useState(false);
   const form = useForm({
@@ -39,8 +35,7 @@ export function ChangePasswordForm({ onBusyChange, onClose }: Props) {
     validators: { onSubmit: changeSchema },
     onSubmit: async ({ value }) => {
       setFailure(null);
-      setPending(true);
-      onBusyChange(true);
+      onPendingChange(true);
       try {
         const result = await changePassword(value.currentPassword, value.newPassword);
         if (result === "ok") {
@@ -51,8 +46,7 @@ export function ChangePasswordForm({ onBusyChange, onClose }: Props) {
       } catch {
         setFailure("failed");
       } finally {
-        setPending(false);
-        onBusyChange(false);
+        onPendingChange(false);
       }
     },
   });
@@ -119,6 +113,7 @@ export function ChangePasswordForm({ onBusyChange, onClose }: Props) {
             onChange={field.handleChange}
             onBlur={field.handleBlur}
             error={field.state.meta.errors[0]?.message}
+            actionsDisabled={pending}
             readOnly={pending}
           />
         )}

@@ -18,7 +18,7 @@ export async function seedUser(
   }: {
     id?: string;
     email: string;
-    password?: string;
+    password?: string | null;
     managedAccount?: boolean;
     name?: string;
     permissionProfiles?: string[];
@@ -37,7 +37,7 @@ export async function seedUser(
       accountId: saved.id,
       providerId: "credential",
       userId: saved.id,
-      password: await hashPassword(password),
+      password: password === null ? null : await hashPassword(password),
     });
   }
   if (managedAccount) {

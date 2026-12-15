@@ -4,7 +4,7 @@ export { authHandler, fixedAuth } from "./authSource";
 export { passwordRateLimit } from "./passwordRateLimit";
 export { passwordChangeLogPlugin } from "./passwordChangeLogPlugin";
 export { CREDENTIAL_PROVIDER_ID, MANAGED_PROVIDER_ID } from "./accountProviders";
-export { readUserHasPassword } from "./userHasPassword";
+export { passwordAccountCondition, readUserHasPassword } from "./userHasPassword";
 export { browserSessionRepository } from "./browserSessionRepository";
 export { managedTicket, managedTicketRepository } from "./db";
 export {

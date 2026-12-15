@@ -18,7 +18,7 @@ A manual check of acting as someone from their panel, the banner, and stopping, 
 - [ ] The ⋯ menu of other people shows no "Act as", no invite actions and no Remove; the panel offers no Permissions change.
 - [ ] Your agent says to stop acting first, with no connection steps; an agent's Allow page opens Today instead.
 - [ ] The profile menu shows the person's name without your sign-in email.
-- [ ] The profile menu offers no "Password" item.
+- [ ] Signed in as a user who sees "Password" before acting, the profile menu offers no "Password" while acting, and offers it again after stopping.
 - [ ] In the demo, the green banner still counts down the demo's days, and the profile menu offers no Sign out.
 - [ ] Before acting, with an unsaved edit in someone's panel, "Act as" in its ⋯ menu first asks to discard it. "Keep editing" leaves you yourself, also after you open Today later; "Discard" starts acting.
 - [ ] With a second tab open, starting or stopping in one reloads the other. If that tab keeps an unsaved edit, it can neither read nor save anything until reloaded.

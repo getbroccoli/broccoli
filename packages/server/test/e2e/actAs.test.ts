@@ -21,13 +21,14 @@ test("an admin acting as an employee reads that employee's rights under their ow
   await startActing(browser, employee.id);
 
   const response = await browser.graphql(`{ me {
-    id email employee { id } actingAs { id } permissionProfiles isOwner operations
+    id email hasPassword employee { id } actingAs { id } permissionProfiles isOwner operations
   } }`);
   expect(await response.json()).toEqual({
     data: {
       me: {
         id: user.id,
         email: user.email,
+        hasPassword: true,
         employee: { id: employee.id },
         actingAs: { id: employee.id },
         permissionProfiles: ["EMPLOYEE"],

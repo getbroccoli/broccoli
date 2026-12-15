@@ -1,7 +1,7 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 
-import { account, CREDENTIAL_PROVIDER_ID, MANAGED_PROVIDER_ID, user } from "../../auth";
+import { account, MANAGED_PROVIDER_ID, passwordAccountCondition, user } from "../../auth";
 
 /** The sign-in email of `userId` when the user has a password or managed sign-in account, else null. */
 export async function readPasswordUserEmail(db: Orm | Tx, userId: string): Promise<string | null> {
@@ -12,7 +12,7 @@ export async function readPasswordUserEmail(db: Orm | Tx, userId: string): Promi
       account,
       and(
         eq(account.userId, user.id),
-        inArray(account.providerId, [CREDENTIAL_PROVIDER_ID, MANAGED_PROVIDER_ID]),
+        or(passwordAccountCondition(account), eq(account.providerId, MANAGED_PROVIDER_ID)),
       ),
     )
     .where(eq(user.id, userId))

@@ -39,10 +39,11 @@ A manual check of the left menu, the workspace menu, Settings and the profile me
 - [ ] In "Change password", a wrong current password shows "Your current password is incorrect.", keeps the dialog open and changes nothing; a right current password shows "Your password is changed." and Done closes the dialog, staying signed in on this browser.
 - [ ] After a password change, another browser that was signed in stays signed in, the old password no longer signs in, and the new one does.
 - [ ] As a managed owner without a password, "Password" opens "Set a password": it names the owner's own email, sends the link, and shows "Check your email. We sent a link to <email>. It works for one hour."; Done closes without signing out.
-- [ ] The link in that email opens `/reset-password`, sets the first password and signs out every browser; the owner then signs in with the password form or the accounts service.
-- [ ] A sixth set request within a minute shows "Too many attempts. Try again in a moment."; with the network stopped it shows "Couldn’t send the link. Try again."
+- [ ] The link in that email opens `/reset-password`; saving the first password signs out every browser; the owner then signs in with the password form or the accounts service.
+- [ ] When a Set request answers `429`, the dialog shows "Too many attempts. Try again in a moment." and keeps the form; with the network stopped it shows "Couldn’t send the link. Try again."
 - [ ] The menu has no "Password" while acting as someone, in a sandbox, before setup is done, and for the demo's provisional owner (where "Sign out" is also absent).
-- [ ] In "Set a password" and "Change password", pending disables the buttons and fields; a validation error keeps focus in the dialog, and Escape, Cancel and Done close it.
+- [ ] While a Set or Change request is pending, the submit and Cancel buttons are disabled, the corner Close is hidden, Enter does not submit again, and Escape is ignored.
+- [ ] When idle or after an error, Escape, Cancel, Close and Done close the dialog; a validation error keeps focus in the Change dialog and a failed Change leaves focus in the dialog for retry.
 
 ## Narrow screens
 

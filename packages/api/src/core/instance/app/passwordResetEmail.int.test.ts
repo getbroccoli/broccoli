@@ -144,6 +144,18 @@ test("queues no reset email for a user with neither a password nor a managed sig
   expect(mail.messages).toEqual([]);
 });
 
+test("queues no reset email for a credential account without a password", async ({ orm, seed }) => {
+  await seed.mailSettings();
+  const user = await seed.user({ email: "no-password@example.com", password: null });
+  const mail = fakeMail();
+  const reset = passwordResetEmail(orm, { mail });
+
+  await reset.queue(SYSTEM, { id: user.id }, "reset-token");
+
+  expect(reset.sentJobs).toEqual([]);
+  expect(mail.messages).toEqual([]);
+});
+
 test("queues no reset email while no email is chosen", async ({ orm, seed }) => {
   const owner = await seed.owner(TEST_OWNER);
   const mail = fakeMail();

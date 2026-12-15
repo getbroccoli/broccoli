@@ -7,11 +7,12 @@ import { requestPasswordReset, type PasswordResetRequestResult } from "../authAp
 
 type Props = {
   email: string;
-  onBusyChange: (busy: boolean) => void;
+  pending: boolean;
+  onPendingChange: (pending: boolean) => void;
   onClose: () => void;
 };
 
-type Status = "idle" | "sending" | "sent" | Exclude<PasswordResetRequestResult, "ok">;
+type Status = "idle" | "sent" | Exclude<PasswordResetRequestResult, "ok">;
 
 const FAILURE_MESSAGES: Record<Exclude<PasswordResetRequestResult, "ok">, MessageKey> = {
   tooManyAttempts: "auth.password.tooManyAttempts",
@@ -19,20 +20,18 @@ const FAILURE_MESSAGES: Record<Exclude<PasswordResetRequestResult, "ok">, Messag
 };
 
 /** Sends the reset link to the signed-in user's own address, then confirms where it went. */
-export function SetPasswordForm({ email, onBusyChange, onClose }: Props) {
+export function SetPasswordForm({ email, pending, onPendingChange, onClose }: Props) {
   const [status, setStatus] = useState<Status>("idle");
-  const sending = status === "sending";
 
   async function sendLink() {
-    setStatus("sending");
-    onBusyChange(true);
+    onPendingChange(true);
     try {
       const result = await requestPasswordReset(email);
       setStatus(result === "ok" ? "sent" : result);
     } catch {
       setStatus("failed");
     } finally {
-      onBusyChange(false);
+      onPendingChange(false);
     }
   }
 
@@ -58,16 +57,17 @@ export function SetPasswordForm({ email, onBusyChange, onClose }: Props) {
         </p>
       )}
       <DialogFooter>
-        <Button type="button" variant="ghost" disabled={sending} onClick={onClose}>
+        <Button type="button" variant="ghost" disabled={pending} onClick={onClose}>
           {t("auth.password.cancel")}
         </Button>
         <Button
+          id="set-password-submit"
           type="button"
-          disabled={sending}
+          disabled={pending}
           focusableWhenDisabled
           onClick={() => void sendLink()}
         >
-          {sending ? t("auth.password.setPending") : t("auth.password.setSubmit")}
+          {pending ? t("auth.password.setPending") : t("auth.password.setSubmit")}
         </Button>
       </DialogFooter>
     </>

@@ -21,9 +21,9 @@ type Props = {
 
 /** Sends a reset link when the user has no password, or changes their current password. */
 export function PasswordDialog({ mode, email, onClose }: Props) {
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState(false);
   const close = () => {
-    if (!busy) onClose();
+    if (!pending) onClose();
   };
 
   return (
@@ -33,7 +33,15 @@ export function PasswordDialog({ mode, email, onClose }: Props) {
         if (!open) close();
       }}
     >
-      <DialogContent size="m" closeLabel={t("auth.password.close")}>
+      <DialogContent
+        size="m"
+        closeLabel={pending ? undefined : t("auth.password.close")}
+        initialFocus={() =>
+          document.getElementById(
+            mode === "set" ? "set-password-submit" : "change-current-password",
+          )
+        }
+      >
         <DialogHeader>
           <DialogTitle>
             {t(mode === "set" ? "auth.password.setTitle" : "auth.password.changeTitle")}
@@ -45,9 +53,14 @@ export function PasswordDialog({ mode, email, onClose }: Props) {
           </DialogDescription>
         </DialogHeader>
         {mode === "set" ? (
-          <SetPasswordForm email={email} onBusyChange={setBusy} onClose={close} />
+          <SetPasswordForm
+            email={email}
+            pending={pending}
+            onPendingChange={setPending}
+            onClose={close}
+          />
         ) : (
-          <ChangePasswordForm onBusyChange={setBusy} onClose={close} />
+          <ChangePasswordForm pending={pending} onPendingChange={setPending} onClose={close} />
         )}
       </DialogContent>
     </Dialog>
