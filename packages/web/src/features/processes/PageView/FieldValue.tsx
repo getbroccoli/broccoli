@@ -43,7 +43,6 @@ export function FieldValue({ field, value, labels, plain, variant = "list" }: Pr
     return null;
   }
   const id = String(value);
-  const today = companyToday();
   switch (field.kind) {
     case "PERSON":
       return personValue(id, labels);
@@ -54,7 +53,7 @@ export function FieldValue({ field, value, labels, plain, variant = "list" }: Pr
         )
       );
     case "DATE":
-      return <span className="tabular-nums">{textValueOf(field, id, today)}</span>;
+      return <span className="tabular-nums">{textValueOf(field, id, companyToday())}</span>;
     case "DATETIME": {
       const shown = dateTimeOf(id, viewerToday());
       if (!shown) return <span>{id}</span>;
@@ -71,14 +70,14 @@ export function FieldValue({ field, value, labels, plain, variant = "list" }: Pr
       return !plain && option?.tone ? (
         <StatusPill tone={option.tone}>{option.label}</StatusPill>
       ) : (
-        textValueOf(field, id, today)
+        textValueOf(field, id)
       );
     }
     case "BOOLEAN":
     case "NUMBER":
     case "TEXT":
     case "MARKDOWN":
-      return textValueOf(field, id, today);
+      return textValueOf(field, id);
   }
 }
 

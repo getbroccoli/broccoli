@@ -1,12 +1,17 @@
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import type { RecordListTypeQuery } from "@/__generated__/graphql";
 
-import { dateTimeTextOf, hasValue, textValueOf } from "./listField";
+import { dateTimeOf, dateTimeTextOf, hasValue, textValueOf } from "./listField";
 
 type Field = RecordListTypeQuery["recordTypes"][number]["fields"][number];
 
 const today = "2026-12-11";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.resetModules();
+});
 
 it("shows a money field with its currency", () => {
   expect(textValueOf(fieldOf({ kind: "NUMBER", currency: "GBP" }), "1650", today)).toBe("£1,650");
@@ -33,26 +38,44 @@ it("shows stored text that is no day as it is", () => {
   expect(textValueOf(fieldOf({ kind: "DATE" }), "TBD", today)).toBe("TBD");
 });
 
-it("shows a date-time's local calendar day this year", () => {
+it("shows a date-time's local date this year and exact time", () => {
   const instant = new Date(2026, 11, 15, 0, 30).toISOString();
 
-  expect(textValueOf(fieldOf({ kind: "DATETIME" }), instant, today)).toBe("Tue 15 Dec");
+  expect(dateTimeOf(instant, "2026-12-15")).toEqual({
+    date: "Tue 15 Dec",
+    exact: "15 Dec 2026, 00:30",
+  });
 });
 
 it("shows another year's date-time with its year", () => {
   const instant = new Date(2025, 11, 11, 12).toISOString();
 
-  expect(textValueOf(fieldOf({ kind: "DATETIME" }), instant, today)).toBe("11 Dec 2025");
+  expect(dateTimeOf(instant, "2026-12-15")).toEqual({
+    date: "11 Dec 2025",
+    exact: "11 Dec 2025, 12:00",
+  });
+});
+
+it("returns null for stored date-time text that is no instant", () => {
+  expect(dateTimeOf("TBD", "2026-12-15")).toBeNull();
+  expect(dateTimeOf("2026-02-30T14:32:00.000Z", "2026-12-15")).toBeNull();
+});
+
+it("shows a date-time in the viewer's time zone", async () => {
+  vi.stubEnv("TZ", "America/Los_Angeles");
+  vi.resetModules();
+  const listField = await import("./listField");
+
+  expect(listField.dateTimeOf("2026-12-15T00:30:00.000Z", "2026-12-14")).toEqual({
+    date: "Mon 14 Dec",
+    exact: "14 Dec 2026, 16:30",
+  });
 });
 
 it("shows a date-time as its exact local instant", () => {
   const instant = new Date(2026, 11, 15, 14, 32).toISOString();
 
   expect(dateTimeTextOf(instant)).toBe("15 Dec 2026, 14:32");
-});
-
-it("shows stored date-time text that is no instant as it is", () => {
-  expect(textValueOf(fieldOf({ kind: "DATETIME" }), "TBD", today)).toBe("TBD");
 });
 
 it("returns invalid date-time text unchanged", () => {

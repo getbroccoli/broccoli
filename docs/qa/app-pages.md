@@ -125,7 +125,7 @@ On a module page whose record type declares a `datetime` field, such as an issue
 
 - [ ] At 1440 px the list cell shows only a date, such as "Tue 15 Dec" (or "11 Dec 2025" for another year), with no clock time.
 - [ ] Hovering the cell shows the time to the minute in the title tooltip, such as "15 Dec 2026, 14:32"; the cell is a `<time dateTime="…">` whose screen-reader text includes it.
-- [ ] Opening the record's details shows the exact date and time inline, and its History shows the same exact format.
+- [ ] Opening the record's details shows the local date and time to the minute inline, and its History shows the same format.
 - [ ] The date and time follow the browser's time zone to the minute in the en-GB 24-hour format. In a non-UTC browser time zone the local day and time are shown; default task descriptions use Europe/London.
 - [ ] At 390 px the narrow list row keeps the date-only cell with its title and screen-reader text, and the detail line wraps without sideways scroll.
 - [ ] Text that is not an ISO instant (simulated in the Compose database) shows unchanged in the list cell, details and history.

@@ -45,19 +45,16 @@ export function fieldsOf(type: ListRecordType | undefined): ListField[] {
 }
 
 /**
- * A list and history both format a value through it, so a value reads the same in both: a choice's
- * label, a date as "Fri 11 Dec" this year and "11 Dec 2025" otherwise, a number with grouping, a
- * money field with its currency, a date-time's local day, yes or no. Stored text that is not a day,
- * instant or number, or a boolean that is not true or false, shows as it is.
+ * A value in a list or history, by its field's kind: a choice's label, a date as "Fri 11 Dec" this
+ * year and "11 Dec 2025" otherwise, a number with grouping, a money field with its currency, yes or
+ * no. Stored text that is not a day or number, or a boolean that is not true or false, shows as it is.
  */
-export function textValueOf(field: ListField, value: string, today: string): string {
+export function textValueOf(field: ListField, value: string, today = ""): string {
   switch (field.kind) {
     case "CHOICE":
       return field.options.find((option) => option.id === value)?.label ?? value;
     case "DATE":
       return isCalendarDay(value) ? dateTextOf(value, today) : value;
-    case "DATETIME":
-      return dateTimeOf(value, today)?.date ?? value;
     case "NUMBER":
       return numberTextOf(field, value);
     case "BOOLEAN": {
@@ -85,8 +82,13 @@ export function dateTimeOf(value: string, today: string): { date: string; exact:
 
 /** Today's date in the viewer's time zone. */
 export function viewerToday(): string {
-  return calendarDayOf(new Date());
+  const now = new Date();
+  const key = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+  if (viewerDay?.key !== key) viewerDay = { key, day: calendarDayOf(now) };
+  return viewerDay.day;
 }
+
+let viewerDay: { key: string; day: string } | undefined;
 
 /** "15 Dec 2026, 14:32" for an instant in the viewer's time zone, or the stored text as it is. */
 export function dateTimeTextOf(value: string): string {
