@@ -42,4 +42,4 @@ A manual check of the left menu, the workspace menu, Settings and the profile me
 ## Tab icon
 
 - [ ] The signed-in browser tab shows the company logo when the company has one, and Broccoli's icon when it has none.
-- [ ] Signing out lands on `/login` with Broccoli's icon in the browser tab.
+- [ ] With the company logo showing in the tab, signing out lands on `/login` with Broccoli's icon in the same tab.

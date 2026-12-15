@@ -59,7 +59,8 @@ A second test-only script, `packages/server/test/stockImage/readSandbox.mjs`, pr
 
 ## Browser policy
 
-- [ ] On the sandbox origin, `/favicon.svg` and `/favicon.ico` answer images, not the app shell; the browser tab shows the company logo when the company has one and Broccoli's icon when it has none, with no content security policy violation.
+- [ ] On the sandbox origin, `/favicon.svg` and `/favicon.ico` answer images, not the app shell.
+- [ ] On a signed-in sandbox page, the browser tab shows the company logo when the company has one and Broccoli's icon when it has none, and the console shows no content security policy violation.
 - [ ] Walk the sandbox (People with an employee's details, Time off booking with its toast, a page with the company logo) with the browser console open: no content security policy violation, and every answer of port 8082, a `404` included, has the runner's `Content-Security-Policy`, whose script hash equals SHA-256 of the import map in `/app/web/index.html`, and `Cross-Origin-Opener-Policy: same-origin`.
 - [ ] Live's `/` at `http://localhost:8080` is `/app/web/index.html` byte for byte; the sandbox's `/` adds only `<script src="/zod-config.js"></script>`.
 - [ ] On `http://localhost:8082`, `navigator.serviceWorker.register("/sw.js")` rejects and `navigator.serviceWorker.getRegistrations()` is empty.
