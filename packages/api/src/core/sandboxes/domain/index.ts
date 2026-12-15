@@ -17,15 +17,27 @@ export {
 } from "./sandboxValues";
 export { packagedReleaseIdentity, RELEASE_IDENTITY } from "./releaseIdentity";
 export {
+  backupAttemptIdentity,
+  backupAttemptId,
   backupIdentity,
   completedBackup,
   completedUndo,
+  completedUpdateBackup,
   sameBackupIdentity,
+  sameUpdateBackupIdentity,
+  UPDATE_STATUSES,
+  updateBackupIdentity,
   type ReleaseBackupRow,
   releaseBackupRetention,
+  type UpdateBackupRow,
+  updateBackupRetention,
+  type BackupAttemptIdentity,
   type BackupIdentity,
   type CompletedBackup,
   type CompletedUndo,
+  type CompletedUpdateBackup,
+  type UpdateBackupIdentity,
+  type UpdateStatus,
   type VerifiedReleaseBackup,
 } from "./releaseBackup";
 export {

@@ -184,6 +184,7 @@
       "src/core/readiness",
       "src/core/sandboxes"
     ],
+    "src/core/finishStart": ["src/core/customFields", "src/core/readiness"],
     "src/core/moduleManifest": [
       "src/core/agentAccess",
       "src/core/db",

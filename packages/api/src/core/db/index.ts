@@ -1,4 +1,5 @@
 // Public values.
+export { coreJournalHasPending } from "./coreJournalPending";
 export { connectDatabase, readOnlySnapshot } from "./database";
 export { databaseFailureOf } from "./databaseFailure";
 export { migrateBeforeServing } from "./migrateBeforeServing";

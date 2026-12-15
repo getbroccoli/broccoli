@@ -1,5 +1,4 @@
 import type { Server } from "node:http";
-import { setTimeout as delay } from "node:timers/promises";
 import type { Logger } from "@getbroccoli/sdk";
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { EventHandlers } from "@getbroccoli/sdk/events";
@@ -7,7 +6,6 @@ import type { JobHandlers } from "@getbroccoli/sdk/jobs";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import type { Router } from "express";
 
-import { CustomFieldDefinitionsRefused } from "./customFields";
 import { type Database, transactor } from "./db";
 import type { Deployment } from "./env";
 import type { GraphqlApi } from "./graphql";
@@ -15,16 +13,17 @@ import { type JobOwner, type ModuleJobs } from "./jobs";
 import type { Readiness } from "./readiness";
 import {
   activateRequestedRelease,
+  backupBeforeUpdate,
   type BackupIdentity,
   buildManifestInstalled,
   type JobAdmissionRelease,
   type LiveSandboxReviewContext,
   prepareSupervisedBuild,
-  readReleaseBackupRows,
   recordReleaseFailure,
   type ReleaseCapability,
   releaseFailureOf,
-  retainReleaseBackups,
+  retainInstallationBackups,
+  rollbackPendingUpdate,
   type SandboxBuild,
   managedRemoteBackups,
   stockReleaseBackup,
@@ -38,6 +37,8 @@ type SupervisedLiveRelease = {
 /** What a composition adds beside the modules; tests and live's slots use it. */
 export interface StartOptions {
   clock?: () => Date;
+  /** This image's Broccoli release, such as `0.1.42+abc1234`. */
+  release?: string;
   slots?: (dependencies: ModuleDependencies) => SlotServers;
   afterStop?: () => Promise<void>;
   /** Called when the start fails, before its database connection closes. */
@@ -90,10 +91,17 @@ export async function prepareSupervisedRelease(
     transact,
   };
   if (!(await buildManifestInstalled(database))) return { capability };
+  await rollbackPendingUpdate({
+    transact,
+    restore: (attempt, reconciliation) => backup.restore(attempt, reconciliation),
+    release: image.release,
+    logger,
+  });
   const startup = await prepareSupervisedBuild({
     transact,
     backup,
     image,
+    afterRecovery: () => backupBeforeUpdate({ transact, backup, release: image.release, logger }),
     logger: options.logger,
     lost: owner.lost,
     activate: (selection, completed) => activateRequestedRelease(owner, selection, completed),
@@ -103,30 +111,16 @@ export async function prepareSupervisedRelease(
     ...startup,
     recordFailure: (error) => recordFailedStart(owner, startup.release, error, options.logger),
     async retainBackups(stopped) {
-      const signal = AbortSignal.any([owner.lost, stopped]);
-      const { logger } = options;
-      try {
-        signal.throwIfAborted();
-        const files = await backup.backupsForRetention();
-        if (!files) return;
-        const rows = await transact(readReleaseBackupRows);
-        await retainReleaseBackups({
-          rows,
-          backup: files,
-          signal,
-          requireWriter: async () => {
-            await owner.db.executeSql("select 1");
-          },
-          logger,
-        });
-      } catch {
-        if (!signal.aborted) {
-          logger.warn(
-            { releaseId: startup.release?.releaseId },
-            "Release backup retention could not finish",
-          );
-        }
-      }
+      await retainInstallationBackups({
+        transact,
+        backup: () => backup.backupsForRetention(),
+        signal: AbortSignal.any([owner.lost, stopped]),
+        requireWriter: async () => {
+          await owner.db.executeSql("select 1");
+        },
+        logger,
+        releaseId: startup.release?.releaseId,
+      });
     },
   };
 }
@@ -206,8 +200,6 @@ export function stopOnWriterLoss(
   );
 }
 
-const RETRY_MS = 1_000;
-
 type ServerJobs = { stop(): Promise<void>; drain?(): Promise<void> };
 
 /** Stops what startup opened, even when Apollo fails to stop. */
@@ -249,39 +241,6 @@ export async function stopStartupResources(
       // A checked-out transaction can outlive an HTTP connection that started it.
       await owner?.close();
     }
-  }
-}
-
-/**
- * Loads custom fields and starts the jobs, which need the migrated database, retrying until they
- * succeed; ready after both. Custom fields that would lose data stop the start for good: retrying cannot help.
- */
-export async function finishStart(
-  readiness: Readiness,
-  logger: Logger,
-  stopped: AbortSignal,
-  steps: () => Promise<void>,
-): Promise<void> {
-  while (!stopped.aborted) {
-    try {
-      await steps();
-      stopped.throwIfAborted();
-      readiness.markStarted();
-      return;
-    } catch (error) {
-      if (stopped.aborted) return;
-      readiness.markFailed();
-      if (error instanceof CustomFieldDefinitionsRefused) {
-        const { moduleId, fieldId } = error;
-        logger.error(
-          { err: error, moduleId, fieldId },
-          "Custom fields refused; not ready, not retrying",
-        );
-        return;
-      }
-      logger.error({ err: error }, "Start failed; not ready, retrying");
-    }
-    await delay(RETRY_MS, undefined, { signal: stopped }).catch(() => {});
   }
 }
 

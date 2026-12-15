@@ -141,6 +141,7 @@ export async function startApplication(entryUrl: string) {
     process.exit();
   }
   const server = await startServer(env, logger, composeModules, {
+    release,
     slots: sandboxSlots?.slots,
     afterStop: cleanLiveStaging,
     recordFailedStart: (orm, error) =>
