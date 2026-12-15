@@ -7,6 +7,7 @@ import {
   agentActivityHasMixedCallers,
   agentActivityLabel,
   agentActivityOutcomeWord,
+  agentActivityShowsCallers,
 } from "./agentActivityLabel";
 import { agentParts } from "./agentParts";
 
@@ -170,6 +171,61 @@ it("reports mixed callers for a named client and an unnamed caller", () => {
       ],
       "Sam",
     ),
+  ).toBe(true);
+});
+
+it("hides callers without calls", () => {
+  expect(agentActivityShowsCallers([], "Sam", "Claude Code")).toBe(false);
+});
+
+it("shows callers for two distinct callers", () => {
+  expect(
+    agentActivityShowsCallers(
+      [
+        { clientName: "Claude Code", tokenName: null },
+        { clientName: null, tokenName: "Factory" },
+      ],
+      "Sam",
+      "Claude Code",
+    ),
+  ).toBe(true);
+});
+
+it("hides a sole connected caller that matches the connected card", () => {
+  expect(
+    agentActivityShowsCallers(
+      [{ clientName: "Claude Code", tokenName: null }],
+      "Sam",
+      "Claude Code",
+    ),
+  ).toBe(false);
+});
+
+it("hides a sole unnamed caller that matches the connected card", () => {
+  expect(
+    agentActivityShowsCallers([{ clientName: null, tokenName: null }], "Sam", "Your agent"),
+  ).toBe(false);
+});
+
+it("shows a sole token caller even when the connected card names another client", () => {
+  expect(
+    agentActivityShowsCallers([{ clientName: null, tokenName: "Factory" }], "Sam", "Claude Code"),
+  ).toBe(true);
+});
+
+it("shows a sole named caller without a connected card", () => {
+  expect(agentActivityShowsCallers([{ clientName: "Claude Code", tokenName: null }], "Sam")).toBe(
+    true,
+  );
+});
+
+it("shows a sole token caller without a connected card", () => {
+  expect(agentActivityShowsCallers([{ clientName: null, tokenName: "Factory" }], "Sam")).toBe(true);
+});
+
+it("shows a sole connected caller when the connected card names another client", () => {
+  expect(
+    agentActivityShowsCallers([{ clientName: "Claude Code", tokenName: null }], "Sam", "Codex"),
   ).toBe(true);
 });
 

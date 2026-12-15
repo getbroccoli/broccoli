@@ -1,7 +1,6 @@
 import { useLazyQuery, useQuery, useReactiveVar } from "@apollo/client/react";
-import { ArrowClockwise, Robot, WarningCircle } from "@phosphor-icons/react";
+import { Robot } from "@phosphor-icons/react";
 import { useEffect, useReducer, useRef, useState } from "react";
-import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { recordListsRevision } from "@/apollo";
 import {
@@ -12,15 +11,20 @@ import {
 import { t } from "@/i18n";
 
 import "./agentActivity.css";
-import { agentActivityHasMixedCallers } from "../agentActivityLabel";
+import { agentActivityShowsCallers } from "../agentActivityLabel";
+import { AgentActivityError } from "./AgentActivityError";
 import { AgentActivityList } from "./AgentActivityList";
 import { AgentActivityLoading } from "./AgentActivityLoading";
 import {
-  type AgentActivityCall,
+  ACTIVITY_MAX_RETAINED_CALLS,
   filterRecentAgentActivityCalls,
+  isRecentAgentActivityCall,
+  mergeAgentActivityPage,
+} from "./agentActivityPage";
+import {
+  type AgentActivityCall,
   groupAgentActivity,
   mergeAgentActivityCalls,
-  mergeAgentActivityPage,
 } from "./agentActivityRows";
 import { agentActivityNextTimeChange } from "./agentActivityTime";
 import { PromptIdea } from "./PromptIdea";
@@ -28,18 +32,37 @@ import { useAgentActivityLive } from "./useAgentActivityLive";
 
 /** Rows that fit the bounded box; a longer list ends with the 30-day note. */
 const FITTED_ROWS = 7;
-const NO_OLDER: OlderState = { calls: [], hasNextPage: false, endCursor: null, loaded: false };
+const NO_OLDER: OlderState = {
+  calls: [],
+  hasNextPage: false,
+  endCursor: null,
+  loaded: false,
+  pendingId: null,
+  failed: false,
+};
 
 type OlderState = {
   calls: AgentActivityCall[];
   hasNextPage: boolean;
   endCursor: string | null;
   loaded: boolean;
+  pendingId: number | null;
+  failed: boolean;
 };
 
-type StoredPage = { signature: string; calls: AgentActivityCall[] };
+type StoredPage = {
+  signature: string;
+  calls: AgentActivityCall[];
+  hasNextPage: boolean;
+  endCursor: string | null;
+};
 
-const NO_STORED_PAGE: StoredPage = { signature: "", calls: [] };
+const NO_STORED_PAGE: StoredPage = {
+  signature: "",
+  calls: [],
+  hasNextPage: false,
+  endCursor: null,
+};
 
 type Props = {
   /** The connected agent's name; absent for a person with tokens only. */
@@ -60,22 +83,31 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
   });
   const [older, setOlder] = useState<OlderState>(NO_OLDER);
   const [storedPage, setStoredPage] = useState<StoredPage>(NO_STORED_PAGE);
-  const [loadingOlder, setLoadingOlder] = useState(false);
-  const [olderFailed, setOlderFailed] = useState(false);
   const { freshCalls, arrival, announcement } = useAgentActivityLive(data);
   const revision = useReactiveVar(recordListsRevision);
   const revisionSeen = useRef(revision);
+  const olderRequestSeq = useRef(0);
   const now = new Date();
   const page = data?.myAgentActivity;
   const pageCalls = page?.edges.map(({ node }) => node) ?? [];
   const pageSignature = pageCalls.map(({ id }) => id).join("|");
   const pageUpdate =
     data && pageSignature !== storedPage.signature
-      ? mergeAgentActivityPage(pageCalls, storedPage.calls)
+      ? mergeAgentActivityPage(pageCalls, storedPage.calls, ACTIVITY_MAX_RETAINED_CALLS)
       : null;
   if (pageUpdate) {
-    setStoredPage({ signature: pageSignature, calls: pageUpdate.calls });
-    if (!pageUpdate.overlaps && older !== NO_OLDER) setOlder(NO_OLDER);
+    const keepContinuation = pageUpdate.overlaps && storedPage.calls.length > 0;
+    setStoredPage({
+      signature: pageSignature,
+      calls: pageUpdate.calls,
+      hasNextPage: keepContinuation
+        ? storedPage.hasNextPage
+        : (page?.pageInfo.hasNextPage ?? false),
+      endCursor: keepContinuation ? storedPage.endCursor : (page?.pageInfo.endCursor ?? null),
+    });
+    if (!pageUpdate.overlaps) {
+      if (older !== NO_OLDER) setOlder(NO_OLDER);
+    }
   }
   const retainedOlder = pageUpdate && !pageUpdate.overlaps ? [] : older.calls;
   const calls = mergeAgentActivityCalls(
@@ -84,15 +116,22 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
   );
   const recentCalls = filterRecentAgentActivityCalls(calls, now);
   const rows = groupAgentActivity(recentCalls, personName);
-  const showCallers = agentActivityHasMixedCallers(recentCalls, personName);
+  const showCallers = agentActivityShowsCallers(recentCalls, personName, client);
   const hasTokens = (tokenData?.myAgentTokens.edges.length ?? 0) > 0;
   const hasTokenCalls = recentCalls.some(({ tokenName }) => tokenName !== null);
-  const hasNextPage = older.loaded ? older.hasNextPage : (page?.pageInfo.hasNextPage ?? false);
-  const nextCursor = older.loaded ? older.endCursor : (page?.pageInfo.endCursor ?? null);
-  const canLoadOlder = hasNextPage && nextCursor !== null;
-  const showEnd = !hasNextPage && rows.length > 0 && (older.loaded || rows.length > FITTED_ROWS);
+  const hasNextPage = older.loaded ? older.hasNextPage : storedPage.hasNextPage;
+  const nextCursor = older.loaded ? older.endCursor : storedPage.endCursor;
+  const oldestCall = (older.loaded ? older.calls : pageCalls).at(-1);
+  const continuationRecent =
+    oldestCall === undefined || isRecentAgentActivityCall(oldestCall.calledAt, now);
+  const hasMoreRecentPages = hasNextPage && continuationRecent;
+  const canLoadOlder = hasMoreRecentPages && nextCursor !== null;
+  const showEnd =
+    !hasMoreRecentPages && rows.length > 0 && (older.loaded || rows.length > FITTED_ROWS);
   const isEmpty = Boolean(data) && recentCalls.length === 0;
-  const showSection = !tokenOnly || hasTokens || hasTokenCalls || hasNextPage;
+  const showSection = !tokenOnly || hasTokens || hasTokenCalls || hasMoreRecentPages;
+  const loadingOlder = older.pendingId !== null;
+  const olderFailed = older.failed;
   const [, refreshClock] = useReducer((count: number) => count + 1, 0);
   const nextTimeChange = agentActivityNextTimeChange(recentCalls, now);
 
@@ -110,18 +149,16 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
   }, [data, error, refetch, revision]);
 
   const showOlderCalls = () => {
-    if (!nextCursor || loadingOlder) return;
-    setLoadingOlder(true);
-    setOlderFailed(false);
-    void readOlder({ variables: { after: nextCursor } })
-      .then(
-        ({ data: olderData }) => {
+    if (!nextCursor || older.pendingId !== null) return;
+    const requestId = ++olderRequestSeq.current;
+    setOlder((current) => ({ ...current, pendingId: requestId, failed: false }));
+    void readOlder({ variables: { after: nextCursor } }).then(
+      ({ data: olderData }) => {
+        setOlder((current) => {
+          if (current.pendingId !== requestId) return current;
           const connection = olderData?.myAgentActivity;
-          if (!connection) {
-            setOlderFailed(true);
-            return;
-          }
-          setOlder((current) => ({
+          if (!connection) return { ...current, pendingId: null, failed: true };
+          return {
             calls: mergeAgentActivityCalls(
               current.calls,
               connection.edges.map(({ node }) => node),
@@ -129,11 +166,16 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
             hasNextPage: connection.pageInfo.hasNextPage,
             endCursor: connection.pageInfo.endCursor,
             loaded: true,
-          }));
-        },
-        () => setOlderFailed(true),
-      )
-      .finally(() => setLoadingOlder(false));
+            pendingId: null,
+            failed: false,
+          };
+        });
+      },
+      () =>
+        setOlder((current) =>
+          current.pendingId === requestId ? { ...current, pendingId: null, failed: true } : current,
+        ),
+    );
   };
 
   if (!showSection) return null;
@@ -151,25 +193,7 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
         )}
       </div>
       {!data && error ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-3 rounded-2xl border border-border px-4 py-4"
-        >
-          <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-amber-50 text-amber-800">
-            <WarningCircle size={14} weight="bold" aria-hidden />
-          </span>
-          <span className="min-w-0 flex-1 text-sm font-medium">
-            {t("mcpAgents.activity.loadFailed")}
-          </span>
-          <Button
-            variant="outline"
-            className="max-sm:h-11"
-            onClick={() => void refetch().catch(() => undefined)}
-          >
-            <ArrowClockwise size={13} aria-hidden />
-            {t("mcpAgents.activity.tryAgain")}
-          </Button>
-        </div>
+        <AgentActivityError onRetry={() => void refetch().catch(() => undefined)} />
       ) : !data ? (
         <AgentActivityLoading />
       ) : isEmpty ? (

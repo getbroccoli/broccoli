@@ -25,9 +25,6 @@ export type AgentActivityRow = {
 /** A row with the stable render key the list uses across live and older-page updates. */
 export type KeyedAgentActivityRow = AgentActivityRow & { key: string };
 
-/** Activity is kept for 30 days, matching the API's retention. */
-const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
-
 /**
  * Builds the visible rows newest first. Only consecutive answered calls from the same caller for
  * the same tool and result count group together; refused and failed calls always stay single.
@@ -72,33 +69,6 @@ export function mergeAgentActivityCalls(
 }
 
 /**
- * Joins a refreshed newest page to retained calls. When the page no longer overlaps what was
- * retained, the two segments cannot be joined safely; keep the new page alone and report it.
- */
-export function mergeAgentActivityPage(
-  page: readonly AgentActivityCall[],
-  retained: readonly AgentActivityCall[],
-): { calls: AgentActivityCall[]; overlaps: boolean } {
-  if (retained.length === 0) return { calls: [...page], overlaps: true };
-  if (page.length === 0) return { calls: [], overlaps: false };
-  const retainedIds = new Set(retained.map(({ id }) => id));
-  const overlaps = page.some(({ id }) => retainedIds.has(id));
-  return {
-    calls: overlaps ? mergeAgentActivityCalls(page, retained) : [...page],
-    overlaps,
-  };
-}
-
-/** Calls within the last 30 days of `now`, in their existing order. */
-export function filterRecentAgentActivityCalls(
-  calls: readonly AgentActivityCall[],
-  now: Date,
-): AgentActivityCall[] {
-  const cutoff = now.getTime() - RETENTION_MS;
-  return calls.filter(({ calledAt }) => new Date(calledAt).getTime() >= cutoff);
-}
-
-/**
  * Keeps a row's render identity when it gains matching calls at either end or splits at a new
  * intervening row; keys otherwise start as the row's newest call id.
  */
@@ -110,13 +80,34 @@ export function keyAgentActivityRows(
   for (const row of previous) {
     for (const call of row.calls) keyByCallId.set(call.id, row.key);
   }
-  const used = new Set<string>();
-  return rows.map((row) => {
-    const previousKey = row.calls
+  const candidates = rows.map((row) => {
+    const keys = row.calls
       .map(({ id }) => keyByCallId.get(id))
-      .find((key) => key !== undefined && !used.has(key));
-    const key = previousKey ?? row.id;
+      .filter((key): key is string => key !== undefined);
+    return keys.includes(row.id) ? row.id : keys[0];
+  });
+  const owners = new Map<string, number>();
+  candidates.forEach((key, index) => {
+    if (!key) return;
+    const owner = owners.get(key);
+    if (owner === undefined || rows[index]?.id === key) owners.set(key, index);
+  });
+  const used = new Set<string>();
+  const assigned = rows.map((row, index) => {
+    const key = candidates[index];
+    if (key === undefined || owners.get(key) !== index || used.has(key)) return undefined;
     used.add(key);
+    return key;
+  });
+  return rows.map((row, index) => {
+    let key = assigned[index];
+    if (key === undefined) {
+      key = row.id;
+      if (used.has(key)) key = row.calls.map(({ id }) => id).find((id) => !used.has(id));
+      if (key === undefined || used.has(key)) key = `${row.id}#${index}`;
+      while (used.has(key)) key = `${key}#${index}`;
+      used.add(key);
+    }
     return { ...row, key };
   });
 }

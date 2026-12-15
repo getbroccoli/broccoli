@@ -57,6 +57,8 @@ export function AgentActivityList({
 }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
+  const endRef = useRef<HTMLParagraphElement>(null);
+  const showOlderActivated = useRef(false);
   const scrollPosition = useRef<ScrollPosition>({
     top: 0,
     firstId: undefined,
@@ -94,10 +96,9 @@ export function AgentActivityList({
       displayRows.some((row) => row.calls.some(({ id }) => id === previous.firstId));
     const prepended = stillLoaded && firstId !== undefined && firstId !== previous.firstId;
     if (prepended && previous.top > TOP_THRESHOLD_PX && previous.anchorKey) {
-      const anchorRow = Array.from(list.children).find(
-        (child): child is HTMLElement =>
-          child instanceof HTMLElement && child.dataset.activityKey === previous.anchorKey,
-      );
+      const anchorRow = Array.from(
+        list.querySelectorAll<HTMLElement>("[data-activity-anchor]"),
+      ).find((child): child is HTMLElement => child.dataset.activityAnchor === previous.anchorKey);
       if (anchorRow) {
         const offset = anchorRow.getBoundingClientRect().top - element.getBoundingClientRect().top;
         element.scrollTop += offset - previous.anchorOffset;
@@ -110,6 +111,10 @@ export function AgentActivityList({
       anchorKey: anchor.key,
       anchorOffset: anchor.offset,
     };
+    if (showOlderActivated.current && !loadingOlder) {
+      showOlderActivated.current = false;
+      if (!hasOlder) endRef.current?.focus();
+    }
   });
 
   const handleScroll = () => {
@@ -137,7 +142,7 @@ export function AgentActivityList({
     scrollPosition.current = {
       top: 0,
       firstId,
-      anchorKey: displayRows[0]?.key,
+      anchorKey: undefined,
       anchorOffset: 0,
     };
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
@@ -165,7 +170,16 @@ export function AgentActivityList({
         </ol>
         {hasOlder ? (
           <div className="flex flex-col items-center gap-1 border-t border-border px-3 py-3">
-            <Button variant="outline" disabled={loadingOlder} onClick={onShowOlder}>
+            <Button
+              variant="outline"
+              aria-disabled={loadingOlder || undefined}
+              className="aria-disabled:opacity-50"
+              onClick={() => {
+                if (loadingOlder) return;
+                showOlderActivated.current = true;
+                onShowOlder();
+              }}
+            >
               {t("mcpAgents.activity.showOlder")}
             </Button>
             {olderFailed && (
@@ -175,7 +189,11 @@ export function AgentActivityList({
             )}
           </div>
         ) : showEnd ? (
-          <p className="agent-activity-muted border-t border-border px-3 py-3 text-center text-[12.5px] leading-[18px]">
+          <p
+            ref={endRef}
+            tabIndex={-1}
+            className="agent-activity-muted border-t border-border px-3 py-3 text-center text-[12.5px] leading-[18px] outline-none"
+          >
             {t("mcpAgents.activity.endOfHistory")}
           </p>
         ) : null}
@@ -200,20 +218,20 @@ function measureAnchor(
   list: HTMLOListElement,
 ): { key: string | undefined; offset: number } {
   const boxTop = box.getBoundingClientRect().top;
-  const rows = list.children;
+  const anchors = list.querySelectorAll<HTMLElement>("[data-activity-anchor]");
   let low = 0;
-  let high = rows.length - 1;
+  let high = anchors.length - 1;
   while (low <= high) {
     const middle = Math.floor((low + high) / 2);
-    const row = rows[middle];
-    if (!(row instanceof HTMLElement)) break;
-    if (row.getBoundingClientRect().bottom > boxTop) high = middle - 1;
+    const anchor = anchors[middle];
+    if (!anchor) break;
+    if (anchor.getBoundingClientRect().bottom > boxTop) high = middle - 1;
     else low = middle + 1;
   }
-  const row = rows[low];
-  if (!(row instanceof HTMLElement)) return { key: undefined, offset: 0 };
+  const anchor = anchors[low];
+  if (!anchor) return { key: undefined, offset: 0 };
   return {
-    key: row.dataset.activityKey,
-    offset: row.getBoundingClientRect().top - boxTop,
+    key: anchor.dataset.activityAnchor,
+    offset: anchor.getBoundingClientRect().top - boxTop,
   };
 }

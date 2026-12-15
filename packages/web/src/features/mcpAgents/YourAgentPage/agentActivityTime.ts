@@ -1,5 +1,7 @@
 import { addDays, calendarDayOf } from "@getbroccoli/web-sdk/format";
 
+import { ACTIVITY_RETENTION_MS } from "./agentActivityPage";
+
 const JUST_NOW_MS = 60_000;
 
 /** A call's time: "Just now", "17:21", "Yesterday, 18:40" or "12 Dec, 14:20". */
@@ -20,9 +22,25 @@ export function agentActivityExactTime(calledAt: string, timeZone?: string): str
   return format(new Date(calledAt), EXACT_TIME, timeZone);
 }
 
+/** A call's exact date and time to the second: "12 Dec, 17:18:42". */
+export function agentActivityExactDateTime(calledAt: string, timeZone?: string): string {
+  return format(new Date(calledAt), DATE_AND_TIME_SECONDS, timeZone);
+}
+
+/** Whether a row's calls span more than one local calendar day. */
+export function agentActivitySpansDays(
+  calls: readonly { calledAt: string }[],
+  timeZone?: string,
+): boolean {
+  const [first] = calls;
+  if (!first) return false;
+  const firstDay = calendarDayOf(new Date(first.calledAt), timeZone);
+  return calls.some(({ calledAt }) => calendarDayOf(new Date(calledAt), timeZone) !== firstDay);
+}
+
 /**
  * Milliseconds until any visible call's readable time can change: the next "Just now" expiry,
- * else the next local midnight. Null without calls.
+ * the next 30-day retention expiry, else the next local midnight. Null without calls.
  */
 export function agentActivityNextTimeChange(
   calls: readonly { calledAt: string }[],
@@ -33,8 +51,11 @@ export function agentActivityNextTimeChange(
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
   let next = midnight - nowMs;
   for (const { calledAt } of calls) {
-    const expiresAt = new Date(calledAt).getTime() + JUST_NOW_MS;
+    const calledMs = new Date(calledAt).getTime();
+    const expiresAt = calledMs + JUST_NOW_MS;
     if (expiresAt > nowMs) next = Math.min(next, expiresAt - nowMs);
+    const retentionExpiresAt = calledMs + ACTIVITY_RETENTION_MS;
+    if (retentionExpiresAt > nowMs) next = Math.min(next, retentionExpiresAt - nowMs);
   }
   return next;
 }
@@ -54,6 +75,12 @@ const DATE_AND_TIME: Intl.DateTimeFormatOptions = {
 const EXACT_TIME: Intl.DateTimeFormatOptions = {
   ...TIME,
   second: "2-digit",
+};
+
+const DATE_AND_TIME_SECONDS: Intl.DateTimeFormatOptions = {
+  day: "numeric",
+  month: "short",
+  ...EXACT_TIME,
 };
 
 const formatters = new Map<string, Intl.DateTimeFormat>();

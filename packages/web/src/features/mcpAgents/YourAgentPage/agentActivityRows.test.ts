@@ -2,14 +2,10 @@ import { expect, it } from "vitest";
 
 import {
   type AgentActivityCall,
-  filterRecentAgentActivityCalls,
   groupAgentActivity,
   keyAgentActivityRows,
   mergeAgentActivityCalls,
-  mergeAgentActivityPage,
 } from "./agentActivityRows";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const call = (
   overrides: Partial<AgentActivityCall> & Pick<AgentActivityCall, "id">,
@@ -175,92 +171,6 @@ it("keeps the first call when a later list repeats its id", () => {
   ]);
 });
 
-it("keeps retained calls deduped and reports overlap when a page shares a call id", () => {
-  const newest = call({ id: "a3", calledAt: "2026-12-15T17:03:00.000Z" });
-  const repeated = call({ id: "a2", calledAt: "2026-12-15T17:02:00.000Z" });
-  const retainedRepeated = call({ id: "a2", calledAt: "2026-12-15T17:01:00.000Z" });
-  const older = call({ id: "a1", calledAt: "2026-12-15T17:00:00.000Z" });
-
-  expect(mergeAgentActivityPage([newest, repeated], [retainedRepeated, older])).toEqual({
-    calls: [newest, repeated, older],
-    overlaps: true,
-  });
-});
-
-it("returns only the new page without overlap when pages share no call id", () => {
-  const newest = call({ id: "a3" });
-  const older = call({ id: "a1" });
-
-  expect(mergeAgentActivityPage([newest], [older])).toEqual({
-    calls: [newest],
-    overlaps: false,
-  });
-});
-
-it("returns the page with overlap when there is no retained history", () => {
-  const first = call({ id: "a2" });
-  const second = call({ id: "a1" });
-
-  expect(mergeAgentActivityPage([first, second], [])).toEqual({
-    calls: [first, second],
-    overlaps: true,
-  });
-});
-
-it("drops retained history without overlap when the new page is empty", () => {
-  const retained = call({ id: "a1" });
-
-  expect(mergeAgentActivityPage([], [retained])).toEqual({ calls: [], overlaps: false });
-});
-
-it("keeps a call 29 days old", () => {
-  const now = new Date("2026-12-15T17:00:00.000Z");
-  const recent = call({
-    id: "recent",
-    calledAt: new Date(now.getTime() - 29 * DAY_MS).toISOString(),
-  });
-
-  expect(filterRecentAgentActivityCalls([recent], now)).toEqual([recent]);
-});
-
-it("keeps a call exactly 30 days old", () => {
-  const now = new Date("2026-12-15T17:00:00.000Z");
-  const boundary = call({
-    id: "boundary",
-    calledAt: new Date(now.getTime() - 30 * DAY_MS).toISOString(),
-  });
-
-  expect(filterRecentAgentActivityCalls([boundary], now)).toEqual([boundary]);
-});
-
-it("drops a call 30 days and 1 ms old", () => {
-  const now = new Date("2026-12-15T17:00:00.000Z");
-  const expired = call({
-    id: "expired",
-    calledAt: new Date(now.getTime() - 30 * DAY_MS - 1).toISOString(),
-  });
-
-  expect(filterRecentAgentActivityCalls([expired], now)).toEqual([]);
-});
-
-it("preserves the order of mixed old and new calls", () => {
-  const now = new Date("2026-12-15T17:00:00.000Z");
-  const newest = call({
-    id: "newest",
-    calledAt: new Date(now.getTime() - 2 * DAY_MS).toISOString(),
-  });
-  const expired = call({
-    id: "expired",
-    calledAt: new Date(now.getTime() - 31 * DAY_MS).toISOString(),
-  });
-  const older = call({
-    id: "older",
-    calledAt: new Date(now.getTime() - 10 * DAY_MS).toISOString(),
-  });
-
-  expect(filterRecentAgentActivityCalls([newest, expired, older], now)).toEqual([newest, older]);
-});
-
 it("keeps a group key when an identical answered call arrives at the newest end", () => {
   const newest = call({ id: "a2", calledAt: "2026-12-15T17:02:00.000Z" });
   const older = call({ id: "a1", calledAt: "2026-12-15T17:01:00.000Z" });
@@ -324,6 +234,25 @@ it("keeps keys unique when previous keys are reused", () => {
 
   expect(keys).toContain("group-key");
   expect(new Set(keys).size).toBe(keys.length);
+});
+
+it("keys split rows by their own id except the row matching the old key", () => {
+  const newest = call({ id: "12", calledAt: "2026-12-15T17:03:00.000Z" });
+  const older = call({ id: "10", calledAt: "2026-12-15T17:01:00.000Z" });
+  const previous = groupAgentActivity([newest, older], "Sam").map((row) => ({
+    ...row,
+    key: "10",
+  }));
+  const refusal = call({
+    id: "11",
+    outcome: "REFUSED_BY_BROCCOLI",
+    calledAt: "2026-12-15T17:02:00.000Z",
+  });
+  const rows = groupAgentActivity([newest, refusal, older], "Sam");
+
+  const keyed = keyAgentActivityRows(rows, previous);
+
+  expect(keyed.map((row) => row.key)).toEqual(["12", "11", "10"]);
 });
 
 it("keeps the same keys for unchanged rows", () => {

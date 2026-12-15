@@ -32,12 +32,7 @@ export function AgentActivityRow({ row, rowKey, showCaller, now, freshCalls }: P
     const batch = freshCalls.get(call.id);
     if (batch !== undefined && (freshBatch === null || batch > freshBatch)) freshBatch = batch;
   }
-  const freshClass =
-    freshBatch !== null && row.outcome === "ANSWERED_BY_BROCCOLI"
-      ? freshBatch % 2 === 0
-        ? "agent-activity-fresh-b"
-        : "agent-activity-fresh-a"
-      : null;
+  const tinted = freshBatch !== null && row.outcome === "ANSWERED_BY_BROCCOLI";
   const time = agentActivityTime(newest.calledAt, now);
   const outcome = agentActivityOutcomeWord(row.outcome);
   const countLabel = t("mcpAgents.activity.callCount", { count: String(count) });
@@ -50,17 +45,18 @@ export function AgentActivityRow({ row, rowKey, showCaller, now, freshCalls }: P
       : t("mcpAgents.activity.details");
 
   return (
-    <li
-      data-activity-key={rowKey}
-      className={cn(
-        "flex flex-wrap items-center gap-x-3 border-t border-border px-3 py-2.5 pl-4 first:border-t-0",
-        freshClass,
+    <li className="relative isolate flex flex-wrap items-center gap-x-3 border-t border-border px-3 py-2.5 pl-4 first:border-t-0">
+      {tinted && (
+        <span
+          key={freshBatch}
+          aria-hidden
+          className="agent-activity-tint pointer-events-none absolute inset-0 -z-10"
+        />
       )}
-    >
       <span className={cn("grid size-7 shrink-0 place-items-center rounded-lg", tile)}>
         <Icon size={14} weight="bold" aria-hidden />
       </span>
-      <div className="min-w-0 flex-1">
+      <div data-activity-anchor={`row:${rowKey}`} className="min-w-0 flex-1">
         <div title={row.title} className="agent-activity-title text-sm font-medium text-foreground">
           {row.title}
         </div>

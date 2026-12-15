@@ -7,9 +7,10 @@ import type { ActivityArrival } from "./AgentActivityList";
 
 /** How long a new answered row keeps its tint. */
 const TINT_MS = 1_200;
-const NO_FRESH: ReadonlyMap<string, number> = new Map();
 
 type Announcement = { id: number; text: string };
+
+type FreshBatch = { id: number; callIds: string[]; expiresAt: number };
 
 /** What a live activity refresh announced, tinted and counted for the scrolled-down pill. */
 export interface LiveActivity {
@@ -21,7 +22,7 @@ export interface LiveActivity {
 
 /** Tracks calls added by live activity refetches, one goodie batch per refresh. */
 export function useAgentActivityLive(data: YourAgentActivityQuery | undefined): LiveActivity {
-  const [freshCalls, setFreshCalls] = useState<ReadonlyMap<string, number>>(NO_FRESH);
+  const [freshBatches, setFreshBatches] = useState<readonly FreshBatch[]>([]);
   const [arrival, setArrival] = useState<ActivityArrival | null>(null);
   const [announcement, setAnnouncement] = useState<Announcement | null>(null);
   const seenIds = useRef<Set<string> | null>(null);
@@ -44,19 +45,30 @@ export function useAgentActivityLive(data: YourAgentActivityQuery | undefined): 
       .filter(({ outcome }) => outcome === "ANSWERED_BY_BROCCOLI")
       .map(({ id }) => id);
     if (answeredIds.length > 0) {
-      setFreshCalls(
-        (current) => new Map([...current, ...answeredIds.map((id) => [id, currentBatch] as const)]),
-      );
+      const now = Date.now();
+      setFreshBatches((current) => [
+        ...current.filter((batch) => batch.expiresAt > now),
+        { id: currentBatch, callIds: answeredIds, expiresAt: now + TINT_MS },
+      ]);
     }
     setAnnouncement({ id: currentBatch, text: agentActivityAnnouncement(added.length) });
     setArrival({ id: currentBatch, callIds: added.map(({ id }) => id) });
   }, [data]);
 
   useEffect(() => {
-    if (freshCalls.size === 0) return;
-    const timer = window.setTimeout(() => setFreshCalls(NO_FRESH), TINT_MS);
+    const oldest = freshBatches[0];
+    if (!oldest) return;
+    const timer = window.setTimeout(
+      () => setFreshBatches((current) => current.filter((batch) => batch.id !== oldest.id)),
+      Math.max(0, oldest.expiresAt - Date.now()),
+    );
     return () => window.clearTimeout(timer);
-  }, [freshCalls]);
+  }, [freshBatches]);
+
+  const freshCalls = new Map<string, number>();
+  for (const batch of freshBatches) {
+    for (const id of batch.callIds) freshCalls.set(id, batch.id);
+  }
 
   return { freshCalls, arrival, announcement };
 }

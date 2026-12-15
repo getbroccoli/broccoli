@@ -3,10 +3,14 @@ process.env.TZ = "America/Los_Angeles";
 import { expect, it } from "vitest";
 
 import {
+  agentActivityExactDateTime,
   agentActivityExactTime,
   agentActivityNextTimeChange,
+  agentActivitySpansDays,
   agentActivityTime,
 } from "./agentActivityTime";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const callAt = (now: Date, offsetMs: number) => ({
   calledAt: new Date(now.getTime() + offsetMs).toISOString(),
@@ -103,6 +107,48 @@ it("uses the browser time zone for the exact time when none is requested", () =>
   expect(agentActivityExactTime("2026-12-15T17:18:42.000Z")).toBe("09:18:42");
 });
 
+it("shows the exact date and time to the second", () => {
+  expect(agentActivityExactDateTime("2026-12-15T17:18:42.000Z", "UTC")).toBe("15 Dec, 17:18:42");
+});
+
+it("shows leading zeros in the exact date and time", () => {
+  expect(agentActivityExactDateTime("2026-12-05T05:04:09.000Z", "UTC")).toBe("5 Dec, 05:04:09");
+});
+
+it("shows the exact date and time in the requested time zone", () => {
+  expect(agentActivityExactDateTime("2026-12-15T17:18:42.000Z", "America/Los_Angeles")).toBe(
+    "15 Dec, 09:18:42",
+  );
+});
+
+it("does not span days without calls", () => {
+  expect(agentActivitySpansDays([])).toBe(false);
+});
+
+it("does not span days for a single call", () => {
+  const calls = [{ calledAt: "2026-12-15T17:00:00.000Z" }];
+
+  expect(agentActivitySpansDays(calls)).toBe(false);
+});
+
+it("does not span days for calls on the same local day", () => {
+  const calls = [
+    { calledAt: "2026-12-15T17:00:00.000Z" },
+    { calledAt: "2026-12-15T20:00:00.000Z" },
+  ];
+
+  expect(agentActivitySpansDays(calls)).toBe(false);
+});
+
+it("spans days for calls on different local days in the requested time zone", () => {
+  const calls = [
+    { calledAt: "2026-12-15T07:00:00.000Z" },
+    { calledAt: "2026-12-15T09:00:00.000Z" },
+  ];
+
+  expect(agentActivitySpansDays(calls, "America/Los_Angeles")).toBe(true);
+});
+
 it("returns null next time change without calls", () => {
   const now = new Date("2026-12-15T20:00:00.000Z");
 
@@ -141,4 +187,18 @@ it("returns the time until a future call stops saying just now", () => {
   const calls = [callAt(now, 30_000)];
 
   expect(agentActivityNextTimeChange(calls, now)).toBe(90_000);
+});
+
+it("returns the time until the earliest 30-day retention expiry", () => {
+  const now = new Date("2026-12-15T20:00:00.000Z");
+  const calls = [callAt(now, -(30 * DAY_MS - 60 * 60 * 1000))];
+
+  expect(agentActivityNextTimeChange(calls, now)).toBe(3_600_000);
+});
+
+it("ignores an already expired call for the retention timer", () => {
+  const now = new Date("2026-12-15T20:00:00.000Z");
+  const calls = [callAt(now, -30 * DAY_MS - 1)];
+
+  expect(agentActivityNextTimeChange(calls, now)).toBe(nextMidnightDelay(now));
 });

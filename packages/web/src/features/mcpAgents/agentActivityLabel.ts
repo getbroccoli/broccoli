@@ -41,6 +41,21 @@ export function agentActivityHasMixedCallers(
   return keys.size > 1;
 }
 
+/**
+ * Whether rows show their caller. Mixed callers always do; a sole caller is omitted only when
+ * the connected card already names that same caller.
+ */
+export function agentActivityShowsCallers(
+  calls: readonly AgentCaller[],
+  person: string,
+  identifiedCaller?: string,
+): boolean {
+  if (agentActivityHasMixedCallers(calls, person)) return true;
+  const [first] = calls;
+  if (!first) return false;
+  return agentActivityCaller(first, person).label !== identifiedCaller;
+}
+
 /** What the agent did, in the person's words; never what it read or asked. */
 export function agentActivityLabel({ tool, resultCount }: AgentCall): string {
   switch (tool) {

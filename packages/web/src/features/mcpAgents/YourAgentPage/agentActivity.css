@@ -19,8 +19,7 @@
 }
 
 /* A new answered row tints once as its batch arrives. */
-.agent-activity-fresh-a,
-.agent-activity-fresh-b {
+.agent-activity-tint {
   animation: agent-activity-tint 1200ms ease-out;
 }
 
@@ -41,8 +40,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .agent-activity-fresh-a,
-  .agent-activity-fresh-b {
+  .agent-activity-tint {
     animation: none;
   }
 }
