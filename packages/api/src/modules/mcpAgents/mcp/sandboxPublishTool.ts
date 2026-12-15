@@ -1,4 +1,3 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ApplicationError } from "@getbroccoli/sdk";
 import type { AgentToolRun } from "@getbroccoli/sdk/agents";
 
@@ -6,6 +5,7 @@ import { AGENT_PUBLISH_SCOPE } from "../../../core/agentAccess";
 import type { ReleaseStopRequest } from "../../../core/liveStop";
 import { type BuildApprovals, PreviewChangedError } from "../../../core/sandboxes";
 import type { AgentCaller } from "./mcpAgentTools";
+import type { AgentToolRegistrar } from "./mcpAgentToolInput";
 import { SANDBOX_PUBLISH } from "./sandboxToolDefinitions";
 
 /** What sandbox_publish needs: live's approvals, absent off live, and a stop once the answer is sent. */
@@ -21,7 +21,7 @@ export function mayPublish(ctx: AgentCaller["ctx"]): boolean {
 
 /** `sandbox_publish`, only for a connection given the publish scope. */
 export function registerPublishTool(
-  server: McpServer,
+  server: AgentToolRegistrar,
   ctx: AgentCaller["ctx"],
   publishing: Publishing,
   run: AgentToolRun,

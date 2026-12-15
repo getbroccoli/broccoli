@@ -145,7 +145,7 @@ test("an agent acts with Employee's saved grants", async ({ env }) => {
   };
 
   const found = await callMcpTool(env, data.mcpAgents.createAgentToken.secret, "find_people", {
-    query: "Dan",
+    search: "Dan",
   });
 
   expect(await found.json()).toMatchObject({

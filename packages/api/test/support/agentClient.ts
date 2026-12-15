@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
+import { expect } from "vitest";
 
 import type { Browser } from "./browser";
 import type { TestEnv } from "./testEnv";
@@ -129,6 +130,37 @@ export function refreshAgent(
   });
 }
 
+/** A tool call's result, as the MCP server answers it on the JSON-RPC `result` path. */
+export interface McpToolResult {
+  isError?: boolean;
+  content?: { type: string; text?: string }[];
+  structuredContent?: unknown;
+}
+
+export async function toolResultOf(response: Response): Promise<McpToolResult> {
+  const { result } = (await response.json()) as { result: McpToolResult };
+  return result;
+}
+
+/**
+ * Asserts a tool call failed as invalid arguments: names the tool and each unsupported key,
+ * points at `tools/list`, and echoes none of the submitted values.
+ */
+export function expectUnsupportedArguments(
+  result: McpToolResult,
+  tool: string,
+  unsupported: readonly string[],
+  submitted: readonly unknown[] = [],
+): void {
+  expect(result).toMatchObject({ isError: true, content: [{ type: "text" }] });
+  expect(result.structuredContent).toBeUndefined();
+  const text = result.content?.[0]?.text ?? "";
+  expect(text).toContain(tool);
+  for (const key of unsupported) expect(text).toMatch(fieldNameToken(key));
+  expect(text).toContain("tools/list");
+  for (const value of submitted) expect(text).not.toContain(String(value));
+}
+
 export function callMcpTool(
   env: Pick<TestEnv, "url">,
   accessToken: string,
@@ -168,4 +200,9 @@ export async function authorize(
   assert.equal(response.status, 200);
   const { url } = (await response.json()) as { url: string };
   return new URL(url, env.url);
+}
+
+/** A field name that is not part of a longer identifier. */
+function fieldNameToken(key: string): RegExp {
+  return new RegExp(`(?<![\\w$])${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w$])`);
 }

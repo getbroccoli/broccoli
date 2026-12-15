@@ -1,8 +1,11 @@
 import type { Logger } from "@getbroccoli/sdk";
 import type express from "express";
-import type { AugmentedRequest } from "express-rate-limit";
+import { rateLimit, type AugmentedRequest } from "express-rate-limit";
 
-import type { AgentLocals } from "./mcpAgentTools";
+import type { AgentActivityService } from "../../../core/agentAccess";
+import { CALLS_PER_PERSON_PER_MINUTE } from "./mcpAgentInstructions";
+import { recordRefusedActivity } from "./mcpAgentRefusal";
+import { agentOf, type AgentLocals, toolOf } from "./mcpAgentTools";
 
 /** Both call limits count the calls of one minute. */
 export const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -18,14 +21,25 @@ const ABOUT_CALLER: Record<LimitedBy, string> = {
 
 /**
  * Answers a call over the limit with how long to wait before the next one, as a JSON-RPC error the
- * model reads. express-rate-limit sets `Retry-After` from the same reset time.
+ * model reads. express-rate-limit sets `Retry-After` from the same reset time. `onLimited` runs
+ * before the answer, so a refused offered call is recorded first.
  */
-export function rateLimitRefusal(logger: Logger, limitedBy: LimitedBy): express.RequestHandler {
-  return (request, response) => {
+export function rateLimitRefusal(
+  logger: Logger,
+  limitedBy: LimitedBy,
+  onLimited?: (request: express.Request, response: express.Response) => Promise<string | null>,
+): express.RequestHandler {
+  return async (request, response) => {
     const limited = (request as AugmentedRequest).rateLimit!;
     const retryAfterSeconds = retryAfterSecondsOf(limited.resetTime);
+    const tool = await onLimited?.(request, response);
     logger.warn(
-      { limiter: limitedBy, retryAfterSeconds, userId: userIdOf(response) },
+      {
+        limiter: limitedBy,
+        retryAfterSeconds,
+        userId: userIdOf(response),
+        ...(tool ? { tool } : {}),
+      },
       "MCP call rate limited",
     );
     response.status(429).json({
@@ -43,6 +57,28 @@ export function rateLimitRefusal(logger: Logger, limitedBy: LimitedBy): express.
       id: jsonRpcIdOf(request.body),
     });
   };
+}
+
+/** The per-person call limit; an offered tool call over it is refused and recorded. */
+export function personRateLimit(
+  logger: Logger,
+  activity: AgentActivityService,
+): express.RequestHandler {
+  return rateLimit({
+    windowMs: RATE_LIMIT_WINDOW_MS,
+    limit: CALLS_PER_PERSON_PER_MINUTE,
+    keyGenerator: (_request, response) => agentOf(response).ctx.user!.userId,
+    handler: rateLimitRefusal(logger, "person", async (_request, response) => {
+      const caller = agentOf(response);
+      const tool = toolOf(response);
+      if (!tool) return null;
+      await recordRefusedActivity(
+        { ctx: caller.ctx, clientId: caller.clientId, activity },
+        tool.name,
+      );
+      return tool.name;
+    }),
+  });
 }
 
 /** The seconds until the limit resets, at least one so a caller never reads no wait at all. */

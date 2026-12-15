@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { readFileSync } from "node:fs";
+import type express from "express";
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import type { Logger } from "@getbroccoli/sdk";
 import type { AgentToolCall, AgentToolPart, AgentToolRun } from "@getbroccoli/sdk/agents";
@@ -26,9 +27,11 @@ import {
   SHOW_APPROVAL,
   UPDATE_MODULE_OPTIONS,
   WHO_AM_I,
+  type AgentToolDefinition,
 } from "./mcpAgentToolDefinitions";
 import { moduleGuideStart } from "./moduleGuide";
-import { SANDBOX_TOOL_AREA } from "./sandboxToolDefinitions";
+import { type AgentToolRegistrar, guardedToolRegistrar } from "./mcpAgentToolInput";
+import { SANDBOX_TOOL_AREA, SANDBOX_TOOLS } from "./sandboxToolDefinitions";
 import { registerSandboxTools, type SandboxTools } from "./sandboxTools";
 
 export { MCP_AGENT_TOOLS } from "./mcpAgentToolDefinitions";
@@ -48,7 +51,17 @@ export interface AgentCaller {
 /** What a request keeps about the person and agent its sign-in resolved; the address limit answers before that. */
 export interface AgentLocals {
   agent?: AgentCaller;
+  tool?: CalledTool | null;
 }
+
+/** A tool a request calls, with the scope and the area its token must hold. */
+export interface CalledTool {
+  name: string;
+  scope: string;
+  area: string;
+}
+
+export type OfferedTools = Record<string, AgentToolDefinition>;
 
 /** The card a chat app shows for a task to decide; read once, shipped next to this file. */
 const APPROVAL_CARD_HTML = readFileSync(new URL("./approvalCard.html", import.meta.url), "utf8");
@@ -64,6 +77,49 @@ export function agentTokenIdOf({
   clientId,
 }: Pick<AgentCaller, "ctx" | "clientId">): string | null {
   return clientId === AGENT_TOKEN_CLIENT_ID ? (ctx.agentConnection?.id ?? null) : null;
+}
+
+/** The person and agent `asAgent` resolved for this call. */
+export function agentOf(response: express.Response): AgentCaller {
+  return (response.locals as AgentLocals).agent!;
+}
+
+/** The offered tool `asAgent` resolved for this call, if any. */
+export function toolOf(response: express.Response): CalledTool | null {
+  return (response.locals as AgentLocals).tool ?? null;
+}
+
+/**
+ * The offered tool a request calls, with the scope it needs; null for a request that runs none,
+ * such as a tools list or an unknown tool.
+ */
+export function toolCalledBy(body: unknown, offered: OfferedTools): CalledTool | null {
+  const { method, params } = (body ?? {}) as { method?: unknown; params?: { name?: unknown } };
+  const name = params?.name;
+  if (method !== "tools/call" || typeof name !== "string" || !Object.hasOwn(offered, name)) {
+    return null;
+  }
+  const { scope, area } = offered[name]!;
+  return { name, scope, area };
+}
+
+/** The tools this build offers agents, with their scopes and areas: the built-in ones, the sandbox ones and its modules'. */
+export function offeredTools(
+  toolParts: readonly ModuleToolPart[],
+  sandboxes?: SandboxTools,
+): OfferedTools {
+  const offered: OfferedTools = {
+    ...MCP_AGENT_TOOLS,
+    ...(sandboxes ? SANDBOX_TOOLS : {}),
+  };
+  for (const { module, part } of toolParts) {
+    for (const [name, { scope }] of Object.entries(part.scopes)) {
+      // A second declaration would override a tool's scope while another handler answers.
+      if (Object.hasOwn(offered, name)) throw new Error(`The agent tool ${name} is offered twice`);
+      offered[name] = { scope, area: module };
+    }
+  }
+  return offered;
 }
 
 /** Adds the tools `caller` reaches to `server`, each acting as the person behind `caller` and recording its call. */
@@ -83,17 +139,18 @@ export function registerMcpAgentTools(
   const { reach } = caller;
   const { tools, toolParts, sandboxes } = dependencies;
   const run: AgentToolRun = (call) => resultOf(call, caller, dependencies);
-  registerBuiltInTools(server, caller, tools, run);
-  registerModuleToolParts(server, caller, toolParts, run);
+  const registrar = guardedToolRegistrar(server);
+  registerBuiltInTools(registrar, caller, tools, run);
+  registerModuleToolParts(registrar, caller, toolParts, run);
   // The approval card is a person's decision, so no token reaches its tools.
-  if (reach === null) registerApprovalTools(server, { caller, tools, run });
+  if (reach === null) registerApprovalTools(server, registrar, { caller, tools, run });
   if (sandboxes && reaches(SANDBOX_TOOL_AREA, reach))
-    registerSandboxTools(server, caller, sandboxes, run);
+    registerSandboxTools(registrar, caller, sandboxes, run);
 }
 
 /** Adds the built-in tools the token of `caller` reaches. */
 function registerBuiltInTools(
-  server: McpServer,
+  server: AgentToolRegistrar,
   { ctx, reach, origin }: AgentCaller,
   tools: McpAgentToolService,
   run: AgentToolRun,
@@ -150,7 +207,7 @@ function registerBuiltInTools(
 
 /** Adds each module's tools when the token of `caller` reaches that module. */
 function registerModuleToolParts(
-  server: McpServer,
+  server: AgentToolRegistrar,
   { ctx, reach, origin }: AgentCaller,
   toolParts: readonly ModuleToolPart[],
   run: AgentToolRun,
@@ -166,9 +223,9 @@ function registerModuleToolParts(
  * tools with a scope, so an unscoped tool would answer any token.
  */
 function scopedTools(
-  server: McpServer,
+  server: AgentToolRegistrar,
   scopes: AgentToolPart["scopes"],
-): Pick<McpServer, "registerTool"> {
+): AgentToolRegistrar {
   return {
     registerTool: (name, config, callback) => {
       if (!Object.hasOwn(scopes, name)) {
@@ -184,11 +241,12 @@ function scopedTools(
  * the one-time token Broccoli hands it beside the model's view.
  */
 function registerApprovalTools(
-  server: McpServer,
+  resources: Pick<McpServer, "registerResource">,
+  server: AgentToolRegistrar,
   { caller, tools, run }: { caller: AgentCaller; tools: McpAgentToolService; run: AgentToolRun },
 ): void {
   const { ctx, origin } = caller;
-  server.registerResource(
+  resources.registerResource(
     "approval-card",
     APPROVAL_CARD_URI,
     { title: "Approval card", mimeType: MCP_APP_MIME_TYPE },
@@ -227,13 +285,14 @@ async function resultOf<T extends object>(
     activity.recordCall(ctx, { clientId, tool, outcome, resultCount, agentTokenId });
   try {
     const value = await answer();
-    await record("answered_by_broccoli", countOf ? countOf(value) : null);
     const { shown, meta } = split ? split(value) : { shown: value, meta: undefined };
-    return {
+    const result = {
       content: [{ type: "text" as const, text: JSON.stringify(shown) }],
       structuredContent: shown as Record<string, unknown>,
       ...(meta ? { _meta: meta } : {}),
     };
+    await record("answered_by_broccoli", countOf ? countOf(value) : null);
+    return result;
   } catch (error) {
     if (error instanceof ApplicationError) {
       logger.warn({ tool, userId, code: error.code }, "MCP tool refused");

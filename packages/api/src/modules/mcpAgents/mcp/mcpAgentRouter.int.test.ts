@@ -1,25 +1,19 @@
-import express from "express";
-import { onTestFinished } from "vitest";
-import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
+import { z } from "zod";
 import type { AgentToolPart } from "@getbroccoli/sdk/agents";
 import type { Orm } from "@getbroccoli/sdk/db";
 
 import {
   agentActivityOf,
-  agentActivityService,
-  agentConnectionService,
-  agentTokenService,
   callMcpMethod,
   callMcpTool,
-  createLogger,
-  employeeDirectory,
   expect,
-  mcpAgentToolService,
-  startSimpleHttpServer,
+  expectUnsupportedArguments,
+  ownerAgent,
+  startAgentMcpServer,
   test,
+  toolResultOf,
 } from "#test/support";
-import { agentSecurityResolver } from "../../../core/agentAccess";
-import { mcpAgentRouter } from "./mcpAgentRouter";
+import type { ModuleToolPart } from "./mcpAgentTools";
 
 const EVERY_AREA = [
   "employees",
@@ -30,6 +24,11 @@ const EVERY_AREA = [
   "acme.other",
 ];
 
+const PING_PARTS: ModuleToolPart[] = [
+  { module: "acme.example", part: pingPart("acme_ping") },
+  { module: "acme.other", part: pingPart("other_ping") },
+];
+
 test("a token refused a tool outside its areas gets 403 and the call is recorded", async ({
   orm,
   seed,
@@ -38,7 +37,10 @@ test("a token refused a tool outside its areas gets 403 and the call is recorded
   const { id, secret } = await seed.agentToken({ userId: sam.id, modules: ["acme.example"] });
   const api = await serve(orm);
 
-  const response = await callMcpTool(api, secret, "find_people", { query: "Ben" });
+  const response = await callMcpTool(api, secret, "find_people", {
+    search: "Ben",
+    statuz: "done",
+  });
 
   expect(response.status).toBe(403);
   expect(await response.json()).toEqual({
@@ -121,7 +123,10 @@ test("a token with every area is refused deciding an approval", async ({ orm, se
   });
 });
 
-test("a person's 121st call within a minute is refused with the wait", async ({ orm, seed }) => {
+test("a person's 121st call within a minute refuses an offered tool with the wait and records it", async ({
+  orm,
+  seed,
+}) => {
   const sam = await seed.user({ email: "sam@example.com" });
   const { secret } = await seed.agentToken({ userId: sam.id, modules: ["acme.example"] });
   const api = await serve(orm);
@@ -129,7 +134,7 @@ test("a person's 121st call within a minute is refused with the wait", async ({ 
     expect((await callMcpMethod(api, secret, "tools/list")).status).toBe(200);
   }
 
-  const refused = await callMcpMethod(api, secret, "tools/list");
+  const refused = await callMcpTool(api, secret, "who_am_i");
 
   expect(refused.status).toBe(429);
   expect(Number(refused.headers.get("retry-after"))).toBeGreaterThanOrEqual(1);
@@ -144,28 +149,144 @@ test("a person's 121st call within a minute is refused with the wait", async ({ 
     id: 1,
   });
   expect(answer.error.data.retryAfterSeconds).toBeGreaterThanOrEqual(1);
+  const activity = await agentActivityOf(orm, sam.id);
+  expect(activity).toHaveLength(1);
+  expect(activity[0]).toMatchObject({
+    tool: "who_am_i",
+    outcome: "refused_by_broccoli",
+    resultCount: null,
+  });
 });
 
-/** The MCP router on a real server, with a token check that knows no OAuth. */
-async function serve(orm: Orm) {
-  const resolver = agentSecurityResolver(
-    { current: () => Promise.resolve(null) },
-    orm,
-    { directory: employeeDirectory(orm), profiles: PERMISSION_PROFILES },
-    { connections: agentConnectionService(orm), tokens: agentTokenService(orm) },
-  );
-  const router = mcpAgentRouter(() => Promise.resolve("https://broccoli.example"), resolver, {
-    tools: mcpAgentToolService(orm),
-    toolParts: [
-      { module: "acme.example", part: pingPart("acme_ping") },
-      { module: "acme.other", part: pingPart("other_ping") },
-    ],
-    activity: agentActivityService(orm),
-    logger: createLogger("silent"),
+test("find_people rejects an unsupported filter and still answers a valid search", async ({
+  orm,
+  seed,
+}) => {
+  await seed.employee({ firstName: "Dana" });
+  const { api, secret } = await ownerAgent(orm, seed, ["employees"], PING_PARTS);
+  const refused = await callMcpTool(api, secret, "find_people", { statuz: "done" });
+  const found = await callMcpTool(api, secret, "find_people", { search: "Dana" });
+
+  expect(refused.status).toBe(200);
+  expectUnsupportedArguments(await toolResultOf(refused), "find_people", ["statuz"], ["done"]);
+  expect(found.status).toBe(200);
+  expect(await toolResultOf(found)).toMatchObject({
+    structuredContent: { people: [{ firstName: "Dana" }] },
   });
-  const server = await startSimpleHttpServer(express().use("/api", router));
-  onTestFinished(server.stop);
-  return server;
+});
+
+test("who_am_i accepts an empty or omitted argument object and rejects any field", async ({
+  orm,
+  seed,
+}) => {
+  const sam = await seed.user({ email: "sam@example.com" });
+  const { secret } = await seed.agentToken({ userId: sam.id, modules: ["acme.example"] });
+  const api = await serve(orm);
+  const empty = await callMcpTool(api, secret, "who_am_i");
+  const omitted = await callMcpMethod(api, secret, "tools/call", { name: "who_am_i" });
+  const refused = await callMcpTool(api, secret, "who_am_i", { statuz: "done" });
+
+  expect(await toolResultOf(empty)).toMatchObject({
+    structuredContent: { email: "sam@example.com" },
+  });
+  expect(await toolResultOf(omitted)).toMatchObject({
+    structuredContent: { email: "sam@example.com" },
+  });
+  expectUnsupportedArguments(await toolResultOf(refused), "who_am_i", ["statuz"], ["done"]);
+});
+
+test("a refused invalid-argument call records one activity row and a valid call one answered", async ({
+  orm,
+  seed,
+}) => {
+  const { api, secret, owner } = await ownerAgent(orm, seed, ["employees"], PING_PARTS);
+  const userId = owner.user!.userId;
+  await callMcpTool(api, secret, "find_people", { statuz: "done" });
+
+  const refused = await agentActivityOf(orm, userId);
+  expect(refused).toHaveLength(1);
+  expect(refused[0]).toMatchObject({
+    tool: "find_people",
+    outcome: "refused_by_broccoli",
+    resultCount: null,
+  });
+
+  await callMcpTool(api, secret, "find_people", { search: "Nobody" });
+  const answered = await agentActivityOf(orm, userId);
+  expect(answered).toHaveLength(2);
+  expect(answered[0]).toMatchObject({
+    tool: "find_people",
+    outcome: "answered_by_broccoli",
+    resultCount: 0,
+  });
+});
+
+test("a tool whose result assembly fails records one failed activity row", async ({
+  orm,
+  seed,
+}) => {
+  const { api, secret, owner } = await ownerAgent(
+    orm,
+    seed,
+    ["acme.example"],
+    [...PING_PARTS, { module: "acme.example", part: brokenSplitPart() }],
+  );
+  const response = await callMcpTool(api, secret, "broken_split");
+
+  expect(response.status).toBe(200);
+  expect(await toolResultOf(response)).toMatchObject({ isError: true });
+  const activity = await agentActivityOf(orm, owner.user!.userId);
+  expect(activity).toHaveLength(1);
+  expect(activity[0]).toMatchObject({
+    tool: "broken_split",
+    outcome: "failed_in_broccoli",
+    resultCount: null,
+  });
+});
+
+test("a tool whose answer fails its output schema records one failed activity row", async ({
+  orm,
+  seed,
+}) => {
+  const { api, secret, owner } = await ownerAgent(
+    orm,
+    seed,
+    ["acme.example"],
+    [...PING_PARTS, { module: "acme.example", part: invalidOutputPart() }],
+  );
+  const response = await callMcpTool(api, secret, "invalid_output");
+
+  expect(response.status).toBe(200);
+  expect(await toolResultOf(response)).toMatchObject({ isError: true });
+  const activity = await agentActivityOf(orm, owner.user!.userId);
+  expect(activity).toHaveLength(1);
+  expect(activity[0]).toMatchObject({
+    tool: "invalid_output",
+    outcome: "failed_in_broccoli",
+    resultCount: null,
+  });
+});
+
+test("an unknown tool with an unsupported argument keeps the unknown-tool error", async ({
+  orm,
+  seed,
+}) => {
+  const sam = await seed.user({ email: "sam@example.com" });
+  const { secret } = await seed.agentToken({ userId: sam.id, modules: ["acme.example"] });
+  const api = await serve(orm);
+
+  const response = await callMcpTool(api, secret, "missing_tool", { statuz: "done" });
+  const result = await toolResultOf(response);
+
+  expect(response.status).toBe(200);
+  expect(result.isError).toBe(true);
+  expect(result.content?.[0]?.text).toContain("Tool missing_tool not found");
+  expect(result.content?.[0]?.text).not.toContain("Unsupported argument");
+});
+
+/** The MCP router with this suite's ping tools. */
+function serve(orm: Orm) {
+  return startAgentMcpServer(orm, PING_PARTS);
 }
 
 function pingPart(tool: string): AgentToolPart {
@@ -174,6 +295,35 @@ function pingPart(tool: string): AgentToolPart {
     register: (server, _ctx, run) =>
       server.registerTool(tool, {}, () =>
         run({ tool, answer: () => Promise.resolve({ pong: tool }) }),
+      ),
+  };
+}
+
+function brokenSplitPart(): AgentToolPart {
+  return {
+    scopes: { broken_split: { scope: "broccoli:read" } },
+    register: (server, _ctx, run) =>
+      server.registerTool("broken_split", {}, () =>
+        run({
+          tool: "broken_split",
+          answer: () => Promise.resolve({ answer: "ok" }),
+          split: () => {
+            throw new Error("cannot split");
+          },
+        }),
+      ),
+  };
+}
+
+function invalidOutputPart(): AgentToolPart {
+  return {
+    scopes: { invalid_output: { scope: "broccoli:read" } },
+    register: (server, _ctx, run) =>
+      server.registerTool("invalid_output", { outputSchema: { ok: z.string() } }, () =>
+        run({
+          tool: "invalid_output",
+          answer: () => Promise.resolve({ ok: 123 }),
+        }),
       ),
   };
 }

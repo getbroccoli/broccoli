@@ -4,7 +4,7 @@ import type express from "express";
 
 import type { AgentActivityService } from "../../../core/agentAccess";
 import { NEVER_WITH_TOKEN } from "./mcpAgentToolDefinitions";
-import { reaches } from "./mcpAgentTools";
+import { type CalledTool, agentTokenIdOf, reaches } from "./mcpAgentTools";
 
 /** The body of a refusal whose cause the agent already knows from the challenge. */
 const UNAUTHORIZED_BODY = {
@@ -13,23 +13,18 @@ const UNAUTHORIZED_BODY = {
   id: null,
 };
 
-/** A tool a request calls, with the scope and the area its token must hold. */
-export interface CalledTool {
-  name: string;
-  scope: string;
-  area: string;
-}
-
 /** What refusing a call needs: who called, how Broccoli answers, and where the refusal is recorded. */
 interface RefusalDeps {
   ctx: SecurityContext;
   clientId: string;
-  agentTokenId: string | null;
   metadata: string;
   activity: AgentActivityService;
   logger: Logger;
   response: express.Response;
 }
+
+/** What recording a refusal needs, shared by calls refused before or by their tool. */
+export type RefusalRecorder = Pick<RefusalDeps, "ctx" | "clientId" | "activity" | "logger">;
 
 /** Whether a token's `reach` keeps it from a tool; an OAuth connection reaches every tool. */
 export function unreached(reach: ReadonlySet<string> | null, tool: CalledTool): boolean {
@@ -53,7 +48,7 @@ export async function refuseForScope({
   tool,
   ...refusal
 }: RefusalDeps & { tool: CalledTool }): Promise<void> {
-  await recordRefusal({ ...refusal, reason: "INSUFFICIENT_SCOPE" }, tool);
+  await recordRefusal({ ...refusal, reason: "INSUFFICIENT_SCOPE" }, tool.name);
   // Asking for write alone would drop read from the tokens the agent gets next.
   const scope = tool.scope === "broccoli:write" ? "broccoli:read broccoli:write" : tool.scope;
   refuseAgentCall(
@@ -71,7 +66,7 @@ export async function refuseOutsideArea({
   const forbidden = tool.area === NEVER_WITH_TOKEN;
   await recordRefusal(
     { ...refusal, reason: forbidden ? "TOOL_FORBIDDEN_WITH_TOKEN" : "OUTSIDE_TOKEN_AREA" },
-    tool,
+    tool.name,
   );
   const errorDescription = forbidden
     ? `This token cannot use ${tool.name}.`
@@ -82,14 +77,50 @@ export async function refuseOutsideArea({
   });
 }
 
-async function recordRefusal(
-  { ctx, clientId, agentTokenId, activity, logger, reason }: RefusalDeps & { reason: string },
-  { name }: CalledTool,
+/** Records an offered call refused before its tool ran, such as for invalid arguments. */
+export async function recordRefusalBeforeToolRan(
+  deps: RefusalRecorder,
+  toolName: string,
 ): Promise<void> {
-  logger.warn({ reason, userId: ctx.user?.userId, agentTokenId, tool: name }, "MCP call refused");
+  await recordRefusal({ ...deps, reason: "REFUSED_BEFORE_TOOL_RAN" }, toolName);
+}
+
+/** Records a refused offered call whose caller already logged why. */
+export async function recordRefusedActivity(
+  deps: Pick<RefusalRecorder, "ctx" | "clientId" | "activity">,
+  toolName: string,
+): Promise<void> {
+  await writeRefusalActivity(deps, toolName, agentTokenIdOf(deps));
+}
+
+async function recordRefusal(
+  {
+    ctx,
+    clientId,
+    activity,
+    logger,
+    reason,
+  }: RefusalRecorder & {
+    reason: string;
+  },
+  toolName: string,
+): Promise<void> {
+  const agentTokenId = agentTokenIdOf({ ctx, clientId });
+  logger.warn(
+    { reason, userId: ctx.user?.userId, agentTokenId, tool: toolName },
+    "MCP call refused",
+  );
+  await writeRefusalActivity({ ctx, clientId, activity }, toolName, agentTokenId);
+}
+
+async function writeRefusalActivity(
+  { ctx, clientId, activity }: Pick<RefusalRecorder, "ctx" | "clientId" | "activity">,
+  toolName: string,
+  agentTokenId: string | null,
+): Promise<void> {
   await activity.recordCall(ctx, {
     clientId,
-    tool: name,
+    tool: toolName,
     outcome: "refused_by_broccoli",
     resultCount: null,
     agentTokenId,

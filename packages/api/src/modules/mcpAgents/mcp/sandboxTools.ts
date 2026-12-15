@@ -1,4 +1,3 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import type { AgentToolRun } from "@getbroccoli/sdk/agents";
 import type { ZodRawShape, ZodType } from "zod";
@@ -20,6 +19,7 @@ import type { ReleaseStopRequest } from "../../../core/liveStop";
 import type { ModulePackageService } from "../../modulePackages";
 import type { SandboxReviewService } from "../app";
 import type { AgentCaller } from "./mcpAgentTools";
+import type { AgentToolRegistrar } from "./mcpAgentToolInput";
 import { mayPublish, registerPublishTool } from "./sandboxPublishTool";
 import { registerSandboxRunTools } from "./sandboxRunTools";
 import {
@@ -84,7 +84,7 @@ const SANDBOX_TOOL_DEFINITIONS = {
 
 /** Adds the sandbox tools, each acting as the person behind `caller` and recording its call. */
 export function registerSandboxTools(
-  server: McpServer,
+  server: AgentToolRegistrar,
   caller: AgentCaller,
   tools: SandboxTools,
   run: AgentToolRun,
@@ -102,7 +102,7 @@ export function registerSandboxTools(
  * agent to call again; no run exists yet for the other tools to act on.
  */
 function registerSlotRequests(
-  server: McpServer,
+  server: AgentToolRegistrar,
   ctx: AgentCaller["ctx"],
   preparation: SlotPreparation,
   run: AgentToolRun,
@@ -121,7 +121,7 @@ function registerSlotRequests(
 }
 
 function registerLiveTools(
-  server: McpServer,
+  server: AgentToolRegistrar,
   caller: AgentCaller,
   {
     sandboxes,
