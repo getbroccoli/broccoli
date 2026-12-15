@@ -17,6 +17,7 @@ import {
 import { ModuleOptionsSettingsDocument } from "@/__generated__/graphql";
 import { ExitDemoDialog, useDemoPresent } from "@/features/demo";
 import { t } from "@/i18n";
+import { useFavicon } from "@/lib/useFavicon";
 
 import { CompanyLogo } from "./CompanyLogo";
 import { useMenuFinalFocus } from "./useMenuFinalFocus";
@@ -38,6 +39,7 @@ export function WorkspaceMenu() {
   const { mode } = useRouteContext({ from: "__root__" });
   const demoPresent = useDemoPresent();
   const company = useQuery(WorkspaceMenuDocument).data?.company;
+  useFavicon(company?.logoUrl);
   const { onOpenChange, finalFocus } = useMenuFinalFocus();
   // Outside the menu, which closes when an item is chosen.
   const [exitingDemo, setExitingDemo] = useState(false);

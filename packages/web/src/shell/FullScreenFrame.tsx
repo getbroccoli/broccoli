@@ -1,6 +1,8 @@
 import { useRef, type ReactNode } from "react";
 import { Toaster } from "@getbroccoli/web-sdk/ui";
 
+import { useFavicon } from "@/lib/useFavicon";
+
 import { CompanyLogo } from "./CompanyLogo";
 import { useFocusHeadingOnNavigation } from "./useFocusHeadingOnNavigation";
 import { WorkspaceName } from "./WorkspaceName";
@@ -22,6 +24,7 @@ type Props = {
 export function FullScreenFrame({ company, banner, backLink, children }: Props) {
   const main = useRef<HTMLElement>(null);
   useFocusHeadingOnNavigation(main);
+  useFavicon(company?.logoUrl);
 
   return (
     <div className="flex h-full flex-col">
