@@ -33,6 +33,8 @@ type Props = {
 // @public (undocumented)
 type Props_2 = {
     files: readonly RecordAttachmentFile[];
+    recordType?: string;
+    recordId?: string;
     hasNextPage: boolean;
     onLoadMore: () => void;
 };
