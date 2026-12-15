@@ -203,11 +203,14 @@ What `create` may return; each key is optional except `name`:
     storage: ITEM_STORAGE,
     list: (ctx, args) => listRecords(ctx, args, ITEM_SOURCE),
     groups: (ctx, args) => countRecordGroups(ctx, args, ITEM_SOURCE),
+    count: (ctx, args) => countRecords(ctx, args, ITEM_SOURCE),
     read: (ctx, ids) => readItems(ctx, ids),
   }
   ```
 
-  `ITEM_SOURCE` is the `RecordListSource` both take: `{ db: orm, storage: ITEM_STORAGE, title: items.reference, scope: { object: ITEM }, fields: ITEM_FIELDS, toRecord }`.
+  `ITEM_SOURCE` is the `RecordListSource` they take: `{ db: orm, storage: ITEM_STORAGE, title: items.reference, scope: { object: ITEM }, fields: ITEM_FIELDS, toRecord }`.
+
+  From SDK `^0.1.34`, a port may offer `count(ctx, args)` for its list totals; give it `count: (ctx, args) => countRecords(ctx, args, ITEM_SOURCE)` with the same source as `listRecords`. It answers how many records the caller may read meet the list's filter, title search, labels and custom-field conditions, in one `count(*)` query, and Broccoli caps nothing. A port without `count` shows no total and keeps the existing tab count. With page catalog `^0.1.38`, the record list asks for the total on its first page and keeps it while paging, shows "N <labelPlural>" in its footer for the current view, filters and chips (not on grouped lists), and a Tab's `count` shows that total without a `+`.
 
   From SDK `^0.1.25`, mark a filterable `choice`, `person` or `boolean` field `groupable: true` and give the port `groups` through `countRecordGroups`, with the same source as `listRecords`. A list with a toolbar then offers a Group menu with those fields. `people` fields never group. The list shows one group per value with its count: choice options in their order, true before false, people A to Z, and records without a value last, as "—". A field the list's records hold more than 50 values of (`RECORD_GROUPS_MAX`) is refused, and the Group menu shows it as unavailable. Broccoli refuses to start a module whose port marks a field `groupable` without `groups`. A port that writes its own `groups` returns `{ value, count }` for each stored value among the records the caller may read that meet `args`, `value` in the form a filter's `equals` takes, and `null` for the records without one.
 
@@ -367,7 +370,7 @@ In the module's `deleteProject` action, handle the project's issues first in the
 
 With catalog `^0.1.24`, bind `RecordList.bulkSelection` to `{ "$bindState": "/picked" }` and give its `bulkActions` slot a Button or Menu. The list stores checked row ids as a `string[]` at `/picked` and shows **Clear** beside the actions. Use one checkbox feature per list, `bulkSelection` or `checkField`. Use separate, non-overlapping paths for row-click `selection` and each list's `bulkSelection`.
 
-With catalog `^0.1.30`, name fields in `RecordList.bulkSetFields` (choice, person, date or checkbox fields of a record type with `storage`, which a viewer's update grant covers) to get a built-in "Set `<field>`" menu for each at the start of the bulk bar. It needs `bulkSelection`, saves through Broccoli with no action of your own, skips rows the viewer may not change and says how many, and offers Undo. Write a `bulkActions` Button only for what a field menu cannot do.
+With catalog `^0.1.30`, name fields in `RecordList.bulkSetFields` (choice, person, date or checkbox fields, and from `^0.1.38` link fields, of a record type with `storage`, which a viewer's update grant covers) to get a built-in "Set `<field>`" menu for each at the start of the bulk bar. It needs `bulkSelection`, saves through Broccoli with no action of your own, skips rows the viewer may not change and says how many, and offers Undo. A link field's menu searches the linked type's records the viewer may read and offers "No `<field>`" to clear the link; an unreadable or unknown target is refused for that row. Write a `bulkActions` Button only for what a field menu cannot do.
 
 Have the bulk Button open a Dialog with `setState`, as above. Put these elements in the Dialog's children and `actions` slot, respectively:
 

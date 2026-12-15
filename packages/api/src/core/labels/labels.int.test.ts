@@ -1,15 +1,20 @@
 import { ormOf, sql, type Orm } from "@getbroccoli/sdk/db";
+import type { RecordCountArgs, RecordTypeRegistration } from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   ADMIN,
   EMPLOYEE,
   expect,
   expectBlockedBy,
+  fleet,
   labelServices,
   LABEL_TEST_RECORD_TYPE as recordType,
   recordHistory,
   signedIn,
+  SYSTEM,
   test,
+  withLabels,
 } from "#test/support";
 
 test("creates a label from a record with the next palette colour and lists it by name", async ({
@@ -287,9 +292,56 @@ test("trusted deletion removes labels only from the selected records without wri
   expect(await recordHistory.read(orm, recordType, recordId, {})).toEqual(before);
 });
 
+test("moves label conditions into count args as it does for list", async ({ orm }) => {
+  const { registration, countCalls } = labelCountPort();
+  const port = withLabels({ example: registration }, orm).example!.port!;
+  const status = { field: "status", equals: "planned" };
+  const labelsIn = (ids: string[]) => ({ field: "labels", in: ids });
+  const check = async (filter: CountFilter, expected: CountLabels) => {
+    await port.count!(SYSTEM, { filter, titleContains: "Bug" });
+    const counted = countCalls.at(-1)!;
+    expect(counted.filter).toEqual(filter.filter(({ field }) => field !== "labels"));
+    expect(counted.titleContains).toBe("Bug");
+    expect(counted.labels).toMatchObject(expected);
+  };
+
+  await check([status, labelsIn(["l1", "l2"])], { recordType, anyOf: ["l1", "l2"] });
+  await check([{ field: "labels", isEmpty: true }], { recordType, none: true });
+  const alsoAnyOf: CountLabels = { recordType, anyOf: ["l1"], alsoAnyOf: [["l2"]] };
+  await check([labelsIn(["l1"]), labelsIn(["l2"])], alsoAnyOf);
+});
+
+test("does not add count to a port without one", ({ orm }) => {
+  const { registration } = labelCountPort({ count: false });
+  expect(withLabels({ example: registration }, orm).example!.port).not.toHaveProperty("count");
+});
+
 function employeeReadingSelf(orm: Orm, employeeId: string) {
   return signedIn(orm, {
     employeeId,
     grants: [{ key: "employee.read.self", object: "employee", actions: ["read"], scope: "self" }],
   });
 }
+
+function labelCountPort({ count = true } = {}) {
+  const countCalls: RecordCountArgs[] = [];
+  const base = fleet().recordTypes!["acme.fleet.Job"]!;
+  if (!("permissions" in base)) throw new Error("Expected a scoped job type");
+  const registration = {
+    ...base,
+    labels: true,
+    port: {
+      ...base.port!,
+      ...(count && {
+        count: (_ctx: SecurityContext, args: RecordCountArgs) => (
+          countCalls.push(args),
+          Promise.resolve(3)
+        ),
+      }),
+    },
+  } satisfies RecordTypeRegistration;
+  return { registration, countCalls };
+}
+
+type CountFilter = NonNullable<RecordCountArgs["filter"]>;
+type CountLabels = NonNullable<RecordCountArgs["labels"]>;

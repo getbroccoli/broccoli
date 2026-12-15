@@ -143,4 +143,46 @@ const itemEditPage: AppPageDeclaration = {
   },
 };
 
-export const itemPages = [itemPage, itemEditPage];
+/** An Item list with views, a filter bar and bulk link set, beside an Asset tab without a port count, for QA. */
+const itemListPage: AppPageDeclaration = {
+  path: "/all-items",
+  frame: "app",
+  catalog: "^0.1.38",
+  spec: {
+    root: "page",
+    elements: {
+      page: { type: "Page", props: { title: "All items" }, children: ["tabs"] },
+      tabs: { type: "Tabs", props: {}, children: ["itemsTab", "assetsTab"] },
+      itemsTab: {
+        type: "Tab",
+        props: { label: "Items", count: true, hideWhenEmpty: true },
+        children: ["items"],
+      },
+      assetsTab: { type: "Tab", props: { label: "Assets", count: true }, children: ["assets"] },
+      items: {
+        type: "RecordList",
+        props: {
+          recordType: "acme.example.Item",
+          columns: ["reference", "asset", "assignee", "status", "date"],
+          views: [
+            { name: "All items" },
+            { name: "Open items", filter: [{ field: "status", in: ["planned", "active"] }] },
+          ],
+          toolbar: true,
+          filterBar: true,
+          optionalColumns: ["members"],
+          bulkSelection: { $bindState: "/bulk" },
+          bulkSetFields: ["asset"],
+        },
+        children: [],
+      },
+      assets: {
+        type: "RecordList",
+        props: { recordType: "acme.example.Asset", columns: ["name"] },
+        children: [],
+      },
+    },
+  },
+};
+
+export const itemPages = [itemPage, itemEditPage, itemListPage];

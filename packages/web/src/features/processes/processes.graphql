@@ -96,6 +96,7 @@ query RecordListRows(
   $first: Int! = 50
   $withAccess: Boolean! = false
   $withCreatedBy: Boolean! = false
+  $withTotalCount: Boolean! = false
 ) {
   records(
     recordType: $recordType
@@ -127,6 +128,7 @@ query RecordListRows(
       hasNextPage
       endCursor
     }
+    totalCount @include(if: $withTotalCount)
   }
 }
 

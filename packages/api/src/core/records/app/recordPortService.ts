@@ -45,7 +45,7 @@ export interface RecordPortService {
     ctx: SecurityContext,
     recordType: RecordType,
     args: PageArgs & RecordListInput & { fields?: readonly string[] | null },
-  ) => Promise<Connection<RecordRow>>;
+  ) => Promise<RecordListPage>;
   /**
    * How many of a type's records the caller may read that meet the filters hold each value of a
    * groupable field, in the order `orderedGroups` gives. Refuses as `listRecords`, and as invalid
@@ -56,6 +56,15 @@ export interface RecordPortService {
     recordType: RecordType,
     args: Pick<RecordListInput, "filter" | "titleContains"> & { field: string },
   ) => Promise<RecordGroupRow[]>;
+  /**
+   * How many of a type's records the caller may read meet the filters, or null when its port has
+   * no count. Refuses as `listRecords`.
+   */
+  countRecords: (
+    ctx: SecurityContext,
+    recordType: RecordType,
+    args: Pick<RecordListInput, "filter" | "titleContains">,
+  ) => Promise<number | null>;
   /** The records among these ids the caller may read, in their order; refuses as `listRecords`. */
   readRecordsByIds: (
     ctx: SecurityContext,
@@ -86,6 +95,12 @@ export interface RecordRow {
   values: Record<string, unknown>;
 }
 
+/** A page of ported records, with the total of every record matching its conditions read on demand. */
+export interface RecordListPage extends Connection<RecordRow> {
+  /** Counts every readable record matching the page's conditions once when first asked; null without a port count. */
+  totalCount: () => Promise<number | null>;
+}
+
 export function createRecordPortService(
   registry: RecordTypeRegistry,
   readEmployeeNames: ReadEmployeeNames = () => Promise.resolve(new Map<string, string>()),
@@ -98,7 +113,17 @@ export function createRecordPortService(
   const ported = Object.entries(registry).flatMap(([recordType, registration]) =>
     registration?.port ? [{ recordType: recordType as RecordType, registration }] : [],
   );
-  return {
+  const countRecords: RecordPortService["countRecords"] = async (
+    ctx,
+    recordType,
+    { filter, titleContains },
+  ) => {
+    const port = await readablePort(ctx, recordType, registrationOf(registry, recordType));
+    const checked = parseRecordListArgs(port.fields, { filter, titleContains }, parsing(ctx));
+    if (!port.count) return null;
+    return port.count(ctx, { filter: checked.filter, titleContains: checked.titleContains });
+  };
+  const service: RecordPortService = {
     listRecordTypes: async (ctx) => {
       const described = await Promise.all(
         ported.map(async ({ recordType, registration }) => {
@@ -124,9 +149,11 @@ export function createRecordPortService(
         parsing(ctx),
       );
       const { edges, pageInfo } = await port.list(ctx, { ...page, ...checked });
+      let total: Promise<number | null> | undefined;
       return {
         edges: edges.map(({ cursor, node }) => ({ cursor, node: rowOf(recordType, node, shown) })),
         pageInfo,
+        totalCount: () => (total ??= countRecords(ctx, recordType, { filter, titleContains })),
       };
     },
     groupRecords: async (ctx, recordType, { field, filter, titleContains }) => {
@@ -153,7 +180,9 @@ export function createRecordPortService(
       const source = { recordType, registration: registration!, port };
       return readPortRows(ctx, source, ids, shownFields(port, fields));
     },
+    countRecords,
   };
+  return service;
 }
 
 /** The most records a page holds, so a screen's page stays one bounded read. */

@@ -416,6 +416,8 @@ type RecordRowEdge {
 type RecordRowConnection {
   edges: [RecordRowEdge!]!
   pageInfo: PageInfo!
+  "How many records the caller may read that meet the list's conditions, not just this page; null when the record type's port has no count."
+  totalCount: Int
 }
 
 """

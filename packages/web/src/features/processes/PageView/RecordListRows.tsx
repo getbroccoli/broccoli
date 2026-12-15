@@ -39,6 +39,8 @@ type Props = {
   notice?: ReactNode;
   isLoading: boolean;
   pager?: DataTablePager;
+  /** Shown at the left of the footer, such as the total record count. */
+  summary?: ReactNode;
   className?: string;
 };
 
@@ -57,10 +59,12 @@ export function RecordListRows({
   notice,
   isLoading,
   pager,
+  summary,
   className,
 }: Props) {
   const placeholder = notice;
   const showPager = pager && !notice && (pager.hasNextPage || !pager.isFirstPage);
+  const showFooter = !notice && Boolean(summary || showPager);
   const value = (field: ListField, row: ListRow) => (
     <FieldValue field={field} value={row.values[field.name]} labels={labels} />
   );
@@ -129,9 +133,10 @@ export function RecordListRows({
           {groups ? groups.flatMap(groupItems) : rows.map(rowItem)}
         </ul>
       )}
-      {showPager && (
-        <div className="flex min-h-11 items-center border-t border-border/60 px-4 py-1.5">
-          <TablePager {...pager} />
+      {showFooter && (
+        <div className="flex min-h-11 items-center gap-3 border-t border-border/60 px-4 py-1.5 text-[13px] text-muted-foreground tabular-nums">
+          {summary}
+          {showPager && <TablePager {...pager} />}
         </div>
       )}
     </section>

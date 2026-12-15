@@ -63,6 +63,12 @@ it("accepts bulkSetFields when the record type's updates can change every field"
   expect(() => checkAppPages([{ ...fleetWithStorage, appPages: [page] }])).not.toThrow();
 });
 
+it("accepts bulkSetFields with an editable link field", () => {
+  const page = bulkEditJobs(["truck"]);
+
+  expect(() => checkAppPages([{ ...fleetWithStorage, appPages: [page] }])).not.toThrow();
+});
+
 it("refuses bulkSetFields with a read-only field", () => {
   const page = bulkEditJobs(["status", "assignedBy"]);
 
@@ -71,8 +77,24 @@ it("refuses bulkSetFields with a read-only field", () => {
   );
 });
 
+it("refuses bulkSetFields with a read-only link field", () => {
+  const page = bulkEditJobs(["linkedJob"]);
+
+  expect(() => checkAppPages([{ ...fleetWithStorage, appPages: [page] }])).toThrow(
+    "Module acme.fleet: page /jobs element jobs sets bulkSetFields for field linkedJob, which Job's updates can't change",
+  );
+});
+
+it("refuses bulkSetFields with a field that has no bulk menu", () => {
+  const page = bulkEditJobs(["reference"]);
+
+  expect(() => checkAppPages([{ ...fleetWithStorage, appPages: [page] }])).toThrow(
+    "Module acme.fleet: page /jobs element jobs sets bulkSetFields for field reference, which is no choice, person, date, checkbox or link field",
+  );
+});
+
 it("refuses bulkSetFields on a list of a record type without storage", () => {
-  const page = bulkEditJobs(["status"]);
+  const page = bulkEditJobs(["truck"]);
 
   expect(() => checkAppPages([{ ...fleet(), appPages: [page] }])).toThrow(
     "acme.fleet.Job keeps no storage Broccoli can save",
@@ -94,6 +116,8 @@ const jobs = pgTable("jobs", {
   status: text(),
   driverId: uuid("driver_id"),
   assignedById: uuid("assigned_by_id"),
+  truckId: uuid("truck_id"),
+  linkedJobId: uuid("linked_job_id"),
 });
 const registration = fleet().recordTypes![recordType]!;
 if (!("permissions" in registration)) throw new Error("Expected a scoped record type");
@@ -103,6 +127,7 @@ const jobPort = {
   fields: [
     ...registration.port!.fields,
     { name: "assignedBy", label: "Assigned by", kind: "person" as const },
+    { name: "linkedJob", label: "Linked job", kind: "link" as const, to: "acme.fleet.Job" },
   ],
   storage: {
     table: jobs,
@@ -112,6 +137,8 @@ const jobPort = {
       status: jobs.status,
       driver: jobs.driverId,
       assignedBy: jobs.assignedById,
+      truck: jobs.truckId,
+      linkedJob: jobs.linkedJobId,
     },
   },
 };
@@ -121,7 +148,7 @@ const fleetWithStorage = fleet({
       ...registration,
       permissions: {
         ...registration.permissions,
-        editableFields: ["reference", "status", "driver"],
+        editableFields: ["reference", "status", "driver", "truck"],
       },
       port: jobPort,
     },

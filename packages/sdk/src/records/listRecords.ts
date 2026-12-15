@@ -35,8 +35,8 @@ import type {
   FieldDescription,
   FieldKind,
   PortRecord,
+  RecordCountArgs,
   RecordCondition,
-  RecordGroupArgs,
   RecordListArgs,
 } from "./recordTypeRegistration";
 
@@ -105,7 +105,7 @@ export function listRecords<Table extends PgTable>(
 export function matchingConditions<Table extends PgTable>(
   source: ReturnType<typeof tableSourceOf<Table>>,
   readable: RecordScope,
-  { filter = [], titleContains, customFields = [], labels }: Omit<RecordGroupArgs, "field">,
+  { filter = [], titleContains, customFields = [], labels }: RecordCountArgs,
 ): (SQL | undefined)[] {
   return [
     // Without a subject column every record is about nobody, which every read grant reaches.

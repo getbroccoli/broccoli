@@ -108,6 +108,16 @@ On the same stack, at 1440 and 390 px.
 - [ ] Checking a row swaps the toolbar for the bulk bar in the same place; the bar stays while the rows reload after Set, its buttons disabled until they load.
 - [ ] Open a page with tabs and check the active underline and any tab counts. On an asset page the read-only side values share the edit rows' label alignment and show as plain text. A `RecordDetail` in the main column still shows its card.
 
+## Bulk set links and list totals
+
+On the example module's All items page (`/all-items`) with at least two pages of items and two assets, at 1440 and 390 px:
+
+- [ ] Tick items on page one and page two, open Set Asset, type part of another asset's name in the search and pick it: every ticked item changes, the rows reload, and both assets' pages show updated points done and points in all. Tick items and pick "No asset": they unlink.
+- [ ] On a list where the viewer may update some checked rows but not others, Set Asset saves the rows they may change and the warning says "N of M not changed"; Undo restores the changed rows. Rewrite a saveFieldOfMany request so one row's value is a hidden or deleted asset id: that row is refused while the others save, and no partial single-row failure appears.
+- [ ] The link menu shows "No `<field>`" first and only linked records the viewer may read; while a search is unsettled its record rows are disabled, an empty search says "No records found." and a failed search says "Couldn’t search records. Type again to retry."; Escape closes it and returns focus to "Set `<field>`", and keyboard arrows and Enter pick a row. At 390 px the menu stays inside the viewport.
+- [ ] The list footer shows the full total as "N items" beside the pager, also with a single page. Changing the view, a filter or a chip updates it after the first page loads; moving to page two keeps it. Without a port count, the Assets list shows no footer total and behaves as before. Grouped lists keep their group counts and show no footer total; a folded list keeps its title count.
+- [ ] The Items tab's count shows the full total without a `+` and stays while paging; the Assets tab on the same page keeps the first-page count with a `+` when more pages follow. At 390 px the footer stays inside the viewport beside the pager and the count reads as plain text with tabular numerals.
+
 ## Viewer filter chips
 
 - [ ] Set `filterBar: true` on an Item `RecordList` with a list filter excluding Done and an active view with its own filter and at least two pages. Start on page two. Pick Planned from Choice values and confirm the list returns to page one with only Planned items from the view. Add Assignee and check both chips apply. Link, Markdown and multi-person fields stay out of Fields.

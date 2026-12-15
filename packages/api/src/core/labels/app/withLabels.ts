@@ -3,6 +3,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 import type {
   FieldDescription,
   PortRecord,
+  RecordCountArgs,
   RecordGroupArgs,
   RecordListArgs,
   RecordPort,
@@ -56,6 +57,10 @@ function labelPort<Port extends RecordPort>(port: Port, orm: Orm, recordType: Re
     ...(port.groups && {
       groups: (ctx: SecurityContext, args: RecordGroupArgs) =>
         port.groups!(ctx, listArgs(recordType, args)),
+    }),
+    ...(port.count && {
+      count: (ctx: SecurityContext, args: RecordCountArgs) =>
+        port.count!(ctx, listArgs(recordType, args)),
     }),
     read: async (ctx, ids) => {
       const rows = await port.read(ctx, ids);

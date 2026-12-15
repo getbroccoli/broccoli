@@ -26,9 +26,10 @@ import { COLOUR_CLASSES, useLabels } from "@/features/labels";
 
 import { cachedRecordTitle } from "../cache";
 import { CREATED_BY, fieldsOf, type ListField } from "./listField";
-import { listQueryOf, type ListSearch } from "./listQueryOf";
+import { listQueryOf, totalMembershipOf, type ListSearch } from "./listQueryOf";
 import { useTooManyGroups } from "@/lib/listPage";
 import { useRecordGroups } from "./useRecordGroups";
+import { useRecordListTotal } from "./useRecordListTotal";
 import { useSavedRecordListView } from "./useSavedRecordListView";
 
 /**
@@ -41,12 +42,14 @@ function useRecordRows({
   query,
   skip,
   clearGroup,
+  membership,
 }: {
   variables: Omit<RecordListRowsQueryVariables, "after" | "first">;
   after: string | null;
   query: Pick<ReturnType<typeof listQueryOf>, "group" | "folded">;
   skip: boolean;
   clearGroup: () => void;
+  membership: string;
 }) {
   const grouped = useRecordGroups({
     field: query.group?.name,
@@ -55,16 +58,19 @@ function useRecordRows({
     skip,
   });
   const records = useQuery(RecordListRowsDocument, {
-    variables: { ...variables, after },
+    variables: { ...variables, after, withTotalCount: after === null },
     // A grouped list reads its rows group by group.
     skip: skip || Boolean(query.group),
     // Rows hold only the fields asked for: kept out of the cache, two lists of one record type
     // showing different fields never overwrite each other's values.
     fetchPolicy: "no-cache",
   });
+  const askedTotal =
+    after === null && !records.loading ? records.data?.records.totalCount : undefined;
+  const total = useRecordListTotal(membership, askedTotal);
   const readIds = useReadIds(variables);
   const tooManyGroups = useTooManyGroups(grouped.error, query.group?.name, clearGroup);
-  return { records, grouped, readIds, tooManyGroups };
+  return { records, grouped, readIds, tooManyGroups, total };
 }
 
 /** Reads one page of a record list, starting again when its query changes. */
@@ -78,9 +84,7 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
   const cache = useCache();
   const labelOptions = useFilterLabels(fields, props.filterBar);
   // A view's chips only need each field's kind and options, not the records a link chip names.
-  const viewFields = props.filterBar
-    ? recordFilterFields(type?.fields ?? [], [], cache, labelOptions)
-    : [];
+  const viewFields = viewFieldsOf(props.filterBar, type?.fields ?? [], cache, labelOptions);
   const query = listQueryOf(search, props, fields, viewFields);
   const viewer = useRecordListChips({
     filterBar: props.filterBar,
@@ -109,6 +113,7 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
     query,
     skip: !type,
     clearGroup: () => changeSearch({ group: undefined, folded: undefined }),
+    membership: totalMembershipOf(recordType, filter),
   });
   return {
     types,
@@ -150,6 +155,15 @@ function useReadIds({
     },
     [client, queryKey],
   );
+}
+
+function viewFieldsOf(
+  filterBar: boolean | undefined,
+  fields: readonly ListField[],
+  cache: ApolloCache,
+  labels: readonly LabelOption[],
+) {
+  return filterBar ? recordFilterFields(fields, [], cache, labels) : [];
 }
 
 /** The shared labels a labels chip picks from, read only for a filter bar that offers them. */

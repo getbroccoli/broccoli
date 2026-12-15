@@ -58,7 +58,7 @@ export function RecordListPart({
     Boolean(bindings?.checkState) || changeEvent.bound || Boolean(element.props.bulkSetFields),
   );
   const { types, type, query, after, changeSearch, viewer } = listState;
-  const { listRead, connection, groupCount, more, tableGroups, rows, matching, pager } =
+  const { listRead, connection, groupCount, more, total, tableGroups, rows, matching, pager } =
     shownRowsOf(listState, element.props.recordType);
   const { refresh: refreshPage } = useContext(PageCall);
   const listId = useRecordListId(element.props.recordType);
@@ -73,6 +73,7 @@ export function RecordListPart({
     query.group ? groupCount : after === null ? connection?.edges.length : undefined,
     more,
     main || canFilter,
+    total,
   );
   const fields = columns.flatMap(
     (name) => fieldsOf(type).find((field) => field.name === name) ?? [],
@@ -104,6 +105,7 @@ export function RecordListPart({
     // The rows wait on the record type, so a failed type read is the one to try again.
     retry: () => void (types.error ? types.refetch() : listRead.refetch()),
   });
+  const summary = summaryOf(notice, total, type?.labelPlural);
   const isLoading = listRead.loading && Boolean(listRead.data);
   const bulk = useRecordListBulk(
     element.props.bulkSelection,
@@ -113,11 +115,7 @@ export function RecordListPart({
   );
   const selecting = bulk && bulk.selectedIds.size > 0;
   // A list with no rows on its first page says so in one line, without headers or an illustration.
-  const noRows =
-    !notice &&
-    after === null &&
-    listRead.data !== undefined &&
-    (tableGroups ? tableGroups.length === 0 : !rows?.length);
+  const noRows = hasNoRows(notice, after, listRead.data, tableGroups, rows);
   // A filter that matches nothing keeps the table, so the toolbar and the chip being typed stay put.
   const emptyLine = noRows && !filtered;
   const foldedEmpty =
@@ -179,6 +177,7 @@ export function RecordListPart({
           emptyState={null}
           notice={rowsNotice}
           pager={pager}
+          summary={summary}
         />
       </div>
       <RecordListRows
@@ -195,6 +194,7 @@ export function RecordListPart({
         notice={rowsNotice}
         isLoading={isLoading}
         pager={pager}
+        summary={summary}
       />
     </>
   );
@@ -253,6 +253,33 @@ function EmptyRecordList({ title, actions }: { title: string; actions: ReactNode
 function nextSortOf(current: DataTableSort | undefined, { key, direction }: DataTableSort) {
   if (current?.key === key && current.direction === "desc") return undefined;
   return direction === "asc" ? key : `-${key}`;
+}
+
+function summaryOf(
+  notice: ReactNode,
+  total: number | null | undefined,
+  labelPlural: string | undefined,
+): string | undefined {
+  if (notice || total == null || total <= 0) return undefined;
+  return t("processes.list.total", {
+    count: String(total),
+    label: (labelPlural ?? "").toLowerCase(),
+  });
+}
+
+function hasNoRows(
+  notice: ReactNode,
+  after: string | null,
+  data: unknown,
+  tableGroups: readonly unknown[] | undefined,
+  rows: readonly unknown[] | undefined,
+): boolean {
+  return (
+    !notice &&
+    after === null &&
+    data !== undefined &&
+    (tableGroups ? tableGroups.length === 0 : !rows?.length)
+  );
 }
 
 function listNotice({

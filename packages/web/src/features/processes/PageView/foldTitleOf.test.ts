@@ -14,6 +14,10 @@ it("shows the count when all rows are loaded", () => {
   expect(countTextOf(3, false)).toBe("3");
 });
 
+it("shows a full total with no plus", () => {
+  expect(foldTitleOf("Items", 15, false)).toBe("Items · 15");
+});
+
 it("adds a plus when more rows follow", () => {
   expect(countTextOf(50, true)).toBe("50+");
 });

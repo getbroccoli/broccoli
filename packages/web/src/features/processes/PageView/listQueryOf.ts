@@ -34,6 +34,11 @@ export type ListSearch = {
 };
 type RawSearch = { [K in keyof ListSearch]?: unknown };
 
+/** The membership a list's total belongs to: its record type and resolved view, filter and chip conditions. */
+export function totalMembershipOf(recordType: string, filter: readonly unknown[]): string {
+  return JSON.stringify([recordType, filter]);
+}
+
 /**
  * Resolves the view, its chips and the list query, dropping address values this list cannot use:
  * a view's conditions the chip bar can show become chips, the rest stay hidden.

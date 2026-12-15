@@ -40,6 +40,7 @@ export { createWriteModeService, type WriteModeService } from "./writeModeServic
 export {
   createRecordPortService,
   type ReadEmployeeNames,
+  type RecordListPage,
   type RecordPortService,
   type RecordRow,
   type RecordTypeDescription,

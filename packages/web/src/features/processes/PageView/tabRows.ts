@@ -9,15 +9,31 @@ export const TabRows = createContext<{
   keepVisible(): () => void;
 } | null>(null);
 
-/** The first list of a tab counts it, using the first page of rows. */
-export function useTabRowCount(rows: number | undefined, more: boolean, keepsVisible: boolean) {
+/** What a tab shows: the port's full total without a plus when known, else the first page's rows and whether more follow. */
+export function tabCountOf(
+  total: number | null | undefined,
+  rows: number | undefined,
+  more: boolean,
+): ListCount | undefined {
+  if (total != null) return { rows: total, more: false };
+  return rows === undefined ? undefined : { rows, more };
+}
+
+/** The first list of a tab counts it, using the port's total when known or the first page of rows. */
+export function useTabRowCount(
+  rows: number | undefined,
+  more: boolean,
+  keepsVisible: boolean,
+  total?: number | null,
+) {
   const tab = use(TabRows);
   const list = useRef({});
   useEffect(() => tab?.claim(list.current), [tab]);
   useEffect(() => (keepsVisible ? tab?.keepVisible() : undefined), [tab, keepsVisible]);
   useEffect(() => {
-    if (rows !== undefined) tab?.report(list.current, { rows, more });
-  }, [tab, rows, more]);
+    const count = tabCountOf(total, rows, more);
+    if (count) tab?.report(list.current, count);
+  }, [tab, total, rows, more]);
 }
 
 /** The counts after a tab reports: the same object when the tab already holds this count. */
