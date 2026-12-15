@@ -1,5 +1,5 @@
 import { useFragment } from "@apollo/client/react";
-import { CaretUp, SignOut, User } from "@phosphor-icons/react";
+import { CaretUp, Key, SignOut, User } from "@phosphor-icons/react";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
 import { Avatar } from "@getbroccoli/web-sdk/people";
@@ -15,7 +15,7 @@ import {
 } from "@getbroccoli/web-sdk/ui";
 
 import { ProfileMenu_EmployeeFragmentDoc } from "@/__generated__/graphql";
-import { signOut } from "@/features/auth";
+import { PasswordDialog, passwordMenuItem, signOut } from "@/features/auth";
 import { t } from "@/i18n";
 import { useReloadOnIdentityChange } from "@/lib/useIdentityChange";
 import { useSessionChange } from "@/lib/useSessionChange";
@@ -27,10 +27,11 @@ const SIGN_OUT_CHANNEL = "broccoli-sign-out";
 
 /** The signed-in user's button and menu at the bottom of the left menu: their profile and signing out. */
 export function ProfileMenu() {
-  const { me, demoExpiresAt } = useRouteContext({ from: "__root__" });
+  const { me, demoExpiresAt, mode, setupStep } = useRouteContext({ from: "__root__" });
   if (!me) throw new Error("The profile menu shows only to a signed-in user");
   const { onOpenChange, finalFocus } = useMenuFinalFocus();
   const [signOutFailed, setSignOutFailed] = useState(false);
+  const [passwordDialog, setPasswordDialog] = useState<"set" | "change" | null>(null);
   // The gate then sends the signed-out user to the login page.
   const [signOutAndReload, signingOut] = useSessionChange(async () => {
     setSignOutFailed(false);
@@ -60,6 +61,13 @@ export function ProfileMenu() {
   ) : (
     <Skeleton className="size-8 shrink-0 rounded-full" />
   );
+  const passwordAction = passwordMenuItem({
+    mode,
+    setupStep,
+    actingAs: me.actingAs !== null,
+    demoExpiresAt,
+    hasPassword: me.hasPassword,
+  });
 
   return (
     <div className="shrink-0 md:mt-auto">
@@ -125,6 +133,12 @@ export function ProfileMenu() {
             <User size={14} />
             {t("nav.myProfile")}
           </DropdownMenuItem>
+          {passwordAction && (
+            <DropdownMenuItem onClick={() => setPasswordDialog(passwordAction)}>
+              <Key size={14} />
+              {t("auth.password.menu")}
+            </DropdownMenuItem>
+          )}
           {/* The demo's provisional owner has no password, so signing out would lock them out. */}
           {!demoExpiresAt && (
             <DropdownMenuItem disabled={signingOut} onClick={() => signOutAndReload()}>
@@ -134,6 +148,13 @@ export function ProfileMenu() {
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      {passwordDialog && (
+        <PasswordDialog
+          mode={passwordDialog}
+          email={me.email}
+          onClose={() => setPasswordDialog(null)}
+        />
+      )}
     </div>
   );
 }

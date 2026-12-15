@@ -117,6 +117,20 @@ test("refuses password reset requests while acting", async ({ env }) => {
   expect(await refused.json()).toMatchObject({ code: "ACTING_AS_EMPLOYEE" });
 });
 
+test("refuses password changes while acting", async ({ env }) => {
+  const { browser } = await signInAdmin(env);
+  const employee = await env.seed.employee();
+  await startActing(browser, employee.id);
+
+  const refused = await browser.post("/api/auth/change-password", {
+    currentPassword: TEST_OWNER.password,
+    newPassword: "a new correct horse battery staple",
+  });
+
+  expect(refused.status).toBe(403);
+  expect(await refused.json()).toMatchObject({ code: "ACTING_AS_EMPLOYEE" });
+});
+
 test("a moved report ends acting on the first refused auth request", async ({ env }) => {
   await env.seed.owner();
   const manager = await signInEmployee(env, "Robin");

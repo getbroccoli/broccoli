@@ -13,6 +13,8 @@ interface NewPasswordFieldProps {
   onChange: (value: string) => void;
   onBlur: () => void;
   error: string | undefined;
+  /** The field's label; defaults to "Password". */
+  label?: string;
   /** While true the password cannot be typed or generated; it can still be shown and copied. */
   readOnly: boolean;
   inputRef?: Ref<HTMLInputElement>;
@@ -25,6 +27,7 @@ export function NewPasswordField({
   onChange,
   onBlur,
   error,
+  label,
   readOnly,
   inputRef,
 }: NewPasswordFieldProps) {
@@ -46,7 +49,7 @@ export function NewPasswordField({
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={id}>
-          {t("setup.owner.password")}
+          {label ?? t("setup.owner.password")}
           <span aria-hidden className="text-destructive">
             *
           </span>

@@ -2,6 +2,7 @@ import type { Orm } from "@getbroccoli/sdk/db";
 import { type ProfileDefinitions, type SecurityContext } from "@getbroccoli/sdk/security";
 import { mutationPayload } from "@getbroccoli/sdk/graphql";
 
+import { readUserHasPassword } from "../../../core/auth";
 import type { Mode } from "../../../core/env";
 import type { Resolvers, ResolversTypes } from "../../../core/graphql";
 import {
@@ -71,6 +72,15 @@ export interface SetupView {
   passwordResetByEmail: boolean;
 }
 
+/** The signed-in user as `Query.me` reads it; modules add fields and `User` resolvers add the rest. */
+export interface UserView {
+  id: string;
+  email: string;
+  isOwner: boolean;
+  permissionProfiles: string[];
+  operations: string[];
+}
+
 export function createResolvers(
   {
     orm,
@@ -114,6 +124,9 @@ export function createResolvers(
       ai: async (_parent, _args, context) => toGraphql(await aiSettings.read(context.getActor())),
       mail: async (_parent, _args, context) =>
         toMailGraphql(await mailSettings.read(context.getActor())),
+    },
+    User: {
+      hasPassword: (user) => readUserHasPassword(orm, user.id),
     },
     Mutation: {
       system: () => ({}),

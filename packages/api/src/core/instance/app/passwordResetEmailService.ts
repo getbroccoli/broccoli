@@ -12,7 +12,8 @@ import { PASSWORD_RESET_TEMPLATE } from "./passwordReset.email";
 
 /**
  * Emails the link of Better Auth's password reset, from a job so every address answers alike and
- * a failed send retries. Only a user with a password gets one, and only while the instance sends email.
+ * a failed send retries. Only a user with a password or managed sign-in account gets one, and only
+ * while the instance sends email.
  */
 export interface PasswordResetEmailService {
   /** Better Auth's `sendResetPassword`, as the system: queues the email, or does nothing. */
@@ -60,7 +61,7 @@ export function createPasswordResetEmailService({
       if ((await mailSettings.readMailer(system)) === null) {
         return;
       }
-      // Without a password the user, such as the demo's owner, would gain one through the reset.
+      // Without a password or managed sign-in account, such as the demo's owner, they would gain one.
       if ((await readEmail(orm, user.id)) === null) {
         return;
       }
@@ -79,7 +80,10 @@ export function createPasswordResetEmailService({
           const email = await readEmail(orm, userId);
           const saved = await mailSettings.readMailer(system);
           if (email === null || saved === null) {
-            logger.info({ userId }, "Password reset email dropped: no password or no email");
+            logger.info(
+              { userId },
+              "Password reset email dropped: no eligible account or no email",
+            );
             return;
           }
           const token = secretBox.decrypt(encryptedToken);

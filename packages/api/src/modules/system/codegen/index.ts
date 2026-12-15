@@ -4,4 +4,6 @@ export const codegenMappers = {
   SystemMutations: "Record<PropertyKey, never>",
   // Core reads the instance's setup state; modules add fields and resolve them.
   Setup: "./modules/system/graphql/resolvers#SetupView as SetupViewModel",
+  // Modules add fields to the signed-in user; core resolves the password fact separately.
+  User: "./modules/system/graphql/resolvers#UserView as UserViewModel",
 };

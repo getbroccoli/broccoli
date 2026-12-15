@@ -32,6 +32,28 @@ export async function requestPasswordReset(email: string): Promise<PasswordReset
   }
 }
 
+/** How changing a password ended; `invalidCurrentPassword` for a wrong current password. */
+export type ChangePasswordResult = "ok" | "invalidCurrentPassword" | "tooManyAttempts" | "failed";
+
+/** Changes the signed-in user's password; other sessions stay signed in. */
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<ChangePasswordResult> {
+  try {
+    const response = await postJson("/api/auth/change-password", { currentPassword, newPassword });
+    if (response.ok) return "ok";
+    if (response.status === 429) return "tooManyAttempts";
+    if (response.status === 400) {
+      const body = (await response.json().catch(() => null)) as { code?: string } | null;
+      if (body?.code === "INVALID_PASSWORD") return "invalidCurrentPassword";
+    }
+    return "failed";
+  } catch {
+    return "failed";
+  }
+}
+
 /** How choosing a new password ended; `linkInvalid` for a used, expired or unknown link. */
 export type PasswordResetResult = "ok" | "linkInvalid" | "failed";
 

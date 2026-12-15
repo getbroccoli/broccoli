@@ -76,6 +76,29 @@ test("asking for an unknown address answers the same and emails nothing", async 
   expect(resend.emails.map(({ body }) => body.to)).toEqual([[TEST_OWNER.email]]);
 });
 
+test("asking for a known user without an account emails nothing and answers the same", async () => {
+  const { env, owner, resend } = await startMailTestEnv();
+  const saved = await owner.graphql(SAVE_MAIL_SETTINGS, { input: RESEND_CHOICE });
+  expect(await saved.json()).toMatchObject({
+    data: { system: { saveMailSettings: { error: null } } },
+  });
+  const user = await env.seed.user({ email: "no-account@example.com" });
+  const browser = env.browser();
+
+  const withoutAccount = await browser.post("/api/auth/request-password-reset", {
+    email: user.email,
+  });
+  const known = await browser.post("/api/auth/request-password-reset", { email: TEST_OWNER.email });
+
+  expect(withoutAccount.status).toBe(200);
+  expect(known.status).toBe(200);
+  const answer = await known.json();
+  expect(answer).toMatchObject({ status: true });
+  expect(await withoutAccount.json()).toEqual(answer);
+  await expect.poll(() => resend.emails.length, { timeout: 15_000 }).toBe(1);
+  expect(resend.emails.map(({ body }) => body.to)).toEqual([[TEST_OWNER.email]]);
+});
+
 test("limits password reset requests to five a minute per IP address", async () => {
   const { env } = await startMailTestEnv();
   const browser = env.browser();

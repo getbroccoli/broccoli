@@ -6,6 +6,7 @@ A manual check of the left menu, the workspace menu, Settings and the profile me
 
 1. Start the stack and create the owner with the demo company as in [QA setup](setup.md).
 2. Sign in as `owner@example.com`.
+3. For the Set flow, the hidden states and the demo provisional owner, also use a managed workspace as in [Login and auth gate](login-and-auth-gate.md), a sandbox as in [sandboxes](sandboxes.md) and acting as in [Act as](act-as.md).
 
 ## App menu
 
@@ -31,13 +32,22 @@ A manual check of the left menu, the workspace menu, Settings and the profile me
 
 ## Profile menu
 
-- [ ] As the owner, the profile button shows initials and the email; the menu opens upward with the email, "My profile" and "Sign out". "My profile" opens People.
+- [ ] As the owner, the profile button shows initials and the email; the menu opens upward with the email, "My profile", "Password" and "Sign out". "My profile" opens People.
 - [ ] As an employee, the button shows their photo or initials, name and job title; the menu adds their email under the name, and "My profile" opens their panel.
 - [ ] In the demo without an account, the menu has no "Sign out".
+- [ ] As an owner with a password, the menu has "Password" between "My profile" and "Sign out"; it opens "Change password" with "Current password" and "New password".
+- [ ] In "Change password", a wrong current password shows "Your current password is incorrect.", keeps the dialog open and changes nothing; a right current password shows "Your password is changed." and Done closes the dialog, staying signed in on this browser.
+- [ ] After a password change, another browser that was signed in stays signed in, the old password no longer signs in, and the new one does.
+- [ ] As a managed owner without a password, "Password" opens "Set a password": it names the owner's own email, sends the link, and shows "Check your email. We sent a link to <email>. It works for one hour."; Done closes without signing out.
+- [ ] The link in that email opens `/reset-password`, sets the first password and signs out every browser; the owner then signs in with the password form or the accounts service.
+- [ ] A sixth set request within a minute shows "Too many attempts. Try again in a moment."; with the network stopped it shows "Couldn’t send the link. Try again."
+- [ ] The menu has no "Password" while acting as someone, in a sandbox, before setup is done, and for the demo's provisional owner (where "Sign out" is also absent).
+- [ ] In "Set a password" and "Change password", pending disables the buttons and fields; a validation error keeps focus in the dialog, and Escape, Cancel and Done close it.
 
 ## Narrow screens
 
 - [ ] At 390 px wide, the menu sits above the page in one row with the profile button as an avatar only; Settings swaps the row to "Back to app", "Email", "Studio", "Locations", "Departments" and "Time off", which scrolls sideways when it does not fit.
+- [ ] At 390 px wide, both password dialogs fit within the viewport with a side margin, and their footer buttons wrap and stay reachable.
 
 ## Tab icon
 

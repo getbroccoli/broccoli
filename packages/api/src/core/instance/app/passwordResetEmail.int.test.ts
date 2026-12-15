@@ -65,11 +65,63 @@ test("a managed reset is sent through the relay for a person with a password", a
   expect(mail.transports).toEqual([]);
 });
 
-test("the managed owner gets no reset email", async ({ orm, seed }) => {
+test("emails a reset link to a managed owner", async ({ orm, seed }) => {
   await seed.assignment({ instanceCredential: MANAGED_INSTANCE_CREDENTIAL });
-  const owner = await seed.owner();
+  const owner = await seed.owner({ managedAccount: true });
   const mail = fakeMail();
   const reset = passwordResetEmail(orm, { mode: "managed", mail });
+
+  await reset.queue(SYSTEM, { id: owner.user!.userId }, "reset-token");
+  expect(reset.sentJobs).toHaveLength(1);
+  await reset.jobs["instance.sendPasswordResetEmail"]!.run(reset.sentJobs[0]!.payload);
+
+  expect(mail.messages).toMatchObject([
+    {
+      template: { name: "password_reset" },
+      values: {
+        resetLink: "https://broccoli.example.com/reset-password#reset-token",
+        recipient: owner.user!.email,
+      },
+      to: owner.user!.email,
+      fromName: "Broccoli",
+    },
+  ]);
+  expect(mail.relayTransports).toContainEqual({
+    url: "http://127.0.0.1:9",
+    credential: MANAGED_INSTANCE_CREDENTIAL,
+  });
+  expect(mail.transports).toEqual([]);
+});
+
+test("queues one reset email for a user with both a password and a managed sign-in account", async ({
+  orm,
+  seed,
+}) => {
+  await seed.mailSettings();
+  const user = await seed.user({
+    email: "both@example.com",
+    password: TEST_OWNER.password,
+    managedAccount: true,
+  });
+  const mail = fakeMail();
+  const reset = passwordResetEmail(orm, { mail });
+
+  await reset.queue(SYSTEM, { id: user.id }, "reset-token");
+  expect(reset.sentJobs).toHaveLength(1);
+  await reset.jobs["instance.sendPasswordResetEmail"]!.run(reset.sentJobs[0]!.payload);
+
+  expect(mail.messages).toHaveLength(1);
+  expect(mail.messages[0]!.to).toBe("both@example.com");
+});
+
+test("queues no reset email for the self-hosted demo's provisional owner", async ({
+  orm,
+  seed,
+}) => {
+  const owner = await seed.demoOwner({ expiresAt: new Date("2099-01-01T00:00:00Z") });
+  await seed.mailSettings();
+  const mail = fakeMail();
+  const reset = passwordResetEmail(orm, { mail });
 
   await reset.queue(SYSTEM, { id: owner.user!.userId }, "reset-token");
 
@@ -77,13 +129,16 @@ test("the managed owner gets no reset email", async ({ orm, seed }) => {
   expect(mail.messages).toEqual([]);
 });
 
-test("queues no reset email for a user without a password", async ({ orm, seed }) => {
-  const owner = await seed.demoOwner({ expiresAt: new Date("2099-01-01T00:00:00Z") });
+test("queues no reset email for a user with neither a password nor a managed sign-in account", async ({
+  orm,
+  seed,
+}) => {
   await seed.mailSettings();
+  const user = await seed.user({ email: "no-account@example.com" });
   const mail = fakeMail();
   const reset = passwordResetEmail(orm, { mail });
 
-  await reset.queue(SYSTEM, { id: owner.user!.userId }, "reset-token");
+  await reset.queue(SYSTEM, { id: user.id }, "reset-token");
 
   expect(reset.sentJobs).toEqual([]);
   expect(mail.messages).toEqual([]);

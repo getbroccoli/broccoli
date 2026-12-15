@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import type { Orm } from "@getbroccoli/sdk/db";
 
-import { account, user } from "../../src/core/auth";
+import { account, MANAGED_PROVIDER_ID, user } from "../../src/core/auth";
 import { userPermissionProfiles } from "../../src/core/security";
 
 export async function seedUser(
@@ -12,12 +12,14 @@ export async function seedUser(
     id = randomUUID(),
     email,
     password,
+    managedAccount = false,
     name = "User",
     permissionProfiles = [],
   }: {
     id?: string;
     email: string;
     password?: string;
+    managedAccount?: boolean;
     name?: string;
     permissionProfiles?: string[];
   },
@@ -36,6 +38,14 @@ export async function seedUser(
       providerId: "credential",
       userId: saved.id,
       password: await hashPassword(password),
+    });
+  }
+  if (managedAccount) {
+    await orm.insert(account).values({
+      id: randomUUID(),
+      accountId: randomUUID(),
+      providerId: MANAGED_PROVIDER_ID,
+      userId: saved.id,
     });
   }
   return saved;
