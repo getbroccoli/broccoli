@@ -28,8 +28,6 @@ export function SetPasswordForm({ email, pending, onPendingChange, onClose }: Pr
     try {
       const result = await requestPasswordReset(email);
       setStatus(result === "ok" ? "sent" : result);
-    } catch {
-      setStatus("failed");
     } finally {
       onPendingChange(false);
     }

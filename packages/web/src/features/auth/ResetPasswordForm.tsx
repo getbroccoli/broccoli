@@ -5,13 +5,13 @@ import { z } from "zod";
 import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { forgetSession } from "@/apollo";
-import { NewPasswordField } from "@/features/setup";
+import { NewPasswordField, newPasswordSchema } from "@/features/setup";
 import { t, type MessageKey } from "@/i18n";
 import { useFragmentToken } from "@/lib/useFragmentToken";
+import { notifySignedOut } from "@/lib/useIdentityChange";
 
 import { DEFAULT_REDIRECT } from "./loginSearch";
 import { resetPassword, type PasswordResetResult } from "./authApi";
-import { newPasswordSchema } from "./newPasswordSchema";
 
 const resetSchema = z.object({
   password: newPasswordSchema,
@@ -38,6 +38,7 @@ export function ResetPasswordForm() {
       if (result === "ok") {
         // The reset signs out every session, this one too.
         forgetSession();
+        notifySignedOut();
         await navigate({
           to: "/login",
           search: { redirect: DEFAULT_REDIRECT, reset: "done" },

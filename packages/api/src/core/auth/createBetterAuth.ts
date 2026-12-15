@@ -97,8 +97,8 @@ export function createBetterAuth<Plugins extends BetterAuthPlugin[]>({
       defaultCookieAttributes: strictHostCookies ? { secure: true, sameSite: "strict" } : undefined,
     },
     logger: {
-      log: (level, message, ...details: unknown[]) => {
-        logger[level]({ details: safeAuthLogDetails(details) }, message);
+      log: (level, _message, ...details: unknown[]) => {
+        logger[level]({ details: safeAuthLogDetails(details) }, "Better Auth reported an issue");
       },
     },
   });

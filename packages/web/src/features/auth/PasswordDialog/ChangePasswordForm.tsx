@@ -1,16 +1,14 @@
-import { useForm } from "@tanstack/react-form";
-import { useState } from "react";
+import { useForm, useStore } from "@tanstack/react-form";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { Button, DialogFooter, FieldError, Input, Label } from "@getbroccoli/web-sdk/ui";
 
-import { NewPasswordField } from "@/features/setup";
+import { NewPasswordField, newPasswordSchema } from "@/features/setup";
 import { t, type MessageKey } from "@/i18n";
 
 import { changePassword, type ChangePasswordResult } from "../authApi";
-import { newPasswordSchema } from "../newPasswordSchema";
 
 type Props = {
-  pending: boolean;
   onPendingChange: (pending: boolean) => void;
   onClose: () => void;
 };
@@ -27,7 +25,7 @@ const FAILURE_MESSAGES: Record<Exclude<ChangePasswordResult, "ok">, MessageKey> 
 };
 
 /** Changes the signed-in user's password after checking the current one. */
-export function ChangePasswordForm({ pending, onPendingChange, onClose }: Props) {
+export function ChangePasswordForm({ onPendingChange, onClose }: Props) {
   const [failure, setFailure] = useState<Exclude<ChangePasswordResult, "ok"> | null>(null);
   const [changed, setChanged] = useState(false);
   const form = useForm({
@@ -35,21 +33,16 @@ export function ChangePasswordForm({ pending, onPendingChange, onClose }: Props)
     validators: { onSubmit: changeSchema },
     onSubmit: async ({ value }) => {
       setFailure(null);
-      onPendingChange(true);
-      try {
-        const result = await changePassword(value.currentPassword, value.newPassword);
-        if (result === "ok") {
-          setChanged(true);
-        } else {
-          setFailure(result);
-        }
-      } catch {
-        setFailure("failed");
-      } finally {
-        onPendingChange(false);
+      const result = await changePassword(value.currentPassword, value.newPassword);
+      if (result === "ok") {
+        setChanged(true);
+      } else {
+        setFailure(result);
       }
     },
   });
+  const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+  useEffect(() => onPendingChange(isSubmitting), [isSubmitting, onPendingChange]);
 
   if (changed) {
     return (
@@ -88,7 +81,7 @@ export function ChangePasswordForm({ pending, onPendingChange, onClose }: Props)
               type="password"
               autoComplete="current-password"
               required
-              readOnly={pending}
+              readOnly={isSubmitting}
               value={field.state.value}
               onChange={(event) => field.handleChange(event.target.value)}
               onBlur={field.handleBlur}
@@ -113,8 +106,8 @@ export function ChangePasswordForm({ pending, onPendingChange, onClose }: Props)
             onChange={field.handleChange}
             onBlur={field.handleBlur}
             error={field.state.meta.errors[0]?.message}
-            actionsDisabled={pending}
-            readOnly={pending}
+            actionsDisabled={isSubmitting}
+            readOnly={isSubmitting}
           />
         )}
       </form.Field>
@@ -124,11 +117,11 @@ export function ChangePasswordForm({ pending, onPendingChange, onClose }: Props)
         </p>
       )}
       <DialogFooter>
-        <Button type="button" variant="ghost" disabled={pending} onClick={onClose}>
+        <Button type="button" variant="ghost" disabled={isSubmitting} onClick={onClose}>
           {t("auth.password.cancel")}
         </Button>
-        <Button type="submit" disabled={pending} focusableWhenDisabled>
-          {pending ? t("auth.password.changePending") : t("auth.password.changeSubmit")}
+        <Button type="submit" disabled={isSubmitting} focusableWhenDisabled>
+          {isSubmitting ? t("auth.password.changePending") : t("auth.password.changeSubmit")}
         </Button>
       </DialogFooter>
     </form>

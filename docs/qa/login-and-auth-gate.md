@@ -24,8 +24,14 @@ On a managed workspace created through the website (with the QA mock providers):
 - [ ] Created with Google: after signing out, `/login` shows only "Continue with Google", and it signs back in as the owner.
 - [ ] An instance whose owner has not signed in since this change shows both buttons and the hint; after the owner's next sign-in it shows only theirs.
 - [ ] On a managed workspace, the owner sets a password from the profile menu's "Password" (see [App shell](app-shell.md)); the password form under "Joined by invite?" then signs in with that password, and the accounts-service button still signs the owner in.
-- [ ] Signed out on a managed workspace, "Forgot password?" under the email and password form sends the same reset email to the owner's address; the link sets a password, and the password form signs in with it afterwards.
-- [ ] In a sandbox, `/login` still says "Open this sandbox from Broccoli to sign in." and offers no password form or "Forgot password?".
+- [ ] On a managed workspace whose owner has not set a password yet, signed out, "Forgot password?" under the email and password form sends the reset email to the owner's address; the link sets a first password, and the password form signs in with it afterwards.
+- [ ] With an agent connection or agent token on that owner, the reset page says saving the password signs out every browser and disconnects connected agents and revokes their tokens; after saving, the agent is disconnected and the token no longer works.
+
+## Sandbox
+
+On a sandbox origin, in a browser profile without a sandbox session:
+
+- [ ] `/login` still says "Open this sandbox from Broccoli to sign in." and offers no password form or "Forgot password?".
 
 ## Logout
 

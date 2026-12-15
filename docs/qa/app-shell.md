@@ -6,7 +6,7 @@ A manual check of the left menu, the workspace menu, Settings and the profile me
 
 1. Start the stack and create the owner with the demo company as in [QA setup](setup.md).
 2. Sign in as `owner@example.com`.
-3. For the Set flow, the hidden states and the demo provisional owner, also use a managed workspace as in [Login and auth gate](login-and-auth-gate.md), a sandbox as in [sandboxes](sandboxes.md) and acting as in [Act as](act-as.md).
+3. For the Set flow and sandbox check, also use a managed workspace as in [Login and auth gate](login-and-auth-gate.md) and a sandbox as in [sandboxes](sandboxes.md); for acting, use [Act as](act-as.md). For the demo provisional owner, start a fresh self-hosted instance and choose "Demo data" → "Explore the demo". For the pre-setup check, stop a managed setup on Ready before "Start using Broccoli".
 
 ## App menu
 
@@ -34,16 +34,18 @@ A manual check of the left menu, the workspace menu, Settings and the profile me
 
 - [ ] As the owner, the profile button shows initials and the email; the menu opens upward with the email, "My profile", "Password" and "Sign out". "My profile" opens People.
 - [ ] As an employee, the button shows their photo or initials, name and job title; the menu adds their email under the name, and "My profile" opens their panel.
-- [ ] In the demo without an account, the menu has no "Sign out".
+- [ ] For the demo's provisional owner (fresh self-hosted "Demo data" → "Explore the demo"), the menu has no "Sign out" and no "Password".
 - [ ] As an owner with a password, the menu has "Password" between "My profile" and "Sign out"; it opens "Change password" with "Current password" and "New password".
 - [ ] In "Change password", a wrong current password shows "Your current password is incorrect.", keeps the dialog open and changes nothing; a right current password shows "Your password is changed." and Done closes the dialog, staying signed in on this browser.
 - [ ] After a password change, another browser that was signed in stays signed in, the old password no longer signs in, and the new one does.
 - [ ] As a managed owner without a password, "Password" opens "Set a password": it names the owner's own email, sends the link, and shows "Check your email. We sent a link to <email>. It works for one hour."; Done closes without signing out.
-- [ ] The link in that email opens `/reset-password`; saving the first password signs out every browser; the owner then signs in with the password form or the accounts service.
+- [ ] The link in that email opens `/reset-password`; the page says saving the password signs out every browser and disconnects connected agents and revokes their tokens; saving the first password does so, and the owner then signs in with the password form or the accounts service.
 - [ ] When a Set request answers `429`, the dialog shows "Too many attempts. Try again in a moment." and keeps the form; with the network stopped it shows "Couldn’t send the link. Try again."
-- [ ] The menu has no "Password" while acting as someone, in a sandbox, before setup is done, and for the demo's provisional owner (where "Sign out" is also absent).
-- [ ] While a Set or Change request is pending, the submit and Cancel buttons are disabled, the corner Close is hidden, Enter does not submit again, and Escape is ignored.
-- [ ] When idle or after an error, Escape, Cancel, Close and Done close the dialog; a validation error keeps focus in the Change dialog and a failed Change leaves focus in the dialog for retry.
+- [ ] The menu has no "Password" while acting as someone and in a sandbox.
+- [ ] During managed setup, stopping on the Ready page before "Start using Broccoli" shows no profile menu, so no "Password" item.
+- [ ] While a Set or Change request is pending, the inputs and Show/Copy/Generate controls are disabled, the submit and Cancel buttons are disabled, the corner Close is hidden, Enter does not submit again, and Escape is ignored.
+- [ ] On the idle form or after a failure, Escape, Cancel and Close close the dialog; after a successful change, Done closes it; each returns focus to the profile button.
+- [ ] A validation error keeps focus in the Change dialog, and a failed Change leaves focus in the dialog for retry.
 
 ## Narrow screens
 

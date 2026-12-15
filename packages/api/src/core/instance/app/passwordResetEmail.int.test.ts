@@ -65,13 +65,13 @@ test("a managed reset is sent through the relay for a person with a password", a
   expect(mail.transports).toEqual([]);
 });
 
-test("emails a reset link to a managed owner", async ({ orm, seed }) => {
+test("emails a reset link to a managed sign-in account", async ({ orm, seed }) => {
   await seed.assignment({ instanceCredential: MANAGED_INSTANCE_CREDENTIAL });
-  const owner = await seed.owner({ managedAccount: true });
+  const user = await seed.user({ email: "owner@example.com", managedAccount: true });
   const mail = fakeMail();
   const reset = passwordResetEmail(orm, { mode: "managed", mail });
 
-  await reset.queue(SYSTEM, { id: owner.user!.userId }, "reset-token");
+  await reset.queue(SYSTEM, { id: user.id }, "reset-token");
   expect(reset.sentJobs).toHaveLength(1);
   await reset.jobs["instance.sendPasswordResetEmail"]!.run(reset.sentJobs[0]!.payload);
 
@@ -80,9 +80,9 @@ test("emails a reset link to a managed owner", async ({ orm, seed }) => {
       template: { name: "password_reset" },
       values: {
         resetLink: "https://broccoli.example.com/reset-password#reset-token",
-        recipient: owner.user!.email,
+        recipient: user.email,
       },
-      to: owner.user!.email,
+      to: user.email,
       fromName: "Broccoli",
     },
   ]);

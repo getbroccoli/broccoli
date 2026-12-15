@@ -17,13 +17,14 @@ import {
 import { ProfileMenu_EmployeeFragmentDoc } from "@/__generated__/graphql";
 import { PasswordDialog, passwordMenuItem, signOut } from "@/features/auth";
 import { t } from "@/i18n";
-import { useReloadOnIdentityChange } from "@/lib/useIdentityChange";
+import {
+  notifySignedOut,
+  SIGN_OUT_CHANNEL,
+  useReloadOnIdentityChange,
+} from "@/lib/useIdentityChange";
 import { useSessionChange } from "@/lib/useSessionChange";
 
 import { useMenuFinalFocus } from "./useMenuFinalFocus";
-
-/** Tells this browser's other tabs of a sign-out, as their pages read the session from the cache. */
-const SIGN_OUT_CHANNEL = "broccoli-sign-out";
 
 /** The signed-in user's button and menu at the bottom of the left menu: their profile and signing out. */
 export function ProfileMenu() {
@@ -33,15 +34,14 @@ export function ProfileMenu() {
   const [signOutFailed, setSignOutFailed] = useState(false);
   const [passwordDialog, setPasswordDialog] = useState<{ userId: string } | null>(null);
   const suppressMenuFinalFocus = useRef(false);
+  const profileTriggerRef = useRef<HTMLButtonElement>(null);
   // The gate then sends the signed-out user to the login page.
   const [signOutAndReload, signingOut] = useSessionChange(async () => {
     setSignOutFailed(false);
     const signedOut = await signOut();
     setSignOutFailed(!signedOut);
     if (signedOut) {
-      const channel = new BroadcastChannel(SIGN_OUT_CHANNEL);
-      channel.postMessage("signed out");
-      channel.close();
+      notifySignedOut();
     }
     return signedOut;
   });
@@ -90,6 +90,7 @@ export function ProfileMenu() {
         <DropdownMenuTrigger
           render={
             <button
+              ref={profileTriggerRef}
               type="button"
               className="group/profile flex w-full items-center gap-2 rounded-md px-1 py-2 text-left transition-colors hover:bg-foreground/5 aria-expanded:bg-foreground/5"
             >
@@ -168,6 +169,7 @@ export function ProfileMenu() {
           key={`${me.id}:${passwordAction}`}
           mode={passwordAction}
           email={me.email}
+          returnFocusRef={profileTriggerRef}
           onClose={() => setPasswordDialog(null)}
         />
       )}

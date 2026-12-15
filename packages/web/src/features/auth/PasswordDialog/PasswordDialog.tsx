@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import {
   Dialog,
   DialogContent,
@@ -16,11 +16,13 @@ type Props = {
   mode: "set" | "change";
   /** The signed-in user's own address, for the Set flow. */
   email: string;
+  /** Where focus returns after the dialog closes, such as the profile menu trigger. */
+  returnFocusRef: RefObject<HTMLElement | null>;
   onClose: () => void;
 };
 
 /** Sends a reset link when the user has no password, or changes their current password. */
-export function PasswordDialog({ mode, email, onClose }: Props) {
+export function PasswordDialog({ mode, email, returnFocusRef, onClose }: Props) {
   const [pending, setPending] = useState(false);
   const close = () => {
     if (!pending) onClose();
@@ -36,6 +38,7 @@ export function PasswordDialog({ mode, email, onClose }: Props) {
       <DialogContent
         size="m"
         closeLabel={pending ? undefined : t("auth.password.close")}
+        finalFocus={returnFocusRef}
         initialFocus={() =>
           document.getElementById(
             mode === "set" ? "set-password-submit" : "change-current-password",
@@ -60,7 +63,7 @@ export function PasswordDialog({ mode, email, onClose }: Props) {
             onClose={close}
           />
         ) : (
-          <ChangePasswordForm pending={pending} onPendingChange={setPending} onClose={close} />
+          <ChangePasswordForm onPendingChange={setPending} onClose={close} />
         )}
       </DialogContent>
     </Dialog>

@@ -21,7 +21,8 @@ export const authEn = {
   "auth.forgot.failed": "Couldn’t send the link. Try again.",
   "auth.forgot.backToSignIn": "Back to sign in",
   "auth.reset.title": "Choose a new password",
-  "auth.reset.description": "You’ll sign in with it from now on, in every browser.",
+  "auth.reset.description":
+    "You’ll sign in with it from now on, in every browser. Saving it also disconnects connected agents and revokes their tokens.",
   "auth.reset.submit": "Change password",
   "auth.reset.submitting": "Changing…",
   "auth.reset.linkInvalid": "This link is no longer valid. Ask for a new one.",

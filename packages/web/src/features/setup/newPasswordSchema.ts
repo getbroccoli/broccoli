@@ -3,9 +3,9 @@ import { z } from "zod";
 import { t } from "@/i18n";
 
 /** The API's password policy. */
-const PASSWORD_LENGTH = { min: 8, max: 128 };
+export const PASSWORD_LENGTH = { min: 8, max: 128 };
 
-/** New-password rules shared by reset and change: 8–128 characters. */
+/** New-password rules shared by owner setup, reset and change: 8–128 characters. */
 export const newPasswordSchema = z
   .string()
   .min(PASSWORD_LENGTH.min, t("setup.owner.passwordHint"))

@@ -1,7 +1,10 @@
-import { copyInvite, expect, startMailTestEnv, test, TEST_OWNER } from "#test/support";
+import { copyInvite, expect, test, TEST_OWNER } from "#test/support";
 
-test("an invitee changes their password with their current one and a wrong current password is refused", async () => {
-  const { env, owner } = await startMailTestEnv();
+test("an invitee changes their password with their current one and a wrong current password is refused", async ({
+  env,
+}) => {
+  await env.seed.setupStep("done");
+  const { browser: owner } = await env.signInAsOwner();
   const employee = await env.seed.employee({ email: "invitee@example.com" });
   const token = await copyInvite(owner, employee.id);
   const browser = env.browser();
@@ -13,15 +16,10 @@ test("an invitee changes their password with their current one and a wrong curre
       })
     ).status,
   ).toBe(200);
-  const other = env.browser();
-  expect(
-    (
-      await other.post("/api/auth/sign-in/email", {
-        email: employee.email,
-        password: TEST_OWNER.password,
-      })
-    ).status,
-  ).toBe(200);
+  const { browser: other } = await env.signIn({
+    email: employee.email,
+    password: TEST_OWNER.password,
+  });
   const newPassword = "a new correct horse battery staple";
 
   const before = await browser.graphql("{ me { hasPassword } }");
