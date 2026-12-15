@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { readFileSync } from "node:fs";
+import type express from "express";
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import type { Logger } from "@getbroccoli/sdk";
 import type { AgentToolCall, AgentToolPart, AgentToolRun } from "@getbroccoli/sdk/agents";
@@ -26,10 +27,11 @@ import {
   SHOW_APPROVAL,
   UPDATE_MODULE_OPTIONS,
   WHO_AM_I,
+  type AgentToolDefinition,
 } from "./mcpAgentToolDefinitions";
 import { moduleGuideStart } from "./moduleGuide";
 import { type AgentToolRegistrar, guardedToolRegistrar } from "./mcpAgentToolInput";
-import { SANDBOX_TOOL_AREA } from "./sandboxToolDefinitions";
+import { SANDBOX_TOOL_AREA, SANDBOX_TOOLS } from "./sandboxToolDefinitions";
 import { registerSandboxTools, type SandboxTools } from "./sandboxTools";
 
 export { MCP_AGENT_TOOLS } from "./mcpAgentToolDefinitions";
@@ -51,6 +53,15 @@ export interface AgentLocals {
   agent?: AgentCaller;
 }
 
+/** A tool a request calls, with the scope and the area its token must hold. */
+export interface CalledTool {
+  name: string;
+  scope: string;
+  area: string;
+}
+
+export type OfferedTools = Record<string, AgentToolDefinition>;
+
 /** The card a chat app shows for a task to decide; read once, shipped next to this file. */
 const APPROVAL_CARD_HTML = readFileSync(new URL("./approvalCard.html", import.meta.url), "utf8");
 
@@ -65,6 +76,44 @@ export function agentTokenIdOf({
   clientId,
 }: Pick<AgentCaller, "ctx" | "clientId">): string | null {
   return clientId === AGENT_TOKEN_CLIENT_ID ? (ctx.agentConnection?.id ?? null) : null;
+}
+
+/** The person and agent `asAgent` resolved for this call. */
+export function agentOf(response: express.Response): AgentCaller {
+  return (response.locals as AgentLocals).agent!;
+}
+
+/**
+ * The offered tool a request calls, with the scope it needs; null for a request that runs none,
+ * such as a tools list or an unknown tool.
+ */
+export function toolCalledBy(body: unknown, offered: OfferedTools): CalledTool | null {
+  const { method, params } = (body ?? {}) as { method?: unknown; params?: { name?: unknown } };
+  const name = params?.name;
+  if (method !== "tools/call" || typeof name !== "string" || !Object.hasOwn(offered, name)) {
+    return null;
+  }
+  const { scope, area } = offered[name]!;
+  return { name, scope, area };
+}
+
+/** The tools this build offers agents, with their scopes and areas: the built-in ones, the sandbox ones and its modules'. */
+export function offeredTools(
+  toolParts: readonly ModuleToolPart[],
+  sandboxes?: SandboxTools,
+): OfferedTools {
+  const offered: OfferedTools = {
+    ...MCP_AGENT_TOOLS,
+    ...(sandboxes ? SANDBOX_TOOLS : {}),
+  };
+  for (const { module, part } of toolParts) {
+    for (const [name, { scope }] of Object.entries(part.scopes)) {
+      // A second declaration would override a tool's scope while another handler answers.
+      if (Object.hasOwn(offered, name)) throw new Error(`The agent tool ${name} is offered twice`);
+      offered[name] = { scope, area: module };
+    }
+  }
+  return offered;
 }
 
 /** Adds the tools `caller` reaches to `server`, each acting as the person behind `caller` and recording its call. */

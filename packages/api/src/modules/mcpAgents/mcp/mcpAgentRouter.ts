@@ -11,33 +11,28 @@ import {
 } from "../../../core/agentAccess";
 import type { McpAgentToolService } from "../app";
 import {
-  type CalledTool,
   type RefusalRecorder,
   recordRefusalBeforeToolRan,
-  recordRateLimitedRefusal,
   refuseAgentCall,
   refuseForScope,
   refuseOutsideArea,
   unreached,
 } from "./mcpAgentRefusal";
 import {
-  type AgentCaller,
+  type CalledTool,
   type AgentLocals,
   agentTokenIdOf,
-  MCP_AGENT_TOOLS,
+  agentOf,
   type ModuleToolPart,
+  type OfferedTools,
+  offeredTools,
   registerMcpAgentTools,
+  toolCalledBy,
 } from "./mcpAgentTools";
-import {
-  CALLS_PER_ADDRESS_PER_MINUTE,
-  CALLS_PER_PERSON_PER_MINUTE,
-  instructionsOf,
-} from "./mcpAgentInstructions";
+import { CALLS_PER_ADDRESS_PER_MINUTE, instructionsOf } from "./mcpAgentInstructions";
 import { type StopRequest, stopOnceAfter } from "../../../core/liveStop";
-import type { AgentToolDefinition } from "./mcpAgentToolDefinitions";
 import { modulePackageUploadHandlers } from "./modulePackageUpload";
-import { RATE_LIMIT_WINDOW_MS, rateLimitRefusal } from "./mcpRateLimit";
-import { SANDBOX_TOOLS } from "./sandboxToolDefinitions";
+import { personRateLimit, RATE_LIMIT_WINDOW_MS, rateLimitRefusal } from "./mcpRateLimit";
 import type { SandboxTools } from "./sandboxTools";
 import { MODULE_GUIDE, SDK_CHANGELOG } from "./moduleGuide";
 
@@ -67,25 +62,7 @@ export function mcpAgentRouter(
 ): express.Router {
   const { toolParts, activity, logger, sandboxes } = options;
   const offered = offeredTools(toolParts, sandboxes);
-  const perPerson = rateLimit({
-    windowMs: RATE_LIMIT_WINDOW_MS,
-    limit: CALLS_PER_PERSON_PER_MINUTE,
-    keyGenerator: (_request, response) => agentOf(response).ctx.user!.userId,
-    handler: rateLimitRefusal(logger, "person", async (request, response) => {
-      const caller = agentOf(response);
-      const tool = toolCalledBy(request.body, offered);
-      if (!tool) return;
-      await recordRateLimitedRefusal(
-        {
-          ctx: caller.ctx,
-          clientId: caller.clientId,
-          agentTokenId: agentTokenIdOf(caller),
-          activity,
-        },
-        tool.name,
-      );
-    }),
-  });
+  const perPerson = personRateLimit(logger, activity, offered);
   const router = express.Router();
   if (sandboxes?.packages) {
     router.post(
@@ -317,44 +294,4 @@ function asAgent(
     (response.locals as AgentLocals).agent = { ctx, clientId, reach: agent.reach, origin };
     next();
   };
-}
-
-/** The person and agent `asAgent` resolved for this call. */
-function agentOf(response: express.Response): AgentCaller {
-  return (response.locals as AgentLocals).agent!;
-}
-
-/**
- * The offered tool a request calls, with the scope it needs; null for a request that runs none,
- * such as a tools list or an unknown tool.
- */
-function toolCalledBy(body: unknown, offered: OfferedTools): CalledTool | null {
-  const { method, params } = (body ?? {}) as { method?: unknown; params?: { name?: unknown } };
-  const name = params?.name;
-  if (method !== "tools/call" || typeof name !== "string" || !Object.hasOwn(offered, name)) {
-    return null;
-  }
-  const { scope, area } = offered[name]!;
-  return { name, scope, area };
-}
-
-type OfferedTools = Record<string, AgentToolDefinition>;
-
-/** The tools this build offers agents, with their scopes and areas: the built-in ones, the sandbox ones and its modules'. */
-function offeredTools(
-  toolParts: readonly ModuleToolPart[],
-  sandboxes?: SandboxTools,
-): OfferedTools {
-  const offered: OfferedTools = {
-    ...MCP_AGENT_TOOLS,
-    ...(sandboxes ? SANDBOX_TOOLS : {}),
-  };
-  for (const { module, part } of toolParts) {
-    for (const [name, { scope }] of Object.entries(part.scopes)) {
-      // A second declaration would override a tool's scope while another handler answers.
-      if (Object.hasOwn(offered, name)) throw new Error(`The agent tool ${name} is offered twice`);
-      offered[name] = { scope, area: module };
-    }
-  }
-  return offered;
 }

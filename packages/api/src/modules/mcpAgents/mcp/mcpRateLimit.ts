@@ -1,8 +1,17 @@
 import type { Logger } from "@getbroccoli/sdk";
 import type express from "express";
-import type { AugmentedRequest } from "express-rate-limit";
+import { rateLimit, type AugmentedRequest } from "express-rate-limit";
 
-import type { AgentLocals } from "./mcpAgentTools";
+import type { AgentActivityService } from "../../../core/agentAccess";
+import { CALLS_PER_PERSON_PER_MINUTE } from "./mcpAgentInstructions";
+import { recordRateLimitedRefusal } from "./mcpAgentRefusal";
+import {
+  agentOf,
+  agentTokenIdOf,
+  type AgentLocals,
+  type OfferedTools,
+  toolCalledBy,
+} from "./mcpAgentTools";
 
 /** Both call limits count the calls of one minute. */
 export const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -49,6 +58,33 @@ export function rateLimitRefusal(
       id: jsonRpcIdOf(request.body),
     });
   };
+}
+
+/** The per-person call limit; an offered tool call over it is refused and recorded. */
+export function personRateLimit(
+  logger: Logger,
+  activity: AgentActivityService,
+  offered: OfferedTools,
+): express.RequestHandler {
+  return rateLimit({
+    windowMs: RATE_LIMIT_WINDOW_MS,
+    limit: CALLS_PER_PERSON_PER_MINUTE,
+    keyGenerator: (_request, response) => agentOf(response).ctx.user!.userId,
+    handler: rateLimitRefusal(logger, "person", async (request, response) => {
+      const caller = agentOf(response);
+      const tool = toolCalledBy(request.body, offered);
+      if (!tool) return;
+      await recordRateLimitedRefusal(
+        {
+          ctx: caller.ctx,
+          clientId: caller.clientId,
+          agentTokenId: agentTokenIdOf(caller),
+          activity,
+        },
+        tool.name,
+      );
+    }),
+  });
 }
 
 /** The seconds until the limit resets, at least one so a caller never reads no wait at all. */

@@ -41,6 +41,14 @@ interface Zod4RecordInternals {
   };
 }
 
+interface Zod3TypeDef {
+  typeName?: string;
+  unknownKeys?: string;
+  catchall?: { _def?: Zod3TypeDef };
+  keyType?: { _def?: Zod3TypeDef & { checks?: unknown[] } };
+  valueType?: z3.ZodTypeAny;
+}
+
 /**
  * Wraps a server's `registerTool` so a closed input rejects unsupported top-level arguments before
  * the handler runs, reusing the registration schema for validation and `tools/list`. A schema
@@ -130,12 +138,16 @@ function isZod3(schema: unknown): schema is z3.ZodTypeAny {
 
 function isClosedZod3Object(schema: z3.ZodTypeAny): schema is z3.AnyZodObject {
   // By name, since a module may bring its own copy of Zod 3.
-  const def = schema._def as Partial<z3.ZodObjectDef> & { typeName?: string };
+  const def = zod3Def(schema);
   return (
     def.typeName === "ZodObject" &&
     def.unknownKeys !== "passthrough" &&
-    (def.catchall?._def as { typeName?: string } | undefined)?.typeName === "ZodNever"
+    def.catchall?._def?.typeName === "ZodNever"
   );
+}
+
+function zod3Def(schema: z3.ZodTypeAny): Zod3TypeDef {
+  return schema._def as Zod3TypeDef;
 }
 
 /** The Zod 3 counterpart of `closeZodObject`. */
@@ -147,18 +159,15 @@ function closeZod3Object(name: string, schema: z3.AnyZodObject): AnySchema {
     }
     return previous ? previous(issue, context) : { message: context.defaultError };
   };
-  return new z3.ZodObject({ ...schema._def, unknownKeys: "strict", errorMap }) as AnySchema;
+  return new z3.ZodObject({ ...schema._def, unknownKeys: "strict", errorMap });
 }
 
 /** Keeps an open string-keyed record visible in `tools/list` by expressing it as a catchall object. */
 function openZod3Record(schema: z3.ZodTypeAny): AnySchema | undefined {
-  const def = schema._def as {
-    typeName?: string;
-    keyType?: z3.ZodTypeAny;
-    valueType?: z3.ZodTypeAny;
-  };
-  if (def.typeName !== "ZodRecord" || def.keyType?._def.typeName !== "ZodString") return undefined;
-  if (((def.keyType._def as { checks?: unknown[] }).checks?.length ?? 0) > 0) return undefined;
+  const def = zod3Def(schema);
+  const keyDef = def.keyType?._def;
+  if (def.typeName !== "ZodRecord" || keyDef?.typeName !== "ZodString") return undefined;
+  if ((keyDef.checks?.length ?? 0) > 0) return undefined;
   return def.valueType ? (z3.object({}).catchall(def.valueType) as AnySchema) : undefined;
 }
 

@@ -4,7 +4,7 @@ import type express from "express";
 
 import type { AgentActivityService } from "../../../core/agentAccess";
 import { NEVER_WITH_TOKEN } from "./mcpAgentToolDefinitions";
-import { reaches } from "./mcpAgentTools";
+import { type CalledTool, reaches } from "./mcpAgentTools";
 
 /** The body of a refusal whose cause the agent already knows from the challenge. */
 const UNAUTHORIZED_BODY = {
@@ -12,13 +12,6 @@ const UNAUTHORIZED_BODY = {
   error: { code: -32001, message: "Unauthorized" },
   id: null,
 };
-
-/** A tool a request calls, with the scope and the area its token must hold. */
-export interface CalledTool {
-  name: string;
-  scope: string;
-  area: string;
-}
 
 /** What refusing a call needs: who called, how Broccoli answers, and where the refusal is recorded. */
 interface RefusalDeps {
