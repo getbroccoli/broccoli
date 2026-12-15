@@ -58,6 +58,7 @@ export {
   exchangeAgentCode,
   exchangeExternalAgentCode,
   expect,
+  expectUnsupportedArguments,
   expectBlockedBy,
   type FakeDecisions,
   fetchReadiness,

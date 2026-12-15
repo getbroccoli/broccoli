@@ -1,7 +1,10 @@
+import { afterEach, beforeEach, vi } from "vitest";
+
 import {
   callMcpTool,
   connectAgent,
   expect,
+  expectUnsupportedArguments,
   registerAgentClient,
   setUpRequests,
   test,
@@ -93,17 +96,15 @@ test("request_leave rejects an unsupported field beside valid ones and requests 
   for (const value of [valid.startDate, valid.endDate, valid.timeOffTypeId, amira.id]) {
     expect(raw).not.toContain(value);
   }
-  const { result } = JSON.parse(raw) as { result: ToolResult };
-  expect(result).toMatchObject({
-    isError: true,
-    content: [
-      {
-        type: "text",
-        text: unsupportedText("request_leave", "expectedDay"),
-      },
-    ],
-  });
-  expect(result.structuredContent).toBeUndefined();
+  const { result } = JSON.parse(raw) as {
+    result: Parameters<typeof expectUnsupportedArguments>[0];
+  };
+  expectUnsupportedArguments(
+    result,
+    "request_leave",
+    ["expectedDay"],
+    [valid.startDate, valid.endDate, valid.timeOffTypeId, amira.id, 2.5],
+  );
   const requests = await amira.browser.graphql(
     "query Requests($id: ID!) { employee(id: $id) { timeOffRequests { id } } }",
     { id: amira.id },
@@ -120,12 +121,10 @@ test("my_leave_balance accepts no arguments and rejects an unsupported field", a
   const valid = await callMcpTool(env, accessToken, "my_leave_balance");
 
   expect(refused.status).toBe(200);
-  expect(await refused.json()).toMatchObject({
-    result: {
-      isError: true,
-      content: [{ type: "text", text: unsupportedText("my_leave_balance", "statuz") }],
-    },
-  });
+  const refusedBody = (await refused.json()) as {
+    result: Parameters<typeof expectUnsupportedArguments>[0];
+  };
+  expectUnsupportedArguments(refusedBody.result, "my_leave_balance", ["statuz"], ["done"]);
   expect(valid.status).toBe(200);
   expect(await valid.json()).toMatchObject({
     result: {
@@ -151,12 +150,9 @@ test("preview_leave accepts a valid request without halfDays", async ({ env }) =
   });
 });
 
-interface ToolResult {
-  isError?: boolean;
-  content?: { type: string; text: string }[];
-  structuredContent?: unknown;
-}
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-27T12:00:00Z"));
+});
 
-function unsupportedText(tool: string, field: string) {
-  return `MCP error -32602: Input validation error: Invalid arguments for tool ${tool}: Unsupported argument for ${tool}: "${field}". Call tools/list to see the input schema.`;
-}
+afterEach(() => vi.useRealTimers());

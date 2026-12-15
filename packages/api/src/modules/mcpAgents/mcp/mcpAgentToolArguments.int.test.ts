@@ -1,28 +1,17 @@
-import express from "express";
-import { onTestFinished } from "vitest";
 import { z } from "zod";
-import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 import type { AgentToolPart } from "@getbroccoli/sdk/agents";
 import type { Orm } from "@getbroccoli/sdk/db";
 
 import {
-  agentActivityService,
-  agentConnectionService,
-  agentTokenService,
   callMcpMethod,
   callMcpTool,
-  createLogger,
-  employeeDirectory,
   expect,
+  expectUnsupportedArguments,
   labelServices,
-  mcpAgentToolService,
-  startSimpleHttpServer,
+  ownerAgent,
   test,
-  type TestSeed,
+  toolResultOf,
 } from "#test/support";
-import { agentSecurityResolver } from "../../../core/agentAccess";
-import { mcpAgentRouter } from "./mcpAgentRouter";
-import type { ModuleToolPart } from "./mcpAgentTools";
 
 test("a module tool rejects unsupported arguments beside valid ones and answers valid input", async ({
   orm,
@@ -46,10 +35,17 @@ test("a module tool rejects unsupported arguments beside valid ones and answers 
   const valid = await callMcpTool(api, secret, "status_records", { status: "open" });
 
   expect(single.status).toBe(200);
-  expectInputError(await toolResultOf(single), unsupportedText("status_records", "statuz"));
-  expectInputError(
+  expectUnsupportedArguments(
+    await toolResultOf(single),
+    "status_records",
+    ["statuz"],
+    ["open", "done"],
+  );
+  expectUnsupportedArguments(
     await toolResultOf(several),
-    unsupportedText("status_records", "statuz", "bogus"),
+    "status_records",
+    ["statuz", "bogus"],
+    ["done", "open", "value"],
   );
   expect(await toolResultOf(valid)).toMatchObject({
     structuredContent: { records: [{ status: "open" }] },
@@ -126,7 +122,12 @@ test("a mixed valid and unsupported module write leaves the record unchanged", a
     statuz: "done",
   });
 
-  expectInputError(await toolResultOf(refused), unsupportedText("rename_label", "statuz"));
+  expectUnsupportedArguments(
+    await toolResultOf(refused),
+    "rename_label",
+    ["statuz"],
+    [label.id, "Changed", "done"],
+  );
   expect((await labels.list(owner, {})).find(({ id }) => id === label.id)?.name).toBe("Original");
   const valid = await callMcpTool(api, secret, "rename_label", {
     labelId: label.id,
@@ -153,40 +154,8 @@ test("tools/list marks a closed input schema closed and an open dictionary open"
     additionalProperties: false,
   });
   expect(schemas.echo_open).not.toMatchObject({ additionalProperties: false });
+  expect(schemas.echo_open).toMatchObject({ additionalProperties: { type: "string" } });
 });
-
-/** The MCP router on a real server, with a token check that knows no OAuth. */
-async function serve(orm: Orm, extraParts: ModuleToolPart[] = []) {
-  const resolver = agentSecurityResolver(
-    { current: () => Promise.resolve(null) },
-    orm,
-    { directory: employeeDirectory(orm), profiles: PERMISSION_PROFILES },
-    { connections: agentConnectionService(orm), tokens: agentTokenService(orm) },
-  );
-  const router = mcpAgentRouter(() => Promise.resolve("https://broccoli.example"), resolver, {
-    tools: mcpAgentToolService(orm),
-    toolParts: [
-      { module: "acme.example", part: pingPart("acme_ping") },
-      { module: "acme.other", part: pingPart("other_ping") },
-      ...extraParts,
-    ],
-    activity: agentActivityService(orm),
-    logger: createLogger("silent"),
-  });
-  const server = await startSimpleHttpServer(express().use("/api", router));
-  onTestFinished(server.stop);
-  return server;
-}
-
-function pingPart(tool: string): AgentToolPart {
-  return {
-    scopes: { [tool]: { scope: "broccoli:read" } },
-    register: (server, _ctx, run) =>
-      server.registerTool(tool, {}, () =>
-        run({ tool, answer: () => Promise.resolve({ pong: tool }) }),
-      ),
-  };
-}
 
 function argumentPart(orm: Orm): AgentToolPart {
   const labels = labelServices(orm).labels;
@@ -237,39 +206,6 @@ function argumentPart(orm: Orm): AgentToolPart {
       );
     },
   };
-}
-
-async function ownerAgent(
-  orm: Orm,
-  seed: TestSeed,
-  modules: string[],
-  extraParts: ModuleToolPart[] = [],
-) {
-  const owner = await seed.owner();
-  const { secret } = await seed.agentToken({ userId: owner.user!.userId, modules });
-  return { api: await serve(orm, extraParts), secret, owner };
-}
-
-interface ToolResult {
-  isError?: boolean;
-  content?: { type: string; text: string }[];
-  structuredContent?: unknown;
-}
-
-async function toolResultOf(response: Response): Promise<ToolResult> {
-  const { result } = (await response.json()) as { result: ToolResult };
-  return result;
-}
-
-function expectInputError(result: ToolResult, text: string) {
-  expect(result).toMatchObject({ isError: true, content: [{ type: "text", text }] });
-  expect(result.structuredContent).toBeUndefined();
-}
-
-function unsupportedText(tool: string, ...fields: string[]) {
-  const names = fields.map((field) => `"${field}"`).join(", ");
-  const kind = fields.length === 1 ? "argument" : "arguments";
-  return `MCP error -32602: Input validation error: Invalid arguments for tool ${tool}: Unsupported ${kind} for ${tool}: ${names}. Call tools/list to see the input schema.`;
 }
 
 async function inputSchemasOf(
