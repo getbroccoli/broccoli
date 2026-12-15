@@ -8,6 +8,7 @@ import {
   registerAgentClient,
   setUpRequests,
   test,
+  toolResultOf,
 } from "#test/support";
 
 test("a read-only agent can check leave, preview it and list tasks", async ({ env }) => {
@@ -17,6 +18,9 @@ test("a read-only agent can check leave, preview it and list tasks", async ({ en
   const reason = "You have no employee record in Broccoli.";
 
   const balance = await callMcpTool(env, accessToken, "my_leave_balance");
+  const refusedBalance = await callMcpTool(env, accessToken, "my_leave_balance", {
+    statuz: "done",
+  });
   const preview = await callMcpTool(env, accessToken, "preview_leave", {
     timeOffTypeId: "00000000-0000-4000-8000-000000000001",
     startDate: "2026-12-07",
@@ -27,6 +31,13 @@ test("a read-only agent can check leave, preview it and list tasks", async ({ en
   expect(await balance.json()).toMatchObject({
     result: { structuredContent: { types: [], reason } },
   });
+  expect(refusedBalance.status).toBe(200);
+  expectUnsupportedArguments(
+    await toolResultOf(refusedBalance),
+    "my_leave_balance",
+    ["statuz"],
+    ["done"],
+  );
   expect(preview.status).toBe(200);
   expect(await tasks.json()).toMatchObject({
     result: {
@@ -91,16 +102,13 @@ test("request_leave rejects an unsupported field beside valid ones and requests 
   });
 
   expect(response.status).toBe(200);
-  const raw = await response.text();
+  const raw = await response.clone().text();
   expect(raw).not.toContain("2.5");
   for (const value of [valid.startDate, valid.endDate, valid.timeOffTypeId, amira.id]) {
     expect(raw).not.toContain(value);
   }
-  const { result } = JSON.parse(raw) as {
-    result: Parameters<typeof expectUnsupportedArguments>[0];
-  };
   expectUnsupportedArguments(
-    result,
+    await toolResultOf(response),
     "request_leave",
     ["expectedDay"],
     [valid.startDate, valid.endDate, valid.timeOffTypeId, amira.id, 2.5],
@@ -110,27 +118,6 @@ test("request_leave rejects an unsupported field beside valid ones and requests 
     { id: amira.id },
   );
   expect(await requests.json()).toEqual({ data: { employee: { timeOffRequests: [] } } });
-});
-
-test("my_leave_balance accepts no arguments and rejects an unsupported field", async ({ env }) => {
-  const { browser } = await env.signInAsOwner();
-  const clientId = await registerAgentClient(env, "Read client");
-  const { accessToken } = await connectAgent(env, browser, { clientId });
-
-  const refused = await callMcpTool(env, accessToken, "my_leave_balance", { statuz: "done" });
-  const valid = await callMcpTool(env, accessToken, "my_leave_balance");
-
-  expect(refused.status).toBe(200);
-  const refusedBody = (await refused.json()) as {
-    result: Parameters<typeof expectUnsupportedArguments>[0];
-  };
-  expectUnsupportedArguments(refusedBody.result, "my_leave_balance", ["statuz"], ["done"]);
-  expect(valid.status).toBe(200);
-  expect(await valid.json()).toMatchObject({
-    result: {
-      structuredContent: { types: [], reason: "You have no employee record in Broccoli." },
-    },
-  });
 });
 
 test("preview_leave accepts a valid request without halfDays", async ({ env }) => {

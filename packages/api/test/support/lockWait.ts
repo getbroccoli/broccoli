@@ -1,6 +1,8 @@
 import { ormOf, sql, type Orm, type Tx, type Transact } from "@getbroccoli/sdk/db";
 import { expectBlockedBy } from "./expectBlockedBy";
 
+export { expectBlockedBy };
+
 /** Holds the first transaction at the chosen lock until Postgres sees the second waiting on it. */
 export function lockWait(orm: Orm) {
   const locked = Promise.withResolvers<void>();

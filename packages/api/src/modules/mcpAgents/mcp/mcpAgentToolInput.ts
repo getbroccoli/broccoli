@@ -33,20 +33,18 @@ interface RegisteredToolHandle {
   update(updates: { paramsSchema?: ZodRawShapeCompat; callback?: ToolHandler }): void;
 }
 
-interface Zod4RecordInternals {
-  def: {
-    type: string;
-    keyType?: { _zod?: { def?: { type?: string; checks?: unknown[] } } };
-    valueType?: z.ZodType;
-  };
-}
-
 interface Zod3TypeDef {
   typeName?: string;
   unknownKeys?: string;
   catchall?: { _def?: Zod3TypeDef };
-  keyType?: { _def?: Zod3TypeDef & { checks?: unknown[] } };
-  valueType?: z3.ZodTypeAny;
+  schema?: z3.ZodTypeAny;
+}
+
+interface Zod4RecordSchema {
+  _zod?: { def?: { type?: string } & Record<string, unknown> };
+  description?: string;
+  clone(def: Record<string, unknown>): Zod4RecordSchema;
+  describe(description: string): Zod4RecordSchema;
 }
 
 /**
@@ -114,20 +112,20 @@ function guardedInputSchema(
   name: string,
   inputSchema: ZodRawShapeCompat | AnySchema | undefined,
 ): AnySchema | undefined {
-  if (inputSchema === undefined) return z.strictObject({}, { error: unsupportedKeyError(name) });
+  if (inputSchema === undefined) return guardZod4Closed(name, z.strictObject({}), []);
   if (isRawShape(inputSchema)) {
     const fields = Object.values(inputSchema);
     if (fields.length > 0 && fields.every(isZod3)) {
-      return closeZod3Object(name, z3.object(inputSchema as z3.ZodRawShape));
+      const shape = inputSchema as Record<string, unknown>;
+      return guardZod3Closed(name, z3.object(inputSchema as z3.ZodRawShape), shape);
     }
     if (fields.some(isZod3)) return undefined;
-    return z.strictObject(inputSchema, { error: unsupportedKeyError(name) });
+    return guardZod4Closed(name, z.strictObject(inputSchema), Object.keys(inputSchema));
   }
-  if (isZod3(inputSchema)) {
-    if (isClosedZod3Object(inputSchema)) return closeZod3Object(name, inputSchema);
-    return openZod3Record(inputSchema);
+  if (isZod3(inputSchema)) return guardZod3Input(name, inputSchema);
+  if (isClosedZodObject(inputSchema)) {
+    return guardZod4Closed(name, closeZodObject(name, inputSchema), Object.keys(inputSchema.shape));
   }
-  if (isClosedZodObject(inputSchema)) return closeZodObject(name, inputSchema);
   return openZod4Record(inputSchema);
 }
 
@@ -136,46 +134,93 @@ function isZod3(schema: unknown): schema is z3.ZodTypeAny {
   return typeof schema === "object" && schema !== null && "_def" in schema && !("_zod" in schema);
 }
 
-function isClosedZod3Object(schema: z3.ZodTypeAny): schema is z3.AnyZodObject {
-  // By name, since a module may bring its own copy of Zod 3.
-  const def = zod3Def(schema);
-  return (
-    def.typeName === "ZodObject" &&
-    def.unknownKeys !== "passthrough" &&
-    def.catchall?._def?.typeName === "ZodNever"
-  );
-}
-
 function zod3Def(schema: z3.ZodTypeAny): Zod3TypeDef {
   return schema._def as Zod3TypeDef;
 }
 
-/** The Zod 3 counterpart of `closeZodObject`. */
-function closeZod3Object(name: string, schema: z3.AnyZodObject): AnySchema {
-  const previous = schema._def.errorMap;
-  const errorMap: z3.ZodErrorMap = (issue, context) => {
-    if (issue.code === "unrecognized_keys" && issue.path.length === 0) {
-      return { message: unsupportedKeysText(name, issue.keys) };
-    }
-    return previous ? previous(issue, context) : { message: context.defaultError };
-  };
-  return new z3.ZodObject({ ...schema._def, unknownKeys: "strict", errorMap });
+function guardZod3Input(name: string, schema: z3.ZodTypeAny): AnySchema | undefined {
+  const inspected = inspectZod3Input(schema);
+  if (inspected === null) return undefined;
+  if (inspected.kind === "record") return advertiseZod3Record(schema);
+  return guardZod3Closed(name, schema, inspected.shape);
 }
 
-/** Keeps an open string-keyed record visible in `tools/list` by expressing it as a catchall object. */
-function openZod3Record(schema: z3.ZodTypeAny): AnySchema | undefined {
+function inspectZod3Input(
+  schema: z3.ZodTypeAny,
+): { kind: "record" } | { kind: "closed"; shape: Record<string, unknown> } | null {
   const def = zod3Def(schema);
-  const keyDef = def.keyType?._def;
-  if (def.typeName !== "ZodRecord" || keyDef?.typeName !== "ZodString") return undefined;
-  if ((keyDef.checks?.length ?? 0) > 0) return undefined;
-  return def.valueType ? (z3.object({}).catchall(def.valueType) as AnySchema) : undefined;
+  if (def.typeName === "ZodEffects" && def.schema) return inspectZod3Input(def.schema);
+  if (def.typeName === "ZodRecord") return { kind: "record" };
+  if (def.typeName !== "ZodObject") return null;
+  // By name, since a module may bring its own copy of Zod 3.
+  if (def.unknownKeys === "passthrough" || def.catchall?._def?.typeName !== "ZodNever") return null;
+  return { kind: "closed", shape: (schema as unknown as { shape: Record<string, unknown> }).shape };
+}
+
+/** Keeps an open Zod 3 dictionary visible in `tools/list` by marking it as object-shaped. */
+function advertiseZod3Record(schema: z3.ZodTypeAny): AnySchema {
+  const prototype = Object.getPrototypeOf(schema) as object | null;
+  const copy = Object.create(prototype) as z3.ZodTypeAny;
+  Object.defineProperties(copy, Object.getOwnPropertyDescriptors(schema));
+  Object.defineProperty(copy, "shape", { value: {}, configurable: true });
+  return copy as AnySchema;
+}
+
+function guardZod3Closed(
+  name: string,
+  schema: z3.ZodTypeAny,
+  shape: Record<string, unknown>,
+): AnySchema {
+  const declared = new Set(Object.keys(shape));
+  const wrapped = z3.preprocess((value, ctx) => {
+    const unsupported = unsupportedKeysOf(value, declared);
+    if (unsupported.length > 0) {
+      ctx.addIssue({
+        code: z3.ZodIssueCode.custom,
+        message: unsupportedKeysText(name, unsupported),
+        fatal: true,
+      });
+    }
+    return value;
+  }, schema);
+  Object.defineProperty(wrapped, "shape", { value: shape, configurable: true });
+  return wrapped as AnySchema;
+}
+
+function guardZod4Closed(
+  name: string,
+  schema: Parameters<typeof z.preprocess>[1],
+  keys: readonly string[],
+): AnySchema {
+  const declared = new Set(keys);
+  const wrapped = z.preprocess((value, ctx) => {
+    const unsupported = unsupportedKeysOf(value, declared);
+    if (unsupported.length > 0) {
+      ctx.addIssue({
+        code: "custom",
+        message: unsupportedKeysText(name, unsupported),
+        input: value,
+      });
+    }
+    return value;
+  }, schema);
+  (wrapped as unknown as { _zod: { def: { shape?: unknown } } })._zod.def.shape = {};
+  return wrapped as AnySchema;
+}
+
+function unsupportedKeysOf(value: unknown, declared: ReadonlySet<string>): string[] {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return [];
+  return Object.keys(value).filter((key) => !declared.has(key));
 }
 
 function openZod4Record(inputSchema: AnySchema): AnySchema | undefined {
-  const def = (inputSchema as { _zod?: Zod4RecordInternals })._zod?.def;
-  if (def?.type !== "record" || def.keyType?._zod?.def?.type !== "string") return undefined;
-  if ((def.keyType._zod.def.checks?.length ?? 0) > 0) return undefined;
-  return def.valueType ? z.object({}).catchall(def.valueType) : undefined;
+  const schema = inputSchema as unknown as Zod4RecordSchema;
+  const def = schema._zod?.def;
+  if (def?.type !== "record" || typeof schema.clone !== "function") return undefined;
+  const cloned = schema.clone({ ...def, shape: {} });
+  return (schema.description
+    ? cloned.describe(schema.description)
+    : cloned) as unknown as AnySchema;
 }
 
 function isRawShape(inputSchema: ZodRawShapeCompat | AnySchema): inputSchema is ZodRawShapeCompat {
@@ -190,12 +235,13 @@ function isClosedZodObject(schema: AnySchema): schema is z.ZodObject {
 }
 
 /** Clones an object schema as closed, keeping its fields, checks and descriptions. */
-function closeZodObject(name: string, schema: z.ZodObject): AnySchema {
-  return schema.clone({
+function closeZodObject(name: string, schema: z.ZodObject): z.ZodObject {
+  const closed = schema.clone({
     ...schema.def,
     catchall: z.never(),
     error: unsupportedKeyError(name),
   });
+  return schema.description ? closed.describe(schema.description) : closed;
 }
 
 function unsupportedKeyError(toolName: string): (issue: z.core.$ZodRawIssue) => string | undefined {

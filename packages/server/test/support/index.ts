@@ -120,6 +120,7 @@ export {
   TestEnv,
   type TestEnvOptions,
   testTransactor,
+  toolResultOf,
   transactor,
   transactWithApprovals,
   user,
