@@ -265,7 +265,7 @@ it("refuses an editable date-time field", () => {
 
   expect(() => checkRecordPorts([fleet({ [job]: registration })])).toThrow(
     new Error(
-      "Module acme.fleet: record type acme.fleet.Job field createdAt is a date-time field, which cannot be editable.",
+      "Module acme.fleet: record type acme.fleet.Job field createdAt is a date-time field, which cannot be in editableFields.",
     ),
   );
 });
@@ -280,7 +280,7 @@ it("refuses a sensitive date-time field", () => {
 
   expect(() => checkRecordPorts([fleet({ [job]: registration })])).toThrow(
     new Error(
-      "Module acme.fleet: record type acme.fleet.Job field createdAt is a date-time field, which cannot be editable.",
+      "Module acme.fleet: record type acme.fleet.Job field createdAt is a date-time field, which cannot be in sensitiveFields.",
     ),
   );
 });

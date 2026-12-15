@@ -111,18 +111,20 @@ function checkReadOnlyFields(
 ): void {
   const port = registration.port;
   if (!port) return;
-  const readOnly = editableFieldsOf(registration).find((name) =>
-    port.fields.some((field) => field.name === name && field.kind === "datetime"),
+  const dateTimes = new Set(
+    port.fields.filter(({ kind }) => kind === "datetime").map(({ name }) => name),
   );
+  const editable = editableFieldsOf(registration).find((name) => dateTimes.has(name));
+  if (editable !== undefined) {
+    throw refuse(`field ${editable} is a date-time field, which cannot be in editableFields`);
+  }
   const sensitive =
     "permissions" in registration
-      ? (registration.permissions.sensitiveFields ?? []).find((name) =>
-          port.fields.some((field) => field.name === name && field.kind === "datetime"),
-        )
+      ? (registration.permissions.sensitiveFields ?? []).find((name) => dateTimes.has(name))
       : undefined;
-  const name = readOnly ?? sensitive;
-  if (name !== undefined)
-    throw refuse(`field ${name} is a date-time field, which cannot be editable`);
+  if (sensitive !== undefined) {
+    throw refuse(`field ${sensitive} is a date-time field, which cannot be in sensitiveFields`);
+  }
 }
 
 /**

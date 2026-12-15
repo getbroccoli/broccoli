@@ -372,7 +372,7 @@ enum FieldOptionTone {
   NEUTRAL
 }
 
-"How a field's value is stored: a person holds an employee id, people hold several, a link a record id, Markdown is text screens show formatted, and a date-time is an ISO 8601 instant in UTC, shown with its date only in lists."
+"How a field's value is stored: a person holds an employee id, people hold several, a link a record id, Markdown is text screens show formatted, and a date-time is an ISO 8601 instant string in UTC on the wire, shown in the browser's time zone as its local date in lists and as the local date and time to the minute on hover, in details and in history."
 enum FieldKind {
   TEXT
   NUMBER

@@ -349,7 +349,7 @@ it("refuses a date-time field in an app page form", () => {
   const recordTypes = fleetWithCreatedAtField();
 
   expect(refusal(fleetPages([jobForm("createdAt")], { recordTypes }))).toBe(
-    "Module acme.fleet: page /jobs/:job element rename shows field createdAt in a form, which a date-time field cannot be edited.",
+    "Module acme.fleet: page /jobs/:job element rename shows field createdAt in a form, which cannot edit a date-time field; show it with a Field element.",
   );
 });
 

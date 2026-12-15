@@ -27,15 +27,19 @@ export interface FieldLabels {
   links: ReadonlyMap<string, string>;
 }
 
+/** A field description a save can write: date-time fields are read-only. */
+export type WritableFieldDescription = Omit<FieldDescription, "kind"> & {
+  kind: Exclude<FieldKind, "datetime">;
+};
+
 /** Validates a value by the field's kind, returning it as its column stores it. */
 export async function normalizeFieldValue(
   ctx: SecurityContext,
   registry: RecordTypeRegistry,
   employees: Employees,
-  field: FieldDescription,
+  field: WritableFieldDescription,
   value: unknown,
 ): Promise<unknown> {
-  if (field.kind === "datetime") throw refuse(field, "invalid");
   if (value === null) {
     // A flag is never blank: it stores false, so a save must not clear it.
     if (field.kind === "boolean") throw refuse(field, "invalid");

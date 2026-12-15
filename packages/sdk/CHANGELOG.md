@@ -22,7 +22,7 @@
 ### What to change in your module
 
 - Add `requiresProfile` to a page's menu entry to list it only for holders of that module profile. A direct visit to the page keeps the page's own checks.
-- Existing modules need no changes. To add a date-time field, use `kind: "datetime"`, let its port return the stored ISO 8601 instant string in UTC or `null`, and keep its column holding that instant. It may be `sortable`; leave out `filterable`, `groupable`, `required`, `default`, `options`, `currency`, `to` and membership in `editableFields`.
+- Existing modules need no changes. To add a date-time field, use `kind: "datetime"`, let its port return the stored ISO 8601 instant string in UTC or `null`, and keep its column holding that instant. It may be `sortable`; leave out `filterable`, `groupable`, `required`, `default`, `options`, `currency` and `to`, and do not name it in `editableFields` or `permissions.sensitiveFields`.
 
 ## 0.1.30
 
