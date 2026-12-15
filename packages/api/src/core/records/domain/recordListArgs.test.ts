@@ -21,6 +21,13 @@ it("names the field when the requested order is not sortable", () => {
   );
 });
 
+it("orders by a sortable date-time field", () => {
+  expect(
+    parseRecordListArgs(fields, { order: { field: "createdAt", direction: "DESC" } }, parsing)
+      .order,
+  ).toEqual({ field: "createdAt", direction: "DESC" });
+});
+
 it.for([
   {
     name: "boolean equality",
@@ -149,6 +156,7 @@ const fields: FieldDescription[] = [
   { name: "ready", label: "Ready", kind: "boolean", filterable: true },
   { name: "distance", label: "Distance", kind: "number", filterable: true },
   { name: "date", label: "Date", kind: "date", filterable: true, sortable: true },
+  { name: "createdAt", label: "Created", kind: "datetime", sortable: true },
   { name: "driver", label: "Driver", kind: "person", filterable: true },
   { name: "truck", label: "Truck", kind: "link", to: "acme.fleet.Truck", filterable: true },
   {

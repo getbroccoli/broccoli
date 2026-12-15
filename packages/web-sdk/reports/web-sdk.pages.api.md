@@ -427,6 +427,10 @@ export const PAGE_CATALOG: {
     };
     readonly Attachments: {
         readonly props: z.ZodObject<{
+            preview: z.ZodOptional<z.ZodEnum<{
+                sheet: "sheet";
+                side: "side";
+            }>>;
             recordType: z.ZodString;
             recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
                 $state: z.ZodString;
@@ -438,7 +442,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly [];
-        readonly description: "A record's attachments as the viewer may see them: each opens as a download, and Add file and Delete show only to a viewer who may update the record. Its record type turns attachments on.";
+        readonly description: "A record's attachments as the viewer may see them: picking a file opens its preview over the page, with Add file and Delete shown only to a viewer who may update the record. `preview` (`^0.1.37`) sets where it opens: `sheet` (default) opens it over the page; `side` opens it over the page below viewport width 64rem, and at wider viewports shows an inline preview beside the list when the section is at least 42rem wide, stacking it below the list in narrower containers. Its record type turns attachments on.";
     };
     readonly History: {
         readonly props: z.ZodObject<{

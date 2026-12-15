@@ -17,6 +17,7 @@ import { editableFieldsOf } from "../domain";
 import { createRecordHistoryService, type RecordHistoryService } from "./recordHistoryService";
 import {
   type FieldValueChange,
+  type WritableFieldDescription,
   historyChangeOf,
   labelsOf,
   normalizeFieldValue,
@@ -223,7 +224,7 @@ interface RecordSource {
   storage: RecordStorage;
   id: string;
   label: string;
-  fields: readonly { description: FieldDescription; column: AnyPgColumn }[];
+  fields: readonly { description: WritableFieldDescription; column: AnyPgColumn }[];
 }
 
 /** A field whose value changed, under its column, with the values before and after. */
@@ -254,12 +255,20 @@ function sourceOf(
     ]);
   }
   const fields = sent.map(([field]) => {
-    const description = port.fields.find((each) => each.name === field);
+    const description = writableDescriptionOf(port.fields.find((each) => each.name === field));
     const column = storage.columns[field];
     if (!description || !column) throw cannotChange(label, field);
     return { description, column };
   });
   return { registration, storage, id, label, fields };
+}
+
+/** The field as a save sees it, or undefined for a read-only date-time field. */
+function writableDescriptionOf(
+  field: FieldDescription | undefined,
+): WritableFieldDescription | undefined {
+  if (!field || field.kind === "datetime") return undefined;
+  return { ...field, kind: field.kind };
 }
 
 /** Calls the type's `fieldSaved` for one change; an ApplicationError becomes a refusal under its field. */

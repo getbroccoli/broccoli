@@ -133,6 +133,31 @@ test("describes a checked record without a hook", async ({ orm, seed }) => {
   expect(md).not.toContain("private expense details");
 });
 
+test("describes a date-time field's exact London time", async ({ orm }) => {
+  const id = "a0000000-0000-4000-8000-000000000001";
+  const port = descriptionPort([
+    { id, title: "Claim", values: { createdAt: "2026-07-15T13:32:00.000Z" } },
+  ]);
+  if (!("permissions" in EXAMPLE_REGISTRATION)) throw new Error("Expected a scoped record type");
+  const records = recordsHandle(orm, {
+    example: {
+      ...EXAMPLE_REGISTRATION,
+      canonicalId: parseUuid,
+      port: {
+        ...port,
+        fields: [
+          ...port.fields,
+          { name: "createdAt", label: "Created", kind: "datetime", sortable: true },
+        ],
+      },
+    },
+  });
+
+  const md = (await records.describe(OWNER, "example", [id])).get(id);
+
+  expect(md).toContain("15 Jul 2026, 14\\:32");
+});
+
 test("keeps the readable details when a linked record refuses the read", async ({ orm }) => {
   const record = { id: "claim", title: "Travel", values: { cost: 25, project: "private" } };
   const port = descriptionPort([record]);

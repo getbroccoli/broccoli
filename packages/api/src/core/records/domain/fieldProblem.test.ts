@@ -72,6 +72,44 @@ it.for<{ field: FieldDescription; problem: string }>([
     field: { name: "amount", label: "Amount", kind: "number", currency: "pounds" },
     problem: "has currency pounds, which is not three uppercase letters",
   },
+  {
+    field: { name: "createdAt", label: "Created", kind: "datetime", filterable: true },
+    problem: "is filterable, which a date-time field cannot be",
+  },
+  {
+    field: { name: "createdAt", label: "Created", kind: "datetime", groupable: true },
+    problem: "is groupable, which only a filterable choice, person or boolean field can be",
+  },
+  {
+    field: { name: "createdAt", label: "Created", kind: "datetime", required: true },
+    problem: "is required, which a date-time field cannot be",
+  },
+  {
+    field: {
+      name: "createdAt",
+      label: "Created",
+      kind: "datetime",
+      default: "2026-12-15T14:32:00.000Z",
+    },
+    problem: "has a default, which only a choice field has",
+  },
+  {
+    field: { name: "createdAt", label: "Created", kind: "datetime", options: stage.options },
+    problem: "has options, which only a choice field has",
+  },
+  {
+    field: { name: "createdAt", label: "Created", kind: "datetime", currency: "GBP" },
+    problem: "has currency, which only a number field has",
+  },
+  {
+    field: {
+      name: "createdAt",
+      label: "Created",
+      kind: "datetime",
+      to: "acme.fleet.Truck",
+    },
+    problem: "has to, which only a link field has",
+  },
 ])("refuses the $field.kind field $field.name: $problem", ({ field, problem }) => {
   expect(fieldProblem(field, reachable)).toBe(problem);
 });
@@ -84,6 +122,8 @@ it.for<FieldDescription>([
     ...stage,
     options: [{ id: "planned", label: "Planned", tone: "PENDING" }],
   },
+  { name: "createdAt", label: "Created", kind: "datetime" },
+  { name: "createdAt", label: "Created", kind: "datetime", sortable: true },
 ])("accepts the $kind field $name", (field) => {
   expect(fieldProblem(field, reachable)).toBeNull();
 });

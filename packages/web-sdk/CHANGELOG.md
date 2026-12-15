@@ -1,5 +1,22 @@
 # @getbroccoli/web-sdk
 
+## 0.1.37
+
+### Added
+
+- Markdown attachments and Markdown documents preview as formatted Markdown, read from the authorized URL up to 256 KiB; an unavailable file shows its message with Download. Raw HTML stays text, links are limited to web and mail addresses, and images load only from the record's own attachments, including attachments on other loaded pages. `FilePreview` takes optional `sizeBytes` and `attachments`; `ReadOnlyRecordAttachments` takes optional `recordType` and `recordId` to resolve referenced images.
+- `RecordAttachments` takes `preview: "side"`: below viewport width 64rem it keeps the Sheet over the page, and at wider viewports it shows an inline preview beside the list when the section is at least 42rem wide, stacking it below the list in narrower containers; without it the Sheet stays. The page catalog's `Attachments` takes the same `preview` prop (`^0.1.37`).
+- `filePreview.loading`, `filePreview.markdownUnavailable` and `attachments.previewEmpty` copy strings.
+
+### Changed
+
+- CSV previews share the capped preview reader and fetch with `cache: "no-store"`.
+- The page catalog's `Attachments` says picking a file previews it.
+
+### What to change in your module
+
+- Set `preview: "side"` on an `Attachments` element to show an inline preview beside the list when the section is at least 42rem wide at viewport widths of 64rem or more (stacking below the list in narrower containers), opening it over the page below that width; existing callers keep the Sheet. If you render `FilePreview` yourself, pass `sizeBytes` and the record's attachments for Markdown previews.
+
 ## 0.1.36
 
 ### Added

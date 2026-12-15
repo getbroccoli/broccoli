@@ -262,11 +262,11 @@ export const PAGE_CATALOG = {
       "A form over the page, on a page with an address: its children, then Cancel and the Buttons of slot `actions`; Enter in a one-line text field presses the first primary Button of `actions`. A Button opens it with `setState` true on `open`'s state path. Closing it puts `form`'s state back as it was when it opened, and a successful `call` from it closes it. A RecordForm inside saves with these Buttons, not its own.",
   },
   Attachments: {
-    props: z.object({ ...recordSchema }).strict(),
+    props: z.object({ ...recordSchema, preview: z.enum(["sheet", "side"]).optional() }).strict(),
     takesChildren: false,
     events: [],
     description:
-      "A record's attachments as the viewer may see them: each opens as a download, and Add file and Delete show only to a viewer who may update the record. Its record type turns attachments on.",
+      "A record's attachments as the viewer may see them: picking a file opens its preview over the page, with Add file and Delete shown only to a viewer who may update the record. `preview` (`^0.1.37`) sets where it opens: `sheet` (default) opens it over the page; `side` opens it over the page below viewport width 64rem, and at wider viewports shows an inline preview beside the list when the section is at least 42rem wide, stacking it below the list in narrower containers. Its record type turns attachments on.",
   },
   History: {
     props: z.object({ ...recordSchema }).strict(),

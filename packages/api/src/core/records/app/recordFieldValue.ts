@@ -10,6 +10,7 @@ import type {
   RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { z } from "zod";
 
 import { registrationOf } from "../domain";
 
@@ -26,12 +27,17 @@ export interface FieldLabels {
   links: ReadonlyMap<string, string>;
 }
 
+/** A field description a save can write: date-time fields are read-only. */
+export type WritableFieldDescription = Omit<FieldDescription, "kind"> & {
+  kind: Exclude<FieldKind, "datetime">;
+};
+
 /** Validates a value by the field's kind, returning it as its column stores it. */
 export async function normalizeFieldValue(
   ctx: SecurityContext,
   registry: RecordTypeRegistry,
   employees: Employees,
-  field: FieldDescription,
+  field: WritableFieldDescription,
   value: unknown,
 ): Promise<unknown> {
   if (value === null) {
@@ -43,15 +49,8 @@ export async function normalizeFieldValue(
   switch (field.kind) {
     case "labels":
       throw refuse(field, "invalid");
-    case "text": {
-      if (typeof value !== "string") throw refuse(field, "invalid");
-      const text = value.trim();
-      if (text === "") {
-        if (field.required) throw refuse(field, "required");
-        return null;
-      }
-      return text;
-    }
+    case "text":
+      return normalizeText(field, value);
     case "markdown":
       return normalizeMarkdown(field, value);
     case "choice":
@@ -85,6 +84,17 @@ function normalizeMarkdown(field: FieldDescription, value: unknown): string | nu
   if (value.trim() !== "") return value;
   if (field.required) throw refuse(field, "required");
   return null;
+}
+
+/** A text field's trimmed value, or null when it is blank and the field is optional. */
+function normalizeText(field: FieldDescription, value: unknown): string | null {
+  if (typeof value !== "string") throw refuse(field, "invalid");
+  const text = value.trim();
+  if (text === "") {
+    if (field.required) throw refuse(field, "required");
+    return null;
+  }
+  return text;
 }
 
 /** A person's id the caller may read, as its stored lowercase form. */
@@ -137,6 +147,13 @@ function refuse(field: FieldDescription, code: string): Error {
   return invalidInput([{ field: field.name, code }]);
 }
 
+/** A stored date-time's instant, or undefined when the value is no ISO 8601 instant. */
+export function parseInstant(value: unknown): Date | undefined {
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? undefined : value;
+  if (typeof value !== "string" || !instantText.safeParse(value).success) return undefined;
+  return new Date(value);
+}
+
 /** The value a column holds, in the field's kind's stored form. */
 export function storedFieldValue(kind: FieldKind, value: unknown): unknown {
   switch (kind) {
@@ -144,6 +161,11 @@ export function storedFieldValue(kind: FieldKind, value: unknown): unknown {
       return numberValue(value);
     case "date":
       return dateValue(value);
+    case "datetime": {
+      const instant = parseInstant(value);
+      if (!instant) return null;
+      return typeof value === "string" ? value : instant.toISOString();
+    }
     case "boolean":
       return typeof value === "boolean" ? value : null;
     case "people":
@@ -161,6 +183,9 @@ function numberValue(value: unknown): number | null {
   }
   return null;
 }
+
+/** An ISO 8601 instant with a time zone, at or after year 1: Postgres has no year 0. */
+const instantText = z.iso.datetime({ offset: true }).refine((value) => value >= "0001");
 
 function dateValue(value: unknown): string | null {
   if (typeof value === "string") return parseCalendarDate(value) ?? value;

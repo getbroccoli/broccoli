@@ -391,12 +391,15 @@ const sharedEn: {
     readonly "today.loadFailed": "This couldn’t load.";
     readonly "today.retry": "Try again";
     readonly "filePreview.noPreview": "This type cannot be shown here. Download it to open it.";
+    readonly "filePreview.loading": "Loading preview…";
+    readonly "filePreview.markdownUnavailable": "This Markdown file cannot be shown here. Download it to open it.";
     readonly "filePreview.csvUnavailable": "This CSV cannot be shown here. Download it to open it.";
     readonly "filePreview.csvTruncated": "Showing the first {rows} rows. Download the file to see all rows.";
     readonly "filePreview.download": "Download";
     readonly "attachments.title": "Attachments";
     readonly "attachments.close": "Close";
     readonly "attachments.empty": "No attachments yet";
+    readonly "attachments.previewEmpty": "Select a file to preview.";
     readonly "attachments.more": "Show more";
     readonly "attachments.loadMoreFailed": "More attachments could not be loaded. Try again.";
     readonly "attachments.add": "Add file";

@@ -1,6 +1,6 @@
 # QA: record attachments
 
-A manual check that on a module record, someone who may change it attaches and deletes a PDF, someone who may only read it opens the PDF, someone who may not read the record gets nothing, and the record's history shows each add and delete. It runs through the example module's Item page. Check at 1440 px, repeat the Item page steps at 390 px, and save evidence for both.
+A manual check that on a module record, someone who may change it attaches and deletes files, someone who may only read it previews PDFs and Markdown, someone who may not read the record gets nothing, and the record's history shows each add and delete. It runs through the example module's Item page, which keeps the default right-hand Sheet; the side panel check runs on a page whose `Attachments` element sets `preview: "side"`, such as the issue tracker module's issue Files tab, with files attached there as for the Item page. Check at 1440 px, repeat the steps at 390 px, and save evidence for both.
 
 ## Setup
 
@@ -48,6 +48,31 @@ printf '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect wid
 
 # scan.pdf: a PNG with a PDF name.
 cp diagram.png scan.pdf
+
+# notes.md: Markdown with a heading, list, table, safe and unsafe links, raw HTML and an external image.
+cat > notes.md <<'EOF'
+# Attachment notes
+
+- First point
+- **Second point**
+
+| Name | Value |
+| --- | --- |
+| Row | 1 |
+
+[Safe link](https://example.com) and [unsafe link](javascript:alert(1))
+
+<script>alert("raw HTML")</script>
+
+![External image](https://example.com/pixel.png)
+EOF
+
+# large.md: over the 256 KiB Markdown preview cap.
+python3 - <<'PY'
+from pathlib import Path
+
+Path("large.md").write_text("# Large\n\n" + "a" * (256 * 1024 + 1))
+PY
 ```
 
 ## As Ana, a coordinator
@@ -58,14 +83,23 @@ cp diagram.png scan.pdf
 - [ ] **Add file**, choose `large.pdf`: the toast reads "This file is larger than 10 MB."; the list still shows only `plan.pdf`.
 - [ ] **Add file**, choose `diagram.svg`: the toast reads "This file type is not accepted."; nothing is added.
 - [ ] **Add file**, choose `scan.pdf`: the toast reads "The file content does not match its type."; nothing is added.
+- [ ] **Add file**, choose `notes.md`, `large.md` and `diagram.png`: all three rows appear with their size and who added them.
+- [ ] Picking `diagram.png` opens its preview; copy its id from the Download link's path, `/api/record-attachments/<id>`.
+- [ ] Create `linked.md` with `![Diagram](attachment:<id>)` using that id and `![Unknown](attachment:00000000-0000-4000-8000-000000000000)`, then upload it: its row appears too.
 
 ## As Samuel, who may read I-1
 
-- [ ] Items → I-1 → its Item page lists `plan.pdf` with its size, and no **Add file** or **Delete**.
-- [ ] Clicking `plan.pdf` downloads it, and opening the downloaded file shows the PDF.
-- [ ] In devtools, the download response's headers are `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="plan.pdf"`, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox` and `Cross-Origin-Resource-Policy: same-origin`.
+- [ ] Items → I-1 → its Item page lists `plan.pdf`, `notes.md`, `diagram.png`, `large.md` and `linked.md` with their sizes, and no **Add file** or **Delete**.
+- [ ] Clicking `plan.pdf` opens the right Sheet titled `plan.pdf` with Download and Close in its header, the PDF in a frame, and its size and who added it in the footer. Escape and Close dismiss it.
+- [ ] Pressing Download saves `plan.pdf`; opening the downloaded file shows the PDF.
+- [ ] In devtools, the download response's headers are `Content-Type: application/pdf`, `Content-Disposition: inline; filename="plan.pdf"`, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox; frame-ancestors 'self'` and `Cross-Origin-Resource-Policy: same-origin`; the Download link's `download` attribute saves the file.
 - [ ] The downloaded file is byte for byte `plan.pdf`: `shasum -a 256` prints the same digest for both.
 - [ ] Copy the download URL for step 4.
+- [ ] Clicking `notes.md` opens the Sheet with the formatted Markdown: an h2 heading, bullet list, table, and the safe link opening in a new tab with `rel="noopener noreferrer"`.
+- [ ] The `javascript:` link has no `href`, the `<script>` text shows literally and no alert runs, and the external image shows as its alt text or a link with no request to `example.com` in devtools.
+- [ ] With throttling on, opening `notes.md` shows "Loading preview…" while it reads, then the formatted text. Opening `large.md` shows "This Markdown file cannot be shown here. Download it to open it." with Download, and makes no request for its body.
+- [ ] With the request for `notes.md` blocked in devtools, opening it shows the same unavailable message and Download.
+- [ ] Clicking `linked.md` previews the record's `diagram.png` as an image; its unknown `attachment:` id shows the alt text, not an image, and the external image remains unloaded.
 
 ## As Ben, who may not read I-1
 
@@ -76,14 +110,16 @@ cp diagram.png scan.pdf
 
 ## Deleting, as Ana
 
-- [ ] On I-1's Item page, **Delete** `plan.pdf`, confirm **Delete** in the dialog: the file leaves the list and the section says "No attachments yet".
+- [ ] On I-1's Item page, **Delete** `plan.pdf`, confirm **Delete** in the dialog: `plan.pdf` leaves the list and the other attachments stay.
+- [ ] With network throttling on, start deleting one attachment and, while its request is pending, open **Delete** on another: the first completion does not dismiss the second dialog.
+- [ ] With more attachments than one page holds, load more and open a file on the later page, then delete a different file: the loaded pages stay and the later-page file's preview stays open.
 - [ ] Samuel's copied URL now answers 404.
 - [ ] `recordHistory` for I-1 has one more line: `attachments` from `plan.pdf` to null, author Ana.
 
 ## An attachment image in Markdown, as Ana
 
 - [ ] Opening I-1's Item page sends one `RecordAttachments` request, shared by its Notes and Attachments sections.
-- [ ] On I-1's Item page, **Add file** `diagram.png`, then copy its id from the download link's path, `/api/record-attachments/<id>`.
+- [ ] Use the id of `diagram.png` already attached in Ana's checks (open its preview and copy the Download link's path, `/api/record-attachments/<id>`).
 - [ ] Set I-1's notes in the Compose database to `![diagram](attachment:<id>)` with that id, as [manual processes](manual-processes.md#notes-in-markdown-as-ben) seeds notes, and reload I-1: the Notes section shows the picture.
 - [ ] Change the reference to an external image, `![pixel](https://example.com/p.png)`, and reload: "pixel" shows as a link, not a picture, and devtools has no request to `example.com`.
 - [ ] Put the attachment reference back, then **Delete** `diagram.png` under Attachments: the picture leaves the Notes section without reloading the page, as both read one shared query.
@@ -107,12 +143,26 @@ cp diagram.png scan.pdf
 
 - [ ] As the owner, act as Samuel from People, as [acting as](act-as.md) does. Items → I-1 shows `plan.pdf`, with no **Add file**; stop acting.
 
+## Side preview panel
+
+On a page whose `Attachments` element sets `preview: "side"` (the issue tracker module's issue Files tab sets this prop), add `notes.md` and `large.md` there as above, then:
+
+- [ ] At 1440 px, with the Attachments section at least 42rem wide, the Attachments header and **Add file** stay above the list; the list is on the left and a bordered, rounded preview panel is on the right. With no file picked the panel says "Select a file to preview." in muted text.
+- [ ] Picking `notes.md` updates the panel in place with its name, Download and Close, the formatted Markdown, and its size and who added it in the footer; there is no backdrop or focus trap and the page stays interactive.
+- [ ] Picking `large.md` switches the panel in place and shows the unavailable message with Download; Close clears the selection and brings back the prompt. When there is another page, Show more stays under the list.
+- [ ] In a 20rem page side column at 1440 px (narrower than 42rem), the inline preview stacks below the list without clipping and the file and action buttons stay reachable.
+- [ ] Deleting the selected file clears the selection; changing to another record resets the selection.
+- [ ] With a Markdown attachment that names an image on an unloaded page, opening it shows the image without loading the page that holds it.
+- [ ] With throttling on, resizing across 64rem with a CSV or Markdown preview open keeps the preview and makes no second request for the file.
+- [ ] At 390 px, picking a file opens the right Sheet with the same header, preview and footer instead, with Escape and Close dismissing it and Download reachable.
+
 ## At 390 px
 
 - [ ] The Attachments list wraps without overflow, and a long name truncates with its full name readable.
 - [ ] **Add file** opens the phone's file picker; cancelling changes nothing.
 - [ ] **Delete** opens a dialog that fits the screen, its buttons are reachable by touch, and **Keep file** cancels.
 - [ ] Adding `diagram.svg` shows its refusal as a toast.
+- [ ] Picking `notes.md` opens the Sheet with its formatted Markdown; picking `large.md` shows the unavailable message with Download.
 
 ## Afterwards
 

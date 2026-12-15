@@ -15,6 +15,14 @@ it.for(["A", { $state: "/steps/board/values/itemId" }])(
   },
 );
 
+it.for(["side", "sheet"])("accepts attachments in the %s preview", (preview) => {
+  const files = { type: "Attachments", props: { ...record, preview } };
+  expect(parsePageSpec({ root: "files", elements: { files } }, { kind: "process" })).toEqual({
+    spec: { root: "files", elements: { files: { ...files, children: [] } } },
+    problem: null,
+  });
+});
+
 it.for([
   { name: "download URL", props: { ...record, url: "/other" }, problem: "has invalid props." },
   { name: "accept list", props: { ...record, accept: "image/png" }, problem: "has invalid props." },
@@ -27,6 +35,16 @@ it.for([
     name: "empty record type",
     props: { ...record, recordType: "" },
     problem: "has invalid props at recordType.",
+  },
+  {
+    name: "unknown preview",
+    props: { ...record, preview: "modal" },
+    problem: "has invalid props at preview.",
+  },
+  {
+    name: "null preview",
+    props: { ...record, preview: null },
+    problem: "has invalid props at preview.",
   },
 ])("refuses attachments with a $name", ({ props, problem }) => {
   const files = { type: "Attachments", props };

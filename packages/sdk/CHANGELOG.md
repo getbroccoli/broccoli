@@ -1,5 +1,17 @@
 # @getbroccoli/sdk
 
+## 0.1.33
+
+### Added
+
+- A read-only `datetime` record field kind for an ISO 8601 instant string in UTC, such as `2026-12-15T14:32:00.000Z`. It may be `sortable`; `listRecords` sorts and pages it by instant with empty values last and checks its cursor. Lists show its date in the browser's time zone; hover, details and history show the date and time to the minute in the browser's time zone, and default task descriptions use Europe/London.
+- Sorting a text-backed date-time column treats malformed or non-finite stored text as empty without failing the list, and its cursors carry exact epoch seconds across the timestamp range.
+- The module guide explains the `datetime` field kind and `ReadOnlyRecordAttachments`'s optional `recordType` and `recordId` props.
+
+### What to change in your module
+
+- Existing modules need no changes. To add a date-time field, use `kind: "datetime"`, let its port return the stored ISO 8601 instant string in UTC or `null`, and keep its column holding that instant. It may be `sortable`; leave out `filterable`, `groupable`, `required`, `default`, `options`, `currency` and `to`, and do not name it in `editableFields` or `permissions.sensitiveFields`.
+
 ## 0.1.32
 
 ### Changed
