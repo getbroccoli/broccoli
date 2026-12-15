@@ -31,6 +31,12 @@ interface RefusalDeps {
   response: express.Response;
 }
 
+/** What recording a refusal needs, shared by calls refused before or by their tool. */
+export type RefusalRecorder = Pick<
+  RefusalDeps,
+  "ctx" | "clientId" | "agentTokenId" | "activity" | "logger"
+>;
+
 /** Whether a token's `reach` keeps it from a tool; an OAuth connection reaches every tool. */
 export function unreached(reach: ReadonlySet<string> | null, tool: CalledTool): boolean {
   if (reach === null) return false;
@@ -53,7 +59,7 @@ export async function refuseForScope({
   tool,
   ...refusal
 }: RefusalDeps & { tool: CalledTool }): Promise<void> {
-  await recordRefusal({ ...refusal, reason: "INSUFFICIENT_SCOPE" }, tool);
+  await recordRefusal({ ...refusal, reason: "INSUFFICIENT_SCOPE" }, tool.name);
   // Asking for write alone would drop read from the tokens the agent gets next.
   const scope = tool.scope === "broccoli:write" ? "broccoli:read broccoli:write" : tool.scope;
   refuseAgentCall(
@@ -71,7 +77,7 @@ export async function refuseOutsideArea({
   const forbidden = tool.area === NEVER_WITH_TOKEN;
   await recordRefusal(
     { ...refusal, reason: forbidden ? "TOOL_FORBIDDEN_WITH_TOKEN" : "OUTSIDE_TOKEN_AREA" },
-    tool,
+    tool.name,
   );
   const errorDescription = forbidden
     ? `This token cannot use ${tool.name}.`
@@ -82,14 +88,34 @@ export async function refuseOutsideArea({
   });
 }
 
-async function recordRefusal(
-  { ctx, clientId, agentTokenId, activity, logger, reason }: RefusalDeps & { reason: string },
-  { name }: CalledTool,
+/** Records an offered call refused before its tool ran, such as for invalid arguments. */
+export async function recordInvalidArgumentsRefusal(
+  deps: RefusalRecorder,
+  toolName: string,
 ): Promise<void> {
-  logger.warn({ reason, userId: ctx.user?.userId, agentTokenId, tool: name }, "MCP call refused");
+  await recordRefusal({ ...deps, reason: "INVALID_ARGUMENTS" }, toolName);
+}
+
+async function recordRefusal(
+  {
+    ctx,
+    clientId,
+    agentTokenId,
+    activity,
+    logger,
+    reason,
+  }: RefusalRecorder & {
+    reason: string;
+  },
+  toolName: string,
+): Promise<void> {
+  logger.warn(
+    { reason, userId: ctx.user?.userId, agentTokenId, tool: toolName },
+    "MCP call refused",
+  );
   await activity.recordCall(ctx, {
     clientId,
-    tool: name,
+    tool: toolName,
     outcome: "refused_by_broccoli",
     resultCount: null,
     agentTokenId,

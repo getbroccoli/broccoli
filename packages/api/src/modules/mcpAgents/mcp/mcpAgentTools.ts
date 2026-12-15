@@ -28,6 +28,7 @@ import {
   WHO_AM_I,
 } from "./mcpAgentToolDefinitions";
 import { moduleGuideStart } from "./moduleGuide";
+import { type AgentToolRegistrar, guardedToolRegistrar } from "./mcpAgentToolInput";
 import { SANDBOX_TOOL_AREA } from "./sandboxToolDefinitions";
 import { registerSandboxTools, type SandboxTools } from "./sandboxTools";
 
@@ -83,17 +84,18 @@ export function registerMcpAgentTools(
   const { reach } = caller;
   const { tools, toolParts, sandboxes } = dependencies;
   const run: AgentToolRun = (call) => resultOf(call, caller, dependencies);
-  registerBuiltInTools(server, caller, tools, run);
-  registerModuleToolParts(server, caller, toolParts, run);
+  const registrar = guardedToolRegistrar(server);
+  registerBuiltInTools(registrar, caller, tools, run);
+  registerModuleToolParts(registrar, caller, toolParts, run);
   // The approval card is a person's decision, so no token reaches its tools.
-  if (reach === null) registerApprovalTools(server, { caller, tools, run });
+  if (reach === null) registerApprovalTools(server, registrar, { caller, tools, run });
   if (sandboxes && reaches(SANDBOX_TOOL_AREA, reach))
-    registerSandboxTools(server, caller, sandboxes, run);
+    registerSandboxTools(registrar, caller, sandboxes, run);
 }
 
 /** Adds the built-in tools the token of `caller` reaches. */
 function registerBuiltInTools(
-  server: McpServer,
+  server: AgentToolRegistrar,
   { ctx, reach, origin }: AgentCaller,
   tools: McpAgentToolService,
   run: AgentToolRun,
@@ -150,7 +152,7 @@ function registerBuiltInTools(
 
 /** Adds each module's tools when the token of `caller` reaches that module. */
 function registerModuleToolParts(
-  server: McpServer,
+  server: AgentToolRegistrar,
   { ctx, reach, origin }: AgentCaller,
   toolParts: readonly ModuleToolPart[],
   run: AgentToolRun,
@@ -166,9 +168,9 @@ function registerModuleToolParts(
  * tools with a scope, so an unscoped tool would answer any token.
  */
 function scopedTools(
-  server: McpServer,
+  server: AgentToolRegistrar,
   scopes: AgentToolPart["scopes"],
-): Pick<McpServer, "registerTool"> {
+): AgentToolRegistrar {
   return {
     registerTool: (name, config, callback) => {
       if (!Object.hasOwn(scopes, name)) {
@@ -184,11 +186,12 @@ function scopedTools(
  * the one-time token Broccoli hands it beside the model's view.
  */
 function registerApprovalTools(
-  server: McpServer,
+  resources: Pick<McpServer, "registerResource">,
+  server: AgentToolRegistrar,
   { caller, tools, run }: { caller: AgentCaller; tools: McpAgentToolService; run: AgentToolRun },
 ): void {
   const { ctx, origin } = caller;
-  server.registerResource(
+  resources.registerResource(
     "approval-card",
     APPROVAL_CARD_URI,
     { title: "Approval card", mimeType: MCP_APP_MIME_TYPE },

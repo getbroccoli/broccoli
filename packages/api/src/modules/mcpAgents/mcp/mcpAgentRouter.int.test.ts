@@ -17,9 +17,11 @@ import {
   mcpAgentToolService,
   startSimpleHttpServer,
   test,
+  type TestSeed,
 } from "#test/support";
 import { agentSecurityResolver } from "../../../core/agentAccess";
 import { mcpAgentRouter } from "./mcpAgentRouter";
+import type { ModuleToolPart } from "./mcpAgentTools";
 
 const EVERY_AREA = [
   "employees",
@@ -38,7 +40,7 @@ test("a token refused a tool outside its areas gets 403 and the call is recorded
   const { id, secret } = await seed.agentToken({ userId: sam.id, modules: ["acme.example"] });
   const api = await serve(orm);
 
-  const response = await callMcpTool(api, secret, "find_people", { query: "Ben" });
+  const response = await callMcpTool(api, secret, "find_people", { search: "Ben" });
 
   expect(response.status).toBe(403);
   expect(await response.json()).toEqual({
@@ -146,8 +148,105 @@ test("a person's 121st call within a minute is refused with the wait", async ({ 
   expect(answer.error.data.retryAfterSeconds).toBeGreaterThanOrEqual(1);
 });
 
+test("find_people rejects an unsupported filter and still answers a valid search", async ({
+  orm,
+  seed,
+}) => {
+  await seed.employee({ firstName: "Dana" });
+  const { api, secret } = await ownerAgent(orm, seed, ["employees"]);
+  const refused = await callMcpTool(api, secret, "find_people", { statuz: "done" });
+  const found = await callMcpTool(api, secret, "find_people", { search: "Dana" });
+
+  expect(refused.status).toBe(200);
+  expectInputError(await toolResultOf(refused), unsupportedText("find_people", "statuz"));
+  expect(found.status).toBe(200);
+  expect(await toolResultOf(found)).toMatchObject({
+    structuredContent: { people: [{ firstName: "Dana" }] },
+  });
+});
+
+test("who_am_i accepts an empty or omitted argument object and rejects any field", async ({
+  orm,
+  seed,
+}) => {
+  const sam = await seed.user({ email: "sam@example.com" });
+  const { secret } = await seed.agentToken({ userId: sam.id, modules: ["acme.example"] });
+  const api = await serve(orm);
+  const empty = await callMcpTool(api, secret, "who_am_i");
+  const omitted = await callMcpMethod(api, secret, "tools/call", { name: "who_am_i" });
+  const refused = await callMcpTool(api, secret, "who_am_i", { statuz: "done" });
+
+  expect(await toolResultOf(empty)).toMatchObject({
+    structuredContent: { email: "sam@example.com" },
+  });
+  expect(await toolResultOf(omitted)).toMatchObject({
+    structuredContent: { email: "sam@example.com" },
+  });
+  expectInputError(await toolResultOf(refused), unsupportedText("who_am_i", "statuz"));
+});
+
+test("a refused invalid-argument call records one activity row and a valid call one answered", async ({
+  orm,
+  seed,
+}) => {
+  const { api, secret, owner } = await ownerAgent(orm, seed, ["employees"]);
+  const userId = owner.user!.userId;
+  await callMcpTool(api, secret, "find_people", { statuz: "done" });
+
+  const refused = await agentActivityOf(orm, userId);
+  expect(refused).toHaveLength(1);
+  expect(refused[0]).toMatchObject({
+    tool: "find_people",
+    outcome: "refused_by_broccoli",
+    resultCount: null,
+  });
+
+  await callMcpTool(api, secret, "find_people", { search: "Nobody" });
+  const answered = await agentActivityOf(orm, userId);
+  expect(answered).toHaveLength(2);
+  expect(answered[0]).toMatchObject({
+    tool: "find_people",
+    outcome: "answered_by_broccoli",
+    resultCount: 0,
+  });
+});
+
+test("a token outside an area is refused despite an unsupported argument", async ({
+  orm,
+  seed,
+}) => {
+  const sam = await seed.user({ email: "sam@example.com" });
+  const { secret } = await seed.agentToken({ userId: sam.id, modules: ["acme.example"] });
+  const api = await serve(orm);
+
+  const response = await callMcpTool(api, secret, "find_people", { statuz: "done" });
+
+  expect(response.status).toBe(403);
+  expect(await response.json()).toEqual({
+    error: "insufficient_scope",
+    error_description: "This token does not reach employees.",
+  });
+});
+
+test("an unknown tool with an unsupported argument keeps the unknown-tool error", async ({
+  orm,
+  seed,
+}) => {
+  const sam = await seed.user({ email: "sam@example.com" });
+  const { secret } = await seed.agentToken({ userId: sam.id, modules: ["acme.example"] });
+  const api = await serve(orm);
+
+  const response = await callMcpTool(api, secret, "missing_tool", { statuz: "done" });
+  const result = await toolResultOf(response);
+
+  expect(response.status).toBe(200);
+  expect(result.isError).toBe(true);
+  expect(result.content?.[0]?.text).toContain("Tool missing_tool not found");
+  expect(result.content?.[0]?.text).not.toContain("Unsupported argument");
+});
+
 /** The MCP router on a real server, with a token check that knows no OAuth. */
-async function serve(orm: Orm) {
+async function serve(orm: Orm, extraParts: ModuleToolPart[] = []) {
   const resolver = agentSecurityResolver(
     { current: () => Promise.resolve(null) },
     orm,
@@ -159,6 +258,7 @@ async function serve(orm: Orm) {
     toolParts: [
       { module: "acme.example", part: pingPart("acme_ping") },
       { module: "acme.other", part: pingPart("other_ping") },
+      ...extraParts,
     ],
     activity: agentActivityService(orm),
     logger: createLogger("silent"),
@@ -181,4 +281,37 @@ function pingPart(tool: string): AgentToolPart {
 async function toolNamesOf(response: Response): Promise<string[]> {
   const { result } = (await response.json()) as { result: { tools: { name: string }[] } };
   return result.tools.map(({ name }) => name).sort();
+}
+
+async function ownerAgent(
+  orm: Orm,
+  seed: TestSeed,
+  modules: string[],
+  extraParts: ModuleToolPart[] = [],
+) {
+  const owner = await seed.owner();
+  const { secret } = await seed.agentToken({ userId: owner.user!.userId, modules });
+  return { api: await serve(orm, extraParts), secret, owner };
+}
+
+interface ToolResult {
+  isError?: boolean;
+  content?: { type: string; text: string }[];
+  structuredContent?: unknown;
+}
+
+async function toolResultOf(response: Response): Promise<ToolResult> {
+  const { result } = (await response.json()) as { result: ToolResult };
+  return result;
+}
+
+function expectInputError(result: ToolResult, text: string) {
+  expect(result).toMatchObject({ isError: true, content: [{ type: "text", text }] });
+  expect(result.structuredContent).toBeUndefined();
+}
+
+function unsupportedText(tool: string, ...fields: string[]) {
+  const names = fields.map((field) => `"${field}"`).join(", ");
+  const kind = fields.length === 1 ? "argument" : "arguments";
+  return `MCP error -32602: Input validation error: Invalid arguments for tool ${tool}: Unsupported ${kind} for ${tool}: ${names}. Call tools/list to see the input schema.`;
 }

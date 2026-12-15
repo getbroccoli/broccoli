@@ -227,6 +227,29 @@ An agent's calls count against two limits: 120 a minute for each person, every a
 
 `defineModule` does not check what `create` returns; give `create` the return type `ModuleContribution` from `@getbroccoli/sdk/module`, which holds every key above, so the compiler does, as the template's `src/index.ts` shows. `DemoPart`, `SetupPart`, `ResetPart` and `ModuleParts` come from there too. The type is unrelated to `broccoli-module.json`.
 
+## Agent tools
+
+`parts.agentTools` gives a module's agent tools to people's connected agents. Register each tool with `server.registerTool` as "Agents attach the files" shows, with a `title`, `description`, `inputSchema` and `outputSchema`. The registration's `inputSchema` is the source of truth for both `tools/list` and runtime validation.
+
+Broccoli validates the top-level fields of every call's `arguments` against `inputSchema` before the tool handler runs, after the usual connection, scope and area checks. A closed input rejects the whole call if any top-level field is unsupported, even beside valid fields: the agent gets an error naming the tool and the unsupported field names, never the values, with a hint to inspect `tools/list`. Declare a field with `.describe(...)` so `tools/list` explains it. An input with no `inputSchema` accepts no arguments. Declare an open dictionary on purpose with a `z.record(...)` or a loose or passthrough object; optional, defaulted, nullable and nested fields keep their declared behavior.
+
+An agent reads a tool's input and output schemas from `tools/list`: `inputSchema` and `outputSchema` are JSON Schemas generated from the registration's Zod schemas. Keep the handler's `structuredContent` matching `outputSchema`; Broccoli validates it too. Every tool needs a scope in the `AgentToolPart`'s `scopes`; Broccoli refuses one without it, and a token that does not reach the tool's module never lists or calls it.
+
+### Listing with offset paging
+
+New list tools use offset paging. Leave existing cursor tools and their response envelopes as they are. A list tool's input takes:
+
+- `limit`: a bounded positive integer, such as `z.number().int().min(1).max(50).default(20)`.
+- `offset`: a nonnegative integer, `z.number().int().min(0).default(0)`.
+
+Its answer includes:
+
+- the collection under its plural name, such as `items`;
+- `hasMore`: whether another page exists;
+- `nextOffset`: the offset to pass next when `hasMore` is true, otherwise `null`.
+
+Order the query stably, such as by id or creation order, and fetch `limit + 1` rows at `offset`. Return the first `limit` rows. When the extra row exists, return `hasMore: true` and `nextOffset: offset + limit`; otherwise return `hasMore: false` and `nextOffset: null`. A full final page with exactly `limit` rows and no extra row has `hasMore: false` and `nextOffset: null`. The agent calls again with `nextOffset` while `hasMore` is true.
+
 ## Settings admins change
 
 A module declares its options in `create`'s `options`, `ModuleOptionsContribution` from `@getbroccoli/sdk/module`: `label`, the Settings page's title, and `declared`, each option by key in the order Settings shows them.

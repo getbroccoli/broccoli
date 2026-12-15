@@ -1,5 +1,16 @@
 # @getbroccoli/sdk
 
+## 0.1.32
+
+### Changed
+
+- Broccoli rejects unsupported top-level arguments to built-in and module agent tools before the tool runs, naming the tool and offending fields and pointing agents to `tools/list`.
+- The module guide explains unsupported argument rejection, inspecting tool input and output schemas through `tools/list`, and the offset paging convention for new list tools.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.31
 
 ### Added

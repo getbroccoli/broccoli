@@ -12,6 +12,8 @@ import {
 import type { McpAgentToolService } from "../app";
 import {
   type CalledTool,
+  type RefusalRecorder,
+  recordInvalidArgumentsRefusal,
   refuseAgentCall,
   refuseForScope,
   refuseOutsideArea,
@@ -23,32 +25,23 @@ import {
   agentTokenIdOf,
   MCP_AGENT_TOOLS,
   type ModuleToolPart,
-  reaches,
   registerMcpAgentTools,
 } from "./mcpAgentTools";
+import {
+  CALLS_PER_ADDRESS_PER_MINUTE,
+  CALLS_PER_PERSON_PER_MINUTE,
+  instructionsOf,
+} from "./mcpAgentInstructions";
 import { type StopRequest, stopOnceAfter } from "../../../core/liveStop";
 import type { AgentToolDefinition } from "./mcpAgentToolDefinitions";
 import { modulePackageUploadHandlers } from "./modulePackageUpload";
 import { RATE_LIMIT_WINDOW_MS, rateLimitRefusal } from "./mcpRateLimit";
-import { SANDBOX_INSTRUCTION, SANDBOX_TOOLS, SANDBOX_TOOL_AREA } from "./sandboxToolDefinitions";
+import { SANDBOX_TOOLS } from "./sandboxToolDefinitions";
 import type { SandboxTools } from "./sandboxTools";
 import { MODULE_GUIDE, SDK_CHANGELOG } from "./moduleGuide";
 
 /** Small enough to refuse anything but a tool call. */
 const MAX_BODY_BYTES = 64 * 1024;
-/** Far more than an agent answering a person's questions needs. */
-const CALLS_PER_PERSON_PER_MINUTE = 120;
-/** Room for a few people's agents behind one address; bounds token guessing from it. */
-const CALLS_PER_ADDRESS_PER_MINUTE = 600;
-/** What the agent reads when it connects: who it acts for and its limits; modules add their lines. */
-const INSTRUCTIONS = [
-  "🥦 You're in Broccoli, acting as the signed-in person: you see and change only what they can.",
-  "Start with who_am_i; it gives today's date for working out dates.",
-  `Broccoli takes at most ${CALLS_PER_PERSON_PER_MINUTE} calls a minute for each person. A refused call says how many seconds to wait before trying again.`,
-  "To decide a task such as an approval, call show_approval: the person presses a button on its card. You never decide yourself. Also give the person the task's link, since not every chat shows the card.",
-  "Before building, changing or debugging a Broccoli module, read sandbox_module_guide.",
-  "Begin every answer that uses Broccoli with 🥦.",
-];
 
 interface McpAgentRouterOptions {
   tools: McpAgentToolService;
@@ -148,6 +141,7 @@ async function answerCall({
   activity,
   offered,
   requestStop,
+  logger,
   ...registered
 }: ToolAnswer & { request: express.Request; response: express.Response }): Promise<void> {
   const caller = agentOf(response);
@@ -156,45 +150,72 @@ async function answerCall({
     registered.sandboxes !== undefined,
     caller.reach,
   );
-  let recorded = false;
-  const recording: AgentActivityService = {
-    ...activity,
-    recordCall: (ctx, call) => {
-      recorded = true;
-      return activity.recordCall(ctx, call);
-    },
-  };
+  const recorded = recordedActivity(activity);
   const server = new McpServer({ name: "broccoli", version: "1" }, { instructions });
   const sandboxes = registered.sandboxes && {
     ...registered.sandboxes,
     stopAfterRelease: requestStop && stopOnceAfter(response, requestStop),
   };
-  registerMcpAgentTools(server, caller, { ...registered, sandboxes, activity: recording });
+  registerMcpAgentTools(server, caller, {
+    ...registered,
+    logger,
+    sandboxes,
+    activity: recorded.activity,
+  });
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
   });
   const tool = toolCalledBy(request.body, offered);
-  const send = transport.send.bind(transport);
-  // Before the answer leaves, so the person's page never reads ahead of the line.
-  transport.send = async (message, options) => {
-    if (tool && !recorded) {
-      await recording.recordCall(caller.ctx, {
-        clientId: caller.clientId,
-        tool: tool.name,
-        outcome: "refused_by_broccoli",
-        resultCount: null,
-        agentTokenId: agentTokenIdOf(caller),
-      });
-    }
-    return send(message, options);
+  const refusalDeps = {
+    ctx: caller.ctx,
+    clientId: caller.clientId,
+    agentTokenId: agentTokenIdOf(caller),
+    activity: recorded.activity,
+    logger,
   };
+  refuseUnrecordedCallsBeforeAnswer(transport, tool, recorded, refusalDeps);
   response.on("close", () => {
     void transport.close();
     void server.close();
   });
   await server.connect(transport);
   await transport.handleRequest(request, response, request.body);
+}
+
+/** Records a refused offered call before its answer leaves, so the person's page never reads ahead of the line. */
+function refuseUnrecordedCallsBeforeAnswer(
+  transport: StreamableHTTPServerTransport,
+  tool: CalledTool | null,
+  recorded: RecordedActivity,
+  refusalDeps: RefusalRecorder,
+): void {
+  const send = transport.send.bind(transport);
+  transport.send = async (message, options) => {
+    if (tool && !recorded.wasRecorded())
+      await recordInvalidArgumentsRefusal(refusalDeps, tool.name);
+    return send(message, options);
+  };
+}
+
+interface RecordedActivity {
+  activity: AgentActivityService;
+  wasRecorded: () => boolean;
+}
+
+/** Wraps activity recording so the router knows whether the tool call recorded its own outcome. */
+function recordedActivity(activity: AgentActivityService): RecordedActivity {
+  let wasRecorded = false;
+  return {
+    activity: {
+      ...activity,
+      recordCall: (ctx, call) => {
+        wasRecorded = true;
+        return activity.recordCall(ctx, call);
+      },
+    },
+    wasRecorded: () => wasRecorded,
+  };
 }
 
 /**
@@ -323,19 +344,4 @@ function offeredTools(
     }
   }
   return offered;
-}
-
-/** What the agent reads when it connects: Broccoli's lines, then the lines of the modules it reaches. */
-function instructionsOf(
-  toolParts: readonly ModuleToolPart[],
-  withSandboxes: boolean,
-  reach: ReadonlySet<string> | null,
-): string {
-  return [
-    ...INSTRUCTIONS,
-    ...(withSandboxes && reaches(SANDBOX_TOOL_AREA, reach) ? [SANDBOX_INSTRUCTION] : []),
-    ...toolParts.flatMap(({ module, part }) =>
-      reach === null || reach.has(module) ? (part.instruction ?? []) : [],
-    ),
-  ].join(" ");
 }
