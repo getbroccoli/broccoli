@@ -1,6 +1,6 @@
 import { Camera, CircleNotch, ImageSquare, X } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
-import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { cn } from "@getbroccoli/web-sdk/ui";
 
 import { RemoveCompanyLogoDocument } from "@/__generated__/graphql";
@@ -11,23 +11,23 @@ import { uploadLogo, type UploadLogoResult } from "@/features/company";
 // The API's limit; larger files are refused here without a request.
 const MAX_LOGO_BYTES = 5 * 1024 * 1024;
 
-const UPLOAD_FAILURES: Record<Exclude<UploadLogoResult["outcome"], "ok">, MessageKey> = {
+const UPLOAD_FAILURES: Record<Exclude<UploadLogoResult, "ok">, MessageKey> = {
   invalidImage: "setup.company.logoInvalid",
   tooLarge: "setup.company.logoInvalid",
   failed: "setup.company.logoFailed",
 };
 
 interface LogoFieldProps {
+  companyId: string;
   logoUrl: string | null;
   disabled: boolean;
   onBusyChange: (busy: boolean) => void;
-  /** Called with the uploaded logo URL, which goes around Apollo, so the cached company can change. */
-  onUploaded: (logoUrl: string | null) => void;
 }
 
 /** The company logo: saved as soon as the owner chooses or removes it. */
-export function LogoField({ logoUrl, disabled, onBusyChange, onUploaded }: LogoFieldProps) {
+export function LogoField({ companyId, logoUrl, disabled, onBusyChange }: LogoFieldProps) {
   const fileInput = useRef<HTMLInputElement>(null);
+  const cache = useCache();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<MessageKey | null>(null);
   const [removeLogo] = usePayloadMutation(RemoveCompanyLogoDocument);
@@ -39,7 +39,7 @@ export function LogoField({ logoUrl, disabled, onBusyChange, onUploaded }: LogoF
     try {
       setFailure(await change());
     } catch {
-      // The upload went through but reading the company back failed: the preview is stale.
+      // An unexpected failure stays visible on the field instead of escaping the event handler.
       setFailure("setup.company.logoFailed");
     } finally {
       setBusy(false);
@@ -52,11 +52,10 @@ export function LogoField({ logoUrl, disabled, onBusyChange, onUploaded }: LogoF
       if (file.size > MAX_LOGO_BYTES) {
         return "setup.company.logoInvalid";
       }
-      const result = await uploadLogo(file);
-      if (result.outcome !== "ok") {
-        return UPLOAD_FAILURES[result.outcome];
+      const result = await uploadLogo(file, cache, companyId);
+      if (result !== "ok") {
+        return UPLOAD_FAILURES[result];
       }
-      onUploaded(result.logoUrl);
       return null;
     });
 

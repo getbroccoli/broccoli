@@ -5,15 +5,14 @@ import { useForm, useStore } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { z } from "zod";
-import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { Button, FieldError, Input, Label, Skeleton } from "@getbroccoli/web-sdk/ui";
 
 import {
-  CompanyStepDocument,
+  SetupWorkspaceDocument,
   UpdateCompanyDocument,
-  type CompanyStepQuery,
+  type SetupWorkspaceQuery,
 } from "@/__generated__/graphql";
-import { rememberCompanyLogo } from "@/features/company";
 import { t } from "@/i18n";
 
 import { LogoField } from "./LogoField";
@@ -30,7 +29,7 @@ const companyStepSchema = z.object({
 
 /** The company step: the owner names the company and may add a logo. */
 export function CompanyStepForm() {
-  const { data, error, refetch } = useQuery(CompanyStepDocument);
+  const { data, error, refetch } = useQuery(SetupWorkspaceDocument);
 
   if (data) {
     return <CompanyForm company={data.company} />;
@@ -55,22 +54,18 @@ export function CompanyStepForm() {
 }
 
 interface CompanyFormProps {
-  company: CompanyStepQuery["company"];
+  company: SetupWorkspaceQuery["company"];
 }
 
 /** Saving company details continues setup, including when returning from the AI step. */
 function CompanyForm({ company }: CompanyFormProps) {
   const navigate = useNavigate();
-  const cache = useCache();
   const { next } = useSetupPages("company");
   const [updateCompany, { error: saveError, payloadError }] =
     usePayloadMutation(UpdateCompanyDocument);
   const failed = Boolean(saveError || payloadError);
   const [logoBusy, setLogoBusy] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);
-  const rememberUploadedLogo = (logoUrl: string | null) => {
-    rememberCompanyLogo(cache, company.id, logoUrl);
-  };
 
   const form = useForm({
     defaultValues: { name: company.name ?? company.suggestedName ?? "" },
@@ -96,10 +91,10 @@ function CompanyForm({ company }: CompanyFormProps) {
     >
       <div className="flex flex-col gap-6 sm:flex-row">
         <LogoField
+          companyId={company.id}
           logoUrl={company.logoUrl ?? null}
           disabled={isSubmitting}
           onBusyChange={setLogoBusy}
-          onUploaded={rememberUploadedLogo}
         />
         <form.Field name="name">
           {(field) => {
