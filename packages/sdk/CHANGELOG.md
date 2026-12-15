@@ -9,7 +9,7 @@
 
 ### What to change in your module
 
-- Nothing.
+- Nothing in your tool registrations. Callers must stop sending undeclared top-level fields to closed inputs; explicitly open inputs keep their declared behavior.
 
 ## 0.1.31
 
