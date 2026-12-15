@@ -4,7 +4,7 @@ import type { FieldDescription } from "@getbroccoli/sdk/records";
 
 import { parseRecordListArgs, type RecordListInput } from "./recordListArgs";
 
-it.for(["notes", "members", "createdAt", "unknown"])(
+it.for(["notes", "members", "unknown"])(
   "refuses a filter on %s, which is not filterable",
   (field) => {
     expectRefusal(

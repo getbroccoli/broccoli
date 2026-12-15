@@ -1,4 +1,5 @@
 import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
+import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 import { expect, it } from "vitest";
 import { z } from "zod";
 
@@ -343,3 +344,27 @@ it("accepts an app page form that binds a Markdown field's change to call", () =
 
   expect(refusal(fleetPages([jobForm("description", { change })]))).toBeNull();
 });
+
+it("refuses a date-time field in an app page form", () => {
+  const recordTypes = fleetWithCreatedAtField();
+
+  expect(refusal(fleetPages([jobForm("createdAt")], { recordTypes }))).toBe(
+    "Module acme.fleet: page /jobs/:job element rename shows field createdAt in a form, which a date-time field cannot be edited.",
+  );
+});
+
+function fleetWithCreatedAtField(): Record<string, RecordTypeRegistration> {
+  const recordTypes = fleet().recordTypes!;
+  const jobType = recordTypes["acme.fleet.Job"]!;
+  if (!jobType.port || !("permissions" in jobType)) {
+    throw new Error("Missing scoped job record port");
+  }
+  const fields = [
+    ...jobType.port.fields,
+    { name: "createdAt", label: "Created", kind: "datetime", sortable: true } as const,
+  ];
+  return {
+    ...recordTypes,
+    "acme.fleet.Job": { ...jobType, port: { ...jobType.port, fields } },
+  };
+}

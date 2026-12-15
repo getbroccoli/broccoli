@@ -16,13 +16,13 @@
 ### Added
 
 - `menu.requiresProfile` on an app page declaration: the name of one of the module's own profiles, such as `"HR"` for `<module id>.HR`. Only holders of that profile see the menu entry; the start refuses a profile the module does not declare. The module guide's Pages in the main layout section describes it.
-- A `datetime` record field kind for an ISO 8601 instant in UTC, such as `2026-12-15T14:32:00.000Z`. It may be `sortable`; lists show its date only, while hover, details, history and descriptions show the exact time. `listRecords` sorts and pages it with empty values last and checks its cursor.
+- A read-only `datetime` record field kind for an ISO 8601 instant string in UTC, such as `2026-12-15T14:32:00.000Z`. It may be `sortable`; `listRecords` sorts and pages it by instant with empty values last and checks its cursor. Lists show its date in the browser's time zone; hover, details and history show the date and time to the minute in the browser's time zone, and default task descriptions use Europe/London.
 - The module guide explains the `datetime` field kind.
 
 ### What to change in your module
 
 - Add `requiresProfile` to a page's menu entry to list it only for holders of that module profile. A direct visit to the page keeps the page's own checks.
-- Add a date-time field as `kind: "datetime"`, with its column holding the instant; never mark it `filterable`, `groupable` or include it in `editableFields`.
+- Existing modules need no changes. To add a date-time field, use `kind: "datetime"`, let its port return the stored ISO 8601 instant string in UTC or `null`, and keep its column holding that instant. It may be `sortable`; leave out `filterable`, `groupable`, `required`, `default`, `options`, `currency`, `to` and membership in `editableFields`.
 
 ## 0.1.30
 

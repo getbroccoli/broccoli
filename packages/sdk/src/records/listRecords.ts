@@ -224,15 +224,15 @@ const EMPTY_VALUE: Record<SortableKind, unknown> = {
   choice: "",
   number: "0",
   date: "0001-01-01",
-  datetime: "0001-01-01T00:00:00.000Z",
+  datetime: "0001-01-01T00:00:00.000000Z",
   boolean: false,
 };
 
 /** A choice's stand-in for an empty value: the first option's position, since a choice sorts by position. */
 const FIRST_OPTION_POSITION = 0;
 
-/** An ISO 8601 instant with a time zone, at or after year 1: Postgres has no year 0. */
-const instantText = z.iso.datetime({ offset: true }).refine((value) => value >= "0001");
+/** A UTC ISO 8601 instant cursor with microseconds, at or after year 1: Postgres has no year 0. */
+const instantCursor = z.iso.datetime({ precision: 6 }).refine((value) => value >= "0001");
 
 /** A cursor's sort value by kind, checked before it reaches a comparison of that type. */
 const CURSOR_VALUE: Record<SortableKind, z.ZodType> = {
@@ -242,7 +242,7 @@ const CURSOR_VALUE: Record<SortableKind, z.ZodType> = {
   number: z.string().regex(/^(-?\d{1,131072}(\.\d{1,16383})?|NaN|-?Infinity)$/),
   // Postgres has no year 0.
   date: z.string().refine((value) => parseCalendarDate(value) !== undefined && value >= "0001"),
-  datetime: instantText,
+  datetime: instantCursor,
   boolean: z.boolean(),
 };
 
@@ -253,6 +253,9 @@ const CURSOR_VALUE: Record<SortableKind, z.ZodType> = {
 function sortValueSql(sortField: SortField | undefined): SQL<unknown> {
   if (!sortField) return sql`null`;
   if (sortField.kind === "number") return sql`(${sortField.expression})::numeric::text`;
+  if (sortField.kind === "datetime") {
+    return sql`to_char((${sortField.expression}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+  }
   return sortField.isCustom ? sortField.expression : sql`null`;
 }
 
@@ -262,7 +265,9 @@ function cursorValues(
   record: PortRecord,
   sortValue: unknown,
 ): unknown[] {
-  const value = (isCustom || kind === "number" ? sortValue : record.values[name]) ?? null;
+  const value =
+    (isCustom || kind === "number" || kind === "datetime" ? sortValue : record.values[name]) ??
+    null;
   return [value === null, value ?? empty];
 }
 
@@ -294,6 +299,7 @@ function sortExpression(field: FieldValue): SQL {
   if (field.kind === "choice" && field.options !== undefined) {
     return optionPosition(field.options, value);
   }
+  if (field.kind === "datetime") return sql`(${value})::timestamptz`;
   return field.isCustom && field.kind === "text" ? sql`lower(${value})` : value;
 }
 

@@ -228,6 +228,11 @@ function recordFormProblem(
   if (fields.includes("labels") && described.some(({ kind }) => kind === "labels")) {
     return "shows labels in a form, which are edited with the Labels element";
   }
+  const dateTime = fields.find(
+    (name) => described.find((describedField) => describedField.name === name)?.kind === "datetime",
+  );
+  if (dateTime)
+    return `shows field ${dateTime} in a form, which a date-time field cannot be edited`;
   if (kind === "app") return null;
   const other = fields.find((name) => {
     const field = described.find((describedField) => describedField.name === name)!;

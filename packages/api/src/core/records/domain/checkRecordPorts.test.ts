@@ -1,33 +1,16 @@
+import { pgTable, text, uuid } from "@getbroccoli/sdk/db";
 import { expect, it } from "vitest";
 import {
+  customFieldsColumn,
   recordCustomFields,
   type FieldDescription,
   type RecordStorage,
   type RecordType,
   type RecordTypeRegistration,
 } from "@getbroccoli/sdk/records";
-
-import { recordPortFixtures } from "#test/support";
+import type { PermissionObject } from "@getbroccoli/sdk/security";
 
 import { checkRecordPorts } from "./index";
-
-const {
-  editableJob,
-  fleet,
-  garage,
-  job,
-  jobObject,
-  jobPort,
-  jobRegistration,
-  jobs,
-  jobStorage,
-  jobWith,
-  linkedJob,
-  ownReading,
-  scoped,
-  truck,
-  truckRegistration,
-} = recordPortFixtures;
 
 it("accepts a link to a port of the same module", () => {
   expect(() =>
@@ -265,12 +248,7 @@ it("accepts an editable field on a port without storage", () => {
 });
 
 it("accepts a sortable date-time field", () => {
-  const registration = jobWith({
-    name: "createdAt",
-    label: "Created",
-    kind: "datetime",
-    sortable: true,
-  });
+  const registration = jobWith(created);
 
   expect(() => checkRecordPorts([fleet({ [job]: registration })])).not.toThrow();
 });
@@ -280,7 +258,7 @@ it("refuses an editable date-time field", () => {
     ...ownReading,
     editableFields: ["createdAt"],
     port: {
-      ...jobWith({ name: "createdAt", label: "Created", kind: "datetime", sortable: true }).port,
+      ...jobWith(created).port,
       object: jobObject,
     },
   };
@@ -292,23 +270,77 @@ it("refuses an editable date-time field", () => {
   );
 });
 
-it.for([
-  {
-    location: "port",
-    registration: jobWith({ name: "attachments", kind: "text", label: "Attachments" }),
-  },
-  {
-    location: "editable fields",
-    registration: {
-      ...scoped,
-      permissions: { ...scoped.permissions, editableFields: ["attachments"] },
-    },
-  },
-])("refuses a reserved attachments field in the $location", ({ registration }) => {
-  const enabled = { ...registration, attachments: true };
-  expect(() => checkRecordPorts([fleet({ [job]: enabled })])).toThrow(
+it("refuses a sensitive date-time field", () => {
+  const { port } = jobWith(created);
+  const registration = {
+    ...scoped,
+    permissions: { ...scoped.permissions, sensitiveFields: ["createdAt"] },
+    port,
+  };
+
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).toThrow(
     new Error(
-      "Module acme.fleet: record type acme.fleet.Job turns attachments on and names a field attachments.",
+      "Module acme.fleet: record type acme.fleet.Job field createdAt is a date-time field, which cannot be editable.",
     ),
   );
 });
+
+it.for([{ location: "port" }, { location: "editable fields" }])(
+  "refuses a reserved attachments field in the $location",
+  ({ location }) => {
+    const enabled = { ...attachmentsRegistration(location), attachments: true };
+    expect(() => checkRecordPorts([fleet({ [job]: enabled })])).toThrow(
+      new Error(
+        "Module acme.fleet: record type acme.fleet.Job turns attachments on and names a field attachments.",
+      ),
+    );
+  },
+);
+
+const job = "acme.fleet.Job",
+  truck = "acme.fleet.Truck",
+  jobObject = "acme.fleet.job" as PermissionObject;
+const none = () => Promise.resolve(new Map());
+const basics = { graphqlType: "RecordRow", canonicalId: (id: string) => id, loadRecords: none };
+const perm = (object: string) => ({ object: object as PermissionObject, editableFields: [] });
+const scoped = { ...basics, subjectsOf: none, permissions: perm(jobObject) };
+const ownReading = { ...basics, readableIds: () => Promise.resolve(new Set<string>()) };
+const reject = () => Promise.reject(new Error("Unexpected"));
+const textField = (name: string, label: string) => ({ name, label, kind: "text" as const });
+const created = { name: "createdAt", label: "Created", kind: "datetime", sortable: true } as const;
+function port(label: string, plural: string, fields: FieldDescription[]) {
+  return { label, labelPlural: plural, title: fields[0]!.name, fields, list: reject, read: reject };
+}
+const jobPort = port("Job", "Jobs", [textField("reference", "Reference")]);
+const jobRegistration = { ...scoped, port: jobPort };
+const truckPort = port("Truck", "Trucks", [textField("plate", "Plate")]);
+const truckRegistration = { ...scoped, permissions: perm("acme.fleet.truck"), port: truckPort };
+const garageTruck = { ...truckRegistration, permissions: perm("acme.garage.truck") };
+const garage = {
+  id: "acme.garage",
+  dependsOn: [],
+  recordTypes: { "acme.garage.Truck": garageTruck } as Record<string, RecordTypeRegistration>,
+};
+const jobs = pgTable("jobs", { id: uuid(), reference: text(), fields: customFieldsColumn() });
+const jobStorage = { table: jobs, id: jobs.id, columns: { reference: jobs.reference } };
+function editableJob(field: string) {
+  const permissions = { ...scoped.permissions, editableFields: [field] };
+  return { ...jobRegistration, permissions, port: { ...jobPort, storage: jobStorage } };
+}
+function jobWith(...fields: FieldDescription[]) {
+  return { ...scoped, port: { ...jobPort, fields: [...jobPort.fields, ...fields] } };
+}
+function linkedJob(to?: string) {
+  return jobWith({ name: "truck", label: "Truck", kind: "link", ...(to && { to }) });
+}
+function fleet(recordTypes: Record<string, RecordTypeRegistration>, dependsOn: string[] = []) {
+  return { id: "acme.fleet", dependsOn, recordTypes };
+}
+function attachmentsRegistration(location: string) {
+  return location === "port"
+    ? jobWith({ name: "attachments", kind: "text", label: "Attachments" })
+    : {
+        ...scoped,
+        permissions: { ...scoped.permissions, editableFields: ["attachments"] },
+      };
+}

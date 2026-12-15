@@ -27,17 +27,90 @@ test.for(["ASC", "DESC"] as const)(
     const pagesHaveNext: boolean[] = [];
     let after: string | undefined;
 
-    for (;;) {
+    for (const [index, expectedTitle] of expected.entries()) {
       const page = await listRecords(
         SYSTEM,
-        { first: 2, order: { field: "at", direction }, ...(after ? { after } : {}) },
+        { first: 1, order: { field: "at", direction }, ...(after ? { after } : {}) },
         source,
       );
-      titles.push(...page.edges.map(({ node }) => node.title));
+      const pageTitles = page.edges.map(({ node }) => node.title);
+      titles.push(...pageTitles);
       pagesHaveNext.push(page.pageInfo.hasNextPage);
-      if (!page.pageInfo.hasNextPage) break;
-      expect(page.pageInfo.endCursor).toEqual(expect.any(String));
-      after = page.pageInfo.endCursor ?? undefined;
+      expect(pageTitles).toEqual([expectedTitle]);
+      expect(page.pageInfo.hasNextPage).toBe(index < expected.length - 1);
+      if (page.pageInfo.hasNextPage) {
+        expect(page.pageInfo.endCursor).toEqual(expect.any(String));
+        after = page.pageInfo.endCursor ?? undefined;
+      }
+    }
+
+    expect(titles).toEqual(expected);
+    expect(new Set(titles).size).toBe(expected.length);
+    expect(pagesHaveNext).toEqual([true, true, true, true, true, false]);
+  },
+);
+
+test.for(["ASC", "DESC"] as const)(
+  "orders sub-millisecond date-time rows %s",
+  async (direction, { orm }) => {
+    const source = await momentsSource(orm);
+    await orm.execute(sql`
+      insert into test_moments (name, at) values
+        ('A', '2026-12-02 12:00:00.123456+00'),
+        ('B', '2026-12-02 12:00:00.123457+00')
+    `);
+    const expected = direction === "ASC" ? ["A", "B"] : ["B", "A"];
+    const ids: string[] = [];
+    const pagesHaveNext: boolean[] = [];
+    let after: string | undefined;
+
+    for (const [index, expectedTitle] of expected.entries()) {
+      const page = await listRecords(
+        SYSTEM,
+        { first: 1, order: { field: "at", direction }, ...(after ? { after } : {}) },
+        source,
+      );
+      const pageTitles = page.edges.map(({ node }) => node.title);
+      ids.push(...page.edges.map(({ node }) => node.id));
+      pagesHaveNext.push(page.pageInfo.hasNextPage);
+      expect(pageTitles).toEqual([expectedTitle]);
+      expect(page.pageInfo.hasNextPage).toBe(index < expected.length - 1);
+      if (page.pageInfo.hasNextPage) after = page.pageInfo.endCursor ?? undefined;
+    }
+
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+    expect(pagesHaveNext).toEqual([true, false]);
+  },
+);
+
+test.for(["ASC", "DESC"] as const)(
+  "orders text-backed date-time rows %s",
+  async (direction, { orm }) => {
+    const source = await textMomentsSource(orm);
+    await orm.insert(textMoments).values([
+      { name: "Whole", at: "2026-12-02T12:00:00Z" },
+      { name: "Milli", at: "2026-12-02T12:00:00.001Z" },
+      { name: "Empty", at: null },
+    ]);
+    const expected =
+      direction === "ASC" ? ["Whole", "Milli", "Empty"] : ["Milli", "Whole", "Empty"];
+    const titles: string[] = [];
+    const pagesHaveNext: boolean[] = [];
+    let after: string | undefined;
+
+    for (const [index, expectedTitle] of expected.entries()) {
+      const page = await listRecords(
+        SYSTEM,
+        { first: 1, order: { field: "at", direction }, ...(after ? { after } : {}) },
+        source,
+      );
+      const pageTitles = page.edges.map(({ node }) => node.title);
+      titles.push(...pageTitles);
+      pagesHaveNext.push(page.pageInfo.hasNextPage);
+      expect(pageTitles).toEqual([expectedTitle]);
+      expect(page.pageInfo.hasNextPage).toBe(index < expected.length - 1);
+      if (page.pageInfo.hasNextPage) after = page.pageInfo.endCursor ?? undefined;
     }
 
     expect(titles).toEqual(expected);
@@ -46,24 +119,26 @@ test.for(["ASC", "DESC"] as const)(
   },
 );
 
-test.for(["not-an-instant", "2026-02-30T00:00:00.000Z"])(
-  "refuses the invalid datetime cursor %j",
-  async (value, { orm }) => {
-    const source = await momentsSource(orm);
-    const id = "00000000-0000-4000-8000-000000000001";
-    const after = Buffer.from(JSON.stringify(["at", "ASC", false, value, "Early", id])).toString(
-      "base64url",
-    );
+test.for([
+  "not-an-instant",
+  "2026-02-30T00:00:00.000Z",
+  "2026-12-01T09:30:00+16:00",
+  "2026-12-01T09:30:00+01:00",
+])("refuses the invalid datetime cursor %j", async (value, { orm }) => {
+  const source = await momentsSource(orm);
+  const id = "00000000-0000-4000-8000-000000000001";
+  const after = Buffer.from(JSON.stringify(["at", "ASC", false, value, "Early", id])).toString(
+    "base64url",
+  );
 
-    await expect(async () =>
-      listRecords(SYSTEM, { order: { field: "at", direction: "ASC" }, after }, source),
-    ).rejects.toMatchObject({
-      name: "ApplicationError",
-      code: "INVALID_INPUT",
-      fieldErrors: [{ field: "after", code: "invalid" }],
-    });
-  },
-);
+  await expect(async () =>
+    listRecords(SYSTEM, { order: { field: "at", direction: "ASC" }, after }, source),
+  ).rejects.toMatchObject({
+    name: "ApplicationError",
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "after", code: "invalid" }],
+  });
+});
 
 const fields: FieldDescription[] = [
   { name: "name", label: "Name", kind: "text" },
@@ -76,6 +151,14 @@ const moments = pgTable("test_moments", {
     .default(sql`uuidv7()`),
   name: text("name").notNull(),
   at: timestamp("at", { withTimezone: true }),
+});
+
+const textMoments = pgTable("test_text_moments", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`uuidv7()`),
+  name: text("name").notNull(),
+  at: text("at"),
 });
 
 async function momentsSource(orm: Orm) {
@@ -96,4 +179,24 @@ async function momentsSource(orm: Orm) {
       values: { name, at: at?.toISOString() ?? null },
     }),
   } satisfies RecordListSource<typeof moments>;
+}
+
+async function textMomentsSource(orm: Orm) {
+  await orm.execute(sql`
+    create table test_text_moments (id uuid primary key default uuidv7(), name text not null, at text)
+  `);
+  return {
+    db: orm,
+    table: textMoments,
+    id: textMoments.id,
+    title: textMoments.name,
+    scope: { object: "acme.example.asset" },
+    fields,
+    columns: { name: textMoments.name, at: textMoments.at },
+    toRecord: ({ id, name, at }) => ({
+      id,
+      title: name,
+      values: { name, at },
+    }),
+  } satisfies RecordListSource<typeof textMoments>;
 }
