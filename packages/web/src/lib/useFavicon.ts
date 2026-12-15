@@ -6,26 +6,23 @@ import { useEffect } from "react";
  */
 export function useFavicon(iconUrl: string | null | undefined): void {
   useEffect(() => {
-    replaceFavicons(iconUrl ? [{ href: iconUrl }] : DEFAULT_FAVICONS);
-    return () => replaceFavicons(DEFAULT_FAVICONS);
+    if (!iconUrl) return;
+    const defaultIcons = Array.from(
+      document.head.querySelectorAll<HTMLLinkElement>('link[rel="icon"]'),
+    );
+    for (const link of defaultIcons) link.remove();
+    const icon = createIconLink(iconUrl);
+    document.head.append(icon);
+    return () => {
+      icon.remove();
+      document.head.append(...defaultIcons);
+    };
   }, [iconUrl]);
 }
 
-type FaviconLink = { href: string; type?: string; sizes?: string };
-
-const DEFAULT_FAVICONS: readonly FaviconLink[] = [
-  { href: "/favicon.svg", type: "image/svg+xml" },
-  { href: "/favicon.ico", sizes: "32x32" },
-];
-
-function replaceFavicons(icons: readonly FaviconLink[]): void {
-  for (const link of document.head.querySelectorAll('link[rel="icon"]')) link.remove();
-  for (const { href, type, sizes } of icons) {
-    const link = document.createElement("link");
-    link.rel = "icon";
-    link.href = href;
-    if (type) link.type = type;
-    if (sizes) link.sizes = sizes;
-    document.head.append(link);
-  }
+function createIconLink(href: string): HTMLLinkElement {
+  const link = document.createElement("link");
+  link.rel = "icon";
+  link.href = href;
+  return link;
 }
