@@ -39,7 +39,13 @@ export function ReadOnlyRecordAttachments({ files, hasNextPage, onLoadMore }: Pr
           {t("attachments.more")}
         </Button>
       )}
-      {opened && <AttachmentPreviewSheet file={opened} onClose={() => setOpenedId(null)} />}
+      {opened && (
+        <AttachmentPreviewSheet
+          file={opened}
+          attachments={files}
+          onClose={() => setOpenedId(null)}
+        />
+      )}
     </>
   );
 }

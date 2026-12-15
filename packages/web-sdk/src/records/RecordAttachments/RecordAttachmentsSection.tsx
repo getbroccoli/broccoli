@@ -5,18 +5,8 @@ import { RecordAttachmentDeleteDocument } from "../../__generated__/graphql";
 import { t } from "../../copy";
 import { usePayloadMutation } from "../../data";
 import { RECORD_HISTORY_QUERY } from "../recordHistoryQuery";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  Button,
-} from "../../ui";
-import { AttachmentFileRow } from "./AttachmentFileRow";
+import { Button } from "../../ui";
+import { AttachmentList } from "./AttachmentList";
 import { AttachmentPreviewSheet } from "./AttachmentPreviewSheet";
 import { attachmentRefusalOf, attachmentUploadErrorText } from "./attachmentRefusal";
 import {
@@ -27,6 +17,7 @@ import {
 } from "./attachmentUpload";
 import { AttachmentUploadRow } from "./AttachmentUploadRow";
 import { forgetRecordAttachment } from "./cache";
+import { DeleteAttachmentDialog } from "./DeleteAttachmentDialog";
 import {
   attachmentsOf,
   loadMoreAttachments,
@@ -35,22 +26,27 @@ import {
   refreshAfterUpload,
   useAttachmentsQuery,
 } from "./useAttachmentsQuery";
+import { SideAttachmentPreview } from "./SideAttachmentPreview";
+import { useWideScreen } from "./useWideScreen";
 
 type Props = {
   recordType: string;
   recordId: string;
+  preview?: "sheet" | "side";
 };
 
 /** The extensions an upload accepts, as the server lists them. */
 const ACCEPT = ".pdf,.png,.jpg,.jpeg,.heic,.docx,.xlsx,.txt,.md,.csv,.json";
 
 /** One record's attachments and its running uploads, both gone when the viewer leaves the record. */
-export function RecordAttachmentsSection({ recordType, recordId }: Props) {
+export function RecordAttachmentsSection({ recordType, recordId, preview = "sheet" }: Props) {
   const { data, fetchMore, client } = useAttachmentsQuery(recordType, recordId);
   const [rows, dispatch] = useReducer(uploadRowsReducer, []);
   const [loadingMore, setLoadingMore] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [openedId, setOpenedId] = useState<string | null>(null);
+  const wide = useWideScreen();
+  const showSidePanel = preview === "side" && wide;
   const input = useRef<HTMLInputElement>(null);
   const cancels = useRef(new Map<string, () => void>());
   const nextRowId = useRef(0);
@@ -124,6 +120,7 @@ export function RecordAttachmentsSection({ recordType, recordId }: Props) {
     void remove({ variables: { id: chosen.id } })
       .then(() => {
         toast.success(t("attachments.deleted"));
+        if (chosen.id === openedId) setOpenedId(null);
         setDeletingId(null);
       })
       .catch(() => toast.error(t("attachments.deleteFailed")));
@@ -157,30 +154,32 @@ export function RecordAttachmentsSection({ recordType, recordId }: Props) {
       {attachments.length === 0 && rows.length === 0 && (
         <p className="text-sm text-muted-foreground">{t("attachments.empty")}</p>
       )}
-      {attachments.length > 0 && (
-        <ul className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card text-sm">
-          {attachments.map((file) => (
-            <AttachmentFileRow
-              key={file.id}
-              file={file}
-              onOpen={() => setOpenedId(file.id)}
-              onDelete={canChange ? () => setDeletingId(file.id) : undefined}
-            />
-          ))}
-        </ul>
-      )}
-      {hasNextPage && (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="self-start"
-          disabled={loadingMore}
-          onClick={loadMore}
-        >
-          {t("attachments.more")}
-        </Button>
-      )}
+      <div
+        className={
+          showSidePanel
+            ? "grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start"
+            : "flex flex-col gap-3"
+        }
+      >
+        <div className="flex min-w-0 flex-col gap-3">
+          <AttachmentList
+            files={attachments}
+            canChange={canChange}
+            hasNextPage={hasNextPage}
+            loadingMore={loadingMore}
+            onOpen={setOpenedId}
+            onDelete={setDeletingId}
+            onLoadMore={loadMore}
+          />
+        </div>
+        {showSidePanel && (
+          <SideAttachmentPreview
+            files={attachments}
+            opened={opened}
+            onClose={() => setOpenedId(null)}
+          />
+        )}
+      </div>
       <input
         ref={input}
         type="file"
@@ -194,28 +193,19 @@ export function RecordAttachmentsSection({ recordType, recordId }: Props) {
           files.forEach(upload);
         }}
       />
-      <AlertDialog
-        open={chosen !== null}
-        onOpenChange={(open) => !open && !deleting && setDeletingId(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("attachments.deleteTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {chosen && t("attachments.deleteBody", { name: chosen.name })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>
-              {t("attachments.deleteCancel")}
-            </AlertDialogCancel>
-            <AlertDialogAction disabled={deleting} onClick={confirmDelete}>
-              {t("attachments.delete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      {opened && <AttachmentPreviewSheet file={opened} onClose={() => setOpenedId(null)} />}
+      <DeleteAttachmentDialog
+        chosen={chosen}
+        deleting={deleting}
+        onClose={() => setDeletingId(null)}
+        onConfirm={confirmDelete}
+      />
+      {opened && !showSidePanel && (
+        <AttachmentPreviewSheet
+          file={opened}
+          attachments={attachments}
+          onClose={() => setOpenedId(null)}
+        />
+      )}
     </section>
   );
 }

@@ -20,7 +20,14 @@
     ],
     "src/pages": [],
     "src/people": ["src/graphql", "src/session", "src/ui"],
-    "src/records": ["src/__generated__", "src/copy", "src/data", "src/format", "src/ui"],
+    "src/records": [
+      "src/__generated__",
+      "src/copy",
+      "src/data",
+      "src/format",
+      "src/markdown",
+      "src/ui"
+    ],
     "src/router": [],
     "src/session": [],
     "src/setup": [

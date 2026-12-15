@@ -13,12 +13,21 @@ export function FilePreview(input: Props): JSX.Element;
 // @public
 export type HistoryCausesPart = Record<string, string>;
 
+// @public
+type MarkdownAttachment = {
+    id: string;
+    mimeType: string;
+    url: string;
+};
+
 // @public (undocumented)
 type Props = {
     name: string;
     url: string;
     mimeType: string;
     opensInline: boolean;
+    sizeBytes?: number;
+    attachments?: readonly MarkdownAttachment[];
 };
 
 // @public (undocumented)
@@ -32,6 +41,7 @@ type Props_2 = {
 type Props_3 = {
     recordType: string;
     recordId: string;
+    preview?: "sheet" | "side";
 };
 
 // @public
