@@ -94,12 +94,28 @@ function checkRecordType(
     );
   };
   checkPort(registration.port, refuse, reaches);
+  checkReadOnlyFields(registration, refuse);
   checkEditableColumns(module, recordType, registration);
   for (const [field, reference] of Object.entries(portReferences(registration.port.fields))) {
     const declared = registration.references?.[field];
     if (declared !== undefined && declared !== reference) {
       throw refuse(`field ${field} must reference ${reference}, as its port field does`);
     }
+  }
+}
+
+/** Refuses an editable field whose kind is read-only, so a save never writes one. */
+function checkReadOnlyFields(
+  registration: RecordTypeRegistration,
+  refuse: (reason: string) => Error,
+): void {
+  const port = registration.port;
+  if (!port) return;
+  const readOnly = editableFieldsOf(registration).find((name) =>
+    port.fields.some((field) => field.name === name && field.kind === "datetime"),
+  );
+  if (readOnly !== undefined) {
+    throw refuse(`field ${readOnly} is a date-time field, which cannot be editable`);
   }
 }
 

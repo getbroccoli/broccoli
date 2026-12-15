@@ -1,15 +1,33 @@
 import { expect, it } from "vitest";
-import { pgTable, text, uuid } from "@getbroccoli/sdk/db";
-import { customFieldsColumn, recordCustomFields } from "@getbroccoli/sdk/records";
-import type {
-  FieldDescription,
-  RecordStorage,
-  RecordType,
-  RecordTypeRegistration,
+import {
+  recordCustomFields,
+  type FieldDescription,
+  type RecordStorage,
+  type RecordType,
+  type RecordTypeRegistration,
 } from "@getbroccoli/sdk/records";
-import type { PermissionObject } from "@getbroccoli/sdk/security";
+
+import { recordPortFixtures } from "#test/support";
 
 import { checkRecordPorts } from "./index";
+
+const {
+  editableJob,
+  fleet,
+  garage,
+  job,
+  jobObject,
+  jobPort,
+  jobRegistration,
+  jobs,
+  jobStorage,
+  jobWith,
+  linkedJob,
+  ownReading,
+  scoped,
+  truck,
+  truckRegistration,
+} = recordPortFixtures;
 
 it("accepts a link to a port of the same module", () => {
   expect(() =>
@@ -246,82 +264,33 @@ it("accepts an editable field on a port without storage", () => {
   expect(() => checkRecordPorts([fleet({ [job]: registration })])).not.toThrow();
 });
 
-const job = "acme.fleet.Job";
-const truck = "acme.fleet.Truck";
-const jobObject = "acme.fleet.job" as PermissionObject;
-const basics = {
-  graphqlType: "RecordRow",
-  canonicalId: (id: string) => id,
-  loadRecords: () => Promise.resolve(new Map()),
-};
-const scoped = {
-  ...basics,
-  subjectsOf: () => Promise.resolve(new Map()),
-  permissions: { object: jobObject, editableFields: [] },
-};
-const ownReading = { ...basics, readableIds: () => Promise.resolve(new Set<string>()) };
-const jobPort = {
-  label: "Job",
-  labelPlural: "Jobs",
-  title: "reference",
-  fields: [{ name: "reference", label: "Reference", kind: "text" }],
-  list: () => {
-    throw new Error("Unexpected list");
-  },
-  read: () => {
-    throw new Error("Unexpected read");
-  },
-} as const;
-const jobRegistration = { ...scoped, port: jobPort };
-const truckRegistration = {
-  ...scoped,
-  permissions: { object: "acme.fleet.truck" as PermissionObject, editableFields: [] },
-  port: {
-    ...jobPort,
-    label: "Truck",
-    labelPlural: "Trucks",
-    title: "plate",
-    fields: [{ name: "plate", label: "Plate", kind: "text" }],
-  },
-} as const;
-const garageTypes: Record<string, RecordTypeRegistration> = {
-  "acme.garage.Truck": {
-    ...truckRegistration,
-    permissions: { object: "acme.garage.truck" as PermissionObject, editableFields: [] },
-  },
-};
-const garage = {
-  id: "acme.garage",
-  dependsOn: [],
-  recordTypes: garageTypes,
-};
+it("accepts a sortable date-time field", () => {
+  const registration = jobWith({
+    name: "createdAt",
+    label: "Created",
+    kind: "datetime",
+    sortable: true,
+  });
 
-const jobs = pgTable("jobs", {
-  id: uuid().primaryKey(),
-  reference: text().notNull(),
-  fields: customFieldsColumn(),
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).not.toThrow();
 });
-const jobStorage = { table: jobs, id: jobs.id, columns: { reference: jobs.reference } };
 
-function editableJob(field: string) {
-  return {
-    ...jobRegistration,
-    permissions: { ...scoped.permissions, editableFields: [field] },
-    port: { ...jobPort, storage: jobStorage },
+it("refuses an editable date-time field", () => {
+  const registration = {
+    ...ownReading,
+    editableFields: ["createdAt"],
+    port: {
+      ...jobWith({ name: "createdAt", label: "Created", kind: "datetime", sortable: true }).port,
+      object: jobObject,
+    },
   };
-}
 
-function jobWith(...fields: FieldDescription[]) {
-  return { ...scoped, port: { ...jobPort, fields: [...jobPort.fields, ...fields] } };
-}
-
-function linkedJob(to?: string) {
-  return jobWith({ name: "truck", label: "Truck", kind: "link", ...(to && { to }) });
-}
-
-function fleet(recordTypes: Record<string, RecordTypeRegistration>, dependsOn: string[] = []) {
-  return { id: "acme.fleet", dependsOn, recordTypes };
-}
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job field createdAt is a date-time field, which cannot be editable.",
+    ),
+  );
+});
 
 it.for([
   {

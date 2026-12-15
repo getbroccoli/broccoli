@@ -35,6 +35,7 @@ export async function normalizeFieldValue(
   field: FieldDescription,
   value: unknown,
 ): Promise<unknown> {
+  if (field.kind === "datetime") throw refuse(field, "invalid");
   if (value === null) {
     // A flag is never blank: it stores false, so a save must not clear it.
     if (field.kind === "boolean") throw refuse(field, "invalid");
@@ -43,7 +44,6 @@ export async function normalizeFieldValue(
   }
   switch (field.kind) {
     case "labels":
-    case "datetime":
       throw refuse(field, "invalid");
     case "text":
       return normalizeText(field, value);
