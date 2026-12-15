@@ -119,26 +119,95 @@ test.for(["ASC", "DESC"] as const)(
   },
 );
 
-test.for([
-  "not-an-instant",
-  "2026-02-30T00:00:00.000Z",
-  "2026-12-01T09:30:00+16:00",
-  "2026-12-01T09:30:00+01:00",
-])("refuses the invalid datetime cursor %j", async (value, { orm }) => {
-  const source = await momentsSource(orm);
-  const id = "00000000-0000-4000-8000-000000000001";
-  const after = Buffer.from(JSON.stringify(["at", "ASC", false, value, "Early", id])).toString(
-    "base64url",
-  );
+test.for(["ASC", "DESC"] as const)(
+  "sorts text-backed date-time rows %s past malformed stored text",
+  async (direction, { orm }) => {
+    const source = await textMomentsSource(orm);
+    await orm.insert(textMoments).values([
+      { name: "Whole", at: "2026-12-02T12:00:00Z" },
+      { name: "Milli", at: "2026-12-02T12:00:00.001Z" },
+      { name: "Bad", at: "TBD" },
+      { name: "Empty", at: null },
+    ]);
+    const expected =
+      direction === "ASC" ? ["Whole", "Milli", "Bad", "Empty"] : ["Milli", "Whole", "Bad", "Empty"];
+    const titles: string[] = [];
+    const pagesHaveNext: boolean[] = [];
+    let after: string | undefined;
 
-  await expect(async () =>
-    listRecords(SYSTEM, { order: { field: "at", direction: "ASC" }, after }, source),
-  ).rejects.toMatchObject({
-    name: "ApplicationError",
-    code: "INVALID_INPUT",
-    fieldErrors: [{ field: "after", code: "invalid" }],
-  });
-});
+    for (const [index, expectedTitle] of expected.entries()) {
+      const page = await listRecords(
+        SYSTEM,
+        { first: 1, order: { field: "at", direction }, ...(after ? { after } : {}) },
+        source,
+      );
+      const pageTitles = page.edges.map(({ node }) => node.title);
+      titles.push(...pageTitles);
+      pagesHaveNext.push(page.pageInfo.hasNextPage);
+      expect(pageTitles).toEqual([expectedTitle]);
+      expect(page.pageInfo.hasNextPage).toBe(index < expected.length - 1);
+      if (expectedTitle === "Bad") {
+        expect(page.edges[0]?.node.values.at).toBe("TBD");
+      }
+      if (page.pageInfo.hasNextPage) after = page.pageInfo.endCursor ?? undefined;
+    }
+
+    expect(titles).toEqual(expected);
+    expect(new Set(titles).size).toBe(expected.length);
+    expect(pagesHaveNext).toEqual([true, true, true, false]);
+  },
+);
+
+test.for(["ASC", "DESC"] as const)(
+  "orders date-time rows %s across the year 10000 boundary",
+  async (direction, { orm }) => {
+    const source = await textMomentsSource(orm);
+    await orm.insert(textMoments).values([
+      { name: "Before", at: "9999-12-31T23:59:59.999999Z" },
+      { name: "After", at: "10000-01-01T00:00:00Z" },
+    ]);
+    const expected = direction === "ASC" ? ["Before", "After"] : ["After", "Before"];
+    const titles: string[] = [];
+    const pagesHaveNext: boolean[] = [];
+    let after: string | undefined;
+
+    for (const [index, expectedTitle] of expected.entries()) {
+      const page = await listRecords(
+        SYSTEM,
+        { first: 1, order: { field: "at", direction }, ...(after ? { after } : {}) },
+        source,
+      );
+      const pageTitles = page.edges.map(({ node }) => node.title);
+      titles.push(...pageTitles);
+      pagesHaveNext.push(page.pageInfo.hasNextPage);
+      expect(pageTitles).toEqual([expectedTitle]);
+      expect(page.pageInfo.hasNextPage).toBe(index < expected.length - 1);
+      if (page.pageInfo.hasNextPage) after = page.pageInfo.endCursor ?? undefined;
+    }
+
+    expect(titles).toEqual(expected);
+    expect(pagesHaveNext).toEqual([true, false]);
+  },
+);
+
+test.for(["not-a-number", "253402300800.1234567", "1e3", "+253402300800.000000", "253402300800."])(
+  "refuses the invalid datetime cursor %j",
+  async (value, { orm }) => {
+    const source = await momentsSource(orm);
+    const id = "00000000-0000-4000-8000-000000000001";
+    const after = Buffer.from(JSON.stringify(["at", "ASC", false, value, "Early", id])).toString(
+      "base64url",
+    );
+
+    await expect(async () =>
+      listRecords(SYSTEM, { order: { field: "at", direction: "ASC" }, after }, source),
+    ).rejects.toMatchObject({
+      name: "ApplicationError",
+      code: "INVALID_INPUT",
+      fieldErrors: [{ field: "after", code: "invalid" }],
+    });
+  },
+);
 
 const fields: FieldDescription[] = [
   { name: "name", label: "Name", kind: "text" },
