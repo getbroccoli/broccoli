@@ -38,8 +38,15 @@ export const preparedSandboxTest = sandboxTest.extend<{
 export const sandboxRunUrl = "https://*.pages.dev";
 
 /** Settings' signed-in owner behind a server that serves the agent slot in-process. */
-export const sandboxSettingsTest = sandboxAgentTest.extend<{ browser: Browser }>({
-  browser: async ({ env, live }, use) => {
+export const sandboxSettingsTest = sandboxAgentTest.extend<{
+  browser: Browser;
+  runServing: (origin: string) => Promise<boolean>;
+}>({
+  // eslint-disable-next-line no-empty-pattern -- Vitest reads fixture dependencies from this pattern.
+  runServing: async ({}, use) => {
+    await use(() => Promise.resolve(true));
+  },
+  browser: async ({ env, live, runServing }, use) => {
     const admission = configuredCandidateAdmission({
       mode: "self_hosted",
       publicUrl: "https://live.test",
@@ -61,6 +68,7 @@ export const sandboxSettingsTest = sandboxAgentTest.extend<{ browser: Browser }>
             transact: core.transact,
             admission,
             slotSites: { AGENT: { runUrl: sandboxRunUrl } },
+            runServing,
           }),
         // The fixture runs preparation explicitly on the test database.
         slots: (core) => ({ ...composition.slots(core), jobs: {} }),

@@ -134,17 +134,24 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
           return changed(ctx, input.id);
         }),
       openSandbox: (_parent, { id }, context) =>
-        mutationPayload<ResolversTypes["OpenSandboxPayload"]>(() => {
+        mutationPayload<ResolversTypes["OpenSandboxPayload"]>(async () => {
           const browser = graphqlBrowserSession(context);
-          return browser?.sessionId
-            ? service().reviews.open(context.getActor(), {
+          const opened = browser?.sessionId
+            ? await service().reviews.open(context.getActor(), {
                 ...browser,
                 sandboxId: id,
                 publicOrigin: context.publicOrigin,
                 liveMenuPaths,
               })
-            : service().openTicket(context.getActor(), { sandboxId: id }, context.publicOrigin);
-        }, REFUSALS),
+            : await service().openTicket(
+                context.getActor(),
+                { sandboxId: id },
+                context.publicOrigin,
+              );
+          return opened.url === null
+            ? { url: null, preparing: true }
+            : { url: opened.url, preparing: false };
+        }, REFUSALS).then((payload) => ({ ...payload, preparing: payload.preparing === true })),
     },
   };
 }

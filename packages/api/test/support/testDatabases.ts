@@ -1,9 +1,12 @@
+import { tmpdir } from "node:os";
 import { sql } from "drizzle-orm";
 import pg from "pg";
+import { onTestFinished } from "vitest";
 
 import type { Orm } from "@getbroccoli/sdk/db";
 
 import { connectDatabase, type ModuleJournal } from "../../src/core/db";
+import { createPostgresSandboxDatabases, type SandboxDatabases } from "../../src/core/sandboxes";
 import { createLogger } from "../../src/core/logger";
 
 /** One `pnpm test:e2e` run: every database it creates is named after `runId`. */
@@ -119,4 +122,29 @@ async function withServerClient<T>(
   } finally {
     await client.end();
   }
+}
+
+export function testSandboxDatabases(databaseServerUrl: string): SandboxDatabases {
+  const url = new URL(databaseServerUrl);
+  const databases = createPostgresSandboxDatabases({
+    server: { host: url.hostname, port: Number(url.port || 5432) },
+    dataFolder: tmpdir(),
+    admin: () =>
+      Promise.resolve({
+        user: decodeURIComponent(url.username),
+        password: decodeURIComponent(url.password) || undefined,
+      }),
+  });
+  const ids = new Set<string>();
+  onTestFinished(async () => {
+    await Promise.all([...ids].map((id) => databases.drop(id)));
+  });
+  return {
+    ...databases,
+    freeBytes: () => Promise.resolve(Number.MAX_SAFE_INTEGER),
+    create: async (id, password) => {
+      ids.add(id);
+      await databases.create(id, password);
+    },
+  };
 }

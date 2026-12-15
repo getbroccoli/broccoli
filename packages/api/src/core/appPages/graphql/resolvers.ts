@@ -21,8 +21,8 @@ export function createResolvers(appPages: AppPageService): Resolvers {
       },
       appMenu: (_parent, _args, context) => {
         // Only people signed in see the menu.
-        context.getActor();
-        return appPages.menu().map((entry) => ({ id: entry.path, ...entry }));
+        const ctx = context.getActor();
+        return appPages.menu(ctx).map((entry) => ({ id: entry.path, ...entry }));
       },
     },
     Mutation: {

@@ -27,8 +27,8 @@ export interface AppPageService {
    * no record the viewer may read, or two. Stores nothing.
    */
   open(ctx: SecurityContext, address: string): Promise<OpenedAppPage | null>;
-  /** The menu entries of app pages, by position, then path. */
-  menu(): AppMenuEntry[];
+  /** The app menu entries the caller may see, by position, then path. */
+  menu(ctx: SecurityContext): AppMenuEntry[];
   /**
    * The page that opens each of these records at its own address, by record id: the only page whose
    * path has one param that addresses this type by id, when that address opens that page and the
@@ -157,7 +157,13 @@ export function createAppPageService({
         state,
       };
     },
-    menu: () => menu,
+    menu: (ctx) =>
+      menu.filter(
+        (entry) =>
+          !entry.requiresProfile ||
+          ctx.user?.permissionProfiles.includes(`${entry.moduleId}.${entry.requiresProfile}`) ===
+            true,
+      ),
     openRecordPage: async (ctx, recordType, recordsToOpen) => {
       const route = recordPageRoute(pages, recordType);
       if (!route || recordsToOpen.length === 0) return new Map();

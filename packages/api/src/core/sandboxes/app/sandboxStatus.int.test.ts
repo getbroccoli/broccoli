@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import {
   claimFreshPackageRun,
+  confirmedBuild,
   demoSandbox,
   emptyEmployeeDirectory,
   expect,
   sandboxTest as test,
+  seedBuildApproval,
   SYSTEM,
   type SandboxLive,
 } from "#test/support";
@@ -57,6 +59,55 @@ test("the owner sees the latest run and may open its ready sandbox", async ({ li
   expect(await live.service.status(newConnection(live), {})).toMatchObject({
     sandboxes: [{ sandboxId: first.sandboxId }],
   });
+});
+
+test("shows the failed migration from the preview’s publish attempt", async ({ live, orm }) => {
+  const { sandboxId, runId } = await live.start();
+  const failedMigration = {
+    moduleId: "acme.example",
+    journal: "example_migrations",
+    migrations: ["0002_notes"],
+    sqlState: "23505",
+  };
+  const version = { module: "acme.example", version: "0.1.2" };
+  const failed = await seedBuildApproval(orm, [], {
+    ...confirmedBuild(),
+    ...version,
+    testedInRun: runId,
+    phase: "RELEASE_FAILED",
+    failure: "MIGRATION_FAILED",
+    failedMigration,
+    releasedAt: null,
+  });
+
+  const status = await live.service.status(live.agent, { sandboxId });
+
+  expect(status.sandboxes[0]?.lastPublish).toMatchObject({
+    outcome: "PUBLISH_FAILED_AND_PUT_BACK",
+    buildDigest: failed.buildDigest,
+    ...version,
+    failure: "MIGRATION_FAILED",
+    failedMigration: { moduleId: failedMigration.moduleId, migrations: failedMigration.migrations },
+  });
+});
+
+test("shows no publish outcome when the only attempt is from another person's preview", async ({
+  live,
+  orm,
+  seed,
+}) => {
+  const other = await seed.user({ email: "avery.stone@example.com", name: "Avery Stone" });
+  const foreign = await live.start();
+  await live.end(foreign.runId);
+  await orm.execute(
+    sql`update sandboxes set created_by = ${other.id} where id = ${foreign.sandboxId}`,
+  );
+  const { sandboxId } = await live.start();
+  await seedBuildApproval(orm, [], { ...confirmedBuild(), testedInRun: foreign.runId });
+
+  const status = await live.service.status(live.agent, { sandboxId });
+
+  expect(status.sandboxes[0]?.lastPublish).toBeNull();
 });
 
 test.for(["request review", "restart", "changed build", "reconnect"] as const)(

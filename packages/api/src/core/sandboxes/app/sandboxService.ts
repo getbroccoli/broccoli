@@ -22,6 +22,7 @@ import {
   type StartingData,
   type SlotSites,
 } from "../domain";
+import { originServing } from "../helpers";
 import type {
   CandidateAdmission,
   LiveCopier,
@@ -139,12 +140,12 @@ export interface SandboxService
     /** The preview's restart on a copy of live, when the review made one, with the run it ended. */
     restart: { ended: EndedRun | null } | null;
   }>;
-  /** A one-time sign-in link to the sandbox's ready run, as the caller. */
+  /** A one-time sign-in link to the sandbox's ready run as the caller; null while its origin is not serving yet. */
   openTicket(
     ctx: SecurityContext,
     input: { sandboxId: string },
     liveOrigin: () => Promise<string>,
-  ): Promise<{ url: string }>;
+  ): Promise<{ url: string | null }>;
   /** Signs a sample-person ticket for the caller's exact ready agent run. */
   sampleTicket: (
     ctx: SecurityContext,
@@ -209,11 +210,14 @@ interface SandboxServiceDependencies {
   migrationPlanSizeLimit?: number;
   /** Now; tests pass their own. */
   clock?: () => Date;
+  /** Whether a ready run's origin answers; defaults to its readiness probe. */
+  runServing?: (origin: string) => Promise<boolean>;
 }
 
 export function createSandboxService(dependencies: SandboxServiceDependencies): SandboxService {
   const { orm, transact, jobs, logger, packages, admission } = dependencies;
   const slotSites = dependencies.slotSites ?? {};
+  const runServing = dependencies.runServing ?? originServing;
   const runners = dependencies.runners ?? DEFAULT_RUNNERS;
   const clock = dependencies.clock ?? (() => new Date());
   const sizeLimit = dependencies.sizeLimit ?? SANDBOX_DATABASE_SIZE_LIMIT;
@@ -247,14 +251,14 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
 
   return {
     ...starts,
-    ...createSandboxTickets(live),
+    ...createSandboxTickets({ ...live, runServing }),
     ...createSandboxUpkeep(live),
     ...createSandboxFollowLive({ ...live, starts }),
     ...createSandboxOverview(live),
     composedSlots: runners.composed,
     acceptsPackageUploads: async () =>
       admission.packageUploads !== false && (await builds.apartFromLive("AGENT")),
-    reviews: createSandboxReviewService({ ...dependencies, slotSites, clock }),
+    reviews: createSandboxReviewService({ ...dependencies, runServing, slotSites, clock }),
     listPackages,
 
     async stop(ctx, { sandboxId }) {

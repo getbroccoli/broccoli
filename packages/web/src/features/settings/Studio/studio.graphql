@@ -146,6 +146,7 @@ mutation StudioOpenPreview($id: ID!) {
   sandboxes {
     openSandbox(id: $id) {
       url
+      preparing
       error {
         __typename
         ... on Error {
