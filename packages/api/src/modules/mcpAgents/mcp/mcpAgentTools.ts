@@ -230,13 +230,14 @@ async function resultOf<T extends object>(
     activity.recordCall(ctx, { clientId, tool, outcome, resultCount, agentTokenId });
   try {
     const value = await answer();
-    await record("answered_by_broccoli", countOf ? countOf(value) : null);
     const { shown, meta } = split ? split(value) : { shown: value, meta: undefined };
-    return {
+    const result = {
       content: [{ type: "text" as const, text: JSON.stringify(shown) }],
       structuredContent: shown as Record<string, unknown>,
       ...(meta ? { _meta: meta } : {}),
     };
+    await record("answered_by_broccoli", countOf ? countOf(value) : null);
+    return result;
   } catch (error) {
     if (error instanceof ApplicationError) {
       logger.warn({ tool, userId, code: error.code }, "MCP tool refused");

@@ -13,7 +13,8 @@ import type { McpAgentToolService } from "../app";
 import {
   type CalledTool,
   type RefusalRecorder,
-  recordInvalidArgumentsRefusal,
+  recordRefusalBeforeToolRan,
+  recordRateLimitedRefusal,
   refuseAgentCall,
   refuseForScope,
   refuseOutsideArea,
@@ -65,13 +66,26 @@ export function mcpAgentRouter(
   options: McpAgentRouterOptions,
 ): express.Router {
   const { toolParts, activity, logger, sandboxes } = options;
+  const offered = offeredTools(toolParts, sandboxes);
   const perPerson = rateLimit({
     windowMs: RATE_LIMIT_WINDOW_MS,
     limit: CALLS_PER_PERSON_PER_MINUTE,
     keyGenerator: (_request, response) => agentOf(response).ctx.user!.userId,
-    handler: rateLimitRefusal(logger, "person"),
+    handler: rateLimitRefusal(logger, "person", async (request, response) => {
+      const caller = agentOf(response);
+      const tool = toolCalledBy(request.body, offered);
+      if (!tool) return;
+      await recordRateLimitedRefusal(
+        {
+          ctx: caller.ctx,
+          clientId: caller.clientId,
+          agentTokenId: agentTokenIdOf(caller),
+          activity,
+        },
+        tool.name,
+      );
+    }),
   });
-  const offered = offeredTools(toolParts, sandboxes);
   const router = express.Router();
   if (sandboxes?.packages) {
     router.post(
@@ -192,8 +206,7 @@ function refuseUnrecordedCallsBeforeAnswer(
 ): void {
   const send = transport.send.bind(transport);
   transport.send = async (message, options) => {
-    if (tool && !recorded.wasRecorded())
-      await recordInvalidArgumentsRefusal(refusalDeps, tool.name);
+    if (tool && !recorded.wasRecorded()) await recordRefusalBeforeToolRan(refusalDeps, tool.name);
     return send(message, options);
   };
 }

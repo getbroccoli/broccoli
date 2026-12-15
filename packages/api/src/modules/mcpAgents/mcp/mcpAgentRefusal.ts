@@ -89,11 +89,19 @@ export async function refuseOutsideArea({
 }
 
 /** Records an offered call refused before its tool ran, such as for invalid arguments. */
-export async function recordInvalidArgumentsRefusal(
+export async function recordRefusalBeforeToolRan(
   deps: RefusalRecorder,
   toolName: string,
 ): Promise<void> {
-  await recordRefusal({ ...deps, reason: "INVALID_ARGUMENTS" }, toolName);
+  await recordRefusal({ ...deps, reason: "REFUSED_BEFORE_TOOL_RAN" }, toolName);
+}
+
+/** Records a rate-limited offered call, whose refusal the rate limiter already logs. */
+export async function recordRateLimitedRefusal(
+  deps: Pick<RefusalRecorder, "ctx" | "clientId" | "agentTokenId" | "activity">,
+  toolName: string,
+): Promise<void> {
+  await recordRefusedCall(deps, toolName);
 }
 
 async function recordRefusal(
@@ -113,6 +121,18 @@ async function recordRefusal(
     { reason, userId: ctx.user?.userId, agentTokenId, tool: toolName },
     "MCP call refused",
   );
+  await recordRefusedCall({ ctx, clientId, agentTokenId, activity }, toolName);
+}
+
+async function recordRefusedCall(
+  {
+    ctx,
+    clientId,
+    agentTokenId,
+    activity,
+  }: Pick<RefusalRecorder, "ctx" | "clientId" | "agentTokenId" | "activity">,
+  toolName: string,
+): Promise<void> {
   await activity.recordCall(ctx, {
     clientId,
     tool: toolName,

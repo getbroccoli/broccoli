@@ -18,16 +18,22 @@ const ABOUT_CALLER: Record<LimitedBy, string> = {
 
 /**
  * Answers a call over the limit with how long to wait before the next one, as a JSON-RPC error the
- * model reads. express-rate-limit sets `Retry-After` from the same reset time.
+ * model reads. express-rate-limit sets `Retry-After` from the same reset time. `onLimited` runs
+ * before the answer, so a refused offered call is recorded first.
  */
-export function rateLimitRefusal(logger: Logger, limitedBy: LimitedBy): express.RequestHandler {
-  return (request, response) => {
+export function rateLimitRefusal(
+  logger: Logger,
+  limitedBy: LimitedBy,
+  onLimited?: (request: express.Request, response: express.Response) => Promise<void>,
+): express.RequestHandler {
+  return async (request, response) => {
     const limited = (request as AugmentedRequest).rateLimit!;
     const retryAfterSeconds = retryAfterSecondsOf(limited.resetTime);
     logger.warn(
       { limiter: limitedBy, retryAfterSeconds, userId: userIdOf(response) },
       "MCP call rate limited",
     );
+    await onLimited?.(request, response);
     response.status(429).json({
       jsonrpc: "2.0",
       error: {
