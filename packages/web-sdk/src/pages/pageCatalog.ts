@@ -266,7 +266,7 @@ export const PAGE_CATALOG = {
     takesChildren: false,
     events: [],
     description:
-      "A record's attachments as the viewer may see them: picking a file opens its preview over the page, with Add file and Delete shown only to a viewer who may update the record. `preview` (`^0.1.37`) sets where it opens: `sheet` (default) opens it over the page, while `side` places it beside the list at viewport widths of 64rem or more and opens it over the page below that width. Its record type turns attachments on.",
+      "A record's attachments as the viewer may see them: picking a file opens its preview over the page, with Add file and Delete shown only to a viewer who may update the record. `preview` (`^0.1.37`) sets where it opens: `sheet` (default) opens it over the page; `side` opens it over the page below viewport width 64rem, and at wider viewports shows an inline preview beside the list when the section is at least 42rem wide, stacking it below the list in narrower containers. Its record type turns attachments on.",
   },
   History: {
     props: z.object({ ...recordSchema }).strict(),

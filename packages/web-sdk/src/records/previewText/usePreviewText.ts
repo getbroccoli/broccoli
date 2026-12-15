@@ -7,20 +7,26 @@ import { fitsPreviewSize, readPreviewText } from "./previewText";
  * otherwise its text. A file whose known size passes the cap skips the request.
  */
 export function usePreviewText(url: string, sizeBytes?: number): string | null | undefined {
-  const [text, setText] = useState<string | null>();
+  const [read, setRead] = useState<{ url: string; text: string | null }>();
+  const [shownUrl, setShownUrl] = useState(url);
   const oversized = sizeBytes !== undefined && !fitsPreviewSize(sizeBytes);
+  if (shownUrl !== url) {
+    setShownUrl(url);
+    setRead(undefined);
+  }
   useEffect(() => {
-    if (oversized) return;
+    if (oversized || url === "") return;
     const request = new AbortController();
     void readPreviewText(url, request.signal).then(
-      (read) => {
-        if (!request.signal.aborted) setText(read);
+      (text) => {
+        if (!request.signal.aborted) setRead({ url, text });
       },
       () => {
-        if (!request.signal.aborted) setText(null);
+        if (!request.signal.aborted) setRead({ url, text: null });
       },
     );
     return () => request.abort();
   }, [url, oversized]);
-  return oversized ? null : text;
+  if (oversized) return null;
+  return read?.url === url ? read.text : undefined;
 }

@@ -8,12 +8,13 @@ import type { RecordAttachmentFile } from "./AttachmentFileRow";
 
 type Props = {
   file: RecordAttachmentFile;
+  text: string | null | undefined;
   attachments: readonly MarkdownAttachment[];
   onClose: () => void;
 };
 
 /** An attachment over the page: its name and Download, the preview, then its size and who added it. */
-export function AttachmentPreviewSheet({ file, attachments, onClose }: Props) {
+export function AttachmentPreviewSheet({ file, text, attachments, onClose }: Props) {
   return (
     <Sheet
       open
@@ -24,6 +25,7 @@ export function AttachmentPreviewSheet({ file, attachments, onClose }: Props) {
       <SheetContent>
         <AttachmentPreview
           file={file}
+          text={text}
           attachments={attachments}
           title={<SheetTitle className="min-w-0 flex-1 truncate">{file.name}</SheetTitle>}
           close={

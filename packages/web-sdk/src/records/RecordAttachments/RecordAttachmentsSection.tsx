@@ -22,10 +22,10 @@ import {
   attachmentsOf,
   loadMoreAttachments,
   RECORD_ATTACHMENT_IMAGES_QUERY,
-  RECORD_ATTACHMENTS_QUERY,
   refreshAfterUpload,
   useAttachmentsQuery,
 } from "./useAttachmentsQuery";
+import { useAttachmentPreview } from "./useAttachmentPreview";
 import { SideAttachmentPreview } from "./SideAttachmentPreview";
 import { useWideScreen } from "./useWideScreen";
 
@@ -52,14 +52,17 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
   const nextRowId = useRef(0);
   const [remove, { loading: deleting }] = usePayloadMutation(RecordAttachmentDeleteDocument, {
     update: (cache, _result, { variables }) => {
-      if (variables?.id) forgetRecordAttachment(cache, String(variables.id));
+      if (variables?.id) {
+        forgetRecordAttachment(cache, recordType, recordId, String(variables.id));
+      }
     },
-    refetch: [RECORD_ATTACHMENTS_QUERY, RECORD_ATTACHMENT_IMAGES_QUERY, RECORD_HISTORY_QUERY],
+    refetch: [RECORD_ATTACHMENT_IMAGES_QUERY, RECORD_HISTORY_QUERY],
   });
   const { attachments, canChange, hasNextPage } = useMemo(() => attachmentsOf(data), [data]);
   const opened = attachments.find(({ id }) => id === openedId) ?? null;
   if (openedId !== null && opened === null) setOpenedId(null);
   const chosen = attachments.find(({ id }) => id === deletingId) ?? null;
+  const previewState = useAttachmentPreview({ recordType, recordId, files: attachments, opened });
 
   useEffect(
     () => () => {
@@ -122,7 +125,7 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
       .then(() => {
         toast.success(t("attachments.deleted"));
         setOpenedId((current) => (current === chosen.id ? null : current));
-        setDeletingId(null);
+        setDeletingId((current) => (current === chosen.id ? null : current));
       })
       .catch(() => toast.error(t("attachments.deleteFailed")));
   };
@@ -174,7 +177,8 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
         </div>
         {showSidePanel && attachments.length > 0 && (
           <SideAttachmentPreview
-            files={attachments}
+            text={previewState.text}
+            attachments={previewState.attachments}
             opened={opened}
             onClose={() => setOpenedId(null)}
           />
@@ -202,7 +206,8 @@ export function RecordAttachmentsSection({ recordType, recordId, preview = "shee
       {opened && !showSidePanel && (
         <AttachmentPreviewSheet
           file={opened}
-          attachments={attachments}
+          text={previewState.text}
+          attachments={previewState.attachments}
           onClose={() => setOpenedId(null)}
         />
       )}

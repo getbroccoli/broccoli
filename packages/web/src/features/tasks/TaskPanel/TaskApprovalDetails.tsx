@@ -65,6 +65,8 @@ export function TaskApprovalDetails({ task, onLoadMoreAttachments }: Props) {
       {attachments && (
         <ReadOnlyRecordAttachments
           files={attachments.edges.map(({ node }) => node)}
+          recordType={approval?.recordType ?? undefined}
+          recordId={approval?.recordId ?? undefined}
           hasNextPage={attachments.pageInfo.hasNextPage}
           onLoadMore={onLoadMoreAttachments}
         />

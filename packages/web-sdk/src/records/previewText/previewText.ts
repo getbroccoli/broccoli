@@ -15,7 +15,7 @@ export function isMarkdownMimeType(mimeType: string): boolean {
 export async function readPreviewText(url: string, signal: AbortSignal): Promise<string | null> {
   const response = await fetch(url, { signal, credentials: "same-origin", cache: "no-store" });
   if (!response.ok) {
-    await response.body?.cancel();
+    await response.body?.cancel().catch(() => undefined);
     return null;
   }
   const bytes = await readCappedBytes(response, signal);
@@ -29,7 +29,7 @@ async function readCappedBytes(
 ): Promise<Uint8Array | null> {
   const declared = Number(response.headers.get("content-length") ?? "");
   if (!fitsPreviewSize(declared) || !response.body) {
-    void response.body?.cancel();
+    await response.body?.cancel().catch(() => undefined);
     return null;
   }
   const reader = response.body.getReader();
@@ -41,7 +41,7 @@ async function readCappedBytes(
     if (done) break;
     total += value.byteLength;
     if (!fitsPreviewSize(total)) {
-      void reader.cancel();
+      await reader.cancel().catch(() => undefined);
       return null;
     }
     chunks.push(value);

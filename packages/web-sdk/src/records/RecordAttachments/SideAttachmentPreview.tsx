@@ -1,24 +1,27 @@
 import { X } from "@phosphor-icons/react";
 
 import { t } from "../../copy";
+import type { MarkdownAttachment } from "../../markdown";
 import { Button } from "../../ui";
 import { AttachmentPreview } from "./AttachmentPreview";
 import type { RecordAttachmentFile } from "./AttachmentFileRow";
 
 type Props = {
-  files: readonly RecordAttachmentFile[];
+  text: string | null | undefined;
+  attachments: readonly MarkdownAttachment[];
   opened: RecordAttachmentFile | null;
   onClose: () => void;
 };
 
 /** The attachment preview panel beside the list on wide screens, with a prompt until one is picked. */
-export function SideAttachmentPreview({ files, opened, onClose }: Props) {
+export function SideAttachmentPreview({ text, attachments, opened, onClose }: Props) {
   return (
     <aside className="flex h-[min(70vh,40rem)] min-w-0 flex-col overflow-hidden rounded-xl border bg-card text-sm">
       {opened ? (
         <AttachmentPreview
           file={opened}
-          attachments={files}
+          text={text}
+          attachments={attachments}
           title={
             <h2 className="min-w-0 flex-1 truncate font-heading text-base font-medium">
               {opened.name}

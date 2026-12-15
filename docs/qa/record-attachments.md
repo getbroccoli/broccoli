@@ -111,6 +111,8 @@ PY
 ## Deleting, as Ana
 
 - [ ] On I-1's Item page, **Delete** `plan.pdf`, confirm **Delete** in the dialog: `plan.pdf` leaves the list and the other attachments stay.
+- [ ] With network throttling on, start deleting one attachment and, while its request is pending, open **Delete** on another: the first completion does not dismiss the second dialog.
+- [ ] With more attachments than one page holds, load more and open a file on the later page, then delete a different file: the loaded pages stay and the later-page file's preview stays open.
 - [ ] Samuel's copied URL now answers 404.
 - [ ] `recordHistory` for I-1 has one more line: `attachments` from `plan.pdf` to null, author Ana.
 
@@ -145,10 +147,13 @@ PY
 
 On a page whose `Attachments` element sets `preview: "side"` (the issue tracker module's issue Files tab sets this prop), add `notes.md` and `large.md` there as above, then:
 
-- [ ] At 1440 px the Attachments header and **Add file** stay above the list; the list is on the left and a bordered, rounded preview panel is on the right. With no file picked the panel says "Select a file to preview." in muted text.
+- [ ] At 1440 px, with the Attachments section at least 42rem wide, the Attachments header and **Add file** stay above the list; the list is on the left and a bordered, rounded preview panel is on the right. With no file picked the panel says "Select a file to preview." in muted text.
 - [ ] Picking `notes.md` updates the panel in place with its name, Download and Close, the formatted Markdown, and its size and who added it in the footer; there is no backdrop or focus trap and the page stays interactive.
 - [ ] Picking `large.md` switches the panel in place and shows the unavailable message with Download; Close clears the selection and brings back the prompt. When there is another page, Show more stays under the list.
+- [ ] In a 20rem page side column at 1440 px (narrower than 42rem), the inline preview stacks below the list without clipping and the file and action buttons stay reachable.
 - [ ] Deleting the selected file clears the selection; changing to another record resets the selection.
+- [ ] With a Markdown attachment that names an image on an unloaded page, opening it shows the image without loading the page that holds it.
+- [ ] With throttling on, resizing across 64rem with a CSV or Markdown preview open keeps the preview and makes no second request for the file.
 - [ ] At 390 px, picking a file opens the right Sheet with the same header, preview and footer instead, with Escape and Close dismissing it and Download reachable.
 
 ## At 390 px
