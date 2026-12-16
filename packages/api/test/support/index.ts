@@ -95,6 +95,7 @@ export { startDisconnectingProxy, type DisconnectingProxy } from "./disconnectin
 export { employeesHandle } from "./employeesHandle";
 export { recordsHandle } from "./recordsHandle";
 export { labelServices, LABEL_TEST_RECORD_TYPE } from "./labelServices";
+export { listViewService } from "./listViewService";
 export { test, slackTest } from "./fixture";
 export { startFakeBrandServer } from "./fakeBrandServer";
 export {
