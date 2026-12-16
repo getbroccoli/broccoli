@@ -37,7 +37,8 @@ export function useListViewChipAutosave(
   cache: ApolloCache,
   refetchViews: () => void,
 ) {
-  const [saveView] = usePayloadMutation(SaveListViewDocument);
+  // The saved-view cache helpers merge this response, so Apollo must not normalize it.
+  const [saveView] = usePayloadMutation(SaveListViewDocument, { fetchPolicy: "no-cache" });
   const pending = useRef<PendingSave | null>(null);
   const queued = useRef<QueuedSave | null>(null);
   const running = useRef(false);

@@ -42,6 +42,7 @@ it("lists declared module and edited built-in slugs for restore, excluding own v
       name: "My planned",
       hidden: false,
       chips: [],
+      position: 1,
     },
     {
       id: "view-2",
@@ -50,6 +51,7 @@ it("lists declared module and edited built-in slugs for restore, excluding own v
       name: "Mine",
       hidden: false,
       chips: [],
+      position: 2,
     },
   ];
 
@@ -152,6 +154,7 @@ it("lets an edited module view override its name and chips while keeping its dec
     name: "My planned",
     hidden: false,
     chips: rowChips,
+    position: 1,
   };
 
   const [tab] = resolveListViewTabs(declared, [row], chipFields, false);
@@ -192,6 +195,7 @@ it("empties an edited module view's conditions with a filter bar", () => {
     name: "My planned",
     hidden: false,
     chips: rowChips,
+    position: 1,
   };
 
   const [tab] = resolveListViewTabs(declared, [row], chipFields, true);
@@ -211,6 +215,7 @@ it("omits a module view's tab when its row is hidden", () => {
     name: "My planned",
     hidden: true,
     chips: null,
+    position: 1,
   };
 
   const tabs = resolveListViewTabs(
@@ -231,6 +236,7 @@ it("shows a visible orphaned built-in row as an own tab", () => {
     name: null,
     hidden: false,
     chips: [],
+    position: 1,
   };
 
   const tabs = resolveListViewTabs([{ name: "All jobs" }], [row], chipFields, false);
@@ -266,6 +272,7 @@ it("ignores a hidden orphaned built-in row", () => {
     name: "Old",
     hidden: true,
     chips: null,
+    position: 1,
   };
 
   const tabs = resolveListViewTabs([{ name: "All jobs" }], [row], chipFields, false);
@@ -289,6 +296,7 @@ it("keeps own views in row order after module tabs and drops unavailable row chi
         { field: "status", operator: "like", value: "planned" },
         { field: "status", operator: "isAnyOf", value: ["removed"] },
       ],
+      position: 1,
     },
     {
       id: "b",
@@ -297,6 +305,7 @@ it("keeps own views in row order after module tabs and drops unavailable row chi
       name: "Second",
       hidden: false,
       chips: [isAnyOf],
+      position: 2,
     },
   ];
 

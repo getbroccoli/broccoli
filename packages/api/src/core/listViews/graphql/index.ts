@@ -26,6 +26,11 @@ export function createResolvers(listViews: ListViewService): Resolvers {
           }),
           ["INVALID_INPUT"],
         ),
+      reorderListViews: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["ListViewReorderPayload"]>(
+          async () => ({ listViews: await listViews.reorder(context.getActor(), input) }),
+          ["INVALID_INPUT"],
+        ),
     },
   };
 }

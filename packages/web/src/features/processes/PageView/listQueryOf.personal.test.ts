@@ -75,6 +75,7 @@ it("uses an own view's saved chips when the address has none and lets the addres
     name: "Mine",
     hidden: false,
     chips: ownChips,
+    position: 1,
   };
   const tabs = resolveListViewTabs(personalDeclared, [row], chipFields, true);
 
@@ -113,6 +114,7 @@ it("keeps an edited module view's declared hidden conditions and uses its row ch
     name: "My planned",
     hidden: false,
     chips: rowChips,
+    position: 1,
   };
   const tabs = resolveListViewTabs(declared, [row], chipFields, true);
 
@@ -177,6 +179,7 @@ it("falls back to the list's columns and order for an own view with an invalid b
     name: "Mine",
     hidden: false,
     chips: [],
+    position: 1,
   };
   const tabs = resolveListViewTabs(personalDeclared, [row], chipFields, false);
   const merged = mergeListViewSearch(
@@ -225,6 +228,7 @@ it("applies an own view's saved chips as conditions when the list has no filter 
       { field: "status", operator: "notAnyOf", value: ["planned"] },
       { field: "date", operator: "atLeast", value: "2026-01-01" },
     ],
+    position: 1,
   };
   const tabs = resolveListViewTabs(personalDeclared, [row], chipFields, false);
 
@@ -246,6 +250,7 @@ it("opens a personal tab by slug, else its first tab, or null when there are no 
     name: "Mine",
     hidden: false,
     chips: [],
+    position: 1,
   };
   const tabs = resolveListViewTabs(personalDeclared, [row], chipFields, false);
   const withoutPlanned = resolveListViewTabs([{ name: "All jobs" }], [row], chipFields, false);
@@ -275,6 +280,7 @@ it("keeps an own view's browser layout column and sort declared only by a module
     name: "Mine",
     hidden: false,
     chips: [],
+    position: 1,
   };
   const tabs = resolveListViewTabs(personalDeclared, [row], chipFields, true);
   const merged = mergeListViewSearch(
@@ -297,6 +303,7 @@ it("returns a renamed personal tab's current name", () => {
     name: "My planned",
     hidden: false,
     chips: [],
+    position: 1,
   };
   const tabs = resolveListViewTabs(personalDeclared, [row], chipFields, true);
 
@@ -328,6 +335,7 @@ it("treats a personal tab with only an incomplete saved chip as filter-free", ()
     name: "All jobs",
     hidden: false,
     chips: [{ field: "status", operator: "isAnyOf", value: [] }],
+    position: 1,
   };
   const tabs = resolveListViewTabs(personalDeclared, [row], chipFields, true);
 

@@ -81,15 +81,77 @@ export function removedListViewSearch(
   };
 }
 
-/** The open tab slug: the requested tab when shown, else the first tab, else null. */
-export function openListViewSlug(
+/** Whether the address sets any list override that wins over a remembered view. */
+export function hasListViewAddressOverrides(search: ListSearch): boolean {
+  return ADDRESS_OVERRIDE_KEYS.some((key) => search[key] !== undefined);
+}
+
+/** Whether list views are enabled, a user is signed in, and their query is neither pending nor failed. */
+export function listViewMemoryAllowed(
+  enabled: boolean,
+  userId: string | undefined,
+  pending: boolean,
+  failed: boolean,
+): boolean {
+  return enabled && Boolean(userId) && !pending && !failed;
+}
+
+/**
+ * Adds the open view to an address patch that would otherwise let its override win over a
+ * remembered view. Explicit views and patches without an override stay as given.
+ */
+export function pinnedViewSearch(
+  search: ListSearch,
+  openSlug: string | null,
+  patch: ListSearch,
+): ListSearch {
+  if (
+    !openSlug ||
+    typeof search.view === "string" ||
+    typeof patch.view === "string" ||
+    (!hasListViewAddressOverrides(search) && !hasListViewAddressOverrides(patch))
+  ) {
+    return patch;
+  }
+  return { ...patch, view: openSlug };
+}
+
+/** The open tab slug and the stale memory replacement a plain address may need. */
+export function resolveOpenListViewSlug(
   search: ListSearch,
   tabs: readonly ResolvedListView[],
+  remembered: string | undefined,
+): { slug: string | null; fallback?: string | null } {
+  const first = tabs[0]?.slug ?? null;
+  if (typeof search.view === "string") {
+    const asked = search.view;
+    return {
+      slug: tabs.some(({ slug }) => slug === asked) ? asked : first,
+      fallback: undefined,
+    };
+  }
+  if (hasListViewAddressOverrides(search)) return { slug: first, fallback: undefined };
+  if (remembered !== undefined) {
+    const restored = tabs.some(({ slug }) => slug === remembered) ? remembered : first;
+    return {
+      slug: restored,
+      fallback: restored === remembered ? undefined : restored,
+    };
+  }
+  return { slug: first, fallback: undefined };
+}
+
+/** Keeps the open view while it is still visible after tabs change order. */
+export function stableOpenListViewSlug(
+  resolvedSlug: string | null,
+  tabs: readonly ResolvedListView[],
+  previousSlug: string | null | undefined,
+  explicitTarget = false,
 ): string | null {
-  const asked = search.view;
-  return typeof asked === "string" && tabs.some(({ slug }) => slug === asked)
-    ? asked
-    : (tabs[0]?.slug ?? null);
+  if (!explicitTarget && previousSlug && tabs.some(({ slug }) => slug === previousSlug)) {
+    return previousSlug;
+  }
+  return resolvedSlug;
 }
 
 /** Copies the effective open view's layout, folded groups and widths to a new view's keys. */
@@ -124,3 +186,5 @@ export function copyCreatedListView(
     query.folded,
   );
 }
+
+const ADDRESS_OVERRIDE_KEYS = ["chips", "filter", "sort", "columns", "group", "folded"] as const;

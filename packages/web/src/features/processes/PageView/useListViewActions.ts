@@ -18,10 +18,15 @@ import { removeDeletedListView, removeRestoredListViews } from "../cache";
 import {
   browserStorage,
   clearedListSearch,
+  listViewMemoryAllowed,
   listViewTargetInput,
   removedListViewSearch,
 } from "./listViewBrowser";
-import { removeListViewBrowserState, removeListViewBrowserStates } from "./listViewLayout";
+import {
+  removeListViewBrowserState,
+  removeListViewBrowserStates,
+  setLastSelectedListView,
+} from "./listViewLayout";
 import type { ListSearch } from "./listQueryOf";
 import {
   builtInListViewSlugs,
@@ -44,6 +49,9 @@ type RestoreViewsRun = ReturnType<
 >[0];
 
 type Input = {
+  enabled: boolean;
+  viewsPending: boolean;
+  viewsFailed: boolean;
   userId: string | undefined;
   listId: string;
   cache: ApolloCache;
@@ -54,18 +62,23 @@ type Input = {
   openSlug: string | null;
   openTab: ResolvedListView | undefined;
   tabs: readonly ResolvedListView[];
-  navigate: (patch: ListSearch) => void;
+  navigate: (patch: ListSearch) => unknown;
   browser: { reset: () => void };
   beforeWrite: (flushPending?: boolean) => Promise<void>;
   pauseAutosave: (target: ListViewTarget) => () => void;
   refetchViews: () => void;
+  rememberRestoredView: (slug: string | null) => void;
 };
 
 /** Deleting or hiding the open view, and restoring the module's built-in views. */
 export function useListViewActions(input: Input) {
   const { openTab, tabs } = input;
-  const [deleteView] = usePayloadMutation(DeleteListViewDocument);
-  const [restoreViews] = usePayloadMutation(RestoreBuiltInListViewsDocument);
+  // The saved-view cache helpers merge these responses, so Apollo must not normalize them.
+  const [deleteView] = usePayloadMutation(DeleteListViewDocument, { fetchPolicy: "no-cache" });
+  const [restoreViews] = usePayloadMutation(RestoreBuiltInListViewsDocument, {
+    // Restore has no row payload to cache, so Apollo must not write one.
+    fetchPolicy: "no-cache",
+  });
   const [deleteTarget, setDeleteTarget] = useState<ResolvedListView | null>(null);
   const confirmDelete = async () => {
     const target = deleteTarget;
@@ -115,7 +128,10 @@ async function performDelete(
     }
     if (userId) removeListViewBrowserState(browserStorage(), userId, listId, target.slug);
     const nextSearch = removedListViewSearch(openSlug, target.slug, tabs);
-    if (nextSearch) navigate(nextSearch);
+    if (nextSearch) {
+      rememberSelectedListView(input, nextSearch.view);
+      void navigate(nextSearch);
+    }
   } catch {
     toast.error(t("processes.list.deleteFailed"));
   } finally {
@@ -150,21 +166,34 @@ async function performRestore(input: Input & { restoreViews: RestoreViewsRun }):
     const result = await restoreViews({ variables: { listId } });
     if (!removeRestoredListViews(cache, listId, result.deletedListViewIds ?? [])) refetchViews();
     if (userId) removeListViewBrowserStates(browserStorage(), userId, listId, browserSlugs);
-    if (!openSlug || !browserSlugs.includes(openSlug)) return;
-    browser.reset();
     const remaining = resolveListViewTabs(
       declared,
       rows.filter(({ builtIn, hidden }) => builtIn === null && !hidden),
       chipFields,
       filterBar,
     );
-    const nextSlug = remaining.some(({ slug }) => slug === openSlug)
-      ? openSlug
-      : remaining[0]?.slug;
-    navigate({ view: nextSlug, ...clearedListSearch() });
+    const nextSlug =
+      openSlug && remaining.some(({ slug }) => slug === openSlug) ? openSlug : remaining[0]?.slug;
+    if (openSlug && browserSlugs.includes(openSlug)) {
+      browser.reset();
+      void navigate({ view: nextSlug, ...clearedListSearch() });
+    }
+    if (rememberSelectedListView(input, nextSlug)) {
+      input.rememberRestoredView(nextSlug ?? null);
+    }
   } catch {
     toast.error(t("processes.list.restoreFailed"));
   } finally {
     releasePause?.();
   }
+}
+
+function rememberSelectedListView(
+  input: Pick<Input, "enabled" | "userId" | "listId" | "viewsPending" | "viewsFailed">,
+  slug: string | null | undefined,
+): boolean {
+  const { enabled, userId, listId, viewsPending, viewsFailed } = input;
+  if (!userId || !listViewMemoryAllowed(enabled, userId, viewsPending, viewsFailed)) return false;
+  setLastSelectedListView(browserStorage(), userId, listId, slug ?? null);
+  return true;
 }

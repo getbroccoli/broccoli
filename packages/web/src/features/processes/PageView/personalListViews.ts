@@ -22,6 +22,7 @@ export type ListViewRow = {
   name: string | null;
   hidden: boolean;
   chips: unknown;
+  position: number;
 };
 
 /** One module view declared by the page spec. */
@@ -82,6 +83,75 @@ export function splitListViewTabs(tabs: readonly ResolvedListView[]): {
   return {
     shown: [...moduleTabs, ...ownTabs.slice(0, MAX_SHOWN_OWN_VIEWS)],
     more: ownTabs.slice(MAX_SHOWN_OWN_VIEWS),
+  };
+}
+
+/** Orders rows by a pending own-view order, dropping gone ids and appending rows not named. */
+export function applyListViewOrder(
+  rows: readonly ListViewRow[],
+  order: readonly string[] | undefined,
+): ListViewRow[] {
+  if (!order) return [...rows];
+  const byId = new Map(rows.map((row) => [row.id, row] as const));
+  const ordered: ListViewRow[] = [];
+  for (const id of order) {
+    const row = byId.get(id);
+    if (!row) continue;
+    ordered.push(row);
+    byId.delete(id);
+  }
+  for (const row of rows) {
+    if (byId.has(row.id)) ordered.push(row);
+  }
+  return ordered;
+}
+
+/** Swaps one id with its neighbor, leaving boundaries and missing ids unchanged. */
+export function movedListViewOrder(order: readonly string[], id: string, delta: -1 | 1): string[] {
+  const from = order.indexOf(id);
+  const to = from + delta;
+  if (from < 0 || to < 0 || to >= order.length) return [...order];
+  const next = [...order];
+  [next[from], next[to]] = [next[to]!, next[from]!];
+  return next;
+}
+
+/** Visible row ids in full tab order: edited built-ins in module order, then own and orphan rows. */
+export function reorderListViewIds(tabs: readonly ResolvedListView[]): string[] {
+  return tabs.flatMap(({ row }) => (row ? [row.id] : []));
+}
+
+/** Visible row ids with own and orphan rows following a queued own-view order. */
+export function reorderListViewIdsForOwnOrder(
+  tabs: readonly ResolvedListView[],
+  ownOrder: readonly string[],
+): string[] {
+  const ids = reorderListViewIds(tabs);
+  const currentOwnIds = tabs.flatMap(({ own, row }) => (own && row ? [row.id] : []));
+  const moduleIds = ids.slice(0, ids.length - currentOwnIds.length);
+  const currentOwn = new Set(currentOwnIds);
+  const seen = new Set<string>();
+  const orderedOwn: string[] = [];
+  for (const id of ownOrder) {
+    if (!currentOwn.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    orderedOwn.push(id);
+  }
+  return [...moduleIds, ...orderedOwn, ...currentOwnIds.filter((id) => !seen.has(id))];
+}
+
+/** Where the open view sits among the person's own views and which moves are allowed. */
+export function listViewMoveState(
+  tabs: readonly ResolvedListView[],
+  openSlug: string | null,
+): { ownCount: number; position: number; canMoveLeft: boolean; canMoveRight: boolean } {
+  const own = tabs.filter(({ own: isOwn }) => isOwn);
+  const position = own.findIndex(({ slug }) => slug === openSlug) + 1;
+  return {
+    ownCount: own.length,
+    position,
+    canMoveLeft: position > 1,
+    canMoveRight: position > 0 && position < own.length,
   };
 }
 

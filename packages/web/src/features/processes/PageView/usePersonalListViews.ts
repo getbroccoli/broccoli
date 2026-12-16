@@ -12,6 +12,7 @@ import { useListViewState } from "./useListViewState";
 import {
   canDeleteListView,
   canRestoreBuiltInListViews,
+  listViewMoveState,
   splitListViewTabs,
 } from "./personalListViews";
 
@@ -22,7 +23,7 @@ type Input = {
   fields: readonly ListField[];
   chipFields: readonly FilterField[];
   search: ListSearch;
-  changeSearch: (patch: ListSearch) => void;
+  changeSearch: (patch: ListSearch) => unknown;
   listId: string;
 };
 
@@ -47,6 +48,7 @@ export function usePersonalListViews({
   const writeInput = { ...state, navigate, beforeWrite: cancelAndSettle, pauseAutosave };
   const navigation = useListViewNavigation({
     ...state,
+    search,
     navigate,
     cancelPendingSaves: () => cancelAndSettle(),
   });
@@ -60,22 +62,34 @@ export function usePersonalListViews({
   return {
     enabled: state.enabled,
     tabs: state.tabs,
-    openTab: state.openTab,
-    shownTabs: split.shown,
     moreTabs: split.more,
+    shownTabs: split.shown,
+    openTab: state.openTab,
     canDelete: canDeleteListView(state.tabs),
     canRestore: canRestoreBuiltInListViews(state.rows),
+    ...reorderFieldsOf(state),
     query: state.query,
     viewsPending: state.viewsPending,
     viewsFailed: state.viewsFailed,
     refetchViews: state.refetchViews,
     browserRevision: state.browser.revision,
     setChips: (next: FilterChip[]) => {
-      navigate({ chips: next });
+      navigation.changeSearch({ chips: next });
       schedule(next);
     },
     ...navigation,
     ...form,
     ...actions,
+  };
+}
+
+function reorderFieldsOf(state: ReturnType<typeof useListViewState>) {
+  return {
+    moveState: listViewMoveState(state.tabs, state.openSlug),
+    moveOwnView: state.moveOwnView,
+    beginDrag: state.beginDrag,
+    cancelDrag: state.cancelDrag,
+    commitDrag: state.commitDrag,
+    reorderStatus: state.reorderStatus,
   };
 }

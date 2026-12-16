@@ -7,7 +7,7 @@ import { MAX_LIST_VIEWS } from "./listViewInput";
 export function warnRefused(
   logger: Logger,
   ids: { userId: string; listId?: string },
-  action: "list" | "save" | "delete" | "restore",
+  action: "list" | "save" | "delete" | "restore" | "reorder",
   error: unknown,
 ): void {
   if (!(error instanceof ApplicationError) || error.code !== "INVALID_INPUT") return;

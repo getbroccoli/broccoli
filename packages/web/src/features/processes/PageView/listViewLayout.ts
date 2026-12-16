@@ -35,6 +35,47 @@ export function listViewWidthsFallbackKey(userId: string, listId: string): strin
   return `broccoli:table:${userId}:${listId}:widths`;
 }
 
+/** The browser key for the last view a person selected in a list. */
+export function listViewLastSelectedKey(userId: string, listId: string): string {
+  return `broccoli:list:${userId}:${listId}:last-view`;
+}
+
+/** Reads the remembered view slug; only a nonempty JSON string counts. */
+export function parseLastSelectedListView(raw: string | null): string | undefined {
+  if (raw === null) return undefined;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return typeof value === "string" && value.length > 0 ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Reads the person's last selected view for a list; unreadable storage counts as no memory. */
+export function readLastSelectedListView(
+  storage: ListViewStorage,
+  userId: string,
+  listId: string,
+): string | undefined {
+  try {
+    return parseLastSelectedListView(storage.getItem(listViewLastSelectedKey(userId, listId)));
+  } catch {
+    return undefined;
+  }
+}
+
+/** Remembers a selected view, or clears the remembered view when slug is null; failures are ignored. */
+export function setLastSelectedListView(
+  storage: ListViewStorage,
+  userId: string,
+  listId: string,
+  slug: string | null,
+): void {
+  const key = listViewLastSelectedKey(userId, listId);
+  if (slug === null) remove(storage, key);
+  else write(storage, key, JSON.stringify(slug));
+}
+
 /** Reads one view's browser layout; unreadable storage counts as no layout. */
 export function parseListViewLayout(raw: string | null): ListViewLayout | undefined {
   if (raw === null) return undefined;

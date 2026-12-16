@@ -11,7 +11,14 @@ import {
 import { t } from "@/i18n";
 
 import { putSavedListView } from "../cache";
-import { clearedListSearch, copyCreatedListView, listViewTargetInput } from "./listViewBrowser";
+import {
+  browserStorage,
+  clearedListSearch,
+  copyCreatedListView,
+  listViewMemoryAllowed,
+  listViewTargetInput,
+} from "./listViewBrowser";
+import { setLastSelectedListView } from "./listViewLayout";
 import type { ListSearch } from "./listQueryOf";
 import {
   listViewNameProblem,
@@ -39,6 +46,9 @@ export type ListViewFormState = {
 };
 
 type Input = {
+  enabled: boolean;
+  viewsPending: boolean;
+  viewsFailed: boolean;
   openTab: ResolvedListView | undefined;
   tabs: readonly ResolvedListView[];
   query: {
@@ -52,7 +62,7 @@ type Input = {
   declaredNames: readonly string[];
   listId: string;
   userId: string | undefined;
-  navigate: (patch: ListSearch) => void;
+  navigate: (patch: ListSearch) => unknown;
   cache: ApolloCache;
   beforeWrite: (flushPending?: boolean) => Promise<void>;
   pauseAutosave: (target: ListViewTarget) => () => void;
@@ -60,12 +70,15 @@ type Input = {
 };
 
 type SubmitInput = {
+  enabled: boolean;
+  viewsPending: boolean;
+  viewsFailed: boolean;
   form: ListViewFormState;
   openTab: ResolvedListView;
   chips: readonly FilterChip[];
   listId: string;
   userId: string | undefined;
-  navigate: (patch: ListSearch) => void;
+  navigate: (patch: ListSearch) => unknown;
   cache: ApolloCache;
   saveView: SaveViewRun;
   beforeWrite: (flushPending?: boolean) => Promise<void>;
@@ -78,7 +91,8 @@ type SubmitInput = {
 /** The New view and Rename view popover state and save. */
 export function useListViewForm(input: Input) {
   const { openTab, tabs, query, filterBar, declaredNames } = input;
-  const [saveView] = usePayloadMutation(SaveListViewDocument);
+  // The saved-view cache helpers merge this response, so Apollo must not normalize it.
+  const [saveView] = usePayloadMutation(SaveListViewDocument, { fetchPolicy: "no-cache" });
   const [form, setForm] = useState<ListViewFormState | null>(null);
   const nextDraft = useRef(0);
   const formRef = useRef<ListViewFormState | null>(null);
@@ -181,7 +195,13 @@ async function submitFormValues(
           input.query,
         );
       }
-      input.navigate({ view: savedSlug, ...clearedListSearch() });
+      await input.navigate({ view: savedSlug, ...clearedListSearch() });
+      if (
+        input.userId &&
+        listViewMemoryAllowed(input.enabled, input.userId, input.viewsPending, input.viewsFailed)
+      ) {
+        setLastSelectedListView(browserStorage(), input.userId, input.listId, savedSlug);
+      }
     }
     return { ok: true };
   } finally {

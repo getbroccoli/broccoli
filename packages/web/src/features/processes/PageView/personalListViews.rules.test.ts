@@ -36,6 +36,7 @@ it("splits four own views into three shown tabs and the rest under more", () => 
     name: `View ${index + 1}`,
     hidden: false,
     chips: [],
+    position: index + 1,
   }));
   const tabs = resolveListViewTabs([{ name: "All jobs" }], rows, chipFields, false);
 
@@ -58,6 +59,7 @@ it("splits three own views with nothing under more", () => {
     name: `View ${index + 1}`,
     hidden: false,
     chips: [],
+    position: index + 1,
   }));
   const tabs = resolveListViewTabs([{ name: "All jobs" }], rows, chipFields, false);
 
@@ -94,6 +96,7 @@ it("offers restore when any row is a built-in view", () => {
     name: "Mine",
     hidden: false,
     chips: [],
+    position: 1,
   };
   const hiddenBuiltIn: ListViewRow = {
     id: "b",
@@ -102,6 +105,7 @@ it("offers restore when any row is a built-in view", () => {
     name: null,
     hidden: true,
     chips: null,
+    position: 2,
   };
   const orphaned: ListViewRow = {
     id: "c",
@@ -110,6 +114,7 @@ it("offers restore when any row is a built-in view", () => {
     name: "Old",
     hidden: false,
     chips: [],
+    position: 3,
   };
 
   expect(canRestoreBuiltInListViews([])).toBe(false);

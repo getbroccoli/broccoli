@@ -119,7 +119,7 @@ function useRecordListResources(props: RecordListProps) {
     search,
     recordType,
     personal.changeSearch,
-    !hasViews,
+    !hasViews && Boolean(props.toolbar || props.filterBar),
     Boolean(props.filterBar),
   );
   return { types, type, fields, cache, labelOptions, personal };
@@ -193,7 +193,7 @@ function useFilterLabels(fields: readonly ListField[], offersChips: boolean) {
 function useChangeSearch() {
   const navigate = useNavigate();
   return (patch: ListSearch) =>
-    void navigate({
+    navigate({
       to: ".",
       search: (previous: Record<string, unknown>) => ({ ...previous, ...patch }),
       replace: true,

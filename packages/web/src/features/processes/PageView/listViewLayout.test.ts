@@ -4,6 +4,7 @@ import type { ListSearch } from "./listQueryOf";
 import {
   clearListViewLayout,
   copyListViewBrowserState,
+  listViewLastSelectedKey,
   listViewFoldedKey,
   listViewLayoutKey,
   listViewWidthsFallbackKey,
@@ -12,10 +13,13 @@ import {
   type ListViewLayout,
   type ListViewStorage,
   mergeListViewSearch,
+  parseLastSelectedListView,
   parseListViewFolded,
   parseListViewLayout,
+  readLastSelectedListView,
   removeListViewBrowserState,
   removeListViewBrowserStates,
+  setLastSelectedListView,
 } from "./listViewLayout";
 
 const USER_ID = "user-1";
@@ -41,6 +45,95 @@ it("keys a view's widths and its list's fallback widths", () => {
     "broccoli:table:user-1:list-1:planned-jobs:widths",
   );
   expect(listViewWidthsFallbackKey("user-1", "list-1")).toBe("broccoli:table:user-1:list-1:widths");
+});
+
+it("keys the last selected view by user and list", () => {
+  expect(listViewLastSelectedKey("user-1", "list-1")).toBe("broccoli:list:user-1:list-1:last-view");
+});
+
+it("parses a stored last selected view slug", () => {
+  expect(parseLastSelectedListView(JSON.stringify("saved-view-1"))).toBe("saved-view-1");
+});
+
+it.for([null, "", "{", "saved-view-1", "5", "true", "null", "[]", "{}", JSON.stringify("")])(
+  "returns undefined for last selected view storage %s",
+  (raw) => {
+    expect(parseLastSelectedListView(raw)).toBeUndefined();
+  },
+);
+
+it("reads the remembered last view from storage", () => {
+  const storage = memoryStorage({
+    [listViewLastSelectedKey(USER_ID, LIST_ID)]: JSON.stringify("saved-view-1"),
+  });
+
+  expect(readLastSelectedListView(storage, USER_ID, LIST_ID)).toBe("saved-view-1");
+});
+
+it("returns undefined when no last view is remembered", () => {
+  expect(readLastSelectedListView(memoryStorage(), USER_ID, LIST_ID)).toBeUndefined();
+});
+
+it("treats corrupt remembered view storage as no remembered view", () => {
+  const storage = memoryStorage({ [listViewLastSelectedKey(USER_ID, LIST_ID)]: "{" });
+
+  expect(readLastSelectedListView(storage, USER_ID, LIST_ID)).toBeUndefined();
+});
+
+it("treats a throwing last view read as no remembered view", () => {
+  const storage: ListViewStorage = {
+    getItem: () => {
+      throw new Error("refused");
+    },
+    setItem: () => {},
+    removeItem: () => {},
+  };
+
+  expect(readLastSelectedListView(storage, USER_ID, LIST_ID)).toBeUndefined();
+});
+
+it("writes the remembered last view as a JSON string", () => {
+  const storage = memoryStorage();
+
+  setLastSelectedListView(storage, USER_ID, LIST_ID, "saved-view-1");
+
+  expect(storage.getItem(listViewLastSelectedKey(USER_ID, LIST_ID))).toBe(
+    JSON.stringify("saved-view-1"),
+  );
+  expect(readLastSelectedListView(storage, USER_ID, LIST_ID)).toBe("saved-view-1");
+});
+
+it("ignores a throwing last view write", () => {
+  const storage: ListViewStorage = {
+    getItem: () => null,
+    setItem: () => {
+      throw new Error("refused");
+    },
+    removeItem: () => {},
+  };
+
+  expect(() => setLastSelectedListView(storage, USER_ID, LIST_ID, "saved-view-1")).not.toThrow();
+});
+
+it("clears the remembered last view", () => {
+  const key = listViewLastSelectedKey(USER_ID, LIST_ID);
+  const storage = memoryStorage({ [key]: JSON.stringify("saved-view-1") });
+
+  setLastSelectedListView(storage, USER_ID, LIST_ID, null);
+
+  expect(storage.getItem(key)).toBeNull();
+});
+
+it("ignores a throwing last view clear", () => {
+  const storage: ListViewStorage = {
+    getItem: () => null,
+    setItem: () => {},
+    removeItem: () => {
+      throw new Error("refused");
+    },
+  };
+
+  expect(() => setLastSelectedListView(storage, USER_ID, LIST_ID, null)).not.toThrow();
 });
 
 it("parses a saved layout", () => {

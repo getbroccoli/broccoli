@@ -12,6 +12,7 @@ import {
   MAX_LIST_VIEWS,
   parseBuiltIn,
   parseListId,
+  parseListViewIds,
   parseListViewChips,
   parseListViewName,
 } from "./listViewInput";
@@ -31,6 +32,7 @@ export interface ListView {
   builtIn: string | null;
   name: string | null;
   hidden: boolean;
+  position: number;
   chips: unknown;
 }
 
@@ -48,6 +50,11 @@ export interface DeleteListViewInput {
   builtIn?: string | null;
 }
 
+export interface ReorderListViewsInput {
+  listId: string;
+  ids: readonly string[];
+}
+
 /** The signed-in person's saved list views, scoped by person and list. */
 export interface ListViewService {
   list: (ctx: SecurityContext, listId: string) => Promise<ListView[]>;
@@ -57,6 +64,7 @@ export interface ListViewService {
     input: DeleteListViewInput,
   ) => Promise<{ deletedViewId: string | null; listView: ListView | null }>;
   restoreBuiltIns: (ctx: SecurityContext, listId: string) => Promise<string[]>;
+  reorder: (ctx: SecurityContext, input: ReorderListViewsInput) => Promise<ListView[]>;
 }
 
 export function createListViewService({
@@ -127,6 +135,21 @@ export function createListViewService({
         throw error;
       }
     },
+    reorder: async (ctx, input) => {
+      const userId = userIdOf(ctx);
+      let listId: string | undefined;
+      try {
+        listId = parseListId(input.listId);
+        const ids = parseListViewIds(input.ids);
+        const rows = await repository.reorder(userId, listId, ids);
+        if (!rows) throw invalidInput([{ field: "ids", code: "invalid" }]);
+        logger.info({ userId, listId, action: "reorder", viewIds: ids }, "List views reordered");
+        return rows.map(present);
+      } catch (error) {
+        warnRefused(logger, { userId, ...(listId ? { listId } : {}) }, "reorder", error);
+        throw error;
+      }
+    },
   };
 }
 
@@ -143,16 +166,13 @@ async function saveListView(
     throw invalidInput([{ field: "id", code: "invalid" }]);
   }
   if (input.id != null) {
-    const id = uuidOf(input.id);
-    const existing = await repository.findMetaById(userId, listId, id);
-    if (!existing) throw notFound();
-    const previous = logger.isLevelEnabled("debug")
-      ? ((await repository.findById(userId, listId, id)) ?? existing)
-      : existing;
-    const row = await repository.update(existing.id, { name, chips, hidden: false });
-    if (!row) throw notFound();
-    logSaved(logger, userId, listId, previous, row);
-    return present(row);
+    return updateExistingView(repository, logger, {
+      userId,
+      listId,
+      id: uuidOf(input.id),
+      name,
+      chips,
+    });
   }
   if (input.builtIn != null) {
     return saveBuiltInView(
@@ -178,6 +198,27 @@ async function saveListView(
   );
   if (!row) throw tooManyViews();
   logger.info({ userId, listId, viewId: row.id, action: "create" }, "List view saved");
+  return present(row);
+}
+
+async function updateExistingView(
+  repository: ListViewRepository,
+  logger: Logger,
+  target: { userId: string; listId: string; id: string; name: string; chips: unknown[] },
+): Promise<ListView> {
+  const { userId, listId, id, name, chips } = target;
+  const existing = await repository.findMetaById(userId, listId, id);
+  if (!existing) throw notFound();
+  const previous = logger.isLevelEnabled("debug")
+    ? ((await repository.findById(userId, listId, id)) ?? existing)
+    : existing;
+  const row = await repository.update(userId, listId, existing.id, {
+    name,
+    chips,
+    hidden: false,
+  });
+  if (!row) throw notFound();
+  logSaved(logger, userId, listId, previous, row);
   return present(row);
 }
 
@@ -265,6 +306,7 @@ function present(row: StoredListView): ListView {
     builtIn: row.builtIn,
     name: row.name,
     hidden: row.hidden,
+    position: row.position,
     chips: row.chips ?? null,
   };
 }

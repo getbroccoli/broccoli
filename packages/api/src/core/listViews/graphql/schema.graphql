@@ -7,6 +7,8 @@ type ListView {
   "The saved name; null only for a hidden built-in row with no saved name."
   name: String
   hidden: Boolean!
+  "The stored order of this person's views for the list; hidden rows keep theirs."
+  position: Int!
   "The saved filter chips, or null for a hidden built-in row."
   chips: JSON
 }
@@ -27,6 +29,12 @@ input ListViewDeleteInput {
   id: ID
   "Hides this person's module view and returns the hidden row in listView; never with id."
   builtIn: String
+}
+
+input ReorderListViewsInput {
+  listId: String!
+  "Every visible saved-view UUID for this person and list, including visible module-view overrides, each exactly once and in the order to save; hidden rows and untouched module defaults are excluded, and empty is valid only when no visible saved row exists. A web client lists edited built-in and orphaned overrides first in module order, then personal views."
+  ids: [ID!]!
 }
 
 type ListViewSavePayload {
@@ -52,8 +60,16 @@ type ListViewRestoreBuiltInsPayload {
 
 union ListViewRestoreBuiltInsError = InvalidInputError
 
+type ListViewReorderPayload {
+  "Every saved row for this person and list, including hidden rows, ordered by position, creation time and id on success; null when error is set."
+  listViews: [ListView!]
+  error: ListViewReorderError
+}
+
+union ListViewReorderError = InvalidInputError
+
 extend type Query {
-  "The signed-in person's personal views and module-view overrides for one list, including hidden overrides but not untouched module defaults, in creation order."
+  "The signed-in person's personal views and module-view overrides for one list, including hidden overrides but not untouched module defaults, in saved order."
   listViews(listId: String!): [ListView!]!
 }
 
@@ -62,4 +78,6 @@ extend type Mutation {
   deleteListView(input: ListViewDeleteInput!): ListViewDeletePayload! @directMutation
   "Discards this person's built-in view edits and hides, including orphaned overrides, while keeping their personal views."
   restoreBuiltInListViews(listId: String!): ListViewRestoreBuiltInsPayload! @directMutation
+  "Saves the person's order for the visible saved views of one list and returns every saved row for that person and list, including hidden rows, ordered by position, creation time and id."
+  reorderListViews(input: ReorderListViewsInput!): ListViewReorderPayload! @directMutation
 }
