@@ -5,7 +5,12 @@ import { toast } from "sonner";
 
 import { t } from "@/i18n";
 
-import { rememberReorderedListViews } from "../cache";
+import {
+  cachedListViewIdsKey,
+  forgetSavedListViews,
+  rememberReorderedListViews,
+  replaceSavedListViews,
+} from "../cache";
 import {
   applyListViewOrder,
   type DeclaredListView,
@@ -27,13 +32,12 @@ type Input = {
   declared: readonly DeclaredListView[];
   chipFields: readonly FilterField[];
   filterBar: boolean;
-  reconcileViews: () => Promise<boolean>;
+  reconcileViews: () => Promise<readonly ListViewRow[] | null>;
 };
 
 type OrderState = {
   identity: string;
   pendingOrder?: string[];
-  dragOrder?: string[];
   status: string;
 };
 
@@ -63,28 +67,32 @@ export function useListViewReorder({
   const identity = enabled && userId ? `${userId}\u0000${listId}` : "";
   const { current, setCurrent, dragStart } = useOrderState(identity);
   const saveRef = useReorderSaver({ listId });
-  const tabsRef = useRef<readonly ResolvedListView[]>([]);
-  const order = current.dragOrder ?? current.pendingOrder;
-  const orderedRows = useMemo(() => applyListViewOrder(rows, order), [rows, order]);
+  const rowsRef = useRef<readonly ListViewRow[]>(rows);
+  useEffect(() => {
+    rowsRef.current = rows;
+  });
+  const orderedRows = useMemo(
+    () => applyListViewOrder(rows, current.pendingOrder),
+    [rows, current.pendingOrder],
+  );
   const tabs = useMemo(
     () => resolveListViewTabs(declared, orderedRows, chipFields, filterBar),
     [declared, orderedRows, chipFields, filterBar],
   );
-  useEffect(() => {
-    tabsRef.current = tabs;
-  });
   const { enqueue } = useReorderQueue({
     identity,
     save: saveRef,
-    requestIdsFor: (ownOrder) => reorderListViewIdsForOwnOrder(tabsRef.current, ownOrder),
-    onSaved: async (nextRows) =>
-      rememberReorderedListViews(cache, listId, nextRows) || (await reconcileViews()),
-    onLatestSaved: () => setCurrent({ pendingOrder: undefined }),
-    onInvalidRefusal: () => {
-      void reconcileViews();
+    requestIdsFor: (ownOrder) => {
+      const latestTabs = resolveListViewTabs(declared, rowsRef.current, chipFields, filterBar);
+      return reorderListViewIdsForOwnOrder(latestTabs, ownOrder);
     },
+    onSaved: (nextRows) => rememberReorderedListViews(cache, listId, nextRows),
+    onReconcile: (isCurrent) =>
+      reconcileSavedListViews({ cache, listId, rowsRef, fetchRows: reconcileViews, isCurrent }),
+    onLatestSaved: () => setCurrent({ pendingOrder: undefined }),
     onFailed: () =>
       toast.error(t("processes.list.saveViewFailed"), { id: "list-view-save-failed" }),
+    onAbandoned: () => forgetSavedListViews(cache, listId),
   });
   const base = { tabs, setCurrent, dragStart, enqueue };
   const persistOwnOrder = (nextOwnIds: readonly string[], movedId: string) =>
@@ -117,8 +125,6 @@ function reorderActionsFor(context: ActionContext) {
     moveOwnView: (openSlug: string | null, delta: -1 | 1) =>
       moveListViewOneStep(context, openSlug, delta),
     beginDrag: () => beginListViewDrag(context),
-    previewDragOwnOrder: (ownIds: readonly string[]) =>
-      context.setCurrent({ dragOrder: [...ownIds] }),
     cancelDrag: () => cancelListViewDrag(context),
     commitDrag: (ownIds: readonly string[], movedId: string) =>
       commitListViewDrag(context, ownIds, movedId),
@@ -133,7 +139,6 @@ function persistListViewOrder(
   const status = moveAnnouncementOf(tabs, movedId, nextOwnIds);
   setCurrent({
     pendingOrder: [...nextOwnIds],
-    dragOrder: undefined,
     ...(status ? { status } : {}),
   });
   enqueue(nextOwnIds);
@@ -154,29 +159,45 @@ function moveListViewOneStep(
   persistOwnOrder(nextIds, movedId);
 }
 
-function beginListViewDrag({ tabs, setCurrent, dragStart }: ActionContext) {
-  const currentIds = ownRowIds(tabs);
-  dragStart.current = currentIds;
-  setCurrent({ dragOrder: currentIds });
+function beginListViewDrag({ tabs, dragStart }: ActionContext) {
+  dragStart.current = ownRowIds(tabs);
 }
 
-function cancelListViewDrag({ setCurrent, dragStart }: ActionContext) {
+function cancelListViewDrag({ dragStart }: ActionContext) {
   dragStart.current = undefined;
-  setCurrent({ dragOrder: undefined });
 }
 
 function commitListViewDrag(
-  { setCurrent, dragStart, persistOwnOrder }: ActionContext,
+  { dragStart, persistOwnOrder }: ActionContext,
   ownIds: readonly string[],
   movedId: string,
 ) {
   const start = dragStart.current;
   dragStart.current = undefined;
-  if (!start || sameOrder(start, ownIds)) {
-    setCurrent({ dragOrder: undefined });
-    return;
-  }
+  if (!start || sameOrder(start, ownIds)) return;
   persistOwnOrder(ownIds, movedId);
+}
+
+async function reconcileSavedListViews({
+  cache,
+  listId,
+  rowsRef,
+  fetchRows,
+  isCurrent,
+}: {
+  cache: ApolloCache;
+  listId: string;
+  rowsRef: { current: readonly ListViewRow[] };
+  fetchRows: () => Promise<readonly ListViewRow[] | null>;
+  isCurrent: () => boolean;
+}): Promise<boolean> {
+  const idsBefore = cachedListViewIdsKey(cache, listId);
+  const nextRows = await fetchRows();
+  if (!nextRows || !isCurrent()) return false;
+  if (cachedListViewIdsKey(cache, listId) !== idsBefore) return false;
+  replaceSavedListViews(cache, listId, [...nextRows]);
+  rowsRef.current = nextRows;
+  return true;
 }
 
 function ownRowIds(tabs: readonly ResolvedListView[]): string[] {

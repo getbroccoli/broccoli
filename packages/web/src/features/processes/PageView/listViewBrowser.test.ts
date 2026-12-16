@@ -140,6 +140,13 @@ it("does not pin the open view when the address already names a view", () => {
   expect(pinnedViewSearch({ view: "planned-jobs" }, "saved-view-1", patch)).toEqual(patch);
 });
 
+it("pins the open view when a patch clears the address override of a restored view", () => {
+  expect(pinnedViewSearch({ sort: "-date" }, "saved-view-1", { sort: undefined })).toEqual({
+    sort: undefined,
+    view: "saved-view-1",
+  });
+});
+
 it("does not pin the open view when no view is open", () => {
   const patch = { chips: [] };
 
@@ -159,8 +166,20 @@ it("leaves a patch that already includes a view unchanged", () => {
   expect(pinnedViewSearch({}, "saved-view-1", patch)).toStrictEqual(patch);
 });
 
+it("leaves a patch with an explicit view and an override unchanged", () => {
+  const patch = { view: "planned-jobs", chips: [] };
+
+  expect(pinnedViewSearch({ sort: "-date" }, "saved-view-1", patch)).toStrictEqual(patch);
+});
+
 it("keeps a still-visible previous slug when the resolved implicit tab changed", () => {
   expect(stableOpenListViewSlug("all-items", visibleTabs(), "saved-view-1")).toBe("saved-view-1");
+});
+
+it("returns an explicit target slug even when the previous fallback slug is still visible", () => {
+  expect(stableOpenListViewSlug("saved-view-1", visibleTabs(), "all-items", true)).toBe(
+    "saved-view-1",
+  );
 });
 
 it.for([

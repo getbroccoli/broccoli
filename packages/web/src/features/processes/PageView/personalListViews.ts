@@ -126,8 +126,9 @@ export function reorderListViewIdsForOwnOrder(
   tabs: readonly ResolvedListView[],
   ownOrder: readonly string[],
 ): string[] {
-  const moduleIds = tabs.flatMap(({ own, row }) => (!own && row ? [row.id] : []));
+  const ids = reorderListViewIds(tabs);
   const currentOwnIds = tabs.flatMap(({ own, row }) => (own && row ? [row.id] : []));
+  const moduleIds = ids.slice(0, ids.length - currentOwnIds.length);
   const currentOwn = new Set(currentOwnIds);
   const seen = new Set<string>();
   const orderedOwn: string[] = [];

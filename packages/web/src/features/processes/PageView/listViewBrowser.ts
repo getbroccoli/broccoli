@@ -86,7 +86,7 @@ export function hasListViewAddressOverrides(search: ListSearch): boolean {
   return ADDRESS_OVERRIDE_KEYS.some((key) => search[key] !== undefined);
 }
 
-/** Whether the views query has settled for a signed-in person, so view memory may be read or written. */
+/** Whether list views are enabled, a user is signed in, and their query is neither pending nor failed. */
 export function listViewMemoryAllowed(
   enabled: boolean,
   userId: string | undefined,
@@ -105,7 +105,12 @@ export function pinnedViewSearch(
   openSlug: string | null,
   patch: ListSearch,
 ): ListSearch {
-  if (!openSlug || typeof search.view === "string" || !hasListViewAddressOverrides(patch)) {
+  if (
+    !openSlug ||
+    typeof search.view === "string" ||
+    typeof patch.view === "string" ||
+    (!hasListViewAddressOverrides(search) && !hasListViewAddressOverrides(patch))
+  ) {
     return patch;
   }
   return { ...patch, view: openSlug };
@@ -141,8 +146,11 @@ export function stableOpenListViewSlug(
   resolvedSlug: string | null,
   tabs: readonly ResolvedListView[],
   previousSlug: string | null | undefined,
+  explicitTarget = false,
 ): string | null {
-  if (previousSlug && tabs.some(({ slug }) => slug === previousSlug)) return previousSlug;
+  if (!explicitTarget && previousSlug && tabs.some(({ slug }) => slug === previousSlug)) {
+    return previousSlug;
+  }
   return resolvedSlug;
 }
 

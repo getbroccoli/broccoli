@@ -38,11 +38,11 @@ export function useListViewMemory({
       ? readLastSelectedListView(browserStorage(), userId, listId)
       : undefined;
   const resolution = resolveOpenListViewSlug(search, tabs, remembered);
-  const key = `${enabled}\u0000${userId ?? ""}\u0000${listId}\u0000${JSON.stringify(search)}\u0000${remembered === undefined ? "" : `remembered:${remembered}`}`;
+  const key = memoryKeyOf(enabled, userId, listId, search, remembered);
   const [previous, setPrevious] = useState<{ key: string; slug: string | null } | null>(null);
   let slug = resolution.slug;
   if (previous?.key === key) {
-    slug = stableOpenListViewSlug(slug, tabs, previous.slug);
+    slug = stableOpenListViewSlug(slug, tabs, previous.slug, typeof search.view === "string");
   }
   if (previous?.key !== key || previous.slug !== slug) {
     setPrevious({ key, slug });
@@ -52,4 +52,24 @@ export function useListViewMemory({
     setLastSelectedListView(browserStorage(), userId, listId, resolution.fallback);
   }, [allowed, userId, listId, resolution.fallback]);
   return slug;
+}
+
+function memoryKeyOf(
+  enabled: boolean,
+  userId: string | undefined,
+  listId: string,
+  search: ListSearch,
+  remembered: string | undefined,
+): string {
+  const address = JSON.stringify([
+    search.view,
+    search.q,
+    search.sort,
+    search.group,
+    search.chips,
+    search.filter,
+    search.columns,
+    search.folded,
+  ]);
+  return `${enabled}\u0000${userId ?? ""}\u0000${listId}\u0000${address}\u0000${remembered === undefined ? "" : `remembered:${remembered}`}`;
 }

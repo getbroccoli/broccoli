@@ -67,6 +67,17 @@ it("appends a new saved view at the end of the cached array", () => {
   expect(cachedRows(cache)).toEqual([first, created]);
 });
 
+it("inserts a new saved view in saved position order", () => {
+  const existing = cachedView({ id: "existing", name: "Existing", position: 1 });
+  const cache = seededCache([existing]);
+  const later = cachedView({ id: "b", name: "Later", position: 3 });
+  const earlier = cachedView({ id: "a", name: "Earlier", position: 2 });
+
+  expect(putSavedListView(cache, LIST_ID, later)).toBe(true);
+  expect(putSavedListView(cache, LIST_ID, earlier)).toBe(true);
+  expect(cachedRows(cache)).toEqual([existing, earlier, later]);
+});
+
 it("removes a deleted own view and preserves the remaining order", () => {
   const first = cachedView({ id: "a", name: "First", position: 1 });
   const middle = cachedView({ id: "b", name: "Middle", position: 2 });

@@ -33,7 +33,7 @@ input ListViewDeleteInput {
 
 input ReorderListViewsInput {
   listId: String!
-  "Every visible saved view row id for this person and list, each exactly once, including edited built-in and orphaned overrides but not hidden rows or untouched module defaults, up to 100 ids. Clients order edited built-in rows first in module order, then personal and orphaned rows; empty only when no visible saved row exists."
+  "Every visible saved-view UUID for this person and list, including visible module-view overrides, each exactly once and in the order to save; hidden rows and untouched module defaults are excluded, and empty is valid only when no visible saved row exists. A web client lists edited built-in and orphaned overrides first in module order, then personal views."
   ids: [ID!]!
 }
 
@@ -78,6 +78,6 @@ extend type Mutation {
   deleteListView(input: ListViewDeleteInput!): ListViewDeletePayload! @directMutation
   "Discards this person's built-in view edits and hides, including orphaned overrides, while keeping their personal views."
   restoreBuiltInListViews(listId: String!): ListViewRestoreBuiltInsPayload! @directMutation
-  "Saves the person's own tab order for the visible saved views of one list and returns every saved row for that person and list ordered by position, creation time and id."
+  "Saves the person's order for the visible saved views of one list and returns every saved row for that person and list, including hidden rows, ordered by position, creation time and id."
   reorderListViews(input: ReorderListViewsInput!): ListViewReorderPayload! @directMutation
 }

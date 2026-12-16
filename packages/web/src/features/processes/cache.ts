@@ -47,7 +47,7 @@ export function forgetTaskPage(cache: ApolloCache, taskId: string): void {
   cache.evict({ fieldName: "taskPage", args: { taskId } });
 }
 
-/** Replaces or appends one saved view in a cached `listViews(listId)` array. */
+/** Replaces or inserts one saved view in a cached `listViews(listId)` array by position. */
 export function putSavedListView(
   cache: ApolloCache,
   listId: string,
@@ -67,13 +67,36 @@ export function putSavedListView(
             }
           : row,
       )
-    : [...cached.listViews, listView];
+    : insertByPosition(cached.listViews, listView);
   cache.writeQuery({
     query: ListViewsDocument,
     variables: { listId },
     data: { listViews },
   });
   return true;
+}
+
+/** Replaces a cached list with a fresh snapshot from the server. */
+export function replaceSavedListViews(
+  cache: ApolloCache,
+  listId: string,
+  listViews: CachedListView[],
+): void {
+  cache.writeQuery({ query: ListViewsDocument, variables: { listId }, data: { listViews } });
+}
+
+/** A stable signature of the cached row ids, to detect membership writes during a read. */
+export function cachedListViewIdsKey(cache: ApolloCache, listId: string): string {
+  const cached = cache.readQuery({ query: ListViewsDocument, variables: { listId } });
+  return (cached?.listViews ?? [])
+    .map(({ id }) => id)
+    .sort()
+    .join("\u0000");
+}
+
+/** Drops the cached list so the next read asks the server after an abandoned write settles. */
+export function forgetSavedListViews(cache: ApolloCache, listId: string): void {
+  cache.evict({ fieldName: "listViews", args: { listId } });
 }
 
 /** Rewrites cached views in the returned order when the row sets still match. */
@@ -144,4 +167,10 @@ export function removeRestoredListViews(
   }
   for (const id of new Set([...removed, ...builtInIds])) evictRecord(cache, "ListView", id);
   return Boolean(cached);
+}
+
+function insertByPosition(rows: readonly CachedListView[], row: CachedListView): CachedListView[] {
+  const index = rows.findIndex((existing) => existing.position > row.position);
+  if (index < 0) return [...rows, row];
+  return [...rows.slice(0, index), row, ...rows.slice(index)];
 }

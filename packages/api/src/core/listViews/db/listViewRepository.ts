@@ -123,22 +123,20 @@ export function listViewRepository(database: Orm | Tx): ListViewRepository {
     upsertBuiltIn: async (view, maxRows) => {
       return db.transaction(async (tx) => {
         await lockList(tx, view.userId, view.listId);
-        const [existing] = await tx
-          .select({ id: listViews.id })
-          .from(listViews)
-          .where(and(listScope(view.userId, view.listId), eq(listViews.builtIn, view.builtIn)));
-        if (!existing && (await countRows(tx, view.userId, view.listId)) >= maxRows) {
-          return null;
+        const existing = await findBuiltInId(tx, view.userId, view.listId, view.builtIn);
+        if (existing) {
+          const [row] = await tx
+            .update(listViews)
+            .set({ name: view.name, chips: view.chips, hidden: false })
+            .where(and(eq(listViews.id, existing), listScope(view.userId, view.listId)))
+            .returning();
+          return row!;
         }
-        const position = existing ? 0 : await nextPosition(tx, view.userId, view.listId);
+        if ((await countRows(tx, view.userId, view.listId)) >= maxRows) return null;
+        const position = await nextPosition(tx, view.userId, view.listId);
         const [row] = await tx
           .insert(listViews)
           .values({ ...view, hidden: false, position })
-          .onConflictDoUpdate({
-            target: [listViews.userId, listViews.listId, listViews.builtIn],
-            targetWhere: sql`${listViews.builtIn} is not null`,
-            set: { name: view.name, chips: view.chips, hidden: false },
-          })
           .returning();
         return row!;
       });
@@ -146,20 +144,20 @@ export function listViewRepository(database: Orm | Tx): ListViewRepository {
     hideBuiltIn: async (userId, listId, builtIn, maxRows) => {
       return db.transaction(async (tx) => {
         await lockList(tx, userId, listId);
-        const [existing] = await tx
-          .select({ id: listViews.id })
-          .from(listViews)
-          .where(and(listScope(userId, listId), eq(listViews.builtIn, builtIn)));
-        if (!existing && (await countRows(tx, userId, listId)) >= maxRows) return null;
-        const position = existing ? 0 : await nextPosition(tx, userId, listId);
+        const existing = await findBuiltInId(tx, userId, listId, builtIn);
+        if (existing) {
+          const [row] = await tx
+            .update(listViews)
+            .set({ hidden: true, chips: null })
+            .where(and(eq(listViews.id, existing), listScope(userId, listId)))
+            .returning();
+          return row!;
+        }
+        if ((await countRows(tx, userId, listId)) >= maxRows) return null;
+        const position = await nextPosition(tx, userId, listId);
         const [row] = await tx
           .insert(listViews)
           .values({ userId, listId, builtIn, name: null, hidden: true, chips: null, position })
-          .onConflictDoUpdate({
-            target: [listViews.userId, listViews.listId, listViews.builtIn],
-            targetWhere: sql`${listViews.builtIn} is not null`,
-            set: { hidden: true, chips: null },
-          })
           .returning();
         return row!;
       });
@@ -198,7 +196,7 @@ export function listViewRepository(database: Orm | Tx): ListViewRepository {
           .returning();
       }),
     reorder: async (userId, listId, ids) => {
-      return db.transaction(async (tx) => {
+      const updated = await db.transaction(async (tx) => {
         await lockList(tx, userId, listId);
         const visible = await tx
           .select({ id: listViews.id })
@@ -212,8 +210,10 @@ export function listViewRepository(database: Orm | Tx): ListViewRepository {
         )
           return null;
         await applyPositions(tx, userId, listId, ids);
-        return orderedRows(tx, userId, listId);
+        return true;
       });
+      if (!updated) return null;
+      return orderedRows(db, userId, listId);
     },
   };
 }
@@ -232,6 +232,19 @@ function orderedRows(
 
 function listScope(userId: string, listId: string) {
   return and(eq(listViews.userId, userId), eq(listViews.listId, listId));
+}
+
+async function findBuiltInId(
+  tx: OrmTransaction,
+  userId: string,
+  listId: string,
+  builtIn: string,
+): Promise<string | undefined> {
+  const [row] = await tx
+    .select({ id: listViews.id })
+    .from(listViews)
+    .where(and(listScope(userId, listId), eq(listViews.builtIn, builtIn)));
+  return row?.id;
 }
 
 function sameIdSet(visibleIds: readonly string[], ids: readonly string[]): boolean {
@@ -258,6 +271,7 @@ async function applyPositions(
     where ${listViews.id} = ordered.id
       and ${listViews.userId} = ${userId}
       and ${listViews.listId} = ${listId}
+      and ${listViews.position} is distinct from ordered.position
   `);
 }
 

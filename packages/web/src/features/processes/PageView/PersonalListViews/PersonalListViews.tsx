@@ -13,6 +13,7 @@ import {
 import { t } from "@/i18n";
 
 import { useListViewDrag } from "../useListViewDrag";
+import { type ResolvedListView, splitListViewTabs } from "../personalListViews";
 import type { usePersonalListViews } from "../usePersonalListViews";
 import { useIsDesktop } from "../useIsDesktop";
 import { ListViewDeleteDialog } from "./ListViewDeleteDialog";
@@ -31,11 +32,15 @@ type Props = {
 export function PersonalListViews({ personal, activeSlug, visibility }: Props) {
   const desktopViewport = useIsDesktop();
   const mode = breakpointMode(visibility, desktopViewport);
-  const { draggingId, startDrag } = useListViewDrag(personal);
+  const { draggingId, previewOrder, startDrag } = useListViewDrag(personal);
   if (mode === null) return null;
   const desktopForm = personal.form?.anchor === "desktop" ? personal.form : null;
-  const activeInMore = personal.moreTabs.some(({ slug }) => slug === activeSlug);
-  const firstOwn = personal.shownTabs.find(({ own }) => own)?.slug;
+  const split = splitListViewTabs(
+    previewOrder ? tabsWithPreviewOrder(personal.tabs, previewOrder) : personal.tabs,
+  );
+  const { shown: shownTabs, more: moreTabs } = split;
+  const activeInMore = moreTabs.some(({ slug }) => slug === activeSlug);
+  const firstOwn = shownTabs.find(({ own }) => own)?.slug;
   return (
     <>
       <span className="sr-only" role="status" aria-live="polite">
@@ -65,7 +70,7 @@ export function PersonalListViews({ personal, activeSlug, visibility }: Props) {
                 onValueChange={personal.changeView}
               >
                 <TabsList aria-label={t("processes.list.views")} variant="segmented">
-                  {personal.shownTabs.map((tab) => {
+                  {shownTabs.map((tab) => {
                     const rowId = tab.own ? tab.row?.id : undefined;
                     const dragging = rowId !== undefined && draggingId === rowId;
                     return (
@@ -105,9 +110,9 @@ export function PersonalListViews({ personal, activeSlug, visibility }: Props) {
                   })}
                 </TabsList>
               </Tabs>
-              {personal.moreTabs.length > 0 && (
+              {moreTabs.length > 0 && (
                 <ListViewMoreMenu
-                  tabs={personal.moreTabs}
+                  tabs={moreTabs}
                   activeSlug={activeSlug}
                   onChange={personal.changeView}
                 />
@@ -169,4 +174,23 @@ function breakpointMode(
   if (visibility === "always") return desktopViewport ? "desktop" : "mobile";
   if (visibility === "desktop") return desktopViewport ? "desktop" : null;
   return desktopViewport ? null : "mobile";
+}
+
+function tabsWithPreviewOrder(
+  tabs: readonly ResolvedListView[],
+  previewOrder: readonly string[],
+): ResolvedListView[] {
+  const ownById = new Map(
+    tabs.flatMap((tab) => (tab.own && tab.row ? [[tab.row.id, tab] as const] : [])),
+  );
+  const orderedOwn: ResolvedListView[] = [];
+  for (const id of previewOrder) {
+    const tab = ownById.get(id);
+    if (!tab) continue;
+    orderedOwn.push(tab);
+    ownById.delete(id);
+  }
+  const moduleTabs = tabs.filter(({ own }) => !own);
+  const restOwn = tabs.filter(({ own, row }) => own && row && ownById.has(row.id));
+  return [...moduleTabs, ...orderedOwn, ...restOwn];
 }

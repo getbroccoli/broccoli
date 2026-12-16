@@ -88,7 +88,6 @@ function reorderFieldsOf(state: ReturnType<typeof useListViewState>) {
     moveState: listViewMoveState(state.tabs, state.openSlug),
     moveOwnView: state.moveOwnView,
     beginDrag: state.beginDrag,
-    previewDragOwnOrder: state.previewDragOwnOrder,
     cancelDrag: state.cancelDrag,
     commitDrag: state.commitDrag,
     reorderStatus: state.reorderStatus,

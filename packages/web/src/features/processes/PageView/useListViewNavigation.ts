@@ -69,7 +69,7 @@ export function useListViewNavigation({
         clearListViewLayout(browserStorage(), userId, listId, openSlug);
         browser.clear();
       }
-      navigate(clearedListSearch());
+      navigate(pinnedViewSearch(search, openSlug, clearedListSearch()));
     },
   };
 }

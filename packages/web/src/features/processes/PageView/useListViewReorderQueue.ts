@@ -10,6 +10,24 @@ type SaveResult =
 type QueuedReorder = { ownOrder: string[]; version: number };
 type SaveRef = { current: (ids: string[]) => Promise<SaveResult> };
 
+type QueueOptions = {
+  identity: string;
+  save: SaveRef;
+  requestIdsFor: (ownOrder: readonly string[]) => string[];
+  onSaved: (rows: readonly ReorderRow[]) => boolean;
+  onReconcile: (isCurrent: () => boolean) => Promise<boolean>;
+  onLatestSaved: () => void;
+  onFailed: () => void;
+  onAbandoned: () => void;
+};
+
+type DrainInput = Omit<QueueOptions, "identity" | "onLatestSaved"> & {
+  queued: { current: QueuedReorder | null };
+  running: { current: boolean };
+  isCurrent: () => boolean;
+  onLatestSaved: (job: QueuedReorder) => void;
+};
+
 /** Sends one reorder request without Apollo writing normalized positions into the cache. */
 export function useReorderSaver({ listId }: { listId: string }) {
   const [reorderViews] = usePayloadMutation(ReorderListViewsDocument, {
@@ -36,33 +54,33 @@ export function useReorderSaver({ listId }: { listId: string }) {
 }
 
 /** One in-flight reorder, one replaceable queued latest own order, and a guarded session. */
-export function useReorderQueue({
-  identity,
-  save,
-  requestIdsFor,
-  onSaved,
-  onLatestSaved,
-  onInvalidRefusal,
-  onFailed,
-}: {
-  identity: string;
-  save: SaveRef;
-  requestIdsFor: (ownOrder: readonly string[]) => string[];
-  onSaved: (rows: readonly ReorderRow[]) => Promise<boolean>;
-  onLatestSaved: () => void;
-  onInvalidRefusal: () => void;
-  onFailed: () => void;
-}) {
+export function useReorderQueue(options: QueueOptions) {
+  const {
+    identity,
+    save,
+    requestIdsFor,
+    onSaved,
+    onReconcile,
+    onLatestSaved,
+    onFailed,
+    onAbandoned,
+  } = options;
   const queued = useRef<QueuedReorder | null>(null);
   const running = useRef(false);
   const version = useRef(0);
   const session = useRef(0);
+  const onAbandonedRef = useRef(onAbandoned);
+  useEffect(() => {
+    onAbandonedRef.current = onAbandoned;
+  });
   useEffect(
     () => () => {
+      const wasRunning = running.current;
       session.current += 1;
       queued.current = null;
       running.current = false;
       version.current = 0;
+      if (wasRunning) onAbandonedRef.current();
     },
     [identity],
   );
@@ -79,55 +97,52 @@ export function useReorderQueue({
       requestIdsFor,
       isCurrent: () => session.current === currentSession,
       onSaved,
+      onReconcile,
       onLatestSaved: (job) => {
         if (job.version === version.current) onLatestSaved();
       },
-      onInvalidRefusal,
       onFailed,
+      onAbandoned: () => onAbandonedRef.current(),
     });
   };
   return { enqueue };
 }
 
-async function drainReorderQueue({
-  queued,
-  running,
-  save,
-  requestIdsFor,
-  isCurrent,
-  onSaved,
-  onLatestSaved,
-  onInvalidRefusal,
-  onFailed,
-}: {
-  queued: { current: QueuedReorder | null };
-  running: { current: boolean };
-  save: SaveRef;
-  requestIdsFor: (ownOrder: readonly string[]) => string[];
-  isCurrent: () => boolean;
-  onSaved: (rows: readonly ReorderRow[]) => Promise<boolean>;
-  onLatestSaved: (job: QueuedReorder) => void;
-  onInvalidRefusal: () => void;
-  onFailed: () => void;
-}) {
+async function drainReorderQueue(input: DrainInput) {
+  const { queued, running, isCurrent, onAbandoned } = input;
   try {
     while (queued.current && isCurrent()) {
       const job = queued.current;
       queued.current = null;
-      const result = await save.current(requestIdsFor(job.ownOrder));
-      if (!isCurrent()) return;
-      if (result.kind === "saved") {
-        const reconciled = await onSaved(result.rows);
-        if (!isCurrent()) return;
-        if (reconciled) onLatestSaved(job);
-      } else {
-        if (result.kind === "invalid-ids") onInvalidRefusal();
-        onFailed();
+      if ((await queueResultFor(job, input)) === "stale") {
+        onAbandoned();
+        return;
       }
     }
   } finally {
     if (isCurrent()) running.current = false;
   }
+}
+
+async function queueResultFor(job: QueuedReorder, input: DrainInput): Promise<"stale" | "handled"> {
+  const { save, requestIdsFor, isCurrent, onSaved, onReconcile, onLatestSaved, onFailed } = input;
+  const result = await save.current(requestIdsFor(job.ownOrder));
+  if (!isCurrent()) return "stale";
+  if (result.kind === "saved") {
+    let done = onSaved(result.rows);
+    if (!done) {
+      done = await onReconcile(isCurrent).catch(() => false);
+      if (!isCurrent()) return "stale";
+    }
+    if (done) onLatestSaved(job);
+    return "handled";
+  }
+  if (result.kind === "invalid-ids") {
+    await onReconcile(isCurrent).catch(() => false);
+    if (!isCurrent()) return "stale";
+  }
+  onFailed();
+  return "handled";
 }
 
 function isInvalidIdsRefusal(error: unknown): boolean {
