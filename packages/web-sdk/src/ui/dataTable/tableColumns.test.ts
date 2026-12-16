@@ -194,8 +194,12 @@ it("uses own widths when own storage has positive widths", () => {
   });
 });
 
-it.each([null, "{}"])("uses fallback widths when own storage is %s", (own) => {
-  expect(widthsFromStorage(own, '{"name":300}')).toEqual({ name: 300 });
+it("uses fallback widths when own storage is null", () => {
+  expect(widthsFromStorage(null, '{"name":300}')).toEqual({ name: 300 });
+});
+
+it("keeps explicit empty own widths over fallback widths", () => {
+  expect(widthsFromStorage("{}", '{"name":300}')).toEqual({});
 });
 
 it("returns no widths when neither storage has widths", () => {
