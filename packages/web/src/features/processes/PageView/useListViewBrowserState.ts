@@ -20,6 +20,7 @@ export function useListViewBrowserState(
     identity,
     ...readListViewBrowser(userId, listId, slug),
   }));
+  const [revision, setRevision] = useState(0);
   const current =
     state.identity === identity
       ? state
@@ -42,12 +43,18 @@ export function useListViewBrowserState(
   };
   const clear = () =>
     setState((previous) => ({ ...previous, layout: undefined, folded: undefined }));
+  const reset = () => {
+    clear();
+    setRevision((value) => value + 1);
+  };
   return {
     layout: current.layout,
     folded: current.folded,
+    revision,
     writeLayout,
     writeFolded,
     clearFolded,
     clear,
+    reset,
   };
 }

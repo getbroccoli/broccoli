@@ -13,6 +13,9 @@ const MAX_CHIP_LIST_VALUES = 100;
 /** The longest text a text chip may hold, matching the record port's text filter limit. */
 const MAX_CHIP_TEXT_LENGTH = 1000;
 
+const MAX_LIST_ID_LENGTH = 1000;
+const MAX_BUILT_IN_LENGTH = 200;
+
 const OPERATOR_SHAPES = {
   contains: "text",
   is: "scalar",
@@ -29,20 +32,18 @@ const OPERATOR_SHAPES = {
 type ChipOperator = keyof typeof OPERATOR_SHAPES;
 
 const scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const storable = z.string().refine(isStorableString);
 const CHIP_VALUES = {
-  text: z
-    .string()
-    .max(MAX_CHIP_TEXT_LENGTH)
-    .refine((value) => value.isWellFormed() && !value.includes("\0")),
-  scalar,
-  list: z.array(z.string()).max(MAX_CHIP_LIST_VALUES),
+  text: storable.max(MAX_CHIP_TEXT_LENGTH),
+  scalar: z.union([storable, z.number(), z.boolean(), z.null()]),
+  list: z.array(storable).max(MAX_CHIP_LIST_VALUES),
   range: z.tuple([scalar, scalar]),
   none: z.null(),
 } as const;
 
 const chipSchema = z
   .object({
-    field: z.string().min(1),
+    field: z.string().min(1).max(MAX_CHIP_TEXT_LENGTH).refine(isStorableString),
     operator: z.enum(Object.keys(OPERATOR_SHAPES) as ChipOperator[]),
     value: z.unknown(),
   })
@@ -57,7 +58,33 @@ export function parseListViewName(raw: string): string {
   if (name.length > MAX_LIST_VIEW_NAME_LENGTH) {
     throw invalidInput([{ field: "name", code: "too_long" }]);
   }
+  if (!isStorableString(name)) throw invalidInput([{ field: "name", code: "invalid" }]);
   return name;
+}
+
+/** A list id a saved view may be stored under: nonempty, bounded and safe as an identifier. */
+export function parseListId(raw: string): string {
+  if (
+    raw.length === 0 ||
+    raw.length > MAX_LIST_ID_LENGTH ||
+    !isStorableString(raw) ||
+    /[\s\p{C}]/u.test(raw)
+  ) {
+    throw invalidInput([{ field: "listId", code: "invalid" }]);
+  }
+  return raw;
+}
+
+/** A module view slug a saved override may be stored under. */
+export function parseBuiltIn(raw: string): string {
+  if (
+    raw.length === 0 ||
+    raw.length > MAX_BUILT_IN_LENGTH ||
+    !/^[\p{L}\p{N}][\p{L}\p{N}-]*$/u.test(raw)
+  ) {
+    throw invalidInput([{ field: "builtIn", code: "invalid" }]);
+  }
+  return raw;
 }
 
 /** The stored chips array after checking the same shape the filter bar parses. */
@@ -65,4 +92,8 @@ export function parseListViewChips(raw: unknown): unknown[] {
   const parsed = chipsSchema.safeParse(raw);
   if (!parsed.success) throw invalidInput([{ field: "chips", code: "invalid" }]);
   return parsed.data;
+}
+
+function isStorableString(value: string): boolean {
+  return value.isWellFormed() && !value.includes("\0");
 }

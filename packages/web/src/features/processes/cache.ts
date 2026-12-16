@@ -1,4 +1,5 @@
 import { type ApolloCache, InMemoryCache } from "@apollo/client";
+import { evictRecord } from "@getbroccoli/web-sdk/data";
 
 import {
   ListViewsDocument,
@@ -51,9 +52,9 @@ export function putSavedListView(
   cache: ApolloCache,
   listId: string,
   listView: CachedListView,
-): void {
+): boolean {
   const cached = cache.readQuery({ query: ListViewsDocument, variables: { listId } });
-  if (!cached) return;
+  if (!cached) return false;
   const exists = cached.listViews.some(({ id }) => id === listView.id);
   const listViews = exists
     ? cached.listViews.map((row) => (row.id === listView.id ? listView : row))
@@ -63,6 +64,7 @@ export function putSavedListView(
     variables: { listId },
     data: { listViews },
   });
+  return true;
 }
 
 /** Removes a deleted own view, or replaces/appends the hidden row a module view delete returns. */
@@ -71,18 +73,20 @@ export function removeDeletedListView(
   listId: string,
   deletedListViewId: string | null,
   listView: CachedListView | null,
-): void {
+): boolean {
   if (deletedListViewId) {
     const cached = cache.readQuery({ query: ListViewsDocument, variables: { listId } });
-    if (!cached) return;
-    cache.writeQuery({
-      query: ListViewsDocument,
-      variables: { listId },
-      data: { listViews: cached.listViews.filter(({ id }) => id !== deletedListViewId) },
-    });
-    return;
+    if (cached) {
+      cache.writeQuery({
+        query: ListViewsDocument,
+        variables: { listId },
+        data: { listViews: cached.listViews.filter(({ id }) => id !== deletedListViewId) },
+      });
+    }
+    evictRecord(cache, "ListView", deletedListViewId);
+    return Boolean(cached);
   }
-  if (listView) putSavedListView(cache, listId, listView);
+  return listView ? putSavedListView(cache, listId, listView) : false;
 }
 
 /** Removes the restored built-in rows from a cached `listViews(listId)` array. */
@@ -90,14 +94,17 @@ export function removeRestoredListViews(
   cache: ApolloCache,
   listId: string,
   deletedListViewIds: readonly string[],
-): void {
-  if (deletedListViewIds.length === 0) return;
+): boolean {
+  if (deletedListViewIds.length === 0) return true;
   const cached = cache.readQuery({ query: ListViewsDocument, variables: { listId } });
-  if (!cached) return;
   const removed = new Set(deletedListViewIds);
-  cache.writeQuery({
-    query: ListViewsDocument,
-    variables: { listId },
-    data: { listViews: cached.listViews.filter(({ id }) => !removed.has(id)) },
-  });
+  if (cached) {
+    cache.writeQuery({
+      query: ListViewsDocument,
+      variables: { listId },
+      data: { listViews: cached.listViews.filter(({ id }) => !removed.has(id)) },
+    });
+  }
+  for (const id of removed) evictRecord(cache, "ListView", id);
+  return Boolean(cached);
 }

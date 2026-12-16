@@ -8,7 +8,7 @@ import {
   type ListViewRepository,
   type StoredListView,
 } from "../db";
-import { parseListViewChips, parseListViewName } from "./listViewInput";
+import { parseBuiltIn, parseListId, parseListViewChips, parseListViewName } from "./listViewInput";
 
 /** One person's saved view of a record list. */
 export interface ListView {
@@ -56,69 +56,62 @@ export function createListViewService({
   return {
     list: async (ctx, listId) => {
       const userId = userIdOf(ctx);
-      return (await repository.list(userId, listId)).map(present);
+      try {
+        const checked = parseListId(listId);
+        return (await repository.list(userId, checked)).map(present);
+      } catch (error) {
+        warnRefused(logger, { userId }, "list", error);
+        throw error;
+      }
     },
     save: async (ctx, input) => {
       const userId = userIdOf(ctx);
+      let listId: string | undefined;
       try {
-        return await saveListView(repository, logger, userId, input);
+        listId = parseListId(input.listId);
+        return await saveListView(repository, logger, userId, listId, input);
       } catch (error) {
         const refusal = isListViewNameTaken(error) ? takenName() : error;
-        if (refusal instanceof ApplicationError && refusal.code === "INVALID_INPUT") {
-          const fieldError = refusal.fieldErrors[0];
-          logger.warn(
-            {
-              userId,
-              listId: input.listId,
-              action: "save",
-              code: refusal.code,
-              field: fieldError?.field,
-              reason: fieldError?.code ?? refusal.code,
-            },
-            "List view save refused",
-          );
-        }
+        warnRefused(logger, { userId, ...(listId ? { listId } : {}) }, "save", refusal);
         throw refusal;
       }
     },
     delete: async (ctx, input) => {
       const userId = userIdOf(ctx);
+      let listId: string | undefined;
       try {
-        return await deleteListView(repository, logger, userId, input);
+        listId = parseListId(input.listId);
+        return await deleteListView(repository, logger, userId, listId, input);
       } catch (error) {
-        if (error instanceof ApplicationError && error.code === "INVALID_INPUT") {
-          const fieldError = error.fieldErrors[0];
-          logger.warn(
-            {
-              userId,
-              listId: input.listId,
-              action: "delete",
-              code: error.code,
-              field: fieldError?.field,
-              reason: fieldError?.code ?? error.code,
-            },
-            "List view delete refused",
-          );
-        }
+        warnRefused(logger, { userId, ...(listId ? { listId } : {}) }, "delete", error);
         throw error;
       }
     },
     restoreBuiltIns: async (ctx, listId) => {
       const userId = userIdOf(ctx);
-      const removed = await repository.deleteBuiltIns(userId, listId);
-      const ordered = [...removed].sort(
-        (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),
-      );
-      for (const row of ordered) {
-        logger.info(
-          { userId, listId, viewId: row.id, builtIn: row.builtIn, action: "restore" },
-          "List view restored",
+      try {
+        const checked = parseListId(listId);
+        const removed = await repository.deleteBuiltIns(userId, checked);
+        const ordered = [...removed].sort(
+          (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),
         );
+        for (const row of ordered) {
+          logger.info(
+            { userId, listId: checked, viewId: row.id, builtIn: row.builtIn, action: "restore" },
+            "List view restored",
+          );
+        }
+        if (ordered.length === 0) {
+          logger.info(
+            { userId, listId: checked, action: "restore", restored: 0 },
+            "List views restored",
+          );
+        }
+        return ordered.map(({ id }) => id);
+      } catch (error) {
+        warnRefused(logger, { userId }, "restore", error);
+        throw error;
       }
-      if (ordered.length === 0) {
-        logger.info({ userId, listId, action: "restore", restored: 0 }, "List views restored");
-      }
-      return ordered.map(({ id }) => id);
     },
   };
 }
@@ -127,6 +120,7 @@ async function saveListView(
   repository: ListViewRepository,
   logger: Logger,
   userId: string,
+  listId: string,
   input: SaveListViewInput,
 ): Promise<ListView> {
   const name = parseListViewName(input.name);
@@ -136,30 +130,33 @@ async function saveListView(
   }
   if (input.id != null) {
     const id = uuidOf(input.id);
-    const existing = await repository.findById(userId, input.listId, id);
+    const existing = await repository.findById(userId, listId, id);
     if (!existing) throw notFound();
-    await ensureNameFree(repository, userId, input.listId, name, existing.id);
     const row = await repository.update(existing.id, { name, chips, hidden: false });
     if (!row) throw notFound();
-    logSaved(logger, userId, input.listId, existing, row);
+    logSaved(logger, userId, listId, existing, row);
     return present(row);
   }
   if (input.builtIn != null) {
-    return saveBuiltInView(repository, logger, userId, input.listId, input.builtIn, name, chips);
+    return saveBuiltInView(
+      repository,
+      logger,
+      userId,
+      listId,
+      parseBuiltIn(input.builtIn),
+      name,
+      chips,
+    );
   }
-  await ensureNameFree(repository, userId, input.listId, name);
   const row = await repository.insert({
     userId,
-    listId: input.listId,
+    listId,
     builtIn: null,
     name,
     hidden: false,
     chips,
   });
-  logger.info(
-    { userId, listId: input.listId, viewId: row.id, action: "create" },
-    "List view saved",
-  );
+  logger.info({ userId, listId, viewId: row.id, action: "create" }, "List view saved");
   return present(row);
 }
 
@@ -173,11 +170,7 @@ async function saveBuiltInView(
   chips: unknown[],
 ): Promise<ListView> {
   const existing = await repository.findByBuiltIn(userId, listId, builtIn);
-  await ensureNameFree(repository, userId, listId, name, existing?.id);
-  const row = existing
-    ? await repository.update(existing.id, { name, chips, hidden: false })
-    : await repository.insert({ userId, listId, builtIn, name, hidden: false, chips });
-  if (!row) throw notFound();
+  const row = await repository.upsertBuiltIn({ userId, listId, builtIn, name, chips });
   if (existing) logSaved(logger, userId, listId, existing, row);
   else logger.info({ userId, listId, viewId: row.id, action: "create" }, "List view saved");
   return present(row);
@@ -187,6 +180,7 @@ async function deleteListView(
   repository: ListViewRepository,
   logger: Logger,
   userId: string,
+  listId: string,
   input: DeleteListViewInput,
 ): Promise<{ deletedViewId: string | null; listView: ListView | null }> {
   if (input.id != null && input.builtIn != null) {
@@ -197,41 +191,22 @@ async function deleteListView(
   }
   if (input.id != null) {
     const id = uuidOf(input.id);
-    const removed = await repository.deleteById(userId, input.listId, id);
+    const existing = await repository.findById(userId, listId, id);
+    if (!existing) throw notFound();
+    if (existing.hidden && existing.builtIn !== null) {
+      throw invalidInput([{ field: "id", code: "invalid" }]);
+    }
+    const removed = await repository.deleteById(userId, listId, id);
     if (!removed) throw notFound();
-    logger.info(
-      { userId, listId: input.listId, viewId: removed.id, action: "delete" },
-      "List view deleted",
-    );
+    logger.info({ userId, listId, viewId: removed.id, action: "delete" }, "List view deleted");
     return { deletedViewId: removed.id, listView: null };
   }
-  const existing = await repository.findByBuiltIn(userId, input.listId, input.builtIn!);
-  const row = existing
-    ? await repository.update(existing.id, { hidden: true, chips: null })
-    : await repository.insert({
-        userId,
-        listId: input.listId,
-        builtIn: input.builtIn!,
-        name: null,
-        hidden: true,
-        chips: null,
-      });
-  if (!row) throw notFound();
+  const row = await repository.hideBuiltIn(userId, listId, parseBuiltIn(input.builtIn!));
   logger.info(
-    { userId, listId: input.listId, viewId: row.id, builtIn: row.builtIn, action: "hide" },
+    { userId, listId, viewId: row.id, builtIn: row.builtIn, action: "hide" },
     "List view hidden",
   );
   return { deletedViewId: null, listView: present(row) };
-}
-
-async function ensureNameFree(
-  repository: ListViewRepository,
-  userId: string,
-  listId: string,
-  name: string,
-  exceptId?: string,
-): Promise<void> {
-  if (await repository.findByName(userId, listId, name, exceptId)) throw takenName();
 }
 
 function logSaved(
@@ -258,6 +233,26 @@ function logSaved(
 function userIdOf(ctx: SecurityContext): string {
   if (!ctx.user) throw new ApplicationError("UNAUTHENTICATED", "Sign in to continue.");
   return ctx.user.userId;
+}
+
+function warnRefused(
+  logger: Logger,
+  ids: { userId: string; listId?: string },
+  action: "list" | "save" | "delete" | "restore",
+  error: unknown,
+): void {
+  if (!(error instanceof ApplicationError) || error.code !== "INVALID_INPUT") return;
+  const fieldError = error.fieldErrors[0];
+  logger.warn(
+    {
+      ...ids,
+      action,
+      code: error.code,
+      field: fieldError?.field,
+      reason: fieldError?.code ?? error.code,
+    },
+    `List view ${action} refused`,
+  );
 }
 
 function uuidOf(id: string): string {

@@ -50,76 +50,40 @@ type Input = {
   openTab: ResolvedListView | undefined;
   tabs: readonly ResolvedListView[];
   navigate: (patch: ListSearch) => void;
+  browser: { reset: () => void };
+  beforeWrite: (flushPending?: boolean) => Promise<void>;
+  refetchViews: () => void;
 };
 
 /** Deleting or hiding the open view, and restoring the module's built-in views. */
-export function useListViewActions({
-  userId,
-  listId,
-  cache,
-  declared,
-  rows,
-  chipFields,
-  filterBar,
-  openSlug,
-  openTab,
-  tabs,
-  navigate,
-}: Input) {
+export function useListViewActions(input: Input) {
+  const { openTab, tabs } = input;
   const [deleteView] = usePayloadMutation(DeleteListViewDocument);
   const [restoreViews] = usePayloadMutation(RestoreBuiltInListViewsDocument);
   const [deleteTarget, setDeleteTarget] = useState<ResolvedListView | null>(null);
-  const askDelete = () => {
-    if (openTab && canDeleteListView(tabs)) setDeleteTarget(openTab);
-  };
   const confirmDelete = async () => {
     const target = deleteTarget;
     if (!target) return;
     setDeleteTarget(null);
-    await performDelete({ target, userId, listId, cache, tabs, openSlug, navigate, deleteView });
-  };
-  const restore = async () => {
-    await performRestore({
-      userId,
-      listId,
-      cache,
-      declared,
-      rows,
-      chipFields,
-      filterBar,
-      openSlug,
-      navigate,
-      restoreViews,
-    });
+    await performDelete({ ...input, target, deleteView });
   };
   return {
     deleteTarget,
-    askDelete,
+    askDelete: () => {
+      if (openTab && canDeleteListView(tabs)) setDeleteTarget(openTab);
+    },
     cancelDelete: () => setDeleteTarget(null),
     confirmDelete,
-    restore,
+    restore: () => performRestore({ ...input, restoreViews }),
   };
 }
 
-async function performDelete({
-  target,
-  userId,
-  listId,
-  cache,
-  tabs,
-  openSlug,
-  navigate,
-  deleteView,
-}: {
-  target: ResolvedListView;
-  userId: string | undefined;
-  listId: string;
-  cache: ApolloCache;
-  tabs: readonly ResolvedListView[];
-  openSlug: string | null;
-  navigate: (patch: ListSearch) => void;
-  deleteView: DeleteViewRun;
-}): Promise<void> {
+async function performDelete(
+  input: Input & { target: ResolvedListView; deleteView: DeleteViewRun },
+): Promise<void> {
+  const { target, userId, listId, cache, tabs, openSlug, navigate, deleteView, beforeWrite } =
+    input;
+  await beforeWrite();
   try {
     const result = await deleteView({
       variables: {
@@ -129,7 +93,9 @@ async function performDelete({
         } satisfies ListViewDeleteInput,
       },
     });
-    removeDeletedListView(cache, listId, result.deletedListViewId, result.listView);
+    if (!removeDeletedListView(cache, listId, result.deletedListViewId, result.listView)) {
+      input.refetchViews();
+    }
     if (userId) removeListViewBrowserState(browserStorage(), userId, listId, target.slug);
     if (target.slug === openSlug) {
       const next = tabs.find(({ slug }) => slug !== target.slug);
@@ -140,18 +106,23 @@ async function performDelete({
   }
 }
 
-async function performRestore({
-  userId,
-  listId,
-  cache,
-  declared,
-  rows,
-  chipFields,
-  filterBar,
-  openSlug,
-  navigate,
-  restoreViews,
-}: Omit<Input, "openTab" | "tabs"> & { restoreViews: RestoreViewsRun }): Promise<void> {
+async function performRestore(input: Input & { restoreViews: RestoreViewsRun }): Promise<void> {
+  const {
+    userId,
+    listId,
+    cache,
+    declared,
+    rows,
+    chipFields,
+    filterBar,
+    openSlug,
+    navigate,
+    restoreViews,
+    browser,
+    beforeWrite,
+    refetchViews,
+  } = input;
+  await beforeWrite();
   const rowsToRemove = rows.filter(({ builtIn }) => builtIn !== null);
   const browserSlugs = [
     ...new Set([
@@ -161,8 +132,9 @@ async function performRestore({
   ];
   try {
     const result = await restoreViews({ variables: { listId } });
-    removeRestoredListViews(cache, listId, result.deletedListViewIds);
+    if (!removeRestoredListViews(cache, listId, result.deletedListViewIds)) refetchViews();
     if (userId) removeListViewBrowserStates(browserStorage(), userId, listId, browserSlugs);
+    if (openSlug && browserSlugs.includes(openSlug)) browser.reset();
     const remaining = resolveListViewTabs(
       declared,
       rows.filter(({ builtIn, hidden }) => builtIn === null && !hidden),

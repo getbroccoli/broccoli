@@ -431,7 +431,7 @@ input RecordFieldFilter {
   equalsJson: JSON
   "Equal to one of these values, at most 100."
   inJson: [JSON!]
-  "Not equal to any of these values, at most 100; matches a field without a value."
+  "Not equal to any of these values, at most 100; a null field matches and an empty list adds no restriction."
   notInJson: [JSON!]
   "Without a value (null) when true, with one when false."
   isEmpty: Boolean

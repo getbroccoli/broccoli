@@ -46,8 +46,17 @@ export function widthsFromStorage(
   own: string | null,
   fallback: string | null,
 ): Record<string, number> {
-  const widths = parseWidths(own);
-  return Object.keys(widths).length > 0 ? widths : parseWidths(fallback);
+  if (own !== null) {
+    try {
+      const value: unknown = JSON.parse(own);
+      if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+        return widthsOf(value);
+      }
+    } catch {
+      // Malformed own storage counts as absent and reads the fallback.
+    }
+  }
+  return parseWidths(fallback);
 }
 
 /**

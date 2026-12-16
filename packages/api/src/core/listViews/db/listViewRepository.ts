@@ -21,13 +21,15 @@ export interface ListViewRepository {
     listId: string,
     builtIn: string,
   ): Promise<StoredListView | undefined>;
-  findByName(
-    userId: string,
-    listId: string,
-    name: string,
-    exceptId?: string,
-  ): Promise<StoredListView | undefined>;
   insert(view: NewListView): Promise<StoredListView>;
+  upsertBuiltIn(view: {
+    userId: string;
+    listId: string;
+    builtIn: string;
+    name: string;
+    chips: unknown[];
+  }): Promise<StoredListView>;
+  hideBuiltIn(userId: string, listId: string, builtIn: string): Promise<StoredListView>;
   update(id: string, changes: ListViewChanges): Promise<StoredListView | undefined>;
   deleteById(userId: string, listId: string, id: string): Promise<StoredListView | undefined>;
   deleteBuiltIns(userId: string, listId: string): Promise<StoredListView[]>;
@@ -71,24 +73,32 @@ export function listViewRepository(database: Orm | Tx): ListViewRepository {
         );
       return row;
     },
-    findByName: async (userId, listId, name, exceptId) => {
-      const [row] = await db
-        .select()
-        .from(listViews)
-        .where(
-          and(
-            eq(listViews.userId, userId),
-            eq(listViews.listId, listId),
-            eq(listViews.hidden, false),
-            isNotNull(listViews.name),
-            sql`lower(${listViews.name}) = lower(${name})`,
-            exceptId ? sql`${listViews.id} <> ${exceptId}` : undefined,
-          ),
-        );
-      return row;
-    },
     insert: async (view) => {
       const [row] = await db.insert(listViews).values(view).returning();
+      return row!;
+    },
+    upsertBuiltIn: async (view) => {
+      const [row] = await db
+        .insert(listViews)
+        .values({ ...view, hidden: false })
+        .onConflictDoUpdate({
+          target: [listViews.userId, listViews.listId, listViews.builtIn],
+          targetWhere: sql`${listViews.builtIn} is not null`,
+          set: { name: view.name, chips: view.chips, hidden: false },
+        })
+        .returning();
+      return row!;
+    },
+    hideBuiltIn: async (userId, listId, builtIn) => {
+      const [row] = await db
+        .insert(listViews)
+        .values({ userId, listId, builtIn, name: null, hidden: true, chips: null })
+        .onConflictDoUpdate({
+          target: [listViews.userId, listViews.listId, listViews.builtIn],
+          targetWhere: sql`${listViews.builtIn} is not null`,
+          set: { hidden: true, chips: null },
+        })
+        .returning();
       return row!;
     },
     update: async (id, changes) => {

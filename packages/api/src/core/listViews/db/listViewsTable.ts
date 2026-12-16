@@ -1,5 +1,14 @@
 import { sql } from "drizzle-orm";
-import { boolean, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "@getbroccoli/sdk/db";
+import {
+  boolean,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "@getbroccoli/sdk/db";
 
 import { user } from "../../auth";
 
@@ -24,6 +33,12 @@ export const listViews = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    index("list_views_user_list_created_idx").on(
+      table.userId,
+      table.listId,
+      table.createdAt,
+      table.id,
+    ),
     // "Dark Factory" and " dark factory " are one name among visible views.
     uniqueIndex(LIST_VIEW_NAME_UNIQUE)
       .on(table.userId, table.listId, sql`lower(${table.name})`)

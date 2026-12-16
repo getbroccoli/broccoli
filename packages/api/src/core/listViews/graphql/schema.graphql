@@ -1,8 +1,8 @@
-"One person's saved view of a record list."
+"One person's saved view of a record list: a personal view or an override or hidden row for a module view."
 type ListView {
   id: ID!
   listId: String!
-  "The module view's slug when this row edits or hides one; null for an own view."
+  "The declared module view's slug, or the stored slug of an orphaned override; null for a personal view."
   builtIn: String
   "The saved name; null only for a hidden built-in row with no saved name."
   name: String
@@ -52,12 +52,13 @@ type ListViewRestoreBuiltInsPayload {
 union ListViewRestoreBuiltInsError = InvalidInputError
 
 extend type Query {
-  "The signed-in person's saved views for one list, in creation order."
+  "The signed-in person's personal views and module-view overrides for one list, including hidden overrides but not untouched module defaults, in creation order."
   listViews(listId: String!): [ListView!]!
 }
 
 extend type Mutation {
   saveListView(input: ListViewSaveInput!): ListViewSavePayload! @directMutation
   deleteListView(input: ListViewDeleteInput!): ListViewDeletePayload! @directMutation
+  "Discards this person's built-in view edits and hides, including orphaned overrides, while keeping their personal views."
   restoreBuiltInListViews(listId: String!): ListViewRestoreBuiltInsPayload! @directMutation
 }

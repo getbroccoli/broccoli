@@ -15,12 +15,18 @@ export function RecordListToolbarStart({
   filterBar,
   titleField,
   trailing,
-}: RecordListToolbarProps & { trailing?: ReactNode }) {
+  visibility,
+}: RecordListToolbarProps & {
+  trailing?: ReactNode;
+  visibility: "desktop" | "mobile" | "always";
+}) {
   const { views, view, hasToolbarFilters, viewerFilter, filterSlots, allowedFields } = query;
   const title = viewer.chipFields.find(({ name, kind }) => name === titleField && kind === "text");
   return (
     <>
-      {views.length > 0 && <PersonalListViews personal={personal} activeSlug={view} />}
+      {views.length > 0 && (
+        <PersonalListViews personal={personal} activeSlug={view} visibility={visibility} />
+      )}
       {filterBar && (
         <EmployeeFilterBar
           fields={viewer.chipFields}

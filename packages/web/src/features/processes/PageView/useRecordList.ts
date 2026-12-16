@@ -149,7 +149,7 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
     },
     after,
     query,
-    skip: !type,
+    skip: !type || personal.viewsPending,
     clearGroup: () => personal.changeSearch({ group: undefined, folded: undefined }),
     membership: totalMembershipOf(recordType, filter),
     queryKey,

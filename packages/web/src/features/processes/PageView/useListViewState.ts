@@ -29,7 +29,7 @@ export function useListViewState({ props, fields, chipFields, search, listId }: 
   const cache = useCache();
   const declared = props.views ?? [];
   const filterBar = Boolean(props.filterBar);
-  const rows = useListViewRows(enabled, listId);
+  const { rows, loading, refetch } = useListViewRows(enabled, listId);
   const tabs = resolveListViewTabs(declared, rows, chipFields, filterBar);
   const openSlug = openListViewSlug(search, tabs);
   const openTab = tabs.find(({ slug }) => slug === openSlug);
@@ -57,16 +57,21 @@ export function useListViewState({ props, fields, chipFields, search, listId }: 
     openSlug,
     openTab,
     identity,
+    viewsPending: enabled && loading,
+    refetchViews: refetch,
     browser,
     query,
   };
 }
 
-function useListViewRows(enabled: boolean, listId: string): ListViewRow[] {
-  const { data } = useQuery(ListViewsDocument, {
+function useListViewRows(
+  enabled: boolean,
+  listId: string,
+): { rows: ListViewRow[]; loading: boolean; refetch: () => void } {
+  const { data, loading, refetch } = useQuery(ListViewsDocument, {
     variables: { listId },
     skip: !enabled,
     fetchPolicy: "cache-first",
   });
-  return data?.listViews ?? [];
+  return { rows: data?.listViews ?? [], loading, refetch: () => void refetch() };
 }

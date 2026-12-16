@@ -121,7 +121,7 @@ On the example module's All items page (`/all-items`) with at least two pages of
 
 ## Viewer filter chips
 
-- [ ] Set `filterBar: true` on an Item `RecordList` with a list filter excluding Done and an active view with its own filter and at least two pages. Start on page two. Pick Planned from Choice values and confirm the list returns to page one with only Planned items from the view. Add Assignee and check both chips apply. Link, Markdown and multi-person fields stay out of Fields.
+- [ ] Set `filterBar: true` on an Item `RecordList` with a list filter excluding Done and an active view with its own filter and at least two pages. Start on page two. Pick Planned from Choice values and confirm the list returns to page one with only Planned items from the view. Add Assignee and check both chips apply. Markdown and multi-person fields stay out of Fields.
 - [ ] On a numeric chip type `1.01` and press Enter. The field keeps the decimal while typing and the applied chip shows `1.01`.
 - [ ] Filter to zero rows and use Clear: the rows come back constrained by the list filter and the view's conditions the chips cannot show. Reload with a chip active and confirm the chips come back, also after leaving the list and returning to it.
 - [ ] Open the view whose filter the chips can show: its conditions appear as removable chips. Remove one and the rows widen; click the open view and its chips, sort and columns come back.
@@ -129,7 +129,7 @@ On the example module's All items page (`/all-items`) with at least two pages of
 - [ ] Open a link that carries `chips` in its address: it wins over the remembered chips. Open a list after a page's field was removed: its remembered chip for that field is gone. On a page without `filterBar`, check the existing toolbar and URL filters.
 - [ ] Start with a folded list on an empty view, switch to a populated view, and check that its controls and rows stay visible.
 - [ ] At 390 px, add several chips and open a value picker with the keyboard. Check that the chips wrap and Clear stays reachable.
-- [ ] Add a choice, person, labels and link chip with "is not any of"; excluded rows disappear, rows with empty/null values stay, combining with other chips applies AND, and the chip survives a URL reload. On labels, records with none of the selected labels including unlabelled rows stay. The 20-condition cap still counts all chips.
+- [ ] Add Status, Assignee, Labels and Asset chips with "is not any of": listed values disappear, combining with other chips applies AND, and the chips survive a URL reload. On Assignee, unassigned rows stay; on Asset, rows without an asset stay; on Labels, records with none of the selected labels including unlabelled rows stay. On an optional choice field (when one is offered), rows without a choice stay; Status is required so it has no empty rows. The 20-condition cap still counts all chips.
 
 ## Date-time fields
 

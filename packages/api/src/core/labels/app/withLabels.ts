@@ -93,6 +93,7 @@ function listArgs<Args extends RecordListArgs | RecordGroupArgs>(
       recordType,
       ...(none && { none: true }),
       ...(conditions.some((condition) => "notIn" in condition) && { noneOf }),
+      ...(nonempty && !none && !anyOf && { mustHaveLabels: true as const }),
       anyOf: none && nonempty ? [] : anyOf,
       ...(alsoAnyOf.length > 0 && { alsoAnyOf }),
     },

@@ -12,7 +12,7 @@ Check at 1440 and 390 px. Use generated demo data only.
 
 - [ ] On the list, "…" shows "Rename view…", "Delete view", then after a separator "Reset columns" and "Reset view"; "Restore built-in views" appears only after changing or deleting a module view.
 - [ ] Open "+" ("New view"): a popover opens under it with a name field prefilled with the open view's name followed by " copy", text selected, and Cancel and Create. Empty/whitespace or 61-character names leave Create disabled; Enter creates a valid name.
-- [ ] Create `Dark Factory` with the name field, then add a labels chip and group by Status. The new view opens selected, has the copied layout and grouped rows, and its address uses `view=saved-<id>`.
+- [ ] On a populated view, group by Status and set a recognizable column width, then open "+" ("New view") and create `Dark Factory`. The new view opens selected, keeps the grouping, layout and widths, and its address uses `view=saved-<id>`.
 - [ ] Configure a width on one column, fold one group, and add a second chip. Change a chip and wait half a second: the chips save with no Save, Save as new, Discard or changed dot. Reload: the chips and browser grouping, folded group and widths return.
 - [ ] Open the same list in a fresh browser context signed in as the same person: `Dark Factory` is in the tabs with its chips, while the default layout, widths and no folded groups apply. Create/rename/delete a view in one context and reload the other to see the account change.
 - [ ] As a second person, `Dark Factory` is not in the tabs; they can create a view with the same name. Module views are separate per person.
@@ -20,9 +20,9 @@ Check at 1440 and 390 px. Use generated demo data only.
 - [ ] Delete your own `Dark Factory` from "…" › "Delete view": the confirm says exactly "Delete Dark Factory? Only this view goes; the issues stay." with Cancel and Delete. Deleting the open view opens the first remaining tab; with one tab left "Delete view" is hidden.
 - [ ] Create four own views: the first three sit beside the module tabs, and the rest are in "More"; opening one from More shows its name on the trigger cut off with an ellipsis.
 - [ ] At 390 px the whole tab row is one dropdown showing the open view; it lists the module and own views and ends with "New view…", which opens the same name form and fits the screen with no sideways scroll. Escape and outside click close popovers and return focus to their trigger.
-- [ ] Open a link with `chips=` in its address: those chips show, and no account save happens until you change a chip. Change one chip and the save happens 500 ms later.
-- [ ] Simulate a failed save (block the `saveListView` request in devtools): the chips stay on screen, one toast says exactly "Couldn't save this view. We'll try again on your next change.", and there is no automatic retry. Allow requests and change a chip again: it saves.
-- [ ] With `filterBar` off, open the Item list on an asset page and create a view from it; its chips, grouping and widths are kept per asset page. A saved view appears on another asset page with that asset's filter.
+- [ ] Open a view that has saved chips with `chips=%5B%5D` in its address: no chips apply, and no account save happens until you change a chip; then the change saves 500 ms later.
+- [ ] Simulate a failed save (block only the `SaveListView` GraphQL operation in devtools): the chips stay on screen, one toast says exactly "Couldn't save this view. We'll try again on your next change.", and there is no automatic retry. Allow requests and change a chip again: it saves.
+- [ ] With `filterBar` off, open the Item list on an asset page and create a view from it; its chips, grouping and widths are kept for that view. The same view on another asset page keeps that layout but lists only that asset's items.
 - [ ] Logs show identifiers and outcomes for create, rename, delete/hide and restore, a debug line for each chip save, and warn lines for refused saves, with no view names or chip values.
 
 ## Shared project or parent pages
@@ -31,6 +31,6 @@ Check at 1440 and 390 px. Use generated demo data only.
 
 ## Widths fallback and cleanup
 
-- [ ] Set column widths on the list before creating a new view, then create a new view: it starts with those widths. Clear its own width key (or use a fresh view) and check it reads the list-wide width key `broccoli:table:<user>:<listId>:widths`; resizing saves under the view's key `broccoli:table:<user>:<listId>:<slug>:widths`.
+- [ ] Set a distinct width in the list-wide key `broccoli:table:<user>:<listId>:widths`, create a view with no own width key, and check it reads the list-wide width; resizing it saves under `broccoli:table:<user>:<listId>:<slug>:widths`. Set widths on another list view, create a new view from it, and check the new view starts with those widths.
 - [ ] Delete a view: its `broccoli:list:<user>:<listId>:<slug>:layout` and `:folded` keys and its own widths key are removed, while the list-wide widths key and other views' keys stay. "Restore built-in views" removes the built-in views' keys and keeps your own views' keys.
 - [ ] Change a layout part (sort, columns, group, folded groups) and check the network panel: no account mutation fires. Only chip and name changes touch list views.

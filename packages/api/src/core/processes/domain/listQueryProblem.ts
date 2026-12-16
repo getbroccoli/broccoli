@@ -33,8 +33,10 @@ export function listQueryProblem(
   );
   if (undated) return `uses $today on field ${undated.field}, which is not a date`;
   // A value read from the page's state is known only in the browser; the port checks it on each read.
-  const refused = filter.find(
-    (condition) => !readsState(condition.equals) && !portTakes(port, condition, canonicalId),
+  const refused = filter.find((condition) =>
+    conditionReadsState(condition)
+      ? !conditionShapeOk(fields.get(condition.field)!, condition)
+      : !portTakes(port, condition, canonicalId),
   );
   if (refused) {
     return `filters on field ${refused.field} with an operator or value its kind does not take`;
@@ -63,4 +65,40 @@ function portTakes(
 
 function readsState(value: unknown): boolean {
   return typeof value === "object" && value !== null && "$state" in value;
+}
+
+function conditionReadsState(condition: RecordListFilter): boolean {
+  return [
+    condition.equals,
+    condition.from,
+    condition.to,
+    ...(condition.in ?? []),
+    ...(condition.notIn ?? []),
+  ].some(readsState);
+}
+
+function conditionShapeOk(
+  field: RecordPort["fields"][number],
+  condition: RecordListFilter,
+): boolean {
+  const keys = Object.keys(condition)
+    .filter((key) => key !== "field" && condition[key as keyof RecordListFilter] !== undefined)
+    .sort();
+  const isRange = keys.length > 0 && keys.every((key) => key === "from" || key === "to");
+  if (!isRange && keys.length !== 1) return false;
+  if (isRange) return field.kind === "number" || field.kind === "date";
+  switch (keys[0]) {
+    case "contains":
+      return field.kind === "text" && typeof condition.contains === "string";
+    case "isMe":
+      return field.kind === "person" && condition.isMe === true;
+    case "isEmpty":
+      return typeof condition.isEmpty === "boolean";
+    case "in":
+      return Array.isArray(condition.in);
+    case "notIn":
+      return Array.isArray(condition.notIn);
+    default:
+      return true;
+  }
 }

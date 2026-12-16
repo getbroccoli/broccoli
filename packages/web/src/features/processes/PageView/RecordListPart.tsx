@@ -1,14 +1,7 @@
 import { LockSimple, Tray, WarningCircle } from "@phosphor-icons/react";
 import { type ComponentRenderProps } from "@json-render/react";
 import { type RecordListProps } from "@getbroccoli/web-sdk/pages";
-import {
-  Button,
-  cn,
-  DataTable,
-  type DataTableSort,
-  TableState,
-  TableToolbar,
-} from "@getbroccoli/web-sdk/ui";
+import { Button, cn, type DataTableSort, TableState, TableToolbar } from "@getbroccoli/web-sdk/ui";
 import { type ReactNode, useContext, useState } from "react";
 
 import { t } from "@/i18n";
@@ -17,11 +10,11 @@ import { FoldHeading } from "./FoldHeading";
 import { foldTitleOf } from "./foldTitleOf";
 import { PageCall } from "./pageCall";
 import { fieldsOf, type ListRecordType } from "./listField";
-import { RecordListBulkBar, RecordListPageCheck } from "./RecordListBulkBar";
-import { recordListToolbar } from "./recordListToolbar";
+import { RecordListBulkBar } from "./RecordListBulkBar";
+import { RecordListData } from "./RecordListData";
+import { recordListToolbarFor } from "./recordListToolbar";
 import { useRowCheck, useRowPick } from "./rowControls";
 import { recordListColumns } from "./recordListColumns";
-import { RecordListRows } from "./RecordListRows";
 import { useTabRowCount } from "./tabRows";
 import { useLinkedLabels } from "./useLinkedLabels";
 import { useRecordList } from "./useRecordList";
@@ -119,8 +112,9 @@ export function RecordListPart({
   const noRows = hasNoRows(notice, after, listRead.data, tableGroups, rows);
   // A filter that matches nothing keeps the table, so the toolbar and the chip being typed stay put.
   const emptyLine = noRows && !filtered;
-  const foldedEmpty =
-    fold && !notice && after === null && (tableGroups ? groupCount === 0 : !rows?.length);
+  const foldedEmpty = Boolean(
+    fold && !notice && after === null && (tableGroups ? groupCount === 0 : !rows?.length),
+  );
   const showEmptyFold = foldedEmpty && (query.views.length > 0 || filtered || canFilter);
   const showResults = !fold || (foldedEmpty ? showEmptyFold && noRows : open);
   const emptyList = (
@@ -131,17 +125,19 @@ export function RecordListPart({
   );
   // On a wide screen the toolbar and bulk bar sit in the table's card; elsewhere above the rows.
   // A folded list hides its rows while they reload, so its toolbar stays above them and keeps focus.
-  const inCard = !fold && showResults && !emptyLine;
+  const inCard = Boolean(!fold && showResults && !emptyLine);
   const toolbar =
     !selecting && (showControls || (!fold && !emptyLine && slots?.actions))
-      ? recordListToolbar({
-          list: listState,
-          columns: tableColumns,
-          filterBar: hasFilterBar,
-          titleField: type?.titleField,
-          reopen: foldedEmpty ? () => setOpen(true) : undefined,
-          actions: !fold && !emptyLine && slots?.actions,
-        })
+      ? recordListToolbarFor(
+          listState,
+          tableColumns,
+          hasFilterBar,
+          type?.titleField,
+          foldedEmpty,
+          inCard,
+          !fold && !emptyLine && slots?.actions,
+          () => setOpen(true),
+        )
       : undefined;
   const bulkBar = selecting && (
     <RecordListBulkBar
@@ -156,49 +152,29 @@ export function RecordListPart({
     notice ??
     (noRows ? <TableState icon={Tray} title={t("processes.list.noMatches")} /> : undefined);
   const list = (
-    <>
-      <div className="hidden md:block">
-        <DataTable
-          columns={tableColumns}
-          columnWidthsId={widths.columnWidthsId}
-          columnWidthsFallbackId={widths.columnWidthsFallbackId}
-          onColumnsReorder={hasToolbar ? (order) => changeSearch({ columns: order }) : undefined}
-          rows={shownRows}
-          groups={refused || failed ? undefined : tableGroups}
-          getRowId={({ id }) => id}
-          onRowClick={pick}
-          selection={bulk}
-          bulkBar={inCard && bulkBar}
-          toolbar={inCard && toolbar?.start}
-          toolbarEnd={inCard && toolbar?.end}
-          menu={inCard && toolbar?.menu}
-          sort={sort ?? NO_SORT}
-          onSortChange={(next) => changeSearch({ sort: nextSortOf(sort, next) })}
-          isLoading={isLoading}
-          // The empty line shows in place of the table, so the table has none of its own.
-          emptyState={null}
-          notice={rowsNotice}
-          pager={pager}
-          summary={summary}
-        />
-      </div>
-      <RecordListRows
-        className="md:hidden"
-        rows={shownRows}
-        groups={refused || failed ? undefined : tableGroups}
-        fields={fields}
-        labels={labels}
-        check={bulk?.check ?? check}
-        pageCheck={
-          bulk && shownRows?.length ? <RecordListPageCheck bulk={bulk} rows={shownRows} /> : null
-        }
-        pick={pick}
-        notice={rowsNotice}
-        isLoading={isLoading}
-        pager={pager}
-        summary={summary}
-      />
-    </>
+    <RecordListData
+      tableColumns={tableColumns}
+      widths={widths}
+      browserRevision={listState.personal.browserRevision}
+      hasToolbar={hasToolbar}
+      changeSearch={changeSearch}
+      shownRows={shownRows}
+      groups={refused || failed ? undefined : tableGroups}
+      fields={fields}
+      labels={labels}
+      check={check}
+      pick={pick}
+      bulk={bulk}
+      bulkBar={bulkBar}
+      inCard={inCard}
+      toolbar={toolbar}
+      sort={sort ?? NO_SORT}
+      onSortChange={(next) => changeSearch({ sort: nextSortOf(sort, next) })}
+      isLoading={isLoading}
+      notice={rowsNotice}
+      pager={pager}
+      summary={summary}
+    />
   );
   // A part that shows nothing renders nothing, so a page's side column keeps no empty box of its
   // own: an aside holding only this list is :empty and collapses.
@@ -220,7 +196,12 @@ export function RecordListPart({
       )}
       {bulkBar && <div className={cn(BULK_BAR_BOX, inCard && "md:hidden")}>{bulkBar}</div>}
       {toolbar && showsToolbar && (
-        <TableToolbar className={cn(inCard && "md:hidden")} {...toolbar} />
+        <TableToolbar
+          className={cn(inCard && "md:hidden")}
+          start={toolbar.start}
+          end={toolbar.end}
+          menu={toolbar.menu}
+        />
       )}
       {showResults && (emptyLine ? emptyList : list)}
     </div>

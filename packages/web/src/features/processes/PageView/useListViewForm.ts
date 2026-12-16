@@ -13,7 +13,12 @@ import { t } from "@/i18n";
 import { putSavedListView } from "../cache";
 import { clearedListSearch, copyCreatedListView, listViewTargetInput } from "./listViewBrowser";
 import type { ListSearch } from "./listQueryOf";
-import { listViewNameProblem, type ResolvedListView, savedListViewSlug } from "./personalListViews";
+import {
+  listViewNameProblem,
+  type ListViewTarget,
+  type ResolvedListView,
+  savedListViewSlug,
+} from "./personalListViews";
 
 type SaveViewRun = ReturnType<
   typeof usePayloadMutation<SaveListViewMutation, SaveListViewMutationVariables>
@@ -28,6 +33,8 @@ export type ListViewFormState = {
   error: string | null;
   busy: boolean;
   takenNames: readonly string[];
+  viewSlug: string;
+  target: ListViewTarget;
 };
 
 type Input = {
@@ -40,21 +47,40 @@ type Input = {
     group?: { name: string };
     folded: readonly string[];
   };
+  filterBar: boolean;
+  declaredNames: readonly string[];
   listId: string;
   userId: string | undefined;
   navigate: (patch: ListSearch) => void;
   cache: ApolloCache;
+  beforeWrite: (flushPending?: boolean) => Promise<void>;
+  refetchViews: () => void;
+};
+
+type SubmitInput = {
+  form: ListViewFormState;
+  openTab: ResolvedListView;
+  chips: readonly FilterChip[];
+  listId: string;
+  userId: string | undefined;
+  navigate: (patch: ListSearch) => void;
+  cache: ApolloCache;
+  saveView: SaveViewRun;
+  beforeWrite: (flushPending?: boolean) => Promise<void>;
+  query: Input["query"];
+  refetchViews: () => void;
 };
 
 /** The New view and Rename view popover state and save. */
-export function useListViewForm({ openTab, tabs, query, listId, userId, navigate, cache }: Input) {
+export function useListViewForm(input: Input) {
+  const { openTab, tabs, query, filterBar, declaredNames } = input;
   const [saveView] = usePayloadMutation(SaveListViewDocument);
   const [form, setForm] = useState<ListViewFormState | null>(null);
   const openNewView = (anchor: FormAnchor) => {
-    if (openTab) setForm(newViewForm(openTab, tabs, anchor));
+    if (openTab) setForm(newViewForm(openTab, tabs, anchor, declaredNames));
   };
   const openRenameView = () => {
-    if (openTab) setForm(renameViewForm(openTab, tabs));
+    if (openTab) setForm(renameViewForm(openTab, tabs, declaredNames));
   };
   const submit = async () => {
     if (!form || !openTab || form.busy) return false;
@@ -65,21 +91,19 @@ export function useListViewForm({ openTab, tabs, query, listId, userId, navigate
       return false;
     }
     setForm({ ...form, busy: true, error: null });
-    const result = await saveFormView({ form, openTab, chips: query.chips, listId, saveView });
-    if (!result.ok) {
+    const chips = filterBar ? query.chips : openTab.chips;
+    const result = await submitFormValues({ ...input, openTab, form, chips, saveView });
+    if (result.ok) {
+      setForm(null);
+      return true;
+    }
+    if (result.close) setForm(null);
+    else {
       setForm((previous) =>
-        previous ? { ...previous, busy: false, error: result.error } : previous,
+        previous ? { ...previous, busy: false, error: result.error ?? null } : previous,
       );
-      return false;
     }
-    putSavedListView(cache, listId, result.listView);
-    setForm(null);
-    if (form.mode === "new") {
-      const savedSlug = savedListViewSlug(result.listView.id);
-      if (userId) copyCreatedListView(userId, listId, openTab.slug, savedSlug, query);
-      navigate({ view: savedSlug, ...clearedListSearch() });
-    }
-    return true;
+    return false;
   };
   return {
     form,
@@ -92,10 +116,38 @@ export function useListViewForm({ openTab, tabs, query, listId, userId, navigate
   };
 }
 
+async function submitFormValues(
+  input: SubmitInput,
+): Promise<{ ok: true } | { ok: false; close?: true; error?: string }> {
+  await input.beforeWrite(input.form.mode === "new");
+  if (!openTabStillActive(input.openTab, input.form)) return { ok: false, close: true };
+  const result = await saveFormView({
+    form: input.form,
+    chips: input.chips,
+    listId: input.listId,
+    saveView: input.saveView,
+  });
+  if (!result.ok) return result;
+  if (!putSavedListView(input.cache, input.listId, result.listView)) input.refetchViews();
+  if (input.form.mode === "new") {
+    const savedSlug = savedListViewSlug(result.listView.id);
+    if (input.userId) {
+      copyCreatedListView(input.userId, input.listId, input.form.viewSlug, savedSlug, input.query);
+    }
+    input.navigate({ view: savedSlug, ...clearedListSearch() });
+  }
+  return { ok: true };
+}
+
+function openTabStillActive(openTab: ResolvedListView, form: ListViewFormState): boolean {
+  return openTab.slug === form.viewSlug;
+}
+
 function newViewForm(
   openTab: ResolvedListView,
   tabs: readonly ResolvedListView[],
   anchor: FormAnchor,
+  declaredNames: readonly string[],
 ): ListViewFormState {
   return {
     mode: "new",
@@ -103,33 +155,44 @@ function newViewForm(
     name: `${openTab.name} copy`,
     error: null,
     busy: false,
-    takenNames: tabs.map(({ name }) => name),
+    takenNames: uniqueNames([...declaredNames, ...tabs.map(({ name }) => name)]),
+    viewSlug: openTab.slug,
+    target: openTab.target,
   };
 }
 
 function renameViewForm(
   openTab: ResolvedListView,
   tabs: readonly ResolvedListView[],
+  declaredNames: readonly string[],
 ): ListViewFormState {
+  const reserved = declaredNames.filter((name) => name !== openTab.declared?.name);
   return {
     mode: "rename",
     anchor: isPhoneLayout() ? "phone" : "desktop",
     name: openTab.name,
     error: null,
     busy: false,
-    takenNames: tabs.filter(({ slug }) => slug !== openTab.slug).map(({ name }) => name),
+    takenNames: uniqueNames([
+      ...reserved,
+      ...tabs.filter(({ slug }) => slug !== openTab.slug).map(({ name }) => name),
+    ]),
+    viewSlug: openTab.slug,
+    target: openTab.target,
   };
+}
+
+function uniqueNames(names: readonly string[]): string[] {
+  return [...new Set(names)];
 }
 
 async function saveFormView({
   form,
-  openTab,
   chips,
   listId,
   saveView,
 }: {
   form: ListViewFormState;
-  openTab: ResolvedListView;
   chips: readonly FilterChip[];
   listId: string;
   saveView: SaveViewRun;
@@ -141,17 +204,17 @@ async function saveFormView({
   const input: ListViewSaveInput =
     form.mode === "new"
       ? { listId, name, chips: [...chips] }
-      : { listId, ...listViewTargetInput(openTab.target), name, chips: [...chips] };
+      : { listId, ...listViewTargetInput(form.target), name, chips: [...chips] };
   try {
     const result = await saveView({ variables: { input } });
     if (result.listView) return { ok: true, listView: result.listView };
-    return { ok: false, error: t("processes.list.saveViewFailed") };
+    return { ok: false, error: t("processes.list.saveFormFailed") };
   } catch (error) {
     const message =
       error instanceof PayloadFailure
         ? ((error.payloadError as { message?: string }).message ??
-          t("processes.list.saveViewFailed"))
-        : t("processes.list.saveViewFailed");
+          t("processes.list.saveFormFailed"))
+        : t("processes.list.saveFormFailed");
     return { ok: false, error: message };
   }
 }

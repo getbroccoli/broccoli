@@ -12,6 +12,7 @@ import {
 import { t } from "@/i18n";
 
 import type { usePersonalListViews } from "../usePersonalListViews";
+import { useIsDesktop } from "../useIsDesktop";
 import { ListViewDeleteDialog } from "./ListViewDeleteDialog";
 import { ListViewForm } from "./ListViewForm";
 import { ListViewMoreMenu } from "./ListViewMoreMenu";
@@ -20,13 +21,41 @@ import { ListViewPhoneMenu } from "./ListViewPhoneMenu";
 type Props = {
   personal: ReturnType<typeof usePersonalListViews>;
   activeSlug: string | null;
+  /** Which breakpoints this toolbar instance is visible at. */
+  visibility: "desktop" | "mobile" | "always";
 };
 
-/** A list's module and personal views as desktop tabs and a phone dropdown, with their dialogs. */
-export function PersonalListViews({ personal, activeSlug }: Props) {
+/** A list's module and personal views as desktop tabs and a phone dropdown. */
+export function PersonalListViews({ personal, activeSlug, visibility }: Props) {
+  const desktopViewport = useIsDesktop();
+  const mode =
+    visibility === "always"
+      ? desktopViewport
+        ? "desktop"
+        : "mobile"
+      : visibility === "desktop"
+        ? desktopViewport
+          ? "desktop"
+          : null
+        : desktopViewport
+          ? null
+          : "mobile";
+  if (mode === null) return null;
   const desktopForm = personal.form?.anchor === "desktop" ? personal.form : null;
   const activeInMore = personal.moreTabs.some(({ slug }) => slug === activeSlug);
   const firstOwn = personal.shownTabs.find(({ own }) => own)?.slug;
+  if (mode === "mobile") {
+    return (
+      <div className="min-w-0">
+        <ListViewPhoneMenu personal={personal} activeSlug={activeSlug} />
+        <ListViewDeleteDialog
+          target={personal.deleteTarget}
+          onCancel={personal.cancelDelete}
+          onConfirm={() => void personal.confirmDelete()}
+        />
+      </div>
+    );
+  }
   return (
     <div className="flex min-w-0 max-w-full items-center gap-1">
       <div className="hidden min-w-0 items-center gap-1 md:flex">
@@ -80,7 +109,15 @@ export function PersonalListViews({ personal, activeSlug }: Props) {
           >
             <Plus aria-hidden />
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-72" aria-label={t("processes.list.newView")}>
+          <PopoverContent
+            align="start"
+            className="w-72"
+            aria-label={
+              desktopForm?.mode === "rename"
+                ? t("processes.list.renameViewTitle")
+                : t("processes.list.newView")
+            }
+          >
             {desktopForm && (
               <ListViewForm
                 form={desktopForm}
@@ -91,9 +128,6 @@ export function PersonalListViews({ personal, activeSlug }: Props) {
             )}
           </PopoverContent>
         </Popover>
-      </div>
-      <div className="min-w-0 md:hidden">
-        <ListViewPhoneMenu personal={personal} activeSlug={activeSlug} />
       </div>
       <ListViewDeleteDialog
         target={personal.deleteTarget}

@@ -349,6 +349,7 @@ export interface RecordListArgs extends PageArgs {
         anyOf?: readonly string[];
         none?: true;
         noneOf?: readonly string[];
+        mustHaveLabels?: true;
         alsoAnyOf?: readonly (readonly string[])[];
     };
     order?: RecordOrder;
