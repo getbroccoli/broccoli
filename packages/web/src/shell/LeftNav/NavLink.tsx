@@ -10,7 +10,7 @@ type Props = {
 
 /** A menu link, filled while its page is open. */
 export function NavLink({
-  item: { to, params, label, icon: Icon, count, countLabel, dotLabel, besideDot },
+  item: { to, params, label, icon: Icon, count, countLabel, dotLabel },
   active,
 }: Props) {
   return (
@@ -37,7 +37,6 @@ export function NavLink({
                   aria-label={dotLabel}
                   className="block size-1.5 rounded-full bg-brand-light"
                 />
-                {!shown && besideDot}
               </span>
             )}
             {Boolean(count) && (

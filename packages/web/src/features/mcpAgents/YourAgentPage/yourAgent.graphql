@@ -54,10 +54,14 @@ query YourAgentActivity {
         calledAt
       }
     }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
   }
 }
 
-# Not refetched on live nudges, which would drop the pages already loaded.
+# Older pages are read on request; live nudges only refetch YourAgentActivity.
 query YourAgentActivityHistory($after: String) {
   myAgentActivity(first: 30, after: $after) {
     edges {

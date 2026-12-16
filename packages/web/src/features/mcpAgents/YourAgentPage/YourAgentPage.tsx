@@ -1,5 +1,4 @@
 import { useQuery } from "@apollo/client/react";
-import { useState } from "react";
 
 import { YourAgentDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
@@ -16,8 +15,6 @@ import { agentParts } from "../agentParts";
 /** Where a person connects their own agent, sees it connected, and disconnects it. */
 export function YourAgentPage() {
   const { data, error } = useQuery(YourAgentDocument);
-  // Calls from before this moment are history, not live.
-  const [openedAt] = useState(Date.now);
   const parts = agentParts.useParts();
   const connection = data?.myAgentConnection;
   const ending = data?.myLastEndedAgentConnection;
@@ -37,7 +34,7 @@ export function YourAgentPage() {
         </p>
       )}
       {data && connection && me && (
-        <ConnectedAgentCard connection={connection} openedAt={openedAt} personName={personName} />
+        <ConnectedAgentCard connection={connection} personName={personName} />
       )}
       {/* An agent connection stays the signed-in user's own, so it can't be made as someone else. */}
       {me?.actingAs && (
@@ -47,7 +44,7 @@ export function YourAgentPage() {
         <div className="flex flex-col gap-6">
           {ending && <LastEndingNote ending={ending} />}
           <ConnectAgentBlock selfHosted={data.setup.mode === "SELF_HOSTED"} />
-          <AgentActivity tokenOnly openedAt={openedAt} personName={personName} />
+          <AgentActivity tokenOnly personName={personName} />
         </div>
       )}
       {data && me && !me.actingAs && (
