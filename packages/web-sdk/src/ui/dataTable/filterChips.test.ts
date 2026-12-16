@@ -7,6 +7,7 @@ import {
   type FilterKind,
   type FilterOperator,
   fieldFilterOf,
+  filterChipSchema,
   isAvailable,
   isOffered,
   newChip,
@@ -23,10 +24,10 @@ it.each<{ kind: FilterKind; operators: FilterOperator[] }>([
   { kind: "number", operators: ["atLeast", "atMost", "between", "is", "isEmpty", "isNotEmpty"] },
   { kind: "date", operators: ["atLeast", "atMost", "between", "is", "isEmpty", "isNotEmpty"] },
   { kind: "boolean", operators: ["is"] },
-  { kind: "choice", operators: ["isAnyOf", "isEmpty", "isNotEmpty"] },
-  { kind: "person", operators: ["isAnyOf", "isMe", "isEmpty", "isNotEmpty"] },
-  { kind: "labels", operators: ["isAnyOf"] },
-  { kind: "link", operators: ["isAnyOf", "isEmpty", "isNotEmpty"] },
+  { kind: "choice", operators: ["isAnyOf", "notAnyOf", "isEmpty", "isNotEmpty"] },
+  { kind: "person", operators: ["isAnyOf", "notAnyOf", "isMe", "isEmpty", "isNotEmpty"] },
+  { kind: "labels", operators: ["isAnyOf", "notAnyOf"] },
+  { kind: "link", operators: ["isAnyOf", "notAnyOf", "isEmpty", "isNotEmpty"] },
 ])("offers the operators for $kind in order", ({ kind, operators }) => {
   expect(operatorsOf(kind)).toEqual(operators);
 });
@@ -50,6 +51,7 @@ it.each<{ operator: FilterOperator; value: unknown; condition: Omit<FieldFilter,
   { operator: "contains", value: "lead", condition: { contains: "lead" } },
   { operator: "is", value: false, condition: { equalsJson: false } },
   { operator: "isAnyOf", value: ["sales", "ops"], condition: { inJson: ["sales", "ops"] } },
+  { operator: "notAnyOf", value: ["sales", "ops"], condition: { notInJson: ["sales", "ops"] } },
   { operator: "isMe", value: null, condition: { isMe: true } },
   { operator: "atLeast", value: 0, condition: { fromJson: 0 } },
   { operator: "atMost", value: "2026-03-01", condition: { toJson: "2026-03-01" } },
@@ -89,6 +91,7 @@ it.each<{ operator: FilterOperator; value: unknown }>([
   { operator: "atLeast", value: null },
   { operator: "atMost", value: null },
   { operator: "isAnyOf", value: [] },
+  { operator: "notAnyOf", value: [] },
   { operator: "between", value: [null, null] },
 ])("sends no condition for an incomplete $operator chip", ({ operator, value }) => {
   expect(fieldFilterOf({ field: "field", operator, value })).toBeNull();
@@ -98,6 +101,19 @@ it("keeps a scalar value when switching to another scalar operator", () => {
   const chip = { field: "quota", operator: "atLeast", value: 2 } satisfies FilterChip;
 
   expect(withOperator(chip, "atMost")).toEqual({ field: "quota", operator: "atMost", value: 2 });
+});
+
+it.each<{ from: FilterOperator; to: FilterOperator }>([
+  { from: "isAnyOf", to: "notAnyOf" },
+  { from: "notAnyOf", to: "isAnyOf" },
+])("keeps a list value when switching from $from to $to", ({ from, to }) => {
+  const chip = { field: "status", operator: from, value: ["planned"] } satisfies FilterChip;
+
+  expect(withOperator(chip, to)).toEqual({
+    field: "status",
+    operator: to,
+    value: ["planned"],
+  });
 });
 
 it.each<{ from: FilterOperator; value: unknown; to: FilterOperator; empty: unknown }>([
@@ -125,24 +141,48 @@ it("sends a labels chip as one condition on the labels field, which the port fil
   expect(fieldFilterOf(chip)).toEqual({ field: "labels", inJson: ["bug", "urgent"] });
 });
 
-it("filters by a declared choice with an empty string ID", () => {
-  const field: FilterField = {
-    name: "assignment",
-    label: "Assignment",
-    kind: "choice",
-    options: [{ id: "", label: "Unassigned" }],
-  };
-  const chip: FilterChip = { field: field.name, operator: "isAnyOf", value: [""] };
+it("sends a notAnyOf labels chip as one notInJson condition on the labels field", () => {
+  const chip: FilterChip = { field: "labels", operator: "notAnyOf", value: ["bug", "urgent"] };
 
-  expect(isAvailable(chip, [field])).toBe(true);
-  expect(fieldFilterOf(chip)).toEqual({ field: field.name, inJson: [""] });
+  expect(fieldFilterOf(chip)).toEqual({ field: "labels", notInJson: ["bug", "urgent"] });
 });
 
-it.each([
+it.each<{ operator: FilterOperator; condition: Omit<FieldFilter, "field"> }>([
+  { operator: "isAnyOf", condition: { inJson: [""] } },
+  { operator: "notAnyOf", condition: { notInJson: [""] } },
+])(
+  "filters by a declared choice with an empty string ID using $operator",
+  ({ operator, condition }) => {
+    const field: FilterField = {
+      name: "assignment",
+      label: "Assignment",
+      kind: "choice",
+      options: [{ id: "", label: "Unassigned" }],
+    };
+    const chip: FilterChip = { field: field.name, operator, value: [""] };
+
+    expect(isAvailable(chip, [field])).toBe(true);
+    expect(fieldFilterOf(chip)).toEqual({ field: field.name, ...condition });
+  },
+);
+
+it.each<{ name: string; operator?: FilterOperator; value: string[]; available: boolean }>([
   { name: "available when every label exists", value: ["bug"], available: true },
   { name: "unavailable when a label is gone", value: ["bug", "gone"], available: false },
-])("marks a labels chip $name", ({ value, available }) => {
-  const chip = { field: "labels", operator: "isAnyOf", value } satisfies FilterChip;
+  {
+    name: "available when every label exists for notAnyOf",
+    operator: "notAnyOf",
+    value: ["bug"],
+    available: true,
+  },
+  {
+    name: "unavailable when a label is gone for notAnyOf",
+    operator: "notAnyOf",
+    value: ["bug", "gone"],
+    available: false,
+  },
+])("marks a labels chip $name", ({ operator = "isAnyOf", value, available }) => {
+  const chip = { field: "labels", operator, value } satisfies FilterChip;
   const fields: FilterField[] = [
     {
       name: "labels",
@@ -153,6 +193,40 @@ it.each([
   ];
 
   expect(isAvailable(chip, fields)).toBe(available);
+});
+
+it.each<{
+  name: string;
+  kind: "link" | "person";
+  options: FilterField["options"];
+}>([
+  { name: "no options are cached", kind: "link", options: [] },
+  {
+    name: "only some titles are cached",
+    kind: "link",
+    options: [{ id: LAPTOP, label: "A laptop" }],
+  },
+  { name: "no options are cached", kind: "person", options: [] },
+  {
+    name: "only some titles are cached",
+    kind: "person",
+    options: [{ id: LAPTOP, label: "A laptop" }],
+  },
+])("keeps a $kind notAnyOf chip's ids while $name", ({ kind, options }) => {
+  const value = [LAPTOP, PROJECTOR];
+  const chip = { field: "asset", operator: "notAnyOf", value } satisfies FilterChip;
+  const fields: FilterField[] = [
+    {
+      name: "asset",
+      label: "Asset",
+      kind,
+      ...(kind === "link" && { to: "acme.example.Asset" }),
+      options,
+    },
+  ];
+
+  expect(isAvailable(chip, fields)).toBe(true);
+  expect(fieldFilterOf(chip)).toEqual({ field: "asset", notInJson: value });
 });
 
 it.each([
@@ -178,17 +252,29 @@ it.each([
   expect(fieldFilterOf(chip)).toEqual({ field: "asset", inJson: value });
 });
 
-it.each([
+it.each<{ name: string; operator?: FilterOperator; value: string[]; available: boolean }>([
   { name: "available when every choice option exists", value: ["sales"], available: true },
   {
     name: "unavailable when one choice option was removed",
     value: ["sales", "ops"],
     available: false,
   },
-])("marks a chip $name", ({ value, available }) => {
+  {
+    name: "available when every choice option exists for notAnyOf",
+    operator: "notAnyOf",
+    value: ["sales"],
+    available: true,
+  },
+  {
+    name: "unavailable when one choice option was removed for notAnyOf",
+    operator: "notAnyOf",
+    value: ["sales", "ops"],
+    available: false,
+  },
+])("marks a chip $name", ({ operator = "isAnyOf", value, available }) => {
   const chip = {
     field: "department",
-    operator: "isAnyOf",
+    operator,
     value,
   } satisfies FilterChip;
   const fields: FilterField[] = [
@@ -201,4 +287,16 @@ it.each([
   ];
 
   expect(isAvailable(chip, fields)).toBe(available);
+});
+
+it("accepts a notAnyOf chip with a string list", () => {
+  expect(
+    filterChipSchema.safeParse({ field: "status", operator: "notAnyOf", value: ["a"] }).success,
+  ).toBe(true);
+});
+
+it("rejects a notAnyOf chip with a non-array value", () => {
+  expect(
+    filterChipSchema.safeParse({ field: "status", operator: "notAnyOf", value: "a" }).success,
+  ).toBe(false);
 });

@@ -237,6 +237,28 @@ it("refuses a view condition that reads page state", () => {
   );
 });
 
+it("accepts a view condition filtering with notIn", () => {
+  const views = [
+    { name: "All jobs" },
+    { name: "Planned", filter: [{ field: "status", notIn: ["planned"] }] },
+  ];
+  const elements = { list: { ...list, props: { ...list.props, views } } };
+
+  expect(parsePageSpec({ root: "list", elements }, { kind: "app" }).problem).toBeNull();
+});
+
+it("refuses a view condition that reads page state in notIn", () => {
+  const views = [
+    { name: "All jobs" },
+    { name: "Mine", filter: [{ field: "status", notIn: [{ $state: "/me" }] }] },
+  ];
+  const elements = { list: { ...list, props: { ...list.props, views } } };
+
+  expect(parsePageSpec({ root: "list", elements }, { kind: "app" }).problem).toBe(
+    "element list has a view condition that reads page state on field status; put it on the list's filter.",
+  );
+});
+
 it("refuses a second list with a filter bar", () => {
   const elements = {
     page: { type: "Page", props: { title: "Jobs" }, children: ["list", "other"] },

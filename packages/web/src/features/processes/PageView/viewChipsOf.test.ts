@@ -24,6 +24,11 @@ it.each<{ name: string; condition: RecordListFilter; chip: FilterChip }>([
     chip: { field: "status", operator: "isAnyOf", value: ["planned", "done"] },
   },
   {
+    name: "notIn",
+    condition: { field: "labels", notIn: ["bug", "urgent"] },
+    chip: { field: "labels", operator: "notAnyOf", value: ["bug", "urgent"] },
+  },
+  {
     name: "isMe",
     condition: { field: "owner", isMe: true },
     chip: { field: "owner", operator: "isMe", value: null },
@@ -111,6 +116,15 @@ it("splits a view's conditions into the chips it can show and the rest", () => {
   });
 });
 
+it("shows an empty notIn condition as an empty notAnyOf chip", () => {
+  const condition: RecordListFilter = { field: "status", notIn: [] };
+
+  expect(viewChipsOf([condition], fields)).toEqual({
+    chips: [{ field: "status", operator: "notAnyOf", value: [] }],
+    hidden: [],
+  });
+});
+
 const fields = [
   { name: "reference", label: "Reference", kind: "text" },
   {
@@ -125,4 +139,13 @@ const fields = [
   { name: "owner", label: "Owner", kind: "person" },
   { name: "date", label: "Date", kind: "date" },
   { name: "score", label: "Score", kind: "number" },
+  {
+    name: "labels",
+    label: "Labels",
+    kind: "labels",
+    options: [
+      { id: "bug", label: "Bug" },
+      { id: "urgent", label: "Urgent" },
+    ],
+  },
 ] as const;

@@ -40,6 +40,31 @@ it.for([
     expected: { field: "truck", in: ["abc00000-0000-4000-8000-000000000001"] },
   },
   {
+    name: "notIn on a choice",
+    input: { field: "status", notInJson: ["planned"] },
+    expected: { field: "status", notIn: ["planned"] },
+  },
+  {
+    name: "notIn on a link using canonical ids",
+    input: { field: "truck", notInJson: ["ABC00000-0000-4000-8000-000000000001"] },
+    expected: { field: "truck", notIn: ["abc00000-0000-4000-8000-000000000001"] },
+  },
+  {
+    name: "notIn on a person",
+    input: { field: "driver", notInJson: ["00000000-0000-4000-8000-000000000002"] },
+    expected: { field: "driver", notIn: ["00000000-0000-4000-8000-000000000002"] },
+  },
+  {
+    name: "notIn on labels",
+    input: { field: "labels", notInJson: ["11111111-1111-4111-8111-111111111111"] },
+    expected: { field: "labels", notIn: ["11111111-1111-4111-8111-111111111111"] },
+  },
+  {
+    name: "an empty notIn list",
+    input: { field: "status", notInJson: [] },
+    expected: { field: "status", notIn: [] },
+  },
+  {
     name: "nonempty values",
     input: { field: "driver", isEmpty: false },
     expected: { field: "driver", isEmpty: false },
@@ -98,6 +123,32 @@ it.for([
   { name: "a malformed employee id", input: { field: "driver", equalsJson: "Sam" } },
   { name: "an id the link target rejects", input: { field: "truck", equalsJson: "truck-1" } },
   { name: "a filter with no operator", input: { field: "reference", contains: null } },
+  {
+    name: "more than 100 values in notIn",
+    input: { field: "status", notInJson: Array<string>(101).fill("planned") },
+  },
+  {
+    name: "an unknown choice option in notIn",
+    input: { field: "status", notInJson: ["planned", "late"] },
+  },
+  { name: "a malformed employee id in notIn", input: { field: "driver", notInJson: ["Sam"] } },
+  {
+    name: "an id the link target rejects in notIn",
+    input: { field: "truck", notInJson: ["truck-1"] },
+  },
+  {
+    name: "notIn with in",
+    input: { field: "status", notInJson: ["planned"], inJson: ["planned"] },
+  },
+  {
+    name: "notIn with equals",
+    input: { field: "status", notInJson: ["planned"], equalsJson: "planned" },
+  },
+  {
+    name: "notIn with contains",
+    input: { field: "reference", notInJson: ["A"], contains: "A" },
+  },
+  { name: "a notIn filter with no operator", input: { field: "reference", notInJson: null } },
   {
     name: "two operators in one filter",
     input: { field: "reference", contains: "A", isEmpty: false },
@@ -159,6 +210,7 @@ const fields: FieldDescription[] = [
   { name: "createdAt", label: "Created", kind: "datetime", sortable: true },
   { name: "driver", label: "Driver", kind: "person", filterable: true },
   { name: "truck", label: "Truck", kind: "link", to: "acme.fleet.Truck", filterable: true },
+  { name: "labels", label: "Labels", kind: "labels", filterable: true },
   {
     name: "status",
     label: "Status",

@@ -1,6 +1,25 @@
-import { calendarDate, employeeServices, expect, OWNER, signedIn, test } from "#test/support";
+import type { CustomFieldDeclaration } from "@getbroccoli/sdk/customFields";
+
+import {
+  ADMIN,
+  calendarDate,
+  customFieldsService,
+  employeeServices,
+  expect,
+  OWNER,
+  signedIn,
+  test,
+} from "#test/support";
 
 import { employments } from "../db";
+
+const CUSTOM_PERSON_FIELD: CustomFieldDeclaration = {
+  id: "example.accountOwner",
+  on: "Employee",
+  type: "person",
+  label: "Account owner",
+  position: 10,
+};
 
 test("lists the people at the selected location", async ({ orm, seed }) => {
   const { listEmployees } = employeeServices(orm);
@@ -28,6 +47,45 @@ test("lists the people in a department selected by uppercase UUID", async ({ orm
   });
 
   expect(page.edges.map(({ node }) => node.id)).toEqual([match.id]);
+});
+
+test("lists people outside the excluded departments, including people in none", async ({
+  orm,
+  seed,
+}) => {
+  const { listEmployees, countByDepartment } = employeeServices(orm);
+  const sales = await seed.department("Sales");
+  const ops = await seed.department("Ops");
+  await seed.employee({ firstName: "Ada", departmentId: sales.id });
+  const ben = await seed.employee({ firstName: "Ben", departmentId: ops.id });
+  const cara = await seed.employee({ firstName: "Cara" });
+  const filter = {
+    fields: [{ field: "department", notInJson: [sales.id.toUpperCase()] }],
+  };
+
+  const page = await listEmployees(OWNER, { filter });
+  const counts = await countByDepartment(OWNER, filter);
+
+  expect(page.edges.map(({ node }) => node.id)).toEqual([ben.id, cara.id]);
+  expect(counts.reduce((total, { count }) => total + count, 0)).toBe(page.edges.length);
+});
+
+test("lists people outside the excluded locations, including people in none", async ({
+  orm,
+  seed,
+}) => {
+  const { listEmployees } = employeeServices(orm);
+  const leeds = await seed.location("Leeds");
+  const york = await seed.location("York");
+  await seed.employee({ firstName: "Ada", locationId: leeds.id });
+  const ben = await seed.employee({ firstName: "Ben", locationId: york.id });
+  const cara = await seed.employee({ firstName: "Cara" });
+
+  const page = await listEmployees(OWNER, {
+    filter: { fields: [{ field: "location", notInJson: [leeds.id] }] },
+  });
+
+  expect(page.edges.map(({ node }) => node.id)).toEqual([ben.id, cara.id]);
 });
 
 test("lists people whose job title contains the text, ignoring case", async ({ orm, seed }) => {
@@ -161,6 +219,55 @@ test("lists people without a manager", async ({ orm, seed }) => {
   expect(page.edges.map(({ node }) => node.id)).toEqual([manager.id]);
 });
 
+test("lists people not managed by the excluded manager", async ({ orm, seed }) => {
+  const { listEmployees } = employeeServices(orm);
+  const mia = await seed.employee({ firstName: "Mia" });
+  const robin = await seed.employee({ firstName: "Robin" });
+  const ada = await seed.employee({ firstName: "Ada" });
+  const ben = await seed.employee({ firstName: "Ben" });
+  const cara = await seed.employee({ firstName: "Cara" });
+  await seed.manager(ada.id, mia.id);
+  await seed.manager(ben.id, robin.id);
+
+  const page = await listEmployees(OWNER, {
+    filter: { fields: [{ field: "manager", notInJson: [mia.id] }] },
+  });
+
+  expect(page.edges.map(({ node }) => node.id)).toEqual([ben.id, cara.id, mia.id, robin.id]);
+});
+
+test("lists people whose person custom field avoids the excluded person", async ({ orm, seed }) => {
+  const customFields = customFieldsService(orm, [{ id: "example", fields: [CUSTOM_PERSON_FIELD] }]);
+  await customFields.load();
+  const { listEmployees, updateEmployee, deleteEmployee } = employeeServices(orm, {
+    customFields,
+  });
+  const listed = await seed.employee({ firstName: "Ada" });
+  const holder = await seed.employee({ firstName: "Ben" });
+  const deleted = await seed.employee({ firstName: "Cara" });
+  const orphan = await seed.employee({ firstName: "Dan" });
+  const empty = await seed.employee({ firstName: "Eve" });
+  await updateEmployee(ADMIN, {
+    id: listed.id,
+    fields: [{ fieldId: CUSTOM_PERSON_FIELD.id, valueJson: listed.id }],
+  });
+  await updateEmployee(ADMIN, {
+    id: holder.id,
+    fields: [{ fieldId: CUSTOM_PERSON_FIELD.id, valueJson: listed.id }],
+  });
+  await updateEmployee(ADMIN, {
+    id: orphan.id,
+    fields: [{ fieldId: CUSTOM_PERSON_FIELD.id, valueJson: deleted.id }],
+  });
+  await deleteEmployee(ADMIN, { id: deleted.id });
+
+  const page = await listEmployees(OWNER, {
+    filter: { fields: [{ field: CUSTOM_PERSON_FIELD.id, notInJson: [listed.id] }] },
+  });
+
+  expect(page.edges.map(({ node }) => node.id)).toEqual([orphan.id, empty.id]);
+});
+
 test("lists only people matching the search and every field condition", async ({ orm, seed }) => {
   const { listEmployees } = employeeServices(orm);
   const sales = await seed.department("Sales");
@@ -207,6 +314,22 @@ test.for([
     condition: {
       field: "department",
       inJson: Array<string>(101).fill("00000000-0000-4000-8000-000000000001"),
+    },
+    code: "invalid",
+  },
+  {
+    name: "an unknown department ID in notIn",
+    condition: {
+      field: "department",
+      notInJson: ["00000000-0000-4000-8000-000000000001"],
+    },
+    code: "invalid",
+  },
+  {
+    name: "too many department IDs in notIn",
+    condition: {
+      field: "department",
+      notInJson: Array<string>(101).fill("00000000-0000-4000-8000-000000000001"),
     },
     code: "invalid",
   },
