@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { type Browser, exampleTest as test, expect, signInEmployee } from "#test/support";
 
 const LIST_ID = "list";
@@ -135,6 +137,21 @@ test("refuses another person's view id over GraphQL with a typed invalid error",
   expect(await listViews(ada.browser, LIST_ID)).toEqual([adaView]);
 });
 
+test("refuses a view id from another list of the same person over GraphQL with a typed invalid error", async ({
+  env,
+}) => {
+  await env.seed.owner();
+  const ada = await signInEmployee(env, "Ada");
+  const view = (await saveView(ada.browser, { listId: LIST_ID, name: "Mine", chips: [] }))
+    .listView!;
+  const other = (await saveView(ada.browser, { listId: "other-list", name: "Other", chips: [] }))
+    .listView!;
+
+  await expectInvalidReorder(ada.browser, [other.id]);
+  expect(await listViews(ada.browser, LIST_ID)).toEqual([view]);
+  expect(await listViews(ada.browser, "other-list")).toEqual([other]);
+});
+
 test("refuses a malformed id over GraphQL with a typed invalid error", async ({ env }) => {
   await env.seed.owner();
   const ada = await signInEmployee(env, "Ada");
@@ -143,12 +160,61 @@ test("refuses a malformed id over GraphQL with a typed invalid error", async ({ 
   await expectInvalidReorder(ada.browser, ["not-a-uuid"]);
 });
 
+test("refuses more ids than the maximum number of saved views over GraphQL with a typed invalid error", async ({
+  env,
+}) => {
+  await env.seed.owner();
+  const ada = await signInEmployee(env, "Ada");
+  const ids = Array.from({ length: 101 }, () => randomUUID());
+
+  await expectInvalidReorder(ada.browser, ids);
+});
+
 test("refuses empty ids when visible rows exist over GraphQL", async ({ env }) => {
   await env.seed.owner();
   const ada = await signInEmployee(env, "Ada");
   await saveView(ada.browser, { listId: LIST_ID, name: "Mine", chips: [] });
 
   await expectInvalidReorder(ada.browser, []);
+});
+
+test("accepts empty ids over GraphQL when there are no visible rows", async ({ env }) => {
+  await env.seed.owner();
+  const ada = await signInEmployee(env, "Ada");
+  const hidden = (await deleteView(ada.browser, { listId: LIST_ID, builtIn: "module-view" }))
+    .listView!;
+
+  const reordered = await reorderListViews(ada.browser, { listId: LIST_ID, ids: [] });
+
+  expect(reordered.error).toBeNull();
+  expect(reordered.listViews).toHaveLength(1);
+  expect(reordered.listViews?.[0]).toMatchObject({
+    id: hidden.id,
+    hidden: true,
+    position: hidden.position,
+  });
+});
+
+test("refuses an invalid listId over GraphQL with a typed listId error", async ({ env }) => {
+  await env.seed.owner();
+  const ada = await signInEmployee(env, "Ada");
+  const response = await ada.browser.graphql(REORDER_LIST_VIEWS, {
+    input: { listId: "", ids: [] },
+  });
+  const body = (await response.json()) as {
+    data?: { reorderListViews: ReorderPayload } | null;
+    errors?: unknown;
+  };
+
+  expect(response.status).toBe(200);
+  expect(body).not.toHaveProperty("errors");
+  expect(body.data?.reorderListViews).toMatchObject({
+    listViews: null,
+    error: {
+      __typename: "InvalidInputError",
+      fields: [{ field: "listId", code: "invalid" }],
+    },
+  });
 });
 
 test("refuses reordering list views without a session", async ({ env }) => {
