@@ -31,8 +31,9 @@ export function FilterValuePicker({
 }: Props) {
   const { value, operator } = chip;
   const values: unknown[] = Array.isArray(value) ? value : [];
-  const ids =
-    operator === "isAnyOf" ? values.filter((item): item is string => typeof item === "string") : [];
+  const ids = takesList(operator)
+    ? values.filter((item): item is string => typeof item === "string")
+    : [];
   const labels = ids.map((id) => {
     const option = field.options?.find((item) => item.id === id);
     return {
@@ -79,9 +80,9 @@ export function FilterValuePicker({
     <Popover>
       <PopoverTrigger
         className="flex min-w-0 items-center gap-1 border-l border-border px-2 py-1 font-medium hover:bg-muted/40"
-        aria-label={`${field.label}: ${(operator === "isAnyOf" ? labels.map(({ label }) => label).join(", ") : shown) || text.select}`}
+        aria-label={`${field.label}: ${(takesList(operator) ? labels.map(({ label }) => label).join(", ") : shown) || text.select}`}
       >
-        {operator === "isAnyOf"
+        {takesList(operator)
           ? labels.length
             ? labels.map(({ id, label, className }, index) => (
                 <span key={id}>
@@ -124,6 +125,11 @@ export function FilterValuePicker({
       </PopoverContent>
     </Popover>
   );
+}
+
+/** Whether the operator picks a list of values, like is any of and is not any of. */
+function takesList(operator: FilterChip["operator"]): boolean {
+  return operator === "isAnyOf" || operator === "notAnyOf";
 }
 
 function NumberBound({

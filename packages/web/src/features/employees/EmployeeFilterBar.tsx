@@ -18,7 +18,7 @@ export function EmployeeFilterBar(props: Props) {
   const ids = [
     ...new Set(
       props.chips.flatMap((chip) =>
-        chip.operator === "isAnyOf" &&
+        (chip.operator === "isAnyOf" || chip.operator === "notAnyOf") &&
         personFields.has(chip.field) &&
         isAvailable(chip, props.fields)
           ? (chip.value as string[])

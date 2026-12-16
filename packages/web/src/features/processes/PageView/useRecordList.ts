@@ -297,7 +297,9 @@ function pickedRecordsOf(
   if (!recordType) return [];
   const ids = new Set(
     chips.flatMap((chip) =>
-      chip.field === field && chip.operator === "isAnyOf" && Array.isArray(chip.value)
+      chip.field === field &&
+      (chip.operator === "isAnyOf" || chip.operator === "notAnyOf") &&
+      Array.isArray(chip.value)
         ? chip.value.filter((id): id is string => typeof id === "string")
         : [],
     ),

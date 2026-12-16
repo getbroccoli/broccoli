@@ -81,6 +81,9 @@ function listArgs<Args extends RecordListArgs | RecordGroupArgs>(
     if ("equals" in condition) return [[condition.equals as string]];
     return [];
   });
+  const noneOf = conditions.flatMap((condition) =>
+    "notIn" in condition ? [...condition.notIn] : [],
+  );
   const none = conditions.some((condition) => "isEmpty" in condition && condition.isEmpty);
   const nonempty = conditions.some((condition) => "isEmpty" in condition && !condition.isEmpty);
   return {
@@ -89,6 +92,7 @@ function listArgs<Args extends RecordListArgs | RecordGroupArgs>(
     labels: {
       recordType,
       ...(none && { none: true }),
+      ...(conditions.some((condition) => "notIn" in condition) && { noneOf }),
       anyOf: none && nonempty ? [] : anyOf,
       ...(alsoAnyOf.length > 0 && { alsoAnyOf }),
     },

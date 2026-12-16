@@ -37,6 +37,8 @@ function chipOf(condition: RecordListFilter, field: FilterField | undefined): Fi
       return oneValueChip(offered, name, condition.equals);
     case "in":
       return manyValuesChip(offered, name, condition.in ?? []);
+    case "notIn":
+      return noneValuesChip(offered, name, condition.notIn ?? []);
     case "isMe":
       return { field: name, operator: "isMe", value: null };
     case "from,to":
@@ -81,5 +83,15 @@ function manyValuesChip(
   if (offered.includes("isAnyOf")) return { field, operator: "isAnyOf", value: [...values] };
   if (values.length === 1 && offered.includes("is"))
     return { field, operator: "is", value: values[0] };
+  return null;
+}
+
+/** Several excluded values as the field's chips take them; an empty list still shows its chip. */
+function noneValuesChip(
+  offered: readonly FilterOperator[],
+  field: string,
+  values: readonly unknown[],
+): FilterChip | null {
+  if (offered.includes("notAnyOf")) return { field, operator: "notAnyOf", value: [...values] };
   return null;
 }

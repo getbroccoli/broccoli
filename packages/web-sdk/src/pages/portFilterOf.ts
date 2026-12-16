@@ -5,6 +5,7 @@ export interface PortFilter {
   field: string;
   equalsJson?: unknown;
   inJson?: unknown[];
+  notInJson?: unknown[];
   isEmpty?: boolean;
   fromJson?: unknown;
   toJson?: unknown;
@@ -17,6 +18,7 @@ export function portFilterOf({
   field,
   equals,
   in: inValues,
+  notIn: notInValues,
   isEmpty,
   from,
   to,
@@ -27,6 +29,7 @@ export function portFilterOf({
     field,
     equalsJson: equals,
     inJson: inValues,
+    notInJson: notInValues,
     isEmpty,
     fromJson: from,
     toJson: to,

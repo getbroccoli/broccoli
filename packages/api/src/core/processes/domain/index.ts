@@ -98,4 +98,4 @@ export { ownerOf, type ScreenRunStarter, starterSubjectOf } from "./screenRunOwn
 export { MAX_PUBLIC_REQUEST_BYTES, PUBLIC_RESULT_LIMITS } from "./publicProcesses";
 export { actionProblem, referencesIn, resolvedParam, selectedRecordTypeOf } from "./actionParams";
 export { actionVisitBytesOf, type PageState, type StepValues } from "./pageValues";
-export { withToday } from "./withToday";
+export { usesToday, withToday } from "./withToday";

@@ -22,6 +22,7 @@ const recordListFilterSchema = z
     field: z.string().min(1),
     equals: z.unknown().optional(),
     in: z.array(z.unknown()).optional(),
+    notIn: z.array(z.unknown()).optional(),
     isEmpty: z.boolean().optional(),
     from: z.unknown().optional(),
     to: z.unknown().optional(),

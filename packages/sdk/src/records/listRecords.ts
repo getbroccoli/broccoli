@@ -146,6 +146,10 @@ export function recordConditionSql(
   const value = valueExpression({ expression, kind });
   if ("equals" in condition) return eq(value, condition.equals);
   if ("in" in condition) return inArray(value, [...condition.in]);
+  if ("notIn" in condition) {
+    if (condition.notIn.length === 0) return sql`true`;
+    return sql`(${value} is null or not (${inArray(value, [...condition.notIn])}))`;
+  }
   return and(
     condition.from === null ? undefined : gte(value, condition.from),
     condition.to === null ? undefined : lte(value, condition.to),

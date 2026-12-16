@@ -7,6 +7,7 @@ export type FilterOperator =
   | "contains"
   | "is"
   | "isAnyOf"
+  | "notAnyOf"
   | "isMe"
   | "atLeast"
   | "atMost"
@@ -36,6 +37,7 @@ export interface FieldFilter {
   field: string;
   equalsJson?: unknown;
   inJson?: unknown[];
+  notInJson?: unknown[];
   isEmpty?: boolean;
   fromJson?: unknown;
   toJson?: unknown;
@@ -72,6 +74,8 @@ export function fieldFilterOf({ field, operator, value }: FilterChip): FieldFilt
       return value == null ? null : { field, equalsJson: value };
     case "isAnyOf":
       return Array.isArray(value) && value.length ? { field, inJson: value } : null;
+    case "notAnyOf":
+      return Array.isArray(value) && value.length ? { field, notInJson: value } : null;
     case "isMe":
       return { field, isMe: true };
     case "atLeast":
@@ -133,10 +137,10 @@ const OPERATORS: Record<FilterKind, readonly FilterOperator[]> = {
   number: RANGE_OPERATORS,
   date: RANGE_OPERATORS,
   boolean: ["is"],
-  choice: ["isAnyOf", "isEmpty", "isNotEmpty"],
-  person: ["isAnyOf", "isMe", "isEmpty", "isNotEmpty"],
-  labels: ["isAnyOf"],
-  link: ["isAnyOf", "isEmpty", "isNotEmpty"],
+  choice: ["isAnyOf", "notAnyOf", "isEmpty", "isNotEmpty"],
+  person: ["isAnyOf", "notAnyOf", "isMe", "isEmpty", "isNotEmpty"],
+  labels: ["isAnyOf", "notAnyOf"],
+  link: ["isAnyOf", "notAnyOf", "isEmpty", "isNotEmpty"],
 };
 
 const SHAPES = {
@@ -146,6 +150,7 @@ const SHAPES = {
   atMost: "scalar",
   between: "range",
   isAnyOf: "list",
+  notAnyOf: "list",
   isEmpty: "none",
   isNotEmpty: "none",
   isMe: "none",

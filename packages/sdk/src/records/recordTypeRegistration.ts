@@ -282,6 +282,8 @@ export interface RecordListArgs extends PageArgs {
     recordType: RecordType;
     anyOf?: readonly string[];
     none?: true;
+    /** Records with none of these labels match, including records without labels. */
+    noneOf?: readonly string[];
     /** Each further set of ids must also match at least one of the record's labels. */
     alsoAnyOf?: readonly (readonly string[])[];
   };
@@ -307,12 +309,14 @@ export interface RecordGroup {
 
 /**
  * A checked condition on one field, values in its kind's stored form: equal to `equals`; equal to
- * one of `in`, none when empty; empty or not; a number or date between `from` and `to`, inclusive,
- * either open when null; text containing `contains` literally (`%` and `_` are no wildcards), ignoring case.
+ * one of `in`, none when empty; not equal to any of `notIn`, empty matches every value including
+ * empty; empty or not; a number or date between `from` and `to`, inclusive, either open when null;
+ * text containing `contains` literally (`%` and `_` are no wildcards), ignoring case.
  */
 export type RecordCondition =
   | { field: string; equals: unknown }
   | { field: string; in: readonly unknown[] }
+  | { field: string; notIn: readonly unknown[] }
   | { field: string; isEmpty: boolean }
   | { field: string; from: number | string | null; to: number | string | null }
   | { field: string; contains: string };
