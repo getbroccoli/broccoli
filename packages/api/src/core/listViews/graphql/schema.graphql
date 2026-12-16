@@ -13,9 +13,9 @@ type ListView {
 
 input ListViewSaveInput {
   listId: String!
-  "Replaces this person's row by id; never with builtIn."
+  "Three paths: no selector creates a personal view; id updates this person's row by id (never with builtIn); builtIn creates or updates this person's override for a module view slug (never with id)."
   id: ID
-  "Creates or updates this person's row for a module view slug; never with id."
+  "Creates or updates this person's override or hidden row for a module view slug; never with id."
   builtIn: String
   name: String!
   chips: JSON!
@@ -23,9 +23,9 @@ input ListViewSaveInput {
 
 input ListViewDeleteInput {
   listId: String!
-  "Deletes this person's own or orphaned view; never with builtIn."
+  "Requires exactly one of id or builtIn. With id, deletes this person's own row or an orphaned override; never with builtIn."
   id: ID
-  "Hides this person's module view; never with id."
+  "Hides this person's module view and returns the hidden row in listView; never with id."
   builtIn: String
 }
 
@@ -45,7 +45,8 @@ type ListViewDeletePayload {
 union ListViewDeleteError = InvalidInputError | NotFoundError
 
 type ListViewRestoreBuiltInsPayload {
-  deletedListViewIds: [ID!]!
+  "The ids of the deleted built-in rows on success; null when error is set."
+  deletedListViewIds: [ID!]
   error: ListViewRestoreBuiltInsError
 }
 

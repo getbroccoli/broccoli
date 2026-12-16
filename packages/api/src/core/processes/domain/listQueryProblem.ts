@@ -6,7 +6,7 @@ import {
   type RecordListProps,
 } from "@getbroccoli/web-sdk/pages";
 
-import { parseRecordListArgs } from "../../records";
+import { MAX_RECORD_PORT_FILTER_VALUES, parseRecordListArgs } from "../../records";
 import type { CanonicalId } from "./checkPageSpec";
 import { conditionWithToday, usesToday } from "./withToday";
 
@@ -33,12 +33,13 @@ export function listQueryProblem(
   );
   if (undated) return `uses $today on field ${undated.field}, which is not a date`;
   // A value read from the page's state is known only in the browser; the port checks it on each read.
-  const refused = filter.find((condition) =>
-    conditionReadsState(condition)
-      ? !conditionShapeOk(fields.get(condition.field)!, condition)
-      : !portTakes(port, condition, canonicalId),
+  const refused = filter.find(
+    (condition) => !conditionTakes(port, fields.get(condition.field)!, condition, canonicalId),
   );
   if (refused) {
+    if (!conditionOperatorsOk(refused)) {
+      return `filters on field ${refused.field} with ${operatorKeys(refused).join(" and ")} together; use separate conditions`;
+    }
     return `filters on field ${refused.field} with an operator or value its kind does not take`;
   }
   return null;
@@ -63,6 +64,37 @@ function portTakes(
   }
 }
 
+function conditionTakes(
+  port: RecordPort,
+  field: RecordPort["fields"][number],
+  condition: RecordListFilter,
+  canonicalId: CanonicalId,
+): boolean {
+  if (!conditionReadsState(condition)) return portTakes(port, condition, canonicalId);
+  if (!conditionOperatorsOk(condition) || !conditionShapeOk(field, condition)) return false;
+  if (condition.equals !== undefined) return true;
+  if (condition.from !== undefined || condition.to !== undefined) {
+    const clean = { ...condition };
+    if (readsState(clean.from)) delete clean.from;
+    if (readsState(clean.to)) delete clean.to;
+    return clean.from === undefined && clean.to === undefined
+      ? true
+      : portTakes(port, clean, canonicalId);
+  }
+  const inValues = condition.in;
+  const notInValues = condition.notIn;
+  if (
+    (inValues && inValues.length > MAX_RECORD_PORT_FILTER_VALUES) ||
+    (notInValues && notInValues.length > MAX_RECORD_PORT_FILTER_VALUES)
+  ) {
+    return false;
+  }
+  const clean = { ...condition };
+  if (inValues) clean.in = inValues.filter((value) => !readsState(value));
+  if (notInValues) clean.notIn = notInValues.filter((value) => !readsState(value));
+  return portTakes(port, clean, canonicalId);
+}
+
 function readsState(value: unknown): boolean {
   return typeof value === "object" && value !== null && "$state" in value;
 }
@@ -77,13 +109,23 @@ function conditionReadsState(condition: RecordListFilter): boolean {
   ].some(readsState);
 }
 
+function operatorKeys(condition: RecordListFilter): string[] {
+  return Object.keys(condition)
+    .filter((key) => key !== "field" && condition[key as keyof RecordListFilter] !== undefined)
+    .sort();
+}
+
+function conditionOperatorsOk(condition: RecordListFilter): boolean {
+  const keys = operatorKeys(condition);
+  if (keys.length === 1) return true;
+  return keys.length === 2 && keys.every((key) => key === "from" || key === "to");
+}
+
 function conditionShapeOk(
   field: RecordPort["fields"][number],
   condition: RecordListFilter,
 ): boolean {
-  const keys = Object.keys(condition)
-    .filter((key) => key !== "field" && condition[key as keyof RecordListFilter] !== undefined)
-    .sort();
+  const keys = operatorKeys(condition);
   const isRange = keys.length > 0 && keys.every((key) => key === "from" || key === "to");
   if (!isRange && keys.length !== 1) return false;
   if (isRange) return field.kind === "number" || field.kind === "date";

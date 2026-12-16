@@ -1,6 +1,6 @@
 import { type ApolloCache, PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import type { FilterChip } from "@getbroccoli/web-sdk/ui";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   SaveListViewDocument,
@@ -35,6 +35,7 @@ export type ListViewFormState = {
   takenNames: readonly string[];
   viewSlug: string;
   target: ListViewTarget;
+  draft: number;
 };
 
 type Input = {
@@ -54,6 +55,7 @@ type Input = {
   navigate: (patch: ListSearch) => void;
   cache: ApolloCache;
   beforeWrite: (flushPending?: boolean) => Promise<void>;
+  pauseAutosave: (target: ListViewTarget) => () => void;
   refetchViews: () => void;
 };
 
@@ -67,8 +69,10 @@ type SubmitInput = {
   cache: ApolloCache;
   saveView: SaveViewRun;
   beforeWrite: (flushPending?: boolean) => Promise<void>;
+  pauseAutosave: (target: ListViewTarget) => () => void;
   query: Input["query"];
   refetchViews: () => void;
+  isCurrentDraft: () => boolean;
 };
 
 /** The New view and Rename view popover state and save. */
@@ -76,34 +80,31 @@ export function useListViewForm(input: Input) {
   const { openTab, tabs, query, filterBar, declaredNames } = input;
   const [saveView] = usePayloadMutation(SaveListViewDocument);
   const [form, setForm] = useState<ListViewFormState | null>(null);
+  const nextDraft = useRef(0);
+  const formRef = useRef<ListViewFormState | null>(null);
+  useEffect(() => {
+    formRef.current = form;
+  });
   const openNewView = (anchor: FormAnchor) => {
-    if (openTab) setForm(newViewForm(openTab, tabs, anchor, declaredNames));
+    if (openTab) setForm(newViewForm(openTab, tabs, anchor, declaredNames, ++nextDraft.current));
   };
   const openRenameView = () => {
-    if (openTab) setForm(renameViewForm(openTab, tabs, declaredNames));
+    if (openTab) setForm(renameViewForm(openTab, tabs, declaredNames, ++nextDraft.current));
   };
   const submit = async () => {
     if (!form || !openTab || form.busy) return false;
-    const problem = listViewNameProblem(form.name, form.takenNames);
-    if (problem === "empty" || problem === "too_long") return false;
-    if (problem === "taken") {
-      setForm({ ...form, error: t("processes.list.viewNameTaken") });
-      return false;
-    }
+    if (!draftNameOk(form, setForm)) return false;
     setForm({ ...form, busy: true, error: null });
     const chips = filterBar ? query.chips : openTab.chips;
-    const result = await submitFormValues({ ...input, openTab, form, chips, saveView });
-    if (result.ok) {
-      setForm(null);
-      return true;
-    }
-    if (result.close) setForm(null);
-    else {
-      setForm((previous) =>
-        previous ? { ...previous, busy: false, error: result.error ?? null } : previous,
-      );
-    }
-    return false;
+    const result = await submitFormValues({
+      ...input,
+      openTab,
+      form,
+      chips,
+      saveView,
+      isCurrentDraft: () => formRef.current?.draft === form.draft,
+    });
+    return finishDraft(setForm, form.draft, result);
   };
   return {
     form,
@@ -116,27 +117,76 @@ export function useListViewForm(input: Input) {
   };
 }
 
+function draftNameOk(form: ListViewFormState, setForm: (next: ListViewFormState) => void): boolean {
+  const problem = listViewNameProblem(form.name, form.takenNames);
+  if (problem === "empty" || problem === "too_long") return false;
+  if (problem === "taken") {
+    setForm({ ...form, error: t("processes.list.viewNameTaken") });
+    return false;
+  }
+  return true;
+}
+
+function finishDraft(
+  setForm: (next: (previous: ListViewFormState | null) => ListViewFormState | null) => void,
+  draft: number,
+  result: Awaited<ReturnType<typeof submitFormValues>>,
+): boolean {
+  if (result.ok) {
+    setForm((previous) => (previous?.draft === draft ? null : previous));
+    return true;
+  }
+  if (result.outcome === "close") {
+    setForm((previous) => (previous?.draft === draft ? null : previous));
+  } else if (result.outcome === "error") {
+    setForm((previous) =>
+      previous?.draft === draft
+        ? { ...previous, busy: false, error: result.error ?? null }
+        : previous,
+    );
+  }
+  return false;
+}
+
 async function submitFormValues(
   input: SubmitInput,
-): Promise<{ ok: true } | { ok: false; close?: true; error?: string }> {
-  await input.beforeWrite(input.form.mode === "new");
-  if (!openTabStillActive(input.openTab, input.form)) return { ok: false, close: true };
-  const result = await saveFormView({
-    form: input.form,
-    chips: input.chips,
-    listId: input.listId,
-    saveView: input.saveView,
-  });
-  if (!result.ok) return result;
-  if (!putSavedListView(input.cache, input.listId, result.listView)) input.refetchViews();
-  if (input.form.mode === "new") {
-    const savedSlug = savedListViewSlug(result.listView.id);
-    if (input.userId) {
-      copyCreatedListView(input.userId, input.listId, input.form.viewSlug, savedSlug, input.query);
+): Promise<
+  | { ok: true }
+  | { ok: false; outcome: "close" | "stale" }
+  | { ok: false; outcome: "error"; error: string }
+> {
+  const release = input.form.mode === "rename" ? input.pauseAutosave(input.form.target) : undefined;
+  try {
+    await input.beforeWrite(input.form.mode === "new");
+    if (!openTabStillActive(input.openTab, input.form)) {
+      return { ok: false, outcome: "close" };
     }
-    input.navigate({ view: savedSlug, ...clearedListSearch() });
+    const result = await saveFormView({
+      form: input.form,
+      chips: input.chips,
+      listId: input.listId,
+      saveView: input.saveView,
+    });
+    if (!result.ok) return { ok: false, outcome: "error", error: result.error };
+    if (!putSavedListView(input.cache, input.listId, result.listView)) input.refetchViews();
+    if (!input.isCurrentDraft()) return { ok: false, outcome: "stale" };
+    if (input.form.mode === "new") {
+      const savedSlug = savedListViewSlug(result.listView.id);
+      if (input.userId) {
+        copyCreatedListView(
+          input.userId,
+          input.listId,
+          input.form.viewSlug,
+          savedSlug,
+          input.query,
+        );
+      }
+      input.navigate({ view: savedSlug, ...clearedListSearch() });
+    }
+    return { ok: true };
+  } finally {
+    release?.();
   }
-  return { ok: true };
 }
 
 function openTabStillActive(openTab: ResolvedListView, form: ListViewFormState): boolean {
@@ -148,6 +198,7 @@ function newViewForm(
   tabs: readonly ResolvedListView[],
   anchor: FormAnchor,
   declaredNames: readonly string[],
+  draft: number,
 ): ListViewFormState {
   return {
     mode: "new",
@@ -158,6 +209,7 @@ function newViewForm(
     takenNames: uniqueNames([...declaredNames, ...tabs.map(({ name }) => name)]),
     viewSlug: openTab.slug,
     target: openTab.target,
+    draft,
   };
 }
 
@@ -165,6 +217,7 @@ function renameViewForm(
   openTab: ResolvedListView,
   tabs: readonly ResolvedListView[],
   declaredNames: readonly string[],
+  draft: number,
 ): ListViewFormState {
   const reserved = declaredNames.filter((name) => name !== openTab.declared?.name);
   return {
@@ -179,6 +232,7 @@ function renameViewForm(
     ]),
     viewSlug: openTab.slug,
     target: openTab.target,
+    draft,
   };
 }
 

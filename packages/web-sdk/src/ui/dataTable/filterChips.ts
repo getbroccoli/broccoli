@@ -115,6 +115,15 @@ export function isAvailable(chip: FilterChip, fields: readonly FilterField[]): b
         (value) => value === null || field.options?.some(({ id }) => id === value),
       );
     case "link":
+      // A link's ids follow its record type's canonical form, which the server checks.
+      return values.every(
+        (value) =>
+          value === null ||
+          (typeof value === "string" &&
+            value.length > 0 &&
+            value.isWellFormed() &&
+            !value.includes("\0")),
+      );
     case "person":
       // A link's options are the titles its picker cached, so a chip holds its ids whatever the
       // cache knows: a title that went away only leaves the chip showing a fallback label.

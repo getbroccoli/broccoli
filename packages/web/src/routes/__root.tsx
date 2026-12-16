@@ -38,7 +38,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     const { me, sandbox } = Route.useRouteContext();
     useLiveNudges(!!me);
     // Any tab, including a full-screen page, drops a session another tab signed out.
-    useReloadOnIdentityChange(SIGN_OUT_CHANNEL);
+    useReloadOnIdentityChange(SIGN_OUT_CHANNEL, Boolean(me));
     // One app shell for the app's pages and a process or task page shown with navigation, so moving between
     // them keeps the menu; the routes below them check who may enter.
     const app = useMatch({ from: "/_authenticated", shouldThrow: false });

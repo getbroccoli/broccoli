@@ -61,7 +61,7 @@ export function recordListToolbar({
     },
   };
   const { hasToolbar, views, hasColumnMenu } = list.query;
-  const main = hasToolbar || views.length > 0;
+  const main = hasToolbar || views.length > 0 || list.personal.canRestore;
   // Every field the list may sort by, so hiding the sorted column never hides its sort.
   const sorts = main && list.query.allowedFields.some(({ sortable }) => sortable);
   return {

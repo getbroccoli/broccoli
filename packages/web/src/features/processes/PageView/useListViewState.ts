@@ -3,7 +3,7 @@ import { useCache } from "@getbroccoli/web-sdk/data";
 import type { RecordListProps } from "@getbroccoli/web-sdk/pages";
 import { ViewerProvider } from "@getbroccoli/web-sdk/people";
 import type { FilterField } from "@getbroccoli/web-sdk/ui";
-import { useContext } from "react";
+import { useContext, useMemo } from "react";
 
 import { ListViewsDocument } from "@/__generated__/graphql";
 
@@ -27,10 +27,13 @@ export function useListViewState({ props, fields, chipFields, search, listId }: 
   const enabled = (props.views?.length ?? 0) > 0;
   const userId = useContext(ViewerProvider)?.id;
   const cache = useCache();
-  const declared = props.views ?? [];
+  const declared = useMemo(() => props.views ?? [], [props.views]);
   const filterBar = Boolean(props.filterBar);
   const { rows, loading, refetch } = useListViewRows(enabled, listId);
-  const tabs = resolveListViewTabs(declared, rows, chipFields, filterBar);
+  const tabs = useMemo(
+    () => resolveListViewTabs(declared, rows, chipFields, filterBar),
+    [declared, rows, chipFields, filterBar],
+  );
   const openSlug = openListViewSlug(search, tabs);
   const openTab = tabs.find(({ slug }) => slug === openSlug);
   const identity = enabled && userId && openSlug ? `${userId}\u0000${listId}\u0000${openSlug}` : "";

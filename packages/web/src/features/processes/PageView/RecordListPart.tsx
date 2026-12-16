@@ -61,7 +61,7 @@ export function RecordListPart({
   const main = hasToolbar || query.views.length > 0;
   const hasFilterBar = Boolean(element.props.filterBar && type);
   const canFilter = viewer.canFilter;
-  const showControls = main || hasFilterBar;
+  const showControls = main || hasFilterBar || listState.personal.canRestore;
   const filtered = query.viewerFilter.length > 0 || viewer.chipFilters.length > 0;
   // The first list of a tab counts it; it reports after each load.
   useTabRowCount(

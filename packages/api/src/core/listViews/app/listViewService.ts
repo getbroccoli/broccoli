@@ -1,4 +1,4 @@
-import { ApplicationError, invalidInput, parseUuid, type Logger } from "@getbroccoli/sdk";
+import { ApplicationError, invalidInput, type Logger } from "@getbroccoli/sdk";
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
@@ -8,7 +8,21 @@ import {
   type ListViewRepository,
   type StoredListView,
 } from "../db";
-import { parseBuiltIn, parseListId, parseListViewChips, parseListViewName } from "./listViewInput";
+import {
+  MAX_LIST_VIEWS,
+  parseBuiltIn,
+  parseListId,
+  parseListViewChips,
+  parseListViewName,
+} from "./listViewInput";
+import {
+  logSaved,
+  notFound,
+  takenName,
+  tooManyViews,
+  uuidOf,
+  warnRefused,
+} from "./listViewProblems";
 
 /** One person's saved view of a record list. */
 export interface ListView {
@@ -130,11 +144,14 @@ async function saveListView(
   }
   if (input.id != null) {
     const id = uuidOf(input.id);
-    const existing = await repository.findById(userId, listId, id);
+    const existing = await repository.findMetaById(userId, listId, id);
     if (!existing) throw notFound();
+    const previous = logger.isLevelEnabled("debug")
+      ? ((await repository.findById(userId, listId, id)) ?? existing)
+      : existing;
     const row = await repository.update(existing.id, { name, chips, hidden: false });
     if (!row) throw notFound();
-    logSaved(logger, userId, listId, existing, row);
+    logSaved(logger, userId, listId, previous, row);
     return present(row);
   }
   if (input.builtIn != null) {
@@ -148,14 +165,18 @@ async function saveListView(
       chips,
     );
   }
-  const row = await repository.insert({
-    userId,
-    listId,
-    builtIn: null,
-    name,
-    hidden: false,
-    chips,
-  });
+  const row = await repository.insert(
+    {
+      userId,
+      listId,
+      builtIn: null,
+      name,
+      hidden: false,
+      chips,
+    },
+    MAX_LIST_VIEWS,
+  );
+  if (!row) throw tooManyViews();
   logger.info({ userId, listId, viewId: row.id, action: "create" }, "List view saved");
   return present(row);
 }
@@ -169,9 +190,16 @@ async function saveBuiltInView(
   name: string,
   chips: unknown[],
 ): Promise<ListView> {
-  const existing = await repository.findByBuiltIn(userId, listId, builtIn);
-  const row = await repository.upsertBuiltIn({ userId, listId, builtIn, name, chips });
-  if (existing) logSaved(logger, userId, listId, existing, row);
+  const existing = await repository.findMetaByBuiltIn(userId, listId, builtIn);
+  const previous = logger.isLevelEnabled("debug")
+    ? await repository.findByBuiltIn(userId, listId, builtIn)
+    : existing;
+  const row = await repository.upsertBuiltIn(
+    { userId, listId, builtIn, name, chips },
+    MAX_LIST_VIEWS,
+  );
+  if (!row) throw tooManyViews();
+  if (previous) logSaved(logger, userId, listId, previous, row);
   else logger.info({ userId, listId, viewId: row.id, action: "create" }, "List view saved");
   return present(row);
 }
@@ -184,24 +212,40 @@ async function deleteListView(
   input: DeleteListViewInput,
 ): Promise<{ deletedViewId: string | null; listView: ListView | null }> {
   if (input.id != null && input.builtIn != null) {
-    throw invalidInput([{ field: "id", code: "invalid" }]);
+    throw invalidInput([
+      { field: "id", code: "invalid", message: "Choose exactly one of id or builtIn." },
+    ]);
   }
   if (input.id == null && input.builtIn == null) {
-    throw invalidInput([{ field: "id", code: "required" }]);
+    throw invalidInput([
+      { field: "id", code: "required", message: "Choose exactly one of id or builtIn." },
+    ]);
   }
   if (input.id != null) {
     const id = uuidOf(input.id);
-    const existing = await repository.findById(userId, listId, id);
+    const existing = await repository.findMetaById(userId, listId, id);
     if (!existing) throw notFound();
     if (existing.hidden && existing.builtIn !== null) {
       throw invalidInput([{ field: "id", code: "invalid" }]);
     }
     const removed = await repository.deleteById(userId, listId, id);
-    if (!removed) throw notFound();
+    if (!removed) {
+      const current = await repository.findMetaById(userId, listId, id);
+      if (current?.hidden && current.builtIn !== null) {
+        throw invalidInput([{ field: "id", code: "invalid" }]);
+      }
+      throw notFound();
+    }
     logger.info({ userId, listId, viewId: removed.id, action: "delete" }, "List view deleted");
     return { deletedViewId: removed.id, listView: null };
   }
-  const row = await repository.hideBuiltIn(userId, listId, parseBuiltIn(input.builtIn!));
+  const row = await repository.hideBuiltIn(
+    userId,
+    listId,
+    parseBuiltIn(input.builtIn!),
+    MAX_LIST_VIEWS,
+  );
+  if (!row) throw tooManyViews();
   logger.info(
     { userId, listId, viewId: row.id, builtIn: row.builtIn, action: "hide" },
     "List view hidden",
@@ -209,56 +253,9 @@ async function deleteListView(
   return { deletedViewId: null, listView: present(row) };
 }
 
-function logSaved(
-  logger: Logger,
-  userId: string,
-  listId: string,
-  existing: StoredListView,
-  row: StoredListView,
-): void {
-  if (existing.name !== row.name) {
-    logger.info(
-      { userId, listId, viewId: row.id, builtIn: row.builtIn, action: "rename" },
-      "List view saved",
-    );
-  }
-  if (JSON.stringify(existing.chips) !== JSON.stringify(row.chips)) {
-    logger.debug(
-      { userId, listId, viewId: row.id, builtIn: row.builtIn, action: "chips" },
-      "List view chips saved",
-    );
-  }
-}
-
 function userIdOf(ctx: SecurityContext): string {
   if (!ctx.user) throw new ApplicationError("UNAUTHENTICATED", "Sign in to continue.");
   return ctx.user.userId;
-}
-
-function warnRefused(
-  logger: Logger,
-  ids: { userId: string; listId?: string },
-  action: "list" | "save" | "delete" | "restore",
-  error: unknown,
-): void {
-  if (!(error instanceof ApplicationError) || error.code !== "INVALID_INPUT") return;
-  const fieldError = error.fieldErrors[0];
-  logger.warn(
-    {
-      ...ids,
-      action,
-      code: error.code,
-      field: fieldError?.field,
-      reason: fieldError?.code ?? error.code,
-    },
-    `List view ${action} refused`,
-  );
-}
-
-function uuidOf(id: string): string {
-  const uuid = parseUuid(id);
-  if (!uuid) throw notFound();
-  return uuid;
 }
 
 function present(row: StoredListView): ListView {
@@ -270,15 +267,4 @@ function present(row: StoredListView): ListView {
     hidden: row.hidden,
     chips: row.chips ?? null,
   };
-}
-
-function takenName() {
-  const message = "You already have a view with this name.";
-  return new ApplicationError("INVALID_INPUT", message, [
-    { field: "name", code: "taken", message },
-  ]);
-}
-
-function notFound() {
-  return new ApplicationError("NOT_FOUND", "View not found.");
 }

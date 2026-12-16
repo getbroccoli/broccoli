@@ -24,6 +24,7 @@ type Field = ViewerFilterField & { sortable: boolean; groupable?: boolean };
 type View = {
   slug: string;
   name: string;
+  own?: boolean;
   columns?: string[];
   order?: RecordListProps["order"];
   filter?: RecordListFilter[];
@@ -71,7 +72,14 @@ export function listQueryOf<F extends Field>(
   const { baseFilter, viewChips } = viewFilterOf(selected, list, chipFields, personal);
   const filterSlots = Math.max(0, MAX_LIST_FILTERS - baseFilter.length);
   const chips = viewChips ? chipsOf(search.chips, viewChips, filterSlots, chipFields) : [];
-  const toolbar = toolbarQueryOf(search, list, fields, selected, filterSlots);
+  const toolbar = toolbarQueryOf(
+    search,
+    list,
+    fields,
+    selected,
+    filterSlots,
+    Boolean(personal && selected?.own),
+  );
   return {
     views,
     view,
@@ -116,13 +124,14 @@ function toolbarQueryOf<F extends Field>(
   fields: readonly F[],
   selected: View | undefined,
   filterSlots: number,
+  includeViewColumns = false,
 ) {
   const defaultColumns = selected?.columns ?? list.columns;
   const defaultOrder = selected?.order ?? list.order;
   const hasToolbar = Boolean(list.toolbar);
   const hasToolbarFilters = hasToolbar && !list.filterBar;
   const hasColumnMenu = hasToolbar && Boolean(list.optionalColumns?.length);
-  const availableColumns = [...new Set([...defaultColumns, ...(list.optionalColumns ?? [])])];
+  const availableColumns = availableColumnsOf(list, defaultColumns, includeViewColumns);
   const allowedFields = availableColumns.flatMap(
     (name) => fields.find((field) => field.name === name) ?? [],
   );
@@ -144,21 +153,41 @@ function toolbarQueryOf<F extends Field>(
     hasColumnMenu,
     allowedFields,
     defaultColumns,
-    columns: hasColumnMenu
-      ? columnsOf(
-          search.columns,
-          allowedFields.map(({ name }) => name),
-          defaultColumns,
-        )
-      : // The address's order is the toolbar list's; the page's other lists keep their own.
-        hasToolbar
-        ? movedColumnsOf(search.columns, defaultColumns)
-        : defaultColumns,
+    columns: toolbarColumnsOf(search, hasToolbar, hasColumnMenu, allowedFields, defaultColumns),
     sort,
     order,
     viewerFilter,
     ...groupQueryOf(search, fields, hasToolbar),
   };
+}
+
+function toolbarColumnsOf(
+  search: RawSearch,
+  hasToolbar: boolean,
+  hasColumnMenu: boolean,
+  allowedFields: readonly Field[],
+  defaultColumns: string[],
+): string[] {
+  if (hasColumnMenu) {
+    return columnsOf(
+      search.columns,
+      allowedFields.map(({ name }) => name),
+      defaultColumns,
+    );
+  }
+  // The address's order is the toolbar list's; the page's other lists keep their own.
+  return hasToolbar ? movedColumnsOf(search.columns, defaultColumns) : defaultColumns;
+}
+
+function availableColumnsOf(
+  list: List,
+  defaultColumns: readonly string[],
+  includeViewColumns: boolean,
+): string[] {
+  const viewColumns = includeViewColumns
+    ? (list.views ?? []).flatMap((view) => view.columns ?? [])
+    : [];
+  return [...new Set([...defaultColumns, ...(list.optionalColumns ?? []), ...viewColumns])];
 }
 
 /** Without a column menu the address may only move the list's own columns, never hide one. */

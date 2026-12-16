@@ -13,8 +13,10 @@ const MAX_CHIP_LIST_VALUES = 100;
 /** The longest text a text chip may hold, matching the record port's text filter limit. */
 const MAX_CHIP_TEXT_LENGTH = 1000;
 
-const MAX_LIST_ID_LENGTH = 1000;
+const MAX_LIST_ID_BYTES = 512;
 const MAX_BUILT_IN_LENGTH = 200;
+const MAX_CHIP_BYTES = 64 * 1024;
+export const MAX_LIST_VIEWS = 100;
 
 const OPERATOR_SHAPES = {
   contains: "text",
@@ -31,11 +33,11 @@ const OPERATOR_SHAPES = {
 
 type ChipOperator = keyof typeof OPERATOR_SHAPES;
 
-const scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 const storable = z.string().refine(isStorableString);
+const scalar = z.union([storable, z.number(), z.boolean(), z.null()]);
 const CHIP_VALUES = {
   text: storable.max(MAX_CHIP_TEXT_LENGTH),
-  scalar: z.union([storable, z.number(), z.boolean(), z.null()]),
+  scalar,
   list: z.array(storable).max(MAX_CHIP_LIST_VALUES),
   range: z.tuple([scalar, scalar]),
   none: z.null(),
@@ -66,7 +68,7 @@ export function parseListViewName(raw: string): string {
 export function parseListId(raw: string): string {
   if (
     raw.length === 0 ||
-    raw.length > MAX_LIST_ID_LENGTH ||
+    Buffer.byteLength(raw, "utf8") > MAX_LIST_ID_BYTES ||
     !isStorableString(raw) ||
     /[\s\p{C}]/u.test(raw)
   ) {
@@ -91,6 +93,9 @@ export function parseBuiltIn(raw: string): string {
 export function parseListViewChips(raw: unknown): unknown[] {
   const parsed = chipsSchema.safeParse(raw);
   if (!parsed.success) throw invalidInput([{ field: "chips", code: "invalid" }]);
+  if (Buffer.byteLength(JSON.stringify(parsed.data), "utf8") > MAX_CHIP_BYTES) {
+    throw invalidInput([{ field: "chips", code: "too_long" }]);
+  }
   return parsed.data;
 }
 

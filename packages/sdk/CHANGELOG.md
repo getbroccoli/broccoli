@@ -14,7 +14,7 @@
 
 ### What to change in your module
 
-- Nothing required for ports forwarding their full arguments to `listRecords`/`countRecords`/`countRecordGroups` and `recordConditionSql`; they gain `notIn` support. A port with its own list, count or group query must apply `args.labels.noneOf` (label exclusions) and `notIn` conditions for ordinary fields itself, keeping the other label requirements. Page-spec `notIn` declares support with page catalog `^0.1.39` on a server running SDK `^0.1.35`; lists with `views` gain personal saved views on a supporting Broccoli build without module changes.
+- Nothing required for ports forwarding their full arguments to `listRecords`/`countRecords`/`countRecordGroups`; they gain `notIn` support. `recordConditionSql` translates one ordinary-field condition, not label constraints. A port with its own list, count or group query must apply both `args.labels` (including `noneOf` and `mustHaveLabels`) and `notIn` conditions for ordinary fields before paging, counting or grouping. Page-spec `notIn` declares support with page catalog `^0.1.39` on a server running SDK `^0.1.35`; lists with `views` gain personal saved views on a supporting Broccoli build without module changes.
 
 ## 0.1.34
 

@@ -95,16 +95,22 @@ export function removeRestoredListViews(
   listId: string,
   deletedListViewIds: readonly string[],
 ): boolean {
-  if (deletedListViewIds.length === 0) return true;
   const cached = cache.readQuery({ query: ListViewsDocument, variables: { listId } });
   const removed = new Set(deletedListViewIds);
+  const builtInIds = (cached?.listViews ?? [])
+    .filter(({ builtIn }) => builtIn !== null)
+    .map(({ id }) => id);
   if (cached) {
     cache.writeQuery({
       query: ListViewsDocument,
       variables: { listId },
-      data: { listViews: cached.listViews.filter(({ id }) => !removed.has(id)) },
+      data: {
+        listViews: cached.listViews.filter(
+          ({ id, builtIn }) => builtIn === null && !removed.has(id),
+        ),
+      },
     });
   }
-  for (const id of removed) evictRecord(cache, "ListView", id);
+  for (const id of new Set([...removed, ...builtInIds])) evictRecord(cache, "ListView", id);
   return Boolean(cached);
 }

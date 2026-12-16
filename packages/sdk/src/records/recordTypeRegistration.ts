@@ -277,7 +277,12 @@ export interface RecordListArgs extends PageArgs {
   order?: RecordOrder;
   /** The custom fields a filter or the order may name, beside the port's own fields. */
   customFields?: readonly FieldDescription[];
-  /** Label filters supplied by core. With no ids, `none` or `noneOf`, or with `mustHaveLabels`, a record must have a label. */
+  /**
+   * Label filters supplied by core. An empty `recordType` filter with no ids, `none` or `noneOf`,
+   * or one with `mustHaveLabels`, requires a label; `none` matches only unlabelled records; `noneOf`
+   * excludes any record carrying a listed label but matches unlabelled records unless labels are
+   * required.
+   */
   labels?: {
     recordType: RecordType;
     anyOf?: readonly string[];

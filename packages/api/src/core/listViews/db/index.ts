@@ -1,6 +1,7 @@
 export {
   isListViewNameTaken,
   listViewRepository,
+  type ListViewMeta,
   type ListViewRepository,
   type NewListView,
   type StoredListView,

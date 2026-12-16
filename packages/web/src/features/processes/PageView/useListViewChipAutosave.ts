@@ -19,21 +19,16 @@ import type { ListViewTarget, ResolvedListView } from "./personalListViews";
 const CHIP_SAVE_DELAY_MS = 500;
 
 type Snapshot = { target: ListViewTarget; name: string };
-
-type PendingSave = {
-  timer: ReturnType<typeof setTimeout>;
-  snapshot: Snapshot;
-  chips: FilterChip[];
-};
-
+type QueuedSave = { snapshot: Snapshot; chips: FilterChip[] };
+type PendingSave = QueuedSave & { timer: ReturnType<typeof setTimeout> };
 type SaveRun = (snapshot: Snapshot, chips: FilterChip[]) => Promise<void>;
 type SaveViewRun = ReturnType<
   typeof usePayloadMutation<SaveListViewMutation, SaveListViewMutationVariables>
 >[0];
 
 /**
- * Saves the open view's chips 500 ms after the last change, one save after another. Flushes the
- * queued edit on view change and lets explicit edits settle before their own write.
+ * Saves the open view's chips 500 ms after the last change, keeping one in-flight write and the
+ * latest queued edit. Pauses a view while an explicit action writes it.
  */
 export function useListViewChipAutosave(
   enabled: boolean,
@@ -44,43 +39,96 @@ export function useListViewChipAutosave(
 ) {
   const [saveView] = usePayloadMutation(SaveListViewDocument);
   const pending = useRef<PendingSave | null>(null);
-  const inFlight = useRef<Promise<void>>(Promise.resolve());
+  const queued = useRef<QueuedSave | null>(null);
+  const running = useRef(false);
+  const draining = useRef<Promise<void>>(Promise.resolve());
+  const paused = useRef(new Set<string>());
   const saveRef = useRef<SaveRun>(() => Promise.resolve());
   useEffect(() => {
     saveRef.current = (snapshot, chips) =>
       saveViewChips({ saveView, listId, cache, snapshot, chips, refetchViews });
   });
-  const queue = (snapshot: Snapshot, chips: FilterChip[]) => {
-    inFlight.current = inFlight.current
-      .then(() => saveRef.current(snapshot, chips))
-      .catch(() => undefined);
+  const enqueue = (snapshot: Snapshot, chips: FilterChip[]) => {
+    queued.current = { snapshot, chips };
+    if (running.current) return;
+    running.current = true;
+    draining.current = drainQueue(queued, running, saveRef);
   };
   const flush = useCallback(() => {
-    const current = pending.current;
-    if (!current) return;
-    clearTimeout(current.timer);
-    pending.current = null;
-    queue(current.snapshot, current.chips);
+    flushPendingSave(pending, enqueue);
   }, []);
   const cancelAndSettle = useCallback(async (flushPending = false) => {
-    if (pending.current) {
-      clearTimeout(pending.current.timer);
-      if (flushPending) queue(pending.current.snapshot, pending.current.chips);
-      pending.current = null;
-    }
-    await inFlight.current;
+    await cancelSaves({ pending, queued, draining, enqueue }, flushPending);
   }, []);
+  const pause = (target: ListViewTarget) => pauseView(paused, target);
   const schedule = (chips: FilterChip[]) => {
-    if (!enabled || !openTab) return;
+    if (!enabled || !openTab || paused.current.has(targetKey(openTab.target))) return;
     if (pending.current) clearTimeout(pending.current.timer);
     const snapshot = { target: openTab.target, name: openTab.name };
     const timer = setTimeout(() => {
       pending.current = null;
-      queue(snapshot, chips);
+      enqueue(snapshot, chips);
     }, CHIP_SAVE_DELAY_MS);
     pending.current = { timer, snapshot, chips };
   };
-  return { schedule, flush, cancelAndSettle };
+  return { schedule, flush, cancelAndSettle, pause };
+}
+
+function flushPendingSave(
+  pending: { current: PendingSave | null },
+  enqueue: (snapshot: Snapshot, chips: FilterChip[]) => void,
+): void {
+  const current = pending.current;
+  if (!current) return;
+  clearTimeout(current.timer);
+  pending.current = null;
+  enqueue(current.snapshot, current.chips);
+}
+
+async function cancelSaves(
+  refs: {
+    pending: { current: PendingSave | null };
+    queued: { current: QueuedSave | null };
+    draining: { current: Promise<void> };
+    enqueue: (snapshot: Snapshot, chips: FilterChip[]) => void;
+  },
+  flushPending: boolean,
+): Promise<void> {
+  if (refs.pending.current) {
+    clearTimeout(refs.pending.current.timer);
+    if (flushPending) {
+      refs.enqueue(refs.pending.current.snapshot, refs.pending.current.chips);
+    }
+    refs.pending.current = null;
+  }
+  if (!flushPending) refs.queued.current = null;
+  await refs.draining.current;
+}
+
+function pauseView(paused: { current: Set<string> }, target: ListViewTarget): () => void {
+  const key = targetKey(target);
+  paused.current.add(key);
+  return () => paused.current.delete(key);
+}
+
+async function drainQueue(
+  queued: { current: QueuedSave | null },
+  running: { current: boolean },
+  saveRef: { current: SaveRun },
+): Promise<void> {
+  try {
+    while (queued.current) {
+      const item = queued.current;
+      queued.current = null;
+      await saveRef.current(item.snapshot, item.chips);
+    }
+  } finally {
+    running.current = false;
+  }
+}
+
+function targetKey(target: ListViewTarget): string {
+  return "id" in target ? `id:${target.id}` : `builtIn:${target.builtIn}`;
 }
 
 async function saveViewChips({
