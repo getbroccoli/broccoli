@@ -300,3 +300,26 @@ it("rejects a notAnyOf chip with a non-array value", () => {
     filterChipSchema.safeParse({ field: "status", operator: "notAnyOf", value: "a" }).success,
   ).toBe(false);
 });
+
+it.each<{ operator: FilterOperator; condition: Omit<FieldFilter, "field"> }>([
+  { operator: "isAnyOf", condition: { inJson: ["truck-1"] } },
+  { operator: "notAnyOf", condition: { notInJson: ["truck-1"] } },
+])("keeps a link chip with a non-UUID record id for $operator", ({ operator, condition }) => {
+  const chip = { field: "truck", operator, value: ["truck-1"] } satisfies FilterChip;
+  const fields: FilterField[] = [
+    { name: "truck", label: "Truck", kind: "link", to: "acme.example.Truck" },
+  ];
+
+  expect(isAvailable(chip, fields)).toBe(true);
+  expect(fieldFilterOf(chip)).toEqual({ field: "truck", ...condition });
+});
+
+it.each<FilterOperator>(["isAnyOf", "notAnyOf"])(
+  "rejects a non-UUID person chip for %s",
+  (operator) => {
+    const chip = { field: "owner", operator, value: ["truck-1"] } satisfies FilterChip;
+    const fields: FilterField[] = [{ name: "owner", label: "Owner", kind: "person" }];
+
+    expect(isAvailable(chip, fields)).toBe(false);
+  },
+);

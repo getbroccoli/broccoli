@@ -275,6 +275,41 @@ test.for([
   },
 );
 
+test("resolves a hide and delete-by-id race of a built-in view with the row hidden", async ({
+  orm,
+  seed,
+}) => {
+  await seedPeople(seed);
+  const views = listViewService(orm);
+  const saved = await views.save(OWNER, {
+    listId: LIST_ID,
+    builtIn: "planned-jobs",
+    name: "My planned",
+    chips: [],
+  });
+  const deleteById = views
+    .delete(OWNER, { listId: LIST_ID, id: saved.id })
+    .catch((error: unknown) => error);
+
+  const [hidden, deletedById] = await Promise.all([
+    views.delete(OWNER, { listId: LIST_ID, builtIn: "planned-jobs" }),
+    deleteById,
+  ]);
+
+  expect(hidden.listView).toMatchObject({ builtIn: "planned-jobs", hidden: true });
+  if (deletedById instanceof Error) {
+    expect(deletedById).toMatchObject({
+      code: "INVALID_INPUT",
+      fieldErrors: [{ field: "id", code: "invalid" }],
+    });
+  } else {
+    expect(deletedById).toEqual({ deletedViewId: saved.id, listView: null });
+  }
+  const rows = await views.list(OWNER, LIST_ID);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ listId: LIST_ID, builtIn: "planned-jobs", hidden: true });
+});
+
 async function seedPeople(seed: TestSeed) {
   await seed.user({ id: OWNER.user!.userId, email: "owner@example.com" });
   await seed.user({ id: EMPLOYEE.user!.userId, email: "user@example.com" });

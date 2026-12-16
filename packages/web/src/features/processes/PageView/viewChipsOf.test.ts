@@ -6,6 +6,7 @@ import type { FilterChip } from "@getbroccoli/web-sdk/ui";
 import { viewChipsOf } from "./viewChipsOf";
 
 const OWNER_ID = "4b7d2b90-8a2e-4a1e-8a7c-2f6f6c0f2b1d";
+const LABEL_ID = "6a1f8e40-3c1b-4c4e-9a4d-9f19b3a3d0a1";
 
 it.each<{ name: string; condition: RecordListFilter; chip: FilterChip }>([
   {
@@ -125,6 +126,21 @@ it("shows an empty notIn condition as an empty notAnyOf chip", () => {
   });
 });
 
+it("shows a declared labels exclusion whose id differs in case as a lowercase chip", () => {
+  const condition: RecordListFilter = { field: "labels", notIn: [LABEL_ID.toUpperCase()] };
+
+  expect(viewChipsOf([condition], fields)).toEqual({
+    chips: [{ field: "labels", operator: "notAnyOf", value: [LABEL_ID] }],
+    hidden: [],
+  });
+});
+
+it("keeps a choice condition with an uppercase option key hidden", () => {
+  const condition: RecordListFilter = { field: "status", equals: "PLANNED" };
+
+  expect(viewChipsOf([condition], fields)).toEqual({ chips: [], hidden: [condition] });
+});
+
 const fields = [
   { name: "reference", label: "Reference", kind: "text" },
   {
@@ -146,6 +162,7 @@ const fields = [
     options: [
       { id: "bug", label: "Bug" },
       { id: "urgent", label: "Urgent" },
+      { id: LABEL_ID, label: "Escalated" },
     ],
   },
 ] as const;

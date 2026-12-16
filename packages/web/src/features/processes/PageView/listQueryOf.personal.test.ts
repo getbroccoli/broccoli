@@ -266,3 +266,25 @@ it("opens a personal tab by slug, else its first tab, or null when there are no 
   );
   expect(listQueryOf({}, list, fields, chipFields, { tabs: [] }).view).toBeNull();
 });
+
+it("keeps an own view's browser layout column and sort declared only by a module view", () => {
+  const row: ListViewRow = {
+    id: "view-1",
+    listId: "jobs",
+    builtIn: null,
+    name: "Mine",
+    hidden: false,
+    chips: [],
+  };
+  const tabs = resolveListViewTabs(personalDeclared, [row], chipFields, true);
+  const merged = mergeListViewSearch(
+    { view: "saved-view-1" },
+    { sort: "date", columns: ["reference", "date"], group: null },
+    undefined,
+  );
+
+  const query = listQueryOf(merged, filteredList, fields, chipFields, { tabs });
+
+  expect(query.order).toEqual({ field: "date", direction: "ASC" });
+  expect(query.columns).toEqual(["reference", "date"]);
+});

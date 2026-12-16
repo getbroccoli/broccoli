@@ -37,6 +37,32 @@ it("accepts a state-backed exclusion like an equality", () => {
 
 it("rejects a state-backed equality mixed with an exclusion", () => {
   expect(problem([{ field: "status", equals: { $state: "/s" }, notIn: ["planned"] }])).toBe(
+    "filters on field status with equals and notIn together; use separate conditions",
+  );
+});
+
+it("rejects a state-backed exclusion with an invalid fixed choice", () => {
+  expect(problem([{ field: "status", notIn: [{ $state: "/s" }, "bogus"] }])).toBe(
+    "filters on field status with an operator or value its kind does not take",
+  );
+});
+
+it("rejects a state-backed exclusion over 100 operands", () => {
+  const notIn = [{ $state: "/s" }, ...Array.from({ length: 100 }, () => "planned")];
+
+  expect(problem([{ field: "status", notIn }])).toBe(
+    "filters on field status with an operator or value its kind does not take",
+  );
+});
+
+it("accepts a state-backed exclusion with one valid fixed choice", () => {
+  expect(problem([{ field: "status", notIn: [{ $state: "/s" }, "planned"] }])).toBeNull();
+});
+
+it("rejects a state-backed inclusion over 100 operands", () => {
+  const inclusions = [{ $state: "/s" }, ...Array.from({ length: 100 }, () => "planned")];
+
+  expect(problem([{ field: "status", in: inclusions }])).toBe(
     "filters on field status with an operator or value its kind does not take",
   );
 });
