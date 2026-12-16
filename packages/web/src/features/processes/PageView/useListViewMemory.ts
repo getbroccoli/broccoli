@@ -30,7 +30,11 @@ export function useListViewMemory({
   tabs,
   pending,
   failed,
-}: Input): string | null {
+}: Input): {
+  openSlug: string | null;
+  /** Keeps a restore's remembered view until the restored tabs render. */
+  rememberRestoredView: (slug: string | null) => void;
+} {
   const plainAddress = typeof search.view !== "string" && !hasListViewAddressOverrides(search);
   const allowed = listViewMemoryAllowed(enabled, userId, pending, failed);
   const remembered =
@@ -38,6 +42,10 @@ export function useListViewMemory({
       ? readLastSelectedListView(browserStorage(), userId, listId)
       : undefined;
   const resolution = resolveOpenListViewSlug(search, tabs, remembered);
+  const [pendingRestoreView, setPendingRestoreView] = useState<string | null>(null);
+  if (tabs.length > 0 && pendingRestoreView !== null) setPendingRestoreView(null);
+  const pendingRestore =
+    tabs.length === 0 && remembered !== undefined && remembered === pendingRestoreView;
   const key = memoryKeyOf(enabled, userId, listId, search, remembered);
   const [previous, setPrevious] = useState<{ key: string; slug: string | null } | null>(null);
   let slug = resolution.slug;
@@ -48,10 +56,13 @@ export function useListViewMemory({
     setPrevious({ key, slug });
   }
   useEffect(() => {
-    if (!allowed || !userId || resolution.fallback === undefined) return;
+    if (!allowed || !userId || resolution.fallback === undefined || pendingRestore) return;
     setLastSelectedListView(browserStorage(), userId, listId, resolution.fallback);
-  }, [allowed, userId, listId, resolution.fallback]);
-  return slug;
+  }, [allowed, userId, listId, resolution.fallback, pendingRestore]);
+  return {
+    openSlug: slug,
+    rememberRestoredView: (nextSlug) => setPendingRestoreView(nextSlug),
+  };
 }
 
 function memoryKeyOf(

@@ -67,6 +67,7 @@ type Input = {
   beforeWrite: (flushPending?: boolean) => Promise<void>;
   pauseAutosave: (target: ListViewTarget) => () => void;
   refetchViews: () => void;
+  rememberRestoredView: (slug: string | null) => void;
 };
 
 /** Deleting or hiding the open view, and restoring the module's built-in views. */
@@ -177,7 +178,9 @@ async function performRestore(input: Input & { restoreViews: RestoreViewsRun }):
       browser.reset();
       void navigate({ view: nextSlug, ...clearedListSearch() });
     }
-    rememberSelectedListView(input, openSlug ? nextSlug : remaining[0]?.slug);
+    if (rememberSelectedListView(input, nextSlug)) {
+      input.rememberRestoredView(nextSlug ?? null);
+    }
   } catch {
     toast.error(t("processes.list.restoreFailed"));
   } finally {
@@ -188,8 +191,9 @@ async function performRestore(input: Input & { restoreViews: RestoreViewsRun }):
 function rememberSelectedListView(
   input: Pick<Input, "enabled" | "userId" | "listId" | "viewsPending" | "viewsFailed">,
   slug: string | null | undefined,
-): void {
+): boolean {
   const { enabled, userId, listId, viewsPending, viewsFailed } = input;
-  if (!userId || !listViewMemoryAllowed(enabled, userId, viewsPending, viewsFailed)) return;
+  if (!userId || !listViewMemoryAllowed(enabled, userId, viewsPending, viewsFailed)) return false;
   setLastSelectedListView(browserStorage(), userId, listId, slug ?? null);
+  return true;
 }

@@ -48,7 +48,7 @@ export function useListViewState({ props, fields, chipFields, search, listId }: 
   const userId = useContext(ViewerProvider)?.id;
   const cache = useCache();
   const source = useListViewSources({ props, userId, cache, listId, chipFields });
-  const openSlug = useListViewMemory({
+  const { openSlug, rememberRestoredView } = useListViewMemory({
     enabled: source.enabled,
     userId,
     listId,
@@ -71,7 +71,18 @@ export function useListViewState({ props, fields, chipFields, search, listId }: 
     tabs: source.tabs,
     browser,
   });
-  return { ...source, listId, userId, cache, openSlug, openTab, identity, browser, query };
+  return {
+    ...source,
+    listId,
+    userId,
+    cache,
+    openSlug,
+    openTab,
+    identity,
+    browser,
+    query,
+    rememberRestoredView,
+  };
 }
 
 function useListViewSources({ props, userId, cache, listId, chipFields }: SourceInput) {
