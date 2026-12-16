@@ -8,7 +8,7 @@ import {
 } from "./useSavedRecordListView";
 
 it("keeps q when saving a list that remembers its search", () => {
-  expect(savedRecordListSearch(search, true)).toEqual(search);
+  expect(savedRecordListSearch(search, true)).toEqual(withoutView);
 });
 
 it("omits q when saving a list that does not remember its search", () => {
@@ -16,11 +16,19 @@ it("omits q when saving a list that does not remember its search", () => {
 });
 
 it("keeps q when restoring a list that remembers its search", () => {
-  expect(restoredRecordListSearch(search, true)).toEqual(search);
+  expect(restoredRecordListSearch(search, true)).toEqual(withoutView);
 });
 
 it("omits q when restoring a list that does not remember its search", () => {
   expect(restoredRecordListSearch(search, false)).toEqual(withoutQuery);
+});
+
+it("omits view when saving a list that does not own saved views", () => {
+  expect(savedRecordListSearch(search, true)).not.toHaveProperty("view");
+});
+
+it("omits view when restoring a list that does not own saved views", () => {
+  expect(restoredRecordListSearch(search, true)).not.toHaveProperty("view");
 });
 
 it("shares one saved view by the page's pattern", () => {
@@ -45,8 +53,14 @@ const search: ListSearch = {
   chips: [{ field: "status", operator: "isAnyOf", value: ["planned"] }],
   group: "status",
 };
+const withoutView: ListSearch = {
+  q: "issue 12",
+  sort: "date",
+  columns: ["reference", "date"],
+  chips: [{ field: "status", operator: "isAnyOf", value: ["planned"] }],
+  group: "status",
+};
 const withoutQuery: ListSearch = {
-  view: "open-items",
   sort: "date",
   columns: ["reference", "date"],
   chips: [{ field: "status", operator: "isAnyOf", value: ["planned"] }],

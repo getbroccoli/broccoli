@@ -62,7 +62,7 @@ type Input = {
   declaredNames: readonly string[];
   listId: string;
   userId: string | undefined;
-  navigate: (patch: ListSearch) => void;
+  navigate: (patch: ListSearch) => unknown;
   cache: ApolloCache;
   beforeWrite: (flushPending?: boolean) => Promise<void>;
   pauseAutosave: (target: ListViewTarget) => () => void;
@@ -78,7 +78,7 @@ type SubmitInput = {
   chips: readonly FilterChip[];
   listId: string;
   userId: string | undefined;
-  navigate: (patch: ListSearch) => void;
+  navigate: (patch: ListSearch) => unknown;
   cache: ApolloCache;
   saveView: SaveViewRun;
   beforeWrite: (flushPending?: boolean) => Promise<void>;
@@ -194,13 +194,14 @@ async function submitFormValues(
           savedSlug,
           input.query,
         );
-        if (
-          listViewMemoryAllowed(input.enabled, input.userId, input.viewsPending, input.viewsFailed)
-        ) {
-          setLastSelectedListView(browserStorage(), input.userId, input.listId, savedSlug);
-        }
       }
-      input.navigate({ view: savedSlug, ...clearedListSearch() });
+      await input.navigate({ view: savedSlug, ...clearedListSearch() });
+      if (
+        input.userId &&
+        listViewMemoryAllowed(input.enabled, input.userId, input.viewsPending, input.viewsFailed)
+      ) {
+        setLastSelectedListView(browserStorage(), input.userId, input.listId, savedSlug);
+      }
     }
     return { ok: true };
   } finally {

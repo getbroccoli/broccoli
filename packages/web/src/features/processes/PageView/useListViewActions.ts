@@ -62,7 +62,7 @@ type Input = {
   openSlug: string | null;
   openTab: ResolvedListView | undefined;
   tabs: readonly ResolvedListView[];
-  navigate: (patch: ListSearch) => void;
+  navigate: (patch: ListSearch) => unknown;
   browser: { reset: () => void };
   beforeWrite: (flushPending?: boolean) => Promise<void>;
   pauseAutosave: (target: ListViewTarget) => () => void;
@@ -129,7 +129,7 @@ async function performDelete(
     const nextSearch = removedListViewSearch(openSlug, target.slug, tabs);
     if (nextSearch) {
       rememberSelectedListView(input, nextSearch.view);
-      navigate(nextSearch);
+      void navigate(nextSearch);
     }
   } catch {
     toast.error(t("processes.list.deleteFailed"));
@@ -175,7 +175,7 @@ async function performRestore(input: Input & { restoreViews: RestoreViewsRun }):
       openSlug && remaining.some(({ slug }) => slug === openSlug) ? openSlug : remaining[0]?.slug;
     if (openSlug && browserSlugs.includes(openSlug)) {
       browser.reset();
-      navigate({ view: nextSlug, ...clearedListSearch() });
+      void navigate({ view: nextSlug, ...clearedListSearch() });
     }
     rememberSelectedListView(input, openSlug ? nextSlug : remaining[0]?.slug);
   } catch {

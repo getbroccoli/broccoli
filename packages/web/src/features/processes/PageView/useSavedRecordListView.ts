@@ -10,19 +10,19 @@ const NO_DEFAULTS = {};
 /** A viewer who removed every chip chose to show the rows without them. */
 const KEEP_EMPTY = ["chips"];
 
-/** What a record list keeps in the browser: a search term only when the list owns word search. */
+/** What a record list keeps in the browser: never `view`, and `q` only when the list owns word search. */
 export function savedRecordListSearch(search: ListSearch, rememberQuery: boolean): ListSearch {
-  if (rememberQuery) return search;
   const rest = { ...search };
-  delete rest.q;
+  delete rest.view;
+  if (!rememberQuery) delete rest.q;
   return rest;
 }
 
 /** A restored saved view without `q` for a list that does not own word search. */
 export function restoredRecordListSearch(patch: ListSearch, rememberQuery: boolean): ListSearch {
-  if (rememberQuery) return patch;
   const rest = { ...patch };
-  delete rest.q;
+  delete rest.view;
+  if (!rememberQuery) delete rest.q;
   return rest;
 }
 

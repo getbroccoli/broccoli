@@ -29,7 +29,7 @@ type Input = {
   viewsPending: boolean;
   viewsFailed: boolean;
   browser: Browser;
-  navigate: (patch: ListSearch) => void;
+  navigate: (patch: ListSearch) => unknown;
   cancelPendingSaves: () => Promise<void>;
 };
 
@@ -61,7 +61,7 @@ export function useListViewNavigation({
       if (userId && listViewMemoryAllowed(enabled, userId, viewsPending, viewsFailed)) {
         setLastSelectedListView(browserStorage(), userId, listId, slug);
       }
-      navigate({ view: slug, ...clearedListSearch() });
+      void navigate({ view: slug, ...clearedListSearch() });
     },
     resetView: async () => {
       await cancelPendingSaves();
@@ -69,7 +69,7 @@ export function useListViewNavigation({
         clearListViewLayout(browserStorage(), userId, listId, openSlug);
         browser.clear();
       }
-      navigate(pinnedViewSearch(search, openSlug, clearedListSearch()));
+      await navigate(pinnedViewSearch(search, openSlug, clearedListSearch()));
     },
   };
 }
@@ -85,7 +85,10 @@ function changeListViewSearch(
     navigate,
   }: Omit<Input, "cancelPendingSaves" | "listId" | "viewsPending" | "viewsFailed">,
 ): void {
-  if (!enabled || !userId || !openSlug || "view" in patch) return navigate(patch);
+  if (!enabled || !userId || !openSlug || "view" in patch) {
+    void navigate(patch);
+    return;
+  }
   const hasLayout = "sort" in patch || "columns" in patch || "group" in patch || "folded" in patch;
   if (hasLayout) {
     if ("sort" in patch || "columns" in patch || "group" in patch) {
@@ -106,5 +109,5 @@ function changeListViewSearch(
       browser.writeFolded(Array.isArray(patch.folded) ? [...patch.folded] : []);
     }
   }
-  navigate(pinnedViewSearch(search, openSlug, patch));
+  void navigate(pinnedViewSearch(search, openSlug, patch));
 }

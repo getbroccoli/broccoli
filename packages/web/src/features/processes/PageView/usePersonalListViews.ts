@@ -23,7 +23,7 @@ type Input = {
   fields: readonly ListField[];
   chipFields: readonly FilterField[];
   search: ListSearch;
-  changeSearch: (patch: ListSearch) => void;
+  changeSearch: (patch: ListSearch) => unknown;
   listId: string;
 };
 
