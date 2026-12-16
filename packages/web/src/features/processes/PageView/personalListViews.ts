@@ -1,0 +1,217 @@
+import {
+  MAX_LIST_FILTERS,
+  type RecordListFilter,
+  type RecordListProps,
+  tabSlugOf,
+} from "@getbroccoli/web-sdk/pages";
+import {
+  fieldFilterOf,
+  filterChipSchema,
+  isAvailable,
+  type FilterChip,
+  type FilterField,
+} from "@getbroccoli/web-sdk/ui";
+
+import { viewChipsOf } from "./viewChipsOf";
+
+/** One row of the account's saved list views for a list. */
+export type ListViewRow = {
+  id: string;
+  listId: string;
+  builtIn: string | null;
+  name: string | null;
+  hidden: boolean;
+  chips: unknown;
+};
+
+/** One module view declared by the page spec. */
+export type DeclaredListView = NonNullable<RecordListProps["views"]>[number];
+
+/** Whether saving or deleting this tab names a saved row id or a module view slug. */
+export type ListViewTarget = { id: string } | { builtIn: string };
+
+/** A visible tab resolved from the module's views and the person's saved rows. */
+export type ResolvedListView = {
+  slug: string;
+  name: string;
+  own: boolean;
+  target: ListViewTarget;
+  declared: DeclaredListView | undefined;
+  row: ListViewRow | undefined;
+  columns: string[] | undefined;
+  order: RecordListProps["order"] | undefined;
+  hidden: RecordListFilter[];
+  chips: FilterChip[];
+  conditions: RecordListFilter[];
+};
+
+/** The address slug of an own view or an orphaned edited built-in row. */
+export function savedListViewSlug(id: string): string {
+  return `saved-${id}`;
+}
+
+/**
+ * Resolves the visible tabs: declared module views in order, then own views and orphaned edited
+ * built-in rows in row order. Chips the filter bar cannot show become pinned conditions.
+ */
+export function resolveListViewTabs(
+  declared: readonly DeclaredListView[],
+  rows: readonly ListViewRow[],
+  chipFields: readonly FilterField[],
+  filterBar: boolean,
+): ResolvedListView[] {
+  const declaredSlugs = new Set(declared.map((view) => tabSlugOf(view.name)));
+  const rowsByBuiltIn = new Map(
+    rows.flatMap((row) => (row.builtIn === null ? [] : [[row.builtIn, row] as const])),
+  );
+  return [
+    ...declared.flatMap((view) =>
+      moduleTabOf(view, rowsByBuiltIn.get(tabSlugOf(view.name)), chipFields, filterBar),
+    ),
+    ...rows.flatMap((row) => ownTabOf(row, declaredSlugs, chipFields, filterBar)),
+  ];
+}
+
+/** Splits tabs for the desktop row: all module views, then the first three own views, the rest in More. */
+export function splitListViewTabs(tabs: readonly ResolvedListView[]): {
+  shown: ResolvedListView[];
+  more: ResolvedListView[];
+} {
+  const moduleTabs = tabs.filter(({ own }) => !own);
+  const ownTabs = tabs.filter(({ own }) => own);
+  return {
+    shown: [...moduleTabs, ...ownTabs.slice(0, MAX_SHOWN_OWN_VIEWS)],
+    more: ownTabs.slice(MAX_SHOWN_OWN_VIEWS),
+  };
+}
+
+/** Whether a view tab can be deleted, since a list keeps at least one tab. */
+export function canDeleteListView(tabs: readonly ResolvedListView[]): boolean {
+  return tabs.length > 1;
+}
+
+/** Whether any saved row changes or hides a module view, so built-ins can be restored. */
+export function canRestoreBuiltInListViews(rows: readonly ListViewRow[]): boolean {
+  return rows.some(({ builtIn }) => builtIn !== null);
+}
+
+/** The browser slugs restore removes: declared module views and every saved built-in row. */
+export function builtInListViewSlugs(
+  declared: readonly DeclaredListView[],
+  rows: readonly ListViewRow[],
+): string[] {
+  return [
+    ...new Set([
+      ...declared.map(({ name }) => tabSlugOf(name)),
+      ...rows
+        .filter(({ builtIn }) => builtIn !== null)
+        .flatMap(({ id, builtIn }) => [builtIn!, savedListViewSlug(id)]),
+    ]),
+  ];
+}
+
+/** Why a typed view name cannot be saved, or null when it can. */
+export function listViewNameProblem(
+  raw: string,
+  takenNames: readonly string[],
+): "empty" | "too_long" | "taken" | null {
+  const name = raw.trim();
+  if (!name) return "empty";
+  if (name.length > MAX_LIST_VIEW_NAME_LENGTH) return "too_long";
+  const lowered = name.toLowerCase();
+  if (takenNames.some((taken) => taken.trim().toLowerCase() === lowered)) return "taken";
+  return null;
+}
+
+/** The most own view tabs shown beside the module tabs before folding into More. */
+const MAX_SHOWN_OWN_VIEWS = 3;
+
+/** The longest view name the account accepts, trimmed. */
+const MAX_LIST_VIEW_NAME_LENGTH = 60;
+
+function moduleTabOf(
+  view: DeclaredListView,
+  row: ListViewRow | undefined,
+  chipFields: readonly FilterField[],
+  filterBar: boolean,
+): ResolvedListView[] {
+  if (row?.hidden) return [];
+  const slug = tabSlugOf(view.name);
+  const split = viewChipsOf(view.filter ?? [], chipFields);
+  const chips = row ? validAccountChips(row.chips, chipFields) : split.chips;
+  return [
+    {
+      slug,
+      name: row ? (row.name ?? view.name) : view.name,
+      own: false,
+      target: { builtIn: slug },
+      declared: view,
+      row,
+      columns: view.columns,
+      order: view.order,
+      hidden: split.hidden,
+      chips,
+      conditions: filterBar
+        ? []
+        : row
+          ? [...split.hidden, ...recordListFiltersOf(chips)]
+          : (view.filter ?? []),
+    },
+  ];
+}
+
+function ownTabOf(
+  row: ListViewRow,
+  declaredSlugs: ReadonlySet<string>,
+  chipFields: readonly FilterField[],
+  filterBar: boolean,
+): ResolvedListView[] {
+  if (row.hidden) return [];
+  if (row.builtIn !== null && declaredSlugs.has(row.builtIn)) return [];
+  const chips = validAccountChips(row.chips, chipFields);
+  return [
+    {
+      slug: savedListViewSlug(row.id),
+      name: row.name ?? "",
+      own: true,
+      target: { id: row.id },
+      declared: undefined,
+      row,
+      columns: undefined,
+      order: undefined,
+      hidden: [],
+      chips,
+      conditions: filterBar ? [] : recordListFiltersOf(chips),
+    },
+  ];
+}
+
+/** The filter bar's chips for a saved row, dropping malformed or unavailable ones. */
+function validAccountChips(chips: unknown, chipFields: readonly FilterField[]): FilterChip[] {
+  if (!Array.isArray(chips)) return [];
+  return chips.slice(0, MAX_LIST_FILTERS).flatMap((input) => {
+    const parsed = filterChipSchema.safeParse(input);
+    return parsed.success && isAvailable(parsed.data, chipFields) ? [parsed.data] : [];
+  });
+}
+
+/** Account chips as the page-spec list conditions they send. */
+function recordListFiltersOf(chips: readonly FilterChip[]): RecordListFilter[] {
+  return chips.flatMap((chip) => {
+    const filter = fieldFilterOf(chip);
+    if (!filter) return [];
+    return [
+      {
+        field: filter.field,
+        ...(filter.equalsJson !== undefined && { equals: filter.equalsJson }),
+        ...(filter.inJson !== undefined && { in: filter.inJson }),
+        ...(filter.notInJson !== undefined && { notIn: filter.notInJson }),
+        ...(filter.isEmpty !== undefined && { isEmpty: filter.isEmpty }),
+        ...(filter.fromJson !== undefined && { from: filter.fromJson }),
+        ...(filter.toJson !== undefined && { to: filter.toJson }),
+        ...(filter.contains !== undefined && { contains: filter.contains }),
+        ...(filter.isMe !== undefined && { isMe: filter.isMe }),
+      },
+    ];
+  });
+}

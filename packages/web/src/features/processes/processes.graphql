@@ -150,6 +150,89 @@ query RecordListPeople($ids: [ID!]!) {
   }
 }
 
+query ListViews($listId: String!) {
+  listViews(listId: $listId) {
+    id
+    listId
+    builtIn
+    name
+    hidden
+    chips
+  }
+}
+
+mutation SaveListView($input: ListViewSaveInput!) {
+  saveListView(input: $input) {
+    listView {
+      id
+      listId
+      builtIn
+      name
+      hidden
+      chips
+    }
+    error {
+      __typename
+      ... on Error {
+        message
+      }
+      ... on InvalidInputError {
+        fields {
+          field
+          code
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation DeleteListView($input: ListViewDeleteInput!) {
+  deleteListView(input: $input) {
+    listView {
+      id
+      listId
+      builtIn
+      name
+      hidden
+      chips
+    }
+    deletedListViewId
+    error {
+      __typename
+      ... on Error {
+        message
+      }
+      ... on InvalidInputError {
+        fields {
+          field
+          code
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation RestoreBuiltInListViews($listId: String!) {
+  restoreBuiltInListViews(listId: $listId) {
+    deletedListViewIds
+    error {
+      __typename
+      ... on Error {
+        message
+      }
+      ... on InvalidInputError {
+        fields {
+          field
+          code
+          message
+        }
+      }
+    }
+  }
+}
+
 fragment RecordRowTitle on RecordRow {
   id
   title

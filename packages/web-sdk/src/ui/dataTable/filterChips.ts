@@ -7,6 +7,7 @@ export type FilterOperator =
   | "contains"
   | "is"
   | "isAnyOf"
+  | "notAnyOf"
   | "isMe"
   | "atLeast"
   | "atMost"
@@ -36,6 +37,7 @@ export interface FieldFilter {
   field: string;
   equalsJson?: unknown;
   inJson?: unknown[];
+  notInJson?: unknown[];
   isEmpty?: boolean;
   fromJson?: unknown;
   toJson?: unknown;
@@ -72,6 +74,8 @@ export function fieldFilterOf({ field, operator, value }: FilterChip): FieldFilt
       return value == null ? null : { field, equalsJson: value };
     case "isAnyOf":
       return Array.isArray(value) && value.length ? { field, inJson: value } : null;
+    case "notAnyOf":
+      return Array.isArray(value) && value.length ? { field, notInJson: value } : null;
     case "isMe":
       return { field, isMe: true };
     case "atLeast":
@@ -111,6 +115,15 @@ export function isAvailable(chip: FilterChip, fields: readonly FilterField[]): b
         (value) => value === null || field.options?.some(({ id }) => id === value),
       );
     case "link":
+      // A link's ids follow its record type's canonical form, which the server checks.
+      return values.every(
+        (value) =>
+          value === null ||
+          (typeof value === "string" &&
+            value.length > 0 &&
+            value.isWellFormed() &&
+            !value.includes("\0")),
+      );
     case "person":
       // A link's options are the titles its picker cached, so a chip holds its ids whatever the
       // cache knows: a title that went away only leaves the chip showing a fallback label.
@@ -133,10 +146,10 @@ const OPERATORS: Record<FilterKind, readonly FilterOperator[]> = {
   number: RANGE_OPERATORS,
   date: RANGE_OPERATORS,
   boolean: ["is"],
-  choice: ["isAnyOf", "isEmpty", "isNotEmpty"],
-  person: ["isAnyOf", "isMe", "isEmpty", "isNotEmpty"],
-  labels: ["isAnyOf"],
-  link: ["isAnyOf", "isEmpty", "isNotEmpty"],
+  choice: ["isAnyOf", "notAnyOf", "isEmpty", "isNotEmpty"],
+  person: ["isAnyOf", "notAnyOf", "isMe", "isEmpty", "isNotEmpty"],
+  labels: ["isAnyOf", "notAnyOf"],
+  link: ["isAnyOf", "notAnyOf", "isEmpty", "isNotEmpty"],
 };
 
 const SHAPES = {
@@ -146,6 +159,7 @@ const SHAPES = {
   atMost: "scalar",
   between: "range",
   isAnyOf: "list",
+  notAnyOf: "list",
   isEmpty: "none",
   isNotEmpty: "none",
   isMe: "none",
@@ -165,14 +179,12 @@ function emptyValue(operator: FilterOperator): unknown {
 }
 
 const calendarDate = z.iso.date().refine((value) => value >= "0001-01-01");
-const scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const storable = z.string().refine((value) => value.isWellFormed() && !value.includes("\0"));
+const scalar = z.union([storable, z.number(), z.boolean(), z.null()]);
 const CHIP_VALUES = {
-  text: z
-    .string()
-    .max(1000)
-    .refine((value) => value.isWellFormed() && !value.includes("\0")),
+  text: storable.max(1000),
   scalar,
-  list: z.array(z.string()).max(100),
+  list: z.array(storable).max(100),
   range: z.tuple([scalar, scalar]),
   none: z.null(),
 };

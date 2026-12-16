@@ -277,11 +277,20 @@ export interface RecordListArgs extends PageArgs {
   order?: RecordOrder;
   /** The custom fields a filter or the order may name, beside the port's own fields. */
   customFields?: readonly FieldDescription[];
-  /** Label filters supplied by core. With no ids or `none`, a record must have a label. */
+  /**
+   * Label filters supplied by core. An empty `recordType` filter with no ids, `none` or `noneOf`,
+   * or one with `mustHaveLabels`, requires a label; `none` matches only unlabelled records; `noneOf`
+   * excludes any record carrying a listed label but matches unlabelled records unless labels are
+   * required.
+   */
   labels?: {
     recordType: RecordType;
     anyOf?: readonly string[];
     none?: true;
+    /** Records with none of these labels match, including records without labels. */
+    noneOf?: readonly string[];
+    /** Require at least one label even when `noneOf` is given, as for a nonempty label filter. */
+    mustHaveLabels?: true;
     /** Each further set of ids must also match at least one of the record's labels. */
     alsoAnyOf?: readonly (readonly string[])[];
   };
@@ -307,12 +316,15 @@ export interface RecordGroup {
 
 /**
  * A checked condition on one field, values in its kind's stored form: equal to `equals`; equal to
- * one of `in`, none when empty; empty or not; a number or date between `from` and `to`, inclusive,
- * either open when null; text containing `contains` literally (`%` and `_` are no wildcards), ignoring case.
+ * one of `in`, none when empty; not equal to any of `notIn`, where a null field matches and an
+ * empty list adds no restriction; empty or not (`isEmpty: true` matches only missing values); a
+ * number or date between `from` and `to`, inclusive, either open when null; text containing
+ * `contains` literally (`%` and `_` are no wildcards), ignoring case.
  */
 export type RecordCondition =
   | { field: string; equals: unknown }
   | { field: string; in: readonly unknown[] }
+  | { field: string; notIn: readonly unknown[] }
   | { field: string; isEmpty: boolean }
   | { field: string; from: number | string | null; to: number | string | null }
   | { field: string; contains: string };

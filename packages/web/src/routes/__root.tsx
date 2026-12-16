@@ -5,6 +5,7 @@ import { ViewerProvider } from "@getbroccoli/web-sdk/people";
 import type { SessionQuery } from "@/__generated__/graphql";
 import { SandboxBanner } from "@/features/sandbox";
 import { readSession, setupParts, setupStepPage } from "@/features/setup";
+import { SIGN_OUT_CHANNEL, useReloadOnIdentityChange } from "@/lib/useIdentityChange";
 import { AppShell, NotFoundPage, UnreachablePage, useLiveNudges } from "@/shell";
 
 export interface RouterContext {
@@ -36,6 +37,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     // Modules' screens read the signed-in user through the web SDK.
     const { me, sandbox } = Route.useRouteContext();
     useLiveNudges(!!me);
+    // Any tab, including a full-screen page, drops a session another tab signed out.
+    useReloadOnIdentityChange(SIGN_OUT_CHANNEL, Boolean(me));
     // One app shell for the app's pages and a process or task page shown with navigation, so moving between
     // them keeps the menu; the routes below them check who may enter.
     const app = useMatch({ from: "/_authenticated", shouldThrow: false });

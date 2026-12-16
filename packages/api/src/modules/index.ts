@@ -14,6 +14,7 @@ import { type CustomFields, customFieldsManifest } from "../core/customFields";
 import { SANDBOX_JOURNAL } from "../core/db";
 import { findPendingJobValues } from "../core/jobs";
 import { createLabelService, labelsManifest, withLabels } from "../core/labels";
+import { createListViewService, listViewsManifest } from "../core/listViews";
 import type { BuiltInModuleManifest, Modules } from "../core/moduleManifest";
 import {
   type CatalogueModule,
@@ -418,6 +419,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   ];
   const allRecordTypes = allRecordTypesOf(manifests, customFields, core.orm);
   const labels = createLabelService({ ...core, recordTypes: allRecordTypes });
+  const listViews = createListViewService({ orm: core.orm, logger: core.logger });
   // One app-page service: the manifest opens records through it, and so does a task's approval link.
   const appPages = problems.need(() => createAppPages(core, pageDeclarations, allRecordTypes));
   readTaskApprovalRecords = createTaskApprovalRecords({
@@ -434,6 +436,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     manifests: [
       ...manifests,
       labelsManifest(labels, core.logger),
+      listViewsManifest(listViews),
       recordsModule(
         core,
         allRecordTypes,

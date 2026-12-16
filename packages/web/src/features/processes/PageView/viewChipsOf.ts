@@ -15,15 +15,26 @@ export function viewChipsOf(
   const chips: FilterChip[] = [];
   const hidden: RecordListFilter[] = [];
   for (const condition of filter) {
-    const chip = chipOf(
-      condition,
-      fields.find(({ name }) => name === condition.field),
-    );
+    const field = fields.find(({ name }) => name === condition.field);
+    const raw = chipOf(condition, field);
+    const chip = raw && normalizeChip(raw, field);
     if (chip && isAvailable(chip, fields)) chips.push(chip);
     else hidden.push(condition);
   }
   return { chips, hidden };
 }
+
+function normalizeChip(chip: FilterChip, field: FilterField | undefined): FilterChip {
+  if (field?.kind !== "labels") return chip;
+  return { ...chip, value: lowerLabelIds(chip.value) };
+}
+
+function lowerLabelIds(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(lowerLabelIds);
+  return typeof value === "string" && LABEL_ID.test(value) ? value.toLowerCase() : value;
+}
+
+const LABEL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The chip that sends a condition, as the field's bar offers it, or none when it has no such chip. */
 function chipOf(condition: RecordListFilter, field: FilterField | undefined): FilterChip | null {
@@ -37,6 +48,8 @@ function chipOf(condition: RecordListFilter, field: FilterField | undefined): Fi
       return oneValueChip(offered, name, condition.equals);
     case "in":
       return manyValuesChip(offered, name, condition.in ?? []);
+    case "notIn":
+      return noneValuesChip(offered, name, condition.notIn ?? []);
     case "isMe":
       return { field: name, operator: "isMe", value: null };
     case "from,to":
@@ -81,5 +94,15 @@ function manyValuesChip(
   if (offered.includes("isAnyOf")) return { field, operator: "isAnyOf", value: [...values] };
   if (values.length === 1 && offered.includes("is"))
     return { field, operator: "is", value: values[0] };
+  return null;
+}
+
+/** Several excluded values as the field's chips take them; an empty list still shows its chip. */
+function noneValuesChip(
+  offered: readonly FilterOperator[],
+  field: string,
+  values: readonly unknown[],
+): FilterChip | null {
+  if (offered.includes("notAnyOf")) return { field, operator: "notAnyOf", value: [...values] };
   return null;
 }

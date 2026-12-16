@@ -6,6 +6,7 @@ import type { FilterChip } from "@getbroccoli/web-sdk/ui";
 import { viewChipsOf } from "./viewChipsOf";
 
 const OWNER_ID = "4b7d2b90-8a2e-4a1e-8a7c-2f6f6c0f2b1d";
+const LABEL_ID = "6a1f8e40-3c1b-4c4e-9a4d-9f19b3a3d0a1";
 
 it.each<{ name: string; condition: RecordListFilter; chip: FilterChip }>([
   {
@@ -22,6 +23,11 @@ it.each<{ name: string; condition: RecordListFilter; chip: FilterChip }>([
     name: "in",
     condition: { field: "status", in: ["planned", "done"] },
     chip: { field: "status", operator: "isAnyOf", value: ["planned", "done"] },
+  },
+  {
+    name: "notIn",
+    condition: { field: "labels", notIn: ["bug", "urgent"] },
+    chip: { field: "labels", operator: "notAnyOf", value: ["bug", "urgent"] },
   },
   {
     name: "isMe",
@@ -111,6 +117,30 @@ it("splits a view's conditions into the chips it can show and the rest", () => {
   });
 });
 
+it("shows an empty notIn condition as an empty notAnyOf chip", () => {
+  const condition: RecordListFilter = { field: "status", notIn: [] };
+
+  expect(viewChipsOf([condition], fields)).toEqual({
+    chips: [{ field: "status", operator: "notAnyOf", value: [] }],
+    hidden: [],
+  });
+});
+
+it("shows a declared labels exclusion whose id differs in case as a lowercase chip", () => {
+  const condition: RecordListFilter = { field: "labels", notIn: [LABEL_ID.toUpperCase()] };
+
+  expect(viewChipsOf([condition], fields)).toEqual({
+    chips: [{ field: "labels", operator: "notAnyOf", value: [LABEL_ID] }],
+    hidden: [],
+  });
+});
+
+it("keeps a choice condition with an uppercase option key hidden", () => {
+  const condition: RecordListFilter = { field: "status", equals: "PLANNED" };
+
+  expect(viewChipsOf([condition], fields)).toEqual({ chips: [], hidden: [condition] });
+});
+
 const fields = [
   { name: "reference", label: "Reference", kind: "text" },
   {
@@ -125,4 +155,14 @@ const fields = [
   { name: "owner", label: "Owner", kind: "person" },
   { name: "date", label: "Date", kind: "date" },
   { name: "score", label: "Score", kind: "number" },
+  {
+    name: "labels",
+    label: "Labels",
+    kind: "labels",
+    options: [
+      { id: "bug", label: "Bug" },
+      { id: "urgent", label: "Urgent" },
+      { id: LABEL_ID, label: "Escalated" },
+    ],
+  },
 ] as const;

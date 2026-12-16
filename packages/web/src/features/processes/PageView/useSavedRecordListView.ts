@@ -15,13 +15,15 @@ export function useSavedRecordListView(
   search: ListSearch,
   recordType: string,
   changeSearch: (patch: ListSearch) => void,
+  enabled = true,
 ) {
   const { view, sort, filter, columns, chips, group, folded } = search;
-  useSavedView({ view, sort, filter, columns, chips, group, folded }, changeSearch, {
-    listId: useRecordListId(recordType),
-    defaults: NO_DEFAULTS,
-    keepEmpty: KEEP_EMPTY,
-  });
+  const listId = useRecordListId(recordType);
+  useSavedView(
+    { view, sort, filter, columns, chips, group, folded },
+    changeSearch,
+    enabled ? { listId, defaults: NO_DEFAULTS, keepEmpty: KEEP_EMPTY } : undefined,
+  );
 }
 
 /** The saved view's id for a record list of this page, which its column widths are kept under too. */

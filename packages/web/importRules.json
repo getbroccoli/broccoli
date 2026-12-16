@@ -46,6 +46,7 @@
       "src/features/tasks",
       "src/features/today",
       "src/i18n",
+      "src/lib/useIdentityChange",
       "src/shell"
     ],
     "src/shell": [

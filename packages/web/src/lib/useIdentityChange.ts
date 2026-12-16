@@ -74,13 +74,14 @@ export function useIdentityChange<Args extends unknown[]>(
 }
 
 /** Reloads sibling tabs on this origin and freezes requests made from their prior identity. */
-export function useReloadOnIdentityChange(channelName: string) {
+export function useReloadOnIdentityChange(channelName: string, enabled = true) {
   useEffect(() => {
+    if (!enabled) return;
     const channel = new BroadcastChannel(channelName);
     channel.onmessage = () => {
       markSessionStale();
       window.location.reload();
     };
     return () => channel.close();
-  }, [channelName]);
+  }, [channelName, enabled]);
 }

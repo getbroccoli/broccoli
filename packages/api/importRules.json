@@ -65,6 +65,7 @@
       "src/core/instance",
       "src/core/jobs",
       "src/core/labels",
+      "src/core/listViews",
       "src/core/moduleManifest",
       "src/core/moduleOff",
       "src/core/moduleOptions",
@@ -256,6 +257,12 @@
       "src/core/graphql",
       "src/core/moduleManifest",
       "src/core/records"
+    ],
+    "src/core/listViews": [
+      "src/core/auth",
+      "src/core/db",
+      "src/core/graphql",
+      "src/core/moduleManifest"
     ],
     "src/core/records": [
       "src/core/agentAccess",

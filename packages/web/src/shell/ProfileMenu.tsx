@@ -17,11 +17,7 @@ import {
 import { ProfileMenu_EmployeeFragmentDoc } from "@/__generated__/graphql";
 import { PasswordDialog, passwordMenuItem, signOut } from "@/features/auth";
 import { t } from "@/i18n";
-import {
-  notifySignedOut,
-  SIGN_OUT_CHANNEL,
-  useReloadOnIdentityChange,
-} from "@/lib/useIdentityChange";
+import { notifySignedOut } from "@/lib/useIdentityChange";
 import { useSessionChange } from "@/lib/useSessionChange";
 
 import { useMenuFinalFocus } from "./useMenuFinalFocus";
@@ -45,7 +41,6 @@ export function ProfileMenu() {
     }
     return signedOut;
   });
-  useReloadOnIdentityChange(SIGN_OUT_CHANNEL);
   // From the cache, so edits to your own panel show here at once.
   const employee = useFragment({ fragment: ProfileMenu_EmployeeFragmentDoc, from: me.employee });
   // A user without a person record, such as the owner, goes by their email. One whose record is

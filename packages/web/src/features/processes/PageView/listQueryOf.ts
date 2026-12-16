@@ -12,6 +12,7 @@ import {
 } from "@getbroccoli/web-sdk/ui";
 
 import { openTabOf } from "./openTabOf";
+import type { ResolvedListView } from "./personalListViews";
 import { viewerFilterOf, type ViewerFilterField } from "./viewerFilterOf";
 import { viewChipsOf } from "./viewChipsOf";
 
@@ -20,7 +21,17 @@ type List = Pick<
   "columns" | "filter" | "order" | "optionalColumns" | "toolbar" | "views" | "filterBar"
 >;
 type Field = ViewerFilterField & { sortable: boolean; groupable?: boolean };
-type View = NonNullable<RecordListProps["views"]>[number] & { slug: string };
+type View = {
+  slug: string;
+  name: string;
+  own?: boolean;
+  columns?: string[];
+  order?: RecordListProps["order"];
+  filter?: RecordListFilter[];
+  hidden?: RecordListFilter[];
+  chips?: FilterChip[];
+  conditions?: RecordListFilter[];
+};
 export type ListSearch = {
   view?: string;
   sort?: string;
@@ -48,19 +59,27 @@ export function listQueryOf<F extends Field>(
   list: List,
   fields: readonly F[],
   chipFields: readonly FilterField[],
+  personal?: { tabs: readonly ResolvedListView[] },
 ) {
-  const views: View[] = list.views?.map((view) => ({ ...view, slug: tabSlugOf(view.name) })) ?? [];
+  const views: View[] = personal
+    ? [...personal.tabs]
+    : (list.views?.map((view) => ({ ...view, slug: tabSlugOf(view.name) })) ?? []);
   const view = openTabOf(
     search.view,
     views.map(({ slug }) => slug),
   );
   const selected = views.find(({ slug }) => slug === view);
-  const viewFilter = selected?.filter ?? [];
-  const viewChips = list.filterBar ? viewChipsOf(viewFilter, chipFields) : undefined;
-  const baseFilter = [...(list.filter ?? []), ...(viewChips?.hidden ?? viewFilter)];
+  const { baseFilter, viewChips } = viewFilterOf(selected, list, chipFields, personal);
   const filterSlots = Math.max(0, MAX_LIST_FILTERS - baseFilter.length);
-  const chips = viewChips ? chipsOf(search.chips, viewChips.chips, filterSlots, chipFields) : [];
-  const toolbar = toolbarQueryOf(search, list, fields, selected, filterSlots);
+  const chips = viewChips ? chipsOf(search.chips, viewChips, filterSlots, chipFields) : [];
+  const toolbar = toolbarQueryOf(
+    search,
+    list,
+    fields,
+    selected,
+    filterSlots,
+    Boolean(personal && selected?.own),
+  );
   return {
     views,
     view,
@@ -71,6 +90,33 @@ export function listQueryOf<F extends Field>(
   };
 }
 
+/** The base conditions and default chips of the open view, whether module-declared or personal. */
+function viewFilterOf(
+  selected: View | undefined,
+  list: List,
+  chipFields: readonly FilterField[],
+  personal: { tabs: readonly ResolvedListView[] } | undefined,
+): { baseFilter: RecordListFilter[]; viewChips: FilterChip[] | undefined } {
+  if (personal) {
+    if (list.filterBar) {
+      return {
+        baseFilter: [...(list.filter ?? []), ...(selected?.hidden ?? [])],
+        viewChips: selected?.chips ?? [],
+      };
+    }
+    return {
+      baseFilter: [...(list.filter ?? []), ...(selected?.conditions ?? [])],
+      viewChips: [],
+    };
+  }
+  const viewFilter = selected?.filter ?? [];
+  const split = list.filterBar ? viewChipsOf(viewFilter, chipFields) : undefined;
+  return {
+    baseFilter: [...(list.filter ?? []), ...(split?.hidden ?? viewFilter)],
+    viewChips: split?.chips,
+  };
+}
+
 /** The toolbar's columns and sort, and the viewer's own filters, as the address names them. */
 function toolbarQueryOf<F extends Field>(
   search: RawSearch,
@@ -78,13 +124,14 @@ function toolbarQueryOf<F extends Field>(
   fields: readonly F[],
   selected: View | undefined,
   filterSlots: number,
+  includeViewColumns = false,
 ) {
   const defaultColumns = selected?.columns ?? list.columns;
   const defaultOrder = selected?.order ?? list.order;
   const hasToolbar = Boolean(list.toolbar);
   const hasToolbarFilters = hasToolbar && !list.filterBar;
   const hasColumnMenu = hasToolbar && Boolean(list.optionalColumns?.length);
-  const availableColumns = [...new Set([...defaultColumns, ...(list.optionalColumns ?? [])])];
+  const availableColumns = availableColumnsOf(list, defaultColumns, includeViewColumns);
   const allowedFields = availableColumns.flatMap(
     (name) => fields.find((field) => field.name === name) ?? [],
   );
@@ -106,21 +153,41 @@ function toolbarQueryOf<F extends Field>(
     hasColumnMenu,
     allowedFields,
     defaultColumns,
-    columns: hasColumnMenu
-      ? columnsOf(
-          search.columns,
-          allowedFields.map(({ name }) => name),
-          defaultColumns,
-        )
-      : // The address's order is the toolbar list's; the page's other lists keep their own.
-        hasToolbar
-        ? movedColumnsOf(search.columns, defaultColumns)
-        : defaultColumns,
+    columns: toolbarColumnsOf(search, hasToolbar, hasColumnMenu, allowedFields, defaultColumns),
     sort,
     order,
     viewerFilter,
     ...groupQueryOf(search, fields, hasToolbar),
   };
+}
+
+function toolbarColumnsOf(
+  search: RawSearch,
+  hasToolbar: boolean,
+  hasColumnMenu: boolean,
+  allowedFields: readonly Field[],
+  defaultColumns: string[],
+): string[] {
+  if (hasColumnMenu) {
+    return columnsOf(
+      search.columns,
+      allowedFields.map(({ name }) => name),
+      defaultColumns,
+    );
+  }
+  // The address's order is the toolbar list's; the page's other lists keep their own.
+  return hasToolbar ? movedColumnsOf(search.columns, defaultColumns) : defaultColumns;
+}
+
+function availableColumnsOf(
+  list: List,
+  defaultColumns: readonly string[],
+  includeViewColumns: boolean,
+): string[] {
+  const viewColumns = includeViewColumns
+    ? (list.views ?? []).flatMap((view) => view.columns ?? [])
+    : [];
+  return [...new Set([...defaultColumns, ...(list.optionalColumns ?? []), ...viewColumns])];
 }
 
 /** Without a column menu the address may only move the list's own columns, never hide one. */

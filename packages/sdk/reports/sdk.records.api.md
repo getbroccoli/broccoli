@@ -261,6 +261,9 @@ export type RecordCondition = {
     in: readonly unknown[];
 } | {
     field: string;
+    notIn: readonly unknown[];
+} | {
+    field: string;
     isEmpty: boolean;
 } | {
     field: string;
@@ -345,6 +348,8 @@ export interface RecordListArgs extends PageArgs {
         recordType: RecordType;
         anyOf?: readonly string[];
         none?: true;
+        noneOf?: readonly string[];
+        mustHaveLabels?: true;
         alsoAnyOf?: readonly (readonly string[])[];
     };
     order?: RecordOrder;

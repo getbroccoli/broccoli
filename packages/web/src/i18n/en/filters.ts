@@ -13,6 +13,7 @@ export const filtersEn = {
   "filters.contains": "contains",
   "filters.is": "is",
   "filters.isAnyOf": "is any of",
+  "filters.notAnyOf": "is not any of",
   "filters.isMe": "is me",
   "filters.atLeast": "at least",
   "filters.atMost": "at most",

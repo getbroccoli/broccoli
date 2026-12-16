@@ -1,0 +1,170 @@
+import { type ApolloCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import type { FilterField } from "@getbroccoli/web-sdk/ui";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import {
+  DeleteListViewDocument,
+  type DeleteListViewMutation,
+  type DeleteListViewMutationVariables,
+  type ListViewDeleteInput,
+  RestoreBuiltInListViewsDocument,
+  type RestoreBuiltInListViewsMutation,
+  type RestoreBuiltInListViewsMutationVariables,
+} from "@/__generated__/graphql";
+import { t } from "@/i18n";
+
+import { removeDeletedListView, removeRestoredListViews } from "../cache";
+import {
+  browserStorage,
+  clearedListSearch,
+  listViewTargetInput,
+  removedListViewSearch,
+} from "./listViewBrowser";
+import { removeListViewBrowserState, removeListViewBrowserStates } from "./listViewLayout";
+import type { ListSearch } from "./listQueryOf";
+import {
+  builtInListViewSlugs,
+  canDeleteListView,
+  type DeclaredListView,
+  type ListViewRow,
+  type ListViewTarget,
+  type ResolvedListView,
+  resolveListViewTabs,
+} from "./personalListViews";
+
+type DeleteViewRun = ReturnType<
+  typeof usePayloadMutation<DeleteListViewMutation, DeleteListViewMutationVariables>
+>[0];
+type RestoreViewsRun = ReturnType<
+  typeof usePayloadMutation<
+    RestoreBuiltInListViewsMutation,
+    RestoreBuiltInListViewsMutationVariables
+  >
+>[0];
+
+type Input = {
+  userId: string | undefined;
+  listId: string;
+  cache: ApolloCache;
+  declared: readonly DeclaredListView[];
+  rows: readonly ListViewRow[];
+  chipFields: readonly FilterField[];
+  filterBar: boolean;
+  openSlug: string | null;
+  openTab: ResolvedListView | undefined;
+  tabs: readonly ResolvedListView[];
+  navigate: (patch: ListSearch) => void;
+  browser: { reset: () => void };
+  beforeWrite: (flushPending?: boolean) => Promise<void>;
+  pauseAutosave: (target: ListViewTarget) => () => void;
+  refetchViews: () => void;
+};
+
+/** Deleting or hiding the open view, and restoring the module's built-in views. */
+export function useListViewActions(input: Input) {
+  const { openTab, tabs } = input;
+  const [deleteView] = usePayloadMutation(DeleteListViewDocument);
+  const [restoreViews] = usePayloadMutation(RestoreBuiltInListViewsDocument);
+  const [deleteTarget, setDeleteTarget] = useState<ResolvedListView | null>(null);
+  const confirmDelete = async () => {
+    const target = deleteTarget;
+    if (!target) return;
+    setDeleteTarget(null);
+    await performDelete({ ...input, target, deleteView });
+  };
+  return {
+    deleteTarget,
+    askDelete: () => {
+      if (openTab && canDeleteListView(tabs)) setDeleteTarget(openTab);
+    },
+    cancelDelete: () => setDeleteTarget(null),
+    confirmDelete,
+    restore: () => performRestore({ ...input, restoreViews }),
+  };
+}
+
+async function performDelete(
+  input: Input & { target: ResolvedListView; deleteView: DeleteViewRun },
+): Promise<void> {
+  const {
+    target,
+    userId,
+    listId,
+    cache,
+    tabs,
+    openSlug,
+    navigate,
+    deleteView,
+    beforeWrite,
+    pauseAutosave,
+  } = input;
+  const releasePause = pauseAutosave(target.target);
+  try {
+    await beforeWrite();
+    const result = await deleteView({
+      variables: {
+        input: {
+          listId,
+          ...listViewTargetInput(target.target),
+        } satisfies ListViewDeleteInput,
+      },
+    });
+    if (!removeDeletedListView(cache, listId, result.deletedListViewId, result.listView)) {
+      input.refetchViews();
+    }
+    if (userId) removeListViewBrowserState(browserStorage(), userId, listId, target.slug);
+    const nextSearch = removedListViewSearch(openSlug, target.slug, tabs);
+    if (nextSearch) navigate(nextSearch);
+  } catch {
+    toast.error(t("processes.list.deleteFailed"));
+  } finally {
+    releasePause();
+  }
+}
+
+async function performRestore(input: Input & { restoreViews: RestoreViewsRun }): Promise<void> {
+  const {
+    userId,
+    listId,
+    cache,
+    declared,
+    rows,
+    chipFields,
+    filterBar,
+    openSlug,
+    tabs,
+    navigate,
+    restoreViews,
+    browser,
+    beforeWrite,
+    pauseAutosave,
+    refetchViews,
+  } = input;
+  const browserSlugs = builtInListViewSlugs(declared, rows);
+  const activeTab = tabs.find(({ slug }) => slug === openSlug);
+  const affectsActive = Boolean(activeTab && browserSlugs.includes(activeTab.slug));
+  const releasePause = affectsActive && activeTab ? pauseAutosave(activeTab.target) : undefined;
+  try {
+    if (affectsActive) await beforeWrite();
+    const result = await restoreViews({ variables: { listId } });
+    if (!removeRestoredListViews(cache, listId, result.deletedListViewIds ?? [])) refetchViews();
+    if (userId) removeListViewBrowserStates(browserStorage(), userId, listId, browserSlugs);
+    if (!openSlug || !browserSlugs.includes(openSlug)) return;
+    browser.reset();
+    const remaining = resolveListViewTabs(
+      declared,
+      rows.filter(({ builtIn, hidden }) => builtIn === null && !hidden),
+      chipFields,
+      filterBar,
+    );
+    const nextSlug = remaining.some(({ slug }) => slug === openSlug)
+      ? openSlug
+      : remaining[0]?.slug;
+    navigate({ view: nextSlug, ...clearedListSearch() });
+  } catch {
+    toast.error(t("processes.list.restoreFailed"));
+  } finally {
+    releasePause?.();
+  }
+}

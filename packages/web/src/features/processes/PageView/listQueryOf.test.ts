@@ -62,6 +62,32 @@ it("keeps no chips for an empty chip list in the address", () => {
   expect(listQueryOf(search, filteredList, fields, chipFields).chips).toEqual([]);
 });
 
+it("round-trips a notAnyOf chip in a filter bar view's address", () => {
+  const notAnyOf: FilterChip = { field: "status", operator: "notAnyOf", value: ["planned"] };
+
+  const query = listQueryOf(
+    { view: "planned-jobs", chips: [notAnyOf] },
+    filteredList,
+    fields,
+    chipFields,
+  );
+
+  expect(query.chips).toEqual([notAnyOf]);
+  expect(query.filterSlots).toBe(19);
+});
+
+it("drops a notAnyOf chip on a text field that does not offer it", () => {
+  const notAnyOf: FilterChip = { field: "notes", operator: "notAnyOf", value: ["urgent"] };
+  const textChipFields: FilterField[] = [
+    ...chipFields,
+    { name: "notes", label: "Notes", kind: "text" },
+  ];
+
+  expect(listQueryOf({ chips: [notAnyOf] }, filteredList, fields, textChipFields).chips).toEqual(
+    [],
+  );
+});
+
 it("drops malformed chips, chips on other fields and chips the field's kind does not offer", () => {
   const search = {
     chips: [

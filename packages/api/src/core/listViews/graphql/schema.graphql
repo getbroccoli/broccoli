@@ -1,0 +1,65 @@
+"One person's saved view of a record list: a personal view or an override or hidden row for a module view."
+type ListView {
+  id: ID!
+  listId: String!
+  "The declared module view's slug, or the stored slug of an orphaned override; null for a personal view."
+  builtIn: String
+  "The saved name; null only for a hidden built-in row with no saved name."
+  name: String
+  hidden: Boolean!
+  "The saved filter chips, or null for a hidden built-in row."
+  chips: JSON
+}
+
+input ListViewSaveInput {
+  listId: String!
+  "Three paths: no selector creates a personal view; id updates this person's row by id (never with builtIn); builtIn creates or updates this person's override for a module view slug (never with id)."
+  id: ID
+  "Creates or updates this person's override or hidden row for a module view slug; never with id."
+  builtIn: String
+  name: String!
+  chips: JSON!
+}
+
+input ListViewDeleteInput {
+  listId: String!
+  "Requires exactly one of id or builtIn. With id, deletes this person's own row or an orphaned override; never with builtIn."
+  id: ID
+  "Hides this person's module view and returns the hidden row in listView; never with id."
+  builtIn: String
+}
+
+type ListViewSavePayload {
+  listView: ListView
+  error: ListViewSaveError
+}
+
+union ListViewSaveError = InvalidInputError | NotFoundError
+
+type ListViewDeletePayload {
+  listView: ListView
+  deletedListViewId: ID
+  error: ListViewDeleteError
+}
+
+union ListViewDeleteError = InvalidInputError | NotFoundError
+
+type ListViewRestoreBuiltInsPayload {
+  "The ids of the deleted built-in rows on success; null when error is set."
+  deletedListViewIds: [ID!]
+  error: ListViewRestoreBuiltInsError
+}
+
+union ListViewRestoreBuiltInsError = InvalidInputError
+
+extend type Query {
+  "The signed-in person's personal views and module-view overrides for one list, including hidden overrides but not untouched module defaults, in creation order."
+  listViews(listId: String!): [ListView!]!
+}
+
+extend type Mutation {
+  saveListView(input: ListViewSaveInput!): ListViewSavePayload! @directMutation
+  deleteListView(input: ListViewDeleteInput!): ListViewDeletePayload! @directMutation
+  "Discards this person's built-in view edits and hides, including orphaned overrides, while keeping their personal views."
+  restoreBuiltInListViews(listId: String!): ListViewRestoreBuiltInsPayload! @directMutation
+}

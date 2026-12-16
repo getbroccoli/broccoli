@@ -68,6 +68,8 @@ interface DataTableProps<Row, SortKey extends string> {
   tableId?: string;
   /** Where a list without a table id keeps its column widths, such as the id of its saved view. */
   columnWidthsId?: string;
+  /** Where a list reads widths when the column widths id has none of its own yet, such as its list-wide key. */
+  columnWidthsFallbackId?: string;
   /** Writes a dragged column order, for a list that keeps its columns in its address. */
   onColumnsReorder?: (order: string[]) => void;
   /** Undefined while the first page loads. */
@@ -113,6 +115,7 @@ export function DataTable<Row, SortKey extends string>({
   columns: allColumns,
   tableId,
   columnWidthsId,
+  columnWidthsFallbackId,
   onColumnsReorder,
   rows,
   getRowId,
@@ -137,7 +140,7 @@ export function DataTable<Row, SortKey extends string>({
     tableId,
     listed.map(({ id }) => id),
   );
-  const saved = useSavedWidths(tableId ?? columnWidthsId);
+  const saved = useSavedWidths(tableId ?? columnWidthsId, columnWidthsFallbackId);
   const { widths, controlsOf } = useColumnResize(saved.widths, saved.save);
   const { columns, chosen } = arrangedColumns(allColumns, arranged, tableId);
   // The pinned column's edge line marks it only while the rows are scrolled sideways.

@@ -7,6 +7,7 @@ export interface RecordFieldFilterInput {
   field: string;
   equalsJson?: unknown;
   inJson?: readonly unknown[] | null;
+  notInJson?: readonly unknown[] | null;
   isEmpty?: boolean | null;
   fromJson?: unknown;
   toJson?: unknown;
@@ -113,6 +114,11 @@ function conditionOf(
       if (operators.inJson!.length > MAX_RECORD_PORT_FILTER_VALUES) return null;
       const values = operators.inJson!.map(parse);
       return values.includes(undefined) ? null : { field: name, in: values };
+    }
+    case "notInJson": {
+      if (operators.notInJson!.length > MAX_RECORD_PORT_FILTER_VALUES) return null;
+      const values = operators.notInJson!.map(parse);
+      return values.includes(undefined) ? null : { field: name, notIn: values };
     }
     case "isEmpty":
       return { field: name, isEmpty: operators.isEmpty! };

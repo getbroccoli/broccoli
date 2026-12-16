@@ -46,6 +46,36 @@ test("lists only items assigned to the signed-in employee for isMe", async ({ en
   expect(await response.json()).toEqual({ data: { records: { edges: [{ node: { id: own } }] } } });
 });
 
+test("lists items whose status is not any of the excluded values", async ({ env }) => {
+  const { admin, own } = await exampleItems(env);
+
+  const response = await admin.browser.graphql(`{
+    records(recordType: "acme.example.Item", filter: [{field: "status", notInJson: ["planned"]}]) { edges { node { id } } }
+  }`);
+
+  expect(await response.json()).toEqual({
+    data: { records: { edges: [{ node: { id: own } }] } },
+  });
+});
+
+test("includes items without a date when excluding dates with notInJson", async ({ env }) => {
+  const { orm, admin } = await exampleItems(env);
+  const otherDate = await seedItem(orm, { reference: "A", date: "2026-12-05" });
+  const undated = await seedItem(orm, { reference: "B", date: null });
+
+  const response = await admin.browser.graphql(`{
+    records(recordType: "acme.example.Item", filter: [{field: "date", notInJson: ["2026-12-04"]}]) { edges { node { id } } }
+  }`);
+
+  expect(await response.json()).toEqual({
+    data: {
+      records: {
+        edges: [{ node: { id: otherDate } }, { node: { id: undated } }],
+      },
+    },
+  });
+});
+
 test("accepts a single status as a membership list", async ({ env }) => {
   const { admin, other, unassigned } = await exampleItems(env);
 
@@ -89,6 +119,57 @@ test.for([
     errors: [
       {
         extensions: { code: "INVALID_INPUT", fieldErrors: [{ field, code }] },
+      },
+    ],
+  });
+});
+
+test.for([
+  {
+    name: "more than 100 values",
+    filter: [{ field: "status", notInJson: Array<string>(101).fill("planned") }],
+    field: "filter.status",
+  },
+  {
+    name: "an unknown choice option",
+    filter: [{ field: "status", notInJson: ["late"] }],
+    field: "filter.status",
+  },
+  {
+    name: "a malformed link id",
+    filter: [{ field: "asset", notInJson: ["truck-1"] }],
+    field: "filter.asset",
+  },
+  {
+    name: "notInJson and inJson",
+    filter: [{ field: "status", notInJson: ["planned"], inJson: ["planned"] }],
+    field: "filter.status",
+  },
+  {
+    name: "notInJson and equalsJson",
+    filter: [{ field: "status", notInJson: ["planned"], equalsJson: "planned" }],
+    field: "filter.status",
+  },
+  {
+    name: "notInJson and contains",
+    filter: [{ field: "reference", notInJson: ["I"], contains: "I" }],
+    field: "filter.reference",
+  },
+])("refuses a record filter with $name", async ({ filter, field }, { env }) => {
+  const { admin } = await exampleItems(env);
+
+  const response = await admin.browser.graphql(
+    `query($filter: [RecordFieldFilter!]) {
+      records(recordType: "acme.example.Item", filter: $filter) { edges { node { id } } }
+    }`,
+    { filter },
+  );
+
+  expect(await response.json()).toMatchObject({
+    data: null,
+    errors: [
+      {
+        extensions: { code: "INVALID_INPUT", fieldErrors: [{ field, code: "invalid" }] },
       },
     ],
   });

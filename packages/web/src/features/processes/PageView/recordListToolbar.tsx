@@ -17,7 +17,7 @@ export type RecordListToolbarProps = {
 
 export type RecordListToolbarList = Pick<
   ReturnType<typeof useRecordList>,
-  "query" | "changeSearch" | "viewer" | "tooManyGroups"
+  "query" | "changeSearch" | "viewer" | "tooManyGroups" | "personal"
 >;
 
 /**
@@ -28,12 +28,25 @@ export type RecordListToolbarList = Pick<
 export function recordListToolbar({
   list,
   reopen,
+  inCard,
   ...props
-}: RecordListToolbarProps & { reopen?: () => void }) {
+}: RecordListToolbarProps & { reopen?: () => void; inCard: boolean }) {
+  const personal = {
+    ...list.personal,
+    changeView: (slug: string) => {
+      reopen?.();
+      list.personal.changeView(slug);
+    },
+    resetView: () => {
+      reopen?.();
+      return list.personal.resetView();
+    },
+  };
   const parts: RecordListToolbarProps = {
     ...props,
     list: {
       ...list,
+      personal,
       changeSearch: (patch) => {
         reopen?.();
         list.changeSearch(patch);
@@ -48,14 +61,45 @@ export function recordListToolbar({
     },
   };
   const { hasToolbar, views, hasColumnMenu } = list.query;
-  const main = hasToolbar || views.length > 0;
+  const main = hasToolbar || views.length > 0 || list.personal.canRestore;
   // Every field the list may sort by, so hiding the sorted column never hides its sort.
   const sorts = main && list.query.allowedFields.some(({ sortable }) => sortable);
   return {
-    start: (actions: ReactNode) => <RecordListToolbarStart {...parts} trailing={actions} />,
+    start: (actions: ReactNode) => (
+      <RecordListToolbarStart
+        {...parts}
+        visibility={inCard ? "mobile" : "always"}
+        trailing={actions}
+      />
+    ),
+    desktopStart: (actions: ReactNode) => (
+      <RecordListToolbarStart {...parts} visibility="desktop" trailing={actions} />
+    ),
     end: (props.actions || sorts || hasColumnMenu || list.query.groupFields.length > 0) && (
       <RecordListToolbarEnd {...parts} sorts={sorts} />
     ),
     menu: main && <RecordListToolbarMenu list={parts.list} />,
   };
+}
+
+/** Builds a list's toolbar when it shows its own controls; `reopen` reopens a folded list first. */
+export function recordListToolbarFor(
+  list: RecordListToolbarList,
+  columns: RecordListToolbarProps["columns"],
+  filterBar: boolean,
+  titleField: string | undefined,
+  reopenFolded: boolean,
+  inCard: boolean,
+  actions: ReactNode,
+  reopen: () => void,
+) {
+  return recordListToolbar({
+    list,
+    columns,
+    filterBar,
+    titleField,
+    reopen: reopenFolded ? reopen : undefined,
+    inCard,
+    actions,
+  });
 }

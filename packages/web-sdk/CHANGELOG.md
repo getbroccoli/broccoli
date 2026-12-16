@@ -1,5 +1,23 @@
 # @getbroccoli/web-sdk
 
+## 0.1.39
+
+### Added
+
+- The `notAnyOf` filter chip operator, labelled "is not any of", on choice, person, labels and link fields, mapped to `notInJson` with the same value shape, picker and availability checks as `isAnyOf` (`^0.1.39`). It requires a server running SDK `^0.1.35` for `notInJson`.
+- Page catalog `RecordListFilter.notIn` (`^0.1.39`), mapped to `notInJson` for every filterable field kind, filled for `$today` and checked for page-state reads like `in`. With `filterBar: true`, `notIn` shows as an editable `notAnyOf` chip only on choice, person, labels and link fields; other kinds keep it as a hidden condition.
+- Personal saved list views for every `RecordList` with `views` on a supporting Broccoli build (`^0.1.39`): module views can be edited, renamed, hidden and restored per person, people add their own views, chips save to the account, and sort, shown columns, order, group, folded groups and widths stay in the browser per view. Lists without `views` keep the existing browser-remembered view.
+- `DataTable` accepts optional `columnWidthsFallbackId`; `useSavedWidths` reads that fallback's widths when the table's own widths key is absent or malformed, so a new view reads the list-wide widths (`^0.1.39`). It requires the newer web SDK.
+
+### Changed
+
+- The page catalog's `RecordList` description explains personal saved views, `notIn` filters and the new chip operator.
+- Existing `DataTable` callers keep their widths and layout.
+
+### What to change in your module
+
+- Nothing required. `catalog: "^0.1.39"` declares page-spec `notIn` support; `columnWidthsFallbackId` requires web SDK `^0.1.39`; existing lists with `views` gain personal saved views on a supporting server build without module changes; `notInJson` and the new chip require server SDK `^0.1.35`.
+
 ## 0.1.38
 
 ### Added

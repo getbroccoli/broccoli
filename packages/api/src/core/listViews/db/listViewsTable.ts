@@ -1,0 +1,50 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "@getbroccoli/sdk/db";
+
+import { user } from "../../auth";
+
+export const LIST_VIEW_NAME_UNIQUE = "list_views_name_unique";
+export const LIST_VIEW_BUILT_IN_UNIQUE = "list_views_built_in_unique";
+
+/** One person's saved view of a record list: a changed module view, a hidden module view or their own view. */
+export const listViews = pgTable(
+  "list_views",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`uuidv7()`),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    listId: text("list_id").notNull(),
+    builtIn: text("built_in"),
+    name: text("name"),
+    hidden: boolean("hidden").notNull().default(false),
+    chips: jsonb("chips").$type<unknown>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("list_views_user_list_created_idx").on(
+      table.userId,
+      table.listId,
+      table.createdAt,
+      table.id,
+    ),
+    // "Dark Factory" and " dark factory " are one name among visible views.
+    uniqueIndex(LIST_VIEW_NAME_UNIQUE)
+      .on(table.userId, table.listId, sql`lower(${table.name})`)
+      .where(sql`${table.hidden} = false and ${table.name} is not null`),
+    uniqueIndex(LIST_VIEW_BUILT_IN_UNIQUE)
+      .on(table.userId, table.listId, table.builtIn)
+      .where(sql`${table.builtIn} is not null`),
+  ],
+);
