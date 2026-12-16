@@ -64,7 +64,7 @@ export function FilterBar({
         views={views}
       />
       {chips.length > 0 || search?.query ? (
-        <div className="order-last flex basis-full flex-wrap items-center gap-x-1.5 gap-y-1">
+        <div className="order-last flex min-w-0 basis-full flex-wrap items-center gap-x-1.5 gap-y-1">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
             {search?.query && (
               <span className="inline-flex h-7 max-w-full min-w-0 items-center gap-1 rounded-full border border-border bg-muted/40 pr-1 pl-2.5 text-xs">
