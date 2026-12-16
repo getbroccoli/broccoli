@@ -35,8 +35,8 @@ export function TableState({
         <StateIcon size={18} aria-hidden />
       </span>
       <div className="flex flex-col gap-1">
-        <p className="text-sm font-medium">{title}</p>
-        {detail && <p className="text-[12.5px] text-muted-foreground">{detail}</p>}
+        <p className="break-words text-sm font-medium">{title}</p>
+        {detail && <p className="break-words text-[12.5px] text-muted-foreground">{detail}</p>}
       </div>
       {action}
     </div>
