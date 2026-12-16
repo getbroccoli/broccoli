@@ -77,7 +77,7 @@ function useListViewSources({ props, userId, cache, listId, chipFields }: Source
   const enabled = (props.views?.length ?? 0) > 0;
   const declared = useMemo(() => props.views ?? [], [props.views]);
   const filterBar = Boolean(props.filterBar);
-  const { rows, loading, failed, refetch } = useListViewRows(enabled, listId);
+  const { rows, loading, failed, refetch, reconcile } = useListViewRows(enabled, listId);
   const reorder = useListViewReorder({
     enabled,
     userId,
@@ -87,7 +87,7 @@ function useListViewSources({ props, userId, cache, listId, chipFields }: Source
     declared,
     chipFields,
     filterBar,
-    refetchViews: refetch,
+    reconcileViews: reconcile,
   });
   return {
     enabled,
@@ -124,7 +124,13 @@ function listViewQueryFor({
 function useListViewRows(
   enabled: boolean,
   listId: string,
-): { rows: ListViewRow[]; loading: boolean; failed: boolean; refetch: () => void } {
+): {
+  rows: ListViewRow[];
+  loading: boolean;
+  failed: boolean;
+  refetch: () => void;
+  reconcile: () => Promise<boolean>;
+} {
   const { data, loading, error, refetch } = useQuery(ListViewsDocument, {
     variables: { listId },
     skip: !enabled,
@@ -135,5 +141,6 @@ function useListViewRows(
     loading,
     failed: Boolean(error) && !data,
     refetch: () => void refetch(),
+    reconcile: async () => !(await refetch()).error,
   };
 }

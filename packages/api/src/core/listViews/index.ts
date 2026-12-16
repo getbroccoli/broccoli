@@ -10,13 +10,7 @@ import { createResolvers } from "./graphql";
 export { createListViewService } from "./app";
 
 // Public types.
-export type {
-  DeleteListViewInput,
-  ListView,
-  ListViewService,
-  ReorderListViewsInput,
-  SaveListViewInput,
-} from "./app";
+export type { DeleteListViewInput, ListView, ListViewService, SaveListViewInput } from "./app";
 
 /** The signed-in person's saved record-list views, as GraphQL queries and mutations. */
 export function listViewsManifest(listViews: ListViewService): BuiltInModuleManifest {

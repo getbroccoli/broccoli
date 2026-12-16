@@ -1,11 +1,13 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import {
   browserStorage,
   hasListViewAddressOverrides,
+  listViewMemoryAllowed,
   resolveOpenListViewSlug,
+  stableOpenListViewSlug,
 } from "./listViewBrowser";
-import { readLastSelectedListView, rememberListViewFallback } from "./listViewLayout";
+import { readLastSelectedListView, setLastSelectedListView } from "./listViewLayout";
 import type { ListSearch } from "./listQueryOf";
 import type { ResolvedListView } from "./personalListViews";
 
@@ -30,15 +32,24 @@ export function useListViewMemory({
   failed,
 }: Input): string | null {
   const plainAddress = typeof search.view !== "string" && !hasListViewAddressOverrides(search);
-  const allowed = enabled && Boolean(userId) && !pending && !failed;
+  const allowed = listViewMemoryAllowed(enabled, userId, pending, failed);
   const remembered =
     allowed && userId && plainAddress
       ? readLastSelectedListView(browserStorage(), userId, listId)
       : undefined;
   const resolution = resolveOpenListViewSlug(search, tabs, remembered);
+  const key = `${enabled}\u0000${userId ?? ""}\u0000${listId}\u0000${JSON.stringify(search)}\u0000${remembered === undefined ? "" : `remembered:${remembered}`}`;
+  const [previous, setPrevious] = useState<{ key: string; slug: string | null } | null>(null);
+  let slug = resolution.slug;
+  if (previous?.key === key) {
+    slug = stableOpenListViewSlug(slug, tabs, previous.slug);
+  }
+  if (previous?.key !== key || previous.slug !== slug) {
+    setPrevious({ key, slug });
+  }
   useEffect(() => {
     if (!allowed || !userId || resolution.fallback === undefined) return;
-    rememberListViewFallback(browserStorage(), userId, listId, resolution.fallback);
+    setLastSelectedListView(browserStorage(), userId, listId, resolution.fallback);
   }, [allowed, userId, listId, resolution.fallback]);
-  return resolution.slug;
+  return slug;
 }

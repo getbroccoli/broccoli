@@ -31,12 +31,20 @@ export function useListViewDrag(personal: DragPersonal) {
   useEffect(() => {
     latest.current = personal;
   });
-  useEffect(() => () => dragCleanup.current?.(), []);
+  useEffect(
+    () => () => {
+      const cleanup = dragCleanup.current;
+      if (!cleanup) return;
+      cleanup();
+      latest.current.cancelDrag();
+    },
+    [],
+  );
   const startDrag = (event: ReactPointerEvent<HTMLElement>, rowId: string) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (dragCleanup.current) return;
     event.preventDefault();
     event.stopPropagation();
-    dragCleanup.current?.();
     dragCleanup.current = startDragGesture({ event, rowId, latest, setDraggingId, dragCleanup });
   };
   return { draggingId, startDrag };
@@ -59,10 +67,11 @@ function dragGestureOf({ event, rowId, latest, setDraggingId, dragCleanup }: Ges
     startY: event.clientY,
   };
   let active = false;
+  let cancelled = false;
   let currentOrder: string[] = [];
   const gesture = {
     move(this: void, moveEvent: PointerEvent) {
-      if (moveEvent.pointerId !== start.pointerId) return;
+      if (cancelled || moveEvent.pointerId !== start.pointerId) return;
       if (!active) {
         if (!movedEnough(start, moveEvent)) return;
         active = true;
@@ -83,20 +92,19 @@ function dragGestureOf({ event, rowId, latest, setDraggingId, dragCleanup }: Ges
       gesture.finish(cancelEvent, true);
     },
     keyDown(this: void, keyEvent: KeyboardEvent) {
-      if (keyEvent.key !== "Escape" || !active) return;
+      if (keyEvent.key !== "Escape" || !active || cancelled) return;
       keyEvent.preventDefault();
-      gesture.cleanup();
-      suppressNextClick();
+      cancelled = true;
       setDraggingId(null);
       latest.current.cancelDrag();
     },
-    finish(this: void, finishEvent: PointerEvent, cancelled: boolean) {
+    finish(this: void, finishEvent: PointerEvent, pointerCancelled: boolean) {
       if (finishEvent.pointerId !== start.pointerId) return;
       gesture.cleanup();
-      if (!active) return;
+      if (!active && !cancelled) return;
       suppressNextClick();
       setDraggingId(null);
-      if (cancelled) latest.current.cancelDrag();
+      if (cancelled || pointerCancelled) latest.current.cancelDrag();
       else latest.current.commitDrag(currentOrder, rowId);
     },
     cleanup(this: void) {

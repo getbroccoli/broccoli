@@ -4,8 +4,11 @@ import type { FilterField } from "@getbroccoli/web-sdk/ui";
 
 import {
   hasListViewAddressOverrides,
+  listViewMemoryAllowed,
+  pinnedViewSearch,
   removedListViewSearch,
   resolveOpenListViewSlug,
+  stableOpenListViewSlug,
 } from "./listViewBrowser";
 import { type DeclaredListView, type ListViewRow, resolveListViewTabs } from "./personalListViews";
 
@@ -99,6 +102,74 @@ it("returns no view and no memory change when nothing is remembered and no tabs 
   const result = resolveOpenListViewSlug({}, [], undefined);
 
   expect(result).toEqual({ slug: null, fallback: undefined });
+});
+
+it("allows view memory when enabled, signed in and settled", () => {
+  expect(listViewMemoryAllowed(true, "user-1", false, false)).toBe(true);
+});
+
+it.for([
+  { name: "disabled", enabled: false, userId: "user-1", pending: false, failed: false },
+  {
+    name: "missing a signed-in user",
+    enabled: true,
+    userId: undefined,
+    pending: false,
+    failed: false,
+  },
+  { name: "pending", enabled: true, userId: "user-1", pending: true, failed: false },
+  { name: "failed", enabled: true, userId: "user-1", pending: false, failed: true },
+])("disallows view memory when $name", ({ enabled, userId, pending, failed }) => {
+  expect(listViewMemoryAllowed(enabled, userId, pending, failed)).toBe(false);
+});
+
+it.for([
+  { name: "chips", patch: { chips: [] } },
+  { name: "sort", patch: { sort: "date" } },
+  { name: "group", patch: { group: "status" } },
+])("pins the open view when a plain restored view's patch defines $name", ({ patch }) => {
+  expect(pinnedViewSearch({}, "saved-view-1", patch)).toEqual({
+    ...patch,
+    view: "saved-view-1",
+  });
+});
+
+it("does not pin the open view when the address already names a view", () => {
+  const patch = { chips: [] };
+
+  expect(pinnedViewSearch({ view: "planned-jobs" }, "saved-view-1", patch)).toEqual(patch);
+});
+
+it("does not pin the open view when no view is open", () => {
+  const patch = { chips: [] };
+
+  expect(pinnedViewSearch({}, null, patch)).toEqual(patch);
+});
+
+it("does not pin a view when the patch defines no address override", () => {
+  expect(pinnedViewSearch({}, "saved-view-1", {})).toStrictEqual({});
+  expect(pinnedViewSearch({}, "saved-view-1", { columns: undefined })).toStrictEqual({
+    columns: undefined,
+  });
+});
+
+it("leaves a patch that already includes a view unchanged", () => {
+  const patch = { view: "planned-jobs" };
+
+  expect(pinnedViewSearch({}, "saved-view-1", patch)).toStrictEqual(patch);
+});
+
+it("keeps a still-visible previous slug when the resolved implicit tab changed", () => {
+  expect(stableOpenListViewSlug("all-items", visibleTabs(), "saved-view-1")).toBe("saved-view-1");
+});
+
+it.for([
+  { name: "null", previous: null },
+  { name: "undefined", previous: undefined },
+  { name: "empty", previous: "" },
+  { name: "no longer visible", previous: "saved-deleted" },
+])("returns the resolved slug when the previous slug is $name", ({ previous }) => {
+  expect(stableOpenListViewSlug("all-items", visibleTabs(), previous)).toBe("all-items");
 });
 
 const LIST_ID = "jobs";

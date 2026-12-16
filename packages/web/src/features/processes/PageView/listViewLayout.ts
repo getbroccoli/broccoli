@@ -64,35 +64,16 @@ export function readLastSelectedListView(
   }
 }
 
-/** Remembers the view a UI action selected; write failures are ignored. */
-export function writeLastSelectedListView(
+/** Remembers a selected view, or clears the remembered view when slug is null; failures are ignored. */
+export function setLastSelectedListView(
   storage: ListViewStorage,
   userId: string,
   listId: string,
-  slug: string,
+  slug: string | null,
 ): void {
-  write(storage, listViewLastSelectedKey(userId, listId), JSON.stringify(slug));
-}
-
-/** Clears the remembered view for a list; remove failures are ignored. */
-export function clearLastSelectedListView(
-  storage: ListViewStorage,
-  userId: string,
-  listId: string,
-): void {
-  remove(storage, listViewLastSelectedKey(userId, listId));
-}
-
-/** Replaces stale memory with the fallback view, or clears it when there is none. */
-export function rememberListViewFallback(
-  storage: ListViewStorage,
-  userId: string,
-  listId: string,
-  fallback: string | null | undefined,
-): void {
-  if (fallback === undefined) return;
-  if (fallback === null) clearLastSelectedListView(storage, userId, listId);
-  else writeLastSelectedListView(storage, userId, listId, fallback);
+  const key = listViewLastSelectedKey(userId, listId);
+  if (slug === null) remove(storage, key);
+  else write(storage, key, JSON.stringify(slug));
 }
 
 /** Reads one view's browser layout; unreadable storage counts as no layout. */

@@ -1,9 +1,8 @@
-import { type ApolloCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import type { ApolloCache } from "@getbroccoli/web-sdk/data";
 import type { FilterField } from "@getbroccoli/web-sdk/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { ReorderListViewsDocument, type ReorderListViewsInput } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { rememberReorderedListViews } from "../cache";
@@ -13,10 +12,11 @@ import {
   listViewMoveState,
   type ListViewRow,
   movedListViewOrder,
-  reorderListViewIds,
+  reorderListViewIdsForOwnOrder,
   resolveListViewTabs,
   type ResolvedListView,
 } from "./personalListViews";
+import { useReorderQueue, useReorderSaver } from "./useListViewReorderQueue";
 
 type Input = {
   enabled: boolean;
@@ -27,7 +27,7 @@ type Input = {
   declared: readonly DeclaredListView[];
   chipFields: readonly FilterField[];
   filterBar: boolean;
-  refetchViews: () => void;
+  reconcileViews: () => Promise<boolean>;
 };
 
 type OrderState = {
@@ -37,13 +37,11 @@ type OrderState = {
   status: string;
 };
 
-type QueuedReorder = { ids: string[]; version: number };
-
 type BaseContext = {
   tabs: readonly ResolvedListView[];
   setCurrent: (changes: Partial<OrderState>) => void;
   dragStart: { current: string[] | undefined };
-  enqueue: (ids: string[]) => void;
+  enqueue: (ownOrder: readonly string[]) => void;
 };
 
 type ActionContext = BaseContext & {
@@ -60,24 +58,34 @@ export function useListViewReorder({
   declared,
   chipFields,
   filterBar,
-  refetchViews,
+  reconcileViews,
 }: Input) {
   const identity = enabled && userId ? `${userId}\u0000${listId}` : "";
   const { current, setCurrent, dragStart } = useOrderState(identity);
-  const saveRef = useReorderSaver({ listId, cache, refetchViews });
-  const { enqueue } = useReorderQueue({
-    identity,
-    save: saveRef,
-    onLatestSaved: () => setCurrent({ pendingOrder: undefined }),
-    onFailure: () =>
-      toast.error(t("processes.list.saveViewFailed"), { id: "list-view-save-failed" }),
-  });
+  const saveRef = useReorderSaver({ listId });
+  const tabsRef = useRef<readonly ResolvedListView[]>([]);
   const order = current.dragOrder ?? current.pendingOrder;
   const orderedRows = useMemo(() => applyListViewOrder(rows, order), [rows, order]);
   const tabs = useMemo(
     () => resolveListViewTabs(declared, orderedRows, chipFields, filterBar),
     [declared, orderedRows, chipFields, filterBar],
   );
+  useEffect(() => {
+    tabsRef.current = tabs;
+  });
+  const { enqueue } = useReorderQueue({
+    identity,
+    save: saveRef,
+    requestIdsFor: (ownOrder) => reorderListViewIdsForOwnOrder(tabsRef.current, ownOrder),
+    onSaved: async (nextRows) =>
+      rememberReorderedListViews(cache, listId, nextRows) || (await reconcileViews()),
+    onLatestSaved: () => setCurrent({ pendingOrder: undefined }),
+    onInvalidRefusal: () => {
+      void reconcileViews();
+    },
+    onFailed: () =>
+      toast.error(t("processes.list.saveViewFailed"), { id: "list-view-save-failed" }),
+  });
   const base = { tabs, setCurrent, dragStart, enqueue };
   const persistOwnOrder = (nextOwnIds: readonly string[], movedId: string) =>
     persistListViewOrder(base, nextOwnIds, movedId);
@@ -104,78 +112,6 @@ function useOrderState(identity: string) {
   return { current, setCurrent, dragStart };
 }
 
-function useReorderSaver({
-  listId,
-  cache,
-  refetchViews,
-}: {
-  listId: string;
-  cache: ApolloCache;
-  refetchViews: () => void;
-}) {
-  const [reorderViews] = usePayloadMutation(ReorderListViewsDocument);
-  const saveRef = useRef<(ids: string[]) => Promise<boolean>>(() => Promise.resolve(false));
-  useEffect(() => {
-    saveRef.current = async (ids) => {
-      try {
-        const result = await reorderViews({
-          variables: { input: { listId, ids } satisfies ReorderListViewsInput },
-        });
-        if (!result.listViews) return false;
-        if (!rememberReorderedListViews(cache, listId, result.listViews)) refetchViews();
-        return true;
-      } catch {
-        return false;
-      }
-    };
-  });
-  return saveRef;
-}
-
-function useReorderQueue({
-  identity,
-  save,
-  onLatestSaved,
-  onFailure,
-}: {
-  identity: string;
-  save: { current: (ids: string[]) => Promise<boolean> };
-  onLatestSaved: () => void;
-  onFailure: () => void;
-}) {
-  const queued = useRef<QueuedReorder | null>(null);
-  const running = useRef(false);
-  const version = useRef(0);
-  const session = useRef(0);
-  useEffect(
-    () => () => {
-      session.current += 1;
-      queued.current = null;
-      running.current = false;
-      version.current = 0;
-    },
-    [identity],
-  );
-  const enqueue = (ids: string[]) => {
-    version.current += 1;
-    queued.current = { ids, version: version.current };
-    if (running.current) return;
-    running.current = true;
-    const currentSession = session.current;
-    void drainReorderQueue({
-      queued,
-      running,
-      save,
-      isCurrent: () => session.current === currentSession,
-      onSaved: (job) => {
-        if (job.version === version.current) onLatestSaved();
-      },
-      onFailed: onFailure,
-    });
-  };
-  return { enqueue };
-}
-
 function reorderActionsFor(context: ActionContext) {
   return {
     moveOwnView: (openSlug: string | null, delta: -1 | 1) =>
@@ -200,7 +136,7 @@ function persistListViewOrder(
     dragOrder: undefined,
     ...(status ? { status } : {}),
   });
-  enqueue(reorderIdsForOwnOrder(tabs, nextOwnIds));
+  enqueue(nextOwnIds);
 }
 
 function moveListViewOneStep(
@@ -243,46 +179,8 @@ function commitListViewDrag(
   persistOwnOrder(ownIds, movedId);
 }
 
-async function drainReorderQueue({
-  queued,
-  running,
-  save,
-  isCurrent,
-  onSaved,
-  onFailed,
-}: {
-  queued: { current: QueuedReorder | null };
-  running: { current: boolean };
-  save: { current: (ids: string[]) => Promise<boolean> };
-  isCurrent: () => boolean;
-  onSaved: (job: QueuedReorder) => void;
-  onFailed: () => void;
-}) {
-  try {
-    while (queued.current && isCurrent()) {
-      const job = queued.current;
-      queued.current = null;
-      const saved = await save.current(job.ids);
-      if (!isCurrent()) return;
-      if (saved) onSaved(job);
-      else onFailed();
-    }
-  } finally {
-    if (isCurrent()) running.current = false;
-  }
-}
-
 function ownRowIds(tabs: readonly ResolvedListView[]): string[] {
   return tabs.filter(({ own }) => own).flatMap(({ row }) => (row ? [row.id] : []));
-}
-
-function reorderIdsForOwnOrder(
-  tabs: readonly ResolvedListView[],
-  ownIds: readonly string[],
-): string[] {
-  const ids = reorderListViewIds(tabs);
-  const ownCount = tabs.filter(({ own }) => own).length;
-  return [...ids.slice(0, ids.length - ownCount), ...ownIds];
 }
 
 function sameOrder(left: readonly string[], right: readonly string[]): boolean {

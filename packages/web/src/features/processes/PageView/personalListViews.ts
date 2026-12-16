@@ -121,6 +121,24 @@ export function reorderListViewIds(tabs: readonly ResolvedListView[]): string[] 
   return tabs.flatMap(({ row }) => (row ? [row.id] : []));
 }
 
+/** Visible row ids with own and orphan rows following a queued own-view order. */
+export function reorderListViewIdsForOwnOrder(
+  tabs: readonly ResolvedListView[],
+  ownOrder: readonly string[],
+): string[] {
+  const moduleIds = tabs.flatMap(({ own, row }) => (!own && row ? [row.id] : []));
+  const currentOwnIds = tabs.flatMap(({ own, row }) => (own && row ? [row.id] : []));
+  const currentOwn = new Set(currentOwnIds);
+  const seen = new Set<string>();
+  const orderedOwn: string[] = [];
+  for (const id of ownOrder) {
+    if (!currentOwn.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    orderedOwn.push(id);
+  }
+  return [...moduleIds, ...orderedOwn, ...currentOwnIds.filter((id) => !seen.has(id))];
+}
+
 /** Where the open view sits among the person's own views and which moves are allowed. */
 export function listViewMoveState(
   tabs: readonly ResolvedListView[],

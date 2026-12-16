@@ -86,6 +86,31 @@ export function hasListViewAddressOverrides(search: ListSearch): boolean {
   return ADDRESS_OVERRIDE_KEYS.some((key) => search[key] !== undefined);
 }
 
+/** Whether the views query has settled for a signed-in person, so view memory may be read or written. */
+export function listViewMemoryAllowed(
+  enabled: boolean,
+  userId: string | undefined,
+  pending: boolean,
+  failed: boolean,
+): boolean {
+  return enabled && Boolean(userId) && !pending && !failed;
+}
+
+/**
+ * Adds the open view to an address patch that would otherwise let its override win over a
+ * remembered view. Explicit views and patches without an override stay as given.
+ */
+export function pinnedViewSearch(
+  search: ListSearch,
+  openSlug: string | null,
+  patch: ListSearch,
+): ListSearch {
+  if (!openSlug || typeof search.view === "string" || !hasListViewAddressOverrides(patch)) {
+    return patch;
+  }
+  return { ...patch, view: openSlug };
+}
+
 /** The open tab slug and the stale memory replacement a plain address may need. */
 export function resolveOpenListViewSlug(
   search: ListSearch,
@@ -109,6 +134,16 @@ export function resolveOpenListViewSlug(
     };
   }
   return { slug: first, fallback: undefined };
+}
+
+/** Keeps the open view while it is still visible after tabs change order. */
+export function stableOpenListViewSlug(
+  resolvedSlug: string | null,
+  tabs: readonly ResolvedListView[],
+  previousSlug: string | null | undefined,
+): string | null {
+  if (previousSlug && tabs.some(({ slug }) => slug === previousSlug)) return previousSlug;
+  return resolvedSlug;
 }
 
 /** Copies the effective open view's layout, folded groups and widths to a new view's keys. */

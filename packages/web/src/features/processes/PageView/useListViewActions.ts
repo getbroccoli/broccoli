@@ -18,14 +18,14 @@ import { removeDeletedListView, removeRestoredListViews } from "../cache";
 import {
   browserStorage,
   clearedListSearch,
+  listViewMemoryAllowed,
   listViewTargetInput,
   removedListViewSearch,
 } from "./listViewBrowser";
 import {
-  clearLastSelectedListView,
   removeListViewBrowserState,
   removeListViewBrowserStates,
-  writeLastSelectedListView,
+  setLastSelectedListView,
 } from "./listViewLayout";
 import type { ListSearch } from "./listQueryOf";
 import {
@@ -49,6 +49,9 @@ type RestoreViewsRun = ReturnType<
 >[0];
 
 type Input = {
+  enabled: boolean;
+  viewsPending: boolean;
+  viewsFailed: boolean;
   userId: string | undefined;
   listId: string;
   cache: ApolloCache;
@@ -69,8 +72,12 @@ type Input = {
 /** Deleting or hiding the open view, and restoring the module's built-in views. */
 export function useListViewActions(input: Input) {
   const { openTab, tabs } = input;
-  const [deleteView] = usePayloadMutation(DeleteListViewDocument);
-  const [restoreViews] = usePayloadMutation(RestoreBuiltInListViewsDocument);
+  // The saved-view cache helpers merge these responses, so Apollo must not normalize them.
+  const [deleteView] = usePayloadMutation(DeleteListViewDocument, { fetchPolicy: "no-cache" });
+  const [restoreViews] = usePayloadMutation(RestoreBuiltInListViewsDocument, {
+    // Restore has no row payload to cache, so Apollo must not write one.
+    fetchPolicy: "no-cache",
+  });
   const [deleteTarget, setDeleteTarget] = useState<ResolvedListView | null>(null);
   const confirmDelete = async () => {
     const target = deleteTarget;
@@ -121,7 +128,7 @@ async function performDelete(
     if (userId) removeListViewBrowserState(browserStorage(), userId, listId, target.slug);
     const nextSearch = removedListViewSearch(openSlug, target.slug, tabs);
     if (nextSearch) {
-      rememberSelectedListView(userId, listId, nextSearch.view);
+      rememberSelectedListView(input, nextSearch.view);
       navigate(nextSearch);
     }
   } catch {
@@ -170,7 +177,7 @@ async function performRestore(input: Input & { restoreViews: RestoreViewsRun }):
       browser.reset();
       navigate({ view: nextSlug, ...clearedListSearch() });
     }
-    rememberSelectedListView(userId, listId, openSlug ? nextSlug : remaining[0]?.slug);
+    rememberSelectedListView(input, openSlug ? nextSlug : remaining[0]?.slug);
   } catch {
     toast.error(t("processes.list.restoreFailed"));
   } finally {
@@ -179,11 +186,10 @@ async function performRestore(input: Input & { restoreViews: RestoreViewsRun }):
 }
 
 function rememberSelectedListView(
-  userId: string | undefined,
-  listId: string,
+  input: Pick<Input, "enabled" | "userId" | "listId" | "viewsPending" | "viewsFailed">,
   slug: string | null | undefined,
 ): void {
-  if (!userId) return;
-  if (slug) writeLastSelectedListView(browserStorage(), userId, listId, slug);
-  else clearLastSelectedListView(browserStorage(), userId, listId);
+  const { enabled, userId, listId, viewsPending, viewsFailed } = input;
+  if (!userId || !listViewMemoryAllowed(enabled, userId, viewsPending, viewsFailed)) return;
+  setLastSelectedListView(browserStorage(), userId, listId, slug ?? null);
 }

@@ -13,6 +13,9 @@ it("cancels a pending chip save before resetting the view", async () => {
     userId: "user-1",
     listId: "jobs",
     openSlug: "planned-jobs",
+    search: {},
+    viewsPending: false,
+    viewsFailed: false,
     browser: {
       writeLayout: () => {},
       writeFolded: () => {},

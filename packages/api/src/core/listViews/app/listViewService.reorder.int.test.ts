@@ -110,9 +110,13 @@ test.for([
 test("refuses a duplicate id", async ({ orm, seed }) => {
   await seedPeople(seed);
   const views = listViewService(orm);
-  const view = await views.save(OWNER, { listId: LIST_ID, name: "Mine", chips: [] });
+  const first = await views.save(OWNER, { listId: LIST_ID, name: "First", chips: [] });
+  const second = await views.save(OWNER, { listId: LIST_ID, name: "Second", chips: [] });
 
-  await expectInvalidIds(() => views.reorder(OWNER, { listId: LIST_ID, ids: [view.id, view.id] }));
+  await expectInvalidIds(() =>
+    views.reorder(OWNER, { listId: LIST_ID, ids: [first.id, first.id] }),
+  );
+  expect(await views.list(OWNER, LIST_ID)).toEqual([first, second]);
 });
 
 test("refuses more ids than the maximum number of saved views", async ({ orm, seed }) => {
@@ -126,12 +130,13 @@ test("refuses more ids than the maximum number of saved views", async ({ orm, se
 test("refuses an unknown id", async ({ orm, seed }) => {
   await seedPeople(seed);
   const views = listViewService(orm);
-  const view = await views.save(OWNER, { listId: LIST_ID, name: "Mine", chips: [] });
+  const first = await views.save(OWNER, { listId: LIST_ID, name: "First", chips: [] });
+  const second = await views.save(OWNER, { listId: LIST_ID, name: "Second", chips: [] });
 
   await expectInvalidIds(() =>
-    views.reorder(OWNER, { listId: LIST_ID, ids: [view.id, randomUUID()] }),
+    views.reorder(OWNER, { listId: LIST_ID, ids: [first.id, randomUUID()] }),
   );
-  expect(await views.list(OWNER, LIST_ID)).toEqual([view]);
+  expect(await views.list(OWNER, LIST_ID)).toEqual([first, second]);
 });
 
 test("refuses another person's view id with the same invalid ids error", async ({ orm, seed }) => {
@@ -144,9 +149,7 @@ test("refuses another person's view id with the same invalid ids error", async (
     chips: [],
   });
 
-  await expectInvalidIds(() =>
-    views.reorder(OWNER, { listId: LIST_ID, ids: [own.id, employeeView.id] }),
-  );
+  await expectInvalidIds(() => views.reorder(OWNER, { listId: LIST_ID, ids: [employeeView.id] }));
   expect(await views.list(OWNER, LIST_ID)).toEqual([own]);
   expect(await views.list(EMPLOYEE, LIST_ID)).toEqual([employeeView]);
 });
@@ -157,20 +160,20 @@ test("refuses a view id from another list of the same person", async ({ orm, see
   const jobsView = await views.save(OWNER, { listId: LIST_ID, name: "Jobs view", chips: [] });
   const peopleView = await views.save(OWNER, { listId: "people", name: "People view", chips: [] });
 
-  await expectInvalidIds(() =>
-    views.reorder(OWNER, { listId: LIST_ID, ids: [peopleView.id, jobsView.id] }),
-  );
+  await expectInvalidIds(() => views.reorder(OWNER, { listId: LIST_ID, ids: [peopleView.id] }));
   expect(await views.list(OWNER, LIST_ID)).toEqual([jobsView]);
+  expect(await views.list(OWNER, "people")).toEqual([peopleView]);
 });
 
-test("refuses a hidden row id when no visible rows exist", async ({ orm, seed }) => {
+test("refuses a hidden row id when a visible row exists", async ({ orm, seed }) => {
   await seedPeople(seed);
   const views = listViewService(orm);
+  const own = await views.save(OWNER, { listId: LIST_ID, name: "Mine", chips: [] });
   const hidden = (await views.delete(OWNER, { listId: LIST_ID, builtIn: "planned-jobs" }))
     .listView!;
 
   await expectInvalidIds(() => views.reorder(OWNER, { listId: LIST_ID, ids: [hidden.id] }));
-  expect(await views.list(OWNER, LIST_ID)).toEqual([hidden]);
+  expect(await views.list(OWNER, LIST_ID)).toEqual([own, hidden]);
 });
 
 test("refuses when a visible row is missing from ids", async ({ orm, seed }) => {

@@ -9,6 +9,7 @@ import {
   ormOf,
   sql,
   type Orm,
+  type OrmTransaction,
   type Tx,
 } from "@getbroccoli/sdk/db";
 
@@ -46,7 +47,12 @@ export interface ListViewRepository {
     builtIn: string,
     maxRows: number,
   ): Promise<StoredListView | null>;
-  update(id: string, changes: ListViewChanges): Promise<StoredListView | undefined>;
+  update(
+    userId: string,
+    listId: string,
+    id: string,
+    changes: ListViewChanges,
+  ): Promise<StoredListView | undefined>;
   deleteById(userId: string, listId: string, id: string): Promise<StoredListView | undefined>;
   deleteBuiltIns(userId: string, listId: string): Promise<StoredListView[]>;
   reorder(userId: string, listId: string, ids: readonly string[]): Promise<StoredListView[] | null>;
@@ -63,12 +69,7 @@ type ListViewChanges = Partial<Pick<StoredListView, "name" | "hidden" | "chips">
 export function listViewRepository(database: Orm | Tx): ListViewRepository {
   const db = ormOf(database);
   return {
-    list: (userId, listId) =>
-      db
-        .select()
-        .from(listViews)
-        .where(and(eq(listViews.userId, userId), eq(listViews.listId, listId)))
-        .orderBy(asc(listViews.position), asc(listViews.createdAt), asc(listViews.id)),
+    list: (userId, listId) => orderedRows(db, userId, listId),
     findMetaById: async (userId, listId, id) => {
       const [row] = await db
         .select({
@@ -78,9 +79,7 @@ export function listViewRepository(database: Orm | Tx): ListViewRepository {
           hidden: listViews.hidden,
         })
         .from(listViews)
-        .where(
-          and(eq(listViews.id, id), eq(listViews.userId, userId), eq(listViews.listId, listId)),
-        );
+        .where(and(eq(listViews.id, id), listScope(userId, listId)));
       return row;
     },
     findMetaByBuiltIn: async (userId, listId, builtIn) => {
@@ -92,35 +91,21 @@ export function listViewRepository(database: Orm | Tx): ListViewRepository {
           hidden: listViews.hidden,
         })
         .from(listViews)
-        .where(
-          and(
-            eq(listViews.userId, userId),
-            eq(listViews.listId, listId),
-            eq(listViews.builtIn, builtIn),
-          ),
-        );
+        .where(and(listScope(userId, listId), eq(listViews.builtIn, builtIn)));
       return row;
     },
     findById: async (userId, listId, id) => {
       const [row] = await db
         .select()
         .from(listViews)
-        .where(
-          and(eq(listViews.id, id), eq(listViews.userId, userId), eq(listViews.listId, listId)),
-        );
+        .where(and(eq(listViews.id, id), listScope(userId, listId)));
       return row;
     },
     findByBuiltIn: async (userId, listId, builtIn) => {
       const [row] = await db
         .select()
         .from(listViews)
-        .where(
-          and(
-            eq(listViews.userId, userId),
-            eq(listViews.listId, listId),
-            eq(listViews.builtIn, builtIn),
-          ),
-        );
+        .where(and(listScope(userId, listId), eq(listViews.builtIn, builtIn)));
       return row;
     },
     insert: async (view, maxRows) => {
@@ -141,13 +126,7 @@ export function listViewRepository(database: Orm | Tx): ListViewRepository {
         const [existing] = await tx
           .select({ id: listViews.id })
           .from(listViews)
-          .where(
-            and(
-              eq(listViews.userId, view.userId),
-              eq(listViews.listId, view.listId),
-              eq(listViews.builtIn, view.builtIn),
-            ),
-          );
+          .where(and(listScope(view.userId, view.listId), eq(listViews.builtIn, view.builtIn)));
         if (!existing && (await countRows(tx, view.userId, view.listId)) >= maxRows) {
           return null;
         }
@@ -170,13 +149,7 @@ export function listViewRepository(database: Orm | Tx): ListViewRepository {
         const [existing] = await tx
           .select({ id: listViews.id })
           .from(listViews)
-          .where(
-            and(
-              eq(listViews.userId, userId),
-              eq(listViews.listId, listId),
-              eq(listViews.builtIn, builtIn),
-            ),
-          );
+          .where(and(listScope(userId, listId), eq(listViews.builtIn, builtIn)));
         if (!existing && (await countRows(tx, userId, listId)) >= maxRows) return null;
         const position = existing ? 0 : await nextPosition(tx, userId, listId);
         const [row] = await tx
@@ -191,63 +164,74 @@ export function listViewRepository(database: Orm | Tx): ListViewRepository {
         return row!;
       });
     },
-    update: async (id, changes) => {
-      const [row] = await db.update(listViews).set(changes).where(eq(listViews.id, id)).returning();
-      return row;
-    },
-    deleteById: async (userId, listId, id) => {
-      const [row] = await db
-        .delete(listViews)
-        .where(
-          and(
-            eq(listViews.id, id),
-            eq(listViews.userId, userId),
-            eq(listViews.listId, listId),
-            or(isNull(listViews.builtIn), eq(listViews.hidden, false)),
-          ),
-        )
-        .returning();
-      return row;
-    },
+    update: async (userId, listId, id, changes) =>
+      db.transaction(async (tx) => {
+        await lockList(tx, userId, listId);
+        const [row] = await tx
+          .update(listViews)
+          .set(changes)
+          .where(and(eq(listViews.id, id), listScope(userId, listId)))
+          .returning();
+        return row;
+      }),
+    deleteById: async (userId, listId, id) =>
+      db.transaction(async (tx) => {
+        await lockList(tx, userId, listId);
+        const [row] = await tx
+          .delete(listViews)
+          .where(
+            and(
+              eq(listViews.id, id),
+              listScope(userId, listId),
+              or(isNull(listViews.builtIn), eq(listViews.hidden, false)),
+            ),
+          )
+          .returning();
+        return row;
+      }),
     deleteBuiltIns: (userId, listId) =>
-      db
-        .delete(listViews)
-        .where(
-          and(
-            eq(listViews.userId, userId),
-            eq(listViews.listId, listId),
-            isNotNull(listViews.builtIn),
-          ),
-        )
-        .returning(),
+      db.transaction(async (tx) => {
+        await lockList(tx, userId, listId);
+        return tx
+          .delete(listViews)
+          .where(and(listScope(userId, listId), isNotNull(listViews.builtIn)))
+          .returning();
+      }),
     reorder: async (userId, listId, ids) => {
       return db.transaction(async (tx) => {
         await lockList(tx, userId, listId);
-        const rows = await orderedRows(tx, userId, listId);
-        const visibleIds = rows.filter(({ hidden }) => !hidden).map(({ id }) => id);
-        if (!sameIdSet(visibleIds, ids)) return null;
-        for (const [index, id] of ids.entries()) {
-          await tx
-            .update(listViews)
-            .set({ position: index + 1 })
-            .where(
-              and(eq(listViews.id, id), eq(listViews.userId, userId), eq(listViews.listId, listId)),
-            );
-        }
+        const visible = await tx
+          .select({ id: listViews.id })
+          .from(listViews)
+          .where(and(listScope(userId, listId), eq(listViews.hidden, false)));
+        if (
+          !sameIdSet(
+            visible.map(({ id }) => id),
+            ids,
+          )
+        )
+          return null;
+        await applyPositions(tx, userId, listId, ids);
         return orderedRows(tx, userId, listId);
       });
     },
   };
 }
 
-type DbTransaction = Parameters<Parameters<Orm["transaction"]>[0]>[0];
-
-function orderedRows(tx: DbTransaction, userId: string, listId: string): Promise<StoredListView[]> {
+function orderedRows(
+  tx: Orm | OrmTransaction,
+  userId: string,
+  listId: string,
+): Promise<StoredListView[]> {
   return tx
     .select()
     .from(listViews)
-    .where(and(eq(listViews.userId, userId), eq(listViews.listId, listId)))
+    .where(listScope(userId, listId))
     .orderBy(asc(listViews.position), asc(listViews.createdAt), asc(listViews.id));
+}
+
+function listScope(userId: string, listId: string) {
+  return and(eq(listViews.userId, userId), eq(listViews.listId, listId));
 }
 
 function sameIdSet(visibleIds: readonly string[], ids: readonly string[]): boolean {
@@ -256,23 +240,44 @@ function sameIdSet(visibleIds: readonly string[], ids: readonly string[]): boole
   return ids.every((id) => visible.has(id));
 }
 
-async function nextPosition(tx: DbTransaction, userId: string, listId: string): Promise<number> {
+async function applyPositions(
+  tx: OrmTransaction,
+  userId: string,
+  listId: string,
+  ids: readonly string[],
+): Promise<void> {
+  if (ids.length === 0) return;
+  const positions = sql.join(
+    ids.map((id, index) => sql`(${id}::uuid, ${index + 1}::int)`),
+    sql`, `,
+  );
+  await tx.execute(sql`
+    update ${listViews}
+    set position = ordered.position
+    from (values ${positions}) as ordered(id, position)
+    where ${listViews.id} = ordered.id
+      and ${listViews.userId} = ${userId}
+      and ${listViews.listId} = ${listId}
+  `);
+}
+
+async function nextPosition(tx: OrmTransaction, userId: string, listId: string): Promise<number> {
   const [row] = await tx
     .select({ next: sql<number>`coalesce(max(${listViews.position}), 0) + 1` })
     .from(listViews)
-    .where(and(eq(listViews.userId, userId), eq(listViews.listId, listId)));
+    .where(listScope(userId, listId));
   return row?.next ?? 1;
 }
 
-async function lockList(tx: DbTransaction, userId: string, listId: string): Promise<void> {
+async function lockList(tx: OrmTransaction, userId: string, listId: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${userId}:${listId}`}))`);
 }
 
-async function countRows(tx: DbTransaction, userId: string, listId: string): Promise<number> {
+async function countRows(tx: OrmTransaction, userId: string, listId: string): Promise<number> {
   const [row] = await tx
     .select({ count: sql<number>`count(*)::int` })
     .from(listViews)
-    .where(and(eq(listViews.userId, userId), eq(listViews.listId, listId)));
+    .where(listScope(userId, listId));
   return row?.count ?? 0;
 }
 

@@ -48,6 +48,7 @@ export function usePersonalListViews({
   const writeInput = { ...state, navigate, beforeWrite: cancelAndSettle, pauseAutosave };
   const navigation = useListViewNavigation({
     ...state,
+    search,
     navigate,
     cancelPendingSaves: () => cancelAndSettle(),
   });
@@ -73,7 +74,7 @@ export function usePersonalListViews({
     refetchViews: state.refetchViews,
     browserRevision: state.browser.revision,
     setChips: (next: FilterChip[]) => {
-      navigate({ chips: next });
+      navigation.changeSearch({ chips: next });
       schedule(next);
     },
     ...navigation,

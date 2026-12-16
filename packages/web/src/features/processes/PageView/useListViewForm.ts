@@ -15,9 +15,10 @@ import {
   browserStorage,
   clearedListSearch,
   copyCreatedListView,
+  listViewMemoryAllowed,
   listViewTargetInput,
 } from "./listViewBrowser";
-import { writeLastSelectedListView } from "./listViewLayout";
+import { setLastSelectedListView } from "./listViewLayout";
 import type { ListSearch } from "./listQueryOf";
 import {
   listViewNameProblem,
@@ -45,6 +46,9 @@ export type ListViewFormState = {
 };
 
 type Input = {
+  enabled: boolean;
+  viewsPending: boolean;
+  viewsFailed: boolean;
   openTab: ResolvedListView | undefined;
   tabs: readonly ResolvedListView[];
   query: {
@@ -66,6 +70,9 @@ type Input = {
 };
 
 type SubmitInput = {
+  enabled: boolean;
+  viewsPending: boolean;
+  viewsFailed: boolean;
   form: ListViewFormState;
   openTab: ResolvedListView;
   chips: readonly FilterChip[];
@@ -84,7 +91,8 @@ type SubmitInput = {
 /** The New view and Rename view popover state and save. */
 export function useListViewForm(input: Input) {
   const { openTab, tabs, query, filterBar, declaredNames } = input;
-  const [saveView] = usePayloadMutation(SaveListViewDocument);
+  // The saved-view cache helpers merge this response, so Apollo must not normalize it.
+  const [saveView] = usePayloadMutation(SaveListViewDocument, { fetchPolicy: "no-cache" });
   const [form, setForm] = useState<ListViewFormState | null>(null);
   const nextDraft = useRef(0);
   const formRef = useRef<ListViewFormState | null>(null);
@@ -186,7 +194,11 @@ async function submitFormValues(
           savedSlug,
           input.query,
         );
-        writeLastSelectedListView(browserStorage(), input.userId, input.listId, savedSlug);
+        if (
+          listViewMemoryAllowed(input.enabled, input.userId, input.viewsPending, input.viewsFailed)
+        ) {
+          setLastSelectedListView(browserStorage(), input.userId, input.listId, savedSlug);
+        }
       }
       input.navigate({ view: savedSlug, ...clearedListSearch() });
     }

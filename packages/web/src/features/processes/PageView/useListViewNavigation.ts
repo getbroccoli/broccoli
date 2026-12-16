@@ -1,9 +1,14 @@
 import type { ListSearch } from "./listQueryOf";
-import { browserStorage, clearedListSearch } from "./listViewBrowser";
+import {
+  browserStorage,
+  clearedListSearch,
+  listViewMemoryAllowed,
+  pinnedViewSearch,
+} from "./listViewBrowser";
 import {
   clearListViewLayout,
   type ListViewLayout,
-  writeLastSelectedListView,
+  setLastSelectedListView,
 } from "./listViewLayout";
 
 type Browser = {
@@ -20,6 +25,9 @@ type Input = {
   userId: string | undefined;
   listId: string;
   openSlug: string | null;
+  search: ListSearch;
+  viewsPending: boolean;
+  viewsFailed: boolean;
   browser: Browser;
   navigate: (patch: ListSearch) => void;
   cancelPendingSaves: () => Promise<void>;
@@ -31,16 +39,28 @@ export function useListViewNavigation({
   userId,
   listId,
   openSlug,
+  search,
+  viewsPending,
+  viewsFailed,
   browser,
   navigate,
   cancelPendingSaves,
 }: Input) {
   const write = (patch: ListSearch) =>
-    changeListViewSearch(patch, { enabled, userId, listId, openSlug, browser, navigate });
+    changeListViewSearch(patch, {
+      enabled,
+      userId,
+      openSlug,
+      search,
+      browser,
+      navigate,
+    });
   return {
     changeSearch: write,
     changeView: (slug: string) => {
-      if (enabled && userId) writeLastSelectedListView(browserStorage(), userId, listId, slug);
+      if (userId && listViewMemoryAllowed(enabled, userId, viewsPending, viewsFailed)) {
+        setLastSelectedListView(browserStorage(), userId, listId, slug);
+      }
       navigate({ view: slug, ...clearedListSearch() });
     },
     resetView: async () => {
@@ -56,27 +76,35 @@ export function useListViewNavigation({
 
 function changeListViewSearch(
   patch: ListSearch,
-  { enabled, userId, openSlug, browser, navigate }: Omit<Input, "cancelPendingSaves">,
+  {
+    enabled,
+    userId,
+    openSlug,
+    search,
+    browser,
+    navigate,
+  }: Omit<Input, "cancelPendingSaves" | "listId" | "viewsPending" | "viewsFailed">,
 ): void {
   if (!enabled || !userId || !openSlug || "view" in patch) return navigate(patch);
   const hasLayout = "sort" in patch || "columns" in patch || "group" in patch || "folded" in patch;
-  if (!hasLayout) return navigate(patch);
-  if ("sort" in patch || "columns" in patch || "group" in patch) {
-    const next: ListViewLayout = {
-      sort: browser.layout?.sort ?? null,
-      columns: browser.layout?.columns ? [...browser.layout.columns] : null,
-      group: browser.layout?.group ?? null,
-    };
-    if ("sort" in patch) next.sort = typeof patch.sort === "string" ? patch.sort : null;
-    if ("columns" in patch) {
-      next.columns = Array.isArray(patch.columns) ? [...patch.columns] : null;
+  if (hasLayout) {
+    if ("sort" in patch || "columns" in patch || "group" in patch) {
+      const next: ListViewLayout = {
+        sort: browser.layout?.sort ?? null,
+        columns: browser.layout?.columns ? [...browser.layout.columns] : null,
+        group: browser.layout?.group ?? null,
+      };
+      if ("sort" in patch) next.sort = typeof patch.sort === "string" ? patch.sort : null;
+      if ("columns" in patch) {
+        next.columns = Array.isArray(patch.columns) ? [...patch.columns] : null;
+      }
+      if ("group" in patch) next.group = typeof patch.group === "string" ? patch.group : null;
+      browser.writeLayout(next);
     }
-    if ("group" in patch) next.group = typeof patch.group === "string" ? patch.group : null;
-    browser.writeLayout(next);
+    if ("group" in patch) browser.clearFolded();
+    else if ("folded" in patch) {
+      browser.writeFolded(Array.isArray(patch.folded) ? [...patch.folded] : []);
+    }
   }
-  if ("group" in patch) browser.clearFolded();
-  else if ("folded" in patch) {
-    browser.writeFolded(Array.isArray(patch.folded) ? [...patch.folded] : []);
-  }
-  navigate(patch);
+  navigate(pinnedViewSearch(search, openSlug, patch));
 }

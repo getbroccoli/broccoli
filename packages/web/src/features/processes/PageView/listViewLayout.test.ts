@@ -2,7 +2,6 @@ import { expect, it } from "vitest";
 
 import type { ListSearch } from "./listQueryOf";
 import {
-  clearLastSelectedListView,
   clearListViewLayout,
   copyListViewBrowserState,
   listViewLastSelectedKey,
@@ -18,10 +17,9 @@ import {
   parseListViewFolded,
   parseListViewLayout,
   readLastSelectedListView,
-  rememberListViewFallback,
   removeListViewBrowserState,
   removeListViewBrowserStates,
-  writeLastSelectedListView,
+  setLastSelectedListView,
 } from "./listViewLayout";
 
 const USER_ID = "user-1";
@@ -97,7 +95,7 @@ it("treats a throwing last view read as no remembered view", () => {
 it("writes the remembered last view as a JSON string", () => {
   const storage = memoryStorage();
 
-  writeLastSelectedListView(storage, USER_ID, LIST_ID, "saved-view-1");
+  setLastSelectedListView(storage, USER_ID, LIST_ID, "saved-view-1");
 
   expect(storage.getItem(listViewLastSelectedKey(USER_ID, LIST_ID))).toBe(
     JSON.stringify("saved-view-1"),
@@ -114,14 +112,14 @@ it("ignores a throwing last view write", () => {
     removeItem: () => {},
   };
 
-  expect(() => writeLastSelectedListView(storage, USER_ID, LIST_ID, "saved-view-1")).not.toThrow();
+  expect(() => setLastSelectedListView(storage, USER_ID, LIST_ID, "saved-view-1")).not.toThrow();
 });
 
 it("clears the remembered last view", () => {
   const key = listViewLastSelectedKey(USER_ID, LIST_ID);
   const storage = memoryStorage({ [key]: JSON.stringify("saved-view-1") });
 
-  clearLastSelectedListView(storage, USER_ID, LIST_ID);
+  setLastSelectedListView(storage, USER_ID, LIST_ID, null);
 
   expect(storage.getItem(key)).toBeNull();
 });
@@ -135,34 +133,7 @@ it("ignores a throwing last view clear", () => {
     },
   };
 
-  expect(() => clearLastSelectedListView(storage, USER_ID, LIST_ID)).not.toThrow();
-});
-
-it("replaces stale last view memory with a fallback view slug", () => {
-  const key = listViewLastSelectedKey(USER_ID, LIST_ID);
-  const storage = memoryStorage({ [key]: JSON.stringify("saved-deleted") });
-
-  rememberListViewFallback(storage, USER_ID, LIST_ID, "all-items");
-
-  expect(storage.getItem(key)).toBe(JSON.stringify("all-items"));
-});
-
-it("clears last view memory when there is no fallback view", () => {
-  const key = listViewLastSelectedKey(USER_ID, LIST_ID);
-  const storage = memoryStorage({ [key]: JSON.stringify("saved-deleted") });
-
-  rememberListViewFallback(storage, USER_ID, LIST_ID, null);
-
-  expect(storage.getItem(key)).toBeNull();
-});
-
-it("leaves last view memory untouched when the fallback is undefined", () => {
-  const key = listViewLastSelectedKey(USER_ID, LIST_ID);
-  const storage = memoryStorage({ [key]: JSON.stringify("saved-view-1") });
-
-  rememberListViewFallback(storage, USER_ID, LIST_ID, undefined);
-
-  expect(storage.getItem(key)).toBe(JSON.stringify("saved-view-1"));
+  expect(() => setLastSelectedListView(storage, USER_ID, LIST_ID, null)).not.toThrow();
 });
 
 it("parses a saved layout", () => {

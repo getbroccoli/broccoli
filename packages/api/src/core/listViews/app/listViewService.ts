@@ -166,16 +166,13 @@ async function saveListView(
     throw invalidInput([{ field: "id", code: "invalid" }]);
   }
   if (input.id != null) {
-    const id = uuidOf(input.id);
-    const existing = await repository.findMetaById(userId, listId, id);
-    if (!existing) throw notFound();
-    const previous = logger.isLevelEnabled("debug")
-      ? ((await repository.findById(userId, listId, id)) ?? existing)
-      : existing;
-    const row = await repository.update(existing.id, { name, chips, hidden: false });
-    if (!row) throw notFound();
-    logSaved(logger, userId, listId, previous, row);
-    return present(row);
+    return updateExistingView(repository, logger, {
+      userId,
+      listId,
+      id: uuidOf(input.id),
+      name,
+      chips,
+    });
   }
   if (input.builtIn != null) {
     return saveBuiltInView(
@@ -201,6 +198,27 @@ async function saveListView(
   );
   if (!row) throw tooManyViews();
   logger.info({ userId, listId, viewId: row.id, action: "create" }, "List view saved");
+  return present(row);
+}
+
+async function updateExistingView(
+  repository: ListViewRepository,
+  logger: Logger,
+  target: { userId: string; listId: string; id: string; name: string; chips: unknown[] },
+): Promise<ListView> {
+  const { userId, listId, id, name, chips } = target;
+  const existing = await repository.findMetaById(userId, listId, id);
+  if (!existing) throw notFound();
+  const previous = logger.isLevelEnabled("debug")
+    ? ((await repository.findById(userId, listId, id)) ?? existing)
+    : existing;
+  const row = await repository.update(userId, listId, existing.id, {
+    name,
+    chips,
+    hidden: false,
+  });
+  if (!row) throw notFound();
+  logSaved(logger, userId, listId, previous, row);
   return present(row);
 }
 

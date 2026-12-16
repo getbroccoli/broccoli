@@ -6,6 +6,7 @@ import {
   listViewMoveState,
   type ListViewRow,
   movedListViewOrder,
+  reorderListViewIdsForOwnOrder,
   reorderListViewIds,
   resolveListViewTabs,
   splitListViewTabs,
@@ -96,6 +97,36 @@ it("lists edited built-in row ids then own and orphan row ids and omits untouche
   const tabs = resolveListViewTabs(declared, rows, [], false);
 
   expect(reorderListViewIds(tabs)).toEqual(["planned-row", "closed-row", "own-1", "orphan-1"]);
+});
+
+it("keeps edited built-in row ids first in module order when ordering own rows", () => {
+  const rows = [
+    builtInRow("closed-row", "closed-jobs", "My closed", 1),
+    builtInRow("planned-row", "planned-jobs", "My planned", 2),
+    ownRow("a", "A", 3),
+  ];
+  const tabs = resolveListViewTabs(declared, rows, [], false);
+
+  expect(reorderListViewIdsForOwnOrder(tabs, ["a"])).toEqual(["planned-row", "closed-row", "a"]);
+});
+
+it("drops a deleted id from a queued own order", () => {
+  const tabs = resolveListViewTabs(declared, [ownRow("a", "A", 1), ownRow("b", "B", 2)], [], false);
+
+  expect(reorderListViewIdsForOwnOrder(tabs, ["gone", "b", "a"])).toEqual(["b", "a"]);
+});
+
+it("appends a newly created own row after a queued own order", () => {
+  const rows = [ownRow("a", "A", 1), ownRow("b", "B", 2), ownRow("new", "New", 3)];
+  const tabs = resolveListViewTabs(declared, rows, [], false);
+
+  expect(reorderListViewIdsForOwnOrder(tabs, ["b", "a"])).toEqual(["b", "a", "new"]);
+});
+
+it("ignores duplicate ids in a queued own order", () => {
+  const tabs = resolveListViewTabs(declared, [ownRow("a", "A", 1), ownRow("b", "B", 2)], [], false);
+
+  expect(reorderListViewIdsForOwnOrder(tabs, ["b", "b", "a"])).toEqual(["b", "a"]);
 });
 
 it("reorders own tabs after module tabs with a pending order", () => {
