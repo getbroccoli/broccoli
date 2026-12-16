@@ -68,6 +68,19 @@ export function clearedListSearch() {
   };
 }
 
+/** The address patch that opens the first remaining tab after the open view is removed, or null. */
+export function removedListViewSearch(
+  openSlug: string | null,
+  removedSlug: string,
+  tabs: readonly ResolvedListView[],
+): ListSearch | null {
+  if (openSlug !== removedSlug) return null;
+  return {
+    view: tabs.find(({ slug }) => slug !== removedSlug)?.slug,
+    ...clearedListSearch(),
+  };
+}
+
 /** The open tab slug: the requested tab when shown, else the first tab, else null. */
 export function openListViewSlug(
   search: ListSearch,

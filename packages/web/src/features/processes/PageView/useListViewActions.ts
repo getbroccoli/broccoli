@@ -1,6 +1,6 @@
 import { type ApolloCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import type { FilterField } from "@getbroccoli/web-sdk/ui";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -15,7 +15,12 @@ import {
 import { t } from "@/i18n";
 
 import { removeDeletedListView, removeRestoredListViews } from "../cache";
-import { browserStorage, clearedListSearch, listViewTargetInput } from "./listViewBrowser";
+import {
+  browserStorage,
+  clearedListSearch,
+  listViewTargetInput,
+  removedListViewSearch,
+} from "./listViewBrowser";
 import { removeListViewBrowserState, removeListViewBrowserStates } from "./listViewLayout";
 import type { ListSearch } from "./listQueryOf";
 import {
@@ -62,16 +67,11 @@ export function useListViewActions(input: Input) {
   const [deleteView] = usePayloadMutation(DeleteListViewDocument);
   const [restoreViews] = usePayloadMutation(RestoreBuiltInListViewsDocument);
   const [deleteTarget, setDeleteTarget] = useState<ResolvedListView | null>(null);
-  const openSlugRef = useRef(input.openSlug);
-  useEffect(() => {
-    openSlugRef.current = input.openSlug;
-  });
-  const readOpenSlug = () => openSlugRef.current;
   const confirmDelete = async () => {
     const target = deleteTarget;
     if (!target) return;
     setDeleteTarget(null);
-    await performDelete({ ...input, target, deleteView, readOpenSlug });
+    await performDelete({ ...input, target, deleteView });
   };
   return {
     deleteTarget,
@@ -80,16 +80,12 @@ export function useListViewActions(input: Input) {
     },
     cancelDelete: () => setDeleteTarget(null),
     confirmDelete,
-    restore: () => performRestore({ ...input, restoreViews, readOpenSlug }),
+    restore: () => performRestore({ ...input, restoreViews }),
   };
 }
 
 async function performDelete(
-  input: Input & {
-    target: ResolvedListView;
-    deleteView: DeleteViewRun;
-    readOpenSlug: () => string | null;
-  },
+  input: Input & { target: ResolvedListView; deleteView: DeleteViewRun },
 ): Promise<void> {
   const {
     target,
@@ -97,11 +93,11 @@ async function performDelete(
     listId,
     cache,
     tabs,
+    openSlug,
     navigate,
     deleteView,
     beforeWrite,
     pauseAutosave,
-    readOpenSlug,
   } = input;
   const releasePause = pauseAutosave(target.target);
   try {
@@ -118,10 +114,8 @@ async function performDelete(
       input.refetchViews();
     }
     if (userId) removeListViewBrowserState(browserStorage(), userId, listId, target.slug);
-    if (readOpenSlug() === target.slug) {
-      const next = tabs.find(({ slug }) => slug !== target.slug);
-      navigate({ view: next?.slug, ...clearedListSearch() });
-    }
+    const nextSearch = removedListViewSearch(openSlug, target.slug, tabs);
+    if (nextSearch) navigate(nextSearch);
   } catch {
     toast.error(t("processes.list.deleteFailed"));
   } finally {
@@ -129,9 +123,7 @@ async function performDelete(
   }
 }
 
-async function performRestore(
-  input: Input & { restoreViews: RestoreViewsRun; readOpenSlug: () => string | null },
-): Promise<void> {
+async function performRestore(input: Input & { restoreViews: RestoreViewsRun }): Promise<void> {
   const {
     userId,
     listId,
@@ -148,7 +140,6 @@ async function performRestore(
     beforeWrite,
     pauseAutosave,
     refetchViews,
-    readOpenSlug,
   } = input;
   const browserSlugs = builtInListViewSlugs(declared, rows);
   const activeTab = tabs.find(({ slug }) => slug === openSlug);
@@ -159,8 +150,7 @@ async function performRestore(
     const result = await restoreViews({ variables: { listId } });
     if (!removeRestoredListViews(cache, listId, result.deletedListViewIds ?? [])) refetchViews();
     if (userId) removeListViewBrowserStates(browserStorage(), userId, listId, browserSlugs);
-    const current = readOpenSlug();
-    if (!current || !browserSlugs.includes(current)) return;
+    if (!openSlug || !browserSlugs.includes(openSlug)) return;
     browser.reset();
     const remaining = resolveListViewTabs(
       declared,
@@ -168,7 +158,9 @@ async function performRestore(
       chipFields,
       filterBar,
     );
-    const nextSlug = remaining.some(({ slug }) => slug === current) ? current : remaining[0]?.slug;
+    const nextSlug = remaining.some(({ slug }) => slug === openSlug)
+      ? openSlug
+      : remaining[0]?.slug;
     navigate({ view: nextSlug, ...clearedListSearch() });
   } catch {
     toast.error(t("processes.list.restoreFailed"));
