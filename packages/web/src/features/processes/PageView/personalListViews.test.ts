@@ -4,6 +4,7 @@ import type { RecordListFilter } from "@getbroccoli/web-sdk/pages";
 import type { FilterChip, FilterField } from "@getbroccoli/web-sdk/ui";
 
 import {
+  builtInListViewSlugs,
   type DeclaredListView,
   type ListViewRow,
   resolveListViewTabs,
@@ -29,6 +30,34 @@ const chipFields: FilterField[] = [
 
 it("makes a saved view's slug from its id", () => {
   expect(savedListViewSlug("view-1")).toBe("saved-view-1");
+});
+
+it("lists declared module and edited built-in slugs for restore, excluding own views", () => {
+  const declared: DeclaredListView[] = [{ name: "All jobs" }, { name: "Planned jobs" }];
+  const rows: ListViewRow[] = [
+    {
+      id: "view-1",
+      listId: LIST_ID,
+      builtIn: "planned-jobs",
+      name: "My planned",
+      hidden: false,
+      chips: [],
+    },
+    {
+      id: "view-2",
+      listId: LIST_ID,
+      builtIn: null,
+      name: "Mine",
+      hidden: false,
+      chips: [],
+    },
+  ];
+
+  expect(builtInListViewSlugs(declared, rows)).toEqual([
+    "all-jobs",
+    "planned-jobs",
+    "saved-view-1",
+  ]);
 });
 
 it("keeps untouched module views in declared order with their name, slug and target", () => {

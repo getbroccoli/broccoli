@@ -179,14 +179,12 @@ function emptyValue(operator: FilterOperator): unknown {
 }
 
 const calendarDate = z.iso.date().refine((value) => value >= "0001-01-01");
-const scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const storable = z.string().refine((value) => value.isWellFormed() && !value.includes("\0"));
+const scalar = z.union([storable, z.number(), z.boolean(), z.null()]);
 const CHIP_VALUES = {
-  text: z
-    .string()
-    .max(1000)
-    .refine((value) => value.isWellFormed() && !value.includes("\0")),
+  text: storable.max(1000),
   scalar,
-  list: z.array(z.string()).max(100),
+  list: z.array(storable).max(100),
   range: z.tuple([scalar, scalar]),
   none: z.null(),
 };

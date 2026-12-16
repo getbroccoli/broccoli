@@ -31,7 +31,7 @@ export function ListViewPhoneMenu({ personal, activeSlug }: Props) {
             type="button"
             variant="ghost"
             size="sm"
-            className="max-w-full min-w-0"
+            className="min-h-11 max-w-full min-w-0 md:min-h-7"
             aria-label={`${t("processes.list.views")}: ${active?.name ?? ""}`}
           />
         }
@@ -101,11 +101,11 @@ function PhoneItem({
       aria-current={active ? "page" : undefined}
       onClick={onClick}
       className={cn(
-        "truncate rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
+        "flex min-h-11 items-center rounded-md px-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
         active && "bg-muted font-medium",
       )}
     >
-      {children}
+      <span className="min-w-0 truncate">{children}</span>
     </button>
   );
 }

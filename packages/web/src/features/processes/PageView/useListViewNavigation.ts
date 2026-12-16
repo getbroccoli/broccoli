@@ -18,6 +18,7 @@ type Input = {
   openSlug: string | null;
   browser: Browser;
   navigate: (patch: ListSearch) => void;
+  cancelPendingSaves: () => Promise<void>;
 };
 
 /** Address writes that also keep the open view's browser layout and folded groups in step. */
@@ -28,13 +29,15 @@ export function useListViewNavigation({
   openSlug,
   browser,
   navigate,
+  cancelPendingSaves,
 }: Input) {
   const write = (patch: ListSearch) =>
     changeListViewSearch(patch, { enabled, userId, listId, openSlug, browser, navigate });
   return {
     changeSearch: write,
     changeView: (slug: string) => navigate({ view: slug, ...clearedListSearch() }),
-    resetView: () => {
+    resetView: async () => {
+      await cancelPendingSaves();
       if (enabled && userId && openSlug) {
         clearListViewLayout(browserStorage(), userId, listId, openSlug);
         browser.clear();
@@ -46,7 +49,7 @@ export function useListViewNavigation({
 
 function changeListViewSearch(
   patch: ListSearch,
-  { enabled, userId, openSlug, browser, navigate }: Input,
+  { enabled, userId, openSlug, browser, navigate }: Omit<Input, "cancelPendingSaves">,
 ): void {
   if (!enabled || !userId || !openSlug || "view" in patch) return navigate(patch);
   const hasLayout = "sort" in patch || "columns" in patch || "group" in patch || "folded" in patch;

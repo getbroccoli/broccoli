@@ -1,5 +1,4 @@
 import { type ApolloCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
-import { tabSlugOf } from "@getbroccoli/web-sdk/pages";
 import type { FilterField } from "@getbroccoli/web-sdk/ui";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -20,13 +19,13 @@ import { browserStorage, clearedListSearch, listViewTargetInput } from "./listVi
 import { removeListViewBrowserState, removeListViewBrowserStates } from "./listViewLayout";
 import type { ListSearch } from "./listQueryOf";
 import {
+  builtInListViewSlugs,
   canDeleteListView,
   type DeclaredListView,
   type ListViewRow,
   type ListViewTarget,
   type ResolvedListView,
   resolveListViewTabs,
-  savedListViewSlug,
 } from "./personalListViews";
 
 type DeleteViewRun = ReturnType<
@@ -151,7 +150,7 @@ async function performRestore(
     refetchViews,
     readOpenSlug,
   } = input;
-  const browserSlugs = affectedBrowserSlugs(declared, rows);
+  const browserSlugs = builtInListViewSlugs(declared, rows);
   const activeTab = tabs.find(({ slug }) => slug === openSlug);
   const affectsActive = Boolean(activeTab && browserSlugs.includes(activeTab.slug));
   const releasePause = affectsActive && activeTab ? pauseAutosave(activeTab.target) : undefined;
@@ -176,18 +175,4 @@ async function performRestore(
   } finally {
     releasePause?.();
   }
-}
-
-function affectedBrowserSlugs(
-  declared: readonly DeclaredListView[],
-  rows: readonly ListViewRow[],
-): string[] {
-  return [
-    ...new Set([
-      ...declared.map(({ name }) => tabSlugOf(name)),
-      ...rows
-        .filter(({ builtIn }) => builtIn !== null)
-        .flatMap(({ id, builtIn }) => [builtIn!, savedListViewSlug(id)]),
-    ]),
-  ];
 }

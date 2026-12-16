@@ -29,7 +29,7 @@ export function useListViewState({ props, fields, chipFields, search, listId }: 
   const cache = useCache();
   const declared = useMemo(() => props.views ?? [], [props.views]);
   const filterBar = Boolean(props.filterBar);
-  const { rows, loading, refetch } = useListViewRows(enabled, listId);
+  const { rows, loading, failed, refetch } = useListViewRows(enabled, listId);
   const tabs = useMemo(
     () => resolveListViewTabs(declared, rows, chipFields, filterBar),
     [declared, rows, chipFields, filterBar],
@@ -61,6 +61,7 @@ export function useListViewState({ props, fields, chipFields, search, listId }: 
     openTab,
     identity,
     viewsPending: enabled && loading,
+    viewsFailed: failed,
     refetchViews: refetch,
     browser,
     query,
@@ -70,11 +71,16 @@ export function useListViewState({ props, fields, chipFields, search, listId }: 
 function useListViewRows(
   enabled: boolean,
   listId: string,
-): { rows: ListViewRow[]; loading: boolean; refetch: () => void } {
-  const { data, loading, refetch } = useQuery(ListViewsDocument, {
+): { rows: ListViewRow[]; loading: boolean; failed: boolean; refetch: () => void } {
+  const { data, loading, error, refetch } = useQuery(ListViewsDocument, {
     variables: { listId },
     skip: !enabled,
     fetchPolicy: "cache-first",
   });
-  return { rows: data?.listViews ?? [], loading, refetch: () => void refetch() };
+  return {
+    rows: data?.listViews ?? [],
+    loading,
+    failed: Boolean(error) && !data,
+    refetch: () => void refetch(),
+  };
 }

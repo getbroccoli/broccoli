@@ -33,7 +33,7 @@ export function RecordListToolbarMenu({ list: { query, changeSearch, personal } 
           {t("processes.list.resetColumns")}
         </DropdownMenuItem>
       )}
-      <DropdownMenuItem onClick={personal.resetView}>
+      <DropdownMenuItem onClick={() => void personal.resetView()}>
         {t("processes.list.resetView")}
       </DropdownMenuItem>
     </>

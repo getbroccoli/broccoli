@@ -301,6 +301,18 @@ it("rejects a notAnyOf chip with a non-array value", () => {
   ).toBe(false);
 });
 
+it.each<{ name: string; chip: FilterChip }>([
+  { name: "NUL in a range", chip: { field: "date", operator: "between", value: ["\u0000", "b"] } },
+  {
+    name: "surrogate in a range",
+    chip: { field: "date", operator: "between", value: ["\uD800", "b"] },
+  },
+  { name: "NUL in a scalar", chip: { field: "f", operator: "is", value: "a\u0000b" } },
+  { name: "surrogate in a list", chip: { field: "f", operator: "notAnyOf", value: ["a\uD800b"] } },
+])("rejects a chip with $name", ({ chip }) => {
+  expect(filterChipSchema.safeParse(chip).success).toBe(false);
+});
+
 it.each<{ operator: FilterOperator; condition: Omit<FieldFilter, "field"> }>([
   { operator: "isAnyOf", condition: { inJson: ["truck-1"] } },
   { operator: "notAnyOf", condition: { notInJson: ["truck-1"] } },

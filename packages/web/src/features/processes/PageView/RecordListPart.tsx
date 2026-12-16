@@ -51,17 +51,17 @@ export function RecordListPart({
     element.props,
     Boolean(bindings?.checkState) || changeEvent.bound || Boolean(element.props.bulkSetFields),
   );
-  const { types, type, query, after, changeSearch, viewer, resetPending } = listState;
+  const { types, type, query, after, changeSearch, viewer, resetPending, personal } = listState;
   const { listRead, connection, groupCount, more, total, tableGroups, rows, matching, pager } =
     shownRowsOf(listState, element.props.recordType);
   const { refresh: refreshPage } = useContext(PageCall);
   const listId = useRecordListId(element.props.recordType);
-  const widths = widthsOfListView(listId, listState.personal.enabled, query.view);
+  const widths = widthsOfListView(listId, personal.enabled, query.view);
   const { columns, sort, hasToolbar } = query;
   const main = hasToolbar || query.views.length > 0;
   const hasFilterBar = Boolean(element.props.filterBar && type);
   const canFilter = viewer.canFilter;
-  const showControls = main || hasFilterBar || listState.personal.canRestore;
+  const showControls = main || hasFilterBar || personal.canRestore;
   const filtered = query.viewerFilter.length > 0 || viewer.chipFilters.length > 0;
   // The first list of a tab counts it; it reports after each load.
   useTabRowCount(
@@ -74,7 +74,10 @@ export function RecordListPart({
   const fields = columnsFieldsOf(columns, type);
   const labels = useLinkedLabels(fields, rows);
   const refused = types.data && !type;
-  const failed = (types.error && !types.data) || (listRead.error && !listRead.data);
+  const failed =
+    (types.error && !types.data) ||
+    (listRead.error && !listRead.data) ||
+    Boolean(personal.viewsFailed);
   const check = useRowCheck(
     checkField,
     type?.fields.find(({ name }) => name === checkField)?.label ?? "",
@@ -96,8 +99,12 @@ export function RecordListPart({
   const notice = listNotice({
     refused,
     failed,
-    // The rows wait on the record type, so a failed type read is the one to try again.
-    retry: () => void (types.error ? types.refetch() : listRead.refetch()),
+    // The rows wait on the record type and views, so retry the read that failed first.
+    retry: () => {
+      if (types.error) void types.refetch();
+      else if (personal.viewsFailed) personal.refetchViews();
+      else void listRead.refetch();
+    },
   });
   const summary = summaryOf(notice, total, type?.label, type?.labelPlural);
   const isLoading = listRead.loading && Boolean(listRead.data);
@@ -155,7 +162,7 @@ export function RecordListPart({
     <RecordListData
       tableColumns={tableColumns}
       widths={widths}
-      browserRevision={listState.personal.browserRevision}
+      browserRevision={personal.browserRevision}
       hasToolbar={hasToolbar}
       changeSearch={changeSearch}
       shownRows={shownRows}

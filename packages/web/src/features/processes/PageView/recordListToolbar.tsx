@@ -39,7 +39,7 @@ export function recordListToolbar({
     },
     resetView: () => {
       reopen?.();
-      list.personal.resetView();
+      return list.personal.resetView();
     },
   };
   const parts: RecordListToolbarProps = {

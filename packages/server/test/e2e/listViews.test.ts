@@ -202,6 +202,25 @@ test("refuses a taken view name with a typed field error payload", async ({ env 
   });
 });
 
+test("refuses a range chip with a NUL bound as an invalid chips field", async ({ env }) => {
+  await env.seed.owner();
+  const ada = await signInEmployee(env, "Ada");
+
+  const refused = await saveView(ada.browser, {
+    listId: LIST_ID,
+    name: "Mine",
+    chips: [{ field: "date", operator: "between", value: ["2026-01-01\u0000", "2026-01-02"] }],
+  });
+
+  expect(refused).toMatchObject({
+    listView: null,
+    error: {
+      __typename: "InvalidInputError",
+      fields: [{ field: "chips", code: "invalid" }],
+    },
+  });
+});
+
 test("refuses selecting a view by both id and builtIn", async ({ env }) => {
   await env.seed.owner();
   const ada = await signInEmployee(env, "Ada");

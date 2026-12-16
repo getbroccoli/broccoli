@@ -43,22 +43,18 @@ export function usePersonalListViews({
     state.cache,
     state.refetchViews,
   );
-  const { flush, schedule, cancelAndSettle: beforeWrite, pause: pauseAutosave } = chips;
-  const navigation = useListViewNavigation({ ...state, navigate });
+  const { flush, schedule, cancelAndSettle, pause: pauseAutosave } = chips;
+  const writeInput = { ...state, navigate, beforeWrite: cancelAndSettle, pauseAutosave };
+  const navigation = useListViewNavigation({
+    ...state,
+    navigate,
+    cancelPendingSaves: () => cancelAndSettle(),
+  });
   const form = useListViewForm({
-    ...state,
+    ...writeInput,
     declaredNames: state.declared.map(({ name }) => name),
-    navigate,
-    beforeWrite,
-    pauseAutosave,
   });
-  const actions = useListViewActions({
-    ...state,
-    chipFields,
-    navigate,
-    beforeWrite,
-    pauseAutosave,
-  });
+  const actions = useListViewActions({ ...writeInput, chipFields });
   useEffect(() => () => flush(), [state.identity, flush]);
   const split = splitListViewTabs(state.tabs);
   return {
@@ -71,6 +67,8 @@ export function usePersonalListViews({
     canRestore: canRestoreBuiltInListViews(state.rows),
     query: state.query,
     viewsPending: state.viewsPending,
+    viewsFailed: state.viewsFailed,
+    refetchViews: state.refetchViews,
     browserRevision: state.browser.revision,
     setChips: (next: FilterChip[]) => {
       navigate({ chips: next });

@@ -40,10 +40,22 @@ export function ListViewForm({ form, onNameChange, onSubmit, onCancel }: Props) 
         </p>
       )}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={form.busy}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="min-h-11 md:min-h-7"
+          onClick={onCancel}
+          disabled={form.busy}
+        >
           {t("processes.list.cancel")}
         </Button>
-        <Button type="submit" size="sm" disabled={form.busy || invalid}>
+        <Button
+          type="submit"
+          size="sm"
+          className="min-h-11 md:min-h-7"
+          disabled={form.busy || invalid}
+        >
           {form.mode === "new" ? t("processes.list.create") : t("processes.list.rename")}
         </Button>
       </div>

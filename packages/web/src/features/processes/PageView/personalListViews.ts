@@ -95,6 +95,21 @@ export function canRestoreBuiltInListViews(rows: readonly ListViewRow[]): boolea
   return rows.some(({ builtIn }) => builtIn !== null);
 }
 
+/** The browser slugs restore removes: declared module views and every saved built-in row. */
+export function builtInListViewSlugs(
+  declared: readonly DeclaredListView[],
+  rows: readonly ListViewRow[],
+): string[] {
+  return [
+    ...new Set([
+      ...declared.map(({ name }) => tabSlugOf(name)),
+      ...rows
+        .filter(({ builtIn }) => builtIn !== null)
+        .flatMap(({ id, builtIn }) => [builtIn!, savedListViewSlug(id)]),
+    ]),
+  ];
+}
+
 /** Why a typed view name cannot be saved, or null when it can. */
 export function listViewNameProblem(
   raw: string,
