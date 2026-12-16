@@ -33,15 +33,26 @@ interface RegisteredToolHandle {
  */
 export function guardedToolRegistrar(
   server: AgentToolRegistrar,
-  onRegister?: (name: string, annotations: unknown) => void,
+  {
+    wrapCallback,
+  }: {
+    wrapCallback?: (annotations: unknown, callback: ToolHandler) => ToolHandler;
+  } = {},
 ): AgentToolRegistrar {
   const register = server.registerTool.bind(server) as unknown as RawRegistration;
   return {
     registerTool: ((name: string, config: ToolRegistration, callback: ToolHandler) => {
-      onRegister?.(name, config.annotations);
-      const guarded = guardRegistration(name, config, callback);
+      const scoped = wrapCallback ? wrapCallback(config.annotations, callback) : callback;
+      const guarded = guardRegistration(name, config, scoped);
       const handle = register(name, guarded.config, guarded.callback) as RegisteredToolHandle;
-      guardUpdates(name, handle, callback, config.inputSchema === undefined);
+      guardUpdates(
+        name,
+        handle,
+        scoped,
+        config.inputSchema === undefined,
+        config.annotations,
+        wrapCallback,
+      );
       return handle;
     }) as unknown as AgentToolRegistrar["registerTool"],
   };
@@ -70,6 +81,8 @@ function guardUpdates(
   handle: RegisteredToolHandle,
   callback: ToolHandler,
   registeredWithoutInput: boolean,
+  annotations: unknown,
+  wrapCallback?: (annotations: unknown, callback: ToolHandler) => ToolHandler,
 ): void {
   let current = callback;
   let withoutInputNow = registeredWithoutInput;
@@ -81,7 +94,8 @@ function guardUpdates(
       ? guardedInputSchema(name, updates.paramsSchema)
       : undefined;
     if (updates.paramsSchema) withoutInputNow = false;
-    if (updates.callback) current = updates.callback;
+    if (updates.callback)
+      current = wrapCallback ? wrapCallback(annotations, updates.callback) : updates.callback;
     if (updates.callback || wasWithoutInput !== withoutInputNow) {
       replaced.callback = withoutInputNow ? withoutInput(current) : current;
     }

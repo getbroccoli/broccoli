@@ -3,7 +3,7 @@ import { Eye, Pencil, type Icon, Prohibit, WarningCircle } from "@phosphor-icons
 import type { AgentActivityOutcome } from "@/__generated__/graphql";
 
 /** How each kind of agent activity row looks: its icon and tile colours. */
-export const ACTIVITY_LOOKS = {
+const ACTIVITY_LOOKS = {
   read: {
     Icon: Eye,
     tile: "bg-[oklch(0.965_0.004_90)] text-[oklch(0.5_0.012_80)]",
@@ -20,10 +20,9 @@ export const ACTIVITY_LOOKS = {
     Icon: WarningCircle,
     tile: "bg-amber-50 text-amber-800",
   },
-} satisfies Record<ActivityRowLook, Look>;
+} satisfies Record<string, Look>;
 
 type Look = { Icon: Icon; tile: string };
-type ActivityRowLook = "read" | "change" | "refused" | "failed";
 
 /** The look of one row: answered reads stay quiet, answered changes and problems have their own. */
 export function activityRowLook({

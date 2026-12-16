@@ -1,4 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync } from "node:fs";
 import type express from "express";
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
@@ -138,11 +139,12 @@ export function registerMcpAgentTools(
 ): void {
   const { reach } = caller;
   const { tools, toolParts, sandboxes } = dependencies;
-  const readOnlyHints = new Map<string, boolean>();
-  const registrar = guardedToolRegistrar(server, (name, annotations) => {
-    readOnlyHints.set(name, isReadOnlyTool(annotations));
+  const readOnly = new AsyncLocalStorage<boolean>();
+  const registrar = guardedToolRegistrar(server, {
+    wrapCallback: (annotations, callback) => (input, extra) =>
+      readOnly.run(isReadOnlyTool(annotations), () => callback(input, extra)),
   });
-  const run: AgentToolRun = (call) => resultOf(call, caller, dependencies, readOnlyHints);
+  const run: AgentToolRun = (call) => resultOf(call, caller, dependencies, readOnly);
   registerBuiltInTools(registrar, caller, tools, run);
   registerModuleToolParts(registrar, caller, toolParts, run);
   // The approval card is a person's decision, so no token reaches its tools.
@@ -280,11 +282,11 @@ async function resultOf<T extends object>(
   { tool, answer, countOf, split }: AgentToolCall<T>,
   caller: AgentCaller,
   { activity, logger }: { activity: AgentActivityService; logger: Logger },
-  readOnlyHints: ReadonlyMap<string, boolean>,
+  readOnly: AsyncLocalStorage<boolean>,
 ) {
   const { ctx } = caller;
   const userId = ctx.user?.userId;
-  const record = activityRecorder(activity, caller, tool, readOnlyHints);
+  const record = activityRecorder(activity, caller, tool, readOnly.getStore() === true);
   try {
     const value = await answer();
     const { shown, meta } = split ? split(value) : { shown: value, meta: undefined };
@@ -345,11 +347,10 @@ function activityRecorder(
   activity: AgentActivityService,
   caller: AgentCaller,
   tool: string,
-  readOnlyHints: ReadonlyMap<string, boolean>,
+  readOnly: boolean,
 ) {
   const { ctx, clientId } = caller;
   const agentTokenId = agentTokenIdOf(caller);
-  const readOnly = readOnlyHints.get(tool) === true;
   return (outcome: AgentActivityOutcome, resultCount: number | null = null) =>
     activity.recordCall(ctx, {
       clientId,
