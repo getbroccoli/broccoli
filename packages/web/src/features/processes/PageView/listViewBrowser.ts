@@ -81,15 +81,34 @@ export function removedListViewSearch(
   };
 }
 
-/** The open tab slug: the requested tab when shown, else the first tab, else null. */
-export function openListViewSlug(
+/** Whether the address sets any list override that wins over a remembered view. */
+export function hasListViewAddressOverrides(search: ListSearch): boolean {
+  return ADDRESS_OVERRIDE_KEYS.some((key) => search[key] !== undefined);
+}
+
+/** The open tab slug and the stale memory replacement a plain address may need. */
+export function resolveOpenListViewSlug(
   search: ListSearch,
   tabs: readonly ResolvedListView[],
-): string | null {
-  const asked = search.view;
-  return typeof asked === "string" && tabs.some(({ slug }) => slug === asked)
-    ? asked
-    : (tabs[0]?.slug ?? null);
+  remembered: string | undefined,
+): { slug: string | null; fallback?: string | null } {
+  const first = tabs[0]?.slug ?? null;
+  if (typeof search.view === "string") {
+    const asked = search.view;
+    return {
+      slug: tabs.some(({ slug }) => slug === asked) ? asked : first,
+      fallback: undefined,
+    };
+  }
+  if (hasListViewAddressOverrides(search)) return { slug: first, fallback: undefined };
+  if (remembered !== undefined) {
+    const restored = tabs.some(({ slug }) => slug === remembered) ? remembered : first;
+    return {
+      slug: restored,
+      fallback: restored === remembered ? undefined : restored,
+    };
+  }
+  return { slug: first, fallback: undefined };
 }
 
 /** Copies the effective open view's layout, folded groups and widths to a new view's keys. */
@@ -124,3 +143,5 @@ export function copyCreatedListView(
     query.folded,
   );
 }
+
+const ADDRESS_OVERRIDE_KEYS = ["chips", "filter", "sort", "columns", "group", "folded"] as const;

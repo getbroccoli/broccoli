@@ -21,7 +21,12 @@ import {
   listViewTargetInput,
   removedListViewSearch,
 } from "./listViewBrowser";
-import { removeListViewBrowserState, removeListViewBrowserStates } from "./listViewLayout";
+import {
+  clearLastSelectedListView,
+  removeListViewBrowserState,
+  removeListViewBrowserStates,
+  writeLastSelectedListView,
+} from "./listViewLayout";
 import type { ListSearch } from "./listQueryOf";
 import {
   builtInListViewSlugs,
@@ -115,7 +120,10 @@ async function performDelete(
     }
     if (userId) removeListViewBrowserState(browserStorage(), userId, listId, target.slug);
     const nextSearch = removedListViewSearch(openSlug, target.slug, tabs);
-    if (nextSearch) navigate(nextSearch);
+    if (nextSearch) {
+      rememberSelectedListView(userId, listId, nextSearch.view);
+      navigate(nextSearch);
+    }
   } catch {
     toast.error(t("processes.list.deleteFailed"));
   } finally {
@@ -150,21 +158,32 @@ async function performRestore(input: Input & { restoreViews: RestoreViewsRun }):
     const result = await restoreViews({ variables: { listId } });
     if (!removeRestoredListViews(cache, listId, result.deletedListViewIds ?? [])) refetchViews();
     if (userId) removeListViewBrowserStates(browserStorage(), userId, listId, browserSlugs);
-    if (!openSlug || !browserSlugs.includes(openSlug)) return;
-    browser.reset();
     const remaining = resolveListViewTabs(
       declared,
       rows.filter(({ builtIn, hidden }) => builtIn === null && !hidden),
       chipFields,
       filterBar,
     );
-    const nextSlug = remaining.some(({ slug }) => slug === openSlug)
-      ? openSlug
-      : remaining[0]?.slug;
-    navigate({ view: nextSlug, ...clearedListSearch() });
+    const nextSlug =
+      openSlug && remaining.some(({ slug }) => slug === openSlug) ? openSlug : remaining[0]?.slug;
+    if (openSlug && browserSlugs.includes(openSlug)) {
+      browser.reset();
+      navigate({ view: nextSlug, ...clearedListSearch() });
+    }
+    rememberSelectedListView(userId, listId, openSlug ? nextSlug : remaining[0]?.slug);
   } catch {
     toast.error(t("processes.list.restoreFailed"));
   } finally {
     releasePause?.();
   }
+}
+
+function rememberSelectedListView(
+  userId: string | undefined,
+  listId: string,
+  slug: string | null | undefined,
+): void {
+  if (!userId) return;
+  if (slug) writeLastSelectedListView(browserStorage(), userId, listId, slug);
+  else clearLastSelectedListView(browserStorage(), userId, listId);
 }

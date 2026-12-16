@@ -35,6 +35,66 @@ export function listViewWidthsFallbackKey(userId: string, listId: string): strin
   return `broccoli:table:${userId}:${listId}:widths`;
 }
 
+/** The browser key for the last view a person selected in a list. */
+export function listViewLastSelectedKey(userId: string, listId: string): string {
+  return `broccoli:list:${userId}:${listId}:last-view`;
+}
+
+/** Reads the remembered view slug; only a nonempty JSON string counts. */
+export function parseLastSelectedListView(raw: string | null): string | undefined {
+  if (raw === null) return undefined;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return typeof value === "string" && value.length > 0 ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Reads the person's last selected view for a list; unreadable storage counts as no memory. */
+export function readLastSelectedListView(
+  storage: ListViewStorage,
+  userId: string,
+  listId: string,
+): string | undefined {
+  try {
+    return parseLastSelectedListView(storage.getItem(listViewLastSelectedKey(userId, listId)));
+  } catch {
+    return undefined;
+  }
+}
+
+/** Remembers the view a UI action selected; write failures are ignored. */
+export function writeLastSelectedListView(
+  storage: ListViewStorage,
+  userId: string,
+  listId: string,
+  slug: string,
+): void {
+  write(storage, listViewLastSelectedKey(userId, listId), JSON.stringify(slug));
+}
+
+/** Clears the remembered view for a list; remove failures are ignored. */
+export function clearLastSelectedListView(
+  storage: ListViewStorage,
+  userId: string,
+  listId: string,
+): void {
+  remove(storage, listViewLastSelectedKey(userId, listId));
+}
+
+/** Replaces stale memory with the fallback view, or clears it when there is none. */
+export function rememberListViewFallback(
+  storage: ListViewStorage,
+  userId: string,
+  listId: string,
+  fallback: string | null | undefined,
+): void {
+  if (fallback === undefined) return;
+  if (fallback === null) clearLastSelectedListView(storage, userId, listId);
+  else writeLastSelectedListView(storage, userId, listId, fallback);
+}
+
 /** Reads one view's browser layout; unreadable storage counts as no layout. */
 export function parseListViewLayout(raw: string | null): ListViewLayout | undefined {
   if (raw === null) return undefined;

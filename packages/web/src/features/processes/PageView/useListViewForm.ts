@@ -11,7 +11,13 @@ import {
 import { t } from "@/i18n";
 
 import { putSavedListView } from "../cache";
-import { clearedListSearch, copyCreatedListView, listViewTargetInput } from "./listViewBrowser";
+import {
+  browserStorage,
+  clearedListSearch,
+  copyCreatedListView,
+  listViewTargetInput,
+} from "./listViewBrowser";
+import { writeLastSelectedListView } from "./listViewLayout";
 import type { ListSearch } from "./listQueryOf";
 import {
   listViewNameProblem,
@@ -180,6 +186,7 @@ async function submitFormValues(
           savedSlug,
           input.query,
         );
+        writeLastSelectedListView(browserStorage(), input.userId, input.listId, savedSlug);
       }
       input.navigate({ view: savedSlug, ...clearedListSearch() });
     }

@@ -57,13 +57,44 @@ export function putSavedListView(
   if (!cached) return false;
   const exists = cached.listViews.some(({ id }) => id === listView.id);
   const listViews = exists
-    ? cached.listViews.map((row) => (row.id === listView.id ? listView : row))
+    ? cached.listViews.map((row) =>
+        row.id === listView.id
+          ? {
+              ...row,
+              name: listView.name,
+              hidden: listView.hidden,
+              chips: listView.chips,
+            }
+          : row,
+      )
     : [...cached.listViews, listView];
   cache.writeQuery({
     query: ListViewsDocument,
     variables: { listId },
     data: { listViews },
   });
+  return true;
+}
+
+/** Rewrites cached views in the returned order when the row sets still match. */
+export function rememberReorderedListViews(
+  cache: ApolloCache,
+  listId: string,
+  rows: readonly { id: string; position: number }[],
+): boolean {
+  const cached = cache.readQuery({ query: ListViewsDocument, variables: { listId } });
+  if (!cached || rows.length !== cached.listViews.length) return false;
+  const byId = new Map(cached.listViews.map((row) => [row.id, row] as const));
+  const seen = new Set<string>();
+  const listViews: CachedListView[] = [];
+  for (const row of rows) {
+    const cachedRow = byId.get(row.id);
+    if (!cachedRow || seen.has(row.id)) return false;
+    seen.add(row.id);
+    listViews.push({ ...cachedRow, position: row.position });
+  }
+  if (seen.size !== cached.listViews.length) return false;
+  cache.writeQuery({ query: ListViewsDocument, variables: { listId }, data: { listViews } });
   return true;
 }
 

@@ -12,6 +12,7 @@ import { useListViewState } from "./useListViewState";
 import {
   canDeleteListView,
   canRestoreBuiltInListViews,
+  listViewMoveState,
   splitListViewTabs,
 } from "./personalListViews";
 
@@ -60,11 +61,12 @@ export function usePersonalListViews({
   return {
     enabled: state.enabled,
     tabs: state.tabs,
-    openTab: state.openTab,
-    shownTabs: split.shown,
     moreTabs: split.more,
+    shownTabs: split.shown,
+    openTab: state.openTab,
     canDelete: canDeleteListView(state.tabs),
     canRestore: canRestoreBuiltInListViews(state.rows),
+    ...reorderFieldsOf(state),
     query: state.query,
     viewsPending: state.viewsPending,
     viewsFailed: state.viewsFailed,
@@ -77,5 +79,17 @@ export function usePersonalListViews({
     ...navigation,
     ...form,
     ...actions,
+  };
+}
+
+function reorderFieldsOf(state: ReturnType<typeof useListViewState>) {
+  return {
+    moveState: listViewMoveState(state.tabs, state.openSlug),
+    moveOwnView: state.moveOwnView,
+    beginDrag: state.beginDrag,
+    previewDragOwnOrder: state.previewDragOwnOrder,
+    cancelDrag: state.cancelDrag,
+    commitDrag: state.commitDrag,
+    reorderStatus: state.reorderStatus,
   };
 }

@@ -1,6 +1,10 @@
 import type { ListSearch } from "./listQueryOf";
 import { browserStorage, clearedListSearch } from "./listViewBrowser";
-import { clearListViewLayout, type ListViewLayout } from "./listViewLayout";
+import {
+  clearListViewLayout,
+  type ListViewLayout,
+  writeLastSelectedListView,
+} from "./listViewLayout";
 
 type Browser = {
   layout?: ListViewLayout;
@@ -35,7 +39,10 @@ export function useListViewNavigation({
     changeListViewSearch(patch, { enabled, userId, listId, openSlug, browser, navigate });
   return {
     changeSearch: write,
-    changeView: (slug: string) => navigate({ view: slug, ...clearedListSearch() }),
+    changeView: (slug: string) => {
+      if (enabled && userId) writeLastSelectedListView(browserStorage(), userId, listId, slug);
+      navigate({ view: slug, ...clearedListSearch() });
+    },
     resetView: async () => {
       await cancelPendingSaves();
       if (enabled && userId && openSlug) {

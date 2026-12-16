@@ -161,6 +161,7 @@ query ListViews($listId: String!) {
     name
     hidden
     chips
+    position
   }
 }
 
@@ -173,6 +174,7 @@ mutation SaveListView($input: ListViewSaveInput!) {
       name
       hidden
       chips
+      position
     }
     error {
       __typename
@@ -199,6 +201,7 @@ mutation DeleteListView($input: ListViewDeleteInput!) {
       name
       hidden
       chips
+      position
     }
     deletedListViewId
     error {
@@ -220,6 +223,28 @@ mutation DeleteListView($input: ListViewDeleteInput!) {
 mutation RestoreBuiltInListViews($listId: String!) {
   restoreBuiltInListViews(listId: $listId) {
     deletedListViewIds
+    error {
+      __typename
+      ... on Error {
+        message
+      }
+      ... on InvalidInputError {
+        fields {
+          field
+          code
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation ReorderListViews($input: ReorderListViewsInput!) {
+  reorderListViews(input: $input) {
+    listViews {
+      id
+      position
+    }
     error {
       __typename
       ... on Error {
