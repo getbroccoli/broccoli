@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { titleHighlightOf } from "./titleHighlightOf";
+import { MAX_TITLE_HIGHLIGHTS, titleHighlightOf } from "./titleHighlightOf";
 
 it.for(["urgent", undefined])("returns no parts for an empty title with %j search", (search) => {
   expect(titleHighlightOf("", search)).toEqual([]);
@@ -21,11 +21,29 @@ it("covers the title with unmatched and matched runs", () => {
   ]);
 });
 
-it("keeps consecutive matched occurrences as distinct parts", () => {
-  expect(titleHighlightOf("abcabc", "abc")).toEqual([
-    { text: "abc", matched: true },
-    { text: "abc", matched: true },
+it("merges consecutive matched occurrences into one part", () => {
+  expect(titleHighlightOf("abcabc", "abc")).toEqual([{ text: "abcabc", matched: true }]);
+});
+
+it("merges overlapping matches into one part", () => {
+  expect(titleHighlightOf("Abracadabra", "abra braca")).toEqual([
+    { text: "Abraca", matched: true },
+    { text: "d", matched: false },
+    { text: "abra", matched: true },
   ]);
+});
+
+it("bounds dense matches to MAX_TITLE_HIGHLIGHTS runs without truncating the title", () => {
+  const title = `${"ab".repeat(MAX_TITLE_HIGHLIGHTS + 3)}tail`;
+
+  const parts = titleHighlightOf(title, "a");
+
+  expect(parts.filter(({ matched }) => matched)).toHaveLength(MAX_TITLE_HIGHLIGHTS);
+  expect(parts.map(({ text }) => text).join("")).toBe(title);
+  expect(parts.at(-1)).toEqual({
+    text: `b${"ab".repeat(3)}tail`,
+    matched: false,
+  });
 });
 
 it("prefers the longest search word at a position", () => {

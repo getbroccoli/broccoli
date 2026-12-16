@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { formatCalendarDate } from "../../format";
+
 export type FilterKind =
   "text" | "number" | "date" | "boolean" | "choice" | "person" | "labels" | "link";
 
@@ -94,6 +96,59 @@ export function fieldFilterOf({ field, operator, value }: FilterChip): FieldFilt
     case "isNotEmpty":
       return { field, isEmpty: false };
   }
+}
+
+/** The words a filter bar uses to show a chip's selected value. */
+export type FilterValueText = {
+  yes: string;
+  no: string;
+  select: string;
+  unavailable: string;
+};
+
+/** A list value's label: its option, a person's name, or the unavailable label. */
+export function filterOptionLabelOf(
+  field: Pick<FilterField, "options">,
+  id: string,
+  unavailable: string,
+  personLabel?: (id: string) => string | undefined,
+): string {
+  const option = field.options?.find((item) => item.id === id);
+  return option?.label ?? personLabel?.(id) ?? unavailable;
+}
+
+/** A chip's displayed value, as its picker trigger and a searched empty state both show it. */
+export function filterChipValueText(
+  field: FilterField,
+  operator: FilterOperator,
+  value: unknown,
+  text: FilterValueText,
+  personLabel?: (id: string) => string | undefined,
+): string {
+  if (operator === "isAnyOf" || operator === "notAnyOf") {
+    const values = Array.isArray(value) ? value : [];
+    return values
+      .filter((item): item is string => typeof item === "string")
+      .map((id) => filterOptionLabelOf(field, id, text.unavailable, personLabel))
+      .join(", ");
+  }
+  if (operator === "isMe" || operator === "isEmpty" || operator === "isNotEmpty") return "";
+  if (operator === "between") {
+    const bounds = Array.isArray(value) ? value : [];
+    if (!bounds.some((bound) => bound != null)) return text.select;
+    const from = scalarText(field.kind, bounds[0]) || text.select;
+    const to = scalarText(field.kind, bounds[1]) || text.select;
+    return `${from} – ${to}`;
+  }
+  if (field.kind === "boolean") {
+    return value === true ? text.yes : value === false ? text.no : "";
+  }
+  return scalarText(field.kind, value);
+}
+
+function scalarText(kind: FilterKind, value: unknown): string {
+  if (kind === "date" && typeof value === "string") return formatCalendarDate(value) ?? "";
+  return typeof value === "string" || typeof value === "number" ? String(value) : "";
 }
 
 /** Whether the bar offers this chip's field and operator, whatever its value. */

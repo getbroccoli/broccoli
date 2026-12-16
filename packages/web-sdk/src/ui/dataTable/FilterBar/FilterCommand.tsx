@@ -69,20 +69,25 @@ export function FilterCommand({ fields, text, canAdd, onAdd, search: find, views
                 <CommandItem
                   value="find"
                   onSelect={() => {
-                    if (find.onFind(search.trim()) !== false) close();
+                    const text = search.trim();
+                    if (find.accepts && !find.accepts(text)) return;
+                    find.onFind(text);
+                    close();
                   }}
                 >
                   <MagnifyingGlass aria-hidden />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span>{find.label(search.trim())}</span>
+                    <span className="truncate">{find.label(search.trim())}</span>
                     {find.description && (
-                      <span className="text-xs text-muted-foreground">{find.description}</span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {find.description}
+                      </span>
                     )}
                   </span>
                   {find.description && (
                     <kbd
                       aria-hidden
-                      className="ml-auto rounded border border-border bg-muted/40 px-1 text-[11px] text-muted-foreground"
+                      className="ml-auto shrink-0 rounded border border-border bg-muted/40 px-1 text-[11px] text-muted-foreground"
                     >
                       ↵
                     </kbd>

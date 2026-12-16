@@ -1,5 +1,4 @@
-import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
-import type { FilterChip, FilterField } from "@getbroccoli/web-sdk/ui";
+import { filterChipValueText, type FilterChip, type FilterField } from "@getbroccoli/web-sdk/ui";
 
 import { filterBarText } from "@/features/employees";
 import { t } from "@/i18n";
@@ -81,48 +80,7 @@ function filterChipTextOf(
     case "isEmpty":
     case "isNotEmpty":
       return `${label} ${operator}`;
-    case "isAnyOf":
-    case "notAnyOf": {
-      const values = Array.isArray(chip.value) ? chip.value : [];
-      const shown = values.map((value) => listValueText(value, field, text, personLabel));
-      return `${label} ${operator} ${shown.join(", ")}`;
-    }
-    case "between": {
-      const bounds = Array.isArray(chip.value) ? chip.value : [];
-      const from = scalarTextOf(bounds[0], field, text) || text.select;
-      const to = scalarTextOf(bounds[1], field, text) || text.select;
-      return `${label} ${operator} ${from} – ${to}`;
-    }
     default:
-      return `${label} ${operator} ${scalarTextOf(chip.value, field, text)}`;
+      return `${label} ${operator} ${filterChipValueText(field, chip.operator, chip.value, text, personLabel)}`;
   }
-}
-
-function listValueText(
-  value: unknown,
-  field: SearchEmptyField,
-  text: ReturnType<typeof filterBarText>,
-  personLabel?: (id: string) => string | undefined,
-): string {
-  const id = String(value);
-  return (
-    field.options?.find((option) => option.id === id)?.label ??
-    (field.kind === "person" ? personLabel?.(id) : undefined) ??
-    text.unavailable
-  );
-}
-
-function scalarTextOf(
-  value: unknown,
-  field: SearchEmptyField,
-  text: ReturnType<typeof filterBarText>,
-): string {
-  if (field.kind === "date" && typeof value === "string") {
-    return formatCalendarDate(value) ?? value;
-  }
-  if (field.kind === "boolean" && typeof value === "boolean") {
-    return value ? text.yes : text.no;
-  }
-  if (typeof value === "string" || typeof value === "number") return String(value);
-  return "";
 }

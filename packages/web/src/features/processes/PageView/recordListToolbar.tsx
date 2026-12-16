@@ -83,27 +83,3 @@ export function recordListToolbar({
     menu: main && <RecordListToolbarMenu list={parts.list} />,
   };
 }
-
-/** Builds a list's toolbar when it shows its own controls; `reopen` reopens a folded list first. */
-export function recordListToolbarFor(
-  list: RecordListToolbarList,
-  columns: RecordListToolbarProps["columns"],
-  filterBar: boolean,
-  searchHint: string | undefined,
-  searchPlaceholder: string | undefined,
-  reopenFolded: boolean,
-  inCard: boolean,
-  actions: ReactNode,
-  reopen: () => void,
-) {
-  return recordListToolbar({
-    list,
-    columns,
-    filterBar,
-    searchHint,
-    searchPlaceholder,
-    reopen: reopenFolded ? reopen : undefined,
-    inCard,
-    actions,
-  });
-}

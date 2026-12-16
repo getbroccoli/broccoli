@@ -39,7 +39,9 @@ export {
   TableViews,
   type FilterPersonPickerProps,
   fieldFilterOf,
+  filterChipValueText,
   filterChipSchema,
+  filterOptionLabelOf,
   isAvailable,
   isOffered,
   newChip,
@@ -50,6 +52,7 @@ export {
   type FilterField,
   type FilterKind,
   type FilterOperator,
+  type FilterValueText,
 } from "./dataTable";
 export { CalendarDayPicker, DatePicker } from "./date-picker";
 export {

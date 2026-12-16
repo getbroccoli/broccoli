@@ -315,7 +315,8 @@ export function FilterBar(input: Props_4): JSX.Element;
 // @public (undocumented)
 export type FilterBarSearch = {
     query?: string;
-    onFind: (text: string | undefined) => boolean | void;
+    onFind: (text: string | undefined) => void;
+    accepts?: (text: string) => boolean;
     label: (text: string) => string;
     description?: string;
     placeholder?: string;
@@ -365,6 +366,9 @@ export interface FilterChip {
 export const filterChipSchema: z.ZodType<FilterChip>;
 
 // @public
+export function filterChipValueText(field: FilterField, operator: FilterOperator, value: unknown, text: FilterValueText, personLabel?: (id: string) => string | undefined): string;
+
+// @public
 export interface FilterField {
     // (undocumented)
     kind: FilterKind;
@@ -390,11 +394,22 @@ export type FilterLinkPickerProps = FilterPersonPickerProps;
 // @public (undocumented)
 export type FilterOperator = "contains" | "is" | "isAnyOf" | "notAnyOf" | "isMe" | "atLeast" | "atMost" | "between" | "isEmpty" | "isNotEmpty";
 
+// @public
+export function filterOptionLabelOf(field: Pick<FilterField, "options">, id: string, unavailable: string, personLabel?: (id: string) => string | undefined): string;
+
 // @public (undocumented)
 export type FilterPersonPickerProps = {
     field: FilterField;
     ids: readonly string[];
     onChange: (ids: string[]) => void;
+};
+
+// @public
+export type FilterValueText = {
+    yes: string;
+    no: string;
+    select: string;
+    unavailable: string;
 };
 
 // @public

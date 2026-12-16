@@ -11,12 +11,12 @@ import { RecordListPageCheck } from "./RecordListBulkBar";
 import { RecordListRows, type ListRow } from "./RecordListRows";
 import type { ListField } from "./listField";
 import type { ListSearch } from "./listQueryOf";
-import type { recordListToolbarFor } from "./recordListToolbar";
+import type { recordListToolbar } from "./recordListToolbar";
 import type { LinkedLabels } from "./useLinkedLabels";
 import type { useRecordListBulk } from "./useRecordListBulk";
 
 type Bulk = NonNullable<ReturnType<typeof useRecordListBulk>>;
-type Toolbar = ReturnType<typeof recordListToolbarFor>;
+type Toolbar = ReturnType<typeof recordListToolbar>;
 
 type Props = {
   tableColumns: DataTableColumn<ListRow>[];

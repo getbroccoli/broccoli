@@ -1,11 +1,15 @@
 import { type ReactNode } from "react";
 
-import { formatCalendarDate } from "../../../format";
 import { Checkbox } from "../../checkbox";
 import { DatePicker } from "../../date-picker";
 import { Input } from "../../input";
 import { Popover, PopoverContent, PopoverTrigger } from "../../popover";
-import type { FilterChip, FilterField } from "../filterChips";
+import {
+  filterChipValueText,
+  filterOptionLabelOf,
+  type FilterChip,
+  type FilterField,
+} from "../filterChips";
 import type { FilterBarText, FilterLinkPickerProps, FilterPersonPickerProps } from "./FilterBar";
 
 type Props = {
@@ -38,24 +42,11 @@ export function FilterValuePicker({
     const option = field.options?.find((item) => item.id === id);
     return {
       id,
-      label: option?.label ?? personLabel?.(id) ?? text.unavailable,
+      label: filterOptionLabelOf(field, id, text.unavailable, personLabel),
       className: option?.className,
     };
   });
-  const format = (scalar: unknown) =>
-    field.kind === "date" && typeof scalar === "string"
-      ? formatCalendarDate(scalar)
-      : inputText(scalar);
-  const shown =
-    operator === "between"
-      ? values.some((bound) => bound != null)
-        ? `${format(values[0]) || text.select} – ${format(values[1]) || text.select}`
-        : text.select
-      : field.kind === "boolean" && value !== null
-        ? value
-          ? text.yes
-          : text.no
-        : format(value);
+  const shown = filterChipValueText(field, operator, value, text, personLabel);
   const input = (label: string, scalar: unknown, change: (value: unknown) => void) =>
     field.kind === "date" ? (
       <DatePicker

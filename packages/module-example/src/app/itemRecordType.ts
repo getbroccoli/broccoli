@@ -39,6 +39,7 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
     db: orm,
     storage,
     title: exampleItems.reference,
+    titleField: "reference",
     scope: { object: ITEM, subject: exampleItems.assigneeId },
     fields: ITEM_FIELDS,
     toRecord: itemRecord,

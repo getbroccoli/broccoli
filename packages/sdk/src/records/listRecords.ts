@@ -15,7 +15,6 @@ import {
   nullsLast,
   type Orm,
   orderByKeyset,
-  or,
   paginate,
   sql,
 } from "../db";
@@ -29,6 +28,7 @@ import { labelConditions } from "./labelConditions";
 import { optionPosition } from "./optionPosition";
 import { recordConditionSql, valueExpression } from "./recordConditionSql";
 import type { RecordStorage } from "./recordStorage";
+import { searchConditionsOf } from "./searchConditions";
 import type {
   FieldDescription,
   FieldKind,
@@ -115,39 +115,16 @@ export function matchingConditions<Table extends PgTable>(
   ];
 }
 
-/** One condition per search word: the word appears in the title or a searchable field. */
-function searchConditionsOf(
-  source: {
-    title: AnyPgColumn;
-    fields: readonly FieldDescription[];
-    columns: Readonly<Record<string, AnyPgColumn>>;
-  },
-  search: string | undefined,
-): SQL[] {
-  const words = search?.trim().split(/\s+/u).filter(Boolean) ?? [];
-  if (words.length === 0) return [];
-  const searchable = source.fields.filter(({ searchable }) => searchable);
-  const columns = searchable.flatMap(({ name }) => {
-    const column = source.columns[name];
-    if (column) return [column];
-    if (name === source.title.name) return [];
-    throw new Error(`Searchable field ${name} has no column in the list source.`);
-  });
-  return words.map((word) => {
-    const pattern = containsPattern(word);
-    return or(ilike(source.title, pattern), ...columns.map((column) => ilike(column, pattern)))!;
-  });
-}
-
 /** The source with its table and columns in one shape, whether it names them or a storage does. */
 export function tableSourceOf<Table extends PgTable>(source: RecordListSource<Table>) {
-  const { db, title, scope, fields, customFields: customColumn, toRecord } = source;
+  const { db, title, titleField, scope, fields, customFields: customColumn, toRecord } = source;
   const { table, id, columns } = "storage" in source ? source.storage : source;
   return {
     db,
     table,
     id,
     title,
+    ...(titleField !== undefined && { titleField }),
     scope,
     fields,
     columns,
@@ -183,6 +160,11 @@ interface RecordListDetails<Table extends PgTable> {
   db: Orm;
   /** The title field's column, never null; `toRecord` returns its value as the title, which cursors hold. */
   title: AnyPgColumn;
+  /**
+   * The port's title field name, so its searchable descriptor needs no column mapping; defaults to
+   * the title column's SQL name.
+   */
+  titleField?: string;
   /** The object whose read scope applies, and the column of each record's subject; none when every record is about nobody. */
   scope: { object: PermissionObject; subject?: AnyPgColumn };
   /** The port's fields, whose kinds say how a sort compares. */

@@ -104,7 +104,7 @@ test("counts and groups the items that avoid the excluded labels as the list doe
   const filter = [{ field: "labels", notInJson: [bug.labelId, urgent.labelId] }];
 
   const page = await port.listRecords(SYSTEM, ITEM_TYPE, { filter });
-  const count = await port.countRecords(SYSTEM, ITEM_TYPE, { filter });
+  const count = await page.totalCount();
   const groups = await port.groupRecords(SYSTEM, ITEM_TYPE, { field: "status", filter });
 
   expect(page.edges.map(({ node }) => node.id)).toEqual([
@@ -181,7 +181,7 @@ test("counts and groups items matching a non-label notInJson filter as the list 
   const filter = [{ field: "date", notInJson: ["2026-01-01"] }];
 
   const page = await port.listRecords(SYSTEM, ITEM_TYPE, { filter });
-  const count = await port.countRecords(SYSTEM, ITEM_TYPE, { filter });
+  const count = await page.totalCount();
   const groups = await port.groupRecords(SYSTEM, ITEM_TYPE, { field: "status", filter });
 
   expect(page.edges.map(({ node }) => node.id)).toEqual([planned, active]);

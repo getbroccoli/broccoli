@@ -126,6 +126,23 @@ it("leaves incomplete filter bar chips out of the search filters", () => {
   expect(query.searchFilters).toEqual([chips[0]]);
 });
 
+it("leaves unavailable filter bar chips out of the search filters", () => {
+  const search = {
+    view: "all-jobs",
+    chips: [
+      chips[0],
+      { field: "status", operator: "isAnyOf", value: ["retired"] },
+      { field: "status", operator: "isAnyOf", value: [] },
+    ],
+  };
+
+  const query = listQueryOf(search, filteredList, fields, chipFields);
+
+  expect(query.chips).toEqual(search.chips);
+  expect(query.searchFilters).toEqual([chips[0]]);
+  expect(query.searchCanBroaden).toBe(true);
+});
+
 it("has no search filters without a filter bar", () => {
   const query = listQueryOf(
     { view: "planned-jobs", filter: [viewerCondition] },
@@ -198,6 +215,38 @@ it.each([undefined, "-notes"])("keeps the view's order for ?sort=%s", (sort) => 
   );
 });
 
+it("accepts a sort by a view's declared order field even when no column shows it", () => {
+  const ordered = {
+    ...list,
+    optionalColumns: undefined,
+    views: [
+      { name: "All jobs" },
+      {
+        name: "By date",
+        columns: ["reference", "status"],
+        order: { field: "date", direction: "ASC" as const },
+      },
+    ],
+  };
+
+  const query = listQueryOf({ view: "by-date", sort: "date" }, ordered, fields, chipFields);
+
+  expect(query.sort).toEqual({ key: "date", direction: "asc" });
+  expect(query.order).toEqual({ field: "date", direction: "ASC" });
+});
+
+it("clears the order for an empty sort on a filterBar list", () => {
+  expect(
+    listQueryOf({ view: "all-jobs", sort: "" }, filteredList, fields, chipFields).order,
+  ).toBeUndefined();
+});
+
+it("keeps a view's declared order for an empty sort without a filter bar", () => {
+  expect(listQueryOf({ view: "planned-jobs", sort: "" }, list, fields, chipFields).order).toEqual(
+    viewOrder,
+  );
+});
+
 it("uses the list's order when the view has none", () => {
   expect(listQueryOf({ view: "all-jobs" }, list, fields, chipFields).order).toEqual(listOrder);
 });
@@ -231,6 +280,19 @@ it("lets the address reorder a list without a column menu but not hide its colum
     "status",
     "reference",
   ]);
+});
+
+it("accepts another view's columns on a list without a column menu", () => {
+  const withoutMenu = { ...list, optionalColumns: undefined };
+
+  expect(
+    listQueryOf(
+      { view: "all-jobs", columns: ["reference", "date"] },
+      withoutMenu,
+      fields,
+      chipFields,
+    ).columns,
+  ).toEqual(["reference", "date"]);
 });
 
 it("keeps the columns of a list without a toolbar, as the address's order belongs to the page's toolbar list", () => {
@@ -303,15 +365,22 @@ it("broadens a filter bar view's hidden conditions when another filter-free view
   const query = listQueryOf({}, { ...filteredList, views }, fields, chipFields);
 
   expect(query.searchCanBroaden).toBe(true);
+  expect(query.searchFilters).toEqual([]);
 });
 
-it("cannot broaden with only incomplete filter bar chips", () => {
+it("cannot broaden with only unavailable or incomplete filter bar chips", () => {
   const search = {
     view: "all-jobs",
-    chips: [{ field: "status", operator: "isAnyOf", value: [] }],
+    chips: [
+      { field: "status", operator: "isAnyOf", value: ["retired"] },
+      { field: "status", operator: "isAnyOf", value: [] },
+    ],
   };
 
-  expect(listQueryOf(search, filteredList, fields, chipFields).searchCanBroaden).toBe(false);
+  const query = listQueryOf(search, filteredList, fields, chipFields);
+
+  expect(query.searchFilters).toEqual([]);
+  expect(query.searchCanBroaden).toBe(false);
 });
 
 it("cannot broaden a hidden view condition when every view filters", () => {

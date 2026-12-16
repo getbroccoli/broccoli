@@ -48,7 +48,7 @@ export function useRecordGroups({
     },
     skip: skip || !field,
     // Counts change with every record added or changed, which the cached rows do not show.
-    fetchPolicy: "network-only",
+    fetchPolicy: variables.search ? "no-cache" : "network-only",
   });
   // A record changed elsewhere may have moved group: the counts, and so the open groups, read again.
   const revision = useReactiveVar(recordListsRevision);

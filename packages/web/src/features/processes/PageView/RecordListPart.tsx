@@ -14,7 +14,7 @@ import { RecordListBulkBar } from "./RecordListBulkBar";
 import { RecordListData } from "./RecordListData";
 import { recordListSearchActions } from "./recordListSearchActions";
 import { recordListSearchNoticeOf } from "./recordListSearchNoticeOf";
-import { recordListToolbarFor } from "./recordListToolbar";
+import { recordListToolbar } from "./recordListToolbar";
 import { useRowCheck, useRowPick } from "./rowControls";
 import { recordListColumns } from "./recordListColumns";
 import { searchHintOf } from "./searchHintOf";
@@ -142,19 +142,19 @@ export function RecordListPart({
   const inCard = Boolean(!fold && showResults && !emptyLine);
   const toolbar =
     !selecting && (showControls || (!fold && !emptyLine && slots?.actions))
-      ? recordListToolbarFor(
-          listState,
-          tableColumns,
-          hasFilterBar,
-          searchHintOf(type?.fields ?? [], type?.titleField),
-          hasFilterBar && type
-            ? t("filters.searchRecords", { records: type.labelPlural.toLowerCase() })
-            : undefined,
-          foldedEmpty,
+      ? recordListToolbar({
+          list: listState,
+          columns: tableColumns,
+          filterBar: hasFilterBar,
+          searchHint: searchHintOf(type?.fields ?? [], type?.titleField),
+          searchPlaceholder:
+            hasFilterBar && type
+              ? t("filters.searchRecords", { records: type.labelPlural.toLowerCase() })
+              : undefined,
+          actions: !fold && !emptyLine && slots?.actions,
+          reopen: foldedEmpty ? () => setOpen(true) : undefined,
           inCard,
-          !fold && !emptyLine && slots?.actions,
-          () => setOpen(true),
-        )
+        })
       : undefined;
   const bulkBar = selecting && (
     <RecordListBulkBar

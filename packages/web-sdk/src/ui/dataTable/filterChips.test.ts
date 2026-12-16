@@ -1,5 +1,7 @@
+/* eslint-disable max-lines -- Keep the filter chip and value cases on the shared field fixtures. */
 import { expect, it } from "vitest";
 
+import { formatCalendarDate } from "../../format";
 import {
   type FieldFilter,
   type FilterChip,
@@ -8,6 +10,8 @@ import {
   type FilterOperator,
   fieldFilterOf,
   filterChipSchema,
+  filterChipValueText,
+  filterOptionLabelOf,
   isAvailable,
   isOffered,
   newChip,
@@ -18,6 +22,12 @@ import {
 /** A linked record's id, which a chip keeps whatever its cached title. */
 const LAPTOP = "4b7d2b90-8a2e-4a1e-8a7c-2f6f6c0f2b1d";
 const PROJECTOR = "6a1f8e40-3c1b-4c4e-9a4d-9f19b3a3d0a1";
+const valueText = {
+  yes: "Yes",
+  no: "No",
+  select: "Select an option",
+  unavailable: "Unavailable",
+};
 
 it.each<{ kind: FilterKind; operators: FilterOperator[] }>([
   { kind: "text", operators: ["contains", "isEmpty", "isNotEmpty"] },
@@ -335,3 +345,138 @@ it.each<FilterOperator>(["isAnyOf", "notAnyOf"])(
     expect(isAvailable(chip, fields)).toBe(false);
   },
 );
+
+it("uses a matching option label over a person label", () => {
+  const field = { options: [{ id: "ada", label: "Ada" }] };
+
+  expect(filterOptionLabelOf(field, "ada", "Unavailable", () => "Wrong")).toBe("Ada");
+});
+
+it("uses the person label when no option matches", () => {
+  const personLabel = (id: string) => (id === "ada" ? "Ada Lovelace" : undefined);
+
+  expect(filterOptionLabelOf({ options: [] }, "ada", "Unavailable", personLabel)).toBe(
+    "Ada Lovelace",
+  );
+});
+
+it("uses the unavailable label when no option or person label matches", () => {
+  const personLabel = () => undefined;
+
+  expect(filterOptionLabelOf({ options: [] }, "gone", "Unavailable", personLabel)).toBe(
+    "Unavailable",
+  );
+});
+
+it("joins a choice chip's option labels", () => {
+  const field: FilterField = {
+    name: "status",
+    label: "Status",
+    kind: "choice",
+    options: [
+      { id: "planned", label: "Planned" },
+      { id: "done", label: "Done" },
+    ],
+  };
+
+  expect(filterChipValueText(field, "isAnyOf", ["planned", "done"], valueText)).toBe(
+    "Planned, Done",
+  );
+});
+
+it("joins a labels chip's option labels", () => {
+  const field: FilterField = {
+    name: "labels",
+    label: "Labels",
+    kind: "labels",
+    options: [
+      { id: "bug", label: "Bug" },
+      { id: "urgent", label: "Urgent" },
+    ],
+  };
+
+  expect(filterChipValueText(field, "notAnyOf", ["bug", "urgent"], valueText)).toBe("Bug, Urgent");
+});
+
+it("uses person labels with an unavailable fallback in a person chip", () => {
+  const field: FilterField = { name: "owner", label: "Owner", kind: "person" };
+  const personLabel = (id: string) => (id === "ada" ? "Ada Lovelace" : undefined);
+
+  expect(filterChipValueText(field, "isAnyOf", ["ada", "gone"], valueText, personLabel)).toBe(
+    "Ada Lovelace, Unavailable",
+  );
+});
+
+it.each([
+  { value: true, shown: "Yes" },
+  { value: false, shown: "No" },
+])("shows a boolean chip with $value as $shown", ({ value, shown }) => {
+  const field: FilterField = { name: "done", label: "Done", kind: "boolean" };
+
+  expect(filterChipValueText(field, "is", value, valueText)).toBe(shown);
+});
+
+it("formats a date chip's value with formatCalendarDate", () => {
+  const field: FilterField = { name: "date", label: "Date", kind: "date" };
+  const formatted = formatCalendarDate("2026-03-04");
+
+  expect(formatted).not.toBeNull();
+  expect(filterChipValueText(field, "atLeast", "2026-03-04", valueText)).toBe(formatted);
+});
+
+it.each([
+  {
+    name: "number",
+    field: { name: "points", label: "Points", kind: "number" } satisfies FilterField,
+    operator: "atLeast" as const,
+    value: 0,
+    shown: "0",
+  },
+  {
+    name: "text",
+    field: { name: "reference", label: "Reference", kind: "text" } satisfies FilterField,
+    operator: "contains" as const,
+    value: "urgent",
+    shown: "urgent",
+  },
+])("shows a $name chip's value as text", ({ field, operator, value, shown }) => {
+  expect(filterChipValueText(field, operator, value, valueText)).toBe(shown);
+});
+
+it.each([
+  { name: "two bounds", value: [2, 7], shown: "2 – 7" },
+  { name: "a missing upper bound", value: [2, null], shown: "2 – Select an option" },
+  { name: "a missing lower bound", value: [null, 7], shown: "Select an option – 7" },
+  { name: "both bounds null", value: [null, null], shown: "Select an option" },
+])("shows a between number chip with $name", ({ value, shown }) => {
+  const field: FilterField = { name: "points", label: "Points", kind: "number" };
+
+  expect(filterChipValueText(field, "between", value, valueText)).toBe(shown);
+});
+
+it("formats both date bounds of a between chip", () => {
+  const field: FilterField = { name: "date", label: "Date", kind: "date" };
+  const from = formatCalendarDate("2026-01-01");
+  const to = formatCalendarDate("2026-03-04");
+
+  expect(filterChipValueText(field, "between", ["2026-01-01", "2026-03-04"], valueText)).toBe(
+    `${from} – ${to}`,
+  );
+});
+
+it.each<{ operator: FilterOperator; field: FilterField }>([
+  {
+    operator: "isMe",
+    field: { name: "owner", label: "Owner", kind: "person" },
+  },
+  {
+    operator: "isEmpty",
+    field: { name: "status", label: "Status", kind: "choice" },
+  },
+  {
+    operator: "isNotEmpty",
+    field: { name: "notes", label: "Notes", kind: "text" },
+  },
+])("shows an empty value for $operator", ({ operator, field }) => {
+  expect(filterChipValueText(field, operator, null, valueText)).toBe("");
+});

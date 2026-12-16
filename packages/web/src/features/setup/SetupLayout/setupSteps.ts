@@ -286,10 +286,25 @@ function stepState(indexes: number[], currentIndex: number): StepState {
 
 function loginRedirect(href: string) {
   const url = new URL(href, "http://localhost");
+  if (keepsSearchQuery(url.pathname)) {
+    return redirect({ to: "/login", search: { redirect: href }, replace: true });
+  }
   url.searchParams.delete("q");
+  url.searchParams.delete("after");
   return redirect({
     to: "/login",
     search: { redirect: `${url.pathname}${url.search}${url.hash}` },
     replace: true,
   });
+}
+
+/** Built-in lists whose own search keeps `q` and its cursor across sign-in. */
+function keepsSearchQuery(pathname: string): boolean {
+  return (
+    pathname === "/people" ||
+    pathname.startsWith("/people/") ||
+    pathname === "/documents" ||
+    pathname.startsWith("/documents/") ||
+    pathname.startsWith("/setup/import")
+  );
 }

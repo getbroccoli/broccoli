@@ -20,11 +20,17 @@ test.for([
   expect(page.edges.map(({ node }) => node.id)).toEqual([match]);
 });
 
-test("searches a searchable title field through the source title column", async ({ orm }) => {
+test("searches a searchable title field by its logical name without a column entry", async ({
+  orm,
+}) => {
   const source = await searchSource(orm);
   const withTitle = {
     ...source,
-    fields: [{ name: "title", label: "Title", kind: "text" as const, searchable: true }, ...fields],
+    titleField: "reference",
+    fields: [
+      { name: "reference", label: "Reference", kind: "text" as const, searchable: true },
+      ...fields,
+    ],
   };
   const match = await seedRow(orm, {
     title: "Krypton",
@@ -62,14 +68,14 @@ test("requires every search word across the title and searchable fields", async 
 });
 
 test.for(["%", "_", "\\"])(
-  "matches %s literally in every searchable field",
+  "matches %s literally in a searchable markdown field",
   async (character, { orm }) => {
     const source = await searchSource(orm);
     const match = await seedRow(orm, {
-      title: `Title ${character}`,
-      summary: `Summary ${character}`,
+      title: "Title",
+      summary: "Summary",
       notes: `Notes ${character}`,
-      code: `Code ${character}`,
+      code: "Code",
     });
     await seedRow(orm, { title: "Title", summary: "Summary", notes: "Notes", code: "Code" });
 
@@ -148,7 +154,7 @@ const rows = pgTable("test_search_rows", {
   id: uuid("id")
     .primaryKey()
     .default(sql`uuidv7()`),
-  title: text("title").notNull(),
+  title: text("display_reference").notNull(),
   summary: text("summary"),
   notes: text("notes"),
   code: text("code"),
@@ -159,7 +165,7 @@ async function searchSource(orm: Orm) {
   await orm.execute(sql`
     create table test_search_rows (
       id uuid primary key default uuidv7(),
-      title text not null,
+      display_reference text not null,
       summary text,
       notes text,
       code text,

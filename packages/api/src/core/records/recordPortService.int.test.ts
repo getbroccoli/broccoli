@@ -22,7 +22,6 @@ test("returns null without calling a port's missing count", async ({ orm }) => {
   const service = createRecordPortService(registryWith(basePort()));
   const ctx = reader(orm);
 
-  expect(await service.countRecords(ctx, recordType, {})).toBeNull();
   const page = await service.listRecords(ctx, recordType, {});
   expect(await page.totalCount()).toBeNull();
 });
@@ -42,6 +41,7 @@ test("loads the list total lazily once and memoizes it", async ({ orm }) => {
   const page = await service.listRecords(ctx, recordType, {
     filter: [{ field: "status", equalsJson: "planned" }],
     titleContains: "Example",
+    search: "Example",
   });
   expect(calls).toEqual([]);
 
@@ -54,6 +54,7 @@ test("loads the list total lazily once and memoizes it", async ({ orm }) => {
   expect(calls[0]!.args).toEqual({
     filter: [{ field: "status", equals: "planned" }],
     titleContains: "Example",
+    search: "Example",
   });
 });
 
@@ -70,7 +71,7 @@ test("refuses counting without a read grant", async ({ orm }) => {
   );
   const noGrant = signedIn(orm, { employeeId: null, grants: [] });
 
-  await expect(service.countRecords(noGrant, recordType, {})).rejects.toMatchObject({
+  await expect(service.listRecords(noGrant, recordType, {})).rejects.toMatchObject({
     code: "FORBIDDEN",
   });
   expect(calls).toEqual([]);
@@ -89,7 +90,7 @@ test("refuses an invalid filter without calling the port's count", async ({ orm 
   );
 
   await expect(
-    service.countRecords(reader(orm), recordType, {
+    service.listRecords(reader(orm), recordType, {
       filter: [{ field: "title", equalsJson: "Example" }],
     }),
   ).rejects.toMatchObject({

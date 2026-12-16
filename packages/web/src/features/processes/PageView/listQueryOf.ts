@@ -7,6 +7,7 @@ import {
 import {
   fieldFilterOf,
   filterChipSchema,
+  isAvailable,
   isOffered,
   type FilterChip,
   type FilterField,
@@ -87,7 +88,9 @@ export function listQueryOf<F extends Field>(
   const filterBar = Boolean(list.filterBar);
   const toolbar = toolbarQueryOf(search, list, fields, selected, filterSlots, views);
   const freeView = filterFreeViewOf(views, personal);
-  const appliedChips = chips.filter((chip) => fieldFilterOf(chip) !== null);
+  const appliedChips = chips.filter(
+    (chip) => isAvailable(chip, chipFields) && fieldFilterOf(chip) !== null,
+  );
   const searchFilters = filterBar ? appliedChips : [];
   const searchCanBroaden =
     filterBar &&
@@ -116,7 +119,9 @@ function filterFreeViewOf(
   if (personal) {
     return personal.tabs.find(
       ({ hidden, chips, conditions }) =>
-        hidden.length === 0 && chips.length === 0 && conditions.length === 0,
+        hidden.length === 0 &&
+        conditions.length === 0 &&
+        !chips.some((chip) => fieldFilterOf(chip) !== null),
     )?.slug;
   }
   return views.find((view) => (view.filter?.length ?? 0) === 0)?.slug;
@@ -174,13 +179,15 @@ function toolbarQueryOf<F extends Field>(
   const allowedFields = availableColumns.flatMap(
     (name) => fields.find((field) => field.name === name) ?? [],
   );
+  const sortFields = sortFieldsOf(fields, allowedFields, views);
   const viewerFilter =
     hasToolbarFilters && Array.isArray(search.filter)
       ? viewerFilterOf(search.filter, allowedFields).slice(0, filterSlots)
       : [];
-  const explicitNoSort = Object.hasOwn(search, "sort") && search.sort === "";
-  const sort =
-    hasToolbar || (list.views?.length ?? 0) > 0 ? sortOf(search.sort, allowedFields) : undefined;
+  const readsSort = hasToolbar || views.length > 0;
+  const explicitNoSort =
+    Boolean(list.filterBar) && Object.hasOwn(search, "sort") && search.sort === "";
+  const sort = readsSort ? sortOf(search.sort, sortFields) : undefined;
   const order = sort
     ? {
         field: sort.key,
@@ -203,6 +210,21 @@ function toolbarQueryOf<F extends Field>(
   };
 }
 
+function sortFieldsOf<F extends Field>(
+  fields: readonly F[],
+  allowedFields: readonly F[],
+  views: readonly View[],
+): F[] {
+  const viewOrderFields = new Set(views.flatMap((view) => (view.order ? [view.order.field] : [])));
+  return [
+    ...allowedFields,
+    ...fields.filter(
+      (field) =>
+        viewOrderFields.has(field.name) && !allowedFields.some(({ name }) => name === field.name),
+    ),
+  ];
+}
+
 function toolbarColumnsOf(
   search: RawSearch,
   hasToolbar: boolean,
@@ -217,8 +239,15 @@ function toolbarColumnsOf(
       defaultColumns,
     );
   }
-  // The address's order is the toolbar list's; the page's other lists keep their own.
-  return hasToolbar ? movedColumnsOf(search.columns, defaultColumns) : defaultColumns;
+  if (!hasToolbar) return defaultColumns;
+  const asked = columnsOf(
+    search.columns,
+    allowedFields.map(({ name }) => name),
+    defaultColumns,
+  );
+  // A carried view column may replace defaults; otherwise the address only reorders them.
+  if (asked.some((name) => !defaultColumns.includes(name))) return asked;
+  return movedColumnsOf(search.columns, defaultColumns);
 }
 
 function availableColumnsOf(

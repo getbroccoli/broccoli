@@ -319,3 +319,19 @@ it.for([true, false])(
     expect(query.filterFreeView).toBe("all-jobs");
   },
 );
+
+it("treats a personal tab with only an incomplete saved chip as filter-free", () => {
+  const row: ListViewRow = {
+    id: "view-1",
+    listId: "jobs",
+    builtIn: "all-jobs",
+    name: "All jobs",
+    hidden: false,
+    chips: [{ field: "status", operator: "isAnyOf", value: [] }],
+  };
+  const tabs = resolveListViewTabs(personalDeclared, [row], chipFields, true);
+
+  const query = listQueryOf({}, filteredList, fields, chipFields, { tabs });
+
+  expect(query.filterFreeView).toBe("all-jobs");
+});

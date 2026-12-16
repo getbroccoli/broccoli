@@ -5,6 +5,7 @@
 ### Added
 
 - `FieldDescription.searchable` on `text` and `markdown` fields, and `RecordListArgs.search`, `RecordCountArgs.search` and `RecordGroupArgs.search` for every-word record list search. A record matches when every whitespace-separated word appears, ignoring case as a literal substring (`%`, `_` and `\` literal) of the title or a field marked `searchable`, in any order. The title is always searched; custom fields and unmarked fields never are.
+- `RecordListSource.titleField`, the logical title field name when it differs from the title column's SQL name, so a searchable title descriptor needs no column entry.
 - `listRecords`, `countRecords` and `countRecordGroups` apply `search` with the caller's read scope, filters, labels, `titleContains`, custom fields and limits before paging or grouping. The record API enforces the 10-word and 1000-character search limits; the SDK helpers do not, so direct SDK callers must bound untrusted input.
 - The module guide explains `searchable`, word search limits, custom port implementations and record-list search behavior.
 

@@ -115,14 +115,20 @@ function useRecordListResources(props: RecordListProps) {
     changeSearch,
     listId,
   });
-  return { types, type, search, changeSearch, fields, cache, labelOptions, hasViews, personal };
+  useSavedRecordListView(
+    search,
+    recordType,
+    personal.changeSearch,
+    !hasViews,
+    Boolean(props.filterBar),
+  );
+  return { types, type, fields, cache, labelOptions, personal };
 }
 
 /** Reads one page of a record list, starting again when its query changes. */
 export function useRecordList(props: RecordListProps, withAccess: boolean) {
   const { recordType, selectionField, checkField } = props;
-  const { types, type, search, fields, cache, labelOptions, hasViews, personal } =
-    useRecordListResources(props);
+  const { types, type, fields, cache, labelOptions, personal } = useRecordListResources(props);
   const query = personal.query;
   const viewer = useRecordListChips({
     filterBar: props.filterBar,
@@ -137,7 +143,6 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
   const createdBy = query.columns.includes(CREATED_BY.name) && fields.includes(CREATED_BY);
   const queryKey = recordListQueryKeyOf(recordType, query, filter);
   const { after, setAfter } = usePageCursor(queryKey);
-  useSavedRecordListView(search, recordType, personal.changeSearch, !hasViews);
   const rows = useRecordRows({
     variables: {
       recordType,

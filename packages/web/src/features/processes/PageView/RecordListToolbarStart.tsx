@@ -37,17 +37,17 @@ export function RecordListToolbarStart({
           renderLinkPicker={(picker) => <LinkFilterPicker {...picker} />}
           search={{
             query: query.search,
+            accepts: (text) => searchQueryOf(text) !== undefined,
             onFind: (text) => {
               if (text === undefined) {
                 setAfter(null);
                 changeSearch({ q: undefined });
-                return true;
+                return;
               }
               const normalized = searchQueryOf(text);
-              if (normalized === undefined) return false;
+              if (normalized === undefined) return;
               setAfter(null);
               changeSearch({ q: normalized });
-              return true;
             },
             label: (text) => t("processes.list.search", { text }),
             description: searchHint,

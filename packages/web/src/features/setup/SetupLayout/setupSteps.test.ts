@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Keep the setup gate cases on the shared flow fixtures. */
 import { isRedirect } from "@tanstack/react-router";
 import { assert, expect, it } from "vitest";
 
@@ -114,10 +115,9 @@ it("sends a signed-out visitor without setup to login with their destination", (
 });
 
 it.each([
-  ["/all-items?view=open-items&q=issue+12", "/all-items?view=open-items"],
-  ["/people?q=Priya#x", "/people#x"],
-  ["/people?search=alex", "/people?search=alex"],
-] as const)("strips q from the setup login return URL %s", (href, redirect) => {
+  ["/all-items?view=open-items&q=issue+12#section", "/all-items?view=open-items#section"],
+  ["/all-items?q=issue+12&after=cursor", "/all-items"],
+] as const)("strips record-list search from the setup login return URL %s", (href, redirect) => {
   let caught: unknown;
 
   try {
@@ -138,6 +138,32 @@ it.each([
   expect(caught.options).toMatchObject({
     to: "/login",
     search: { redirect },
+    replace: true,
+  });
+});
+
+it("keeps q in the import review setup login return URL", () => {
+  const href = "/setup/import/review?q=Avery";
+  let caught: unknown;
+
+  try {
+    requireSetupPage("review", {
+      context: {
+        me: null,
+        holdsSetup: false,
+        setupStep: "COMPANY",
+        setupFlow: flow("SELF_HOSTED", false),
+      },
+      location: { href },
+    });
+  } catch (error) {
+    caught = error;
+  }
+
+  assert(isRedirect(caught));
+  expect(caught.options).toMatchObject({
+    to: "/login",
+    search: { redirect: href },
     replace: true,
   });
 });
@@ -287,10 +313,9 @@ it.each([
 });
 
 it.each([
-  ["/all-items?view=open-items&q=issue+12", "/all-items?view=open-items"],
-  ["/people?q=Priya#x", "/people#x"],
-  ["/people?search=alex", "/people?search=alex"],
-] as const)("strips q from the app login return URL %s", (href, redirect) => {
+  ["/all-items?view=open-items&q=issue+12#section", "/all-items?view=open-items#section"],
+  ["/all-items?q=issue+12&after=cursor", "/all-items"],
+] as const)("strips record-list search from the app login return URL %s", (href, redirect) => {
   let caught: unknown;
 
   try {
@@ -314,3 +339,31 @@ it.each([
     replace: true,
   });
 });
+
+it.each(["/people?q=Priya&after=cursor#x", "/documents?q=urgent", "/people?search=alex"])(
+  "keeps q in the app login return URL %s",
+  (href) => {
+    let caught: unknown;
+
+    try {
+      requireFinishedSetup({
+        context: {
+          me: null,
+          holdsSetup: false,
+          setupStep: "COMPANY",
+          setupFlow: flow("SELF_HOSTED", false),
+        },
+        location: { href },
+      });
+    } catch (error) {
+      caught = error;
+    }
+
+    assert(isRedirect(caught));
+    expect(caught.options).toMatchObject({
+      to: "/login",
+      search: { redirect: href },
+      replace: true,
+    });
+  },
+);

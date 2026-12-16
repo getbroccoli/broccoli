@@ -56,15 +56,6 @@ export interface RecordPortService {
     recordType: RecordType,
     args: Pick<RecordListInput, "filter" | "titleContains" | "search"> & { field: string },
   ) => Promise<RecordGroupRow[]>;
-  /**
-   * How many of a type's records the caller may read meet the filters, or null when its port has
-   * no count. Refuses as `listRecords`.
-   */
-  countRecords: (
-    ctx: SecurityContext,
-    recordType: RecordType,
-    args: Pick<RecordListInput, "filter" | "titleContains" | "search">,
-  ) => Promise<number | null>;
   /** The records among these ids the caller may read, in their order; refuses as `listRecords`. */
   readRecordsByIds: (
     ctx: SecurityContext,
@@ -113,24 +104,6 @@ export function createRecordPortService(
   const ported = Object.entries(registry).flatMap(([recordType, registration]) =>
     registration?.port ? [{ recordType: recordType as RecordType, registration }] : [],
   );
-  const countRecords: RecordPortService["countRecords"] = async (
-    ctx,
-    recordType,
-    { filter, titleContains, search },
-  ) => {
-    const port = await readablePort(ctx, recordType, registrationOf(registry, recordType));
-    const checked = parseRecordListArgs(
-      port.fields,
-      { filter, titleContains, search },
-      parsing(ctx),
-    );
-    if (!port.count) return null;
-    return port.count(ctx, {
-      filter: checked.filter,
-      titleContains: checked.titleContains,
-      search: checked.search,
-    });
-  };
   const service: RecordPortService = {
     listRecordTypes: async (ctx) => {
       const described = await Promise.all(
@@ -204,7 +177,6 @@ export function createRecordPortService(
       const source = { recordType, registration: registration!, port };
       return readPortRows(ctx, source, ids, shownFields(port, fields));
     },
-    countRecords,
   };
   return service;
 }
