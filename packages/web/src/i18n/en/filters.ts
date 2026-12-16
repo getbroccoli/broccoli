@@ -9,6 +9,7 @@ export const filtersEn = {
   "filters.unavailable": "Unavailable",
   "filters.notApplied": "Not applied",
   "filters.remove": "Remove filter for {field}",
+  "filters.removeSearch": "Remove search “{query}”",
   "filters.removePerson": "Remove {name}",
   "filters.contains": "contains",
   "filters.is": "is",

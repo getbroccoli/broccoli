@@ -13,6 +13,7 @@ import {
 
 import { openTabOf } from "./openTabOf";
 import type { ResolvedListView } from "./personalListViews";
+import { searchQueryOf } from "./searchQueryOf";
 import { viewerFilterOf, type ViewerFilterField } from "./viewerFilterOf";
 import { viewChipsOf } from "./viewChipsOf";
 
@@ -33,6 +34,7 @@ type View = {
   conditions?: RecordListFilter[];
 };
 export type ListSearch = {
+  q?: string;
   view?: string;
   sort?: string;
   filter?: RecordListFilter[];
@@ -46,8 +48,12 @@ export type ListSearch = {
 type RawSearch = { [K in keyof ListSearch]?: unknown };
 
 /** The membership a list's total belongs to: its record type and resolved view, filter and chip conditions. */
-export function totalMembershipOf(recordType: string, filter: readonly unknown[]): string {
-  return JSON.stringify([recordType, filter]);
+export function totalMembershipOf(
+  recordType: string,
+  filter: readonly unknown[],
+  search?: string,
+): string {
+  return JSON.stringify([recordType, filter, search ?? null]);
 }
 
 /**
@@ -69,7 +75,12 @@ export function listQueryOf<F extends Field>(
     views.map(({ slug }) => slug),
   );
   const selected = views.find(({ slug }) => slug === view);
-  const { baseFilter, viewChips } = viewFilterOf(selected, list, chipFields, personal);
+  const { baseFilter, viewChips, viewConditions } = viewFilterOf(
+    selected,
+    list,
+    chipFields,
+    personal,
+  );
   const filterSlots = Math.max(0, MAX_LIST_FILTERS - baseFilter.length);
   const chips = viewChips ? chipsOf(search.chips, viewChips, filterSlots, chipFields) : [];
   const toolbar = toolbarQueryOf(
@@ -80,14 +91,38 @@ export function listQueryOf<F extends Field>(
     filterSlots,
     Boolean(personal && selected?.own),
   );
+  const searchFilters = list.filterBar
+    ? chips
+    : [
+        ...viewChipsOf(viewConditions, chipFields).chips,
+        ...viewChipsOf(toolbar.viewerFilter, chipFields).chips,
+      ];
   return {
     views,
     view,
+    viewName: selected?.name,
+    filterFreeView: filterFreeViewOf(views, personal),
+    search: searchQueryOf(search.q),
+    searchFilters,
     chips,
     filterSlots,
     filter: [...baseFilter, ...toolbar.viewerFilter],
     ...toolbar,
   };
+}
+
+/** The first visible view with no filters, which Search all opens when the current view has some. */
+function filterFreeViewOf(
+  views: readonly View[],
+  personal: { tabs: readonly ResolvedListView[] } | undefined,
+): string | undefined {
+  if (personal) {
+    return personal.tabs.find(
+      ({ hidden, chips, conditions }) =>
+        hidden.length === 0 && chips.length === 0 && conditions.length === 0,
+    )?.slug;
+  }
+  return views.find((view) => (view.filter?.length ?? 0) === 0)?.slug;
 }
 
 /** The base conditions and default chips of the open view, whether module-declared or personal. */
@@ -96,17 +131,23 @@ function viewFilterOf(
   list: List,
   chipFields: readonly FilterField[],
   personal: { tabs: readonly ResolvedListView[] } | undefined,
-): { baseFilter: RecordListFilter[]; viewChips: FilterChip[] | undefined } {
+): {
+  baseFilter: RecordListFilter[];
+  viewChips: FilterChip[] | undefined;
+  viewConditions: RecordListFilter[];
+} {
   if (personal) {
     if (list.filterBar) {
       return {
         baseFilter: [...(list.filter ?? []), ...(selected?.hidden ?? [])],
         viewChips: selected?.chips ?? [],
+        viewConditions: selected?.hidden ?? [],
       };
     }
     return {
       baseFilter: [...(list.filter ?? []), ...(selected?.conditions ?? [])],
       viewChips: [],
+      viewConditions: selected?.conditions ?? [],
     };
   }
   const viewFilter = selected?.filter ?? [];
@@ -114,6 +155,7 @@ function viewFilterOf(
   return {
     baseFilter: [...(list.filter ?? []), ...(split?.hidden ?? viewFilter)],
     viewChips: split?.chips,
+    viewConditions: split?.hidden ?? viewFilter,
   };
 }
 

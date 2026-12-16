@@ -15,6 +15,7 @@ import {
   nullsLast,
   type Orm,
   orderByKeyset,
+  or,
   paginate,
   sql,
 } from "../db";
@@ -102,7 +103,7 @@ export function listRecords<Table extends PgTable>(
 export function matchingConditions<Table extends PgTable>(
   source: ReturnType<typeof tableSourceOf<Table>>,
   readable: RecordScope,
-  { filter = [], titleContains, customFields = [], labels }: RecordCountArgs,
+  { filter = [], titleContains, search, customFields = [], labels }: RecordCountArgs,
 ): (SQL | undefined)[] {
   return [
     // Without a subject column every record is about nobody, which every read grant reaches.
@@ -110,7 +111,31 @@ export function matchingConditions<Table extends PgTable>(
     ...filter.map((condition) => conditionSql(source, customFields, condition)),
     labels && labelConditions(source.id, labels),
     titleContains ? ilike(source.title, containsPattern(titleContains)) : undefined,
+    ...searchConditionsOf(source, search),
   ];
+}
+
+/** One condition per search word: the word appears in the title or a searchable field. */
+function searchConditionsOf(
+  source: {
+    title: AnyPgColumn;
+    fields: readonly FieldDescription[];
+    columns: Readonly<Record<string, AnyPgColumn>>;
+  },
+  search: string | undefined,
+): SQL[] {
+  const words = search?.trim().split(/\s+/u).filter(Boolean) ?? [];
+  if (words.length === 0) return [];
+  const searchable = source.fields.filter(({ searchable }) => searchable);
+  const columns = searchable.map(({ name }) => {
+    const column = source.columns[name];
+    if (!column) throw new Error(`Searchable field ${name} has no column in the list source.`);
+    return column;
+  });
+  return words.map((word) => {
+    const pattern = containsPattern(word);
+    return or(ilike(source.title, pattern), ...columns.map((column) => ilike(column, pattern)))!;
+  });
 }
 
 /** The source with its table and columns in one shape, whether it names them or a storage does. */

@@ -17,10 +17,10 @@ export function useSavedRecordListView(
   changeSearch: (patch: ListSearch) => void,
   enabled = true,
 ) {
-  const { view, sort, filter, columns, chips, group, folded } = search;
+  const { q, view, sort, filter, columns, chips, group, folded } = search;
   const listId = useRecordListId(recordType);
   useSavedView(
-    { view, sort, filter, columns, chips, group, folded },
+    { q, view, sort, filter, columns, chips, group, folded },
     changeSearch,
     enabled ? { listId, defaults: NO_DEFAULTS, keepEmpty: KEEP_EMPTY } : undefined,
   );

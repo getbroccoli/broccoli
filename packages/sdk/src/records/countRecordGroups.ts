@@ -21,7 +21,7 @@ export const RECORD_GROUPS_MAX = 50;
  */
 export async function countRecordGroups<Table extends PgTable>(
   ctx: SecurityContext,
-  { field, filter = [], titleContains, customFields = [], labels }: RecordGroupArgs,
+  { field, filter = [], titleContains, search, customFields = [], labels }: RecordGroupArgs,
   source: RecordListSource<Table>,
 ): Promise<RecordGroup[]> {
   const listSource = tableSourceOf(source);
@@ -40,6 +40,7 @@ export async function countRecordGroups<Table extends PgTable>(
         ...matchingConditions(listSource, readable, {
           filter,
           titleContains,
+          search,
           customFields,
           labels,
         }),

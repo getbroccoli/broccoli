@@ -15,10 +15,11 @@ export interface RecordFieldFilterInput {
   isMe?: boolean | null;
 }
 
-/** A list's filters, title search and order as a client sends them. */
+/** A list's filters, title and word search and order as a client sends them. */
 export interface RecordListInput {
   filter?: readonly RecordFieldFilterInput[] | null;
   titleContains?: string | null;
+  search?: string | null;
   order?: { field: string; direction: "ASC" | "DESC" } | null;
 }
 
@@ -37,8 +38,11 @@ const MAX_FILTERS = 20;
 /** The most values one `inJson` takes. */
 export const MAX_RECORD_PORT_FILTER_VALUES = 100;
 
-/** The longest text a filter or title search takes, as a text field holds at most. */
+/** The longest text a filter, title search or word search takes, as a text field holds at most. */
 const MAX_TEXT_LENGTH = 1000;
+
+/** The most whitespace-separated words one list search takes. */
+const MAX_SEARCH_WORDS = 10;
 
 /** Refuses oversized filter lists before callers look up field metadata. */
 export function assertRecordFilterCount(filter: readonly RecordFieldFilterInput[]): void {
@@ -46,16 +50,17 @@ export function assertRecordFilterCount(filter: readonly RecordFieldFilterInput[
 }
 
 /**
- * The filters, title search and order checked against the port's fields, values in their kind's
- * stored form, `isMe` as the caller's employee. Refuses, naming the field, a filter on a field not
- * marked filterable, an order on one not marked sortable, and an operator or value the field's kind
- * does not take; more than 20 filters before checking any.
+ * The filters, title and word search and order checked against the port's fields, values in their
+ * kind's stored form, `isMe` as the caller's employee. Refuses, naming the field, a filter on a
+ * field not marked filterable, an order on one not marked sortable, and an operator or value the
+ * field's kind does not take, or a word search over 10 words, 1000 characters or malformed text;
+ * more than 20 filters before checking any.
  */
 export function parseRecordListArgs(
   fields: readonly FieldDescription[],
-  { filter, titleContains, order }: RecordListInput,
+  { filter, titleContains, search, order }: RecordListInput,
   parsing: RecordListParsing,
-): Pick<RecordListArgs, "filter" | "titleContains" | "order"> {
+): Pick<RecordListArgs, "filter" | "titleContains" | "search" | "order"> {
   assertRecordFilterCount(filter ?? []);
   // One error per refused field, however many filters name it.
   const errors = new Map<string, string>();
@@ -72,6 +77,9 @@ export function parseRecordListArgs(
   if (titleContains && !isSearchableText(titleContains)) {
     errors.set("titleContains", "invalid");
   }
+  const trimmedSearch = search?.trim();
+  const searchText = trimmedSearch && isValidSearch(trimmedSearch) ? trimmedSearch : undefined;
+  if (trimmedSearch && !searchText) errors.set("search", "invalid");
   if (order && !fields.some(({ name, sortable }) => name === order.field && sortable)) {
     errors.set(`order.${order.field}`, "not_sortable");
   }
@@ -79,6 +87,7 @@ export function parseRecordListArgs(
   return {
     filter: conditions,
     titleContains: titleContains ?? undefined,
+    search: searchText,
     order: order ?? undefined,
   };
 }
@@ -168,4 +177,9 @@ function storedValue(
  */
 function isSearchableText(text: string): boolean {
   return text.length <= MAX_TEXT_LENGTH && text.isWellFormed() && !text.includes("\0");
+}
+
+/** Whether a trimmed word search fits the text and word limits and is well formed. */
+function isValidSearch(text: string): boolean {
+  return isSearchableText(text) && text.split(/\s+/u).length <= MAX_SEARCH_WORDS;
 }

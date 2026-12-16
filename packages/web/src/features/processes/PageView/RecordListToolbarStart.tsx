@@ -8,12 +8,13 @@ import { ListFilterChips } from "./ListFilterChips";
 import { ListFilterPicker } from "./ListFilterPicker";
 import { PersonalListViews } from "./PersonalListViews";
 import type { RecordListToolbarProps } from "./recordListToolbar";
+import { searchQueryOf } from "./searchQueryOf";
 
 /** The left of a record list's toolbar: views, filters and their chips. */
 export function RecordListToolbarStart({
-  list: { query, changeSearch, viewer, personal },
+  list: { query, changeSearch, setAfter, viewer, personal },
   filterBar,
-  titleField,
+  searchHint,
   trailing,
   visibility,
 }: RecordListToolbarProps & {
@@ -21,7 +22,6 @@ export function RecordListToolbarStart({
   visibility: "desktop" | "mobile" | "always";
 }) {
   const { views, view, hasToolbarFilters, viewerFilter, filterSlots, allowedFields } = query;
-  const title = viewer.chipFields.find(({ name, kind }) => name === titleField && kind === "text");
   return (
     <>
       {views.length > 0 && (
@@ -34,19 +34,23 @@ export function RecordListToolbarStart({
           onChange={viewer.setChips}
           maxChips={filterSlots}
           renderLinkPicker={(picker) => <LinkFilterPicker {...picker} />}
-          search={
-            title && viewer.chips.length < filterSlots
-              ? {
-                  onFind: (text) =>
-                    text &&
-                    viewer.setChips([
-                      ...viewer.chips,
-                      { field: title.name, operator: "contains", value: text },
-                    ]),
-                  label: (text) => t("processes.list.find", { text, field: title.label }),
-                }
-              : undefined
-          }
+          search={{
+            query: query.search,
+            onFind: (text) => {
+              if (text === undefined) {
+                setAfter(null);
+                changeSearch({ q: undefined });
+                return;
+              }
+              const normalized = searchQueryOf(text);
+              if (normalized === undefined) return;
+              setAfter(null);
+              changeSearch({ q: normalized });
+            },
+            label: (text) => t("processes.list.search", { text }),
+            description: searchHint,
+            removeLabel: (queryText) => t("filters.removeSearch", { query: queryText }),
+          }}
           views={
             views.length > 0
               ? { views, onChange: personal.changeView, heading: t("processes.list.savedViews") }

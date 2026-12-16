@@ -51,7 +51,10 @@ export function FilterCommand({ fields, text, canAdd, onAdd, search: find, views
       <PopoverTrigger
         render={<FilterPillButton label={text.filter} disabled={!canAdd && !find && !views} />}
       />
-      <PopoverContent align="start" className="w-80 max-w-[90vw] p-0">
+      <PopoverContent
+        align="start"
+        className="w-[calc(100vw-2rem)] max-w-none p-0 sm:w-80 sm:max-w-[90vw]"
+      >
         <Command shouldFilter={false}>
           <CommandInput
             value={search}
@@ -71,7 +74,20 @@ export function FilterCommand({ fields, text, canAdd, onAdd, search: find, views
                   }}
                 >
                   <MagnifyingGlass aria-hidden />
-                  {find.label(search.trim())}
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span>{find.label(search.trim())}</span>
+                    {find.description && (
+                      <span className="text-xs text-muted-foreground">{find.description}</span>
+                    )}
+                  </span>
+                  {find.description && (
+                    <kbd
+                      aria-hidden
+                      className="ml-auto rounded border border-border bg-muted/40 px-1 text-[11px] text-muted-foreground"
+                    >
+                      ↵
+                    </kbd>
+                  )}
                 </CommandItem>
               </CommandGroup>
             )}

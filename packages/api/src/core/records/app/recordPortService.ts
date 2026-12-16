@@ -54,7 +54,7 @@ export interface RecordPortService {
   groupRecords: (
     ctx: SecurityContext,
     recordType: RecordType,
-    args: Pick<RecordListInput, "filter" | "titleContains"> & { field: string },
+    args: Pick<RecordListInput, "filter" | "titleContains" | "search"> & { field: string },
   ) => Promise<RecordGroupRow[]>;
   /**
    * How many of a type's records the caller may read meet the filters, or null when its port has
@@ -63,7 +63,7 @@ export interface RecordPortService {
   countRecords: (
     ctx: SecurityContext,
     recordType: RecordType,
-    args: Pick<RecordListInput, "filter" | "titleContains">,
+    args: Pick<RecordListInput, "filter" | "titleContains" | "search">,
   ) => Promise<number | null>;
   /** The records among these ids the caller may read, in their order; refuses as `listRecords`. */
   readRecordsByIds: (
@@ -116,12 +116,20 @@ export function createRecordPortService(
   const countRecords: RecordPortService["countRecords"] = async (
     ctx,
     recordType,
-    { filter, titleContains },
+    { filter, titleContains, search },
   ) => {
     const port = await readablePort(ctx, recordType, registrationOf(registry, recordType));
-    const checked = parseRecordListArgs(port.fields, { filter, titleContains }, parsing(ctx));
+    const checked = parseRecordListArgs(
+      port.fields,
+      { filter, titleContains, search },
+      parsing(ctx),
+    );
     if (!port.count) return null;
-    return port.count(ctx, { filter: checked.filter, titleContains: checked.titleContains });
+    return port.count(ctx, {
+      filter: checked.filter,
+      titleContains: checked.titleContains,
+      search: checked.search,
+    });
   };
   const service: RecordPortService = {
     listRecordTypes: async (ctx) => {
@@ -137,7 +145,11 @@ export function createRecordPortService(
       );
       return described.flat();
     },
-    listRecords: async (ctx, recordType, { fields, filter, titleContains, order, ...page }) => {
+    listRecords: async (
+      ctx,
+      recordType,
+      { fields, filter, titleContains, search, order, ...page },
+    ) => {
       const port = await readablePort(ctx, recordType, registrationOf(registry, recordType));
       if (page.first !== undefined && (page.first < 1 || page.first > PAGE_SIZE_MAX)) {
         throw invalidInput([{ field: "first", code: "out_of_range" }]);
@@ -145,7 +157,7 @@ export function createRecordPortService(
       const shown = shownFields(port, fields);
       const checked = parseRecordListArgs(
         port.fields,
-        { filter, titleContains, order },
+        { filter, titleContains, search, order },
         parsing(ctx),
       );
       const { edges, pageInfo } = await port.list(ctx, { ...page, ...checked });
@@ -153,16 +165,21 @@ export function createRecordPortService(
       return {
         edges: edges.map(({ cursor, node }) => ({ cursor, node: rowOf(recordType, node, shown) })),
         pageInfo,
-        totalCount: () => (total ??= countRecords(ctx, recordType, { filter, titleContains })),
+        totalCount: () =>
+          (total ??= countRecords(ctx, recordType, { filter, titleContains, search })),
       };
     },
-    groupRecords: async (ctx, recordType, { field, filter, titleContains }) => {
+    groupRecords: async (ctx, recordType, { field, filter, titleContains, search }) => {
       const port = await readablePort(ctx, recordType, registrationOf(registry, recordType));
       const grouped = port.fields.find(({ name }) => name === field);
       if (!grouped?.groupable || !port.groups) {
         throw invalidInput([{ field: "field", code: "not_groupable" }]);
       }
-      const checked = parseRecordListArgs(port.fields, { filter, titleContains }, parsing(ctx));
+      const checked = parseRecordListArgs(
+        port.fields,
+        { filter, titleContains, search },
+        parsing(ctx),
+      );
       const groups = await port.groups(ctx, { ...checked, field });
       if (groups.length > RECORD_GROUPS_MAX) {
         throw invalidInput([{ field: "field", code: "too_many_groups" }]);

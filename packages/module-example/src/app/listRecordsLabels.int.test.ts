@@ -16,6 +16,21 @@ test("lists items with any of the labels in the filter", async ({ orm }) => {
   expect(page.edges.map(({ node }) => node.id)).toEqual([bug.itemId, urgent.itemId]);
 });
 
+test("combines a word search with a label filter", async ({ orm }) => {
+  const port = itemLabelPort(orm);
+  const { labelId } = await seedItemLabel(orm, "Urgent");
+  const labelledMatch = await seedItem(orm, { reference: "Needle in title" });
+  await attachLabel(orm, labelledMatch, labelId);
+  await seedItem(orm, { reference: "Needle unlabelled" });
+
+  const page = await port.listRecords(SYSTEM, ITEM_TYPE, {
+    filter: [{ field: "labels", inJson: [labelId] }],
+    search: "needle",
+  });
+
+  expect(page.edges.map(({ node }) => node.id)).toEqual([labelledMatch]);
+});
+
 test("lists items with no labels when the filter asks for empty labels", async ({ orm }) => {
   const port = itemLabelPort(orm);
   await seedItemLabel(orm, "Bug");

@@ -1,6 +1,13 @@
+/* eslint-disable max-lines -- Keep the record filtering contracts on the shared item fixtures. */
 import { seedItem } from "@getbroccoli/module-example/testing";
 
-import { type Browser, expect, exampleItems, exampleTest as test } from "#test/support";
+import {
+  type Browser,
+  expect,
+  exampleItems,
+  exampleTest as test,
+  signInEmployee,
+} from "#test/support";
 
 test("pages through one day's planned and active items for an admin", async ({ env }) => {
   const { orm, admin, own, other, unassigned } = await exampleItems(env);
@@ -97,6 +104,112 @@ test("lists items whose title contains the search text", async ({ env }) => {
 
   expect(await response.json()).toEqual({
     data: { records: { edges: [{ node: { id: other } }] } },
+  });
+});
+
+test("searches item titles and searchable notes for every word", async ({ env }) => {
+  const { orm, admin } = await exampleItems(env);
+  const match = await seedItem(orm, {
+    reference: "Hotfix queue",
+    notes: "Dynamic module loading",
+  });
+  await seedItem(orm, { reference: "Hotfix queue", notes: "Static module loading" });
+
+  const response = await admin.browser.graphql(`{
+    records(recordType: "acme.example.Item", search: "dynamic hotfix") {
+      edges { node { id } }
+    }
+  }`);
+
+  expect(await response.json()).toEqual({
+    data: { records: { edges: [{ node: { id: match } }] } },
+  });
+});
+
+test("combines a search with a filter and a title search", async ({ env }) => {
+  const { orm, admin } = await exampleItems(env);
+  const match = await seedItem(orm, {
+    reference: "I-4",
+    status: "planned",
+    notes: "urgent",
+  });
+  await seedItem(orm, { reference: "I-5", status: "active", notes: "urgent" });
+  await seedItem(orm, { reference: "Extra", status: "planned", notes: "urgent" });
+
+  const response = await admin.browser.graphql(`{
+    records(
+      recordType: "acme.example.Item",
+      filter: [{field: "status", equalsJson: "planned"}],
+      titleContains: "i-",
+      search: "urgent"
+    ) { edges { node { id } } }
+  }`);
+
+  expect(await response.json()).toEqual({
+    data: { records: { edges: [{ node: { id: match } }] } },
+  });
+});
+
+test.for([
+  { name: "eleven words", search: Array<string>(11).fill("word").join(" ") },
+  { name: "more than 1000 characters", search: "a".repeat(1001) },
+  { name: "NUL", search: "a\u0000b" },
+])("refuses $name in a record search", async ({ search }, { env }) => {
+  const { admin } = await exampleItems(env);
+
+  const response = await admin.browser.graphql(
+    `query($search: String) {
+      records(recordType: "acme.example.Item", search: $search) { edges { node { id } } }
+    }`,
+    { search },
+  );
+
+  expect(await response.json()).toMatchObject({
+    data: null,
+    errors: [
+      {
+        extensions: {
+          code: "INVALID_INPUT",
+          fieldErrors: [{ field: "search", code: "invalid" }],
+        },
+      },
+    ],
+  });
+});
+
+test("marks only the notes field searchable on an item", async ({ env }) => {
+  const { admin } = await exampleItems(env);
+
+  const response = await admin.browser.graphql(`{
+    recordTypes { recordType fields { name searchable } }
+  }`);
+  const body = (await response.json()) as {
+    data: {
+      recordTypes: {
+        recordType: string;
+        fields: { name: string; searchable: boolean }[];
+      }[];
+    };
+  };
+  const item = body.data.recordTypes.find(({ recordType }) => recordType === "acme.example.Item")!;
+
+  expect(item.fields.find(({ name }) => name === "notes")?.searchable).toBe(true);
+  expect(
+    item.fields.filter(({ name }) => name !== "notes").every(({ searchable }) => !searchable),
+  ).toBe(true);
+});
+
+test("refuses an employee searching a record type they cannot read", async ({ env }) => {
+  await env.seed.owner();
+  const sam = await signInEmployee(env, "Sam");
+
+  const response = await sam.browser.graphql(`{
+    records(recordType: "acme.example.Asset", search: "asset") { edges { node { id } } }
+  }`);
+
+  expect(await response.json()).toMatchObject({
+    data: null,
+    errors: [{ extensions: { code: "FORBIDDEN" } }],
   });
 });
 

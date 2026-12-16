@@ -64,6 +64,7 @@ export interface FieldDescription {
     name: string;
     options?: readonly FieldOption[];
     required?: boolean;
+    searchable?: boolean;
     // (undocumented)
     sortable?: boolean;
     to?: string;
@@ -278,7 +279,7 @@ export type RecordCondition = {
 export function recordConditionSql(expression: SQL, kind: FieldKind | undefined, condition: RecordCondition): SQL | undefined;
 
 // @public
-export type RecordCountArgs = Pick<RecordListArgs, "filter" | "titleContains" | "customFields" | "labels">;
+export type RecordCountArgs = Pick<RecordListArgs, "filter" | "titleContains" | "search" | "customFields" | "labels">;
 
 // @public
 export interface RecordCustomFields {
@@ -353,6 +354,7 @@ export interface RecordListArgs extends PageArgs {
         alsoAnyOf?: readonly (readonly string[])[];
     };
     order?: RecordOrder;
+    search?: string;
     titleContains?: string;
 }
 

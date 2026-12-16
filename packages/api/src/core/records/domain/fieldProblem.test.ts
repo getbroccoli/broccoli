@@ -129,6 +129,29 @@ it.for<FieldDescription>([
 });
 
 it.for<FieldDescription>([
+  { name: "amount", label: "Amount", kind: "number", searchable: true },
+  { name: "date", label: "Date", kind: "date", searchable: true },
+  { name: "createdAt", label: "Created", kind: "datetime", searchable: true },
+  { name: "done", label: "Done", kind: "boolean", searchable: true },
+  { ...stage, searchable: true },
+  { name: "driver", label: "Driver", kind: "person", searchable: true },
+  { name: "members", label: "Members", kind: "people", searchable: true },
+  { name: "truck", label: "Truck", kind: "link", to: "acme.fleet.Truck", searchable: true },
+  { name: "labels", label: "Labels", kind: "labels", searchable: true },
+])("refuses the searchable $kind field $name", (field) => {
+  expect(fieldProblem(field, reachable)).toBe(
+    "is searchable, which only a text or markdown field can be",
+  );
+});
+
+it.for<FieldDescription>([
+  { name: "reference", label: "Reference", kind: "text", searchable: true },
+  { name: "notes", label: "Notes", kind: "markdown", searchable: true },
+])("accepts the searchable $kind field $name", (field) => {
+  expect(fieldProblem(field, reachable)).toBeNull();
+});
+
+it.for<FieldDescription>([
   { name: "reference", label: "Reference", kind: "text", filterable: true, groupable: true },
   { name: "members", label: "Members", kind: "people", groupable: true },
   { ...stage, filterable: false, groupable: true },

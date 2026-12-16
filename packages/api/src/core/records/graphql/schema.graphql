@@ -172,13 +172,15 @@ type Query {
   ): RecordAttachments!
   "The record types that offer a record port and whose records the caller has any read grant on, even when none is readable now."
   recordTypes: [RecordTypeDescription!]!
-  "One page of a type's records the caller may read that meet every filter, by the order's field with empty (null) values last in both directions, then title and id ascending. At most 20, with recordGroups, per request. Refused when the type offers no record port or the caller has no read grant on it, and as invalid input, naming the field, a filter on a field not marked filterable or an order on one not marked sortable."
+  "One page of a type's records the caller may read that meet every filter and search word, by the order's field with empty (null) values last in both directions, then title and id ascending. At most 20, with recordGroups, per request. Refused when the type offers no record port or the caller has no read grant on it, and as invalid input, naming the field, a filter on a field not marked filterable, an order on one not marked sortable or a search over 10 words, 1000 characters or invalid text."
   records(
     recordType: ID!
     "Conditions every record meets, at most 20."
     filter: [RecordFieldFilter!]
     "Only records whose title contains this text literally, ignoring case; at most 1000 characters."
     titleContains: String
+    "Whitespace-separated words; every word must appear, ignoring case as a literal substring, in the title or a field marked searchable. `%`, `_` and `\\` are literal, custom fields are never searched, and at most 10 words and 1000 characters are accepted."
+    search: String
     "A sortable field to sort by first; title then id when absent."
     order: RecordOrder
     "Only these fields in valuesJson; all of them when absent."
@@ -187,7 +189,7 @@ type Query {
     first: Int = 100
     after: String
   ): RecordRowConnection!
-  "How many of a type's records the caller may read that meet every filter hold each value of a groupable field: a choice's groups in its options' order, true before false, people by name, the records without a value last. Refused as records is, and as invalid input, naming field, a field not marked groupable (not_groupable) or one with more than 50 values (too_many_groups)."
+  "How many of a type's records the caller may read that meet every filter and search word hold each value of a groupable field: a choice's groups in its options' order, true before false, people by name, the records without a value last. Refused as records is, and as invalid input, naming field, a field not marked groupable (not_groupable) or one with more than 50 values (too_many_groups)."
   recordGroups(
     recordType: ID!
     "A field marked groupable."
@@ -196,6 +198,8 @@ type Query {
     filter: [RecordFieldFilter!]
     "Only records whose title contains this text literally, ignoring case."
     titleContains: String
+    "Whitespace-separated words, as records takes them; every word must appear, ignoring case as a literal substring, in the title or a field marked searchable."
+    search: String
   ): [RecordGroup!]!
   "The records among these ids the caller may read, each once, in the order first asked; malformed, missing and unreadable ids left out. Refused when the type offers no record port or the caller has no read grant on it."
   recordsByIds(
@@ -351,6 +355,8 @@ type FieldDescriptionInfo {
   to: ID
   filterable: Boolean!
   sortable: Boolean!
+  "Whether a record list's word search reads this field beside the title."
+  searchable: Boolean!
   "Whether a list may group its records by this field's values."
   groupable: Boolean!
 }

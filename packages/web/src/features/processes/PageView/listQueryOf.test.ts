@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Keep the list query cases on the shared list fixtures. */
 import { expect, it } from "vitest";
 
 import type { RecordListFilter, RecordListProps } from "@getbroccoli/web-sdk/pages";
@@ -99,6 +100,32 @@ it("drops malformed chips, chips on other fields and chips the field's kind does
   };
 
   expect(listQueryOf(search, filteredList, fields, chipFields).chips).toEqual([chips[0]]);
+});
+
+it("names a filter bar view's chips as the search filters", () => {
+  const query = listQueryOf({ view: "planned-jobs" }, filteredList, fields, chipFields);
+
+  expect(query.searchFilters).toEqual([
+    { field: "status", operator: "isAnyOf", value: ["planned"] },
+  ]);
+});
+
+it("names a view's filter as a chip in the search filters without a filter bar", () => {
+  const query = listQueryOf({ view: "planned-jobs" }, list, fields, chipFields);
+
+  expect(query.searchFilters).toEqual([
+    { field: "status", operator: "isAnyOf", value: ["planned"] },
+  ]);
+});
+
+it("names a viewer filter as a chip in the search filters without a filter bar", () => {
+  const search = { view: "all-jobs", filter: [viewerCondition] };
+
+  expect(listQueryOf(search, list, fields, chipFields).searchFilters).toContainEqual({
+    field: "reference",
+    operator: "contains",
+    value: "urgent",
+  });
 });
 
 it("counts a view's hidden conditions against the filter slots", () => {
@@ -227,6 +254,48 @@ it("keeps only well-formed viewer conditions on supported filterable fields", ()
   expect(listQueryOf({ filter }, list, fields, chipFields).viewerFilter).toEqual([viewerCondition]);
 });
 
+it("returns the trimmed search query", () => {
+  expect(listQueryOf({ q: "  urgent\t  two  " }, list, fields, chipFields).search).toBe(
+    "urgent\t  two",
+  );
+});
+
+it.for([
+  { name: "blank", q: "   " },
+  { name: "oversized", q: "a".repeat(1001) },
+  { name: "too many words", q: Array<string>(11).fill("word").join(" ") },
+  { name: "malformed with NUL", q: "a\u0000b" },
+  { name: "non-text", q: 42 },
+])("returns no search for a $name q", ({ q }) => {
+  expect(listQueryOf({ q }, list, fields, chipFields).search).toBeUndefined();
+});
+
+it("names the open view", () => {
+  expect(listQueryOf({ view: "planned-jobs" }, list, fields, chipFields).viewName).toBe(
+    "Planned jobs",
+  );
+  expect(listQueryOf({ view: "missing" }, list, fields, chipFields).viewName).toBe("All jobs");
+  expect(listQueryOf({}, { columns: ["reference"] }, fields, chipFields).viewName).toBeUndefined();
+});
+
+it("returns the slug of the first view with no filters", () => {
+  const views = [
+    { name: "Busy jobs", filter: [viewCondition] },
+    { name: "Empty filter jobs", filter: [] },
+    { name: "All jobs" },
+  ];
+
+  expect(listQueryOf({}, { ...list, views }, fields, chipFields).filterFreeView).toBe(
+    "empty-filter-jobs",
+  );
+});
+
+it("returns no filter-free view when every view filters", () => {
+  const views = [{ name: "Busy jobs", filter: [viewCondition] }];
+
+  expect(listQueryOf({}, { ...list, views }, fields, chipFields).filterFreeView).toBeUndefined();
+});
+
 type Order = NonNullable<RecordListProps["order"]>;
 
 const listCondition: RecordListFilter = { field: "status", in: ["planned", "completed"] };
@@ -335,6 +404,25 @@ it("gives the same total key for the same record type and filter", () => {
 
   expect(totalMembershipOf("acme.fleet.Job", filter)).toBe(
     totalMembershipOf("acme.fleet.Job", copy),
+  );
+});
+
+it("gives different total keys when the search changes", () => {
+  const filter = resolvedTotalFilter({ view: "all-jobs" });
+
+  expect(totalMembershipOf("acme.fleet.Job", filter, "urgent")).not.toBe(
+    totalMembershipOf("acme.fleet.Job", filter),
+  );
+  expect(totalMembershipOf("acme.fleet.Job", filter, "urgent")).not.toBe(
+    totalMembershipOf("acme.fleet.Job", filter, "other"),
+  );
+});
+
+it("gives the same total key for the same search", () => {
+  const filter = resolvedTotalFilter({ view: "planned-jobs" });
+
+  expect(totalMembershipOf("acme.fleet.Job", filter, "urgent")).toBe(
+    totalMembershipOf("acme.fleet.Job", filter, "urgent"),
   );
 });
 

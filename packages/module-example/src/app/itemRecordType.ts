@@ -113,7 +113,7 @@ const ITEM_FIELDS: FieldDescription[] = [
     filterable: true,
     groupable: true,
   },
-  { name: "notes", label: "Notes", kind: "markdown" },
+  { name: "notes", label: "Notes", kind: "markdown", searchable: true },
   { name: "points", label: "Points", kind: "number", filterable: true },
   { name: "done", label: "Done", kind: "boolean" },
   { name: "members", label: "Members", kind: "people" },

@@ -13,9 +13,10 @@ export function useReadIds({
   recordType,
   filter,
   order,
-}: Pick<RecordListIdsQueryVariables, "recordType" | "filter" | "order">) {
+  search,
+}: Pick<RecordListIdsQueryVariables, "recordType" | "filter" | "order" | "search">) {
   const client = useApolloClient();
-  const queryKey = JSON.stringify({ recordType, filter, order });
+  const queryKey = JSON.stringify({ recordType, filter, order, search });
   return useCallback(
     async (limit: number) => {
       const ids: string[] = [];

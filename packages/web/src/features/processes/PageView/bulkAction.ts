@@ -16,13 +16,16 @@ export function bulkScopeOf({
   recordType,
   filter,
   chips = [],
+  search,
 }: {
   recordType: string;
   filter: readonly RecordListFilter[];
   /** Viewer filter chips, which narrow the list under its own filter. */
   chips?: readonly FieldFilter[];
+  /** The list's word search, which narrows what select all matches. */
+  search?: string;
 }): string {
   const clauses = filter.map((clause) => JSON.stringify(portFilterOf(clause))).sort();
   const chipClauses = chips.map((chip) => JSON.stringify(chip)).sort();
-  return JSON.stringify([recordType, clauses, chipClauses]);
+  return JSON.stringify([recordType, clauses, chipClauses, search ?? null]);
 }

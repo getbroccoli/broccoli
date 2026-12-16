@@ -180,6 +180,25 @@ test("refuses filtering by a custom field when the source has no custom column",
   });
 });
 
+test("never searches a custom field's text value", async ({ orm }) => {
+  const source = await customSource(orm);
+  await orm.insert(assets).values([
+    { name: "Ordinary title", fields: { "custom.model": "Needle" } },
+    { name: "Needle in title", fields: { "custom.model": "Plain" } },
+  ]);
+  const searchableCustomFields = customFields.map((field) =>
+    field.name === "custom.model" ? { ...field, searchable: true } : field,
+  );
+
+  const page = await listRecords(
+    SYSTEM,
+    { search: "needle", customFields: searchableCustomFields },
+    source,
+  );
+
+  expect(page.edges.map(({ node }) => node.title)).toEqual(["Needle in title"]);
+});
+
 const fields: FieldDescription[] = [{ name: "name", label: "Name", kind: "text" }];
 
 const customFields: FieldDescription[] = [

@@ -15,6 +15,7 @@ import {
 import { opensInline } from "../../files";
 import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
 import { authorResolvers } from "./authorResolvers";
+import { fieldDescriptionResolvers } from "./fieldDescriptionResolvers";
 import { keyOf, perTypeLoader, type RecordKey } from "./perTypeLoader";
 import { saveFieldOfManyResolver, saveFieldResolver } from "./saveFieldResolver";
 import type {
@@ -85,6 +86,7 @@ export function createResolvers(
   const creators = perTypeLoader<HistoryAuthor | null>(reader.readCreators, null);
   return {
     ...authorResolvers(reader, readEmployeesByUser),
+    ...fieldDescriptionResolvers,
     ...accessResolvers(registry, access),
     Query: {
       recordHistory: (_parent, { recordType, recordId, first, after, ...filter }, context) =>
@@ -159,17 +161,6 @@ export function createResolvers(
     },
     RecordTypeDescription: {
       recordType: ({ recordType }) => publicRecordType(recordType),
-    },
-    FieldDescriptionInfo: {
-      kind: ({ kind }) => FIELD_KINDS[kind],
-      options: ({ options }) => [...(options ?? [])],
-      required: ({ required }) => required ?? false,
-      default: (field) => field.default ?? null,
-      currency: (field) => field.currency ?? null,
-      to: ({ to }) => to ?? null,
-      filterable: ({ filterable }) => filterable ?? false,
-      sortable: ({ sortable }) => sortable ?? false,
-      groupable: ({ groupable }) => groupable ?? false,
     },
     RecordGroup: {
       valueJson: ({ value }) => value,
@@ -326,20 +317,6 @@ function readableType(publicId: string): RecordType {
   if (!recordType) throw new ApplicationError("FORBIDDEN", "You cannot read these records.");
   return recordType;
 }
-
-const FIELD_KINDS = {
-  text: "TEXT",
-  number: "NUMBER",
-  date: "DATE",
-  datetime: "DATETIME",
-  boolean: "BOOLEAN",
-  choice: "CHOICE",
-  person: "PERSON",
-  people: "PEOPLE",
-  link: "LINK",
-  markdown: "MARKDOWN",
-  labels: "LABELS",
-} as const;
 
 /** The GraphQL types that implement `AnyRecord`, as the generated resolver types list them. */
 type AnyRecordTypeName = Extract<

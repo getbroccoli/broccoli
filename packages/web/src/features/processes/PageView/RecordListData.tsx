@@ -20,6 +20,10 @@ type Toolbar = ReturnType<typeof recordListToolbarFor>;
 
 type Props = {
   tableColumns: DataTableColumn<ListRow>[];
+  /** The record type's title field, which narrow-screen rows highlight. */
+  titleField?: string | null;
+  /** The word search whose matches highlight in the title column. */
+  highlight?: string;
   widths: { columnWidthsId: string; columnWidthsFallbackId?: string };
   browserRevision: number;
   hasToolbar: boolean;
@@ -45,6 +49,8 @@ type Props = {
 /** The list's wide-screen table and narrow-screen rows, sharing their data and footer. */
 export function RecordListData({
   tableColumns,
+  titleField,
+  highlight,
   widths,
   browserRevision,
   hasToolbar,
@@ -99,6 +105,8 @@ export function RecordListData({
         rows={shownRows}
         groups={groups}
         fields={fields}
+        titleField={titleField}
+        highlight={highlight}
         labels={labels}
         check={bulk?.check ?? check}
         pageCheck={

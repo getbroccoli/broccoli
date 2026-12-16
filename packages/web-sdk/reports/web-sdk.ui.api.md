@@ -317,6 +317,8 @@ export type FilterBarSearch = {
     query?: string;
     onFind: (text: string | undefined) => void;
     label: (text: string) => string;
+    description?: string;
+    removeLabel?: (query: string) => string;
 };
 
 // @public (undocumented)

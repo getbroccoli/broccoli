@@ -1,5 +1,22 @@
 # @getbroccoli/sdk
 
+## 0.1.36
+
+### Added
+
+- `FieldDescription.searchable` on `text` and `markdown` fields, and `RecordListArgs.search`, `RecordCountArgs.search` and `RecordGroupArgs.search` for every-word record list search. A record matches when every whitespace-separated word appears, ignoring case as a literal substring (`%`, `_` and `\` literal) of the title or a field marked `searchable`, in any order. The title is always searched; custom fields and unmarked fields never are.
+- `listRecords`, `countRecords` and `countRecordGroups` apply `search` with the caller's read scope, filters, labels, `titleContains`, custom fields and limits before paging or grouping.
+- The module guide explains `searchable`, word search limits, custom port implementations and record-list search behavior.
+
+### Changed
+
+- `RecordCountArgs` now includes `search`, so `RecordGroupArgs` carries it too.
+- A port that marks `searchable: true` on a field other than `text` or `markdown` is refused at startup as `is searchable, which only a text or markdown field can be`.
+
+### What to change in your module
+
+- Nothing required for ports that forward their full arguments to `listRecords`, `countRecords` and `countRecordGroups`; they gain word search on the title. To include text or Markdown fields beside the title, set `searchable: true` on them and keep their columns in the list source. A port with its own `list`, `count` or `groups` must apply `args.search` itself over the title and searchable fields with the same readable scope, word rule and limits, and combine it with the other conditions before paging or grouping. `titleContains` remains for record pickers. Page catalog `^0.1.40` adds the Filter pill's word search, search chip, `?q=` address state and title highlight.
+
 ## 0.1.35
 
 ### Added

@@ -97,7 +97,7 @@ On the same stack, at 1440 and 390 px.
 
 - [ ] The list's toolbar is one row in its card: view tabs, then "+", Filter…, then actions, Sort, Columns and "…" at the right. The full personal saved views checks are in [Personal list views](personal-list-views.md).
 - [ ] On a list with `views`, rename a view from "…" › "Rename view…" to a 60-character name; the name field is prefilled with the current name, Cancel/Enter work, and the saved tab shows the new name. A taken name shows "You already have a view with this name." under the field and keeps the popover open. A fourth own view folds under "More" and opening it from More shows its name on the trigger cut off on one line.
-- [ ] With `filterBar: true`, type an item reference in Filter… and pick "Find “…” in Reference": a Reference contains chip appears and the rows match. Typing a view's name offers it under Saved views.
+- [ ] With `filterBar: true`, type words in Filter… and pick `Search “…”`: a search chip appears and the rows match every word in the title or searchable fields. Typing a view's name offers it under Saved views. The full checks are in [Word search in record lists](list-word-search.md).
 - [ ] Sort's column and Descending set `sort=-date`; the header caret agrees. "…" › Reset view clears the browser layout and address overrides and puts the open view's own chips back.
 - [ ] On an asset with both open and done items, All items shows both. Open items shows the open rows for that asset. Reload `?view=open-items`; an unknown view opens All items.
 - [ ] Press Date three times. The address gets `sort=date`, then `sort=-date`, then drops `sort` and restores the original order.

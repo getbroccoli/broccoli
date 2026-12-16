@@ -135,13 +135,14 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
   const filter = [...query.filter.map(portFilterOf), ...viewer.chipFilters];
   // Who created a row is read beside its values, not as one of them.
   const createdBy = query.columns.includes(CREATED_BY.name) && fields.includes(CREATED_BY);
-  const queryKey = JSON.stringify([recordType, query.view, query.columns, filter, query.order]);
+  const queryKey = recordListQueryKeyOf(recordType, query, filter);
   const { after, setAfter } = usePageCursor(queryKey);
   useSavedRecordListView(search, recordType, personal.changeSearch, !hasViews);
   const rows = useRecordRows({
     variables: {
       recordType,
       filter,
+      search: query.search,
       fields: rowFieldsOf(query.columns, [selectionField, checkField], createdBy),
       order: query.order,
       withAccess,
@@ -151,7 +152,7 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
     query,
     skip: !type || personal.viewsPending,
     clearGroup: () => personal.changeSearch({ group: undefined, folded: undefined }),
-    membership: totalMembershipOf(recordType, filter),
+    membership: totalMembershipOf(recordType, filter, query.search),
     queryKey,
   });
   return {
@@ -213,6 +214,14 @@ function rowFieldsOf(
   return fields.filter((name) => !(name === CREATED_BY.name && createdBy));
 }
 
+function recordListQueryKeyOf(
+  recordType: string,
+  query: { view: string | null; columns: string[]; order: unknown; search?: string },
+  filter: readonly unknown[],
+): string {
+  return JSON.stringify([recordType, query.view, query.columns, filter, query.order, query.search]);
+}
+
 type ChipsInput = {
   filterBar: RecordListProps["filterBar"];
   query: ReturnType<typeof listQueryOf<ListField>>;
@@ -232,11 +241,12 @@ function useRecordListChips({
   setChips,
 }: ChipsInput) {
   const { chips, filterSlots } = query;
-  const chipFields = filterBar ? recordFilterFields(fields, chips, cache, labelOptions) : [];
-  const chipFilters = chips.flatMap((chip) =>
-    isAvailable(chip, chipFields) ? (fieldFilterOf(chip) ?? []) : [],
-  );
-  const canFilter = chips.length > 0 || (filterSlots > 0 && chipFields.length > 0);
+  const chipFields = recordFilterFields(fields, chips, cache, labelOptions);
+  const chipFilters = filterBar
+    ? chips.flatMap((chip) => (isAvailable(chip, chipFields) ? (fieldFilterOf(chip) ?? []) : []))
+    : [];
+  const canFilter =
+    chips.length > 0 || (Boolean(filterBar) && filterSlots > 0 && chipFields.length > 0);
   return {
     chips,
     setChips: (next: FilterChip[]) => setChips(next),

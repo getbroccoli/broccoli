@@ -65,6 +65,45 @@ test("counts only assigned-to-self and unassigned items for an employee", async 
   });
 });
 
+test("counts only items matching the search", async ({ env }) => {
+  const { orm, admin } = await exampleItems(env);
+  await seedItem(orm, { reference: "I-4", status: "planned", notes: "Needle" });
+  await seedItem(orm, { reference: "I-5", status: "active", notes: "needle" });
+
+  const result = await itemGroups(admin.browser, { field: "status", search: "NEEDLE" });
+
+  expect(result).toEqual({
+    data: {
+      recordGroups: [
+        { valueJson: "planned", label: null, count: 1 },
+        { valueJson: "active", label: null, count: 1 },
+      ],
+    },
+  });
+});
+
+test.for([
+  { name: "eleven words", search: Array<string>(11).fill("word").join(" ") },
+  { name: "more than 1000 characters", search: "a".repeat(1001) },
+  { name: "NUL", search: "a\u0000b" },
+])("refuses $name in a group search", async ({ search }, { env }) => {
+  const { admin } = await exampleItems(env);
+
+  const result = await itemGroups(admin.browser, { field: "status", search });
+
+  expect(result).toMatchObject({
+    data: null,
+    errors: [
+      {
+        extensions: {
+          code: "INVALID_INPUT",
+          fieldErrors: [{ field: "search", code: "invalid" }],
+        },
+      },
+    ],
+  });
+});
+
 test("returns not_groupable for the reference field", async ({ env }) => {
   const { admin } = await exampleItems(env);
 
@@ -86,8 +125,19 @@ test("returns not_groupable for the reference field", async ({ env }) => {
 async function itemGroups(browser: Browser, variables: Record<string, unknown>) {
   const response = await browser.graphql(
     `
-    query ItemGroups($field: String!, $filter: [RecordFieldFilter!], $titleContains: String) {
-      recordGroups(recordType: "acme.example.Item", field: $field, filter: $filter, titleContains: $titleContains) {
+    query ItemGroups(
+      $field: String!
+      $filter: [RecordFieldFilter!]
+      $titleContains: String
+      $search: String
+    ) {
+      recordGroups(
+        recordType: "acme.example.Item",
+        field: $field,
+        filter: $filter,
+        titleContains: $titleContains,
+        search: $search
+      ) {
         valueJson label count
       }
     }

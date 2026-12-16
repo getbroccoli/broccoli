@@ -7,12 +7,12 @@ import type { RecordCountArgs } from "./recordTypeRegistration";
 
 /**
  * `RecordPort.count` for records kept in one table: one `count(*)` over the records the caller may
- * read that meet the conditions, with the same readable scope, filters, title search, custom
- * fields and labels as `listRecords`.
+ * read that meet the conditions, with the same readable scope, filters, title and word search,
+ * custom fields and labels as `listRecords`.
  */
 export async function countRecords<Table extends PgTable>(
   ctx: SecurityContext,
-  { filter = [], titleContains, customFields = [], labels }: RecordCountArgs,
+  { filter = [], titleContains, search, customFields = [], labels }: RecordCountArgs,
   source: RecordListSource<Table>,
 ): Promise<number> {
   const listSource = tableSourceOf(source);
@@ -28,6 +28,7 @@ export async function countRecords<Table extends PgTable>(
         ...matchingConditions(listSource, readable, {
           filter,
           titleContains,
+          search,
           customFields,
           labels,
         }),

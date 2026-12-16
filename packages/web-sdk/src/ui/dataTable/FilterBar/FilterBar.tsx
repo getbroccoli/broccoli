@@ -72,7 +72,9 @@ export function FilterBar({
                 <Button
                   variant="ghost"
                   size="icon-xs"
-                  aria-label={text.remove(text.search)}
+                  aria-label={
+                    search.removeLabel ? search.removeLabel(search.query) : text.remove(text.search)
+                  }
                   onClick={() => search.onFind(undefined)}
                 >
                   <X aria-hidden />
@@ -169,6 +171,10 @@ export type FilterBarSearch = {
   onFind: (text: string | undefined) => void;
   /** Names the find item and the query chip, such as `Find “Ann” in names`. */
   label: (text: string) => string;
+  /** A second line under the find item, such as the searched fields and matching rule. */
+  description?: string;
+  /** The remove button's accessible name for the active query. */
+  removeLabel?: (query: string) => string;
 };
 
 export type FilterBarViews = {
