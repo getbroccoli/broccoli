@@ -141,6 +141,7 @@ export const mcpAgentsEn = {
   "mcpAgents.activity.tokenEmpty": "No calls yet.",
   "mcpAgents.activity.changed": "Changed",
   "mcpAgents.activity.notAllowed": "Not allowed",
+  "mcpAgents.activity.read": "Read",
   "mcpAgents.activity.done": "Done",
   "mcpAgents.activity.failed": "Didn’t work",
   "mcpAgents.activity.whoAmI": "Looked you up",

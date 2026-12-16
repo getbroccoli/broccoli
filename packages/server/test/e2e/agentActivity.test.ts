@@ -1,10 +1,14 @@
+import { afterEach, beforeEach, vi } from "vitest";
+
 import {
   type Browser,
   callMcpTool,
   connectAgent,
   expect,
   registerAgentClient,
+  setUpRequests,
   test,
+  toolResultOf,
 } from "#test/support";
 
 test("who_am_i records an answered call with no result count", async ({ env }) => {
@@ -246,28 +250,37 @@ interface AgentActivityPage {
 }
 
 test("an older activity page fetched with after exposes readOnly", async ({ env }) => {
-  const { browser } = await env.signInAsOwner();
+  const { amira, input } = await setUpRequests(env);
   const clientId = await registerAgentClient(env, "Claude Code");
-  const { accessToken } = await connectAgent(env, browser, { clientId });
-  expect((await callMcpTool(env, accessToken, "who_am_i")).status).toBe(200);
-  expect((await callMcpTool(env, accessToken, "find_people", { search: "Nobody" })).status).toBe(
-    200,
-  );
+  const { accessToken } = await connectAgent(env, amira.browser, {
+    clientId,
+    scope: "broccoli:read broccoli:write offline_access",
+  });
+  expect((await callMcpTool(env, accessToken, "my_leave_balance")).status).toBe(200);
+  const change = await callMcpTool(env, accessToken, "request_leave", {
+    timeOffTypeId: input.timeOffTypeId,
+    startDate: input.startDate,
+    endDate: input.endDate,
+    halfDays: input.halfDays,
+    expectedDays: 2.5,
+  });
+  expect(change.status).toBe(200);
+  expect(await toolResultOf(change)).not.toHaveProperty("isError");
 
-  const first = await agentActivityPage(browser, { first: 1 });
+  const first = await agentActivityPage(amira.browser, { first: 1 });
 
   expect(first.edges).toEqual([
     {
       node: {
         id: expect.any(String) as unknown,
-        tool: "find_people",
-        readOnly: true,
+        tool: "request_leave",
+        readOnly: false,
       },
     },
   ]);
   expect(first.pageInfo.hasNextPage).toBe(true);
 
-  const next = await agentActivityPage(browser, {
+  const next = await agentActivityPage(amira.browser, {
     first: 1,
     after: first.pageInfo.endCursor,
   });
@@ -276,13 +289,20 @@ test("an older activity page fetched with after exposes readOnly", async ({ env 
     {
       node: {
         id: expect.any(String) as unknown,
-        tool: "who_am_i",
+        tool: "my_leave_balance",
         readOnly: true,
       },
     },
   ]);
   expect(next.pageInfo.hasNextPage).toBe(false);
 });
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-27T12:00:00Z"));
+});
+
+afterEach(() => vi.useRealTimers());
 
 async function agentActivityPage(
   browser: Browser,

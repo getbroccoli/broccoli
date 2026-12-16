@@ -139,12 +139,14 @@ export function registerMcpAgentTools(
 ): void {
   const { reach } = caller;
   const { tools, toolParts, sandboxes } = dependencies;
-  const readOnly = new AsyncLocalStorage<boolean>();
+  const registeredTool = new AsyncLocalStorage<{ name: string; readOnly: boolean }>();
   const registrar = guardedToolRegistrar(server, {
-    wrapCallback: (annotations, callback) => (input, extra) =>
-      readOnly.run(isReadOnlyTool(annotations), () => callback(input, extra)),
+    wrapCallback: (name, annotations, callback) => (input, extra) =>
+      registeredTool.run({ name, readOnly: isReadOnlyTool(annotations) }, () =>
+        callback(input, extra),
+      ),
   });
-  const run: AgentToolRun = (call) => resultOf(call, caller, dependencies, readOnly);
+  const run: AgentToolRun = (call) => resultOf(call, caller, dependencies, registeredTool);
   registerBuiltInTools(registrar, caller, tools, run);
   registerModuleToolParts(registrar, caller, toolParts, run);
   // The approval card is a person's decision, so no token reaches its tools.
@@ -282,11 +284,11 @@ async function resultOf<T extends object>(
   { tool, answer, countOf, split }: AgentToolCall<T>,
   caller: AgentCaller,
   { activity, logger }: { activity: AgentActivityService; logger: Logger },
-  readOnly: AsyncLocalStorage<boolean>,
+  registeredTool: AsyncLocalStorage<{ name: string; readOnly: boolean }>,
 ) {
-  const { ctx } = caller;
-  const userId = ctx.user?.userId;
-  const record = activityRecorder(activity, caller, tool, readOnly.getStore() === true);
+  const userId = caller.ctx.user?.userId;
+  const { name, readOnly } = registeredTool.getStore() ?? { name: tool, readOnly: false };
+  const record = activityRecorder(activity, caller, name, readOnly);
   try {
     const value = await answer();
     const { shown, meta } = split ? split(value) : { shown: value, meta: undefined };
@@ -299,11 +301,11 @@ async function resultOf<T extends object>(
     return result;
   } catch (error) {
     if (error instanceof ApplicationError) {
-      logger.warn({ tool, userId, code: error.code }, "MCP tool refused");
+      logger.warn({ tool: name, userId, code: error.code }, "MCP tool refused");
       await record("refused_by_broccoli");
     } else {
       // Only the name: a message may carry the data the tool read.
-      logger.error({ error: (error as Error).name, tool, userId }, "MCP tool failed");
+      logger.error({ error: (error as Error).name, tool: name, userId }, "MCP tool failed");
       await record("failed_in_broccoli");
     }
     const message =

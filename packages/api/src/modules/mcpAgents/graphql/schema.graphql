@@ -101,7 +101,7 @@ type AgentActivity {
   "The tool's name, such as who_am_i."
   tool: String!
   outcome: AgentActivityOutcome!
-  "Whether the answered call's tool declared it read-only when recorded. False for a change, a missing readOnlyHint, a refused or failed call, or a row recorded before this field existed (those display as Changed)."
+  "Whether the answered call's tool declared it read-only when recorded. False for a change, a missing hint, a refused or failed call, or an answered row recorded before this field existed (those display as Changed); false does not prove a write."
   readOnly: Boolean!
   "How many records the call returned, for tools that count; null otherwise."
   resultCount: Int

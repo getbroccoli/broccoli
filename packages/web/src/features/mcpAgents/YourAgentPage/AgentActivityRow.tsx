@@ -35,6 +35,7 @@ export function AgentActivityRow({ row, rowKey, showCaller, now, freshCalls }: P
   const tinted = freshBatch !== null && row.outcome === "ANSWERED_BY_BROCCOLI";
   const time = agentActivityTime(newest.calledAt, now);
   const word = agentActivityRowWord({ outcome: row.outcome, readOnly: row.readOnly });
+  const read = row.outcome === "ANSWERED_BY_BROCCOLI" && row.readOnly;
   const hasMeta = showCaller || word !== "";
   const countLabel = t("mcpAgents.activity.callCount", { count: String(count) });
   const buttonLabel = grouped
@@ -61,6 +62,7 @@ export function AgentActivityRow({ row, rowKey, showCaller, now, freshCalls }: P
         <div title={row.title} className="agent-activity-title text-sm font-medium text-foreground">
           {row.title}
         </div>
+        {read && <span className="sr-only">{t("mcpAgents.activity.read")}</span>}
         <div
           className={cn(
             "agent-activity-muted min-w-0 gap-x-1.5 text-[12.5px] leading-[18px]",
