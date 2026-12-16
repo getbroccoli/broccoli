@@ -190,6 +190,7 @@ export function createResolvers(
       createdBy: (row, _args, context) =>
         creators(context).load({ recordType: row.recordType, recordId: row.id }),
     },
+    RecordRowConnection: { totalCount: (page) => page.totalCount() },
     AnyRecord: {
       // A module names its GraphQL type in its registration; core cannot list them statically.
       __resolveType: (record) => record.__typename as AnyRecordTypeName,

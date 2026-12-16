@@ -214,9 +214,9 @@ function unsaveableFieldProblem(
   return bulkKindProblem(spec, portOf);
 }
 
-const BULK_SET_KINDS = ["choice", "person", "date", "boolean"];
+const BULK_SET_KINDS = ["choice", "person", "date", "boolean", "link"];
 
-/** Why a list's bulk bar cannot set a field: only choice, person, date and checkbox fields have a menu. */
+/** Why a list's bulk bar cannot set a field: only choice, person, date, checkbox and link fields have a menu. */
 function bulkKindProblem(spec: PageSpec, portOf: PortOf): string | null {
   for (const [key, element] of Object.entries(spec.elements)) {
     if (element.type !== "RecordList") continue;
@@ -226,7 +226,7 @@ function bulkKindProblem(spec: PageSpec, portOf: PortOf): string | null {
       (name) => !BULK_SET_KINDS.includes(described.find((one) => one.name === name)?.kind ?? ""),
     );
     if (field !== undefined)
-      return `element ${key} sets bulkSetFields for field ${field}, which is no choice, person, date or checkbox field`;
+      return `element ${key} sets bulkSetFields for field ${field}, which is no choice, person, date, checkbox or link field`;
   }
   return null;
 }

@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
 
 import type { RecordListFilter, RecordListProps } from "@getbroccoli/web-sdk/pages";
-import type { FilterChip, FilterField } from "@getbroccoli/web-sdk/ui";
+import { fieldFilterOf, type FilterChip, type FilterField } from "@getbroccoli/web-sdk/ui";
 
-import { listQueryOf, toggledColumns } from "./listQueryOf";
+import { listQueryOf, toggledColumns, totalMembershipOf } from "./listQueryOf";
 
 it("opens the view with the requested slug", () => {
   expect(listQueryOf({ view: "planned-jobs" }, list, fields, chipFields).view).toBe("planned-jobs");
@@ -268,3 +268,54 @@ it("keeps the dragged order when a column is hidden or shown again", () => {
 it("leaves the default columns out of the address", () => {
   expect(toggledColumns(["title"], "status", ["title", "status"])).toBeUndefined();
 });
+
+it("gives different total keys for different record types", () => {
+  const filter = resolvedTotalFilter({ view: "all-jobs" });
+
+  expect(totalMembershipOf("acme.fleet.Job", filter)).not.toBe(
+    totalMembershipOf("acme.fleet.Truck", filter),
+  );
+});
+
+it("gives different total keys when a different view or viewer filter resolves", () => {
+  const all = resolvedTotalFilter({ view: "all-jobs" });
+  const planned = resolvedTotalFilter({ view: "planned-jobs" });
+  const filtered = resolvedTotalFilter({ view: "all-jobs", filter: [viewerCondition] });
+
+  expect(totalMembershipOf("acme.fleet.Job", planned)).not.toBe(
+    totalMembershipOf("acme.fleet.Job", all),
+  );
+  expect(totalMembershipOf("acme.fleet.Job", filtered)).not.toBe(
+    totalMembershipOf("acme.fleet.Job", all),
+  );
+});
+
+it("gives different total keys when a chip resolves a different filter", () => {
+  const viewChips = resolvedTotalFilter({ view: "planned-jobs" }, filteredList);
+  const withoutChips = resolvedTotalFilter({ view: "planned-jobs", chips: [] }, filteredList);
+  const chosenChip = resolvedTotalFilter({ view: "planned-jobs", chips: [chips[0]] }, filteredList);
+
+  expect(totalMembershipOf("acme.fleet.Job", withoutChips)).not.toBe(
+    totalMembershipOf("acme.fleet.Job", viewChips),
+  );
+  expect(totalMembershipOf("acme.fleet.Job", chosenChip)).not.toBe(
+    totalMembershipOf("acme.fleet.Job", viewChips),
+  );
+});
+
+it("gives the same total key for the same record type and filter", () => {
+  const filter = resolvedTotalFilter({ view: "planned-jobs" });
+  const copy = JSON.parse(JSON.stringify(filter)) as unknown[];
+
+  expect(totalMembershipOf("acme.fleet.Job", filter)).toBe(
+    totalMembershipOf("acme.fleet.Job", copy),
+  );
+});
+
+function resolvedTotalFilter(
+  search: Parameters<typeof listQueryOf>[0],
+  listProps: Parameters<typeof listQueryOf>[1] = list,
+) {
+  const query = listQueryOf(search, listProps, fields, chipFields);
+  return [...query.filter, ...query.chips.flatMap((chip) => fieldFilterOf(chip) ?? [])];
+}

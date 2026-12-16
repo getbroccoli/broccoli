@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { nextTabCounts } from "./tabRows";
+import { nextTabCounts, tabCountOf } from "./tabRows";
 
 it("keeps the same counts when a tab reports the same rows and more flag", () => {
   const counts = { bookings: { rows: 5, more: true } };
@@ -38,4 +38,24 @@ it.each([
   expect(updated).not.toBe(counts);
   expect(updated).toEqual({ bookings: count, history: counts.history });
   expect(counts.bookings).toEqual({ rows: 5, more: true });
+});
+
+it("uses a known total instead of the first page's rows", () => {
+  expect(tabCountOf(120, 50, true)).toEqual({ rows: 120, more: false });
+});
+
+it("keeps a known total when a later page reports no rows", () => {
+  expect(tabCountOf(120, undefined, true)).toEqual({ rows: 120, more: false });
+});
+
+it("falls back to rows and more when the total is null", () => {
+  expect(tabCountOf(null, 50, true)).toEqual({ rows: 50, more: true });
+});
+
+it("reports no count while paging a list without rows or total", () => {
+  expect(tabCountOf(undefined, undefined, true)).toBeUndefined();
+});
+
+it("reports the first page's rows and more flag when there is no total", () => {
+  expect(tabCountOf(undefined, 50, true)).toEqual({ rows: 50, more: true });
 });

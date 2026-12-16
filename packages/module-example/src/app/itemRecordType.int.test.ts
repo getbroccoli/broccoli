@@ -156,6 +156,17 @@ test("searches item titles by case-insensitive literal substring", async ({ orm 
   expect(page.edges.map(({ node }) => node.id)).toEqual([match]);
 });
 
+test("counts readable items matching a filter and title search", async ({ orm, seed }) => {
+  const { sam } = await assigneeItems(orm, seed);
+  await seedItem(orm, { reference: "Special", assigneeId: sam, date, status: "done" });
+  const port = itemPort(orm),
+    readable = selfReader(orm, sam),
+    all = allReader(orm);
+  expect(await port.count!(readable, {})).toBe((await port.list(readable, {})).edges.length);
+  expect(await port.count!(all, { filter: [{ field: "status", equals: "done" }] })).toBe(1);
+  expect(await port.count!(all, { titleContains: "i-2" })).toBe(1);
+});
+
 test.for(["ASC", "DESC"] as const)(
   "pages by date %s, then reference and id, with undated items last",
   async (direction, { orm }) => {
@@ -306,23 +317,15 @@ test("returns each readable item's own history page newest first", async ({ orm,
 const date = "2026-12-04";
 const readItems = { object: "acme.example.item", actions: ["read"] } as const;
 
-function itemPort(orm: Orm) {
-  return itemRecordType(orm).port!;
-}
+const itemPort = (orm: Orm) => itemRecordType(orm).port!;
 
-function selfReader(orm: Orm, employeeId: string) {
-  return signedIn(orm, {
+const readerOf = (orm: Orm, employeeId: string | null, scope: "self" | "all") =>
+  signedIn(orm, {
     employeeId,
-    grants: [{ ...readItems, key: "acme.example.item.read.self", scope: "self" }],
+    grants: [{ ...readItems, key: `acme.example.item.read.${scope}`, scope }],
   });
-}
-
-function allReader(orm: Orm) {
-  return signedIn(orm, {
-    employeeId: null,
-    grants: [{ ...readItems, key: "acme.example.item.read.all", scope: "all" }],
-  });
-}
+const selfReader = (orm: Orm, employeeId: string) => readerOf(orm, employeeId, "self");
+const allReader = (orm: Orm) => readerOf(orm, null, "all");
 
 async function assigneeItems(orm: Orm, seed: TestSeed) {
   const sam = await seed.employee({ firstName: "Sam" });
@@ -333,14 +336,13 @@ async function assigneeItems(orm: Orm, seed: TestSeed) {
   return { sam: sam.id, own, other, unassigned };
 }
 
-async function manyItems(orm: Orm) {
-  const ids: string[] = [];
-  for (let i = 0; i < 101; i++) ids.push(await seedItem(orm, { reference: `I-${i}`, date }));
-  return ids;
-}
+const manyItems = (orm: Orm) =>
+  Promise.all(
+    Array.from({ length: 101 }, (_, index) => seedItem(orm, { reference: `I-${index}`, date })),
+  );
 
-function appendItemHistory(orm: Orm, ids: readonly string[], change: FieldChange) {
-  return testTransactor(orm)((tx) =>
+const appendItemHistory = (orm: Orm, ids: readonly string[], change: FieldChange) =>
+  testTransactor(orm)((tx) =>
     recordsHandle(orm)
       .trusted(tx)
       .appendHistory(SYSTEM, {
@@ -350,4 +352,3 @@ function appendItemHistory(orm: Orm, ids: readonly string[], change: FieldChange
         records: ids.map((recordId) => ({ recordId, changes: [change] })),
       }),
   );
-}

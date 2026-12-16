@@ -192,6 +192,12 @@ export interface RecordPort {
    * `groupable`, in no set order; required when a field is groupable. `countRecordGroups` builds it.
    */
   groups?(ctx: SecurityContext, args: RecordGroupArgs): Promise<RecordGroup[]>;
+  /**
+   * How many records the caller may read meet `args`, for a list's total: what `list` would
+   * include before pagination, under the same read permissions and conditions including labels;
+   * absent means the type offers no total. `countRecords` builds it.
+   */
+  count?(ctx: SecurityContext, args: RecordCountArgs): Promise<number>;
   /** The records among these canonical ids the caller may read, by id. */
   read(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, PortRecord>>;
   /**
@@ -281,11 +287,14 @@ export interface RecordListArgs extends PageArgs {
   };
 }
 
-/** What `RecordPort.groups` takes: the list's conditions, without order or page, and the field to group by. */
-export type RecordGroupArgs = Pick<
+/** What `RecordPort.count` takes: the list's conditions, without order or page. */
+export type RecordCountArgs = Pick<
   RecordListArgs,
   "filter" | "titleContains" | "customFields" | "labels"
-> & { field: string };
+>;
+
+/** What `RecordPort.groups` takes: the list's conditions, without order or page, and the field to group by. */
+export type RecordGroupArgs = RecordCountArgs & { field: string };
 
 /**
  * One value of a field among the records that meet the conditions, and how many hold it: the value

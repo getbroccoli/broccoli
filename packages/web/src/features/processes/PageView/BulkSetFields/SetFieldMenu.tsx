@@ -14,6 +14,7 @@ import type { ListField } from "../listField";
 import type { FormValue } from "../RecordFormField";
 import { ChoiceMenu } from "./ChoiceMenu";
 import { FieldChoices } from "./FieldChoices";
+import { LinkMenu } from "./LinkMenu";
 
 type Props = {
   field: ListField;
@@ -29,7 +30,8 @@ const POPOVER_CLASS_OF: Partial<Record<ListField["kind"], string>> = {
 
 /**
  * "Set <field>", whose values open with it and take one click: a choice's options, a person's
- * search or a day's calendar. A flag keeps its two buttons; any other kind keeps its form field.
+ * search, a day's calendar or a linked record's search. A flag keeps its two buttons; any other
+ * kind keeps its form field.
  */
 export function SetFieldMenu({ field, disabled, onSet }: Props) {
   const [open, setOpen] = useState(false);
@@ -39,6 +41,9 @@ export function SetFieldMenu({ field, disabled, onSet }: Props) {
   };
   if (field.kind === "CHOICE") {
     return <ChoiceMenu field={field} disabled={disabled} onSet={choose} />;
+  }
+  if (field.kind === "LINK") {
+    return <LinkMenu field={field} disabled={disabled} onSet={choose} />;
   }
   return (
     <Popover open={open} onOpenChange={setOpen}>

@@ -1,10 +1,9 @@
 import { ApplicationError } from "@getbroccoli/sdk";
 import { anyOf, boolean, eq, type Orm, ormOf, pgTable, sql, text, uuid } from "@getbroccoli/sdk/db";
-import {
-  listRecords,
-  type FieldDescription,
-  type RecordFieldSave,
-  type RecordTypeRegistration,
+import type {
+  FieldDescription,
+  RecordFieldSave,
+  RecordTypeRegistration,
 } from "@getbroccoli/sdk/records";
 
 import {
@@ -20,15 +19,8 @@ import {
 
 test("saves the normalized field value and writes one history line", async ({ orm, transact }) => {
   const { records, recordId, read } = await issueRecords(orm);
-
-  await transact((tx) =>
-    records.saveField(OWNER, tx, {
-      recordType,
-      recordId,
-      field: "description",
-      value: "  Fixed  ",
-    }),
-  );
+  const change = fieldChange(recordId, "description", "  Fixed  ");
+  await transact((tx) => records.saveField(OWNER, tx, change));
 
   expect(await read()).toMatchObject({ title: "Original", description: "Fixed" });
   const { edges } = await records.readHistory(OWNER, recordType, recordId, {});
@@ -44,28 +36,22 @@ test("passes the change and its transaction to fieldSaved", async ({ orm, transa
   const saved: unknown[] = [];
   const { records, recordId } = await issueRecords(orm, async (_ctx, tx, change) => {
     const [row] = await ormOf(tx).select().from(issues).where(eq(issues.id, change.recordId));
-    saved.push({ change, description: row?.description });
+    saved.push({ ...change, description: row?.description });
   });
 
-  await transact((tx) =>
-    records.saveField(OWNER, tx, { recordType, recordId, field: "description", value: "Fixed" }),
-  );
+  const change: RecordFieldSave = { recordType, recordId, field: "description", value: "Fixed" };
+  await transact((tx) => records.saveField(OWNER, tx, change));
 
   expect(saved).toEqual([
-    {
-      change: { recordId, field: "description", oldValue: "Open", newValue: "Fixed" },
-      description: "Fixed",
-    },
+    { recordId, field: "description", oldValue: "Open", newValue: "Fixed", description: "Fixed" },
   ]);
 });
 
 test("saves assignee through the assigneeId column property", async ({ orm, seed, transact }) => {
   const { records, recordId, read } = await issueRecords(orm);
   const assignee = await seed.employee();
-
-  await transact((tx) =>
-    records.saveField(OWNER, tx, { recordType, recordId, field: "assignee", value: assignee.id }),
-  );
+  const change: RecordFieldSave = { recordType, recordId, field: "assignee", value: assignee.id };
+  await transact((tx) => records.saveField(OWNER, tx, change));
 
   expect(await read()).toMatchObject({ assignee: assignee.id });
 });
@@ -93,15 +79,7 @@ const cannotChangeIssue = {
   message: "You can't change this issue.",
 };
 
-test.for<{
-  reason: string;
-  ctx?: typeof OWNER;
-  id?: string;
-  field: string;
-  value: unknown;
-  code: string;
-  message?: string;
-}>([
+test.for([
   { reason: "a field outside editableFields", field: "title", value: "Renamed", code: "unknown" },
   { reason: "an id outside editableIds", ...cannotChangeIssue, ctx: EMPLOYEE },
   { reason: "a missing record", ...cannotChangeIssue, id: "00000000-0000-4000-8000-000000000000" },
@@ -109,44 +87,56 @@ test.for<{
   { reason: "an unknown choice option", field: "status", value: "lost", code: "invalid_value" },
   { reason: "null for a required field", field: "status", value: null, code: "required" },
   { reason: "null for an optional boolean", field: "flagged", value: null, code: "invalid" },
-])(
-  "refuses $reason without changing the row",
-  async ({ ctx = OWNER, id, field, value, code, message }, { orm, transact }) => {
+] as const)("refuses $reason without changing the row", async (row, { orm, transact }) => {
+  const { records, recordId, read } = await issueRecords(orm);
+  const before = await read();
+  const ctx = "ctx" in row ? row.ctx : OWNER;
+  const id = "id" in row ? row.id : recordId;
+  const change = fieldChange(id, row.field, row.value);
+
+  await expect(transact((tx) => records.saveField(ctx, tx, change))).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    ...("message" in row ? { message: row.message } : {}),
+    fieldErrors: [{ field: row.field, code: row.code }],
+  });
+
+  expect(await read()).toEqual(before);
+});
+
+test.for([
+  { reason: "a deleted employee", deleted: true },
+  { reason: "an employee the caller may not read", deleted: false },
+] as const)(
+  "refuses a link to $reason without changing the row",
+  async ({ deleted }, { orm, seed, transact }) => {
     const { records, recordId, read } = await issueRecords(orm);
-    const before = await read();
-    const change: RecordFieldSave = { recordType, recordId: id ?? recordId, field, value };
+    const reporter = await seed.employee(deleted ? {} : { firstName: "Hidden" });
+    if (deleted) await transact((tx) => employeeRepository(tx).delete(reporter.id));
+    const change = fieldChange(recordId, "reporter", reporter.id);
 
-    await expect(transact((tx) => records.saveField(ctx, tx, change))).rejects.toMatchObject({
+    await expect(transact((tx) => records.saveField(OWNER, tx, change))).rejects.toMatchObject({
       code: "INVALID_INPUT",
-      ...(message === undefined ? {} : { message }),
-      fieldErrors: [{ field, code }],
+      fieldErrors: [{ field: "reporter", code: "not_found" }],
     });
-
-    expect(await read()).toEqual(before);
+    expect(await read()).toMatchObject({ reporter: null });
   },
 );
 
-test("refuses a link to a deleted record", async ({ orm, seed, transact }) => {
+test("saves a link to a readable employee", async ({ orm, seed, transact }) => {
   const { records, recordId, read } = await issueRecords(orm);
   const reporter = await seed.employee();
-  await transact((tx) => employeeRepository(tx).delete(reporter.id));
-  const change: RecordFieldSave = { recordType, recordId, field: "reporter", value: reporter.id };
+  await transact((tx) =>
+    records.saveField(OWNER, tx, fieldChange(recordId, "reporter", reporter.id)),
+  );
 
-  await expect(transact((tx) => records.saveField(OWNER, tx, change))).rejects.toMatchObject({
-    code: "INVALID_INPUT",
-    fieldErrors: [{ field: "reporter", code: "not_found" }],
-  });
-  expect(await read()).toMatchObject({ reporter: null });
+  expect(await read()).toMatchObject({ reporter: reporter.id });
 });
 
 test.for(["", " \t\n "])(
   "stores optional markdown %j as null",
   async (value, { orm, transact }) => {
     const { records, recordId, read } = await issueRecords(orm);
-
-    await transact((tx) =>
-      records.saveField(OWNER, tx, { recordType, recordId, field: "notes", value }),
-    );
+    await transact((tx) => records.saveField(OWNER, tx, fieldChange(recordId, "notes", value)));
 
     expect(await read()).toMatchObject({ notes: null });
   },
@@ -161,10 +151,8 @@ test("skips writing an unchanged normalized value", async ({ orm, transact }) =>
   const version = sql<string>`xmin::text`;
   const rowVersion = () => orm.select({ version }).from(issues).where(eq(issues.id, recordId));
   const before = await rowVersion();
-
-  await transact((tx) =>
-    records.saveField(OWNER, tx, { recordType, recordId, field: "description", value: "  Open  " }),
-  );
+  const change: RecordFieldSave = { recordType, recordId, field: "description", value: "  Open  " };
+  await transact((tx) => records.saveField(OWNER, tx, change));
 
   expect(await rowVersion()).toEqual(before);
   expect((await records.readHistory(OWNER, recordType, recordId, {})).edges).toEqual([]);
@@ -207,19 +195,16 @@ test("saves an aliased field in a batch", async ({ orm, seed, transact }) => {
 
   expect(await read()).toMatchObject(values);
   const { edges } = await records.readHistory(OWNER, recordType, recordId, {});
-  expect(edges.map(({ node }) => node)).toMatchObject([
-    {
-      operation: "UPDATED",
-      cause: { kind: "EDITED_DIRECTLY" },
-    },
-  ]);
+  expect(edges).toHaveLength(1);
+  expect(edges[0]?.node).toMatchObject({
+    operation: "UPDATED",
+    cause: { kind: "EDITED_DIRECTLY" },
+  });
   const changes = edges[0]!.node.changes;
   expect(changes).toHaveLength(3);
-  expect(changes.find(({ field }) => field === "description")).toMatchObject({
-    oldValue: "Open",
-    newValue: "Fixed",
-  });
-  expect(changes.find(({ field }) => field === "status")).toMatchObject({
+  const changeOf = (field: string) => changes.find((one) => one.field === field);
+  expect(changeOf("description")).toMatchObject({ oldValue: "Open", newValue: "Fixed" });
+  expect(changeOf("status")).toMatchObject({
     oldValue: "planned",
     newValue: "closed",
     oldLabel: "Planned",
@@ -278,30 +263,44 @@ const fields: FieldDescription[] = [
   },
 ];
 
-type FieldSaved = RecordTypeRegistration["fieldSaved"];
-
-async function issueRecords(orm: Orm, fieldSaved?: FieldSaved) {
-  await orm.execute(sql`
-    create table test_issues (
-      id uuid primary key default uuidv7(), title text not null, description text, status text not null,
-      assignee_id uuid, reporter uuid, notes text, flagged boolean default true
-    )
-  `);
-  const [issue] = await orm
+async function issueRecords(orm: Orm, fieldSaved?: RecordTypeRegistration["fieldSaved"]) {
+  await orm.execute(
+    sql`create table test_issues (id uuid primary key default uuidv7(), title text not null, description text, status text not null, assignee_id uuid, reporter uuid, notes text, flagged boolean default true)`,
+  );
+  const [{ id: recordId } = { id: "" }] = await orm
     .insert(issues)
     .values({ title: "Original", description: "Open", status: "planned", notes: "## Follow up" })
     .returning({ id: issues.id });
-  const recordId = issue!.id;
   const registration = issueType(orm, fieldSaved);
+  const employee = employeeRecordType(orm);
+  if (!("permissions" in employee)) throw new Error("Expected a scoped employee type");
 
   return {
-    records: recordsHandle(orm, { [recordType]: registration, employee: employeeRecordType(orm) }),
+    records: recordsHandle(orm, {
+      [recordType]: registration,
+      employee: {
+        ...employee,
+        port: {
+          label: "Person",
+          labelPlural: "People",
+          title: "name",
+          fields: [],
+          list: () => Promise.reject(new Error("Unexpected list")),
+          read: async (_ctx, ids) =>
+            new Map(
+              (await employeeRepository(orm).findByIds(ids))
+                .filter(({ firstName }) => firstName !== "Hidden")
+                .map(({ id, firstName }) => [id, { id, title: firstName, values: {} }]),
+            ),
+        },
+      },
+    }),
     recordId,
     read: async () => (await registration.port.read(OWNER, [recordId])).get(recordId)?.values,
   };
 }
 
-function issueType(orm: Orm, fieldSaved?: FieldSaved) {
+function issueType(orm: Orm, fieldSaved?: RecordTypeRegistration["fieldSaved"]) {
   const read = async (ids: readonly string[]) =>
     (await orm.select().from(issues).where(anyOf(issues.id, ids))).map(toRecord);
   return {
@@ -320,15 +319,7 @@ function issueType(orm: Orm, fieldSaved?: FieldSaved) {
       title: "title",
       fields,
       storage,
-      list: (ctx, args) =>
-        listRecords(ctx, args, {
-          db: orm,
-          ...storage,
-          title: issues.title,
-          scope: { object: "example" },
-          fields,
-          toRecord,
-        }),
+      list: () => Promise.reject(new Error("Unexpected list")),
       read: async (_ctx, ids) => new Map((await read(ids)).map((row) => [row.id, row])),
     },
   } satisfies RecordTypeRegistration;
@@ -336,4 +327,8 @@ function issueType(orm: Orm, fieldSaved?: FieldSaved) {
 
 function toRecord({ id, assigneeId, ...values }: typeof issues.$inferSelect) {
   return { id, title: values.title, values: { ...values, assignee: assigneeId } };
+}
+
+function fieldChange(recordId: string, field: string, value: unknown): RecordFieldSave {
+  return { recordType, recordId, field, value };
 }

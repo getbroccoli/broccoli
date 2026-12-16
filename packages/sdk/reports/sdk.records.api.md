@@ -33,6 +33,9 @@ export interface CauseKinds {
 export function countRecordGroups<Table extends PgTable>(ctx: SecurityContext, input: RecordGroupArgs, source: RecordListSource<Table>): Promise<RecordGroup[]>;
 
 // @public
+export function countRecords<Table extends PgTable>(ctx: SecurityContext, input: RecordCountArgs, source: RecordListSource<Table>): Promise<number>;
+
+// @public
 export function customFieldsColumn(): HasDefault<NotNull<$Type<PgJsonbBuilderInitial<"fields">, Readonly<Record<string, CustomFieldValue>>>>>;
 
 // @public
@@ -272,6 +275,9 @@ export type RecordCondition = {
 export function recordConditionSql(expression: SQL, kind: FieldKind | undefined, condition: RecordCondition): SQL | undefined;
 
 // @public
+export type RecordCountArgs = Pick<RecordListArgs, "filter" | "titleContains" | "customFields" | "labels">;
+
+// @public
 export interface RecordCustomFields {
     builtInFields: readonly FieldDescription[];
     column: AnyPgColumn;
@@ -327,7 +333,7 @@ export interface RecordGroup {
 }
 
 // @public
-export type RecordGroupArgs = Pick<RecordListArgs, "filter" | "titleContains" | "customFields" | "labels"> & {
+export type RecordGroupArgs = RecordCountArgs & {
     field: string;
 };
 
@@ -370,6 +376,7 @@ export interface RecordOrder {
 
 // @public
 export interface RecordPort {
+    count?(ctx: SecurityContext, args: RecordCountArgs): Promise<number>;
     describe?(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, string>>;
     // (undocumented)
     fields: readonly FieldDescription[];

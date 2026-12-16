@@ -167,7 +167,7 @@
       "src/lib/modules",
       "src/lib/sentenceCase"
     ],
-    "src/features/labels": ["src/__generated__", "src/i18n"],
+    "src/features/labels": ["src/__generated__", "src/apollo", "src/i18n"],
     "src/features/settings": [
       "src/__generated__",
       "src/apollo",

@@ -20,6 +20,7 @@ import { t } from "@/i18n";
 import { LinkedTitle } from "../LinkedTitle";
 import { describedByOf } from "../describedByOf";
 import { FieldLabel } from "../FieldLabel";
+import { NO_RECORD_OPTION, recordOptionValueOf } from "../recordOptionValue";
 
 type Props = {
   id: string;
@@ -65,9 +66,14 @@ export function RecordPicker({
   });
   const records = (data ?? previousData)?.records.edges.map(({ node }) => node) ?? [];
   const settled = query === typed && !loading && Boolean(data);
-  const [highlighted, setHighlighted] = useState(value ?? NONE);
+  const [highlighted, setHighlighted] = useState(
+    value ? recordOptionValueOf(value) : NO_RECORD_OPTION,
+  );
   const typing = search.trim() !== "";
-  const options = [...(typing ? [] : [NONE]), ...records.map((each) => each.id)];
+  const options = [
+    ...(typing ? [] : [NO_RECORD_OPTION]),
+    ...records.map((each) => recordOptionValueOf(each.id)),
+  ];
   // New results replace the list, so the highlight falls back to its first row.
   const active = options.includes(highlighted) ? highlighted : (options[0] ?? "");
   const pickedTitle = picked?.id === value ? picked.title : null;
@@ -119,13 +125,17 @@ export function RecordPicker({
             />
             <CommandList>
               {!typing && (
-                <CommandItem value={NONE} onSelect={() => pick(null)}>
+                <CommandItem value={NO_RECORD_OPTION} onSelect={() => pick(null)}>
                   <span className="text-muted-foreground">{t("processes.form.none")}</span>
                   {!value && <Check aria-hidden className="ml-auto size-3.5" />}
                 </CommandItem>
               )}
               {records.map((record) => (
-                <CommandItem key={record.id} value={record.id} onSelect={() => pick(record)}>
+                <CommandItem
+                  key={record.id}
+                  value={recordOptionValueOf(record.id)}
+                  onSelect={() => pick(record)}
+                >
                   <span className="truncate">{record.title}</span>
                   {record.id === value && (
                     <Check aria-hidden className="ml-auto size-3.5 shrink-0" />
@@ -150,6 +160,3 @@ export function RecordPicker({
     </div>
   );
 }
-
-/** cmdk's value for the none row; ids never take it. */
-const NONE = "none";

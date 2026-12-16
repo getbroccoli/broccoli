@@ -26,6 +26,7 @@ export function shownRowsOf(
     setAfter,
     readIds,
     viewer,
+    total,
   }: ReturnType<typeof useRecordList>,
   recordType: string,
 ) {
@@ -44,6 +45,8 @@ export function shownRowsOf(
     connection,
     groupCount,
     more,
+    // A grouped list counts its groups instead of asking for a list total.
+    total: query.group ? undefined : total,
     tableGroups,
     rows,
     pager: !query.group && connection ? pagerOf(connection, after, setAfter) : undefined,

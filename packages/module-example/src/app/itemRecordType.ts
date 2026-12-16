@@ -1,11 +1,13 @@
 import { parseUuid } from "@getbroccoli/sdk";
 import type { Orm } from "@getbroccoli/sdk/db";
 import {
+  countRecords,
   countRecordGroups,
   type FieldDescription,
   listRecords,
   type PortRecord,
   type RecordListSource,
+  recordStorage,
   type RecordTypeRegistration,
 } from "@getbroccoli/sdk/records";
 
@@ -19,13 +21,9 @@ export const ITEM_RECORD_TYPE = "acme.example.Item";
 
 export function itemRecordType(orm: Orm): RecordTypeRegistration {
   const items = itemRepository(orm);
-  const listSource: RecordListSource<typeof exampleItems> = {
-    db: orm,
+  const storage = recordStorage({
     table: exampleItems,
     id: exampleItems.id,
-    title: exampleItems.reference,
-    scope: { object: ITEM, subject: exampleItems.assigneeId },
-    fields: ITEM_FIELDS,
     columns: {
       reference: exampleItems.reference,
       asset: exampleItems.assetId,
@@ -36,6 +34,13 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
       notes: exampleItems.notes,
       points: exampleItems.points,
     },
+  });
+  const listSource: RecordListSource<typeof exampleItems> = {
+    db: orm,
+    storage,
+    title: exampleItems.reference,
+    scope: { object: ITEM, subject: exampleItems.assigneeId },
+    fields: ITEM_FIELDS,
     toRecord: itemRecord,
   };
   return {
@@ -47,7 +52,11 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
       new Map(
         (await items.findByIds(ids)).map(({ id, assigneeId }) => [id, assigneeId ?? "public"]),
       ),
-    permissions: { object: ITEM, editableFields: ["assignee", "notes"] },
+    permissions: { object: ITEM, editableFields: ["assignee", "notes", "asset"] },
+    fieldSaved: (_ctx, tx, { recordId, field }) => {
+      tx.publish("acme.example.item_updated", { itemId: recordId, fields: [field] });
+      return Promise.resolve();
+    },
     attachments: true,
     labels: true,
     port: {
@@ -55,8 +64,10 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
       labelPlural: "Items",
       title: "reference",
       fields: ITEM_FIELDS,
-      list: (ctx, args) => listRecords(ctx, args, listSource),
-      groups: (ctx, args) => countRecordGroups(ctx, args, listSource),
+      storage,
+      list: (ctx, args) => listRecords<typeof exampleItems>(ctx, args, listSource),
+      groups: (ctx, args) => countRecordGroups<typeof exampleItems>(ctx, args, listSource),
+      count: (ctx, args) => countRecords<typeof exampleItems>(ctx, args, listSource),
       read: async (ctx, ids) => {
         const found = await items.findByIds(ids, await ctx.recordScope(ITEM, "read"));
         return new Map(found.map((item) => [item.id, itemRecord(item)]));

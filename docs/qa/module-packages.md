@@ -7,11 +7,12 @@ A manual check that the test-only example module builds into one package file, a
 - [ ] `pnpm --filter @getbroccoli/module-example package` ends with one line: the path of `packages/module-example/dist/broccoli-module.tgz` and `sha256:` with 64 lowercase hex characters.
 - [ ] `sha256sum packages/module-example/dist/broccoli-module.tgz` prints the same hex digest.
 - [ ] Running the package command again, with no source changed, ends with the same line.
+- [ ] Run the upload checks below on a fresh package store (or remove an existing `acme.example` `0.1.0` archive first): this branch changes the `0.1.0` archive's bytes and the store refuses different contents under the same version.
 
 ## Inspect the archive
 
 - [ ] `tar -tzf packages/module-example/dist/broccoli-module.tgz` lists only `broccoli-module.json`, `server/`, `web/` and `drizzle/` at the root, with no wrapper folder.
-- [ ] `tar -xzOf packages/module-example/dist/broccoli-module.tgz broccoli-module.json` shows id `acme.example`, version `0.1.0`, `sdk` `^0.1.13`, `webSdk` `^0.1.22`, an empty `dependsOn`, and the entries `server/index.mjs` and `web/index.js`.
+- [ ] `tar -xzOf packages/module-example/dist/broccoli-module.tgz broccoli-module.json` shows id `acme.example`, version `0.1.0`, `sdk` `^0.1.34`, `webSdk` `^0.1.38`, an empty `dependsOn`, and the entries `server/index.mjs` and `web/index.js`.
 - [ ] `server/index.mjs` is JavaScript that imports `@getbroccoli/sdk/…` and `zod` by name, and `web/index.js` and its chunk `web/ExamplePage-<hash>.js` are JavaScript that import only `react/jsx-runtime`, `@apollo/client` and `@getbroccoli/web-sdk/…` by name, instead of containing them.
 - [ ] `tar -xzOf packages/module-example/dist/broccoli-module.tgz web/styles.css` holds `.acmeexample\:decoration-wavy`, every other class selector starts with `.acmeexample\:`, and there is no `:root`, `html` or `body` rule; a `*` rule appears only inside `@layer properties` and sets only `--tw-…` properties.
 - [ ] Under `drizzle/` the archive holds only `meta/_journal.json` and one `.sql` file per journal entry, none missing.

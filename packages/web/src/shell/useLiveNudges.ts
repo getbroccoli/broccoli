@@ -7,9 +7,12 @@ import { evictRecord } from "@getbroccoli/web-sdk/data";
 
 import {
   type ChangedRecord,
+  clearCacheForAccess,
+  clearRecordListTotals,
   forgetSession,
   markRecordsStale,
   readAfterReconnect,
+  settleRecordListTotals,
   TAB_ID,
 } from "@/apollo";
 import { TaskPanelDocument, type TaskPanelQuery } from "@/__generated__/graphql";
@@ -87,14 +90,10 @@ export function useLiveNudges(signedIn: boolean): void {
         },
       });
     };
+    const queueAccessReset = createAccessReset(apolloClient, router);
     const onMessage = async (message: LiveMessage) => {
       if (message.type === "records.changed") await readChangedRecords(message.records);
-      else if (message.type === "session.changed") {
-        forgetSession();
-        await router.invalidate();
-        // Hidden queries may hold what the person may no longer read.
-        await apolloClient.resetStore();
-      }
+      else if (message.type === "session.changed") queueAccessReset();
     };
     const closeStream = openLiveStream(onMessage, () => {
       reconnecting = true;
@@ -106,6 +105,27 @@ export function useLiveNudges(signedIn: boolean): void {
       closeStream();
     };
   }, [apolloClient, router, signedIn]);
+}
+
+/** Resets access one message at a time, so two store resets never overlap a route load. */
+function createAccessReset(apolloClient: ApolloClient, router: ReturnType<typeof useRouter>) {
+  let resets = Promise.resolve();
+  return () => {
+    forgetSession();
+    const version = clearRecordListTotals();
+    resets = resets
+      .then(async () => {
+        try {
+          await router.invalidate();
+          // Hidden queries may hold what the person may no longer read.
+          await clearCacheForAccess(apolloClient);
+        } finally {
+          settleRecordListTotals(version);
+        }
+      })
+      // The router shows a failed session or page load; later resets still run.
+      .catch(() => undefined);
+  };
 }
 
 function refreshOpenPage(router: ReturnType<typeof useRouter>, apolloClient: ApolloClient) {

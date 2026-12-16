@@ -1,8 +1,11 @@
+import { useReactiveVar } from "@apollo/client/react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import type { ComponentRenderProps } from "@json-render/react";
 import { tabSlugOf } from "@getbroccoli/web-sdk/pages";
 import { Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
 import { use, useCallback, useState } from "react";
+
+import { recordListTotalsReset } from "@/apollo";
 
 import { countTextOf } from "./foldTitleOf";
 import { openTabOf } from "./openTabOf";
@@ -15,6 +18,13 @@ export function TabsPart({ element, children }: ComponentRenderProps) {
   const navigate = useNavigate();
   const asked = useSearch({ strict: false, select: ({ tab }): unknown => tab });
   const [counts, setCounts] = useState<Record<string, ListCount>>({});
+  const reset = useReactiveVar(recordListTotalsReset);
+  const [seenReset, setSeenReset] = useState(reset);
+  if (seenReset !== reset) {
+    setSeenReset(reset);
+    setCounts({});
+  }
+  const visibleCounts = seenReset === reset ? counts : {};
   const send = useCallback(
     (slug: string, count: ListCount) => setCounts((all) => nextTabCounts(all, slug, count)),
     [],
@@ -25,7 +35,7 @@ export function TabsPart({ element, children }: ComponentRenderProps) {
     return props ? { ...props, slug: tabSlugOf(props.label) } : [];
   });
   const shown = tabs.filter((tab) => {
-    const count = counts[tab.slug];
+    const count = visibleCounts[tab.slug];
     return !tab.hideWhenEmpty || count?.rows !== 0 || count.keepVisible;
   });
   const open = openTabOf(
@@ -48,9 +58,9 @@ export function TabsPart({ element, children }: ComponentRenderProps) {
           {shown.map(({ slug, label, count }) => (
             <TabsTab key={slug} value={slug} variant="underline">
               {label}
-              {count && counts[slug] && (
+              {count && visibleCounts[slug] && (
                 <span className="ml-1 tabular-nums text-muted-foreground">
-                  {countTextOf(counts[slug].rows, counts[slug].more)}
+                  {countTextOf(visibleCounts[slug].rows, visibleCounts[slug].more)}
                 </span>
               )}
             </TabsTab>

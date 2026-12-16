@@ -1,5 +1,20 @@
 # @getbroccoli/web-sdk
 
+## 0.1.38
+
+### Added
+
+- Record lists show an optional total when the record type's port offers `count`: an ungrouped list with a nonzero total shows "N <labelPlural>" in its footer for the current view, filters and chips, and a `Tab`'s `count` shows that total without a `+` (`^0.1.38`). Grouped lists keep their group counts and no footer total, and a grouped tab sums those group counts; without a port count, ungrouped lists stay as before and a tab shows `+` only when another page follows.
+- `RecordList.bulkSetFields` accepts `link` fields (`^0.1.38`) registered in `editableFields`; their menu searches linked records the viewer may read, and an optional link also offers "No <field>" to clear it.
+
+### Changed
+
+- The page catalog's `RecordList` and `Tab` descriptions explain link bulk set and list totals.
+
+### What to change in your module
+
+- Nothing required. With `@getbroccoli/sdk` `^0.1.34` and page catalog `^0.1.38`, a port with `count` shows the list footer total and an exact tab count; name link fields in `bulkSetFields` (registered in the record type's `editableFields`, with an update grant covering the field) to let people set them in bulk.
+
 ## 0.1.37
 
 ### Added

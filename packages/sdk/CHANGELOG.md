@@ -1,5 +1,20 @@
 # @getbroccoli/sdk
 
+## 0.1.34
+
+### Added
+
+- Optional `RecordPort.count(ctx, args)`, `RecordCountArgs` and `countRecords`, beside `countRecordGroups`: one `count(*)` query over the records the caller may read that match a list's conditions, labels and custom fields.
+- The module guide explains list totals from SDK `^0.1.34`, and link fields in `bulkSetFields` and total counts with page catalog `^0.1.38`.
+
+### Changed
+
+- `RecordGroupArgs` now builds on `RecordCountArgs`; its shape and behavior are unchanged.
+
+### What to change in your module
+
+- To show a list's total, add `count: (ctx, args) => countRecords(ctx, args, SOURCE)` to the record port with the same source as `listRecords`. Without it, lists show no total and tabs keep their first-page count with a `+`. Raise the page catalog to `^0.1.38` to let `bulkSetFields` name link fields (registered in `editableFields`) and use the footer total and tab count; an ungrouped list shows the footer for a nonzero total only, grouped lists keep their group counts, and a grouped tab sums those group counts while an ungrouped tab shows `+` without a port count only when another page follows.
+
 ## 0.1.33
 
 ### Added

@@ -71,6 +71,7 @@ export type {
   RecordAttachmentHandleDependencies,
   RecordFieldSaveService,
   RecordHistoryReaderService,
+  RecordListPage,
   RecordPortService,
   RecordRow,
   RecordTypeChanges,

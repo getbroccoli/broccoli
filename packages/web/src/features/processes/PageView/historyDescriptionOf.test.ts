@@ -6,6 +6,7 @@ import { historyDescriptionOf } from "./historyDescriptionOf";
 
 const type = {
   recordType: "acme.example.Item",
+  label: "Item",
   labelPlural: "Items",
   canCreate: false,
   titleField: "reference",
