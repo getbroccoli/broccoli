@@ -50,6 +50,7 @@ query YourAgentActivity {
         tokenName
         tool
         outcome
+        readOnly
         resultCount
         calledAt
       }
@@ -71,6 +72,7 @@ query YourAgentActivityHistory($after: String) {
         tokenName
         tool
         outcome
+        readOnly
         resultCount
         calledAt
       }

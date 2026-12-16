@@ -1,21 +1,38 @@
-import { Check, type Icon, Prohibit, WarningCircle } from "@phosphor-icons/react";
+import { Eye, Pencil, type Icon, Prohibit, WarningCircle } from "@phosphor-icons/react";
 
 import type { AgentActivityOutcome } from "@/__generated__/graphql";
 
-/** How each outcome of an agent call looks: its icon and tile colours. */
-export const OUTCOME_LOOKS = {
-  ANSWERED_BY_BROCCOLI: {
-    Icon: Check,
+/** How each kind of agent activity row looks: its icon and tile colours. */
+const ACTIVITY_LOOKS = {
+  read: {
+    Icon: Eye,
+    tile: "bg-[oklch(0.965_0.004_90)] text-[oklch(0.5_0.012_80)]",
+  },
+  change: {
+    Icon: Pencil,
     tile: "bg-brand-soft text-brand-deep",
   },
-  REFUSED_BY_BROCCOLI: {
+  refused: {
     Icon: Prohibit,
     tile: "bg-muted text-foreground",
   },
-  FAILED_IN_BROCCOLI: {
+  failed: {
     Icon: WarningCircle,
     tile: "bg-amber-50 text-amber-800",
   },
-} satisfies Record<AgentActivityOutcome, Look>;
+} satisfies Record<string, Look>;
 
 type Look = { Icon: Icon; tile: string };
+
+/** The look of one row: answered reads stay quiet, answered changes and problems have their own. */
+export function activityRowLook({
+  outcome,
+  readOnly,
+}: {
+  outcome: AgentActivityOutcome;
+  readOnly: boolean;
+}): Look {
+  if (outcome === "REFUSED_BY_BROCCOLI") return ACTIVITY_LOOKS.refused;
+  if (outcome === "FAILED_IN_BROCCOLI") return ACTIVITY_LOOKS.failed;
+  return readOnly ? ACTIVITY_LOOKS.read : ACTIVITY_LOOKS.change;
+}

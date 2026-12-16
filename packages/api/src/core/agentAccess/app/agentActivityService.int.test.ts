@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, vi } from "vitest";
 
 import {
@@ -25,7 +25,35 @@ test("a person lists their recorded call with its agent's name, tool, outcome, c
     outcome: "answered_by_broccoli" as const,
     resultCount: 2,
     agentTokenId: null,
+    readOnly: true,
   };
+
+  await service.recordCall(OWNER, call);
+
+  const activity = await service.listMyActivity(OWNER, {});
+  expect(activity.edges.map(({ node }) => node)).toEqual([
+    {
+      clientId,
+      tool: "find_people",
+      outcome: "answered_by_broccoli",
+      resultCount: 2,
+      agentTokenId: null,
+      readOnly: true,
+      clientName: "Claude Code",
+      tokenName: null,
+      id: expect.any(String) as unknown,
+      calledAt: new Date("2026-11-12T12:00:00Z"),
+    },
+  ]);
+});
+
+test("a call recorded as a change reads back readOnly false with the same fields", async ({
+  orm,
+  seed,
+}) => {
+  const { clientId } = await seed.agentConnection({ userId: OWNER.user!.userId });
+  const service = agentActivityService(orm);
+  const call = { ...answeredCall(clientId), readOnly: false };
 
   await service.recordCall(OWNER, call);
 
@@ -37,6 +65,38 @@ test("a person lists their recorded call with its agent's name, tool, outcome, c
       tokenName: null,
       id: expect.any(String) as unknown,
       calledAt: new Date("2026-11-12T12:00:00Z"),
+    },
+  ]);
+});
+
+test("a legacy row without a stored readOnly value reads back as a change", async ({
+  orm,
+  seed,
+}) => {
+  const service = agentActivityService(orm);
+  await seed.user({ id: OWNER.user!.userId, email: "owner@example.com" });
+  await orm.execute(sql`
+    insert into agent_activity
+      (user_id, client_id, tool, outcome, result_count, agent_token_id, called_at)
+    values
+      (${OWNER.user!.userId}, ${"legacy-client"}, ${"who_am_i"}, ${"answered_by_broccoli"},
+       null, null, ${"2026-11-11T12:00:00Z"})
+  `);
+
+  const activity = await service.listMyActivity(OWNER, {});
+
+  expect(activity.edges.map(({ node }) => node)).toEqual([
+    {
+      id: expect.any(String) as unknown,
+      clientId: "legacy-client",
+      clientName: null,
+      tool: "who_am_i",
+      outcome: "answered_by_broccoli",
+      resultCount: null,
+      agentTokenId: null,
+      tokenName: null,
+      readOnly: false,
+      calledAt: new Date("2026-11-11T12:00:00Z"),
     },
   ]);
 });
@@ -194,6 +254,7 @@ function answeredCall(clientId: string) {
     outcome: "answered_by_broccoli" as const,
     resultCount: null,
     agentTokenId: null,
+    readOnly: true,
   };
 }
 

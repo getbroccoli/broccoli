@@ -230,6 +230,7 @@ function recordedActivity(activity: AgentActivityService, logger: Logger): Recor
             ...call,
             outcome: "failed_in_broccoli",
             resultCount: null,
+            readOnly: false,
           });
         } else {
           await activity.recordCall(ctx, call);

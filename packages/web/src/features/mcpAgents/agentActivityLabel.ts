@@ -80,13 +80,31 @@ export function agentActivityLabel({ tool, resultCount }: AgentCall): string {
   }
 }
 
-/** The one-word outcome shown on a row. */
-export function agentActivityOutcomeWord(outcome: AgentActivityOutcome): string {
+/** The word shown on a row after its action, or nothing for an answered read. */
+export function agentActivityRowWord({
+  outcome,
+  readOnly,
+}: {
+  outcome: AgentActivityOutcome;
+  readOnly: boolean;
+}): string {
   switch (outcome) {
     case "ANSWERED_BY_BROCCOLI":
-      return t("mcpAgents.activity.answered");
+      return readOnly ? "" : t("mcpAgents.activity.changed");
     case "REFUSED_BY_BROCCOLI":
-      return t("mcpAgents.activity.refused");
+      return t("mcpAgents.activity.notAllowed");
+    case "FAILED_IN_BROCCOLI":
+      return t("mcpAgents.activity.failed");
+  }
+}
+
+/** The result word shown on a row's detail line. */
+export function agentActivityDetailWord(outcome: AgentActivityOutcome): string {
+  switch (outcome) {
+    case "ANSWERED_BY_BROCCOLI":
+      return t("mcpAgents.activity.done");
+    case "REFUSED_BY_BROCCOLI":
+      return t("mcpAgents.activity.notAllowed");
     case "FAILED_IN_BROCCOLI":
       return t("mcpAgents.activity.failed");
   }

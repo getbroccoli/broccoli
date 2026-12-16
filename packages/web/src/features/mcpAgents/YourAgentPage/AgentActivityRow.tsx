@@ -4,11 +4,11 @@ import { cn } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 
-import { agentActivityOutcomeWord } from "../agentActivityLabel";
+import { agentActivityRowWord } from "../agentActivityLabel";
 import { AgentActivityDetails } from "./AgentActivityDetails";
 import type { AgentActivityRow as ActivityRow } from "./agentActivityRows";
 import { agentActivityTime } from "./agentActivityTime";
-import { OUTCOME_LOOKS } from "./outcomeLooks";
+import { activityRowLook } from "./outcomeLooks";
 
 type Props = {
   row: ActivityRow;
@@ -24,7 +24,7 @@ export function AgentActivityRow({ row, rowKey, showCaller, now, freshCalls }: P
   const panelId = useId();
   const newest = row.calls[0];
   if (!newest) return null;
-  const { Icon, tile } = OUTCOME_LOOKS[row.outcome];
+  const { Icon, tile } = activityRowLook({ outcome: row.outcome, readOnly: row.readOnly });
   const count = row.calls.length;
   const grouped = count > 1;
   let freshBatch: number | null = null;
@@ -34,7 +34,9 @@ export function AgentActivityRow({ row, rowKey, showCaller, now, freshCalls }: P
   }
   const tinted = freshBatch !== null && row.outcome === "ANSWERED_BY_BROCCOLI";
   const time = agentActivityTime(newest.calledAt, now);
-  const outcome = agentActivityOutcomeWord(row.outcome);
+  const word = agentActivityRowWord({ outcome: row.outcome, readOnly: row.readOnly });
+  const read = row.outcome === "ANSWERED_BY_BROCCOLI" && row.readOnly;
+  const hasMeta = showCaller || word !== "";
   const countLabel = t("mcpAgents.activity.callCount", { count: String(count) });
   const buttonLabel = grouped
     ? open
@@ -60,29 +62,39 @@ export function AgentActivityRow({ row, rowKey, showCaller, now, freshCalls }: P
         <div title={row.title} className="agent-activity-title text-sm font-medium text-foreground">
           {row.title}
         </div>
-        <div className="agent-activity-muted flex min-w-0 flex-nowrap items-center gap-x-1.5 text-[12.5px] leading-[18px] max-sm:flex-wrap">
-          {showCaller && (
-            <>
-              <span title={row.caller.label} className="min-w-0 truncate">
-                {row.caller.label}
-              </span>
-              <span aria-hidden className="shrink-0">
-                ·
-              </span>
-            </>
+        {read && <span className="sr-only">{t("mcpAgents.activity.read")}</span>}
+        <div
+          className={cn(
+            "agent-activity-muted min-w-0 gap-x-1.5 text-[12.5px] leading-[18px]",
+            hasMeta
+              ? "flex flex-nowrap items-center max-sm:flex-wrap"
+              : "hidden max-sm:flex max-sm:flex-wrap max-sm:items-center",
           )}
-          <span
-            className={cn(
-              "shrink-0 whitespace-nowrap",
-              row.outcome !== "ANSWERED_BY_BROCCOLI" && "font-medium text-foreground",
-            )}
-          >
-            {outcome}
+        >
+          {showCaller && (
+            <span title={row.caller.label} className="min-w-0 truncate">
+              {row.caller.label}
+            </span>
+          )}
+          {word !== "" && (
+            <span className="flex shrink-0 items-center gap-x-1.5 whitespace-nowrap">
+              {showCaller && <span aria-hidden>·</span>}
+              <span
+                className={cn(
+                  "shrink-0",
+                  row.outcome === "ANSWERED_BY_BROCCOLI"
+                    ? "font-semibold text-brand-deep"
+                    : "font-medium text-foreground",
+                )}
+              >
+                {word}
+              </span>
+            </span>
+          )}
+          <span className="flex shrink-0 items-center gap-x-1.5 whitespace-nowrap tabular-nums sm:hidden">
+            {hasMeta && <span aria-hidden>·</span>}
+            {time}
           </span>
-          <span aria-hidden className="shrink-0 sm:hidden">
-            ·
-          </span>
-          <span className="shrink-0 whitespace-nowrap tabular-nums sm:hidden">{time}</span>
         </div>
       </div>
       <span className="agent-activity-muted hidden shrink-0 text-[12.5px] leading-[18px] tabular-nums sm:block">

@@ -4,9 +4,10 @@ import {
   agentActivityAgent,
   agentActivityAnnouncement,
   agentActivityCaller,
+  agentActivityDetailWord,
   agentActivityHasMixedCallers,
   agentActivityLabel,
-  agentActivityOutcomeWord,
+  agentActivityRowWord,
   agentActivityShowsCallers,
 } from "./agentActivityLabel";
 import { agentParts } from "./agentParts";
@@ -229,12 +230,38 @@ it("shows a sole connected caller when the connected card names another client",
   ).toBe(true);
 });
 
-it.each([
-  ["ANSWERED_BY_BROCCOLI", "Answered"],
-  ["REFUSED_BY_BROCCOLI", "Refused"],
-  ["FAILED_IN_BROCCOLI", "Didn’t work"],
-] as const)("describes %s with a one-word outcome", (outcome, word) => {
-  expect(agentActivityOutcomeWord(outcome)).toBe(word);
+it("gives an answered read row no row word", () => {
+  expect(agentActivityRowWord({ outcome: "ANSWERED_BY_BROCCOLI", readOnly: true })).toBe("");
+});
+
+it("gives an answered change row the word Changed", () => {
+  expect(agentActivityRowWord({ outcome: "ANSWERED_BY_BROCCOLI", readOnly: false })).toBe(
+    "Changed",
+  );
+});
+
+it("gives a refused row the word Not allowed", () => {
+  expect(agentActivityRowWord({ outcome: "REFUSED_BY_BROCCOLI", readOnly: false })).toBe(
+    "Not allowed",
+  );
+});
+
+it("gives a failed row the word Didn’t work", () => {
+  expect(agentActivityRowWord({ outcome: "FAILED_IN_BROCCOLI", readOnly: false })).toBe(
+    "Didn’t work",
+  );
+});
+
+it("gives an answered detail row the word Done", () => {
+  expect(agentActivityDetailWord("ANSWERED_BY_BROCCOLI")).toBe("Done");
+});
+
+it("gives a refused detail row the word Not allowed", () => {
+  expect(agentActivityDetailWord("REFUSED_BY_BROCCOLI")).toBe("Not allowed");
+});
+
+it("gives a failed detail row the word Didn’t work", () => {
+  expect(agentActivityDetailWord("FAILED_IN_BROCCOLI")).toBe("Didn’t work");
 });
 
 it("announces one new call", () => {

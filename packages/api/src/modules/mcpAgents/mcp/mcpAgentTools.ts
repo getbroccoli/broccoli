@@ -1,4 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync } from "node:fs";
 import type express from "express";
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
@@ -138,8 +139,14 @@ export function registerMcpAgentTools(
 ): void {
   const { reach } = caller;
   const { tools, toolParts, sandboxes } = dependencies;
-  const run: AgentToolRun = (call) => resultOf(call, caller, dependencies);
-  const registrar = guardedToolRegistrar(server);
+  const registeredTool = new AsyncLocalStorage<{ name: string; readOnly: boolean }>();
+  const registrar = guardedToolRegistrar(server, {
+    wrapCallback: (name, annotations, callback) => (input, extra) =>
+      registeredTool.run({ name, readOnly: isReadOnlyTool(annotations) }, () =>
+        callback(input, extra),
+      ),
+  });
+  const run: AgentToolRun = (call) => resultOf(call, caller, dependencies, registeredTool);
   registerBuiltInTools(registrar, caller, tools, run);
   registerModuleToolParts(registrar, caller, toolParts, run);
   // The approval card is a person's decision, so no token reaches its tools.
@@ -277,12 +284,11 @@ async function resultOf<T extends object>(
   { tool, answer, countOf, split }: AgentToolCall<T>,
   caller: AgentCaller,
   { activity, logger }: { activity: AgentActivityService; logger: Logger },
+  registeredTool: AsyncLocalStorage<{ name: string; readOnly: boolean }>,
 ) {
-  const { ctx, clientId } = caller;
-  const userId = ctx.user?.userId;
-  const agentTokenId = agentTokenIdOf(caller);
-  const record = (outcome: AgentActivityOutcome, resultCount: number | null = null) =>
-    activity.recordCall(ctx, { clientId, tool, outcome, resultCount, agentTokenId });
+  const userId = caller.ctx.user?.userId;
+  const { name, readOnly } = registeredTool.getStore() ?? { name: tool, readOnly: false };
+  const record = activityRecorder(activity, caller, name, readOnly);
   try {
     const value = await answer();
     const { shown, meta } = split ? split(value) : { shown: value, meta: undefined };
@@ -295,11 +301,11 @@ async function resultOf<T extends object>(
     return result;
   } catch (error) {
     if (error instanceof ApplicationError) {
-      logger.warn({ tool, userId, code: error.code }, "MCP tool refused");
+      logger.warn({ tool: name, userId, code: error.code }, "MCP tool refused");
       await record("refused_by_broccoli");
     } else {
       // Only the name: a message may carry the data the tool read.
-      logger.error({ error: (error as Error).name, tool, userId }, "MCP tool failed");
+      logger.error({ error: (error as Error).name, tool: name, userId }, "MCP tool failed");
       await record("failed_in_broccoli");
     }
     const message =
@@ -331,3 +337,29 @@ function refusalText({ message, fieldErrors }: ApplicationError): string {
 }
 
 const GENERIC_INVALID_INPUT = invalidInput([]).message;
+
+/** Whether a tool's registration says it only reads; missing, false or malformed hints count as a change. */
+function isReadOnlyTool(annotations: unknown): boolean {
+  if (typeof annotations !== "object" || annotations === null) return false;
+  return (annotations as { readOnlyHint?: unknown }).readOnlyHint === true;
+}
+
+/** Records a tool call's outcome; only an answered call whose tool declared read-only counts as a read. */
+function activityRecorder(
+  activity: AgentActivityService,
+  caller: AgentCaller,
+  tool: string,
+  readOnly: boolean,
+) {
+  const { ctx, clientId } = caller;
+  const agentTokenId = agentTokenIdOf(caller);
+  return (outcome: AgentActivityOutcome, resultCount: number | null = null) =>
+    activity.recordCall(ctx, {
+      clientId,
+      tool,
+      outcome,
+      readOnly: outcome === "answered_by_broccoli" && readOnly,
+      resultCount,
+      agentTokenId,
+    });
+}

@@ -123,6 +123,7 @@ async function writeRefusalActivity(
     tool: toolName,
     outcome: "refused_by_broccoli",
     resultCount: null,
+    readOnly: false,
     agentTokenId,
   });
 }

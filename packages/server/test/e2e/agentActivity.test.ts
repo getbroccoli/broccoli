@@ -1,10 +1,14 @@
+import { afterEach, beforeEach, vi } from "vitest";
+
 import {
   type Browser,
   callMcpTool,
   connectAgent,
   expect,
   registerAgentClient,
+  setUpRequests,
   test,
+  toolResultOf,
 } from "#test/support";
 
 test("who_am_i records an answered call with no result count", async ({ env }) => {
@@ -26,6 +30,7 @@ test("who_am_i records an answered call with no result count", async ({ env }) =
               tool: "who_am_i",
               outcome: "ANSWERED_BY_BROCCOLI",
               resultCount: null,
+              readOnly: true,
               calledAt: expect.any(String) as unknown,
             },
           },
@@ -62,6 +67,7 @@ test("find_people activity shows the returned count without the search or people
               tool: "find_people",
               outcome: "ANSWERED_BY_BROCCOLI",
               resultCount: answer.result.structuredContent.people.length,
+              readOnly: true,
               calledAt: expect.any(String) as unknown,
             },
           },
@@ -93,6 +99,7 @@ test("a call without broccoli:read records a refusal", async ({ env }) => {
               tool: "who_am_i",
               outcome: "REFUSED_BY_BROCCOLI",
               resultCount: null,
+              readOnly: false,
               calledAt: expect.any(String) as unknown,
             },
           },
@@ -122,6 +129,7 @@ test("find_people with an invalid cursor records a refusal", async ({ env }) => 
               tool: "find_people",
               outcome: "REFUSED_BY_BROCCOLI",
               resultCount: null,
+              readOnly: false,
               calledAt: expect.any(String) as unknown,
             },
           },
@@ -151,6 +159,7 @@ test("find_people with a search longer than 100 characters records a refusal", a
               tool: "find_people",
               outcome: "REFUSED_BY_BROCCOLI",
               resultCount: null,
+              readOnly: false,
               calledAt: expect.any(String) as unknown,
             },
           },
@@ -186,6 +195,7 @@ test("a disconnected agent's calls stay listed with its name", async ({ env }) =
               tool: "who_am_i",
               outcome: "ANSWERED_BY_BROCCOLI",
               resultCount: null,
+              readOnly: true,
               calledAt: expect.any(String) as unknown,
             },
           },
@@ -225,11 +235,89 @@ test("tools/list and a call after disconnect record no activity", async ({ env }
   expect(await readActivity(browser)).toEqual({ data: { myAgentActivity: { edges: [] } } });
 });
 
+const activityPageQuery = `
+  query AgentActivityPage($first: Int, $after: String) {
+    myAgentActivity(first: $first, after: $after) {
+      edges { node { id tool readOnly } }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+`;
+
+interface AgentActivityPage {
+  edges: { node: { id: string; tool: string; readOnly: boolean } }[];
+  pageInfo: { hasNextPage: boolean; endCursor: string | null };
+}
+
+test("an older activity page fetched with after exposes readOnly", async ({ env }) => {
+  const { amira, input } = await setUpRequests(env);
+  const clientId = await registerAgentClient(env, "Claude Code");
+  const { accessToken } = await connectAgent(env, amira.browser, {
+    clientId,
+    scope: "broccoli:read broccoli:write offline_access",
+  });
+  expect((await callMcpTool(env, accessToken, "my_leave_balance")).status).toBe(200);
+  const change = await callMcpTool(env, accessToken, "request_leave", {
+    timeOffTypeId: input.timeOffTypeId,
+    startDate: input.startDate,
+    endDate: input.endDate,
+    halfDays: input.halfDays,
+    expectedDays: 2.5,
+  });
+  expect(change.status).toBe(200);
+  expect(await toolResultOf(change)).not.toHaveProperty("isError");
+
+  const first = await agentActivityPage(amira.browser, { first: 1 });
+
+  expect(first.edges).toEqual([
+    {
+      node: {
+        id: expect.any(String) as unknown,
+        tool: "request_leave",
+        readOnly: false,
+      },
+    },
+  ]);
+  expect(first.pageInfo.hasNextPage).toBe(true);
+
+  const next = await agentActivityPage(amira.browser, {
+    first: 1,
+    after: first.pageInfo.endCursor,
+  });
+
+  expect(next.edges).toEqual([
+    {
+      node: {
+        id: expect.any(String) as unknown,
+        tool: "my_leave_balance",
+        readOnly: true,
+      },
+    },
+  ]);
+  expect(next.pageInfo.hasNextPage).toBe(false);
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-27T12:00:00Z"));
+});
+
+afterEach(() => vi.useRealTimers());
+
+async function agentActivityPage(
+  browser: Browser,
+  variables: { first: number; after?: string | null },
+): Promise<AgentActivityPage> {
+  const response = await browser.graphql(activityPageQuery, variables);
+  const body = (await response.json()) as { data: { myAgentActivity: AgentActivityPage } };
+  return body.data.myAgentActivity;
+}
+
 async function readActivity(browser: Browser): Promise<unknown> {
   const response = await browser.graphql(`
     query {
       myAgentActivity {
-        edges { node { id clientName tool outcome resultCount calledAt } }
+        edges { node { id clientName tool outcome resultCount readOnly calledAt } }
       }
     }
   `);

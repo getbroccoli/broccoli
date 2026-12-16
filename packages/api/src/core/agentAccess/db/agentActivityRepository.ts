@@ -27,6 +27,8 @@ export interface StoredAgentActivity {
   clientName: string | null;
   tool: string;
   outcome: AgentActivityOutcome;
+  /** Whether an answered call only read; false for changes, refused or failed calls. */
+  readOnly: boolean;
   /** How many records the call returned, for tools that count; null otherwise. */
   resultCount: number | null;
   /** The token the call used; null for an OAuth connection. */
@@ -60,6 +62,7 @@ export function agentActivityRepository(db: Orm | Tx): AgentActivityRepository {
           clientName: oauthClient.name,
           tool: agentActivity.tool,
           outcome: agentActivity.outcome,
+          readOnly: agentActivity.readOnly,
           resultCount: agentActivity.resultCount,
           agentTokenId: agentActivity.agentTokenId,
           tokenName: agentTokens.name,

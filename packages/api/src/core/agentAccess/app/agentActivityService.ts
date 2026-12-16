@@ -33,6 +33,8 @@ export interface AgentCall {
   clientId: string;
   tool: string;
   outcome: AgentActivityOutcome;
+  /** Whether an answered call only read; false for changes, refused or failed calls. */
+  readOnly: boolean;
   /** How many records the call returned, for tools that count; null otherwise. */
   resultCount: number | null;
   /** The token the call used; null for an OAuth connection. */

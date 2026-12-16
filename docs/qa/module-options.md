@@ -34,7 +34,7 @@ Connect an agent as in [QA: connect your agent](connect-your-agent.md).
 
 - [ ] With read access, `list_module_options` answers the example module with both options, their values and rules; `update_module_options` is refused for its scope.
 - [ ] With write access, `update_module_options` with `{ "moduleId": "acme.example", "values": { "keyPrefix": "AGT" } }` answers the new value, and Settings' history shows the change made through the owner's agent.
-- [ ] A start number lower than the saved one answers the module's reason; Your agent's activity shows the call refused, with no values.
+- [ ] A start number lower than the saved one answers the module's reason; Your agent's activity shows the call refused as its own row marked "Not allowed", with no values.
 
 ## An ordinary Broccoli
 

@@ -48,7 +48,12 @@ test("a token refused a tool outside its areas gets 403 and the call is recorded
     error_description: "This token does not reach employees.",
   });
   expect(await agentActivityOf(orm, sam.id)).toMatchObject([
-    { tool: "find_people", outcome: "refused_by_broccoli", agentTokenId: id },
+    {
+      tool: "find_people",
+      outcome: "refused_by_broccoli",
+      agentTokenId: id,
+      readOnly: false,
+    },
   ]);
 });
 
@@ -155,6 +160,7 @@ test("a person's 121st call within a minute refuses an offered tool with the wai
     tool: "who_am_i",
     outcome: "refused_by_broccoli",
     resultCount: null,
+    readOnly: false,
   });
 });
 
@@ -209,6 +215,7 @@ test("a refused invalid-argument call records one activity row and a valid call 
     tool: "find_people",
     outcome: "refused_by_broccoli",
     resultCount: null,
+    readOnly: false,
   });
 
   await callMcpTool(api, secret, "find_people", { search: "Nobody" });
@@ -241,6 +248,7 @@ test("a tool whose result assembly fails records one failed activity row", async
     tool: "broken_split",
     outcome: "failed_in_broccoli",
     resultCount: null,
+    readOnly: false,
   });
 });
 
@@ -264,6 +272,7 @@ test("a tool whose answer fails its output schema records one failed activity ro
     tool: "invalid_output",
     outcome: "failed_in_broccoli",
     resultCount: null,
+    readOnly: false,
   });
 });
 
@@ -299,34 +308,33 @@ function pingPart(tool: string): AgentToolPart {
   };
 }
 
-function brokenSplitPart(): AgentToolPart {
-  return {
-    scopes: { broken_split: { scope: "broccoli:read" } },
-    register: (server, _ctx, run) =>
-      server.registerTool("broken_split", {}, () =>
-        run({
-          tool: "broken_split",
-          answer: () => Promise.resolve({ answer: "ok" }),
-          split: () => {
-            throw new Error("cannot split");
-          },
-        }),
-      ),
-  };
-}
+const brokenSplitPart = (): AgentToolPart => ({
+  scopes: { broken_split: { scope: "broccoli:read" } },
+  register: (server, _ctx, run) =>
+    server.registerTool("broken_split", { annotations: { readOnlyHint: true } }, () =>
+      run({
+        tool: "broken_split",
+        answer: () => Promise.resolve({ answer: "ok" }),
+        split: () => {
+          throw new Error("cannot split");
+        },
+      }),
+    ),
+});
 
-function invalidOutputPart(): AgentToolPart {
-  return {
-    scopes: { invalid_output: { scope: "broccoli:read" } },
-    register: (server, _ctx, run) =>
-      server.registerTool("invalid_output", { outputSchema: { ok: z.string() } }, () =>
+const invalidOutputPart = (): AgentToolPart => ({
+  scopes: { invalid_output: { scope: "broccoli:read" } },
+  register: (server, _ctx, run) =>
+    server.registerTool(
+      "invalid_output",
+      { outputSchema: { ok: z.string() }, annotations: { readOnlyHint: true } },
+      () =>
         run({
           tool: "invalid_output",
           answer: () => Promise.resolve({ ok: 123 }),
         }),
-      ),
-  };
-}
+    ),
+});
 
 async function toolNamesOf(response: Response): Promise<string[]> {
   const { result } = (await response.json()) as { result: { tools: { name: string }[] } };

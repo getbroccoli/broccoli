@@ -17,13 +17,20 @@ interface ToolRegistration {
   _meta?: Record<string, unknown>;
 }
 
-type ToolHandler = (input: unknown, extra: unknown) => CallToolResult | Promise<CallToolResult>;
+export type ToolHandler = (
+  input: unknown,
+  extra: unknown,
+) => CallToolResult | Promise<CallToolResult>;
 
 type RawRegistration = (name: string, config: ToolRegistration, callback: ToolHandler) => unknown;
 
 interface RegisteredToolHandle {
   inputSchema?: AnySchema;
-  update(updates: { paramsSchema?: ZodRawShapeCompat; callback?: ToolHandler }): void;
+  update(updates: {
+    paramsSchema?: ZodRawShapeCompat;
+    annotations?: unknown;
+    callback?: ToolHandler;
+  }): void;
 }
 
 /**
@@ -31,13 +38,28 @@ interface RegisteredToolHandle {
  * the handler runs, reusing the registration schema for validation and `tools/list`. A schema
  * given later through the handle's `update` is guarded the same way.
  */
-export function guardedToolRegistrar(server: AgentToolRegistrar): AgentToolRegistrar {
+export function guardedToolRegistrar(
+  server: AgentToolRegistrar,
+  {
+    wrapCallback,
+  }: {
+    wrapCallback?: (name: string, annotations: unknown, callback: ToolHandler) => ToolHandler;
+  } = {},
+): AgentToolRegistrar {
   const register = server.registerTool.bind(server) as unknown as RawRegistration;
   return {
     registerTool: ((name: string, config: ToolRegistration, callback: ToolHandler) => {
-      const guarded = guardRegistration(name, config, callback);
+      const scoped = wrapCallback ? wrapCallback(name, config.annotations, callback) : callback;
+      const guarded = guardRegistration(name, config, scoped);
       const handle = register(name, guarded.config, guarded.callback) as RegisteredToolHandle;
-      guardUpdates(name, handle, callback, config.inputSchema === undefined);
+      guardUpdates(
+        name,
+        handle,
+        callback,
+        config.inputSchema === undefined,
+        config.annotations,
+        wrapCallback,
+      );
       return handle;
     }) as unknown as AgentToolRegistrar["registerTool"],
   };
@@ -66,8 +88,11 @@ function guardUpdates(
   handle: RegisteredToolHandle,
   callback: ToolHandler,
   registeredWithoutInput: boolean,
+  annotations: unknown,
+  wrapCallback?: (name: string, annotations: unknown, callback: ToolHandler) => ToolHandler,
 ): void {
-  let current = callback;
+  let currentCallback = callback;
+  let currentAnnotations = annotations;
   let withoutInputNow = registeredWithoutInput;
   const update = handle.update.bind(handle);
   handle.update = (updates) => {
@@ -77,9 +102,17 @@ function guardUpdates(
       ? guardedInputSchema(name, updates.paramsSchema)
       : undefined;
     if (updates.paramsSchema) withoutInputNow = false;
-    if (updates.callback) current = updates.callback;
-    if (updates.callback || wasWithoutInput !== withoutInputNow) {
-      replaced.callback = withoutInputNow ? withoutInput(current) : current;
+    if (updates.callback) currentCallback = updates.callback;
+    if (updates.annotations !== undefined) currentAnnotations = updates.annotations;
+    if (
+      updates.callback ||
+      updates.annotations !== undefined ||
+      wasWithoutInput !== withoutInputNow
+    ) {
+      const scoped = wrapCallback
+        ? wrapCallback(name, currentAnnotations, currentCallback)
+        : currentCallback;
+      replaced.callback = withoutInputNow ? withoutInput(scoped) : scoped;
     }
     update(replaced);
     // The library's update expects a raw shape, so replace the registered schema with its guarded form.
