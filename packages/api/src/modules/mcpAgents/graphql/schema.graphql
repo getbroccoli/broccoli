@@ -101,6 +101,8 @@ type AgentActivity {
   "The tool's name, such as who_am_i."
   tool: String!
   outcome: AgentActivityOutcome!
+  "Whether the answered call only read. False when the tool changes things, gave no readOnlyHint, or the call was refused or failed."
+  readOnly: Boolean!
   "How many records the call returned, for tools that count; null otherwise."
   resultCount: Int
   calledAt: DateTime!

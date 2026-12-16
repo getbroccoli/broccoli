@@ -9,6 +9,7 @@ export type AgentActivityCall = {
   tokenName: string | null;
   tool: string;
   outcome: AgentActivityOutcome;
+  readOnly: boolean;
   resultCount: number | null;
   calledAt: string;
 };
@@ -18,6 +19,7 @@ export type AgentActivityRow = {
   id: string;
   calls: AgentActivityCall[];
   outcome: AgentActivityOutcome;
+  readOnly: boolean;
   title: string;
   caller: { key: string; label: string };
 };
@@ -45,6 +47,7 @@ export function groupAgentActivity(
       id: call.id,
       calls: [call],
       outcome: call.outcome,
+      readOnly: call.readOnly,
       title: agentActivityLabel(call),
       caller,
     });
@@ -120,6 +123,7 @@ function groupsWith(row: AgentActivityRow, call: AgentActivityCall, callerKey: s
   return (
     row.caller.key === callerKey &&
     first.tool === call.tool &&
-    first.resultCount === call.resultCount
+    first.resultCount === call.resultCount &&
+    first.readOnly === call.readOnly
   );
 }

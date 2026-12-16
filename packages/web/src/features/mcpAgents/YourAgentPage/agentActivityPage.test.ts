@@ -18,6 +18,7 @@ const call = (
   tool: "who_am_i",
   outcome: "ANSWERED_BY_BROCCOLI",
   resultCount: null,
+  readOnly: false,
   calledAt: "2026-12-15T17:00:00.000Z",
   ...overrides,
 });

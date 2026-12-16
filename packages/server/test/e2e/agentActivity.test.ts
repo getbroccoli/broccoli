@@ -26,6 +26,7 @@ test("who_am_i records an answered call with no result count", async ({ env }) =
               tool: "who_am_i",
               outcome: "ANSWERED_BY_BROCCOLI",
               resultCount: null,
+              readOnly: true,
               calledAt: expect.any(String) as unknown,
             },
           },
@@ -62,6 +63,7 @@ test("find_people activity shows the returned count without the search or people
               tool: "find_people",
               outcome: "ANSWERED_BY_BROCCOLI",
               resultCount: answer.result.structuredContent.people.length,
+              readOnly: true,
               calledAt: expect.any(String) as unknown,
             },
           },
@@ -93,6 +95,7 @@ test("a call without broccoli:read records a refusal", async ({ env }) => {
               tool: "who_am_i",
               outcome: "REFUSED_BY_BROCCOLI",
               resultCount: null,
+              readOnly: false,
               calledAt: expect.any(String) as unknown,
             },
           },
@@ -122,6 +125,7 @@ test("find_people with an invalid cursor records a refusal", async ({ env }) => 
               tool: "find_people",
               outcome: "REFUSED_BY_BROCCOLI",
               resultCount: null,
+              readOnly: false,
               calledAt: expect.any(String) as unknown,
             },
           },
@@ -151,6 +155,7 @@ test("find_people with a search longer than 100 characters records a refusal", a
               tool: "find_people",
               outcome: "REFUSED_BY_BROCCOLI",
               resultCount: null,
+              readOnly: false,
               calledAt: expect.any(String) as unknown,
             },
           },
@@ -186,6 +191,7 @@ test("a disconnected agent's calls stay listed with its name", async ({ env }) =
               tool: "who_am_i",
               outcome: "ANSWERED_BY_BROCCOLI",
               resultCount: null,
+              readOnly: true,
               calledAt: expect.any(String) as unknown,
             },
           },
@@ -225,11 +231,73 @@ test("tools/list and a call after disconnect record no activity", async ({ env }
   expect(await readActivity(browser)).toEqual({ data: { myAgentActivity: { edges: [] } } });
 });
 
+const activityPageQuery = `
+  query AgentActivityPage($first: Int, $after: String) {
+    myAgentActivity(first: $first, after: $after) {
+      edges { node { id tool readOnly } }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+`;
+
+interface AgentActivityPage {
+  edges: { node: { id: string; tool: string; readOnly: boolean } }[];
+  pageInfo: { hasNextPage: boolean; endCursor: string | null };
+}
+
+test("an older activity page fetched with after exposes readOnly", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+  const clientId = await registerAgentClient(env, "Claude Code");
+  const { accessToken } = await connectAgent(env, browser, { clientId });
+  expect((await callMcpTool(env, accessToken, "who_am_i")).status).toBe(200);
+  expect((await callMcpTool(env, accessToken, "find_people", { search: "Nobody" })).status).toBe(
+    200,
+  );
+
+  const first = await agentActivityPage(browser, { first: 1 });
+
+  expect(first.edges).toEqual([
+    {
+      node: {
+        id: expect.any(String) as unknown,
+        tool: "find_people",
+        readOnly: true,
+      },
+    },
+  ]);
+  expect(first.pageInfo.hasNextPage).toBe(true);
+
+  const next = await agentActivityPage(browser, {
+    first: 1,
+    after: first.pageInfo.endCursor,
+  });
+
+  expect(next.edges).toEqual([
+    {
+      node: {
+        id: expect.any(String) as unknown,
+        tool: "who_am_i",
+        readOnly: true,
+      },
+    },
+  ]);
+  expect(next.pageInfo.hasNextPage).toBe(false);
+});
+
+async function agentActivityPage(
+  browser: Browser,
+  variables: { first: number; after?: string | null },
+): Promise<AgentActivityPage> {
+  const response = await browser.graphql(activityPageQuery, variables);
+  const body = (await response.json()) as { data: { myAgentActivity: AgentActivityPage } };
+  return body.data.myAgentActivity;
+}
+
 async function readActivity(browser: Browser): Promise<unknown> {
   const response = await browser.graphql(`
     query {
       myAgentActivity {
-        edges { node { id clientName tool outcome resultCount calledAt } }
+        edges { node { id clientName tool outcome resultCount readOnly calledAt } }
       }
     }
   `);

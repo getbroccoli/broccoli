@@ -138,8 +138,11 @@ export function registerMcpAgentTools(
 ): void {
   const { reach } = caller;
   const { tools, toolParts, sandboxes } = dependencies;
-  const run: AgentToolRun = (call) => resultOf(call, caller, dependencies);
-  const registrar = guardedToolRegistrar(server);
+  const readOnlyHints = new Map<string, boolean>();
+  const registrar = guardedToolRegistrar(server, (name, annotations) => {
+    readOnlyHints.set(name, isReadOnlyTool(annotations));
+  });
+  const run: AgentToolRun = (call) => resultOf(call, caller, dependencies, readOnlyHints);
   registerBuiltInTools(registrar, caller, tools, run);
   registerModuleToolParts(registrar, caller, toolParts, run);
   // The approval card is a person's decision, so no token reaches its tools.
@@ -277,12 +280,11 @@ async function resultOf<T extends object>(
   { tool, answer, countOf, split }: AgentToolCall<T>,
   caller: AgentCaller,
   { activity, logger }: { activity: AgentActivityService; logger: Logger },
+  readOnlyHints: ReadonlyMap<string, boolean>,
 ) {
-  const { ctx, clientId } = caller;
+  const { ctx } = caller;
   const userId = ctx.user?.userId;
-  const agentTokenId = agentTokenIdOf(caller);
-  const record = (outcome: AgentActivityOutcome, resultCount: number | null = null) =>
-    activity.recordCall(ctx, { clientId, tool, outcome, resultCount, agentTokenId });
+  const record = activityRecorder(activity, caller, tool, readOnlyHints);
   try {
     const value = await answer();
     const { shown, meta } = split ? split(value) : { shown: value, meta: undefined };
@@ -331,3 +333,30 @@ function refusalText({ message, fieldErrors }: ApplicationError): string {
 }
 
 const GENERIC_INVALID_INPUT = invalidInput([]).message;
+
+/** Whether a tool's registration says it only reads; missing, false or malformed hints count as a change. */
+function isReadOnlyTool(annotations: unknown): boolean {
+  if (typeof annotations !== "object" || annotations === null) return false;
+  return (annotations as { readOnlyHint?: unknown }).readOnlyHint === true;
+}
+
+/** Records a tool call's outcome; only an answered call whose tool declared read-only counts as a read. */
+function activityRecorder(
+  activity: AgentActivityService,
+  caller: AgentCaller,
+  tool: string,
+  readOnlyHints: ReadonlyMap<string, boolean>,
+) {
+  const { ctx, clientId } = caller;
+  const agentTokenId = agentTokenIdOf(caller);
+  const readOnly = readOnlyHints.get(tool) === true;
+  return (outcome: AgentActivityOutcome, resultCount: number | null = null) =>
+    activity.recordCall(ctx, {
+      clientId,
+      tool,
+      outcome,
+      readOnly: outcome === "answered_by_broccoli" && readOnly,
+      resultCount,
+      agentTokenId,
+    });
+}

@@ -1,12 +1,21 @@
-import { bigint, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 import { user } from "../../auth";
 import { AGENT_ACTIVITY_OUTCOMES } from "../domain";
 import { agentTokens } from "./agentTokensTable";
 
 /**
- * One row per tool call of a person's agent: which tool and how it ended, never what it read or
- * was asked. Kept 30 days, and after the connection ends.
+ * One row per tool call of a person's agent: which tool, how it ended and whether it only read,
+ * never what it read or was asked. Kept 30 days, and after the connection ends.
  */
 export const agentActivity = pgTable(
   "agent_activity",
@@ -19,6 +28,8 @@ export const agentActivity = pgTable(
     clientId: text("client_id").notNull(),
     tool: text("tool").notNull(),
     outcome: text("outcome", { enum: AGENT_ACTIVITY_OUTCOMES }).notNull(),
+    /** Whether an answered call only read; false for changes, refused or failed calls. */
+    readOnly: boolean("read_only").notNull().default(false),
     resultCount: integer("result_count"),
     /** The token the call used; null for an OAuth connection. */
     agentTokenId: uuid("agent_token_id").references(() => agentTokens.id, { onDelete: "cascade" }),

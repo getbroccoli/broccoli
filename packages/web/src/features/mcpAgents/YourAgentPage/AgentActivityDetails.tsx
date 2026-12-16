@@ -1,4 +1,4 @@
-import { agentActivityOutcomeWord } from "../agentActivityLabel";
+import { agentActivityDetailWord } from "../agentActivityLabel";
 import {
   agentActivityExactDateTime,
   agentActivityExactTime,
@@ -10,7 +10,7 @@ type Props = {
   calls: readonly AgentActivityCall[];
 };
 
-/** One row's calls newest first: exact time to the second, tool name and outcome word only. */
+/** One row's calls newest first: exact time to the second, tool name and result word only. */
 export function AgentActivityDetails({ calls }: Props) {
   const spansDays = agentActivitySpansDays(calls);
   return (
@@ -30,7 +30,7 @@ export function AgentActivityDetails({ calls }: Props) {
             {call.tool}
           </code>
           <span className="agent-activity-muted ml-auto shrink-0">
-            {agentActivityOutcomeWord(call.outcome)}
+            {agentActivityDetailWord(call.outcome)}
           </span>
         </li>
       ))}

@@ -15,6 +15,7 @@ const call = (
   tool: "who_am_i",
   outcome: "ANSWERED_BY_BROCCOLI",
   resultCount: null,
+  readOnly: true,
   calledAt: "2026-12-15T17:00:00.000Z",
   ...overrides,
 });
@@ -36,8 +37,20 @@ it("groups consecutive answered calls with the same caller, tool and result coun
       outcome: "ANSWERED_BY_BROCCOLI",
       title: "Looked you up",
       caller: { key: "client:Claude Code", label: "Claude Code" },
+      readOnly: true,
     },
   ]);
+});
+
+it("does not group consecutive answered calls with different readOnly values", () => {
+  const newest = call({ id: "c2", readOnly: false, calledAt: "2026-12-15T17:02:00.000Z" });
+  const earlier = call({ id: "c1", readOnly: true, calledAt: "2026-12-15T17:01:00.000Z" });
+
+  const rows = groupAgentActivity([newest, earlier], "Sam");
+
+  expect(rows.map((row) => row.id)).toEqual(["c2", "c1"]);
+  expect(rows.map((row) => row.calls.length)).toEqual([1, 1]);
+  expect(rows.map((row) => row.readOnly)).toEqual([false, true]);
 });
 
 it("keeps the plain action title and call count for a grouped row", () => {

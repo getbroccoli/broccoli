@@ -31,10 +31,14 @@ interface RegisteredToolHandle {
  * the handler runs, reusing the registration schema for validation and `tools/list`. A schema
  * given later through the handle's `update` is guarded the same way.
  */
-export function guardedToolRegistrar(server: AgentToolRegistrar): AgentToolRegistrar {
+export function guardedToolRegistrar(
+  server: AgentToolRegistrar,
+  onRegister?: (name: string, annotations: unknown) => void,
+): AgentToolRegistrar {
   const register = server.registerTool.bind(server) as unknown as RawRegistration;
   return {
     registerTool: ((name: string, config: ToolRegistration, callback: ToolHandler) => {
+      onRegister?.(name, config.annotations);
       const guarded = guardRegistration(name, config, callback);
       const handle = register(name, guarded.config, guarded.callback) as RegisteredToolHandle;
       guardUpdates(name, handle, callback, config.inputSchema === undefined);
