@@ -164,6 +164,56 @@ it.for([
   expectRefusal({ titleContains }, { field: "titleContains", code: "invalid" });
 });
 
+it("trims a search and keeps its internal whitespace", () => {
+  expect(parseRecordListArgs(fields, { search: "  urgent\t delivery  " }, parsing).search).toBe(
+    "urgent\t delivery",
+  );
+});
+
+it.for([undefined, null, "", "   ", "\t\n"])("leaves no search for %j", (search) => {
+  expect(parseRecordListArgs(fields, { search }, parsing).search).toBeUndefined();
+});
+
+it("keeps a search alongside a filter and a title search", () => {
+  const args = parseRecordListArgs(
+    fields,
+    {
+      search: "  urgent  ",
+      filter: [{ field: "status", equalsJson: "planned" }],
+      titleContains: "Job",
+    },
+    parsing,
+  );
+
+  expect(args.search).toBe("urgent");
+  expect(args.filter).toEqual([{ field: "status", equals: "planned" }]);
+  expect(args.titleContains).toBe("Job");
+});
+
+it.for([
+  { name: "eleven words", search: Array<string>(11).fill("word").join(" ") },
+  { name: "more than 1000 characters", search: "a".repeat(1001) },
+  { name: "NUL", search: "a\u0000b" },
+  { name: "a lone surrogate", search: "A\uD800B" },
+])("refuses $name in a search", ({ search }) => {
+  expectRefusal({ search }, { field: "search", code: "invalid" });
+});
+
+it.for([
+  {
+    name: "ten words",
+    search: Array<string>(10).fill("word").join(" "),
+    expected: Array<string>(10).fill("word").join(" "),
+  },
+  {
+    name: "1000 characters after trimming",
+    search: ` ${"a".repeat(1000)} `,
+    expected: "a".repeat(1000),
+  },
+])("accepts $name in a search", ({ search, expected }) => {
+  expect(parseRecordListArgs(fields, { search }, parsing).search).toBe(expected);
+});
+
 it("refuses more than twenty filters before checking their fields", () => {
   const filter = Array.from({ length: 21 }, () => ({ field: "unknown", isEmpty: true }));
   expectRefusal({ filter }, { field: "filter", code: "too_many" });

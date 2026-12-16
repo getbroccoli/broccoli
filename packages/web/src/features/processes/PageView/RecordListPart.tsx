@@ -12,9 +12,12 @@ import { PageCall } from "./pageCall";
 import { fieldsOf, type ListRecordType } from "./listField";
 import { RecordListBulkBar } from "./RecordListBulkBar";
 import { RecordListData } from "./RecordListData";
-import { recordListToolbarFor } from "./recordListToolbar";
+import { recordListSearchActions } from "./recordListSearchActions";
+import { recordListSearchNoticeOf } from "./recordListSearchNoticeOf";
+import { recordListToolbar } from "./recordListToolbar";
 import { useRowCheck, useRowPick } from "./rowControls";
 import { recordListColumns } from "./recordListColumns";
+import { searchHintOf } from "./searchHintOf";
 import { useTabRowCount } from "./tabRows";
 import { useLinkedLabels } from "./useLinkedLabels";
 import { useRecordList } from "./useRecordList";
@@ -51,7 +54,8 @@ export function RecordListPart({
     element.props,
     Boolean(bindings?.checkState) || changeEvent.bound || Boolean(element.props.bulkSetFields),
   );
-  const { types, type, query, after, changeSearch, viewer, resetPending, personal } = listState;
+  const { types, type, query, after, setAfter, changeSearch, viewer, resetPending, personal } =
+    listState;
   const { listRead, connection, groupCount, more, total, tableGroups, rows, matching, pager } =
     shownRowsOf(listState, element.props.recordType);
   const { refresh: refreshPage } = useContext(PageCall);
@@ -62,7 +66,8 @@ export function RecordListPart({
   const hasFilterBar = Boolean(element.props.filterBar && type);
   const canFilter = viewer.canFilter;
   const showControls = main || hasFilterBar || personal.canRestore;
-  const filtered = query.viewerFilter.length > 0 || viewer.chipFilters.length > 0;
+  const filtered =
+    Boolean(query.search) || query.viewerFilter.length > 0 || viewer.chipFilters.length > 0;
   // The first list of a tab counts it; it reports after each load.
   useTabRowCount(
     query.group ? groupCount : after === null ? connection?.edges.length : undefined,
@@ -92,6 +97,7 @@ export function RecordListPart({
     check,
     changeEvent,
     titleField: type?.titleField,
+    highlight: query.search,
     element,
     labels,
   });
@@ -115,6 +121,7 @@ export function RecordListPart({
     matching,
   );
   const selecting = bulk && bulk.selectedIds.size > 0;
+  const searchActions = recordListSearchActions(query, { setAfter, changeSearch });
   // A list with no rows on its first page says so in one line, without headers or an illustration.
   const noRows = hasNoRows(notice, after, listRead.data, tableGroups, rows);
   // A filter that matches nothing keeps the table, so the toolbar and the chip being typed stay put.
@@ -135,16 +142,19 @@ export function RecordListPart({
   const inCard = Boolean(!fold && showResults && !emptyLine);
   const toolbar =
     !selecting && (showControls || (!fold && !emptyLine && slots?.actions))
-      ? recordListToolbarFor(
-          listState,
-          tableColumns,
-          hasFilterBar,
-          type?.titleField,
-          foldedEmpty,
+      ? recordListToolbar({
+          list: listState,
+          columns: tableColumns,
+          filterBar: hasFilterBar,
+          searchHint: searchHintOf(type?.fields ?? [], type?.titleField),
+          searchPlaceholder:
+            hasFilterBar && type
+              ? t("filters.searchRecords", { records: type.labelPlural.toLowerCase() })
+              : undefined,
+          actions: !fold && !emptyLine && slots?.actions,
+          reopen: foldedEmpty ? () => setOpen(true) : undefined,
           inCard,
-          !fold && !emptyLine && slots?.actions,
-          () => setOpen(true),
-        )
+        })
       : undefined;
   const bulkBar = selecting && (
     <RecordListBulkBar
@@ -155,12 +165,12 @@ export function RecordListPart({
       actions={slots?.bulkActions}
     />
   );
-  const rowsNotice =
-    notice ??
-    (noRows ? <TableState icon={Tray} title={t("processes.list.noMatches")} /> : undefined);
+  const rowsNotice = recordListSearchNoticeOf(notice, noRows, listState, searchActions);
   const list = (
     <RecordListData
       tableColumns={tableColumns}
+      titleField={type?.titleField}
+      highlight={query.search}
       widths={widths}
       browserRevision={personal.browserRevision}
       hasToolbar={hasToolbar}

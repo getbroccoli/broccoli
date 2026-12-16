@@ -194,7 +194,8 @@ export interface RecordPort {
   groups?(ctx: SecurityContext, args: RecordGroupArgs): Promise<RecordGroup[]>;
   /**
    * How many records the caller may read meet `args`, for a list's total: what `list` would
-   * include before pagination, under the same read permissions and conditions including labels;
+   * include before pagination, under the same read permissions and conditions including search
+   * and labels;
    * absent means the type offers no total. `countRecords` builds it.
    */
   count?(ctx: SecurityContext, args: RecordCountArgs): Promise<number>;
@@ -231,6 +232,8 @@ export interface FieldDescription {
   to?: string;
   filterable?: boolean;
   sortable?: boolean;
+  /** Whether a record list's word search reads this text or markdown field beside the title. */
+  searchable?: boolean;
   /** A filterable choice, person or boolean field a list may group its records by. */
   groupable?: boolean;
 }
@@ -273,6 +276,12 @@ export interface RecordListArgs extends PageArgs {
   filter?: readonly RecordCondition[];
   /** Only records whose title contains this text literally, ignoring case. */
   titleContains?: string;
+  /**
+   * Whitespace-separated words; empty or absent means no search. Every word must appear, ignoring
+   * case as a literal substring, in the title or a field marked `searchable`. The API accepts at
+   * most 10 words and 1000 characters.
+   */
+  search?: string;
   /** A field marked `sortable` to sort by, empty values last, then the title and the id ascending; title then id when absent. */
   order?: RecordOrder;
   /** The custom fields a filter or the order may name, beside the port's own fields. */
@@ -299,7 +308,7 @@ export interface RecordListArgs extends PageArgs {
 /** What `RecordPort.count` takes: the list's conditions, without order or page. */
 export type RecordCountArgs = Pick<
   RecordListArgs,
-  "filter" | "titleContains" | "customFields" | "labels"
+  "filter" | "titleContains" | "search" | "customFields" | "labels"
 >;
 
 /** What `RecordPort.groups` takes: the list's conditions, without order or page, and the field to group by. */

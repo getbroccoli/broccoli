@@ -64,15 +64,20 @@ export function FilterBar({
         views={views}
       />
       {chips.length > 0 || search?.query ? (
-        <div className="order-last flex basis-full flex-wrap items-center gap-x-1.5 gap-y-1">
+        <div className="order-last flex min-w-0 basis-full flex-wrap items-center gap-x-1.5 gap-y-1">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
             {search?.query && (
-              <span className="inline-flex h-7 items-center gap-1 rounded-full border border-border bg-muted/40 pr-1 pl-2.5 text-xs">
-                “{search.query}”
+              <span className="inline-flex h-7 max-w-full min-w-0 items-center gap-1 rounded-full border border-border bg-muted/40 pr-1 pl-2.5 text-xs">
+                <span className="min-w-0 truncate" title={search.query}>
+                  “{search.query}”
+                </span>
                 <Button
                   variant="ghost"
                   size="icon-xs"
-                  aria-label={text.remove(text.search)}
+                  className="shrink-0"
+                  aria-label={
+                    search.removeLabel ? search.removeLabel(search.query) : text.remove(text.search)
+                  }
                   onClick={() => search.onFind(undefined)}
                 >
                   <X aria-hidden />
@@ -167,8 +172,16 @@ export type FilterBarSearch = {
   query?: string;
   /** Finds the text, or clears the query with undefined. */
   onFind: (text: string | undefined) => void;
+  /** Whether typed text may be submitted; refusing keeps the entry open with its draft. */
+  accepts?: (text: string) => boolean;
   /** Names the find item and the query chip, such as `Find “Ann” in names`. */
   label: (text: string) => string;
+  /** A second line under the find item, such as the searched fields and matching rule. */
+  description?: string;
+  /** The input's placeholder and accessible name when it offers more than finding fields. */
+  placeholder?: string;
+  /** The remove button's accessible name for the active query. */
+  removeLabel?: (query: string) => string;
 };
 
 export type FilterBarViews = {

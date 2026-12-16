@@ -64,6 +64,43 @@ test("counts only items matching a filter on another field", async ({ orm }) => 
   expect(groups).toEqual([{ value: "planned", count: 1 }]);
 });
 
+test("counts only groups over items matching the search", async ({ orm }) => {
+  const source = await itemSource(orm);
+  await orm.insert(items).values([
+    { title: "Alpha", notes: "Needle", status: "planned" },
+    { title: "Needle title", status: "active" },
+    { title: "Gamma", status: "done" },
+  ]);
+
+  const groups = await countRecordGroups(SYSTEM, { field: "status", search: "needle" }, source);
+
+  expect(groups).toEqual(
+    expect.arrayContaining([
+      { value: "planned", count: 1 },
+      { value: "active", count: 1 },
+    ]),
+  );
+  expect(groups).toHaveLength(2);
+});
+
+test("counts all groups for a blank search", async ({ orm }) => {
+  const source = await itemSource(orm);
+  await orm.insert(items).values([
+    { title: "Alpha", status: "planned" },
+    { title: "Beta", status: "active" },
+  ]);
+
+  const groups = await countRecordGroups(SYSTEM, { field: "status", search: "   " }, source);
+
+  expect(groups).toEqual(
+    expect.arrayContaining([
+      { value: "planned", count: 1 },
+      { value: "active", count: 1 },
+    ]),
+  );
+  expect(groups).toHaveLength(2);
+});
+
 test("counts the values of a custom field kept in JSON", async ({ orm }) => {
   const source = await itemSource(orm);
   await orm.insert(items).values([
@@ -94,6 +131,7 @@ const items = pgTable("test_group_items", {
     .primaryKey()
     .default(sql`uuidv7()`),
   title: text("title").notNull(),
+  notes: text("notes"),
   status: text("status"),
   assignee: uuid("assignee"),
   done: boolean("done"),
@@ -103,8 +141,8 @@ const items = pgTable("test_group_items", {
 async function itemSource(orm: Orm) {
   await orm.execute(sql`
     create table test_group_items (
-      id uuid primary key default uuidv7(), title text not null, status text, assignee uuid, done boolean,
-      custom jsonb
+      id uuid primary key default uuidv7(), title text not null, notes text, status text,
+      assignee uuid, done boolean, custom jsonb
     )
   `);
   return {
@@ -127,13 +165,19 @@ async function itemSource(orm: Orm) {
       },
       { name: "assignee", label: "Assignee", kind: "person", filterable: true, groupable: true },
       { name: "done", label: "Done", kind: "boolean", filterable: true, groupable: true },
+      { name: "notes", label: "Notes", kind: "text", searchable: true },
     ],
-    columns: { status: items.status, assignee: items.assignee, done: items.done },
+    columns: {
+      status: items.status,
+      assignee: items.assignee,
+      done: items.done,
+      notes: items.notes,
+    },
     customFields: items.custom,
-    toRecord: ({ id, title, status, assignee, done }) => ({
+    toRecord: ({ id, title, status, assignee, done, notes }) => ({
       id,
       title,
-      values: { status, assignee, done },
+      values: { status, assignee, done, notes },
     }),
   } satisfies RecordListSource<typeof items>;
 }

@@ -56,7 +56,12 @@ export function shownRowsOf(
       rows,
       matchesMore: more || after !== null || (groupCount ?? 0) > (rows?.length ?? 0),
       readIds,
-      scope: bulkScopeOf({ recordType, filter: query.filter, chips: viewer.chipFilters }),
+      scope: bulkScopeOf({
+        recordType,
+        filter: query.filter,
+        chips: viewer.chipFilters,
+        search: query.search,
+      }),
     },
   };
 }

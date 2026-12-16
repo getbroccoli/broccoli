@@ -74,6 +74,7 @@ query RecordListType {
       kind
       filterable
       sortable
+      searchable
       groupable
       to
       required
@@ -91,6 +92,7 @@ query RecordListType {
 query RecordListRows(
   $recordType: ID!
   $filter: [RecordFieldFilter!]
+  $search: String
   $fields: [String!]
   $order: RecordOrder
   $after: String
@@ -102,6 +104,7 @@ query RecordListRows(
   records(
     recordType: $recordType
     filter: $filter
+    search: $search
     fields: $fields
     order: $order
     first: $first
@@ -344,8 +347,13 @@ mutation SubmitTaskPageResult($input: TaskPageResultInput!) {
   }
 }
 
-query RecordListGroups($recordType: ID!, $field: String!, $filter: [RecordFieldFilter!]) {
-  recordGroups(recordType: $recordType, field: $field, filter: $filter) {
+query RecordListGroups(
+  $recordType: ID!
+  $field: String!
+  $filter: [RecordFieldFilter!]
+  $search: String
+) {
+  recordGroups(recordType: $recordType, field: $field, filter: $filter, search: $search) {
     valueJson
     count
     label
@@ -355,12 +363,14 @@ query RecordListGroups($recordType: ID!, $field: String!, $filter: [RecordFieldF
 query RecordListIds(
   $recordType: ID!
   $filter: [RecordFieldFilter!]
+  $search: String
   $order: RecordOrder
   $after: String
 ) {
   records(
     recordType: $recordType
     filter: $filter
+    search: $search
     order: $order
     fields: []
     first: 100

@@ -36,4 +36,7 @@ export {
   type FilterField,
   type FilterKind,
   type FilterOperator,
+  type FilterValueText,
+  filterChipValueText,
+  filterOptionLabelOf,
 } from "./filterChips";

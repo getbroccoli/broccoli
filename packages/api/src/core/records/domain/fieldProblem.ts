@@ -65,6 +65,9 @@ function propertyProblemOf(field: FieldDescription): string | null {
 
 /** Why a field has a flag its kind cannot be, or null when its flags are allowed. */
 function flagProblemOf(field: FieldDescription): string | null {
+  if (field.searchable && field.kind !== "text" && field.kind !== "markdown") {
+    return "is searchable, which only a text or markdown field can be";
+  }
   if (field.sortable && (field.kind === "person" || field.kind === "link")) {
     return "is sortable, which a person or link field cannot be";
   }

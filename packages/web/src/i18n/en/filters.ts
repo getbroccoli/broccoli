@@ -1,6 +1,7 @@
 export const filtersEn = {
   "filters.add": "Filter…",
   "filters.search": "Search fields or choice values…",
+  "filters.searchRecords": "Search {records} or filter fields…",
   "filters.properties": "Fields",
   "filters.values": "Choice values",
   "filters.noMatches": "No matches",
@@ -9,6 +10,7 @@ export const filtersEn = {
   "filters.unavailable": "Unavailable",
   "filters.notApplied": "Not applied",
   "filters.remove": "Remove filter for {field}",
+  "filters.removeSearch": "Remove search “{query}”",
   "filters.removePerson": "Remove {name}",
   "filters.contains": "contains",
   "filters.is": "is",

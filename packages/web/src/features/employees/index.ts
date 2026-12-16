@@ -3,6 +3,8 @@ export { type DepartmentColour, departmentColours } from "./departmentColour";
 export { profileChangeFailure } from "./givePermissionsText";
 export { EmployeeDirectory } from "./EmployeeDirectory";
 export { EmployeeFilterBar } from "./EmployeeFilterBar";
+export { filterBarText } from "./filterBarText";
+export { useFilterPeopleNames } from "./useFilterPeopleNames";
 export {
   CORE_PERSON_TAB_IDS,
   DEFAULT_EMPLOYEE_PANEL_SEARCH,

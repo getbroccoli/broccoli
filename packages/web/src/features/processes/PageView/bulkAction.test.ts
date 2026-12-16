@@ -46,3 +46,16 @@ it("changes the selection scope when a viewer filter chip changes", () => {
 
   expect(bulkScopeOf(narrowed)).not.toBe(bulkScopeOf(jobs));
 });
+
+it("changes the selection scope when the search changes", () => {
+  expect(bulkScopeOf({ ...jobs, search: "urgent" })).not.toBe(bulkScopeOf(jobs));
+  expect(bulkScopeOf({ ...jobs, search: "urgent" })).not.toBe(
+    bulkScopeOf({ ...jobs, search: "overdue" }),
+  );
+});
+
+it("keeps the selection scope for the same search and reordered filters", () => {
+  expect(bulkScopeOf({ ...jobs, filter: [urgent, planned], search: "urgent" })).toBe(
+    bulkScopeOf({ ...jobs, search: "urgent" }),
+  );
+});

@@ -54,17 +54,8 @@ export interface RecordPortService {
   groupRecords: (
     ctx: SecurityContext,
     recordType: RecordType,
-    args: Pick<RecordListInput, "filter" | "titleContains"> & { field: string },
+    args: Pick<RecordListInput, "filter" | "titleContains" | "search"> & { field: string },
   ) => Promise<RecordGroupRow[]>;
-  /**
-   * How many of a type's records the caller may read meet the filters, or null when its port has
-   * no count. Refuses as `listRecords`.
-   */
-  countRecords: (
-    ctx: SecurityContext,
-    recordType: RecordType,
-    args: Pick<RecordListInput, "filter" | "titleContains">,
-  ) => Promise<number | null>;
   /** The records among these ids the caller may read, in their order; refuses as `listRecords`. */
   readRecordsByIds: (
     ctx: SecurityContext,
@@ -113,16 +104,6 @@ export function createRecordPortService(
   const ported = Object.entries(registry).flatMap(([recordType, registration]) =>
     registration?.port ? [{ recordType: recordType as RecordType, registration }] : [],
   );
-  const countRecords: RecordPortService["countRecords"] = async (
-    ctx,
-    recordType,
-    { filter, titleContains },
-  ) => {
-    const port = await readablePort(ctx, recordType, registrationOf(registry, recordType));
-    const checked = parseRecordListArgs(port.fields, { filter, titleContains }, parsing(ctx));
-    if (!port.count) return null;
-    return port.count(ctx, { filter: checked.filter, titleContains: checked.titleContains });
-  };
   const service: RecordPortService = {
     listRecordTypes: async (ctx) => {
       const described = await Promise.all(
@@ -137,7 +118,11 @@ export function createRecordPortService(
       );
       return described.flat();
     },
-    listRecords: async (ctx, recordType, { fields, filter, titleContains, order, ...page }) => {
+    listRecords: async (
+      ctx,
+      recordType,
+      { fields, filter, titleContains, search, order, ...page },
+    ) => {
       const port = await readablePort(ctx, recordType, registrationOf(registry, recordType));
       if (page.first !== undefined && (page.first < 1 || page.first > PAGE_SIZE_MAX)) {
         throw invalidInput([{ field: "first", code: "out_of_range" }]);
@@ -145,24 +130,36 @@ export function createRecordPortService(
       const shown = shownFields(port, fields);
       const checked = parseRecordListArgs(
         port.fields,
-        { filter, titleContains, order },
+        { filter, titleContains, search, order },
         parsing(ctx),
       );
       const { edges, pageInfo } = await port.list(ctx, { ...page, ...checked });
       let total: Promise<number | null> | undefined;
+      const count = () =>
+        (total ??= port.count
+          ? port.count(ctx, {
+              filter: checked.filter,
+              titleContains: checked.titleContains,
+              search: checked.search,
+            })
+          : Promise.resolve(null));
       return {
         edges: edges.map(({ cursor, node }) => ({ cursor, node: rowOf(recordType, node, shown) })),
         pageInfo,
-        totalCount: () => (total ??= countRecords(ctx, recordType, { filter, titleContains })),
+        totalCount: count,
       };
     },
-    groupRecords: async (ctx, recordType, { field, filter, titleContains }) => {
+    groupRecords: async (ctx, recordType, { field, filter, titleContains, search }) => {
       const port = await readablePort(ctx, recordType, registrationOf(registry, recordType));
       const grouped = port.fields.find(({ name }) => name === field);
       if (!grouped?.groupable || !port.groups) {
         throw invalidInput([{ field: "field", code: "not_groupable" }]);
       }
-      const checked = parseRecordListArgs(port.fields, { filter, titleContains }, parsing(ctx));
+      const checked = parseRecordListArgs(
+        port.fields,
+        { filter, titleContains, search },
+        parsing(ctx),
+      );
       const groups = await port.groups(ctx, { ...checked, field });
       if (groups.length > RECORD_GROUPS_MAX) {
         throw invalidInput([{ field: "field", code: "too_many_groups" }]);
@@ -180,7 +177,6 @@ export function createRecordPortService(
       const source = { recordType, registration: registration!, port };
       return readPortRows(ctx, source, ids, shownFields(port, fields));
     },
-    countRecords,
   };
   return service;
 }

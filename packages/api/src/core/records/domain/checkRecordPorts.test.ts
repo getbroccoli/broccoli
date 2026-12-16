@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Keep the port refusal cases on the shared port fixtures. */
 import { pgTable, text, uuid } from "@getbroccoli/sdk/db";
 import { expect, it } from "vitest";
 import {
@@ -168,6 +169,16 @@ it("refuses a field of a kind Broccoli doesn't know", () => {
   expect(() => checkRecordPorts([fleet({ [job]: jobWith(contact) })])).toThrow(
     new Error(
       "Module acme.fleet: record type acme.fleet.Job field contact has kind email, which is not a field kind.",
+    ),
+  );
+});
+
+it("refuses a searchable field whose kind cannot be searched", () => {
+  const driver = { name: "driver", label: "Driver", kind: "person", searchable: true } as const;
+
+  expect(() => checkRecordPorts([fleet({ [job]: jobWith(driver) })])).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job field driver is searchable, which only a text or markdown field can be.",
     ),
   );
 });

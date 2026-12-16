@@ -21,12 +21,12 @@ export const RECORD_GROUPS_MAX = 50;
  */
 export async function countRecordGroups<Table extends PgTable>(
   ctx: SecurityContext,
-  { field, filter = [], titleContains, customFields = [], labels }: RecordGroupArgs,
+  { field, ...conditions }: RecordGroupArgs,
   source: RecordListSource<Table>,
 ): Promise<RecordGroup[]> {
   const listSource = tableSourceOf(source);
   const { db, scope, table } = listSource;
-  const grouped = fieldValueOf(listSource, customFields, field);
+  const grouped = fieldValueOf(listSource, conditions.customFields ?? [], field);
   if (!grouped) throw new Error(`Field ${field} has no column to group by.`);
   const value = valueExpression(grouped);
   const readable = await ctx.recordScope(scope.object, "read");
@@ -35,16 +35,7 @@ export async function countRecordGroups<Table extends PgTable>(
   const rows = await db
     .select({ value: sql<string | boolean | null>`${value}`, count: sql<number>`count(*)::int` })
     .from(anyTable)
-    .where(
-      and(
-        ...matchingConditions(listSource, readable, {
-          filter,
-          titleContains,
-          customFields,
-          labels,
-        }),
-      ),
-    )
+    .where(and(...matchingConditions(listSource, readable, conditions)))
     // By position: a JSONB key is bound once per use, so Postgres sees two different expressions.
     .groupBy(sql`1`)
     .limit(RECORD_GROUPS_MAX + 1);

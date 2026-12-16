@@ -28,6 +28,7 @@ import { labelConditions } from "./labelConditions";
 import { optionPosition } from "./optionPosition";
 import { recordConditionSql, valueExpression } from "./recordConditionSql";
 import type { RecordStorage } from "./recordStorage";
+import { searchConditionsOf } from "./searchConditions";
 import type {
   FieldDescription,
   FieldKind,
@@ -102,7 +103,7 @@ export function listRecords<Table extends PgTable>(
 export function matchingConditions<Table extends PgTable>(
   source: ReturnType<typeof tableSourceOf<Table>>,
   readable: RecordScope,
-  { filter = [], titleContains, customFields = [], labels }: RecordCountArgs,
+  { filter = [], titleContains, search, customFields = [], labels }: RecordCountArgs,
 ): (SQL | undefined)[] {
   return [
     // Without a subject column every record is about nobody, which every read grant reaches.
@@ -110,18 +111,20 @@ export function matchingConditions<Table extends PgTable>(
     ...filter.map((condition) => conditionSql(source, customFields, condition)),
     labels && labelConditions(source.id, labels),
     titleContains ? ilike(source.title, containsPattern(titleContains)) : undefined,
+    ...searchConditionsOf(source, search),
   ];
 }
 
 /** The source with its table and columns in one shape, whether it names them or a storage does. */
 export function tableSourceOf<Table extends PgTable>(source: RecordListSource<Table>) {
-  const { db, title, scope, fields, customFields: customColumn, toRecord } = source;
+  const { db, title, titleField, scope, fields, customFields: customColumn, toRecord } = source;
   const { table, id, columns } = "storage" in source ? source.storage : source;
   return {
     db,
     table,
     id,
     title,
+    ...(titleField !== undefined && { titleField }),
     scope,
     fields,
     columns,
@@ -157,6 +160,11 @@ interface RecordListDetails<Table extends PgTable> {
   db: Orm;
   /** The title field's column, never null; `toRecord` returns its value as the title, which cursors hold. */
   title: AnyPgColumn;
+  /**
+   * The port's title field name, so its searchable descriptor needs no column mapping; defaults to
+   * the title column's SQL name.
+   */
+  titleField?: string;
   /** The object whose read scope applies, and the column of each record's subject; none when every record is about nobody. */
   scope: { object: PermissionObject; subject?: AnyPgColumn };
   /** The port's fields, whose kinds say how a sort compares. */

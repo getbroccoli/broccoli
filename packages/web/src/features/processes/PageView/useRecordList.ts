@@ -115,14 +115,20 @@ function useRecordListResources(props: RecordListProps) {
     changeSearch,
     listId,
   });
-  return { types, type, search, changeSearch, fields, cache, labelOptions, hasViews, personal };
+  useSavedRecordListView(
+    search,
+    recordType,
+    personal.changeSearch,
+    !hasViews,
+    Boolean(props.filterBar),
+  );
+  return { types, type, fields, cache, labelOptions, personal };
 }
 
 /** Reads one page of a record list, starting again when its query changes. */
 export function useRecordList(props: RecordListProps, withAccess: boolean) {
   const { recordType, selectionField, checkField } = props;
-  const { types, type, search, fields, cache, labelOptions, hasViews, personal } =
-    useRecordListResources(props);
+  const { types, type, fields, cache, labelOptions, personal } = useRecordListResources(props);
   const query = personal.query;
   const viewer = useRecordListChips({
     filterBar: props.filterBar,
@@ -135,13 +141,13 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
   const filter = [...query.filter.map(portFilterOf), ...viewer.chipFilters];
   // Who created a row is read beside its values, not as one of them.
   const createdBy = query.columns.includes(CREATED_BY.name) && fields.includes(CREATED_BY);
-  const queryKey = JSON.stringify([recordType, query.view, query.columns, filter, query.order]);
+  const queryKey = recordListQueryKeyOf(recordType, query, filter);
   const { after, setAfter } = usePageCursor(queryKey);
-  useSavedRecordListView(search, recordType, personal.changeSearch, !hasViews);
   const rows = useRecordRows({
     variables: {
       recordType,
       filter,
+      search: query.search,
       fields: rowFieldsOf(query.columns, [selectionField, checkField], createdBy),
       order: query.order,
       withAccess,
@@ -151,7 +157,7 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
     query,
     skip: !type || personal.viewsPending,
     clearGroup: () => personal.changeSearch({ group: undefined, folded: undefined }),
-    membership: totalMembershipOf(recordType, filter),
+    membership: totalMembershipOf(recordType, filter, query.search),
     queryKey,
   });
   return {
@@ -211,6 +217,14 @@ function rowFieldsOf(
 ) {
   const fields = [...new Set([...columns, ...controlFields.flatMap((name) => name ?? [])])];
   return fields.filter((name) => !(name === CREATED_BY.name && createdBy));
+}
+
+function recordListQueryKeyOf(
+  recordType: string,
+  query: { view: string | null; columns: string[]; order: unknown; search?: string },
+  filter: readonly unknown[],
+): string {
+  return JSON.stringify([recordType, query.view, query.columns, filter, query.order, query.search]);
 }
 
 type ChipsInput = {

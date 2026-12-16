@@ -288,3 +288,50 @@ it("keeps an own view's browser layout column and sort declared only by a module
   expect(query.order).toEqual({ field: "date", direction: "ASC" });
   expect(query.columns).toEqual(["reference", "date"]);
 });
+
+it("returns a renamed personal tab's current name", () => {
+  const row: ListViewRow = {
+    id: "view-1",
+    listId: "jobs",
+    builtIn: "planned-jobs",
+    name: "My planned",
+    hidden: false,
+    chips: [],
+  };
+  const tabs = resolveListViewTabs(personalDeclared, [row], chipFields, true);
+
+  const query = listQueryOf({ view: "planned-jobs" }, filteredList, fields, chipFields, { tabs });
+
+  expect(query.viewName).toBe("My planned");
+});
+
+it.for([true, false])(
+  "returns the first filter-free personal tab with filterBar %s",
+  (filterBar) => {
+    const declared: DeclaredListView[] = [
+      { name: "Busy jobs", filter: [viewCondition] },
+      { name: "All jobs" },
+    ];
+    const tabs = resolveListViewTabs(declared, [], chipFields, filterBar);
+
+    const query = listQueryOf({}, filterBar ? filteredList : list, fields, chipFields, { tabs });
+
+    expect(query.filterFreeView).toBe("all-jobs");
+  },
+);
+
+it("treats a personal tab with only an incomplete saved chip as filter-free", () => {
+  const row: ListViewRow = {
+    id: "view-1",
+    listId: "jobs",
+    builtIn: "all-jobs",
+    name: "All jobs",
+    hidden: false,
+    chips: [{ field: "status", operator: "isAnyOf", value: [] }],
+  };
+  const tabs = resolveListViewTabs(personalDeclared, [row], chipFields, true);
+
+  const query = listQueryOf({}, filteredList, fields, chipFields, { tabs });
+
+  expect(query.filterFreeView).toBe("all-jobs");
+});

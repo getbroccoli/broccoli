@@ -31,6 +31,10 @@ type Props = {
   /** A grouped list's groups, each under its heading; `rows` is then every open group's rows. */
   groups?: DataTableGroup<ListRow>[];
   fields: ListField[];
+  /** The record type's title field, whose value shows the search highlight. */
+  titleField?: string | null;
+  /** The word search whose matches highlight in the title field. */
+  highlight?: string;
   labels: LinkedLabels;
   /** The row's checkbox, before its values. */
   check?: (row: ListRow) => ReactNode;
@@ -52,6 +56,8 @@ export function RecordListRows({
   rows,
   groups,
   fields: [first, ...rest],
+  titleField,
+  highlight,
   labels,
   check,
   pageCheck,
@@ -66,7 +72,13 @@ export function RecordListRows({
   const showPager = pager && !notice && (pager.hasNextPage || !pager.isFirstPage);
   const showFooter = !notice && Boolean(summary || showPager);
   const value = (field: ListField, row: ListRow) => (
-    <FieldValue field={field} value={row.values[field.name]} labels={labels} />
+    <FieldValue
+      field={field}
+      value={row.values[field.name]}
+      labels={labels}
+      highlight={highlight}
+      titleField={titleField}
+    />
   );
   const rowItem = (row: ListRow) => (
     <li key={row.id} className="relative flex min-h-11 items-start gap-3 px-3 py-2.5">

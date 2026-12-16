@@ -7,6 +7,7 @@ import { LabelChips } from "@/features/labels";
 import { LinkedTitle } from "./LinkedTitle";
 import { CREATED_BY, type ListField, dateTimeOf, textValueOf, viewerToday } from "./listField";
 import { CreatedByValue, type RecordAuthor } from "./CreatedByValue";
+import { titleHighlightOf } from "./titleHighlightOf";
 import type { LinkedLabels } from "./useLinkedLabels";
 
 type Props = {
@@ -17,13 +18,25 @@ type Props = {
   plain?: boolean;
   /** Shows a date-time's exact instant; list cells show its date only. */
   variant?: "list" | "detail";
+  /** The word search whose matches highlight in this title field. */
+  highlight?: string;
+  /** The record type's title field, the only field a word search highlights. */
+  titleField?: string | null;
 };
 
 /**
  * One value in a list cell, by its field's kind: a person's name and photo, a linked record's
  * title, a choice's label, a choice with a tone as a pill.
  */
-export function FieldValue({ field, value, labels, plain, variant = "list" }: Props) {
+export function FieldValue({
+  field,
+  value,
+  labels,
+  plain,
+  variant = "list",
+  highlight,
+  titleField,
+}: Props) {
   if (field === CREATED_BY) return <CreatedByValue author={value as RecordAuthor | null} />;
   if (field.kind === "LABELS") {
     return Array.isArray(value) && value.length > 0 && <LabelChips ids={value.map(String)} />;
@@ -75,10 +88,32 @@ export function FieldValue({ field, value, labels, plain, variant = "list" }: Pr
     }
     case "BOOLEAN":
     case "NUMBER":
-    case "TEXT":
     case "MARKDOWN":
       return textValueOf(field, id);
+    case "TEXT":
+      return highlight && field.name === titleField ? (
+        <HighlightedTitle title={id} search={highlight} />
+      ) : (
+        textValueOf(field, id)
+      );
   }
+}
+
+/** A title with each matched word in a semantic mark. */
+function HighlightedTitle({ title, search }: { title: string; search: string }) {
+  return (
+    <span>
+      {titleHighlightOf(title, search).map((part, index) =>
+        part.matched ? (
+          <mark key={index} className="rounded-sm bg-brand-soft text-foreground">
+            {part.text}
+          </mark>
+        ) : (
+          part.text
+        ),
+      )}
+    </span>
+  );
 }
 
 /** A person's photo and name, or nothing while their name is unknown. */

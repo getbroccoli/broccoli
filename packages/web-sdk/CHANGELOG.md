@@ -1,5 +1,20 @@
 # @getbroccoli/web-sdk
 
+## 0.1.40
+
+### Added
+
+- `FilterBarSearch.description` for a second line under the filter field's find entry, `FilterBarSearch.placeholder` for a search input naming what it searches, `FilterBarSearch.removeLabel` for the search chip's remove button name, and `FilterBarSearch.accepts` to refuse a typed search while keeping the entry open with its draft. `FilterCommand` shows the description beneath the search entry with an Enter key hint, and `FilterBar` keeps the search chip's remove button accessible.
+- The page catalog's `RecordList` description explains word search on a `filterBar: true` list from the Filter pill over the title and fields marked `searchable`, the `?q=` address state, the search chip, title highlighting, and the searched empty state with Search all and Clear search (`^0.1.40`).
+
+### Changed
+
+- The web app's record lists replace the title-only Find entry with word search over the title and searchable fields, keep the query in the address, highlight matched words and offer Search all and Clear search when a searched view has no rows.
+
+### What to change in your module
+
+- Nothing required; existing `FilterBar` callers keep their `onFind` behavior and close the entry as before, and `description`, `placeholder`, `removeLabel` and `accepts` are optional. To let a `filterBar: true` record list's word search read a text or Markdown field, mark it `searchable: true` on the record type with SDK `^0.1.36`; the search entry's placeholder and second line name the records and matching fields.
+
 ## 0.1.39
 
 ### Added

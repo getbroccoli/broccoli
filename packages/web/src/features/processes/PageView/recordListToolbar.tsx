@@ -10,14 +10,16 @@ export type RecordListToolbarProps = {
   /** The table's columns; those with a sort key fill the Sort menu. */
   columns: readonly { sortKey?: string; header: string }[];
   filterBar: boolean;
-  /** The record type's title field, which the filter field offers to find typed text in. */
-  titleField: string | undefined;
+  /** The searched fields' labels shown under the filter field's search entry. */
+  searchHint: string | undefined;
+  /** The filter input's placeholder naming the records and fields it searches. */
+  searchPlaceholder: string | undefined;
   actions?: ReactNode;
 };
 
 export type RecordListToolbarList = Pick<
   ReturnType<typeof useRecordList>,
-  "query" | "changeSearch" | "viewer" | "tooManyGroups" | "personal"
+  "query" | "changeSearch" | "setAfter" | "viewer" | "tooManyGroups" | "personal"
 >;
 
 /**
@@ -80,26 +82,4 @@ export function recordListToolbar({
     ),
     menu: main && <RecordListToolbarMenu list={parts.list} />,
   };
-}
-
-/** Builds a list's toolbar when it shows its own controls; `reopen` reopens a folded list first. */
-export function recordListToolbarFor(
-  list: RecordListToolbarList,
-  columns: RecordListToolbarProps["columns"],
-  filterBar: boolean,
-  titleField: string | undefined,
-  reopenFolded: boolean,
-  inCard: boolean,
-  actions: ReactNode,
-  reopen: () => void,
-) {
-  return recordListToolbar({
-    list,
-    columns,
-    filterBar,
-    titleField,
-    reopen: reopenFolded ? reopen : undefined,
-    inCard,
-    actions,
-  });
 }

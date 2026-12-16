@@ -5,7 +5,9 @@ import {
   tabSlugOf,
 } from "@getbroccoli/web-sdk/pages";
 import {
+  fieldFilterOf,
   filterChipSchema,
+  isAvailable,
   isOffered,
   type FilterChip,
   type FilterField,
@@ -13,6 +15,7 @@ import {
 
 import { openTabOf } from "./openTabOf";
 import type { ResolvedListView } from "./personalListViews";
+import { searchQueryOf } from "./searchQueryOf";
 import { viewerFilterOf, type ViewerFilterField } from "./viewerFilterOf";
 import { viewChipsOf } from "./viewChipsOf";
 
@@ -33,6 +36,7 @@ type View = {
   conditions?: RecordListFilter[];
 };
 export type ListSearch = {
+  q?: string;
   view?: string;
   sort?: string;
   filter?: RecordListFilter[];
@@ -46,8 +50,12 @@ export type ListSearch = {
 type RawSearch = { [K in keyof ListSearch]?: unknown };
 
 /** The membership a list's total belongs to: its record type and resolved view, filter and chip conditions. */
-export function totalMembershipOf(recordType: string, filter: readonly unknown[]): string {
-  return JSON.stringify([recordType, filter]);
+export function totalMembershipOf(
+  recordType: string,
+  filter: readonly unknown[],
+  search?: string,
+): string {
+  return JSON.stringify([recordType, filter, search ?? null]);
 }
 
 /**
@@ -69,25 +77,54 @@ export function listQueryOf<F extends Field>(
     views.map(({ slug }) => slug),
   );
   const selected = views.find(({ slug }) => slug === view);
-  const { baseFilter, viewChips } = viewFilterOf(selected, list, chipFields, personal);
+  const { baseFilter, viewChips, viewConditions } = viewFilterOf(
+    selected,
+    list,
+    chipFields,
+    personal,
+  );
   const filterSlots = Math.max(0, MAX_LIST_FILTERS - baseFilter.length);
   const chips = viewChips ? chipsOf(search.chips, viewChips, filterSlots, chipFields) : [];
-  const toolbar = toolbarQueryOf(
-    search,
-    list,
-    fields,
-    selected,
-    filterSlots,
-    Boolean(personal && selected?.own),
+  const filterBar = Boolean(list.filterBar);
+  const toolbar = toolbarQueryOf(search, list, fields, selected, filterSlots, views);
+  const freeView = filterFreeViewOf(views, personal);
+  const appliedChips = chips.filter(
+    (chip) => isAvailable(chip, chipFields) && fieldFilterOf(chip) !== null,
   );
+  const searchFilters = filterBar ? appliedChips : [];
+  const searchCanBroaden =
+    filterBar &&
+    (appliedChips.length > 0 ||
+      (freeView !== undefined && freeView !== view && viewConditions.length > 0));
   return {
     views,
     view,
+    viewName: selected?.name,
+    filterFreeView: freeView,
+    search: filterBar ? searchQueryOf(search.q) : undefined,
+    searchFilters,
+    searchCanBroaden,
     chips,
     filterSlots,
     filter: [...baseFilter, ...toolbar.viewerFilter],
     ...toolbar,
   };
+}
+
+/** The first visible view with no filters, which Search all opens when the current view has some. */
+function filterFreeViewOf(
+  views: readonly View[],
+  personal: { tabs: readonly ResolvedListView[] } | undefined,
+): string | undefined {
+  if (personal) {
+    return personal.tabs.find(
+      ({ hidden, chips, conditions }) =>
+        hidden.length === 0 &&
+        conditions.length === 0 &&
+        !chips.some((chip) => fieldFilterOf(chip) !== null),
+    )?.slug;
+  }
+  return views.find((view) => (view.filter?.length ?? 0) === 0)?.slug;
 }
 
 /** The base conditions and default chips of the open view, whether module-declared or personal. */
@@ -96,17 +133,23 @@ function viewFilterOf(
   list: List,
   chipFields: readonly FilterField[],
   personal: { tabs: readonly ResolvedListView[] } | undefined,
-): { baseFilter: RecordListFilter[]; viewChips: FilterChip[] | undefined } {
+): {
+  baseFilter: RecordListFilter[];
+  viewChips: FilterChip[] | undefined;
+  viewConditions: RecordListFilter[];
+} {
   if (personal) {
     if (list.filterBar) {
       return {
         baseFilter: [...(list.filter ?? []), ...(selected?.hidden ?? [])],
         viewChips: selected?.chips ?? [],
+        viewConditions: selected?.hidden ?? [],
       };
     }
     return {
       baseFilter: [...(list.filter ?? []), ...(selected?.conditions ?? [])],
       viewChips: [],
+      viewConditions: selected?.conditions ?? [],
     };
   }
   const viewFilter = selected?.filter ?? [];
@@ -114,6 +157,7 @@ function viewFilterOf(
   return {
     baseFilter: [...(list.filter ?? []), ...(split?.hidden ?? viewFilter)],
     viewChips: split?.chips,
+    viewConditions: split?.hidden ?? viewFilter,
   };
 }
 
@@ -124,29 +168,34 @@ function toolbarQueryOf<F extends Field>(
   fields: readonly F[],
   selected: View | undefined,
   filterSlots: number,
-  includeViewColumns = false,
+  views: readonly View[],
 ) {
   const defaultColumns = selected?.columns ?? list.columns;
   const defaultOrder = selected?.order ?? list.order;
   const hasToolbar = Boolean(list.toolbar);
   const hasToolbarFilters = hasToolbar && !list.filterBar;
   const hasColumnMenu = hasToolbar && Boolean(list.optionalColumns?.length);
-  const availableColumns = availableColumnsOf(list, defaultColumns, includeViewColumns);
+  const availableColumns = availableColumnsOf(list, defaultColumns, views);
   const allowedFields = availableColumns.flatMap(
     (name) => fields.find((field) => field.name === name) ?? [],
   );
+  const sortFields = sortFieldsOf(fields, allowedFields, views);
   const viewerFilter =
     hasToolbarFilters && Array.isArray(search.filter)
       ? viewerFilterOf(search.filter, allowedFields).slice(0, filterSlots)
       : [];
-  const sort =
-    hasToolbar || (list.views?.length ?? 0) > 0 ? sortOf(search.sort, allowedFields) : undefined;
+  const readsSort = hasToolbar || views.length > 0;
+  const explicitNoSort =
+    Boolean(list.filterBar) && Object.hasOwn(search, "sort") && search.sort === "";
+  const sort = readsSort ? sortOf(search.sort, sortFields) : undefined;
   const order = sort
     ? {
         field: sort.key,
         direction: sort.direction === "asc" ? ("ASC" as const) : ("DESC" as const),
       }
-    : defaultOrder;
+    : explicitNoSort
+      ? undefined
+      : defaultOrder;
   return {
     hasToolbar,
     hasToolbarFilters,
@@ -159,6 +208,21 @@ function toolbarQueryOf<F extends Field>(
     viewerFilter,
     ...groupQueryOf(search, fields, hasToolbar),
   };
+}
+
+function sortFieldsOf<F extends Field>(
+  fields: readonly F[],
+  allowedFields: readonly F[],
+  views: readonly View[],
+): F[] {
+  const viewOrderFields = new Set(views.flatMap((view) => (view.order ? [view.order.field] : [])));
+  return [
+    ...allowedFields,
+    ...fields.filter(
+      (field) =>
+        viewOrderFields.has(field.name) && !allowedFields.some(({ name }) => name === field.name),
+    ),
+  ];
 }
 
 function toolbarColumnsOf(
@@ -175,18 +239,23 @@ function toolbarColumnsOf(
       defaultColumns,
     );
   }
-  // The address's order is the toolbar list's; the page's other lists keep their own.
-  return hasToolbar ? movedColumnsOf(search.columns, defaultColumns) : defaultColumns;
+  if (!hasToolbar) return defaultColumns;
+  const asked = columnsOf(
+    search.columns,
+    allowedFields.map(({ name }) => name),
+    defaultColumns,
+  );
+  // A carried view column may replace defaults; otherwise the address only reorders them.
+  if (asked.some((name) => !defaultColumns.includes(name))) return asked;
+  return movedColumnsOf(search.columns, defaultColumns);
 }
 
 function availableColumnsOf(
   list: List,
   defaultColumns: readonly string[],
-  includeViewColumns: boolean,
+  views: readonly View[],
 ): string[] {
-  const viewColumns = includeViewColumns
-    ? (list.views ?? []).flatMap((view) => view.columns ?? [])
-    : [];
+  const viewColumns = views.flatMap((view) => view.columns ?? []);
   return [...new Set([...defaultColumns, ...(list.optionalColumns ?? []), ...viewColumns])];
 }
 

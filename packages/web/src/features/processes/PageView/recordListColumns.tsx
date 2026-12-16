@@ -21,6 +21,7 @@ export function recordListColumns({
   check,
   changeEvent,
   titleField,
+  highlight,
   element,
   labels,
 }: {
@@ -30,6 +31,7 @@ export function recordListColumns({
   check?: (row: ListRow) => ReactNode;
   changeEvent: ReturnType<RenderProps["on"]>;
   titleField?: string | null;
+  highlight?: string;
   element: RenderProps["element"];
   labels: LinkedLabels;
 }): DataTableColumn<ListRow>[] {
@@ -81,7 +83,7 @@ export function recordListColumns({
           />
         );
       }
-      const value = <FieldValue field={field} value={row.values[field.name]} labels={labels} />;
+      const value = fieldValueOf(field, row, labels, titleField, highlight);
       // Keyboard users pick a row through its first cell; a click anywhere in the row picks it too.
       if (index > 0 || !pick) return value;
       return (
@@ -94,4 +96,22 @@ export function recordListColumns({
   return check
     ? [{ id: "$check", header: "", className: "w-10 pr-0", cell: check }, ...fieldColumns]
     : fieldColumns;
+}
+
+function fieldValueOf(
+  field: ListField,
+  row: ListRow,
+  labels: LinkedLabels,
+  titleField: string | null | undefined,
+  highlight: string | undefined,
+) {
+  return (
+    <FieldValue
+      field={field}
+      value={row.values[field.name]}
+      labels={labels}
+      highlight={highlight}
+      titleField={titleField}
+    />
+  );
 }

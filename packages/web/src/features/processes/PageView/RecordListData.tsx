@@ -11,15 +11,19 @@ import { RecordListPageCheck } from "./RecordListBulkBar";
 import { RecordListRows, type ListRow } from "./RecordListRows";
 import type { ListField } from "./listField";
 import type { ListSearch } from "./listQueryOf";
-import type { recordListToolbarFor } from "./recordListToolbar";
+import type { recordListToolbar } from "./recordListToolbar";
 import type { LinkedLabels } from "./useLinkedLabels";
 import type { useRecordListBulk } from "./useRecordListBulk";
 
 type Bulk = NonNullable<ReturnType<typeof useRecordListBulk>>;
-type Toolbar = ReturnType<typeof recordListToolbarFor>;
+type Toolbar = ReturnType<typeof recordListToolbar>;
 
 type Props = {
   tableColumns: DataTableColumn<ListRow>[];
+  /** The record type's title field, which narrow-screen rows highlight. */
+  titleField?: string | null;
+  /** The word search whose matches highlight in the title column. */
+  highlight?: string;
   widths: { columnWidthsId: string; columnWidthsFallbackId?: string };
   browserRevision: number;
   hasToolbar: boolean;
@@ -45,6 +49,8 @@ type Props = {
 /** The list's wide-screen table and narrow-screen rows, sharing their data and footer. */
 export function RecordListData({
   tableColumns,
+  titleField,
+  highlight,
   widths,
   browserRevision,
   hasToolbar,
@@ -99,6 +105,8 @@ export function RecordListData({
         rows={shownRows}
         groups={groups}
         fields={fields}
+        titleField={titleField}
+        highlight={highlight}
         labels={labels}
         check={bulk?.check ?? check}
         pageCheck={
