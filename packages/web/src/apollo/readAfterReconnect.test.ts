@@ -22,6 +22,23 @@ const COMPANY_LOGO = gql`
     }
   }
 `;
+const COMPANY_BY_TEAM = gql`
+  query CompanyByTeam($filter: CompanyFilter) {
+    company(filter: $filter) {
+      id
+      name
+    }
+  }
+`;
+const COMPANY_BY_TEAM_LOGO = gql`
+  query CompanyByTeamLogo($filter: CompanyFilter) {
+    company(filter: $filter) {
+      id
+      name
+      logoUrl
+    }
+  }
+`;
 const LOCATIONS = gql`
   query Locations {
     locations {
@@ -163,6 +180,110 @@ it("drops what a screen showed when its read fails after a reconnect", async () 
   expect(client.readQuery({ query: LOCATIONS })).toBeNull();
   locations.unsubscribe();
 });
+
+it("shares one reconnect read between observers with equal nested variables in another key order", async () => {
+  const { api, client } = clientAnswering();
+  const firstShown: (string | undefined)[] = [];
+  const secondShown: (string | undefined)[] = [];
+  const first = client
+    .watchQuery({
+      query: COMPANY_BY_TEAM,
+      variables: { filter: { teams: ["eng", "ops"], active: true } },
+    })
+    .subscribe(({ data }) => firstShown.push(companyName(data)));
+  const second = client
+    .watchQuery({
+      query: COMPANY_BY_TEAM,
+      variables: { filter: { active: true, teams: ["eng", "ops"] } },
+    })
+    .subscribe(({ data }) => secondShown.push(companyName(data)));
+  await vi.waitFor(() => expect(secondShown).toContain("Broccoli"));
+  api.sent.length = 0;
+  api.company = "Acme Corp";
+
+  await readAfterReconnect(client);
+
+  await vi.waitFor(() =>
+    expect([firstShown.at(-1), secondShown.at(-1)]).toEqual(["Acme Corp", "Acme Corp"]),
+  );
+  expect(api.sent).toEqual(["CompanyByTeam"]);
+  first.unsubscribe();
+  second.unsubscribe();
+});
+
+it("reads distinct filters and selections again after a reconnect", async () => {
+  const { api, client } = clientAnswering();
+  const loaded = [false, false, false];
+  const watchers = [
+    client
+      .watchQuery({
+        query: COMPANY_BY_TEAM,
+        variables: { filter: { teams: ["eng", "ops"], active: true } },
+      })
+      .subscribe(({ data }) => {
+        loaded[0] ||= companyName(data) !== undefined;
+      }),
+    client
+      .watchQuery({
+        query: COMPANY_BY_TEAM,
+        variables: { filter: { active: true, teams: ["ops", "eng"] } },
+      })
+      .subscribe(({ data }) => {
+        loaded[1] ||= companyName(data) !== undefined;
+      }),
+    client
+      .watchQuery({
+        query: COMPANY_BY_TEAM_LOGO,
+        variables: { filter: { teams: ["eng", "ops"], active: true } },
+      })
+      .subscribe(({ data }) => {
+        loaded[2] ||= companyName(data) !== undefined;
+      }),
+  ];
+  await vi.waitFor(() => expect(loaded).toEqual([true, true, true]));
+  api.sent.length = 0;
+
+  await readAfterReconnect(client);
+
+  expect(api.sent.toSorted()).toEqual(["CompanyByTeam", "CompanyByTeam", "CompanyByTeamLogo"]);
+  watchers.forEach((watcher) => watcher.unsubscribe());
+});
+
+it("shares one failed reconnect read and reads fresh on the next reconnect", async () => {
+  const { api, client } = clientAnswering();
+  const firstShown: (string | undefined)[] = [];
+  const secondShown: (string | undefined)[] = [];
+  const first = client.watchQuery({ query: COMPANY }).subscribe(({ data }) => {
+    firstShown.push(companyName(data));
+  });
+  const second = client.watchQuery({ query: COMPANY }).subscribe(({ data }) => {
+    secondShown.push(companyName(data));
+  });
+  await vi.waitFor(() => expect(secondShown).toContain("Broccoli"));
+  api.sent.length = 0;
+  api.refused = true;
+
+  await expect(readAfterReconnect(client)).rejects.toThrow("Refused");
+
+  expect(api.sent).toEqual(["Company"]);
+  expect(client.readQuery({ query: COMPANY })).toBeNull();
+  api.sent.length = 0;
+  api.refused = false;
+  api.company = "Acme Corp";
+  await readAfterReconnect(client);
+
+  await vi.waitFor(() =>
+    expect([firstShown.at(-1), secondShown.at(-1)]).toEqual(["Acme Corp", "Acme Corp"]),
+  );
+  expect(api.sent).toContain("Company");
+  first.unsubscribe();
+  second.unsubscribe();
+});
+
+/** The company's name from a query that reads it. */
+function companyName(data: unknown): string | undefined {
+  return (data as { company?: { name: string } } | undefined)?.company?.name;
+}
 
 /** A client whose API answers with the company and people as they are now, and counts what it sends. */
 function clientAnswering(typePolicies = {}) {

@@ -4,8 +4,11 @@ import {
   gql,
   type InMemoryCache,
   makeVar,
+  type ObservableQuery,
 } from "@apollo/client";
 import type { FragmentDefinitionNode } from "graphql";
+
+import { createFreshReads } from "./freshRead";
 
 /** Marks what a feature caches beyond the graph stale when a record changes. */
 export type ChangedRecordHandler = (cache: ApolloCache, record: ChangedRecord) => void;
@@ -29,6 +32,9 @@ const ANY_RECORD = gql`
 
 /** Fields that name a cached object rather than tell about it. */
 const KEY_FIELDS = new Set(["__typename", "id", "recordType"]);
+
+/** The changes the latest fresh read of an open query is reading, kept until that read succeeds. */
+const pendingReads = new WeakMap<ObservableQuery, { changes: readonly ChangedRecord[] }>();
 
 const changedRecordHandlers: ChangedRecordHandler[] = [];
 
@@ -64,7 +70,25 @@ export async function markRecordsStale(
   const cache = client.cache as InMemoryCache;
   const placed = new Set(records.filter((record) => isPlaced(cache, record)));
   const listed = records.filter((record) => !placed.has(record) || changesLists(record));
-  await client.refetchQueries({
+  const refreshEveryOpenQuery = listed.length > 0 && everyOpenQuery;
+  const freshRead = createFreshReads(client);
+  const freshReads = new Set<Promise<unknown>>();
+  const requestedQueries = new Set<ObservableQuery>();
+  const requestRead = (query: ObservableQuery) => {
+    if (requestedQueries.has(query)) return;
+    requestedQueries.add(query);
+    const state = { changes: records };
+    pendingReads.set(query, state);
+    const read = freshRead(query.query, query.variables);
+    freshReads.add(read);
+    read.then(
+      () => {
+        if (pendingReads.get(query) === state) pendingReads.delete(query);
+      },
+      () => undefined,
+    );
+  };
+  const refetching = client.refetchQueries({
     updateCache: (cache) => {
       for (const record of records) {
         markStale(cache, record);
@@ -75,17 +99,45 @@ export async function markRecordsStale(
         forgetListsOf(cache, typename);
       }
     },
-    ...(listed.length > 0 && everyOpenQuery ? { include: "active" } : {}),
-    // A new read: one already in flight may have read the records before they changed.
-    onQueryUpdated: (query) =>
-      !readElsewhere(query.queryName ?? "") &&
-      client.query({
-        query: query.query,
-        variables: query.variables,
-        fetchPolicy: "network-only",
-        context: { queryDeduplication: false },
-      }),
+    ...(refreshEveryOpenQuery ? { include: "active" } : {}),
+    onQueryUpdated: (query) => {
+      if (readElsewhere(query.queryName ?? "")) {
+        pendingReads.delete(query);
+        return false;
+      }
+      requestRead(query);
+      // Keeps the stale update from reaching the watcher, which would otherwise start a second
+      // request while the fresh read runs; the fresh answer's cache write updates it instead.
+      return false;
+    },
   });
+  // Fields an earlier read failed to refresh or is still refreshing no longer change in the cache,
+  // so read those queries again here when this change touches what they are reading.
+  for (const query of client.getObservableQueries("active")) {
+    const pending = pendingReads.get(query);
+    if (!pending || !recordsOverlap(pending.changes, records)) continue;
+    if (requestedQueries.has(query)) continue;
+    if (readElsewhere(query.queryName ?? "")) {
+      pendingReads.delete(query);
+      continue;
+    }
+    requestRead(query);
+  }
+  await Promise.all([refetching, ...freshReads]);
+}
+
+/** Whether a change can touch what a failed read was refreshing. */
+function recordsOverlap(
+  failed: readonly ChangedRecord[],
+  current: readonly ChangedRecord[],
+): boolean {
+  return failed.some((before) =>
+    current.some(
+      (after) =>
+        before.type === after.type &&
+        (before.id === undefined || after.id === undefined || before.id === after.id),
+    ),
+  );
 }
 
 /** Whether the record is one of the app's own record objects, whose cache id this page knows. */

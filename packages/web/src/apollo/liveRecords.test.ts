@@ -48,6 +48,14 @@ const TASK_PAGE = gql`
     }
   }
 `;
+const TASK_PANEL = gql`
+  query TaskPanel {
+    task(id: "task-1") {
+      id
+      status
+    }
+  }
+`;
 const PAGE_RECORD = gql`
   query PageRecord {
     recordsByIds(recordType: "employee", ids: ["amira"]) {
@@ -217,6 +225,29 @@ it("reads only what shows an agent's own rows when its call arrives", async () =
   locations.unsubscribe();
 });
 
+it("asks a caller to read a query elsewhere only when the change refreshes it", async () => {
+  const { api, client } = clientAnswering();
+  const activity = client.watchQuery({ query: AGENT_ACTIVITY }).subscribe(() => undefined);
+  const taskPanel = client.watchQuery({ query: TASK_PANEL }).subscribe(() => undefined);
+  await vi.waitFor(() => expect(client.readQuery({ query: TASK_PANEL })).not.toBeNull());
+  await vi.waitFor(() => expect(client.readQuery({ query: AGENT_ACTIVITY })).not.toBeNull());
+  api.sent.length = 0;
+  const asked: string[] = [];
+
+  await markRecordsStale(client, [{ type: "agent_activity", operation: "CREATED" }], {
+    everyOpenQuery: false,
+    readElsewhere: (queryName) => {
+      asked.push(queryName);
+      return false;
+    },
+  });
+
+  expect(api.sent).toEqual(["YourAgentActivity"]);
+  expect(asked).toEqual(["YourAgentActivity"]);
+  activity.unsubscribe();
+  taskPanel.unsubscribe();
+});
+
 it("reads a hidden record's history again when the record changes", async () => {
   const { client } = clientAnswering();
   await client.query({ query: HISTORY });
@@ -235,6 +266,28 @@ it("reads a hidden agent activity list again when the agent calls a tool", async
   await markRecordsStale(client, [{ type: "agent_activity", operation: "CREATED" }]);
 
   expect(client.readQuery({ query: AGENT_ACTIVITY })).toBeNull();
+});
+
+it("leaves an open query for its caller to read when asked", async () => {
+  const { api, client } = clientAnswering();
+  const page = client.watchQuery({ query: PAGE_RECORD }).subscribe(() => undefined);
+  const panel = client.watchQuery({ query: PANEL }).subscribe(() => undefined);
+  await vi.waitFor(() => expect(client.readQuery({ query: PANEL })).not.toBeNull());
+  await vi.waitFor(() => expect(client.readQuery({ query: PAGE_RECORD })).not.toBeNull());
+  api.sent.length = 0;
+  api.jobTitle = "Lead engineer";
+
+  await markRecordsStale(client, [{ type: "employee", id: "amira", operation: "UPDATED" }], {
+    readElsewhere: (queryName) => queryName === "PageRecord",
+  });
+
+  expect(api.sent).toEqual(["Panel"]);
+  expect(client.readQuery({ query: PAGE_RECORD })).toBeNull();
+  const { data } = await client.query({ query: PAGE_RECORD });
+  expect(data).toMatchObject({ recordsByIds: [{ valuesJson: { jobTitle: "Lead engineer" } }] });
+  expect(api.sent).toEqual(["Panel", "PageRecord"]);
+  page.unsubscribe();
+  panel.unsubscribe();
 });
 
 /** A client whose API answers with Amira's current job title, and which counts what it sends. */
@@ -276,6 +329,7 @@ function clientAnswering() {
     return of({
       data: {
         employee: amira,
+        task,
         employees: [amira],
         locations,
         recordsByIds,
