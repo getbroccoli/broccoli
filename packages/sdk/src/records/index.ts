@@ -2,7 +2,8 @@
 export { LABEL_COLOURS } from "./label";
 export { countRecordGroups, RECORD_GROUPS_MAX } from "./countRecordGroups";
 export { countRecords } from "./countRecords";
-export { listRecords, recordConditionSql } from "./listRecords";
+export { listRecords } from "./listRecords";
+export { recordConditionSql } from "./recordConditionSql";
 export { optionPosition } from "./optionPosition";
 export { parseRecordType, publicRecordType } from "./publicRecordType";
 export { customFieldsColumn, recordCustomFields } from "./recordCustomFields";

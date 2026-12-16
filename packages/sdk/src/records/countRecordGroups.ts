@@ -7,8 +7,8 @@ import {
   matchingConditions,
   type RecordListSource,
   tableSourceOf,
-  valueExpression,
 } from "./listRecords";
+import { valueExpression } from "./recordConditionSql";
 import type { RecordGroup, RecordGroupArgs } from "./recordTypeRegistration";
 
 /** The most groups a grouped list shows; a field with more is refused. */

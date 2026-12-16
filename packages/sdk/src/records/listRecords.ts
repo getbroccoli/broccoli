@@ -1,4 +1,4 @@
-import { getTableColumns, gte, ilike, lte, type SQL } from "drizzle-orm";
+import { getTableColumns, ilike, type SQL } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
@@ -9,10 +9,6 @@ import {
   and,
   type Connection,
   containsPattern,
-  eq,
-  inArray,
-  isNotNull,
-  isNull,
   type KeysetColumn,
   keysetOrder,
   keysetText,
@@ -30,6 +26,7 @@ import {
 } from "../security";
 import { labelConditions } from "./labelConditions";
 import { optionPosition } from "./optionPosition";
+import { recordConditionSql, valueExpression } from "./recordConditionSql";
 import type { RecordStorage } from "./recordStorage";
 import type {
   FieldDescription,
@@ -131,29 +128,6 @@ export function tableSourceOf<Table extends PgTable>(source: RecordListSource<Ta
     ...(customColumn && { customFields: customColumn }),
     toRecord,
   } satisfies RecordListSource<Table>;
-}
-
-/** Applies a parsed record condition to a stored field's SQL value. */
-export function recordConditionSql(
-  expression: SQL,
-  kind: FieldKind | undefined,
-  condition: RecordCondition,
-): SQL | undefined {
-  if ("contains" in condition) return ilike(expression, containsPattern(condition.contains));
-  if ("isEmpty" in condition) {
-    return condition.isEmpty ? isNull(expression) : isNotNull(expression);
-  }
-  const value = valueExpression({ expression, kind });
-  if ("equals" in condition) return eq(value, condition.equals);
-  if ("in" in condition) return inArray(value, [...condition.in]);
-  if ("notIn" in condition) {
-    if (condition.notIn.length === 0) return sql`true`;
-    return sql`(${value} is null or not (${inArray(value, [...condition.notIn])}))`;
-  }
-  return and(
-    condition.from === null ? undefined : gte(value, condition.from),
-    condition.to === null ? undefined : lte(value, condition.to),
-  );
 }
 
 /** The one table `listRecords` pages through, and how its rows become records. */
@@ -343,14 +317,6 @@ function missingFieldError<Table extends PgTable>(
   return argument === "order"
     ? invalidInput([{ field: `order.${name}`, code: "not_sortable" }])
     : invalidInput([{ field: `filter.${name}`, code: "not_filterable" }]);
-}
-
-/** A field's value as filters and cursors compare it: a number as numeric, a custom boolean cast from its JSON text. */
-export function valueExpression({
-  kind,
-  expression,
-}: Pick<FieldValue, "kind" | "expression">): SQL {
-  return kind === "number" ? sql`(${expression})::numeric` : expression;
 }
 
 /** The field column map of a source, whether it names its columns or a storage does. */

@@ -72,7 +72,9 @@ export function PersonalListViews({ personal, activeSlug }: Props) {
                 size="sm"
                 className="px-2"
                 aria-label={t("processes.list.newView")}
-                onClick={() => personal.openNewView("desktop")}
+                onClick={() =>
+                  desktopForm ? personal.closeForm() : personal.openNewView("desktop")
+                }
               />
             }
           >

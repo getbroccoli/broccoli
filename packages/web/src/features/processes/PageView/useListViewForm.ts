@@ -57,12 +57,12 @@ export function useListViewForm({ openTab, tabs, query, listId, userId, navigate
     if (openTab) setForm(renameViewForm(openTab, tabs));
   };
   const submit = async () => {
-    if (!form || !openTab || form.busy) return;
+    if (!form || !openTab || form.busy) return false;
     const problem = listViewNameProblem(form.name, form.takenNames);
-    if (problem === "empty" || problem === "too_long") return;
+    if (problem === "empty" || problem === "too_long") return false;
     if (problem === "taken") {
       setForm({ ...form, error: t("processes.list.viewNameTaken") });
-      return;
+      return false;
     }
     setForm({ ...form, busy: true, error: null });
     const result = await saveFormView({ form, openTab, chips: query.chips, listId, saveView });
@@ -70,7 +70,7 @@ export function useListViewForm({ openTab, tabs, query, listId, userId, navigate
       setForm((previous) =>
         previous ? { ...previous, busy: false, error: result.error } : previous,
       );
-      return;
+      return false;
     }
     putSavedListView(cache, listId, result.listView);
     setForm(null);
@@ -79,6 +79,7 @@ export function useListViewForm({ openTab, tabs, query, listId, userId, navigate
       if (userId) copyCreatedListView(userId, listId, openTab.slug, savedSlug, query);
       navigate({ view: savedSlug, ...clearedListSearch() });
     }
+    return true;
   };
   return {
     form,

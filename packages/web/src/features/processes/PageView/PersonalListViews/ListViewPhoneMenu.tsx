@@ -45,8 +45,15 @@ export function ListViewPhoneMenu({ personal, activeSlug }: Props) {
             <ListViewForm
               form={form}
               onNameChange={personal.setFormName}
-              onSubmit={() => void personal.submitForm()}
-              onCancel={personal.closeForm}
+              onSubmit={() => {
+                void personal.submitForm().then((saved) => {
+                  if (saved) setOpen(false);
+                });
+              }}
+              onCancel={() => {
+                personal.closeForm();
+                setOpen(false);
+              }}
             />
           </div>
         ) : (
