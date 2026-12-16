@@ -1,0 +1,22 @@
+# The app menu in one read: app pages and manual processes, in menu order.
+query ModuleMenu {
+  appMenu {
+    id
+    label
+    icon
+    position
+    path
+    moduleId
+  }
+  manualProcesses {
+    id
+    moduleId
+    key
+    layout
+    menu {
+      label
+      icon
+      position
+    }
+  }
+}

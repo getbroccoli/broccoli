@@ -2,9 +2,9 @@ import { useQuery } from "@apollo/client/react";
 import { WorkspaceMenuDocument } from "@getbroccoli/web-sdk/graphql";
 import { Button, Skeleton, Tabs, TabsList, TabsPanel, TabsTab } from "@getbroccoli/web-sdk/ui";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-import { AppMenuDocument, ManualProcessesDocument } from "@/__generated__/graphql";
+import { ModuleMenuDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -28,6 +28,12 @@ import { useStudioPolling } from "./useStudioPolling";
 export function StudioPage() {
   const publish = useStudioPublish();
   const undo = useStudioUndo();
+  const menuRead = useQuery(ModuleMenuDocument, { fetchPolicy: "cache-first" });
+  // `.retain()` lets the refresh finish after Studio closes, so the navigation sees the new menu.
+  const refreshMenu = useCallback(
+    () => menuRead.observable.refetch().retain(),
+    [menuRead.observable],
+  );
   const {
     data,
     dismissedAttemptId,
@@ -38,11 +44,12 @@ export function StudioPage() {
     beginPublish,
     cancelPublish,
     publishRequested,
-  } = useStudioPolling(undo.lost);
+  } = useStudioPolling(undo.lost, refreshMenu);
   const company = useQuery(WorkspaceMenuDocument, { fetchPolicy: "cache-first" }).data?.company;
-  const pages = useQuery(AppMenuDocument, { fetchPolicy: "cache-first" }).data?.appMenu ?? [];
-  const processes =
-    useQuery(ManualProcessesDocument, { fetchPolicy: "cache-first" }).data?.manualProcesses ?? [];
+  const menu = {
+    pages: menuRead.data?.appMenu ?? [],
+    processes: menuRead.data?.manualProcesses ?? [],
+  };
   const { tab, publish: publishAsked } = useSearch({ from: "/_authenticated/settings/studio" });
   const navigate = useNavigate({ from: "/settings/studio" });
   // The values Publish sends, kept from the card the owner confirmed.
@@ -135,7 +142,7 @@ export function StudioPage() {
               />
             </TabsPanel>
             <TabsPanel value="published">
-              <PublishedTab undoPrevious={undoPrevious} onUndo={openUndo} />
+              <PublishedTab menu={menu} undoPrevious={undoPrevious} onUndo={openUndo} />
             </TabsPanel>
           </Tabs>
         ) : (
@@ -158,7 +165,7 @@ export function StudioPage() {
         description={publishDescription(
           company?.name ?? t("workspace.name"),
           publishing?.menuLabel ??
-            moduleMenuEntryOf({ pages, processes }, publishing?.module ?? null)?.label ??
+            moduleMenuEntryOf(menu, publishing?.module ?? null)?.label ??
             null,
         )}
         confirmLabel={t("studio.publish.confirm")}

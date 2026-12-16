@@ -13,9 +13,8 @@ import { useViewer } from "@getbroccoli/web-sdk/people";
 import { cn } from "@getbroccoli/web-sdk/ui";
 
 import {
-  AppMenuDocument,
   LeftNavAgentConnectionDocument,
-  ManualProcessesDocument,
+  ModuleMenuDocument,
   ModuleOptionsSettingsDocument,
 } from "@/__generated__/graphql";
 
@@ -74,8 +73,7 @@ export function LeftNav() {
       .useParts()
       .flat()
       .map((item) => ({ ...item, icon: item.icon ?? AppWindow })),
-    ...useManualProcessItems(),
-    ...useAppPageItems(),
+    ...useModuleMenuItems(),
     {
       to: "/agent",
       label: t("nav.yourAgent"),
@@ -177,11 +175,25 @@ function useModuleOptionsItems(inSettings: boolean): NavItem[] {
   }));
 }
 
-/** The menu entries of the manual processes the build's modules declare, by position. */
-/** One entry per app page with a menu entry, of the modules that run, in menu order. */
-function useAppPageItems(): NavItem[] {
-  const entries = useQuery(AppMenuDocument, { fetchPolicy: "cache-first" }).data?.appMenu;
-  return (entries ?? []).map(({ id, path, label, icon }) => ({
+/** The app menu's manual process entries, then its app pages, from one cached menu read. */
+function useModuleMenuItems(): NavItem[] {
+  const menu = useQuery(ModuleMenuDocument, { fetchPolicy: "cache-first" }).data;
+  const processItems: NavItem[] = (menu?.manualProcesses ?? []).flatMap(
+    ({ id, moduleId, key, menu: entry }) =>
+      entry
+        ? [
+            {
+              id,
+              to: "/apps/$moduleId/$processKey/{-$recordId}",
+              params: { moduleId, processKey: key },
+              path: `/apps/${moduleId}/${key}`,
+              label: entry.label,
+              icon: menuIconOf(entry.icon),
+            },
+          ]
+        : [],
+  );
+  const pageItems: NavItem[] = (menu?.appMenu ?? []).map(({ id, path, label, icon }) => ({
     id,
     to: "/$",
     params: { _splat: path.slice(1) },
@@ -189,23 +201,5 @@ function useAppPageItems(): NavItem[] {
     label,
     icon: menuIconOf(icon),
   }));
-}
-
-function useManualProcessItems(): NavItem[] {
-  const processes = useQuery(ManualProcessesDocument, { fetchPolicy: "cache-first" }).data
-    ?.manualProcesses;
-  return (processes ?? []).flatMap(({ id, moduleId, key, menu }) =>
-    menu
-      ? [
-          {
-            id,
-            to: "/apps/$moduleId/$processKey/{-$recordId}",
-            params: { moduleId, processKey: key },
-            path: `/apps/${moduleId}/${key}`,
-            label: menu.label,
-            icon: menuIconOf(menu.icon),
-          },
-        ]
-      : [],
-  );
+  return [...processItems, ...pageItems];
 }

@@ -3,8 +3,6 @@ import { Button } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 
 import {
-  AppMenuDocument,
-  ManualProcessesDocument,
   ModulesSettingsDocument,
   StudioDocument,
   type ModuleStopReason,
@@ -13,7 +11,7 @@ import {
 import { t } from "@/i18n";
 
 import { historyMoment, releaseMoment } from "./moment";
-import { moduleMenuEntryOf } from "./moduleMenu";
+import { moduleMenuEntryOf, type ModuleMenu } from "./moduleMenu";
 import { summaryLineOf } from "./noteSections";
 import { historyOutcome, isPublishing, publishedBy } from "./publishAttempt";
 import { WhatItAdds } from "./WhatItAdds";
@@ -23,22 +21,20 @@ type HistoryNode = NonNullable<
 >["publishAttempts"]["edges"][number]["node"];
 
 type Props = {
+  /** The menu StudioPage read once, shared with the app's navigation. */
+  menu: ModuleMenu;
   /** The version a pending Undo puts back, when this page watched the owner confirm it. */
   undoPrevious: string | null;
   onUndo: () => void;
 };
 
 /** The Published tab: the version the team uses, the publishes since, and Undo at the bottom. */
-export function PublishedTab({ undoPrevious, onUndo }: Props) {
+export function PublishedTab({ menu, undoPrevious, onUndo }: Props) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   const { data, fetchMore } = useQuery(StudioDocument, { fetchPolicy: "cache-first" });
-  const pages = useQuery(AppMenuDocument, { fetchPolicy: "cache-first" }).data?.appMenu ?? [];
-  const processes =
-    useQuery(ManualProcessesDocument, { fetchPolicy: "cache-first" }).data?.manualProcesses ?? [];
   const optionalModules =
     useQuery(ModulesSettingsDocument, { fetchPolicy: "cache-first" }).data?.optionalModules ?? [];
-  const menu = { pages, processes };
   const overview = data?.sandboxes;
   const live = overview?.activeRelease ?? null;
   const liveEntry = live ? moduleMenuEntryOf(menu, live.module) : null;

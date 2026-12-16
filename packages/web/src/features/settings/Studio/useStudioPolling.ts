@@ -1,13 +1,7 @@
-// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Reading the menu again needs refetchQueries, which the cache alone cannot do.
-import { useApolloClient, useQuery } from "@apollo/client/react";
+import { useQuery } from "@apollo/client/react";
 import { useEffect, useRef, useState } from "react";
 
-import {
-  AppMenuDocument,
-  ManualProcessesDocument,
-  StudioDocument,
-  type StudioQuery,
-} from "@/__generated__/graphql";
+import { StudioDocument, type StudioQuery } from "@/__generated__/graphql";
 
 import { type LiveRelease, liveReleaseChanged } from "./liveRelease";
 import { isPublishing, shouldReload } from "./publishAttempt";
@@ -23,7 +17,7 @@ const STARTED_WITH_KEY = "studio.liveRelease";
  * The Studio read, kept fresh while a publish, undo or preview start is under way.
  * A failed poll keeps the last state and reports it unreachable: Broccoli restarts mid-publish.
  */
-export function useStudioPolling(lostUndo: object | null) {
+export function useStudioPolling(lostUndo: object | null, refetchMenu: () => Promise<unknown>) {
   const { data, previousData, error, refetch, startPolling, stopPolling } = useQuery(
     StudioDocument,
     {
@@ -49,7 +43,7 @@ export function useStudioPolling(lostUndo: object | null) {
     stopPolling,
   );
   useReloadWhenDone(attempt, publishRequested);
-  useMenuWhenLiveChanges(overview);
+  useMenuWhenLiveChanges(overview, refetchMenu);
 
   const [dismissed, setDismissed] = useState(() => sessionStorage.getItem(DISMISSED_KEY));
   const dismiss = (attemptId: string) => {
@@ -70,11 +64,13 @@ export function useStudioPolling(lostUndo: object | null) {
 }
 
 /**
- * Reads the menu again when Studio meets a live release this tab did not start from, such as a
- * publish that finished while the owner was not on Studio.
+ * Refreshes the menu observer once when Studio meets a live release this tab did not start from,
+ * such as a publish that finished while the owner was not on Studio. Both views then see the cache.
  */
-function useMenuWhenLiveChanges(overview: NonNullable<StudioQuery["sandboxes"]> | undefined) {
-  const apolloClient = useApolloClient();
+function useMenuWhenLiveChanges(
+  overview: NonNullable<StudioQuery["sandboxes"]> | undefined,
+  refetchMenu: () => Promise<unknown>,
+) {
   useEffect(() => {
     if (!overview) return;
     const live = overview.activeRelease ?? null;
@@ -85,11 +81,14 @@ function useMenuWhenLiveChanges(overview: NonNullable<StudioQuery["sandboxes"]> 
     }
     if (!liveReleaseChanged(startedWith, live)) return;
     rememberStartedWith(live);
-    void apolloClient.refetchQueries({
-      include: [AppMenuDocument, ManualProcessesDocument],
-      onQueryUpdated: (query) => query.options.fetchPolicy !== "standby",
+    void refetchMenu().catch((error: unknown) => {
+      // Only its name or type: an error's text may carry record values.
+      console.error(
+        "ModuleMenu failed to refresh after a live release changed",
+        error instanceof Error ? error.name : typeof error,
+      );
     });
-  }, [overview, apolloClient]);
+  }, [overview, refetchMenu]);
 }
 
 /** The release this tab's Studio started from; undefined before its first read in this tab. */
