@@ -23,6 +23,7 @@ import {
   type OriginalFileReader,
 } from "../../src/core/instance";
 import { createLogger } from "../../src/core/logger";
+import { createListViewService } from "../../src/core/listViews";
 import { type BrandLookup } from "../../src/integrations/brandLookup";
 import type { SlackApi, SlackAuthorization } from "../../src/integrations/slack";
 import { createCompanyService } from "../../src/modules/company";
@@ -279,3 +280,7 @@ export function externalAgentServices(
 }
 
 const DEMO_TODAY = parseCalendarDate("2026-10-13")!;
+
+export function listViewService(orm: Orm) {
+  return createListViewService({ orm, logger: createLogger("silent") });
+}

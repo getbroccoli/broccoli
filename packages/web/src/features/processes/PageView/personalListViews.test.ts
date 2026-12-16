@@ -4,14 +4,10 @@ import type { RecordListFilter } from "@getbroccoli/web-sdk/pages";
 import type { FilterChip, FilterField } from "@getbroccoli/web-sdk/ui";
 
 import {
-  canDeleteListView,
-  canRestoreBuiltInListViews,
   type DeclaredListView,
-  listViewNameProblem,
   type ListViewRow,
   resolveListViewTabs,
   savedListViewSlug,
-  splitListViewTabs,
 } from "./personalListViews";
 
 const LIST_ID = "jobs";
@@ -295,105 +291,4 @@ it("keeps own views in row order after module tabs and drops unavailable row chi
   });
   expect(first.chips).toEqual([notAnyOf]);
   expect(tabs.find(({ slug }) => slug === "saved-b")?.chips).toEqual([isAnyOf]);
-});
-
-it("splits four own views into three shown tabs and the rest under more", () => {
-  const rows = Array.from({ length: 4 }, (_, index): ListViewRow => ({
-    id: `view-${index + 1}`,
-    listId: LIST_ID,
-    builtIn: null,
-    name: `View ${index + 1}`,
-    hidden: false,
-    chips: [],
-  }));
-  const tabs = resolveListViewTabs([{ name: "All jobs" }], rows, chipFields, false);
-
-  const { shown, more } = splitListViewTabs(tabs);
-
-  expect(shown.map(({ slug }) => slug)).toEqual([
-    "all-jobs",
-    "saved-view-1",
-    "saved-view-2",
-    "saved-view-3",
-  ]);
-  expect(more.map(({ slug }) => slug)).toEqual(["saved-view-4"]);
-});
-
-it("splits three own views with nothing under more", () => {
-  const rows = Array.from({ length: 3 }, (_, index): ListViewRow => ({
-    id: `view-${index + 1}`,
-    listId: LIST_ID,
-    builtIn: null,
-    name: `View ${index + 1}`,
-    hidden: false,
-    chips: [],
-  }));
-  const tabs = resolveListViewTabs([{ name: "All jobs" }], rows, chipFields, false);
-
-  const { shown, more } = splitListViewTabs(tabs);
-
-  expect(shown.map(({ slug }) => slug)).toEqual([
-    "all-jobs",
-    "saved-view-1",
-    "saved-view-2",
-    "saved-view-3",
-  ]);
-  expect(more).toEqual([]);
-});
-
-it("allows deleting a list view only when there is more than one tab", () => {
-  const one = resolveListViewTabs([{ name: "All jobs" }], [], chipFields, false);
-  const two = resolveListViewTabs(
-    [{ name: "All jobs" }, { name: "Planned jobs" }],
-    [],
-    chipFields,
-    false,
-  );
-
-  expect(canDeleteListView([])).toBe(false);
-  expect(canDeleteListView(one)).toBe(false);
-  expect(canDeleteListView(two)).toBe(true);
-});
-
-it("offers restore when any row is a built-in view", () => {
-  const own: ListViewRow = {
-    id: "a",
-    listId: LIST_ID,
-    builtIn: null,
-    name: "Mine",
-    hidden: false,
-    chips: [],
-  };
-  const hiddenBuiltIn: ListViewRow = {
-    id: "b",
-    listId: LIST_ID,
-    builtIn: "planned-jobs",
-    name: null,
-    hidden: true,
-    chips: null,
-  };
-  const orphaned: ListViewRow = {
-    id: "c",
-    listId: LIST_ID,
-    builtIn: "removed-view",
-    name: "Old",
-    hidden: false,
-    chips: [],
-  };
-
-  expect(canRestoreBuiltInListViews([])).toBe(false);
-  expect(canRestoreBuiltInListViews([own])).toBe(false);
-  expect(canRestoreBuiltInListViews([own, hiddenBuiltIn])).toBe(true);
-  expect(canRestoreBuiltInListViews([own, orphaned])).toBe(true);
-});
-
-it.each([
-  { raw: "   ", taken: [], problem: "empty" },
-  { raw: "  Mine  ", taken: ["Other"], problem: null },
-  { raw: "a".repeat(61), taken: [], problem: "too_long" },
-  { raw: "a".repeat(60), taken: [], problem: null },
-  { raw: "  mInE  ", taken: [" Mine "], problem: "taken" },
-  { raw: "Other", taken: ["Mine"], problem: null },
-] as const)("finds the name problem for $raw against $taken", ({ raw, taken, problem }) => {
-  expect(listViewNameProblem(raw, taken)).toBe(problem);
 });
