@@ -41,6 +41,15 @@ export function parseWidths(raw: string | null): Record<string, number> {
   }
 }
 
+/** Reads a view's own widths, or the list-wide fallback's when the view has none of its own. */
+export function widthsFromStorage(
+  own: string | null,
+  fallback: string | null,
+): Record<string, number> {
+  const widths = parseWidths(own);
+  return Object.keys(widths).length > 0 ? widths : parseWidths(fallback);
+}
+
 /**
  * The columns in the order to show, each with whether it shows. Saved ids of columns that are gone
  * are dropped, new columns come last and visible, and the column shown first always shows. A save made

@@ -28,6 +28,7 @@ import { useRecordList } from "./useRecordList";
 import { shownRowsOf } from "./recordListGroups";
 import { useRecordListBulk } from "./useRecordListBulk";
 import { useRecordListId } from "./useSavedRecordListView";
+import { listViewWidthsId } from "./listViewLayout";
 
 /** The bulk bar's box above the rows, where it is not in the table's card. */
 const BULK_BAR_BOX =
@@ -62,6 +63,7 @@ export function RecordListPart({
     shownRowsOf(listState, element.props.recordType);
   const { refresh: refreshPage } = useContext(PageCall);
   const listId = useRecordListId(element.props.recordType);
+  const widths = widthsOfListView(listId, listState.personal.enabled, query.view);
   const { columns, sort, hasToolbar } = query;
   const main = hasToolbar || query.views.length > 0;
   const hasFilterBar = Boolean(element.props.filterBar && type);
@@ -76,9 +78,7 @@ export function RecordListPart({
     total,
     resetPending,
   );
-  const fields = columns.flatMap(
-    (name) => fieldsOf(type).find((field) => field.name === name) ?? [],
-  );
+  const fields = columnsFieldsOf(columns, type);
   const labels = useLinkedLabels(fields, rows);
   const refused = types.data && !type;
   const failed = (types.error && !types.data) || (listRead.error && !listRead.data);
@@ -160,7 +160,8 @@ export function RecordListPart({
       <div className="hidden md:block">
         <DataTable
           columns={tableColumns}
-          columnWidthsId={listId}
+          columnWidthsId={widths.columnWidthsId}
+          columnWidthsFallbackId={widths.columnWidthsFallbackId}
           onColumnsReorder={hasToolbar ? (order) => changeSearch({ columns: order }) : undefined}
           rows={shownRows}
           groups={refused || failed ? undefined : tableGroups}
@@ -233,6 +234,16 @@ function bulkSetOf(
 ) {
   const fields = bulkSetFields.flatMap((name) => fieldsOf(type).find((f) => f.name === name) ?? []);
   return { recordType, fields };
+}
+
+function columnsFieldsOf(columns: readonly string[], type: ListRecordType | undefined) {
+  return columns.flatMap((name) => fieldsOf(type).find((field) => field.name === name) ?? []);
+}
+
+function widthsOfListView(listId: string, personal: boolean, view: string | null) {
+  return personal && view
+    ? { columnWidthsId: listViewWidthsId(listId, view), columnWidthsFallbackId: listId }
+    : { columnWidthsId: listId, columnWidthsFallbackId: undefined };
 }
 
 function EmptyRecordList({ title, actions }: { title: string; actions: ReactNode }) {

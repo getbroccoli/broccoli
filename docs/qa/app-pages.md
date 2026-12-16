@@ -95,14 +95,15 @@ On the same stack, at 1440 and 390 px.
 
 ## List views and side details
 
-- [ ] The list's toolbar is one row in its card: view tabs, Filter…, then actions, Sort, Columns and "…" at the right. Rename a view in the page to a 60-character name, make it the sixth, open it from "More…", and check the trigger shows it cut off with "…" on one line.
+- [ ] The list's toolbar is one row in its card: view tabs, then "+", Filter…, then actions, Sort, Columns and "…" at the right. The full personal saved views checks are in [Personal list views](personal-list-views.md).
+- [ ] On a list with `views`, rename a view from "…" › "Rename view…" to a 60-character name; the name field is prefilled with the current name, Cancel/Enter work, and the saved tab shows the new name. A taken name shows "You already have a view with this name." under the field and keeps the popover open. A fourth own view folds under "More" and opening it from More shows its name on the trigger cut off on one line.
 - [ ] With `filterBar: true`, type an item reference in Filter… and pick "Find “…” in Reference": a Reference contains chip appears and the rows match. Typing a view's name offers it under Saved views.
-- [ ] Sort's column and Descending set `sort=-date`; the header caret agrees. "…" › Reset view clears sort, filters and columns and puts the open view's own chips back.
+- [ ] Sort's column and Descending set `sort=-date`; the header caret agrees. "…" › Reset view clears the browser layout and address overrides and puts the open view's own chips back.
 - [ ] On an asset with both open and done items, All items shows both. Open items shows the open rows for that asset. Reload `?view=open-items`; an unknown view opens All items.
 - [ ] Press Date three times. The address gets `sort=date`, then `sort=-date`, then drops `sort` and restores the original order.
 - [ ] Use Filter to add Status and a Points range. Add an Assignee filter with a person and repeat with Me. Check the chips and that the rows satisfy all active filters. Clear one chip with its remove button.
 - [ ] Filter until the list says "No matches." Verify the filter controls and chips are still available, inside the table card. Keep typing in a text chip after it matches nothing: the chip keeps focus and its text. Reload with an invalid filter alongside a valid one and check that only the valid chip applies.
-- [ ] Use Columns to add Members and hide other columns. The last visible column cannot be hidden. Reload to check the shown columns. Changing view replaces the filters with the new view's chips, clears sort and column choices, and takes the list back to its first page.
+- [ ] Use Columns to add Members and hide other columns. The last visible column cannot be hidden. Reload to check the shown columns. Changing view replaces the filters with that view's chips, applies its own browser layout or the module/list defaults, and takes the list back to its first page.
 - [ ] At 390 px, the controls wrap and the list fits. A folded list with rows puts its action next to its title and a folded list without rows stays hidden.
 - [ ] Give the Item list `bulkSelection` and `bulkSetFields: ["status"]`, with at least two pages, and open the same items in a second list on the page. Check a row on page one and another on page two, then Set Status › Done. Both rows change, the bulk bar says nothing was refused, and the second list shows the new status without a reload. As Ben, set a field on rows he may not update and check "N of M not changed", then Undo restores the rows that changed.
 - [ ] Checking a row swaps the toolbar for the bulk bar in the same place; the bar stays while the rows reload after Set, its buttons disabled until they load.
@@ -128,6 +129,7 @@ On the example module's All items page (`/all-items`) with at least two pages of
 - [ ] Open a link that carries `chips` in its address: it wins over the remembered chips. Open a list after a page's field was removed: its remembered chip for that field is gone. On a page without `filterBar`, check the existing toolbar and URL filters.
 - [ ] Start with a folded list on an empty view, switch to a populated view, and check that its controls and rows stay visible.
 - [ ] At 390 px, add several chips and open a value picker with the keyboard. Check that the chips wrap and Clear stays reachable.
+- [ ] Add a choice, person, labels and link chip with "is not any of"; excluded rows disappear, rows with empty/null values stay, combining with other chips applies AND, and the chip survives a URL reload. On labels, records with none of the selected labels including unlabelled rows stay. The 20-condition cap still counts all chips.
 
 ## Date-time fields
 

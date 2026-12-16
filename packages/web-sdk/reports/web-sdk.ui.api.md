@@ -167,6 +167,7 @@ interface DataTableProps<Row, SortKey extends string> {
     bulkBar?: ReactNode;
     // (undocumented)
     columns: DataTableColumn<Row, SortKey>[];
+    columnWidthsFallbackId?: string;
     columnWidthsId?: string;
     // (undocumented)
     density?: DataTableDensity;
@@ -300,6 +301,8 @@ export interface FieldFilter {
     // (undocumented)
     isMe?: true;
     // (undocumented)
+    notInJson?: unknown[];
+    // (undocumented)
     toJson?: unknown;
 }
 
@@ -382,7 +385,7 @@ export type FilterKind = "text" | "number" | "date" | "boolean" | "choice" | "pe
 export type FilterLinkPickerProps = FilterPersonPickerProps;
 
 // @public (undocumented)
-export type FilterOperator = "contains" | "is" | "isAnyOf" | "isMe" | "atLeast" | "atMost" | "between" | "isEmpty" | "isNotEmpty";
+export type FilterOperator = "contains" | "is" | "isAnyOf" | "notAnyOf" | "isMe" | "atLeast" | "atMost" | "between" | "isEmpty" | "isNotEmpty";
 
 // @public (undocumented)
 export type FilterPersonPickerProps = {

@@ -1,5 +1,4 @@
-// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Select all reads the matching ids once, outside any rendered query.
-import { useApolloClient, useQuery, useReactiveVar } from "@apollo/client/react";
+import { useQuery, useReactiveVar } from "@apollo/client/react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { portFilterOf, type RecordListProps } from "@getbroccoli/web-sdk/pages";
 import { useCache } from "@getbroccoli/web-sdk/data";
@@ -11,12 +10,9 @@ import {
   type FilterKind,
 } from "@getbroccoli/web-sdk/ui";
 import { type ApolloCache } from "@apollo/client";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import {
-  RecordListIdsDocument,
-  type RecordListIdsQuery,
-  type RecordListIdsQueryVariables,
   RecordListRowsDocument,
   type RecordListRowsQueryVariables,
   RecordListTypeDocument,
@@ -32,7 +28,9 @@ import { useTooManyGroups } from "@/lib/listPage";
 import { useRecordGroups } from "./useRecordGroups";
 import { useRecordListTotal } from "./useRecordListTotal";
 import { useRefetchOnRevision } from "./useRefetchOnRevision";
-import { useSavedRecordListView } from "./useSavedRecordListView";
+import { useReadIds } from "./useReadIds";
+import { useRecordListId, useSavedRecordListView } from "./useSavedRecordListView";
+import { usePersonalListViews } from "./usePersonalListViews";
 
 /**
  * The list's rows: one page of them, or group by group while the list is grouped; and a reader of
@@ -91,33 +89,55 @@ function useRecordRows({
   };
 }
 
-/** Reads one page of a record list, starting again when its query changes. */
-export function useRecordList(props: RecordListProps, withAccess: boolean) {
-  const { recordType, selectionField, checkField } = props;
+function useRecordListResources(props: RecordListProps) {
+  const { recordType } = props;
   const types = useQuery(RecordListTypeDocument, { fetchPolicy: "cache-first" });
   const type = types.data?.recordTypes.find((each) => each.recordType === recordType);
   const search: ListSearch = useSearch({ strict: false });
   const changeSearch = useChangeSearch();
   const fields = fieldsOf(type);
   const cache = useCache();
-  const labelOptions = useFilterLabels(fields, props.filterBar);
+  const hasViews = (props.views?.length ?? 0) > 0;
+  const listId = useRecordListId(recordType);
+  const labelOptions = useFilterLabels(fields, Boolean(props.filterBar) || hasViews);
   // A view's chips only need each field's kind and options, not the records a link chip names.
-  const viewFields = viewFieldsOf(props.filterBar, type?.fields ?? [], cache, labelOptions);
-  const query = listQueryOf(search, props, fields, viewFields);
+  const viewFields = viewFieldsOf(
+    Boolean(props.filterBar) || hasViews,
+    type?.fields ?? [],
+    cache,
+    labelOptions,
+  );
+  const personal = usePersonalListViews({
+    props,
+    fields,
+    chipFields: viewFields,
+    search,
+    changeSearch,
+    listId,
+  });
+  return { types, type, search, changeSearch, fields, cache, labelOptions, hasViews, personal };
+}
+
+/** Reads one page of a record list, starting again when its query changes. */
+export function useRecordList(props: RecordListProps, withAccess: boolean) {
+  const { recordType, selectionField, checkField } = props;
+  const { types, type, search, fields, cache, labelOptions, hasViews, personal } =
+    useRecordListResources(props);
+  const query = personal.query;
   const viewer = useRecordListChips({
     filterBar: props.filterBar,
     query,
     fields: type?.fields ?? [],
     labelOptions,
     cache,
-    changeSearch,
+    setChips: personal.setChips,
   });
   const filter = [...query.filter.map(portFilterOf), ...viewer.chipFilters];
   // Who created a row is read beside its values, not as one of them.
   const createdBy = query.columns.includes(CREATED_BY.name) && fields.includes(CREATED_BY);
   const queryKey = JSON.stringify([recordType, query.view, query.columns, filter, query.order]);
   const { after, setAfter } = usePageCursor(queryKey);
-  useSavedRecordListView(search, recordType, changeSearch);
+  useSavedRecordListView(search, recordType, personal.changeSearch, !hasViews);
   const rows = useRecordRows({
     variables: {
       recordType,
@@ -130,7 +150,7 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
     after,
     query,
     skip: !type,
-    clearGroup: () => changeSearch({ group: undefined, folded: undefined }),
+    clearGroup: () => personal.changeSearch({ group: undefined, folded: undefined }),
     membership: totalMembershipOf(recordType, filter),
     queryKey,
   });
@@ -140,54 +160,26 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
     query,
     after,
     setAfter,
-    changeSearch,
+    changeSearch: personal.changeSearch,
     ...rows,
     viewer,
+    personal,
   };
 }
 
 /** Reads the ids of the first `limit` records the list matches, in its order, a hundred at a time. */
-function useReadIds({
-  recordType,
-  filter,
-  order,
-}: Pick<RecordListIdsQueryVariables, "recordType" | "filter" | "order">) {
-  const client = useApolloClient();
-  const queryKey = JSON.stringify({ recordType, filter, order });
-  return useCallback(
-    async (limit: number) => {
-      const ids: string[] = [];
-      const read = (after: string | null) =>
-        client.query({
-          query: RecordListIdsDocument,
-          variables: { ...(JSON.parse(queryKey) as RecordListIdsQueryVariables), after },
-          // The ids must match the server now; they never need the cache.
-          fetchPolicy: "no-cache",
-        });
-      let after: string | null = null;
-      do {
-        const page: RecordListIdsQuery["records"] = (await read(after)).data!.records;
-        ids.push(...page.edges.map(({ node }) => node.id));
-        after = page.pageInfo.hasNextPage ? (page.pageInfo.endCursor ?? null) : null;
-      } while (after && ids.length < limit);
-      return ids.slice(0, limit);
-    },
-    [client, queryKey],
-  );
-}
-
 function viewFieldsOf(
-  filterBar: boolean | undefined,
+  offersChips: boolean,
   fields: readonly ListField[],
   cache: ApolloCache,
   labels: readonly LabelOption[],
 ) {
-  return filterBar ? recordFilterFields(fields, [], cache, labels) : [];
+  return offersChips ? recordFilterFields(fields, [], cache, labels) : [];
 }
 
 /** The shared labels a labels chip picks from, read only for a filter bar that offers them. */
-function useFilterLabels(fields: readonly ListField[], filterBar: boolean | undefined) {
-  const offersLabels = Boolean(filterBar) && fields.some(({ kind }) => kind === "LABELS");
+function useFilterLabels(fields: readonly ListField[], offersChips: boolean) {
+  const offersLabels = offersChips && fields.some(({ kind }) => kind === "LABELS");
   return labelOptionsOf(useLabels(!offersLabels).data?.labels ?? []);
 }
 
@@ -227,7 +219,7 @@ type ChipsInput = {
   fields: readonly ListField[];
   labelOptions: readonly LabelOption[];
   cache: ApolloCache;
-  changeSearch: (patch: ListSearch) => void;
+  setChips: (chips: FilterChip[]) => void;
 };
 
 /** The filter bar's chips, the address's or the open view's, and where a change writes them. */
@@ -237,7 +229,7 @@ function useRecordListChips({
   fields,
   labelOptions,
   cache,
-  changeSearch,
+  setChips,
 }: ChipsInput) {
   const { chips, filterSlots } = query;
   const chipFields = filterBar ? recordFilterFields(fields, chips, cache, labelOptions) : [];
@@ -247,7 +239,7 @@ function useRecordListChips({
   const canFilter = chips.length > 0 || (filterSlots > 0 && chipFields.length > 0);
   return {
     chips,
-    setChips: (next: FilterChip[]) => changeSearch({ chips: next }),
+    setChips: (next: FilterChip[]) => setChips(next),
     chipFields,
     chipFilters,
     canFilter,

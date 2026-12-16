@@ -1,4 +1,3 @@
-import { TableViews } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
 import { EmployeeFilterBar } from "@/features/employees";
@@ -7,28 +6,21 @@ import { t } from "@/i18n";
 import { LinkFilterPicker } from "./LinkFilterPicker";
 import { ListFilterChips } from "./ListFilterChips";
 import { ListFilterPicker } from "./ListFilterPicker";
+import { PersonalListViews } from "./PersonalListViews";
 import type { RecordListToolbarProps } from "./recordListToolbar";
 
 /** The left of a record list's toolbar: views, filters and their chips. */
 export function RecordListToolbarStart({
-  list: { query, changeSearch, viewer },
+  list: { query, changeSearch, viewer, personal },
   filterBar,
   titleField,
   trailing,
 }: RecordListToolbarProps & { trailing?: ReactNode }) {
   const { views, view, hasToolbarFilters, viewerFilter, filterSlots, allowedFields } = query;
-  const changeView = (slug: string) =>
-    changeSearch({
-      view: slug,
-      sort: undefined,
-      filter: undefined,
-      columns: undefined,
-      chips: undefined,
-    });
   const title = viewer.chipFields.find(({ name, kind }) => name === titleField && kind === "text");
   return (
     <>
-      {views.length > 0 && <TableViews views={views} active={view ?? ""} onChange={changeView} />}
+      {views.length > 0 && <PersonalListViews personal={personal} activeSlug={view} />}
       {filterBar && (
         <EmployeeFilterBar
           fields={viewer.chipFields}
@@ -51,7 +43,7 @@ export function RecordListToolbarStart({
           }
           views={
             views.length > 0
-              ? { views, onChange: changeView, heading: t("processes.list.savedViews") }
+              ? { views, onChange: personal.changeView, heading: t("processes.list.savedViews") }
               : undefined
           }
           trailing={trailing}

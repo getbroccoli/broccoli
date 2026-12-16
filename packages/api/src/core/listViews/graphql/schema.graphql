@@ -1,0 +1,63 @@
+"One person's saved view of a record list."
+type ListView {
+  id: ID!
+  listId: String!
+  "The module view's slug when this row edits or hides one; null for an own view."
+  builtIn: String
+  "The saved name; null only for a hidden built-in row with no saved name."
+  name: String
+  hidden: Boolean!
+  "The saved filter chips, or null for a hidden built-in row."
+  chips: JSON
+}
+
+input ListViewSaveInput {
+  listId: String!
+  "Replaces this person's row by id; never with builtIn."
+  id: ID
+  "Creates or updates this person's row for a module view slug; never with id."
+  builtIn: String
+  name: String!
+  chips: JSON!
+}
+
+input ListViewDeleteInput {
+  listId: String!
+  "Deletes this person's own or orphaned view; never with builtIn."
+  id: ID
+  "Hides this person's module view; never with id."
+  builtIn: String
+}
+
+type ListViewSavePayload {
+  listView: ListView
+  error: ListViewSaveError
+}
+
+union ListViewSaveError = InvalidInputError | NotFoundError
+
+type ListViewDeletePayload {
+  listView: ListView
+  deletedListViewId: ID
+  error: ListViewDeleteError
+}
+
+union ListViewDeleteError = InvalidInputError | NotFoundError
+
+type ListViewRestoreBuiltInsPayload {
+  deletedListViewIds: [ID!]!
+  error: ListViewRestoreBuiltInsError
+}
+
+union ListViewRestoreBuiltInsError = InvalidInputError
+
+extend type Query {
+  "The signed-in person's saved views for one list, in creation order."
+  listViews(listId: String!): [ListView!]!
+}
+
+extend type Mutation {
+  saveListView(input: ListViewSaveInput!): ListViewSavePayload! @directMutation
+  deleteListView(input: ListViewDeleteInput!): ListViewDeletePayload! @directMutation
+  restoreBuiltInListViews(listId: String!): ListViewRestoreBuiltInsPayload! @directMutation
+}

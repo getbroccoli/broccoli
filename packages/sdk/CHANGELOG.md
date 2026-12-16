@@ -1,5 +1,21 @@
 # @getbroccoli/sdk
 
+## 0.1.35
+
+### Added
+
+- `notIn` record conditions and the `notInJson` field filter (GraphQL `RecordFieldFilter`, `RecordFieldFilterInput`) for excluding listed values. A null or empty stored value matches unless another filter narrows it, and an empty list matches every row. Values follow the field kind's stored form, capped at 100, and mixed operators are refused like `inJson`.
+- `RecordListArgs.labels.noneOf` and label filtering for records carrying none of the listed labels, including records without labels. Core translates `notIn` conditions on `labels` into it, combined with `anyOf`, `none` and `alsoAnyOf`.
+- The module guide explains the new filter operator and personal saved list views.
+
+### Changed
+
+- `RecordCondition` gains `{ field, notIn: readonly unknown[] }`; `recordConditionSql` and `labelConditions` handle it.
+
+### What to change in your module
+
+- None required. A port using `listRecords`/`countRecords`/`countRecordGroups` and `recordConditionSql` keeps working unchanged and gains `notIn` support; a port with its own `list` or `labels` handling should apply `args.labels.noneOf` and the `labels` field conditions as before. Raise the page catalog to `^0.1.39` to use `notIn` in page specs and get personal saved list views on lists with `views`.
+
 ## 0.1.34
 
 ### Added

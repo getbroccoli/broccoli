@@ -1,0 +1,113 @@
+import type { ListSearch } from "./listQueryOf";
+import {
+  copyListViewBrowserState,
+  type ListViewLayout,
+  type ListViewStorage,
+  listViewFoldedKey,
+  listViewLayoutKey,
+  parseListViewFolded,
+  parseListViewLayout,
+} from "./listViewLayout";
+import type { ListViewTarget, ResolvedListView } from "./personalListViews";
+
+/** Storage that treats refused browser storage as absent. */
+export function browserStorage(): ListViewStorage {
+  return {
+    getItem: (key) => {
+      try {
+        return window.localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    setItem: (key, value) => {
+      try {
+        window.localStorage.setItem(key, value);
+      } catch {
+        // Storage may be full or refused; the view then lasts until the page closes.
+      }
+    },
+    removeItem: (key) => {
+      try {
+        window.localStorage.removeItem(key);
+      } catch {
+        // Storage may be refused; nothing else to clear.
+      }
+    },
+  };
+}
+
+/** Reads one view's browser layout and folded groups. */
+export function readListViewBrowser(
+  userId: string | undefined,
+  listId: string,
+  slug: string | null,
+): { layout?: ListViewLayout; folded?: string[] } {
+  if (!userId || !slug) return {};
+  const storage = browserStorage();
+  return {
+    layout: parseListViewLayout(storage.getItem(listViewLayoutKey(userId, listId, slug))),
+    folded: parseListViewFolded(storage.getItem(listViewFoldedKey(userId, listId, slug))),
+  };
+}
+
+/** The GraphQL selector matching a save or delete target. */
+export function listViewTargetInput(target: ListViewTarget): { id: string } | { builtIn: string } {
+  return "id" in target ? { id: target.id } : { builtIn: target.builtIn };
+}
+
+/** Address overrides cleared when a view opens or resets. */
+export function clearedListSearch() {
+  return {
+    sort: undefined,
+    filter: undefined,
+    columns: undefined,
+    chips: undefined,
+    group: undefined,
+    folded: undefined,
+  };
+}
+
+/** The open tab slug: the requested tab when shown, else the first tab, else null. */
+export function openListViewSlug(
+  search: ListSearch,
+  tabs: readonly ResolvedListView[],
+): string | null {
+  const asked = search.view;
+  return typeof asked === "string" && tabs.some(({ slug }) => slug === asked)
+    ? asked
+    : (tabs[0]?.slug ?? null);
+}
+
+/** Copies the effective open view's layout, folded groups and widths to a new view's keys. */
+export function copyCreatedListView(
+  userId: string,
+  listId: string,
+  fromSlug: string,
+  toSlug: string,
+  query: {
+    order?: { field: string; direction: "ASC" | "DESC" };
+    columns: readonly string[];
+    group?: { name: string };
+    folded: readonly string[];
+  },
+): void {
+  const layout: ListViewLayout = {
+    sort: query.order
+      ? query.order.direction === "DESC"
+        ? `-${query.order.field}`
+        : query.order.field
+      : null,
+    columns: [...query.columns],
+    group: query.group?.name ?? null,
+  };
+  copyListViewBrowserState(
+    browserStorage(),
+    userId,
+    listId,
+    fromSlug,
+    toSlug,
+    layout,
+    query.folded,
+  );
+}
