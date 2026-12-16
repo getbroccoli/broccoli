@@ -17,6 +17,7 @@ import { AgentActivityList } from "./AgentActivityList";
 import { AgentActivityLoading } from "./AgentActivityLoading";
 import {
   ACTIVITY_MAX_RETAINED_CALLS,
+  agentActivityShowsSection,
   filterRecentAgentActivityCalls,
   isRecentAgentActivityCall,
   mergeAgentActivityPage,
@@ -118,7 +119,6 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
   const rows = groupAgentActivity(recentCalls, personName);
   const showCallers = agentActivityShowsCallers(recentCalls, personName, client);
   const hasTokens = (tokenData?.myAgentTokens.edges.length ?? 0) > 0;
-  const hasTokenCalls = recentCalls.some(({ tokenName }) => tokenName !== null);
   const hasNextPage = older.loaded ? older.hasNextPage : storedPage.hasNextPage;
   const nextCursor = older.loaded ? older.endCursor : storedPage.endCursor;
   const oldestCall = (older.loaded ? older.calls : pageCalls).at(-1);
@@ -129,7 +129,7 @@ export function AgentActivity({ client, personName, tokenOnly = false }: Props) 
   const showEnd =
     !hasMoreRecentPages && rows.length > 0 && (older.loaded || rows.length > FITTED_ROWS);
   const isEmpty = Boolean(data) && recentCalls.length === 0;
-  const showSection = !tokenOnly || hasTokens || hasTokenCalls || hasMoreRecentPages;
+  const showSection = agentActivityShowsSection({ tokenOnly, hasTokens, calls: recentCalls });
   const loadingOlder = older.pendingId !== null;
   const olderFailed = older.failed;
   const [, refreshClock] = useReducer((count: number) => count + 1, 0);
