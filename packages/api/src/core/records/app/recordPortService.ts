@@ -162,11 +162,18 @@ export function createRecordPortService(
       );
       const { edges, pageInfo } = await port.list(ctx, { ...page, ...checked });
       let total: Promise<number | null> | undefined;
+      const count = () =>
+        (total ??= port.count
+          ? port.count(ctx, {
+              filter: checked.filter,
+              titleContains: checked.titleContains,
+              search: checked.search,
+            })
+          : Promise.resolve(null));
       return {
         edges: edges.map(({ cursor, node }) => ({ cursor, node: rowOf(recordType, node, shown) })),
         pageInfo,
-        totalCount: () =>
-          (total ??= countRecords(ctx, recordType, { filter, titleContains, search })),
+        totalCount: count,
       };
     },
     groupRecords: async (ctx, recordType, { field, filter, titleContains, search }) => {

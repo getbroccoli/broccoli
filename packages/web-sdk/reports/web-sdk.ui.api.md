@@ -315,9 +315,10 @@ export function FilterBar(input: Props_4): JSX.Element;
 // @public (undocumented)
 export type FilterBarSearch = {
     query?: string;
-    onFind: (text: string | undefined) => void;
+    onFind: (text: string | undefined) => boolean | void;
     label: (text: string) => string;
     description?: string;
+    placeholder?: string;
     removeLabel?: (query: string) => string;
 };
 

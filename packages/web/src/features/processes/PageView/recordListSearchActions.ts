@@ -4,6 +4,7 @@ type SearchQuery = {
   view: string | null;
   columns: string[];
   sort?: { key: string; direction: "asc" | "desc" };
+  order?: { field: string; direction: "ASC" | "DESC" };
   group?: { name: string };
   filterFreeView?: string;
 };
@@ -26,15 +27,20 @@ export function recordListSearchActions(query: SearchQuery, { setAfter, changeSe
       changeSearch({ chips: [], filter: undefined });
       return;
     }
+    const order =
+      query.sort !== undefined
+        ? {
+            field: query.sort.key,
+            direction: query.sort.direction === "desc" ? ("DESC" as const) : ("ASC" as const),
+          }
+        : query.order;
     const keepLayout =
       freeView === query.view
         ? {}
         : {
-            sort: query.sort
-              ? `${query.sort.direction === "desc" ? "-" : ""}${query.sort.key}`
-              : undefined,
+            sort: order ? `${order.direction === "DESC" ? "-" : ""}${order.field}` : "",
             columns: query.columns,
-            group: query.group?.name,
+            group: query.group?.name ?? "",
           };
     changeSearch({ view: freeView, chips: undefined, filter: undefined, ...keepLayout });
   };

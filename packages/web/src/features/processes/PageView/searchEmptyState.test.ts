@@ -56,6 +56,40 @@ it("explains the view's filters and offers to search all records", () => {
   });
 });
 
+it("names the view's filters without offering Search all when it cannot broaden", () => {
+  const state = searchEmptyStateOf(
+    input({
+      labelPlural: "Issues",
+      viewName: "My issues",
+      query: "issue 12",
+      filters: [{ field: "status", operator: "isAnyOf", value: ["planned"] }],
+      canSearchAll: false,
+    }),
+  );
+
+  expect(state).toEqual({
+    title: "No issues in My issues match “issue 12”",
+    detail: "The view’s filters still apply: Status is any of Planned.",
+    clearSearch: "Clear search",
+  });
+});
+
+it("offers Search all without naming filters when a filter-free view can broaden", () => {
+  const state = searchEmptyStateOf(
+    input({
+      labelPlural: "Issues",
+      query: "issue 12",
+      canSearchAll: true,
+    }),
+  );
+
+  expect(state).toEqual({
+    title: "No issues match “issue 12”",
+    searchAll: "Search all issues",
+    clearSearch: "Clear search",
+  });
+});
+
 it.for<{ name: string; filter: FilterChip; description: string }>([
   {
     name: "person is me",

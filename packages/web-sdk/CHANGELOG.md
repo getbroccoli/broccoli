@@ -4,8 +4,8 @@
 
 ### Added
 
-- `FilterBarSearch.description` for a second line under the filter field's find entry, and `FilterBarSearch.removeLabel` for the search chip's remove button name. `FilterCommand` shows the description beneath the search entry with an Enter key hint, and `FilterBar` keeps the search chip's remove button accessible.
-- The page catalog's `RecordList` description explains word search from the Filter pill over the title and fields marked `searchable`, the `?q=` address state, the search chip, title highlighting, and the searched empty state with Search all and Clear search (`^0.1.40`).
+- `FilterBarSearch.description` for a second line under the filter field's find entry, `FilterBarSearch.placeholder` for a search input naming what it searches, and `FilterBarSearch.removeLabel` for the search chip's remove button name. `onFind` may return `false` to keep the find entry open with its draft; `FilterCommand` shows the description beneath the search entry with an Enter key hint, and `FilterBar` keeps the search chip's remove button accessible.
+- The page catalog's `RecordList` description explains word search on a `filterBar: true` list from the Filter pill over the title and fields marked `searchable`, the `?q=` address state, the search chip, title highlighting, and the searched empty state with Search all and Clear search (`^0.1.40`).
 
 ### Changed
 
@@ -13,7 +13,7 @@
 
 ### What to change in your module
 
-- Nothing required; existing `FilterBar` callers keep their behavior when `description` and `removeLabel` are omitted. To let record-list word search read a text or Markdown field, mark it `searchable: true` on the record type with SDK `^0.1.36`; record lists show the matching fields in the search entry's second line.
+- Nothing required; existing `FilterBar` callers keep their behavior when `description`, `placeholder` and `removeLabel` are omitted, and `onFind` returning nothing closes the entry as before. To let a `filterBar: true` record list's word search read a text or Markdown field, mark it `searchable: true` on the record type with SDK `^0.1.36`; the search entry's placeholder and second line name the records and matching fields.
 
 ## 0.1.39
 

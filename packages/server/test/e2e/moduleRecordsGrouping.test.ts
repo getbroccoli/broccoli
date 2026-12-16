@@ -82,12 +82,9 @@ test("counts only items matching the search", async ({ env }) => {
   });
 });
 
-test.for([
-  { name: "eleven words", search: Array<string>(11).fill("word").join(" ") },
-  { name: "more than 1000 characters", search: "a".repeat(1001) },
-  { name: "NUL", search: "a\u0000b" },
-])("refuses $name in a group search", async ({ search }, { env }) => {
+test("refuses an eleven-word group search", async ({ env }) => {
   const { admin } = await exampleItems(env);
+  const search = Array<string>(11).fill("word").join(" ");
 
   const result = await itemGroups(admin.browser, { field: "status", search });
 

@@ -21,6 +21,7 @@ export function recordListSearchNoticeOf(
       fields={viewer.chipFields}
       onSearchAll={actions.showAll}
       onClearSearch={actions.clear}
+      canSearchAll={query.searchCanBroaden}
     />
   );
 }

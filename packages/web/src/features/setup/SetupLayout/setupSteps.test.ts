@@ -114,6 +114,35 @@ it("sends a signed-out visitor without setup to login with their destination", (
 });
 
 it.each([
+  ["/all-items?view=open-items&q=issue+12", "/all-items?view=open-items"],
+  ["/people?q=Priya#x", "/people#x"],
+  ["/people?search=alex", "/people?search=alex"],
+] as const)("strips q from the setup login return URL %s", (href, redirect) => {
+  let caught: unknown;
+
+  try {
+    requireSetupPage("company", {
+      context: {
+        me: null,
+        holdsSetup: false,
+        setupStep: "COMPANY",
+        setupFlow: flow("SELF_HOSTED", false),
+      },
+      location: { href },
+    });
+  } catch (error) {
+    caught = error;
+  }
+
+  assert(isRedirect(caught));
+  expect(caught.options).toMatchObject({
+    to: "/login",
+    search: { redirect },
+    replace: true,
+  });
+});
+
+it.each([
   ["company", "COMPANY", "SELF_HOSTED", null, true],
   ["company", "IMPORT", "SELF_HOSTED", null, true],
   ["start", "IMPORT", "SELF_HOSTED", null, true],
@@ -253,6 +282,35 @@ it.each([
   expect(caught.options).toMatchObject({
     to: "/login",
     search: { redirect: href },
+    replace: true,
+  });
+});
+
+it.each([
+  ["/all-items?view=open-items&q=issue+12", "/all-items?view=open-items"],
+  ["/people?q=Priya#x", "/people#x"],
+  ["/people?search=alex", "/people?search=alex"],
+] as const)("strips q from the app login return URL %s", (href, redirect) => {
+  let caught: unknown;
+
+  try {
+    requireFinishedSetup({
+      context: {
+        me: null,
+        holdsSetup: false,
+        setupStep: "COMPANY",
+        setupFlow: flow("SELF_HOSTED", false),
+      },
+      location: { href },
+    });
+  } catch (error) {
+    caught = error;
+  }
+
+  assert(isRedirect(caught));
+  expect(caught.options).toMatchObject({
+    to: "/login",
+    search: { redirect },
     replace: true,
   });
 });

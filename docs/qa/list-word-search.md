@@ -1,17 +1,20 @@
 # QA: word search in record lists
 
-A manual check that a record list searches the title and fields marked `searchable` for every word, keeps the search in the address, highlights matches and offers a way out when the view hides them. Use the example module's Item lists from [QA: app pages](app-pages.md#setup), with generated demo data only. Check at 1440 and 390 px.
+A manual check that a `filterBar: true` record list searches the title and fields marked `searchable` for every word, keeps the search in the address, highlights matches and offers a way out when the view hides them. Use the example module's Item list at `/all-items` from [QA: app pages](app-pages.md#setup), with generated demo data only. Check at 1440 and 390 px.
 
 ## Setup
 
-Seed an asset page with enough items for paging and grouping, and notes holding search words:
+Seed the Item list with titles and notes holding search words, including one row whose match is only in the notes, so highlighting can be checked:
 
 ```sql
-update example_items set notes = 'Dynamic modules load without restart' where reference = 'I-1';
-update example_items set notes = 'See issue 12' where reference = 'I-2';
+update example_items set reference = 'Modules load without restart', notes = 'Dynamic module loading needs a restart', status = 'planned' where reference = 'I-1';
+update example_items set reference = 'Setup page for dynamic modules', notes = 'Covers the dynamic setup flow', status = 'planned' where reference = 'I-2';
+update example_items set reference = 'Hot reload for dynamic modules', notes = 'Hot reload work', status = 'active' where reference = 'I-3';
+update example_items set reference = 'Issue 12 follow-up', notes = 'See issue 12 for details', status = 'done' where reference = 'I-4';
+update example_items set reference = 'Notes only row', notes = 'dynamic modules in the notes', status = 'planned' where reference = 'I-5';
 ```
 
-Give the asset page's item list `filterBar: true` and a view with a filter, such as `Open items` with `status` in `planned` and `active`, if the page does not already have one. Keep `All items` as a filter-free view.
+`/all-items` has `filterBar: true`, an `All items` filter-free view and an `Open items` view filtered to planned and active items.
 
 ## Filter pill, chip and address
 
@@ -19,18 +22,19 @@ Give the asset page's item list `filterBar: true` and a view with a filter, such
 - [ ] Pressing Enter or clicking the entry applies the search: the popover closes, a search chip in curly quotes shows first in the chips row, and the rows narrow to every word in title or searchable notes, in any order and any letter case. Search runs on Enter or click, not while typing.
 - [ ] Searching `module` finds `Modules`, while `modules` does not find a title or note holding `module`; `%`, `_` and `\` search literally. Search combines with view filters and chips as AND; a new search replaces the old one instead of stacking.
 - [ ] The address carries `?q=…`. Reloading, copying the link and using Back/Forward keep the search and chip. Changing the search returns to page one. Clearing the chip with its × removes only the search; `Clear` removes the search with the other chips.
+- [ ] A list on the same page without `filterBar` (such as the Assets tab on `/all-items`) ignores `?q=` and keeps its rows; only the filter-bar list searches.
 - [ ] The search chip's remove button has an accessible name such as `Remove search “dynamic modules”`. It is first in the chips row and comes back after reload.
 - [ ] The pill stays enabled when the chip cap is reached, because search is not a field chip; search still applies over the capped chips.
 
 ## Title highlight
 
-- [ ] On desktop and 390 px, matched words in the title column are wrapped in a semantic `<mark>` with the soft brand tint and readable contrast; the `dynamic` and `modules` matches are highlighted separately, case-insensitively, and only in the title column, never in notes or other columns.
+- [ ] On desktop and 390 px, matched words in the title column are wrapped in a semantic `<mark>` with the soft brand tint and readable contrast: `Setup page for dynamic modules` and `Hot reload for dynamic modules` highlight both words, `Modules load without restart` highlights only `Modules` (`dynamic` is only in its notes), and `Notes only row` has no marks. Matches are case-insensitive and only in the title column, never in notes or other columns.
 - [ ] A screen reader reads the whole title, including the marked words, and the title remains clickable as before.
 
 ## Empty state and way out
 
 - [ ] On a filtered view with a search that matches nothing, the table and toolbar stay visible and the table card shows the magnifying glass, `No {records} in {view} match “{query}”` using the lower-cased record type plural and the open view's current name, then `The view’s filters still apply: {filters}.` naming the active chips, such as `Assignee is me` or `Status is any of Planned, Active`.
-- [ ] `Search all {records}` is the dark primary button and `Clear search` the outline button. Search all keeps the query, sort, columns and grouping, resets paging, switches to a filter-free view such as `All items`, and keeps the list's base filter (on an asset page, only that asset's items stay). Clear search clears only `q` and keeps the view's filters and chips.
+- [ ] `Search all {records}` is the dark primary button and `Clear search` the outline button. Search all keeps the query, sort, columns and grouping, resets paging, switches to a filter-free view such as `All items`, and keeps the list's base filter (on a page with a base filter, such as a project page's list with `filterBar: true`, only that scope's records stay). Clear search clears only `q` and keeps the view's filters and chips.
 - [ ] On a list with no views, the title omits `in {view}`. With no active filters, the detail line and Search all button are omitted and only Clear search shows.
 - [ ] Casting all filters clear with a matching search shows the rows again; with no search, the ordinary `No matches.` and one-line empty states keep their behavior.
 

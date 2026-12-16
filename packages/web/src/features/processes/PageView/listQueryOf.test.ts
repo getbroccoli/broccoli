@@ -110,22 +110,31 @@ it("names a filter bar view's chips as the search filters", () => {
   ]);
 });
 
-it("names a view's filter as a chip in the search filters without a filter bar", () => {
-  const query = listQueryOf({ view: "planned-jobs" }, list, fields, chipFields);
+it("leaves incomplete filter bar chips out of the search filters", () => {
+  const search = {
+    view: "all-jobs",
+    chips: [
+      chips[0],
+      { field: "status", operator: "isAnyOf", value: [] },
+      { field: "reference", operator: "contains", value: "" },
+    ],
+  };
 
-  expect(query.searchFilters).toEqual([
-    { field: "status", operator: "isAnyOf", value: ["planned"] },
-  ]);
+  const query = listQueryOf(search, filteredList, fields, chipFields);
+
+  expect(query.chips).toEqual(search.chips);
+  expect(query.searchFilters).toEqual([chips[0]]);
 });
 
-it("names a viewer filter as a chip in the search filters without a filter bar", () => {
-  const search = { view: "all-jobs", filter: [viewerCondition] };
+it("has no search filters without a filter bar", () => {
+  const query = listQueryOf(
+    { view: "planned-jobs", filter: [viewerCondition] },
+    list,
+    fields,
+    chipFields,
+  );
 
-  expect(listQueryOf(search, list, fields, chipFields).searchFilters).toContainEqual({
-    field: "reference",
-    operator: "contains",
-    value: "urgent",
-  });
+  expect(query.searchFilters).toEqual([]);
 });
 
 it("counts a view's hidden conditions against the filter slots", () => {
@@ -255,9 +264,13 @@ it("keeps only well-formed viewer conditions on supported filterable fields", ()
 });
 
 it("returns the trimmed search query", () => {
-  expect(listQueryOf({ q: "  urgent\t  two  " }, list, fields, chipFields).search).toBe(
+  expect(listQueryOf({ q: "  urgent\t  two  " }, filteredList, fields, chipFields).search).toBe(
     "urgent\t  two",
   );
+});
+
+it("ignores q on a list without a filter bar", () => {
+  expect(listQueryOf({ q: "urgent" }, list, fields, chipFields).search).toBeUndefined();
 });
 
 it.for([
@@ -267,7 +280,53 @@ it.for([
   { name: "malformed with NUL", q: "a\u0000b" },
   { name: "non-text", q: 42 },
 ])("returns no search for a $name q", ({ q }) => {
-  expect(listQueryOf({ q }, list, fields, chipFields).search).toBeUndefined();
+  expect(listQueryOf({ q }, filteredList, fields, chipFields).search).toBeUndefined();
+});
+
+it.for([
+  { name: "a view's applied chips", search: { view: "planned-jobs" } },
+  {
+    name: "the address's applied chips",
+    search: {
+      view: "all-jobs",
+      chips: [{ field: "reference", operator: "contains", value: "urgent" }],
+    },
+  },
+])("broadens $name through a filter-free view", ({ search }) => {
+  expect(listQueryOf(search, filteredList, fields, chipFields).searchCanBroaden).toBe(true);
+});
+
+it("broadens a filter bar view's hidden conditions when another filter-free view exists", () => {
+  const hidden: RecordListFilter = { field: "notes", equals: "urgent" };
+  const views = [{ name: "Busy jobs", filter: [hidden] }, { name: "All jobs" }];
+
+  const query = listQueryOf({}, { ...filteredList, views }, fields, chipFields);
+
+  expect(query.searchCanBroaden).toBe(true);
+});
+
+it("cannot broaden with only incomplete filter bar chips", () => {
+  const search = {
+    view: "all-jobs",
+    chips: [{ field: "status", operator: "isAnyOf", value: [] }],
+  };
+
+  expect(listQueryOf(search, filteredList, fields, chipFields).searchCanBroaden).toBe(false);
+});
+
+it("cannot broaden a hidden view condition when every view filters", () => {
+  const hidden: RecordListFilter = { field: "notes", equals: "urgent" };
+  const views = [{ name: "Busy jobs", filter: [hidden] }];
+
+  expect(listQueryOf({}, { ...filteredList, views }, fields, chipFields).searchCanBroaden).toBe(
+    false,
+  );
+});
+
+it("cannot broaden a list without a filter bar", () => {
+  expect(listQueryOf({ view: "planned-jobs" }, list, fields, chipFields).searchCanBroaden).toBe(
+    false,
+  );
 });
 
 it("names the open view", () => {

@@ -12,6 +12,8 @@ export type RecordListToolbarProps = {
   filterBar: boolean;
   /** The searched fields' labels shown under the filter field's search entry. */
   searchHint: string | undefined;
+  /** The filter input's placeholder naming the records and fields it searches. */
+  searchPlaceholder: string | undefined;
   actions?: ReactNode;
 };
 
@@ -88,6 +90,7 @@ export function recordListToolbarFor(
   columns: RecordListToolbarProps["columns"],
   filterBar: boolean,
   searchHint: string | undefined,
+  searchPlaceholder: string | undefined,
   reopenFolded: boolean,
   inCard: boolean,
   actions: ReactNode,
@@ -98,6 +101,7 @@ export function recordListToolbarFor(
     columns,
     filterBar,
     searchHint,
+    searchPlaceholder,
     reopen: reopenFolded ? reopen : undefined,
     inCard,
     actions,

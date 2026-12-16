@@ -241,12 +241,11 @@ function useRecordListChips({
   setChips,
 }: ChipsInput) {
   const { chips, filterSlots } = query;
-  const chipFields = recordFilterFields(fields, chips, cache, labelOptions);
-  const chipFilters = filterBar
-    ? chips.flatMap((chip) => (isAvailable(chip, chipFields) ? (fieldFilterOf(chip) ?? []) : []))
-    : [];
-  const canFilter =
-    chips.length > 0 || (Boolean(filterBar) && filterSlots > 0 && chipFields.length > 0);
+  const chipFields = filterBar ? recordFilterFields(fields, chips, cache, labelOptions) : [];
+  const chipFilters = chips.flatMap((chip) =>
+    isAvailable(chip, chipFields) ? (fieldFilterOf(chip) ?? []) : [],
+  );
+  const canFilter = chips.length > 0 || (filterSlots > 0 && chipFields.length > 0);
   return {
     chips,
     setChips: (next: FilterChip[]) => setChips(next),

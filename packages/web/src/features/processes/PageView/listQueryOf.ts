@@ -5,6 +5,7 @@ import {
   tabSlugOf,
 } from "@getbroccoli/web-sdk/pages";
 import {
+  fieldFilterOf,
   filterChipSchema,
   isOffered,
   type FilterChip,
@@ -83,27 +84,23 @@ export function listQueryOf<F extends Field>(
   );
   const filterSlots = Math.max(0, MAX_LIST_FILTERS - baseFilter.length);
   const chips = viewChips ? chipsOf(search.chips, viewChips, filterSlots, chipFields) : [];
-  const toolbar = toolbarQueryOf(
-    search,
-    list,
-    fields,
-    selected,
-    filterSlots,
-    Boolean(personal && selected?.own),
-  );
-  const searchFilters = list.filterBar
-    ? chips
-    : [
-        ...viewChipsOf(viewConditions, chipFields).chips,
-        ...viewChipsOf(toolbar.viewerFilter, chipFields).chips,
-      ];
+  const filterBar = Boolean(list.filterBar);
+  const toolbar = toolbarQueryOf(search, list, fields, selected, filterSlots, views);
+  const freeView = filterFreeViewOf(views, personal);
+  const appliedChips = chips.filter((chip) => fieldFilterOf(chip) !== null);
+  const searchFilters = filterBar ? appliedChips : [];
+  const searchCanBroaden =
+    filterBar &&
+    (appliedChips.length > 0 ||
+      (freeView !== undefined && freeView !== view && viewConditions.length > 0));
   return {
     views,
     view,
     viewName: selected?.name,
-    filterFreeView: filterFreeViewOf(views, personal),
-    search: searchQueryOf(search.q),
+    filterFreeView: freeView,
+    search: filterBar ? searchQueryOf(search.q) : undefined,
     searchFilters,
+    searchCanBroaden,
     chips,
     filterSlots,
     filter: [...baseFilter, ...toolbar.viewerFilter],
@@ -166,14 +163,14 @@ function toolbarQueryOf<F extends Field>(
   fields: readonly F[],
   selected: View | undefined,
   filterSlots: number,
-  includeViewColumns = false,
+  views: readonly View[],
 ) {
   const defaultColumns = selected?.columns ?? list.columns;
   const defaultOrder = selected?.order ?? list.order;
   const hasToolbar = Boolean(list.toolbar);
   const hasToolbarFilters = hasToolbar && !list.filterBar;
   const hasColumnMenu = hasToolbar && Boolean(list.optionalColumns?.length);
-  const availableColumns = availableColumnsOf(list, defaultColumns, includeViewColumns);
+  const availableColumns = availableColumnsOf(list, defaultColumns, views);
   const allowedFields = availableColumns.flatMap(
     (name) => fields.find((field) => field.name === name) ?? [],
   );
@@ -181,6 +178,7 @@ function toolbarQueryOf<F extends Field>(
     hasToolbarFilters && Array.isArray(search.filter)
       ? viewerFilterOf(search.filter, allowedFields).slice(0, filterSlots)
       : [];
+  const explicitNoSort = Object.hasOwn(search, "sort") && search.sort === "";
   const sort =
     hasToolbar || (list.views?.length ?? 0) > 0 ? sortOf(search.sort, allowedFields) : undefined;
   const order = sort
@@ -188,7 +186,9 @@ function toolbarQueryOf<F extends Field>(
         field: sort.key,
         direction: sort.direction === "asc" ? ("ASC" as const) : ("DESC" as const),
       }
-    : defaultOrder;
+    : explicitNoSort
+      ? undefined
+      : defaultOrder;
   return {
     hasToolbar,
     hasToolbarFilters,
@@ -224,11 +224,9 @@ function toolbarColumnsOf(
 function availableColumnsOf(
   list: List,
   defaultColumns: readonly string[],
-  includeViewColumns: boolean,
+  views: readonly View[],
 ): string[] {
-  const viewColumns = includeViewColumns
-    ? (list.views ?? []).flatMap((view) => view.columns ?? [])
-    : [];
+  const viewColumns = views.flatMap((view) => view.columns ?? []);
   return [...new Set([...defaultColumns, ...(list.optionalColumns ?? []), ...viewColumns])];
 }
 

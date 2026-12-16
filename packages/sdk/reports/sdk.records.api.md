@@ -33,7 +33,7 @@ export interface CauseKinds {
 export function countRecordGroups<Table extends PgTable>(ctx: SecurityContext, input: RecordGroupArgs, source: RecordListSource<Table>): Promise<RecordGroup[]>;
 
 // @public
-export function countRecords<Table extends PgTable>(ctx: SecurityContext, input: RecordCountArgs, source: RecordListSource<Table>): Promise<number>;
+export function countRecords<Table extends PgTable>(ctx: SecurityContext, conditions: RecordCountArgs, source: RecordListSource<Table>): Promise<number>;
 
 // @public
 export function customFieldsColumn(): HasDefault<NotNull<$Type<PgJsonbBuilderInitial<"fields">, Readonly<Record<string, CustomFieldValue>>>>>;

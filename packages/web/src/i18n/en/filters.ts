@@ -1,6 +1,7 @@
 export const filtersEn = {
   "filters.add": "Filter…",
   "filters.search": "Search fields or choice values…",
+  "filters.searchRecords": "Search {records} or filter fields…",
   "filters.properties": "Fields",
   "filters.values": "Choice values",
   "filters.noMatches": "No matches",

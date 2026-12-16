@@ -110,7 +110,8 @@ function fieldValueOf(
       field={field}
       value={row.values[field.name]}
       labels={labels}
-      highlight={field.name === titleField ? highlight : undefined}
+      highlight={highlight}
+      titleField={titleField}
     />
   );
 }

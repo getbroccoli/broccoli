@@ -12,7 +12,7 @@ import type { RecordCountArgs } from "./recordTypeRegistration";
  */
 export async function countRecords<Table extends PgTable>(
   ctx: SecurityContext,
-  { filter = [], titleContains, search, customFields = [], labels }: RecordCountArgs,
+  conditions: RecordCountArgs,
   source: RecordListSource<Table>,
 ): Promise<number> {
   const listSource = tableSourceOf(source);
@@ -23,16 +23,6 @@ export async function countRecords<Table extends PgTable>(
   const rows = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(anyTable)
-    .where(
-      and(
-        ...matchingConditions(listSource, readable, {
-          filter,
-          titleContains,
-          search,
-          customFields,
-          labels,
-        }),
-      ),
-    );
+    .where(and(...matchingConditions(listSource, readable, conditions)));
   return rows[0]?.count ?? 0;
 }

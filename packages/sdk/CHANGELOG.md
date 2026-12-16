@@ -5,7 +5,7 @@
 ### Added
 
 - `FieldDescription.searchable` on `text` and `markdown` fields, and `RecordListArgs.search`, `RecordCountArgs.search` and `RecordGroupArgs.search` for every-word record list search. A record matches when every whitespace-separated word appears, ignoring case as a literal substring (`%`, `_` and `\` literal) of the title or a field marked `searchable`, in any order. The title is always searched; custom fields and unmarked fields never are.
-- `listRecords`, `countRecords` and `countRecordGroups` apply `search` with the caller's read scope, filters, labels, `titleContains`, custom fields and limits before paging or grouping.
+- `listRecords`, `countRecords` and `countRecordGroups` apply `search` with the caller's read scope, filters, labels, `titleContains`, custom fields and limits before paging or grouping. The record API enforces the 10-word and 1000-character search limits; the SDK helpers do not, so direct SDK callers must bound untrusted input.
 - The module guide explains `searchable`, word search limits, custom port implementations and record-list search behavior.
 
 ### Changed
@@ -15,7 +15,7 @@
 
 ### What to change in your module
 
-- Nothing required for ports that forward their full arguments to `listRecords`, `countRecords` and `countRecordGroups`; they gain word search on the title. To include text or Markdown fields beside the title, set `searchable: true` on them and keep their columns in the list source. A port with its own `list`, `count` or `groups` must apply `args.search` itself over the title and searchable fields with the same readable scope, word rule and limits, and combine it with the other conditions before paging or grouping. `titleContains` remains for record pickers. Page catalog `^0.1.40` adds the Filter pill's word search, search chip, `?q=` address state and title highlight.
+- Nothing required for ports that forward their full arguments to `listRecords`, `countRecords` and `countRecordGroups`; they gain word search on the title. To include text or Markdown fields beside the title, set `searchable: true` on them and keep their columns in the list source; the title field is always searched through `source.title` and needs no column entry when marked. A port with its own `list`, `count` or `groups` must apply `args.search` itself over the title and searchable fields with the same readable scope and word rule, bound untrusted search to 10 words and 1000 characters, and combine it with the other conditions before paging or grouping. `titleContains` remains one literal title substring for record pickers and combines with `search`. Page catalog `^0.1.40` adds the Filter pill's word search, search chip, `?q=` address state and title highlight on `filterBar: true` lists.
 
 ## 0.1.35
 

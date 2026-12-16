@@ -167,12 +167,14 @@ export type FilterBarText = {
 export type FilterBarSearch = {
   /** The active query, shown as a chip; leave out when finding adds a field filter instead. */
   query?: string;
-  /** Finds the text, or clears the query with undefined. */
-  onFind: (text: string | undefined) => void;
+  /** Finds the text, or clears the query with undefined; return false to keep the entry open. */
+  onFind: (text: string | undefined) => boolean | void;
   /** Names the find item and the query chip, such as `Find “Ann” in names`. */
   label: (text: string) => string;
   /** A second line under the find item, such as the searched fields and matching rule. */
   description?: string;
+  /** The input's placeholder and accessible name when it offers more than finding fields. */
+  placeholder?: string;
   /** The remove button's accessible name for the active query. */
   removeLabel?: (query: string) => string;
 };

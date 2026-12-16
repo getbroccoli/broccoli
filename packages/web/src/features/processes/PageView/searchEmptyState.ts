@@ -18,6 +18,8 @@ export type SearchEmptyInput = {
   filters: readonly FilterChip[];
   fields: readonly SearchEmptyField[];
   personLabel?: (id: string) => string | undefined;
+  /** Whether Search all removes an applied filter; defaults to whether there are named filters. */
+  canSearchAll?: boolean;
 };
 
 export type SearchEmptyState = {
@@ -35,12 +37,18 @@ export function searchEmptyStateOf({
   filters,
   fields,
   personLabel,
+  canSearchAll,
 }: SearchEmptyInput): SearchEmptyState {
   const records = labelPlural.toLowerCase();
   const title = viewName
     ? t("processes.list.searchEmptyInView", { records, view: viewName, query })
     : t("processes.list.searchEmpty", { records, query });
-  if (filters.length === 0) return { title, clearSearch: t("processes.list.clearSearch") };
+  const clearSearch = t("processes.list.clearSearch");
+  if (filters.length === 0) {
+    return canSearchAll
+      ? { title, searchAll: t("processes.list.searchAll", { records }), clearSearch }
+      : { title, clearSearch };
+  }
   const text = filterBarText();
   const descriptions = filters.map((chip) =>
     filterChipTextOf(
@@ -50,11 +58,12 @@ export function searchEmptyStateOf({
       personLabel,
     ),
   );
+  const searchAll = (canSearchAll ?? true) ? t("processes.list.searchAll", { records }) : undefined;
   return {
     title,
     detail: t("processes.list.searchEmptyFilters", { filters: descriptions.join(" and ") }),
-    searchAll: t("processes.list.searchAll", { records }),
-    clearSearch: t("processes.list.clearSearch"),
+    ...(searchAll !== undefined && { searchAll }),
+    clearSearch,
   };
 }
 

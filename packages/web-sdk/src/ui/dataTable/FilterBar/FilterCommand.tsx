@@ -59,8 +59,8 @@ export function FilterCommand({ fields, text, canAdd, onAdd, search: find, views
           <CommandInput
             value={search}
             onValueChange={setSearch}
-            placeholder={text.search}
-            aria-label={text.search}
+            placeholder={find?.placeholder ?? text.search}
+            aria-label={find?.placeholder ?? text.search}
           />
           <CommandList>
             <CommandEmpty>{text.noMatches}</CommandEmpty>
@@ -69,8 +69,7 @@ export function FilterCommand({ fields, text, canAdd, onAdd, search: find, views
                 <CommandItem
                   value="find"
                   onSelect={() => {
-                    find.onFind(search.trim());
-                    close();
+                    if (find.onFind(search.trim()) !== false) close();
                   }}
                 >
                   <MagnifyingGlass aria-hidden />

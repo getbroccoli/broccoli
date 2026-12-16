@@ -147,6 +147,9 @@ export function RecordListPart({
           tableColumns,
           hasFilterBar,
           searchHintOf(type?.fields ?? [], type?.titleField),
+          hasFilterBar && type
+            ? t("filters.searchRecords", { records: type.labelPlural.toLowerCase() })
+            : undefined,
           foldedEmpty,
           inCard,
           !fold && !emptyLine && slots?.actions,

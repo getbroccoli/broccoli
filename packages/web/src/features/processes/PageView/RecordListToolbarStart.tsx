@@ -15,6 +15,7 @@ export function RecordListToolbarStart({
   list: { query, changeSearch, setAfter, viewer, personal },
   filterBar,
   searchHint,
+  searchPlaceholder,
   trailing,
   visibility,
 }: RecordListToolbarProps & {
@@ -40,15 +41,17 @@ export function RecordListToolbarStart({
               if (text === undefined) {
                 setAfter(null);
                 changeSearch({ q: undefined });
-                return;
+                return true;
               }
               const normalized = searchQueryOf(text);
-              if (normalized === undefined) return;
+              if (normalized === undefined) return false;
               setAfter(null);
               changeSearch({ q: normalized });
+              return true;
             },
             label: (text) => t("processes.list.search", { text }),
             description: searchHint,
+            placeholder: searchPlaceholder,
             removeLabel: (queryText) => t("filters.removeSearch", { query: queryText }),
           }}
           views={

@@ -18,15 +18,25 @@ type Props = {
   plain?: boolean;
   /** Shows a date-time's exact instant; list cells show its date only. */
   variant?: "list" | "detail";
-  /** The word search whose matches highlight when this field is the title. */
+  /** The word search whose matches highlight in this title field. */
   highlight?: string;
+  /** The record type's title field, the only field a word search highlights. */
+  titleField?: string | null;
 };
 
 /**
  * One value in a list cell, by its field's kind: a person's name and photo, a linked record's
  * title, a choice's label, a choice with a tone as a pill.
  */
-export function FieldValue({ field, value, labels, plain, variant = "list", highlight }: Props) {
+export function FieldValue({
+  field,
+  value,
+  labels,
+  plain,
+  variant = "list",
+  highlight,
+  titleField,
+}: Props) {
   if (field === CREATED_BY) return <CreatedByValue author={value as RecordAuthor | null} />;
   if (field.kind === "LABELS") {
     return Array.isArray(value) && value.length > 0 && <LabelChips ids={value.map(String)} />;
@@ -78,9 +88,10 @@ export function FieldValue({ field, value, labels, plain, variant = "list", high
     }
     case "BOOLEAN":
     case "NUMBER":
-    case "TEXT":
     case "MARKDOWN":
-      return highlight && (field.kind === "TEXT" || field.kind === "MARKDOWN") ? (
+      return textValueOf(field, id);
+    case "TEXT":
+      return highlight && field.name === titleField ? (
         <HighlightedTitle title={id} search={highlight} />
       ) : (
         textValueOf(field, id)

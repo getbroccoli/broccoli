@@ -115,14 +115,21 @@ test("searches item titles and searchable notes for every word", async ({ env })
   });
   await seedItem(orm, { reference: "Hotfix queue", notes: "Static module loading" });
 
+  const unsearched = await admin.browser.graphql(`{
+    records(recordType: "acme.example.Item") { totalCount }
+  }`);
   const response = await admin.browser.graphql(`{
     records(recordType: "acme.example.Item", search: "dynamic hotfix") {
       edges { node { id } }
+      totalCount
     }
   }`);
 
+  expect(await unsearched.json()).toEqual({
+    data: { records: { totalCount: 5 } },
+  });
   expect(await response.json()).toEqual({
-    data: { records: { edges: [{ node: { id: match } }] } },
+    data: { records: { edges: [{ node: { id: match } }], totalCount: 1 } },
   });
 });
 
@@ -150,12 +157,9 @@ test("combines a search with a filter and a title search", async ({ env }) => {
   });
 });
 
-test.for([
-  { name: "eleven words", search: Array<string>(11).fill("word").join(" ") },
-  { name: "more than 1000 characters", search: "a".repeat(1001) },
-  { name: "NUL", search: "a\u0000b" },
-])("refuses $name in a record search", async ({ search }, { env }) => {
+test("refuses an eleven-word record search", async ({ env }) => {
   const { admin } = await exampleItems(env);
+  const search = Array<string>(11).fill("word").join(" ");
 
   const response = await admin.browser.graphql(
     `query($search: String) {

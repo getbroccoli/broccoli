@@ -285,5 +285,11 @@ function stepState(indexes: number[], currentIndex: number): StepState {
 }
 
 function loginRedirect(href: string) {
-  return redirect({ to: "/login", search: { redirect: href }, replace: true });
+  const url = new URL(href, "http://localhost");
+  url.searchParams.delete("q");
+  return redirect({
+    to: "/login",
+    search: { redirect: `${url.pathname}${url.search}${url.hash}` },
+    replace: true,
+  });
 }

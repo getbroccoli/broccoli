@@ -20,6 +20,25 @@ test.for([
   expect(page.edges.map(({ node }) => node.id)).toEqual([match]);
 });
 
+test("searches a searchable title field through the source title column", async ({ orm }) => {
+  const source = await searchSource(orm);
+  const withTitle = {
+    ...source,
+    fields: [{ name: "title", label: "Title", kind: "text" as const, searchable: true }, ...fields],
+  };
+  const match = await seedRow(orm, {
+    title: "Krypton",
+    summary: "Plain",
+    notes: "Plain",
+    code: "Plain",
+  });
+  await seedRow(orm, { title: "Plain", summary: "Plain", notes: "Plain", code: "Plain" });
+
+  const page = await listRecords(SYSTEM, { search: "krypton" }, withTitle);
+
+  expect(page.edges.map(({ node }) => node.id)).toEqual([match]);
+});
+
 test("requires every search word across the title and searchable fields", async ({ orm }) => {
   const source = await searchSource(orm);
   const match = await seedRow(orm, {

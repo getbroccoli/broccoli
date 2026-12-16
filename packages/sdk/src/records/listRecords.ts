@@ -127,10 +127,11 @@ function searchConditionsOf(
   const words = search?.trim().split(/\s+/u).filter(Boolean) ?? [];
   if (words.length === 0) return [];
   const searchable = source.fields.filter(({ searchable }) => searchable);
-  const columns = searchable.map(({ name }) => {
+  const columns = searchable.flatMap(({ name }) => {
     const column = source.columns[name];
-    if (!column) throw new Error(`Searchable field ${name} has no column in the list source.`);
-    return column;
+    if (column) return [column];
+    if (name === source.title.name) return [];
+    throw new Error(`Searchable field ${name} has no column in the list source.`);
   });
   return words.map((word) => {
     const pattern = containsPattern(word);
