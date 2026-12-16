@@ -65,6 +65,7 @@ test.for([
     () => views.save(OWNER, { listId: value, name: "Mine", chips: [] }),
     () => views.delete(OWNER, { listId: value, builtIn: "planned-jobs" }),
     () => views.restoreBuiltIns(OWNER, value),
+    () => views.reorder(OWNER, { listId: value, ids: [] }),
   ];
 
   for (const call of calls) {

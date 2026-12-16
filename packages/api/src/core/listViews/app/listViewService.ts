@@ -12,6 +12,7 @@ import {
   MAX_LIST_VIEWS,
   parseBuiltIn,
   parseListId,
+  parseListViewIds,
   parseListViewChips,
   parseListViewName,
 } from "./listViewInput";
@@ -31,6 +32,7 @@ export interface ListView {
   builtIn: string | null;
   name: string | null;
   hidden: boolean;
+  position: number;
   chips: unknown;
 }
 
@@ -48,6 +50,11 @@ export interface DeleteListViewInput {
   builtIn?: string | null;
 }
 
+export interface ReorderListViewsInput {
+  listId: string;
+  ids: readonly string[];
+}
+
 /** The signed-in person's saved list views, scoped by person and list. */
 export interface ListViewService {
   list: (ctx: SecurityContext, listId: string) => Promise<ListView[]>;
@@ -57,6 +64,7 @@ export interface ListViewService {
     input: DeleteListViewInput,
   ) => Promise<{ deletedViewId: string | null; listView: ListView | null }>;
   restoreBuiltIns: (ctx: SecurityContext, listId: string) => Promise<string[]>;
+  reorder: (ctx: SecurityContext, input: ReorderListViewsInput) => Promise<ListView[]>;
 }
 
 export function createListViewService({
@@ -124,6 +132,21 @@ export function createListViewService({
         return ordered.map(({ id }) => id);
       } catch (error) {
         warnRefused(logger, { userId }, "restore", error);
+        throw error;
+      }
+    },
+    reorder: async (ctx, input) => {
+      const userId = userIdOf(ctx);
+      let listId: string | undefined;
+      try {
+        listId = parseListId(input.listId);
+        const ids = parseListViewIds(input.ids);
+        const rows = await repository.reorder(userId, listId, ids);
+        if (!rows) throw invalidInput([{ field: "ids", code: "invalid" }]);
+        logger.info({ userId, listId, action: "reorder", viewIds: ids }, "List views reordered");
+        return rows.map(present);
+      } catch (error) {
+        warnRefused(logger, { userId, ...(listId ? { listId } : {}) }, "reorder", error);
         throw error;
       }
     },
@@ -265,6 +288,7 @@ function present(row: StoredListView): ListView {
     builtIn: row.builtIn,
     name: row.name,
     hidden: row.hidden,
+    position: row.position,
     chips: row.chips ?? null,
   };
 }

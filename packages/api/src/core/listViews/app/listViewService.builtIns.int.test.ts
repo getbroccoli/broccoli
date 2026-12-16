@@ -124,6 +124,7 @@ test("hides an existing built-in view row when deleted by slug", async ({ orm, s
     name: "My planned",
     hidden: true,
     chips: null,
+    position: 1,
   });
   expect(await views.list(OWNER, LIST_ID)).toEqual([deleted.listView]);
 });
@@ -268,6 +269,7 @@ test.for([
       () => views.save(context, { listId: LIST_ID, name: "Mine", chips: [] }),
       () => views.delete(context, { listId: LIST_ID, id: randomUUID() }),
       () => views.restoreBuiltIns(context, LIST_ID),
+      () => views.reorder(context, { listId: LIST_ID, ids: [] }),
     ];
     for (const call of calls) {
       await expect(call()).rejects.toMatchObject({ code: "UNAUTHENTICATED" });

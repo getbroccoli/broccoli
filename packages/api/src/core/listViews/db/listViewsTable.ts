@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
+  integer,
   jsonb,
   pgTable,
   text,
@@ -29,13 +30,15 @@ export const listViews = pgTable(
     builtIn: text("built_in"),
     name: text("name"),
     hidden: boolean("hidden").notNull().default(false),
+    position: integer("position").notNull().default(0),
     chips: jsonb("chips").$type<unknown>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    index("list_views_user_list_created_idx").on(
+    index("list_views_user_list_position_idx").on(
       table.userId,
       table.listId,
+      table.position,
       table.createdAt,
       table.id,
     ),

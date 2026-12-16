@@ -1,4 +1,4 @@
-import { invalidInput } from "@getbroccoli/sdk";
+import { invalidInput, parseUuid } from "@getbroccoli/sdk";
 import { z } from "zod";
 
 /** The longest name a saved view may have, trimmed. */
@@ -75,6 +75,22 @@ export function parseListId(raw: string): string {
     throw invalidInput([{ field: "listId", code: "invalid" }]);
   }
   return raw;
+}
+
+/** The view row ids to reorder: unique UUIDs within the saved-view budget. */
+export function parseListViewIds(raw: readonly unknown[]): string[] {
+  if (!Array.isArray(raw) || raw.length > MAX_LIST_VIEWS) {
+    throw invalidInput([{ field: "ids", code: "invalid" }]);
+  }
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const value of raw) {
+    const id = typeof value === "string" ? parseUuid(value) : null;
+    if (!id || seen.has(id)) throw invalidInput([{ field: "ids", code: "invalid" }]);
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
 }
 
 /** A module view slug a saved override may be stored under. */
