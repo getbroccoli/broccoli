@@ -1,11 +1,16 @@
 export { applicationErrorOf } from "./applicationError";
 export { createApolloClient } from "./client";
 export {
-  type ChangedRecord,
+  clearCacheForAccess,
   clearRecordListTotals,
+  recordListTotalsReset,
+  recordListTotalsSettled,
+  settleRecordListTotals,
+} from "./accessReset";
+export {
+  type ChangedRecord,
   markRecordsStale,
   onRecordChanged,
-  recordListTotalsReset,
   recordListsRevision,
   TAB_ID,
 } from "./liveRecords";

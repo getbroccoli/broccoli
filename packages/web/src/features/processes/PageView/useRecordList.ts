@@ -72,7 +72,13 @@ function useRecordRows({
     fetchPolicy: "no-cache",
   });
   totalState.observe(records.data, records.loading ? undefined : records.data?.records.totalCount);
-  useRefetchOnRevision(records.refetch, records.loading, revision, totalState.reset);
+  useRefetchOnRevision(
+    records.refetch,
+    records.loading,
+    revision,
+    totalState.reset,
+    totalState.resetPending,
+  );
   const readIds = useReadIds(variables);
   const tooManyGroups = useTooManyGroups(grouped.error, query.group?.name, clearGroup);
   return {

@@ -20,14 +20,6 @@ export interface ChangedRecord {
 /** Grows with every live record change, for lists whose rows the cache does not hold, such as a grouped list's. */
 export const recordListsRevision = makeVar(0);
 
-/** Grows when the viewer's access resets, so lists hide exact totals until they read their records again. */
-export const recordListTotalsReset = makeVar(0);
-
-/** Marks exact list totals stale after a session or permission reset. */
-export function clearRecordListTotals(): void {
-  recordListTotalsReset(recordListTotalsReset() + 1);
-}
-
 /** Matches the app's own record objects, by the interface they implement. */
 const ANY_RECORD = gql`
   fragment ChangedRecord on AnyRecord {
