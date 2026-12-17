@@ -3,6 +3,7 @@ export {
   createAiSettingsService,
   type AiSettingsService,
   type OriginalFileReader,
+  type ReceiptReadingSettings,
 } from "./aiSettingsService";
 export { createExternalAgentChoiceService } from "./externalAgentChoiceService";
 export { readInstanceCredential } from "./instanceCredential";

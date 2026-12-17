@@ -12,6 +12,7 @@ export {
 } from "./recordValue";
 export { permissionObjectOf, registrationOf, takesWritableCustomFields } from "./registrationOf";
 export { moduleOfRecordType } from "./recordTypeModule";
+export { parseReceiptReadRequest, type ParsedReceiptReadInput } from "./receiptRead";
 export {
   RECORD_ATTACHMENT_LINK_PATH,
   RECORD_ATTACHMENTS_PATH,

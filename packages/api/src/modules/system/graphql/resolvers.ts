@@ -82,6 +82,13 @@ export interface UserView {
   operations: string[];
 }
 
+/** The `Ai` object as core reads it; modules add fields and `Ai` resolvers add the rest. */
+export interface AiView {
+  id: string;
+  source: (typeof AI_SOURCES)[keyof typeof AI_SOURCES];
+  openRouterKey: (typeof KEY_ORIGINS)[keyof typeof KEY_ORIGINS] | null;
+}
+
 export function createResolvers(
   {
     orm,
@@ -95,7 +102,10 @@ export function createResolvers(
     mode: Mode;
     /** The sandbox this instance is, in sandbox mode; null otherwise. */
     sandbox: { name: string; release: string } | null;
-    aiSettings: Pick<AiSettingsService, "read" | "save">;
+    aiSettings: Pick<
+      AiSettingsService,
+      "read" | "save" | "readReceiptReading" | "setReceiptReading"
+    >;
     mailSettings: Pick<MailSettingsService, "read" | "save" | "sendTestEmail">;
     /** The build's profiles; Owner's operations hold every core and module one. */
     profiles: ProfileDefinitions;
@@ -119,6 +129,12 @@ export function createResolvers(
               operations: profiles.OWNER.operations.filter((operation) => security.can(operation)),
             }
           : null;
+      },
+    },
+    Ai: {
+      receiptReading: async (_parent, _args, context) => {
+        const reading = await aiSettings.readReceiptReading(context.getActor());
+        return { allowed: reading.allowed, available: reading.available };
       },
     },
     Setup: {
@@ -187,6 +203,12 @@ export function createResolvers(
           await mailSettings.sendTestEmail(actor);
           return { setup: await readSetup(actor) };
         }, ["UNAVAILABLE", "CONFLICT"]),
+      setReceiptReading: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["AiSetReceiptReadingPayload"]>(async () => {
+          const actor = context.getActor();
+          await aiSettings.setReceiptReading(actor, input.allowed);
+          return { ai: toGraphql(await aiSettings.read(actor)) };
+        }, ["UNAVAILABLE"]),
     },
   };
 }
@@ -216,7 +238,7 @@ export async function readSetupView(
   };
 }
 
-function toGraphql(ai: AiConfig | null) {
+function toGraphql(ai: AiConfig | null): AiView | null {
   return (
     ai && {
       id: "ai",

@@ -1,3 +1,4 @@
+export { AiSettings } from "./AiSettings";
 export { DepartmentSettings, DepartmentStack } from "./DepartmentSettings";
 export {
   CustomFieldSettings,

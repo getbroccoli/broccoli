@@ -1,3 +1,36 @@
+query AiSettings {
+  setup {
+    id
+    ai {
+      id
+      receiptReading {
+        allowed
+        available
+      }
+    }
+  }
+}
+
+mutation SetReceiptReading($input: AiReceiptReadingInput!) {
+  system {
+    setReceiptReading(input: $input) {
+      ai {
+        id
+        receiptReading {
+          allowed
+          available
+        }
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
 query EmailSettings {
   setup {
     id

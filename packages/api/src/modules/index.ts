@@ -45,6 +45,7 @@ import { perRequest } from "../core/graphql";
 import {
   checkHistoryCauses,
   checkRecordPorts,
+  createReceiptReadService,
   createRecordsHandle,
   historyCausesOf,
   recordProcessActions,
@@ -174,11 +175,20 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
   const setFields: CustomFields["setFields"] = (...args) => customFields.setFields(...args);
   // Names a history line's author by the employee behind their user, for the handle and GraphQL.
   const recordAuthorEmployees = createRecordAuthorEmployees(core);
+  const attachments = attachmentDeps(core);
+  const receiptReads = createReceiptReadService({
+    orm: core.orm,
+    transact: core.transact,
+    logger: core.logger,
+    jobs: core.jobs,
+    files: attachments.files,
+    aiSettings,
+  });
   // The record handle modules get and core's own GraphQL mutation saves through.
   const records = createRecordsHandle(
     core.orm,
     () => allRecordTypes,
-    attachmentDeps(core),
+    attachments,
     setFields,
     employees,
     () => labels,
@@ -190,6 +200,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     ...core,
     ...{ employees, bankHolidays, approvals, tasks, companyCurrency },
     records,
+    files: receiptReads,
     decisions: aiSettings.decisions,
     perRequest,
     readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
@@ -363,6 +374,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
       sandbox: deployment.mode === "sandbox" ? deployment : null,
       profiles,
       aiSettings,
+      receiptReads,
       mailSettings: mail.mailSettings,
       passwordResetEmail: mail.passwordResetEmail,
       addApprovedPeople: importServices.addApprovedPeople,

@@ -34,6 +34,7 @@ export type {
   SetupDemo,
   AiSettingsService,
   OriginalFileReader,
+  ReceiptReadingSettings,
   InstanceMailer,
   MailIntegration,
   MailSettingsService,
