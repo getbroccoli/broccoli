@@ -7,6 +7,19 @@ A manual check that a module's app pages open at their own addresses in the main
 1. Follow steps 1 and 2 in [module records](module-records.md#setup) to set up the owner and load the example. Add two new employees, Ben Abbott and Samuel Abbott, and invite both, selecting Coordinator in Ben's invite dialog. Accept each invitation in its own private browser profile and stay signed in there for their checks. The owner holds every module grant, so needs no Asset manager profile.
 2. Run the seed SQL from step 3 of [module records](module-records.md#setup) once, with Ben Abbott's and Samuel Abbott's employee IDs.
 
+## Management section
+
+At desktop width and at 390 px:
+
+- [ ] As Ben, the left menu shows "MANAGEMENT" after "Your agent", with "All items" under it; "All items" opens `/all-items` in the main layout.
+- [ ] As Ben, the "MANAGEMENT" label's font size, weight, colour, letter spacing and text transform match the Settings "Areas" label.
+- [ ] As Ben on `/all-items`, only "All items" is highlighted, not a main entry too.
+- [ ] As Ben at 390 px, the label is hidden and "All items" follows the main entries in the scrolling strip; scrolling to it opens `/all-items`.
+- [ ] As Samuel, neither the menu nor the page shows "Management"; typing `/all-items` opens the page showing only the items his grants allow, without any Assets data he could not read before.
+- [ ] As the owner, the main entries, their order and icons are unchanged and no "Management" label shows; Settings still shows "Areas" and "System" unchanged.
+- [ ] With the Example module off or its package absent, no person sees a "Management" label.
+- [ ] The app pages and processes of this checklist still open from their entries.
+
 ## As the owner, who may do what an asset manager may
 
 - [ ] The app menu shows Assets after the manual processes' entries; it opens `/assets` in the main layout, with the menu on screen.

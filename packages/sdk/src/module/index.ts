@@ -3,7 +3,12 @@ export { defineModule, SDK_VERSION } from "./defineModule";
 export { MENU_ICONS, type MenuIcon } from "./menuIcons";
 
 // Public types.
-export type { AppPageDeclaration, PageActionRegistration, PageActionResult } from "./appPages";
+export type {
+  AppMenuSection,
+  AppPageDeclaration,
+  PageActionRegistration,
+  PageActionResult,
+} from "./appPages";
 export type { ModuleDefinition } from "./defineModule";
 export type {
   DemoPart,

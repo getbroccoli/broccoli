@@ -147,6 +147,13 @@ const itemEditPage: AppPageDeclaration = {
 const itemListPage: AppPageDeclaration = {
   path: "/all-items",
   frame: "app",
+  menu: {
+    label: "All items",
+    position: 10,
+    icon: "list-checks",
+    section: "MANAGEMENT",
+    requiresProfile: "COORDINATOR",
+  },
   catalog: "^0.1.38",
   spec: {
     root: "page",

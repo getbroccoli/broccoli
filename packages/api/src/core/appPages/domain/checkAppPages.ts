@@ -1,4 +1,8 @@
-import type { AppPageDeclaration, PageActionRegistration } from "@getbroccoli/sdk/module";
+import type {
+  AppMenuSection,
+  AppPageDeclaration,
+  PageActionRegistration,
+} from "@getbroccoli/sdk/module";
 import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 import type { ModulePermissions } from "@getbroccoli/sdk/security";
 import type { PageActionBinding, PageElement, PageSpec } from "@getbroccoli/web-sdk/pages";
@@ -47,7 +51,7 @@ export interface CheckedAppPage {
   moduleId: string;
   path: string;
   segments: readonly PathSegment[];
-  menu: NonNullable<AppPageDeclaration["menu"]> | null;
+  menu: (NonNullable<AppPageDeclaration["menu"]> & { section: AppMenuSection }) | null;
   /** The params that address a record, by name; the other params are plain text. */
   recordParams: Readonly<Record<string, RecordParam>>;
   spec: PageSpec;
@@ -123,6 +127,13 @@ function checkedPage(
   if (page.menu && page.menu.position === undefined) return "has a menu entry without a position";
   const menuReason = menuProblem(page.menu);
   if (menuReason) return menuReason;
+  const section = page.menu?.section;
+  if (section !== undefined && section !== "MAIN" && section !== "MANAGEMENT") {
+    return "has a menu entry whose section is not MAIN or MANAGEMENT";
+  }
+  if (section === "MANAGEMENT" && page.menu?.requiresProfile === undefined) {
+    return "has a menu entry in section MANAGEMENT without requiresProfile";
+  }
   const profile = page.menu?.requiresProfile;
   if (profile !== undefined && !declaresProfile(moduleId, profile, permissions)) {
     return `has a menu entry requiring profile ${profile}, which the module does not declare`;
@@ -188,6 +199,7 @@ function checkedMenu(menu: AppPageDeclaration["menu"]): CheckedAppPage["menu"] {
   return {
     label,
     position,
+    section: menu.section === "MANAGEMENT" ? "MANAGEMENT" : "MAIN",
     ...(typeof icon === "string" ? { icon } : {}),
     ...(typeof requiresProfile === "string" ? { requiresProfile } : {}),
   };

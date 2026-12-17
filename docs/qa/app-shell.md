@@ -11,6 +11,7 @@ A manual check of the left menu, the workspace menu, Settings and the profile me
 ## App menu
 
 - [ ] The left menu shows the workspace menu at the top, "Today", "Tasks" with the count of tasks that need you, then "People", "Time off" and "Your agent", and the profile button at the bottom.
+- [ ] The menu has no "Management" label unless the person holds a management entry's profile.
 - [ ] "Today" is highlighted only on Today, not on other pages.
 - [ ] The workspace menu opens with the company's logo and name, then "Settings"; with demo data, "Exit demo" under "Demo". It never shows "Reset setup", which is in Settings, "Workspace".
 - [ ] Signed in as a person who holds no `MANAGE_WORKSPACE` but an operation that opens a settings page, such as Time off settings, the workspace menu has "Settings". With demo data and no `RESET_WORKSPACE`, it has no "Demo" section.

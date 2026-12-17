@@ -1,7 +1,7 @@
 import { type Icon } from "@phosphor-icons/react";
 import { type LinkProps } from "@tanstack/react-router";
 
-import { activeMenuPath } from "./activeMenuPath";
+import { activeIndexOf } from "./activeMenuPath";
 import { NavLink } from "./NavLink";
 
 export interface NavItem {
@@ -27,11 +27,13 @@ type Props = {
   items: NavItem[];
   /** The current address, when the list picks its one active entry; without it each link follows the router. */
   activePath?: string;
+  /** The entries of the other lists that share this address, so only one entry across them is active. */
+  otherItems?: NavItem[];
 };
 
 /** A labelled list of menu links. */
-export function NavList({ label, items, activePath }: Props) {
-  const activeIndex = activeIndexOf(items, activePath);
+export function NavList({ label, items, activePath, otherItems }: Props) {
+  const activeIndex = activeIndexOf(items, activePath, otherItems);
   return (
     <nav aria-label={label} className="flex gap-0.5 md:flex-col">
       {items.map((item, index) => (
@@ -43,17 +45,4 @@ export function NavList({ label, items, activePath }: Props) {
       ))}
     </nav>
   );
-}
-
-/** The index of the first entry whose address the path belongs to, or -1 for none. */
-function activeIndexOf(items: readonly NavItem[], activePath: string | undefined): number {
-  if (activePath === undefined) return -1;
-  const destinations = items.flatMap((item) => destinationOf(item) ?? []);
-  const winner = activeMenuPath(activePath, destinations);
-  return winner === null ? -1 : items.findIndex((item) => destinationOf(item) === winner);
-}
-
-/** The address an entry opens. */
-function destinationOf(item: NavItem): string | null {
-  return item.path ?? (typeof item.to === "string" ? item.to : null);
 }

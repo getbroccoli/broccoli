@@ -1,5 +1,16 @@
 # @getbroccoli/sdk
 
+## 0.1.37
+
+### Added
+
+- `AppPageDeclaration.menu.section` (`AppMenuSection`), `"MAIN"` (the default) or `"MANAGEMENT"`. A `MANAGEMENT` entry must name `requiresProfile` and shows under the left menu's Management label, after the main entries; GraphQL `appMenu` returns each entry's `section`.
+- The module guide explains the Management section.
+
+### What to change in your module
+
+- Nothing required. To list a page for holders of a module profile under the left menu's Management label, add `section: "MANAGEMENT"` with `requiresProfile`.
+
 ## 0.1.36
 
 ### Added
