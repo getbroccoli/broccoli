@@ -22,6 +22,12 @@ import {
   type RecordListParsing,
   registrationOf,
 } from "../domain";
+import {
+  createRecordExportService,
+  type RecordExportInput,
+  type RecordExportResult,
+  type RecordExportWiring,
+} from "./recordExportService";
 
 /**
  * The full name of each employee the caller may read, by employee id; other ids are left out.
@@ -63,6 +69,24 @@ export interface RecordPortService {
     ids: readonly string[],
     fields?: readonly string[] | null,
   ) => Promise<RecordRow[]>;
+  /**
+   * Up to 10,000 records the caller may read that meet the filters, search and order, as a CSV
+   * file named after the type's plural label; refuses as `listRecords`, as an unknown or empty
+   * `fields` list, and with `ExportTooManyRowsError` when another record follows the 10,000th.
+   */
+  exportRecords: (
+    ctx: SecurityContext,
+    recordType: RecordType,
+    input: RecordExportInput,
+  ) => Promise<RecordExportResult>;
+}
+
+/** What the record port service needs besides the registry: names for people and export lookups. */
+export interface RecordPortDependencies {
+  /** The full name of each employee the caller may read, by id; used for groups and exports. */
+  readEmployeeNames?: ReadEmployeeNames;
+  /** The readers and label list `exportRecords` resolves its cells with. */
+  exportRecords?: RecordExportWiring;
 }
 
 /** A ported record type as screens discover it. */
@@ -94,8 +118,19 @@ export interface RecordListPage extends Connection<RecordRow> {
 
 export function createRecordPortService(
   registry: RecordTypeRegistry,
-  readEmployeeNames: ReadEmployeeNames = () => Promise.resolve(new Map<string, string>()),
+  dependencies: RecordPortDependencies = {},
 ): RecordPortService {
+  const readEmployeeNames =
+    dependencies.readEmployeeNames ?? (() => Promise.resolve(new Map<string, string>()));
+  const exportService = dependencies.exportRecords
+    ? createRecordExportService({
+        registry,
+        readEmployeeNames,
+        readablePortOf: (ctx, recordType) =>
+          readablePort(ctx, recordType, registrationOf(registry, recordType)),
+        ...dependencies.exportRecords,
+      })
+    : undefined;
   const parsing = (ctx: SecurityContext): RecordListParsing => ({
     employeeId: ctx.user?.employeeId ?? null,
     // The port check made every link reach a registered type.
@@ -177,6 +212,10 @@ export function createRecordPortService(
       const port = await readablePort(ctx, recordType, registration);
       const source = { recordType, registration: registration!, port };
       return readPortRows(ctx, source, ids, shownFields(port, fields));
+    },
+    exportRecords: (ctx, recordType, input) => {
+      if (!exportService) throw new Error("Record exports are not configured.");
+      return exportService.exportRecords(ctx, recordType, input);
     },
   };
   return service;

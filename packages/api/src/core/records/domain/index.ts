@@ -32,6 +32,19 @@ export {
   type RecordListInput,
   type RecordListParsing,
 } from "./recordListArgs";
+export {
+  EXPORT_MAX_ROWS,
+  EXPORT_TOO_MANY_ROWS_MESSAGE,
+  ExportTooManyRowsError,
+  exportFileNameOf,
+  RECORD_EXPORT_CREATED_BY,
+  recordExportCellsOf,
+  recordExportColumnsOf,
+  recordExportFieldNamesOf,
+  recordExportRefusalOf,
+  type RecordExportColumn,
+  type RecordExportLookups,
+} from "./recordExport";
 export { orderedGroups, type RecordGroupRow } from "./recordGroups";
 export { withPortReferences } from "./withPortReferences";
 export {

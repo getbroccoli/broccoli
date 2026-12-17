@@ -42,7 +42,9 @@ export {
   MAX_RECORD_READ_IDS,
   type ReadEmployeeNames,
   type RecordListPage,
+  type RecordPortDependencies,
   type RecordPortService,
   type RecordRow,
   type RecordTypeDescription,
 } from "./recordPortService";
+export { type ReadLabels } from "./recordExportService";

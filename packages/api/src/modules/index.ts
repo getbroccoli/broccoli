@@ -479,6 +479,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
         core,
         allRecordTypes,
         recordAuthorEmployees,
+        labels.list,
         (ctx, tx, change) => records.saveField(ctx, tx, change),
         historyCauseLabels,
         companyCurrency,

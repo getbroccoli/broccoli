@@ -14,6 +14,8 @@ export type RecordListToolbarProps = {
   searchHint: string | undefined;
   /** The filter input's placeholder naming the records and fields it searches. */
   searchPlaceholder: string | undefined;
+  /** The record type an export downloads, when the viewer may read its list. */
+  recordType?: string;
   actions?: ReactNode;
 };
 
@@ -80,6 +82,8 @@ export function recordListToolbar({
     end: (props.actions || sorts || hasColumnMenu || list.query.groupFields.length > 0) && (
       <RecordListToolbarEnd {...parts} sorts={sorts} />
     ),
-    menu: main && <RecordListToolbarMenu list={parts.list} />,
+    menu: (main || props.recordType) && (
+      <RecordListToolbarMenu list={parts.list} recordType={parts.recordType} />
+    ),
   };
 }

@@ -3,10 +3,15 @@ import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import { createLabelService } from "../../src/core/labels";
 import { createLogger } from "../../src/core/logger";
-import { createRecordsHandle } from "../../src/core/records";
+import {
+  createRecordHistoryReaderService,
+  createRecordsHandle,
+  type RecordPortDependencies,
+} from "../../src/core/records";
 import {
   createEmployeesHandle,
   createRecordAuthorEmployees,
+  createRecordPersonNames,
   securityForWrite,
 } from "../../src/modules/employees";
 import { agentConnectionService } from "./agentConnectionService";
@@ -34,6 +39,30 @@ export function recordsHandle(orm: Orm, recordTypes: RecordTypeRegistry = {}): R
     () => labels,
     createRecordAuthorEmployees({ orm }),
   );
+}
+
+/** What a record port needs to export lists on `orm`, wired to real labels, history and names. */
+export function recordExportDependencies(
+  orm: Orm,
+  recordTypes: RecordTypeRegistry,
+): RecordPortDependencies {
+  const logger = createLogger("silent");
+  const labels = createLabelService({
+    orm,
+    recordTypes,
+    logger,
+    transact: testTransactor(orm),
+    securityForWrite,
+  });
+  return {
+    readEmployeeNames: createRecordPersonNames({ orm }),
+    exportRecords: {
+      readEmployeesByUser: createRecordAuthorEmployees({ orm }),
+      readLabels: labels.list,
+      reader: createRecordHistoryReaderService(orm, recordTypes),
+      logger,
+    },
+  };
 }
 
 /** A test handle stands beside no custom fields service, so no test writes a field through it. */

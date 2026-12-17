@@ -65,7 +65,8 @@ export function RecordListPart({
   const main = hasToolbar || query.views.length > 0;
   const hasFilterBar = Boolean(element.props.filterBar && type);
   const canFilter = viewer.canFilter;
-  const showControls = main || hasFilterBar || personal.canRestore;
+  const refused = types.data && !type;
+  const showControls = main || hasFilterBar || personal.canRestore || canExportOf(type, refused);
   const filtered =
     Boolean(query.search) || query.viewerFilter.length > 0 || viewer.chipFilters.length > 0;
   // The first list of a tab counts it; it reports after each load.
@@ -78,7 +79,6 @@ export function RecordListPart({
   );
   const fields = columnsFieldsOf(columns, type);
   const labels = useLinkedLabels(fields, rows);
-  const refused = types.data && !type;
   const failed =
     (types.error && !types.data) ||
     (listRead.error && !listRead.data) ||
@@ -151,6 +151,7 @@ export function RecordListPart({
             hasFilterBar && type
               ? t("filters.searchRecords", { records: type.labelPlural.toLowerCase() })
               : undefined,
+          recordType: canExportOf(type, refused) ? element.props.recordType : undefined,
           actions: !fold && !emptyLine && slots?.actions,
           reopen: foldedEmpty ? () => setOpen(true) : undefined,
           inCard,
@@ -223,6 +224,11 @@ export function RecordListPart({
       {showResults && (emptyLine ? emptyList : list)}
     </div>
   );
+}
+
+/** Whether a list shows Export CSV: its record type is known and the viewer was not refused. */
+function canExportOf(type: ListRecordType | undefined, refused: boolean | undefined) {
+  return Boolean(type) && !refused;
 }
 
 /** What a list's bulk bar sets: the fields its `bulkSetFields` name, as the record type describes them. */

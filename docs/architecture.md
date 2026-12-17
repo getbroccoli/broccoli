@@ -43,6 +43,8 @@ GraphQL is the web app’s internal contract. Each module owns its schema and re
 
 The server allows one namespace and one operation per mutation because GraphQL guarantees serial execution only at the root. Payloads return changed objects and typed business failures. Authentication and authorization failures remain top-level errors. Update inputs omit unchanged fields, clear nullable fields with `null`, and set fields supplied with a value. Calendar dates stay `YYYY-MM-DD` strings. Date-times identify instants and come back in UTC. [API rules](code-quality.md#api)
 
+A filtered record list also downloads through the record port: `POST /api/record-exports` returns at most 10,000 readable records matching the list's filters, search and order as a CSV attachment, limited to the port's fields and the caller's read grants. A larger match answers with the row-cap refusal instead of a partial file.
+
 Express and Apollo serve the app and API on one origin. HTTP handles bounded file uploads, and a worker isolates untrusted workbook parsing from the API thread. Core owns attachment uploads and downloads for record types that turn them on, checked against the record's read and update rights.
 
 ## 3. MCP

@@ -29,6 +29,7 @@ export {
   permissionCheckService,
   readProfileDefinitions,
   recordAttachmentService,
+  recordExportDependencies,
   recordHistory,
   recordProcessActions,
   recordsHandle,
@@ -40,6 +41,7 @@ export {
   testTransactor,
   transactor,
   type TestSeed,
+  withLabels,
 } from "@getbroccoli/api/testing";
 export { buildExampleVersion, exampleJournal } from "./buildExampleVersion";
 export { buildExamplePackage } from "./buildExamplePackage";
