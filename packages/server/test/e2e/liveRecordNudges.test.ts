@@ -1,11 +1,14 @@
 import { TestEnv } from "@getbroccoli/api/testing";
+import { exampleMigrations, exampleModule } from "@getbroccoli/module-example";
 import { seedItem } from "@getbroccoli/module-example/testing";
+import type { PageActionRegistration } from "@getbroccoli/sdk/module";
 import { onTestFinished } from "vitest";
 
 import {
   type Browser,
   databaseFor,
   expect,
+  ITEM_TYPE,
   REQUEST_TIME_OFF,
   setUpRequests,
   signInEmployee,
@@ -22,6 +25,27 @@ const SET_MANAGERS = `mutation SetManagers($input: EmployeeSetManagersInput!) {
 const CHANGE_PERMISSION_PROFILES = `mutation Change($input: EmployeeChangePermissionProfilesInput!) {
   employees { changePermissionProfiles(input: $input) { error { __typename } } }
 }`;
+
+const deletingExample = {
+  migrations: exampleMigrations,
+  definition: {
+    ...exampleModule,
+    create: (dependencies: Parameters<typeof exampleModule.create>[0]) => {
+      const example = exampleModule.create(dependencies);
+      return {
+        ...example,
+        pageActions: {
+          ...example.pageActions,
+          "acme.example.deleteItem": {
+            params: example.pageActions["acme.example.shareItem"].params,
+            run: (ctx, tx, { itemId }) =>
+              dependencies.records.delete(ctx, tx, { recordType: ITEM_TYPE, recordId: itemId }),
+          } satisfies PageActionRegistration<{ itemId: string }>,
+        },
+      };
+    },
+  },
+};
 
 test("a change reaches every tab whose user reads the record, except the tab that made it", async ({
   env,
@@ -67,6 +91,59 @@ test("a former manager's tab no longer hears of their former report's changes", 
     expect(await formerManager.next(300)).toBeNull();
   } finally {
     await formerManager.cancel();
+  }
+});
+
+test("an unshared deletion nudges its former assignee's tab and keeps its history private", async () => {
+  const env = await TestEnv.start({ modules: [deletingExample] });
+  onTestFinished(() => env.stop());
+  const { browser: owner } = await env.signInAsOwner();
+  const assignee = await signInEmployee(env, "Sam", ["acme.example.ITEM_OWNER"]);
+  const colleague = await signInEmployee(env, "Carl");
+  const orm = databaseFor(env);
+  const id = await seedItem(orm, {
+    reference: "Private",
+    assigneeId: assignee.id,
+    shared: "false",
+  });
+  const marker = await seedItem(orm, { reference: "Shared", assigneeId: null, shared: "true" });
+  const run = `mutation($input: AppPageCallInput!) {
+    appPages { call(input: $input) { error { __typename } } }
+  }`;
+  const assigneeTab = await openTab(assignee.browser, "assignee-reader");
+  const colleagueTab = await openTab(colleague.browser, "colleague");
+  try {
+    const deleted = await graphqlFromTab(assignee.browser, "assignee-writer", run, {
+      input: { action: "acme.example.deleteItem", valuesJson: { itemId: id } },
+    });
+    expect(await deleted.json()).toEqual({ data: { appPages: { call: { error: null } } } });
+    // Both tabs can read this later nudge, which bounds the check for the private one.
+    const saved = await graphqlFromTab(owner, "owner", run, {
+      input: { action: "acme.example.updateItem", valuesJson: { itemId: marker, points: 3 } },
+    });
+    expect(await saved.json()).toEqual({ data: { appPages: { call: { error: null } } } });
+
+    expect.soft(JSON.parse((await assigneeTab.next()) ?? "null")).toEqual({
+      type: "records.changed",
+      records: [{ type: ITEM_TYPE, id, operation: "DELETED" }],
+    });
+    expect.soft(JSON.parse((await colleagueTab.next()) ?? "null")).toEqual({
+      type: "records.changed",
+      records: [{ type: ITEM_TYPE, id: marker, operation: "UPDATED" }],
+    });
+
+    const history = `query($id: ID!) {
+      recordHistory(recordType: "acme.example.Item", recordId: $id) { edges { node { operation } } }
+    }`;
+    expect(await (await assignee.browser.graphql(history, { id })).json()).toMatchObject({
+      data: null,
+      errors: [{ extensions: { code: "FORBIDDEN" } }],
+    });
+    expect(await (await owner.graphql(history, { id })).json()).toMatchObject({
+      data: { recordHistory: { edges: [{ node: { operation: "DELETED" } }] } },
+    });
+  } finally {
+    await Promise.all([assigneeTab.cancel(), colleagueTab.cancel()]);
   }
 });
 

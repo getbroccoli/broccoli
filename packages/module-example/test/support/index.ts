@@ -45,10 +45,11 @@ export { buildExampleVersion, exampleJournal } from "./buildExampleVersion";
 export { buildExamplePackage } from "./buildExamplePackage";
 export { exampleProcessActions } from "./exampleProcessActions";
 export { seedItem, seedAsset } from "./seedExample";
-export { itemRecords } from "./itemRecords";
+export { exampleProfiles, itemRecords } from "./itemRecords";
 export { assetPages } from "./assetPages";
 export { assetCustomFields } from "./assetCustomFields";
 export { itemLabelPort } from "./itemLabelPort";
 export { exampleModule, itemRecordType, assetRecordType } from "../../src";
 
 export { attachmentItems, ITEM_TYPE, PDF } from "./attachmentItems";
+export { privateItems } from "./privateItems";

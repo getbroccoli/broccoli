@@ -73,6 +73,7 @@ import {
   employeeDirectory,
   employeeRecordType,
   employeesModule,
+  securityForWrite,
 } from "./employees";
 import { externalAgentsModule } from "./externalAgents";
 import { createImportServices, importsModule } from "./imports";
@@ -225,6 +226,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   const customFields = createCustomFieldsWithProfileHistory({
     ...core,
     employees,
+    securityForWrite,
     recordTypes,
     modules: [...created].map(([id, { fields }]) => ({ id, fields })),
     processes: { fieldsInUse },
@@ -419,7 +421,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
         ]),
   ];
   const allRecordTypes = allRecordTypesOf(manifests, customFields, core.orm);
-  const labels = createLabelService({ ...core, recordTypes: allRecordTypes });
+  const labels = createLabelService({ ...core, recordTypes: allRecordTypes, securityForWrite });
   const listViews = createListViewService({ orm: core.orm, logger: core.logger });
   // One app-page service: the manifest opens records through it, and so does a task's approval link.
   const appPages = problems.need(() => createAppPages(core, pageDeclarations, allRecordTypes));

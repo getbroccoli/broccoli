@@ -4,13 +4,14 @@ import type {
   HistoryLine,
   RecordAttachment,
   RecordAttachmentInput,
+  Records,
   RecordType,
 } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import type { FileStorageService } from "../../files";
 import { ATTACHMENT_SORT_VALUES, recordAttachmentRepository } from "../db";
-import { registrationOf } from "../domain";
+import { recordRefusalDetails, registrationOf } from "../domain";
 import {
   createRecordAttachmentLinkService,
   type RecordAttachmentLinkDependencies,
@@ -23,6 +24,7 @@ import {
   checkedAttachmentTarget,
   enabledRegistration,
   readableType,
+  requireLockedAttachmentChange,
   READ_REFUSAL,
   RECORD_NOT_FOUND,
   refuse,
@@ -100,12 +102,14 @@ export interface RecordAttachmentService extends RecordAttachmentLinkService {
 /** The service's dependencies; the link dependencies are taken for the upload link's methods. */
 export type RecordAttachmentServiceDependencies = RecordAttachmentLinkDependencies & {
   files: Pick<FileStorageService, "storeFile" | "deleteFiles" | "readFile">;
+  securityForWrite: Records["securityForWrite"];
 };
 
 export function createRecordAttachmentService(
   dependencies: RecordAttachmentServiceDependencies,
 ): RecordAttachmentService {
-  const { orm, registry, transact, logger, files, clock = () => new Date() } = dependencies;
+  const { orm, registry, transact, logger, files, securityForWrite } = dependencies;
+  const { clock = () => new Date() } = dependencies;
   const reader = createRecordHistoryReaderService(orm, registry);
   const history = createRecordHistoryService();
   const lookup: AttachmentLookup = { orm, registry, reader, logger };
@@ -114,7 +118,10 @@ export function createRecordAttachmentService(
     const registration = readableType(registry, type, logger);
     const canonicalId = registration.canonicalId(id);
     if (!canonicalId || !(await canRead(ctx, reader, type, canonicalId))) {
-      throw refuse(logger, "FORBIDDEN", READ_REFUSAL, { recordType: type });
+      throw refuse(logger, "FORBIDDEN", READ_REFUSAL, {
+        recordType: type,
+        ...(await recordRefusalDetails(registration, canonicalId ?? undefined, "read")),
+      });
     }
     return canonicalId;
   };
@@ -184,13 +191,29 @@ export function createRecordAttachmentService(
 
     delete: async (ctx, id) => {
       const attachment = await visibleAttachment(ctx, id, lookup);
-      if (!(await canChangeRecord(ctx, reader, attachment.recordType, attachment.recordId))) {
+      const { recordType, recordId } = attachment;
+      const registration = registrationOf(registry, recordType);
+      const scoped =
+        registration && "permissions" in registration && registration.property
+          ? registration
+          : undefined;
+      if (!scoped && !(await canChangeRecord(ctx, reader, recordType, recordId))) {
         throw refuse(logger, "FORBIDDEN", CHANGE_REFUSAL, {
           attachmentId: attachment.id,
           recordType: attachment.recordType,
+          ...(await recordRefusalDetails(registration, recordId, "update")),
         });
       }
       const line = await transact(async (tx) => {
+        if (scoped) {
+          await requireLockedAttachmentChange(
+            securityForWrite(ctx, tx),
+            tx,
+            scoped,
+            attachment,
+            logger,
+          );
+        }
         const deleted = await recordAttachmentRepository(tx).deleteById(attachment.id);
         if (!deleted) {
           throw refuse(logger, "NOT_FOUND", "Attachment not found.", {
@@ -215,13 +238,19 @@ export function createRecordAttachmentService(
     readDownload: async (ctx, id) => {
       const parsed = parseUuid(id);
       const attachment = parsed ? await recordAttachmentRepository(orm).findById(parsed) : null;
-      if (!attachment || !enabledRegistration(registry, attachment.recordType)) {
+      const registration = attachment && enabledRegistration(registry, attachment.recordType);
+      if (!attachment || !registration) {
         logger.warn({ reason: "NOT_FOUND", attachmentId: parsed }, "Record attachment refused");
         return null;
       }
       if (!(await canRead(ctx, reader, attachment.recordType, attachment.recordId))) {
         logger.warn(
-          { reason: "NOT_FOUND", attachmentId: attachment.id, recordType: attachment.recordType },
+          {
+            reason: "NOT_FOUND",
+            attachmentId: attachment.id,
+            recordType: attachment.recordType,
+            ...(await recordRefusalDetails(registration, attachment.recordId, "read")),
+          },
           "Record attachment refused",
         );
         return null;

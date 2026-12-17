@@ -1,8 +1,9 @@
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
-import type { Tx } from "@getbroccoli/sdk/db";
+import { ormOf, Transaction, type Tx } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type {
   FieldDescription,
+  Records,
   RecordStorage,
   RecordType,
   RecordTypeRegistration,
@@ -11,7 +12,7 @@ import type {
 import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { lockRecordRow } from "../db";
-import { editableFieldsOf } from "../domain";
+import { editableFieldsOf, recordFacts } from "../domain";
 import {
   type FieldColumns,
   columnsOfField,
@@ -61,15 +62,18 @@ export function createRecordFieldSaveService({
   recordTypes,
   employees,
   logger,
+  securityForWrite,
 }: {
   recordTypes: () => RecordTypeRegistry;
   employees: Employees;
   logger: Logger;
+  securityForWrite: Records["securityForWrite"];
 }): RecordFieldSaveService {
   const dependencies = {
     recordTypes,
     employees,
     logger,
+    securityForWrite,
     history: createRecordHistoryService(),
   };
   return {
@@ -80,11 +84,12 @@ export function createRecordFieldSaveService({
   };
 }
 
-/** What a save reads and writes with: the registry, people, log and history. */
+/** What a save reads and writes with: the registry, people, log, transaction binding and history. */
 type Dependencies = {
   recordTypes: () => RecordTypeRegistry;
   employees: Employees;
   logger: Logger;
+  securityForWrite: Records["securityForWrite"];
   history: RecordHistoryService;
 };
 
@@ -102,6 +107,7 @@ async function save(
   const source = sourceOf(registry, recordType, recordId, sent);
   try {
     requireAgentWriteScope(ctx);
+    const checked = dependencies.securityForWrite(ctx, tx);
     const current = await lockRecordRow(
       tx,
       source.storage,
@@ -109,20 +115,22 @@ async function save(
       lockColumnsOf(source.fields),
     );
     if (!current) throw cannotChange(source.label, sent[0]?.[0] ?? "");
-    await requireEditable(
-      ctx,
-      source,
-      sent.map(([field]) => field),
-    );
-    const changed = await changedFieldsOf(dependencies, ctx, registry, source, sent, current);
+    const fields = sent.map(([field]) => field);
+    const before = await requireEditable(checked, tx, source, fields);
+    const changed = await changedFieldsOf(dependencies, checked, registry, source, sent, current);
     if (changed.length === 0) return;
-    await writeFieldColumns(tx, source.storage, source.id, changed);
+    await writeAndCheckDestination(checked, tx, source, fields, changed, before);
     await appendHistory(dependencies, ctx, tx, registry, source, recordType, changed);
     for (const change of changed) {
       await callFieldSaved(ctx, tx, source.registration, source.id, change);
     }
     logger.info(
-      { recordType, recordId: source.id, fields: fieldNamesOf(changed), outcome: "pending_commit" },
+      {
+        recordType,
+        recordId: source.id,
+        fields: changed.map(({ description }) => description.name),
+        outcome: "pending_commit",
+      },
       "Record field changes pending commit",
     );
   } catch (error) {
@@ -153,6 +161,36 @@ async function changedFieldsOf(
   );
 }
 
+/** A refused property change rolls back the write even if the caller continues the transaction. */
+async function writeAndCheckDestination(
+  ctx: SecurityContext,
+  tx: Tx,
+  { registration, storage, id, label }: RecordSource,
+  fields: readonly string[],
+  changed: readonly ChangedField[],
+  before: Awaited<ReturnType<typeof requireEditable>>,
+): Promise<void> {
+  if (!before || !("permissions" in registration) || !registration.property) {
+    return writeFieldColumns(tx, storage, id, changed);
+  }
+  // The property's expression can depend on several columns or database normalization.
+  await ormOf(tx).transaction(async (orm) => {
+    const pending = new Transaction(orm, tx.hop);
+    try {
+      await writeFieldColumns(pending, storage, id, changed);
+      const after = await recordFacts(registration, id, pending);
+      if (!after) throw cannotChange(label, fields[0] ?? "");
+      if (after.storedValue !== before.storedValue) {
+        await ctx.requireWrite(registration.permissions.object, [after.subject], fields, {
+          record: after.record,
+        });
+      }
+    } finally {
+      pending.end();
+    }
+  });
+}
+
 /** Appends one UPDATED history line for every changed field, with its labels. */
 async function appendHistory(
   { history, employees }: Dependencies,
@@ -178,9 +216,10 @@ async function appendHistory(
 /** Refuses a field the caller may not change: by the type's own rule, or by their update grant. */
 async function requireEditable(
   ctx: SecurityContext,
+  tx: Tx,
   source: RecordSource,
   fields: readonly string[],
-): Promise<void> {
+) {
   const { registration, id, label } = source;
   if ("readableIds" in registration) {
     const editable = registration.editableIds
@@ -189,9 +228,12 @@ async function requireEditable(
     if (!editable.has(id)) throw cannotChange(label, fields[0] ?? "");
     return;
   }
-  const subject = (await registration.subjectsOf([id])).get(id);
-  if (!subject) throw cannotChange(label, fields[0] ?? "");
-  await ctx.requireWrite(registration.permissions.object, [subject], fields);
+  const facts = await recordFacts(registration, id, tx);
+  if (!facts) throw cannotChange(label, fields[0] ?? "");
+  await ctx.requireWrite(registration.permissions.object, [facts.subject], fields, {
+    record: facts.record,
+  });
+  return facts;
 }
 
 /** A record type's table, its record's canonical id, and the fields to save with their columns. */
@@ -277,10 +319,6 @@ function cannotChange(label: string, field: string): ApplicationError {
   return new ApplicationError("INVALID_INPUT", `You can't change this ${label.toLowerCase()}.`, [
     { field, code: "not_editable" },
   ]);
-}
-
-function fieldNamesOf(changed: readonly ChangedField[]): string[] {
-  return changed.map(({ description }) => description.name);
 }
 
 /** Logs why a save left the record unchanged, with ids and outcomes only. */

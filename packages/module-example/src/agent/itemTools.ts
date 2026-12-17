@@ -1,5 +1,6 @@
+import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import type { AgentToolPart } from "@getbroccoli/sdk/agents";
-import type { Records } from "@getbroccoli/sdk/records";
+import type { RecordPort, Records } from "@getbroccoli/sdk/records";
 import { z } from "zod";
 
 import { ITEM_RECORD_TYPE } from "../app";
@@ -16,11 +17,33 @@ const ATTACH_FILE = {
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
 };
 
-/** The example module's agent tool, proving a module can attach a file through the records handle. */
-export function attachFileAgentTools(records: Records): AgentToolPart {
+const READ_ITEM = {
+  title: "Read an item",
+  description: "Read the title of an item you may see.",
+  inputSchema: { recordId: z.string().describe("The item's id.") },
+  outputSchema: { id: z.string(), title: z.string() },
+  annotations: { readOnlyHint: true },
+};
+
+/** Example agent tools that use the same record access checks as pages. */
+export function itemAgentTools(records: Records, items: RecordPort): AgentToolPart {
   return {
-    scopes: { example_attach_file: { scope: "broccoli:write" } },
+    scopes: {
+      example_attach_file: { scope: "broccoli:write" },
+      example_read_item: { scope: "broccoli:read" },
+    },
     register(server, ctx, run, call) {
+      server.registerTool("example_read_item", READ_ITEM, ({ recordId }) =>
+        run({
+          tool: "example_read_item",
+          answer: async () => {
+            const id = parseUuid(recordId);
+            const item = id ? (await items.read(ctx, [id])).get(id) : undefined;
+            if (!item) throw new ApplicationError("NOT_FOUND", "Record not found.");
+            return { id: item.id, title: item.title };
+          },
+        }),
+      );
       server.registerTool("example_attach_file", ATTACH_FILE, (input) =>
         run({
           tool: "example_attach_file",

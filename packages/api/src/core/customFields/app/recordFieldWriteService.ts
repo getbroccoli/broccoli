@@ -4,6 +4,7 @@ import { eq, ormOf, type Tx } from "@getbroccoli/sdk/db";
 import type {
   HistoryCause,
   RecordCustomFields,
+  Records,
   RecordType,
   RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
@@ -12,6 +13,7 @@ import { type AnyPgColumn, getTableConfig } from "drizzle-orm/pg-core";
 
 import {
   createRecordHistoryService,
+  recordFacts,
   registrationOf,
   takesWritableCustomFields,
 } from "../../records";
@@ -42,11 +44,13 @@ export function createRecordFieldWriteService({
   recordTypes,
   served,
   change,
+  securityForWrite,
 }: {
   recordTypes: RecordTypeRegistry;
   /** The record type's active fields, which a caller may set when they are ordinary. */
   served: (recordType: RecordType) => readonly CustomField[];
   change: CustomFields["change"];
+  securityForWrite: Records["securityForWrite"];
 }): RecordFieldWriteService {
   const history = createRecordHistoryService();
   return {
@@ -56,12 +60,27 @@ export function createRecordFieldWriteService({
         throw new ApplicationError("FORBIDDEN", "You cannot change these records.");
       }
       const id = registration.canonicalId(recordId);
-      const found = id ? await registration.port.read(ctx, [id]) : new Map();
-      if (!id || !found.has(id)) throw recordNotFound();
+      if (!id) throw recordNotFound();
+      const { object } = registration.permissions;
+      if (!registration.property && !(await registration.port.read(ctx, [id])).has(id)) {
+        throw recordNotFound();
+      }
+      const facts = await recordFacts(registration, id, tx);
+      if (!facts) throw recordNotFound();
+      const checked = securityForWrite(ctx, tx);
+      if (registration.property) {
+        try {
+          await checked.requireInScope(object, "read", facts.subject, facts.record);
+        } catch (error) {
+          if (error instanceof ApplicationError && error.code === "FORBIDDEN")
+            throw recordNotFound();
+          throw error;
+        }
+      }
       refuseUnknownFields(served(recordType), values);
-      const subject = (await registration.subjectsOf([id])).get(id);
-      if (!subject) throw recordNotFound();
-      await ctx.requireWrite(registration.permissions.object, [subject], Object.keys(values));
+      await checked.requireWrite(object, [facts.subject], Object.keys(values), {
+        record: facts.record,
+      });
       const locked = await lockValues(tx, registration.customFields, id);
       if (!locked) throw recordNotFound();
       const changed = await change(ctx, tx, {

@@ -713,6 +713,7 @@ Short recipes with working code, beside this guide in the SDK package. They assu
 - `node_modules/@getbroccoli/sdk/recipes/approvalRequest.md`: someone asks a manager to approve a record, and the decision writes itself onto it.
 - `node_modules/@getbroccoli/sdk/recipes/emailOnEvent.md`: email someone when a record changes, such as its new assignee, with no task.
 - `node_modules/@getbroccoli/sdk/recipes/labels.md`: show and filter shared labels on records and assign them from a module tool.
+- `node_modules/@getbroccoli/sdk/recipes/privateRecords.md`: keep records private until shared with a stored property and narrowed grants.
 - `node_modules/@getbroccoli/sdk/recipes/demoHistory.md`: demo rows whose `History` shows how each began.
 
 ## The package

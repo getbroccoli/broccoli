@@ -198,6 +198,15 @@ export interface PortRecord {
 export function publicRecordType(recordType: RecordType): string;
 
 // @public
+export function readableConditionOf(ctx: SecurityContext, source: {
+    scope: {
+        object: PermissionObject;
+        subject?: AnyPgColumn;
+    };
+    property?: RecordProperty;
+}): Promise<SQL>;
+
+// @public
 export const RECORD_GROUPS_MAX = 50;
 
 // @public
@@ -422,6 +431,51 @@ export interface RecordProcessCapabilities {
 }
 
 // @public
+export type RecordProperty = RecordPropertyBase & ({
+    values: readonly RecordPropertyValue[];
+    loadValues?: never;
+} | {
+    loadValues: (tx?: Tx) => Promise<readonly RecordPropertyValue[]>;
+    values?: never;
+});
+
+// @public
+export interface RecordPropertyReach {
+    condition(valueExpression: SQL, subjectExpression: SQL | AnyPgColumn): SQL;
+    scopeOf(value: string | null | undefined): RecordScope;
+    unnamedScope: RecordScope;
+    values: readonly (RecordPropertyValue & {
+        scope: RecordScope;
+    })[];
+}
+
+// @public
+export function recordPropertyReach(ctx: SecurityContext, property: RecordProperty, object: PermissionObject, action: RecordAction): Promise<RecordPropertyReach>;
+
+// @public
+export interface RecordPropertyRow {
+    // (undocumented)
+    record: unknown;
+    // (undocumented)
+    subject: Subject | null;
+    // (undocumented)
+    value: string | null;
+}
+
+// @public
+export interface RecordPropertyValue {
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    sensitive: boolean;
+    // (undocumented)
+    value: string;
+}
+
+// @public
+export function recordPropertyValues(property: RecordProperty, tx?: Tx): Promise<readonly RecordPropertyValue[]>;
+
+// @public
 export interface Records {
     attachmentUploadLink(ctx: SecurityContext, input: RecordAttachmentUploadLinkInput): Promise<RecordAttachmentUploadLink>;
     delete(ctx: SecurityContext, tx: Tx, target: RecordDelete): Promise<void>;
@@ -429,13 +483,14 @@ export interface Records {
     listAttachments(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, RecordAttachment[]>>;
     listLabels(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, Label[]>>;
     readHistory(ctx: SecurityContext, recordType: RecordType, recordId: string, args: PageArgs): Promise<Connection<HistoryLine>>;
-    requireCreate(ctx: SecurityContext, object: PermissionObject, subject: Subject): Promise<Exclude<WriteMode, "refused">>;
+    requireCreate(ctx: SecurityContext, object: PermissionObject, subject: Subject, record?: RecordValue): Promise<Exclude<WriteMode, "refused">>;
     saveField(ctx: SecurityContext, tx: Tx, change: RecordFieldSave): Promise<void>;
     saveFields(ctx: SecurityContext, tx: Tx, change: RecordFieldsSave): Promise<void>;
+    securityForWrite(ctx: SecurityContext, tx: Tx): SecurityContext;
     setFields(ctx: SecurityContext, tx: Tx, recordType: RecordType, recordId: string, values: Readonly<Record<string, unknown>>): Promise<void>;
     setLabels(ctx: SecurityContext, recordType: RecordType, recordId: string, labelIds: readonly string[]): Promise<Label[]>;
     trusted(tx: Tx): TrustedRecords;
-    writeModes(ctx: SecurityContext, object: PermissionObject, action: RecordAction, subjects: readonly Subject[]): Promise<Map<Subject, WriteMode>>;
+    writeModes(ctx: SecurityContext, object: PermissionObject, action: RecordAction, subjects: readonly Subject[], record?: RecordValue): Promise<Map<Subject, WriteMode>>;
 }
 
 // @public
@@ -469,6 +524,9 @@ export type RecordTypeRegistry = { [Type in RecordType]?: RecordTypeRegistration
 
 // @public
 export interface RecordTypes {}
+
+// @public
+export function recordValueOf(property: Pick<RecordProperty, "name">, values: readonly RecordPropertyValue[], value: string | null | undefined): RecordValue;
 
 // @public
 export interface TrustedRecords {

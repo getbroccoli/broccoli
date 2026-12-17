@@ -61,6 +61,13 @@ function checkManagedFields(
       `record type ${recordType} turns labels on and declares its own labels field`,
     );
   }
+  // Custom field visibility does not follow the record's property value yet.
+  if (registration?.customFields && "permissions" in registration && registration.property) {
+    throw moduleProblem(
+      module.id,
+      `record type ${recordType} registers a property and turns custom fields on`,
+    );
+  }
 }
 
 function checkRecordType(

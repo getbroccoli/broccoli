@@ -1,6 +1,6 @@
 import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import type { ApplicationErrorCode, Logger } from "@getbroccoli/sdk";
-import type { Orm } from "@getbroccoli/sdk/db";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type {
   RecordType,
   RecordStorage,
@@ -10,7 +10,7 @@ import type {
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { recordAttachmentRepository, recordVersion, type StoredRecordAttachment } from "../db";
-import { registrationOf } from "../domain";
+import { recordFacts, recordRefusalDetails, recordValueDetails, registrationOf } from "../domain";
 import type { RecordHistoryReaderService } from "./recordHistoryReaderService";
 
 export const READ_REFUSAL = "You cannot read these attachments.";
@@ -31,6 +31,40 @@ export interface AttachmentTarget {
   recordId: string;
   storage?: RecordStorage;
   version?: string;
+}
+
+/** Checks a deletion against the locked record, including its current subject and property. */
+export async function requireLockedAttachmentChange(
+  ctx: SecurityContext,
+  tx: Tx,
+  registration: Extract<RecordTypeRegistration, { permissions: unknown }>,
+  { id: attachmentId, recordType, recordId }: StoredRecordAttachment,
+  logger: Logger,
+): Promise<void> {
+  const { object, editableFields } = registration.permissions;
+  const facts = await recordFacts(registration, recordId, tx);
+  const details = {
+    attachmentId,
+    recordType,
+    recordId,
+    object,
+    property: registration.property?.name,
+    ...recordValueDetails(facts?.record),
+  };
+  if (!facts)
+    throw refuse(logger, "NOT_FOUND", ATTACHMENT_NOT_FOUND, { ...details, action: "read" });
+  try {
+    await ctx.requireInScope(object, "read", facts.subject, facts.record);
+  } catch (error) {
+    if (error instanceof ApplicationError && error.code === "FORBIDDEN") {
+      throw refuse(logger, "NOT_FOUND", ATTACHMENT_NOT_FOUND, { ...details, action: "read" });
+    }
+    throw error;
+  }
+  const access = await ctx.recordAccess(object, [facts.subject], facts.record);
+  if (!editableFields.length || access.get(facts.subject)?.canUpdate !== true) {
+    throw refuse(logger, "FORBIDDEN", CHANGE_REFUSAL, { ...details, action: "update" });
+  }
 }
 
 /**
@@ -55,7 +89,7 @@ export async function checkedAttachmentTarget(
     ctx,
     recordType,
     recordId,
-    { reader, logger },
+    { reader, logger, registration },
     options?.changeRefusal,
   );
   return { recordType, recordId, storage, version };
@@ -135,17 +169,25 @@ async function requireAttachmentChange(
   ctx: SecurityContext,
   recordType: RecordType,
   recordId: string,
-  { reader, logger }: Pick<AttachmentLookup, "reader" | "logger">,
+  {
+    reader,
+    logger,
+    registration,
+  }: Pick<AttachmentLookup, "reader" | "logger"> & {
+    registration: RecordTypeRegistration;
+  },
   changeRefusal: "FORBIDDEN" | "NOT_FOUND" = "FORBIDDEN",
 ): Promise<void> {
   if (!(await canRead(ctx, reader, recordType, recordId))) {
-    throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType });
+    throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, {
+      recordType,
+      ...(await recordRefusalDetails(registration, recordId, "read")),
+    });
   }
   if (!(await canChange(ctx, reader, recordType, recordId))) {
-    if (changeRefusal === "NOT_FOUND") {
-      throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType });
-    }
-    throw refuse(logger, "FORBIDDEN", CHANGE_REFUSAL, { recordType, recordId });
+    const details = await recordRefusalDetails(registration, recordId, "update");
+    const message = changeRefusal === "NOT_FOUND" ? RECORD_NOT_FOUND : CHANGE_REFUSAL;
+    throw refuse(logger, changeRefusal, message, { recordType, ...details });
   }
 }
 
@@ -157,13 +199,15 @@ export async function visibleAttachment(
 ): Promise<StoredRecordAttachment> {
   const parsed = parseUuid(id);
   const attachment = parsed ? await recordAttachmentRepository(orm).findById(parsed) : null;
-  if (!attachment || !enabledRegistration(registry, attachment.recordType)) {
+  const registration = attachment && enabledRegistration(registry, attachment.recordType);
+  if (!attachment || !registration) {
     throw refuse(logger, "NOT_FOUND", ATTACHMENT_NOT_FOUND, { attachmentId: parsed ?? undefined });
   }
   if (!(await canRead(ctx, reader, attachment.recordType, attachment.recordId))) {
     throw refuse(logger, "NOT_FOUND", ATTACHMENT_NOT_FOUND, {
       attachmentId: attachment.id,
       recordType: attachment.recordType,
+      ...(await recordRefusalDetails(registration, attachment.recordId, "read")),
     });
   }
   return attachment;
@@ -174,7 +218,11 @@ export function refuse(
   logger: Logger,
   code: ApplicationErrorCode,
   message: string,
-  ids: { recordType?: RecordType; recordId?: string; attachmentId?: string },
+  ids: {
+    recordType?: RecordType;
+    recordId?: string;
+    attachmentId?: string;
+  } & Partial<Awaited<ReturnType<typeof recordRefusalDetails>>>,
 ): ApplicationError {
   logger.warn({ reason: code, ...ids }, "Record attachment refused");
   return new ApplicationError(code, message);

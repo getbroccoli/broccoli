@@ -9,7 +9,7 @@ import {
 import type { Records } from "@getbroccoli/sdk/records";
 import type { ModulePermissions } from "@getbroccoli/sdk/security";
 
-import { attachFileAgentTools } from "./agent/attachFileTools";
+import { itemAgentTools } from "./agent/itemTools";
 import {
   boardPage,
   ITEM_RECORD_TYPE,
@@ -23,6 +23,7 @@ import {
   reviewPage,
   reviewProcess,
   itemRecordType,
+  itemPrivacyActions,
   itemProblemEmail,
   reassignPage,
   requestActions,
@@ -45,7 +46,7 @@ import manifest from "../broccoli-module.json" with { type: "json" };
 import { exampleMigrations } from "./migrations";
 
 // Public values.
-export { itemRecordType, assetRecordType } from "./app";
+export { ITEM_SHARED_VALUES, itemRecordType, assetRecordType } from "./app";
 export { exampleMigrations } from "./migrations";
 
 /** What the module takes from Broccoli; the API always gives a logger, tests may leave it out. */
@@ -60,44 +61,48 @@ export const exampleModule = defineModule({
   version: manifest.version,
   sdkRange: manifest.sdk,
   dependsOn: manifest.dependsOn,
-  create: ({ orm, employees, records, logger }: ExampleDependencies) => ({
-    name: manifest.id,
-    recordTypes: {
-      "acme.example.Asset": assetRecordType(orm),
-      [ITEM_RECORD_TYPE]: itemRecordType(orm),
-    },
-    permissions: EXAMPLE_PERMISSIONS,
-    options: EXAMPLE_OPTIONS,
-    parts: {
-      demo: exampleDemo,
-      reset: exampleReset(records),
-      agentTools: attachFileAgentTools(records),
-    },
-    processes: [itemsProcess, reviewProcess, requestProcess, checklistProcess, warrantyProcess],
-    processActions: {
-      ...itemActions(employees, records, logger),
-      "acme.example.setItemStatus": setItemStatus(records),
-      ...requestActions(records),
-    },
-    triggeringEvents: { "acme.example.item_updated": itemUpdated },
-    pages: [
-      boardPage,
-      itemPage,
-      reassignPage,
-      notesPage,
-      reviewPage,
-      requestPage,
-      checklistPage,
-      warrantyPage,
-    ],
-    appPages: [...assetPages, ...itemPages],
-    pageActions: {
-      ...assetActions(records),
-      ...updateItem(employees, records),
-      ...saveItem(records, logger),
-    },
-    emailTemplates: { "acme.example.item_problem": itemProblemEmail(orm, employees) },
-  }),
+  create: ({ orm, employees, records, logger }: ExampleDependencies) => {
+    const items = itemRecordType(orm);
+    return {
+      name: manifest.id,
+      recordTypes: {
+        "acme.example.Asset": assetRecordType(orm),
+        [ITEM_RECORD_TYPE]: items,
+      },
+      permissions: EXAMPLE_PERMISSIONS,
+      options: EXAMPLE_OPTIONS,
+      parts: {
+        demo: exampleDemo,
+        reset: exampleReset(records),
+        agentTools: itemAgentTools(records, items.port!),
+      },
+      processes: [itemsProcess, reviewProcess, requestProcess, checklistProcess, warrantyProcess],
+      processActions: {
+        ...itemActions(employees, records, logger),
+        "acme.example.setItemStatus": setItemStatus(records),
+        ...requestActions(records),
+      },
+      triggeringEvents: { "acme.example.item_updated": itemUpdated },
+      pages: [
+        boardPage,
+        itemPage,
+        reassignPage,
+        notesPage,
+        reviewPage,
+        requestPage,
+        checklistPage,
+        warrantyPage,
+      ],
+      appPages: [...assetPages, ...itemPages],
+      pageActions: {
+        ...assetActions(records),
+        ...updateItem(employees, records),
+        ...saveItem(records, logger),
+        ...itemPrivacyActions(records),
+      },
+      emailTemplates: { "acme.example.item_problem": itemProblemEmail(orm, employees) },
+    };
+  },
 });
 
 /** The package's server entry: the module and its migrations, as a server composes them. */
@@ -137,13 +142,26 @@ const EXAMPLE_PERMISSIONS: ModulePermissions = {
         actions: ["read"],
         scope: "self",
       },
+      {
+        key: "acme.example.item.read.own_unshared",
+        object: "acme.example.item",
+        actions: ["read"],
+        scope: "self",
+        onlyRecords: { shared: ["false"] },
+      },
+      {
+        key: "acme.example.item.read.reports",
+        object: "acme.example.item",
+        actions: ["read"],
+        scope: "all_reports",
+      },
     ],
   },
   profiles: [
     {
       key: "acme.example.COORDINATOR",
       label: "Coordinator",
-      description: "Coordinates all items.",
+      description: "Views and updates shared items across assignees.",
       grants: [
         {
           key: "acme.example.item.read.all",
@@ -156,6 +174,16 @@ const EXAMPLE_PERMISSIONS: ModulePermissions = {
           object: "acme.example.item",
           actions: ["update"],
           scope: "all",
+          fields: [
+            "asset",
+            "assignee",
+            "done",
+            "members",
+            "notes",
+            "points",
+            "reference",
+            "status",
+          ],
         },
         {
           key: "acme.example.asset.read.all",
@@ -176,6 +204,29 @@ const EXAMPLE_PERMISSIONS: ModulePermissions = {
           actions: ["read", "update", "create"],
           scope: "all",
           // Every field of its own records, the Settings fields admins add included.
+          fields: "*",
+        },
+      ],
+    },
+    {
+      key: "acme.example.ITEM_OWNER",
+      label: "Item owner",
+      description:
+        "Creates items for themselves and edits items assigned to them. Deletes their own unshared items.",
+      grants: [
+        {
+          key: "acme.example.item.own_unshared",
+          object: "acme.example.item",
+          actions: ["create", "read", "update", "delete"],
+          scope: "self",
+          fields: "*",
+          onlyRecords: { shared: ["false"] },
+        },
+        {
+          key: "acme.example.item.own_update",
+          object: "acme.example.item",
+          actions: ["update"],
+          scope: "self",
           fields: "*",
         },
       ],

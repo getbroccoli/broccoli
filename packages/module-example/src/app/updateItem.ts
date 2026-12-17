@@ -10,10 +10,11 @@ import {
   assetChange,
   assigneeChange,
   type ItemChange,
-  ITEM,
-  lockItem,
+  lockReadableItem,
   MAX_ITEM_POINTS,
   membersChange,
+  requireItemUpdateGrant,
+  requireItemWrite,
   saveItemField,
 } from "./itemChanges";
 
@@ -46,13 +47,18 @@ export function updateItem(employees: Employees, records: Records) {
   return {
     "acme.example.updateItem": {
       params: UPDATE_ITEM_PARAMS,
-      run: async (ctx, tx, params: UpdateItemParams) => {
+      run: async (caller, tx, params: UpdateItemParams) => {
+        const ctx = records.securityForWrite(caller, tx);
         // First, so a person who may not update items learns nothing of the item.
-        ctx.requireEveryRecord(ITEM, "update");
+        requireItemUpdateGrant(ctx);
         // Before the item, as deleting an employee takes employee writes before it clears their items' assignee.
         if ("assignee" in params) await employees.trusted(tx).holdWrites();
-        const scope = await ctx.recordScope(ITEM, "read");
-        const item = await lockItem(tx, params.itemId, scope);
+        const item = await lockReadableItem(ctx, tx, params.itemId);
+        await requireItemWrite(
+          ctx,
+          item,
+          Object.keys(params).filter((key) => key !== "itemId"),
+        );
         const change = await itemChangeOf(employees, ctx, tx, item, params);
         if (!change) return;
         await saveItemField(tx, records, ctx, {

@@ -56,6 +56,7 @@ export {
   EMPLOYEE_TRIGGERING_EVENTS,
   employeeDirectory,
   employeeRecordType,
+  securityForWrite,
   termsRecordType,
 } from "./app";
 export {

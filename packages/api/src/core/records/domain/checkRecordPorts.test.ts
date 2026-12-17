@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- Keep the port refusal cases on the shared port fixtures. */
-import { pgTable, text, uuid } from "@getbroccoli/sdk/db";
+import { pgTable, sql, text, uuid } from "@getbroccoli/sdk/db";
 import { expect, it } from "vitest";
 import {
   customFieldsColumn,
@@ -249,6 +249,15 @@ it("accepts an editable custom field without a storage column of its own", () =>
   ).not.toThrow();
 });
 
+it("refuses a record type that registers a property and turns custom fields on", () => {
+  const customFields = recordCustomFields({ port: jobPort, id: jobs.id, column: jobs.fields });
+  const registration = { ...jobRegistration, property: sharedProperty, customFields };
+
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).toThrow(
+    "Module acme.fleet: record type acme.fleet.Job registers a property and turns custom fields on",
+  );
+});
+
 it("accepts an editable field on a port without storage", () => {
   const registration = {
     ...jobRegistration,
@@ -399,6 +408,12 @@ const jobs = pgTable("jobs", {
   billingCurrency: text(),
   fields: customFieldsColumn(),
 });
+const sharedProperty = {
+  name: "shared",
+  values: [{ value: "yes", label: "Shared", sensitive: false }],
+  readRecords: none,
+  expression: sql`true`,
+};
 const jobStorage = { table: jobs, id: jobs.id, columns: { reference: jobs.reference } };
 const costColumns = { minor: jobs.costMinor, currency: jobs.costCurrency };
 function editableJob(field: string) {

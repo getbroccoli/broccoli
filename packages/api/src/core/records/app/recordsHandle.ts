@@ -53,10 +53,12 @@ export function createRecordsHandle(
   readEmployeesByUser: ReadEmployeesByUser,
 ): Records {
   const history = createRecordHistoryService();
+  const { securityForWrite } = attachments;
   const fieldSaves = createRecordFieldSaveService({
     recordTypes,
     employees,
     logger: attachments.logger,
+    securityForWrite,
   });
   const { writeModes, requireCreate } = createWriteModeService();
   // A new service each call, so it reads the record types registered after the handle was built.
@@ -94,7 +96,9 @@ export function createRecordsHandle(
       deleteAttachments,
       deleteLabels,
       logger: attachments.logger,
+      securityForWrite,
     }),
+    securityForWrite,
     setFields,
     listAttachments: (ctx, recordType, recordIds) =>
       attachmentService().listMany(ctx, recordType, recordIds),

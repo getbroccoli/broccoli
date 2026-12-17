@@ -3,6 +3,7 @@ import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import { createLogger } from "../../src/core/logger";
 import { createRecordAttachmentService } from "../../src/core/records";
+import { securityForWrite } from "../../src/modules/employees";
 import { agentConnectionService } from "./agentConnectionService";
 import { fileStorage } from "./statelessServices";
 import { testTransactor } from "./testTransactor";
@@ -21,6 +22,7 @@ export function recordAttachmentService(
     files: fileStorage,
     connections: agentConnectionService(orm),
     uploadKey: () => Promise.resolve("11".repeat(32)),
+    securityForWrite,
     clock,
   });
 }

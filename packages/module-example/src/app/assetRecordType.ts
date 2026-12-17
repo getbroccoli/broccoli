@@ -6,24 +6,40 @@ import {
   type PortRecord,
   recordCustomFields,
   type RecordPort,
+  recordPropertyReach,
   type RecordTypeRegistration,
 } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { exampleAssets, type Asset, assetRepository, itemRepository, type Points } from "../db";
+import {
+  exampleAssets,
+  exampleItems,
+  type Asset,
+  assetRepository,
+  itemRepository,
+  type Points,
+} from "../db";
+import { ITEM, itemProperty } from "./itemRecordType";
 
 /** Assets' permission object; an asset is about nobody. */
 export const ASSET = "acme.example.asset";
-/** Items' permission object: an asset's points count only the items its reader may read. */
-const ITEM = "acme.example.item";
 
 export function assetRecordType(orm: Orm): RecordTypeRegistration {
   const assets = assetRepository(orm);
   const items = itemRepository(orm);
+  const property = itemProperty(orm);
   // One query for every asset's points, however many are read.
   const withPoints = async (ctx: SecurityContext, records: PortRecord[]) => {
     const ids = records.map(({ id }) => id);
-    const points = await items.pointsByAsset(ids, await ctx.recordScope(ITEM, "read"));
+    if (ids.length === 0) return records;
+    const reach = await recordPropertyReach(ctx, property, ITEM, "read");
+    if (reach.unnamedScope === "none" && reach.values.every(({ scope }) => scope === "none")) {
+      return records.map((record) => pointedRecord(record));
+    }
+    const points = await items.pointsByAsset(
+      ids,
+      reach.condition(property.expression, exampleItems.assigneeId),
+    );
     return records.map((record) => pointedRecord(record, points.get(record.id)));
   };
   const port: RecordPort = {

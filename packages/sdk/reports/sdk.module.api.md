@@ -11,6 +11,7 @@ import { Logger } from 'pino';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { PgTable } from 'drizzle-orm/pg-core';
+import { SQL } from 'drizzle-orm';
 import { z } from 'zod';
 
 // @public

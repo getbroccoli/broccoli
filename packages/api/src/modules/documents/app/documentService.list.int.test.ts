@@ -70,6 +70,15 @@ test("Ben's filters and search never reach past his grants", async ({ orm, seed 
   expect(nodeIds(bySearch)).toEqual([ids.certificates]);
 });
 
+test("a category filter the reader's grants do not reach lists none", async ({ orm, seed }) => {
+  const { ana, asBen, admin } = await documentReaders(orm, seed);
+  await addDocuments(orm, admin, ana, ["certificates"]);
+
+  const page = await documentService(orm).list(asBen, { filter: { category: "no_such_category" } });
+
+  expect(nodeIds(page)).toEqual([]);
+});
+
 test("an employee id that is no uuid lists none", async ({ orm, seed }) => {
   const { ana, admin } = await documentReaders(orm, seed);
   await addDocuments(orm, admin, ana, ["contract"]);

@@ -1,5 +1,8 @@
 import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
+import { recordPropertyReach } from "@getbroccoli/sdk/records";
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
+
+import { readableRecordValue } from "./recordValue";
 
 /**
  * Which of these ids of one record type the caller may read: by the type's own rule, else by their
@@ -17,7 +20,22 @@ export async function readableAmong(
     const readable = await registration.readableIds(ctx, canonical);
     return (id) => readable.has(id);
   }
-  const scope = await ctx.recordScope(registration.permissions.object, "read");
+  const { object } = registration.permissions;
+  const { property } = registration;
+  if (property) {
+    if (canonical.length === 0) return () => false;
+    const valid = new Set(canonical);
+    const reach = await recordPropertyReach(ctx, property, object, "read");
+    if (reach.unnamedScope === "all" && reach.values.every(({ scope }) => scope === "all")) {
+      return (id) => valid.has(id);
+    }
+    if (reach.unnamedScope === "none" && reach.values.every(({ scope }) => scope === "none")) {
+      return () => false;
+    }
+    const rows = await property.readRecords(canonical);
+    return (id) => valid.has(id) && readableRecordValue(reach, rows.get(id));
+  }
+  const scope = await ctx.recordScope(object, "read");
   // Every record, gone ones too: no subject to read.
   if (scope === "all") return () => true;
   const subjects = await registration.subjectsOf(canonical);

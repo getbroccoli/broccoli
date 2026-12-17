@@ -3,6 +3,7 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import { and, sql } from "../db";
 import type { SecurityContext } from "../security";
 import { matchingConditions, type RecordListSource, tableSourceOf } from "./listRecords";
+import { readableConditionOf } from "./recordProperty";
 import type { RecordCountArgs } from "./recordTypeRegistration";
 
 /**
@@ -16,8 +17,8 @@ export async function countRecords<Table extends PgTable>(
   source: RecordListSource<Table>,
 ): Promise<number> {
   const listSource = tableSourceOf(source);
-  const { db, scope, table } = listSource;
-  const readable = await ctx.recordScope(scope.object, "read");
+  const { db, table } = listSource;
+  const readable = await readableConditionOf(ctx, listSource);
   // Drizzle cannot select from a generic table type, only from a table.
   const anyTable: PgTable = table;
   const rows = await db

@@ -17,7 +17,7 @@ import { ACTIONS, COVERED, isBuiltIn, parseDeclarations } from "./permissionDecl
 
 export { declaredOperations };
 
-/** A custom field as a grant may name it: its module, the permission object of its records, and whether it is sensitive. */
+/** A field as a grant may name it: its module, the permission object of its records, and whether it is sensitive. */
 export interface GrantableField {
   id: string;
   module: string;
@@ -96,7 +96,7 @@ function addModuleDeclarations(
   const problems = collectProblems();
   problems.check(() =>
     checkEach(declarations.grants, ({ profile, ...grant }) => {
-      checkGrant(module.id, profile, grant, { added, fields });
+      checkGrant(module, profile, grant, { added, fields });
       added[profile].push(grant);
     }),
   );
@@ -161,13 +161,14 @@ function checkProfile(
     if (!own.includes(grant.object)) {
       throw refuse(`names object ${grant.object}, which is not one of the module's own objects`);
     }
+    checkOnlyRecords(module, grant, `${named} grant ${grant.key}`);
     // Its own object has fields core's catalog never lists, so its profile may give every one of them.
     checkGrantFields(module.id, grant, known.fields, refuse, true);
   }
 }
 
 function checkGrant(
-  moduleId: string,
+  module: GrantingModule,
   profile: string,
   grant: Grant,
   known: {
@@ -175,6 +176,7 @@ function checkGrant(
     fields: readonly GrantableField[];
   },
 ): asserts profile is BuiltInProfile {
+  const moduleId = module.id;
   const refuse = (reason: string) => moduleProblem(moduleId, `grant ${grant.key} ${reason}`);
   if (!isBuiltIn(profile)) {
     throw refuse(`names profile ${profile}, which is not a built-in profile`);
@@ -188,6 +190,7 @@ function checkGrant(
   const sharing: BuiltInProfile[] = profile === "EMPLOYEE" ? ["EMPLOYEE"] : ["ADMIN", "OWNER"];
   const holder = holds(builtIn) ? profile : sharing.find((one) => holds(known.added[one]));
   if (holder) throw refuse(`is already a grant of ${holder}`);
+  checkOnlyRecords(module, grant, `grant ${grant.key}`);
   checkGrantFields(moduleId, grant, known.fields, refuse);
   // A module owns its objects, so no built-in grant bounds what it gives on them.
   if (isNamespacedBy(moduleId, grant.object)) return;
@@ -204,6 +207,40 @@ function checkGrant(
   if (beyond !== undefined) {
     throw refuse(
       `gives ${beyond} on ${grant.object} with scope ${grant.scope}, beyond what ${profile} holds`,
+    );
+  }
+}
+
+/** Refuses a narrowing that is not on the module's own object and registered property and values. */
+function checkOnlyRecords(module: GrantingModule, grant: Grant, named: string): void {
+  if (grant.onlyRecords === undefined) return;
+  const moduleId = module.id;
+  const refuse = (reason: string) => moduleProblem(moduleId, `${named} ${reason}`);
+  const own = new Set((module.objects ?? []).filter((object) => isNamespacedBy(moduleId, object)));
+  if (!own.has(grant.object)) {
+    throw refuse(
+      `narrows records by onlyRecords on ${grant.object}, which is not one of the module's own objects`,
+    );
+  }
+  const property = module.properties?.[grant.object];
+  if (!property) {
+    throw refuse(`narrows records by onlyRecords on ${grant.object}, which registers no property`);
+  }
+  const keys = Object.keys(grant.onlyRecords);
+  if (keys.length !== 1) {
+    throw refuse("narrows records by onlyRecords, which must name one property");
+  }
+  if (keys[0] !== property.name) {
+    throw refuse(`narrows records by onlyRecords on a property other than ${property.name}`);
+  }
+  if (!("values" in property)) {
+    throw refuse(`narrows records by onlyRecords on live property ${property.name}`);
+  }
+  const values = grant.onlyRecords[keys[0]] ?? [];
+  const registered = new Set(property.values.map(({ value }) => value));
+  if (values.some((value) => !registered.has(value))) {
+    throw refuse(
+      `narrows records by onlyRecords to a value property ${property.name} does not register`,
     );
   }
 }

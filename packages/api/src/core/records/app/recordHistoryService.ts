@@ -1,5 +1,5 @@
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import type { RecordValue, SecurityContext, Subject } from "@getbroccoli/sdk/security";
 import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
 import {
   authorOf,
@@ -30,7 +30,7 @@ export interface RecordHistoryService {
   append: (
     ctx: SecurityContext,
     tx: Tx,
-    append: HistoryAppend & { checkedDelete?: true },
+    append: HistoryAppend & { checkedDelete?: true; deletedRecordAccess?: DeletedRecordAccess },
   ) => Promise<HistoryLine[]>;
   /**
    * Appends someone's direct edit of these records: only the changes whose value differs, and
@@ -94,7 +94,7 @@ const NEWEST_FIRST = {
 /** A history page's arguments: the page, and which lines by the fields they change. */
 export type HistoryPageArgs = PageArgs & HistoryFieldFilter;
 
-/** A change to one record, published once its transaction commits; it carries field keys, never values. */
+/** A change to one record, published once its transaction commits. */
 export interface RecordChanged {
   historyId: string;
   recordType: RecordType;
@@ -104,7 +104,11 @@ export interface RecordChanged {
   causeKind: CauseKind;
   causeRef: string | null;
   checkedDelete?: true;
+  /** Internal read-authorization facts captured under the row lock before deletion. */
+  deletedRecordAccess?: DeletedRecordAccess;
 }
+
+type DeletedRecordAccess = { subject: Subject; record: RecordValue };
 
 declare module "@getbroccoli/sdk/events" {
   interface DomainEvents {
@@ -116,7 +120,7 @@ export function createRecordHistoryService(): RecordHistoryService {
   const append: RecordHistoryService["append"] = async (
     ctx,
     tx,
-    { recordType, operation, cause, reason = null, records, checkedDelete },
+    { recordType, operation, cause, reason = null, records, checkedDelete, deletedRecordAccess },
   ) => {
     const author = authorOf(ctx);
     const lines = await recordHistoryRepository(tx).insert(
@@ -140,6 +144,7 @@ export function createRecordHistoryService(): RecordHistoryService {
         causeKind: line.cause.kind,
         causeRef: line.cause.ref,
         ...(checkedDelete && { checkedDelete }),
+        ...(operation === "DELETED" && deletedRecordAccess && { deletedRecordAccess }),
       });
     }
     return lines;

@@ -1,5 +1,11 @@
 import type { Connection, PageArgs, Tx } from "../db";
-import type { PermissionObject, RecordAction, SecurityContext, Subject } from "../security";
+import type {
+  PermissionObject,
+  RecordAction,
+  RecordValue,
+  SecurityContext,
+  Subject,
+} from "../security";
 import type { Label } from "./label";
 import type { HistoryAppend, HistoryLine, RecordType } from "./recordHistory";
 import type {
@@ -59,21 +65,26 @@ export interface Records {
    * The write mode of each subject's record for the caller, by subject; one reporting-line read for
    * them all. Out of the caller's scope for the action is refused; in scope, someone else's record
    * is written straight away and your own one is asked for, unless your grants reach everyone.
+   * For a type with a property, pass its stored `RecordValue`, or its server-selected initial
+   * value for creation. Use an unnamed value for NULL or unregistered data.
    */
   writeModes(
     ctx: SecurityContext,
     object: PermissionObject,
     action: RecordAction,
     subjects: readonly Subject[],
+    record?: RecordValue,
   ): Promise<Map<Subject, WriteMode>>;
   /**
    * Refuses with FORBIDDEN creating a record of the subject when it is refused, else says whether
-   * it is created straight away or asked for.
+   * it is created straight away or asked for. Pass the server-selected initial `RecordValue` for
+   * a type with a property.
    */
   requireCreate(
     ctx: SecurityContext,
     object: PermissionObject,
     subject: Subject,
+    record?: RecordValue,
   ): Promise<Exclude<WriteMode, "refused">>;
   /**
    * Saves one of a module record's plain fields inside `tx`, checked against the type's
@@ -96,6 +107,13 @@ export interface Records {
    * Removes attachments and label links, keeps history, and appends one DELETED line with `records.changed`.
    */
   delete(ctx: SecurityContext, tx: Tx, target: RecordDelete): Promise<void>;
+  /**
+   * The caller's context with every record check reading the reporting line through `tx`, for
+   * checks after locking a record in that transaction: read, delete, write and the SQL reach a
+   * list builds. While acting as someone, each check also refuses an actor who may no longer act
+   * as that employee. A context that cannot be bound comes back unchanged.
+   */
+  securityForWrite(ctx: SecurityContext, tx: Tx): SecurityContext;
   /**
    * Stores custom field values on one record inside `tx`, checked: the caller's update grant must
    * reach the record and, through `requireWrite`, each field. Refuses a field the record type does

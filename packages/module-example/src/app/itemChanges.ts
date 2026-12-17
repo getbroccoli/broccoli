@@ -2,13 +2,18 @@ import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type { FieldChange, HistoryAppend, Records } from "@getbroccoli/sdk/records";
-import type { RecordScope, SecurityContext } from "@getbroccoli/sdk/security";
+import {
+  isInRecordScope,
+  requireAgentWriteScope,
+  type SecurityContext,
+} from "@getbroccoli/sdk/security";
 
 import { type AssetRepository, type Item, itemRepository } from "../db";
 import { ASSET } from "./assetRecordType";
+import { ITEM, itemRecordValue } from "./itemRecordType";
 
 /** Items' permission object and record type. */
-export const ITEM = "acme.example.item";
+export { ITEM } from "./itemRecordType";
 const ITEM_RECORD = "acme.example.Item";
 
 /** Most points one item holds: a page save refuses a larger number as input, so a typo never stores one. */
@@ -29,15 +34,39 @@ export interface ItemSave extends ItemChange {
   cause: HistoryAppend["cause"];
 }
 
-/**
- * The item `itemId`, locked until the transaction ends; not found when the id is malformed or names
- * no item, or none `scope` reaches.
- */
-export async function lockItem(tx: Tx, itemId: string, scope?: RecordScope): Promise<Item> {
+/** A locked item the caller can read. Hidden and missing items give the same refusal. */
+export async function lockReadableItem(
+  ctx: SecurityContext,
+  tx: Tx,
+  itemId: string,
+): Promise<Item> {
   const id = parseUuid(itemId);
-  const [item] = id ? await itemRepository(tx).lockByIds([id], scope) : [];
+  const [item] = id ? await itemRepository(tx).lockByIds([id]) : [];
   if (!item) throw new ApplicationError("NOT_FOUND", "There is no such item.");
+  const scope = await ctx.recordValueScope(ITEM, "read", itemRecordValue(item));
+  if (!isInRecordScope(scope, item.assigneeId ?? "public")) {
+    throw new ApplicationError("NOT_FOUND", "There is no such item.");
+  }
   return item;
+}
+
+/** Refuses updates beyond the grants that reach this locked item's stored value. */
+export function requireItemWrite(
+  ctx: SecurityContext,
+  item: Item,
+  fields: readonly string[],
+): Promise<void> {
+  return ctx.requireWrite(ITEM, [item.assigneeId ?? "public"], fields, {
+    record: itemRecordValue(item),
+  });
+}
+
+/** Refuses a caller with no update grant before looking up an item. */
+export function requireItemUpdateGrant(ctx: SecurityContext): void {
+  requireAgentWriteScope(ctx);
+  if (!ctx.hasGrant(ITEM, "update")) {
+    throw new ApplicationError("FORBIDDEN", "You are not allowed to do this.");
+  }
 }
 
 /**

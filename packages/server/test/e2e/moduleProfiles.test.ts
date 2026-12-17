@@ -26,12 +26,18 @@ exampleTest(
           {
             id: "acme.example.COORDINATOR",
             label: "Coordinator",
-            description: "Coordinates all items.",
+            description: "Views and updates shared items across assignees.",
           },
           {
             id: "acme.example.ASSET_MANAGER",
             label: "Asset manager",
             description: "Adds and renames assets.",
+          },
+          {
+            id: "acme.example.ITEM_OWNER",
+            label: "Item owner",
+            description:
+              "Creates items for themselves and edits items assigned to them. Deletes their own unshared items.",
           },
         ],
       },

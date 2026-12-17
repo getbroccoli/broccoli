@@ -1,17 +1,19 @@
 import { parseUuid, type Logger } from "@getbroccoli/sdk";
-import { paginate, type Connection, type Orm } from "@getbroccoli/sdk/db";
+import { paginate, sql, type Connection, type Orm } from "@getbroccoli/sdk/db";
+import { type RecordProperty, recordPropertyReach } from "@getbroccoli/sdk/records";
 import {
   isInRecordScope,
+  inRecordScope,
   type RecordScope,
   type SecurityContext,
   type Subject,
 } from "@getbroccoli/sdk/security";
 
 import { parseSearch } from "../../../core/pagination";
-import { DOCUMENT_SORT_VALUES, documentRepository, type DocumentRow } from "../db";
+import { DOCUMENT_SORT_VALUES, documentRepository, documents, type DocumentRow } from "../db";
 import type { Document, DocumentCategory } from "../domain";
-import type { DocumentAccess } from "./documentAccess";
 import { documentOf } from "./documentOf";
+import { documentProperty } from "./documentRecordType";
 
 /** Which of the documents the caller reaches to list. */
 export interface ListDocumentsFilter {
@@ -43,22 +45,21 @@ export interface DocumentSections {
 
 export function createDocumentListing({
   orm,
-  access,
   logger,
 }: {
   orm: Orm;
-  access: DocumentAccess;
   logger: Logger;
 }): DocumentListing {
+  const property = documentProperty(orm);
   return {
     listCategories: async (ctx) => {
-      const [categories, readScopes] = await Promise.all([
+      const [categories, reach] = await Promise.all([
         employeeCategories(orm),
-        access.categoryScopes(ctx, "read"),
+        recordPropertyReach(ctx, property, "document", "read"),
       ]);
       const callerEmployeeId = ctx.user?.employeeId;
       const reached = categories.filter(({ key }) =>
-        reachesAnother(readScopes.get(key) ?? "none", callerEmployeeId),
+        reachesAnother(reach.scopeOf(key), callerEmployeeId),
       );
       return reached.length === 0 ? null : reached;
     },
@@ -67,7 +68,12 @@ export function createDocumentListing({
       const search = parseSearch(filter?.search);
       const askedEmployeeId = filter?.employeeId;
       const employeeId = askedEmployeeId == null ? undefined : parseUuid(askedEmployeeId);
-      const reach = await access.categoryScopes(ctx, "read");
+      const reach = await recordPropertyReach(ctx, property, "document", "read");
+      const category = filter?.category ?? undefined;
+      const readableCondition =
+        category === undefined
+          ? reach.condition(property.expression, documents.employeeId)
+          : inCategoryScope(reach.scopeOf(category));
       const page = await paginate(
         { first, after },
         {
@@ -77,8 +83,8 @@ export function createDocumentListing({
             documentRepository(orm).findPage({
               after: afterValues,
               limit,
-              reach,
-              category: filter?.category ?? undefined,
+              readableCondition,
+              category,
               employeeId,
               search,
               excludedEmployeeId: ctx.user?.employeeId ?? null,
@@ -95,6 +101,11 @@ export function createDocumentListing({
       };
     },
   };
+}
+
+/** The documents of the filtered category the reader reaches: none, not a refusal, when no grant reaches it. */
+function inCategoryScope(scope: RecordScope) {
+  return scope === "none" ? sql`false` : inRecordScope(scope, documents.employeeId);
 }
 
 /** Whether a read scope reaches anyone but this employee: `all` does, a subject other than them does. */
@@ -120,18 +131,16 @@ export function companyCategories(orm: Orm): Promise<DocumentCategory[]> {
  */
 export async function listDocumentSections(
   ctx: SecurityContext,
-  access: DocumentAccess,
+  property: RecordProperty,
   categories: DocumentCategory[],
   subject: Subject,
   findDocuments: (categories: string[]) => Promise<DocumentRow[]>,
 ): Promise<DocumentSections | null> {
-  const [readScopes, createScopes] = await Promise.all([
-    access.categoryScopes(ctx, "read"),
-    access.categoryScopes(ctx, "create"),
+  const [readReach, createReach] = await Promise.all([
+    recordPropertyReach(ctx, property, "document", "read"),
+    recordPropertyReach(ctx, property, "document", "create"),
   ]);
-  const reached = categories.filter(({ key }) =>
-    isInRecordScope(readScopes.get(key) ?? "none", subject),
-  );
+  const reached = categories.filter(({ key }) => isInRecordScope(readReach.scopeOf(key), subject));
   if (reached.length === 0) return null;
   const rows = await findDocuments(reached.map(({ key }) => key));
   const byCategory = new Map(reached.map((category) => [category.key, [] as Document[]]));
@@ -141,7 +150,7 @@ export async function listDocumentSections(
       category,
       documents: byCategory.get(category.key)!,
     })),
-    canAdd: categories.some(({ key }) => isInRecordScope(createScopes.get(key) ?? "none", subject)),
+    canAdd: categories.some(({ key }) => isInRecordScope(createReach.scopeOf(key), subject)),
   };
 }
 

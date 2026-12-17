@@ -33,6 +33,7 @@ export const exampleItems = pgTable(
     points: integer("points"),
     costMinor: bigint("cost_minor", { mode: "bigint" }),
     costCurrency: char("cost_currency", { length: 3 }),
+    shared: text("shared").notNull().default("true"),
     memberIds: uuid("member_ids")
       .array()
       .notNull()

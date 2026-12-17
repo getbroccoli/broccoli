@@ -11,8 +11,11 @@ import {
   type Subject,
 } from "./permissions";
 import { accessBySubject } from "./accessBySubject";
+import { onceStillActingAs } from "./actingCheck";
+import { NOT_ALLOWED, OPERATION_REFUSALS } from "./operationRefusals";
 import { isInRecordScope } from "./recordScope";
-import { grantsWithoutOnlyRecords, recordValueScope } from "./recordValueScope";
+import { grantsOf, hasGrantOf, reachValue, sensitiveScopeOf, SYSTEM_GRANT } from "./recordGrants";
+import { recordValueScope } from "./recordValueScope";
 import { ScopeResolver } from "./scopeResolver";
 import type { AgentConnectionOfCall } from "./agentConnectionOfCall";
 import type { EmployeeDirectory } from "./employeeDirectory";
@@ -47,6 +50,24 @@ export class PrincipalSecurityContext implements SecurityContext {
   private ownersEmployeeId: Promise<string | null> | undefined;
   private effective: EffectiveProfile | undefined;
   private subjects: ScopeResolver;
+  /** Set on a context bound by `withDirectory` while acting: the actor's right to act, read once on its line. */
+  private stillActing: (() => Promise<void>) | undefined;
+
+  withDirectory(directory: EmployeeDirectory): SecurityContext {
+    const bound = new PrincipalSecurityContext(
+      this.user,
+      this.isSetupHolder,
+      this.externalAgentSessionId,
+      directory,
+      this.profiles,
+      this.agentConnection,
+      this.actor,
+      this.publicVisitor,
+    );
+    const { actor, user, profiles } = this;
+    if (actor) bound.stillActing = onceStillActingAs(directory, actor, profiles, user!.employeeId);
+    return bound;
+  }
 
   /**
    * A signed-in user, their connected agent acting as them, or with `actor` the signed-in user
@@ -154,41 +175,49 @@ export class PrincipalSecurityContext implements SecurityContext {
     }
   }
 
-  recordScope(object: PermissionObject, action: RecordAction): Promise<RecordScope> {
-    if (this.isSystem) return Promise.resolve("all");
+  async recordScope(object: PermissionObject, action: RecordAction): Promise<RecordScope> {
+    if (this.isSystem) return "all";
+    await this.stillActing?.();
     return this.subjects.resolve(
       this.grants(object, action).map(({ scope }) => scope),
       action,
     );
   }
 
-  sensitiveFieldScope(
-    object: PermissionObject,
-    action: RecordAction,
-    fieldId: string,
-  ): Promise<RecordScope> {
-    return this.namedScope(this.subjects, object, action, fieldId);
+  hasGrant(object: PermissionObject, action: RecordAction): boolean {
+    return hasGrantOf(
+      this.profile()?.grants ?? [],
+      object,
+      action,
+      this.isSystem,
+      this.actor !== null,
+    );
   }
 
-  recordValueScope(
+  async recordValueScope(
     object: PermissionObject,
     action: RecordAction,
     record: RecordValue,
   ): Promise<RecordScope> {
-    if (this.isSystem) return Promise.resolve("all");
-    const grants = this.profile()?.grants ?? [];
-    // The owner reaches every record value, sensitive ones too; acting as someone else uses their rights.
-    const asOwner = this.user?.isOwner === true && this.actor === null;
-    const value = asOwner ? { ...record, sensitive: false } : record;
-    return recordValueScope(grants, this.subjects, object, action, value, this.actor !== null);
+    if (this.isSystem) return "all";
+    await this.stillActing?.();
+    return recordValueScope(
+      this.profile()?.grants ?? [],
+      this.subjects,
+      object,
+      action,
+      reachValue(this.user, this.actor, record),
+      this.actor !== null,
+    );
   }
 
   async requireInScope(
     object: PermissionObject,
     action: RecordAction,
     subject: Subject,
+    record?: RecordValue,
   ): Promise<void> {
-    const access = (await this.actionsOnEach(object, [subject], [action])).get(subject)!;
+    const access = (await this.actionsOnEach(object, [subject], [action], record)).get(subject)!;
     if (!access.has(action)) {
       throw new ApplicationError("FORBIDDEN", NOT_ALLOWED);
     }
@@ -201,16 +230,17 @@ export class PrincipalSecurityContext implements SecurityContext {
     object: PermissionObject,
     subjects: readonly Subject[],
     fields: readonly string[],
-    {
-      sensitiveFields = [],
-      directory,
-    }: { sensitiveFields?: readonly string[]; directory?: EmployeeDirectory } = {},
+    options: Parameters<SecurityContext["requireWrite"]>[3] = {},
   ): Promise<void> {
-    const resolver = directory
-      ? new ScopeResolver(this.user?.employeeId ?? null, directory)
-      : this.subjects;
-    if (directory && this.actor) await this.requireStillActing(directory);
-    const access = await this.actionsOnEach(object, subjects, ["update"], resolver);
+    const { sensitiveFields = [], directory, record } = options;
+    if (directory) {
+      const bound = this.withDirectory(directory);
+      await bound.requireWrite(object, subjects, fields, { sensitiveFields, record });
+      // Later reads in the request, such as the write's answer, must not use the line read before.
+      this.subjects = new ScopeResolver(this.user?.employeeId ?? null, this.directory);
+      return;
+    }
+    const access = await this.actionsOnEach(object, subjects, ["update"], record);
     const writables = [...access.values()].map((actions) => actions.get("update"));
     if (writables.some((writable) => !writable)) {
       throw new ApplicationError("FORBIDDEN", NOT_ALLOWED);
@@ -219,7 +249,7 @@ export class PrincipalSecurityContext implements SecurityContext {
     for (const field of fields) {
       // "*" never reaches a sensitive field: only update grants naming it, on every subject.
       const named = sensitiveFields.includes(field)
-        ? await this.namedScope(resolver, object, "update", field)
+        ? await this.sensitiveFieldScope(object, "update", field, record)
         : null;
       const writable = named
         ? subjects.every((subject) => isInRecordScope(named, subject))
@@ -233,30 +263,14 @@ export class PrincipalSecurityContext implements SecurityContext {
         refused.map((field) => ({ field, code: "not_allowed" })),
       );
     }
-    // Later reads in the request, such as the write's answer, must not use the line read before.
-    if (directory) this.subjects = new ScopeResolver(this.user?.employeeId ?? null, this.directory);
-  }
-
-  /** Refuses unless the actor may still act as the employee on the reporting line `directory` reads. */
-  private async requireStillActing(directory: EmployeeDirectory): Promise<void> {
-    const actor = this.actor!;
-    const scopes = actor.permissionProfiles.flatMap((name) =>
-      (this.profiles[name]?.grants ?? []).flatMap((grant) =>
-        grant.object === "employee" && grant.actions.includes("act_as") ? [grant.scope] : [],
-      ),
-    );
-    const resolver = new ScopeResolver(actor.employeeId, directory);
-    const scope = await resolver.resolve(scopes, "act_as");
-    if (!isInRecordScope(scope, this.user!.employeeId!)) {
-      throw new ApplicationError("FORBIDDEN", NOT_ALLOWED);
-    }
   }
 
   async recordAccess(
     object: PermissionObject,
     subjects: readonly Subject[],
+    record?: RecordValue,
   ): Promise<Map<Subject, RecordAccess>> {
-    const access = await this.actionsOnEach(object, subjects, ["update", "delete"]);
+    const access = await this.actionsOnEach(object, subjects, ["update", "delete"], record);
     const records = new Map<Subject, RecordAccess>();
     for (const [subject, actions] of access) {
       records.set(subject, {
@@ -284,37 +298,45 @@ export class PrincipalSecurityContext implements SecurityContext {
     return this.effective;
   }
 
-  private grants(object: PermissionObject, action: RecordAction): readonly Grant[] {
-    return grantsWithoutOnlyRecords(this.profile()?.grants ?? [], object, action);
+  private grants(
+    object: PermissionObject,
+    action: RecordAction,
+    record?: RecordValue,
+  ): readonly Grant[] {
+    return grantsOf(this.profile()?.grants ?? [], object, action, this.user, this.actor, record);
   }
 
-  /** The subjects whose sensitive field the grants naming it reach, as `sensitiveFieldScope` says. */
-  private namedScope(
-    resolver: ScopeResolver,
+  async sensitiveFieldScope(
     object: PermissionObject,
     action: RecordAction,
     fieldId: string,
+    record?: RecordValue,
   ): Promise<RecordScope> {
-    if (this.isSystem) return Promise.resolve("all");
-    return resolver.resolve(
-      this.grants(object, action).flatMap(({ scope, sensitiveFields }) =>
-        // Acting as someone uses their grants, never their own sensitive values.
-        sensitiveFields?.includes(fieldId) && !(scope === "self" && this.actor) ? [scope] : [],
-      ),
+    await this.stillActing?.();
+    return sensitiveScopeOf(
+      this.profile()?.grants ?? [],
+      this.subjects,
+      object,
       action,
+      fieldId,
+      record,
+      this.user,
+      this.actor,
+      this.isSystem,
     );
   }
 
   /** The fields each subject may change for these actions, by subject and action; one scope read per grant. */
-  private actionsOnEach(
+  private async actionsOnEach(
     object: PermissionObject,
     subjects: readonly Subject[],
     actions: readonly RecordAction[],
-    resolver = this.subjects,
+    record?: RecordValue,
   ): Promise<Map<Subject, Map<RecordAction, WritableFields>>> {
+    await this.stillActing?.();
     const grantsFor = (action: RecordAction) =>
-      this.isSystem ? SYSTEM_GRANT : this.grants(object, action);
-    return accessBySubject(grantsFor, subjects, actions, resolver);
+      this.isSystem ? SYSTEM_GRANT : this.grants(object, action, record);
+    return accessBySubject(grantsFor, subjects, actions, this.subjects);
   }
 
   /** Whether the record is the owner's employee, which nobody deletes. */
@@ -325,18 +347,3 @@ export class PrincipalSecurityContext implements SecurityContext {
     return (await this.ownersEmployeeId) === subject;
   }
 }
-
-const OPERATION_REFUSALS: Partial<Record<Operation, string>> = {
-  MANAGE_WORKSPACE: "Only admins can do this.",
-  MANAGE_PERMISSIONS: "Only admins can do this.",
-  RESET_WORKSPACE: "Only the owner can do this.",
-  DEVELOP_MODULES: "Only the owner can develop modules.",
-  MANAGE_MODULE_OPTIONS: "Only admins can do this.",
-  MANAGE_LABELS: "Only admins can do this.",
-  TURN_MODULES_ON_AND_OFF: "Only admins can do this.",
-};
-
-const NOT_ALLOWED = "You are not allowed to do this.";
-
-/** Broccoli itself holds every field of every record. */
-const SYSTEM_GRANT: readonly Pick<Grant, "scope" | "fields">[] = [{ scope: "all", fields: "*" }];

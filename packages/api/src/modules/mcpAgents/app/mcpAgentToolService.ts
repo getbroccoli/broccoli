@@ -11,6 +11,7 @@ import {
   createEmployeeManagerService,
   createEmployeeReadService,
   type EmployeeReadService,
+  securityForWrite,
 } from "../../employees";
 import {
   type AgentModuleOptions,
@@ -71,7 +72,7 @@ export function createMcpAgentToolService({
 }): McpAgentToolService {
   const employees = createEmployeeReadService(dependencies);
   const managers = createEmployeeManagerService(dependencies);
-  const labels = createLabelService({ ...dependencies, recordTypes: {} });
+  const labels = createLabelService({ ...dependencies, recordTypes: {}, securityForWrite });
   return {
     async whoAmI(ctx) {
       const user = ctx.user!;

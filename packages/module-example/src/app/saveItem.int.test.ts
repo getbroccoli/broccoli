@@ -3,6 +3,7 @@ import type { Orm } from "@getbroccoli/sdk/db";
 import {
   assetPages,
   expect,
+  privateItems,
   recordsHandle,
   seedItem,
   signedIn,
@@ -48,11 +49,11 @@ test("refuses a taken reference with the message under the reference field", asy
   orm,
   seed,
 }) => {
-  const { service, as } = assetPages(orm, seed);
+  const { service } = assetPages(orm, seed);
   const itemId = await seedItem(orm, { reference: "C-4" });
   await seedItem(orm, { reference: "C-5" });
   await expect(
-    service.call(await as("acme.example.COORDINATOR"), {
+    service.call(await itemEditor(orm, seed), {
       action: "acme.example.saveItem",
       values: { itemId, reference: "C-5", status: "active", points: 3, notes: null },
     }),
@@ -62,6 +63,49 @@ test("refuses a taken reference with the message under the reference field", asy
       { field: "reference", code: "taken", message: "Another item has this reference." },
     ],
   });
+});
+
+test("a Coordinator's unchanged save cannot read an unshared item's reference", async ({
+  orm,
+  seed,
+}) => {
+  const { coordinator, unshared } = await privateItems(orm, seed);
+  const { service } = assetPages(orm, seed);
+
+  await expect(
+    service.call(coordinator, {
+      action: "acme.example.saveItem",
+      values: {
+        itemId: unshared,
+        reference: "Unshared plan",
+        status: "planned",
+        points: null,
+        notes: null,
+      },
+    }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+});
+
+test("refuses a reference edit with a notes-only grant whether the reference is taken or free", async ({
+  orm,
+  seed,
+}) => {
+  const { service } = assetPages(orm, seed);
+  const editor = await notesEditor(orm, seed);
+  const itemId = await seedItem(orm, { reference: "C-4" });
+  await seedItem(orm, { reference: "C-5", shared: "false" });
+
+  for (const reference of ["C-6", "C-5"]) {
+    await expect(
+      service.call(editor, {
+        action: "acme.example.saveItem",
+        values: { itemId, reference, status: "planned", points: null, notes: null },
+      }),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      fieldErrors: [{ field: "reference", code: "not_allowed" }],
+    });
+  }
 });
 
 test.for([
