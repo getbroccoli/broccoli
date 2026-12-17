@@ -1,5 +1,15 @@
 # @getbroccoli/web-sdk
 
+## 0.1.44
+
+### Changed
+
+- Source comments name the new import lint rule; nothing a module uses changed.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.43
 
 ### Added
