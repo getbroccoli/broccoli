@@ -380,7 +380,7 @@ enum FieldOptionTone {
   NEUTRAL
 }
 
-"How a field's value is stored: a person holds an employee id, people hold several, a link a record id, money holds a MoneyJson object (signed 64-bit minor units as decimal text and the currency's ISO 4217 code), Markdown is text screens show formatted, and a date-time is an ISO 8601 instant string in UTC on the wire, shown in the browser's time zone as its local date in lists and as the local date and time to the minute on hover, in details and in history."
+"How a field's value travels over GraphQL: a person holds an employee id, people hold several, a link a record id, money holds a MoneyJson object (signed 64-bit minor units as decimal text and the currency's ISO 4217 code), Markdown is text screens show formatted, and a date-time is an ISO 8601 instant string in UTC on the wire, shown in the browser's time zone as its local date in lists and as the local date and time to the minute on hover, in details and in history."
 enum FieldKind {
   TEXT
   NUMBER
@@ -408,7 +408,7 @@ type RecordRow implements AnyRecord {
   id: ID!
   recordType: ID!
   title: String!
-  "The values of the fields asked for, by field name, each in its kind's stored form (a money value is MoneyJson, such as `{\"minor\":\"18640\",\"currency\":\"GBP\"}`); null when empty."
+  "The values of the fields asked for, by field name, each in its kind's wire form (a money value is MoneyJson, such as `{\"minor\":\"18640\",\"currency\":\"GBP\"}`); null when empty."
   valuesJson: JSON!
   "Changes to this record, newest first."
   history("Page size, 1 to 10000." first: Int = 50, after: String): RecordChangeConnection!
@@ -431,8 +431,8 @@ type RecordRowConnection {
 
 """
 A condition on one field marked filterable, holding exactly one non-null operator, or one or both
-range bounds. Values are in the stored form of the field's kind; to match a field without a value,
-use isEmpty.
+range bounds. Values use the field kind's wire form. Use isEmpty to match a field without a value.
+Money equality and membership compare currency and minor units, and each membership list uses one currency.
 """
 input RecordFieldFilter {
   field: String!

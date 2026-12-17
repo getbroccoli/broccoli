@@ -6,7 +6,7 @@
 
 ### Changed
 
-- Nothing required; `formatMoney` for `number` fields keeps its existing whole-number behavior.
+- `formatMoney` for `number` fields keeps its existing formatting, such as £1,650. Exact money shows the currency’s full scale, such as £1,650.00.
 
 ### What to change in your module
 

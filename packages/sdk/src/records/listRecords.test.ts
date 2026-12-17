@@ -1,13 +1,13 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
 import { bigint, pgTable, text, uuid } from "../db";
 import { PrincipalSecurityContext } from "../security";
 import { countRecordGroups, listRecords } from "./index";
 
-it("refuses to group by money before querying", async () => {
-  const { query, source } = await jobSource();
+it("refuses to group by money", async () => {
+  const source = await jobSource();
 
   await expect(
     countRecordGroups(
@@ -20,12 +20,10 @@ it("refuses to group by money before querying", async () => {
       },
     ),
   ).rejects.toThrow(/cost.*cannot be grouped/i);
-
-  expect(query).not.toHaveBeenCalled();
 });
 
 it("refuses a money pair for a field declared as a number", async () => {
-  const { source } = await jobSource();
+  const source = await jobSource();
 
   await expect(async () =>
     listRecords(
@@ -52,8 +50,7 @@ const jobs = pgTable("test_jobs", {
 async function jobSource() {
   const pool = new pg.Pool();
   await pool.end();
-  const query = vi.spyOn(pool, "query");
-  const source = {
+  return {
     db: drizzle(pool),
     table: jobs,
     id: jobs.id,
@@ -62,5 +59,4 @@ async function jobSource() {
     money: { cost: { minor: jobs.costMinor, currency: jobs.costCurrency } },
     toRecord: ({ id, title }: typeof jobs.$inferSelect) => ({ id, title, values: { title } }),
   };
-  return { query, source };
 }

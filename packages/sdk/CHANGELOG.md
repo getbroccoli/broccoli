@@ -14,7 +14,7 @@
 
 ### What to change in your module
 
-- Nothing required for existing fields. To add money, use `kind: "money"`, choose the default and currency rule above, give the port a `storage.money` pair for its two columns, and return MoneyJson in the port's values. Raise your module's SDK range to `^0.1.37`. Number fields with `currency` keep their existing whole-number display.
+- Nothing required for existing fields. To add money, use `kind: "money"`, choose the default and currency rule above, give the port a `storage.money` pair for its two columns, and return MoneyJson in the port's values. Raise your module's SDK range to `^0.1.37`. Number fields with `currency` keep their existing formatting, such as £1,650. Exact money shows the currency’s full scale, such as £1,650.00.
 
 # @getbroccoli/sdk
 

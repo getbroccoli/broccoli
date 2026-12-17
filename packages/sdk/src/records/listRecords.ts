@@ -25,7 +25,7 @@ import { recordConditionSql } from "./recordConditionSql";
 import type { RecordStorage } from "./recordStorage";
 import {
   cursorValues,
-  minorCursor,
+  moneyCursor,
   sortColumnsOf,
   sortFieldOf,
   sortValueSql,
@@ -65,7 +65,7 @@ export function listRecords<Table extends PgTable>(
     ...(sortField && {
       [sortField.name]:
         sortField.kind === "money"
-          ? z.tuple([z.boolean(), keysetText, minorCursor, keysetText, z.uuid()])
+          ? moneyCursor
           : z.tuple([z.boolean(), sortField.cursor, keysetText, z.uuid()]),
     }),
   };

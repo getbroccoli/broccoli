@@ -4,101 +4,22 @@ import { expect, it, vi } from "vitest";
 
 import { markRecordsStale, recordListsRevision } from "./liveRecords";
 
-const PANEL = gql`
-  query Panel {
-    employee(id: "amira") {
-      id
-      jobTitle
-    }
-  }
-`;
-const LIST = gql`
-  query List {
-    employees {
-      id
-      jobTitle
-    }
-  }
-`;
-const TIME_OFF = gql`
-  query TimeOff {
-    employee(id: "amira") {
-      id
-      timeOff {
-        id
-      }
-    }
-  }
-`;
-const LOCATIONS = gql`
-  query Locations {
-    locations {
-      id
-      name
-    }
-  }
-`;
-const COMPANY_CURRENCY = gql`
-  query CompanyCurrency {
-    company {
-      id
-      currency
-    }
-  }
-`;
-const RECORD_TYPES = gql`
-  query RecordTypes {
-    recordTypes {
-      recordType
-    }
-  }
-`;
-const TASK_PAGE = gql`
-  query TaskPage {
-    taskPage(taskId: "task-1") {
-      task {
-        id
-        status
-      }
-    }
-  }
-`;
-const PAGE_RECORD = gql`
-  query PageRecord {
-    recordsByIds(recordType: "employee", ids: ["amira"]) {
-      id
-      recordType
-      title
-      valuesJson
-      access {
-        canUpdate
-      }
-    }
-  }
-`;
-const HISTORY = gql`
-  query RecordHistory {
-    recordHistory(recordType: "EMPLOYEE", recordId: "amira") {
-      edges {
-        node {
-          id
-        }
-      }
-    }
-  }
-`;
-const AGENT_ACTIVITY = gql`
-  query YourAgentActivity {
-    myAgentActivity(first: 3) {
-      edges {
-        node {
-          id
-          tool
-        }
-      }
-    }
-  }
-`;
+const PANEL = gql(`query Panel { employee(id: "amira") { id jobTitle } }`);
+const LIST = gql(`query List { employees { id jobTitle } }`);
+const TIME_OFF = gql(`query TimeOff { employee(id: "amira") { id timeOff { id } } }`);
+const LOCATIONS = gql(`query Locations { locations { id name } }`);
+const COMPANY_CURRENCY = gql(`query CompanyCurrency { company { id currency } }`);
+const RECORD_TYPES = gql(`query RecordTypes { recordTypes { recordType } }`);
+const TASK_PAGE = gql(`query TaskPage { taskPage(taskId: "task-1") { task { id status } } }`);
+const PAGE_RECORD = gql(
+  `query PageRecord { recordsByIds(recordType: "employee", ids: ["amira"]) { id recordType title valuesJson access { canUpdate } } }`,
+);
+const HISTORY = gql(
+  `query RecordHistory { recordHistory(recordType: "EMPLOYEE", recordId: "amira") { edges { node { id } } } }`,
+);
+const AGENT_ACTIVITY = gql(
+  `query YourAgentActivity { myAgentActivity(first: 3) { edges { node { id tool } } } }`,
+);
 
 it("reads a query on screen again when a record it shows changed, showing the old value meanwhile", async () => {
   const { api, client } = clientAnswering();
@@ -283,7 +204,7 @@ it("reads a hidden agent activity list again when the agent calls a tool", async
   expect(client.readQuery({ query: AGENT_ACTIVITY })).toBeNull();
 });
 
-/** A client whose API answers with Amira's current job title, and which counts what it sends. */
+/** A client whose API answers with Amira's job title and the company currency, counting what it sends. */
 function clientAnswering() {
   const api = { jobTitle: "Engineer", sent: [] as string[] };
   const link = new ApolloLink((operation) => {

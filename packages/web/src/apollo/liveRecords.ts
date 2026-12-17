@@ -7,6 +7,12 @@ import {
 } from "@apollo/client";
 import type { FragmentDefinitionNode } from "graphql";
 
+import {
+  forgetCompanyCurrency,
+  readsCompanyCurrency,
+  startCurrencyRefresh,
+} from "./companyCurrency";
+
 /** Marks what a feature caches beyond the graph stale when a record changes. */
 export type ChangedRecordHandler = (cache: ApolloCache, record: ChangedRecord) => void;
 
@@ -70,12 +76,15 @@ export async function markRecordsStale(
   const cache = client.cache as InMemoryCache;
   const placed = new Set(recordChanges.filter((record) => isPlaced(cache, record)));
   const listed = recordChanges.filter((record) => !placed.has(record) || changesLists(record));
-  await client.refetchQueries({
+  const refreshCurrency = records.some(({ type }) => type === "company.currency")
+    ? startCurrencyRefresh(client)
+    : undefined;
+  const currencyReads = new Set<Promise<void>>();
+  const refreshed = client.refetchQueries({
     updateCache: (cache) => {
       for (const record of records) {
         if (record.type === "company.currency") {
-          const id = cache.identify({ __typename: "Company", id: "company" });
-          if (id) cache.evict({ id, fieldName: "currency" });
+          forgetCompanyCurrency(cache);
           cache.evict({ fieldName: "recordTypes" });
           forgetHistoryOf(cache, { type: "company" });
           continue;
@@ -90,15 +99,23 @@ export async function markRecordsStale(
     },
     ...(listed.length > 0 && everyOpenQuery ? { include: "active" } : {}),
     // A new read: one already in flight may have read the records before they changed.
-    onQueryUpdated: (query) =>
-      !readElsewhere(query.queryName ?? "") &&
-      client.query({
+    onQueryUpdated: (query) => {
+      if (readElsewhere(query.queryName ?? "")) return false;
+      if (refreshCurrency && readsCompanyCurrency(query.query)) {
+        currencyReads.add(refreshCurrency(query));
+        // Avoid a second read when this watcher sees the eviction.
+        return false;
+      }
+      return client.query({
         query: query.query,
         variables: query.variables,
+        // The cached fields may have changed, even if an earlier read is in flight.
         fetchPolicy: "network-only",
         context: { queryDeduplication: false },
-      }),
+      });
+    },
   });
+  await Promise.all([refreshed, ...currencyReads]);
 }
 
 /** Whether the record is one of the app's own record objects, whose cache id this page knows. */

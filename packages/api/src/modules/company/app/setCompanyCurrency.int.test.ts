@@ -3,6 +3,7 @@ import { ormOf, sql, type Orm } from "@getbroccoli/sdk/db";
 import {
   ADMIN,
   companyService,
+  createLogger,
   createRecordHistoryService,
   EMPLOYEE,
   expect,
@@ -10,6 +11,8 @@ import {
   SYSTEM,
   test,
 } from "#test/support";
+
+import { createCompanyService } from "./companyService";
 
 test("starts a fresh workspace in pounds", async ({ orm }) => {
   expect(await companyService(orm).readCurrency(ADMIN)).toBe("GBP");
@@ -105,6 +108,36 @@ test("chains the history of two currency changes made at the same time", async (
       { field: "currency", oldValue: first, newValue: last },
     ]),
   );
+});
+
+test("returns the currency each caller wrote even when a later change commits first", async ({
+  orm,
+  transact,
+}) => {
+  const eurCommitted = Promise.withResolvers<void>();
+  const releaseEur = Promise.withResolvers<void>();
+  const eurCaller = createCompanyService({
+    orm,
+    transact: async (work, options) => {
+      const result = await transact(work, options);
+      eurCommitted.resolve();
+      await releaseEur.promise;
+      return result;
+    },
+    logger: createLogger("silent"),
+    brandLookup: () => Promise.resolve(null),
+  });
+  const usdCaller = companyService(orm);
+
+  const eurWrite = eurCaller.setCurrency(ADMIN, "EUR");
+  await eurCommitted.promise;
+  const usdResponse = await usdCaller.setCurrency(ADMIN, "USD");
+  releaseEur.resolve();
+  const eurResponse = await eurWrite;
+
+  expect(eurResponse.currency).toBe("EUR");
+  expect(usdResponse.currency).toBe("USD");
+  expect(await usdCaller.readCurrency(ADMIN)).toBe("USD");
 });
 
 /** Waits until `count` connections wait for a lock, whichever backend holds it. */

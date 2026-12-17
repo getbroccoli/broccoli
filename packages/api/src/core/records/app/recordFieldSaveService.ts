@@ -8,7 +8,11 @@ import type {
   RecordTypeRegistration,
   RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
-import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
+import {
+  isInRecordScope,
+  requireAgentWriteScope,
+  type SecurityContext,
+} from "@getbroccoli/sdk/security";
 
 import { lockRecordRow } from "../db";
 import { editableFieldsOf } from "../domain";
@@ -190,8 +194,11 @@ async function requireEditable(
     return;
   }
   const subject = (await registration.subjectsOf([id])).get(id);
-  if (!subject) throw cannotChange(label, fields[0] ?? "");
-  await ctx.requireWrite(registration.permissions.object, [subject], fields);
+  const { object } = registration.permissions;
+  if (!subject || !isInRecordScope(await ctx.recordScope(object, "read"), subject)) {
+    throw cannotChange(label, fields[0] ?? "");
+  }
+  await ctx.requireWrite(object, [subject], fields);
 }
 
 /** A record type's table, its record's canonical id, and the fields to save with their columns. */

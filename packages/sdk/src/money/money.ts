@@ -39,7 +39,6 @@ const MIN_INT64 = -(1n << 63n);
 const MAX_INT64 = (1n << 63n) - 1n;
 const INTEGER_MINOR = /^(?:0|-?[1-9]\d{0,18})$/;
 const DECIMAL_TEXT = /^(-?)(\d+)(?:\.(\d+))?$/;
-const RATE_TEXT = /^(-?)(\d+)(?:\.(\d+))?$/;
 const formatters = new Map<string, Intl.NumberFormat>();
 
 /** The ISO 4217 code when the table supports it, or null. */
@@ -56,18 +55,23 @@ export function parseMoney(value: unknown): Money | null {
     return null;
   }
   const amount = BigInt(minor);
-  return amount < MIN_INT64 || amount > MAX_INT64 ? null : { minor: amount, currency: code };
+  return fitsWireRange(amount) ? { minor: amount, currency: code } : null;
 }
 
-/** Serializes exact money to decimal text without checking the signed 64-bit wire range. */
+/** Serializes money with a supported currency and signed 64-bit minor units, or throws. */
 export function moneyJson(money: Money): MoneyJson {
-  return { minor: money.minor.toString(), currency: money.currency };
+  const { minor, currency } = money;
+  if (!parseCurrencyCode(currency)) throw new Error("Unsupported currency");
+  if (typeof minor !== "bigint" || !fitsWireRange(minor)) {
+    throw new Error("Money needs signed 64-bit minor units");
+  }
+  return { minor: minor.toString(), currency };
 }
 
-/** Parses a plain decimal major-unit amount in `currency`, or null when malformed or too precise. */
+/** Parses a plain decimal major-unit amount. Returns null for invalid text, unsupported currency, excess precision or minor units outside signed int64. */
 export function parseMoneyAmount(text: string, currency: string): Money | null {
   const code = parseCurrencyCode(currency);
-  if (!code) return null;
+  if (!code || typeof text !== "string") return null;
   const match = DECIMAL_TEXT.exec(text);
   if (!match) return null;
   const [, sign, whole, fraction = ""] = match;
@@ -76,7 +80,11 @@ export function parseMoneyAmount(text: string, currency: string): Money | null {
   const major = whole!.replace(/^0+(?=\d)/, "");
   if (major.length + scale > 19) return null;
   const amount = BigInt(`${sign}${major}${fraction.padEnd(scale, "0")}`);
-  return amount < MIN_INT64 || amount > MAX_INT64 ? null : { minor: amount, currency: code };
+  return fitsWireRange(amount) ? { minor: amount, currency: code } : null;
+}
+
+function fitsWireRange(amount: bigint): boolean {
+  return amount >= MIN_INT64 && amount <= MAX_INT64;
 }
 
 /** The plain decimal amount, always with the currency's scale digits, for CSV. */
@@ -123,7 +131,7 @@ export function subtractMoney(a: Money, b: Money): Money {
 
 /** Multiplies money by a decimal rate, rounding half away from zero. */
 export function multiplyMoney(money: Money, rate: string): Money {
-  const match = RATE_TEXT.exec(rate);
+  const match = typeof rate === "string" && DECIMAL_TEXT.exec(rate);
   if (!match) throw new Error("Money cannot be multiplied by an invalid rate");
   const [, sign, whole, fraction = ""] = match;
   const numerator = BigInt(`${whole}${fraction}`);

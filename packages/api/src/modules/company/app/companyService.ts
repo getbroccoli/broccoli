@@ -103,20 +103,17 @@ export function createCompanyService({
         );
         throw invalidInput([{ field: "currency", code: "invalid" }]);
       }
-      const changed = await transact(async (tx) => {
+      const { view, changed } = await transact(async (tx) => {
         const oldValue = await saveCompanyCurrency(tx, code);
-        if (oldValue === null) return false;
-        await appendCompanyEdit(ctx, tx, {
-          field: "currency",
-          oldValue,
-          newValue: code,
-        });
-        return true;
+        if (oldValue !== null) {
+          await appendCompanyEdit(ctx, tx, { field: "currency", oldValue, newValue: code });
+        }
+        return { view: await readCompany(tx), changed: oldValue !== null };
       });
       if (changed) {
         logger.info({ field: "currency", outcome: "changed" }, "Company setting changed");
       }
-      return readCompany(orm);
+      return view;
     },
     async saveLogo(ctx, bytes) {
       ctx.requireSetupAccess("MANAGE_WORKSPACE");
@@ -192,10 +189,10 @@ function requireCompanyRead(ctx: SecurityContext): void {
 }
 
 /** The stored company with the name suggested from its brand or the owner's email domain. */
-async function readCompany(orm: Orm): Promise<Company> {
+async function readCompany(db: Orm | Tx): Promise<Company> {
   const [{ name, currency, brandName, logoFileId }, owner] = await Promise.all([
-    companyRepository(orm).read(),
-    owners.readOwner(orm),
+    companyRepository(db).read(),
+    owners.readOwner(db),
   ]);
   return {
     name,

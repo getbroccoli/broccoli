@@ -35,6 +35,18 @@ it.for([
 });
 
 it.for([
+  { name: "a number as minor", value: { minor: 18640 as unknown as string, currency: "GBP" } },
+  { name: "an array as minor", value: { minor: ["18640"] as unknown as string, currency: "GBP" } },
+  { name: "a number as currency", value: { minor: "18640", currency: 826 as unknown as string } },
+  {
+    name: "an array as currency",
+    value: { minor: "18640", currency: ["GBP"] as unknown as string },
+  },
+])("refuses to format money with $name", ({ value }) => {
+  expect(() => formatMoneyValue(value)).toThrow(Error);
+});
+
+it.for([
   ["12.5", "EUR", "1250"],
   ["186.4", "GBP", "18640"],
   ["-0.05", "GBP", "-5"],
@@ -61,6 +73,10 @@ it.for([
   { name: "a leading dot", text: ".5", currency: "GBP" },
   { name: "empty text", text: "", currency: "GBP" },
   { name: "too many significant digits", text: "123456789012345678.90", currency: "GBP" },
+  { name: "a number as text", text: 186.4 as unknown as string, currency: "GBP" },
+  { name: "an array as text", text: ["186.4"] as unknown as string, currency: "GBP" },
+  { name: "a number as currency", text: "186.4", currency: 826 as unknown as string },
+  { name: "an array as currency", text: "186.4", currency: ["GBP"] as unknown as string },
 ])("refuses an amount with $name", ({ text, currency }) => {
   expect(parseMoneyAmount(text, currency)).toBeNull();
 });

@@ -13,6 +13,14 @@ const COMPANY = gql`
     }
   }
 `;
+const COMPANY_CURRENCY = gql`
+  query CompanyCurrency {
+    company {
+      id
+      currency
+    }
+  }
+`;
 const COMPANY_LOGO = gql`
   query CompanyLogo {
     company {
@@ -79,6 +87,37 @@ it("keeps the company on screen while it reads it again after a reconnect", asyn
   expect(shown).toEqual([undefined, "Broccoli", "Acme Corp"]);
   expect(api.sent.filter((name) => name === "Company")).toHaveLength(2);
   company.unsubscribe();
+});
+
+it("keeps the brand usable after reconnect while opening currency reads the newer server value", async () => {
+  const { api, client } = clientAnswering();
+  client.writeQuery({
+    query: COMPANY_CURRENCY,
+    data: { company: { __typename: "Company", id: "company", currency: "GBP" } },
+  });
+  client.writeQuery({
+    query: COMPANY,
+    data: {
+      company: { __typename: "Company", id: "company", name: "Broccoli", logoUrl: null },
+    },
+  });
+  const shown: (string | undefined)[] = [];
+  const brand = client.watchQuery({ query: COMPANY }).subscribe(({ data }) => {
+    shown.push((data as { company?: { name: string } } | undefined)?.company?.name);
+  });
+  await vi.waitFor(() => expect(shown).toEqual(["Broccoli"]));
+  api.currency = "EUR";
+
+  await readAfterReconnect(client);
+
+  expect(shown).toEqual(["Broccoli"]);
+  expect(client.readQuery({ query: COMPANY })).toMatchObject({
+    company: { id: "company", name: "Broccoli", logoUrl: null },
+  });
+  const { data } = await client.query({ query: COMPANY_CURRENCY });
+  expect(data).toMatchObject({ company: { id: "company", currency: "EUR" } });
+  expect(shown).toEqual(["Broccoli"]);
+  brand.unsubscribe();
 });
 
 it("keeps the person's name readable while a reconnect reads the page again", async () => {
@@ -166,13 +205,25 @@ it("drops what a screen showed when its read fails after a reconnect", async () 
 
 /** A client whose API answers with the company and people as they are now, and counts what it sends. */
 function clientAnswering(typePolicies = {}) {
-  const api = { company: "Broccoli", refused: false, failedRead: "", sent: [] as string[] };
+  const api = {
+    company: "Broccoli",
+    currency: "GBP",
+    refused: false,
+    failedRead: "",
+    sent: [] as string[],
+  };
   const link = new ApolloLink((operation) => {
     api.sent.push(operation.operationName ?? "");
     if (api.refused || api.failedRead === operation.operationName) {
       return throwError(() => new Error("Refused"));
     }
-    const company = { __typename: "Company", id: "company", name: api.company, logoUrl: null };
+    const company = {
+      __typename: "Company",
+      id: "company",
+      name: api.company,
+      logoUrl: null,
+      currency: api.currency,
+    };
     const amira = { __typename: "Employee", id: "amira", firstName: "Amira", lastName: "Haddad" };
     const me = {
       __typename: "User",

@@ -16,15 +16,9 @@ it("stores invalid date-time field text as null", () => {
   expect(storedFieldValue("datetime", "TBD")).toBeNull();
 });
 
-it.for([
-  { type: "bigint", minor: 18640n },
-  { type: "number", minor: 18640 },
-  { type: "string", minor: "18640" },
-])("reads a money field's stored $type minor as JSON money", ({ minor }) => {
-  expect(storedFieldValue("money", { minor, currency: "GBP" })).toEqual({
-    minor: "18640",
-    currency: "GBP",
-  });
+it("reads exact minor units from the stored money pair", () => {
+  const cost = { minor: "9007199254740993", currency: "GBP" };
+  expect(storedFieldValue("money", cost)).toEqual(cost);
 });
 
 it("reads an empty money field as null", () => {

@@ -2,8 +2,9 @@ import { seedItem } from "@getbroccoli/module-example/testing";
 
 import { type Browser, exampleItems, exampleTest as test, expect, ITEM_TYPE } from "#test/support";
 
-test("describes an item's cost as money in the company currency", async ({ env }) => {
-  const { admin } = await exampleItems(env);
+test("a new company currency changes new costs but keeps saved ones", async ({ env }) => {
+  const { orm, admin } = await exampleItems(env);
+  const itemId = await seedItem(orm, { reference: "I-9", costMinor: 18640n, costCurrency: "GBP" });
 
   expect(await costDescription(admin.browser)).toEqual({
     name: "cost",
@@ -11,11 +12,6 @@ test("describes an item's cost as money in the company currency", async ({ env }
     currency: "GBP",
     anyCurrency: true,
   });
-});
-
-test("a new company currency changes new costs but keeps saved ones", async ({ env }) => {
-  const { orm, admin } = await exampleItems(env);
-  const itemId = await seedItem(orm, { reference: "I-9", costMinor: 18640n, costCurrency: "GBP" });
 
   const response = await setCurrency(admin.browser, "EUR");
 

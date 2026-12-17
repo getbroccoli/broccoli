@@ -92,6 +92,32 @@ it("writes money's JSON form with an exact minor above 2^53", () => {
 });
 
 it.for([
+  { name: "an unsupported currency code", money: { minor: 100n, currency: "ZZZ" } },
+  { name: "a minor above signed int64", money: { minor: 9223372036854775808n, currency: "GBP" } },
+  { name: "a minor below signed int64", money: { minor: -9223372036854775809n, currency: "GBP" } },
+])("refuses money JSON with $name", ({ money }) => {
+  expect(() => moneyJson(money)).toThrow(Error);
+});
+
+it.for([
+  ["GBP", -9223372036854775808n, "-9223372036854775808"],
+  ["GBP", 9223372036854775807n, "9223372036854775807"],
+] as const)(
+  "round-trips the signed int64 boundary %s %s through money JSON",
+  ([currency, minor, text]) => {
+    const money = { minor, currency };
+
+    expect(moneyJson(money)).toEqual({ minor: text, currency });
+    expect(parseMoney(moneyJson(money))).toEqual(money);
+  },
+);
+
+it("keeps arithmetic results beyond the signed int64 range in memory", () => {
+  expect(addMoney(gbp(9223372036854775807n), gbp(1n))).toEqual(gbp(9223372036854775808n));
+  expect(subtractMoney(gbp(-9223372036854775808n), gbp(1n))).toEqual(gbp(-9223372036854775809n));
+});
+
+it.for([
   ["186.4", "GBP", 18640n],
   ["186.4", "EUR", 18640n],
   ["-0.05", "GBP", -5n],
@@ -118,6 +144,10 @@ it.for([
   { name: "a currency symbol", text: "£1", currency: "GBP" },
   { name: "empty text", text: "", currency: "GBP" },
   { name: "too many significant digits", text: "123456789012345678.90", currency: "GBP" },
+  { name: "a number as text", text: 186.4 as unknown as string, currency: "GBP" },
+  { name: "an array as text", text: ["186.4"] as unknown as string, currency: "GBP" },
+  { name: "a number as currency", text: "186.4", currency: 826 as unknown as string },
+  { name: "an array as currency", text: "186.4", currency: ["GBP"] as unknown as string },
 ])("refuses an amount with $name", ({ text, currency }) => {
   expect(parseMoneyAmount(text, currency)).toBeNull();
 });
@@ -195,6 +225,15 @@ it.for(["", "1.", ".5", "1e3", "+1", " 1", "1,5", "abc"])(
     expect(() => multiplyMoney(gbp(100n), rate)).toThrow(Error);
   },
 );
+
+it.for([
+  { name: "a number", rate: 1 as unknown as string },
+  { name: "an array", rate: ["1"] as unknown as string },
+])("refuses to multiply by the nonprimitive rate $name", ({ rate }) => {
+  expect(() => multiplyMoney(gbp(100n), rate)).toThrow(
+    new Error("Money cannot be multiplied by an invalid rate"),
+  );
+});
 
 it.for([
   [100n, 3, [34n, 33n, 33n]],

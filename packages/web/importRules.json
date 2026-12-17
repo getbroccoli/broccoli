@@ -164,7 +164,6 @@
     ],
     "src/features/records": [
       "src/__generated__",
-      "src/apollo",
       "src/i18n",
       "src/lib/modules",
       "src/lib/sentenceCase"

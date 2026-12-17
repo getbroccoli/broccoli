@@ -4,7 +4,7 @@ import {
   parseMoneyAmount,
 } from "@getbroccoli/web-sdk/format";
 import { FieldError, Input, Label } from "@getbroccoli/web-sdk/ui";
-import { useState } from "react";
+import { useImperativeHandle, useRef, useState, type Ref } from "react";
 
 import { t } from "@/i18n";
 import { currencyLabelOf } from "@/lib/currencyLabel";
@@ -24,10 +24,20 @@ type Props = {
   hint?: string;
   disabled: boolean;
   onChange: (value: MoneyValue | null) => void;
+  commitRef?: Ref<() => boolean>;
 };
 
 /** A money field: an amount typed in a chosen currency, committed on blur or Enter. */
-export function MoneyInput({ id, field, value, error, hint, disabled, onChange }: Props) {
+export function MoneyInput({
+  id,
+  field,
+  value,
+  error,
+  hint,
+  disabled,
+  onChange,
+  commitRef,
+}: Props) {
   const current = moneyValueOf(value);
   const fallbackCurrency = field.currency ?? "";
   const sourceKey = current ? `${current.currency}:${current.minor}` : fallbackCurrency;
@@ -39,30 +49,27 @@ export function MoneyInput({ id, field, value, error, hint, disabled, onChange }
   };
   // The text and currency the person typed; a saved value or refetch replaces them.
   const [typed, setTyped] = useState(initial);
+  if (typed.sourceKey !== sourceKey) setTyped(initial);
   const draft = typed.sourceKey === sourceKey ? typed : initial;
-  const selectDisabled = disabled || field.anyCurrency === false;
+  const fixed = field.anyCurrency === false;
   const scale = CURRENCY_MINOR_UNITS[draft.currency];
-  const message = draft.invalid
-    ? draft.currency === ""
-      ? t("processes.form.chooseCurrency")
-      : scale === 0
-        ? t("processes.form.moneyWhole", { currency: draft.currency })
-        : t("processes.form.moneyDecimal", { currency: draft.currency, count: String(scale) })
-    : error;
+  const message = draft.invalid ? amountError(draft.text, draft.currency, scale) : error;
   const describedBy = describedByOf(id, hint, message);
+  const input = useRef<HTMLInputElement>(null);
 
   const commit = () => {
+    if (disabled) return true;
     const { text, currency } = draft;
     const amountText = text.trim();
     if (amountText === "") {
       if (hasMoneyAmount(current)) onChange(null);
       setTyped({ ...draft, text: "", invalid: false });
-      return;
+      return true;
     }
     const money = parseMoneyAmount(amountText, currency);
     if (!money) {
       setTyped({ ...draft, invalid: true });
-      return;
+      return false;
     }
     if (
       current &&
@@ -71,10 +78,16 @@ export function MoneyInput({ id, field, value, error, hint, disabled, onChange }
       current.currency === money.currency
     ) {
       setTyped({ ...draft, text: moneyAmountTextOf(money), invalid: false });
-      return;
+      return true;
     }
     onChange(money);
+    return true;
   };
+  useImperativeHandle(commitRef, () => () => {
+    const valid = commit();
+    if (!valid) input.current?.focus();
+    return valid;
+  });
 
   return (
     <div className="grid gap-1.5">
@@ -86,6 +99,7 @@ export function MoneyInput({ id, field, value, error, hint, disabled, onChange }
         }}
       >
         <Input
+          ref={input}
           id={id}
           type="text"
           inputMode="decimal"
@@ -112,7 +126,7 @@ export function MoneyInput({ id, field, value, error, hint, disabled, onChange }
         <select
           id={`${id}-currency`}
           value={draft.currency}
-          disabled={selectDisabled}
+          disabled={disabled || fixed}
           aria-invalid={message !== undefined}
           aria-describedby={describedBy}
           onChange={(event) => setTyped({ ...draft, currency: event.target.value, invalid: false })}
@@ -121,14 +135,28 @@ export function MoneyInput({ id, field, value, error, hint, disabled, onChange }
           <option value="" disabled>
             {t("processes.form.chooseCurrency")}
           </option>
-          {CURRENCY_CODES.map((code) => (
-            <option key={code} value={code}>
-              {currencyLabelOf(code)}
-            </option>
-          ))}
+          {fixed
+            ? draft.currency && (
+                <option value={draft.currency}>{currencyLabelOf(draft.currency)}</option>
+              )
+            : currencyOptions}
         </select>
       </div>
       <FieldError id={`${id}-error`} message={message} />
     </div>
   );
 }
+
+function amountError(text: string, currency: string, scale: number | undefined): string {
+  if (currency === "") return t("processes.form.chooseCurrency");
+  if (/[,\s]/.test(text.trim())) return t("processes.form.moneyGrouping");
+  return scale === 0
+    ? t("processes.form.moneyWhole", { currency })
+    : t("processes.form.moneyDecimal", { currency, count: String(scale) });
+}
+
+const currencyOptions = CURRENCY_CODES.map((code) => (
+  <option key={code} value={code}>
+    {currencyLabelOf(code)}
+  </option>
+));

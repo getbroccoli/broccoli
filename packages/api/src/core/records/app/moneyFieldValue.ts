@@ -18,13 +18,7 @@ export function normalizeMoneyField(field: FieldDescription, value: unknown): Mo
 
 /** A stored money pair's minor and currency as MoneyJson, or null when either is absent. */
 export function storedMoneyField(value: unknown): MoneyJson | null {
-  if (typeof value !== "object" || value === null) return null;
-  const { minor, currency } = value as { minor?: unknown; currency?: unknown };
-  if (minor === null || minor === undefined || typeof currency !== "string") return null;
-  if (typeof minor !== "bigint" && typeof minor !== "number" && typeof minor !== "string") {
-    return null;
-  }
-  const money = parseMoney({ minor: String(minor), currency });
+  const money = parseMoney(value);
   return money ? moneyJson(money) : null;
 }
 

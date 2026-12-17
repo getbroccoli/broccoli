@@ -1,19 +1,7 @@
 import type { SQL } from "drizzle-orm";
 
-import {
-  and,
-  containsPattern,
-  eq,
-  gte,
-  ilike,
-  inArray,
-  isNotNull,
-  isNull,
-  lte,
-  or,
-  sql,
-} from "../db";
-import type { MoneyJson } from "../money";
+import { and, containsPattern, eq, gte, ilike, inArray, isNotNull, isNull, lte, sql } from "../db";
+import { parseMoney } from "../money";
 
 import type { FieldKind, RecordCondition } from "./recordTypeRegistration";
 
@@ -61,24 +49,24 @@ function moneyConditionSql(
     return condition.isEmpty ? isNull(expression) : isNotNull(expression);
   }
   if ("equals" in condition) {
-    return moneyMatch(expression, currencyExpression, moneyValueOf(condition.equals));
+    const { currency, minor } = moneyValueOf(condition.equals);
+    return and(eq(currencyExpression, currency), eq(expression, minor.toString()));
   }
-  if ("in" in condition) {
-    if (condition.in.length === 0) return sql`false`;
-    return or(
-      ...condition.in.map((value) =>
-        moneyMatch(expression, currencyExpression, moneyValueOf(value)),
+  if ("in" in condition || "notIn" in condition) {
+    const values = ("in" in condition ? condition.in : condition.notIn).map(moneyValueOf);
+    const [first] = values;
+    if (!first) return "in" in condition ? sql`false` : sql`true`;
+    if (values.some(({ currency }) => currency !== first.currency)) {
+      throw new Error("Money membership values must use the same currency.");
+    }
+    const any = and(
+      eq(currencyExpression, first.currency),
+      inArray(
+        expression,
+        values.map(({ minor }) => minor.toString()),
       ),
     );
-  }
-  if ("notIn" in condition) {
-    if (condition.notIn.length === 0) return sql`true`;
-    const any = or(
-      ...condition.notIn.map((value) =>
-        moneyMatch(expression, currencyExpression, moneyValueOf(value)),
-      ),
-    );
-    return sql`(${expression} is null or not (${any}))`;
+    return "in" in condition ? any : sql`(${expression} is null or not (${any}))`;
   }
   const from = condition.from === null ? null : moneyValueOf(condition.from);
   const to = condition.to === null ? null : moneyValueOf(condition.to);
@@ -89,26 +77,13 @@ function moneyConditionSql(
   if (!currency) return undefined;
   return and(
     eq(currencyExpression, currency),
-    from ? gte(expression, from.minor) : undefined,
-    to ? lte(expression, to.minor) : undefined,
+    from ? gte(expression, from.minor.toString()) : undefined,
+    to ? lte(expression, to.minor.toString()) : undefined,
   );
 }
 
-function moneyValueOf(value: unknown): MoneyJson {
-  if (typeof value !== "object" || value === null) {
-    throw new Error("Money conditions need a money value.");
-  }
-  const { minor, currency } = value as { minor?: unknown; currency?: unknown };
-  if (typeof minor !== "string" || typeof currency !== "string") {
-    throw new Error("Money conditions need a money value.");
-  }
-  return { minor, currency };
-}
-
-function moneyMatch(
-  expression: SQL,
-  currencyExpression: SQL,
-  value: { minor: string; currency: string },
-): SQL {
-  return and(eq(currencyExpression, value.currency), eq(expression, value.minor))!;
+function moneyValueOf(value: unknown) {
+  const money = parseMoney(value);
+  if (!money) throw new Error("Money conditions need a valid money value.");
+  return money;
 }

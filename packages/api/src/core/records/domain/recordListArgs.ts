@@ -1,6 +1,6 @@
 import { invalidInput, parseUuid } from "@getbroccoli/sdk";
 import { parseCalendarDate } from "@getbroccoli/sdk/dates";
-import { moneyJson, parseMoney } from "@getbroccoli/sdk/money";
+import { type MoneyJson, moneyJson, parseMoney } from "@getbroccoli/sdk/money";
 import type { FieldDescription, RecordCondition, RecordListArgs } from "@getbroccoli/sdk/records";
 
 /** A filter on one field as a client sends it; exactly one operator, or `fromJson` and `toJson` together. */
@@ -112,15 +112,19 @@ function conditionOf(
       const equals = parse(operators.equalsJson);
       return equals === undefined ? null : { field: name, equals };
     }
-    case "inJson": {
-      if (operators.inJson!.length > MAX_RECORD_PORT_FILTER_VALUES) return null;
-      const values = operators.inJson!.map(parse);
-      return values.includes(undefined) ? null : { field: name, in: values };
-    }
+    case "inJson":
     case "notInJson": {
-      if (operators.notInJson!.length > MAX_RECORD_PORT_FILTER_VALUES) return null;
-      const values = operators.notInJson!.map(parse);
-      return values.includes(undefined) ? null : { field: name, notIn: values };
+      const inputs = operators[keys[0]]!;
+      if (inputs.length > MAX_RECORD_PORT_FILTER_VALUES) return null;
+      const values = inputs.map(parse);
+      if (values.includes(undefined)) return null;
+      if (
+        field.kind === "money" &&
+        new Set((values as MoneyJson[]).map(({ currency }) => currency)).size > 1
+      ) {
+        return null;
+      }
+      return keys[0] === "inJson" ? { field: name, in: values } : { field: name, notIn: values };
     }
     case "isEmpty":
       return { field: name, isEmpty: operators.isEmpty! };

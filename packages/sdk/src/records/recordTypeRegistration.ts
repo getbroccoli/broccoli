@@ -331,8 +331,8 @@ export interface RecordGroup {
  * empty list adds no restriction; empty or not (`isEmpty: true` matches only missing values); a
  * number or date between `from` and `to`, inclusive, either open when null; text containing
  * `contains` literally (`%` and `_` are no wildcards), ignoring case. A money filter's money values
- * are MoneyJson objects in one currency; its equals, in, notIn and range bounds carry the currency
- * each value is in, and both range bounds share one currency.
+ * are exact MoneyJson pairs; both bounds of a range and all values in one membership list must
+ * share a currency. A money `notIn` also matches records in other currencies.
  */
 export type RecordCondition =
   | { field: string; equals: unknown }

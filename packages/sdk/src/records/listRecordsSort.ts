@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { parseCalendarDate } from "../dates";
 import { type KeysetColumn, keysetText, nullsLast, sql } from "../db";
+import { parseMoney } from "../money";
 import { type FieldValue, fieldValueOf, missingFieldError } from "./recordListField";
 import type { RecordListSource } from "./listRecords";
 import type { FieldDescription, FieldKind } from "./recordTypeRegistration";
@@ -51,14 +52,12 @@ const FIRST_OPTION_POSITION = 0;
 /** An instant as Postgres epoch seconds: an exact numeric value across the timestamp range. */
 const instantCursor = z.string().regex(/^-?\d{1,15}(\.\d{1,6})?$/);
 
-/** A money amount's int64 minor units in a cursor. */
-export const minorCursor = z
-  .string()
-  .regex(/^-?\d{1,19}$/, { abort: true })
-  .refine((value) => {
-    const amount = BigInt(value);
-    return amount >= -(1n << 63n) && amount <= (1n << 63n) - 1n;
-  });
+/** A cursor carries the empty stand-in or an exact money pair, then its title and id. */
+export const moneyCursor = z
+  .tuple([z.boolean(), z.string(), z.string(), keysetText, z.uuid()])
+  .refine(([empty, currency, minor]) =>
+    empty ? currency === "" && minor === "0" : parseMoney({ currency, minor }) !== null,
+  );
 
 /** A cursor's sort value by kind, checked before it reaches a comparison of that type. */
 const CURSOR_VALUE: Record<SortableKind, z.ZodType> = {
@@ -123,7 +122,12 @@ export function sortFieldOf<Table extends PgTable>(
   const field = fieldValueOf(source, customFields, name);
   if (!field) throw missingFieldError(source, customFields, name, "order");
   if (field.kind === "money") {
-    return { ...field, name, expression: valueExpression(field) };
+    return {
+      ...field,
+      name,
+      expression: valueExpression(field),
+      currencyExpression: sql`(${field.currencyExpression})::text`,
+    };
   }
   if (!field.kind || !isSortableKind(field.kind)) {
     throw new Error(`Field ${name} cannot be sorted.`);

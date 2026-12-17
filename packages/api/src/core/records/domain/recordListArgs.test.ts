@@ -110,6 +110,50 @@ it.for([
     expected: { field: "cost", from: null, to: { minor: "-5", currency: "EUR" } },
   },
   {
+    name: "an empty money inclusion list",
+    input: { field: "cost", inJson: [] },
+    expected: { field: "cost", in: [] },
+  },
+  {
+    name: "an empty money exclusion list",
+    input: { field: "cost", notInJson: [] },
+    expected: { field: "cost", notIn: [] },
+  },
+  {
+    name: "a same-currency money inclusion list",
+    input: {
+      field: "cost",
+      inJson: [
+        { minor: "800", currency: "GBP" },
+        { minor: "950", currency: "GBP" },
+      ],
+    },
+    expected: {
+      field: "cost",
+      in: [
+        { minor: "800", currency: "GBP" },
+        { minor: "950", currency: "GBP" },
+      ],
+    },
+  },
+  {
+    name: "a same-currency money exclusion list",
+    input: {
+      field: "cost",
+      notInJson: [
+        { minor: "800", currency: "GBP" },
+        { minor: "950", currency: "GBP" },
+      ],
+    },
+    expected: {
+      field: "cost",
+      notIn: [
+        { minor: "800", currency: "GBP" },
+        { minor: "950", currency: "GBP" },
+      ],
+    },
+  },
+  {
     name: "a reference substring",
     input: { field: "reference", contains: "rm" },
     expected: { field: "reference", contains: "rm" },
@@ -168,6 +212,26 @@ it.for([
   {
     name: "money beyond int64",
     input: { field: "cost", fromJson: { minor: "9223372036854775808", currency: "GBP" } },
+  },
+  {
+    name: "a money inclusion list across currencies",
+    input: {
+      field: "cost",
+      inJson: [
+        { minor: "800", currency: "GBP" },
+        { minor: "950", currency: "EUR" },
+      ],
+    },
+  },
+  {
+    name: "a money exclusion list across currencies",
+    input: {
+      field: "cost",
+      notInJson: [
+        { minor: "800", currency: "GBP" },
+        { minor: "950", currency: "EUR" },
+      ],
+    },
   },
   { name: "a number used as money", input: { field: "cost", equalsJson: 18640 } },
   {

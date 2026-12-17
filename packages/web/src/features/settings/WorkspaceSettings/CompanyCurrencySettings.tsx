@@ -1,4 +1,6 @@
 import { useQuery } from "@apollo/client/react";
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- A successful save refreshes active currency readers, which the cache alone cannot do.
+import { useApolloClient } from "@apollo/client/react";
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { CURRENCY_CODES } from "@getbroccoli/web-sdk/format";
 import { Button, Label, Skeleton } from "@getbroccoli/web-sdk/ui";
@@ -6,25 +8,24 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { CompanyCurrencyDocument, SetCompanyCurrencyDocument } from "@/__generated__/graphql";
-import { forgetRecordTypes } from "@/features/records";
+import { markRecordsStale } from "@/apollo";
 import { t } from "@/i18n";
 import { currencyLabelOf } from "@/lib/currencyLabel";
 
 /** The Settings page's Company currency card: the currency new money amounts start in. */
 export function CompanyCurrencySettings() {
+  const client = useApolloClient();
   const { data, error, refetch } = useQuery(CompanyCurrencyDocument);
   const [picked, setPicked] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [setCurrency, mutation] = usePayloadMutation(SetCompanyCurrencyDocument, {
     // A delayed save reply may be older than a live read. Read the current currency after success.
     fetchPolicy: "no-cache",
-    refetch: [CompanyCurrencyDocument],
-    update(cache, { data }) {
-      if (data?.company.setCurrency.company) forgetRecordTypes(cache);
-    },
   });
   const saved = data?.company.currency ?? null;
   const choice = picked ?? saved ?? "";
-  const { loading, payloadError, reset } = mutation;
+  const { payloadError, reset } = mutation;
+  const loading = mutation.loading || refreshing;
   const failure =
     payloadError?.message ?? (mutation.error && t("settings.workspace.currency.failed"));
 
@@ -32,6 +33,9 @@ export function CompanyCurrencySettings() {
     if (!picked || picked === saved) return;
     try {
       await setCurrency({ variables: { currency: picked } });
+      setRefreshing(true);
+      await Promise.allSettled([markRecordsStale(client, [{ type: "company.currency" }])]);
+      setRefreshing(false);
       setPicked(null);
       toast(t("settings.workspace.currency.saved"));
     } catch {

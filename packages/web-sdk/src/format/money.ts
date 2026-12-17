@@ -30,10 +30,11 @@ const CURRENCY_FORMAT: Record<string, Intl.NumberFormat> = {};
 
 /** Formats valid MoneyJson in its currency, always with its scale digits. Refuses malformed money. */
 export function formatMoneyValue({ minor, currency }: { minor: string; currency: string }): string {
-  if (!Object.hasOwn(CURRENCY_MINOR_UNITS, currency)) throw new Error("Unsupported currency");
-  const scale = CURRENCY_MINOR_UNITS[currency];
+  const scale = scaleOf(currency);
   if (scale === undefined) throw new Error("Unsupported currency");
-  if (minor.length > 20 || !INTEGER_MINOR.test(minor)) throw new Error("Invalid minor units");
+  if (typeof minor !== "string" || minor.length > 20 || !INTEGER_MINOR.test(minor)) {
+    throw new Error("Invalid minor units");
+  }
   const amount = BigInt(minor);
   if (amount < MIN_INT64 || amount > MAX_INT64) throw new Error("Minor units exceed int64");
   const negative = amount < 0n;
@@ -52,14 +53,13 @@ export function formatMoneyValue({ minor, currency }: { minor: string; currency:
     .join("");
 }
 
-/** Parses a plain decimal major-unit amount in `currency` into MoneyJson, or null when malformed or too precise. */
+/** Parses a plain decimal major-unit amount into MoneyJson. Returns null for invalid text, unsupported currency, excess precision or minor units outside signed int64. */
 export function parseMoneyAmount(
   text: string,
   currency: string,
 ): { minor: string; currency: string } | null {
-  if (!Object.hasOwn(CURRENCY_MINOR_UNITS, currency)) return null;
-  const scale = CURRENCY_MINOR_UNITS[currency];
-  if (scale === undefined) return null;
+  const scale = scaleOf(currency);
+  if (scale === undefined || typeof text !== "string") return null;
   const match = AMOUNT_TEXT.exec(text);
   if (!match) return null;
   const [, sign, whole, fraction = ""] = match;
@@ -70,6 +70,12 @@ export function parseMoneyAmount(
   const amount = BigInt(digits) * (sign === "-" ? -1n : 1n);
   if (amount < MIN_INT64 || amount > MAX_INT64) return null;
   return { minor: amount.toString(), currency };
+}
+
+function scaleOf(currency: string): number | undefined {
+  if (typeof currency === "string" && Object.hasOwn(CURRENCY_MINOR_UNITS, currency)) {
+    return CURRENCY_MINOR_UNITS[currency];
+  }
 }
 
 function formatterOf(currency: string, scale: number): Intl.NumberFormat {
