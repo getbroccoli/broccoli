@@ -12,6 +12,8 @@ permissions:
 # not hash cannot keep a stale pass past the merge.
 env:
   TURBO_FORCE: ${{ github.event_name == 'push' }}
+  # Each job has a 4-vCPU runner to itself; local runs keep the scripts' default of 2.
+  VITEST_MAX_WORKERS: 4
 
 concurrency:
   group: ci-${{ github.ref }}
