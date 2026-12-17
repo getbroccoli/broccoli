@@ -304,10 +304,21 @@ vi.advanceTimersByTime = (ms: number) => {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-12T12:00:00Z"));
+  const clock = (Date as unknown as { clock: { now: number } }).clock;
+  let now = clock.now;
+  Object.defineProperty(clock, "now", {
+    configurable: true,
+    get: () => now,
+    set: (next: number) => {
+      ticks.push(`clock.now ${now} -> ${next} ${new Error().stack}`);
+      now = next;
+    },
+  });
 });
 afterEach(({ task }) => {
-  if (ticks.length) console.error(`DIAG ${task.name}\n${ticks.join("\n")}`);
+  const seen = ticks.filter((t) => !t.includes("2026-11-13") && !t.startsWith("clock.now 1794484800000 -> 1794571200000"));
   ticks.length = 0;
+  if (seen.length) throw new Error(`DIAG ${task.name}\n${seen.join("\n")}`);
 });
 
 afterEach(() => vi.useRealTimers());
