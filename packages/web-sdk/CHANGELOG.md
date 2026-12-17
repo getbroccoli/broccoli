@@ -1,4 +1,6 @@
-## 0.1.41
+# @getbroccoli/web-sdk
+
+## 0.1.42
 
 ### Added
 
@@ -10,9 +12,7 @@
 
 ### What to change in your module
 
-- Nothing required. To show or edit a `money` record field, core lists, details and forms use web SDK `^0.1.41`; a custom screen may call `formatMoneyValue` and `parseMoneyAmount` for MoneyJson values.
-
-# @getbroccoli/web-sdk
+- Nothing required. To show or edit a `money` record field, core lists, details and forms use web SDK `^0.1.42`; a custom screen may call `formatMoneyValue` and `parseMoneyAmount` for MoneyJson values.
 
 ## 0.1.41
 
