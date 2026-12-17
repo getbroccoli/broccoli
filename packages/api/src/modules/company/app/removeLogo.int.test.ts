@@ -14,7 +14,12 @@ test("removes the logo and stops serving its old id", async ({ orm, seed }) => {
 
   const removed = await company.removeLogo(actor);
 
-  expect(removed).toEqual({ name: null, suggestedName: "Example Labs", logoFileId: null });
+  expect(removed).toEqual({
+    name: null,
+    currency: "GBP",
+    suggestedName: "Example Labs",
+    logoFileId: null,
+  });
   expect((await company.getCompany(actor)).logoFileId).toBeNull();
   expect(await company.readLogo(actor, before.logoFileId!)).toBeNull();
   expect(await storedFileIds(orm)).toEqual([]);
