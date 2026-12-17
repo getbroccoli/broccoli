@@ -24,6 +24,13 @@ export function buildExampleVersion(options: {
   });
 }
 
+/** Example's own migrations in order, as its Drizzle journal lists them. */
+export function exampleJournal(): { tag: string; when: number }[] {
+  const file = new URL("../../drizzle/meta/_journal.json", import.meta.url);
+  return (JSON.parse(readFileSync(file, "utf8")) as { entries: { tag: string; when: number }[] })
+    .entries;
+}
+
 /** Adds a notes table as the migration after Example's last one. */
 function addNotes(folder: string) {
   const path = join(folder, "drizzle/meta/_journal.json");

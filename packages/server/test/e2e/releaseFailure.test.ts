@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { acquireJobOwner, MigrationFailed } from "@getbroccoli/api";
 import { exampleMigrations, exampleModule } from "@getbroccoli/module-example";
+import { exampleJournal } from "@getbroccoli/module-example/testing";
 import { onTestFinished, vi } from "vitest";
 
 import {
@@ -71,7 +72,7 @@ test("a release whose Example migration fails records which migrations did not a
       failedMigration: {
         moduleId: exampleModule.id,
         journal: "__example_migrations",
-        migrations: ["0000_example", "0001_requests"],
+        migrations: exampleJournal().map(({ tag }) => tag),
         sqlState: "42P07",
       },
     },
