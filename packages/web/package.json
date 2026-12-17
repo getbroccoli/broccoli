@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --maxWorkers=2 --passWithNoTests"
+    "test": "vitest run --maxWorkers=${VITEST_MAX_WORKERS:-2} --passWithNoTests"
   },
   "devDependencies": {
     "@getbroccoli/config": "workspace:*",
