@@ -84,6 +84,7 @@ export function LeftNav() {
       dotLabel: agentConnected ? t("nav.agentConnected") : undefined,
     },
   ];
+  const allItems = [...appItems, ...management];
   const moduleOptionsItems = useModuleOptionsItems(inSettings);
   const managesWorkspace = me.operations.includes("MANAGE_WORKSPACE");
   // Workspace settings open every part; without them, only the parts whose operation the person holds.
@@ -133,7 +134,7 @@ export function LeftNav() {
             label={t("nav.label")}
             items={appItems}
             activePath={pathname}
-            otherItems={management}
+            allItems={allItems}
           />
           {management.length > 0 && (
             <>
@@ -142,7 +143,7 @@ export function LeftNav() {
                 label={t("nav.management")}
                 items={management}
                 activePath={pathname}
-                otherItems={appItems}
+                allItems={allItems}
               />
             </>
           )}

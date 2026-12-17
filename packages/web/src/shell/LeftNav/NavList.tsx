@@ -27,13 +27,13 @@ type Props = {
   items: NavItem[];
   /** The current address, when the list picks its one active entry; without it each link follows the router. */
   activePath?: string;
-  /** The entries of the other lists that share this address, so only one entry across them is active. */
-  otherItems?: NavItem[];
+  /** All entries sharing this address, in visual order. */
+  allItems?: readonly NavItem[];
 };
 
 /** A labelled list of menu links. */
-export function NavList({ label, items, activePath, otherItems }: Props) {
-  const activeIndex = activeIndexOf(items, activePath, otherItems);
+export function NavList({ label, items, activePath, allItems }: Props) {
+  const activeIndex = activeIndexOf(items, activePath, allItems);
   return (
     <nav aria-label={label} className="flex gap-0.5 md:flex-col">
       {items.map((item, index) => (

@@ -17,16 +17,18 @@ export function activeMenuPath(pathname: string, destinations: readonly string[]
   return active?.destination ?? null;
 }
 
-/** The index of the first entry whose address the path belongs to, or -1 for none; otherItems shares the address so only one across them is active. */
+/** The index in this list of the winning entry in menu order, or -1 if it is absent. */
 export function activeIndexOf(
   items: readonly NavItem[],
   activePath: string | undefined,
-  otherItems: readonly NavItem[] = [],
+  allItems: readonly NavItem[] = items,
 ): number {
   if (activePath === undefined) return -1;
-  const destinations = [...items, ...otherItems].flatMap((item) => destinationOf(item) ?? []);
-  const winner = activeMenuPath(activePath, destinations);
-  return winner === null ? -1 : items.findIndex((item) => destinationOf(item) === winner);
+  const destinations = allItems.flatMap((item) => destinationOf(item) ?? []);
+  const activeDestination = activeMenuPath(activePath, destinations);
+  if (activeDestination === null) return -1;
+  const winner = allItems.find((item) => destinationOf(item) === activeDestination);
+  return winner ? items.indexOf(winner) : -1;
 }
 
 /** The address an entry opens. */

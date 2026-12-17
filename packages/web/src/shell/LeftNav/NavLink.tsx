@@ -1,4 +1,5 @@
-import { Link } from "@tanstack/react-router";
+import { useLinkProps } from "@tanstack/react-router";
+import { cn } from "@getbroccoli/web-sdk/ui";
 
 import type { NavItem } from "./NavList";
 
@@ -13,59 +14,43 @@ export function NavLink({
   item: { to, params, label, icon: Icon, count, countLabel, dotLabel },
   active,
 }: Props) {
+  const linkProps = useLinkProps({
+    to,
+    params,
+    // Every page sits under `/`, so Today is active only on itself.
+    activeOptions:
+      active === undefined ? { exact: to === "/" } : { exact: true, includeSearch: false },
+  });
+  const shown = active ?? linkProps["aria-current"] === "page";
   return (
-    <Link
-      to={to}
-      params={params}
-      // Every page sits under `/`, so Today is active only on itself.
-      activeOptions={
-        active === undefined ? { exact: to === "/" } : { exact: true, includeSearch: false }
-      }
-      {...linkState(active)}
-      className="flex h-8 items-center gap-2 rounded-md px-2 text-sm whitespace-nowrap transition-colors"
+    <a
+      {...linkProps}
+      aria-current={shown ? "page" : undefined}
+      data-status={shown ? "active" : undefined}
+      className={cn(
+        "flex h-8 items-center gap-2 rounded-md px-2 text-sm whitespace-nowrap transition-colors",
+        shown ? "bg-foreground text-background" : "text-foreground/80 hover:bg-foreground/5",
+      )}
     >
-      {({ isActive }) => {
-        const shown = active ?? isActive;
-        return (
-          <>
-            {Icon && <Icon size={16} weight={shown ? "bold" : "regular"} />}
-            <span className="flex-1 font-medium">{label}</span>
-            {dotLabel && (
-              <span className="relative">
-                <span
-                  role="img"
-                  aria-label={dotLabel}
-                  className="block size-1.5 rounded-full bg-brand-light"
-                />
-              </span>
-            )}
-            {Boolean(count) && (
-              <span
-                aria-label={countLabel}
-                className="min-w-5 rounded-full bg-foreground/10 px-1.5 text-center text-[11px] font-medium tabular-nums"
-              >
-                {count}
-              </span>
-            )}
-          </>
-        );
-      }}
-    </Link>
+      {Icon && <Icon size={16} weight={shown ? "bold" : "regular"} />}
+      <span className="flex-1 font-medium">{label}</span>
+      {dotLabel && (
+        <span className="relative">
+          <span
+            role="img"
+            aria-label={dotLabel}
+            className="block size-1.5 rounded-full bg-brand-light"
+          />
+        </span>
+      )}
+      {Boolean(count) && (
+        <span
+          aria-label={countLabel}
+          className="min-w-5 rounded-full bg-foreground/10 px-1.5 text-center text-[11px] font-medium tabular-nums"
+        >
+          {count}
+        </span>
+      )}
+    </a>
   );
-}
-
-const ACTIVE_CLASS = "bg-foreground text-background";
-const INACTIVE_CLASS = "text-foreground/80 hover:bg-foreground/5";
-
-/** The classes and current-page marker of one state; the list's choice overrides the router's. */
-function linkState(active: boolean | undefined) {
-  if (active === undefined) {
-    return {
-      activeProps: { className: ACTIVE_CLASS },
-      inactiveProps: { className: INACTIVE_CLASS },
-    };
-  }
-  const className = active ? ACTIVE_CLASS : INACTIVE_CLASS;
-  const stateProps = active ? { className, "aria-current": "page" as const } : { className };
-  return { activeProps: stateProps, inactiveProps: stateProps };
 }
