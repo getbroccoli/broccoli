@@ -36,6 +36,10 @@ export interface InstanceRepository {
   insertCredentiallessUser(owner: { id: string; name: string; email: string }): Promise<void>;
   /** Stores the owner's sign-in method unless one is stored already. */
   saveOwnerSignInMethod(method: OwnerSignInMethod): Promise<void>;
+  /** When the owner turned receipt reading on; null while it is off. */
+  readReceiptReadingAllowedAt(): Promise<Date | null>;
+  /** Stores when the owner turned receipt reading on, or null to turn it off. */
+  storeReceiptReadingAllowedAt(allowedAt: Date | null): Promise<void>;
   /** Removes the owner and moves setup to `step`. */
   clearOwner(step: SetupStep): Promise<void>;
   /** Moves the step from `from` to `to`; does nothing at any other step. Returns whether it moved. */
@@ -149,6 +153,17 @@ export function instanceRepository(db: Orm | Tx): InstanceRepository {
 
     clearOwner: async (step: SetupStep): Promise<void> => {
       await orm().update(instance).set({ ownerUserId: null, setupStep: step });
+    },
+
+    readReceiptReadingAllowedAt: async (): Promise<Date | null> => {
+      const [row] = await orm()
+        .select({ allowedAt: instance.aiReceiptReadingAllowedAt })
+        .from(instance);
+      return row?.allowedAt ?? null;
+    },
+
+    storeReceiptReadingAllowedAt: async (allowedAt: Date | null): Promise<void> => {
+      await orm().update(instance).set({ aiReceiptReadingAllowedAt: allowedAt });
     },
 
     advanceStep: async (from: SetupStep, to: SetupStep): Promise<boolean> => {

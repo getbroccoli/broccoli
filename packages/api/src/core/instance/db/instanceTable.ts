@@ -30,6 +30,8 @@ export const instance = pgTable(
     aiSource: text("ai_source", { enum: AI_SOURCES }),
     /** Self-hosted only: the OpenRouter key the owner pasted, encrypted. */
     encryptedOpenRouterKey: text("encrypted_openrouter_key"),
+    /** When the owner turned receipt reading on; null until then and after turning it off. */
+    aiReceiptReadingAllowedAt: timestamp("ai_receipt_reading_allowed_at", { withTimezone: true }),
     /** Self-hosted only: how the owner chose to send email; null until they choose. */
     mailSource: text("mail_source", { enum: MAIL_SOURCES }),
     mailFrom: text("mail_from"),
