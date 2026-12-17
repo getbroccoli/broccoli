@@ -28,7 +28,7 @@
     "build": "tsdown",
     "codegen": "graphql-codegen",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc7 --noEmit",
     "test": "vitest run --maxWorkers=${VITEST_MAX_WORKERS:-2} --passWithNoTests",
     "test:integration": "vitest run --maxWorkers=${VITEST_MAX_WORKERS:-2} -c vitest.integration.config.ts",
     "test:pbt": "vitest run -c vitest.pbt.config.ts",
