@@ -1,3 +1,5 @@
+import type { NavItem } from "./NavList";
+
 /**
  * The one main-menu destination the address belongs to: the longest match on whole path segments,
  * with the root matched only as itself.
@@ -13,6 +15,19 @@ export function activeMenuPath(pathname: string, destinations: readonly string[]
     active = { destination, segments };
   }
   return active?.destination ?? null;
+}
+
+/** The index of the first winning entry in menu order, or -1 if no entry matches. */
+export function activeIndexOf(items: readonly NavItem[], activePath: string): number {
+  const destinations = items.flatMap((item) => destinationOf(item) ?? []);
+  const activeDestination = activeMenuPath(activePath, destinations);
+  if (activeDestination === null) return -1;
+  return items.findIndex((item) => destinationOf(item) === activeDestination);
+}
+
+/** The address an entry opens. */
+function destinationOf(item: NavItem): string | null {
+  return item.path ?? (typeof item.to === "string" ? item.to : null);
 }
 
 /** The address without its trailing slashes, so `/claims/` matches `/claims`. */

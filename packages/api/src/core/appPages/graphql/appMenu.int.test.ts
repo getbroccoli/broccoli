@@ -34,7 +34,7 @@ const jobsPage = {
 const onboardingPage = {
   path: "/onboarding",
   frame: "app",
-  menu: { label: "Onboarding", position: 20, requiresProfile: "HR" },
+  menu: { label: "Onboarding", position: 20, section: "MANAGEMENT", requiresProfile: "HR" },
   catalog: "^0.1.5",
   spec: {
     root: "page",
@@ -74,9 +74,12 @@ test("lists a gated menu entry for a caller holding the module profile", async (
     definitions,
   });
 
-  const paths = await appMenuPaths(transact, caller);
+  const entries = await appMenuEntries(transact, caller);
 
-  expect(paths).toEqual(["/jobs", "/onboarding"]);
+  expect(entries).toEqual([
+    { path: "/jobs", section: "MAIN" },
+    { path: "/onboarding", section: "MANAGEMENT" },
+  ]);
 });
 
 test("omits a gated menu entry for a caller with only EMPLOYEE", async ({
@@ -91,9 +94,9 @@ test("omits a gated menu entry for a caller with only EMPLOYEE", async ({
     definitions,
   });
 
-  const paths = await appMenuPaths(transact, caller);
+  const entries = await appMenuEntries(transact, caller);
 
-  expect(paths).toEqual(["/jobs"]);
+  expect(entries).toEqual([{ path: "/jobs", section: "MAIN" }]);
 });
 
 test("omits a gated menu entry for an ADMIN without the module profile", async ({
@@ -108,24 +111,12 @@ test("omits a gated menu entry for an ADMIN without the module profile", async (
     definitions,
   });
 
-  const paths = await appMenuPaths(transact, caller);
+  const entries = await appMenuEntries(transact, caller);
 
-  expect(paths).toEqual(["/jobs"]);
+  expect(entries).toEqual([{ path: "/jobs", section: "MAIN" }]);
 });
 
-test.for([
-  { who: "an employee", profiles: ["EMPLOYEE"] },
-  { who: "an admin", profiles: ["EMPLOYEE", "ADMIN"] },
-])("lists an ungated menu entry for $who", async ({ profiles }, { orm, seed, transact }) => {
-  const employee = await seed.employee({ firstName: "Avery", lastName: "Stone" });
-  const caller = signedIn(orm, { employeeId: employee.id, profiles, definitions });
-
-  const paths = await appMenuPaths(transact, caller);
-
-  expect(paths).toContain("/jobs");
-});
-
-async function appMenuPaths(transact: Transact, caller: SecurityContext) {
+async function appMenuEntries(transact: Transact, caller: SecurityContext) {
   const server = new ApolloServer<GraphqlContext>({
     typeDefs: readFileSync(new URL("../../../../schema.gen.graphql", import.meta.url), "utf8"),
     resolvers: createResolvers(
@@ -140,11 +131,12 @@ async function appMenuPaths(transact: Transact, caller: SecurityContext) {
   });
   onTestFinished(() => server.stop());
   const result = await server.executeOperation(
-    { query: "{ appMenu { path } }" },
+    { query: "{ appMenu { path section } }" },
     { contextValue: createGraphqlContext(caller) },
   );
   assert(result.body.kind === "single");
   expect(result.body.singleResult.errors).toBeUndefined();
-  const data = result.body.singleResult.data as { appMenu: { path: string }[] } | null | undefined;
-  return data?.appMenu.map(({ path }) => path) ?? [];
+  const data = result.body.singleResult.data as
+    { appMenu: { path: string; section: string }[] } | null | undefined;
+  return data?.appMenu ?? [];
 }

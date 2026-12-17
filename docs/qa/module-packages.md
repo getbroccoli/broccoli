@@ -7,12 +7,11 @@ A manual check that the test-only example module builds into one package file, a
 - [ ] `pnpm --filter @getbroccoli/module-example package` ends with one line: the path of `packages/module-example/dist/broccoli-module.tgz` and `sha256:` with 64 lowercase hex characters.
 - [ ] `sha256sum packages/module-example/dist/broccoli-module.tgz` prints the same hex digest.
 - [ ] Running the package command again, with no source changed, ends with the same line.
-- [ ] Run the upload checks below on a fresh package store (or remove an existing `acme.example` `0.1.0` archive first): this branch changes the `0.1.0` archive's bytes and the store refuses different contents under the same version.
 
 ## Inspect the archive
 
 - [ ] `tar -tzf packages/module-example/dist/broccoli-module.tgz` lists only `broccoli-module.json`, `server/`, `web/` and `drizzle/` at the root, with no wrapper folder.
-- [ ] `tar -xzOf packages/module-example/dist/broccoli-module.tgz broccoli-module.json` shows id `acme.example`, version `0.1.0`, `sdk` `^0.1.34`, `webSdk` `^0.1.38`, an empty `dependsOn`, and the entries `server/index.mjs` and `web/index.js`.
+- [ ] `tar -xzOf packages/module-example/dist/broccoli-module.tgz broccoli-module.json` shows id `acme.example`, version `0.1.1`, `sdk` `^0.1.37`, `webSdk` `^0.1.38`, an empty `dependsOn`, and the entries `server/index.mjs` and `web/index.js`.
 - [ ] `server/index.mjs` is JavaScript that imports `@getbroccoli/sdk/…` and `zod` by name, and `web/index.js` and its chunk `web/ExamplePage-<hash>.js` are JavaScript that import only `react/jsx-runtime`, `@apollo/client` and `@getbroccoli/web-sdk/…` by name, instead of containing them.
 - [ ] `tar -xzOf packages/module-example/dist/broccoli-module.tgz web/styles.css` holds `.acmeexample\:decoration-wavy`, every other class selector starts with `.acmeexample\:`, and there is no `:root`, `html` or `body` rule; a `*` rule appears only inside `@layer properties` and sets only `--tw-…` properties.
 - [ ] Under `drizzle/` the archive holds only `meta/_journal.json` and one `.sql` file per journal entry, none missing.
@@ -46,7 +45,7 @@ Continue with the `package-qa` project of "An ordinary Broccoli", after setup. T
 
 - [ ] Stop the server: `docker compose -p package-qa stop broccoli`.
 - [ ] Store the package: `echo "insert into files (content, mime_type) values (decode(:'hex', 'hex'), 'application/gzip') returning id" | docker compose -p package-qa exec -T postgres psql -U broccoli -tA -v hex="$(xxd -p packages/module-example/dist/broccoli-module.tgz | tr -d '\n')"` prints the new file's id.
-- [ ] Run it: `HOST_WEB_PORT=0 docker compose -p package-qa run --rm --name package-qa-run --service-ports -v "$PWD/packages/server/test/stockImage/startWithPackage.mjs:/app/server/startWithPackage.mjs:ro" broccoli node startWithPackage.mjs acme.example 0.1.0 <file id> <digest>`, and in a second terminal find its address with `docker port package-qa-run 3000`. The log has one "Module package loaded" line with the id, version and digest and nothing from the archive.
+- [ ] Run it: `HOST_WEB_PORT=0 docker compose -p package-qa run --rm --name package-qa-run --service-ports -v "$PWD/packages/server/test/stockImage/startWithPackage.mjs:/app/server/startWithPackage.mjs:ro" broccoli node startWithPackage.mjs acme.example 0.1.1 <file id> <digest>`, and in a second terminal find its address with `docker port package-qa-run 3000`. The log has one "Module package loaded" line with the id, version and digest and nothing from the archive.
 - [ ] `/readyz` answers ready, and as the owner GraphQL `recordTypes` lists `acme.example.Item` and `acme.example.Asset`, and `records(recordType: "acme.example.Asset")` answers.
 - [ ] `select count(*) from drizzle.__example_migrations` counts one row per journal entry, and Time off still opens.
 
@@ -66,18 +65,22 @@ Keep the package running as in "Run a package on the stock image", and stop it o
 
 ## A web SDK range the server lacks
 
-- [ ] In a scratch copy of `packages/module-example`, set `webSdk` to `^9.0.0` in `broccoli-module.json`, build it, store the file and run it with its own digest: exit code 1 before the port opens, and stderr holds only `Module package acme.example 0.1.0 (<digest>) was refused: its web SDK range doesn't include this server's web SDK <web SDK version>.`
+- [ ] In a scratch copy of `packages/module-example`, set `webSdk` to `^9.0.0` in `broccoli-module.json`, build it, store the file and run it with its own digest: exit code 1 before the port opens, and stderr holds only `Module package acme.example 0.1.1 (<digest>) was refused: its web SDK range doesn't include this server's web SDK <web SDK version>.`
 - [ ] `/data/module-packages` holds no `load-` folder from that attempt.
-- [ ] Start the ordinary server again with `docker compose -p package-qa start broccoli` and find its address with `docker compose -p package-qa port broccoli 3000`: its `/`, `/index.html` and a page link serve the built `index.html` unchanged, with its import map and no `broccoli-module-packages` element, the example module's entry address that answered 200 above answers 404, and the browser's network list has no request under `/module-packages/`.
+- [ ] [Restart the ordinary server](#return-to-the-ordinary-server). Its `/`, `/index.html` and a page link serve the built `index.html` unchanged, with its import map and no `broccoli-module-packages` element. The example module's entry address that answered 200 above answers 404, and the browser's network list has no request under `/module-packages/`.
 
 ## A changed byte stops start
 
 - [ ] Store a copy with one changed byte: `insert into files (content, mime_type) select set_byte(content, 200, get_byte(content, 200) # 1), mime_type from files where id = '<file id>' returning id`.
-- [ ] Running the package with the copy's id and the original digest exits with code 1 before the port opens, and stderr holds only `Module package acme.example 0.1.0 (<digest>) was refused: its bytes differ from its digest.`, with no stack, SQL, host or credentials.
+- [ ] Running the package with the copy's id and the original digest exits with code 1 before the port opens, and stderr holds only `Module package acme.example 0.1.1 (<digest>) was refused: its bytes differ from its digest.`, with no stack, SQL, host or credentials.
 - [ ] `/data/module-packages` holds no `load-` folder from that attempt, and running with the original id still loads.
 - [ ] A file id that does not exist (any other UUID) is refused: `its file is missing`.
-- [ ] Version `0.1.1` with the original id is refused: `its manifest differs from the build`.
-- [ ] `docker compose -p package-qa start broccoli` starts the ordinary server, on a new port (`docker compose -p package-qa port broccoli 3000`): Time off runs and `recordTypes` has no example module record types.
+- [ ] Version `0.1.0` with the original id is refused: `its manifest differs from the build`.
+- [ ] [Restart the ordinary server](#return-to-the-ordinary-server). Time off runs and `recordTypes` has no example module record types.
+
+## Return to the ordinary server
+
+Stop `package-qa-run` with Ctrl-C if it is still running. Run `docker compose -p package-qa start broccoli` to use the same database. Find the address with `docker compose -p package-qa port broccoli 3000`.
 
 ## Upload a package as an agent
 
@@ -86,7 +89,7 @@ On a stack with an agent slot, as in [QA: sandboxes](sandboxes.md#start-the-stac
 - [ ] Its instructions name `sandbox_submit_candidate` and `sandbox_start`; an agent connected to a Broccoli that has no agent slot and cannot ask for one has no `sandbox_` tools but the module guide.
 - [ ] On a managed installation without an agent slot yet, the agent lists the same `sandbox_` tools; `sandbox_start` answers that it is preparing, with a delay, and the same call after the delay starts the sandbox without reconnecting the agent.
 - [ ] With the agent slot on live's site, `sandbox_submit_candidate` refuses: "Candidate packages need the agent slot on a site apart from live's; its owner can move it."
-- [ ] `sandbox_submit_candidate` answers an upload link for ten minutes and a command; run from `packages/module-example`, the command answers 201 with a `packageId`, `acme.example`, `0.1.0` and the digest the build printed.
+- [ ] `sandbox_submit_candidate` answers an upload link for ten minutes and a command; run from `packages/module-example`, the command answers 201 with a `packageId`, `acme.example`, `0.1.1` and the digest the build printed.
 - [ ] Running the same command again answers 401 "This upload link has expired or was already used."; a new link with the same package answers 200 with the same `packageId`.
 - [ ] Uploading with `-H 'content-encoding: gzip'` answers 415 "Upload the package as it is, without a content encoding.", and a file over 16 MiB answers 413 "This package is larger than 16 MiB.", each without storing anything.
 - [ ] A text file answers 400 "This package isn't a valid module package: …", and a copy of the example module with `sdk` `^9.0.0` answers 400 "This package needs SDK ^9.0.0, but Broccoli runs <SDK version>."

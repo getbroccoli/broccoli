@@ -18,21 +18,52 @@ import {
   test,
 } from "#test/support";
 
-exampleTest("the menu has Assets, and the assets page opens by its address", async ({ env }) => {
-  await env.seed.owner();
-  const { browser } = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
+exampleTest(
+  "a coordinator's menu has All items under management and Assets, and the assets page opens by its address",
+  async ({ env }) => {
+    await env.seed.owner();
+    const { browser } = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
 
-  expect(await appMenu(browser)).toEqual([
-    { id: "/assets", path: "/assets", label: "Assets", position: 20, moduleId: "acme.example" },
-  ]);
-  expect(await appPage(browser, "/assets")).toMatchObject({
-    id: "/assets",
+    expect(await appMenu(browser)).toEqual([
+      {
+        id: "/all-items",
+        path: "/all-items",
+        label: "All items",
+        position: 10,
+        moduleId: "acme.example",
+        section: "MANAGEMENT",
+      },
+      {
+        id: "/assets",
+        path: "/assets",
+        label: "Assets",
+        position: 20,
+        moduleId: "acme.example",
+        section: "MAIN",
+      },
+    ]);
+    expect(await appPage(browser, "/assets")).toMatchObject({
+      id: "/assets",
+      moduleId: "acme.example",
+      specJson: {
+        root: "page",
+        elements: { page: { props: { title: "Assets" } }, newAsset: { type: "Dialog" } },
+      },
+      stateJson: { route: {} },
+    });
+  },
+);
+
+exampleTest("an employee without the profile opens All items directly", async ({ env }) => {
+  await env.seed.owner();
+  const sam = await signInEmployee(env, "Sam");
+
+  const page = await appPage(sam.browser, "/all-items");
+
+  expect(page).toMatchObject({
+    id: "/all-items",
     moduleId: "acme.example",
-    specJson: {
-      root: "page",
-      elements: { page: { props: { title: "Assets" } }, newAsset: { type: "Dialog" } },
-    },
-    stateJson: { route: {} },
+    specJson: { elements: { page: { props: { title: "All items" } } } },
   });
 });
 
@@ -358,7 +389,7 @@ async function itemHistory(browser: Browser, id: string) {
 }
 
 async function appMenu(browser: Browser) {
-  const response = await browser.graphql("{ appMenu { id path label position moduleId } }");
+  const response = await browser.graphql("{ appMenu { id path label position moduleId section } }");
   const body = (await response.json()) as { data: { appMenu: unknown[] } };
   expect(body).not.toHaveProperty("errors");
   return body.data.appMenu;

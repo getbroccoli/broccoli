@@ -173,7 +173,7 @@ test("refuses a selected version that differs from the packed manifest", async (
   const { loader } = packageLoader();
 
   await expect(
-    loader.load([{ ...examplePackage("example"), version: "0.1.1" }]),
+    loader.load([{ ...examplePackage("example"), version: "0.1.0" }]),
   ).rejects.toMatchObject({
     reason: "MANIFEST_DIFFERS_FROM_BUILD",
   });
@@ -346,7 +346,7 @@ test("refuses an incompatible Example web SDK range and removes its staging", as
   await expect(restart).rejects.toBeInstanceOf(ModulePackageRefused);
   await expect(restart).rejects.toMatchObject({
     reason: "WEB_SDK_RANGE_UNMET",
-    message: `Module package acme.example 0.1.0 (${digest}) was refused: its web SDK range doesn't include this server's web SDK ${WEB_SDK_VERSION}.`,
+    message: `Module package acme.example ${exampleModule.version} (${digest}) was refused: its web SDK range doesn't include this server's web SDK ${WEB_SDK_VERSION}.`,
   });
   expect(loadFolders(env.dataDir)).toEqual([]);
 }, 60_000);

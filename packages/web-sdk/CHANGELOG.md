@@ -1,5 +1,15 @@
 # @getbroccoli/web-sdk
 
+## 0.1.41
+
+### Added
+
+- The generated core GraphQL schema includes `AppMenuEntry.section`, which is `MAIN` or `MANAGEMENT`.
+
+### What to change in your module
+
+- Existing modules need no changes.
+
 ## 0.1.40
 
 ### Added

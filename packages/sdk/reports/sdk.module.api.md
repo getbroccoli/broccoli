@@ -21,6 +21,7 @@ export interface AppPageDeclaration {
         label: string;
         position: number;
         icon?: MenuIcon;
+        section?: "MAIN" | "MANAGEMENT";
         requiresProfile?: string;
     };
     params?: Readonly<Record<string, {

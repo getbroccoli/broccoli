@@ -258,14 +258,18 @@ it("reports combined app menu warnings on a ready run", async () => {
   const warnings = appMenuWarnings([
     {
       label: " Issues  board ",
-      position: 1,
       moduleId: "acme.issues",
       path: "/issues",
       icon: "receipt",
     },
-    { label: "issues board", position: 2, moduleId: "acme.fleet", path: "/fleet", icon: "receipt" },
-    { label: "Notes", position: 3, moduleId: "acme.notes", path: "/notes" },
-    { label: "Notes", position: 4, moduleId: "acme/expenses", path: "/expenses" },
+    {
+      label: "issues board",
+      moduleId: "acme.fleet",
+      path: "/fleet",
+      icon: "receipt",
+    },
+    { label: "Notes", moduleId: "acme.notes", path: "/notes" },
+    { label: "Notes", moduleId: "acme/expenses", path: "/expenses" },
   ]);
   const readyFile = Promise.withResolvers<void>();
   const child = await startSimpleHttpServer((_req, res) => {

@@ -7,6 +7,16 @@ A manual check that a module's app pages open at their own addresses in the main
 1. Follow steps 1 and 2 in [module records](module-records.md#setup) to set up the owner and load the example. Add two new employees, Ben Abbott and Samuel Abbott, and invite both, selecting Coordinator in Ben's invite dialog. Accept each invitation in its own private browser profile and stay signed in there for their checks. The owner holds every module grant, so needs no Asset manager profile.
 2. Run the seed SQL from step 3 of [module records](module-records.md#setup) once, with Ben Abbott's and Samuel Abbott's employee IDs.
 
+## Management section
+
+- [ ] At desktop width as Ben, "MANAGEMENT" follows "Your agent", with "All items" beneath it. The label's font size, weight, colour, letter spacing and text transform match the Settings "Areas" label. Click "All items".
+- [ ] At 390 px as Ben, the label is hidden. Scroll the menu past the main entries and tap "All items".
+- [ ] At both widths as Ben, the link opens `/all-items` in the main layout. Only "All items" is highlighted and announced as the current page.
+- [ ] At both widths as Samuel, check that the menu has neither "Management" nor "All items". Open `/all-items` by address. The list shows I-1, I-3 and I-5, omits I-2 and I-4, and shows no Asset name for I-1.
+- [ ] At both widths as the owner, verify this menu order: Today (house), Tasks (checked square), People (people), Documents (page), Time off (calendar), Example module (app window), Items (app window), Assets (app window), Your agent (robot). There is no "Management" label. In Settings, "Areas" and "System" show on desktop and their headings hide at 390 px.
+- [ ] While the Example module is running, open Assets and the Items manual process from their main menu entries.
+- [ ] After completing the other Example checks on this page, [return to the ordinary server on the same database](module-packages.md#return-to-the-ordinary-server). At its published address, check that none of the three accounts sees "Management" or "All items".
+
 ## As the owner, who may do what an asset manager may
 
 - [ ] The app menu shows Assets after the manual processes' entries; it opens `/assets` in the main layout, with the menu on screen.

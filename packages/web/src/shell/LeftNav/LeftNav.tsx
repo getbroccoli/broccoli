@@ -27,6 +27,7 @@ import { appMenuItems, settingsMenuItems } from "../moduleMenus";
 import { ProfileMenu } from "../ProfileMenu";
 import { useInSettings } from "../useInSettings";
 import { WorkspaceMenu } from "../WorkspaceMenu";
+import { activeIndexOf } from "./activeMenuPath";
 import { menuIconOf } from "./menuIconOf";
 import { NavList, type NavItem } from "./NavList";
 
@@ -59,6 +60,7 @@ export function LeftNav() {
     useQuery(LeftNavAgentConnectionDocument, { fetchPolicy: "cache-first" }).data
       ?.myAgentConnection,
   );
+  const { main: appPageItems, management } = useAppPageItems();
   const appItems: NavItem[] = [
     { to: "/", label: t("nav.today"), icon: House },
     {
@@ -75,7 +77,7 @@ export function LeftNav() {
       .flat()
       .map((item) => ({ ...item, icon: item.icon ?? AppWindow })),
     ...useManualProcessItems(),
-    ...useAppPageItems(),
+    ...appPageItems,
     {
       to: "/agent",
       label: t("nav.yourAgent"),
@@ -83,6 +85,7 @@ export function LeftNav() {
       dotLabel: agentConnected ? t("nav.agentConnected") : undefined,
     },
   ];
+  const activeIndex = activeIndexOf([...appItems, ...management], pathname);
   const moduleOptionsItems = useModuleOptionsItems(inSettings);
   const managesWorkspace = me.operations.includes("MANAGE_WORKSPACE");
   // Workspace settings open every part; without them, only the parts whose operation the person holds.
@@ -128,7 +131,17 @@ export function LeftNav() {
           <div className="min-w-0 flex-1 md:flex-none md:pt-1 md:pb-4">
             <WorkspaceMenu />
           </div>
-          <NavList label={t("nav.label")} items={appItems} activePath={pathname} />
+          <NavList label={t("nav.label")} items={appItems} activeIndex={activeIndex} />
+          {management.length > 0 && (
+            <>
+              <span className={cn(groupLabelClass, "md:pt-4")}>{t("nav.management")}</span>
+              <NavList
+                label={t("nav.management")}
+                items={management}
+                activeIndex={activeIndex - appItems.length}
+              />
+            </>
+          )}
           <ProfileMenu />
         </div>
         <div inert={!inSettings} className={cn(menuClass, !inSettings && "max-md:hidden")}>
@@ -177,20 +190,26 @@ function useModuleOptionsItems(inSettings: boolean): NavItem[] {
   }));
 }
 
-/** The menu entries of the manual processes the build's modules declare, by position. */
 /** One entry per app page with a menu entry, of the modules that run, in menu order. */
-function useAppPageItems(): NavItem[] {
-  const entries = useQuery(AppMenuDocument, { fetchPolicy: "cache-first" }).data?.appMenu;
-  return (entries ?? []).map(({ id, path, label, icon }) => ({
-    id,
-    to: "/$",
-    params: { _splat: path.slice(1) },
-    path,
-    label,
-    icon: menuIconOf(icon),
-  }));
+function useAppPageItems(): { main: NavItem[]; management: NavItem[] } {
+  const entries = useQuery(AppMenuDocument, { fetchPolicy: "cache-first" }).data?.appMenu ?? [];
+  const main: NavItem[] = [];
+  const management: NavItem[] = [];
+  for (const { id, path, label, icon, section } of entries) {
+    const item: NavItem = {
+      id,
+      to: "/$",
+      params: { _splat: path.slice(1) },
+      path,
+      label,
+      icon: menuIconOf(icon),
+    };
+    (section === "MANAGEMENT" ? management : main).push(item);
+  }
+  return { main, management };
 }
 
+/** The menu entries of the manual processes the build's modules declare, by position. */
 function useManualProcessItems(): NavItem[] {
   const processes = useQuery(ManualProcessesDocument, { fetchPolicy: "cache-first" }).data
     ?.manualProcesses;
