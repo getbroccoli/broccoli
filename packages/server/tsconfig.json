@@ -6,7 +6,9 @@
     "resolveJsonModule": true,
     // Workspace packages resolve to their source, as in development.
     "customConditions": ["development"],
-    "types": ["node"]
+    "types": ["node"],
+    // Nothing imports the server's types, so its fixtures need not name every type they infer.
+    "declaration": false
   },
   // The API's registrations add its events and jobs to the SDK's types; the server's imports do not reach them all.
   "include": [

@@ -13,7 +13,7 @@
   "scripts": {
     "build": "tsdown",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc7 --noEmit",
     "test:integration": "vitest run --maxWorkers=${VITEST_MAX_WORKERS:-2} -c vitest.integration.config.ts",
     "test:e2e": "vitest run --maxWorkers=${VITEST_MAX_WORKERS:-2} -c vitest.e2e.config.ts",
     "test:pbt": "vitest run -c vitest.pbt.config.ts"
