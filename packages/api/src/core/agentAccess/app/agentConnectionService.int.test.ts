@@ -101,7 +101,7 @@ test("disconnect ends the caller's connection and refuses its next use", async (
     clientId,
     clientName: "Claude Code",
     connectedAt,
-    endedAt: expect.any(Date),
+    endedAt: expect.any(Date) as unknown,
     reason: "disconnected_by_person",
   });
   expect(await service.readMyAgentConnection(OWNER)).toBeNull();
