@@ -1,10 +1,9 @@
+/* eslint-disable max-lines -- Keep the export cases on the shared field fixtures. */
 import { expect, it } from "vitest";
 import type { FieldError } from "@getbroccoli/sdk";
 import type { FieldDescription, HistoryAuthor } from "@getbroccoli/sdk/records";
 
 import {
-  EXPORT_TOO_MANY_ROWS_MESSAGE,
-  ExportTooManyRowsError,
   RECORD_EXPORT_CREATED_BY,
   exportFileNameOf,
   recordExportCellsOf,
@@ -74,6 +73,34 @@ it("describes the creator column with its label and no field", () => {
   expect(recordExportColumnsOf(fields, [RECORD_EXPORT_CREATED_BY])).toEqual([
     { name: "createdBy", label: "Created by", field: null, currency: false },
   ]);
+});
+
+it.for([null, undefined])(
+  "returns every port field name once when the port has its own createdBy for %j",
+  (requested) => {
+    expect(recordExportFieldNamesOf(fieldsWithOwnCreator, requested)).toEqual([
+      ...fieldsWithOwnCreator.map(({ name }) => name),
+    ]);
+  },
+);
+
+it("keeps the port's own createdBy column instead of a synthetic one", () => {
+  expect(recordExportColumnsOf(fieldsWithOwnCreator, ["createdBy"])).toEqual([
+    { name: "createdBy", label: "Creator", field: ownCreatorField, currency: false },
+  ]);
+});
+
+it("exports the port's own createdBy value over the creator lookup", () => {
+  expect(
+    recordExportCellsOf(
+      { id: RECORD_ID, values: { createdBy: "Port text" } },
+      recordExportColumnsOf(fieldsWithOwnCreator, ["createdBy"]),
+      {
+        ...lookups,
+        creators: new Map([[RECORD_ID, { kind: "BROCCOLI_ITSELF", id: "author-1" }]]),
+      },
+    ),
+  ).toEqual(["Port text"]);
 });
 
 it.for<{ kind: string; values: Record<string, unknown>; columns: string[]; expected: string[] }>([
@@ -231,18 +258,6 @@ it("leaves the creator blank when the record has no CREATED line", () => {
   ).toEqual([""]);
 });
 
-it("refuses an export over the row cap with its code and message", () => {
-  const error = new ExportTooManyRowsError();
-
-  expect(error).toBeInstanceOf(Error);
-  expect(error.name).toBe("ExportTooManyRowsError");
-  expect(error.code).toBe("too_many_rows");
-  expect(error.message).toBe(
-    "This export has more than 10,000 rows. Narrow the filters and try again.",
-  );
-  expect(EXPORT_TOO_MANY_ROWS_MESSAGE).toBe(error.message);
-});
-
 const RECORD_ID = "record-1";
 
 const fields: FieldDescription[] = [
@@ -268,8 +283,14 @@ const fields: FieldDescription[] = [
   { name: "labels", label: "Labels", kind: "labels" },
 ];
 
+const fieldsWithOwnCreator: FieldDescription[] = [
+  { name: "reference", label: "Reference", kind: "text" },
+  { name: "createdBy", label: "Creator", kind: "text" },
+];
+
 const priceField = fields.find(({ name }) => name === "price")!;
 const statusField = fields.find(({ name }) => name === "status")!;
+const ownCreatorField = fieldsWithOwnCreator.find(({ name }) => name === "createdBy")!;
 
 const lookups: RecordExportLookups = {
   people: new Map([

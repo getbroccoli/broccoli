@@ -47,13 +47,4 @@ export {
   type RecordRow,
   type RecordTypeDescription,
 } from "./recordPortService";
-export {
-  createRecordExportService,
-  type ReadLabels,
-  type RecordExportDependencies,
-  type RecordExportInput,
-  type RecordExportLogger,
-  type RecordExportResult,
-  type RecordExportService,
-  type RecordExportWiring,
-} from "./recordExportService";
+export { type ReadLabels } from "./recordExportService";

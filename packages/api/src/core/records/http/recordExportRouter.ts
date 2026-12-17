@@ -1,13 +1,13 @@
 import express from "express";
 import { z } from "zod";
-import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import { invalidInput } from "@getbroccoli/sdk";
 import type { RecordType } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { noStore, sendDownload } from "../../files";
 import { asBrowserUser, type SecurityResolver } from "../../security";
 import type { RecordPortService } from "../app";
-import { ExportTooManyRowsError } from "../domain";
+import { EXPORT_TOO_MANY_ROWS_MESSAGE, recordExportRefusalOf } from "../domain";
 
 /** The route path under the `/api` the server mounts this router at. */
 const ROUTE = "/record-exports";
@@ -20,7 +20,7 @@ const CSV_MIME_TYPE = "text/csv; charset=utf-8";
 
 /** How a refused export answers: its status and its sentence. */
 const REFUSALS = {
-  too_many_rows: [400, "This export has more than 10,000 rows. Narrow the filters and try again."],
+  too_many_rows: [400, EXPORT_TOO_MANY_ROWS_MESSAGE],
   invalid_input: [400, "The export request is invalid."],
   unauthenticated: [401, "Sign in to continue."],
   forbidden: [403, "You cannot export these records."],
@@ -120,11 +120,5 @@ function exportErrorHandler(): express.ErrorRequestHandler {
 }
 
 function refusalOf(error: unknown): RefusalReason {
-  if (error instanceof ExportTooManyRowsError) return "too_many_rows";
-  if (error instanceof ApplicationError) {
-    if (error.code === "UNAUTHENTICATED") return "unauthenticated";
-    if (error.code === "FORBIDDEN") return "forbidden";
-    if (error.code === "INVALID_INPUT") return "invalid_input";
-  }
-  return "failed";
+  return recordExportRefusalOf(error) ?? "failed";
 }

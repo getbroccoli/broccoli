@@ -20,6 +20,7 @@ import {
   recordExportCellsOf,
   recordExportColumnsOf,
   recordExportFieldNamesOf,
+  recordExportRefusalOf,
   registrationOf,
   type RecordExportColumn,
   type RecordExportLookups,
@@ -156,7 +157,7 @@ async function lookupsOf(
 ): Promise<RecordExportLookups> {
   const fields = columns.flatMap(({ field, currency }) => (field && !currency ? [field] : []));
   const creators: ReadonlyMap<string, HistoryAuthor> = columns.some(
-    ({ name }) => name === RECORD_EXPORT_CREATED_BY,
+    ({ name, field }) => name === RECORD_EXPORT_CREATED_BY && field === null,
   )
     ? await dependencies.reader.readCreators(
         ctx,
@@ -306,10 +307,9 @@ function logExportFailure(
   error: unknown,
 ): void {
   const ids = { userId: userIdOf(ctx), recordType };
-  if (error instanceof ExportTooManyRowsError) {
-    logger.warn({ ...ids, outcome: "refused", code: error.code }, "Record export refused");
-  } else if (error instanceof ApplicationError) {
-    logger.warn({ ...ids, outcome: "refused", code: error.code }, "Record export refused");
+  const code = recordExportRefusalOf(error);
+  if (code) {
+    logger.warn({ ...ids, outcome: "refused", code }, "Record export refused");
   } else {
     logger.error({ ...ids, outcome: "failed" }, "Record export failed");
   }

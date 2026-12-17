@@ -41,6 +41,7 @@ export {
   recordExportCellsOf,
   recordExportColumnsOf,
   recordExportFieldNamesOf,
+  recordExportRefusalOf,
   type RecordExportColumn,
   type RecordExportLookups,
 } from "./recordExport";

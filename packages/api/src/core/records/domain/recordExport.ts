@@ -1,4 +1,4 @@
-import { invalidInput } from "@getbroccoli/sdk";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
 import type { FieldDescription, HistoryAuthor } from "@getbroccoli/sdk/records";
 
 import { MAX_RECORD_PORT_FIELDS } from "./recordListArgs";
@@ -48,6 +48,24 @@ export class ExportTooManyRowsError extends Error {
   }
 }
 
+/** The refusal code an export failure answers as, or null when it is an unexpected failure. */
+export function recordExportRefusalOf(
+  error: unknown,
+): "too_many_rows" | "invalid_input" | "unauthenticated" | "forbidden" | null {
+  if (error instanceof ExportTooManyRowsError) return "too_many_rows";
+  if (!(error instanceof ApplicationError)) return null;
+  switch (error.code) {
+    case "INVALID_INPUT":
+      return "invalid_input";
+    case "FORBIDDEN":
+      return "forbidden";
+    case "UNAUTHENTICATED":
+      return "unauthenticated";
+    default:
+      return null;
+  }
+}
+
 /**
  * The export's file name for a record type's plural label: lowercase ASCII words joined by `-`,
  * `records.csv` when the label holds no ASCII letter or digit.
@@ -68,7 +86,10 @@ export function recordExportFieldNamesOf(
   fields: readonly FieldDescription[],
   requested: readonly string[] | null | undefined,
 ): string[] {
-  if (requested == null) return [...fields.map(({ name }) => name), RECORD_EXPORT_CREATED_BY];
+  if (requested == null) {
+    const names = fields.map(({ name }) => name);
+    return names.includes(RECORD_EXPORT_CREATED_BY) ? names : [...names, RECORD_EXPORT_CREATED_BY];
+  }
   if (requested.length === 0) throw invalidFields("invalid");
   if (requested.length > MAX_EXPORT_FIELDS) throw invalidFields("too_many");
   const known = new Set([...fields.map(({ name }) => name), RECORD_EXPORT_CREATED_BY]);
@@ -98,10 +119,8 @@ function invalidFields(code: string): Error {
 }
 
 function columnsOfName(fields: readonly FieldDescription[], name: string): RecordExportColumn[] {
-  if (name === RECORD_EXPORT_CREATED_BY) {
-    return [{ name, label: "Created by", field: null, currency: false }];
-  }
-  const field = fields.find((candidate) => candidate.name === name)!;
+  const field = fields.find((candidate) => candidate.name === name);
+  if (!field) return [{ name, label: "Created by", field: null, currency: false }];
   if (field.kind !== "number" || field.currency === undefined) {
     return [{ name, label: field.label, field, currency: false }];
   }
@@ -116,11 +135,11 @@ function cellOf(
   column: RecordExportColumn,
   lookups: RecordExportLookups,
 ): string {
-  if (column.name === RECORD_EXPORT_CREATED_BY) return creatorTextOf(record.id, lookups);
+  if (column.field === null) return creatorTextOf(record.id, lookups);
   const value = record.values[column.name] ?? null;
   if (value === null) return "";
-  if (column.currency) return column.field?.currency ?? "";
-  return valueTextOf(column.field!, value, lookups);
+  if (column.currency) return column.field.currency ?? "";
+  return valueTextOf(column.field, value, lookups);
 }
 
 function valueTextOf(
