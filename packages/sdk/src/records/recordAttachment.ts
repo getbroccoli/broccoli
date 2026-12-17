@@ -10,6 +10,8 @@ export interface RecordAttachment {
   name: string;
   sizeBytes: number;
   mimeType: string;
+  /** The SHA-256 of the file's bytes, lowercase hex, so a module can find exact duplicates. */
+  sha256: string;
   addedBy: HistoryAuthor;
   addedAt: Date;
   /** The relative, same-origin path that downloads it. */

@@ -1,5 +1,21 @@
 # @getbroccoli/sdk
 
+## 0.1.42
+
+### Added
+
+- The `@getbroccoli/sdk/files` subpath with the `Files` handle (`readReceipt`, `receiptReadingAvailable`) and the receipt reading types `ReceiptReading`, `ReceiptField`, `ReceiptItem`, `ReceiptItems`, `ReceiptReadInput`, `ReceiptReadResult`, `ReceiptReadFailureReason` and `ReceiptUnreadReason`.
+- The `files.receipt_read` domain event, carrying the attachment id with either the reading or a failure reason (`unavailable`, `refused`, `unreachable`).
+- `RecordAttachment.sha256`: the lowercase hex SHA-256 of the attachment's file bytes, so a module can find exact duplicates.
+
+### Changed
+
+- Record attachments read from any list or download carry `sha256`.
+
+### What to change in your module
+
+- Nothing required. A module that receives the `files` handle can call `files.readReceipt(tx, { attachmentId, categoryNames })` to queue a receipt reading and listen for `files.receipt_read`; ask `files.receiptReadingAvailable(ctx)` before showing receipt scanning. Use `sha256` to compare attachments.
+
 ## 0.1.41
 
 ### Changed
