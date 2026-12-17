@@ -1,6 +1,21 @@
 import { parse } from "csv-parse/sync";
 
 /**
+ * `rows` as an RFC 4180 CSV file: a UTF-8 BOM, comma-separated cells, and CRLF after every row
+ * including the last. A cell holding a comma, quote or line break is quoted, its quotes doubled.
+ */
+export function csvTextOf(rows: readonly (readonly string[])[]): string {
+  return `\uFEFF${rows.map((row) => `${row.map(csvCellOf).join(",")}\r\n`).join("")}`;
+}
+
+function csvCellOf(cell: string): string {
+  return CSV_SPECIAL_CELL.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
+}
+
+/** A cell with a comma, quote or line break needs quoting. */
+const CSV_SPECIAL_CELL = /[",\r\n]/;
+
+/**
  * The rows of a CSV file, with its delimiter and encoding worked out; null when the
  * bytes are not text or no delimiter reads them. Cells are trimmed and rows without
  * any value dropped.

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import type express from "express";
+import express from "express";
 import type { Logger } from "@getbroccoli/sdk";
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type { EventHandlers } from "@getbroccoli/sdk/events";
@@ -19,10 +19,11 @@ import {
   createRecordPortService,
   type ReadEmployeeNames,
   type ReadEmployeesByUser,
+  type ReadLabels,
   type RecordAttachmentHandleDependencies,
 } from "./app";
 import { causeResolvers, createResolvers } from "./graphql";
-import { recordAttachmentsRouter } from "./http";
+import { recordAttachmentsRouter, recordExportRouter } from "./http";
 
 // Public values.
 export {
@@ -44,6 +45,9 @@ export {
   checkHistoryCauses,
   checkRecordPorts,
   editableFieldsOf,
+  EXPORT_MAX_ROWS,
+  EXPORT_TOO_MANY_ROWS_MESSAGE,
+  ExportTooManyRowsError,
   historyCausesOf,
   MAX_RECORD_PORT_FIELDS,
   MAX_RECORD_PORT_FILTER_VALUES,
@@ -55,6 +59,7 @@ export {
   readableAmong,
   readableChanges,
   readableRecordValue,
+  RECORD_EXPORT_CREATED_BY,
   recordFacts,
   recordRefusalDetails,
   recordValueDetails,
@@ -69,15 +74,21 @@ export type { HistoryCauseModule } from "./domain";
 export type {
   AttachmentDownload,
   LoadedRecord,
+  ReadEmployeeNames,
+  ReadEmployeesByUser,
+  ReadLabels,
   RecordAttachmentLinkDependencies,
   RecordAttachmentLinkService,
   RecordAttachmentService,
   RecordAttachmentServiceDependencies,
   RecordChanged,
   RecordAttachmentHandleDependencies,
+  RecordExportInput,
+  RecordExportResult,
   RecordFieldSaveService,
   RecordHistoryReaderService,
   RecordListPage,
+  RecordPortDependencies,
   RecordPortService,
   RecordRow,
   RecordTypeChanges,
@@ -85,7 +96,6 @@ export type {
 } from "./app";
 export type { RecordAttachmentsView } from "./graphql";
 export type { RecordGroupRow } from "./domain";
-export type { ReadEmployeeNames, ReadEmployeesByUser } from "./app";
 
 /**
  * The shared record capabilities in the API: the history types, the `recordHistory` query and
@@ -97,6 +107,7 @@ export function recordsManifest(
   attachments: RecordAttachmentHandleDependencies,
   readEmployeesByUser: ReadEmployeesByUser,
   readEmployeeNames: ReadEmployeeNames,
+  readLabels: ReadLabels,
   saveField: Records["saveField"],
   historyCauseLabels: Readonly<Record<string, string>>,
   companyCurrency: CompanyCurrency,
@@ -112,7 +123,11 @@ export function recordsManifest(
   ) => express.Router;
 } {
   const attachmentService = createRecordAttachmentService({ orm, registry, ...attachments });
-  const port = createRecordPortService(registry, readEmployeeNames);
+  const reader = createRecordHistoryReaderService(orm, registry);
+  const port = createRecordPortService(registry, {
+    readEmployeeNames,
+    exportRecords: { readEmployeesByUser, readLabels, reader, logger },
+  });
   return {
     name: "records",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
@@ -126,7 +141,7 @@ export function recordsManifest(
     },
     resolvers: {
       ...createResolvers(registry, {
-        reader: createRecordHistoryReaderService(orm, registry),
+        reader,
         cloner: createRecordCloneService({ orm, transact, logger, registry }),
         port,
         attachments: attachmentService,
@@ -139,6 +154,11 @@ export function recordsManifest(
       ...causeResolvers(historyCauseLabels),
     },
     router: (resolveSecurity, _publicOrigin, resolveAgentSecurity) =>
-      recordAttachmentsRouter(attachmentService, resolveSecurity, resolveAgentSecurity, logger),
+      express
+        .Router()
+        .use(
+          recordAttachmentsRouter(attachmentService, resolveSecurity, resolveAgentSecurity, logger),
+        )
+        .use(recordExportRouter(port, resolveSecurity)),
   };
 }

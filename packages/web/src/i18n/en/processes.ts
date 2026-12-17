@@ -90,6 +90,11 @@ export const processesEn = {
   "processes.list.refused": "You cannot see these records.",
   "processes.list.loadFailed": "The list could not load.",
   "processes.list.retry": "Try again",
+  "processes.list.exportCsv": "Export CSV",
+  "processes.list.exportingCsv": "Exporting…",
+  "processes.list.exportFailed": "Couldn’t export this list. Try again.",
+  "processes.list.exportTooManyRows":
+    "This export has more than 10,000 rows. Narrow the filters and try again.",
   "processes.list.groupEmpty": "—",
   "processes.list.tooManyGroups": "More than 50 values",
   "processes.list.showMore": "Show {count} more",

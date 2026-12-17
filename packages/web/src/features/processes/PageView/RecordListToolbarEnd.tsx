@@ -3,16 +3,18 @@ import { GroupMenu, SortMenu } from "@getbroccoli/web-sdk/ui";
 import { t } from "@/i18n";
 
 import { ColumnsPicker } from "./ColumnsPicker";
+import { RecordListExport } from "./RecordListExport";
 import type { RecordListToolbarProps } from "./recordListToolbar";
 
 type Props = RecordListToolbarProps & { sorts: boolean };
 
-/** The right of a record list's toolbar: its actions, Group, Sort and Columns. */
-export function RecordListToolbarEnd({ list, actions, sorts }: Props) {
+/** The right of a record list's toolbar: its actions, Export CSV, Group, Sort and Columns. */
+export function RecordListToolbarEnd({ list, actions, sorts, recordType }: Props) {
   const { query, changeSearch } = list;
   return (
     <>
       {actions && <div className="mr-1 flex flex-wrap gap-2 empty:hidden">{actions}</div>}
+      {recordType && <RecordListExport recordType={recordType} list={list} />}
       {query.groupFields.length > 0 && (
         <GroupMenu
           fields={query.groupFields.map(({ name, label }) => ({
