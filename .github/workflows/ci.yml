@@ -72,32 +72,27 @@ jobs:
             run: pnpm exec turbo run test:e2e -- --shard=2/3
           - name: End-to-end tests (3/3)
             run: pnpm exec turbo run test:e2e -- --shard=3/3
-    container: node:24.24.0-bookworm
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_USER: broccoli
-          # Reachable only on the job network.
-          POSTGRES_HOST_AUTH_METHOD: trust
-        options: >-
-          --tmpfs /var/lib/postgresql:size=1g
-          --health-cmd "pg_isready -U broccoli -d postgres"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 30
-      s3:
-        image: zenko/cloudserver@sha256:b53e57829cf7df357323e60a19c9f98d2218f1b7ccb1d7cea5761a5a227a9ee3
-        env:
-          SCALITY_ACCESS_KEY_ID: test-key
-          SCALITY_SECRET_ACCESS_KEY: test-secret
-          REMOTE_MANAGEMENT_DISABLE: "1"
-          # Accepts requests addressed to the service's host name.
-          ENDPOINT: s3
+    # Services start in the background on the runner, so their image pulls overlap with
+    # pnpm's setup and install; "Wait for services" holds the tests until both answer.
     env:
-      TEST_DATABASE_URL: postgres://broccoli@postgres:5432/postgres
-      TEST_S3_ENDPOINT: http://s3:8000
+      TEST_DATABASE_URL: postgres://broccoli@127.0.0.1:5432/postgres
+      TEST_S3_ENDPOINT: http://127.0.0.1:8000
     steps:
+      - name: Start services
+        # Release backup and recovery tests run PostgreSQL 18's client tools from /usr/lib/postgresql/18/bin.
+        run: |
+          nohup sh -c '
+            docker run -d --name postgres -p 127.0.0.1:5432:5432 \
+              -e POSTGRES_USER=broccoli -e POSTGRES_HOST_AUTH_METHOD=trust \
+              --tmpfs /var/lib/postgresql:size=1g postgres:18-alpine &
+            docker run -d --name s3 -p 127.0.0.1:8000:8000 \
+              -e SCALITY_ACCESS_KEY_ID=test-key -e SCALITY_SECRET_ACCESS_KEY=test-secret \
+              -e REMOTE_MANAGEMENT_DISABLE=1 \
+              zenko/cloudserver@sha256:b53e57829cf7df357323e60a19c9f98d2218f1b7ccb1d7cea5761a5a227a9ee3 &
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y &&
+              sudo apt-get install -y --no-install-recommends postgresql-client-18 &
+            wait
+          ' > /tmp/services.log 2>&1 &
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
@@ -112,8 +107,14 @@ jobs:
           key: turbo-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
           restore-keys: turbo-${{ github.job }}-
       - run: pnpm install --frozen-lockfile
-      # Release backup and recovery tests run the image's pinned PostgreSQL 18 client tools.
-      - run: |
-          sh packages/api/image/fetchPostgresTools.sh "$(dpkg --print-architecture)" /tmp/postgres-tools
-          apt-get install -y --no-install-recommends /tmp/postgres-tools/*.deb
+      - name: Wait for services
+        run: |
+          for _ in $(seq 300); do
+            if docker exec postgres pg_isready -U broccoli -d postgres -q 2>/dev/null &&
+              curl -so /dev/null http://127.0.0.1:8000 &&
+              [ -x /usr/lib/postgresql/18/bin/pg_dump ]; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/services.log
+          exit 1
       - run: ${{ matrix.run }}
