@@ -7,15 +7,16 @@ import { seedItem, seedAsset } from "@getbroccoli/module-example/testing";
 import { optionalModules } from "../../src/modules";
 import { signInEmployee } from "./timeOffRequestBrowser";
 
+/** Time off and the example module, as `exampleTest` runs them. */
+export const EXAMPLE_MODULES = [
+  ...optionalModules({ timeOff: true }),
+  { definition: exampleModule, migrations: exampleMigrations },
+];
+
 export const exampleTest = test.extend<{ env: TestEnv }>({
   // eslint-disable-next-line no-empty-pattern -- Vitest reads fixture dependencies from this pattern.
   env: async ({}, use) => {
-    const env = await TestEnv.start({
-      modules: [
-        ...optionalModules({ timeOff: true }),
-        { definition: exampleModule, migrations: exampleMigrations },
-      ],
-    });
+    const env = await TestEnv.start({ modules: EXAMPLE_MODULES });
     try {
       await use(env);
     } finally {

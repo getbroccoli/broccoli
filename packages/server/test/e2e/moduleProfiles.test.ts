@@ -39,6 +39,11 @@ exampleTest(
             description:
               "Creates items for themselves and edits items assigned to them. Deletes their own unshared items.",
           },
+          {
+            id: "acme.example.FINANCE",
+            label: "Finance",
+            description: "Reads everyone's bank details.",
+          },
         ],
       },
     });

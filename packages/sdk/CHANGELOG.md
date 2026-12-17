@@ -1,5 +1,21 @@
 # @getbroccoli/sdk
 
+## 0.1.43
+
+### Added
+
+- `ModuleProfile.coreGrants`: read grants on core objects for a module profile's holders. `bank_account` is the only object a module may be granted; Broccoli refuses to start on any other object, on an action other than `read`, on `fields`, `sensitiveFields` or `onlyRecords`. A module that is off gives none.
+- The `bank_account` permission object: a person's UK bank details, whose subject is the person.
+- The module guide explains core grants with a Finance profile example.
+
+### Changed
+
+- Built-in Employee reads and changes their own bank details; built-in Admin, and so Owner, reads and changes everyone's.
+
+### What to change in your module
+
+- Nothing, unless a profile needs to read bank details. Then add `coreGrants: [{ key: "<module id>.bank_account.read.all", object: "bank_account", actions: ["read"], scope: "all" }]` to it and set `"sdk": "^0.1.43"` in `broccoli-module.json`.
+
 ## 0.1.42
 
 ### Added

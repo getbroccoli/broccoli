@@ -94,6 +94,14 @@ export const EMPLOYEE_DESCRIPTION = {
       format: (value) => value,
       historyOnly: true,
     },
+    // A bank details line holds no values; history only says they changed.
+    {
+      key: "bankDetails",
+      label: t("people.bankDetails.title"),
+      editor: "text",
+      format: (value) => value,
+      historyOnly: true,
+    },
     {
       key: "documentCategory",
       label: t("people.panel.history.documentCategory"),

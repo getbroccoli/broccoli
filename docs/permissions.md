@@ -5,7 +5,7 @@ Who may do what in Broccoli. Use cases ask their security context; nothing else 
 ## Primitives
 
 - **Permission profile** (`EMPLOYEE`, `ADMIN`, `OWNER`, and module profiles such as `acme.example.COORDINATOR`): a named list of grants and operations, named by a plain string key everywhere (GraphQL, database, history). Every signed-in user has `EMPLOYEE` and any number of others; their rights are the union.
-- **Object** (`employee`, `working_pattern`, `terms`, `process_run`): a kind of record permissions apply to. A working pattern's subject is the person who works it; terms are about nobody; a process run's subject is the person it is about.
+- **Object** (`employee`, `working_pattern`, `terms`, `process_run`, `bank_account`): a kind of record permissions apply to. A working pattern's subject is the person who works it; terms are about nobody; a process run's subject is the person it is about; a person's bank details are about that person.
 - **Action** (`create`, `read`, `update`, `delete`, `act_as`): what can be done to one record of an object; `act_as` uses Broccoli as that employee (see [Acting as](#acting-as)).
 - **Subject**: whom a record is about, which scopes are measured against. An employee is their own subject; a time off request's subject is the requester. A record about nobody is **public**: every read grant on its object reaches it, whatever its scope, and only grants on `all` write it. Subjects are employees today; a later kind, such as a legal entity, is fixed in core and resolved where scopes resolve, without changing a contract.
 - **Scope** (`self`, `direct_reports`, `all_reports`, `managers`, `all`): which subjects a grant reaches, relative to the caller's employee: the caller, people they manage directly, everyone below them in the reporting line, everyone above them in it, or everyone. Neither report scope includes the caller.
@@ -58,6 +58,8 @@ A module declares its own profiles in `permissions.profiles`: `{ key, label, des
 - an `operations` property: only built-in profiles hold operations;
 - a label, description or grant of the wrong shape;
 - a grant keyed outside the module or twice in the profile, or naming any object but one of the module's own record types' objects: never core's, never another module's.
+
+A module profile may also hold `coreGrants`: read grants on core objects for its holders, after its own grants. `bank_account` is the only object a module may be granted, so a Finance profile reads the bank details it pays expenses to. The start refuses, naming the module, profile and grant, a core grant on any other object, with an action other than `read`, naming `fields` or `sensitiveFields`, narrowed by `onlyRecords`, or keyed outside the module or twice in the profile. Each applied core grant is logged at start with its module, profile, grant key and object. A module that is off gives no core grant, as it gives no profile.
 
 A module profile holds no operations, but a module may name its own profiles in its options' `changedBy`: their holders change that module's options, and only that module's, as `MANAGE_MODULE_OPTIONS` would, and Settings opens for them with only that module's page. While acting as someone the acted employee's profiles count; a connected agent also needs `broccoli:write`.
 
@@ -174,6 +176,18 @@ A deleted document's id stays readable only to the owner and Broccoli, so its hi
 A change reaches the employee's history as the fields `document` and `documentCategory`, whose values are the document's id and whose labels are its name and its category; a company document's change reaches its own history with the same fields and never an employee's, and a reader who may not read the document sees the line with both values hidden.
 
 The editor offers `document` to no profile and saves no `onlyRecords`, so no custom profile holds a document grant until a later release adds category rows to the editor; the permission catalog keeps the object out.
+
+## Bank details
+
+A person's UK bank details add one object, `bank_account`, whose subject is the person, with one row per person changed in place.
+
+- `bank_account.manage.self`: Employee's read and update on `self`, so a person reads and changes their own.
+- `bank_account.manage.all`: Admin's read and update on `all`, so admins, and with Admin's grants the owner, read and change everyone's.
+- A module profile's `bank_account` read core grant, such as the example module's `acme.example.FINANCE`, reads everyone's. Managers get nothing through their reports.
+
+Changing, or removing, needs update reach for the person and the caller's own identity: an admin acting as someone changes nothing. Each change appends one history line, field `bankDetails`, with no values, which readers of the person's history see as "changed bank details", and emails the person who changed, without the numbers. A reader without read reach gets `bankDetails: null`, never whether details exist. Deleting the person deletes their details; deleting the person who changed them keeps the details.
+
+The editor offers `bank_account` to no profile: Employee's and Admin's grants and module core grants come from code, and the permission catalog keeps the object out.
 
 ## Acting as
 

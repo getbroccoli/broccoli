@@ -190,6 +190,14 @@ What `create` may return; each key is optional except `name`:
 - `jobs`: background jobs, from `@getbroccoli/sdk/jobs`.
 - `fields`: custom fields on other modules' records, from `@getbroccoli/sdk/customFields`.
 - `grants` and `permissions`: grants and permission profiles, from `@getbroccoli/sdk/security`. A grant to a built-in profile names in `fields` only custom fields the module declares in `fields` on that object, never a record type's own fields such as `title`, and never `"*"`. A grant without `fields` reaches the records but lets `ctx.requireWrite` write none of their fields. `"*"`, every ordinary field, works only in the module's own profiles: to let people write fields such as `title`, grant them there. `ctx.recordScope` says which records a grant reaches, not which fields it writes, so it never replaces `ctx.requireWrite`.
+
+  From SDK `^0.1.43`, a module profile may hold `coreGrants`: read grants on core objects, of which only `bank_account` (a person's UK bank details) may be granted. Any other object, an action other than `read`, `fields`, `sensitiveFields` or `onlyRecords` keeps the module from starting, and a module that is off gives none. A Finance profile that reads everyone's bank details:
+
+  ```ts
+  { key: "acme.example.FINANCE", label: "Finance", description: "Reads everyone's bank details.", grants: [],
+    coreGrants: [{ key: "acme.example.bank_account.read.all", object: "bank_account", actions: ["read"], scope: "all" }] }
+  ```
+
 - `options`: settings admins change in Settings, from `@getbroccoli/sdk/module`; see "Settings admins change".
 - `recordTypes`: its record types, from `@getbroccoli/sdk/records`. From SDK `^0.1.12`, name each plain field's table and column once with `recordStorage`, give the port that `storage`, and pass it to `listRecords` in place of `table`, `id` and `columns`; Broccoli then lists and saves those fields itself. Every `editableFields` name must be a custom field or a key of `storage.columns`, or the module does not start: "Module acme.example: Item's editable field description has no column in its storage." A port without `storage` saves nothing itself.
 

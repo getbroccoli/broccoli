@@ -202,7 +202,7 @@ export {
   renewalTrigger,
 } from "./exampleFieldProcesses";
 export { adminWith, readSelf, salary, salaryRead, salaryServices } from "./salaryServices";
-export { exampleItems, exampleTest } from "./example";
+export { EXAMPLE_MODULES, exampleItems, exampleTest } from "./example";
 export {
   expectEmptyUpload,
   uploadLink,

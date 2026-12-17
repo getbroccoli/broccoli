@@ -94,6 +94,7 @@ const profileSchema = z.object({
   label: z.string().min(1),
   description: z.string().min(1),
   grants: z.array(grantSchema),
+  coreGrants: z.array(grantSchema).optional(),
 });
 
 /** A grant with the profile it joins as declared, which may be no built-in one. */

@@ -36,7 +36,8 @@ export interface GrantableField {
  * or reaching further than the profile's built-in grants do; and, naming the module and the key, an
  * operation keyed outside its module, declared twice, or without a label or description; and,
  * naming the profile, a module profile that is malformed, keyed outside its module or twice, holds
- * operations or grants on anything but the module's own objects.
+ * operations or grants on anything but the module's own objects, or core grants other than reads
+ * of bank details, which its definition holds after its own grants.
  */
 export function assembleProfiles(
   modules: readonly GrantingModule[],
@@ -103,8 +104,14 @@ function addModuleDeclarations(
   problems.check(() =>
     checkEach(declarations.profiles, (declared) => {
       checkProfile(module, declared, { declared: moduleProfiles, fields });
-      const { key, label, description, grants } = declared;
-      moduleProfiles[key] = { builtIn: false, label, description, grants, operations: [] };
+      const { key, label, description, grants, coreGrants = [] } = declared;
+      moduleProfiles[key] = {
+        builtIn: false,
+        label,
+        description,
+        grants: [...grants, ...coreGrants],
+        operations: [],
+      };
     }),
   );
   problems.throwIfAny();
@@ -153,11 +160,7 @@ function checkProfile(
   for (const grant of profile.grants) {
     const refuse = (reason: string) =>
       moduleProblem(module.id, `${named} grant ${grant.key} ${reason}`);
-    if (!grant.key.startsWith(`${module.id}.`) || grant.key === `${module.id}.`) {
-      throw refuse(`must be keyed ${module.id}.<name>`);
-    }
-    if (keys.has(grant.key)) throw refuse("is declared twice");
-    keys.add(grant.key);
+    checkProfileGrantKey(module.id, grant.key, keys, refuse);
     if (!own.includes(grant.object)) {
       throw refuse(`names object ${grant.object}, which is not one of the module's own objects`);
     }
@@ -165,6 +168,42 @@ function checkProfile(
     // Its own object has fields core's catalog never lists, so its profile may give every one of them.
     checkGrantFields(module.id, grant, known.fields, refuse, true);
   }
+  for (const grant of profile.coreGrants ?? []) {
+    const refuse = (reason: string) =>
+      moduleProblem(module.id, `${named} core grant ${grant.key} ${reason}`);
+    checkProfileGrantKey(module.id, grant.key, keys, refuse);
+    checkCoreGrant(grant, refuse);
+  }
+}
+
+/** Refuses a profile grant keyed outside its module or repeated in the profile, remembering the key. */
+function checkProfileGrantKey(
+  moduleId: string,
+  key: string,
+  keys: Set<string>,
+  refuse: (reason: string) => Error,
+): void {
+  if (!key.startsWith(`${moduleId}.`) || key === `${moduleId}.`) {
+    throw refuse(`must be keyed ${moduleId}.<name>`);
+  }
+  if (keys.has(key)) throw refuse("is declared twice");
+  keys.add(key);
+}
+
+/** Refuses a core grant on an object modules cannot be granted, for anything but reading, naming fields or narrowing records. */
+function checkCoreGrant(grant: Grant, refuse: (reason: string) => Error): void {
+  if (!(MODULE_GRANTABLE_CORE_OBJECTS as readonly string[]).includes(grant.object)) {
+    throw refuse(
+      `names object ${grant.object}, which modules cannot be granted: only ${MODULE_GRANTABLE_CORE_OBJECTS.join(", ")}`,
+    );
+  }
+  if (grant.actions.length === 0 || grant.actions.some((action) => action !== "read")) {
+    throw refuse("may only read");
+  }
+  if (grant.fields !== undefined || grant.sensitiveFields !== undefined) {
+    throw refuse("names fields");
+  }
+  if (grant.onlyRecords !== undefined) throw refuse("narrows records by onlyRecords");
 }
 
 function checkGrant(
@@ -290,3 +329,6 @@ function foreignField(
   const sensitive = (grant.sensitiveFields ?? []).find((id) => !isOwn(id, true));
   return sensitive === undefined ? null : { id: sensitive, kind: "sensitive" };
 }
+
+/** The only core objects a module profile may hold a core grant on: reading bank details is all Finance needs. */
+const MODULE_GRANTABLE_CORE_OBJECTS = ["bank_account"] as const;

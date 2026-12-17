@@ -1,3 +1,4 @@
+import type { Logger } from "@getbroccoli/sdk";
 import type { ModuleManifest } from "@getbroccoli/sdk/module";
 import type { RecordType, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 import type { ProfileDefinitions } from "@getbroccoli/sdk/security";
@@ -27,6 +28,7 @@ export interface ModuleProfiles {
 export function moduleProfiles(
   modules: ReadonlyMap<string, ModuleManifest & { recordTypes?: RecordTypeRegistry }>,
   fields: readonly GrantableField[],
+  logger: Logger,
 ): ModuleProfiles {
   const registeredFields = [...fields];
   const declaration = [...modules].map(([id, manifest]) => {
@@ -59,8 +61,18 @@ export function moduleProfiles(
       properties,
     };
   });
-  return {
-    profiles: assembleProfiles(declaration, registeredFields),
-    operations: declaredOperations(declaration),
-  };
+  const profiles = assembleProfiles(declaration, registeredFields);
+  logCoreGrants(modules, logger);
+  return { profiles, operations: declaredOperations(declaration) };
+}
+
+/** Logs each core grant the assembled profiles applied, once they passed their checks. */
+function logCoreGrants(modules: ReadonlyMap<string, ModuleManifest>, logger: Logger): void {
+  for (const [moduleId, manifest] of modules) {
+    for (const { key: profileKey, coreGrants = [] } of manifest.permissions?.profiles ?? []) {
+      for (const { key: grantKey, object } of coreGrants) {
+        logger.info({ moduleId, profileKey, grantKey, object }, "Core grant applied");
+      }
+    }
+  }
 }

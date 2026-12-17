@@ -268,7 +268,10 @@ export function createPermissionProfileService({
                 key: copyKey,
                 label,
                 description: source.description,
-                added: grantsToStore(source.grants),
+                // Bank details are granted only by code; a custom copy the editor cannot show must not hold them.
+                added: grantsToStore(
+                  source.grants.filter(({ object }) => object !== "bank_account"),
+                ),
                 operationsAdded: [],
               });
               await appendProfileChange(ctx, tx, {

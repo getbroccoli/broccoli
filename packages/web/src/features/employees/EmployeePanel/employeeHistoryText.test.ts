@@ -36,6 +36,12 @@ it("leaves another field to the generic history wording", () => {
   expect(sentence).toBeNull();
 });
 
+it("describes a change of bank details without their values", () => {
+  const sentence = employeeChangeSentence({ field: "bankDetails", oldValue: null, newValue: null });
+
+  expect(sentence).toBe("changed bank details");
+});
+
 it("describes giving a person their own working week", () => {
   const sentence = employeeChangeSentence({
     field: "workingWeek",

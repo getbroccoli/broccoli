@@ -11,6 +11,7 @@ import type { Mode } from "../../core/env";
 import type { CustomFields } from "../../core/customFields";
 import { createActingAsService } from "../../core/instance";
 import {
+  type BankAccountService,
   createDepartmentService,
   createEmployeeManagerService,
   createEmployeePermissionService,
@@ -30,12 +31,13 @@ import {
   termsRecordType,
 } from "./app";
 import { invitePlugin } from "./betterAuth";
-import { createResolvers, employeeLoaders } from "./graphql";
+import { createResolvers, employeeLoaders, withBankAccountResolvers } from "./graphql";
 import { avatarRouter, inviteRateLimit } from "./http";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
 export {
+  createBankAccountService,
   createDepartmentService,
   createEmployeeInviteService,
   createEmployeeManagerService,
@@ -70,6 +72,8 @@ export { employeeFieldErrors, parseEmployeeField, parseNewEmployee } from "./dom
 
 // Public types.
 export type {
+  BankAccountService,
+  BankDetails,
   DepartmentService,
   EmployeeInviteService,
   EmployeeManagerService,
@@ -99,6 +103,7 @@ export type { EmployeeOrder, EmployeeOrderField, NewEmployee, NewEmployeeInput }
 export function employeesModule({
   mode,
   invites,
+  bankAccounts,
   termsParts,
   customFields,
   profiles,
@@ -108,6 +113,8 @@ export function employeesModule({
   mode: Mode;
   /** Built by startup, which setup's last step shares. */
   invites: EmployeeInviteService;
+  /** People's bank details, built by startup beside the invites with the mail settings. */
+  bankAccounts: BankAccountService;
   /** What other modules keep on terms, such as time off rules: locked, copied and published with them. */
   termsParts: readonly TermsPartPort[];
   /** Checks and reads the custom fields modules add to employees. */
@@ -146,17 +153,20 @@ export function employeesModule({
   return {
     name: "employees",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
-    resolvers: createResolvers(
-      services,
-      invites,
-      employeeLoaders(services, invites, actingAs, customFields, recordTypes),
-      permissionCheck,
+    resolvers: withBankAccountResolvers(
+      createResolvers(
+        services,
+        invites,
+        employeeLoaders(services, invites, actingAs, customFields, recordTypes),
+        permissionCheck,
+      ),
+      bankAccounts,
     ),
     recordTypes: {
       employee: employeeRecordType(dependencies.orm),
       terms: { ...termsRecordType(dependencies.orm), clone: services.cloneTerms },
     },
-    jobs: invites.jobs,
+    jobs: { ...invites.jobs, ...bankAccounts.jobs },
     authPlugin: invitePlugin(invites, dependencies),
     router: (resolveSecurity) =>
       express

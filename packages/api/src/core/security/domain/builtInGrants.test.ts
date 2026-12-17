@@ -169,6 +169,16 @@ it("a built-in Employee save keeps every document grant", () => {
   expect(documentKeys).toEqual(["document.read.self", "document.read.reports"]);
 });
 
+it("a built-in Employee save keeps its bank_account grant", () => {
+  const saved = builtInChanges(EMPLOYEE, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT, catalog);
+
+  const bankKeys = effectiveGrants(EMPLOYEE, { removed: saved.removed, added: [] })
+    .filter(({ object }) => object === "bank_account")
+    .map(({ key }) => key);
+
+  expect(bankKeys).toEqual(["bank_account.manage.self"]);
+});
+
 it("effective grants are code's minus the removed keys, then the added ones", () => {
   const copy = {
     key: "custom.copy",

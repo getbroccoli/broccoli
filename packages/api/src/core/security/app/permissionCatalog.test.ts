@@ -101,3 +101,7 @@ it.each([
 ])("gives a permission object with %s no property", (_, recordTypes) => {
   expect(permissionObjectProperty(recordTypes, "example")).toBeNull();
 });
+
+it("offers no bank_account object", () => {
+  expect(permissionCatalog(PERMISSION_PROFILES, {})).not.toHaveProperty("bank_account");
+});

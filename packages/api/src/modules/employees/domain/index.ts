@@ -67,3 +67,4 @@ export {
   type TermsDeleteBlocker,
   TermsNameTakenError,
 } from "./terms";
+export { type BankAccount, type BankAccountInput, parseBankAccount } from "./bankAccount";
