@@ -456,6 +456,13 @@
       "when": 1797432295688,
       "tag": "0064_rainy_ultimates",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797496101283,
+      "tag": "0065_romantic_tigra",
+      "breakpoints": true
     }
   ]
 }

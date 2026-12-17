@@ -2,10 +2,10 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { WorkspaceSettings } from "@/features/settings";
 
-/** The workspace's danger zone, for the owner only. */
+/** The workspace settings, for admins; the danger zone within them stays owner only. */
 export const Route = createFileRoute("/_authenticated/settings/workspace")({
   beforeLoad: ({ context: { me } }) => {
-    if (!me.operations.includes("RESET_WORKSPACE")) {
+    if (!me.operations.includes("MANAGE_WORKSPACE")) {
       throw redirect({ to: "/settings", replace: true });
     }
   },

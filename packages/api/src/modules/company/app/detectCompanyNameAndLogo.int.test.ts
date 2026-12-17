@@ -37,6 +37,7 @@ test("keeps the domain suggestion and no logo when no brand is found", async ({ 
     name: null,
     suggestedName: "Example",
     logoFileId: null,
+    currency: "GBP",
   });
 });
 
@@ -60,6 +61,7 @@ test("does not look up a personal email domain", async ({ orm, seed }) => {
     name: null,
     suggestedName: null,
     logoFileId: null,
+    currency: "GBP",
   });
 });
 
@@ -87,6 +89,7 @@ test("logs a failed lookup and resolves without storing a brand", async ({ orm, 
     name: null,
     suggestedName: "Example",
     logoFileId: null,
+    currency: "GBP",
   });
   expect(logs.length).toBeGreaterThan(0);
 });

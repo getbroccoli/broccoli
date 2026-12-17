@@ -19,7 +19,9 @@ export {
   sql,
 } from "drizzle-orm";
 export {
+  bigint,
   boolean,
+  char,
   check,
   date,
   foreignKey,

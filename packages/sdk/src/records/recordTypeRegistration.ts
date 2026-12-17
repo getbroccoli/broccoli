@@ -226,7 +226,7 @@ export interface FieldDescription {
   required?: boolean;
   /** A choice field's option id a blank form starts with; the module's own create writes it too when given none. */
   default?: string;
-  /** A number field's money as an ISO 4217 currency code, such as `GBP`: screens show its value formatted as money. */
+  /** A number field's money as an ISO 4217 currency code, such as `GBP`, or a money field's fixed code, `"company"` to start in the company currency, or absent for any currency with no default. */
   currency?: string;
   /** A link field's record type, exactly as registered: one with a port, of this module or a module it depends on. */
   to?: string;
@@ -251,8 +251,9 @@ export type FieldOptionTone = "POSITIVE" | "NEGATIVE" | "PENDING" | "NEUTRAL";
 
 /**
  * How a field's value is stored and shown: a person holds an employee id, people hold several (an
- * array of distinct employee ids, empty when nobody), a link a record id, Markdown is text screens
- * show formatted, and a date-time is an ISO 8601 instant string in UTC on the wire, shown in the
+ * array of distinct employee ids, empty when nobody), a link a record id, money holds a MoneyJson
+ * object (minor as a string and the currency's ISO 4217 code), Markdown is text screens show
+ * formatted, and a date-time is an ISO 8601 instant string in UTC on the wire, shown in the
  * browser's time zone as its local date only in lists and as the local date and time to the minute
  * on hover, in details and in history. A date-time field is read-only and may be sortable, never
  * filterable, groupable or editable, and cannot be in `sensitiveFields`.
@@ -260,6 +261,7 @@ export type FieldOptionTone = "POSITIVE" | "NEGATIVE" | "PENDING" | "NEUTRAL";
 export type FieldKind =
   | "text"
   | "number"
+  | "money"
   | "date"
   | "datetime"
   | "boolean"
@@ -328,14 +330,20 @@ export interface RecordGroup {
  * one of `in`, none when empty; not equal to any of `notIn`, where a null field matches and an
  * empty list adds no restriction; empty or not (`isEmpty: true` matches only missing values); a
  * number or date between `from` and `to`, inclusive, either open when null; text containing
- * `contains` literally (`%` and `_` are no wildcards), ignoring case.
+ * `contains` literally (`%` and `_` are no wildcards), ignoring case. A money filter's money values
+ * are MoneyJson objects in one currency; its equals, in, notIn and range bounds carry the currency
+ * each value is in, and both range bounds share one currency.
  */
 export type RecordCondition =
   | { field: string; equals: unknown }
   | { field: string; in: readonly unknown[] }
   | { field: string; notIn: readonly unknown[] }
   | { field: string; isEmpty: boolean }
-  | { field: string; from: number | string | null; to: number | string | null }
+  | {
+      field: string;
+      from: number | string | { minor: string; currency: string } | null;
+      to: number | string | { minor: string; currency: string } | null;
+    }
   | { field: string; contains: string };
 
 /** How `RecordPort.list` sorts: by one field in `direction`, then the title and the id, always ascending. */
@@ -346,8 +354,9 @@ export interface RecordOrder {
 
 /**
  * A record as screens see it, each value in its kind's stored form: a string, a number, a
- * `YYYY-MM-DD` date, a boolean, a choice's option id, an employee id or a record id, a `people`
- * value an array of employee ids, empty when nobody; null when empty.
+ * `YYYY-MM-DD` date, a boolean, a choice's option id, an employee id or a record id, a money value
+ * `{ minor: string; currency: string }`, a `people` value an array of employee ids, empty when
+ * nobody; null when empty.
  */
 export interface PortRecord {
   id: string;

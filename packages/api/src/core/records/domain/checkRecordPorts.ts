@@ -146,11 +146,20 @@ function checkEditableColumns(
       module.fields?.some(
         ({ id, on }) => id === field && (on === registration.graphqlType || on === recordType),
       ) === true);
-  const missing = fields.find((field) => !custom(field) && storage.columns[field] === undefined);
+  const missing = fields.find((field) => {
+    if (custom(field)) return false;
+    const kind = registration.port!.fields.find(({ name }) => name === field)?.kind;
+    if (kind === "money") {
+      const pair = storage.money?.[field];
+      return !pair?.minor || !pair?.currency;
+    }
+    return storage.columns[field] === undefined;
+  });
   if (missing !== undefined) {
+    const kind = registration.port!.fields.find(({ name }) => name === missing)?.kind;
     throw moduleProblem(
       module.id,
-      `${registration.port!.label}'s editable field ${missing} has no column in its storage`,
+      `${registration.port!.label}'s editable field ${missing} has no ${kind === "money" ? "money columns" : "column"} in its storage`,
     );
   }
 }

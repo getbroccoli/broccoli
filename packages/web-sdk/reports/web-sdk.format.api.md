@@ -20,6 +20,12 @@ export function calendarDayOf(date: Date, timeZone?: string): string;
 export function calendarDayParts(day: string): [number, number, number];
 
 // @public
+export const CURRENCY_CODES: readonly string[];
+
+// @public
+export const CURRENCY_MINOR_UNITS: Readonly<Record<string, number>>;
+
+// @public
 export function dateRange(from: string, until: string): string;
 
 // @public
@@ -38,7 +44,19 @@ export function formatDays(days: number): string;
 export function formatMoney(value: number, currency: string): string;
 
 // @public
+export function formatMoneyValue(input: {
+    minor: string;
+    currency: string;
+}): string;
+
+// @public
 export function formatNumber(value: number): string;
+
+// @public
+export function parseMoneyAmount(text: string, currency: string): {
+    minor: string;
+    currency: string;
+} | null;
 
 // @public
 export function utcDay(day: string): Date;

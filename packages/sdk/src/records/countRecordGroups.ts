@@ -2,12 +2,8 @@ import type { PgTable } from "drizzle-orm/pg-core";
 
 import { and, sql } from "../db";
 import type { SecurityContext } from "../security";
-import {
-  fieldValueOf,
-  matchingConditions,
-  type RecordListSource,
-  tableSourceOf,
-} from "./listRecords";
+import { matchingConditions, type RecordListSource, tableSourceOf } from "./listRecords";
+import { fieldValueOf } from "./recordListField";
 import { valueExpression } from "./recordConditionSql";
 import type { RecordGroup, RecordGroupArgs } from "./recordTypeRegistration";
 

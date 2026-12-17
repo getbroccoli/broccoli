@@ -264,7 +264,7 @@ input RecordSaveFieldInput {
   recordId: ID!
   "The field's name, one of the type's editable fields."
   field: String!
-  "The new value, as it arrives from a page; null clears a field that is not required."
+  "The new value, as it arrives from a page (a money value is MoneyJson, such as `{\"minor\":\"18640\",\"currency\":\"GBP\"}`); null clears a field that is not required."
   valueJson: JSON
 }
 
@@ -288,7 +288,7 @@ input RecordSaveFieldOfManyInput {
 
 input RecordFieldValueInput {
   recordId: ID!
-  "The new value, as it arrives from a page; null clears a field that is not required."
+  "The new value, as it arrives from a page (a money value is MoneyJson, such as `{\"minor\":\"18640\",\"currency\":\"GBP\"}`); null clears a field that is not required."
   valueJson: JSON
 }
 
@@ -349,8 +349,10 @@ type FieldDescriptionInfo {
   required: Boolean!
   "The option id a blank form starts a choice field with; null when none."
   default: String
-  "The ISO 4217 currency a number field's value is money in; null when it is not money."
+  "The ISO 4217 currency a number field's value is in, or the currency a new money value starts in: a money field's fixed code, or the company currency now for one that follows it; null when none."
   currency: String
+  "Whether a money value may be in a currency other than `currency`: false for a fixed currency and for number fields."
+  anyCurrency: Boolean!
   "The record type a link field points at; null for other kinds."
   to: ID
   filterable: Boolean!
@@ -378,10 +380,11 @@ enum FieldOptionTone {
   NEUTRAL
 }
 
-"How a field's value is stored: a person holds an employee id, people hold several, a link a record id, Markdown is text screens show formatted, and a date-time is an ISO 8601 instant string in UTC on the wire, shown in the browser's time zone as its local date in lists and as the local date and time to the minute on hover, in details and in history."
+"How a field's value is stored: a person holds an employee id, people hold several, a link a record id, money holds a MoneyJson object (minor as a string and the currency's ISO 4217 code), Markdown is text screens show formatted, and a date-time is an ISO 8601 instant string in UTC on the wire, shown in the browser's time zone as its local date in lists and as the local date and time to the minute on hover, in details and in history."
 enum FieldKind {
   TEXT
   NUMBER
+  MONEY
   DATE
   DATETIME
   BOOLEAN
@@ -405,7 +408,7 @@ type RecordRow implements AnyRecord {
   id: ID!
   recordType: ID!
   title: String!
-  "The values of the fields asked for, by field name, each in its kind's stored form; null when empty."
+  "The values of the fields asked for, by field name, each in its kind's stored form (a money value is MoneyJson, such as `{\"minor\":\"18640\",\"currency\":\"GBP\"}`); null when empty."
   valuesJson: JSON!
   "Changes to this record, newest first."
   history("Page size, 1 to 10000." first: Int = 50, after: String): RecordChangeConnection!
@@ -441,9 +444,9 @@ input RecordFieldFilter {
   notInJson: [JSON!]
   "Without a value (null) when true, with one when false."
   isEmpty: Boolean
-  "A number or date at least this; with toJson, a range including both ends."
+  "A number, date or MoneyJson value at least this; with toJson, a range including both ends; money bounds share one currency."
   fromJson: JSON
-  "A number or date at most this."
+  "A number, date or MoneyJson value at most this."
   toJson: JSON
   "Text containing this literally, ignoring case; at most 1000 characters."
   contains: String

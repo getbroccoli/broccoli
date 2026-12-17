@@ -53,7 +53,7 @@ test("reads stored field values only for visible items", async ({ orm, seed }) =
       coordinator: null,
       date,
       status: "planned",
-      ...{ notes: null, points: null, done: false, members: [] },
+      ...{ notes: null, points: null, cost: null, done: false, members: [] },
     },
   });
 });
@@ -391,6 +391,7 @@ test("returns only normal field values when a search matches notes", async ({ or
     status: "planned",
     notes: "Dynamic needle",
     points: null,
+    cost: null,
     done: false,
     members: [],
   });

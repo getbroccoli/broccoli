@@ -19,7 +19,7 @@ const itemPage: AppPageDeclaration = {
         },
         slots: {
           actions: ["edit"],
-          side: ["detail", "points", "status", "assignee", "asset", "members"],
+          side: ["detail", "cost", "points", "status", "assignee", "asset", "members"],
         },
         children: ["history"],
       },
@@ -49,7 +49,7 @@ const itemPage: AppPageDeclaration = {
         props: {
           recordType: "acme.example.Item",
           recordId: { $state: "/route/item/id" },
-          fields: ["date"],
+          fields: ["date", "cost"],
         },
         children: [],
       },
@@ -61,6 +61,7 @@ const itemPage: AppPageDeclaration = {
         },
         children: [],
       },
+      cost: itemCostForm(),
       points: itemFieldForm("points"),
       status: itemFieldForm("status"),
       assignee: itemFieldForm("assignee"),
@@ -69,6 +70,21 @@ const itemPage: AppPageDeclaration = {
     },
   },
 };
+
+/** The item's cost in a form that saves each valid change through Broccoli's field save. */
+function itemCostForm() {
+  return {
+    type: "RecordForm",
+    props: {
+      recordType: "acme.example.Item",
+      recordId: { $state: "/route/item/id" },
+      fields: ["cost"],
+      state: { $bindState: "/edit/cost" },
+    },
+    on: { change: { action: "saveField" } },
+    children: [],
+  };
+}
 
 /** One field of the item in a form that saves each change as the person makes it. */
 function itemFieldForm(field: "points" | "status" | "assignee" | "asset" | "members") {
@@ -170,7 +186,7 @@ const itemListPage: AppPageDeclaration = {
         type: "RecordList",
         props: {
           recordType: "acme.example.Item",
-          columns: ["reference", "asset", "assignee", "status", "date"],
+          columns: ["reference", "asset", "assignee", "status", "date", "cost"],
           views: [
             { name: "All items" },
             { name: "Open items", filter: [{ field: "status", in: ["planned", "active"] }] },

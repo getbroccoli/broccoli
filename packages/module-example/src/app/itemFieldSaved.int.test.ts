@@ -1,23 +1,4 @@
-import type { Orm } from "@getbroccoli/sdk/db";
-
-import {
-  assembleProfiles,
-  createEventBus,
-  createLogger,
-  employeeRecordType,
-  employeesHandle,
-  exampleModule,
-  expect,
-  readProfileDefinitions,
-  recordsHandle,
-  seedAsset,
-  seedItem,
-  signedIn,
-  SYSTEM,
-  test,
-  transactor,
-  type TestSeed,
-} from "#test/support";
+import { expect, itemRecords, seedAsset, seedItem, SYSTEM, test } from "#test/support";
 import { itemRepository } from "../db";
 
 test("saves an item's assignee generically and publishes the item change", async ({
@@ -111,41 +92,3 @@ test("lets the shipped admin set and clear an item's asset through field saves",
     },
   ]);
 });
-
-async function itemRecords(orm: Orm, seed: TestSeed) {
-  const module = exampleModule.create({
-    orm,
-    employees: employeesHandle(orm),
-    records: recordsHandle(orm),
-  });
-  const profiles = assembleProfiles(
-    [
-      {
-        id: "acme.example",
-        permissions: module.permissions,
-        objects: ["acme.example.item", "acme.example.asset"],
-      },
-    ],
-    [],
-  );
-  const definitions = await readProfileDefinitions(orm, profiles);
-  const employeeId = (await seed.employee()).id;
-  const records = recordsHandle(orm, {
-    ...module.recordTypes,
-    employee: employeeRecordType(orm),
-  });
-  const bus = createEventBus(createLogger("silent"));
-  const events: unknown[] = [];
-  bus.subscribe({
-    "acme.example.item_updated": (payload) => {
-      events.push(payload);
-      return Promise.resolve();
-    },
-  });
-  return {
-    records,
-    asAdmin: () => signedIn(orm, { employeeId, profiles: ["EMPLOYEE", "ADMIN"], definitions }),
-    transact: transactor(orm, bus),
-    events,
-  };
-}

@@ -1,0 +1,1 @@
+ALTER TABLE "company" ADD COLUMN "currency" char(3) DEFAULT 'GBP' NOT NULL;

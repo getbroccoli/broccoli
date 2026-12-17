@@ -7,6 +7,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { assert, onTestFinished } from "vitest";
 
 import {
+  companyService,
   createGraphqlContext,
   createLogger,
   employeeRepository,
@@ -135,6 +136,7 @@ async function readRecordCreator(orm: Orm, transact: Transact, viewer: SecurityC
         port: createRecordPortService(registry),
         logger,
       }),
+      companyCurrency: { read: (ctx) => companyService(orm).readCurrency(ctx) },
     }),
   });
   onTestFinished(() => server.stop());

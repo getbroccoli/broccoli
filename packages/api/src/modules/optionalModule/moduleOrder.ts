@@ -25,6 +25,7 @@ const otherHandles = {
   secretBox: true,
   jobs: true,
   decisions: true,
+  companyCurrency: true,
   perRequest: true,
   options: true,
   readSdl: true,

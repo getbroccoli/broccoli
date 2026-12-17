@@ -9,4 +9,5 @@ export {
 } from "./formatDate";
 export { formatDayCount, formatDays } from "./formatDays";
 export { formatMoney, formatNumber } from "./formatNumber";
+export { CURRENCY_CODES, CURRENCY_MINOR_UNITS, formatMoneyValue, parseMoneyAmount } from "./money";
 export { byteSizeText } from "./byteSizeText";

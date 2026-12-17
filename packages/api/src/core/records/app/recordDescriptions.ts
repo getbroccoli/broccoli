@@ -1,5 +1,6 @@
 import { ApplicationError } from "@getbroccoli/sdk";
 import { parseCalendarDate } from "@getbroccoli/sdk/dates";
+import { moneyText, parseMoney } from "@getbroccoli/sdk/money";
 import type { Employee, Employees } from "@getbroccoli/sdk/employees";
 import type {
   FieldDescription,
@@ -215,6 +216,10 @@ function displayValue(
       return typeof value === "boolean" ? (value ? "Yes" : "No") : null;
     case "number":
       return typeof value === "number" ? formatNumber(field, value) : null;
+    case "money": {
+      const money = parseMoney(value);
+      return money ? moneyText(money) : null;
+    }
     default:
       return typeof value === "string" && value.trim() !== "" ? value : null;
   }

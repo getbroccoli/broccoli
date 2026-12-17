@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, char, check, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { files } from "../../../core/files";
 
@@ -9,6 +9,8 @@ export const company = pgTable(
   {
     id: boolean("id").primaryKey().default(true),
     name: text("name"),
+    /** The ISO 4217 code new money amounts start in. */
+    currency: char("currency", { length: 3 }).notNull().default("GBP"),
     brandName: text("brand_name"),
     /** A new file for every stored logo, so its URL can be cached for good. */
     logoFileId: uuid("logo_file_id").references(() => files.id),

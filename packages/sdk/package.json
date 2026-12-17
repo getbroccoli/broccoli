@@ -63,6 +63,11 @@
       "types": "./dist/bankHolidays/index.d.ts",
       "default": "./dist/bankHolidays/index.js"
     },
+    "./money": {
+      "development": "./src/money/index.ts",
+      "types": "./dist/money/index.d.ts",
+      "default": "./dist/money/index.js"
+    },
     "./approvals": {
       "development": "./src/approvals/index.ts",
       "types": "./dist/approvals/index.d.ts",

@@ -164,6 +164,7 @@
     ],
     "src/features/records": [
       "src/__generated__",
+      "src/apollo",
       "src/i18n",
       "src/lib/modules",
       "src/lib/sentenceCase"
@@ -180,6 +181,7 @@
       "src/features/termsDisplay",
       "src/features/labels",
       "src/i18n",
+      "src/lib/currencyLabel",
       "src/lib/listPage",
       "src/lib/modules",
       "src/lib/useCopyToClipboard",
@@ -210,6 +212,7 @@
     "src/styles.css": [],
     "src/lib/useSessionChange": [],
     "src/lib/sentenceCase": [],
+    "src/lib/currencyLabel": ["src/lib/sentenceCase"],
     "src/lib/useFavicon": [],
     "src/lib/tenure": ["src/i18n"],
     "src/lib/useFragmentToken": [],
@@ -221,6 +224,7 @@
       "src/i18n"
     ],
     "src/features/processes": [
+      "src/lib/currencyLabel",
       "src/lib/listPage",
       "src/__generated__",
       "src/apollo",

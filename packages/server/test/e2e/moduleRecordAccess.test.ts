@@ -51,6 +51,7 @@ test("describes only the record types the caller may read", async ({ env }) => {
               filterable: false,
             },
             { ...fieldDefaults, name: "points", label: "Points", kind: "NUMBER" },
+            { ...fieldDefaults, name: "cost", label: "Cost", kind: "MONEY", sortable: true },
             { ...fieldDefaults, name: "done", label: "Done", kind: "BOOLEAN", filterable: false },
             {
               ...fieldDefaults,
@@ -98,7 +99,7 @@ test("reports that an admin may delete both records and edit the item's assignee
   const itemAccess = {
     canUpdate: true,
     canDelete: true,
-    editableFields: ["assignee", "notes", "asset"],
+    editableFields: ["assignee", "notes", "asset", "cost"],
   };
   const assetAccess = { canUpdate: true, canDelete: true, editableFields: ["name"] };
   expect(await response.json()).toEqual({

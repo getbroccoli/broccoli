@@ -173,10 +173,11 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     () => labels,
     recordAuthorEmployees,
   );
+  const companyCurrency = { read: company.readCurrency };
   // What every optional module gets, beside the built-in modules it may depend on by id.
   const shared: Omit<OptionalModuleDependencies, "options"> = {
     ...core,
-    ...{ employees, bankHolidays, approvals, tasks },
+    ...{ employees, bankHolidays, approvals, tasks, companyCurrency },
     records,
     decisions: aiSettings.decisions,
     perRequest,
@@ -443,6 +444,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
         recordAuthorEmployees,
         (ctx, tx, change) => records.saveField(ctx, tx, change),
         historyCauseLabels,
+        companyCurrency,
       ),
       pages,
     ],

@@ -258,6 +258,27 @@ it("accepts an editable field on a port without storage", () => {
   expect(() => checkRecordPorts([fleet({ [job]: registration })])).not.toThrow();
 });
 
+it("accepts an editable money field with its minor and currency columns", () => {
+  const money = { cost: { minor: jobs.costMinor, currency: jobs.costCurrency } };
+  const registration = editableMoneyJob({ ...jobStorage, money });
+
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).not.toThrow();
+});
+
+it.for([
+  { reason: "no columns", plainColumn: false },
+  { reason: "only a plain column", plainColumn: true },
+])("refuses an editable money field with $reason in its storage", ({ plainColumn }) => {
+  const columns = plainColumn
+    ? { ...jobStorage.columns, cost: jobs.costMinor }
+    : jobStorage.columns;
+  const registration = editableMoneyJob({ ...jobStorage, columns });
+
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).toThrow(
+    new Error("Module acme.fleet: Job's editable field cost has no money columns in its storage."),
+  );
+});
+
 it("accepts a sortable date-time field", () => {
   const registration = jobWith(created);
 
@@ -332,11 +353,22 @@ const garage = {
   dependsOn: [],
   recordTypes: { "acme.garage.Truck": garageTruck } as Record<string, RecordTypeRegistration>,
 };
-const jobs = pgTable("jobs", { id: uuid(), reference: text(), fields: customFieldsColumn() });
+const jobs = pgTable("jobs", {
+  id: uuid(),
+  reference: text(),
+  costMinor: text(),
+  costCurrency: text(),
+  fields: customFieldsColumn(),
+});
 const jobStorage = { table: jobs, id: jobs.id, columns: { reference: jobs.reference } };
 function editableJob(field: string) {
   const permissions = { ...scoped.permissions, editableFields: [field] };
   return { ...jobRegistration, permissions, port: { ...jobPort, storage: jobStorage } };
+}
+function editableMoneyJob(storage: RecordStorage) {
+  const cost = { name: "cost", label: "Cost", kind: "money", currency: "company" } as const;
+  const permissions = { ...scoped.permissions, editableFields: ["cost"] };
+  return { ...jobWith(cost), permissions, port: { ...jobWith(cost).port, storage } };
 }
 function jobWith(...fields: FieldDescription[]) {
   return { ...scoped, port: { ...jobPort, fields: [...jobPort.fields, ...fields] } };

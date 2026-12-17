@@ -16,6 +16,7 @@ import { PageCall, type PageFieldError, useFormInstance, useMountFields } from "
 import { PageSide, SIDE_ROW_CLASSES } from "./pageSide";
 import { PageTitle } from "./pageTitle";
 import { idOf } from "./idOf";
+import { moneyValueOf } from "./moneyValue";
 import { RecordFormField, type FormValue } from "./RecordFormField";
 import { RecordUnavailable } from "./RecordUnavailable";
 import { SaveButtons } from "./SaveButtons";
@@ -299,6 +300,7 @@ function startOf(field: ListField | undefined, value: unknown): FormValue {
   if (field?.kind === "MARKDOWN") return textOf(value);
   if (field?.kind === "BOOLEAN") return value === true;
   if (field?.kind === "NUMBER") return typeof value === "number" ? value : null;
+  if (field?.kind === "MONEY") return moneyValueOf(value);
   if (field?.kind === "PEOPLE") return memberIdsOf(value);
   return idOf(value);
 }

@@ -1,5 +1,6 @@
 import { invalidInput, parseUuid } from "@getbroccoli/sdk";
 import { parseCalendarDate } from "@getbroccoli/sdk/dates";
+import { moneyJson, parseMoney } from "@getbroccoli/sdk/money";
 import type { FieldDescription, RecordCondition, RecordListArgs } from "@getbroccoli/sdk/records";
 
 /** A filter on one field as a client sends it; exactly one operator, or `fromJson` and `toJson` together. */
@@ -105,15 +106,7 @@ function conditionOf(
   const isRange = keys.every((key) => key === "fromJson" || key === "toJson");
   if (keys.length === 0 || (keys.length > 1 && !isRange)) return null;
   const parse = (value: unknown) => storedValue(field, value, parsing);
-  if (isRange) {
-    if (field.kind !== "number" && field.kind !== "date") return null;
-    // A number or date field's stored value is a number or a `YYYY-MM-DD` string.
-    const bound = (value: unknown) =>
-      value === null || value === undefined ? null : (parse(value) as number | string | undefined);
-    const [from, to] = [bound(operators.fromJson), bound(operators.toJson)];
-    if (from === undefined || to === undefined) return null;
-    return { field: name, from, to };
-  }
+  if (isRange) return rangeCondition(field, name, operators, parsing);
   switch (keys[0]) {
     case "equalsJson": {
       const equals = parse(operators.equalsJson);
@@ -143,6 +136,32 @@ function conditionOf(
   }
 }
 
+/** A number, date or money range's condition, or null when its bounds are malformed or cross currencies. */
+function rangeCondition(
+  field: FieldDescription,
+  name: string,
+  operators: { fromJson?: unknown; toJson?: unknown },
+  parsing: RecordListParsing,
+): RecordCondition | null {
+  if (field.kind !== "number" && field.kind !== "date" && field.kind !== "money") return null;
+  // A number or date field's stored value is a number or a `YYYY-MM-DD` string; money's is MoneyJson.
+  type Bound = number | string | { minor: string; currency: string } | null;
+  const bound = (value: unknown): Bound | undefined =>
+    value === null || value === undefined
+      ? null
+      : (storedValue(field, value, parsing) as Bound | undefined);
+  const [from, to] = [bound(operators.fromJson), bound(operators.toJson)];
+  if (from === undefined || to === undefined) return null;
+  if (field.kind === "money") {
+    const bounds = [from, to].filter(
+      (value): value is { minor: string; currency: string } =>
+        typeof value === "object" && value !== null,
+    );
+    if (new Set(bounds.map(({ currency }) => currency)).size > 1) return null;
+  }
+  return { field: name, from, to };
+}
+
 /** The value in the field's stored form, or undefined when its kind refuses it. */
 function storedValue(
   field: FieldDescription,
@@ -154,6 +173,10 @@ function storedValue(
       return typeof value === "string" && isSearchableText(value) ? value : undefined;
     case "number":
       return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+    case "money": {
+      const money = parseMoney(value);
+      return money ? moneyJson(money) : undefined;
+    }
     case "date": {
       const date = typeof value === "string" ? parseCalendarDate(value) : undefined;
       // Postgres has no year 0.

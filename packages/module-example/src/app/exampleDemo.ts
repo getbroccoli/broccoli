@@ -27,7 +27,14 @@ const ASSET_NAMES = ["Meeting room", "Projector", "Van"];
 
 /** The board shows today's items, so the demo's items carry today's date. */
 const DEMO_ITEMS = [
-  { reference: "ISS-1", status: "planned", notes: null, points: 3 },
+  {
+    reference: "ISS-1",
+    status: "planned",
+    notes: null,
+    points: 3,
+    costMinor: 18640n,
+    costCurrency: "GBP",
+  },
   { reference: "ISS-2", status: "active", notes: null, points: 5 },
   {
     reference: "ISS-3",
@@ -37,7 +44,8 @@ const DEMO_ITEMS = [
     points: 2,
   },
   { reference: "ISS-4", status: "done", notes: null, points: 5 },
-] as const satisfies readonly Pick<NewItem, "reference" | "status" | "notes" | "points">[];
+] as const satisfies readonly (Pick<NewItem, "reference" | "status" | "notes" | "points"> &
+  Partial<Pick<NewItem, "costMinor" | "costCurrency">>)[];
 
 async function insertAssets(tx: Tx): Promise<Asset[]> {
   const assets: Asset[] = [];

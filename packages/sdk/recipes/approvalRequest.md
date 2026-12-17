@@ -32,7 +32,7 @@ export const issues = pgTable("issues_items", {
   title: text("title").notNull(),
   assigneeId: uuid("assignee_id"),
   priority: text("priority").notNull().default("normal"),
-  /** Whole pounds: a money field with its currency arrives with a later SDK version. */
+  /** Whole pounds; use `kind: "money"` with `currency` when the amount needs minor units. */
   amount: integer("amount"),
   neededBy: date("needed_by"),
   requesterId: uuid("requester_id"),
@@ -322,4 +322,4 @@ const approvalGrants = [
 - A request whose approval process is off fails the save with a conflict, and nothing is written: the page saves the issue and asks in one transaction.
 - The requester's own words show in the approver's task, under the record's description: `description` holds them, and leaving it out or passing `null` shows the record's description alone. Give the issue's record type a `describe` hook (`^0.1.16`) when its fields need more than Broccoli's fallback, such as the amount and the date it is needed by; the hook must read only what this approver may read.
 - The approver decides on the task in Today, not on the module's page; a `RecordList` filtered on `status` is where the manager reads the queue and the requester reads their own. The task shows the requester, the record's Markdown description and its attachments, and links to the page that addresses the issue by id when the module declares exactly one such page.
-- `amount` is a whole number of pounds here, and its field label says so. Money with a `currency` in its field description, and a choice field's `tone`, arrive with a later SDK version; switch when it is available.
+- `amount` is a whole number of pounds here, and its field label says so; for money with a `currency` in its field description, use `kind: "money"` from SDK `^0.1.37`. A choice field's `tone` arrived in SDK `^0.1.9` and web SDK `^0.1.19`.

@@ -23,6 +23,7 @@ const type = {
       required: false,
       default: null,
       currency: null,
+      anyCurrency: false,
       options: [{ id: "in_progress", label: "In progress", tone: null }],
     },
   ],
@@ -54,6 +55,7 @@ it.for([
   { kind: "BOOLEAN", stored: "false", shown: "No" },
   { kind: "BOOLEAN", stored: "pending", shown: "pending" },
   { kind: "TEXT", stored: "JOB-14", shown: "JOB-14" },
+  { kind: "MONEY", stored: "£186.40", shown: "£186.40" },
 ] as const)("shows a stored $kind value of $stored as $shown", ({ kind, stored, shown }) => {
   const field = {
     name: "value",
@@ -67,6 +69,7 @@ it.for([
     required: false,
     default: null,
     currency: null,
+    anyCurrency: false,
     options: [],
   };
   expect(historyDescriptionOf({ ...type, fields: [field] }, today).fields[0]!.format(stored)).toBe(
@@ -86,6 +89,7 @@ const dateTimeField: RecordListTypeQuery["recordTypes"][number]["fields"][number
   required: false,
   default: null,
   currency: null,
+  anyCurrency: false,
   options: [],
 };
 

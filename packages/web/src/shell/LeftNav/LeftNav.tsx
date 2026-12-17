@@ -19,7 +19,6 @@ import {
   ModuleOptionsSettingsDocument,
 } from "@/__generated__/graphql";
 
-import { useDemoPresent } from "@/features/demo";
 import { useTasksNeedingYou } from "@/features/tasks";
 import { t } from "@/i18n";
 
@@ -52,7 +51,6 @@ import {
 export function LeftNav() {
   const me = useViewer();
   const { me: session, mode } = useRouteContext({ from: "__root__" });
-  const demoPresent = useDemoPresent();
   const inSettings = useInSettings();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const tasksNeedingYou = useTasksNeedingYou() ?? 0;
@@ -114,9 +112,7 @@ export function LeftNav() {
       ? [MODULES_ITEM]
       : []),
     ...(managesWorkspace && session?.isOwner && mode !== "SANDBOX" ? [STUDIO_ITEM] : []),
-    ...(managesWorkspace && me.operations.includes("RESET_WORKSPACE") && demoPresent === false
-      ? [WORKSPACE_ITEM]
-      : []),
+    ...(managesWorkspace ? [WORKSPACE_ITEM] : []),
   ];
   return (
     <aside className="shrink-0 md:h-full md:w-56 md:overflow-hidden">

@@ -4,6 +4,8 @@ type Company {
   id: ID!
   "Null until the owner saves it."
   name: String
+  "The ISO 4217 code new money amounts start in, such as `GBP`."
+  currency: String!
   "Pre-fill for the name field: the brand found for the owner's email domain, else a name made from the domain."
   suggestedName: String
   "Path of the company logo, such as `/api/company/logo/<id>`; null without one."
@@ -24,6 +26,8 @@ input CompanyInput {
 type CompanyMutations {
   "Saves the company's details; completes the company step of setup."
   update(input: CompanyInput!): CompanyUpdatePayload!
+  "Saves the currency new money amounts start in; admins only."
+  setCurrency(currency: String!): CompanySetCurrencyPayload!
   removeLogo: CompanyMutationPayload!
 }
 
@@ -39,6 +43,14 @@ type CompanyUpdatePayload {
 }
 
 union CompanyUpdateError = InvalidInputError
+
+"The company after `setCurrency`, or why it was refused."
+type CompanySetCurrencyPayload {
+  company: Company
+  error: CompanySetCurrencyError
+}
+
+union CompanySetCurrencyError = InvalidInputError
 
 type Mutation {
   company: CompanyMutations!

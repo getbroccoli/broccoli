@@ -16,6 +16,7 @@ import { opensInline } from "../../files";
 import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
 import { authorResolvers } from "./authorResolvers";
 import { fieldDescriptionResolvers } from "./fieldDescriptionResolvers";
+import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import { keyOf, perTypeLoader, type RecordKey } from "./perTypeLoader";
 import { saveFieldOfManyResolver, saveFieldResolver } from "./saveFieldResolver";
 import type {
@@ -48,6 +49,7 @@ export function createResolvers(
     saveField,
     transact,
     fieldSavesOfMany,
+    companyCurrency,
   }: {
     reader: RecordHistoryReaderService;
     cloner: RecordCloneService;
@@ -57,6 +59,7 @@ export function createResolvers(
     saveField: Records["saveField"];
     transact: Transact;
     fieldSavesOfMany: RecordFieldSaveOfManyService;
+    companyCurrency: CompanyCurrency;
   },
 ): Resolvers {
   const records = perRequest(
@@ -86,7 +89,7 @@ export function createResolvers(
   const creators = perTypeLoader<HistoryAuthor | null>(reader.readCreators, null);
   return {
     ...authorResolvers(reader, readEmployeesByUser),
-    ...fieldDescriptionResolvers,
+    ...fieldDescriptionResolvers(companyCurrency),
     ...accessResolvers(registry, access),
     Query: {
       recordHistory: (_parent, { recordType, recordId, first, after, ...filter }, context) =>

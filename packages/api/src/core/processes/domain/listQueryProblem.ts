@@ -128,7 +128,7 @@ function conditionShapeOk(
   const keys = operatorKeys(condition);
   const isRange = keys.length > 0 && keys.every((key) => key === "from" || key === "to");
   if (!isRange && keys.length !== 1) return false;
-  if (isRange) return field.kind === "number" || field.kind === "date";
+  if (isRange) return field.kind === "number" || field.kind === "money" || field.kind === "date";
   switch (keys[0]) {
     case "contains":
       return field.kind === "text" && typeof condition.contains === "string";

@@ -1,0 +1,82 @@
+// shortcut: ISO scales duplicated across the SDK boundary, replace when a browser-safe shared package exists.
+const SCALE_GROUPS: readonly (readonly [number, string])[] = [
+  [0, "BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX UYI VND VUV XAF XOF XPF"],
+  [
+    2,
+    "AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BMD BND BOB BOV BRL BSD BTN BWP BYN BZD CAD CDF CHE CHF CHW CNY COP COU CRC CUC CUP CVE CZK DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GTQ GYD HKD HNL HRK HTG HUF IDR ILS INR IRR JMD KES KGS KHR KPW KYD KZT LAK LBP LKR LRD LSL MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MXV MYR MZN NAD NGN NIO NOK NPR NZD PAB PEN PGK PHP PKR PLN QAR RON RSD RUB SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT TOP TRY TTD TWD TZS UAH USD USN UYU UZS VED VES WST XCD XCG YER ZAR ZMW ZWG ZWL",
+  ],
+  [3, "BHD IQD JOD KWD LYD OMR TND"],
+  [4, "CLF UYW"],
+];
+
+/** The minor-unit digits of each supported ISO 4217 currency. */
+export const CURRENCY_MINOR_UNITS: Readonly<Record<string, number>> = Object.freeze(
+  SCALE_GROUPS.reduce<Record<string, number>>((units, [scale, codes]) => {
+    for (const code of codes.split(" ")) units[code] = scale;
+    return units;
+  }, {}),
+);
+
+/** Every currency code the admin may choose, sorted. */
+export const CURRENCY_CODES: readonly string[] = Object.freeze(
+  Object.keys(CURRENCY_MINOR_UNITS).sort(),
+);
+
+const MIN_INT64 = -(1n << 63n);
+const MAX_INT64 = (1n << 63n) - 1n;
+const AMOUNT_TEXT = /^(-?)(\d+)(?:\.(\d+))?$/;
+const CURRENCY_FORMAT: Record<string, Intl.NumberFormat> = {};
+
+/** Formats MoneyJson in its own currency, always with its scale digits: "£186.40". */
+export function formatMoneyValue({ minor, currency }: { minor: string; currency: string }): string {
+  if (!Object.hasOwn(CURRENCY_MINOR_UNITS, currency)) throw new Error("Unsupported currency");
+  const scale = CURRENCY_MINOR_UNITS[currency];
+  if (scale === undefined) throw new Error("Unsupported currency");
+  const amount = BigInt(minor);
+  const negative = amount < 0n;
+  const absolute = negative ? -amount : amount;
+  const unit = 10n ** BigInt(scale);
+  const whole = absolute / unit;
+  const fraction = scale === 0 ? "" : (absolute % unit).toString().padStart(scale, "0");
+  const shownWhole = negative && whole === 0n ? 1n : whole;
+  return formatterOf(currency, scale)
+    .formatToParts(negative ? -shownWhole : shownWhole)
+    .map((part) => {
+      if (part.type === "fraction") return fraction;
+      if (part.type === "integer" && negative && whole === 0n) return "0";
+      return part.value;
+    })
+    .join("");
+}
+
+/** Parses a plain decimal major-unit amount in `currency` into MoneyJson, or null when malformed or too precise. */
+export function parseMoneyAmount(
+  text: string,
+  currency: string,
+): { minor: string; currency: string } | null {
+  if (!Object.hasOwn(CURRENCY_MINOR_UNITS, currency)) return null;
+  const scale = CURRENCY_MINOR_UNITS[currency];
+  if (scale === undefined) return null;
+  const match = AMOUNT_TEXT.exec(text);
+  if (!match) return null;
+  const [, sign, whole, fraction = ""] = match;
+  if (fraction.length > scale) return null;
+  const digits = `${whole}${fraction.padEnd(scale, "0")}`.replace(/^0+(?=\d)/, "");
+  const amount = BigInt(digits) * (sign === "-" ? -1n : 1n);
+  if (amount < MIN_INT64 || amount > MAX_INT64) return null;
+  return { minor: amount.toString(), currency };
+}
+
+function formatterOf(currency: string, scale: number): Intl.NumberFormat {
+  const cached = CURRENCY_FORMAT[`${currency}:${scale}`];
+  if (cached) return cached;
+  const formatter = new Intl.NumberFormat("en-GB", {
+    style: "currency",
+    currency,
+    currencyDisplay: "narrowSymbol",
+    minimumFractionDigits: scale,
+    maximumFractionDigits: scale,
+  });
+  CURRENCY_FORMAT[`${currency}:${scale}`] = formatter;
+  return formatter;
+}
