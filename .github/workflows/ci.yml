@@ -106,12 +106,13 @@ jobs:
           cache: true
       # Turbo reuses code generation and builds from an earlier run of this job; the
       # Postgres tests always run. GitHub scopes the cache by branch, so main never
-      # reads a pull request's entries.
+      # reads a pull request's entries. Each shard restores its own entries: turbo hashes
+      # the --shard argument into every task of the run, builds included.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
           key: turbo-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
-          restore-keys: turbo-${{ github.job }}-
+          restore-keys: turbo-${{ github.job }}-${{ strategy.job-index }}-
       - run: pnpm install --frozen-lockfile
       - name: Wait for services
         run: |
