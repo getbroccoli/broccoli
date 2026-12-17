@@ -183,11 +183,11 @@ test("a revert cut off by writer loss commits nothing and the next start reverts
   const blocker = await holdTableLock(databaseUrl, "written_after_release");
 
   const cutOff = expect(live.start()).rejects.toThrow();
-  await expect.poll(() => restoreSessions(orm, true)).toBe(1);
+  await expect.poll(() => restoresWaitingOnLock(orm)).toBe(1);
   await live.loseWriter();
   await cutOff;
   await blocker.release();
-  await expect.poll(() => restoreSessions(orm)).toBe(0);
+  await restoreEnded(orm);
   const undo = await live.backups.readUndo(live.identity, release.revert!.requestedAt);
 
   expect(await snapshot(orm)).toEqual(requested);
@@ -274,11 +274,19 @@ async function seedReadyRun(orm: Orm) {
   return runId;
 }
 
-/** The psql restore sessions on this database, or only those waiting for a lock. */
-async function restoreSessions(orm: Orm, waitingOnLock = false) {
+/** The psql restore sessions on this database waiting for a lock. */
+async function restoresWaitingOnLock(orm: Orm) {
   const { rows } = await orm.execute(sql`
     select 1 from pg_catalog.pg_stat_activity
     where datname = pg_catalog.current_database() and application_name = 'psql'
-      and (not ${waitingOnLock} or wait_event_type = 'Lock')`);
+      and wait_event_type = 'Lock'`);
   return rows.length;
+}
+
+/**
+ * Waits until the cut-off restore's transaction has ended, however long its server session takes
+ * to notice psql is gone: `RESTORE_PREFIX` holds this advisory lock until then.
+ */
+async function restoreEnded(orm: Orm) {
+  await orm.execute(sql`select pg_catalog.pg_advisory_xact_lock(4346447, 5391692)`);
 }
