@@ -1,7 +1,8 @@
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, loadEnv } from "vite";
+import { loadEnv } from "vite";
+import { defineConfig } from "vitest/config";
 
 import { sharedLibraries } from "./sharedLibraries";
 
@@ -21,6 +22,22 @@ export default defineConfig(({ mode }) => {
       sharedLibraries(),
     ],
     resolve: { tsconfigPaths: true },
+    test: {
+      // Each test file loads these libraries afresh; one pre-bundled file each loads in a tenth of the time.
+      deps: {
+        optimizer: {
+          ssr: {
+            enabled: true,
+            include: [
+              "react-day-picker",
+              "react-day-picker/locale",
+              "@phosphor-icons/react",
+              "lucide-react",
+            ],
+          },
+        },
+      },
+    },
     server: {
       host: true,
       port: 5173,
