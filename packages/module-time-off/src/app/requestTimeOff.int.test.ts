@@ -121,7 +121,7 @@ test("asks the requester to approve when the owner has no employee and nobody el
   seed,
 }) => {
   const { requests, requester, input, tasks, processes, changeAnnualLeaveApproval } =
-    await leaveRequestSetup(orm, seed);
+    await leaveRequestSetup(orm, seed, { requesterSignsIn: true });
   await seed.owner();
   await changeAnnualLeaveApproval("owner_approval");
 

@@ -129,7 +129,9 @@ test("waits on the requester's own approval when nobody else can approve", async
   orm,
   seed,
 }) => {
-  const { requests, requester, input, tasks, processes } = await leaveRequestSetup(orm, seed);
+  const { requests, requester, input, tasks, processes } = await leaveRequestSetup(orm, seed, {
+    requesterSignsIn: true,
+  });
   await seed.owner();
   await seed.manager(input.employeeId, null);
 

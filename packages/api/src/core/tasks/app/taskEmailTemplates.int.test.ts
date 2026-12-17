@@ -36,8 +36,8 @@ test("the requester email names a readable untitled rejection by its position", 
       Promise.resolve(new Map([[assignee.id, `${assignee.firstName} ${assignee.lastName}`]])),
     readOutcomeLabels: () => Promise.resolve(new Map()),
     readRecipientSecurity: () => Promise.resolve(recipient),
-    readTaskDecisionItems: (_ctx, _ids, email) => {
-      expect(email).toBe(true);
+    readTaskDecisionItems: (_ctx, _ids, read) => {
+      expect(read).toBe("REJECTED_TITLES_FOR_EMAIL");
       return Promise.resolve(
         new Map([[task.id, { approvedCount: 2, totalCount: 3, requireRejectReason: true, items }]]),
       );
@@ -46,6 +46,8 @@ test("the requester email names a readable untitled rejection by its position", 
 
   const email = await templates["tasks.task_done"].readValues(task.id, requester.id);
 
-  expect(email?.values.result).toContain("Partly approved: 2 of 3. Item 2: No receipt.");
-  expect(email?.values.result).not.toContain("Item 3");
+  expect(email?.values).toMatchObject({
+    result: "Partly approved: 2 of 3",
+    details: ["Item 2: No receipt"],
+  });
 });

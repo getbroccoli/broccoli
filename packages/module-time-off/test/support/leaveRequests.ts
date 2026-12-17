@@ -32,7 +32,7 @@ import {
 export async function leaveRequestSetup(
   orm: Orm,
   seed: TestSeed,
-  { today: day = "2026-11-26" } = {},
+  { today: day = "2026-11-26", requesterSignsIn = false } = {},
 ) {
   const today = () => calendarDate(day);
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -62,10 +62,12 @@ export async function leaveRequestSetup(
     logger: createLogger("silent"),
     bankHolidays: bankHolidayService(),
   });
+  const login = requesterSignsIn ? await seed.user({ email: "amira@example.com" }) : null;
   const amira = await seed.employee({
     firstName: "Amira",
     lastName: "Hassan",
     startDate: "2025-01-01",
+    userId: login?.id,
   });
   const rachel = await seed.employee({ firstName: "Rachel", lastName: "Doyle" });
   await seed.manager(amira.id, rachel.id);
