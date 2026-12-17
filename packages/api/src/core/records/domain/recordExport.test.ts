@@ -69,6 +69,13 @@ it("expands a money field into its value and currency columns in order", () => {
   ]);
 });
 
+it("expands the company-following cost money field into value and currency columns", () => {
+  expect(recordExportColumnsOf(moneyFields, ["cost"])).toEqual([
+    { name: "cost", label: "Cost", field: moneyField, currency: false },
+    { name: "cost", label: "Cost currency", field: moneyField, currency: true },
+  ]);
+});
+
 it("describes the creator column with its label and no field", () => {
   expect(recordExportColumnsOf(fields, [RECORD_EXPORT_CREATED_BY])).toEqual([
     { name: "createdBy", label: "Created by", field: null, currency: false },
@@ -169,6 +176,51 @@ it.for<{ name: string; amount: number | null; expected: string[] }>([
   { name: "no amount", amount: null, expected: ["", ""] },
 ])("exports money with $name as its amount then currency", ({ amount, expected }) => {
   expect(cellsOf({ price: amount }, ["price"])).toEqual(expected);
+});
+
+it("exports a money value as its decimal amount then the value's own currency", () => {
+  const columns = recordExportColumnsOf(moneyFields, ["cost"]);
+
+  expect(
+    recordExportCellsOf(
+      { id: RECORD_ID, values: { cost: { minor: "18640", currency: "GBP" } } },
+      columns,
+      lookups,
+    ),
+  ).toEqual(["186.40", "GBP"]);
+});
+
+it.for<{ name: string; values: Record<string, unknown>; expected: string[] }>([
+  {
+    name: "zero in a zero-decimal currency",
+    values: { cost: { minor: "0", currency: "JPY" } },
+    expected: ["0", "JPY"],
+  },
+  {
+    name: "a negative amount with two decimals",
+    values: { cost: { minor: "-5", currency: "GBP" } },
+    expected: ["-0.05", "GBP"],
+  },
+  {
+    name: "a three-decimal currency",
+    values: { cost: { minor: "1234", currency: "BHD" } },
+    expected: ["1.234", "BHD"],
+  },
+  {
+    name: "a value in a currency other than the company currency",
+    values: { cost: { minor: "1250", currency: "USD" } },
+    expected: ["12.50", "USD"],
+  },
+  { name: "a null amount", values: { cost: null }, expected: ["", ""] },
+  { name: "a missing amount", values: {}, expected: ["", ""] },
+])("exports $name as its amount then currency", ({ values, expected }) => {
+  expect(
+    recordExportCellsOf(
+      { id: RECORD_ID, values },
+      recordExportColumnsOf(moneyFields, ["cost"]),
+      lookups,
+    ),
+  ).toEqual(expected);
 });
 
 it.for<{ name: string; values: Record<string, unknown> }>([
@@ -288,8 +340,14 @@ const fieldsWithOwnCreator: FieldDescription[] = [
   { name: "createdBy", label: "Creator", kind: "text" },
 ];
 
+const moneyFields: FieldDescription[] = [
+  { name: "reference", label: "Reference", kind: "text" },
+  { name: "cost", label: "Cost", kind: "money", currency: "company" },
+];
+
 const priceField = fields.find(({ name }) => name === "price")!;
 const statusField = fields.find(({ name }) => name === "status")!;
+const moneyField = moneyFields.find(({ name }) => name === "cost")!;
 const ownCreatorField = fieldsWithOwnCreator.find(({ name }) => name === "createdBy")!;
 
 const lookups: RecordExportLookups = {

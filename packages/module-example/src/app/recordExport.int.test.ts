@@ -12,6 +12,7 @@ import {
   exampleModule,
   expect,
   ITEM_TYPE,
+  privateItems,
   recordExportDependencies,
   recordHistory,
   recordsHandle,
@@ -210,6 +211,54 @@ test("exports a money field with its currency column beside it", async ({ orm })
   });
 
   expect(exported.text).toBe("\uFEFFName,Points,Points currency\r\nPump,12,GBP\r\nSpare,,\r\n");
+});
+
+test("exports an item's money field as a decimal amount and its currency", async ({ orm }) => {
+  const { port } = await exportPort(orm);
+  await seedItem(orm, { reference: "I-1", costMinor: 18640n, costCurrency: "GBP" });
+  await seedItem(orm, { reference: "I-2", costMinor: 1250n, costCurrency: "USD" });
+  await seedItem(orm, { reference: "I-3" });
+
+  const exported = await port.exportRecords(SYSTEM, ITEM_TYPE, {
+    fields: ["reference", "cost"],
+  });
+
+  expect(exported.text).toBe(
+    "\uFEFFReference,Cost,Cost currency\r\nI-1,186.40,GBP\r\nI-2,12.50,USD\r\nI-3,,\r\n",
+  );
+});
+
+test("exports only the items a manager may read until an unshared item is shared", async ({
+  orm,
+  seed,
+}) => {
+  const { registry, manager, unshared, setShared } = await privateItems(orm, seed);
+  const port = createRecordPortService(registry, recordExportDependencies(orm, registry));
+
+  expect(await port.exportRecords(manager, ITEM_TYPE, { fields: ["reference"] })).toEqual({
+    name: "items.csv",
+    text: "\uFEFFReference\r\nShared plan\r\n",
+    rowCount: 1,
+  });
+
+  await setShared(unshared, "true");
+
+  expect(await port.exportRecords(manager, ITEM_TYPE, { fields: ["reference"] })).toEqual({
+    name: "items.csv",
+    text: "\uFEFFReference\r\nShared plan\r\nUnshared plan\r\n",
+    rowCount: 2,
+  });
+});
+
+test("exports both items to an assignee holding Item owner", async ({ orm, seed }) => {
+  const { registry, assignee } = await privateItems(orm, seed);
+  const port = createRecordPortService(registry, recordExportDependencies(orm, registry));
+
+  expect(await port.exportRecords(assignee, ITEM_TYPE, { fields: ["reference"] })).toEqual({
+    name: "items.csv",
+    text: "\uFEFFReference\r\nShared plan\r\nUnshared plan\r\n",
+    rowCount: 2,
+  });
 });
 
 test("exports ordinary custom fields and never a sensitive one", async ({ orm }) => {
