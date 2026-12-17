@@ -58,19 +58,8 @@ jobs:
       - run: .github/scripts/checkPackageVersions.sh "origin/${{ github.base_ref }}"
 
   e2e:
-    name: ${{ matrix.name }}
+    name: End-to-end tests
     runs-on: self-hosted
-    # Integration and the two e2e halves run side by side on the self-hosted runners.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Integration tests
-            run: pnpm test:integration
-          - name: End-to-end tests (1/2)
-            run: pnpm exec turbo run test:e2e -- --shard=1/2
-          - name: End-to-end tests (2/2)
-            run: pnpm exec turbo run test:e2e -- --shard=2/2
     container:
       image: node:24.24.0-bookworm
       options: --cpus 4 --memory 8g --memory-swap 8g
@@ -113,11 +102,12 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
-          key: turbo-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          key: turbo-${{ github.job }}-${{ github.sha }}
           restore-keys: turbo-${{ github.job }}-
       - run: pnpm install --frozen-lockfile
       # Release backup and recovery tests run the image's pinned PostgreSQL 18 client tools.
       - run: |
           sh packages/api/image/fetchPostgresTools.sh "$(dpkg --print-architecture)" /tmp/postgres-tools
           apt-get install -y --no-install-recommends /tmp/postgres-tools/*.deb
-      - run: ${{ matrix.run }}
+      - run: pnpm test:integration
+      - run: pnpm test:e2e
