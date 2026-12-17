@@ -10,6 +10,7 @@ import {
   clearCacheForAccess,
   clearRecordListTotals,
   forgetSession,
+  hasBroadRecordChange,
   markRecordsStale,
   readAfterReconnect,
   settleRecordListTotals,
@@ -75,10 +76,7 @@ export function useLiveNudges(signedIn: boolean): void {
     }, LIVE_READ_DELAY_MS);
     /** Reads the open app page and approval panel again, and everything else that shows the records. */
     const readChangedRecords = async (records: readonly ChangedRecord[]): Promise<void> => {
-      // An agent's calls show only through the fields that hold them, so only those read again.
-      // Connecting, ending and a token change also clear a cached empty connection, which only
-      // the queries that show it see: those rare messages re-read every open query instead.
-      const everyOpenQuery = !records.every(({ type }) => type === "agent_activity");
+      const everyOpenQuery = hasBroadRecordChange(records);
       if (namesOpenApproval(apolloClient, router.state.matches, records)) readPanel.request();
       if (everyOpenQuery) readAppPage.request();
       await markRecordsStale(apolloClient, records, {

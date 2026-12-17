@@ -76,12 +76,6 @@ export function withCreatedBy(record: { valuesJson: unknown; createdBy?: unknown
 /** What a blank form starts with: each field's default, where it has one. */
 function defaultsOf(fields: readonly ListField[]): Record<string, unknown> {
   return Object.fromEntries(
-    fields.flatMap((field): [string, unknown][] => {
-      if (field.kind === "MONEY") {
-        const currency = field.currency;
-        return currency ? [[field.name, { minor: "", currency }]] : [];
-      }
-      return field.default ? [[field.name, field.default]] : [];
-    }),
+    fields.flatMap((field) => (field.default ? [[field.name, field.default]] : [])),
   );
 }

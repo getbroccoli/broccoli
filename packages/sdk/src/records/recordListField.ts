@@ -7,31 +7,15 @@ import type { RecordListSource } from "./listRecords";
 import type { FieldDescription, FieldKind } from "./recordTypeRegistration";
 
 /** A field a filter or the order names: its kind, when a source describes one, and the expression of its values. */
-export interface FieldValue {
-  kind?: FieldKind;
-  expression: SQL;
-  /** A money field's currency column. */
-  currencyExpression?: SQL;
-  isCustom: boolean;
-  /** A choice's options in the order they show, with their stored position when they have one. */
-  options?: readonly { id: string; position?: number }[];
-}
-
-/** The field column map of a source, whether it names its columns or a storage does. */
-function columnsOf<Table extends PgTable>(
-  source: RecordListSource<Table>,
-): Readonly<Record<string, AnyPgColumn>> {
-  return "storage" in source && source.storage
-    ? source.storage.columns
-    : (source as { columns: Readonly<Record<string, AnyPgColumn>> }).columns;
-}
-
-/** The money column pairs of a source, whether it names them or a storage does. */
-function moneyColumnsOf<Table extends PgTable>(
-  source: RecordListSource<Table>,
-): Readonly<Record<string, { minor: AnyPgColumn; currency: AnyPgColumn }>> | undefined {
-  return "storage" in source && source.storage ? source.storage.money : source.money;
-}
+export type FieldValue =
+  | { kind: "money"; expression: SQL; currencyExpression: SQL }
+  | {
+      kind?: Exclude<FieldKind, "money">;
+      expression: SQL;
+      isCustom: boolean;
+      /** A choice's options in the order they show, with their stored position when they have one. */
+      options?: readonly { id: string; position?: number }[];
+    };
 
 export function fieldValueOf<Table extends PgTable>(
   source: RecordListSource<Table>,
@@ -39,24 +23,27 @@ export function fieldValueOf<Table extends PgTable>(
   name: string,
 ): FieldValue | undefined {
   const { fields, customFields: customColumn } = source;
+  const { columns, money } = "storage" in source ? source.storage : source;
   const kind = fields.find((field) => field.name === name)?.kind;
-  const money = moneyColumnsOf(source);
   const pair = money && Object.hasOwn(money, name) ? money[name] : undefined;
-  if (pair) {
+  if (kind === "money") {
+    if (!pair?.minor || !pair?.currency) {
+      throw new Error(`Money field ${name} needs both a minor and a currency column.`);
+    }
     return {
       kind,
       expression: sql`${pair.minor}`,
       currencyExpression: sql`${pair.currency}`,
-      isCustom: false,
     };
   }
-  const columns = columnsOf(source);
+  if (pair) throw new Error(`Field ${name} has money columns but no money kind.`);
   const column = Object.hasOwn(columns, name) ? columns[name] : undefined;
   if (column) {
     return { kind, expression: sql`${column}`, isCustom: false };
   }
   const custom = customFields.find((field) => field.name === name);
   if (!custom || !customColumn) return undefined;
+  if (custom.kind === "money") throw new Error(`Custom field ${name} cannot be money.`);
   // The JSONB path holds every custom value as text, cast to what its kind compares.
   const text = sql`${customColumn}->>${name}`;
   return {

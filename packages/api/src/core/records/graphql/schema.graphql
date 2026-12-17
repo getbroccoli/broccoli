@@ -349,9 +349,9 @@ type FieldDescriptionInfo {
   required: Boolean!
   "The option id a blank form starts a choice field with; null when none."
   default: String
-  "The ISO 4217 currency a number field's value is in, or the currency a new money value starts in: a money field's fixed code, or the company currency now for one that follows it; null when none."
+  "The ISO 4217 currency a number field's value is in, or the currency a new money value starts in: the fixed ISO code, the current company currency for one that follows it, or null when no default is configured."
   currency: String
-  "Whether a money value may be in a currency other than `currency`: false for a fixed currency and for number fields."
+  "Whether a money value accepts any supported currency. True with the company default or no default, false for fixed money and number fields."
   anyCurrency: Boolean!
   "The record type a link field points at; null for other kinds."
   to: ID
@@ -380,7 +380,7 @@ enum FieldOptionTone {
   NEUTRAL
 }
 
-"How a field's value is stored: a person holds an employee id, people hold several, a link a record id, money holds a MoneyJson object (minor as a string and the currency's ISO 4217 code), Markdown is text screens show formatted, and a date-time is an ISO 8601 instant string in UTC on the wire, shown in the browser's time zone as its local date in lists and as the local date and time to the minute on hover, in details and in history."
+"How a field's value is stored: a person holds an employee id, people hold several, a link a record id, money holds a MoneyJson object (signed 64-bit minor units as decimal text and the currency's ISO 4217 code), Markdown is text screens show formatted, and a date-time is an ISO 8601 instant string in UTC on the wire, shown in the browser's time zone as its local date in lists and as the local date and time to the minute on hover, in details and in history."
 enum FieldKind {
   TEXT
   NUMBER

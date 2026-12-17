@@ -4,7 +4,7 @@ type Company {
   id: ID!
   "Null until the owner saves it."
   name: String
-  "The ISO 4217 code new money amounts start in, such as `GBP`."
+  "The ISO 4217 default for money fields that use the company currency. Requires MANAGE_WORKSPACE or the setup session."
   currency: String!
   "Pre-fill for the name field: the brand found for the owner's email domain, else a name made from the domain."
   suggestedName: String
@@ -13,7 +13,7 @@ type Company {
 }
 
 type Query {
-  "The company; admins only."
+  "The company for signed-in people or the setup session."
   company: Company!
 }
 
@@ -26,7 +26,7 @@ input CompanyInput {
 type CompanyMutations {
   "Saves the company's details; completes the company step of setup."
   update(input: CompanyInput!): CompanyUpdatePayload!
-  "Saves the currency new money amounts start in; admins only."
+  "Sets the default for new amounts and leaves saved amounts in their own currencies. Requires MANAGE_WORKSPACE or the setup session."
   setCurrency(currency: String!): CompanySetCurrencyPayload!
   removeLogo: CompanyMutationPayload!
 }
@@ -44,7 +44,7 @@ type CompanyUpdatePayload {
 
 union CompanyUpdateError = InvalidInputError
 
-"The company after `setCurrency`, or why it was refused."
+"The company after `setCurrency`, or a validation error. Access errors appear at the top level."
 type CompanySetCurrencyPayload {
   company: Company
   error: CompanySetCurrencyError

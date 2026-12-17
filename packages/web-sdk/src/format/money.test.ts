@@ -15,6 +15,25 @@ it.for([
   expect(formatMoneyValue({ minor, currency })).toBe(text);
 });
 
+it("distinguishes equal amounts in US and Canadian dollars", () => {
+  const minor = "1250";
+
+  expect(formatMoneyValue({ minor, currency: "USD" })).not.toBe(
+    formatMoneyValue({ minor, currency: "CAD" }),
+  );
+});
+
+it.for([
+  ["empty", ""],
+  ["blank", " "],
+  ["hexadecimal", "0x10"],
+  ["above int64", "9223372036854775808"],
+  ["below int64", "-9223372036854775809"],
+  ["padded beyond 19 digits", "00000000000000000001"],
+] as const)("refuses minor text that is %s when formatting money", ([, minor]) => {
+  expect(() => formatMoneyValue({ minor, currency: "GBP" })).toThrow(Error);
+});
+
 it.for([
   ["12.5", "EUR", "1250"],
   ["186.4", "GBP", "18640"],
@@ -23,6 +42,8 @@ it.for([
   ["1.234", "BHD", "1234"],
   ["1.5", "IQD", "1500"],
   ["90071992547409.93", "GBP", "9007199254740993"],
+  ["000000000000092233720368547758.07", "GBP", "9223372036854775807"],
+  ["-92233720368547758.08", "GBP", "-9223372036854775808"],
 ] as const)("parses the amount %s %s to %s minor units", ([text, currency, minor]) => {
   expect(parseMoneyAmount(text, currency)).toEqual({ minor, currency });
 });
@@ -39,6 +60,7 @@ it.for([
   { name: "a trailing dot", text: "1.", currency: "GBP" },
   { name: "a leading dot", text: ".5", currency: "GBP" },
   { name: "empty text", text: "", currency: "GBP" },
+  { name: "too many significant digits", text: "123456789012345678.90", currency: "GBP" },
 ])("refuses an amount with $name", ({ text, currency }) => {
   expect(parseMoneyAmount(text, currency)).toBeNull();
 });

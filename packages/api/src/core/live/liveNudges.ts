@@ -202,7 +202,16 @@ function recordsMessage(readable: RecordChanged[], unregistered: RecordChanged[]
   for (const { recordType: type, recordId: id, operation } of readable) {
     records.set(`${type}:${id}:${operation}`, { type, id, operation });
   }
-  for (const { recordType: type } of unregistered) records.set(type, { type });
+  for (const { recordType, operation, fields } of unregistered) {
+    const type =
+      recordType === "company" &&
+      operation === "UPDATED" &&
+      fields.length === 1 &&
+      fields[0] === "currency"
+        ? "company.currency"
+        : recordType;
+    records.set(type, { type });
+  }
   if (records.size === 0) return null;
   const named =
     records.size > RECORDS_CAP

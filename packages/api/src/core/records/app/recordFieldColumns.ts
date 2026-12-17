@@ -1,8 +1,8 @@
 import type { MoneyJson } from "@getbroccoli/sdk/money";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
-import { getTableColumns } from "drizzle-orm";
-import { eq, ormOf } from "@getbroccoli/sdk/db";
+import { getTableColumns, type SQL } from "drizzle-orm";
+import { eq, ormOf, sql } from "@getbroccoli/sdk/db";
 import type { FieldKind, RecordStorage } from "@getbroccoli/sdk/records";
 
 /** A field's columns: one column, or a money field's minor and currency pair. */
@@ -28,12 +28,12 @@ export function columnsOfField(
 /** The columns to lock for a save: each sent field's column or money pair. */
 export function lockColumnsOf(
   fields: readonly { description: { name: string }; columns: FieldColumns }[],
-): Record<string, AnyPgColumn | { minor: AnyPgColumn; currency: AnyPgColumn }> {
+): Record<string, AnyPgColumn | { minor: SQL; currency: AnyPgColumn }> {
   return Object.fromEntries(
     fields.map(({ description, columns }) => [
       description.name,
       columns.kind === "money"
-        ? { minor: columns.minor, currency: columns.currency }
+        ? { minor: sql`${columns.minor}::text`, currency: columns.currency }
         : columns.column,
     ]),
   );

@@ -17,6 +17,11 @@ export interface ChangedRecord {
   operation?: "CREATED" | "UPDATED" | "DELETED";
 }
 
+/** Whether a live message can affect module pages or other queries beyond its named records. */
+export function hasBroadRecordChange(records: readonly ChangedRecord[]): boolean {
+  return records.some(({ type }) => type !== "agent_activity" && type !== "company.currency");
+}
+
 /** Grows with every live record change, for lists whose rows the cache does not hold, such as a grouped list's. */
 export const recordListsRevision = makeVar(0);
 
@@ -60,13 +65,21 @@ export async function markRecordsStale(
     readElsewhere = () => false,
   }: { everyOpenQuery?: boolean; readElsewhere?: (queryName: string) => boolean } = {},
 ): Promise<void> {
-  recordListsRevision(recordListsRevision() + 1);
+  const recordChanges = records.filter(({ type }) => type !== "company.currency");
+  if (recordChanges.length > 0) recordListsRevision(recordListsRevision() + 1);
   const cache = client.cache as InMemoryCache;
-  const placed = new Set(records.filter((record) => isPlaced(cache, record)));
-  const listed = records.filter((record) => !placed.has(record) || changesLists(record));
+  const placed = new Set(recordChanges.filter((record) => isPlaced(cache, record)));
+  const listed = recordChanges.filter((record) => !placed.has(record) || changesLists(record));
   await client.refetchQueries({
     updateCache: (cache) => {
       for (const record of records) {
+        if (record.type === "company.currency") {
+          const id = cache.identify({ __typename: "Company", id: "company" });
+          if (id) cache.evict({ id, fieldName: "currency" });
+          cache.evict({ fieldName: "recordTypes" });
+          forgetHistoryOf(cache, { type: "company" });
+          continue;
+        }
         markStale(cache, record);
         forgetHistoryOf(cache, record);
         for (const handler of changedRecordHandlers) handler(cache, record);

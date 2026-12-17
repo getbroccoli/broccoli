@@ -12,7 +12,11 @@ export function moneyValueOf(value: unknown): MoneyValue | null {
 
 /** Whether this money value holds an exact integer amount. */
 export function hasMoneyAmount(value: MoneyValue | null): value is MoneyValue {
-  return value !== null && /^-?\d+$/.test(value.minor);
+  if (!value || !Object.hasOwn(CURRENCY_MINOR_UNITS, value.currency)) return false;
+  const { minor } = value;
+  if (minor.length > 20 || !/^(?:0|-?[1-9]\d{0,18})$/.test(minor)) return false;
+  const amount = BigInt(minor);
+  return amount >= -(1n << 63n) && amount < 1n << 63n;
 }
 
 /** Money shown in its own currency, or null when it is not a valid formatted value. */

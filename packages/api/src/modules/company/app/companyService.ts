@@ -14,7 +14,7 @@ import {
 } from "../../../core/instance";
 import type { BrandLookup } from "../../../integrations/brandLookup";
 import { normalizeImage, type RasterImage } from "../../../utils";
-import { type CompanyRecord, companyRepository } from "../db";
+import { type CompanyRecord, companyRepository, saveCompanyCurrency } from "../db";
 import { companyDomain, parseCompanyName, suggestName } from "../domain";
 
 const fileStorage = createFileStorageService();
@@ -104,7 +104,7 @@ export function createCompanyService({
         throw invalidInput([{ field: "currency", code: "invalid" }]);
       }
       const changed = await transact(async (tx) => {
-        const oldValue = await companyRepository(tx).saveCurrency(code);
+        const oldValue = await saveCompanyCurrency(tx, code);
         if (oldValue === null) return false;
         await appendCompanyEdit(ctx, tx, {
           field: "currency",

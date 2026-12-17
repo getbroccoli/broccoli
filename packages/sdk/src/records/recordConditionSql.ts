@@ -82,6 +82,9 @@ function moneyConditionSql(
   }
   const from = condition.from === null ? null : moneyValueOf(condition.from);
   const to = condition.to === null ? null : moneyValueOf(condition.to);
+  if (from && to && from.currency !== to.currency) {
+    throw new Error("Money range bounds must use the same currency.");
+  }
   const currency = (from ?? to)?.currency;
   if (!currency) return undefined;
   return and(

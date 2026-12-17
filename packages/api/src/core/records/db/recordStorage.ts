@@ -1,9 +1,10 @@
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
+import type { SQL } from "drizzle-orm";
 import { eq, ormOf, sql, type Orm, type Tx } from "@getbroccoli/sdk/db";
 import type { RecordStorage } from "@getbroccoli/sdk/records";
 
 /** A requested column, or a money field's pair of columns. */
-type LockedColumn = AnyPgColumn | { minor: AnyPgColumn; currency: AnyPgColumn };
+type LockedColumn = AnyPgColumn | { minor: SQL; currency: AnyPgColumn };
 
 /** Locks the record and reads its requested columns, or returns null when it is gone. */
 export async function lockRecordRow(

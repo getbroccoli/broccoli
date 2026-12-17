@@ -24,15 +24,18 @@ export const CURRENCY_CODES: readonly string[] = Object.freeze(
 
 const MIN_INT64 = -(1n << 63n);
 const MAX_INT64 = (1n << 63n) - 1n;
+const INTEGER_MINOR = /^(?:0|-?[1-9]\d{0,18})$/;
 const AMOUNT_TEXT = /^(-?)(\d+)(?:\.(\d+))?$/;
 const CURRENCY_FORMAT: Record<string, Intl.NumberFormat> = {};
 
-/** Formats MoneyJson in its own currency, always with its scale digits: "£186.40". */
+/** Formats valid MoneyJson in its currency, always with its scale digits. Refuses malformed money. */
 export function formatMoneyValue({ minor, currency }: { minor: string; currency: string }): string {
   if (!Object.hasOwn(CURRENCY_MINOR_UNITS, currency)) throw new Error("Unsupported currency");
   const scale = CURRENCY_MINOR_UNITS[currency];
   if (scale === undefined) throw new Error("Unsupported currency");
+  if (minor.length > 20 || !INTEGER_MINOR.test(minor)) throw new Error("Invalid minor units");
   const amount = BigInt(minor);
+  if (amount < MIN_INT64 || amount > MAX_INT64) throw new Error("Minor units exceed int64");
   const negative = amount < 0n;
   const absolute = negative ? -amount : amount;
   const unit = 10n ** BigInt(scale);
@@ -61,7 +64,9 @@ export function parseMoneyAmount(
   if (!match) return null;
   const [, sign, whole, fraction = ""] = match;
   if (fraction.length > scale) return null;
-  const digits = `${whole}${fraction.padEnd(scale, "0")}`.replace(/^0+(?=\d)/, "");
+  const significantWhole = whole!.replace(/^0+/, "");
+  if (significantWhole.length + scale > 19) return null;
+  const digits = `${significantWhole}${fraction.padEnd(scale, "0")}`;
   const amount = BigInt(digits) * (sign === "-" ? -1n : 1n);
   if (amount < MIN_INT64 || amount > MAX_INT64) return null;
   return { minor: amount.toString(), currency };
@@ -73,7 +78,7 @@ function formatterOf(currency: string, scale: number): Intl.NumberFormat {
   const formatter = new Intl.NumberFormat("en-GB", {
     style: "currency",
     currency,
-    currencyDisplay: "narrowSymbol",
+    currencyDisplay: currency === "JPY" ? "narrowSymbol" : "symbol",
     minimumFractionDigits: scale,
     maximumFractionDigits: scale,
   });

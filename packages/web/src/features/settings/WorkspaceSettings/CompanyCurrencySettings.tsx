@@ -1,5 +1,5 @@
 import { useQuery } from "@apollo/client/react";
-import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { CURRENCY_CODES } from "@getbroccoli/web-sdk/format";
 import { Button, Label, Skeleton } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
@@ -14,24 +14,28 @@ import { currencyLabelOf } from "@/lib/currencyLabel";
 export function CompanyCurrencySettings() {
   const { data, error, refetch } = useQuery(CompanyCurrencyDocument);
   const [picked, setPicked] = useState<string | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
-  const [setCurrency, { loading }] = usePayloadMutation(SetCompanyCurrencyDocument, {
+  const [setCurrency, mutation] = usePayloadMutation(SetCompanyCurrencyDocument, {
+    // A delayed save reply may be older than a live read. Read the current currency after success.
+    fetchPolicy: "no-cache",
+    refetch: [CompanyCurrencyDocument],
     update(cache, { data }) {
       if (data?.company.setCurrency.company) forgetRecordTypes(cache);
     },
   });
   const saved = data?.company.currency ?? null;
   const choice = picked ?? saved ?? "";
+  const { loading, payloadError, reset } = mutation;
+  const failure =
+    payloadError?.message ?? (mutation.error && t("settings.workspace.currency.failed"));
 
   const submit = async () => {
     if (!picked || picked === saved) return;
-    setFailure(null);
     try {
       await setCurrency({ variables: { currency: picked } });
       setPicked(null);
       toast(t("settings.workspace.currency.saved"));
-    } catch (error) {
-      setFailure(failureMessageOf(error) ?? t("settings.workspace.currency.failed"));
+    } catch {
+      // The mutation hook provides the error shown below.
     }
   };
 
@@ -57,8 +61,9 @@ export function CompanyCurrencySettings() {
               value={choice}
               disabled={loading}
               onChange={(event) => {
-                setPicked(event.target.value);
-                setFailure(null);
+                const currency = event.target.value;
+                setPicked(currency === saved ? null : currency);
+                reset();
               }}
               className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 sm:w-auto"
             >
@@ -90,11 +95,4 @@ export function CompanyCurrencySettings() {
       )}
     </section>
   );
-}
-
-/** A payload refusal's displayed message, or null for any other failure. */
-function failureMessageOf(error: unknown): string | null {
-  if (!(error instanceof PayloadFailure)) return null;
-  const payload = error as PayloadFailure<{ message?: unknown }>;
-  return typeof payload.payloadError?.message === "string" ? payload.payloadError.message : null;
 }

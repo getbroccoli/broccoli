@@ -137,7 +137,8 @@ function checkEditableColumns(
   recordType: string,
   registration: RecordTypeRegistration,
 ): void {
-  const storage = registration.port?.storage;
+  const port = registration.port;
+  const storage = port?.storage;
   if (!storage) return;
   const fields = editableFieldsOf(registration);
   const custom = (field: string) =>
@@ -148,7 +149,7 @@ function checkEditableColumns(
       ) === true);
   const missing = fields.find((field) => {
     if (custom(field)) return false;
-    const kind = registration.port!.fields.find(({ name }) => name === field)?.kind;
+    const kind = port.fields.find(({ name }) => name === field)?.kind;
     if (kind === "money") {
       const pair = storage.money?.[field];
       return !pair?.minor || !pair?.currency;
@@ -156,11 +157,26 @@ function checkEditableColumns(
     return storage.columns[field] === undefined;
   });
   if (missing !== undefined) {
-    const kind = registration.port!.fields.find(({ name }) => name === missing)?.kind;
+    const kind = port.fields.find(({ name }) => name === missing)?.kind;
     throw moduleProblem(
       module.id,
-      `${registration.port!.label}'s editable field ${missing} has no ${kind === "money" ? "money columns" : "column"} in its storage`,
+      `${port.label}'s editable field ${missing} has no ${kind === "money" ? "money columns" : "column"} in its storage`,
     );
+  }
+  const money = Object.entries(storage.money ?? {});
+  const used = new Set([
+    storage.id.name,
+    ...Object.values(storage.columns).map(({ name }) => name),
+  ]);
+  for (const [field, { minor, currency }] of money) {
+    if (minor.name === currency.name || used.has(minor.name) || used.has(currency.name)) {
+      throw moduleProblem(
+        module.id,
+        `${port.label}'s money field ${field} shares a storage column`,
+      );
+    }
+    used.add(minor.name);
+    used.add(currency.name);
   }
 }
 

@@ -40,7 +40,7 @@ it.for([
   expect(sameFieldValue("money", { minor: "18640", currency: "GBP" }, after)).toBe(same);
 });
 
-it("shows a money change in history in each value's own currency", () => {
+it("keeps the exact values and currency labels for a money change", () => {
   const change = historyChangeOf(
     cost,
     { minor: "18640", currency: "GBP" },
@@ -48,13 +48,25 @@ it("shows a money change in history in each value's own currency", () => {
     noLabels,
   );
 
-  expect(change).toMatchObject({ field: "cost", oldValue: "£186.40", newValue: "€12.50" });
+  expect(change).toMatchObject({
+    field: "cost",
+    oldValue: '{"minor":"18640","currency":"GBP"}',
+    oldLabel: "£186.40",
+    newValue: '{"minor":"1250","currency":"EUR"}',
+    newLabel: "€12.50",
+  });
 });
 
 it("shows a cleared money value in history as empty", () => {
   const change = historyChangeOf(cost, { minor: "18640", currency: "GBP" }, null, noLabels);
 
-  expect(change).toMatchObject({ field: "cost", oldValue: "£186.40", newValue: null });
+  expect(change).toMatchObject({
+    field: "cost",
+    oldValue: '{"minor":"18640","currency":"GBP"}',
+    oldLabel: "£186.40",
+    newValue: null,
+    newLabel: null,
+  });
 });
 
 const cost = { name: "cost", label: "Cost", kind: "money", currency: "company" } as const;

@@ -11,8 +11,6 @@ const fileStorage = createFileStorageService();
 export interface CompanyRepository {
   read(): Promise<CompanyRecord>;
   saveName(name: string): Promise<void>;
-  /** Locks the company row and returns its previous currency when changed. */
-  saveCurrency(currency: string): Promise<string | null>;
   /**
    * Stores the first brand lookup's result, with its logo, if any; does nothing once a lookup
    * was stored, so a repeated or late lookup never overrides the owner's changes.
@@ -54,14 +52,6 @@ export function companyRepository(db: Orm | Tx): CompanyRepository {
       await orm().update(company).set({ name });
     },
 
-    saveCurrency: async (currency: string): Promise<string | null> => {
-      const [row] = await orm().select({ currency: company.currency }).from(company).for("update");
-      if (!row) throw new Error("The company row is missing; migrations insert it");
-      if (row.currency === currency) return null;
-      await orm().update(company).set({ currency });
-      return row.currency;
-    },
-
     saveBrandOnce: async (brandName: string | null, logo: RasterImage | null): Promise<void> => {
       const [current] = await orm()
         .select({ brandLookedUpAt: company.brandLookedUpAt })
@@ -89,6 +79,16 @@ export function companyRepository(db: Orm | Tx): CompanyRepository {
       await fileStorage.deleteFiles(db, current?.logoFileId ? [current.logoFileId] : []);
     },
   };
+}
+
+/** Locks the company row and returns its previous currency when changed. */
+export async function saveCompanyCurrency(tx: Tx, currency: string): Promise<string | null> {
+  const orm = ormOf(tx);
+  const [row] = await orm.select({ currency: company.currency }).from(company).for("update");
+  if (!row) throw new Error("The company row is missing; migrations insert it");
+  if (row.currency === currency) return null;
+  await orm.update(company).set({ currency });
+  return row.currency;
 }
 
 function storeLogo(db: Orm | Tx, logo: RasterImage): Promise<string> {

@@ -49,7 +49,7 @@ const itemPage: AppPageDeclaration = {
         props: {
           recordType: "acme.example.Item",
           recordId: { $state: "/route/item/id" },
-          fields: ["date", "cost"],
+          fields: ["date"],
         },
         children: [],
       },

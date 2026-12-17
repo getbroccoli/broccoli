@@ -38,6 +38,21 @@ const LOCATIONS = gql`
     }
   }
 `;
+const COMPANY_CURRENCY = gql`
+  query CompanyCurrency {
+    company {
+      id
+      currency
+    }
+  }
+`;
+const RECORD_TYPES = gql`
+  query RecordTypes {
+    recordTypes {
+      recordType
+    }
+  }
+`;
 const TASK_PAGE = gql`
   query TaskPage {
     taskPage(taskId: "task-1") {
@@ -138,6 +153,37 @@ it("reads every query on screen again for a record type the page cannot place", 
 
   expect(api.sent).toEqual(["Locations", "Locations"]);
   locations.unsubscribe();
+});
+
+it.for([
+  {
+    name: "reads only the company currency and record types for a company currency nudge",
+    types: ["company.currency"],
+    expected: ["CompanyCurrency", "RecordTypes"],
+  },
+  {
+    name: "reads other open queries when a company currency nudge also names an unplaced record type",
+    types: ["company.currency", "working_pattern"],
+    expected: ["CompanyCurrency", "Locations", "RecordTypes"],
+  },
+])("$name", async ({ types, expected }) => {
+  const { api, client } = clientAnswering();
+  const queries = [COMPANY_CURRENCY, LOCATIONS, RECORD_TYPES];
+  const subscriptions = queries.map((query) =>
+    client.watchQuery({ query }).subscribe(() => undefined),
+  );
+  for (const query of queries) {
+    await vi.waitFor(() => expect(client.readQuery({ query })).not.toBeNull());
+  }
+  api.sent.length = 0;
+
+  await markRecordsStale(
+    client,
+    types.map((type) => ({ type })),
+  );
+
+  subscriptions.forEach((subscription) => subscription.unsubscribe());
+  expect(api.sent.toSorted()).toEqual(expected);
 });
 
 it("reads a hidden list of a type the page cannot place from the API when shown again", async () => {
@@ -275,10 +321,12 @@ function clientAnswering() {
     // Later, as a real API answers.
     return of({
       data: {
+        company: { __typename: "Company", id: "company", currency: "GBP" },
         employee: amira,
         employees: [amira],
         locations,
         recordsByIds,
+        recordTypes: [{ __typename: "RecordTypeDescription", recordType: "acme.example.Item" }],
         recordHistory,
         taskPage: { task },
         myAgentActivity,

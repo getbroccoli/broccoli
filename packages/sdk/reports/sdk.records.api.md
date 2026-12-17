@@ -369,11 +369,13 @@ export type RecordListSource<Table extends PgTable> = RecordListDetails<Table> &
     table: Table;
     id: AnyPgColumn;
     columns: Readonly<Record<string, AnyPgColumn>>;
+    money?: RecordStorage<Table>["money"];
 } | {
     storage: RecordStorage<Table>;
     table?: never;
     id?: never;
     columns?: never;
+    money?: never;
 });
 
 // @public (undocumented)

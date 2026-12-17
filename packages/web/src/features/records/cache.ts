@@ -1,7 +1,6 @@
 import type { ApolloCache } from "@apollo/client";
 
 import { RecordHistoryDocument } from "@/__generated__/graphql";
-import { onRecordChanged } from "@/apollo";
 
 import { HISTORY_PAGE_SIZE, type HistoryLine } from "./RecordHistory";
 
@@ -9,10 +8,6 @@ import { HISTORY_PAGE_SIZE, type HistoryLine } from "./RecordHistory";
 export function forgetRecordTypes(cache: ApolloCache): void {
   cache.evict({ fieldName: "recordTypes" });
 }
-
-onRecordChanged((cache, { type }) => {
-  if (type === "company") forgetRecordTypes(cache);
-});
 
 /**
  * Puts a line a change just added into a record's cached history, newest first in the server's

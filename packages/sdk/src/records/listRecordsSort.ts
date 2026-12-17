@@ -11,21 +11,23 @@ import { optionPosition } from "./optionPosition";
 import { valueExpression } from "./recordConditionSql";
 
 /** A field the list sorts by, and the SQL expression of its values. */
-export interface SortField {
-  name: string;
-  kind: SortableKind;
-  expression: SQL;
-  /** A money field's currency column, which sorts before its minor units. */
-  currencyExpression?: SQL;
-  /** What an empty value sorts and pages as, under its null flag. */
-  empty: unknown;
-  /** A cursor's sort value, checked before it reaches a comparison of that type. */
-  cursor: z.ZodType;
-  /** A custom field's values sit in the JSONB column, which a module's `toRecord` does not read. */
-  isCustom: boolean;
-}
+type SortField = { name: string; expression: SQL } & (
+  | { kind: "money"; currencyExpression: SQL }
+  | {
+      kind: SortableKind;
+      /** What an empty value sorts and pages as, under its null flag. */
+      empty: unknown;
+      /** A cursor's sort value, checked before it reaches a comparison of that type. */
+      cursor: z.ZodType;
+      /** A custom field's values sit in the JSONB column, which a module's `toRecord` does not read. */
+      isCustom: boolean;
+    }
+);
 
-type SortableKind = Exclude<FieldKind, "person" | "people" | "link" | "markdown" | "labels">;
+type SortableKind = Exclude<
+  FieldKind,
+  "money" | "person" | "people" | "link" | "markdown" | "labels"
+>;
 
 /** The kinds a sort cannot compare. */
 const UNSORTABLE_KINDS: readonly FieldKind[] = ["person", "people", "link", "markdown", "labels"];
@@ -38,7 +40,6 @@ const EMPTY_VALUE: Record<SortableKind, unknown> = {
   text: "",
   choice: "",
   number: "0",
-  money: "0",
   date: "0001-01-01",
   datetime: "-62135596800.000000",
   boolean: false,
@@ -53,7 +54,7 @@ const instantCursor = z.string().regex(/^-?\d{1,15}(\.\d{1,6})?$/);
 /** A money amount's int64 minor units in a cursor. */
 export const minorCursor = z
   .string()
-  .regex(/^-?\d{1,19}$/)
+  .regex(/^-?\d{1,19}$/, { abort: true })
   .refine((value) => {
     const amount = BigInt(value);
     return amount >= -(1n << 63n) && amount <= (1n << 63n) - 1n;
@@ -65,7 +66,6 @@ const CURSOR_VALUE: Record<SortableKind, z.ZodType> = {
   choice: keysetText,
   // Postgres numeric holds up to 131072 digits before the point and 16383 after it.
   number: z.string().regex(/^(-?\d{1,131072}(\.\d{1,16383})?|NaN|-?Infinity)$/),
-  money: minorCursor,
   // Postgres has no year 0.
   date: z.string().refine((value) => parseCalendarDate(value) !== undefined && value >= "0001"),
   datetime: instantCursor,
@@ -74,10 +74,13 @@ const CURSOR_VALUE: Record<SortableKind, z.ZodType> = {
 
 /**
  * A sort field's value as the query returns it, which cursors hold when `toRecord` does not carry
- * it: a number's exact decimal text, a custom field's stored value; null for the others.
+ * it: exact money and numeric values or a custom field's stored value; null for the others.
  */
 export function sortValueSql(sortField: SortField | undefined): SQL<unknown> {
   if (!sortField) return sql`null`;
+  if (sortField.kind === "money") {
+    return sql`jsonb_build_array(${sortField.currencyExpression}, (${sortField.expression})::text)`;
+  }
   if (sortField.kind === "number") return sql`(${sortField.expression})::numeric::text`;
   if (sortField.kind === "datetime") return sql`(${sortField.expression})::text`;
   return sortField.isCustom ? sortField.expression : sql`null`;
@@ -85,17 +88,15 @@ export function sortValueSql(sortField: SortField | undefined): SQL<unknown> {
 
 /** A record's sort values for the field's null flag and value, an empty one as its stand-in. */
 export function cursorValues(
-  { name, kind, isCustom, empty }: SortField,
+  field: SortField,
   record: { values: Record<string, unknown> },
   sortValue: unknown,
 ): unknown[] {
-  if (kind === "money") {
-    const value = record.values[name];
-    if (typeof value !== "object" || value === null) return [true, "", "0"];
-    const { minor, currency } = value as { minor?: unknown; currency?: unknown };
-    if (typeof minor !== "string" || typeof currency !== "string") return [true, "", "0"];
-    return [false, currency, minor];
+  if (field.kind === "money") {
+    const [currency, minor] = sortValue as [string | null, string | null];
+    return [minor === null, currency ?? "", minor ?? "0"];
   }
+  const { name, kind, isCustom, empty } = field;
   const value =
     (isCustom || kind === "number" || kind === "datetime" ? sortValue : record.values[name]) ??
     null;
@@ -121,6 +122,9 @@ export function sortFieldOf<Table extends PgTable>(
 ): SortField {
   const field = fieldValueOf(source, customFields, name);
   if (!field) throw missingFieldError(source, customFields, name, "order");
+  if (field.kind === "money") {
+    return { ...field, name, expression: valueExpression(field) };
+  }
   if (!field.kind || !isSortableKind(field.kind)) {
     throw new Error(`Field ${name} cannot be sorted.`);
   }
@@ -130,7 +134,6 @@ export function sortFieldOf<Table extends PgTable>(
     name,
     kind: field.kind,
     expression: sortExpression(field),
-    ...(field.currencyExpression && { currencyExpression: field.currencyExpression }),
     empty: byOption ? FIRST_OPTION_POSITION : EMPTY_VALUE[field.kind],
     cursor: byOption ? z.number() : CURSOR_VALUE[field.kind],
     isCustom: field.isCustom,
@@ -138,7 +141,7 @@ export function sortFieldOf<Table extends PgTable>(
 }
 
 /** A field's values as the order compares them. */
-function sortExpression(field: FieldValue): SQL {
+function sortExpression(field: Exclude<FieldValue, { kind: "money" }>): SQL {
   const value = valueExpression(field);
   if (field.kind === "choice" && field.options !== undefined) {
     return optionPosition(field.options, value);
@@ -152,6 +155,6 @@ function instantExpression(value: SQL): SQL {
   return sql`(case when pg_input_is_valid((${value})::text, 'timestamptz') then case when isfinite((${value})::timestamptz) then extract(epoch from (${value})::timestamptz) end end)`;
 }
 
-function isSortableKind(kind: FieldKind): kind is SortableKind {
+function isSortableKind(kind: Exclude<FieldKind, "money">): kind is SortableKind {
   return !UNSORTABLE_KINDS.includes(kind);
 }

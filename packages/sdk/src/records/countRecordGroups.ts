@@ -24,6 +24,7 @@ export async function countRecordGroups<Table extends PgTable>(
   const { db, scope, table } = listSource;
   const grouped = fieldValueOf(listSource, conditions.customFields ?? [], field);
   if (!grouped) throw new Error(`Field ${field} has no column to group by.`);
+  if (grouped.kind === "money") throw new Error(`Money field ${field} cannot be grouped.`);
   const value = valueExpression(grouped);
   const readable = await ctx.recordScope(scope.object, "read");
   // Drizzle cannot select from a generic table type, only from a table.

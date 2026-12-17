@@ -14,7 +14,7 @@ import { z } from "zod";
 
 import { registrationOf } from "../domain";
 import {
-  moneyHistoryText,
+  moneyHistoryLabel,
   normalizeMoneyField,
   sameMoneyField,
   storedMoneyField,
@@ -280,8 +280,8 @@ export function historyChangeOf(
 ): FieldChange {
   return {
     field: field.name,
-    oldValue: field.kind === "money" ? moneyHistoryText(oldValue) : historyText(oldValue),
-    newValue: field.kind === "money" ? moneyHistoryText(newValue) : historyText(newValue),
+    oldValue: historyText(oldValue),
+    newValue: historyText(newValue),
     ...labelsOfChange(field, oldValue, newValue, labels),
   };
 }
@@ -292,6 +292,9 @@ function labelsOfChange(
   newValue: unknown,
   labels: FieldLabels,
 ): Pick<FieldChange, "oldLabel" | "newLabel"> {
+  if (field.kind === "money") {
+    return { oldLabel: moneyHistoryLabel(oldValue), newLabel: moneyHistoryLabel(newValue) };
+  }
   if (field.kind === "choice") {
     const label = (value: unknown) => field.options?.find(({ id }) => id === value)?.label ?? null;
     return { oldLabel: label(oldValue), newLabel: label(newValue) };

@@ -36,8 +36,8 @@ export function sameMoneyField(before: unknown, after: unknown): boolean {
   return left.minor === right.minor && left.currency === right.currency;
 }
 
-/** A money value as history keeps it: its currency text, or null for none. */
-export function moneyHistoryText(value: unknown): string | null {
+/** A money history label in the amount's currency, or null for none. */
+export function moneyHistoryLabel(value: unknown): string | null {
   const money = parseMoney(value);
   return money ? moneyText(money) : null;
 }

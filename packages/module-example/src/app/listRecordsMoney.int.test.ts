@@ -1,6 +1,13 @@
-import type { Orm } from "@getbroccoli/sdk/db";
+import type { Connection, Orm } from "@getbroccoli/sdk/db";
+import {
+  listRecords,
+  recordStorage,
+  type PortRecord,
+  type RecordListSource,
+} from "@getbroccoli/sdk/records";
 
 import { expect, ITEM_TYPE, itemLabelPort, seedItem, SYSTEM, test } from "#test/support";
+import { exampleItems } from "../db";
 
 test("orders items by cost within each currency, currencies by code", async ({ orm }) => {
   const { gbp1000, gbp900, eur500 } = await costedItems(orm);
@@ -12,24 +19,51 @@ test("orders items by cost within each currency, currencies by code", async ({ o
   expect(page.edges.map(({ node }) => node.id)).toEqual([eur500, gbp900, gbp1000]);
 });
 
-test("keeps the cost order across a currency boundary from page to page", async ({ orm }) => {
-  const { gbp1000, gbp900, eur500 } = await costedItems(orm);
-  const port = itemLabelPort(orm);
-  const order = { field: "cost", direction: "ASC" } as const;
+test.for(["ASC", "DESC"] as const)(
+  "pages by cost in %s order with missing costs last when the returned records omit cost",
+  async (direction, { orm }) => {
+    const { gbp1000, gbp900, eur500 } = await costedItems(orm);
+    const noCost = await seedItem(orm, { reference: "D" });
+    const source = itemsWithoutCost(orm);
+    const orderedCosts =
+      direction === "ASC" ? [eur500, gbp900, gbp1000] : [gbp1000, gbp900, eur500];
+    let after: string | null = null;
 
-  const first = await port.listRecords(SYSTEM, ITEM_TYPE, { order, first: 2 });
-  const second = await port.listRecords(SYSTEM, ITEM_TYPE, {
-    order,
-    first: 2,
-    after: first.pageInfo.endCursor,
+    for (const id of [...orderedCosts, noCost]) {
+      const { edges, pageInfo }: Connection<PortRecord> = await listRecords(
+        SYSTEM,
+        { order: { field: "cost", direction }, first: 1, after },
+        source,
+      );
+
+      expect(edges.map(({ node }) => node.id)).toEqual([id]);
+      expect(pageInfo.hasNextPage).toBe(id !== noCost);
+      after = pageInfo.endCursor;
+    }
+  },
+);
+
+test("refuses a cost cursor with nonnumeric minor text", async ({ orm }) => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  const after = Buffer.from(
+    JSON.stringify(["cost", "ASC", false, "GBP", "not-a-number", "A", id]),
+  ).toString("base64url");
+
+  await expect(async () =>
+    listRecords(
+      SYSTEM,
+      { order: { field: "cost", direction: "ASC" }, after },
+      itemsWithoutCost(orm),
+    ),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "after", code: "invalid" }],
   });
-
-  expect(first.edges.map(({ node }) => node.id)).toEqual([eur500, gbp900]);
-  expect(second.edges.map(({ node }) => node.id)).toEqual([gbp1000]);
 });
 
 test("filters a cost range in one currency", async ({ orm }) => {
   const { gbp900 } = await costedItems(orm);
+  await seedItem(orm, { reference: "EUR", costMinor: 900n, costCurrency: "EUR" });
 
   const page = await itemLabelPort(orm).listRecords(SYSTEM, ITEM_TYPE, {
     filter: [
@@ -89,5 +123,25 @@ async function costedItems(orm: Orm) {
     gbp1000: await seedItem(orm, { reference: "A", costMinor: 1000n, costCurrency: "GBP" }),
     gbp900: await seedItem(orm, { reference: "B", costMinor: 900n, costCurrency: "GBP" }),
     eur500: await seedItem(orm, { reference: "C", costMinor: 500n, costCurrency: "EUR" }),
+  };
+}
+
+function itemsWithoutCost(orm: Orm): RecordListSource<typeof exampleItems> {
+  return {
+    db: orm,
+    title: exampleItems.reference,
+    scope: { object: "acme.example.item" },
+    storage: recordStorage({
+      table: exampleItems,
+      id: exampleItems.id,
+      columns: { reference: exampleItems.reference },
+      money: { cost: { minor: exampleItems.costMinor, currency: exampleItems.costCurrency } },
+    }),
+    fields: [{ name: "cost", label: "Cost", kind: "money", sortable: true }],
+    toRecord: ({ id, reference }) => ({
+      id,
+      title: reference,
+      values: { reference },
+    }),
   };
 }

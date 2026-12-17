@@ -24,7 +24,6 @@ import { labelConditions } from "./labelConditions";
 import { recordConditionSql } from "./recordConditionSql";
 import type { RecordStorage } from "./recordStorage";
 import {
-  type SortField,
   cursorValues,
   minorCursor,
   sortColumnsOf,
@@ -40,8 +39,6 @@ import type {
   RecordCondition,
   RecordListArgs,
 } from "./recordTypeRegistration";
-
-export { fieldValueOf } from "./recordListField";
 
 /**
  * `RecordPort.list` for records kept in one table: once the caller's read scope is known, one
@@ -152,6 +149,8 @@ export type RecordListSource<Table extends PgTable> = RecordListDetails<Table> &
          * as `toRecord` returns it, which cursors hold.
          */
         columns: Readonly<Record<string, AnyPgColumn>>;
+        /** Each money field's two columns, by field name. */
+        money?: RecordStorage<Table>["money"];
       }
     | {
         /** The table and its field columns, named once by `recordStorage`. */
@@ -159,6 +158,7 @@ export type RecordListSource<Table extends PgTable> = RecordListDetails<Table> &
         table?: never;
         id?: never;
         columns?: never;
+        money?: never;
       }
   );
 
@@ -178,8 +178,6 @@ interface RecordListDetails<Table extends PgTable> {
   fields: readonly FieldDescription[];
   /** The JSONB column holding each custom field's value by field id, for the fields `args.customFields` names. */
   customFields?: AnyPgColumn;
-  /** Each money field's two columns, by field name. */
-  money?: Readonly<Record<string, { minor: AnyPgColumn; currency: AnyPgColumn }>>;
   toRecord: (row: Table["$inferSelect"]) => PortRecord;
 }
 
@@ -190,7 +188,10 @@ function conditionSql<Table extends PgTable>(
 ): SQL | undefined {
   const field = fieldValueOf(source, customFields, condition.field);
   if (!field) throw missingFieldError(source, customFields, condition.field, "filter");
-  return recordConditionSql(field.expression, field.kind, condition, field.currencyExpression);
+  return recordConditionSql(
+    field.expression,
+    field.kind,
+    condition,
+    field.kind === "money" ? field.currencyExpression : undefined,
+  );
 }
-
-export type { SortField };

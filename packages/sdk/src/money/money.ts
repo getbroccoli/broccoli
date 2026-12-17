@@ -1,12 +1,12 @@
 import type { SecurityContext } from "../security";
 
-/** An exact amount: an integer count of the currency's minor unit (pence for GBP). */
+/** An exact amount in the currency's minor unit (pence for GBP). In-memory arithmetic can exceed the wire range. */
 export interface Money {
   minor: bigint;
   currency: string;
 }
 
-/** How a money value travels in record values, GraphQL JSON and saves: minor as a string, since bigint exceeds JSON's safe range. */
+/** An exact amount for records and saves. The signed 64-bit minor units travel as decimal text. */
 export interface MoneyJson {
   minor: string;
   currency: string;
@@ -37,7 +37,7 @@ export const CURRENCY_MINOR_UNITS: Readonly<Record<string, number>> = Object.fre
 
 const MIN_INT64 = -(1n << 63n);
 const MAX_INT64 = (1n << 63n) - 1n;
-const INTEGER_MINOR = /^-?(?:0|[1-9]\d*)$/;
+const INTEGER_MINOR = /^(?:0|-?[1-9]\d{0,18})$/;
 const DECIMAL_TEXT = /^(-?)(\d+)(?:\.(\d+))?$/;
 const RATE_TEXT = /^(-?)(\d+)(?:\.(\d+))?$/;
 const formatters = new Map<string, Intl.NumberFormat>();
@@ -52,14 +52,14 @@ export function parseMoney(value: unknown): Money | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const { minor, currency } = value as { minor?: unknown; currency?: unknown };
   const code = parseCurrencyCode(currency);
-  if (!code || typeof minor !== "string" || !INTEGER_MINOR.test(minor) || minor === "-0") {
+  if (!code || typeof minor !== "string" || minor.length > 20 || !INTEGER_MINOR.test(minor)) {
     return null;
   }
   const amount = BigInt(minor);
   return amount < MIN_INT64 || amount > MAX_INT64 ? null : { minor: amount, currency: code };
 }
 
-/** Money as JSON, with minor as a decimal string. */
+/** Serializes exact money to decimal text without checking the signed 64-bit wire range. */
 export function moneyJson(money: Money): MoneyJson {
   return { minor: money.minor.toString(), currency: money.currency };
 }
@@ -73,8 +73,9 @@ export function parseMoneyAmount(text: string, currency: string): Money | null {
   const [, sign, whole, fraction = ""] = match;
   const scale = CURRENCY_MINOR_UNITS[code]!;
   if (fraction.length > scale) return null;
-  const digits = `${whole}${fraction.padEnd(scale, "0")}`.replace(/^0+(?=\d)/, "");
-  const amount = BigInt(digits) * (sign === "-" ? -1n : 1n);
+  const major = whole!.replace(/^0+(?=\d)/, "");
+  if (major.length + scale > 19) return null;
+  const amount = BigInt(`${sign}${major}${fraction.padEnd(scale, "0")}`);
   return amount < MIN_INT64 || amount > MAX_INT64 ? null : { minor: amount, currency: code };
 }
 
@@ -179,7 +180,7 @@ function formatterFor(currency: string, scale: number): Intl.NumberFormat {
     formatter = new Intl.NumberFormat("en-GB", {
       style: "currency",
       currency,
-      currencyDisplay: "narrowSymbol",
+      currencyDisplay: currency === "JPY" ? "narrowSymbol" : "symbol",
       minimumFractionDigits: scale,
       maximumFractionDigits: scale,
     });

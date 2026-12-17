@@ -104,6 +104,9 @@ export const processesEn = {
   "processes.form.addPeople": "Add people",
   "processes.form.currency": "Currency",
   "processes.form.chooseCurrency": "Choose currency",
+  "processes.form.moneyWhole": "Enter a whole amount in {currency} to save.",
+  "processes.form.moneyDecimal":
+    "Enter an amount in {currency} with up to {count} decimal places to save.",
   "processes.form.editField": "Edit {field}",
   "processes.form.removeMember": "Remove {name} from {field}",
   "processes.form.searchRecords": "Find a record…",

@@ -73,6 +73,8 @@ it.for([
   { name: "an empty minor", value: { minor: "", currency: "GBP" } },
   { name: "a minor above int64", value: { minor: "9223372036854775808", currency: "GBP" } },
   { name: "a minor below int64", value: { minor: "-9223372036854775809", currency: "GBP" } },
+  { name: "more than 19 minor digits", value: { minor: "12345678901234567890", currency: "GBP" } },
+  { name: "a padded 20-digit minor", value: { minor: "00000000000000000001", currency: "GBP" } },
   { name: "a number minor", value: { minor: 100, currency: "GBP" } },
   { name: "a missing currency", value: { minor: "100" } },
   { name: "a missing minor", value: { currency: "GBP" } },
@@ -97,6 +99,8 @@ it.for([
   ["1.234", "BHD", 1234n],
   ["1.5", "IQD", 1500n],
   ["90071992547409.93", "GBP", ABOVE_2_53],
+  ["000000000000092233720368547758.07", "GBP", 9223372036854775807n],
+  ["-92233720368547758.08", "GBP", -9223372036854775808n],
 ] as const)("parses the amount %s %s to %i minor units", ([text, currency, minor]) => {
   expect(parseMoneyAmount(text, currency)).toEqual({ minor, currency });
 });
@@ -113,6 +117,7 @@ it.for([
   { name: "a leading dot", text: ".5", currency: "GBP" },
   { name: "a currency symbol", text: "£1", currency: "GBP" },
   { name: "empty text", text: "", currency: "GBP" },
+  { name: "too many significant digits", text: "123456789012345678.90", currency: "GBP" },
 ])("refuses an amount with $name", ({ text, currency }) => {
   expect(parseMoneyAmount(text, currency)).toBeNull();
 });
@@ -139,6 +144,12 @@ it.for([
   [ABOVE_2_53, "GBP", "£90,071,992,547,409.93"],
 ] as const)("shows %i %s as %s", ([minor, currency, text]) => {
   expect(moneyText({ minor, currency })).toBe(text);
+});
+
+it("distinguishes equal amounts in US and Canadian dollars", () => {
+  const minor = 1250n;
+
+  expect(moneyText({ minor, currency: "USD" })).not.toBe(moneyText({ minor, currency: "CAD" }));
 });
 
 it("adds money exactly", () => {
