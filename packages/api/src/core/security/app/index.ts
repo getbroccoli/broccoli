@@ -1,5 +1,6 @@
 export {
   permissionCatalog,
+  permissionObjectProperty,
   registrationsByObject,
   type StillNamedFields,
 } from "./permissionCatalog";

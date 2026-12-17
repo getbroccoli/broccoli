@@ -8,11 +8,17 @@ import type {
   RecordTypeRegistry,
   TrustedRecords,
 } from "@getbroccoli/sdk/records";
-import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
+import {
+  requireAgentWriteScope,
+  type RecordAction,
+  type SecurityContext,
+} from "@getbroccoli/sdk/security";
 
 import {
   createRecordHistoryReaderService,
   createRecordHistoryService,
+  recordFacts,
+  recordValueDetails,
   registrationOf,
 } from "../../records";
 import { labelRepository, listRecordLabelsForReplacement, recordLabelRepository } from "../db";
@@ -40,11 +46,13 @@ export function createRecordLabelService({
   logger,
   recordTypes,
   transact,
+  securityForWrite,
 }: {
   orm: Orm;
   logger: Logger;
   recordTypes: RecordTypeRegistry;
   transact: Transact;
+  securityForWrite: Records["securityForWrite"];
 }): RecordLabelService {
   const registered = (recordType: RecordType) => {
     const registration = registrationOf(recordTypes, recordType);
@@ -55,20 +63,61 @@ export function createRecordLabelService({
     if (!registration) throw new ApplicationError("FORBIDDEN", refusal);
     return registration;
   };
-  const { canRead, requireChange, listLabels } = labelAccess(orm, recordTypes, requireType);
+  const reader = createRecordHistoryReaderService(orm, recordTypes);
+  const { canRead, canChange, requireChange, listLabels } = labelAccess(
+    orm,
+    recordTypes,
+    requireType,
+    reader,
+  );
   return {
     listLabels,
     requireChange,
-    setLabels: (ctx, recordType, recordId, ids) =>
-      logRefusal(logger, "set", recordType, async () => {
-        const record = await requireChange(ctx, { recordType, recordId });
-        if (!(await canRead(ctx, record))) {
-          throw new ApplicationError("FORBIDDEN", CHANGE_REFUSAL);
-        }
-        const labelIds = assignedLabelIds(ids);
-        // shortcut: Record deletion can leave hidden links. Labels are never hard-deleted and record IDs are never reused.
-        return transact((tx) => replaceLabels(ctx, tx, record, labelIds));
-      }),
+    setLabels: (ctx, recordType, recordId, ids) => {
+      let details: Record<string, unknown> | undefined;
+      return logRefusal(
+        logger,
+        "set",
+        recordType,
+        async () => {
+          requireAgentWriteScope(ctx);
+          const registration = requireType(recordType, CHANGE_REFUSAL);
+          const record = canonicalRecord({ recordType, recordId }, registration);
+          if ("permissions" in registration && registration.property) {
+            const { object } = registration.permissions;
+            return transact(async (tx) => {
+              const checked = securityForWrite(ctx, tx);
+              const facts = await recordFacts(registration, record.recordId, tx);
+              const refuse = (action: RecordAction) => {
+                details = {
+                  action,
+                  object,
+                  recordId: record.recordId,
+                  property: registration.property?.name,
+                  ...recordValueDetails(facts?.record),
+                };
+                return new ApplicationError("FORBIDDEN", CHANGE_REFUSAL);
+              };
+              if (!facts) throw refuse("read");
+              try {
+                await checked.requireInScope(object, "read", facts.subject, facts.record);
+              } catch (error) {
+                if (error instanceof ApplicationError && error.code === "FORBIDDEN")
+                  throw refuse("read");
+                throw error;
+              }
+              if (!(await canUpdate(checked, object, facts))) throw refuse("update");
+              return replaceLabels(ctx, tx, record, assignedLabelIds(ids));
+            });
+          }
+          await requireChange(ctx, record);
+          if (!(await canRead(ctx, record)))
+            throw new ApplicationError("FORBIDDEN", CHANGE_REFUSAL);
+          return transact((tx) => replaceLabels(ctx, tx, record, assignedLabelIds(ids)));
+        },
+        () => details,
+      );
+    },
     setTrusted: (tx, ctx, recordType, recordId, ids) =>
       logRefusal(logger, "set", recordType, () => {
         const registration = requireType(recordType, CHANGE_REFUSAL);
@@ -87,7 +136,7 @@ export function createRecordLabelService({
       const recordId = registration.canonicalId(askedId);
       const labels = recordId && (await listLabels(ctx, recordType, [recordId])).get(recordId);
       if (!recordId || !labels) throw new ApplicationError("FORBIDDEN", READ_REFUSAL);
-      return { labels, canChange: await canChange(ctx, registration, recordId) };
+      return { labels, canChange: await canChange(ctx, recordType, recordId) };
     },
   };
 }
@@ -96,17 +145,20 @@ function labelAccess(
   orm: Orm,
   recordTypes: RecordTypeRegistry,
   requireType: (recordType: RecordType, refusal: string) => RecordTypeRegistration,
+  reader: ReturnType<typeof createRecordHistoryReaderService>,
 ) {
-  const reader = createRecordHistoryReaderService(orm, recordTypes);
   const canRead = async (ctx: SecurityContext, { recordType, recordId }: LabelRecord) =>
     (await reader.filterReadable(ctx, recordType, [recordId])).includes(recordId);
+  const canChange = async (ctx: SecurityContext, recordType: RecordType, recordId: string) =>
+    mayChangeLabels(ctx, requireType(recordType, CHANGE_REFUSAL), recordId);
   const requireChange = async (ctx: SecurityContext, asked: LabelRecord) => {
     requireAgentWriteScope(ctx);
     const registration = requireType(asked.recordType, CHANGE_REFUSAL);
     const record = canonicalRecord(asked, registration);
     if (
-      !(await canChange(ctx, registration, record.recordId)) ||
-      !(await registration.loadRecords([record.recordId])).has(record.recordId)
+      !(await canChange(ctx, record.recordType, record.recordId)) ||
+      (!("permissions" in registration && registration.property) &&
+        !(await registration.loadRecords([record.recordId])).has(record.recordId))
     ) {
       throw new ApplicationError("FORBIDDEN", CHANGE_REFUSAL);
     }
@@ -118,7 +170,9 @@ function labelAccess(
     if (!ids.length) return new Map();
     const [readable, records] = await Promise.all([
       reader.filterReadable(ctx, recordType, ids),
-      registration.loadRecords(ids),
+      "permissions" in registration && registration.property
+        ? registration.property.readRecords(ids)
+        : registration.loadRecords(ids),
     ]);
     const visible = readable.filter((id) => records.has(id));
     const byId = await recordLabelRepository(orm).list(recordType, visible);
@@ -126,23 +180,27 @@ function labelAccess(
     const stillReadable = await reader.filterReadable(ctx, recordType, visible);
     return new Map(stillReadable.map((id) => [id, byId.get(id)!.map(labelOf)]));
   };
-  return { canRead, requireChange, listLabels };
+  return { canRead, canChange, requireChange, listLabels };
 }
 
-async function canChange(
+async function mayChangeLabels(
   ctx: SecurityContext,
   registration: RecordTypeRegistration,
   recordId: string,
 ): Promise<boolean> {
   if ("readableIds" in registration) {
-    const editable = await registration.editableIds?.(ctx, [recordId]);
-    return editable?.has(recordId) === true;
+    return (await registration.editableIds?.(ctx, [recordId]))?.has(recordId) === true;
   }
-  const subjects = await registration.subjectsOf([recordId]);
-  const subject = subjects.get(recordId);
-  if (subject === undefined) return false;
-  const access = await ctx.recordAccess(registration.permissions.object, [subject]);
-  return access.get(subject)?.canUpdate === true;
+  const facts = await recordFacts(registration, recordId);
+  return facts !== null && canUpdate(ctx, registration.permissions.object, facts);
+}
+
+async function canUpdate(
+  ctx: SecurityContext,
+  object: Parameters<SecurityContext["recordAccess"]>[0],
+  { subject, record }: NonNullable<Awaited<ReturnType<typeof recordFacts>>>,
+): Promise<boolean> {
+  return (await ctx.recordAccess(object, [subject], record)).get(subject)?.canUpdate === true;
 }
 
 function canonicalRecord(
@@ -213,12 +271,16 @@ async function logRefusal<T>(
   operation: string,
   recordType: RecordType,
   work: () => Promise<T>,
+  details?: () => Record<string, unknown> | undefined,
 ): Promise<T> {
   try {
     return await work();
   } catch (error) {
     if (error instanceof ApplicationError) {
-      logger.warn({ operation, recordType, code: error.code }, "Record labels refused");
+      logger.warn(
+        { operation, recordType, code: error.code, ...details?.() },
+        "Record labels refused",
+      );
     } else {
       logger.error({ operation, recordType }, "Record labels failed");
     }

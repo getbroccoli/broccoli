@@ -1,5 +1,6 @@
 import { parseUuid } from "@getbroccoli/sdk";
-import type { Orm } from "@getbroccoli/sdk/db";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
+import { sql } from "@getbroccoli/sdk/db";
 import { moneyJson } from "@getbroccoli/sdk/money";
 import {
   countRecords,
@@ -8,20 +9,62 @@ import {
   listRecords,
   type PortRecord,
   type RecordListSource,
+  type RecordProperty,
+  recordPropertyReach,
   recordStorage,
   type RecordTypeRegistration,
+  recordValueOf,
 } from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { exampleItems, type Item, ITEM_STATUSES, itemRepository } from "../db";
 
 /** Items' permission object; an item's subject is its assignee. */
-const ITEM = "acme.example.item";
+export const ITEM = "acme.example.item";
 
 /** The record type the example module registers its items under. */
 export const ITEM_RECORD_TYPE = "acme.example.Item";
 
+/** Whether an item is shared: an unshared one is sensitive, a shared one ordinary. */
+export const ITEM_SHARED_VALUES = [
+  { value: "false", label: "Unshared", sensitive: true },
+  { value: "true", label: "Shared", sensitive: false },
+] as const;
+
+/** A private item without an assignee can be reached only by the workspace owner and system. */
+function itemSubject({ assigneeId, shared }: Pick<Item, "assigneeId" | "shared">): string | null {
+  return assigneeId ?? (shared === "false" ? null : "public");
+}
+
+/** Whether the item is shared, with the same treatment of an unassigned private item as SQL. */
+export function itemRecordValue(item: Pick<Item, "assigneeId" | "shared">) {
+  return recordValueOf(
+    { name: "shared" },
+    ITEM_SHARED_VALUES,
+    itemSubject(item) === null ? null : item.shared,
+  );
+}
+
+/** The shared property of items, reading each existing item's current value. */
+export function itemProperty(orm: Orm | Tx): RecordProperty {
+  const items = itemRepository(orm);
+  return {
+    name: "shared",
+    values: ITEM_SHARED_VALUES,
+    readRecords: async (ids, tx) =>
+      new Map(
+        (await (tx ? itemRepository(tx).lockByIds(ids) : items.findByIds(ids))).map((item) => [
+          item.id,
+          { subject: itemSubject(item), value: item.shared, record: itemRecord(item) },
+        ]),
+      ),
+    expression: sql`case when ${exampleItems.assigneeId} is null and ${exampleItems.shared} = 'false' then null else ${exampleItems.shared} end`,
+  };
+}
+
 export function itemRecordType(orm: Orm): RecordTypeRegistration {
   const items = itemRepository(orm);
+  const property = itemProperty(orm);
   const storage = recordStorage({
     table: exampleItems,
     id: exampleItems.id,
@@ -43,6 +86,7 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
     title: exampleItems.reference,
     titleField: "reference",
     scope: { object: ITEM, subject: exampleItems.assigneeId },
+    property,
     fields: ITEM_FIELDS,
     toRecord: itemRecord,
   };
@@ -56,6 +100,7 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
         (await items.findByIds(ids)).map(({ id, assigneeId }) => [id, assigneeId ?? "public"]),
       ),
     permissions: { object: ITEM, editableFields: ["assignee", "notes", "asset", "cost"] },
+    property,
     fieldSaved: (_ctx, tx, { recordId, field }) => {
       tx.publish("acme.example.item_updated", { itemId: recordId, fields: [field] });
       return Promise.resolve();
@@ -71,10 +116,13 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
       list: (ctx, args) => listRecords<typeof exampleItems>(ctx, args, listSource),
       groups: (ctx, args) => countRecordGroups<typeof exampleItems>(ctx, args, listSource),
       count: (ctx, args) => countRecords<typeof exampleItems>(ctx, args, listSource),
-      read: async (ctx, ids) => {
-        const found = await items.findByIds(ids, await ctx.recordScope(ITEM, "read"));
-        return new Map(found.map((item) => [item.id, itemRecord(item)]));
-      },
+      read: async (ctx, ids) =>
+        new Map(
+          (await readableItems(ctx, items, property, ids)).map((item) => [
+            item.id,
+            itemRecord(item),
+          ]),
+        ),
     },
     processes: {
       readSubjects: async (tx, ids) =>
@@ -91,6 +139,17 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
       },
     },
   };
+}
+
+/** The existing items among these ids whose shared value and assignee the caller may read. */
+async function readableItems(
+  ctx: SecurityContext,
+  items: ReturnType<typeof itemRepository>,
+  property: RecordProperty,
+  ids: readonly string[],
+): Promise<Item[]> {
+  const reach = await recordPropertyReach(ctx, property, ITEM, "read");
+  return items.findByIds(ids, reach.condition(property.expression, exampleItems.assigneeId));
 }
 
 const STATUS_LABELS: Record<(typeof ITEM_STATUSES)[number], string> = {

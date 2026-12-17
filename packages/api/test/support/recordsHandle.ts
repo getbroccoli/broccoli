@@ -4,7 +4,11 @@ import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 import { createLabelService } from "../../src/core/labels";
 import { createLogger } from "../../src/core/logger";
 import { createRecordsHandle } from "../../src/core/records";
-import { createEmployeesHandle, createRecordAuthorEmployees } from "../../src/modules/employees";
+import {
+  createEmployeesHandle,
+  createRecordAuthorEmployees,
+  securityForWrite,
+} from "../../src/modules/employees";
 import { agentConnectionService } from "./agentConnectionService";
 import { fileStorage } from "./statelessServices";
 import { testTransactor } from "./testTransactor";
@@ -13,7 +17,7 @@ import { testTransactor } from "./testTransactor";
 export function recordsHandle(orm: Orm, recordTypes: RecordTypeRegistry = {}): Records {
   const logger = createLogger("silent");
   const transact = testTransactor(orm);
-  const labels = createLabelService({ orm, recordTypes, logger, transact });
+  const labels = createLabelService({ orm, recordTypes, logger, transact, securityForWrite });
   return createRecordsHandle(
     orm,
     () => recordTypes,
@@ -23,6 +27,7 @@ export function recordsHandle(orm: Orm, recordTypes: RecordTypeRegistry = {}): R
       files: fileStorage,
       connections: agentConnectionService(orm),
       uploadKey: () => Promise.resolve("11".repeat(32)),
+      securityForWrite,
     },
     fieldWritesUnwired,
     createEmployeesHandle({ orm }),

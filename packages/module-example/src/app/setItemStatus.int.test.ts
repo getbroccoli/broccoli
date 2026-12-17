@@ -67,6 +67,27 @@ test("an employee cannot set the status of an item they cannot read", async ({ o
   expect(example.events).toEqual([]);
 });
 
+test("a Coordinator cannot set the status of another assignee's unshared item", async ({
+  orm,
+  seed,
+}) => {
+  const example = await itemStatusAction(orm, seed);
+  const coordinator = signedIn(orm, {
+    employeeId: (await seed.employee()).id,
+    grants: example.coordinatorGrants,
+  });
+  const itemId = await seedItem(orm, {
+    reference: "I-1",
+    assigneeId: example.assigneeId,
+    shared: "false",
+  });
+
+  await expect(example.setStatus(itemId, "active", coordinator)).rejects.toMatchObject({
+    code: "NOT_FOUND",
+  });
+  expect(await itemRepository(orm).findByIds([itemId])).toMatchObject([{ status: "planned" }]);
+});
+
 test("setting the same status leaves history and events empty", async ({ orm, seed }) => {
   const example = await itemStatusAction(orm, seed);
   const itemId = await seedItem(orm, {

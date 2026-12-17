@@ -258,7 +258,13 @@ test("unknown and unreadable assets give the same refusal", async ({ orm, seed }
   const itemUpdater = signedIn(orm, {
     employeeId: page.ben.id,
     grants: [
-      { key: "item.all", object: "acme.example.item", actions: ["read", "update"], scope: "all" },
+      {
+        key: "item.all",
+        object: "acme.example.item",
+        actions: ["read", "update"],
+        scope: "all",
+        fields: ["asset"],
+      },
     ],
   });
   const north = await seedAsset(orm, { name: "North yard" });

@@ -9,4 +9,8 @@ export {
   type NewDocument,
   type StoredDocumentCategory,
 } from "./documentRepository";
-export { DOCUMENTS_CATEGORY_FOREIGN_KEY, DOCUMENTS_EMPLOYEE_FOREIGN_KEY } from "./documentsTable";
+export {
+  DOCUMENTS_CATEGORY_FOREIGN_KEY,
+  DOCUMENTS_EMPLOYEE_FOREIGN_KEY,
+  documents,
+} from "./documentsTable";

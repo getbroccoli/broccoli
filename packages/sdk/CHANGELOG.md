@@ -1,5 +1,22 @@
 # @getbroccoli/sdk
 
+## 0.1.39
+
+### Added
+
+- Scoped record types can register one property with ordinary and sensitive values. A module can narrow grants on its own permission object with `onlyRecords`.
+- `Records.securityForWrite(ctx, tx)` gives the caller's context with every record check (read, delete, write and the SQL reach lists build) reading the reporting line through `tx`, for checks after locking a record. While acting as someone, each check also refuses an actor who may no longer act as that employee. It is built on the optional `SecurityContext.withDirectory(directory)`.
+
+### Changed
+
+- Core history, attachments and labels apply the registered property's reach. SDK query helpers apply it to lists, search and counts when the query source includes the property. Custom queries apply the same check to the stored subject and value. Write checks use the field limits of the grants that reach the stored value.
+- `SecurityContext.hasGrant` no longer counts a `self` grant narrowed by `onlyRecords` while someone acts as its holder, as that grant reaches no record then. A type with a property also refuses custom fields at startup until custom field visibility follows the record's value.
+
+### What to change in your module
+
+- For records that are private until shared, follow the [recipe](recipes/privateRecords.md). Types without a registered property keep their existing scope rules.
+- After locking a record in a transaction, check it with `records.securityForWrite(ctx, tx)` instead of `ctx`, so a reporting line changed earlier in that transaction counts.
+
 ## 0.1.38
 
 ### Added

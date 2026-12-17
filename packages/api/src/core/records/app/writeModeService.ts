@@ -1,6 +1,7 @@
 import type {
   PermissionObject,
   RecordAction,
+  RecordValue,
   SecurityContext,
   Subject,
 } from "@getbroccoli/sdk/security";
@@ -21,6 +22,7 @@ export interface WriteModeService {
     object: PermissionObject,
     action: RecordAction,
     subjects: readonly Subject[],
+    record?: RecordValue,
   ) => Promise<Map<Subject, WriteMode>>;
   /**
    * Refuses with FORBIDDEN creating a record of the subject when it is refused, else says whether
@@ -31,13 +33,16 @@ export interface WriteModeService {
     ctx: SecurityContext,
     object: PermissionObject,
     subject: Subject,
+    record?: RecordValue,
   ) => Promise<Exclude<WriteMode, "refused">>;
 }
 
 export function createWriteModeService(): WriteModeService {
   const service: WriteModeService = {
-    writeModes: async (ctx, object, action, subjects) => {
-      const scope = await ctx.recordScope(object, action);
+    writeModes: async (ctx, object, action, subjects, record) => {
+      const scope = record
+        ? await ctx.recordValueScope(object, action, record)
+        : await ctx.recordScope(object, action);
       const reached = typeof scope === "string" ? null : new Set(scope);
       const own = ctx.user?.employeeId;
       return new Map(
@@ -48,8 +53,8 @@ export function createWriteModeService(): WriteModeService {
         }),
       );
     },
-    requireCreate: async (ctx, object, subject) => {
-      const modes = await service.writeModes(ctx, object, "create", [subject]);
+    requireCreate: async (ctx, object, subject, record) => {
+      const modes = await service.writeModes(ctx, object, "create", [subject], record);
       const mode = modes.get(subject)!;
       if (mode === "refused") {
         throw new ApplicationError("FORBIDDEN", "You are not allowed to do this.");

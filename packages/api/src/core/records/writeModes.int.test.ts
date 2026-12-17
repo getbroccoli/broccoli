@@ -1,8 +1,10 @@
+import type { Grant, RecordValue } from "@getbroccoli/sdk/security";
+
 import { expect, signedIn, SYSTEM, test } from "#test/support";
 
 import { createWriteModeService } from ".";
 
-const { writeModes } = createWriteModeService();
+const { writeModes, requireCreate } = createWriteModeService();
 
 test("employees can request their own time off and are refused for a colleague", async ({
   orm,
@@ -98,3 +100,48 @@ test("a user without an employee or grants is refused", async ({ orm, seed }) =>
 
   expect(modes.get(employee.id)).toBe("refused");
 });
+
+test("a create grant narrowed to unshared records creates an unshared one and a plain one does not", async ({
+  orm,
+  seed,
+}) => {
+  const { id } = await seed.employee();
+  const narrowed = signedIn(orm, {
+    employeeId: id,
+    grants: [{ ...CREATE_ALL, onlyRecords: { shared: ["false"] } }],
+  });
+  const plain = signedIn(orm, { employeeId: id, grants: [CREATE_ALL] });
+
+  expect(await writeModes(narrowed, "example", "create", [id], UNSHARED)).toEqual(
+    new Map([[id, "direct"]]),
+  );
+  expect(await writeModes(plain, "example", "create", [id], UNSHARED)).toEqual(
+    new Map([[id, "refused"]]),
+  );
+  expect(await writeModes(plain, "example", "create", [id], SHARED)).toEqual(
+    new Map([[id, "direct"]]),
+  );
+});
+
+test("requires a create grant reaching the new record's value", async ({ orm, seed }) => {
+  const { id } = await seed.employee();
+  const narrowed = signedIn(orm, {
+    employeeId: id,
+    grants: [{ ...CREATE_ALL, scope: "self", onlyRecords: { shared: ["false"] } }],
+  });
+  const plain = signedIn(orm, { employeeId: id, grants: [CREATE_ALL] });
+
+  expect(await requireCreate(narrowed, "example", id, UNSHARED)).toBe("request");
+  await expect(requireCreate(plain, "example", id, UNSHARED)).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+});
+
+const CREATE_ALL: Grant = {
+  key: "example.create.all",
+  object: "example",
+  actions: ["create"],
+  scope: "all",
+};
+const UNSHARED: RecordValue = { property: "shared", value: "false", sensitive: true };
+const SHARED: RecordValue = { property: "shared", value: "true", sensitive: false };

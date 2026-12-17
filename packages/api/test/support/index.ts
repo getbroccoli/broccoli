@@ -43,7 +43,7 @@ export { documentRecordTypeFor, documentReaders, documentService } from "./docum
 export { documentCategoryService, hrHolder } from "./documentCategory";
 export { VISA_CATEGORY_ID, VISA_CATEGORY_KEY } from "./documentCategory";
 export { taskRecordType } from "../../src/core/tasks";
-export { employeeRecordType, termsRecordType } from "../../src/modules/employees";
+export { employeeRecordType, securityForWrite, termsRecordType } from "../../src/modules/employees";
 export { handbookDocument } from "./documentService";
 export { acquireJobOwner, createJobRunner } from "../../src/core/jobs";
 export {
@@ -206,8 +206,8 @@ export { importSourceValues } from "./importSourceValues";
 
 export { createSetupOwner, finishSelfHostedSetup } from "./finishSelfHostedSetup";
 
-export { EXAMPLE_RECORD, EXAMPLE_REGISTRATION } from "./exampleRecord";
-export { READABLE_EXAMPLE_REGISTRATION } from "./exampleRecord";
+export { EXAMPLE_RECORD, EXAMPLE_REGISTRATION, sharedExampleRegistration } from "./exampleRecord";
+export { EXAMPLE_SHARED_VALUES, ownerWith, READABLE_EXAMPLE_REGISTRATION } from "./exampleRecord";
 export { employeeHistoryOf, expectHistoryReplaysTo } from "./employeeHistory";
 export { noEmployeeHandOff } from "./returnedScreenRun";
 export { selectionTask } from "./selectionTask";

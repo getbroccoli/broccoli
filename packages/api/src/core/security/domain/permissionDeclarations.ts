@@ -51,7 +51,6 @@ export function parseDeclarations(module: GrantingModule): {
           `${named} holds operations, which only built-in profiles hold`,
         );
       }
-      refuseProfileOnlyRecords(module.id, profile);
       const parsed = profileSchema.safeParse(profile);
       if (!parsed.success) throw invalidShape(module.id, named, parsed.error, "profile");
       return parsed.data as ModuleProfile;
@@ -87,6 +86,7 @@ const grantSchema = z.object({
   scope: z.enum(Object.keys(COVERED) as Scope[]),
   fields: z.union([z.array(z.string()), z.literal("*")]).optional(),
   sensitiveFields: z.array(z.string()).optional(),
+  onlyRecords: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 const profileSchema = z.object({
@@ -114,31 +114,10 @@ function parseGrants<Parsed>(
     throw moduleProblem(moduleId, `${declared.name} must be a list of grants`);
   }
   return checkEach(declared.list as unknown[], (grant, index) => {
-    refuseOnlyRecords(moduleId, grant, index);
     const parsed = schema.safeParse(grant);
     if (parsed.success) return parsed.data;
     throw invalidShape(moduleId, `grant ${keyOf(grant, index)}`, parsed.error, "grant");
   });
-}
-
-/**
- * Refuses a module grant narrowed by `onlyRecords`, before `grantSchema` strips it: only core
- * registers record properties.
- */
-function refuseOnlyRecords(moduleId: string, grant: unknown, index: number): void {
-  if (typeof grant === "object" && grant !== null && "onlyRecords" in grant) {
-    throw moduleProblem(
-      moduleId,
-      `grant ${keyOf(grant, index)} narrows records by onlyRecords, which modules may not`,
-    );
-  }
-}
-
-/** Refuses the same narrowing in a module profile's grants, which `profileSchema` would strip. */
-function refuseProfileOnlyRecords(moduleId: string, profile: unknown): void {
-  const grants = (profile as { grants?: unknown } | null)?.grants;
-  if (!Array.isArray(grants)) return;
-  for (const [index, grant] of grants.entries()) refuseOnlyRecords(moduleId, grant, index);
 }
 
 /** The shape of `permissions`: grants by built-in profile and a list of profiles. */

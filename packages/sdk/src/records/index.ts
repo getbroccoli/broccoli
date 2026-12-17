@@ -4,6 +4,12 @@ export { countRecordGroups, RECORD_GROUPS_MAX } from "./countRecordGroups";
 export { countRecords } from "./countRecords";
 export { listRecords } from "./listRecords";
 export { recordConditionSql } from "./recordConditionSql";
+export {
+  readableConditionOf,
+  recordPropertyReach,
+  recordPropertyValues,
+  recordValueOf,
+} from "./recordProperty";
 export { optionPosition } from "./optionPosition";
 export { parseRecordType, publicRecordType } from "./publicRecordType";
 export { customFieldsColumn, recordCustomFields } from "./recordCustomFields";
@@ -40,6 +46,7 @@ export type {
   RecordAttachmentUploadLinkInput,
 } from "./recordAttachment";
 export type { RecordListSource } from "./listRecords";
+export type { RecordPropertyReach } from "./recordProperty";
 export type { RecordStorage } from "./recordStorage";
 export type {
   FieldDescription,
@@ -57,6 +64,9 @@ export type {
   RecordOrder,
   RecordPort,
   RecordProcessCapabilities,
+  RecordProperty,
+  RecordPropertyRow,
+  RecordPropertyValue,
   RecordTypeRegistration,
   RecordTypeRegistry,
 } from "./recordTypeRegistration";

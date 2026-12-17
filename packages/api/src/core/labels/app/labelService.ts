@@ -1,10 +1,17 @@
 import { ApplicationError, parseUuid, type Logger } from "@getbroccoli/sdk";
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
-import type { Label, RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import {
+  recordPropertyReach,
+  type Label,
+  type Records,
+  type RecordType,
+  type RecordTypeRegistry,
+} from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { transactor } from "../../db";
 import { createEventBus } from "../../events";
+import { readableRecordValue } from "../../records";
 import { isLabelNameTaken, labelRepository, recordLabelRepository, type StoredLabel } from "../db";
 import {
   labelColour,
@@ -40,10 +47,11 @@ interface LabelDependencies {
   logger: Logger;
   recordTypes: RecordTypeRegistry;
   transact?: Transact;
+  securityForWrite: Records["securityForWrite"];
 }
 
 export function createLabelService(dependencies: LabelDependencies): LabelService {
-  const { orm, logger } = dependencies;
+  const { orm, logger, recordTypes } = dependencies;
   const transact = dependencies.transact ?? transactor(orm, createEventBus(logger));
   const { requireChange, ...records } = createRecordLabelService({ ...dependencies, transact });
   return {
@@ -53,9 +61,36 @@ export function createLabelService(dependencies: LabelDependencies): LabelServic
         throw new ApplicationError("UNAUTHENTICATED", "Sign in to continue.");
       return (await labelRepository(orm).list(includeArchived)).map(labelOf);
     },
-    countByLabel: (ctx) => {
+    countByLabel: async (ctx) => {
       ctx.require("MANAGE_LABELS");
-      return recordLabelRepository(orm).countByLabel();
+      const repository = recordLabelRepository(orm);
+      const scoped = Object.entries(recordTypes).flatMap(([type, registration]) =>
+        registration && "permissions" in registration && registration.property
+          ? [
+              {
+                type: type as RecordType,
+                property: registration.property,
+                object: registration.permissions.object,
+              },
+            ]
+          : [],
+      );
+      const counts = await repository.countByLabel(scoped.map(({ type }) => type));
+      for (const { type, property, object } of scoped) {
+        const assignments = await repository.assignments(type);
+        if (assignments.length === 0) continue;
+        const [reach, rows] = await Promise.all([
+          recordPropertyReach(ctx, property, object, "read"),
+          property.readRecords([...new Set(assignments.map(({ recordId }) => recordId))]),
+        ]);
+        for (const { recordId, labelId } of assignments) {
+          const row = rows.get(recordId);
+          if (row && readableRecordValue(reach, row)) {
+            counts.set(labelId, (counts.get(labelId) ?? 0) + 1);
+          }
+        }
+      }
+      return counts;
     },
     create: (ctx, { name, colour, description, record }) =>
       writeLabel(logger, "create", {}, async () => {

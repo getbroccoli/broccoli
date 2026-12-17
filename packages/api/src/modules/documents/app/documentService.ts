@@ -4,11 +4,10 @@ import { createRecordHistoryService } from "../../../core/records";
 import type { FieldChange } from "@getbroccoli/sdk/records";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import { opensInline } from "../../../core/files";
-import type { FileStorageService, StoredFile, UploadedFile } from "../../../core/files";
+import type { FileStorageService, StoredFile } from "../../../core/files";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
-  checkDocumentType,
   COMPANY_DOCUMENT_SUBJECT,
   documentNameOf,
   downloadNameOf,
@@ -33,7 +32,13 @@ import {
   type DocumentSections,
 } from "./documentList";
 import { documentOf } from "./documentOf";
-import { DOCUMENT_NOT_FOUND, logDocumentRefusal, refuseDocument } from "./documentRefusal";
+import { documentProperty } from "./documentRecordType";
+import {
+  checkedDocument,
+  DOCUMENT_NOT_FOUND,
+  logDocumentRefusal,
+  refuseDocument,
+} from "./documentRefusal";
 
 /** An employee's documents by category, and whether the caller may add one. */
 export type EmployeeDocuments = DocumentSections;
@@ -102,7 +107,14 @@ const history = createRecordHistoryService();
 export function createDocumentService(dependencies: DocumentServiceDependencies): DocumentService {
   const { orm, transact, logger, employees, files, clock = () => new Date() } = dependencies;
   const access = createDocumentAccess({ orm, logger });
-  const listing = createDocumentListing({ orm, access, logger });
+  const listing = createDocumentListing({ orm, logger });
+  const property = documentProperty(orm);
+  const sections = (
+    ctx: SecurityContext,
+    categories: DocumentCategory[],
+    subject: string,
+    find: (keys: string[]) => Promise<DocumentRow[]>,
+  ) => listDocumentSections(ctx, property, categories, subject, find);
 
   async function authorizeAdd(
     ctx: SecurityContext,
@@ -171,17 +183,13 @@ export function createDocumentService(dependencies: DocumentServiceDependencies)
     },
 
     listFor: async (ctx, employeeId) =>
-      listDocumentSections(ctx, access, await employeeCategories(orm), employeeId, (categories) =>
+      sections(ctx, await employeeCategories(orm), employeeId, (categories) =>
         documentRepository(orm).findByEmployee(employeeId, categories),
       ),
 
     listCompanyDocuments: async (ctx) =>
-      listDocumentSections(
-        ctx,
-        access,
-        await companyCategories(orm),
-        COMPANY_DOCUMENT_SUBJECT,
-        () => documentRepository(orm).findCompanyDocuments(),
+      sections(ctx, await companyCategories(orm), COMPANY_DOCUMENT_SUBJECT, () =>
+        documentRepository(orm).findCompanyDocuments(),
       ),
 
     rename: async (ctx, { id, name }) => {
@@ -342,18 +350,6 @@ function unknownCategory(
 
 async function categoryName(orm: Orm, key: string): Promise<string> {
   return (await documentRepository(orm).findCategory(key))?.name ?? key;
-}
-
-/** A checked upload, or its refusal: an invalid file logs its field, never its name (RULE31). */
-function checkedDocument(fileName: unknown, bytes: Buffer, logger: Logger): UploadedFile {
-  try {
-    return checkDocumentType(fileName, bytes);
-  } catch (error) {
-    if (error instanceof ApplicationError && error.fieldErrors.length > 0) {
-      logDocumentRefusal(logger, "INVALID_INPUT", { field: error.fieldErrors[0]!.field });
-    }
-    throw error;
-  }
 }
 
 /** Who added the document: the signed-in user's employee, also when they act as someone else. */

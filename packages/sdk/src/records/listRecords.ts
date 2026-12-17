@@ -14,14 +14,10 @@ import {
   paginate,
   sql,
 } from "../db";
-import {
-  inRecordScope,
-  type PermissionObject,
-  type RecordScope,
-  type SecurityContext,
-} from "../security";
+import type { PermissionObject, SecurityContext } from "../security";
 import { labelConditions } from "./labelConditions";
 import { recordConditionSql } from "./recordConditionSql";
+import { readableConditionOf } from "./recordProperty";
 import type { RecordStorage } from "./recordStorage";
 import {
   cursorValues,
@@ -38,6 +34,7 @@ import type {
   RecordCountArgs,
   RecordCondition,
   RecordListArgs,
+  RecordProperty,
 } from "./recordTypeRegistration";
 
 /**
@@ -51,7 +48,7 @@ export function listRecords<Table extends PgTable>(
   source: RecordListSource<Table>,
 ): Promise<Connection<PortRecord>> {
   const listSource = tableSourceOf(source);
-  const { db, title, scope, table, id, toRecord } = listSource;
+  const { db, title, table, id, toRecord } = listSource;
   const sortField = fieldOrder && sortFieldOf(listSource, customFields, fieldOrder.field);
   const descending = fieldOrder?.direction === "DESC";
   const sort = sortField ? sortColumnsOf(sortField, descending) : [];
@@ -75,7 +72,7 @@ export function listRecords<Table extends PgTable>(
       order: { field: "title", direction: "ASC" },
       keysetValues,
       fetch: async ({ after, limit }) => {
-        const readable = await ctx.recordScope(scope.object, "read");
+        const readable = await readableConditionOf(ctx, listSource);
         // Drizzle cannot select from a generic table type, only from a table.
         const anyTable: PgTable = table;
         const rows = await db
@@ -105,12 +102,11 @@ export function listRecords<Table extends PgTable>(
  */
 export function matchingConditions<Table extends PgTable>(
   source: ReturnType<typeof tableSourceOf<Table>>,
-  readable: RecordScope,
+  readable: SQL,
   { filter = [], titleContains, search, customFields = [], labels }: RecordCountArgs,
 ): (SQL | undefined)[] {
   return [
-    // Without a subject column every record is about nobody, which every read grant reaches.
-    inRecordScope(readable, source.scope.subject ?? sql`null::uuid`),
+    readable,
     ...filter.map((condition) => conditionSql(source, customFields, condition)),
     labels && labelConditions(source.id, labels),
     titleContains ? ilike(source.title, containsPattern(titleContains)) : undefined,
@@ -120,7 +116,16 @@ export function matchingConditions<Table extends PgTable>(
 
 /** The source with its table and columns in one shape, whether it names them or a storage does. */
 export function tableSourceOf<Table extends PgTable>(source: RecordListSource<Table>) {
-  const { db, title, titleField, scope, fields, customFields: customColumn, toRecord } = source;
+  const {
+    db,
+    title,
+    titleField,
+    scope,
+    fields,
+    customFields: customColumn,
+    property,
+    toRecord,
+  } = source;
   const { table, id, columns, money } = "storage" in source ? source.storage : source;
   return {
     db,
@@ -133,6 +138,7 @@ export function tableSourceOf<Table extends PgTable>(source: RecordListSource<Ta
     columns,
     ...(money && { money }),
     ...(customColumn && { customFields: customColumn }),
+    ...(property && { property }),
     toRecord,
   } satisfies RecordListSource<Table>;
 }
@@ -174,6 +180,8 @@ interface RecordListDetails<Table extends PgTable> {
   titleField?: string;
   /** The object whose read scope applies, and the column of each record's subject; none when every record is about nobody. */
   scope: { object: PermissionObject; subject?: AnyPgColumn };
+  /** The registered property whose value narrows the reading grants; the same object as the registration's. */
+  property?: RecordProperty;
   /** The port's fields, whose kinds say how a sort compares. */
   fields: readonly FieldDescription[];
   /** The JSONB column holding each custom field's value by field id, for the fields `args.customFields` names. */

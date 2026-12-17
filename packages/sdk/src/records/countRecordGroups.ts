@@ -5,6 +5,7 @@ import type { SecurityContext } from "../security";
 import { matchingConditions, type RecordListSource, tableSourceOf } from "./listRecords";
 import { fieldValueOf } from "./recordListField";
 import { valueExpression } from "./recordConditionSql";
+import { readableConditionOf } from "./recordProperty";
 import type { RecordGroup, RecordGroupArgs } from "./recordTypeRegistration";
 
 /** The most groups a grouped list shows; a field with more is refused. */
@@ -21,12 +22,12 @@ export async function countRecordGroups<Table extends PgTable>(
   source: RecordListSource<Table>,
 ): Promise<RecordGroup[]> {
   const listSource = tableSourceOf(source);
-  const { db, scope, table } = listSource;
+  const { db, table } = listSource;
   const grouped = fieldValueOf(listSource, conditions.customFields ?? [], field);
   if (!grouped) throw new Error(`Field ${field} has no column to group by.`);
   if (grouped.kind === "money") throw new Error(`Money field ${field} cannot be grouped.`);
   const value = valueExpression(grouped);
-  const readable = await ctx.recordScope(scope.object, "read");
+  const readable = await readableConditionOf(ctx, listSource);
   // Drizzle cannot select from a generic table type, only from a table.
   const anyTable: PgTable = table;
   const rows = await db

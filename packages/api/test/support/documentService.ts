@@ -2,11 +2,7 @@ import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { createLogger } from "../../src/core/logger";
-import {
-  createDocumentAccess,
-  createDocumentService,
-  documentRecordType,
-} from "../../src/modules/documents";
+import { createDocumentService, documentRecordType } from "../../src/modules/documents";
 import { createEmployeesHandle } from "../../src/modules/employees";
 import { signedIn } from "./signedIn";
 import { fileStorage } from "./statelessServices";
@@ -102,7 +98,7 @@ export async function addDocuments(
   return ids;
 }
 
-/** The document record type over the real category-aware access. */
+/** The document record type over the real category-aware registration. */
 export function documentRecordTypeFor(orm: Orm) {
-  return documentRecordType(orm, createDocumentAccess({ orm, logger: createLogger("silent") }));
+  return documentRecordType(orm);
 }

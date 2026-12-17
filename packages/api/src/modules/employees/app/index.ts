@@ -36,7 +36,7 @@ export {
   type LocationService,
   type LocationWithPeopleCount,
 } from "./locationService";
-export { employeeDirectory } from "./employeeDirectory";
+export { employeeDirectory, securityForWrite } from "./employeeDirectory";
 export {
   createWorkingPatternService,
   type WorkingPatternService,

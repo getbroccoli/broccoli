@@ -19,7 +19,7 @@ export async function seedItem(
     Partial<
       Pick<
         typeof exampleItems.$inferInsert,
-        "status" | "points" | "memberIds" | "costMinor" | "costCurrency"
+        "status" | "points" | "memberIds" | "costMinor" | "costCurrency" | "shared"
       >
     >,
 ): Promise<string> {

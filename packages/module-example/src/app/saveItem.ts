@@ -3,15 +3,19 @@ import { invalidInput, type Logger } from "@getbroccoli/sdk";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { PageActionRegistration } from "@getbroccoli/sdk/module";
 import type { FieldChange, Records } from "@getbroccoli/sdk/records";
+import { recordPropertyReach } from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { ITEM_STATUSES, type Item, itemRepository } from "../db";
+import { exampleItems, ITEM_STATUSES, type Item, itemRepository } from "../db";
 import {
-  ITEM,
-  lockItem,
+  lockReadableItem,
   MAX_ITEM_NOTES_LENGTH,
   MAX_ITEM_POINTS,
+  requireItemUpdateGrant,
+  requireItemWrite,
   saveItemField,
 } from "./itemChanges";
+import { ITEM, itemProperty } from "./itemRecordType";
 
 /** The fields the edit page saves, in the order the form lists them. */
 const SAVED_FIELDS = ["reference", "status", "points", "notes"] as const;
@@ -35,21 +39,21 @@ export function saveItem(records: Records, logger?: Logger) {
   return {
     "acme.example.saveItem": {
       params: SAVE_ITEM_PARAMS,
-      run: async (ctx, tx, params: SaveItemParams) => {
+      run: async (caller, tx, params: SaveItemParams) => {
+        const ctx = records.securityForWrite(caller, tx);
         // First, so a person who may not update items learns nothing of the item.
-        ctx.requireEveryRecord(ITEM, "update");
-        const scope = await ctx.recordScope(ITEM, "read");
-        const item = await lockItem(tx, params.itemId, scope);
+        requireItemUpdateGrant(ctx);
+        const item = await lockReadableItem(ctx, tx, params.itemId);
         const edits = editsOf(params);
-        if (edits.reference !== item.reference)
-          await requireFreeReference(tx, item.id, edits.reference);
         const changes = changesOf(item, edits);
-        if (changes.length === 0) return { reference: item.reference };
-        await ctx.requireWrite(
-          ITEM,
-          [item.assigneeId ?? "public"],
+        await requireItemWrite(
+          ctx,
+          item,
           changes.map(({ field }) => field),
         );
+        if (edits.reference !== item.reference)
+          await requireFreeReference(ctx, tx, item.id, edits.reference);
+        if (changes.length === 0) return { reference: item.reference };
         await saveItemField(tx, records, ctx, {
           itemId: item.id,
           changes,
@@ -69,9 +73,19 @@ function editsOf({ reference, status, points, notes }: SaveItemParams): ItemEdit
 }
 
 /** Refuses a reference another item holds. */
-async function requireFreeReference(tx: Tx, itemId: string, reference: string): Promise<void> {
-  // shortcut: two saves at once can both take a reference; add a unique index when references must be unique.
-  const holders = await itemRepository(tx).findByReference(reference);
+async function requireFreeReference(
+  ctx: SecurityContext,
+  tx: Tx,
+  itemId: string,
+  reference: string,
+): Promise<void> {
+  // shortcut: two edits at once can use the same reference; enforce it in storage if it becomes a key.
+  const property = itemProperty(tx);
+  const reach = await recordPropertyReach(ctx, property, ITEM, "read");
+  const holders = await itemRepository(tx).findByReference(
+    reference,
+    reach.condition(property.expression, exampleItems.assigneeId),
+  );
   if (holders.some((holder) => holder.id !== itemId)) {
     throw invalidInput([
       { field: "reference", code: "taken", message: "Another item has this reference." },

@@ -87,7 +87,8 @@ test("the manager and requester both see who rejected the task and why", async (
 });
 
 test("reads only the approval subject the current task reader can see", async () => {
-  const { megan, rachel, id, recordId } = await itemApproval();
+  // Unshared, so Rachel, Megan's manager, reaches it through no grant.
+  const { megan, rachel, id, recordId } = await itemApproval([], "false");
   const reader = await megan.browser.graphql(approvalTask, { id });
   const other = await rachel.browser.graphql(approvalTask, { id });
 
@@ -219,7 +220,7 @@ const approvalTask = `query($id: ID!) {
   }
 }`;
 
-async function itemApproval(requesterProfiles: string[] = []) {
+async function itemApproval(requesterProfiles: string[] = [], shared = "true") {
   const { env, accounts } = await startManagedEnv({ modules: [approvalExample] });
   const owner = await signInAsManagedOwner(env, accounts);
   expect(await (await approveReviewedImport(owner)).json()).toMatchObject({
@@ -230,7 +231,7 @@ async function itemApproval(requesterProfiles: string[] = []) {
   const coordinator = await signInEmployee(env, "Aisha", ["acme.example.COORDINATOR"]);
   await env.seed.manager(megan.id, rachel.id);
   const orm = databaseFor(env);
-  const recordId = await seedItem(orm, { reference: "I-2", assigneeId: megan.id });
+  const recordId = await seedItem(orm, { reference: "I-2", assigneeId: megan.id, shared });
   const request = {
     ...approvalRequest(megan.id),
     record: { recordType: "acme.example.Item", recordId },

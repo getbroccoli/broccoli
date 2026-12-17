@@ -1,4 +1,5 @@
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import type { SQL } from "drizzle-orm";
 
 import type { CustomFieldValues } from "../customFields";
 import type { CalendarDate } from "../dates";
@@ -146,9 +147,56 @@ interface ScopedReading {
     object: PermissionObject;
     editableFields: readonly string[];
     sensitiveFields?: readonly string[];
+    /** For fields changed by dedicated operations that use the update action without field grants. */
+    updateFieldsByAction?: true;
   };
+  /** One registered property of its records, which grants narrow their reach by; absent when it has none. */
+  property?: RecordProperty;
   /** How screens list and read its records; absent when they may not. */
   port?: RecordPort;
+}
+
+/** One value of a registered property, its label, and whether a plain grant withholds it. */
+export interface RecordPropertyValue {
+  value: string;
+  label: string;
+  sensitive: boolean;
+}
+
+/**
+ * One property of a record type, which grants narrow their reach by: its values are either static
+ * for module types or loaded live for core record types, and its stored value is read per record.
+ */
+export type RecordProperty = RecordPropertyBase &
+  (
+    | {
+        /** The static values of a module record type. */
+        values: readonly RecordPropertyValue[];
+        loadValues?: never;
+      }
+    | {
+        /** The live values of a core record type whose values change at runtime. */
+        loadValues: (tx?: Tx) => Promise<readonly RecordPropertyValue[]>;
+        values?: never;
+      }
+  );
+
+interface RecordPropertyBase {
+  /** The property key grants name in `onlyRecords`, such as "shared". */
+  name: string;
+  /** The subject, stored value and payload of each existing record from the same row. With `tx`,
+   * reads and locks those rows in that transaction. A null subject limits reach to owner and system.
+   */
+  readRecords(ids: readonly string[], tx?: Tx): Promise<Map<string, RecordPropertyRow>>;
+  /** The SQL expression of the stored value, for list filters before paging. */
+  expression: SQL;
+}
+
+/** A property-bearing record and the facts that authorize that same version of it. */
+export interface RecordPropertyRow {
+  subject: Subject | null;
+  value: string | null;
+  record: unknown;
 }
 
 interface OwnReading {

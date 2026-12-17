@@ -12,7 +12,7 @@ import {
   type TestSeed,
 } from "@getbroccoli/api/testing";
 
-import { exampleModule } from "../../src";
+import { exampleModule, ITEM_SHARED_VALUES } from "../../src";
 
 /**
  * The generic records handle over the example module's record types, an admin signed in through
@@ -24,16 +24,7 @@ export async function itemRecords(orm: Orm, seed: TestSeed) {
     employees: employeesHandle(orm),
     records: recordsHandle(orm),
   });
-  const profiles = assembleProfiles(
-    [
-      {
-        id: "acme.example",
-        permissions: module.permissions,
-        objects: ["acme.example.item", "acme.example.asset"],
-      },
-    ],
-    [],
-  );
+  const profiles = exampleProfiles(module);
   const definitions = await readProfileDefinitions(orm, profiles);
   const employeeId = (await seed.employee()).id;
   const records = recordsHandle(orm, {
@@ -54,4 +45,26 @@ export async function itemRecords(orm: Orm, seed: TestSeed) {
     transact: transactor(orm, bus),
     events,
   };
+}
+
+/** The example module's profiles as the build assembles them: the item's own fields and its `shared` property registered. */
+export function exampleProfiles(module: ReturnType<typeof exampleModule.create>) {
+  const object = "acme.example.item" as const;
+  const fields = (module.recordTypes["acme.example.Item"]?.port?.fields ?? []).map(({ name }) => ({
+    id: name,
+    module: "acme.example",
+    object,
+    sensitive: false,
+  }));
+  return assembleProfiles(
+    [
+      {
+        id: "acme.example",
+        permissions: module.permissions,
+        objects: [object, "acme.example.asset"],
+        properties: { [object]: { name: "shared", values: ITEM_SHARED_VALUES } },
+      },
+    ],
+    fields,
+  );
 }

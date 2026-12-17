@@ -14,4 +14,5 @@ export {
   type StoredGrant,
 } from "./customGrants";
 export { parseGiveableProfiles, type GiveableProfiles } from "./giveableProfiles";
+export type { PermissionObjectProperty } from "./permissionObjectProperty";
 export { customProfileKey, isCustomProfileKey } from "./profileKeys";

@@ -12,6 +12,7 @@ import {
   createRecordPortService,
   EXAMPLE_REGISTRATION,
   expect,
+  sharedExampleRegistration,
   signedIn,
   test,
 } from "#test/support";
@@ -75,6 +76,36 @@ test("refuses counting without a read grant", async ({ orm }) => {
     code: "FORBIDDEN",
   });
   expect(calls).toEqual([]);
+});
+
+test("a narrowed read grant discovers and lists only the port with that property", async ({
+  orm,
+}) => {
+  const port = { ...basePort(), object: "example" } as const;
+  const service = createRecordPortService({
+    example: { ...sharedExampleRegistration(new Map(), new Map()), port },
+    other_example: { ...EXAMPLE_REGISTRATION, port },
+  });
+  const ctx = signedIn(orm, {
+    employeeId: null,
+    grants: [
+      {
+        key: "example.read.unshared",
+        object: "example",
+        actions: ["read"],
+        scope: "all",
+        onlyRecords: { shared: ["false"] },
+      },
+    ],
+  });
+
+  expect
+    .soft((await service.listRecordTypes(ctx)).map(({ recordType }) => recordType))
+    .toEqual(["example"]);
+  expect((await service.listRecords(ctx, "example", {})).edges).toEqual([]);
+  await expect(service.listRecords(ctx, "other_example", {})).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
 });
 
 test("refuses an invalid filter without calling the port's count", async ({ orm }) => {

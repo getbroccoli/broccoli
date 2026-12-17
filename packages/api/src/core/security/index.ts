@@ -6,6 +6,7 @@ export {
   liveProfilesOf,
   mergeProfileDefinitions,
   permissionCatalog,
+  permissionObjectProperty,
   readGiveableProfiles,
   readListedProfileDefinitions,
   readProfileDefinitions,
@@ -39,6 +40,7 @@ export type {
   GiveableProfiles,
   GrantableField,
   PermissionCatalog,
+  PermissionObjectProperty,
   StoredBuiltInChanges,
   StoredGrant,
 } from "./domain";
