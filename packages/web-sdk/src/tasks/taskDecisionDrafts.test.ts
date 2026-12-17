@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { TaskDecisionDraft } from "./taskDecisionDrafts";
 
 const KEY = "broccoli:task-decision-draft:workspace:user:task";
 const OTHER_KEY = "broccoli:task-decision-draft:workspace:user:other-task";
@@ -48,6 +49,19 @@ it("keeps only choices after a reload", async () => {
     reasons: {},
     comment: "",
   });
+});
+
+it("stores only approved or rejected choices", async () => {
+  const drafts = await import("./taskDecisionDrafts");
+  const choices = { 0: "approved", 1: "Amira Haddad", 2: "rejected" };
+
+  drafts.saveTaskDecisionDraft(KEY, {
+    choices: choices as TaskDecisionDraft["choices"],
+    reasons: {},
+    comment: "",
+  });
+
+  expect(JSON.parse(stored.get(KEY)!)).toEqual({ choices: { 0: "approved", 2: "rejected" } });
 });
 
 it("scrubs text from a draft saved by an older version", async () => {

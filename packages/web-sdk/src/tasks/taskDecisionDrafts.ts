@@ -21,6 +21,15 @@ export function taskDecisionDraftKey({
   return `${DRAFT_PREFIX}${userId}:${taskId}`;
 }
 
+/** Only an approve or reject per item position reaches storage, whatever the caller passed. */
+function validChoicesOf(raw: Record<string, unknown>): TaskDecisionDraft["choices"] {
+  const choices: TaskDecisionDraft["choices"] = {};
+  for (const [position, choice] of Object.entries(raw)) {
+    if (choice === "approved" || choice === "rejected") choices[Number(position)] = choice;
+  }
+  return choices;
+}
+
 /** Reads a draft: choices from local storage, reasons and comment from this page's memory. */
 export function readTaskDecisionDraft(key: string | null | undefined): TaskDecisionDraft | null {
   if (!key || typeof window === "undefined") return null;
@@ -29,10 +38,7 @@ export function readTaskDecisionDraft(key: string | null | undefined): TaskDecis
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<TaskDecisionDraft> | null;
     if (!parsed || typeof parsed !== "object") return null;
-    const choices: Record<number, "approved" | "rejected"> = {};
-    for (const [position, choice] of Object.entries(parsed.choices ?? {})) {
-      if (choice === "approved" || choice === "rejected") choices[Number(position)] = choice;
-    }
+    const choices = validChoicesOf(parsed.choices ?? {});
     // An older version stored text too; keep only the choices.
     if ("reasons" in parsed || "comment" in parsed) {
       window.localStorage.setItem(key, JSON.stringify({ choices }));
@@ -50,7 +56,7 @@ export function saveTaskDecisionDraft(
   if (!key || typeof window === "undefined") return;
   draftTexts.set(key, { reasons, comment });
   try {
-    window.localStorage.setItem(key, JSON.stringify({ choices }));
+    window.localStorage.setItem(key, JSON.stringify({ choices: validChoicesOf(choices) }));
   } catch {
     // Storage may be full or disabled; the decision still works.
   }
