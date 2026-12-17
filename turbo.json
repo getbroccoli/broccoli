@@ -26,17 +26,18 @@
       "dependsOn": ["^typecheck", "codegen"]
     },
     "test": {
-      "dependsOn": ["^typecheck", "codegen"]
+      "dependsOn": ["^typecheck", "codegen"],
+      "passThroughEnv": ["VITEST_MAX_WORKERS"]
     },
     "test:integration": {
       "dependsOn": ["^build", "codegen"],
       "cache": false,
-      "passThroughEnv": ["TEST_DATABASE_URL", "TEST_S3_ENDPOINT", "DOCKER_*"]
+      "passThroughEnv": ["TEST_DATABASE_URL", "TEST_S3_ENDPOINT", "DOCKER_*", "VITEST_MAX_WORKERS"]
     },
     "test:e2e": {
       "dependsOn": ["^build", "codegen"],
       "cache": false,
-      "passThroughEnv": ["TEST_DATABASE_URL", "TEST_S3_ENDPOINT", "DOCKER_*"]
+      "passThroughEnv": ["TEST_DATABASE_URL", "TEST_S3_ENDPOINT", "DOCKER_*", "VITEST_MAX_WORKERS"]
     }
   }
 }
