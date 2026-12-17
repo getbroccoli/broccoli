@@ -21,7 +21,7 @@ import {
 } from "#test/support";
 import { SANDBOX_JOURNAL } from "../../../core/db";
 import { permissionProfileRepository } from "../../../core/security";
-// eslint-disable-next-line boundaries/dependencies -- Use real module composition to register package profiles.
+// eslint-disable-next-line broccoliImports/import-rules -- Use real module composition to register package profiles.
 import { createModules, type OptionalModule } from "../../index";
 import { createSandboxPeopleService } from "../../employees";
 import { createPackageDemoFill } from "./packageDemoFill";

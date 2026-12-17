@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// eslint-disable-next-line boundaries/no-unknown-dependencies -- the package's own metadata, outside its source folders.
+// eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
 import packageJson from "../../package.json" with { type: "json" };
 import { inputFormPropsSchema } from "./inputForm";
 

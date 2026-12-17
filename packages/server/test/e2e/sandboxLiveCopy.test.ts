@@ -1,7 +1,7 @@
 // @module-tag slow
 import { onTestFinished } from "vitest";
 // Supply the real adapter to the sandbox fixture, whose default prepare launcher is inert.
-// eslint-disable-next-line boundaries/no-unknown-dependencies
+// eslint-disable-next-line broccoliImports/import-rules
 import { liveDatabaseCopy } from "../../../api/src/core/sandboxes/adapters/liveDatabaseCopy";
 import {
   callMcpTool,

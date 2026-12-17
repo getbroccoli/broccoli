@@ -19,7 +19,7 @@ import {
   type TestEnv,
   transactWithApprovals,
 } from "#test/support";
-// eslint-disable-next-line boundaries/dependencies -- Share the approval page fixture with the approvals test.
+// eslint-disable-next-line broccoliImports/import-rules -- Share the approval page fixture with the approvals test.
 import { approvalExample } from "../support/example";
 
 test("the manager decides each expense and the requester sees it partly approved", async () => {

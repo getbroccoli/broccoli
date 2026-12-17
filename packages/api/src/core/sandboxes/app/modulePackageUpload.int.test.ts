@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import { expect, modulePackages, sandboxTest as test, uploadTicket } from "#test/support";
-// eslint-disable-next-line boundaries/no-unknown-dependencies -- Use Example's test-only packager without a runtime dependency from the API to Example.
+// eslint-disable-next-line broccoliImports/import-rules -- Use Example's test-only packager without a runtime dependency from the API to Example.
 import { buildExampleVersion } from "../../../../../module-example/test/support/buildExampleVersion";
 
 test("refuses different contents for the same module version and keeps the original package", async ({

@@ -1,4 +1,4 @@
-/* eslint-disable boundaries/no-unknown-files -- This integration suite lives in the approvals test folder. */
+/* eslint-disable broccoliImports/import-rules -- This integration suite lives in the approvals test folder. */
 
 import {
   assembledContexts,

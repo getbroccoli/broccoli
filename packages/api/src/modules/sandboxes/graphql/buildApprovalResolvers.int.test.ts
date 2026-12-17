@@ -20,7 +20,7 @@ import {
   SYSTEM,
   testLiveImage,
 } from "#test/support";
-// eslint-disable-next-line boundaries/no-unknown-dependencies -- Exercise two published versions of Example with its test packager.
+// eslint-disable-next-line broccoliImports/import-rules -- Exercise two published versions of Example with its test packager.
 import { buildExampleVersion } from "../../../../../module-example/test/support/buildExampleVersion";
 import { createBuildApprovals } from "../../../core/sandboxes";
 import { buildApprovalResolvers } from "./buildApprovalResolvers";
