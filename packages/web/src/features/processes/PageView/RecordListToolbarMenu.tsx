@@ -1,17 +1,32 @@
+import { DownloadSimple } from "@phosphor-icons/react";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 
 import type { RecordListToolbarList } from "./recordListToolbar";
+import { useRecordListExport } from "./useRecordListExport";
 
-type Props = { list: RecordListToolbarList };
+type Props = { list: RecordListToolbarList; recordType?: string };
 
-/** A record list's "…" menu items: view actions, Move left/right, Reset columns and Reset view. */
-export function RecordListToolbarMenu({ list: { query, changeSearch, personal } }: Props) {
+/** A record list's "…" menu items: Export CSV, view actions, Move left/right, Reset columns and Reset view. */
+export function RecordListToolbarMenu({ list, recordType }: Props) {
+  const { query, changeSearch, personal } = list;
+  const { busy: exporting, exportList } = useRecordListExport({ recordType, list });
   const moveState = personal.moveState;
   const showMoves = personal.enabled && moveState.position > 0 && moveState.ownCount > 1;
   return (
     <>
+      {recordType && (
+        <DropdownMenuItem
+          className={MENU_ITEM_TOUCH_TARGET}
+          disabled={exporting}
+          closeOnClick={false}
+          onClick={() => void exportList()}
+        >
+          <DownloadSimple aria-hidden />
+          {t(exporting ? "processes.list.exportingCsv" : "processes.list.exportCsv")}
+        </DropdownMenuItem>
+      )}
       {personal.enabled && (
         <>
           <DropdownMenuItem className={MENU_ITEM_TOUCH_TARGET} onClick={personal.openRenameView}>

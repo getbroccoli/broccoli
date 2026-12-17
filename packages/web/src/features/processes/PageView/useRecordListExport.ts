@@ -1,7 +1,5 @@
-import { DownloadSimple } from "@phosphor-icons/react";
-import { TableToolbarButton } from "@getbroccoli/web-sdk/ui";
-import { toast } from "sonner";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { t } from "@/i18n";
 import { postJson } from "@/lib/postJson";
@@ -13,14 +11,14 @@ import {
 } from "./recordListExportRequest";
 import type { RecordListToolbarList } from "./recordListToolbar";
 
-type Props = { recordType: string; list: RecordListToolbarList };
+type Input = { recordType: string | undefined; list: RecordListToolbarList };
 
-/** The list's Export CSV button: posts its current conditions and columns, then downloads the file. */
-export function RecordListExport({ recordType, list }: Props) {
+/** The list's Export CSV action: posts its current conditions and columns, then downloads the file. */
+export function useRecordListExport({ recordType, list }: Input) {
   const [busy, setBusy] = useState(false);
 
   const exportList = async () => {
-    if (busy) return;
+    if (!recordType || busy) return;
     setBusy(true);
     try {
       const request = recordExportRequestOf({
@@ -46,16 +44,7 @@ export function RecordListExport({ recordType, list }: Props) {
     }
   };
 
-  const label = t(busy ? "processes.list.exportingCsv" : "processes.list.exportCsv");
-  return (
-    <TableToolbarButton
-      type="button"
-      icon={<DownloadSimple aria-hidden />}
-      label={label}
-      disabled={busy}
-      onClick={() => void exportList()}
-    />
-  );
+  return { busy, exportList };
 }
 
 function downloadBlob(blob: Blob, filename: string): void {

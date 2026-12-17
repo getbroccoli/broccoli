@@ -79,11 +79,11 @@ export function recordListToolbar({
     desktopStart: (actions: ReactNode) => (
       <RecordListToolbarStart {...parts} visibility="desktop" trailing={actions} />
     ),
-    end: (props.recordType ||
-      props.actions ||
-      sorts ||
-      hasColumnMenu ||
-      list.query.groupFields.length > 0) && <RecordListToolbarEnd {...parts} sorts={sorts} />,
-    menu: main && <RecordListToolbarMenu list={parts.list} />,
+    end: (props.actions || sorts || hasColumnMenu || list.query.groupFields.length > 0) && (
+      <RecordListToolbarEnd {...parts} sorts={sorts} />
+    ),
+    menu: (main || props.recordType) && (
+      <RecordListToolbarMenu list={parts.list} recordType={parts.recordType} />
+    ),
   };
 }
