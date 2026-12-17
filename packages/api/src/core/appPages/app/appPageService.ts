@@ -7,7 +7,7 @@ import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/s
 import type { PageSpec } from "@getbroccoli/web-sdk/pages";
 
 import { withToday } from "../../processes";
-import { moduleOfRecordType, type RecordPortService } from "../../records";
+import { MAX_RECORD_READ_IDS, moduleOfRecordType, type RecordPortService } from "../../records";
 import {
   type AppMenuEntry,
   appMenuOf,
@@ -174,21 +174,24 @@ export function createAppPageService({
         const opens = match?.page === route.page && match.values[route.paramName] === id;
         return opens ? [{ id, path }] : [];
       });
-      if (addresses.length === 0) return new Map();
-      const found = await readableOrNone(() =>
-        records.readRecordsByIds(
-          ctx,
-          recordType,
-          addresses.map(({ id }) => id),
-          [],
-        ),
-      );
-      const readable = new Set(found.map(({ id }) => id));
-      return new Map(
-        addresses.flatMap(({ id, path }) =>
-          readable.has(id) ? [[id, { label: openLabelOf(route.label), path }]] : [],
-        ),
-      );
+      const links = new Map<string, OpenedRecordPage>();
+      const label = openLabelOf(route.label);
+      for (let start = 0; start < addresses.length; start += MAX_RECORD_READ_IDS) {
+        const batch = addresses.slice(start, start + MAX_RECORD_READ_IDS);
+        const found = await readableOrNone(() =>
+          records.readRecordsByIds(
+            ctx,
+            recordType,
+            batch.map(({ id }) => id),
+            [],
+          ),
+        );
+        const readable = new Set(found.map(({ id }) => id));
+        for (const { id, path } of batch) {
+          if (readable.has(id)) links.set(id, { label, path });
+        }
+      }
+      return links;
     },
     call: async (ctx, { action, values }) => {
       const registration = Object.hasOwn(actions, action) ? actions[action]! : null;

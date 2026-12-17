@@ -7,7 +7,12 @@ import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
 import type { HistoryLine, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import { createRecordHistoryReaderService, createRecordHistoryService } from "../../records";
-import type { TaskService } from "../../tasks";
+import type {
+  ApproveTasksInput,
+  ApproveTasksResult,
+  ReadTaskDecisionItems,
+  TaskService,
+} from "../../tasks";
 import { processRepository, processVersionRepository, type StoredProcess } from "../db";
 import {
   FROM_EVENT,
@@ -17,8 +22,18 @@ import {
   type TriggeringEvents,
 } from "../domain";
 import type { EventRunService } from "./eventRunService";
+import {
+  createApprovalDecisionService,
+  type ApprovalDecisionService,
+  type ApprovalTaskDecision,
+} from "./approvalDecisionService";
 import { processRecordType } from "./processRecordType";
-import type { PeoplePort, WorkingCalendarsPort } from "../ports";
+import type {
+  PeoplePort,
+  ReadApprovalItemIds,
+  ReadTaskApprovalRecords,
+  WorkingCalendarsPort,
+} from "../ports";
 import type { Process, ProcessRun, ProcessRunDetails, StepProgress } from "./processViews";
 import type { RunCauseReader } from "./runCauses";
 import type { RunLifecycleService } from "./runLifecycleService";
@@ -94,6 +109,12 @@ export interface ProcessService {
   /** Trusted, before the commit: completes the steps of the tasks its events marked done. */
   completeStepsOfDoneTasks: RunLifecycleService["completeStepsOfDoneTasks"];
   cancelRunOfRecord: RunLifecycleService["cancelRunOfRecord"];
+  /** Trusted, for tasks: decides a built-in approval task, or null when the task is not one. */
+  decideApproval: ApprovalDecisionService["decide"];
+  /** Approves up to 50 open approval tasks, each in its own transaction. */
+  approveTasks(ctx: SecurityContext, input: ApproveTasksInput): Promise<ApproveTasksResult>;
+  /** Reads the live item rows of these tasks as the caller may see them, by task id. */
+  readTaskDecisionItems: ReadTaskDecisionItems;
   /**
    * Trusted, for loading custom fields: the record fields each process may still read, named by its
    * active version or by the version of a run in progress or a queued start, by process key.
@@ -114,6 +135,14 @@ export interface ProcessServiceDependencies extends Pick<
   triggeringEvents: TriggeringEvents;
   /** The actions modules registered, which action steps name. */
   actions: RegisteredActions;
+  /** What a task's approval reads of its subject record, with the reader's own rights. */
+  readTaskApprovalRecords: ReadTaskApprovalRecords;
+  readApprovalItemIds: ReadApprovalItemIds;
+  /** Queues the assignee's email when someone decides one of their tasks for them. */
+  notifyDecidedForAssignee?: (
+    tx: Tx,
+    decision: { taskId: string; assigneeEmployeeId: string; deciderEmployeeId: string },
+  ) => Promise<void>;
   /** The versions after-commit starts still queued will run, read in `tx`, from the job runner. */
   findQueuedVersionIds(tx: Tx): Promise<string[]>;
   /** The clock: when a process is turned on, and from it today in London. */
@@ -125,6 +154,15 @@ export function createProcessService(dependencies: ProcessServiceDependencies): 
   const today = () => dateInLondon(now());
   const { definitionOf, starter, reader, lifecycle, causes, dueRuns, eventRuns } =
     createRunServices(dependencies, today);
+  const approvalDecisions = createApprovalDecisionService({
+    transact,
+    tasks: dependencies.tasks,
+    people: dependencies.people,
+    readTaskApprovalRecords: dependencies.readTaskApprovalRecords,
+    readApprovalItemIds: dependencies.readApprovalItemIds,
+    logger,
+    notifyDecidedForAssignee: dependencies.notifyDecidedForAssignee,
+  });
   const historyReader = createRecordHistoryReaderService(orm, { process: processRecordType(orm) });
 
   return {
@@ -226,6 +264,10 @@ export function createProcessService(dependencies: ProcessServiceDependencies): 
 
     completeStepsOfDoneTasks: (tx, events) => lifecycle.completeStepsOfDoneTasks(tx, events),
     cancelRunOfRecord: (tx, withdrawal) => lifecycle.cancelRunOfRecord(tx, withdrawal),
+    decideApproval: (ctx, tx, decision: ApprovalTaskDecision) =>
+      approvalDecisions.decide(ctx, tx, decision),
+    approveTasks: (ctx, input) => approvalDecisions.approveTasks(ctx, input),
+    readTaskDecisionItems: approvalDecisions.readTaskDecisionItems,
 
     async fieldsInUse(tx) {
       // A queued start runs the version it carries, which may no longer be active.

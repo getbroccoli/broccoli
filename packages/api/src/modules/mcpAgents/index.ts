@@ -41,7 +41,12 @@ type McpAgentsDependencies = Pick<
   agentTokens: AgentTokenService;
   tasks: Pick<
     TaskService,
-    "listMyTasks" | "issueDecisionToken" | "markDone" | "createTask" | "cancelOpenOnRecord"
+    | "listMyTasks"
+    | "readTask"
+    | "issueDecisionToken"
+    | "markDone"
+    | "createTask"
+    | "cancelOpenOnRecord"
   >;
   moduleOptions: Pick<ModuleOptionsService, "list" | "update">;
   /** Live's sandboxes; the sandbox tools are offered with an agent slot, or one it can prepare. */

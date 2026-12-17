@@ -1,8 +1,11 @@
 import { ApplicationError } from "@getbroccoli/sdk";
 import { addDays, type CalendarDate } from "@getbroccoli/sdk/dates";
+import { ormOf } from "@getbroccoli/sdk/db";
+import { and, asc, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type { BankHolidays } from "@getbroccoli/sdk/bankHolidays";
+import { userPermissionProfiles } from "../../../core/security";
 
 import {
   type IsWorkingDay,
@@ -12,7 +15,7 @@ import {
   workingDaysOf,
 } from "../../../core/processes";
 import { employeeDirectory } from "../app";
-import { employmentRepository } from "../db";
+import { employees as employeesTable, employmentRepository } from "../db";
 
 /** Processes read people through this: whom a run is about, their managers and the owner. */
 export function createPeopleAdapter({ employees }: { employees: Employees }): PeoplePort {
@@ -30,6 +33,30 @@ export function createPeopleAdapter({ employees }: { employees: Employees }): Pe
     readManagersOn: (tx, { employeeIds, date }) =>
       employmentRepository(tx).findManagerIds(employeeIds, date),
     readOwner: (tx) => employeeDirectory(tx).ownersEmployeeId(),
+    async readOtherAdmins(tx, { excluding }) {
+      const rows = await ormOf(tx)
+        .select({ id: employeesTable.id })
+        .from(employeesTable)
+        .innerJoin(userPermissionProfiles, eq(userPermissionProfiles.userId, employeesTable.userId))
+        .where(
+          and(
+            eq(userPermissionProfiles.profile, "ADMIN"),
+            excluding ? ne(employeesTable.id, excluding) : undefined,
+          ),
+        )
+        .orderBy(asc(employeesTable.createdAt), asc(employeesTable.id))
+        // The second admin is needed when the first is this request's requester.
+        .limit(2);
+      return rows.map(({ id }) => id);
+    },
+    async readPeopleWhoCanSignIn(tx, employeeIds) {
+      if (employeeIds.length === 0) return new Set();
+      const rows = await ormOf(tx)
+        .select({ id: employeesTable.id })
+        .from(employeesTable)
+        .where(and(inArray(employeesTable.id, [...employeeIds]), isNotNull(employeesTable.userId)));
+      return new Set(rows.map(({ id }) => id));
+    },
   };
 }
 

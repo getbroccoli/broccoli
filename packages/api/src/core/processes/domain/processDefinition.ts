@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { AssigneeRule } from "@getbroccoli/sdk/processes";
-import type { TaskResultForm } from "@getbroccoli/sdk/tasks";
+import type { ChoiceTaskResultForm } from "@getbroccoli/sdk/tasks";
 
 import { refuseUnlistedEmployeeFields } from "./recordFields";
 import { definitionSchema, STEP_JOINS } from "./definitionSchema";
@@ -132,7 +132,7 @@ export interface StepTask {
   description: string | null;
   due: DayOffset;
   /** What the task asks its assignee to give when they mark it done; copied onto the task. */
-  resultForm: TaskResultForm | null;
+  resultForm: ChoiceTaskResultForm | null;
   /** Who the task names as having asked for it; nobody when left out. */
   askedBy?: AskedByRule | null;
 }
@@ -298,7 +298,7 @@ function refuseResultsNotOffered(steps: readonly ProcessStep[]): void {
       if (!when) continue;
       const form = formOf.get(step);
       if (!form) throw new Error(`Step ${key} waits for a result of ${step}, which asks for none.`);
-      if (!form.options.some(({ code }) => code === when.result)) {
+      if (form.kind !== "choice" || !form.options.some(({ code }) => code === when.result)) {
         throw new Error(
           `Step ${key} waits for result ${when.result} of ${step}, which does not offer it.`,
         );

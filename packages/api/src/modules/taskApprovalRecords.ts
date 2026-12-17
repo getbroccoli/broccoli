@@ -4,8 +4,22 @@ import type { RecordType, RecordTypeRegistry, Records } from "@getbroccoli/sdk/r
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import type { AppPageService } from "../core/appPages";
-import type { ReadTaskApprovalRecords } from "../core/processes";
+import type {
+  ReadApprovalItemIds,
+  ReadTaskApprovalRecords,
+  TaskApprovalRecordView,
+} from "../core/processes";
 import { createRecordHistoryReaderService, registrationOf } from "../core/records";
+import type { createApprovalReadOrm } from "./approvalReadOrm";
+
+type TaskApprovalRecordsDependencies = {
+  orm: Orm;
+  readIn: ReturnType<typeof createApprovalReadOrm>["readIn"];
+  registry: RecordTypeRegistry;
+  records: Pick<Records, "describe" | "securityForWrite">;
+  pages: Pick<AppPageService, "openRecordPage">;
+  logger: Logger;
+};
 
 /**
  * What a task's approval shows of its record, as the current reader may see it: the description
@@ -14,63 +28,100 @@ import { createRecordHistoryReaderService, registrationOf } from "../core/record
  */
 export function createTaskApprovalRecords({
   orm,
+  readIn,
   registry,
   records,
   pages,
   logger,
-}: {
-  orm: Orm;
-  registry: RecordTypeRegistry;
-  records: Pick<Records, "describe">;
-  pages: Pick<AppPageService, "openRecordPage">;
-  logger: Logger;
-}): ReadTaskApprovalRecords {
+}: TaskApprovalRecordsDependencies): {
+  readRecords: ReadTaskApprovalRecords;
+  readItemIds: ReadApprovalItemIds;
+} {
   const reader = createRecordHistoryReaderService(orm, registry);
-  return async (ctx, recordType, ids) => {
+  const readRecords: ReadTaskApprovalRecords = async (
+    ctx,
+    recordType,
+    ids,
+    view = "WHOLE_SUBJECT",
+  ) => {
     const registration = registrationOf(registry, recordType);
     if (!registration) return new Map();
-    const found = await readableRecordIds(ctx, reader, recordType, ids, logger);
-    if (found.length === 0) return new Map();
-    const [descriptions, links] = await Promise.all([
-      records.describe(ctx, recordType, found),
-      pages.openRecordPage(
-        ctx,
-        recordType,
-        found.map((id) => ({ id })),
-      ),
-    ]);
-    const withAttachments = registration.attachments === true;
+    const found = await readableRecords(ctx, reader, recordType, ids, logger);
+    const foundIds = [...found.keys()];
+    const whole = view === "WHOLE_SUBJECT";
+    const [descriptions, links] = await readDetails(
+      { records, pages },
+      ctx,
+      recordType,
+      foundIds,
+      view,
+    );
+    const withAttachments = whole && registration.attachments === true;
     return new Map(
-      found.map((recordId) => [
+      foundIds.map((recordId) => [
         recordId,
         {
           recordType,
           recordId,
-          descriptionMarkdown: descriptions.get(recordId) ?? null,
+          title: titleOf(found.get(recordId)),
+          descriptionMarkdown: descriptions?.get(recordId) ?? null,
           attachments: withAttachments ? { recordType, recordId, canChange: false as const } : null,
-          openPage: links.get(recordId) ?? null,
+          openPage: links?.get(recordId) ?? null,
         },
       ]),
     );
   };
+  return {
+    readRecords,
+    readItemIds: (ctx, tx, recordType, ids) =>
+      readIn(tx, async () => {
+        // Checked after the task's lock, with the reporting line read in the same transaction.
+        const fresh = records.securityForWrite(ctx, tx);
+        return new Set((await readableRecords(fresh, reader, recordType, ids, logger)).keys());
+      }),
+  };
 }
 
-/** The ids among these whose records exist and `ctx` may read, in their order. */
-async function readableRecordIds(
+/** The descriptions a whole subject shows and the page links of all but titles-only reads. */
+async function readDetails(
+  { records, pages }: Pick<TaskApprovalRecordsDependencies, "records" | "pages">,
+  ctx: SecurityContext,
+  recordType: RecordType,
+  ids: string[],
+  view: TaskApprovalRecordView,
+) {
+  if (view === "TITLE_ONLY" || ids.length === 0) return [];
+  return Promise.all([
+    view === "WHOLE_SUBJECT" ? records.describe(ctx, recordType, ids) : undefined,
+    pages.openRecordPage(
+      ctx,
+      recordType,
+      ids.map((id) => ({ id })),
+    ),
+  ]);
+}
+
+/** The records among these whose records exist and `ctx` may read, by id. */
+async function readableRecords(
   ctx: SecurityContext,
   reader: Pick<ReturnType<typeof createRecordHistoryReaderService>, "readRecords">,
   recordType: RecordType,
   ids: readonly string[],
   logger: Logger,
-): Promise<string[]> {
+): Promise<Map<string, Record<string, unknown>>> {
   try {
-    return [...(await reader.readRecords(ctx, recordType, ids)).keys()];
+    const found = await reader.readRecords(ctx, recordType, ids);
+    return new Map([...found].map(([id, record]) => [id, record as Record<string, unknown>]));
   } catch (error) {
     // No read grant on the type is a reader who sees no record, not a task that failed.
     if (error instanceof ApplicationError && error.code === "FORBIDDEN") {
       logger.info({ recordType, ids: ids.length }, "Approval subject kept from a reader");
-      return [];
+      return new Map();
     }
     throw error;
   }
+}
+
+function titleOf(record: Record<string, unknown> | undefined): string | null {
+  return typeof record?.title === "string" ? record.title : null;
 }

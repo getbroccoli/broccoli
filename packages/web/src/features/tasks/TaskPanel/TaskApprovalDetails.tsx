@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Markdown } from "@getbroccoli/web-sdk/markdown";
 import { ReadOnlyRecordAttachments } from "@getbroccoli/web-sdk/records";
 import { SECTION_LABEL } from "@getbroccoli/web-sdk/tasks";
@@ -7,13 +7,9 @@ import { Button } from "@getbroccoli/web-sdk/ui";
 import type { TaskPanelQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import {
-  formatTaskDay,
-  formatTaskMoment,
-  personName,
-  type Outcome,
-  taskOutcome,
-} from "../taskText";
+import { formatTaskDay, formatTaskMoment, personName, taskOutcome } from "../taskText";
+import { TaskApprovalDecision } from "./TaskApprovalDecision";
+import { TaskApprovalItems } from "./TaskApprovalItems";
 
 type Props = {
   /** A task with an approval, so its panel shows the record it decides. */
@@ -32,6 +28,7 @@ export function TaskApprovalDetails({ task, onLoadMoreAttachments }: Props) {
   const attachments = approval?.attachments?.attachments;
   const outcome = taskOutcome(task);
   const openPage = approval?.openPage;
+  const replaced = task.status === "CANCELLED" && task.cancelReason === REPLACED_REASON;
   return (
     <section className="flex flex-col gap-4">
       <header className="flex flex-col gap-0.5 text-sm">
@@ -43,7 +40,16 @@ export function TaskApprovalDetails({ task, onLoadMoreAttachments }: Props) {
               })
             : t("tasks.approval.askedOn", { date: formatTaskMoment(task.createdAt) })}
         </p>
-        {outcome && <Decision outcome={outcome} />}
+        {outcome && <TaskApprovalDecision outcome={outcome} />}
+        {replaced && (
+          <p className="text-muted-foreground">
+            {t("tasks.approval.replaced")}{" "}
+            <Link to="/tasks" className="font-medium text-foreground hover:underline">
+              {t("tasks.approval.openTasks")}
+            </Link>
+          </p>
+        )}
+        {approval?.items && <TaskApprovalItems items={approval.items} />}
       </header>
       {approval?.descriptionMarkdown && (
         <Markdown
@@ -86,18 +92,5 @@ export function TaskApprovalDetails({ task, onLoadMoreAttachments }: Props) {
   );
 }
 
-/** How the run decided, when and in whose words: "Rejected by Rachel Fox on 10 Dec 2026, 14:05". */
-function Decision({ outcome }: { outcome: Outcome }) {
-  const date = formatTaskMoment(outcome.decidedAt);
-  const { label, decidedBy, comment } = outcome;
-  return (
-    <div className="flex flex-col gap-1">
-      <p className="text-muted-foreground">
-        {decidedBy
-          ? t("tasks.approval.decidedBy", { outcome: label, name: personName(decidedBy), date })
-          : t("tasks.approval.decidedOn", { outcome: label, date })}
-      </p>
-      {comment && <p className="whitespace-pre-line break-words">{comment}</p>}
-    </div>
-  );
-}
+/** The cancel reason core gives a task whose request a newer one replaced. */
+const REPLACED_REASON = "Replaced by a newer request";

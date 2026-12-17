@@ -235,6 +235,7 @@
         const actions = $("actions");
         actions.replaceChildren();
         // The form's first option, such as Approve, goes last as the main button.
+        const hasChoices = card.options.length > 0;
         [...card.options].reverse().forEach((option, index, all) => {
           const button = document.createElement("button");
           button.type = "button";
@@ -254,7 +255,10 @@
           : "Comment (optional)";
         $("open").href = card.link;
         // Buttons only where they can work: the token arrived and the chat app passes tool calls on.
-        const canDecide = Boolean(token) && Boolean(host.serverTools);
+        const canDecide = hasChoices && Boolean(token) && Boolean(host.serverTools);
+        $("no-buttons").textContent = hasChoices
+          ? "Decide it in Broccoli."
+          : "Open the task to decide each item.";
         $("decide").hidden = !canDecide;
         $("no-buttons").hidden = canDecide;
         if (!host.openLinks) showAddress();

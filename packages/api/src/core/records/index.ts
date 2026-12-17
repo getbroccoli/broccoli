@@ -35,6 +35,7 @@ export {
   createRecordPortService,
   createRecordsHandle,
   createWriteModeService,
+  MAX_RECORD_READ_IDS,
   recordProcessActions,
 } from "./app";
 export {

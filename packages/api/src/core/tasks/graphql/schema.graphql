@@ -40,13 +40,20 @@ type Task implements AnyRecord {
 "What a task asks its assignee to give when they mark it done."
 type TaskResultForm {
   kind: TaskResultKind!
-  display: TaskResultDisplay!
+  "How the options show; null for an items form."
+  display: TaskResultDisplay
   options: [TaskResultOption!]!
+  "The request's items, each with a live row; empty for a choice form."
+  items: [TaskResultItem!]!
+  "Whether rejecting an item needs its reason; false unless the approval request asks for one."
+  requireRejectReason: Boolean!
 }
 
 enum TaskResultKind {
   "One of the form's options, with a comment when the option requires one."
   CHOICE
+  "Each item of the request is approved or rejected on its own."
+  ITEMS
 }
 
 enum TaskResultDisplay {
@@ -61,6 +68,18 @@ type TaskResultOption {
   code: String!
   label: String!
   commentRequired: Boolean!
+}
+
+"One item of an items form, as this reader may see it."
+type TaskResultItem {
+  "Its position in the request, from 1."
+  position: Int!
+  "Whether the item exists and the reader may read it."
+  readable: Boolean!
+  "The item's title; null when it has no visible title."
+  title: String
+  "A link opening the item's own page; null when no single page opens it or the reader cannot open it."
+  openPage: ApprovalRecordPage
 }
 
 "What a task's assignee gave when they marked it done."
@@ -93,12 +112,27 @@ input TaskMarkDoneInput {
   id: ID!
   "Required by a task with a result form, refused by one without."
   result: TaskResultInput
+  "Decides for the task's assignee; requires APPROVE_FOR_OTHERS and a comment, never for one's own request."
+  forAssignee: Boolean = false
+  "Records that the decision was made in a dialog."
+  fromDialog: Boolean = false
 }
 
 input TaskResultInput {
-  "One of the codes the task's form lists."
-  code: String!
+  "One of the codes the task's form lists; left out for an items form."
+  code: String
   "Required when the chosen option asks for one; at most 2000 characters."
+  comment: String
+  "Every item's answer in an items form, covering every position once."
+  items: [TaskItemResultInput!]
+}
+
+input TaskItemResultInput {
+  "The item's position in the request, from 1."
+  position: Int!
+  "Approved or rejected."
+  code: String!
+  "Why the item was rejected, when one is required; at most 2000 characters."
   comment: String
 }
 
@@ -128,11 +162,41 @@ type TaskDeletePayload {
   error: TaskError
 }
 
+"Up to 50 open approval tasks to approve in one action."
+input TaskApproveInput {
+  "1 to 50 distinct open approval tasks."
+  ids: [ID!]!
+  "Required when deciding for others; at most 2000 characters."
+  comment: String
+  "Approve on behalf of each task's assignee; requires a comment and APPROVE_FOR_OTHERS."
+  forAssignee: Boolean = false
+}
+
+"A request bulk approval could not decide."
+type TaskApproveFailure {
+  taskId: ID!
+  message: String!
+}
+
+"The tasks bulk approval decided, and why any request failed."
+type TaskApprovePayload {
+  "Decided tasks the caller may read."
+  decided: [Task!]!
+  "The ids of every task this action decided."
+  decidedIds: [ID!]!
+  failed: [TaskApproveFailure!]!
+  error: TaskApproveError
+}
+
 union TaskError = InvalidInputError | NotFoundError | ConflictError
+
+union TaskApproveError = InvalidInputError | NotFoundError | ConflictError
 
 type TasksMutations {
   "The assignee finishes a task to do, whatever created it, with a result when it has a form."
   markDone(input: TaskMarkDoneInput!): TaskPayload!
+  "Approves up to 50 open approval tasks, each in its own transaction, reporting failures per request."
+  approve(input: TaskApproveInput!): TaskApprovePayload!
   "Its assignee or the person who asked sets custom field values on a task to do."
   updateFields(input: TaskUpdateFieldsInput!): TaskPayload!
   "The person who asked deletes an open task, with its place in everyone's tasks."

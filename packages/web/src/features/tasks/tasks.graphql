@@ -18,6 +18,7 @@ fragment TaskFields on Task {
   cancelledAt
   cancelReason
   resultForm {
+    kind
     display
     options {
       code
@@ -65,6 +66,9 @@ query MyTasks {
   myTasks {
     needsYou {
       ...TaskFields @unmask
+      approval {
+        __typename
+      }
     }
     waitingOnOthers {
       ...TaskFields @unmask
@@ -86,42 +90,94 @@ fragment TaskCustomFields on Task {
   }
 }
 
+fragment TaskApprovalAttachments on RecordAttachments {
+  canChange
+  attachments(first: 50, after: $after) {
+    edges {
+      node {
+        id
+        name
+        sizeBytes
+        mimeType
+        opensInline
+        url
+        addedBy {
+          kind
+          email
+          name
+        }
+        addedAt
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
 query TaskPanel($id: ID!, $after: String) {
   task(id: $id) {
     ...TaskFields @unmask
     ...TaskCustomFields @unmask
+    resultForm {
+      requireRejectReason
+      items {
+        position
+        readable
+        title
+        openPage {
+          label
+          path
+        }
+      }
+    }
     approval {
       recordType
       recordId
       descriptionMarkdown
+      items {
+        position
+        readable
+        title
+        code
+        comment
+      }
       openPage {
         label
         path
       }
       attachments {
-        canChange
-        attachments(first: 50, after: $after) {
-          edges {
-            node {
-              id
-              name
-              sizeBytes
-              mimeType
-              opensInline
-              url
-              addedBy {
-                kind
-                email
-                name
-              }
-              addedAt
-            }
-          }
-          pageInfo {
-            hasNextPage
-            endCursor
-          }
-        }
+        ...TaskApprovalAttachments @unmask
+      }
+    }
+  }
+}
+
+# The next page of a task's approval attachments, added to the panel's list.
+query TaskApprovalAttachmentPage($id: ID!, $after: String) {
+  task(id: $id) {
+    id
+    approval {
+      recordId
+      attachments {
+        ...TaskApprovalAttachments @unmask
+      }
+    }
+  }
+}
+
+# What an item decision changes in the panel beyond the task itself: each item's answer.
+query TaskDecisionResult($id: ID!) {
+  task(id: $id) {
+    id
+    approval {
+      items {
+        position
+        readable
+        title
+        code
+        comment
       }
     }
   }
@@ -149,6 +205,30 @@ mutation MarkTaskDone($input: TaskMarkDoneInput!) {
       }
       error {
         ...TaskError @unmask
+      }
+    }
+  }
+}
+
+mutation ApproveTasks($input: TaskApproveInput!) {
+  tasks {
+    approve(input: $input) {
+      decided {
+        ...TaskFields @unmask
+      }
+      decidedIds
+      failed {
+        taskId
+        message
+      }
+      error {
+        ...TaskError @unmask
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
       }
     }
   }

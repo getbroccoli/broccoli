@@ -3,7 +3,7 @@ export const codegenMappers = {
   // A mutation namespace holds no data; its field resolves to an empty object.
   ProcessesMutations: "Record<PropertyKey, never>",
   TaskProcessRun: "./core/processes/app#StepProgress as StepProgressModel",
-  TaskApproval: "./core/processes/app#TaskApprovalSubject as TaskApprovalSubjectModel",
+  TaskApproval: "./core/processes/app#TaskApprovalView as TaskApprovalViewModel",
   ManualProcess: "./core/processes/app#ManualProcess as ManualProcessModel",
   ManualProcessRun: "./core/processes/app#ManualProcessRun as ManualProcessRunModel",
   ManualProcessRunVisit: "./core/processes/app#ManualProcessRunVisit as ManualProcessRunVisitModel",

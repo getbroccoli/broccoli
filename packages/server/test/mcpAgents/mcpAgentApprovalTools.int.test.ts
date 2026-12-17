@@ -66,7 +66,7 @@ test("approving on the card charges the requested days to Amira's leave", async 
 
   const decision = await agentTools.decideApproval(managerAgent, {
     taskId: task.id,
-    cardToken: token,
+    cardToken: token!,
     resultCode: "approved",
   });
 
@@ -85,7 +85,7 @@ test("rejecting on the card requires a comment", async ({ orm, seed }) => {
   await expect(
     agentTools.decideApproval(managerAgent, {
       taskId: task.id,
-      cardToken: token,
+      cardToken: token!,
       resultCode: "rejected",
     }),
   ).rejects.toMatchObject({ code: "INVALID_INPUT", message: "Add a comment to this result." });

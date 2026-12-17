@@ -4,5 +4,5 @@ export const codegenMappers = {
   TasksMutations: "Record<PropertyKey, never>",
   Task: "@getbroccoli/sdk/tasks#Task as TaskModel",
   MyTasks: "./core/tasks/domain#MyTasks as MyTasksModel",
-  TaskResultForm: "@getbroccoli/sdk/tasks#TaskResultForm as TaskResultFormModel",
+  TaskResultForm: "./core/tasks/app#TaskResultFormView as TaskResultFormModel",
 };

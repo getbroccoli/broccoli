@@ -44,9 +44,55 @@ test("cancelling an approval ends its run and task and tells the feature it ende
       approvalProcessKey: MANAGER_APPROVAL,
       runId: run!.id,
       outcome: null,
+      items: [],
       endedWithoutOutcome: "run_cancelled",
     },
   ]);
+});
+
+test("cancelling a replaced request says a newer request replaced it", async ({ orm, seed }) => {
+  const { sam, requester, manager } = await approvalParticipants(orm, seed);
+  const { approvals, processes, tasks, transact, finished } = observeApprovals(orm);
+  const request = approvalRequest(sam.id);
+  await transact((tx) => approvals.trusted(tx).requestApproval(request));
+  const [task] = (await tasks.listMyTasks(manager)).needsYou;
+
+  await transact((tx) =>
+    approvals.trusted(tx).cancelApproval(requester, { record: request.record, reason: "replaced" }),
+  );
+
+  expect(await processes.listRuns(ADMIN, MANAGER_APPROVAL)).toMatchObject([
+    {
+      status: "cancelled",
+      cancelCause: "cancelled_because_request_was_replaced",
+      cancelReason: "Replaced by a newer request",
+    },
+  ]);
+  expect(await tasks.readTask(manager, task!.id)).toMatchObject({
+    status: "cancelled",
+    cancelReason: "Replaced by a newer request",
+  });
+  expect(finished).toMatchObject([{ outcome: null, items: [], endedWithoutOutcome: "replaced" }]);
+});
+
+test("replacing a request its approver already decided returns null and keeps the decision", async ({
+  orm,
+  seed,
+}) => {
+  const { sam, requester, manager } = await approvalParticipants(orm, seed);
+  const { approvals, processes, tasks, transact, finished } = observeApprovals(orm);
+  const request = approvalRequest(sam.id);
+  await transact((tx) => approvals.trusted(tx).requestApproval(request));
+  const [task] = (await tasks.listMyTasks(manager)).needsYou;
+  await tasks.markDone(manager, task!.id, { result: { code: "approved", comment: null } });
+
+  const cancelled = await transact((tx) =>
+    approvals.trusted(tx).cancelApproval(requester, { record: request.record, reason: "replaced" }),
+  );
+
+  expect(cancelled).toBeNull();
+  expect(await processes.listRuns(ADMIN, MANAGER_APPROVAL)).toMatchObject([{ status: "finished" }]);
+  expect(finished).toMatchObject([{ outcome: { code: "approved" }, endedWithoutOutcome: null }]);
 });
 
 test("cancelling a record with no approval in progress returns null and leaves other approvals alone", async ({

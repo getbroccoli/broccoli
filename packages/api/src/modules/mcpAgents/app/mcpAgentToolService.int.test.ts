@@ -102,3 +102,42 @@ test("findPeople returns only people matching the search", async ({ orm, seed })
     nextCursor: null,
   });
 });
+
+test("listMyTasks tells how the caller can decide each task they hold", async ({ orm, seed }) => {
+  const requester = await seed.employee();
+  const holder = await seed.employee();
+  const approval = { type: "process_step_to_do", askedByEmployeeId: requester.id } as const;
+  const choice = await seed.task({
+    ...approval,
+    assigneeEmployeeId: holder.id,
+    resultForm: {
+      kind: "choice",
+      display: "buttons",
+      options: [{ code: "approved", label: "Approve", commentRequired: false }],
+    },
+  });
+  const items = await seed.task({
+    ...approval,
+    assigneeEmployeeId: holder.id,
+    resultForm: { kind: "items" },
+  });
+  const plain = await seed.task({ assigneeEmployeeId: holder.id });
+  const ctx = signedIn(orm, { profiles: ["EMPLOYEE"], employeeId: holder.id });
+
+  const { needsYou } = await mcpAgentToolService(orm).listMyTasks(ctx, {
+    origin: "https://broccoli.test",
+  });
+
+  expect(needsYou.find(({ taskId }) => taskId === choice.id)).toMatchObject({
+    cardMode: "DECIDE_WITH_CARD_BUTTONS",
+    decidable: true,
+  });
+  expect(needsYou.find(({ taskId }) => taskId === items.id)).toMatchObject({
+    cardMode: "DECIDE_THROUGH_LINK",
+    decidable: false,
+  });
+  expect(needsYou.find(({ taskId }) => taskId === plain.id)).toMatchObject({
+    cardMode: "NOTHING_TO_DECIDE",
+    decidable: false,
+  });
+});

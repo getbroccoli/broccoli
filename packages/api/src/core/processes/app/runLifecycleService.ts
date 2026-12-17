@@ -1,5 +1,4 @@
 import { ApplicationError } from "@getbroccoli/sdk";
-import { MANAGER_APPROVAL, OWNER_APPROVAL } from "@getbroccoli/sdk/approvals";
 import { type CalendarDate, laterOf } from "@getbroccoli/sdk/dates";
 import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
 import type { PublishedEvent } from "@getbroccoli/sdk/events";
@@ -7,9 +6,11 @@ import type { RecordType } from "@getbroccoli/sdk/records";
 import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import type { Task, TaskService } from "../../tasks";
-import { processRepository, runStepRepository, type StoredProcess } from "../db";
+import { processRepository, runItemRepository, runStepRepository, type StoredProcess } from "../db";
 import {
+  APPROVAL_DECIDE_STEP,
   type CancelCause,
+  isBuiltInApprovalProcess,
   openTaskIdsOf,
   type OutcomeRule,
   outcomeOf,
@@ -69,6 +70,8 @@ export interface RecordWithdrawal {
   reason: string;
   /** Null when Broccoli withdrew it. */
   byEmployeeId: string | null;
+  /** The run's cancel cause: a withdrawal, or the request being replaced by a newer one. */
+  cause: "cancelled_because_record_was_withdrawn" | "cancelled_because_request_was_replaced";
 }
 
 export function createRunLifecycleService({
@@ -165,7 +168,12 @@ export function createRunLifecycleService({
         run.processVersionId,
       );
       if (rule?.step !== step.stepKey) return new Map();
-      return new Map(Object.entries(rule.labels));
+      const hasItems =
+        ((await runItemRepository(db).findItems([run.id])).get(run.id) ?? []).length > 0;
+      return new Map([
+        ...Object.entries(rule.labels),
+        ...(hasItems ? ([["partly_approved", "Partly approved"]] as const) : []),
+      ]);
     },
 
     async cancelIfCannotRun(tx, run) {
@@ -185,7 +193,10 @@ export function createRunLifecycleService({
       });
     },
 
-    async cancelRunOfRecord(tx, { processKeys, recordType, recordId, reason, byEmployeeId }) {
+    async cancelRunOfRecord(
+      tx,
+      { processKeys, recordType, recordId, reason, byEmployeeId, cause },
+    ) {
       const found = await findRunInProgress(tx, processKeys, recordType, recordId);
       if (!found) return null;
       const { run, tasksChanged } = await lockRunWithOpenTasks(tasks, tx, found.id);
@@ -193,7 +204,7 @@ export function createRunLifecycleService({
       if (run?.status !== "in_progress") return null;
       if (tasksChanged) throw new ApplicationError("CONFLICT", RUN_CHANGED);
       return cancelRun({ tasks, runEndings }, tx, run, {
-        cause: "cancelled_because_record_was_withdrawn",
+        cause,
         reason,
         taskReason: reason,
         byEmployeeId,
@@ -288,12 +299,6 @@ function progressOf(
   };
 }
 
-/** The step key every built-in approval process gives its deciding step. */
-const APPROVAL_DECIDE_STEP = "decide";
-
-/** The processes Broccoli builds for asking one of its own approvals. */
-const APPROVAL_PROCESS_KEYS: readonly string[] = [MANAGER_APPROVAL, OWNER_APPROVAL];
-
 /**
  * The record the task's step decides, for the decide step of a built-in manager or owner approval
  * only: a module's own process with a similar result form is no approval.
@@ -303,7 +308,7 @@ function approvalSubjectOf(
   { key, builtIn }: Pick<StoredProcess, "key" | "builtIn">,
   stepKey: string,
 ): TaskApprovalSubjectKey | undefined {
-  const isApproval = builtIn && APPROVAL_PROCESS_KEYS.includes(key);
+  const isApproval = isBuiltInApprovalProcess(key, builtIn);
   if (!isApproval || stepKey !== APPROVAL_DECIDE_STEP) return undefined;
   return { recordType: run.recordType as RecordType, recordId: run.recordId };
 }

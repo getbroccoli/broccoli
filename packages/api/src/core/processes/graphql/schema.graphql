@@ -35,6 +35,24 @@ type TaskApproval {
   attachments: RecordAttachments
   "A link opening the record's own page; null when no single page opens it."
   openPage: ApprovalRecordPage
+  "The approval's items and each one's outcome, in request order; empty without items."
+  items: [TaskApprovalItem!]!
+}
+
+"One item of an approval task, as this reader may see it, with its outcome once decided."
+type TaskApprovalItem {
+  "Its position in the request, from 1."
+  position: Int!
+  "Whether the item exists and the reader may read it."
+  readable: Boolean!
+  "The item's title; null when it has no visible title."
+  title: String
+  "A link opening the item's own page; null when no single page opens it or the reader cannot open it."
+  openPage: ApprovalRecordPage
+  "Approved or rejected; null while the task is undecided or the reader cannot open it."
+  code: String
+  "Why the item was rejected or approved; null when there is none or the reader cannot open it."
+  comment: String
 }
 
 "A link to the record an approval decides, on its module's page."

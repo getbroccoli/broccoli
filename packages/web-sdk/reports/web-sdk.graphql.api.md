@@ -73,6 +73,13 @@ export type SetupInviteAudience =
 'ONLY_ADMINS';
 
 // @public (undocumented)
+type TaskItemResultInput = {
+    code: Scalars['String']['input'];
+    comment?: InputMaybe<Scalars['String']['input']>;
+    position: Scalars['Int']['input'];
+};
+
+// @public (undocumented)
 export type TaskResultDisplay =
 /** One button per option, at most three, in place of Mark done. */
 'BUTTONS' |
@@ -81,9 +88,17 @@ export type TaskResultDisplay =
 
 // @public (undocumented)
 export type TaskResultInput = {
-    code: Scalars['String']['input'];
+    code?: InputMaybe<Scalars['String']['input']>;
     comment?: InputMaybe<Scalars['String']['input']>;
+    items?: InputMaybe<Array<TaskItemResultInput>>;
 };
+
+// @public (undocumented)
+export type TaskResultKind =
+/** One of the form's options, with a comment when the option requires one. */
+'CHOICE' |
+/** Each item of the request is approved or rejected on its own. */
+'ITEMS';
 
 // @public
 export type TaskResultOption = {

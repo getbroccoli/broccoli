@@ -7,7 +7,7 @@ import {
   PERMISSION_PROFILES,
   PrincipalSecurityContext,
 } from "@getbroccoli/sdk/security";
-import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
+import type { RecordType, RecordTypeRegistration } from "@getbroccoli/sdk/records";
 
 import { createAiSettingsService, createOwnerService } from "../core/instance";
 import { type CustomFields, customFieldsManifest } from "../core/customFields";
@@ -48,6 +48,7 @@ import {
   createRecordsHandle,
   historyCausesOf,
   recordProcessActions,
+  registrationOf,
 } from "../core/records";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { companyModule, createCompany } from "./company";
@@ -90,12 +91,12 @@ import {
   type ProcessActionRegistration,
   processesModule,
   type ReadTaskApprovalRecords,
-  type TaskApprovalRecord,
   type TriggeringEventRegistration,
 } from "../core/processes";
 import { createSlack, slackModule } from "./slack";
 import { liveBuildApprovals, sandboxesModule } from "./sandboxes";
 import { createTaskApprovalRecords } from "./taskApprovalRecords";
+import { createApprovalReadOrm } from "./approvalReadOrm";
 import { systemModule } from "./system";
 import {
   moduleFiles,
@@ -104,8 +105,12 @@ import {
   type OptionalModuleDependencies,
 } from "./optionalModule";
 import {
+  createTaskDecisionItemsLoader,
   createTaskService,
+  type DecideApprovalTask,
+  type ReadTaskDecisionItems,
   type ReadOutcomeLabels,
+  type TaskDecisionItems,
   TASK_TRIGGERING_EVENTS,
   taskRecordType,
   tasksModule,
@@ -127,7 +132,9 @@ const setup = { employee: createEmployeeSetupService(), document: createDocument
 /** Every module of the API, each given only the dependencies it uses. */
 /* eslint-disable max-lines -- the composition root: one line per module's wiring. */
 // eslint-disable-next-line broccoli/max-lines-per-function -- the composition root: one line per module's wiring.
-export function createModules(core: ModuleDependencies, settings: ModuleSettings): Modules {
+export function createModules(dependencies: ModuleDependencies, settings: ModuleSettings): Modules {
+  const { orm, readIn } = createApprovalReadOrm(dependencies.orm);
+  const core = { ...dependencies, orm };
   const { deployment, brandLookupUrl, slack, openRouter, broccoliAiUrl, resendApiUrl } = settings;
   // Built once: the Slack module serves it and the import reads Slack through it.
   const slackConnection = createSlack({ ...core, slack });
@@ -144,21 +151,24 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   }).readEmployeeNamesByUserIds;
   // Processes are built below, so a task reads its run's outcome only once the start has made them.
   const outcomeLabels: ReadOutcomeLabels = (db, taskId) => processes.readOutcomeLabels(db, taskId);
+  let decideApproval: DecideApprovalTask = () => Promise.resolve(null);
   const tasks = createTaskService({
     ...core,
     outcomeLabels,
+    decideApproval: (ctx, tx, input) => decideApproval(ctx, tx, input),
     isRecordTypeComposed: (recordType) =>
       Object.hasOwn(allRecordTypes, recordType) || CORE_TASK_SUBJECTS.has(recordType),
   });
   // Built below, once the start has the app pages and the record types they open; a task reads it
   // only once the start finished.
-  let readTaskApprovalRecords: ReadTaskApprovalRecords = () =>
-    Promise.resolve(new Map<string, TaskApprovalRecord>());
-  const taskApprovalRecords: ReadTaskApprovalRecords = (ctx, recordType, ids) =>
-    readTaskApprovalRecords(ctx, recordType, ids);
+  const taskApprovalRecords: ReadTaskApprovalRecords = (...args) =>
+    approvalRecords.readRecords(...args);
   // Approvals cancel through processes, which first need the record types the modules register.
   const approvals = createApprovalService({
     processes: { cancelRunOfRecord: (tx, cancel) => processes.cancelRunOfRecord(tx, cancel) },
+    // Items come from every record type approvals read, documents included.
+    canonicalRecordId: (recordType, recordId) =>
+      registrationOf(allRecordTypes, recordType as RecordType)?.canonicalId(recordId) ?? null,
   });
   // Built below; a call reaches it only once the start finished.
   const setFields: CustomFields["setFields"] = (...args) => customFields.setFields(...args);
@@ -237,6 +247,8 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   // Processes and notifications read the custom date and person fields through these.
   const recordTypesWithFields = customFields.addTo(recordTypes);
   const system = PrincipalSecurityContext.system();
+  let readTaskDecisionItems: ReadTaskDecisionItems = () =>
+    Promise.resolve(new Map<string, TaskDecisionItems>());
   const { notifications, emailTemplates } = createModuleNotifications({
     core,
     profiles,
@@ -246,6 +258,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     readMailer: () => mail.mailSettings.readMailer(system),
     readCompanyName: async () => (await company.readStoredCompany(system)).name ?? "",
     readOutcomeLabels: outcomeLabels,
+    readTaskDecisionItems: (...args) => readTaskDecisionItems(...args),
   });
   // The actions process steps may run, registered by the modules that own them.
   const actions = collectRegistrations<ProcessActionRegistration<unknown>>("process action", [
@@ -267,6 +280,17 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     ...core,
     tasks,
     people,
+    readTaskApprovalRecords: taskApprovalRecords,
+    readApprovalItemIds: (...args) => approvalRecords.readItemIds(...args),
+    notifyDecidedForAssignee: async (tx, decision) => {
+      await notifications.trusted(tx).notify({
+        recipientEmployeeId: decision.assigneeEmployeeId,
+        byEmployeeId: decision.deciderEmployeeId,
+        emailTemplateKey: "tasks.task_decided_for",
+        record: { recordType: "task", recordId: decision.taskId },
+        key: `task_decided_for:${decision.taskId}`,
+      });
+    },
     workingCalendars: createWorkingCalendarsAdapter({ employees, bankHolidays }),
     recordTypes: recordTypesWithFields,
     triggeringEvents,
@@ -274,6 +298,9 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       findPendingJobValues(tx, "processes.startRunsAfterCommit", "versionId"),
     actions,
   });
+  decideApproval = (ctx, tx, input) => processes.decideApproval(ctx, tx, input);
+  readTaskDecisionItems = processes.readTaskDecisionItems;
+  const decisionItems = createTaskDecisionItemsLoader(readTaskDecisionItems);
   // After the ports, so a page's record list meets only well-formed ones; before the notify steps,
   // which read the process steps.
   const checkedProcesses = checkManualProcesses(pageDeclarations, actions, triggeringEvents);
@@ -376,13 +403,20 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     }),
     sandboxesModule(settings, buildApprovals, appMenuPaths, employeeNamesByUserIds),
     ...optionalModules,
-    tasksModule({ ...core, tasks, customFields }),
+    tasksModule({
+      ...core,
+      tasks,
+      customFields,
+      decisionItems,
+      approveTasks: (ctx, input) => processes.approveTasks(ctx, input),
+    }),
     processesModule({
       logger: core.logger,
       processes,
       manualProcesses,
       tasks,
       readTaskApprovalRecords: taskApprovalRecords,
+      decisionItems,
     }),
     notificationsModule({ logger: core.logger, notifications }),
     approvalsModule({ logger: core.logger, approvals }),
@@ -425,8 +459,9 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   const listViews = createListViewService({ orm: core.orm, logger: core.logger });
   // One app-page service: the manifest opens records through it, and so does a task's approval link.
   const appPages = problems.need(() => createAppPages(core, pageDeclarations, allRecordTypes));
-  readTaskApprovalRecords = createTaskApprovalRecords({
+  const approvalRecords = createTaskApprovalRecords({
     orm: core.orm,
+    readIn,
     logger: core.logger,
     registry: allRecordTypes,
     records,

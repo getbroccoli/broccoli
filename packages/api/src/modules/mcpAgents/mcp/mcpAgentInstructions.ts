@@ -11,7 +11,7 @@ const INSTRUCTIONS = [
   "🥦 You're in Broccoli, acting as the signed-in person: you see and change only what they can.",
   "Start with who_am_i; it gives today's date for working out dates.",
   `Broccoli takes at most ${CALLS_PER_PERSON_PER_MINUTE} calls a minute for each person. A rate-limited call says how many seconds to wait before trying again.`,
-  "To decide a task such as an approval, if show_approval appears in tools/list, call it: the person presses a button on its card. You never decide yourself. Also give the person the task's link, since not every chat shows the card.",
+  "For a task with cardMode DECIDE_WITH_CARD_BUTTONS, use show_approval when available so the person can press a button. For DECIDE_THROUGH_LINK, give the person the task's link: item approvals are decided in Broccoli. You never decide yourself.",
   "Before building, changing or debugging a Broccoli module, read sandbox_module_guide.",
   "Begin every answer that uses Broccoli with 🥦.",
 ];

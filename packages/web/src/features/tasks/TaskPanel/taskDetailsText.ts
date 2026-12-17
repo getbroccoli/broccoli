@@ -1,0 +1,29 @@
+import type { Outcome, TaskRow } from "../taskText";
+import { formatTaskDay, outcomeText, personName, resultText } from "../taskText";
+import { t } from "@/i18n";
+
+/** What a finished task gave, as its header says it: its outcome, or its result as its form labels it. */
+export function resultLine(task: TaskRow, outcome: Outcome | null): string {
+  return outcome
+    ? outcomeText(outcome)
+    : t("tasks.panel.result", { result: resultText(task.result!) });
+}
+
+/** Who learns of it once done: the asker, who sees a decision with its comment, or nobody. */
+export function ifDoneText(task: TaskRow, asked: boolean, decides: boolean): string {
+  if (!task.askedBy || asked) return t("tasks.panel.ifDoneNobody");
+  const name = task.askedBy.firstName;
+  return t(decides ? "tasks.panel.ifDecideAsker" : "tasks.panel.ifDoneAsker", { name });
+}
+
+/** Who asked, or how it ended; a process's task names its process in its own section instead. */
+export function hasOrigin(task: TaskRow): boolean {
+  return Boolean(task.askedBy) || task.status !== "TO_DO";
+}
+
+/** Who asked for the task, which has someone who asked. */
+export function originLine(task: TaskRow, asked: boolean): string {
+  const date = formatTaskDay(task.createdAt);
+  if (asked) return t("tasks.panel.youAsked", { name: task.assignee.firstName, date });
+  return t("tasks.panel.askedBy", { name: personName(task.askedBy), date });
+}

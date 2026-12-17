@@ -39,6 +39,7 @@ export {
 export { createWriteModeService, type WriteModeService } from "./writeModeService";
 export {
   createRecordPortService,
+  MAX_RECORD_READ_IDS,
   type ReadEmployeeNames,
   type RecordListPage,
   type RecordPortService,

@@ -5,17 +5,37 @@
 ```ts
 
 // @public
+export interface ApprovalFinishedItem {
+    // (undocumented)
+    code: "approved" | "rejected";
+    // (undocumented)
+    comment?: string;
+    // (undocumented)
+    recordId: string;
+    // (undocumented)
+    recordType: string;
+}
+
+// @public
+export interface ApprovalFinishedOutcome {
+    // (undocumented)
+    byEmployeeId: string | null;
+    // (undocumented)
+    code: string;
+    // (undocumented)
+    comment: string | null;
+    onBehalfOfEmployeeId: string | null;
+}
+
+// @public
 export interface ApprovalFinishedPayload {
     // (undocumented)
     approvalProcessKey: string;
     // (undocumented)
-    endedWithoutOutcome: "run_cancelled" | "no_approver" | null;
+    endedWithoutOutcome: "run_cancelled" | "no_approver" | "replaced" | null;
+    items: ApprovalFinishedItem[];
     // (undocumented)
-    outcome: {
-        code: string;
-        comment: string | null;
-        byEmployeeId: string | null;
-    } | null;
+    outcome: ApprovalFinishedOutcome | null;
     // (undocumented)
     recordId: string;
     // (undocumented)
@@ -28,19 +48,34 @@ export interface ApprovalFinishedPayload {
 export type ApprovalProcessKey = typeof MANAGER_APPROVAL | typeof OWNER_APPROVAL;
 
 // @public
+export interface ApprovalRecord {
+    // (undocumented)
+    recordId: string;
+    // (undocumented)
+    recordType: string;
+}
+
+// @public
 export interface ApprovalRequest {
     // (undocumented)
     approvalProcessKey: string;
     description?: string | null;
+    items?: readonly ApprovalRequestItem[];
     // (undocumented)
-    record: {
-        recordType: string;
-        recordId: string;
-    };
+    record: ApprovalRecord;
     // (undocumented)
     requesterEmployeeId: string;
+    requireRejectReason?: boolean;
     // (undocumented)
     title: string;
+}
+
+// @public
+export interface ApprovalRequestedItem {
+    // (undocumented)
+    recordId: string;
+    // (undocumented)
+    recordType: string;
 }
 
 // @public
@@ -49,14 +84,22 @@ export interface ApprovalRequestedPayload {
     approvalProcessKey: string;
     // (undocumented)
     description: string | null;
+    items: ApprovalRequestedItem[];
     // (undocumented)
     recordId: string;
     // (undocumented)
     recordType: string;
     // (undocumented)
     requesterEmployeeId: string;
+    requireRejectReason: boolean;
     // (undocumented)
     title: string;
+}
+
+// @public
+export interface ApprovalRequestItem {
+    // (undocumented)
+    record: ApprovalRecord;
 }
 
 // @public

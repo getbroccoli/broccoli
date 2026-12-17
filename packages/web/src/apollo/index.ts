@@ -9,6 +9,7 @@ export {
 } from "./accessReset";
 export {
   type ChangedRecord,
+  forgetHistoryOf,
   hasBroadRecordChange,
   markRecordsStale,
   onRecordChanged,

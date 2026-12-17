@@ -116,25 +116,27 @@ test("keeps the manager's waiting task and sends the next request to the owner",
   expect(ownerTasks.needsYou).toMatchObject([{ record: { recordId: second.id }, status: "to_do" }]);
 });
 
-test("cancels an owner approval without a task when the owner has no employee", async ({
+test("asks the requester to approve when the owner has no employee and nobody else can", async ({
   orm,
   seed,
 }) => {
-  const { requests, requester, input, processes, changeAnnualLeaveApproval } =
+  const { requests, requester, input, tasks, processes, changeAnnualLeaveApproval } =
     await leaveRequestSetup(orm, seed);
   await seed.owner();
   await changeAnnualLeaveApproval("owner_approval");
 
   const request = await requests.requestTimeOff(requester, input);
 
-  expect(request.status).toBe("cancelled");
-  expect((await requests.readStatuses(requester, [request.id])).get(request.id)).toMatchObject({
-    status: "cancelled",
-    decision: null,
-  });
+  expect(request.status).toBe("pending_approval");
   const [run] = await processes.listRuns(ADMIN, "owner_approval");
   expect((await processes.readRun(ADMIN, run!.id)).steps).toMatchObject([
-    { skipReason: "no_assignee_for_step", task: null },
+    {
+      assigneeNote: "assignee_is_requester_because_no_other_approver",
+      task: { assigneeEmployeeId: input.employeeId, status: "to_do" },
+    },
+  ]);
+  expect((await tasks.listMyTasks(requester)).needsYou).toMatchObject([
+    { record: { recordId: request.id } },
   ]);
 });
 

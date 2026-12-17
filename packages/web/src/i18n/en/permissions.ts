@@ -55,6 +55,7 @@ export const permissionsEn = {
   "settings.permissions.operationLabel.moduleOptions": "Module options",
   "settings.permissions.operationLabel.terms": "Terms and working weeks",
   "settings.permissions.operationLabel.labels": "Labels",
+  "settings.permissions.operationLabel.approveForOthers": "Approve for others",
   "settings.permissions.operationLabel.turnModulesOnAndOff": "Turn modules on and off",
   "settings.permissions.operationLabel.documentCategories": "Document categories",
   "settings.permissions.operationLabel.resetWorkspace": "Reset the workspace",
@@ -69,6 +70,8 @@ export const permissionsEn = {
     "Change terms and working weeks, and publish terms to people.",
   "settings.permissions.operationDescription.labels":
     "Create, rename, recolour and archive shared labels.",
+  "settings.permissions.operationDescription.approveForOthers":
+    "Decide approval requests on behalf of another person, with a comment.",
   "settings.permissions.operationDescription.turnModulesOnAndOff":
     "Turn optional modules on and off in Settings › Modules.",
   "settings.permissions.operationDescription.documentCategories":

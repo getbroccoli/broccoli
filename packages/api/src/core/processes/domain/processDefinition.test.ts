@@ -344,12 +344,11 @@ test("parses a step without a result form as null", () => {
   expect(parsed.steps[0]).toHaveProperty("task.resultForm", null);
 });
 
-test("refuses a definition with an invalid result form", () => {
-  const definition = welcomeDefinition({
-    kind: "choice",
-    options: [{ code: "yes", label: "Yes" }],
-  });
-
+test.for([
+  { form: { kind: "choice", options: [{ code: "yes", label: "Yes" }] }, name: "one choice" },
+  { form: { kind: "items" }, name: "an item result form" },
+])("refuses a task step declared with $name", ({ form }) => {
+  const definition = welcomeDefinition(form);
   expect(() => parseProcessDefinition(1, definition, catalog)).toThrow();
 });
 

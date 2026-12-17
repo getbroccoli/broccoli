@@ -46,7 +46,11 @@ export async function leaveRequestSetup(
   );
   const approvals = approvalService(orm, { today, transact, recordTypes });
   const timeOff = timeOffService(orm, { today: today() });
-  const tasks = taskService(orm, { transact });
+  const processes = processService(orm, { today, transact, recordTypes });
+  const tasks = taskService(orm, {
+    transact,
+    decideApproval: (ctx, tx, input) => processes.decideApproval(ctx, tx, input),
+  });
   const requests = createTimeOffRequestService({
     orm,
     employees: employeesHandle(orm),
@@ -102,7 +106,7 @@ export async function leaveRequestSetup(
       profiles: ["EMPLOYEE"],
       agentConnection: { id: "amira-agent", scopes: ["broccoli:read", "broccoli:write"] },
     }),
-    processes: processService(orm, { today, transact, recordTypes }),
+    processes,
   };
 }
 

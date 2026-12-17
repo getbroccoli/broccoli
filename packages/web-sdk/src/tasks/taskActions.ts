@@ -1,12 +1,33 @@
 import { createContext, use } from "react";
 
 import type { RefetchQuery } from "../data";
-import type { TaskResultDisplay, TaskResultInput, TaskResultOption } from "../graphql";
+import type {
+  TaskResultDisplay,
+  TaskResultInput,
+  TaskResultKind,
+  TaskResultOption,
+} from "../graphql";
+
+/** One option of a choice form. */
+export type TaskDecisionOption = Pick<TaskResultOption, "code" | "label" | "commentRequired">;
+
+/** One item of an items form, as this reader may see it. */
+export interface TaskDecisionItem {
+  position: number;
+  /** Omitted by consumers whose queries predate the explicit access state. */
+  readable?: boolean;
+  title: string | null;
+  openPage: { label: string; path: string } | null;
+}
 
 /** A task's result form, as its decision shows it. */
 export interface TaskDecisionForm {
-  display: TaskResultDisplay;
-  options: Pick<TaskResultOption, "code" | "label" | "commentRequired">[];
+  /** Absent on older module queries, which only ask for a choice form. */
+  kind?: TaskResultKind;
+  display?: TaskResultDisplay | null;
+  options?: TaskDecisionOption[];
+  items?: TaskDecisionItem[];
+  requireRejectReason?: boolean;
 }
 
 /**
@@ -15,7 +36,11 @@ export interface TaskDecisionForm {
  */
 export type UseTaskActions = (options: { refetch: RefetchQuery[] }) => {
   isPending: boolean;
-  markDone: (id: string, result: TaskResultInput) => Promise<MarkDoneOutcome>;
+  markDone: (
+    id: string,
+    result: TaskResultInput,
+    options?: { forAssignee?: boolean; fromDialog?: boolean },
+  ) => Promise<MarkDoneOutcome>;
 };
 
 /**

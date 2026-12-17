@@ -3,33 +3,30 @@ import type { CalendarDate } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
-import type { NewTask, TaskService } from "../../tasks";
+import type { TaskService } from "../../tasks";
 import { processRepository, processVersionRepository, runStepRepository } from "../db";
 import {
   type ActionStep,
-  addDayOffset,
-  type AssigneeCandidates,
-  type IsWorkingDay,
   type ProcessDefinition,
   type ProcessRun,
   type ProcessRunFields,
   decideWaitingSteps,
   readStoredDefinition,
   recordEmployeeFields,
-  resolveAssignee,
   type RunStep,
   startReadySteps,
   type StepStart,
-  type TaskStep,
+  type TriggerEvent,
 } from "../domain";
 import type { PeoplePort, RunSubject, WorkingCalendarsPort } from "../ports";
+import { approvalRequesterOf, assigneeFrom, logApprovalFallbacks } from "./approvalStepAssignment";
 import { readAssigneeCandidates } from "./readAssigneeCandidates";
 import type { RegisteredActions } from "../domain";
-import { askerOf, filled } from "./stepTaskText";
 import type { DefinitionReader, ProcessRecordTypes } from "./runStarter";
+import { filled } from "./stepTaskText";
+import { createStepTasks, type StepsPlan, waitingRow, withTaskIds } from "./stepTasks";
 
-/** A process's own task type: a step's to-do, whose done step processes follows. */
-export const PROCESS_STEP_TO_DO = "process_step_to_do";
+export { PROCESS_STEP_TO_DO } from "./stepTasks";
 
 /** Starts a run's steps: who gets each step's task, the task, and its due date. */
 export interface StepStarter {
@@ -56,9 +53,13 @@ export interface StepStarter {
 /** What a new run's first steps need, before the run is stored. */
 export interface FirstStepsInput {
   definition: ProcessDefinition;
+  /** The process's key and whether Broccoli built it, for the approval runtime rules. */
+  processKey: string;
+  builtIn: boolean;
   /** The record the run is about, whose employee fields an assignee rule may name. */
   record: { recordType: string; recordId: string };
   subject: RunSubject | null;
+  triggerEvent: TriggerEvent | null;
   /** The day its first steps' assignees are found on, and its due dates count from. */
   startDay: CalendarDate;
 }
@@ -74,7 +75,6 @@ export interface FirstSteps {
 /** A stored new run with its first steps, to save. */
 export interface NewRunSteps extends FirstStepsInput {
   run: ProcessRunFields;
-  processKey: string;
   first: FirstSteps;
 }
 
@@ -97,19 +97,23 @@ export function createStepStarter(dependencies: StepStarterDependencies): StepSt
       const candidates = await readAssigneeCandidates(
         { people, recordTypes },
         tx,
-        runs.map(({ subject, startDay, definition, record }) => ({
-          subject,
-          day: startDay,
-          employeeFields: recordEmployeeFields(definition),
-          record,
-        })),
+        runs.map(
+          ({ subject, startDay, definition, record, processKey, builtIn, triggerEvent }) => ({
+            subject,
+            day: startDay,
+            employeeFields: recordEmployeeFields(definition),
+            record,
+            processKey,
+            requesterEmployeeId: approvalRequesterOf(processKey, builtIn, triggerEvent),
+          }),
+        ),
       );
       const now = new Date();
-      return runs.map(({ definition }, index) =>
+      return runs.map(({ definition, processKey, builtIn, triggerEvent }, index) =>
         startReadySteps(
           definition.steps,
           definition.steps.map(({ key }) => waitingRow(key)),
-          assigneeFrom(candidates[index]!),
+          assigneeFrom(candidates[index]!, { processKey, builtIn, triggerEvent }),
           now,
         ),
       );
@@ -122,6 +126,9 @@ export function createStepStarter(dependencies: StepStarterDependencies): StepSt
         first.progress.map((row) => ({ ...row, runId: run.id })),
       );
       await runStepRepository(tx).insertSteps(withTaskIds(plans, progress, taskIds).flat());
+      for (const { run, first, processKey, builtIn } of runs) {
+        logApprovalFallbacks(logger, run.id, processKey, builtIn, first.progress);
+      }
       for (const { run, first } of runs) {
         await runActions(dependencies, tx, run, first.completedActions);
       }
@@ -168,7 +175,7 @@ async function startReadyStepsOf(
   run: ProcessRun,
   day: CalendarDate,
 ): Promise<ProcessRun> {
-  const { tasks, people, workingCalendars, definitionOf, recordTypes } = dependencies;
+  const { people, definitionOf, recordTypes } = dependencies;
   if (!run.steps.some(({ status }) => status === "step_waiting_to_start")) return run;
   const processes = processRepository(tx);
   const [version] = await processVersionRepository(tx).findVersions([run.processVersionId]);
@@ -177,21 +184,57 @@ async function startReadyStepsOf(
   if (ready.length + notReached.length === 0) return run;
   const subject = await readSubject(people, tx, run);
   const record = { recordType: run.recordType, recordId: run.recordId };
-  const [candidates] = await readAssigneeCandidates({ people, recordTypes }, tx, [
-    { subject, day, employeeFields: recordEmployeeFields(definition), record },
-  ]);
   const now = new Date();
-  const next = startReadySteps(definition.steps, run.steps, assigneeFrom(candidates!), now);
   const [process] = await processes.findProcessesByIds([run.processId]);
-  const plan = {
+  const processKey = process!.key;
+  const builtIn = process!.builtIn;
+  const [candidates] = await readAssigneeCandidates({ people, recordTypes }, tx, [
+    {
+      subject,
+      day,
+      employeeFields: recordEmployeeFields(definition),
+      record,
+      processKey,
+      requesterEmployeeId: approvalRequesterOf(processKey, builtIn, run.triggerEvent),
+    },
+  ]);
+  const next = startReadySteps(
+    definition.steps,
+    run.steps,
+    assigneeFrom(candidates!, { processKey, builtIn, triggerEvent: run.triggerEvent }),
+    now,
+  );
+  logStartedFallbacks(dependencies, { run, processKey, builtIn, next });
+  const plan: StepsPlan = {
     run,
     record,
-    processKey: process!.key,
+    processKey,
+    builtIn,
+    triggerEvent: run.triggerEvent,
     subject,
     startDay: run.startDay,
     definition,
     starts: next.starts,
   };
+  return saveDecidedSteps(dependencies, tx, { run, plan, next, now });
+}
+
+async function saveDecidedSteps(
+  dependencies: StepStarterDependencies,
+  tx: Tx,
+  {
+    run,
+    plan,
+    next,
+    now,
+  }: {
+    run: ProcessRun;
+    plan: StepsPlan;
+    next: ReturnType<typeof startReadySteps>;
+    now: Date;
+  },
+): Promise<ProcessRun> {
+  const { tasks, workingCalendars } = dependencies;
   const statusBefore = new Map(run.steps.map(({ stepKey, status }) => [stepKey, status]));
   const [decided] = withTaskIds(
     [plan],
@@ -202,6 +245,33 @@ async function startReadyStepsOf(
   const changed = run.withDecidedSteps(decided!, now);
   await runActions(dependencies, tx, changed, next.completedActions);
   return changed;
+}
+
+function logStartedFallbacks(
+  dependencies: StepStarterDependencies,
+  {
+    run,
+    processKey,
+    builtIn,
+    next,
+  }: {
+    run: ProcessRun;
+    processKey: string;
+    builtIn: boolean;
+    next: ReturnType<typeof startReadySteps>;
+  },
+): void {
+  const startedKeys = new Set(next.starts.map(({ step }) => step.key));
+  logApprovalFallbacks(
+    dependencies.logger,
+    run.id,
+    processKey,
+    builtIn,
+    next.progress.filter(
+      ({ stepKey, status }) =>
+        status === "step_awaiting_task_completion" && startedKeys.has(stepKey),
+    ),
+  );
 }
 
 /**
@@ -235,17 +305,6 @@ async function runActions(
   }
 }
 
-/** The steps starting together in one run, with what their tasks need. */
-interface StepsPlan extends FirstStepsInput {
-  run: ProcessRunFields;
-  processKey: string;
-  starts: StepStart[];
-}
-
-function assigneeFrom(candidates: AssigneeCandidates) {
-  return (step: TaskStep) => resolveAssignee(step.task.assignee, candidates);
-}
-
 async function readSubject(
   people: PeoplePort,
   tx: Tx,
@@ -253,95 +312,4 @@ async function readSubject(
 ): Promise<RunSubject | null> {
   if (!subjectEmployeeId) return null;
   return (await people.readPeople(tx, [subjectEmployeeId])).get(subjectEmployeeId) ?? null;
-}
-
-/** Each plan's step tasks, created as Broccoli; their ids come back in the order of `plans`. */
-async function createStepTasks(
-  { tasks, workingCalendars }: { tasks: TaskService; workingCalendars: WorkingCalendarsPort },
-  tx: Tx,
-  plans: readonly StepsPlan[],
-): Promise<string[]> {
-  const workingDays = await workingCalendars.readWorkingDays(tx, {
-    employeeIds: subjectsCountingBusinessDays(plans),
-    days: plans.map(({ startDay }) => startDay),
-  });
-  const created = await tasks.createTasks(
-    PrincipalSecurityContext.system(),
-    tx,
-    plans.flatMap((plan) => newTasksOf(plan, workingDays.get(plan.subject?.id ?? "") ?? null)),
-  );
-  return created.map(({ id }) => id);
-}
-
-/** The subjects of plans with a step due in business days, which count their own working days. */
-function subjectsCountingBusinessDays(plans: readonly StepsPlan[]): string[] {
-  const ids = plans.flatMap(({ starts, subject }) =>
-    subject && starts.some(({ step }) => step.task.due.unit === "business_days")
-      ? [subject.id]
-      : [],
-  );
-  return [...new Set(ids)];
-}
-
-/** The tasks of a plan's assigned step starts, due their offset after its start day. */
-function newTasksOf(
-  { run, processKey, subject, startDay, starts }: StepsPlan,
-  isWorkingDay: IsWorkingDay | null,
-): NewTask[] {
-  return starts.flatMap(({ step, assignee }) =>
-    assignee
-      ? [
-          {
-            type: PROCESS_STEP_TO_DO,
-            sourceKey: processKey,
-            title: filled(step.task.title, subject, run.triggerEvent),
-            description:
-              step.task.description === null
-                ? null
-                : filled(step.task.description, subject, run.triggerEvent),
-            assigneeEmployeeId: assignee.employeeId,
-            askedByEmployeeId: askerOf(step.task.askedBy, run.triggerEvent),
-            subjectEmployeeId: subject?.id ?? null,
-            record: { recordType: run.recordType, recordId: run.recordId },
-            dueDate: addDayOffset(startDay, step.task.due, isWorkingDay),
-            resultForm: step.task.resultForm,
-            cause: { kind: "PROCESS_RUN", ref: run.id },
-          },
-        ]
-      : [],
-  );
-}
-
-/**
- * Each plan's progress rows, the steps it started given the tasks created for them: `taskIds`
- * follows the plans' assigned starts, in order.
- */
-function withTaskIds(
-  plans: readonly StepsPlan[],
-  progress: readonly (readonly RunStep[])[],
-  taskIds: readonly string[],
-): RunStep[][] {
-  let next = 0;
-  return plans.map(({ starts }, index) => {
-    const taskIdOf = new Map(
-      starts.flatMap(({ step, assignee }) => (assignee ? [[step.key, taskIds[next++]!]] : [])),
-    );
-    return progress[index]!.map((row) => ({
-      ...row,
-      taskId: taskIdOf.get(row.stepKey) ?? row.taskId,
-    }));
-  });
-}
-
-function waitingRow(stepKey: string): RunStep {
-  return {
-    runId: "",
-    stepKey,
-    status: "step_waiting_to_start",
-    taskId: null,
-    assigneeNote: null,
-    skipReason: null,
-    finishedAt: null,
-    result: null,
-  };
 }

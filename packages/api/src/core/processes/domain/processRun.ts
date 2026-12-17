@@ -36,6 +36,7 @@ export const CANCEL_CAUSES = [
   "cancelled_because_step_assignee_was_removed",
   "cancelled_because_subject_was_removed",
   "cancelled_because_record_was_withdrawn",
+  "cancelled_because_request_was_replaced",
   "cancelled_because_person_left",
   "cancelled_because_process_changed",
 ] as const;

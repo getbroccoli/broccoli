@@ -80,6 +80,14 @@ export interface RunCause {
   outcome: RunOutcome | null;
 }
 
+/** A task's approval subject key and the task id used to load its item rows. */
+export type TaskApprovalView = {
+  subject: TaskApprovalSubjectKey;
+  taskId: string;
+  /** Whether the task decides each item, so its approval has item rows to read. */
+  decidesItems: boolean;
+};
+
 /** A run's outcome as its outcome step's readers see it: the result, labelled as an outcome. */
 export interface RunOutcome {
   code: string;

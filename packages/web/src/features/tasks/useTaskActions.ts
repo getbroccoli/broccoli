@@ -52,8 +52,16 @@ export function useTaskActions({ refetch }: { refetch?: RefetchQuery[] } = {}) {
      * Resolves DONE once marked done, REFUSED when the API refused it, such as for a change someone
      * made first, and FAILED when it may not have reached the API; a failure shows its reason.
      */
-    markDone: (id: string, result?: TaskResultInput): Promise<MarkDoneOutcome> =>
-      markDone({ variables: { input: { id, result } } }).then(
+    markDone: (
+      id: string,
+      result?: TaskResultInput,
+      options?: { forAssignee?: boolean; fromDialog?: boolean },
+    ): Promise<MarkDoneOutcome> =>
+      markDone({
+        variables: {
+          input: { id, result, ...options },
+        },
+      }).then(
         (payload) => {
           // A decision ends as its outcome: the person reads what they decided, not "Marked done".
           const outcome = payload.task && taskOutcome(payload.task);

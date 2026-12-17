@@ -1,4 +1,3 @@
-import { ApplicationError } from "@getbroccoli/sdk";
 import { parseUuid } from "@getbroccoli/sdk";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
@@ -10,15 +9,17 @@ import type { HistoryLine } from "@getbroccoli/sdk/records";
 import { createRecordHistoryReaderService, createRecordHistoryService } from "../../records";
 import { taskRepository } from "../db";
 import { createTasks, DIRECT_EDIT, type NewTask, requireText, type TaskCause } from "./createTasks";
-import { issueDecisionToken, redeemDecisionToken } from "./decisionTokens";
 import {
-  groupMyTasks,
-  type MyTasks,
-  resolvedRecentlySince,
-  resultText,
-  type Task,
-} from "../domain";
+  appendStatusChange,
+  lockVisible,
+  markDoneIn,
+  notFound,
+  requireVisible,
+} from "./taskCompletion";
+import { issueDecisionToken, redeemDecisionToken } from "./decisionTokens";
+import { groupMyTasks, type MyTasks, resolvedRecentlySince, type Task } from "../domain";
 import { taskRecordType } from "./taskRecordType";
+import type { DecideApprovalTask, MarkDoneInput } from "./taskDecisionTypes";
 
 /**
  * Work asked of people: created by features, read and finished by the people who hold or asked
@@ -65,12 +66,12 @@ export interface TaskService extends Tasks {
   readTask(ctx: SecurityContext, taskId: string): Promise<Task>;
   /**
    * A one-time token for deciding this task on a card in the caller's connected agent: their own
-   * open task with a result form; valid for an hour, for this connection only.
+   * open choice task; valid for an hour, for this connection only. Item tasks get a link only.
    */
   issueDecisionToken(
     ctx: SecurityContext,
     taskId: string,
-  ): Promise<{ task: Task; token: string; expiresAt: Date }>;
+  ): Promise<{ task: Task } & Awaited<ReturnType<typeof issueDecisionToken>>>;
   /** A task's history, newest first, for its assignee and the person who asked; others get FORBIDDEN. */
   readTaskHistory(
     ctx: SecurityContext,
@@ -82,6 +83,39 @@ export interface TaskService extends Tasks {
    * feature follows from the task's status change before the commit, in the same transaction.
    */
   markDone(ctx: SecurityContext, taskId: string, input?: MarkDoneInput): Promise<TaskChange>;
+  /**
+   * Trusted, for the approval completion service: locks the task for a decision. The assignee path
+   * checks the caller sees it as `markDone` does; deciding for locks any task by id.
+   */
+  lockForDecision(
+    ctx: SecurityContext,
+    tx: Tx,
+    taskId: string,
+    forAssignee: boolean,
+  ): Promise<Task>;
+  /**
+   * Trusted, for the approval completion service: an agent's call uses up the card token of the
+   * locked task in `tx`, before the result is checked; a person's call needs none.
+   */
+  redeemDecisionToken(
+    ctx: SecurityContext,
+    tx: Tx,
+    input: { taskId: string; decisionToken?: string | null },
+  ): Promise<void>;
+  /**
+   * Trusted, for the approval completion service: saves the locked task done as
+   * `deciderEmployeeId`, with `result` and `historyReason`.
+   */
+  completeDecision(
+    ctx: SecurityContext,
+    tx: Tx,
+    input: {
+      task: Task;
+      deciderEmployeeId: string;
+      result: TaskResult;
+      historyReason: string;
+    },
+  ): Promise<TaskChange>;
   /**
    * Trusted, for processes: Mark done in `tx`, as `markDone` checks it, locking the task first; the
    * feature's change in the same transaction follows.
@@ -106,14 +140,6 @@ export interface TaskService extends Tasks {
   resetTasks(ctx: SecurityContext, tx: Tx): Promise<void>;
 }
 
-/** What the assignee gives with Mark done. */
-export interface MarkDoneInput {
-  /** Required by a task with a form, refused by one without. */
-  result?: TaskResult | null;
-  /** Required when a connected agent calls: the token of the card the person pressed. */
-  decisionToken?: string | null;
-}
-
 /** A task after a change, with the history line the change appended. */
 export interface TaskChange {
   task: Task;
@@ -133,10 +159,13 @@ export function createTaskService({
   logger,
   outcomeLabels,
   isRecordTypeComposed = () => true,
+  decideApproval,
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   outcomeLabels: ReadOutcomeLabels;
   /** False for the record types of a module that is off, whose tasks wait until it is on again. */
   isRecordTypeComposed?: (recordType: string) => boolean;
+  /** Decides approval tasks through processes; null lets plain tasks through. */
+  decideApproval?: DecideApprovalTask;
 }): TaskService {
   const historyReader = createRecordHistoryReaderService(orm, { task: taskRecordType(orm) });
   const cancelInTransaction: TaskService["cancelInTransaction"] = async (
@@ -235,21 +264,64 @@ export function createTaskService({
       }),
 
     async markDone(ctx, taskId, input) {
-      const done = await transact((tx) => markDoneIn(ctx, tx, taskId, outcomeLabels, input));
-      logger.info(
-        {
-          taskId: done.task.id,
-          type: done.task.type,
-          resultCode: done.task.result?.code ?? null,
-          agentConnectionId: ctx.agentConnection?.id ?? null,
-        },
-        "Task marked done",
-      );
-      return done;
+      const outcome = await transact(async (tx) => {
+        if (decideApproval) {
+          const decided = await decideApproval(ctx, tx, { ...input, taskId });
+          if (decided) return decided;
+        }
+        if (input?.forAssignee) throw notFound();
+        return {
+          change: await markDoneIn(ctx, tx, taskId, outcomeLabels, input),
+          log: null,
+        };
+      });
+      if (outcome.log) {
+        logger.info(outcome.log, "Approval decided");
+      } else {
+        const done = outcome.change;
+        logger.info(
+          {
+            taskId: done.task.id,
+            type: done.task.type,
+            resultCode: done.task.result?.code ?? null,
+            agentConnectionId: ctx.agentConnection?.id ?? null,
+          },
+          "Task marked done",
+        );
+      }
+      return outcome.change;
     },
 
     markDoneInTransaction: (ctx, tx, taskId, input) =>
       markDoneIn(ctx, tx, taskId, outcomeLabels, input),
+
+    async lockForDecision(ctx, tx, taskId, forAssignee) {
+      if (!forAssignee) return (await lockVisible(ctx, tx, taskId)).task;
+      const id = parseUuid(taskId);
+      if (!id) throw notFound();
+      const task = await taskRepository(tx).lockById(id);
+      if (!task) throw notFound();
+      return task;
+    },
+
+    async redeemDecisionToken(ctx, tx, { taskId, decisionToken }) {
+      if (ctx.agentConnection) {
+        await redeemDecisionToken(tx, ctx, { taskId, token: decisionToken ?? null });
+      }
+    },
+
+    async completeDecision(ctx, tx, { task, deciderEmployeeId, result, historyReason }) {
+      const saved = await taskRepository(tx).saveStatus(
+        task.markDoneFor(deciderEmployeeId, new Date(), result),
+      );
+      return {
+        task: saved,
+        historyLine: await appendStatusChange(ctx, tx, task, saved, {
+          outcomeLabels,
+          historyReason,
+        }),
+      };
+    },
 
     async deleteTask(ctx, taskId) {
       const deleted = await transact(async (tx) => {
@@ -286,96 +358,6 @@ export function createTaskService({
       await history.purge(tx, "task");
     },
   };
-}
-
-/** The assignee finishes the task in `tx`, with a result when it has a form, and appends the change. */
-async function markDoneIn(
-  ctx: SecurityContext,
-  tx: Tx,
-  taskId: string,
-  outcomeLabels: ReadOutcomeLabels,
-  { result = null, decisionToken = null }: MarkDoneInput = {},
-): Promise<TaskChange> {
-  const { task, employeeId } = await lockVisible(ctx, tx, taskId);
-  // An agent decides only through a card a person pressed.
-  if (ctx.agentConnection) {
-    await redeemDecisionToken(tx, ctx, { taskId: task.id, token: decisionToken });
-  }
-  const saved = await taskRepository(tx).saveStatus(task.markDone(employeeId, new Date(), result));
-  return {
-    task: saved,
-    historyLine: await appendStatusChange(ctx, tx, task, saved, { outcomeLabels }),
-  };
-}
-
-/** The task, locked in `tx` so the first change wins, if the caller holds or asked for it. */
-export async function lockVisible(
-  ctx: SecurityContext,
-  tx: Tx,
-  taskId: string,
-): Promise<{ task: Task; employeeId: string }> {
-  const id = parseUuid(taskId);
-  if (!id) throw notFound();
-  const tasks = taskRepository(tx);
-  // Only its participants take the lock, so others never wait on or hold up its changes.
-  requireVisible(ctx, await tasks.findById(id));
-  return requireVisible(ctx, await tasks.lockById(id));
-}
-
-/** Appends the status change to the task's history and publishes it. */
-async function appendStatusChange(
-  ctx: SecurityContext,
-  tx: Tx,
-  before: Task,
-  after: Task,
-  { outcomeLabels, cause = DIRECT_EDIT }: { outcomeLabels: ReadOutcomeLabels; cause?: TaskCause },
-): Promise<HistoryLine> {
-  tx.publish("tasks.task_status_changed", {
-    taskId: after.id,
-    from: before.status,
-    to: after.status,
-    byEmployeeId: ctx.user?.employeeId ?? null,
-    result: after.result,
-  });
-  const [line] = await history.append(ctx, tx, {
-    recordType: "task",
-    operation: "UPDATED",
-    cause,
-    reason: await changeReason(tx, after, outcomeLabels),
-    records: [
-      {
-        recordId: after.id,
-        changes: [{ field: "status", oldValue: before.status, newValue: after.status }],
-      },
-    ],
-  });
-  return line!;
-}
-
-/** What the change was: a result as its run's outcome reads it, or why it was cancelled. */
-async function changeReason(
-  tx: Tx,
-  after: Task,
-  outcomeLabels: ReadOutcomeLabels,
-): Promise<string | null> {
-  if (!after.result) return after.cancelReason;
-  return resultText(after.resultForm!, after.result, await outcomeLabels(tx, after.id));
-}
-
-/** The task and the caller's employee, if the caller holds or asked for it; else NOT_FOUND. */
-function requireVisible(
-  ctx: SecurityContext,
-  task: Task | null,
-): { task: Task; employeeId: string } {
-  const employeeId = ctx.user?.employeeId ?? null;
-  if (task === null || employeeId === null || !task.isVisibleTo(employeeId)) {
-    throw notFound();
-  }
-  return { task, employeeId };
-}
-
-function notFound(): ApplicationError {
-  return new ApplicationError("NOT_FOUND", "No task has this id.");
 }
 
 const history = createRecordHistoryService();

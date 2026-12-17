@@ -102,7 +102,7 @@ export const processRuns = pgTable(
     ...starterChecks(table),
     check(
       "process_runs_cancel_cause_known",
-      sql`${table.cancelCause} in ('cancelled_because_step_assignee_was_removed', 'cancelled_because_subject_was_removed', 'cancelled_because_record_was_withdrawn', 'cancelled_because_person_left', 'cancelled_because_process_changed')`,
+      sql`${table.cancelCause} in ('cancelled_because_step_assignee_was_removed', 'cancelled_because_subject_was_removed', 'cancelled_because_record_was_withdrawn', 'cancelled_because_request_was_replaced', 'cancelled_because_person_left', 'cancelled_because_process_changed')`,
     ),
     check(
       "process_runs_columns_follow_status",
@@ -174,7 +174,7 @@ export const runStepProgress = pgTable(
     ),
     check(
       "process_run_step_progress_assignee_note_known",
-      sql`${table.assigneeNote} in ('assignee_is_owner_because_subject_has_no_manager')`,
+      sql`${table.assigneeNote} in ('assignee_is_owner_because_subject_has_no_manager', 'assignee_is_owner_because_requester_cannot_decide', 'assignee_is_admin_because_requester_cannot_decide', 'assignee_is_requester_because_no_other_approver')`,
     ),
     check(
       "process_run_step_progress_columns_follow_status",
