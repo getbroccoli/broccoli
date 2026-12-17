@@ -295,9 +295,19 @@ test("the current connection includes when the agent last used it", async ({ orm
   expect(connection?.lastUsedAt).toEqual(new Date("2026-11-12T12:00:00Z"));
 });
 
+const ticks: string[] = [];
+const realAdvance = vi.advanceTimersByTime.bind(vi);
+vi.advanceTimersByTime = (ms: number) => {
+  ticks.push(`advanceTimersByTime(${ms}) ${new Error().stack}`);
+  return realAdvance(ms);
+};
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-12T12:00:00Z"));
+});
+afterEach(({ task }) => {
+  if (ticks.length) console.error(`DIAG ${task.name}\n${ticks.join("\n")}`);
+  ticks.length = 0;
 });
 
 afterEach(() => vi.useRealTimers());
