@@ -4,6 +4,11 @@ import { RecordHistoryDocument } from "@/__generated__/graphql";
 
 import { HISTORY_PAGE_SIZE, type HistoryLine } from "./RecordHistory";
 
+/** Drops cached record types whose field descriptions the server computes. */
+export function forgetRecordTypes(cache: ApolloCache): void {
+  cache.evict({ fieldName: "recordTypes" });
+}
+
 /**
  * Puts a line a change just added into a record's cached history, newest first in the server's
  * order whatever order answers arrive in, so a save shows it without a refetch; a history not in

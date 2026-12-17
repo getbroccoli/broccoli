@@ -1,13 +1,17 @@
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
+import type { SQL } from "drizzle-orm";
 import { eq, ormOf, sql, type Orm, type Tx } from "@getbroccoli/sdk/db";
 import type { RecordStorage } from "@getbroccoli/sdk/records";
+
+/** A requested column, or a money field's pair of columns. */
+type LockedColumn = AnyPgColumn | { minor: SQL; currency: AnyPgColumn };
 
 /** Locks the record and reads its requested columns, or returns null when it is gone. */
 export async function lockRecordRow(
   tx: Tx,
   storage: RecordStorage,
   id: string,
-  columns: Readonly<Record<string, AnyPgColumn>> = storage.columns,
+  columns: Readonly<Record<string, LockedColumn>> = storage.columns,
 ): Promise<Record<string, unknown> | null> {
   // Drizzle cannot select from a generic table type, only from a table.
   const table: PgTable = storage.table;

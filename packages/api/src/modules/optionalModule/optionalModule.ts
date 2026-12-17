@@ -2,6 +2,7 @@ import type { Decisions } from "@getbroccoli/sdk/ai";
 import type { Approvals } from "@getbroccoli/sdk/approvals";
 import type { BankHolidays } from "@getbroccoli/sdk/bankHolidays";
 import type { Employees } from "@getbroccoli/sdk/employees";
+import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import type { PerRequest } from "@getbroccoli/sdk/graphql";
 import type {
   ModuleContribution,
@@ -28,6 +29,7 @@ export interface OptionalModule {
 export type OptionalModuleDependencies = ModuleDependencies & {
   employees: Employees;
   bankHolidays: BankHolidays;
+  companyCurrency: CompanyCurrency;
   approvals: Approvals;
   tasks: Tasks;
   records: Records;

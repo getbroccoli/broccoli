@@ -80,6 +80,7 @@ query RecordListType {
       required
       default
       currency
+      anyCurrency
       options {
         id
         label

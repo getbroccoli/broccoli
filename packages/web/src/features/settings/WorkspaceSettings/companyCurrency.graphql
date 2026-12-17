@@ -1,0 +1,23 @@
+query CompanyCurrency {
+  company {
+    id
+    currency
+  }
+}
+
+mutation SetCompanyCurrency($currency: String!) {
+  company {
+    setCurrency(currency: $currency) {
+      company {
+        id
+        currency
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}

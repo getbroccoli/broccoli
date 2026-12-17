@@ -71,7 +71,7 @@ export interface FieldDescription {
 }
 
 // @public
-export type FieldKind = "text" | "number" | "date" | "datetime" | "boolean" | "choice" | "person" | "people" | "link" | "markdown" | "labels";
+export type FieldKind = "text" | "number" | "money" | "date" | "datetime" | "boolean" | "choice" | "person" | "people" | "link" | "markdown" | "labels";
 
 // @public
 export interface FieldOption {
@@ -268,15 +268,21 @@ export type RecordCondition = {
     isEmpty: boolean;
 } | {
     field: string;
-    from: number | string | null;
-    to: number | string | null;
+    from: number | string | {
+        minor: string;
+        currency: string;
+    } | null;
+    to: number | string | {
+        minor: string;
+        currency: string;
+    } | null;
 } | {
     field: string;
     contains: string;
 };
 
 // @public
-export function recordConditionSql(expression: SQL, kind: FieldKind | undefined, condition: RecordCondition): SQL | undefined;
+export function recordConditionSql(expression: SQL, kind: FieldKind | undefined, condition: RecordCondition, currencyExpression?: SQL): SQL | undefined;
 
 // @public
 export type RecordCountArgs = Pick<RecordListArgs, "filter" | "titleContains" | "search" | "customFields" | "labels">;
@@ -363,11 +369,13 @@ export type RecordListSource<Table extends PgTable> = RecordListDetails<Table> &
     table: Table;
     id: AnyPgColumn;
     columns: Readonly<Record<string, AnyPgColumn>>;
+    money?: RecordStorage<Table>["money"];
 } | {
     storage: RecordStorage<Table>;
     table?: never;
     id?: never;
     columns?: never;
+    money?: never;
 });
 
 // @public (undocumented)
@@ -434,6 +442,10 @@ export interface Records {
 export interface RecordStorage<Table extends PgTable = PgTable> {
     columns: Readonly<Record<string, AnyPgColumn>>;
     id: AnyPgColumn;
+    money?: Readonly<Record<string, {
+        minor: AnyPgColumn;
+        currency: AnyPgColumn;
+    }>>;
     // (undocumented)
     table: Table;
 }
@@ -443,6 +455,7 @@ export function recordStorage<Table extends PgTable>(input: {
     table: Table;
     id: TableColumn<Table>;
     columns: Readonly<Record<string, TableColumn<Table>>>;
+    money?: Readonly<Record<string, TableMoneyColumns<Table>>>;
 }): RecordStorage<Table>;
 
 // @public (undocumented)

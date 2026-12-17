@@ -21,6 +21,14 @@ it("shows a money field's pence", () => {
   expect(textValueOf(fieldOf({ kind: "NUMBER", currency: "GBP" }), "137.5", today)).toBe("£137.50");
 });
 
+it("shows stored money text as it is", () => {
+  expect(textValueOf(moneyField, "£186.40", today)).toBe("£186.40");
+});
+
+it("shows JSON money in its own currency", () => {
+  expect(textValueOf(moneyField, '{"minor":"18640","currency":"GBP"}', today)).toBe("£186.40");
+});
+
 it("shows a plain number with grouping and at most two decimals", () => {
   expect(textValueOf(fieldOf({ kind: "NUMBER" }), "1650", today)).toBe("1,650");
   expect(textValueOf(fieldOf({ kind: "NUMBER" }), "137.567", today)).toBe("137.57");
@@ -91,6 +99,8 @@ it.each(["done", "0", 0, false, true, ["employee"]])("counts a value: %j", (valu
   expect(hasValue(value)).toBe(true);
 });
 
+const moneyField = fieldOf({ kind: "MONEY", currency: "EUR", anyCurrency: true });
+
 function fieldOf(field: Partial<Field> & Pick<Field, "kind">): Field {
   return {
     name: "value",
@@ -104,6 +114,7 @@ function fieldOf(field: Partial<Field> & Pick<Field, "kind">): Field {
     default: null,
     options: [],
     currency: null,
+    anyCurrency: false,
     ...field,
   };
 }

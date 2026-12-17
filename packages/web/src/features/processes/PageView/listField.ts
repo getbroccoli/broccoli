@@ -13,6 +13,8 @@ import type { RecordListTypeQuery } from "@/__generated__/graphql";
 import { personName } from "@/features/employees";
 import { t } from "@/i18n";
 
+import { moneyTextOf } from "./moneyValue";
+
 /** A field of a record type as a list shows it. */
 export type ListField = RecordListTypeQuery["recordTypes"][number]["fields"][number];
 
@@ -35,6 +37,7 @@ export const CREATED_BY: ListField = {
   required: false,
   default: null,
   currency: null,
+  anyCurrency: false,
   options: [],
 };
 
@@ -58,6 +61,8 @@ export function textValueOf(field: ListField, value: string, today = ""): string
       return isCalendarDay(value) ? dateTextOf(value, today) : value;
     case "NUMBER":
       return numberTextOf(field, value);
+    case "MONEY":
+      return moneyDisplayTextOf(value);
     case "BOOLEAN": {
       if (value === "true") return t("processes.list.yes");
       if (value === "false") return t("processes.list.no");
@@ -65,6 +70,16 @@ export function textValueOf(field: ListField, value: string, today = ""): string
     }
     default:
       return value;
+  }
+}
+
+/** Money stored as its formatted text or as MoneyJson text, as history or a chip sends it. */
+function moneyDisplayTextOf(value: string): string {
+  if (!value.startsWith("{")) return value;
+  try {
+    return moneyTextOf(JSON.parse(value)) ?? value;
+  } catch {
+    return value;
   }
 }
 

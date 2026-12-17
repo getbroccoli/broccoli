@@ -5,6 +5,7 @@ import type { Logger } from "@getbroccoli/sdk";
 import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type { EventHandlers } from "@getbroccoli/sdk/events";
 import { readSdl } from "@getbroccoli/sdk/graphql";
+import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import type { AgentSecurityResolver } from "../agentAccess";
@@ -93,6 +94,7 @@ export function recordsManifest(
   readEmployeeNames: ReadEmployeeNames,
   saveField: Records["saveField"],
   historyCauseLabels: Readonly<Record<string, string>>,
+  companyCurrency: CompanyCurrency,
 ): {
   name: string;
   typeDefs: string;
@@ -127,6 +129,7 @@ export function recordsManifest(
         saveField,
         transact,
         fieldSavesOfMany: createRecordFieldSaveOfManyService({ saveField, transact, port, logger }),
+        companyCurrency,
       }),
       ...causeResolvers(historyCauseLabels),
     },

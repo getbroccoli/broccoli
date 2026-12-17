@@ -8,6 +8,7 @@ import {
 } from "@/__generated__/graphql";
 import { forgetSession } from "@/apollo";
 import { forgetProfileAssignments } from "@/features/employees";
+import { forgetRecordTypes } from "@/features/records";
 
 /** Removes a deleted department from every cached list. */
 export function forgetDepartment(cache: ApolloCache, id: string): void {
@@ -42,7 +43,7 @@ export function forgetLocation(cache: ApolloCache, id: string): void {
 export function forgetCustomFields(cache: ApolloCache): void {
   cache.evict({ id: "ROOT_QUERY", fieldName: "customFields" });
   cache.evict({ id: "ROOT_QUERY", fieldName: "customFieldRecords" });
-  cache.evict({ id: "ROOT_QUERY", fieldName: "recordTypes" });
+  forgetRecordTypes(cache);
   // Apollo types the snapshot as unknown; it holds one entry per cached object, by its cache id.
   for (const id of Object.keys(cache.extract() as Record<string, unknown>)) {
     if (id.startsWith("Employee:") || id.startsWith("Task:")) {

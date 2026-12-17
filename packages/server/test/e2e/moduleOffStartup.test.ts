@@ -7,6 +7,7 @@ import {
   type OptionalModule,
 } from "@getbroccoli/api";
 import { migrationPackage, storedCandidate } from "@getbroccoli/api/testing";
+import { exampleJournal } from "@getbroccoli/module-example/testing";
 import { defineModule, SDK_VERSION } from "@getbroccoli/sdk/module";
 import { onTestFinished } from "vitest";
 
@@ -259,7 +260,7 @@ test(
     expect(next.modules.map(({ definition }) => definition.id)).toEqual([healthy.moduleId]);
     await expectReady(databaseUrl, next.modules);
     expect((await orm.execute(sql`select id from drizzle.__example_migrations`)).rows).toHaveLength(
-      2,
+      exampleJournal().length,
     );
   },
 );

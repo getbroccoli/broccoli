@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Keep the list parsing cases together. */
 import { expect, it } from "vitest";
 import { parseUuid, type FieldError } from "@getbroccoli/sdk";
 import type { FieldDescription } from "@getbroccoli/sdk/records";
@@ -26,6 +27,12 @@ it("orders by a sortable date-time field", () => {
     parseRecordListArgs(fields, { order: { field: "createdAt", direction: "DESC" } }, parsing)
       .order,
   ).toEqual({ field: "createdAt", direction: "DESC" });
+});
+
+it("orders by a sortable money field", () => {
+  expect(
+    parseRecordListArgs(fields, { order: { field: "cost", direction: "ASC" } }, parsing).order,
+  ).toEqual({ field: "cost", direction: "ASC" });
 });
 
 it.for([
@@ -80,6 +87,73 @@ it.for([
     expected: { field: "distance", from: 0, to: null },
   },
   {
+    name: "money equality",
+    input: { field: "cost", equalsJson: { minor: "18640", currency: "GBP" } },
+    expected: { field: "cost", equals: { minor: "18640", currency: "GBP" } },
+  },
+  {
+    name: "a closed money range in one currency",
+    input: {
+      field: "cost",
+      fromJson: { minor: "80000", currency: "GBP" },
+      toJson: { minor: "95000", currency: "GBP" },
+    },
+    expected: {
+      field: "cost",
+      from: { minor: "80000", currency: "GBP" },
+      to: { minor: "95000", currency: "GBP" },
+    },
+  },
+  {
+    name: "an upper money bound",
+    input: { field: "cost", toJson: { minor: "-5", currency: "EUR" } },
+    expected: { field: "cost", from: null, to: { minor: "-5", currency: "EUR" } },
+  },
+  {
+    name: "an empty money inclusion list",
+    input: { field: "cost", inJson: [] },
+    expected: { field: "cost", in: [] },
+  },
+  {
+    name: "an empty money exclusion list",
+    input: { field: "cost", notInJson: [] },
+    expected: { field: "cost", notIn: [] },
+  },
+  {
+    name: "a same-currency money inclusion list",
+    input: {
+      field: "cost",
+      inJson: [
+        { minor: "800", currency: "GBP" },
+        { minor: "950", currency: "GBP" },
+      ],
+    },
+    expected: {
+      field: "cost",
+      in: [
+        { minor: "800", currency: "GBP" },
+        { minor: "950", currency: "GBP" },
+      ],
+    },
+  },
+  {
+    name: "a same-currency money exclusion list",
+    input: {
+      field: "cost",
+      notInJson: [
+        { minor: "800", currency: "GBP" },
+        { minor: "950", currency: "GBP" },
+      ],
+    },
+    expected: {
+      field: "cost",
+      notIn: [
+        { minor: "800", currency: "GBP" },
+        { minor: "950", currency: "GBP" },
+      ],
+    },
+  },
+  {
     name: "a reference substring",
     input: { field: "reference", contains: "rm" },
     expected: { field: "reference", contains: "rm" },
@@ -119,6 +193,52 @@ it.for([
     input: { field: "reference", contains: "A\uD800B" },
   },
   { name: "a string used as a number", input: { field: "distance", equalsJson: "17" } },
+  {
+    name: "a money range across currencies",
+    input: {
+      field: "cost",
+      fromJson: { minor: "800", currency: "GBP" },
+      toJson: { minor: "950", currency: "EUR" },
+    },
+  },
+  {
+    name: "money in an unknown currency",
+    input: { field: "cost", equalsJson: { minor: "100", currency: "ZZZ" } },
+  },
+  {
+    name: "money with a fractional minor",
+    input: { field: "cost", equalsJson: { minor: "1.5", currency: "GBP" } },
+  },
+  {
+    name: "money beyond int64",
+    input: { field: "cost", fromJson: { minor: "9223372036854775808", currency: "GBP" } },
+  },
+  {
+    name: "a money inclusion list across currencies",
+    input: {
+      field: "cost",
+      inJson: [
+        { minor: "800", currency: "GBP" },
+        { minor: "950", currency: "EUR" },
+      ],
+    },
+  },
+  {
+    name: "a money exclusion list across currencies",
+    input: {
+      field: "cost",
+      notInJson: [
+        { minor: "800", currency: "GBP" },
+        { minor: "950", currency: "EUR" },
+      ],
+    },
+  },
+  { name: "a number used as money", input: { field: "cost", equalsJson: 18640 } },
+  {
+    name: "money with a number minor",
+    input: { field: "cost", equalsJson: { minor: 1, currency: "GBP" } },
+  },
+  { name: "contains on money", input: { field: "cost", contains: "186" } },
   { name: "an unknown choice option", input: { field: "status", inJson: ["planned", "late"] } },
   { name: "a malformed employee id", input: { field: "driver", equalsJson: "Sam" } },
   { name: "an id the link target rejects", input: { field: "truck", equalsJson: "truck-1" } },
@@ -256,6 +376,14 @@ const fields: FieldDescription[] = [
   { name: "reference", label: "Reference", kind: "text", filterable: true },
   { name: "ready", label: "Ready", kind: "boolean", filterable: true },
   { name: "distance", label: "Distance", kind: "number", filterable: true },
+  {
+    name: "cost",
+    label: "Cost",
+    kind: "money",
+    currency: "company",
+    filterable: true,
+    sortable: true,
+  },
   { name: "date", label: "Date", kind: "date", filterable: true, sortable: true },
   { name: "createdAt", label: "Created", kind: "datetime", sortable: true },
   { name: "driver", label: "Driver", kind: "person", filterable: true },

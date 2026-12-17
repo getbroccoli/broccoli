@@ -1,7 +1,5 @@
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
-import { getTableColumns } from "drizzle-orm";
-import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
-import { eq, ormOf, type Tx } from "@getbroccoli/sdk/db";
+import type { Tx } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type {
   FieldDescription,
@@ -14,6 +12,12 @@ import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/s
 
 import { lockRecordRow } from "../db";
 import { editableFieldsOf } from "../domain";
+import {
+  type FieldColumns,
+  columnsOfField,
+  lockColumnsOf,
+  writeFieldColumns,
+} from "./recordFieldColumns";
 import { createRecordHistoryService, type RecordHistoryService } from "./recordHistoryService";
 import {
   type FieldValueChange,
@@ -98,7 +102,12 @@ async function save(
   const source = sourceOf(registry, recordType, recordId, sent);
   try {
     requireAgentWriteScope(ctx);
-    const current = await lockRecordRow(tx, source.storage, source.id);
+    const current = await lockRecordRow(
+      tx,
+      source.storage,
+      source.id,
+      lockColumnsOf(source.fields),
+    );
     if (!current) throw cannotChange(source.label, sent[0]?.[0] ?? "");
     await requireEditable(
       ctx,
@@ -107,7 +116,7 @@ async function save(
     );
     const changed = await changedFieldsOf(dependencies, ctx, registry, source, sent, current);
     if (changed.length === 0) return;
-    await writeFields(tx, source.storage, source.id, changed);
+    await writeFieldColumns(tx, source.storage, source.id, changed);
     await appendHistory(dependencies, ctx, tx, registry, source, recordType, changed);
     for (const change of changed) {
       await callFieldSaved(ctx, tx, source.registration, source.id, change);
@@ -132,48 +141,15 @@ async function changedFieldsOf(
   current: Record<string, unknown>,
 ): Promise<ChangedField[]> {
   const normalized = await Promise.all(
-    source.fields.map(async ({ description, column }, index) => ({
+    source.fields.map(async ({ description, columns }, index) => ({
       description,
-      column,
+      columns,
       oldValue: storedFieldValue(description.kind, current[description.name]),
       newValue: await normalizeFieldValue(ctx, registry, employees, description, sent[index]![1]),
     })),
   );
   return normalized.filter(
     ({ description, oldValue, newValue }) => !sameFieldValue(description.kind, oldValue, newValue),
-  );
-}
-
-/** Writes each changed field's column in one row update, under the row's lock. */
-async function writeFields(
-  tx: Tx,
-  storage: RecordStorage,
-  id: string,
-  changed: readonly ChangedField[],
-): Promise<void> {
-  const table: PgTable = storage.table;
-  const properties = propertyKeysOf(table);
-  await ormOf(tx)
-    .update(table)
-    .set(
-      Object.fromEntries(
-        changed.map(({ column, newValue }) => [
-          // Drizzle sets a column by its property key, not its SQL name.
-          properties.get(column) ?? column.name,
-          newValue,
-        ]),
-      ),
-    )
-    .where(eq(storage.id, id));
-}
-
-/** Each column of the table under the property key Drizzle sets it by. */
-function propertyKeysOf(table: PgTable): Map<AnyPgColumn, string> {
-  return new Map(
-    Object.entries(getTableColumns(table)).map(([property, column]) => [
-      column as AnyPgColumn,
-      property,
-    ]),
   );
 }
 
@@ -224,12 +200,12 @@ interface RecordSource {
   storage: RecordStorage;
   id: string;
   label: string;
-  fields: readonly { description: WritableFieldDescription; column: AnyPgColumn }[];
+  fields: readonly { description: WritableFieldDescription; columns: FieldColumns }[];
 }
 
-/** A field whose value changed, under its column, with the values before and after. */
+/** A field whose value changed, under its columns, with the values before and after. */
 interface ChangedField extends FieldValueChange {
-  column: AnyPgColumn;
+  columns: FieldColumns;
 }
 
 /** Reads and refuses the type's storage, its editable fields and each field's column. */
@@ -256,9 +232,9 @@ function sourceOf(
   }
   const fields = sent.map(([field]) => {
     const description = writableDescriptionOf(port.fields.find((each) => each.name === field));
-    const column = storage.columns[field];
-    if (!description || !column) throw cannotChange(label, field);
-    return { description, column };
+    const columns = description ? columnsOfField(storage, field, description.kind) : undefined;
+    if (!description || !columns) throw cannotChange(label, field);
+    return { description, columns };
   });
   return { registration, storage, id, label, fields };
 }

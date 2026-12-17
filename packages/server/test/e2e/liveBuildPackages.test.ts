@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { eq, sql } from "drizzle-orm";
 import { loadLiveBuildPackages } from "@getbroccoli/api";
 import { migrationPackage, storedCandidate } from "@getbroccoli/api/testing";
-import { buildExampleVersion } from "@getbroccoli/module-example/testing";
+import { buildExampleVersion, exampleJournal } from "@getbroccoli/module-example/testing";
 import {
   confirmedBuild,
   expect,
@@ -92,7 +92,7 @@ test.for([
     await boot(packages);
     const previous = await journal("__example_migrations");
     const unchangedRows = await journal("example_migrations");
-    expect(previous).toHaveLength(2);
+    expect(previous).toHaveLength(exampleJournal().length);
     expect(unchangedRows).toHaveLength(1);
     expect(await hasNotesTable()).toBe(false);
 
@@ -117,7 +117,7 @@ test.for([
       await boot(nextPackages);
       const applied = await journal("__example_migrations");
       expect(applied.slice(0, -1)).toEqual(previous);
-      expect(applied.at(-1)?.created_at).toBe("1796500000000");
+      expect(applied.at(-1)?.created_at).toBe(String(exampleJournal().at(-1)!.when + 1));
       expect(applied.at(-1)?.hash).toMatch(/^[0-9a-f]{64}$/);
     }
     expect(await hasNotesTable()).toBe(!editAppliedMigration);

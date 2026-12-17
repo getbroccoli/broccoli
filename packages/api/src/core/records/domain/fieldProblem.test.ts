@@ -66,11 +66,19 @@ it.for<{ field: FieldDescription; problem: string }>([
   },
   {
     field: { name: "amount", label: "Amount", kind: "text", currency: "GBP" },
-    problem: "has currency, which only a number field has",
+    problem: "has currency, which only a number or money field has",
   },
   {
     field: { name: "amount", label: "Amount", kind: "number", currency: "pounds" },
     problem: "has currency pounds, which is not three uppercase letters",
+  },
+  {
+    field: { name: "cost", label: "Cost", kind: "money", currency: "XYZ" },
+    problem: "has currency XYZ, which is not a supported currency",
+  },
+  {
+    field: { name: "cost", label: "Cost", kind: "money", filterable: true, groupable: true },
+    problem: "is groupable, which only a filterable choice, person or boolean field can be",
   },
   {
     field: { name: "createdAt", label: "Created", kind: "datetime", filterable: true },
@@ -99,7 +107,7 @@ it.for<{ field: FieldDescription; problem: string }>([
   },
   {
     field: { name: "createdAt", label: "Created", kind: "datetime", currency: "GBP" },
-    problem: "has currency, which only a number field has",
+    problem: "has currency, which only a number or money field has",
   },
   {
     field: {
@@ -118,6 +126,10 @@ it.for<FieldDescription>([
   { name: "members", label: "Members", kind: "people" },
   { ...stage, default: "planned" },
   { name: "amount", label: "Amount", kind: "number", currency: "GBP" },
+  { name: "amount", label: "Amount", kind: "number", currency: "XYZ" },
+  { name: "cost", label: "Cost", kind: "money", currency: "company" },
+  { name: "cost", label: "Cost", kind: "money", currency: "GBP" },
+  { name: "cost", label: "Cost", kind: "money", filterable: true, sortable: true },
   {
     ...stage,
     options: [{ id: "planned", label: "Planned", tone: "PENDING" }],
@@ -130,6 +142,7 @@ it.for<FieldDescription>([
 
 it.for<FieldDescription>([
   { name: "amount", label: "Amount", kind: "number", searchable: true },
+  { name: "cost", label: "Cost", kind: "money", searchable: true },
   { name: "date", label: "Date", kind: "date", searchable: true },
   { name: "createdAt", label: "Created", kind: "datetime", searchable: true },
   { name: "done", label: "Done", kind: "boolean", searchable: true },

@@ -25,6 +25,7 @@ export interface CompanyRepository {
 
 export interface CompanyRecord {
   name: string | null;
+  currency: string;
   brandName: string | null;
   logoFileId: string | null;
 }
@@ -36,6 +37,7 @@ export function companyRepository(db: Orm | Tx): CompanyRepository {
       const [row] = await orm()
         .select({
           name: company.name,
+          currency: company.currency,
           brandName: company.brandName,
           logoFileId: company.logoFileId,
         })
@@ -77,6 +79,16 @@ export function companyRepository(db: Orm | Tx): CompanyRepository {
       await fileStorage.deleteFiles(db, current?.logoFileId ? [current.logoFileId] : []);
     },
   };
+}
+
+/** Locks the company row and returns its previous currency when changed. */
+export async function saveCompanyCurrency(tx: Tx, currency: string): Promise<string | null> {
+  const orm = ormOf(tx);
+  const [row] = await orm.select({ currency: company.currency }).from(company).for("update");
+  if (!row) throw new Error("The company row is missing; migrations insert it");
+  if (row.currency === currency) return null;
+  await orm.update(company).set({ currency });
+  return row.currency;
 }
 
 function storeLogo(db: Orm | Tx, logo: RasterImage): Promise<string> {

@@ -9,14 +9,16 @@ import { BooleanInput } from "./BooleanInput";
 import { ChoiceInput } from "./ChoiceInput";
 import { DateInput } from "./DateInput";
 import { MarkdownInput } from "./MarkdownInput";
+import { MoneyInput } from "./MoneyInput";
 import { NumberInput } from "./NumberInput";
 import { type PersonShown, PeopleInput } from "./PeopleInput";
 import { PersonInput } from "./PersonInput";
 import { RecordPicker } from "./RecordPicker";
 import { TextInput } from "./TextInput";
+import type { MoneyValue } from "../moneyValue";
 
-/** What a form field holds: an id or text, a number, a boolean, several ids, or nothing. */
-export type FormValue = string | number | boolean | readonly string[] | null;
+/** What a form field holds: an id or text, a number, a boolean, several ids, money, or nothing. */
+export type FormValue = string | number | boolean | readonly string[] | MoneyValue | null;
 
 type Props = {
   /** Names the control for its label, one per form and field. */
@@ -35,6 +37,7 @@ type Props = {
   /** A viewer without the record's update right keeps its value and cannot change it. */
   disabled: boolean;
   onChange: (value: FormValue) => void;
+  commitMoney?: (commit: (() => boolean) | null) => void;
   onImagePendingChange?: (pending: boolean) => void;
   /** A person this form picked, so the field shows their name before the page reads it again. */
   onPersonPicked: (person: PersonOption) => void;
@@ -171,6 +174,18 @@ const CONTROL_OF: Record<ListField["kind"], (props: Props) => ReactNode> = {
       hint={hint}
       disabled={disabled}
       onChange={onChange}
+    />
+  ),
+  MONEY: ({ id, field, value, error, hint, disabled, onChange, commitMoney }) => (
+    <MoneyInput
+      id={id}
+      field={field}
+      value={value}
+      error={error}
+      hint={hint}
+      disabled={disabled}
+      onChange={onChange}
+      commitRef={commitMoney}
     />
   ),
   TEXT: ({ id, field, value, error, hint, disabled, onChange }) => (

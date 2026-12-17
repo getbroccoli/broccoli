@@ -13,6 +13,12 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { z } from "zod";
 
 import { registrationOf } from "../domain";
+import {
+  moneyHistoryLabel,
+  normalizeMoneyField,
+  sameMoneyField,
+  storedMoneyField,
+} from "./moneyFieldValue";
 
 /** A saved field's value before and after, with the description its kind and labels come from. */
 export interface FieldValueChange {
@@ -66,6 +72,8 @@ export async function normalizeFieldValue(
     case "number":
       if (typeof value !== "number" || !Number.isFinite(value)) throw refuse(field, "invalid");
       return value;
+    case "money":
+      return normalizeMoneyField(field, value);
     case "boolean":
       if (typeof value !== "boolean") throw refuse(field, "invalid");
       return value;
@@ -159,6 +167,8 @@ export function storedFieldValue(kind: FieldKind, value: unknown): unknown {
   switch (kind) {
     case "number":
       return numberValue(value);
+    case "money":
+      return storedMoneyField(value);
     case "date":
       return dateValue(value);
     case "datetime": {
@@ -195,6 +205,7 @@ function dateValue(value: unknown): string | null {
 
 /** Whether two values of the field's kind are the same, so a save writes nothing. */
 export function sameFieldValue(kind: FieldKind, before: unknown, after: unknown): boolean {
+  if (kind === "money") return sameMoneyField(before, after);
   if (kind === "people") {
     const left = Array.isArray(before) ? before : [];
     const right = Array.isArray(after) ? after : [];
@@ -281,6 +292,9 @@ function labelsOfChange(
   newValue: unknown,
   labels: FieldLabels,
 ): Pick<FieldChange, "oldLabel" | "newLabel"> {
+  if (field.kind === "money") {
+    return { oldLabel: moneyHistoryLabel(oldValue), newLabel: moneyHistoryLabel(newValue) };
+  }
   if (field.kind === "choice") {
     const label = (value: unknown) => field.options?.find(({ id }) => id === value)?.label ?? null;
     return { oldLabel: label(oldValue), newLabel: label(newValue) };

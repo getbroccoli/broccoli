@@ -1,4 +1,15 @@
-import { check, date, index, integer, pgTable, sql, text, uuid } from "@getbroccoli/sdk/db";
+import {
+  bigint,
+  char,
+  check,
+  date,
+  index,
+  integer,
+  pgTable,
+  sql,
+  text,
+  uuid,
+} from "@getbroccoli/sdk/db";
 
 import { exampleAssets } from "./exampleAssetsTable";
 
@@ -20,6 +31,8 @@ export const exampleItems = pgTable(
     status: text("status", { enum: ITEM_STATUSES }).notNull(),
     notes: text("notes"),
     points: integer("points"),
+    costMinor: bigint("cost_minor", { mode: "bigint" }),
+    costCurrency: char("cost_currency", { length: 3 }),
     memberIds: uuid("member_ids")
       .array()
       .notNull()
@@ -36,6 +49,10 @@ export const exampleItems = pgTable(
     check(
       "example_items_status_check",
       sql`${table.status} in (${sql.raw(ITEM_STATUSES.map((status) => `'${status}'`).join(", "))})`,
+    ),
+    check(
+      "example_items_cost_pair_check",
+      sql`(${table.costMinor} is null and ${table.costCurrency} is null) or (${table.costMinor} is not null and ${table.costCurrency} is not null)`,
     ),
   ],
 );

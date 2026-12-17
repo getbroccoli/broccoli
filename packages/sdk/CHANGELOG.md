@@ -1,5 +1,23 @@
 # @getbroccoli/sdk
 
+## 0.1.38
+
+### Added
+
+- A `@getbroccoli/sdk/money` subpath with exact `Money` and `MoneyJson` values, the ISO 4217 minor-units table `CURRENCY_MINOR_UNITS`, `parseCurrencyCode`, `parseMoney`, `moneyJson`, `parseMoneyAmount`, `moneyAmountText`, `moneyText`, exact `addMoney`, `subtractMoney`, `multiplyMoney` (decimal rate, half away from zero), `splitMoney`, `totalsByCurrency` (one subtotal per currency in first-seen order, never converted), and the `CompanyCurrency` handle contract.
+- The `money` field kind in record ports, with `FieldDescription.currency` accepting `"company"` to default to the current company currency and allow any supported currency, a fixed ISO 4217 code to require that currency, or no setting to allow any supported currency with no default. A money value in a port record, on the wire and in saves is MoneyJson, such as `{ "minor": "18640", "currency": "GBP" }`, or `null`.
+- `RecordStorage.money` for each money field's `{ minor, currency }` column pair; `recordStorage` checks both columns against the table. `listRecords` sorts money by currency code, then exact minor units. `listRecords` and `countRecords` apply money conditions before paging or counting, respectively.
+- `bigint` and `char` column builders exported from `@getbroccoli/sdk/db`.
+
+### Changed
+
+- `FieldDescription.currency` on other kinds is refused with a message naming number and money fields.
+- `RecordCondition` range bounds may hold MoneyJson values in one currency for money fields; `recordConditionSql` needs the currency expression for every money condition.
+
+### What to change in your module
+
+- Nothing required for existing fields. To add money, use `kind: "money"`, choose the default and currency rule above, give the port a `storage.money` pair for its two columns, and return MoneyJson in the port's values. Raise your module's SDK range to `^0.1.38`. Number fields with `currency` keep their existing formatting, such as £1,650. Exact money shows the currency’s full scale, such as £1,650.00.
+
 ## 0.1.37
 
 ### Added

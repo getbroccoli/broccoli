@@ -1,9 +1,11 @@
+import { parseCurrencyCode } from "@getbroccoli/sdk/money";
 import type { FieldDescription, FieldKind } from "@getbroccoli/sdk/records";
 
 // A module is plain JavaScript at run time, so a kind outside the type can still arrive.
 const KINDS: Record<FieldKind, true> = {
   text: true,
   number: true,
+  money: true,
   date: true,
   datetime: true,
   boolean: true,
@@ -51,11 +53,23 @@ function propertyProblemOf(field: FieldDescription): string | null {
   if (field.default !== undefined && !field.options?.some(({ id }) => id === field.default)) {
     return `has default ${field.default}, which is not one of its option ids`;
   }
-  if (field.currency !== undefined && field.kind !== "number") {
-    return "has currency, which only a number field has";
+  if (field.currency !== undefined && field.kind !== "number" && field.kind !== "money") {
+    return "has currency, which only a number or money field has";
   }
-  if (field.currency !== undefined && !CURRENCY_CODE.test(field.currency)) {
+  if (
+    field.kind === "number" &&
+    field.currency !== undefined &&
+    !CURRENCY_CODE.test(field.currency)
+  ) {
     return `has currency ${field.currency}, which is not three uppercase letters`;
+  }
+  if (
+    field.kind === "money" &&
+    field.currency !== undefined &&
+    field.currency !== "company" &&
+    parseCurrencyCode(field.currency) === null
+  ) {
+    return `has currency ${field.currency}, which is not a supported currency`;
   }
   if (field.to !== undefined && field.kind !== "link") {
     return "has to, which only a link field has";

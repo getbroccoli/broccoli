@@ -1,6 +1,6 @@
 {
   "name": "@getbroccoli/sdk",
-  "version": "0.1.37",
+  "version": "0.1.38",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
@@ -62,6 +62,11 @@
       "development": "./src/bankHolidays/index.ts",
       "types": "./dist/bankHolidays/index.d.ts",
       "default": "./dist/bankHolidays/index.js"
+    },
+    "./money": {
+      "development": "./src/money/index.ts",
+      "types": "./dist/money/index.d.ts",
+      "default": "./dist/money/index.js"
     },
     "./approvals": {
       "development": "./src/approvals/index.ts",

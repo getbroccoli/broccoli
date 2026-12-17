@@ -258,6 +258,64 @@ it("accepts an editable field on a port without storage", () => {
   expect(() => checkRecordPorts([fleet({ [job]: registration })])).not.toThrow();
 });
 
+it("accepts distinct columns for money and a similarly named writable field", () => {
+  const money = { cost: costColumns };
+  const columns = { ...jobStorage.columns, costCurrency: jobs.billingCurrency };
+  const registration = editableMoneyJob(
+    { ...jobStorage, money, columns },
+    textField("costCurrency", "Cost Currency"),
+  );
+
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).not.toThrow();
+});
+
+it("refuses two money fields with the same currency column", () => {
+  const expense = {
+    name: "expense",
+    label: "Expense",
+    kind: "money",
+    currency: "company",
+  } as const;
+  const money = {
+    cost: costColumns,
+    expense: { minor: jobs.expenseMinor, currency: jobs.costCurrency },
+  };
+  const registration = editableMoneyJob({ ...jobStorage, money }, expense);
+
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).toThrow(Error);
+});
+
+it("refuses a money pair that maps both parts to the same column", () => {
+  const money = { cost: { minor: jobs.costCurrency, currency: jobs.costCurrency } };
+  const registration = editableMoneyJob({ ...jobStorage, money });
+
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).toThrow(Error);
+});
+
+it("refuses a writable scalar field that shares a money column", () => {
+  const columns = { ...jobStorage.columns, costCurrency: jobs.costCurrency };
+  const registration = editableMoneyJob(
+    { ...jobStorage, columns, money: { cost: costColumns } },
+    textField("costCurrency", "Cost Currency"),
+  );
+
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).toThrow(Error);
+});
+
+it.for([
+  { reason: "no columns", plainColumn: false },
+  { reason: "only a plain column", plainColumn: true },
+])("refuses an editable money field with $reason in its storage", ({ plainColumn }) => {
+  const columns = plainColumn
+    ? { ...jobStorage.columns, cost: jobs.costMinor }
+    : jobStorage.columns;
+  const registration = editableMoneyJob({ ...jobStorage, columns });
+
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).toThrow(
+    new Error("Module acme.fleet: Job's editable field cost has no money columns in its storage."),
+  );
+});
+
 it("accepts a sortable date-time field", () => {
   const registration = jobWith(created);
 
@@ -332,11 +390,29 @@ const garage = {
   dependsOn: [],
   recordTypes: { "acme.garage.Truck": garageTruck } as Record<string, RecordTypeRegistration>,
 };
-const jobs = pgTable("jobs", { id: uuid(), reference: text(), fields: customFieldsColumn() });
+const jobs = pgTable("jobs", {
+  id: uuid(),
+  reference: text(),
+  costMinor: text(),
+  costCurrency: text(),
+  expenseMinor: text(),
+  billingCurrency: text(),
+  fields: customFieldsColumn(),
+});
 const jobStorage = { table: jobs, id: jobs.id, columns: { reference: jobs.reference } };
+const costColumns = { minor: jobs.costMinor, currency: jobs.costCurrency };
 function editableJob(field: string) {
   const permissions = { ...scoped.permissions, editableFields: [field] };
   return { ...jobRegistration, permissions, port: { ...jobPort, storage: jobStorage } };
+}
+function editableMoneyJob(storage: RecordStorage, ...otherFields: FieldDescription[]) {
+  const cost = { name: "cost", label: "Cost", kind: "money", currency: "company" } as const;
+  const registration = jobWith(cost, ...otherFields);
+  const permissions = {
+    ...scoped.permissions,
+    editableFields: ["cost", ...otherFields.map(({ name }) => name)],
+  };
+  return { ...registration, permissions, port: { ...registration.port, storage } };
 }
 function jobWith(...fields: FieldDescription[]) {
   return { ...scoped, port: { ...jobPort, fields: [...jobPort.fields, ...fields] } };

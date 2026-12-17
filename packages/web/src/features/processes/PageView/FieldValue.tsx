@@ -1,3 +1,4 @@
+import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { Avatar } from "@getbroccoli/web-sdk/people";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { StatusPill } from "@getbroccoli/web-sdk/ui";
@@ -5,6 +6,7 @@ import { StatusPill } from "@getbroccoli/web-sdk/ui";
 import { LabelChips } from "@/features/labels";
 
 import { LinkedTitle } from "./LinkedTitle";
+import { hasMoneyAmount, moneyValueOf } from "./moneyValue";
 import { CREATED_BY, type ListField, dateTimeOf, textValueOf, viewerToday } from "./listField";
 import { CreatedByValue, type RecordAuthor } from "./CreatedByValue";
 import { titleHighlightOf } from "./titleHighlightOf";
@@ -38,6 +40,10 @@ export function FieldValue({
   titleField,
 }: Props) {
   if (field === CREATED_BY) return <CreatedByValue author={value as RecordAuthor | null} />;
+  if (field.kind === "MONEY") {
+    const money = moneyValueOf(value);
+    return hasMoneyAmount(money) && <span className="tabular-nums">{formatMoneyValue(money)}</span>;
+  }
   if (field.kind === "LABELS") {
     return Array.isArray(value) && value.length > 0 && <LabelChips ids={value.map(String)} />;
   }

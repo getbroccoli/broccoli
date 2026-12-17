@@ -1,24 +1,41 @@
-import type { Resolvers } from "../../graphql";
+import type { CompanyCurrency } from "@getbroccoli/sdk/money";
+
+import { perRequest, type Resolvers } from "../../graphql";
+import type { FieldDescription } from "@getbroccoli/sdk/records";
 
 /** How a record type's fields read through `FieldDescriptionInfo`, with absent flags as false. */
-export const fieldDescriptionResolvers: Pick<Resolvers, "FieldDescriptionInfo"> = {
-  FieldDescriptionInfo: {
-    kind: ({ kind }) => FIELD_KINDS[kind],
-    options: ({ options }) => [...(options ?? [])],
-    required: ({ required }) => required ?? false,
-    default: (field) => field.default ?? null,
-    currency: (field) => field.currency ?? null,
-    to: ({ to }) => to ?? null,
-    filterable: ({ filterable }) => filterable ?? false,
-    sortable: ({ sortable }) => sortable ?? false,
-    searchable: ({ searchable }) => searchable ?? false,
-    groupable: ({ groupable }) => groupable ?? false,
-  },
-};
+export function fieldDescriptionResolvers(
+  companyCurrency: CompanyCurrency,
+): Pick<Resolvers, "FieldDescriptionInfo"> {
+  const currentCurrency = perRequest((context) => companyCurrency.read(context.getActor()));
+  return {
+    FieldDescriptionInfo: {
+      kind: ({ kind }) => FIELD_KINDS[kind],
+      options: ({ options }) => [...(options ?? [])],
+      required: ({ required }) => required ?? false,
+      default: (field) => field.default ?? null,
+      currency: (field, _args, context) =>
+        field.kind === "money" && field.currency === "company"
+          ? currentCurrency(context)
+          : (field.currency ?? null),
+      anyCurrency: (field) => moneyAllowsAnyCurrency(field),
+      to: ({ to }) => to ?? null,
+      filterable: ({ filterable }) => filterable ?? false,
+      sortable: ({ sortable }) => sortable ?? false,
+      searchable: ({ searchable }) => searchable ?? false,
+      groupable: ({ groupable }) => groupable ?? false,
+    },
+  };
+}
+
+function moneyAllowsAnyCurrency(field: FieldDescription): boolean {
+  return field.kind === "money" && (field.currency === undefined || field.currency === "company");
+}
 
 const FIELD_KINDS = {
   text: "TEXT",
   number: "NUMBER",
+  money: "MONEY",
   date: "DATE",
   datetime: "DATETIME",
   boolean: "BOOLEAN",

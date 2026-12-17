@@ -74,7 +74,7 @@ export function withCreatedBy(record: { valuesJson: unknown; createdBy?: unknown
 }
 
 /** What a blank form starts with: each field's default, where it has one. */
-function defaultsOf(fields: readonly { name: string; default?: string | null }[]) {
+function defaultsOf(fields: readonly ListField[]): Record<string, unknown> {
   return Object.fromEntries(
     fields.flatMap((field) => (field.default ? [[field.name, field.default]] : [])),
   );

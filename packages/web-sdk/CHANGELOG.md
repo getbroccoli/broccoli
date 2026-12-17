@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.42
+
+### Added
+
+- `formatMoneyValue`, `parseMoneyAmount`, `CURRENCY_CODES` and `CURRENCY_MINOR_UNITS` in `@getbroccoli/web-sdk/format`: money is formatted in its own currency always with the scale's digits ("£186.40", "¥1,000"), and decimal input parses exactly into MoneyJson by the ISO 4217 scale. The form editor and record lists use them for the new `money` field kind, and the Workspace settings currency card lists the supported codes.
+
+### Changed
+
+- `formatMoney` for `number` fields keeps its existing formatting, such as £1,650. Exact money shows the currency’s full scale, such as £1,650.00.
+
+### What to change in your module
+
+- Nothing required. To show or edit a `money` record field, core lists, details and forms use web SDK `^0.1.42`; a custom screen may call `formatMoneyValue` and `parseMoneyAmount` for MoneyJson values.
+
 ## 0.1.41
 
 ### Added

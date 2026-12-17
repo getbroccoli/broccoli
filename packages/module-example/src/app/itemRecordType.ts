@@ -1,5 +1,6 @@
 import { parseUuid } from "@getbroccoli/sdk";
 import type { Orm } from "@getbroccoli/sdk/db";
+import { moneyJson } from "@getbroccoli/sdk/money";
 import {
   countRecords,
   countRecordGroups,
@@ -34,6 +35,7 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
       notes: exampleItems.notes,
       points: exampleItems.points,
     },
+    money: { cost: { minor: exampleItems.costMinor, currency: exampleItems.costCurrency } },
   });
   const listSource: RecordListSource<typeof exampleItems> = {
     db: orm,
@@ -53,7 +55,7 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
       new Map(
         (await items.findByIds(ids)).map(({ id, assigneeId }) => [id, assigneeId ?? "public"]),
       ),
-    permissions: { object: ITEM, editableFields: ["assignee", "notes", "asset"] },
+    permissions: { object: ITEM, editableFields: ["assignee", "notes", "asset", "cost"] },
     fieldSaved: (_ctx, tx, { recordId, field }) => {
       tx.publish("acme.example.item_updated", { itemId: recordId, fields: [field] });
       return Promise.resolve();
@@ -116,6 +118,14 @@ const ITEM_FIELDS: FieldDescription[] = [
   },
   { name: "notes", label: "Notes", kind: "markdown", searchable: true },
   { name: "points", label: "Points", kind: "number", filterable: true },
+  {
+    name: "cost",
+    label: "Cost",
+    kind: "money",
+    currency: "company",
+    filterable: true,
+    sortable: true,
+  },
   { name: "done", label: "Done", kind: "boolean" },
   { name: "members", label: "Members", kind: "people" },
 ];
@@ -133,6 +143,10 @@ function itemRecord(item: Item): PortRecord {
       status: item.status,
       notes: item.notes,
       points: item.points,
+      cost:
+        item.costMinor === null
+          ? null
+          : moneyJson({ minor: item.costMinor, currency: item.costCurrency! }),
       done: item.status === "done",
       members: item.memberIds,
     },

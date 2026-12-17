@@ -12,16 +12,18 @@ import { DraftUploads } from "./draftUploads";
 import { fieldErrorText } from "./fieldErrorText";
 import { FieldSaveNote } from "./FieldSaveNote";
 import { InDialog } from "./inDialog";
-import { PageCall, type PageFieldError, useFormInstance, useMountFields } from "./pageCall";
+import { PageCall, type PageFieldError, useFormInstance } from "./pageCall";
 import { PageSide, SIDE_ROW_CLASSES } from "./pageSide";
 import { PageTitle } from "./pageTitle";
 import { idOf } from "./idOf";
+import { moneyValueOf } from "./moneyValue";
 import { RecordFormField, type FormValue } from "./RecordFormField";
 import { RecordUnavailable } from "./RecordUnavailable";
 import { SaveButtons } from "./SaveButtons";
 import { TitleInput } from "./TitleInput";
 import { useButtonSave } from "./useButtonSave";
 import { useFieldErrors } from "./useFieldErrors";
+import { useMoneyCommits } from "./useMoneyCommits";
 import { useFieldEmitter, useFieldSave, useQueuedFieldWrites } from "./useFieldSave";
 import { usePageRecord } from "./usePageRecord";
 
@@ -70,11 +72,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   // Blank only for a form the page declares without a record, never one whose binding is unset.
   const blankWithoutId = !Object.hasOwn(element.props, "recordId");
   const record = usePageRecord(recordType, id, fields, { blankWithoutId });
-  useMountFields(
-    formInstance,
-    bindings?.state,
-    record.status === "ready" ? record.fields.map(({ name }) => name) : [],
-  );
+  const moneyCommitRef = useMoneyCommits(formInstance, bindings?.state, record, asYouGo);
   // Names of the people picked here, which the record's own labels do not hold.
   const [picked, setPicked] = useState<ReadonlyMap<string, PersonOption>>(new Map());
   // Per form, so two forms on a page with a field of the same name keep their labels apart.
@@ -94,10 +92,10 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const defaults = blankWithoutId && record.status === "ready" ? record.values : {};
   const seed = form === undefined && Object.keys(defaults).length > 0;
   useEffect(() => {
-    if (seed && record.status === "ready") setForm(startValuesOf(record, fields));
+    if (seed && record.status === "ready") setForm(startValuesOf(record, fields, true));
   }, [seed, record, fields, setForm]);
   if (record.status !== "ready") return <RecordUnavailable record={record} />;
-  const start = startValuesOf(record, fields);
+  const start = startValuesOf(record, fields, blankWithoutId);
   // The draft holds only the fields the person changed, so a saved field shows the record's own value again.
   const values = form === undefined ? start : { ...start, ...form };
   const changed = changedFieldsOf(start, values).length > 0;
@@ -200,6 +198,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
               personOf={personOf}
               disabled={(asYouGo || withButtons) && (!record.canUpdate || locked)}
               onChange={(value) => edit(field, value)}
+              commitMoney={moneyCommitRef(field)}
               onImagePendingChange={(pending) =>
                 reportUpload(field, pending, asYouGo ? () => saveMarkdown(field) : undefined)
               }
@@ -218,7 +217,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
             reason={buttonSave.reason}
             canSave={changed && uploadingFields === 0}
             saving={buttonSave.saving}
-            onSave={() => buttonSave.save(values)}
+            onSave={() => submit(() => buttonSave.save({ ...start, ...(draft() ?? values) }))}
             onCancel={cancel}
           />
           {/* Saving moves freely, as a save's `then` may open another page. */}
@@ -251,7 +250,7 @@ function useFormSaves(
   return {
     submit,
     fieldSave: useFieldSave(),
-    buttonSave: useButtonSave({ setForm, saveEvent: { emit: () => submit(save.emit) } }),
+    buttonSave: useButtonSave({ setForm, saveEvent: save }),
   };
 }
 
@@ -282,15 +281,14 @@ function useFormDraft(path: string | undefined, formId: string, withButtons: boo
 function startValuesOf(
   record: { fields: readonly ListField[]; values: Record<string, unknown> },
   fields: readonly string[],
+  blank: boolean,
 ): FormValues {
   return Object.fromEntries(
-    fields.map((name) => [
-      name,
-      startOf(
-        record.fields.find((each) => each.name === name),
-        record.values[name],
-      ),
-    ]),
+    fields.flatMap((name) => {
+      const field = record.fields.find((each) => each.name === name);
+      const value = startOf(field, record.values[name]);
+      return blank && field?.kind === "MONEY" && value === null ? [] : [[name, value]];
+    }),
   );
 }
 
@@ -299,6 +297,7 @@ function startOf(field: ListField | undefined, value: unknown): FormValue {
   if (field?.kind === "MARKDOWN") return textOf(value);
   if (field?.kind === "BOOLEAN") return value === true;
   if (field?.kind === "NUMBER") return typeof value === "number" ? value : null;
+  if (field?.kind === "MONEY") return moneyValueOf(value);
   if (field?.kind === "PEOPLE") return memberIdsOf(value);
   return idOf(value);
 }

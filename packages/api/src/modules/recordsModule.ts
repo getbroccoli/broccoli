@@ -1,4 +1,5 @@
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import type { BuiltInModuleManifest } from "../core/moduleManifest";
@@ -13,6 +14,7 @@ export function recordsModule(
   readEmployeesByUser: ReadEmployeesByUser,
   saveField: Records["saveField"],
   historyCauseLabels: Readonly<Record<string, string>>,
+  companyCurrency: CompanyCurrency,
 ): BuiltInModuleManifest {
   return recordsManifest(
     core,
@@ -22,5 +24,6 @@ export function recordsModule(
     createRecordPersonNames(core),
     saveField,
     historyCauseLabels,
+    companyCurrency,
   );
 }
