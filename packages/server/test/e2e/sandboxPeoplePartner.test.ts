@@ -1,3 +1,4 @@
+// @module-tag slow
 import { addDays, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import {
   expect,

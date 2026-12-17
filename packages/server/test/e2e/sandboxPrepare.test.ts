@@ -1,3 +1,4 @@
+// @module-tag slow
 import { spawn, type SpawnOptions } from "node:child_process";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";

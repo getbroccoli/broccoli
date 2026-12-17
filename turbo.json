@@ -27,17 +27,29 @@
     },
     "test": {
       "dependsOn": ["^typecheck", "codegen"],
-      "passThroughEnv": ["VITEST_MAX_WORKERS"]
+      "passThroughEnv": ["VITEST_MAX_WORKERS", "SKIP_SLOW_TESTS"]
     },
     "test:integration": {
       "dependsOn": ["^build", "codegen"],
       "cache": false,
-      "passThroughEnv": ["TEST_DATABASE_URL", "TEST_S3_ENDPOINT", "DOCKER_*", "VITEST_MAX_WORKERS"]
+      "passThroughEnv": [
+        "TEST_DATABASE_URL",
+        "TEST_S3_ENDPOINT",
+        "DOCKER_*",
+        "VITEST_MAX_WORKERS",
+        "SKIP_SLOW_TESTS"
+      ]
     },
     "test:e2e": {
       "dependsOn": ["^build", "codegen"],
       "cache": false,
-      "passThroughEnv": ["TEST_DATABASE_URL", "TEST_S3_ENDPOINT", "DOCKER_*", "VITEST_MAX_WORKERS"]
+      "passThroughEnv": [
+        "TEST_DATABASE_URL",
+        "TEST_S3_ENDPOINT",
+        "DOCKER_*",
+        "VITEST_MAX_WORKERS",
+        "SKIP_SLOW_TESTS"
+      ]
     }
   }
 }

@@ -1,3 +1,4 @@
+// @module-tag slow
 import { onTestFinished } from "vitest";
 // Supply the real adapter to the sandbox fixture, whose default prepare launcher is inert.
 // eslint-disable-next-line boundaries/no-unknown-dependencies

@@ -16,6 +16,8 @@ env:
   VITEST_MAX_WORKERS: 4
   # pnpm check: tsc and eslint use one core each, so four tasks at once fill the runner.
   TURBO_CONCURRENCY: 4
+  # Pull requests skip tests tagged slow; main runs every test.
+  SKIP_SLOW_TESTS: ${{ github.event_name == 'pull_request' && '1' || '' }}
 
 concurrency:
   group: ci-${{ github.ref }}

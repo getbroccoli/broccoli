@@ -1,3 +1,4 @@
+// @module-tag slow
 import { once } from "node:events";
 import { connect, createServer, type Server, type Socket } from "node:net";
 import type { TLSSocket } from "node:tls";

@@ -1,3 +1,4 @@
+// @module-tag slow
 import { exampleMigrations, exampleModule } from "@getbroccoli/module-example";
 
 import {

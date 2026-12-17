@@ -1,3 +1,4 @@
+// @module-tag slow
 import { randomBytes, randomUUID } from "node:crypto";
 import { inspect } from "node:util";
 import { sql } from "drizzle-orm";
