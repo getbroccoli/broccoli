@@ -11,9 +11,9 @@ WORKDIR /repo
 # Application changes leave the checksum-pinned tool download cache intact.
 COPY packages/api/image/fetchPostgresTools.sh /tmp/fetchPostgresTools.sh
 RUN sh /tmp/fetchPostgresTools.sh "$TARGETARCH" /out/postgres-tools
-# Corepack installs the pnpm version pinned in package.json. `deploy --legacy`
+# Corepack, no longer part of Node 26, installs the pnpm version pinned in package.json. `deploy --legacy`
 # copies the server's workspace dependencies, such as the API and the SDK, with their build.
-RUN corepack enable
+RUN npm install -g corepack@0.37.0 && corepack enable
 COPY . .
 # The link keeps the external agent code command at the path its instructions give.
 RUN pnpm install --frozen-lockfile \
