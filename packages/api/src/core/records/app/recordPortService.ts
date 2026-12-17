@@ -171,7 +171,8 @@ export function createRecordPortService(
       return orderedGroups(grouped, groups, await readEmployeeNames(ctx, people));
     },
     readRecordsByIds: async (ctx, recordType, ids, fields) => {
-      if (ids.length > IDS_MAX) throw invalidInput([{ field: "ids", code: "too_many" }]);
+      if (ids.length > MAX_RECORD_READ_IDS)
+        throw invalidInput([{ field: "ids", code: "too_many" }]);
       const registration = registrationOf(registry, recordType);
       const port = await readablePort(ctx, recordType, registration);
       const source = { recordType, registration: registration!, port };
@@ -192,7 +193,7 @@ export interface PortSource {
 }
 
 /** The most ids one read by ids takes, as for employees. */
-const IDS_MAX = 1_000;
+export const MAX_RECORD_READ_IDS = 1_000;
 
 /**
  * The rows of a ported type among these ids that its port's checked read returns, each once, in

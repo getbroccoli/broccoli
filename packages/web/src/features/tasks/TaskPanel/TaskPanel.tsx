@@ -3,7 +3,12 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { Button, Sheet, SheetContent, SheetTitle, Skeleton } from "@getbroccoli/web-sdk/ui";
 
-import { type TaskPanelQuery, TaskPanelDocument } from "@/__generated__/graphql";
+import {
+  type TaskApprovalAttachmentPageQuery,
+  TaskApprovalAttachmentPageDocument,
+  type TaskPanelQuery,
+  TaskPanelDocument,
+} from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { PanelCloseButton } from "./PanelCloseButton";
@@ -34,6 +39,7 @@ export function TaskPanel({ taskId, onClose }: Props) {
     const after = task?.approval?.attachments?.attachments.pageInfo.endCursor;
     if (!after) return;
     void fetchMore({
+      query: TaskApprovalAttachmentPageDocument,
       variables: { id: taskId, after },
       updateQuery: (current, { fetchMoreResult }) =>
         withAttachmentPage(current, fetchMoreResult, after),
@@ -46,6 +52,7 @@ export function TaskPanel({ taskId, onClose }: Props) {
           <TaskDetails
             task={task}
             onLoadMoreAttachments={loadMoreAttachments}
+            onClose={onClose}
             onDeleted={() => {
               if (mounted.current) onClose();
             }}
@@ -82,7 +89,7 @@ export function TaskPanel({ taskId, onClose }: Props) {
 /** The task as it was, with the page after `after` added to its approval's attachments. */
 function withAttachmentPage(
   current: TaskPanelQuery,
-  fetched: TaskPanelQuery,
+  fetched: TaskApprovalAttachmentPageQuery,
   after: string,
 ): TaskPanelQuery {
   const shown = current.task?.approval?.attachments;

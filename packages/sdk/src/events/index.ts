@@ -6,4 +6,10 @@ export type {
   EventType,
   PublishedEvent,
 } from "./domainEvents";
-export type { ApprovalFinishedPayload, ApprovalRequestedPayload } from "./approvalEvents";
+export type {
+  ApprovalFinishedItem,
+  ApprovalFinishedOutcome,
+  ApprovalFinishedPayload,
+  ApprovalRequestedItem,
+  ApprovalRequestedPayload,
+} from "./approvalEvents";

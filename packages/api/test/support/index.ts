@@ -148,12 +148,8 @@ export { permissionsModule } from "../../src/modules/permissions";
 export { listViewService, type EmployeeServices } from "./services";
 export type { ModuleTestParts } from "./moduleTestParts";
 export { systemService } from "./systemService";
-export {
-  approvalRequest,
-  approvalToday,
-  approvalParticipants,
-  observeApprovals,
-} from "./approvals";
+export { approvalParticipants, approvalRequest, approvalToday } from "./approvals";
+export { itemApprovalRequest, observeApprovals } from "./approvals";
 export {
   afterCommitProcesses,
   approvalService,

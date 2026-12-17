@@ -64,3 +64,17 @@ Mailpit catches every email in development; open it from the address `pnpm dev` 
 
 - [ ] Signed out, the email's link asks Oliver to sign in, then opens the task at `/tasks/<id>`.
 - [ ] As Oliver, Mark done the process task: nobody gets an email, since nobody asked for it.
+
+## Approval items, bulk approve and replaced
+
+Create an approval with three items for Sam from a terminal (with the development database's `approvals.approval_requested` payload, or through a module's request action), with `requireRejectReason: true`.
+
+- [ ] As the approver, the task's item list has three rows, each starting as Approve, with Approve all, Comment and the footer counts "3 approved · 0 rejected".
+- [ ] Choosing Reject on one row shows "Why you reject it"; submitting without its reason is refused, and the footer counts change to "2 approved · 1 rejected".
+- [ ] Submitting "No receipt" as the reason marks the task done with "Partly approved"; reloading before submitting keeps the partial choice (local storage), and after submitting or cancelling the draft is gone.
+- [ ] As the requester, the task shows each item's outcome and "Rejected: No receipt", and the email says "Partly approved: 2 of 3" with "No receipt".
+- [ ] A one-item request shows plain Approve and Reject buttons as before.
+- [ ] In Tasks, selection checkboxes appear only on open approval tasks the viewer holds; selecting two and choosing Approve decides both, and a task changed meanwhile reports "This request changed. Reload and try again."
+- [ ] Replacing a waiting request with `cancelApproval(..., { reason: "replaced" })` closes its task with "Replaced by a newer request" and a link.
+- [ ] Start an owner approval with the owner as requester and an eligible admin in the workspace. The admin receives the task. Repeat in a fixture with no eligible admin. The owner receives the task, and after approving it the history reads "approved by <name>, no other approver".
+- [ ] Settings › Permissions lists "Approve for others" with its description and Admin holds it.

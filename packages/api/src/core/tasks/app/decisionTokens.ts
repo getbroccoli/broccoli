@@ -20,12 +20,13 @@ export async function issueDecisionToken(
   tx: Tx,
   ctx: SecurityContext,
   { task, employeeId }: { task: Task; employeeId: string },
-): Promise<{ token: string; expiresAt: Date }> {
+): Promise<{ token: string; expiresAt: Date } | { token: null; expiresAt: null }> {
   if (!ctx.agentConnection) {
     throw new ApplicationError("FORBIDDEN", "Only a connected agent shows a decision card.");
   }
   requireAgentWriteScope(ctx);
   task.requireDecidableBy(employeeId);
+  if (task.resultForm?.kind === "items") return { token: null, expiresAt: null };
   const now = new Date();
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(now.getTime() + DECISION_TOKEN_MS);

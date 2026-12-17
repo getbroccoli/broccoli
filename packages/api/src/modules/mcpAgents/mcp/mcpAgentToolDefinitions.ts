@@ -3,6 +3,7 @@ import type { AgentScope } from "@getbroccoli/sdk/agents";
 import { LABEL_COLOURS } from "@getbroccoli/sdk/records";
 
 import type { AGENT_PUBLISH_SCOPE } from "../../../core/agentAccess";
+import { AGENT_TASK_CARD_MODES } from "../app";
 
 /** The tools offered to a person's own agent: names, descriptions and the shapes of their answers. */
 
@@ -47,7 +48,12 @@ export const MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
 
 const AGENT_TASK = z.object({
   taskId: z.string(),
-  decidable: z.boolean().describe("Whether show_approval shows a card to decide it."),
+  decidable: z.boolean().describe("Whether the person can decide it using the card's buttons."),
+  cardMode: z
+    .enum(AGENT_TASK_CARD_MODES)
+    .describe(
+      "DECIDE_WITH_CARD_BUTTONS: use show_approval. DECIDE_THROUGH_LINK: give the person the link to decide each item in Broccoli. NOTHING_TO_DECIDE: nothing for the person to decide.",
+    ),
   title: z.string(),
   description: z.string().nullable(),
   dueOn: z.string().nullable(),
@@ -186,7 +192,7 @@ export const UPDATE_MODULE_OPTIONS = {
 export const LIST_MY_TASKS = {
   title: "List my tasks",
   description:
-    "The person's tasks: what needs them, what waits on others, and what was resolved recently, each with its link in Broccoli. To decide one, show its card with show_approval; you can't decide it yourself.",
+    "The person's tasks: what needs them, what waits on others, and what was resolved recently, each with its link in Broccoli. Its cardMode says how the person decides it.",
   outputSchema: {
     needsYou: z.array(AGENT_TASK),
     waitingOnOthers: z.array(AGENT_TASK),
@@ -199,8 +205,8 @@ export const LIST_MY_TASKS = {
 export const SHOW_APPROVAL = {
   title: "Show an approval",
   description:
-    "Shows the person a card for one of their tasks to decide, such as an approval, with its facts and its buttons. The person decides by pressing a button; you can't. Where no card shows, give them the link.",
-  inputSchema: { taskId: z.string().describe("From list_my_tasks, where decidable is true.") },
+    "Shows the person a card for one of their open tasks to decide. Choice tasks have buttons the person can press. Item approvals have a link to decide in Broccoli. Give the person the link.",
+  inputSchema: { taskId: z.string().describe("The ID of the person's open approval task.") },
   outputSchema: {
     taskId: z.string(),
     title: z.string(),

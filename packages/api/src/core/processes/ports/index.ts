@@ -22,6 +22,12 @@ export interface PeoplePort {
   ): Promise<Map<string, string>>;
   /** The owner's employee, or null. */
   readOwner(tx: Tx): Promise<string | null>;
+  /**
+   * Up to two earliest-created employees whose users hold the ADMIN profile, excluding the owner.
+   */
+  readOtherAdmins(tx: Tx, input: { excluding: string | null }): Promise<string[]>;
+  /** The people among these ids who have a login. */
+  readPeopleWhoCanSignIn(tx: Tx, employeeIds: readonly string[]): Promise<Set<string>>;
 }
 
 /** People's working days, for steps due in business days; the employees module fills it. */
@@ -37,9 +43,9 @@ export interface WorkingCalendarsPort {
 }
 
 export {
+  type ReadApprovalItemIds,
   type ReadTaskApprovalRecords,
   type TaskApprovalRecord,
-  type TaskApprovalSubject,
+  type TaskApprovalRecordView,
   type TaskApprovalSubjectKey,
-  UNREADABLE_TASK_APPROVAL,
 } from "./taskApproval";

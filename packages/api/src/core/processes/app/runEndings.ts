@@ -1,7 +1,7 @@
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 
 import type { TaskService } from "../../tasks";
-import { processRepository, processVersionRepository } from "../db";
+import { processRepository, processVersionRepository, runItemRepository } from "../db";
 import {
   type OutcomeRule,
   outcomeOf,
@@ -51,9 +51,20 @@ export function createRunEndings({ tasks }: { tasks: TaskService }): RunEndings 
       const outcomes = new Map(
         ended.map((run) => [run.id, outcomeOf(ruleOf.get(versionIdOf(run))!, run)]),
       );
-      const doerOf = await readDoers(tx, tasks, [...outcomes.values()]);
+      const doers = await readDoers(tx, tasks, [...outcomes.values()]);
+      const decidesItems = (taskId?: string | null) =>
+        Boolean(taskId && doers.get(taskId)?.decidesItems);
+      // A choice task stores no item results, so only item decisions read them.
+      const resultsOf = await runItemRepository(tx).findResultsForRuns(
+        ended.flatMap(({ id }) => (decidesItems(outcomes.get(id)?.taskId) ? [id] : [])),
+      );
       for (const run of ended) {
         const step = outcomes.get(run.id);
+        const doer = step?.taskId ? doers.get(step.taskId) : undefined;
+        const results =
+          step && doer
+            ? (resultsOf.get(run.id) ?? []).filter((row) => row.stepKey === step.stepKey)
+            : [];
         tx.publish("processes.run_ended", {
           runId: run.id,
           processKey: keyOf.get(run.processId)!,
@@ -61,8 +72,22 @@ export function createRunEndings({ tasks }: { tasks: TaskService }): RunEndings 
           recordId: run.recordId,
           status: run.status === "finished" ? "finished" : "cancelled",
           outcome: step
-            ? { ...step.result, byEmployeeId: (step.taskId && doerOf.get(step.taskId)) ?? null }
+            ? {
+                ...step.result,
+                byEmployeeId: doer?.doneByEmployeeId ?? null,
+                onBehalfOfEmployeeId:
+                  doer?.doneByEmployeeId && doer.doneByEmployeeId !== doer.assigneeEmployeeId
+                    ? doer.assigneeEmployeeId
+                    : null,
+              }
             : null,
+          items: results.map(({ recordType, recordId, code, comment }) => ({
+            recordType,
+            recordId,
+            code,
+            ...(comment ? { comment } : {}),
+          })),
+          cancelCause: run.cancelCause,
         });
       }
     },
@@ -76,11 +101,21 @@ async function readDoers(
   tx: Tx,
   tasks: TaskService,
   steps: readonly ({ taskId: string | null } | null)[],
-): Promise<Map<string, string | null>> {
+): Promise<
+  Map<
+    string,
+    { doneByEmployeeId: string | null; assigneeEmployeeId: string; decidesItems: boolean }
+  >
+> {
   const taskIds = steps.flatMap((step) => (step?.taskId ? [step.taskId] : []));
   if (taskIds.length === 0) return new Map();
   const found = await tasks.readTasksInTransaction(tx, taskIds);
-  return new Map(found.map(({ id, doneByEmployeeId }) => [id, doneByEmployeeId]));
+  return new Map(
+    found.map(({ id, doneByEmployeeId, assigneeEmployeeId, resultForm }) => [
+      id,
+      { doneByEmployeeId, assigneeEmployeeId, decidesItems: resultForm?.kind === "items" },
+    ]),
+  );
 }
 
 function versionIdOf({ processVersionId }: { processVersionId: string }): string {

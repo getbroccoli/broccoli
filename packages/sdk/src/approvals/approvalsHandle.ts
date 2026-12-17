@@ -10,6 +10,17 @@ export const OWNER_APPROVAL = "owner_approval";
 /** A process a feature may name for an approval. */
 export type ApprovalProcessKey = typeof MANAGER_APPROVAL | typeof OWNER_APPROVAL;
 
+/** The record an approval is about, or one of its items. */
+export interface ApprovalRecord {
+  recordType: string;
+  recordId: string;
+}
+
+/** One record a request asks to decide on its own, with its own outcome. */
+export interface ApprovalRequestItem {
+  record: ApprovalRecord;
+}
+
 /** Asking for approval of a record, and cancelling it: trusted only, as the feature checks its caller first. */
 export interface Approvals {
   /** Runs as the system in `tx`: never from GraphQL resolvers, MCP tools or agent tools. */
@@ -26,7 +37,8 @@ export interface TrustedApprovals {
   /**
    * Cancels the record's approval run in progress and the approver's open task with the reason;
    * `ctx` only names who cancels. Before the commit the feature hears `approvals.approval_finished`
-   * with `run_cancelled`. Null when none is in progress.
+   * with `run_cancelled`, or `replaced` when `reason` is the reserved value `"replaced"`: then the
+   * task closes with "Replaced by a newer request". Null when none is in progress.
    */
   cancelApproval(
     ctx: SecurityContext,
@@ -37,9 +49,13 @@ export interface TrustedApprovals {
 /** What a feature asks approval for: its record, who asks, and the words of the approver's task. */
 export interface ApprovalRequest {
   approvalProcessKey: string;
-  record: { recordType: string; recordId: string };
+  record: ApprovalRecord;
   requesterEmployeeId: string;
   title: string;
   /** The approver's own words, shown under the record's description; null when none. */
   description?: string | null;
+  /** 1 to 100 distinct records to decide one by one; none for a single decision. */
+  items?: readonly ApprovalRequestItem[];
+  /** Whether rejecting an item needs its reason. */
+  requireRejectReason?: boolean;
 }

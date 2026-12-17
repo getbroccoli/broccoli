@@ -267,7 +267,7 @@ function registerApprovalTools(
       answer: () => tools.showApproval(ctx, { taskId, origin }),
       split: ({ card, token, expiresAt }) => ({
         shown: card,
-        meta: { "broccoli/cardToken": token, "broccoli/expiresAt": expiresAt },
+        meta: token ? { "broccoli/cardToken": token, "broccoli/expiresAt": expiresAt } : {},
       }),
     }),
   );

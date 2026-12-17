@@ -125,23 +125,28 @@ test("rejection records the reason and leaves the allowance alone", async ({ orm
   expect(await readAllowances(orm, input.employeeId)).toEqual(before);
 });
 
-test("ends a request without a decision when nobody can approve", async ({ orm, seed }) => {
-  const { requests, requester, input } = await leaveRequestSetup(orm, seed);
+test("waits on the requester's own approval when nobody else can approve", async ({
+  orm,
+  seed,
+}) => {
+  const { requests, requester, input, tasks, processes } = await leaveRequestSetup(orm, seed, {
+    requesterSignsIn: true,
+  });
   await seed.owner();
   await seed.manager(input.employeeId, null);
 
   const request = await requests.requestTimeOff(requester, input);
 
-  expect(request.status).toBe("cancelled");
+  expect(request.status).toBe("pending_approval");
   expect(await orm.select().from(timeOff)).toMatchObject([
-    {
-      id: request.id,
-      status: "cancelled",
-      cancelledAt: null,
-      decidedAt: null,
-      decidedByEmployeeId: null,
-      decisionComment: null,
-    },
+    { id: request.id, status: "pending_approval", decidedAt: null, decidedByEmployeeId: null },
+  ]);
+  const [run] = await processes.listRuns(ADMIN, "manager_approval");
+  expect((await processes.readRun(ADMIN, run!.id)).steps).toMatchObject([
+    { assigneeNote: "assignee_is_requester_because_no_other_approver" },
+  ]);
+  expect((await tasks.listMyTasks(requester)).needsYou).toMatchObject([
+    { record: { recordId: request.id }, assigneeEmployeeId: input.employeeId },
   ]);
 });
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { TASK_RESULT_FORM_SCHEMA } from "../../tasks";
+import { CHOICE_RESULT_FORM_SCHEMA } from "../../tasks";
 import type { AfterEntry, AssigneeRule } from "./processDefinition";
 
 /** How many of the steps a step waits for must let it start: every one, or any one. */
@@ -87,7 +87,7 @@ const stepSchema = z.discriminatedUnion("kind", [
       title: z.string().trim().min(1),
       description: z.string().nullable().default(null),
       due: offsetSchema,
-      resultForm: TASK_RESULT_FORM_SCHEMA.nullable().default(null),
+      resultForm: CHOICE_RESULT_FORM_SCHEMA.nullable().default(null),
       askedBy: z
         .object({ kind: z.literal("event_employee"), field: z.string().trim().min(1) })
         .nullable()

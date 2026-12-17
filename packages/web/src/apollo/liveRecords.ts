@@ -165,7 +165,7 @@ function recordRowIdsOf(cache: ApolloCache, record: ChangedRecord): string[] {
  * Drops the record's cached history, which is no object of the record's: a line another person
  * added reads again when the history shows next.
  */
-function forgetHistoryOf(cache: ApolloCache, record: ChangedRecord): void {
+export function forgetHistoryOf(cache: ApolloCache, record: ChangedRecord): void {
   const root = (cache.extract() as Record<string, Record<string, unknown>>).ROOT_QUERY ?? {};
   // History names a core type in capitals and a namespaced one in its exact case.
   const type = record.type.includes(".") ? record.type : record.type.toUpperCase();

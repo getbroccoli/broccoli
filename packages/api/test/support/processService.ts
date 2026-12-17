@@ -1,7 +1,7 @@
 import { type CalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { BeforeCommitHandler, Orm, Transact } from "@getbroccoli/sdk/db";
 import type { JobQueue, Jobs } from "@getbroccoli/sdk/jobs";
-import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { RecordTypeRegistration, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import {
   APPROVAL_TRIGGERING_EVENTS,
@@ -18,6 +18,7 @@ import {
   type ProcessService,
   processesModule,
   type ProcessActionRegistrations,
+  type ReadTaskApprovalRecords,
   type TriggeringEventRegistration,
 } from "../../src/core/processes";
 import { TASK_TRIGGERING_EVENTS, taskRecordType } from "../../src/core/tasks";
@@ -45,21 +46,32 @@ export function processService(
     recordTypes = {},
     transact = testTransactor(orm),
     jobs = { send: () => Promise.reject(new Error("Unexpected job")) },
+    readTaskApprovalRecords = readEveryApprovalRecord,
+    notifyDecidedForAssignee,
   }: {
     today?: () => CalendarDate;
     actions?: ProcessActionRegistrations;
     recordTypes?: RecordTypeRegistry;
     transact?: Transact;
     jobs?: JobQueue;
+    readTaskApprovalRecords?: ReadTaskApprovalRecords;
+    notifyDecidedForAssignee?: ProcessServiceDependencies["notifyDecidedForAssignee"];
   } = {},
-) {
-  return createProcessService({
+): ProcessService {
+  const processes: ProcessService = createProcessService({
     orm,
     actions,
     transact,
     jobs,
     logger: createLogger("silent"),
-    tasks: taskService(orm, { transact }),
+    tasks: taskService(orm, {
+      transact,
+      decideApproval: (ctx, tx, input) => processes.decideApproval(ctx, tx, input),
+    }),
+    readTaskApprovalRecords,
+    readApprovalItemIds: async (ctx, _tx, recordType, ids) =>
+      new Set((await readTaskApprovalRecords(ctx, recordType, ids)).keys()),
+    notifyDecidedForAssignee,
     people: createPeopleAdapter({ employees: employeesHandle(orm) }),
     workingCalendars: createWorkingCalendarsAdapter({
       employees: employeesHandle(orm),
@@ -79,7 +91,21 @@ export function processService(
       findPendingJobValues(tx, "processes.startRunsAfterCommit", "versionId"),
     now: () => new Date(`${today()}T12:00:00Z`),
   });
+  return processes;
 }
+
+type ProcessServiceDependencies = Parameters<typeof createProcessService>[0];
+
+/** Every approval record readable to everyone, so item tests choose only what they hide. */
+const readEveryApprovalRecord: ReadTaskApprovalRecords = (_ctx, recordType, ids) =>
+  Promise.resolve(
+    new Map(
+      ids.map((recordId) => [
+        recordId,
+        { recordType, recordId, descriptionMarkdown: null, attachments: null, openPage: null },
+      ]),
+    ),
+  );
 
 /**
  * Transactions whose events move processes on before the commit, as in the server: a done step's
@@ -124,7 +150,18 @@ export function transactWithApprovals(
 
 /** The approval service on `orm`, withdrawing approvals through the process service built with these options. */
 export function approvalService(orm: Orm, options: Parameters<typeof processService>[1] = {}) {
-  return createApprovalService({ processes: processService(orm, options) });
+  const recordTypes: Record<string, RecordTypeRegistration | undefined> = {
+    employee: employeeRecordType(orm),
+    task: taskRecordType(orm),
+    ...options.recordTypes,
+  };
+  return createApprovalService({
+    processes: processService(orm, options),
+    canonicalRecordId: (recordType, recordId) =>
+      Object.hasOwn(recordTypes, recordType)
+        ? recordTypes[recordType]!.canonicalId(recordId)
+        : null,
+  });
 }
 
 /** Collects after-commit jobs and delivers them through the real handler and before-commit bus. */

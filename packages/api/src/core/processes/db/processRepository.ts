@@ -1,11 +1,12 @@
-import { and, desc, eq, inArray, isNotNull, not, type SQL, sql } from "drizzle-orm";
-import { ApplicationError } from "@getbroccoli/sdk";
+import { and, desc, eq, inArray, isNotNull, not, sql } from "drizzle-orm";
 import { isUniqueViolation, ormOf } from "@getbroccoli/sdk/db";
-import type { Orm, OrmTransaction, Tx } from "@getbroccoli/sdk/db";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import { inRecordScope, type RecordScope } from "@getbroccoli/sdk/security";
 
 import { PROCESS_DEFINITION_SCHEMA_VERSION, ProcessRun, type ProcessRunFields } from "../domain";
 import { processes, processVersions } from "./processesTable";
+import { processRunItems, processStepItemResults } from "./processRunItemsTable";
+import { findRecordsWithRunsWhere, runInProgress, toStoredProcess } from "./processRows";
 import { type StoredVersion, VERSION_COLUMNS } from "./processVersionRepository";
 import {
   keepsVisits,
@@ -67,6 +68,8 @@ export interface ProcessRepository {
    */
   insertRuns(runs: readonly NewRunRow[]): Promise<ProcessRunFields[]>;
   findRun(id: string): Promise<ProcessRunFields | null>;
+  /** The runs among these ids, by id. */
+  findRunsByIds(ids: readonly string[]): Promise<ProcessRunFields[]>;
   /** The run, if it keeps step progress; null for none, or a module process's run, which keeps visits. */
   findStepProgressRun(id: string): Promise<ProcessRunFields | null>;
   /** The run with its steps, locked until the transaction ends, so changes to it take turns. */
@@ -204,6 +207,14 @@ export function processRepository(db: Orm | Tx): ProcessRepository {
       return row ?? null;
     },
 
+    async findRunsByIds(ids) {
+      if (ids.length === 0) return [];
+      return await orm
+        .select()
+        .from(processRuns)
+        .where(inArray(processRuns.id, [...ids]));
+    },
+
     async findStepProgressRun(id) {
       const stepProgress = and(eq(processRuns.id, id), not(keepsVisits(processRuns.id)));
       const [row] = await orm.select().from(processRuns).where(stepProgress);
@@ -308,6 +319,8 @@ export function processRepository(db: Orm | Tx): ProcessRepository {
     },
 
     async reset() {
+      await orm.delete(processStepItemResults);
+      await orm.delete(processRunItems);
       await orm.delete(processRuns);
       const now = new Date();
       // Built-in processes start on in a fresh workspace, as the migration seeds them.
@@ -321,46 +334,4 @@ export function processRepository(db: Orm | Tx): ProcessRepository {
         .where(eq(processes.builtIn, false));
     },
   };
-}
-
-/** The records among these with a run of the process that also meets `condition`. */
-async function findRecordsWithRunsWhere(
-  orm: Orm | OrmTransaction,
-  {
-    processId,
-    recordType,
-    recordIds,
-  }: { processId: string; recordType: string; recordIds: readonly string[] },
-  condition?: SQL,
-): Promise<Set<string>> {
-  if (recordIds.length === 0) return new Set();
-  const rows = await orm
-    .selectDistinct({ recordId: processRuns.recordId })
-    .from(processRuns)
-    .where(
-      and(
-        eq(processRuns.processId, processId),
-        eq(processRuns.recordType, recordType),
-        sql`${processRuns.recordId} = any(${sql.param([...recordIds])}::text[])`,
-        condition,
-      ),
-    );
-  return new Set(rows.map(({ recordId }) => recordId));
-}
-
-type ProcessWithVersionRow = {
-  process: typeof processes.$inferSelect;
-  version: StoredProcess["activeVersion"];
-};
-
-function toStoredProcess({ process, version }: ProcessWithVersionRow): StoredProcess {
-  const { id, key, name, description, turnedOnAt, builtIn } = process;
-  return { id, key, name, description, turnedOnAt, builtIn, activeVersion: version };
-}
-
-function runInProgress(): ApplicationError {
-  return new ApplicationError(
-    "CONFLICT",
-    "This record already has a run of this process in progress.",
-  );
 }

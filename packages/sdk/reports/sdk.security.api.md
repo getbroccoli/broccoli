@@ -88,7 +88,7 @@ export interface ModuleProfile {
 export type Operation = (typeof OPERATIONS)[number] | `${string}.${string}`;
 
 // @public
-export const OPERATIONS: readonly ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS", "RESET_WORKSPACE", "DEVELOP_MODULES", "MANAGE_MODULE_OPTIONS", "MANAGE_LABELS", "TURN_MODULES_ON_AND_OFF", "employees.MANAGE_TERMS", "documents.MANAGE_CATEGORIES"];
+export const OPERATIONS: readonly ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS", "RESET_WORKSPACE", "DEVELOP_MODULES", "MANAGE_MODULE_OPTIONS", "MANAGE_LABELS", "APPROVE_FOR_OTHERS", "TURN_MODULES_ON_AND_OFF", "employees.MANAGE_TERMS", "documents.MANAGE_CATEGORIES"];
 
 // @public
 export function parseGivenProfiles(profiles: readonly PermissionProfile[], definitions?: ProfileDefinitions): PermissionProfile[];

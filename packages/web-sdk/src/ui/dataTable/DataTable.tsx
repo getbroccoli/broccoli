@@ -55,6 +55,8 @@ export interface DataTableSelection<Row> {
   onChange: (selectedIds: ReadonlySet<string>) => void;
   /** Names a row for its checkbox, such as a person's name. */
   rowLabel: (row: Row) => string;
+  /** Whether the row can be picked; every row can when absent. */
+  canSelect?: (row: Row) => boolean;
   /** True while the rows are not the query's own, so nobody can be picked or acted on. */
   disabled?: boolean;
 }
@@ -157,8 +159,12 @@ export function DataTable<Row, SortKey extends string>({
   const selecting = selection && selection.selectedIds.size > 0;
   // "Select this page" takes only the rows shown, not those in folded groups.
   const pageRows = selection && shownRows && !placeholder ? shownRows : [];
+  const selectablePageRows = selection?.canSelect
+    ? pageRows.filter((row) => selection.canSelect!(row))
+    : pageRows;
   const pageSelected =
-    pageRows.length > 0 && pageRows.every((row) => selection!.selectedIds.has(getRowId(row)));
+    selectablePageRows.length > 0 &&
+    selectablePageRows.every((row) => selection!.selectedIds.has(getRowId(row)));
   const labelledIds = columns.filter(({ header }) => header !== "").map(({ id }) => id);
   const fixed = Object.keys(widths).length > 0;
   const reorder = (order: string[]) => {
@@ -185,7 +191,8 @@ export function DataTable<Row, SortKey extends string>({
       fixed={fixed}
       onRowClick={onRowClick}
       leading={
-        selection && (
+        selection &&
+        (!selection.canSelect || selection.canSelect(row)) && (
           <Checkbox
             aria-label={t("table.selectRow", { name: selection.rowLabel(row) })}
             checked={selection.selectedIds.has(getRowId(row))}
@@ -219,7 +226,7 @@ export function DataTable<Row, SortKey extends string>({
             onSortChange={onSortChange}
             selection={selection}
             getRowId={getRowId}
-            pageRows={pageRows}
+            pageRows={selectablePageRows}
             pageSelected={pageSelected}
             onToggle={toggle}
             widths={widths}

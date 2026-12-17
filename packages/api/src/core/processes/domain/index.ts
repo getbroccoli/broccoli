@@ -1,8 +1,22 @@
 export {
+  APPROVAL_DECIDE_STEP,
+  APPROVAL_PROCESS_KEYS,
+  isApprovalDecideStep,
+  isBuiltInApprovalProcess,
+} from "./approvalProcesses";
+export {
+  approvalRequesterId,
+  approvalRequiresRejectReason,
+  approvalTriggerItems,
+  type ApprovalTriggerItem,
+} from "./approvalTriggerPayload";
+export {
   ASSIGNEE_NOTES,
   type AssigneeCandidates,
   fieldsOfRule,
   recordEmployeeFields,
+  approvalNeedsFallback,
+  resolveApprovalAssignee,
   resolveAssignee,
   type ResolvedAssignee,
 } from "./assigneeRule";
@@ -61,6 +75,14 @@ export {
   type StepStatus,
 } from "./processRun";
 export { outcomeOf } from "./runOutcome";
+export {
+  ITEM_DECISION_CODES,
+  type ItemDecisionCode,
+  type ItemDecisionInput,
+  overallOutcomeCode,
+  type ParsedItemDecision,
+  parseItemDecisions,
+} from "./itemDecisions";
 export { menuProblem } from "./processTriggerChecks";
 export {
   checkManualProcesses,

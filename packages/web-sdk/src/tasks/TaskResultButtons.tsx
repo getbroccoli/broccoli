@@ -1,8 +1,8 @@
 import { Button } from "../ui";
-import type { TaskDecisionForm } from "./taskActions";
+import type { TaskDecisionOption } from "./taskActions";
 
 type Props = {
-  options: TaskDecisionForm["options"];
+  options: TaskDecisionOption[];
   chosenCode: string | null;
   isPending: boolean;
   onChoose: (option: Props["options"][number]) => void;

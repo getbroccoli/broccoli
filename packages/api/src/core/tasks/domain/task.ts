@@ -65,12 +65,13 @@ export class Task implements Readonly<TaskFields> {
       );
     }
     this.refuseClosed();
-    return this.with({
-      status: "done",
-      doneAt: now,
-      doneByEmployeeId: byEmployeeId,
-      result: acceptResult(this.resultForm, result),
-    });
+    return this.finish(byEmployeeId, now, result);
+  }
+
+  /** Trusted: finishes the task for a decider who need not be its assignee, such as an admin deciding for them. */
+  markDoneFor(deciderId: string, now: Date, result: TaskResult | null = null): Task {
+    this.refuseClosed();
+    return this.finish(deciderId, now, result);
   }
 
   /** Whether the employee may decide it now: they hold it, it is open and it has a result form. */
@@ -120,5 +121,14 @@ export class Task implements Readonly<TaskFields> {
 
   private with(changes: Partial<TaskFields>): Task {
     return new Task({ ...this, ...changes });
+  }
+
+  private finish(byEmployeeId: string, now: Date, result: TaskResult | null): Task {
+    return this.with({
+      status: "done",
+      doneAt: now,
+      doneByEmployeeId: byEmployeeId,
+      result: acceptResult(this.resultForm, result),
+    });
   }
 }

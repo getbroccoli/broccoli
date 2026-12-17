@@ -6,6 +6,7 @@ import { readText, urlUnder } from "../../utils";
 import { MailRefusedError } from "./mailRefusedError";
 import type { Mailer } from "./mailer";
 import type { EmailBlock } from "./renderEmail";
+import { MAX_BLOCK_TEXT_LENGTH } from "./paragraphBlocks";
 import { parseJson } from "./parseJson";
 
 /**
@@ -38,7 +39,7 @@ export function createRelayMailer({
             fromName: fitHeader(fromName, MAX_FROM_NAME_LENGTH),
             subject: fitHeader(subject, MAX_SUBJECT_LENGTH),
             blocks: blocks.map(fitBlock),
-            footer: footer.slice(0, MAX_TEXT_LENGTH),
+            footer: footer.slice(0, MAX_BLOCK_TEXT_LENGTH),
             idempotencyKey: relayKey,
           }),
           signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -65,7 +66,6 @@ const MAX_ANSWER_BYTES = 64 * 1024;
 // The relay's limits on what goes into a header; the email's text keeps the full names.
 const MAX_FROM_NAME_LENGTH = 100;
 const MAX_SUBJECT_LENGTH = 200;
-const MAX_TEXT_LENGTH = 1_000;
 const RELAY_KEY_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
 
 const sentSchema = z.object({ messageId: z.string() });
@@ -86,7 +86,7 @@ function fitBlock(block: EmailBlock): EmailBlock {
     Object.entries(block).map(([name, value]) => [
       name,
       typeof value === "string" && name !== "type" && name !== "link"
-        ? value.slice(0, MAX_TEXT_LENGTH)
+        ? value.slice(0, MAX_BLOCK_TEXT_LENGTH)
         : value,
     ]),
   ) as EmailBlock;

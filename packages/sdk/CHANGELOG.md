@@ -1,5 +1,25 @@
 # @getbroccoli/sdk
 
+## 0.1.40
+
+### Added
+
+- Approval requests accept optional `items` (1 to 100 distinct records) and `requireRejectReason`. `approvals.approval_requested` carries both, and `approvals.approval_finished` carries each item's result in request order, plus `outcome.onBehalfOfEmployeeId` when someone decided for the assignee.
+- `cancelApproval` treats the reason `"replaced"` as reserved: the task closes with "Replaced by a newer request" and `approvals.approval_finished` ends with `endedWithoutOutcome: "replaced"`.
+- `APPROVE_FOR_OTHERS` core operation for deciding an approval task for its assignee with a comment. Admin and Owner hold it by default.
+- `TaskResultForm` gains an `"items"` kind; `TaskItemDecisionCode`, `TaskItemResult` and `MAX_RESULT_COMMENT_LENGTH` are exported.
+
+### Changed
+
+- `ApprovalRequest` takes an optional `items` list and `requireRejectReason`; `ApprovalRequestedPayload` gains both fields. `ApprovalFinishedPayload` gains `items`, `outcome.onBehalfOfEmployeeId`, and `"replaced"` in `endedWithoutOutcome`.
+- `TaskResultForm` is now a union of choice and items forms; read `options` only on a `"choice"` form.
+
+### What to change in your module
+
+- Switch exhaustively on `endedWithoutOutcome` must handle `"replaced"`; a feature that replaces its own request cancels with `reason: "replaced"` and ignores that ending for its record.
+- `approval_finished` readers that need item results read `items` (empty without items or an outcome); `approval_requested` listeners read the new fields.
+- Narrow `TaskResultForm` on `kind` before reading `options`; an items form's results are in `approval_finished.items`.
+
 ## 0.1.39
 
 ### Added

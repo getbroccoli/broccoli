@@ -43,8 +43,8 @@ export interface PeoplePage {
 export interface ApprovalCardAnswer {
   card: ApprovalCard;
   /** For the card only; never shown to the model. */
-  token: string;
-  expiresAt: string;
+  token: string | null;
+  expiresAt: string | null;
 }
 
 export interface ApprovalCard {
@@ -77,10 +77,19 @@ export interface AgentTasks {
   reason: string | null;
 }
 
+/** How the caller can decide a listed task, if at all. */
+export const AGENT_TASK_CARD_MODES = [
+  "DECIDE_WITH_CARD_BUTTONS",
+  "DECIDE_THROUGH_LINK",
+  "NOTHING_TO_DECIDE",
+] as const;
+
 export interface AgentTask {
   taskId: string;
-  /** Whether `show_approval` shows a card for it: the caller's own open task to decide. */
+  /** Whether the caller can decide this task using the buttons on its card. */
   decidable: boolean;
+  /** Buttons on the card, the link for an item approval, or nothing for the caller to decide. */
+  cardMode: (typeof AGENT_TASK_CARD_MODES)[number];
   title: string;
   description: string | null;
   dueOn: string | null;
@@ -106,9 +115,16 @@ export function agentTaskOf(
     employeeId,
   }: { names: ReadonlyMap<string, string>; origin: string; employeeId: string },
 ): AgentTask {
+  const decidesItems = task.resultForm?.kind === "items";
+  const decidable = task.isDecidableBy(employeeId);
   return {
     taskId: task.id,
-    decidable: task.isDecidableBy(employeeId),
+    decidable: decidable && !decidesItems,
+    cardMode: !decidable
+      ? "NOTHING_TO_DECIDE"
+      : decidesItems
+        ? "DECIDE_THROUGH_LINK"
+        : "DECIDE_WITH_CARD_BUTTONS",
     title: task.title,
     description: task.description,
     dueOn: task.dueDate,
@@ -129,17 +145,21 @@ export function approvalCardOf(
   task: Task,
   { names, origin }: { names: ReadonlyMap<string, string>; origin: string },
 ): ApprovalCard {
+  const form = task.resultForm!;
   return {
     taskId: task.id,
     title: task.title,
     description: task.description,
     askedBy: task.askedByEmployeeId ? (names.get(task.askedByEmployeeId) ?? null) : null,
     dueOn: task.dueDate,
-    options: task.resultForm!.options.map(({ code, label, commentRequired }) => ({
-      code,
-      label,
-      commentRequired,
-    })),
+    options:
+      form.kind === "choice"
+        ? form.options.map(({ code, label, commentRequired }) => ({
+            code,
+            label,
+            commentRequired,
+          }))
+        : [],
     link: `${origin}/tasks/${task.id}`,
   };
 }

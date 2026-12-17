@@ -9,16 +9,21 @@ import {
 } from "../../src/core/tasks";
 import { testTransactor } from "./testTransactor";
 
+type DecideApproval = Parameters<typeof createTaskService>[0]["decideApproval"];
+
 export function taskService(
   orm: Orm,
   {
     transact = testTransactor(orm),
     outcomeLabels = () => Promise.resolve(new Map()),
     isRecordTypeComposed,
+    decideApproval,
   }: {
     transact?: Transact;
     outcomeLabels?: ReadOutcomeLabels;
     isRecordTypeComposed?: (recordType: string) => boolean;
+    /** The processes completion service that decides built-in approval tasks. */
+    decideApproval?: DecideApproval;
   } = {},
 ) {
   return createTaskService({
@@ -27,6 +32,7 @@ export function taskService(
     logger: createLogger("silent"),
     outcomeLabels,
     isRecordTypeComposed,
+    decideApproval,
   });
 }
 

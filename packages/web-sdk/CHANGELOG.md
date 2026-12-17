@@ -1,5 +1,24 @@
 # @getbroccoli/web-sdk
 
+## 0.1.43
+
+### Added
+
+- `TaskDecision` item decisions mode: one Approve/Reject choice per item, "Approve all", a rejection reason for each rejected item, an overall comment, counts, Submit and Cancel. Partial choices persist in local storage keyed by user and task; rejection reasons and the comment stay in the page's memory only, so reopening keeps them and a reload clears them. A draft clears on submit and cancel, stays after a refused decision, and the host clears it for a closed task, sign-out, a session refused as signed out and a switch of person. A one-item decision keeps its choice and reason the same way: `taskDecisionDraftKey`, `readTaskDecisionDraft`, `saveTaskDecisionDraft`, `clearTaskDecisionDraft` and `clearTaskDecisionDrafts`.
+- `TaskDecision` takes optional `commentForName`, `draftKey`, `forAssignee` (relabels choices as "Approve for {name}" / "Reject for {name}" with a required comment) and `onCancel`; `useAppTaskActions().markDone` takes optional `{ forAssignee }`; a one-item request keeps the plain buttons.
+- `TaskResultForm` takes optional `initialComment` and `onCommentChange`, so a host can keep a comment it typed.
+- `DataTable` selection accepts optional `canSelect(row)` so only rows the person may act on get a checkbox.
+
+### Changed
+
+- `TaskDecisionForm` gains optional `kind`, `items` and `requireRejectReason`; `display` may be null for an items form. `TaskDecisionItem.readable` tells `TaskDecision` when to block a decision on an item the viewer cannot open.
+
+### What to change in your module
+
+- Existing choice forms keep their behaviour. Code reading a task form directly should narrow to a choice form before using `display` or `options` and check for null or omitted values. Code reading a submitted result should check `code` before using it as a string because item decisions supply `items`.
+- Include `items.readable` when querying an item decision form for `TaskDecision`.
+- To enable delegation in a module dialog, pass the current assignee's display name as `forAssignee`. The server records the decision for the task's actual assignee. Pass a `draftKey` if the dialog should save a partial item decision.
+
 ## 0.1.42
 
 ### Added

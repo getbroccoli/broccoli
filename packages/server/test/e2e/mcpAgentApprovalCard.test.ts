@@ -1,11 +1,19 @@
 import {
+  approvalRequest,
+  approvalService,
+  approvalToday,
   callMcpMethod,
   callMcpTool,
   connectAgent,
+  databaseFor,
   expect,
   registerAgentClient,
+  signedIn,
+  signInEmployee,
+  taskService,
   test,
   type TestEnv,
+  transactWithApprovals,
 } from "#test/support";
 
 test("tools/list offers twelve tools and identifies the card and its app-only decision", async ({
@@ -113,6 +121,83 @@ test("show_approval puts the token only in the card's private metadata", async (
   expect(JSON.stringify(result.structuredContent)).not.toContain(token);
 });
 
+test("show_approval offers no buttons for a task that asks about each item, only its link", async ({
+  env,
+}) => {
+  const { accessToken, taskId } = await itemApprovalCard(env);
+
+  const response = await callMcpTool(env, accessToken, "show_approval", { taskId });
+
+  const { result } = (await response.json()) as {
+    result: { _meta?: Record<string, unknown>; structuredContent: unknown };
+  };
+  expect(result.structuredContent).toMatchObject({
+    taskId,
+    options: [],
+    link: expect.stringMatching(new RegExp(`/tasks/${taskId}$`)) as unknown,
+  });
+  expect(result._meta ?? {}).not.toHaveProperty("broccoli/cardToken");
+});
+
+test("decide_approval sends a task that asks about each item to Broccoli", async ({ env }) => {
+  const { accessToken, taskId } = await itemApprovalCard(env);
+
+  const response = await callMcpTool(env, accessToken, "decide_approval", {
+    taskId,
+    resultCode: "approved",
+    cardToken: "made-up-token",
+  });
+
+  expect(await response.json()).toMatchObject({
+    result: {
+      isError: true,
+      content: [{ type: "text", text: "Open the task to decide each item." }],
+    },
+  });
+});
+
+test("decide_approval reports a cancelled item task as closed instead of open", async ({ env }) => {
+  const { accessToken, taskId, orm, request, requester } = await itemApprovalCard(env);
+  await transactWithApprovals(orm, { today: approvalToday })((tx) =>
+    approvalService(orm).trusted(tx).cancelApproval(requester, {
+      record: request.record,
+      reason: "Sam withdrew this request.",
+    }),
+  );
+
+  const response = await callMcpTool(env, accessToken, "decide_approval", {
+    taskId,
+    resultCode: "approved",
+    cardToken: "made-up-token",
+  });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    result: {
+      isError: true,
+      content: [{ type: "text", text: "This task was cancelled." }],
+    },
+  });
+});
+
+test("decide_approval refuses a visible item task the caller does not hold", async ({ env }) => {
+  const { requesterAccessToken, taskId } = await itemApprovalCard(env);
+
+  const response = await callMcpTool(env, requesterAccessToken, "decide_approval", {
+    taskId,
+    resultCode: "approved",
+    cardToken: "made-up-token",
+  });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    result: {
+      isError: true,
+      content: [{ type: "text", text: "Only the person who holds this task can mark it done." }],
+    },
+  });
+});
+
 const resourceUri = "ui://broccoli/approval-card";
 
 async function connectedOwner(env: TestEnv, scope?: string) {
@@ -140,4 +225,35 @@ async function approvalCard(env: TestEnv) {
     },
   });
   return { accessToken, task };
+}
+
+/** The owner's agent holds a task to approve Sam's two expenses, stored as tasks. */
+async function itemApprovalCard(env: TestEnv) {
+  const { accessToken, user } = await connectedOwner(
+    env,
+    "broccoli:read broccoli:write offline_access",
+  );
+  const holder = await env.seed.employee({ firstName: "Olu", userId: user.id });
+  const sam = await signInEmployee(env, "Sam");
+  await env.seed.manager(sam.id, holder.id);
+  const lines = [
+    await env.seed.task({ assigneeEmployeeId: holder.id, title: "Train to Leeds" }),
+    await env.seed.task({ assigneeEmployeeId: holder.id, title: "Team dinner" }),
+  ];
+  const request = {
+    ...approvalRequest(sam.id),
+    items: lines.map(({ id }) => ({ record: { recordType: "task", recordId: id } })),
+  };
+  const orm = databaseFor(env);
+  await transactWithApprovals(orm, { today: approvalToday })((tx) =>
+    approvalService(orm).trusted(tx).requestApproval(request),
+  );
+  const requester = signedIn(orm, { employeeId: sam.id, profiles: ["EMPLOYEE"] });
+  const [task] = (await taskService(orm).listMyTasks(requester)).waitingOnOthers;
+  const requesterClientId = await registerAgentClient(env, "Requester approval client");
+  const { accessToken: requesterAccessToken } = await connectAgent(env, sam.browser, {
+    clientId: requesterClientId,
+    scope: "broccoli:read broccoli:write offline_access",
+  });
+  return { accessToken, requesterAccessToken, taskId: task!.id, orm, request, requester };
 }

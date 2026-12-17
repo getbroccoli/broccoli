@@ -1,6 +1,6 @@
 import { dateInLondon, formatShortDay } from "@getbroccoli/sdk/dates";
 
-import type { EmailTemplate } from "../../../integrations/mail";
+import { paragraphBlocks, type EmailTemplate } from "../../../integrations/mail";
 import type { TaskEmailContext } from "./taskEmailContext";
 
 /** What the email to the person who asked for a task says once it is done. */
@@ -11,6 +11,8 @@ export interface TaskDoneValues {
   doneAt: Date;
   /** What its assignee gave, as people read it ("Rejected — Clashes with the release week."). */
   result: string | null;
+  /** Each line under the result, such as an item's rejection reason; empty for most tasks. */
+  details: readonly string[];
   /** The outcome its run gave the result, such as "Rejected"; null when its step gives none. */
   outcome: string | null;
 }
@@ -23,14 +25,14 @@ export const TASK_DONE_TEMPLATE: EmailTemplate<TaskDoneValues & TaskEmailContext
     doneByName,
     doneAt,
     result,
+    details,
     outcome,
     recipientEmail,
     linkOrigin,
     companyName,
   }) => {
     const link = `${linkOrigin}/tasks/${taskId}`;
-    const resultLine =
-      result === null ? [] : [{ type: "paragraph" as const, text: `Result: ${result}` }];
+    const resultLines = result === null ? [] : paragraphBlocks(`Result: ${result}`);
     return {
       subject:
         outcome === null
@@ -43,7 +45,8 @@ export const TASK_DONE_TEMPLATE: EmailTemplate<TaskDoneValues & TaskEmailContext
           type: "paragraph",
           text: `Done by ${doneByName} on ${formatShortDay(dateInLondon(doneAt))}`,
         },
-        ...resultLine,
+        ...resultLines,
+        ...details.flatMap(paragraphBlocks),
         {
           type: "button",
           label: "Open task",

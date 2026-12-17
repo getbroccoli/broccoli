@@ -1,4 +1,5 @@
 import { postJson } from "@/lib/postJson";
+import { clearTaskDecisionDrafts } from "@getbroccoli/web-sdk/tasks";
 
 /** How long a password request may take before the dialog stops waiting. */
 const PASSWORD_REQUEST_DEADLINE_MS = 30_000;
@@ -84,7 +85,9 @@ export async function resetPassword(
 /** Ends the session on the server; false when it could not. */
 export async function signOut(): Promise<boolean> {
   try {
-    return (await postJson("/api/auth/sign-out", {})).ok;
+    const signedOut = (await postJson("/api/auth/sign-out", {})).ok;
+    if (signedOut) clearTaskDecisionDrafts();
+    return signedOut;
   } catch {
     return false;
   }

@@ -1,5 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState, useTransition } from "react";
+import { clearTaskDecisionDrafts } from "@getbroccoli/web-sdk/tasks";
 
 import { markSessionStale } from "@/apollo";
 import { sameOriginPath } from "@/lib/sameOriginPath";
@@ -9,6 +10,7 @@ export const SIGN_OUT_CHANNEL = "broccoli-sign-out";
 
 /** Announces the sign-out to this browser's other tabs. */
 export function notifySignedOut(): void {
+  clearTaskDecisionDrafts();
   const channel = new BroadcastChannel(SIGN_OUT_CHANNEL);
   channel.postMessage("signed out");
   channel.close();
@@ -51,6 +53,7 @@ export function useIdentityChange<Args extends unknown[]>(
         if (!changed) switching = false;
       }
       if (!changed) return;
+      clearTaskDecisionDrafts();
       setLeaving(true);
       const channel = new BroadcastChannel(channelName);
       channel.postMessage("changed");

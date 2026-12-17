@@ -5,6 +5,24 @@
 ```ts
 
 // @public
+export interface ChoiceTaskResultForm {
+    display: "buttons" | "choices";
+    // (undocumented)
+    kind: "choice";
+    // (undocumented)
+    options: TaskResultOption[];
+}
+
+// @public
+export interface ItemsTaskResultForm {
+    // (undocumented)
+    kind: "items";
+}
+
+// @public
+export const MAX_RESULT_COMMENT_LENGTH = 2000;
+
+// @public
 export interface Task {
     // (undocumented)
     askedByEmployeeId: string | null;
@@ -45,6 +63,19 @@ export interface Task {
 export const TASK_STATUSES: readonly ["to_do", "done", "cancelled"];
 
 // @public
+export type TaskItemDecisionCode = "approved" | "rejected";
+
+// @public
+export interface TaskItemResult {
+    // (undocumented)
+    code: TaskItemDecisionCode;
+    // (undocumented)
+    comment: string | null;
+    // (undocumented)
+    position: number;
+}
+
+// @public
 export interface TaskRecord {
     // (undocumented)
     recordId: string;
@@ -61,12 +92,7 @@ export interface TaskResult {
 }
 
 // @public
-export interface TaskResultForm {
-    display: "buttons" | "choices";
-    kind: "choice";
-    // (undocumented)
-    options: TaskResultOption[];
-}
+export type TaskResultForm = ChoiceTaskResultForm | ItemsTaskResultForm;
 
 // @public
 export interface TaskResultOption {

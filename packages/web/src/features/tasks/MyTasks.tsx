@@ -1,8 +1,9 @@
 import { useQuery } from "@apollo/client/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CaretRight, Check, CheckSquare, WarningCircle } from "@phosphor-icons/react";
 import { Link, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { Avatar } from "@getbroccoli/web-sdk/people";
+import { clearTaskDecisionDraft, taskDecisionDraftKey } from "@getbroccoli/web-sdk/tasks";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { Button, cn, DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sdk/ui";
 
@@ -10,7 +11,10 @@ import { MyTasksDocument, type MyTasksQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { TaskAction } from "./TaskAction";
+import { MAX_TASKS_PER_APPROVAL, TaskBulkApproveBar } from "./TaskBulkApproveBar";
+import { TaskBulkApprovalResult, type BulkApprovalResult } from "./TaskBulkApprovalResult";
 import { OutcomeDot } from "./OutcomeDot";
+import { useApproveTasks } from "./useApproveTasks";
 import {
   dueText,
   isLate,
@@ -25,7 +29,8 @@ import {
 } from "./taskText";
 
 type Group = keyof Omit<MyTasksQuery["myTasks"], "__typename">;
-type Row = { group: Group; task: TaskRow };
+type RowTask = TaskRow & { approval?: { __typename?: "TaskApproval" } | null };
+type Row = { group: Group; task: RowTask };
 
 const GROUPS: Group[] = ["needsYou", "waitingOnOthers", "resolvedRecently"];
 
@@ -39,10 +44,47 @@ export function MyTasks() {
   const navigate = useNavigate();
   const [completedShown, setCompletedShown] = useState(false);
   const [folded, setFolded] = useState<ReadonlySet<Group>>(new Set());
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const [bulkResult, setBulkResult] = useState<BulkApprovalResult | null>(null);
   const { data, error, loading, refetch } = useQuery(MyTasksDocument, {});
+  const { approve, isPending: approving } = useApproveTasks(me.id);
+  // A task closed elsewhere leaves no draft of the person's behind.
+  const resolved = data?.myTasks.resolvedRecently;
+  useEffect(() => {
+    for (const { id } of resolved ?? []) {
+      clearTaskDecisionDraft(taskDecisionDraftKey({ userId: me.id, taskId: id }));
+    }
+  }, [resolved, me.id]);
   const today = companyToday();
   const rows =
     data && GROUPS.flatMap((group) => data.myTasks[group].map((task) => ({ group, task })));
+  const canBulkApprove = (task: RowTask) =>
+    needsYou(task, viewerId) && task.resultForm !== null && task.approval != null;
+  const selectableIds = new Set(
+    (rows ?? []).flatMap(({ group, task }) =>
+      group !== "resolvedRecently" && canBulkApprove(task) ? [task.id] : [],
+    ),
+  );
+  const visibleSelected = new Set([...selectedIds].filter((id) => selectableIds.has(id)));
+  const approveSelected = async () => {
+    if (visibleSelected.size > MAX_TASKS_PER_APPROVAL) return;
+    const titles = new Map(
+      (rows ?? []).flatMap(({ task }) =>
+        visibleSelected.has(task.id) ? [[task.id, task.title] as const] : [],
+      ),
+    );
+    setBulkResult(null);
+    const result = await approve([...visibleSelected]);
+    if (!result) return;
+    setBulkResult({
+      approved: result.decidedIds.length,
+      failed: result.failed.map((failure) => ({
+        ...failure,
+        title: titles.get(failure.taskId) ?? t("tasks.column.task"),
+      })),
+    });
+    setSelectedIds(new Set(result.failed.map(({ taskId }) => taskId)));
+  };
 
   const columns: DataTableColumn<Row>[] = [
     {
@@ -140,6 +182,13 @@ export function MyTasks() {
       };
     });
 
+  const bulkSelection = {
+    selectedIds: visibleSelected,
+    onChange: setSelectedIds,
+    rowLabel: ({ task }: Row) => task.title,
+    canSelect: ({ task }: Row) => canBulkApprove(task),
+    disabled: approving,
+  };
   // Grouped, unless it shows the completed ones under their own fold.
   const table = (shown: Row[] | undefined, grouped = true) => (
     <DataTable
@@ -153,6 +202,17 @@ export function MyTasks() {
       isLoading={loading && Boolean(data)}
       onRowClick={({ task }) =>
         void navigate({ to: "/tasks/$taskId", params: { taskId: task.id } })
+      }
+      selection={grouped ? bulkSelection : undefined}
+      bulkBar={
+        grouped ? (
+          <TaskBulkApproveBar
+            count={visibleSelected.size}
+            approving={approving}
+            onApprove={() => void approveSelected()}
+            onClear={() => setSelectedIds(new Set())}
+          />
+        ) : undefined
       }
       emptyState={null}
       notice={
@@ -176,6 +236,7 @@ export function MyTasks() {
   const completed = rows.filter(({ group }) => group === "resolvedRecently");
   return (
     <div className="grid gap-2">
+      {bulkResult && <TaskBulkApprovalResult {...bulkResult} />}
       {open.length > 0 ? (
         table(open)
       ) : (

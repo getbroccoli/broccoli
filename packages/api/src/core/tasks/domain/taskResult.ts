@@ -1,12 +1,16 @@
 import { z } from "zod";
 import { ApplicationError } from "@getbroccoli/sdk";
-import type { TaskResult, TaskResultForm } from "@getbroccoli/sdk/tasks";
+import {
+  MAX_RESULT_COMMENT_LENGTH,
+  type TaskResult,
+  type TaskResultForm,
+} from "@getbroccoli/sdk/tasks";
 
 /** Buttons sit in the task's header, which has room for three. */
 const MAX_BUTTONS = 3;
 
 /** A form as a feature defines it; fills `display` and `commentRequired` when left out. */
-export const TASK_RESULT_FORM_SCHEMA: z.ZodType<TaskResultForm, unknown> = z
+export const CHOICE_RESULT_FORM_SCHEMA = z
   .object({
     kind: z.literal("choice"),
     display: z.enum(["buttons", "choices"]).default("buttons"),
@@ -27,6 +31,26 @@ export const TASK_RESULT_FORM_SCHEMA: z.ZodType<TaskResultForm, unknown> = z
     message: "A form lists each code once.",
   });
 
+const ITEMS_RESULT_FORM_SCHEMA = z.object({ kind: z.literal("items") }).strict();
+
+export const TASK_RESULT_FORM_SCHEMA: z.ZodType<TaskResultForm, unknown> = z.union([
+  CHOICE_RESULT_FORM_SCHEMA,
+  ITEMS_RESULT_FORM_SCHEMA,
+]);
+
+/** A choice task only accepts one result code and its comment. */
+export function refuseItemAnswers(items: readonly unknown[] | null | undefined): void {
+  if (items == null) return;
+  throw refused("result.items", "not_asked", "This task does not ask for a result per item.");
+}
+
+/** The item outcomes in people's words. */
+const ITEM_RESULT_LABELS: Readonly<Record<string, string>> = {
+  approved: "Approved",
+  rejected: "Rejected",
+  partly_approved: "Partly approved",
+};
+
 /**
  * The result a done task keeps: one the form lists, its comment trimmed and null when blank;
  * refuses a result a task without a form, or a missing one a task with a form.
@@ -42,6 +66,16 @@ export function acceptResult(
     return null;
   }
   if (result === null) throw refused("result", "required", "Choose a result for this task.");
+  if (form.kind === "items") {
+    if (!Object.hasOwn(ITEM_RESULT_LABELS, result.code)) {
+      throw refused("result.code", "unknown", "Choose one of this task's results.");
+    }
+    const comment = result.comment?.trim() || null;
+    if (comment !== null && comment.length > MAX_RESULT_COMMENT_LENGTH) {
+      throw commentTooLong();
+    }
+    return { code: result.code, comment };
+  }
   const option = form.options.find(({ code }) => code === result.code);
   if (!option) throw refused("result.code", "unknown", "Choose one of this task's results.");
   const comment = result.comment?.trim() || null;
@@ -49,11 +83,7 @@ export function acceptResult(
     throw refused("result.comment", "required", "Add a comment to this result.");
   }
   if (comment !== null && comment.length > MAX_RESULT_COMMENT_LENGTH) {
-    throw refused(
-      "result.comment",
-      "too_long",
-      `A comment has at most ${MAX_RESULT_COMMENT_LENGTH} characters.`,
-    );
+    throw commentTooLong();
   }
   return { code: option.code, comment };
 }
@@ -73,12 +103,18 @@ export function resultText(
 
 /** The label of the option with this code, which the form lists. */
 export function resultLabel(form: TaskResultForm, code: string): string {
+  if (form.kind === "items") return ITEM_RESULT_LABELS[code] ?? code;
   return form.options.find((option) => option.code === code)!.label;
 }
 
-/** The longest comment a result keeps. */
-const MAX_RESULT_COMMENT_LENGTH = 2000;
-
 function refused(field: string, code: string, message: string): ApplicationError {
   return new ApplicationError("INVALID_INPUT", message, [{ field, code }]);
+}
+
+function commentTooLong(): ApplicationError {
+  return refused(
+    "result.comment",
+    "too_long",
+    `A comment has at most ${MAX_RESULT_COMMENT_LENGTH} characters.`,
+  );
 }

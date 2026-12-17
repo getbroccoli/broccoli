@@ -2,8 +2,9 @@ import { addDays, type CalendarDate } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { RecordProcessCapabilities } from "@getbroccoli/sdk/records";
 
-import { type NewRunRow, processRepository, type StoredProcess } from "../db";
+import { type NewRunRow, processRepository, runItemRepository, type StoredProcess } from "../db";
 import {
+  approvalTriggerItems,
   type DayOffset,
   dueTriggerDate,
   isEveryStepDone,
@@ -103,17 +104,37 @@ export function createRunStarter({
 
     async startMany(tx, starts) {
       if (starts.length === 0) return [];
-      const firstSteps = await steps.planFirstSteps(tx, starts);
+      const firstSteps = await steps.planFirstSteps(
+        tx,
+        starts.map((start) => ({
+          definition: start.definition,
+          processKey: start.process.key,
+          builtIn: start.process.builtIn,
+          record: start.record,
+          subject: start.subject,
+          triggerEvent: start.triggerEvent,
+          startDay: start.startDay,
+        })),
+      );
       const now = new Date();
       const runs = await processRepository(tx).insertRuns(
         starts.map((start, index) => newRun(start, firstSteps[index]!.progress, now)),
       );
+      const items = starts.flatMap((start, index) =>
+        approvalTriggerItems(start.triggerEvent).map((item, itemIndex) => ({
+          runId: runs[index]!.id,
+          position: itemIndex + 1,
+          ...item,
+        })),
+      );
+      await runItemRepository(tx).insertItems(items);
       await steps.saveFirstSteps(
         tx,
         runs.map((run, index) => ({
           ...starts[index]!,
           run,
           processKey: starts[index]!.process.key,
+          builtIn: starts[index]!.process.builtIn,
           first: firstSteps[index]!,
         })),
       );
