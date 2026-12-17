@@ -1,6 +1,6 @@
 {
   "name": "@getbroccoli/module-example",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "A test-only module for records, pages, actions and module packages.",

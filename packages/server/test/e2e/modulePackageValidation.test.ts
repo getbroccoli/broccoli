@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { beforeAll } from "vitest";
 import { SDK_VERSION } from "@getbroccoli/sdk/module";
@@ -16,9 +17,24 @@ import {
   WEB_SDK_VERSION,
 } from "#test/support";
 
+type ExampleManifest = {
+  id: string;
+  version: string;
+  sdk: string;
+  webSdk: string;
+  dependsOn: string[];
+};
+
 let bytes: Buffer<ArrayBuffer>;
+let manifest: ExampleManifest;
 beforeAll(() => {
-  bytes = sandboxExampleArchive().bytes;
+  bytes = sandboxExampleArchive("0.1.1").bytes;
+  manifest = JSON.parse(
+    execFileSync("tar", ["-xOzf", "-", "broccoli-module.json"], {
+      input: bytes,
+      encoding: "utf8",
+    }),
+  ) as ExampleManifest;
 }, 60_000);
 
 test.for(["non-gzip", "checksum", "missing web", "SDK range", "web SDK range", "size"] as const)(
@@ -71,8 +87,8 @@ test("stores the exact archive, its manifest requirements and its uploader", asy
   const digest = digestOf(bytes);
   expect(saved).toEqual({
     packageId: expect.any(String) as string,
-    module: "acme.example",
-    version: "0.1.0",
+    module: manifest.id,
+    version: manifest.version,
     digest,
   });
   const rows = await orm.select().from(modulePackages);
@@ -83,10 +99,10 @@ test("stores the exact archive, its manifest requirements and its uploader", asy
   expect(rows).toEqual([
     {
       id: saved.packageId,
-      module: "acme.example",
-      version: "0.1.0",
+      module: manifest.id,
+      version: manifest.version,
       digest,
-      manifest: { sdk: "^0.1.37", webSdk: "^0.1.38", dependsOn: [] },
+      manifest: { sdk: manifest.sdk, webSdk: manifest.webSdk, dependsOn: manifest.dependsOn },
       fileId: ids[0],
       submittedBy: slotAgent.user.id,
       viaAgentConnection: data.myAgentConnection.id,

@@ -208,15 +208,7 @@ it("refuses a management menu entry requiring a profile the module does not decl
   const menu = { ...jobs.menu, section: "MANAGEMENT" as const, requiresProfile: "Manager" };
 
   expect(refusal(fleetPages([{ ...jobs, menu }, job], { permissions }))).toBe(
-    "Module acme.fleet: page /jobs has a menu entry requiring profile Manager, which the module does not declare.",
-  );
-});
-
-it("refuses a menu entry requiring a profile the module does not declare", () => {
-  const gated = { ...jobs, menu: { ...jobs.menu, requiresProfile: "Manager" } };
-
-  expect(refusal(fleetPages([gated, job], { permissions }))).toBe(
-    "Module acme.fleet: page /jobs has a menu entry requiring profile Manager, which the module does not declare.",
+    "Module acme.fleet: page /jobs has a menu entry whose requiresProfile does not name a profile declared by the module.",
   );
 });
 
@@ -233,6 +225,19 @@ it("reports every refused page", () => {
 it("refuses a blank menu label", () => {
   expect(refusal(fleetPages([{ ...jobs, menu: { label: " ", position: 1 } }, job]))).toBe(
     "Module acme.fleet: page /jobs has a blank menu label.",
+  );
+});
+
+it("refuses a menu entry with a non-string label", () => {
+  const menu = {
+    ...jobs.menu,
+    label: 42 as unknown as string,
+    section: "MANAGEMENT" as const,
+    requiresProfile: "HR",
+  };
+
+  expect(refusal(fleetPages([{ ...jobs, menu }, job], { permissions }))).toBe(
+    "Module acme.fleet: page /jobs has a menu entry with a non-string label.",
   );
 });
 

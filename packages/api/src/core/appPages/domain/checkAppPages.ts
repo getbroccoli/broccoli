@@ -1,8 +1,4 @@
-import type {
-  AppMenuSection,
-  AppPageDeclaration,
-  PageActionRegistration,
-} from "@getbroccoli/sdk/module";
+import type { AppPageDeclaration, PageActionRegistration } from "@getbroccoli/sdk/module";
 import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 import type { ModulePermissions } from "@getbroccoli/sdk/security";
 import type { PageActionBinding, PageElement, PageSpec } from "@getbroccoli/web-sdk/pages";
@@ -45,13 +41,14 @@ export interface RecordParam {
 
 /** Reads the fields a record type's updates may change, if its module reaches it. */
 type EditableFieldsOf = (recordType: string) => readonly string[];
+type AppPageMenu = NonNullable<AppPageDeclaration["menu"]>;
 
 /** A module's app page as checked at startup, with its path and spec parsed. */
 export interface CheckedAppPage {
   moduleId: string;
   path: string;
   segments: readonly PathSegment[];
-  menu: (NonNullable<AppPageDeclaration["menu"]> & { section: AppMenuSection }) | null;
+  menu: (AppPageMenu & { section: NonNullable<AppPageMenu["section"]> }) | null;
   /** The params that address a record, by name; the other params are plain text. */
   recordParams: Readonly<Record<string, RecordParam>>;
   spec: PageSpec;
@@ -188,6 +185,7 @@ function checkedMenu(
   if (!menu) return null;
   const { label, position, icon, section = "MAIN", requiresProfile } = menu;
   if (position === undefined) return "has a menu entry without a position";
+  if (typeof label !== "string") return "has a menu entry with a non-string label";
   const reason = menuProblem(menu);
   if (reason) return reason;
   if (section !== "MAIN" && section !== "MANAGEMENT") {
@@ -200,7 +198,7 @@ function checkedMenu(
     if (typeof requiresProfile !== "string")
       return "has a menu entry with a non-string requiresProfile";
     if (!declaresProfile(moduleId, requiresProfile, permissions)) {
-      return `has a menu entry requiring profile ${requiresProfile}, which the module does not declare`;
+      return "has a menu entry whose requiresProfile does not name a profile declared by the module";
     }
   }
   return {

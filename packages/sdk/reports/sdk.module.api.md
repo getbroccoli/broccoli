@@ -14,9 +14,6 @@ import { PgTable } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
 // @public
-export type AppMenuSection = "MAIN" | "MANAGEMENT";
-
-// @public
 export interface AppPageDeclaration {
     catalog: string;
     frame: "app";
@@ -24,7 +21,7 @@ export interface AppPageDeclaration {
         label: string;
         position: number;
         icon?: MenuIcon;
-        section?: AppMenuSection;
+        section?: "MAIN" | "MANAGEMENT";
         requiresProfile?: string;
     };
     params?: Readonly<Record<string, {

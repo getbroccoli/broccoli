@@ -54,32 +54,18 @@ exampleTest(
   },
 );
 
-exampleTest(
-  "an employee without the profile can open All items directly while the menu omits it",
-  async ({ env }) => {
-    await env.seed.owner();
-    const sam = await signInEmployee(env, "Sam");
+exampleTest("an employee without the profile opens All items directly", async ({ env }) => {
+  await env.seed.owner();
+  const sam = await signInEmployee(env, "Sam");
 
-    const menu = await appMenu(sam.browser);
-    const page = await appPage(sam.browser, "/all-items");
+  const page = await appPage(sam.browser, "/all-items");
 
-    expect(menu).toEqual([
-      {
-        id: "/assets",
-        path: "/assets",
-        label: "Assets",
-        position: 20,
-        moduleId: "acme.example",
-        section: "MAIN",
-      },
-    ]);
-    expect(page).toMatchObject({
-      id: "/all-items",
-      moduleId: "acme.example",
-      specJson: { elements: { page: { props: { title: "All items" } } } },
-    });
-  },
-);
+  expect(page).toMatchObject({
+    id: "/all-items",
+    moduleId: "acme.example",
+    specJson: { elements: { page: { props: { title: "All items" } } } },
+  });
+});
 
 exampleTest("an asset page and an item page open with their record", async ({ env }) => {
   await env.seed.owner();

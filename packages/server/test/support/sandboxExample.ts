@@ -6,7 +6,11 @@ import {
   createSandboxService,
 } from "@getbroccoli/api";
 import { modulePackages, type SandboxLive } from "@getbroccoli/api/testing";
-import { buildExamplePackage, buildExampleVersion } from "@getbroccoli/module-example/testing";
+import {
+  buildExamplePackage,
+  buildExampleVersion,
+  exampleModule,
+} from "@getbroccoli/module-example/testing";
 
 type ExampleVersion = "0.1.0" | "0.1.1";
 const archives = new Map<ExampleVersion, { bytes: Buffer<ArrayBuffer>; digest: string }>();
@@ -14,7 +18,8 @@ const archives = new Map<ExampleVersion, { bytes: Buffer<ArrayBuffer>; digest: s
 export function sandboxExampleArchive(version: ExampleVersion = "0.1.0") {
   let archive = archives.get(version);
   if (!archive) {
-    using built = version === "0.1.0" ? buildExamplePackage() : buildExampleVersion({ version });
+    using built =
+      version === exampleModule.version ? buildExamplePackage() : buildExampleVersion({ version });
     archive = { bytes: Buffer.from(readFileSync(built.path)), digest: built.digest };
     archives.set(version, archive);
   }
