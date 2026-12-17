@@ -17,15 +17,13 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Jobs run inside containers so that they share no host ports or file ownership
-# with other jobs on the same self-hosted machine.
+# GitHub-hosted runners are free for this public repository and give each job its own
+# machine, so the integration and e2e suites run as parallel shards.
 jobs:
   test:
     name: Test
-    runs-on: self-hosted
-    container:
-      image: node:24.24.0-bookworm
-      options: --cpus 4 --memory 8g --memory-swap 8g
+    runs-on: ubuntu-24.04
+    container: node:24.24.0-bookworm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Installs pnpm from packageManager; pnpm then installs Node from devEngines.
@@ -58,11 +56,23 @@ jobs:
       - run: .github/scripts/checkPackageVersions.sh "origin/${{ github.base_ref }}"
 
   e2e:
-    name: End-to-end tests
-    runs-on: self-hosted
-    container:
-      image: node:24.24.0-bookworm
-      options: --cpus 4 --memory 8g --memory-swap 8g
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Integration tests (1/2)
+            run: pnpm exec turbo run test:integration -- --shard=1/2
+          - name: Integration tests (2/2)
+            run: pnpm exec turbo run test:integration -- --shard=2/2
+          - name: End-to-end tests (1/3)
+            run: pnpm exec turbo run test:e2e -- --shard=1/3
+          - name: End-to-end tests (2/3)
+            run: pnpm exec turbo run test:e2e -- --shard=2/3
+          - name: End-to-end tests (3/3)
+            run: pnpm exec turbo run test:e2e -- --shard=3/3
+    container: node:24.24.0-bookworm
     services:
       postgres:
         image: postgres:18-alpine
@@ -71,7 +81,6 @@ jobs:
           # Reachable only on the job network.
           POSTGRES_HOST_AUTH_METHOD: trust
         options: >-
-          --cpus 2 --memory 2g --memory-swap 2g
           --tmpfs /var/lib/postgresql:size=1g
           --health-cmd "pg_isready -U broccoli -d postgres"
           --health-interval 2s
@@ -85,8 +94,6 @@ jobs:
           REMOTE_MANAGEMENT_DISABLE: "1"
           # Accepts requests addressed to the service's host name.
           ENDPOINT: s3
-        options: >-
-          --cpus 1 --memory 1g --memory-swap 1g
     env:
       TEST_DATABASE_URL: postgres://broccoli@postgres:5432/postgres
       TEST_S3_ENDPOINT: http://s3:8000
@@ -102,12 +109,11 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
-          key: turbo-${{ github.job }}-${{ github.sha }}
+          key: turbo-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
           restore-keys: turbo-${{ github.job }}-
       - run: pnpm install --frozen-lockfile
       # Release backup and recovery tests run the image's pinned PostgreSQL 18 client tools.
       - run: |
           sh packages/api/image/fetchPostgresTools.sh "$(dpkg --print-architecture)" /tmp/postgres-tools
           apt-get install -y --no-install-recommends /tmp/postgres-tools/*.deb
-      - run: pnpm test:integration
-      - run: pnpm test:e2e
+      - run: ${{ matrix.run }}
