@@ -1,3 +1,4 @@
+// @module-tag slow
 import { readFile } from "node:fs/promises";
 import { eq, sql } from "drizzle-orm";
 import { loadLiveBuildPackages } from "@getbroccoli/api";

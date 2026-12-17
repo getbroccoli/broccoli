@@ -1,3 +1,4 @@
+// @module-tag slow
 import { sql } from "@getbroccoli/sdk/db";
 import { createLiveSettingsExporter } from "@getbroccoli/api";
 import { timeOffSandboxSeed } from "@getbroccoli/module-time-off";

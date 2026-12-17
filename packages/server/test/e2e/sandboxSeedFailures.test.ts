@@ -1,3 +1,4 @@
+// @module-tag slow
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "@getbroccoli/sdk/db";
 import { createLiveSettingsExporter, prepareSandbox } from "@getbroccoli/api";

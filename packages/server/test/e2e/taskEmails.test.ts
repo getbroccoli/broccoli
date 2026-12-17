@@ -1,3 +1,4 @@
+// @module-tag slow
 import { onTestFinished } from "vitest";
 import { itemRecordType } from "@getbroccoli/module-example";
 import { seedItem } from "@getbroccoli/module-example/testing";

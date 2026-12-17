@@ -1,3 +1,4 @@
+// @module-tag slow
 import { randomBytes, randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { unlink, writeFile } from "node:fs/promises";
