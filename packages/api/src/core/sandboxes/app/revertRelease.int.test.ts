@@ -183,7 +183,8 @@ test("a revert cut off by writer loss commits nothing and the next start reverts
   const blocker = await holdTableLock(databaseUrl, "written_after_release");
 
   const cutOff = expect(live.start()).rejects.toThrow();
-  await expect.poll(() => restoresWaitingOnLock(orm)).toBe(1);
+  // The backup before the restore takes seconds on a busy runner; lock waits send no event.
+  await expect.poll(() => restoresWaitingOnLock(orm), { timeout: 30_000 }).toBe(1);
   await live.loseWriter();
   await cutOff;
   await blocker.release();
