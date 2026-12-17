@@ -1,4 +1,5 @@
 import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import { moneyAmountText, parseMoney } from "@getbroccoli/sdk/money";
 import type { FieldDescription, HistoryAuthor } from "@getbroccoli/sdk/records";
 
 import { MAX_RECORD_PORT_FIELDS } from "./recordListArgs";
@@ -121,13 +122,17 @@ function invalidFields(code: string): Error {
 function columnsOfName(fields: readonly FieldDescription[], name: string): RecordExportColumn[] {
   const field = fields.find((candidate) => candidate.name === name);
   if (!field) return [{ name, label: "Created by", field: null, currency: false }];
-  if (field.kind !== "number" || field.currency === undefined) {
+  if (!hasCurrencyColumn(field)) {
     return [{ name, label: field.label, field, currency: false }];
   }
   return [
     { name, label: field.label, field, currency: false },
     { name, label: `${field.label} currency`, field, currency: true },
   ];
+}
+
+function hasCurrencyColumn(field: FieldDescription): boolean {
+  return field.kind === "money" || (field.kind === "number" && field.currency !== undefined);
 }
 
 function cellOf(
@@ -138,8 +143,12 @@ function cellOf(
   if (column.field === null) return creatorTextOf(record.id, lookups);
   const value = record.values[column.name] ?? null;
   if (value === null) return "";
-  if (column.currency) return column.field.currency ?? "";
+  if (column.currency) return currencyTextOf(column.field, value);
   return valueTextOf(column.field, value, lookups);
+}
+
+function currencyTextOf(field: FieldDescription, value: unknown): string {
+  return field.kind === "money" ? (parseMoney(value)?.currency ?? "") : (field.currency ?? "");
 }
 
 function valueTextOf(
@@ -154,6 +163,10 @@ function valueTextOf(
     case "date":
     case "datetime":
       return String(value);
+    case "money": {
+      const money = parseMoney(value);
+      return money ? moneyAmountText(money) : "";
+    }
     case "boolean":
       return value === true ? "Yes" : value === false ? "No" : "";
     case "choice":
