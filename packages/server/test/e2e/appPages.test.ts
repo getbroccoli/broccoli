@@ -18,23 +18,79 @@ import {
   test,
 } from "#test/support";
 
-exampleTest("the menu has Assets, and the assets page opens by its address", async ({ env }) => {
-  await env.seed.owner();
-  const { browser } = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
+exampleTest(
+  "a coordinator's menu has All items under management and Assets, and the assets page opens by its address",
+  async ({ env }) => {
+    await env.seed.owner();
+    const { browser } = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
 
-  expect(await appMenu(browser)).toEqual([
-    { id: "/assets", path: "/assets", label: "Assets", position: 20, moduleId: "acme.example" },
-  ]);
-  expect(await appPage(browser, "/assets")).toMatchObject({
-    id: "/assets",
-    moduleId: "acme.example",
-    specJson: {
-      root: "page",
-      elements: { page: { props: { title: "Assets" } }, newAsset: { type: "Dialog" } },
-    },
-    stateJson: { route: {} },
-  });
-});
+    expect(await appMenu(browser)).toEqual([
+      {
+        id: "/all-items",
+        path: "/all-items",
+        label: "All items",
+        position: 10,
+        moduleId: "acme.example",
+        section: "MANAGEMENT",
+      },
+      {
+        id: "/assets",
+        path: "/assets",
+        label: "Assets",
+        position: 20,
+        moduleId: "acme.example",
+        section: "MAIN",
+      },
+    ]);
+    expect(await appPage(browser, "/assets")).toMatchObject({
+      id: "/assets",
+      moduleId: "acme.example",
+      specJson: {
+        root: "page",
+        elements: { page: { props: { title: "Assets" } }, newAsset: { type: "Dialog" } },
+      },
+      stateJson: { route: {} },
+    });
+  },
+);
+
+exampleTest(
+  "an employee without the profile sees no management entry, yet All items opens with only their items",
+  async ({ env }) => {
+    await env.seed.owner();
+    const sam = await signInEmployee(env, "Sam");
+    const ben = await signInEmployee(env, "Ben", ["ADMIN"], "Okafor");
+    const orm = databaseFor(env);
+    const date = "2026-12-04";
+    await seedItem(orm, { reference: "I-3", date, assigneeId: sam.id });
+    await seedItem(orm, { reference: "I-2", date, assigneeId: ben.id });
+
+    const menu = await appMenu(sam.browser);
+    const page = await appPage(sam.browser, "/all-items");
+    const items = await sam.browser.graphql(
+      '{ records(recordType: "acme.example.Item") { edges { node { title } } } }',
+    );
+
+    expect(menu).toEqual([
+      {
+        id: "/assets",
+        path: "/assets",
+        label: "Assets",
+        position: 20,
+        moduleId: "acme.example",
+        section: "MAIN",
+      },
+    ]);
+    expect(page).toMatchObject({
+      id: "/all-items",
+      moduleId: "acme.example",
+      specJson: { elements: { page: { props: { title: "All items" } } } },
+    });
+    expect(await items.json()).toEqual({
+      data: { records: { edges: [{ node: { title: "I-3" } }] } },
+    });
+  },
+);
 
 exampleTest("an asset page and an item page open with their record", async ({ env }) => {
   await env.seed.owner();
@@ -358,7 +414,7 @@ async function itemHistory(browser: Browser, id: string) {
 }
 
 async function appMenu(browser: Browser) {
-  const response = await browser.graphql("{ appMenu { id path label position moduleId } }");
+  const response = await browser.graphql("{ appMenu { id path label position moduleId section } }");
   const body = (await response.json()) as { data: { appMenu: unknown[] } };
   expect(body).not.toHaveProperty("errors");
   return body.data.appMenu;

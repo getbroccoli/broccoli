@@ -1,3 +1,5 @@
+/* eslint-disable max-lines -- Keep the menu entry cases on the shared fleet fixtures. */
+
 import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 import { expect, it } from "vitest";
 import { z } from "zod";
@@ -158,7 +160,50 @@ it("keeps a menu entry whose requiresProfile the module declares", () => {
 
   const pages = checkAppPages([fleetPages([gated, job], { permissions })]);
 
-  expect(appMenuOf(pages)).toEqual([{ ...menu, path: "/jobs", moduleId: "acme.fleet" }]);
+  expect(appMenuOf(pages)).toEqual([
+    { ...menu, section: "MAIN", path: "/jobs", moduleId: "acme.fleet" },
+  ]);
+});
+
+it("keeps a management menu entry whose requiresProfile the module declares", () => {
+  const menu = { ...jobs.menu, section: "MANAGEMENT" as const, requiresProfile: "HR" };
+  const gated = { ...jobs, menu };
+  const permissions = {
+    profiles: [{ key: "acme.fleet.HR", label: "HR", description: "Sees the HR page.", grants: [] }],
+  };
+
+  const pages = checkAppPages([fleetPages([gated, job], { permissions })]);
+
+  expect(appMenuOf(pages)).toEqual([
+    { ...menu, section: "MANAGEMENT", path: "/jobs", moduleId: "acme.fleet" },
+  ]);
+});
+
+it("refuses a management menu entry without requiresProfile", () => {
+  const managed = { ...jobs, menu: { ...jobs.menu, section: "MANAGEMENT" as const } };
+
+  expect(refusal(fleetPages([managed, job]))).toBe(
+    "Module acme.fleet: page /jobs has a menu entry in section MANAGEMENT without requiresProfile.",
+  );
+});
+
+it("refuses a menu entry in an unknown section", () => {
+  const menu = { ...jobs.menu, section: "SIDEBAR" as "MAIN" };
+
+  expect(refusal(fleetPages([{ ...jobs, menu }, job]))).toBe(
+    "Module acme.fleet: page /jobs has a menu entry whose section is not MAIN or MANAGEMENT.",
+  );
+});
+
+it("refuses a management menu entry requiring a profile the module does not declare", () => {
+  const menu = { ...jobs.menu, section: "MANAGEMENT" as const, requiresProfile: "Manager" };
+  const permissions = {
+    profiles: [{ key: "acme.fleet.HR", label: "HR", description: "Sees the HR page.", grants: [] }],
+  };
+
+  expect(refusal(fleetPages([{ ...jobs, menu }, job], { permissions }))).toBe(
+    "Module acme.fleet: page /jobs has a menu entry requiring profile Manager, which the module does not declare.",
+  );
 });
 
 it("refuses a menu entry requiring a profile the module does not declare", () => {
