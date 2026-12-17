@@ -1,7 +1,6 @@
 import { type Icon } from "@phosphor-icons/react";
 import { type LinkProps } from "@tanstack/react-router";
 
-import { activeIndexOf } from "./activeMenuPath";
 import { NavLink } from "./NavLink";
 
 export interface NavItem {
@@ -25,22 +24,19 @@ export interface NavItem {
 type Props = {
   label: string;
   items: NavItem[];
-  /** The current address, when the list picks its one active entry; without it each link follows the router. */
-  activePath?: string;
-  /** All entries sharing this address, in visual order. */
-  allItems?: readonly NavItem[];
+  /** The active entry's index in this list. Omit it to follow the router. */
+  activeIndex?: number;
 };
 
 /** A labelled list of menu links. */
-export function NavList({ label, items, activePath, allItems }: Props) {
-  const activeIndex = activeIndexOf(items, activePath, allItems);
+export function NavList({ label, items, activeIndex }: Props) {
   return (
     <nav aria-label={label} className="flex gap-0.5 md:flex-col">
       {items.map((item, index) => (
         <NavLink
           key={item.id ?? item.label}
           item={item}
-          active={activePath === undefined ? undefined : index === activeIndex}
+          active={activeIndex === undefined ? undefined : index === activeIndex}
         />
       ))}
     </nav>

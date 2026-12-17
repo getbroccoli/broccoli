@@ -27,6 +27,7 @@ import { appMenuItems, settingsMenuItems } from "../moduleMenus";
 import { ProfileMenu } from "../ProfileMenu";
 import { useInSettings } from "../useInSettings";
 import { WorkspaceMenu } from "../WorkspaceMenu";
+import { activeIndexOf } from "./activeMenuPath";
 import { menuIconOf } from "./menuIconOf";
 import { NavList, type NavItem } from "./NavList";
 
@@ -84,7 +85,7 @@ export function LeftNav() {
       dotLabel: agentConnected ? t("nav.agentConnected") : undefined,
     },
   ];
-  const allItems = [...appItems, ...management];
+  const activeIndex = activeIndexOf([...appItems, ...management], pathname);
   const moduleOptionsItems = useModuleOptionsItems(inSettings);
   const managesWorkspace = me.operations.includes("MANAGE_WORKSPACE");
   // Workspace settings open every part; without them, only the parts whose operation the person holds.
@@ -130,20 +131,14 @@ export function LeftNav() {
           <div className="min-w-0 flex-1 md:flex-none md:pt-1 md:pb-4">
             <WorkspaceMenu />
           </div>
-          <NavList
-            label={t("nav.label")}
-            items={appItems}
-            activePath={pathname}
-            allItems={allItems}
-          />
+          <NavList label={t("nav.label")} items={appItems} activeIndex={activeIndex} />
           {management.length > 0 && (
             <>
               <span className={cn(groupLabelClass, "md:pt-4")}>{t("nav.management")}</span>
               <NavList
                 label={t("nav.management")}
                 items={management}
-                activePath={pathname}
-                allItems={allItems}
+                activeIndex={activeIndex - appItems.length}
               />
             </>
           )}

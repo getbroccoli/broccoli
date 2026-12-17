@@ -124,20 +124,8 @@ function checkedPage(
   if (page.frame !== "app") return `has frame ${String(page.frame)}, which is not app`;
   const names = paramNamesOf(segments);
   if (page.menu && names.length > 0) return "has a menu entry, but its path has params";
-  if (page.menu && page.menu.position === undefined) return "has a menu entry without a position";
-  const menuReason = menuProblem(page.menu);
-  if (menuReason) return menuReason;
-  const section = page.menu?.section;
-  if (section !== undefined && section !== "MAIN" && section !== "MANAGEMENT") {
-    return "has a menu entry whose section is not MAIN or MANAGEMENT";
-  }
-  if (section === "MANAGEMENT" && page.menu?.requiresProfile === undefined) {
-    return "has a menu entry in section MANAGEMENT without requiresProfile";
-  }
-  const profile = page.menu?.requiresProfile;
-  if (profile !== undefined && !declaresProfile(moduleId, profile, permissions)) {
-    return `has a menu entry requiring profile ${profile}, which the module does not declare`;
-  }
+  const menu = checkedMenu(page.menu, moduleId, permissions);
+  if (typeof menu === "string") return menu;
   const recordParams = checkedRecordParams(names, page.params, portOf);
   if (typeof recordParams === "string") return recordParams;
   const spec = checkPageSpec(page, "app", portOf, canonicalId, capabilityOn, takesCustomFields);
@@ -154,7 +142,7 @@ function checkedPage(
     moduleId,
     path: page.path,
     segments,
-    menu: checkedMenu(page.menu),
+    menu,
     recordParams,
     spec,
   };
@@ -192,16 +180,35 @@ function declaresProfile(
   return permissions?.profiles?.some(({ key }) => key === `${moduleId}.${name}`) ?? false;
 }
 
-/** The menu entry with its text fields only when they are strings, since an older or untyped package may send anything. */
-function checkedMenu(menu: AppPageDeclaration["menu"]): CheckedAppPage["menu"] {
+function checkedMenu(
+  menu: AppPageDeclaration["menu"],
+  moduleId: string,
+  permissions: ModulePermissions | undefined,
+): CheckedAppPage["menu"] | string {
   if (!menu) return null;
-  const { label, position, icon, requiresProfile } = menu;
+  const { label, position, icon, section = "MAIN", requiresProfile } = menu;
+  if (position === undefined) return "has a menu entry without a position";
+  const reason = menuProblem(menu);
+  if (reason) return reason;
+  if (section !== "MAIN" && section !== "MANAGEMENT") {
+    return "has a menu entry whose section is not MAIN or MANAGEMENT";
+  }
+  if (section === "MANAGEMENT" && requiresProfile === undefined) {
+    return "has a menu entry in section MANAGEMENT without requiresProfile";
+  }
+  if (requiresProfile !== undefined) {
+    if (typeof requiresProfile !== "string")
+      return "has a menu entry with a non-string requiresProfile";
+    if (!declaresProfile(moduleId, requiresProfile, permissions)) {
+      return `has a menu entry requiring profile ${requiresProfile}, which the module does not declare`;
+    }
+  }
   return {
     label,
     position,
-    section: menu.section === "MANAGEMENT" ? "MANAGEMENT" : "MAIN",
-    ...(typeof icon === "string" ? { icon } : {}),
-    ...(typeof requiresProfile === "string" ? { requiresProfile } : {}),
+    section,
+    ...(icon === undefined ? {} : { icon }),
+    ...(requiresProfile === undefined ? {} : { requiresProfile }),
   };
 }
 

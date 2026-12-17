@@ -39,7 +39,7 @@ type AppMenuEntry {
 extend type Query {
   "The app page at this address, of a module that runs; null when none matches or its record can't be read."
   appPage(path: String!): AppPage
-  "Menu entries of app pages, in menu order."
+  "Menu entries of app pages, sorted by position then path. The sidebar displays Main before Management, preserving this order within each section."
   appMenu: [AppMenuEntry!]!
 }
 

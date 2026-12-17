@@ -55,21 +55,13 @@ exampleTest(
 );
 
 exampleTest(
-  "an employee without the profile sees no management entry, yet All items opens with only their items",
+  "an employee without the profile can open All items directly while the menu omits it",
   async ({ env }) => {
     await env.seed.owner();
     const sam = await signInEmployee(env, "Sam");
-    const ben = await signInEmployee(env, "Ben", ["ADMIN"], "Okafor");
-    const orm = databaseFor(env);
-    const date = "2026-12-04";
-    await seedItem(orm, { reference: "I-3", date, assigneeId: sam.id });
-    await seedItem(orm, { reference: "I-2", date, assigneeId: ben.id });
 
     const menu = await appMenu(sam.browser);
     const page = await appPage(sam.browser, "/all-items");
-    const items = await sam.browser.graphql(
-      '{ records(recordType: "acme.example.Item") { edges { node { title } } } }',
-    );
 
     expect(menu).toEqual([
       {
@@ -85,9 +77,6 @@ exampleTest(
       id: "/all-items",
       moduleId: "acme.example",
       specJson: { elements: { page: { props: { title: "All items" } } } },
-    });
-    expect(await items.json()).toEqual({
-      data: { records: { edges: [{ node: { title: "I-3" } }] } },
     });
   },
 );

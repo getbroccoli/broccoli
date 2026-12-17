@@ -17,18 +17,12 @@ export function activeMenuPath(pathname: string, destinations: readonly string[]
   return active?.destination ?? null;
 }
 
-/** The index in this list of the winning entry in menu order, or -1 if it is absent. */
-export function activeIndexOf(
-  items: readonly NavItem[],
-  activePath: string | undefined,
-  allItems: readonly NavItem[] = items,
-): number {
-  if (activePath === undefined) return -1;
-  const destinations = allItems.flatMap((item) => destinationOf(item) ?? []);
+/** The index of the first winning entry in menu order, or -1 if no entry matches. */
+export function activeIndexOf(items: readonly NavItem[], activePath: string): number {
+  const destinations = items.flatMap((item) => destinationOf(item) ?? []);
   const activeDestination = activeMenuPath(activePath, destinations);
   if (activeDestination === null) return -1;
-  const winner = allItems.find((item) => destinationOf(item) === activeDestination);
-  return winner ? items.indexOf(winner) : -1;
+  return items.findIndex((item) => destinationOf(item) === activeDestination);
 }
 
 /** The address an entry opens. */

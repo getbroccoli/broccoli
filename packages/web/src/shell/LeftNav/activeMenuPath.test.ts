@@ -16,10 +16,8 @@ it("marks only the entry that wins across both menu sections", () => {
   const management: NavItem[] = [{ to: "/$", path: "/assets/review", label: "Review" }];
   const allItems = [...main, ...management];
 
-  expect(activeIndexOf(main, "/assets/review/1", allItems)).toBe(-1);
-  expect(activeIndexOf(management, "/assets/review/1", allItems)).toBe(0);
-  expect(activeIndexOf(main, "/assets/2", allItems)).toBe(0);
-  expect(activeIndexOf(management, "/assets/2", allItems)).toBe(-1);
+  expect(activeIndexOf(allItems, "/assets/review/1")).toBe(1);
+  expect(activeIndexOf(allItems, "/assets/2")).toBe(0);
   expect(activeIndexOf(main, "/assets/2")).toBe(0);
 });
 
@@ -28,8 +26,5 @@ it("marks only the main entry when it shares an address with a Management entry"
   const management: NavItem[] = [{ to: "/$", path: "/documents", label: "Managed documents" }];
   const allItems = [...main, ...management];
 
-  expect([
-    activeIndexOf(main, "/documents", allItems),
-    activeIndexOf(management, "/documents", allItems),
-  ]).toEqual([0, -1]);
+  expect(activeIndexOf(allItems, "/documents")).toBe(0);
 });

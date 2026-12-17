@@ -71,6 +71,9 @@ const job = {
 } satisfies AppPageDeclaration;
 
 const renameJob = { params: z.object({}), run: () => Promise.resolve() };
+const permissions = {
+  profiles: [{ key: "acme.fleet.HR", label: "HR", description: "Sees the HR page.", grants: [] }],
+};
 
 function fleetPages(
   appPages: readonly AppPageDeclaration[] = [jobs, job],
@@ -154,9 +157,6 @@ it("refuses a menu entry on a page with params", () => {
 it("keeps a menu entry whose requiresProfile the module declares", () => {
   const menu = { ...jobs.menu, requiresProfile: "HR" };
   const gated = { ...jobs, menu };
-  const permissions = {
-    profiles: [{ key: "acme.fleet.HR", label: "HR", description: "Sees the HR page.", grants: [] }],
-  };
 
   const pages = checkAppPages([fleetPages([gated, job], { permissions })]);
 
@@ -168,15 +168,24 @@ it("keeps a menu entry whose requiresProfile the module declares", () => {
 it("keeps a management menu entry whose requiresProfile the module declares", () => {
   const menu = { ...jobs.menu, section: "MANAGEMENT" as const, requiresProfile: "HR" };
   const gated = { ...jobs, menu };
-  const permissions = {
-    profiles: [{ key: "acme.fleet.HR", label: "HR", description: "Sees the HR page.", grants: [] }],
-  };
 
   const pages = checkAppPages([fleetPages([gated, job], { permissions })]);
 
   expect(appMenuOf(pages)).toEqual([
     { ...menu, section: "MANAGEMENT", path: "/jobs", moduleId: "acme.fleet" },
   ]);
+});
+
+it("refuses an array for a management menu entry's requiresProfile", () => {
+  const menu = {
+    ...jobs.menu,
+    section: "MANAGEMENT" as const,
+    requiresProfile: ["HR"] as unknown as string,
+  };
+
+  expect(() => checkAppPages([fleetPages([{ ...jobs, menu }, job], { permissions })])).toThrow(
+    "has a menu entry with a non-string requiresProfile",
+  );
 });
 
 it("refuses a management menu entry without requiresProfile", () => {
@@ -197,9 +206,6 @@ it("refuses a menu entry in an unknown section", () => {
 
 it("refuses a management menu entry requiring a profile the module does not declare", () => {
   const menu = { ...jobs.menu, section: "MANAGEMENT" as const, requiresProfile: "Manager" };
-  const permissions = {
-    profiles: [{ key: "acme.fleet.HR", label: "HR", description: "Sees the HR page.", grants: [] }],
-  };
 
   expect(refusal(fleetPages([{ ...jobs, menu }, job], { permissions }))).toBe(
     "Module acme.fleet: page /jobs has a menu entry requiring profile Manager, which the module does not declare.",
@@ -208,9 +214,6 @@ it("refuses a management menu entry requiring a profile the module does not decl
 
 it("refuses a menu entry requiring a profile the module does not declare", () => {
   const gated = { ...jobs, menu: { ...jobs.menu, requiresProfile: "Manager" } };
-  const permissions = {
-    profiles: [{ key: "acme.fleet.HR", label: "HR", description: "Sees the HR page.", grants: [] }],
-  };
 
   expect(refusal(fleetPages([gated, job], { permissions }))).toBe(
     "Module acme.fleet: page /jobs has a menu entry requiring profile Manager, which the module does not declare.",

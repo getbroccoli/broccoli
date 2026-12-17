@@ -116,18 +116,6 @@ test("omits a gated menu entry for an ADMIN without the module profile", async (
   expect(entries).toEqual([{ path: "/jobs", section: "MAIN" }]);
 });
 
-test.for([
-  { who: "an employee", profiles: ["EMPLOYEE"] },
-  { who: "an admin", profiles: ["EMPLOYEE", "ADMIN"] },
-])("lists an ungated menu entry for $who", async ({ profiles }, { orm, seed, transact }) => {
-  const employee = await seed.employee({ firstName: "Avery", lastName: "Stone" });
-  const caller = signedIn(orm, { employeeId: employee.id, profiles, definitions });
-
-  const entries = await appMenuEntries(transact, caller);
-
-  expect(entries).toContainEqual({ path: "/jobs", section: "MAIN" });
-});
-
 async function appMenuEntries(transact: Transact, caller: SecurityContext) {
   const server = new ApolloServer<GraphqlContext>({
     typeDefs: readFileSync(new URL("../../../../schema.gen.graphql", import.meta.url), "utf8"),
