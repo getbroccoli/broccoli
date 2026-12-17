@@ -14,6 +14,11 @@ env:
   COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
   IMAGE: ghcr.io/getbroccoli/broccoli
 
+# A new push to a pull request cancels its older build; every main commit still gets its image.
+concurrency:
+  group: image-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build image (${{ matrix.arch }})
