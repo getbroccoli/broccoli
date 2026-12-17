@@ -25,7 +25,7 @@ import {
   transactWithApprovals,
   uploadPath,
 } from "#test/support";
-// eslint-disable-next-line boundaries/dependencies -- Share the approval page fixture with the live read test.
+// eslint-disable-next-line broccoliImports/import-rules -- Share the approval page fixture with the live read test.
 import { approvalExample } from "../support/example";
 
 test("the manager and requester both see who rejected the task and why", async () => {

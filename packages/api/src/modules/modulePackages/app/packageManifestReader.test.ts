@@ -4,7 +4,7 @@ import { beforeAll, expect, it } from "vitest";
 import { migrationPackage, prepareClaimedPackageMigrations } from "#test/support";
 import { MAX_MIGRATION_PLAN_BYTES } from "../domain";
 
-// eslint-disable-next-line boundaries/no-unknown-dependencies -- Package the example fixture without a runtime dependency.
+// eslint-disable-next-line broccoliImports/import-rules -- Package the example fixture without a runtime dependency.
 import { buildExamplePackage } from "../../../../../module-example/test/support/buildExamplePackage";
 import { measurePackageMigrationPlan, readPackageManifest } from "./packageManifestReader";
 

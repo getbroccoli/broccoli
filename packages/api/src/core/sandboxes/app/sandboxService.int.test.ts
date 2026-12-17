@@ -18,7 +18,7 @@ import {
   TEST_SECRET_BOX,
   uploadTicket,
 } from "#test/support";
-// eslint-disable-next-line boundaries/no-unknown-dependencies -- Package the trusted Example fixture used by sandbox integration tests.
+// eslint-disable-next-line broccoliImports/import-rules -- Package the trusted Example fixture used by sandbox integration tests.
 import { buildExampleVersion } from "../../../../../module-example/test/support/buildExampleVersion";
 import { createSandboxService } from "../app";
 import { sandboxes, sandboxRuns } from "../db";

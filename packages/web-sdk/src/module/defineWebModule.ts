@@ -1,7 +1,7 @@
 import type { Icon } from "@phosphor-icons/react";
 import type { LinkProps, RouteComponent, SearchMiddleware } from "@tanstack/react-router";
 
-// eslint-disable-next-line boundaries/no-unknown-dependencies -- the package's own metadata, outside its source folders.
+// eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
 import packageJson from "../../package.json" with { type: "json" };
 import type { AgentPart } from "../agents";
 import type { PersonCachePart, PersonHistoryPart, PersonTabPart } from "../people";

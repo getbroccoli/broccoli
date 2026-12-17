@@ -41,7 +41,7 @@ import {
   warrantyPage,
   warrantyProcess,
 } from "./app";
-// eslint-disable-next-line boundaries/no-unknown-dependencies -- the package's own manifest, outside its source folders.
+// eslint-disable-next-line broccoliImports/import-rules -- the package's own manifest, outside its source folders.
 import manifest from "../broccoli-module.json" with { type: "json" };
 import { exampleMigrations } from "./migrations";
 

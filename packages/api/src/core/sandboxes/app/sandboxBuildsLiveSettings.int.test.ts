@@ -11,7 +11,7 @@ import {
   storeExamplePackage,
   SYSTEM,
 } from "#test/support";
-// eslint-disable-next-line boundaries/no-unknown-dependencies -- Use Example's test-only packager without a runtime dependency from the API to Example.
+// eslint-disable-next-line broccoliImports/import-rules -- Use Example's test-only packager without a runtime dependency from the API to Example.
 import { buildExampleVersion } from "../../../../../module-example/test/support/buildExampleVersion";
 import { createSandboxService } from "../app";
 import { sandboxes } from "../db";

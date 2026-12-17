@@ -13,7 +13,7 @@ import {
   test,
   testLiveImage,
 } from "#test/support";
-// eslint-disable-next-line boundaries/no-unknown-dependencies -- Type the test's archive I/O against the private stock adapter.
+// eslint-disable-next-line broccoliImports/import-rules -- Type the test's archive I/O against the private stock adapter.
 import type { retainReleaseBackups, stockReleaseBackup } from "../../../api/src/core/sandboxes";
 
 type RetentionFiles = Parameters<typeof retainReleaseBackups>[0]["backup"];

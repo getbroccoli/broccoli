@@ -9,7 +9,7 @@ import { PassThrough, Readable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createLogger, startSimpleHttpServer, type ClaimedRun } from "#test/support";
-// eslint-disable-next-line boundaries/dependencies -- Exercise the warnings that application startup gives the runner.
+// eslint-disable-next-line broccoliImports/import-rules -- Exercise the warnings that application startup gives the runner.
 import { appMenuWarnings } from "../../appPages";
 import { unixSocketReadoutTransport } from "../adapters";
 import {

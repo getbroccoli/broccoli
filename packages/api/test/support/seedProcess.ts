@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Orm } from "@getbroccoli/sdk/db";
 
 import { processRepository } from "../../src/core/processes/db";
-// eslint-disable-next-line boundaries/dependencies -- Test-only version seeding has no repository operation.
+// eslint-disable-next-line broccoliImports/import-rules -- Test-only version seeding has no repository operation.
 import { processes, processVersions } from "../../src/core/processes/db/processesTable";
 import {
   PROCESS_DEFINITION_SCHEMA_VERSION,

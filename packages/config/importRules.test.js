@@ -7,6 +7,8 @@ import { expect, onTestFinished, test } from "vitest";
 
 import { importRulesConfig } from "./importRules.js";
 
+const RULE_ID = "broccoliImports/import-rules";
+
 test("rejects an element that does not exist on disk", () => {
   const packageDir = packageWith([], { elements: { "src/missing": [] } });
 
@@ -127,7 +129,7 @@ test("refuses a static import of a refused package", () => {
 
   expect(messages).toMatchObject([
     {
-      ruleId: "boundaries/dependencies",
+      ruleId: RULE_ID,
       message: 'importRules.json refuses "@getbroccoli/payroll" in this package.',
     },
   ]);
@@ -138,7 +140,7 @@ test("refuses a literal dynamic import of a refused package subpath", () => {
 
   expect(messages).toMatchObject([
     {
-      ruleId: "boundaries/dependencies",
+      ruleId: RULE_ID,
       message: 'importRules.json refuses "@getbroccoli/payroll/reports" in this package.',
     },
   ]);
@@ -165,7 +167,7 @@ test("still refuses that package in an element whose allow list does not name it
 
   expect(messages).toMatchObject([
     {
-      ruleId: "boundaries/dependencies",
+      ruleId: RULE_ID,
       message: 'importRules.json refuses "@getbroccoli/payroll/reports" in this package.',
     },
   ]);
@@ -176,7 +178,7 @@ test("refuses an import type of a refused package", () => {
 
   expect(messages).toMatchObject([
     {
-      ruleId: "boundaries/dependencies",
+      ruleId: RULE_ID,
       message: 'importRules.json refuses "@getbroccoli/payroll" in this package.',
     },
   ]);
@@ -285,6 +287,51 @@ test("rejects test packages for an element without a package allow list", () => 
   );
 });
 
+test("allows a listed element through its index and refuses its inner files", () => {
+  const messages = lintElements('import "../payroll";\nimport "../payroll/rates";');
+
+  expect(messages).toMatchObject([importRefusal("../payroll/rates", 2)]);
+});
+
+test("refuses an element the list does not name, a file in no element and a test file", () => {
+  const messages = lintElements(
+    'import "../tax";\nimport "../../package.json";\nimport "./billing.test";',
+  );
+
+  expect(messages).toMatchObject([
+    importRefusal("../tax", 1),
+    importRefusal("../../package.json", 2),
+    importRefusal("./billing.test", 3),
+  ]);
+});
+
+test("lets an element's tests import what testsMayImport lists for them", () => {
+  const messages = lintElements('import "../tax";', "src/billing/billing.test.ts");
+
+  expect(messages).toEqual([]);
+});
+
+test("refuses every kind of dependency node", () => {
+  const messages = lintElements(
+    `
+      export { tax } from "../tax";
+      export type Tax = typeof import("../tax");
+      export const load = () => import(\`../tax\`);
+      export const tax = require("../tax" as string);
+    `,
+  );
+
+  expect(messages.map(({ line }) => line)).toEqual([2, 3, 4, 5]);
+});
+
+test("reports a file outside every element", () => {
+  const messages = lintElements('import "./billing";', "src/loose.ts");
+
+  expect(messages).toMatchObject([
+    { ruleId: RULE_ID, message: expect.stringContaining("has no element for this file") },
+  ]);
+});
+
 const payrollReportsRules = {
   refusedPackages: ["@getbroccoli/payroll", "@getbroccoli/payroll/**"],
   allowedPackages: { "src/billing": ["@getbroccoli/payroll"], "src/payroll": ["zod"] },
@@ -302,9 +349,38 @@ const billingTestPackageRules = {
 
 function packageRefusal(source, element) {
   return {
-    ruleId: "boundaries/dependencies",
+    ruleId: RULE_ID,
     message: `importRules.json does not allow the package "${source}" in "${element}". If this import is intended, add it to allowedPackages["${element}"], or to allowedTestPackages["${element}"] when only its tests use it.`,
   };
+}
+
+function importRefusal(source, line) {
+  return {
+    ruleId: RULE_ID,
+    line,
+    message: expect.stringContaining(`does not allow "${source}" here`),
+  };
+}
+
+function lintElements(code, filename = "src/billing/index.ts") {
+  const packageDir = packageWith(["src/billing", "src/payroll", "src/tax"], {
+    elements: { "src/billing": ["src/payroll"], "src/payroll": [], "src/tax": [] },
+    testsMayImport: { "src/billing": ["src/tax"] },
+  });
+  for (const file of [
+    "billing/billing.test.ts",
+    "payroll/index.ts",
+    "payroll/rates.ts",
+    "tax/index.ts",
+  ]) {
+    writeFileSync(join(packageDir, "src", file), "export {};");
+  }
+  writeFileSync(join(packageDir, "package.json"), "{}");
+  return new Linter({ cwd: packageDir }).verify(
+    code,
+    [...importRulesConfig(packageDir), { languageOptions: { parser: tseslint.parser } }],
+    join(packageDir, filename),
+  );
 }
 
 function lintImports(

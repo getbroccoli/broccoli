@@ -2,7 +2,7 @@ import { sql } from "@getbroccoli/sdk/db";
 import type { Orm } from "@getbroccoli/sdk/db";
 import { expect, test } from "#test/support";
 // The production list is internal to the API. Only the server fixture migrates every built-in module.
-// eslint-disable-next-line boundaries/no-unknown-dependencies
+// eslint-disable-next-line broccoliImports/import-rules
 import { LIVE_COPY_SECRETS } from "../../../api/src/core/sandboxes/adapters/liveCopySecrets";
 
 test("the strip list accounts for secret-looking columns in the composed database", async ({

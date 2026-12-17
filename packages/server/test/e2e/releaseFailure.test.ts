@@ -14,7 +14,7 @@ import {
   test,
   testLiveImage,
 } from "#test/support";
-// eslint-disable-next-line boundaries/no-unknown-dependencies -- Type the test's archive I/O against the private stock adapter.
+// eslint-disable-next-line broccoliImports/import-rules -- Type the test's archive I/O against the private stock adapter.
 import type { stockReleaseBackup } from "../../../api/src/core/sandboxes";
 
 // The suite setup imports the server before this file can replace its archive I/O.

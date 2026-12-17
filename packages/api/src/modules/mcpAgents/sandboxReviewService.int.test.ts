@@ -19,7 +19,7 @@ import {
   testLiveImage,
   transactor,
 } from "#test/support";
-// eslint-disable-next-line boundaries/no-unknown-dependencies -- Package the Example fixture for a second preview version.
+// eslint-disable-next-line broccoliImports/import-rules -- Package the Example fixture for a second preview version.
 import { buildExampleVersion } from "../../../../module-example/test/support/buildExampleVersion";
 import { createAgentTokenService } from "../../core/agentAccess";
 import { createModuleOptionsService } from "../../core/moduleOptions";

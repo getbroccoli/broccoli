@@ -7,8 +7,8 @@ A rule that lint enforces ends with its lint rule, and `pnpm check` fails when i
 ## Modules and files
 
 - **RULE1.** A folder of related code is a module: its `index.ts` lists what other code uses, and nothing more, with explicit named exports, never `export *`. `lint: no-restricted-syntax`
-- **RULE2.** Code outside a folder imports the folder itself (`./db`), never its other files, and relative imports carry no file extension. The exception is generated code in `packages/web/src/__generated__`, imported by path. Tests import the shared test support as `#test/support`. `lint: boundaries`
-- **RULE3.** A folder imports only what its package's `importRules.json` lists; a new module, or a new import between modules, is added there ([architecture](architecture.md#layout-of-the-api)). `lint: boundaries`
+- **RULE2.** Code outside a folder imports the folder itself (`./db`), never its other files, and relative imports carry no file extension. The exception is generated code in `packages/web/src/__generated__`, imported by path. Tests import the shared test support as `#test/support`. `lint: broccoliImports/import-rules`
+- **RULE3.** A folder imports only what its package's `importRules.json` lists; a new module, or a new import between modules, is added there ([architecture](architecture.md#layout-of-the-api)). `lint: broccoliImports/import-rules`
 - **RULE4.** Files and folders are camelCase (`app/companyService.ts`); React components and the folders named after them are PascalCase (`OwnerSetupForm.tsx`, `SetupLayout/`). Suffixes keep their dots (`companyService.int.test.ts`). Tools name their own files: route files (their names are URLs), the shadcn CLI's kebab-case files, generated code and migrations. Make a case-only rename through a temporary name, because case-insensitive file systems miss it. `lint: check-file`
 - **RULE5.** A file is named after the main thing it exports (`employeeDirectory` in `employeeDirectory.ts`), not after a group.
 - **RULE6.** One React component per file. A component built from smaller components of its own is a folder named after it (`features/setup/SetupLayout/`), each component in its own file and `index.ts` exporting only what the rest of the code uses.
@@ -40,8 +40,8 @@ A rule that lint enforces ends with its lint rule, and `pnpm check` fails when i
 Layer responsibilities, reasons and examples are in [Module layers](architecture.md#module-layers).
 
 - **RULE56.** Organize code by domain feature, with layers inside it. Shared technical folders hold only what no feature owns.
-- **RULE16.** Dependencies point inward, `domain ← db ← app ← graphql | mcp | http`, through each folder's `index.ts`. `lint: boundaries`
-- **RULE58.** Keep business rules and facts in `domain`; module-local technical code goes in `helpers`, available to every layer and covered by unit tests. `lint: boundaries` (the imports)
+- **RULE16.** Dependencies point inward, `domain ← db ← app ← graphql | mcp | http`, through each folder's `index.ts`. `lint: broccoliImports/import-rules`
+- **RULE58.** Keep business rules and facts in `domain`; module-local technical code goes in `helpers`, available to every layer and covered by unit tests. `lint: broccoliImports/import-rules` (the imports)
 - **RULE17.** Put code in its owning module and layer: domain facts in `domain`, storage details in `db`, and helpers with no Broccoli knowledge in `utils`, with no other catch-all.
 - **RULE18.** Group related operations on one subject in one service file. Adapters keep only transport and translate a request into one use-case call.
 - **RULE52.** Give each business decision one owner in `domain` and its coordination one owner in `app`; callers reuse them without repeating decisions or reads. A check that only compares what a read returned, such as whether a person is among their new manager's managers, stays beside that read in `app`.
