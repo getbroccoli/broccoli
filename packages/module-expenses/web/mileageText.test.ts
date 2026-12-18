@@ -18,6 +18,10 @@ it("says a journey does not cross the higher rate when it lands on 10,000 miles"
   expect(crossesHigherRate("9999.9", "10000.0")).toBe(false);
 });
 
+it("says a long journey that crosses 10,000 still counts as crossing", () => {
+  expect(crossesHigherRate("9880.0", "109879.9")).toBe(true);
+});
+
 it("labels a car journey in the first band as miles up to 10,000", () => {
   expect(mileageLineLabel("FIRST", "120.0", "CAR_OR_VAN")).toBe(
     "120 miles, up to 10,000 this tax year",

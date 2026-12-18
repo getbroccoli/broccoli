@@ -121,7 +121,7 @@ export function carRateWarning(rate: CarRate): string | null {
 
 /** Tenths in a quote's mile string, including zero. Null when it is not one decimal. */
 function quoteTenths(miles: string): number | null {
-  const match = /^(\d{1,5})(?:\.(\d))?$/.exec(miles);
+  const match = /^(\d+)(?:\.(\d))?$/.exec(miles);
   if (!match) return null;
   return Number(match[1]) * 10 + Number(match[2] ?? "0");
 }
