@@ -17,7 +17,7 @@ export interface CategoryService {
   /** Adds an active category; CONFLICT when its name is taken, whatever its case. */
   addCategory(
     ctx: SecurityContext,
-    input: Pick<CategoryFields, "name" | "ledgerCode">,
+    input: Pick<CategoryFields, "name" | "ledgerCode"> & Partial<CategoryLimitColumns>,
   ): Promise<ExpenseCategory>;
   /** Renames, recodes, retires or brings back a category; lines keep it either way. */
   changeCategory(
@@ -35,24 +35,69 @@ export function createCategoryService({
     listCategories: () => repository.list(),
     async addCategory(ctx, input) {
       ctx.require(MANAGE_SETTINGS);
-      const added = await repository.insert({ ...categoryFields(input), active: true });
+      const added = await repository.insert({
+        ...categoryFields(input),
+        active: true,
+        ...limitColumns({
+          limitAmountMinor: input.limitAmountMinor ?? null,
+          limitBasis: input.limitBasis ?? null,
+          limitAction: input.limitAction ?? null,
+        }),
+      });
       logger.info({ categoryId: added.id }, "Added an expense category");
       return added;
     },
     async changeCategory(ctx, { id, ...input }) {
       ctx.require(MANAGE_SETTINGS);
       const categoryId = parseUuid(id);
+      const limit = limitColumns(input);
       const changed = categoryId
-        ? await repository.update(categoryId, { ...categoryFields(input), active: input.active })
+        ? await repository.update(categoryId, {
+            ...categoryFields(input),
+            active: input.active,
+            ...limit,
+          })
         : null;
       if (!changed) throw new ApplicationError("NOT_FOUND", "There is no such category.");
       logger.info(
-        { categoryId: changed.id, active: changed.active },
+        {
+          categoryId: changed.id,
+          active: changed.active,
+          limitBasis: limit.limitBasis,
+          limitAction: limit.limitAction,
+        },
         "Changed an expense category",
       );
       return changed;
     },
   };
+}
+
+type CategoryLimitColumns = Pick<CategoryFields, "limitAmountMinor" | "limitBasis" | "limitAction">;
+
+const NO_LIMIT = {
+  limitAmountMinor: null,
+  limitBasis: null,
+  limitAction: null,
+} as const;
+
+const LIMIT_BASES = new Set(["per_expense", "per_day", "per_month"]);
+const LIMIT_ACTIONS = new Set(["warn", "block"]);
+
+/** A limit is stored whole, or not at all. A partial or a non-positive amount is refused. */
+function limitColumns(input: CategoryLimitColumns) {
+  const { limitAmountMinor, limitBasis, limitAction } = input;
+  const absent = [limitAmountMinor, limitBasis, limitAction].filter((part) => part === null).length;
+  if (absent === 3) return NO_LIMIT;
+  const known =
+    limitAmountMinor !== null &&
+    limitAmountMinor > 0n &&
+    limitBasis !== null &&
+    LIMIT_BASES.has(limitBasis) &&
+    limitAction !== null &&
+    LIMIT_ACTIONS.has(limitAction);
+  if (!known) throw invalidInput([{ field: "limit", code: "invalid" }]);
+  return { limitAmountMinor, limitBasis, limitAction };
 }
 
 function categoryFields({ name, ledgerCode }: Pick<CategoryFields, "name" | "ledgerCode">) {

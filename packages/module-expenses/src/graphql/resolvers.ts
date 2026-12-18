@@ -1,4 +1,3 @@
-import DataLoader from "dataloader";
 import { todayInLondon } from "@getbroccoli/sdk/dates";
 import { mutationPayload, type PerRequest, toEnum } from "@getbroccoli/sdk/graphql";
 
@@ -6,15 +5,18 @@ import type {
   CategoryService,
   ClaimLineExportService,
   ClaimService,
-  ClaimView,
-  ExpenseCategory,
+  ExpenseCheckService,
   ExpenseService,
-  ExpenseView,
+  ExpenseSettingsModel,
   PayoutService,
+  SettingsService,
 } from "../app";
 import { selectionOf } from "./claimArgs";
+import { expenseLoaders } from "./expenseLoaders";
 import type { Resolvers, ResolversTypes } from "./resolvers.gen";
 import {
+  categoryLimit,
+  categoryLimitField,
   expenseInput,
   journeyInput,
   lower,
@@ -26,8 +28,10 @@ import {
 /** The services the module's resolvers call. */
 export interface ExpensesResolverServices {
   categories: CategoryService;
+  settings: SettingsService;
   expenses: ExpenseService;
   claims: ClaimService;
+  checks: ExpenseCheckService;
   lines: ClaimLineExportService;
   payouts: PayoutService;
   /** The API's per-request slot, for the resolvers' DataLoaders. */
@@ -36,16 +40,30 @@ export interface ExpensesResolverServices {
 
 export function createResolvers({
   categories,
+  settings,
   expenses,
   claims,
+  checks,
   lines,
   payouts,
   perRequest,
 }: ExpensesResolverServices): Resolvers {
-  const loaders = expensesLoaders({ categories, expenses, claims, payouts, perRequest });
+  const loaders = expenseLoaders({ categories, expenses, claims, checks, perRequest });
+  const readSettings = async (context: {
+    getActor: () => Parameters<SettingsService["read"]>[0];
+  }): Promise<ExpenseSettingsModel> => {
+    const actor = context.getActor();
+    const [claimSettings, foreign, ratesAvailable] = await Promise.all([
+      settings.read(actor),
+      expenses.readExpenseSettings(actor),
+      expenses.ratesAvailable(actor),
+    ]);
+    return { ...claimSettings, ...foreign, ratesAvailable };
+  };
   return {
     Query: {
       expenseCurrency: (_parent, _args, context) => expenses.readCurrency(context.getActor()),
+      expenseSettings: (_parent, _args, context) => readSettings(context),
       expenseCategories: (_parent, _args, context) => categories.listCategories(context.getActor()),
       myExpenses: (_parent, { statuses, first, after }, context) =>
         expenses.listOwnExpenses(context.getActor(), {
@@ -74,14 +92,6 @@ export function createResolvers({
           after,
           statuses: lower(statuses),
         }),
-      expenseSettings: async (_parent, _args, context) => {
-        const actor = context.getActor();
-        const [settings, ratesAvailable] = await Promise.all([
-          expenses.readExpenseSettings(actor),
-          expenses.ratesAvailable(actor),
-        ]);
-        return { ...settings, ratesAvailable };
-      },
       expenseExchangeRate: (_parent, { currency, on }, context) =>
         expenses.readExchangeRate(context.getActor(), { currency, on }),
     },
@@ -154,26 +164,47 @@ export function createResolvers({
           }),
           ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
         ),
+      updateSettings: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["ExpenseSettingsPayload"]>(async () => {
+          await settings.update(context.getActor(), input);
+          return { settings: await readSettings(context) };
+        }, ["INVALID_INPUT"]),
       createCategory: (_parent, { input }, context) =>
-        mutationPayload<ResolversTypes["ExpenseCategorySavePayload"]>(
-          async () => ({
-            category: await categories.addCategory(context.getActor(), {
+        mutationPayload<ResolversTypes["ExpenseCategorySavePayload"]>(async () => {
+          const actor = context.getActor();
+          return {
+            category: await categories.addCategory(actor, {
               name: input.name,
               ledgerCode: input.ledgerCode ?? null,
+              ...(await categoryLimit(actor, expenses, input.limit ?? null)),
             }),
-          }),
-          ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
-        ),
+          };
+        }, ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"]),
       updateCategory: (_parent, { input }, context) =>
-        mutationPayload<ResolversTypes["ExpenseCategorySavePayload"]>(
-          async () => ({
-            category: await categories.changeCategory(context.getActor(), {
-              ...input,
+        mutationPayload<ResolversTypes["ExpenseCategorySavePayload"]>(async () => {
+          const actor = context.getActor();
+          const current =
+            input.limit === undefined
+              ? ((await categories.listCategories(actor)).find(
+                  (category) => category.id === input.id,
+                ) ?? null)
+              : null;
+          return {
+            category: await categories.changeCategory(actor, {
+              id: input.id,
+              name: input.name,
               ledgerCode: input.ledgerCode ?? null,
+              active: input.active,
+              ...(input.limit === undefined && current
+                ? {
+                    limitAmountMinor: current.limitAmountMinor,
+                    limitBasis: current.limitBasis,
+                    limitAction: current.limitAction,
+                  }
+                : await categoryLimit(actor, expenses, input.limit ?? null)),
             }),
-          }),
-          ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
-        ),
+          };
+        }, ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"]),
       createMileage: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["ExpenseSavePayload"]>(
           async () => ({
@@ -193,13 +224,8 @@ export function createResolvers({
         ),
       updateExpenseSettings: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["ExpenseSettingsSavePayload"]>(async () => {
-          const actor = context.getActor();
-          await expenses.updateExpenseSettings(actor, input);
-          const [settings, ratesAvailable] = await Promise.all([
-            expenses.readExpenseSettings(actor),
-            expenses.ratesAvailable(actor),
-          ]);
-          return { settings: { ...settings, ratesAvailable } };
+          await expenses.updateExpenseSettings(context.getActor(), input);
+          return { settings: await readSettings(context) };
         }, ["INVALID_INPUT"]),
       updateMileageRates: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["MileageRatesSavePayload"]>(async () => {
@@ -217,6 +243,7 @@ export function createResolvers({
           source: toEnum(foreign.source),
           flag: foreign.flag ? toEnum(foreign.flag) : null,
         },
+      warnings: ({ id }, _args, context) => loaders(context).warnings.load(id),
       // shortcut: one history query per expense; batch it when a list selects history.
       history: ({ id }, { first, after }, context) =>
         expenses.readHistory(context.getActor(), id, { first: first ?? undefined, after }),
@@ -224,6 +251,10 @@ export function createResolvers({
         claimId ? loaders(context).claims.load(claimId) : null,
       rejectedFromClaim: ({ rejectedFromClaimId }, _args, context) =>
         rejectedFromClaimId ? loaders(context).claims.load(rejectedFromClaimId) : null,
+    },
+    ExpenseCategory: {
+      limit: (category, _args, context) =>
+        categoryLimitField(category, () => loaders(context).currency()),
     },
     ExpenseLine: {
       category: ({ categoryId }, _args, context) =>
@@ -252,34 +283,4 @@ export function createResolvers({
       minor: ({ minor }) => minor.toString(),
     },
   };
-}
-
-/** Per-request DataLoaders, so a list reads its categories, expenses and claims in one query each. */
-function expensesLoaders({
-  categories,
-  expenses,
-  claims,
-  perRequest,
-}: Omit<ExpensesResolverServices, "lines">) {
-  return perRequest((context) => {
-    const ctx = context.getActor();
-    return {
-      categories: new DataLoader<string, ExpenseCategory | null>(async (ids) => {
-        const byId = new Map((await categories.listCategories(ctx)).map((c) => [c.id, c]));
-        return ids.map((id) => byId.get(id) ?? null);
-      }),
-      expenses: new DataLoader<string, ExpenseView | null>(async (ids) => {
-        const read = await expenses.readExpenses(ctx, ids);
-        return ids.map((id) => read.get(id) ?? null);
-      }),
-      claims: new DataLoader<string, ClaimView | null>(async (ids) => {
-        const read = await claims.readClaims(ctx, ids);
-        return ids.map((id) => read.get(id) ?? null);
-      }),
-      claimExpenses: new DataLoader<string, ExpenseView[]>(async (ids) => {
-        const read = await expenses.readClaimExpenses(ctx, ids);
-        return ids.map((id) => read.get(id) ?? []);
-      }),
-    };
-  });
 }

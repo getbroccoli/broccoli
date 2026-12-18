@@ -44,6 +44,7 @@ export function MileageExpense({ expense }: Props) {
         stored={expense.lines}
         storedTotal={expense.total}
         saving={loading}
+        warnings={expense.warnings}
         failure={saveFailureText(payloadError) ?? error?.message}
         onDirtyChange={setDirty}
         onSave={async (values) => {

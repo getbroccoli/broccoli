@@ -3,7 +3,10 @@ import { Button, Input, Skeleton } from "@getbroccoli/web-sdk/ui";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
-import { ExpenseSettingsDocument, UpdateExpenseSettingsDocument } from "../__generated__/graphql";
+import {
+  ExpenseSettingsDocument,
+  UpdateForeignRateToleranceDocument,
+} from "../__generated__/graphql";
 import { saveFailureText } from "../expenseText";
 import { t } from "../i18n";
 
@@ -32,7 +35,7 @@ function ToleranceForm({
   const [draft, setDraft] = useState(`${foreignRateTolerancePercent}%`);
   const [invalid, setInvalid] = useState(false);
   const [save, { loading, error, payloadError }] = usePayloadMutation(
-    UpdateExpenseSettingsDocument,
+    UpdateForeignRateToleranceDocument,
     {
       refetch: [ExpenseSettingsDocument],
     },

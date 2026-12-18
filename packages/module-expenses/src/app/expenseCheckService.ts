@@ -1,0 +1,202 @@
+import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
+import { todayInLondon, type CalendarDate } from "@getbroccoli/sdk/dates";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+
+import {
+  categoryRepository,
+  type CountedLine,
+  expenseRepository,
+  settingsRepository,
+  type StoredExpense,
+  type StoredExpenseSettings,
+  type StoredLine,
+} from "../db";
+import { type CategoryLimit, type ExpenseCheck, refusalMessage } from "../domain";
+import { batchesOf, evaluate, limitsOf, type ReceiptFact } from "./checkBatch";
+import type { ExpensesDependencies } from "./dependencies";
+import { EXPENSE_RECORD_TYPE, expenseProperty, readableExpenses } from "./expenseRecordType";
+
+export type { ReceiptFact } from "./checkBatch";
+
+/** Receipts and the company currency, both read before `claimExpenses` locks the expenses. */
+export interface PreparedClaimCheck {
+  receipts: ReadonlyMap<string, ReceiptFact>;
+  currency: string;
+}
+
+/**
+ * The submit checks. Warnings are also what an unclaimed expense and its approver show.
+ * Receipt facts are read on their own connection, before the claim transaction locks rows.
+ */
+export interface ExpenseCheckService {
+  /** Files on the caller's readable expenses, for a claim that has not locked them yet. */
+  prepareClaim(ctx: SecurityContext, employeeId: string): Promise<PreparedClaimCheck>;
+  /** Warnings for these expenses the caller may read. An unreadable id is absent. */
+  warningsFor(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, ExpenseCheck[]>>;
+  /** The warning texts an approval of these expenses shows this reader. */
+  approvalNotes(
+    ctx: SecurityContext,
+    ids: readonly string[],
+  ): Promise<Map<string, readonly string[]>>;
+  /**
+   * Refuses the claim, and leaves it unsubmitted, when a check blocks. Runs inside the claim
+   * transaction after mileage is repriced. `prepared` was read before the lock.
+   */
+  assertClaimable(
+    ctx: SecurityContext,
+    tx: Tx,
+    expenses: readonly StoredExpense[],
+    prepared: PreparedClaimCheck,
+  ): Promise<void>;
+}
+
+type CheckDeps = Pick<ExpensesDependencies, "orm" | "logger" | "records" | "companyCurrency">;
+
+export function createExpenseCheckService(deps: CheckDeps): ExpenseCheckService {
+  return {
+    prepareClaim: (ctx, employeeId) => prepareClaim(deps, ctx, employeeId),
+    warningsFor: (ctx, ids) => warningsFor(deps, ctx, ids),
+    approvalNotes: async (ctx, ids) => notesOf(await warningsFor(deps, ctx, ids)),
+    assertClaimable: (ctx, tx, expenses, prepared) =>
+      assertClaimable(deps, ctx, tx, expenses, prepared),
+  };
+}
+
+async function prepareClaim(
+  deps: CheckDeps,
+  ctx: SecurityContext,
+  employeeId: string,
+): Promise<PreparedClaimCheck> {
+  const [receipts, currency] = await Promise.all([
+    receiptFacts(deps, ctx, deps.orm, employeeId),
+    deps.companyCurrency.read(ctx),
+  ]);
+  return { receipts, currency };
+}
+
+async function warningsFor(
+  deps: CheckDeps,
+  ctx: SecurityContext,
+  ids: readonly string[],
+): Promise<Map<string, ExpenseCheck[]>> {
+  const unique = [...new Set(ids.flatMap((id) => parseUuid(id) ?? []))];
+  if (unique.length === 0) return new Map();
+  const readable = await readableExpenses(ctx, expenseProperty(deps.orm));
+  const requested = await expenseRepository(deps.orm).findByIds(unique, readable);
+  const result = new Map<string, ExpenseCheck[]>();
+  for (const [employeeId, rows] of groupBy(requested, (row) => row.employeeId)) {
+    const facts = await loadFacts(deps, ctx, deps.orm, employeeId, null);
+    const wanted = new Set(rows.map((row) => row.id));
+    for (const batch of batchesOf(rows, facts.expenses)) {
+      for (const check of evaluate(batch, facts.lines, facts)) {
+        if (!wanted.has(check.expenseId)) continue;
+        result.set(check.expenseId, [...(result.get(check.expenseId) ?? []), check]);
+      }
+    }
+  }
+  return result;
+}
+
+async function assertClaimable(
+  deps: CheckDeps,
+  ctx: SecurityContext,
+  tx: Tx,
+  expenses: readonly StoredExpense[],
+  prepared: PreparedClaimCheck,
+): Promise<void> {
+  const employeeId = expenses[0]?.employeeId;
+  if (!employeeId) return;
+  const facts = await loadFacts(deps, ctx, tx, employeeId, prepared);
+  const lines = await expenseRepository(tx).linesOf(expenses.map((expense) => expense.id));
+  const checks = evaluate(expenses, lines, facts);
+  const message = refusalMessage(checks);
+  if (!message) return;
+  deps.logger.info(
+    { employeeId, expenseCount: expenses.length, codes: blockingCodes(checks) },
+    "Refused an expense claim",
+  );
+  throw new ApplicationError("INVALID_INPUT", message, [
+    { field: "expenseIds", code: "checks", message },
+  ]);
+}
+
+interface Facts {
+  expenses: StoredExpense[];
+  lines: StoredLine[];
+  receipts: ReadonlyMap<string, ReceiptFact>;
+  settings: StoredExpenseSettings;
+  limits: CategoryLimit[];
+  counted: CountedLine[];
+  currency: string;
+  today: CalendarDate;
+}
+
+async function loadFacts(
+  deps: CheckDeps,
+  ctx: SecurityContext,
+  db: Orm | Tx,
+  employeeId: string,
+  prepared: PreparedClaimCheck | null,
+): Promise<Facts> {
+  const readable = await readableExpenses(ctx, expenseProperty(deps.orm));
+  const repository = expenseRepository(db);
+  // A transaction has one connection, so these reads run one after another.
+  const expenses = await repository.findByEmployee(employeeId, readable);
+  const settings = await settingsRepository(db).read();
+  const categories = await categoryRepository(db).list();
+  const counted = await repository.countedLines(employeeId);
+  const currency = prepared ? prepared.currency : await deps.companyCurrency.read(ctx);
+  const receipts = prepared?.receipts ?? (await receiptFacts(deps, ctx, db, employeeId));
+  const lines = prepared ? [] : await repository.linesOf(expenses.map((expense) => expense.id));
+  return {
+    expenses,
+    lines,
+    receipts,
+    settings,
+    limits: limitsOf(categories),
+    counted,
+    currency,
+    today: todayInLondon(),
+  };
+}
+
+async function receiptFacts(
+  deps: CheckDeps,
+  ctx: SecurityContext,
+  db: Orm | Tx,
+  employeeId: string,
+): Promise<Map<string, ReceiptFact>> {
+  const readable = await readableExpenses(ctx, expenseProperty(deps.orm));
+  const expenses = await expenseRepository(db).findByEmployee(employeeId, readable);
+  const attachments = await deps.records.listAttachments(
+    ctx,
+    EXPENSE_RECORD_TYPE,
+    expenses.map((expense) => expense.id),
+  );
+  return new Map(
+    [...attachments].map(([id, files]) => [
+      id,
+      { count: files.length, hashes: files.map((file) => file.sha256) },
+    ]),
+  );
+}
+
+function notesOf(
+  warnings: ReadonlyMap<string, readonly ExpenseCheck[]>,
+): Map<string, readonly string[]> {
+  return new Map([...warnings].map(([id, checks]) => [id, checks.map((check) => check.text)]));
+}
+
+function blockingCodes(checks: readonly ExpenseCheck[]): string[] {
+  return [...new Set(checks.filter((check) => check.reason !== null).map((check) => check.code))];
+}
+
+function groupBy<T>(rows: readonly T[], key: (row: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const id = key(row);
+    groups.set(id, [...(groups.get(id) ?? []), row]);
+  }
+  return groups;
+}

@@ -14,6 +14,17 @@ export {
   type StoredClaim,
 } from "./claimRepository";
 export { expenseCategories } from "./expenseCategoriesTable";
+export {
+  DEFAULT_MAX_SPEND_AGE_DAYS,
+  DEFAULT_RECEIPT_REQUIRED_ABOVE_MINOR,
+  expenseSettings,
+  MAX_SPEND_AGE_DAYS,
+} from "./expenseSettingsTable";
+export {
+  type SettingsRepository,
+  type StoredExpenseSettings,
+  settingsRepository,
+} from "./settingsRepository";
 export { expenseClaims } from "./expenseClaimsTable";
 export { expenseLines } from "./expenseLinesTable";
 export { expenseMileage } from "./expenseMileageTable";
@@ -24,6 +35,7 @@ export {
 } from "./expenseMileageRatesTable";
 export {
   EXPENSE_SORT_VALUES,
+  type CountedLine,
   type ExpenseDecision,
   type ExpenseSortValues,
   type ExpenseFields,

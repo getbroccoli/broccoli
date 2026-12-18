@@ -16,9 +16,13 @@ import {
   CreateExpenseCategoryDocument,
   ExpenseCategoriesDocument,
   type ExpenseCategoryPartsFragment,
+  type ExpenseLimitAction,
+  type ExpenseLimitBasis,
   ExpenseFormDocument,
   UpdateExpenseCategoryDocument,
 } from "../__generated__/graphql";
+import { amountText } from "../ExpensePage/expenseValues";
+import { SELECT_CLASS } from "../ExpensePage/fieldStyles";
 import { t } from "../i18n";
 
 /** Full screen on a phone, as the other Settings drawers are. */
@@ -37,6 +41,7 @@ export function CategorySheet({ category, onClose }: Props) {
   const [name, setName] = useState(category?.name ?? "");
   const [ledgerCode, setLedgerCode] = useState(category?.ledgerCode ?? "");
   const [active, setActive] = useState(category?.active ?? true);
+  const [limit, setLimit] = useState<LimitDraft>(limitDraft(category?.limit ?? null));
   const [create, created] = usePayloadMutation(CreateExpenseCategoryDocument, REFETCH);
   const [update, updated] = usePayloadMutation(UpdateExpenseCategoryDocument, REFETCH);
   const busy = created.loading || updated.loading;
@@ -47,7 +52,11 @@ export function CategorySheet({ category, onClose }: Props) {
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    const values = { name: name.trim(), ledgerCode: ledgerCode.trim() || null };
+    const values = {
+      name: name.trim(),
+      ledgerCode: ledgerCode.trim() || null,
+      limit: limitInput(limit),
+    };
     try {
       await (category
         ? update({ variables: { input: { id: category.id, ...values, active } } })
@@ -103,6 +112,7 @@ export function CategorySheet({ category, onClose }: Props) {
                 {t("settings.expenses.ledgerHint")}
               </p>
             </div>
+            <LimitFields limit={limit} disabled={busy} onChange={setLimit} />
             {category && (
               <div className="flex items-center justify-between gap-3">
                 <Label htmlFor="category-active">{t("settings.expenses.active")}</Label>
@@ -131,5 +141,114 @@ export function CategorySheet({ category, onClose }: Props) {
         </form>
       </SheetContent>
     </Sheet>
+  );
+}
+
+const BASES: readonly ExpenseLimitBasis[] = ["PER_EXPENSE", "PER_DAY", "PER_MONTH"];
+const ACTIONS: readonly ExpenseLimitAction[] = ["WARN", "BLOCK"];
+
+type LimitDraft = {
+  amount: string;
+  basis: ExpenseLimitBasis;
+  action: ExpenseLimitAction;
+};
+
+type SavedLimit = {
+  amount: { minor: string; currency: string };
+  basis: ExpenseLimitBasis;
+  action: ExpenseLimitAction;
+};
+
+function limitDraft(limit: SavedLimit | null): LimitDraft {
+  return {
+    amount: limit ? amountText(limit.amount) : "",
+    basis: limit?.basis ?? "PER_EXPENSE",
+    action: limit?.action ?? "WARN",
+  };
+}
+
+/** An empty amount clears the limit. Basis and action apply only with an amount. */
+function limitInput(draft: LimitDraft): LimitDraft | null {
+  const amount = draft.amount.trim();
+  if (amount === "") return null;
+  return { amount, basis: draft.basis, action: draft.action };
+}
+
+function perLabel(basis: ExpenseLimitBasis): string {
+  if (basis === "PER_DAY") return t("settings.expenses.limit.per.PER_DAY");
+  if (basis === "PER_MONTH") return t("settings.expenses.limit.per.PER_MONTH");
+  return t("settings.expenses.limit.per.PER_EXPENSE");
+}
+
+function actionLabel(action: ExpenseLimitAction): string {
+  return action === "BLOCK"
+    ? t("settings.expenses.limit.action.BLOCK")
+    : t("settings.expenses.limit.action.WARN");
+}
+
+function LimitFields({
+  limit,
+  disabled,
+  onChange,
+}: {
+  limit: LimitDraft;
+  disabled: boolean;
+  onChange: (limit: LimitDraft) => void;
+}) {
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="category-limit">{t("settings.expenses.limit")}</Label>
+          <Input
+            id="category-limit"
+            inputMode="decimal"
+            value={limit.amount}
+            disabled={disabled}
+            onChange={(event) => onChange({ ...limit, amount: event.target.value })}
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="category-per">{t("settings.expenses.per")}</Label>
+          <select
+            id="category-per"
+            className={SELECT_CLASS}
+            value={limit.basis}
+            disabled={disabled}
+            onChange={(event) =>
+              onChange({ ...limit, basis: event.target.value as ExpenseLimitBasis })
+            }
+          >
+            {BASES.map((basis) => (
+              <option key={basis} value={basis}>
+                {perLabel(basis)}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="category-action">{t("settings.expenses.overLimit")}</Label>
+        <select
+          id="category-action"
+          className={SELECT_CLASS}
+          value={limit.action}
+          disabled={disabled}
+          aria-describedby="category-action-hint"
+          onChange={(event) =>
+            onChange({ ...limit, action: event.target.value as ExpenseLimitAction })
+          }
+        >
+          {ACTIONS.map((action) => (
+            <option key={action} value={action}>
+              {actionLabel(action)}
+            </option>
+          ))}
+        </select>
+        <p id="category-action-hint" className="text-xs text-muted-foreground">
+          {t("settings.expenses.limitHint")}
+        </p>
+      </div>
+    </>
   );
 }

@@ -8,6 +8,13 @@ fragment ExpenseCategoryParts on ExpenseCategory {
   name
   ledgerCode
   active
+  limit {
+    amount {
+      ...ExpenseMoneyParts @unmask
+    }
+    basis
+    action
+  }
 }
 
 fragment ExpenseRowParts on Expense {
@@ -48,6 +55,9 @@ fragment ExpenseRowParts on Expense {
     source
     rateDate
     flag
+  }
+  warnings {
+    text
   }
 }
 
@@ -325,12 +335,46 @@ query ExpenseForm {
   expenseCategories {
     ...ExpenseCategoryParts @unmask
   }
+  expenseSettings {
+    vatRegistered
+  }
 }
 
 query ExpenseSettings {
   expenseSettings {
+    vatRegistered
+    maxSpendAgeDays
+    receiptRequiredAbove {
+      ...ExpenseMoneyParts @unmask
+    }
     foreignRateTolerancePercent
     ratesAvailable
+  }
+}
+
+mutation UpdateExpenseSettings($input: UpdateExpenseSettingsInput!) {
+  expenses {
+    updateSettings(input: $input) {
+      settings {
+        vatRegistered
+        maxSpendAgeDays
+        receiptRequiredAbove {
+          ...ExpenseMoneyParts @unmask
+        }
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
   }
 }
 
@@ -341,7 +385,7 @@ query ExpenseExchangeRate($currency: String!, $on: Date!) {
   }
 }
 
-mutation UpdateExpenseSettings($input: ExpenseSettingsInput!) {
+mutation UpdateForeignRateTolerance($input: ExpenseSettingsInput!) {
   expenses {
     updateExpenseSettings(input: $input) {
       settings {

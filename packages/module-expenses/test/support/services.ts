@@ -23,8 +23,11 @@ import {
   createCategoryService,
   createClaimLineExport,
   createClaimService,
+  createExpenseCheckService,
   createExpenseService,
   createPayoutService,
+  createSettingsService,
+  EXPENSE_RECORD_TYPE,
   expensesRecordTypes,
   finishClaimApprovals,
 } from "../../src/app";
@@ -68,10 +71,21 @@ export function expensesServices(orm: Orm, bankAccounts: BankAccounts = noBankAc
     }),
   };
   const finishClaims = finishClaimApprovals(deps);
-  const claims = createClaimService(deps);
+  const checks = createExpenseCheckService(deps);
+  const expenseType = recordTypes[EXPENSE_RECORD_TYPE];
+  if (expenseType) {
+    recordTypes[EXPENSE_RECORD_TYPE] = {
+      ...expenseType,
+      approvalNotes: (ctx, ids) => checks.approvalNotes(ctx, ids),
+    };
+  }
+  const claims = createClaimService({ ...deps, checks });
   return {
+    transact,
     records: deps.records,
     exchangeRates: deps.exchangeRates,
+    settings: createSettingsService(deps),
+    checks,
     categories: createCategoryService(deps),
     expenses: createExpenseService(deps),
     claims,

@@ -1,5 +1,19 @@
 export { cardRate, convertMinor, differsFromReference } from "./foreignAmount";
 export {
+  checkExpenses,
+  type CategoryLimit,
+  type CheckExpense,
+  type CheckLine,
+  type DuplicateCandidate,
+  type ExpenseCheck,
+  type ExpenseCheckCode,
+  type LimitAction,
+  type LimitBasis,
+  refusalMessage,
+  type SpendCheckContext,
+  type UsedAmount,
+} from "./expenseChecks";
+export {
   canUndoFromList,
   MAX_PAID_CLAIMS,
   MAX_REFERENCE_LENGTH,

@@ -13,6 +13,7 @@ export {
 } from "@getbroccoli/api/testing";
 export { ADMIN } from "./securityContexts";
 export {
+  allowOldSpends,
   categoryId,
   decideAll,
   expenseAgentTools,

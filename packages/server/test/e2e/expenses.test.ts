@@ -46,7 +46,20 @@ const CREATE_FOREIGN = `mutation CreateForeign($input: ExpenseCreateInput!) { ex
 test("an employee adds two receipts, claims them with a title, sees it submitted and withdraws it", async ({
   env,
 }) => {
-  await env.seed.owner();
+  const { browser: owner } = await env.signInAsOwner();
+  const raised = await owner.graphql(`mutation { expenses {
+    updateSettings(input: { vatRegistered: true, receiptRequiredAbove: "100000.00", maxSpendAgeDays: 90 }) {
+      settings { receiptRequiredAbove { minor } }
+      error { __typename }
+    }
+  } }`);
+  expect(await raised.json()).toMatchObject({
+    data: {
+      expenses: {
+        updateSettings: { error: null, settings: { receiptRequiredAbove: { minor: "10000000" } } },
+      },
+    },
+  });
   const amira = await signInEmployee(env, "Amira");
   const currency = await amira.browser.graphql("{ expenseCurrency }");
   expect(await currency.json()).toEqual({ data: { expenseCurrency: "GBP" } });

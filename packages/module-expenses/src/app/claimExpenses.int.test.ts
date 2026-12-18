@@ -91,6 +91,7 @@ test("notes the claim in the expense's history", async ({ orm, seed }) => {
 
   expect(history.edges.map(({ node }) => [node.operation, node.cause.kind])).toEqual([
     ["UPDATED", "expenses.claimed"],
+    ["UPDATED", "EDITED_DIRECTLY"],
     ["CREATED", "EDITED_DIRECTLY"],
   ]);
 });

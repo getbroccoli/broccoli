@@ -19,10 +19,19 @@ type Props = {
   categories: readonly ExpenseCategoryPartsFragment[];
   currency: string;
   disabled: boolean;
+  /** Off when the company is not VAT registered. */
+  showVat?: boolean;
 };
 
 /** An expense's fields, label beside value: one line as Category, Total and VAT, or its lines once split. */
-export function ExpenseFields({ values, onChange, categories, currency, disabled }: Props) {
+export function ExpenseFields({
+  values,
+  onChange,
+  categories,
+  currency,
+  disabled,
+  showVat = true,
+}: Props) {
   const line = values.lines[0] ?? NEW_LINE;
   const moneyCurrency = values.foreign?.currency ?? currency;
   const set = (change: Partial<ExpenseValues>) => onChange({ ...values, ...change });
@@ -101,17 +110,21 @@ export function ExpenseFields({ values, onChange, categories, currency, disabled
               )}
             </Row>
           )}
-          <Row id="expense-vat" label={t("expense.vat")}>
-            <VatRateSelect
-              id="expense-vat"
-              value={line.vatRate}
-              onChange={(vatRate) => setLine({ vatRate })}
-              disabled={disabled}
-            />
-            {vat && (
-              <p className="text-xs text-muted-foreground tabular-nums">{formatMoneyValue(vat)}</p>
-            )}
-          </Row>
+          {showVat && (
+            <Row id="expense-vat" label={t("expense.vat")}>
+              <VatRateSelect
+                id="expense-vat"
+                value={line.vatRate}
+                onChange={(vatRate) => setLine({ vatRate })}
+                disabled={disabled}
+              />
+              {vat && (
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  {formatMoneyValue(vat)}
+                </p>
+              )}
+            </Row>
+          )}
         </>
       )}
       <Row id="expense-description" label={t("expense.description")}>
@@ -156,6 +169,7 @@ export function ExpenseFields({ values, onChange, categories, currency, disabled
             categories={categories}
             currency={moneyCurrency}
             disabled={disabled}
+            showVat={showVat}
           />
           {!disabled && !values.foreign && (
             <ForeignButton values={values} currency={currency} onChange={onChange} />

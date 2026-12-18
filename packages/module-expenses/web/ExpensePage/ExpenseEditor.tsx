@@ -44,6 +44,7 @@ export function ExpenseEditor({ initial, locked, saving, failure, onSave, onDirt
         categories={data.expenseCategories}
         currency={data.expenseCurrency}
         disabled={locked || saving}
+        showVat={data.expenseSettings.vatRegistered}
       />
       {locked && <p className="text-sm text-muted-foreground">{t("expense.lockedHint")}</p>}
       {failure && (

@@ -1,9 +1,10 @@
+import { SYSTEM } from "@getbroccoli/api/testing";
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
-import { SYSTEM } from "@getbroccoli/api/testing";
 
 import { createExpenseAgentToolService } from "../../src/agent";
-import type { ExpenseInput } from "../../src/app";
+import { EXPENSE_RECORD_TYPE, type ExpenseInput } from "../../src/app";
+import { ADMIN } from "./securityContexts";
 import { expensesServices } from "./services";
 
 type Services = ReturnType<typeof expensesServices>;
@@ -57,9 +58,10 @@ export async function recordMeal(
     amount = "30.00",
     merchant = "Pret",
     spendDate = "2026-12-10",
-  }: { amount?: string; merchant?: string; spendDate?: string } = {},
+    receipt = true,
+  }: { amount?: string; merchant?: string; spendDate?: string; receipt?: boolean } = {},
 ) {
-  return services.expenses.createExpense(ctx, {
+  const expense = await services.expenses.createExpense(ctx, {
     spendDate,
     merchant,
     description: null,
@@ -71,6 +73,27 @@ export async function recordMeal(
         vatRate: "standard_20",
       },
     ],
+  });
+  if (receipt) {
+    // Distinct bytes, so two meals are not the same file.
+    await services.transact((tx) =>
+      services.records.trusted(tx).addAttachment(ctx, {
+        recordType: EXPENSE_RECORD_TYPE,
+        recordId: expense.id,
+        name: "receipt.txt",
+        bytes: Buffer.from(expense.id),
+      }),
+    );
+  }
+  return expense;
+}
+
+/** Lets a test claim a spend older than the default 90 days, such as a previous tax year. */
+export async function allowOldSpends(services: Services) {
+  await services.settings.update(ADMIN, {
+    vatRegistered: true,
+    receiptRequiredAbove: "0.00",
+    maxSpendAgeDays: 3650,
   });
 }
 

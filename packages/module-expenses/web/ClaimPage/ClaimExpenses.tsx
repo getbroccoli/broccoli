@@ -11,6 +11,7 @@ import { categoryText, expenseName } from "../expenseText";
 import { differencePercentText, shownRate } from "../foreignText";
 import { t } from "../i18n";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
+import { WarningChips } from "../WarningChips";
 
 /** The card-rate warning under a flagged expense, with the live percent and the saved tolerance. */
 function ForeignWarning({
@@ -86,6 +87,7 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
                     spendDate={expense.spendDate}
                   />
                 )}
+                <WarningChips warnings={expense.warnings} />
                 {expense.status === "REJECTED" && (
                   <span className="block text-xs font-normal text-muted-foreground">
                     {t("claim.backUnderNotClaimed")}

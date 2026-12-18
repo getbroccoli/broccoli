@@ -5,8 +5,11 @@ import { expenseCategories } from "./expenseCategoriesTable";
 
 export type ExpenseCategory = typeof expenseCategories.$inferSelect;
 
-/** A category's fields as an admin sets them. */
-export type CategoryFields = Pick<ExpenseCategory, "name" | "ledgerCode" | "active">;
+/** A category's fields as an admin sets them, including a limit that is wholly set or wholly absent. */
+export type CategoryFields = Pick<
+  ExpenseCategory,
+  "name" | "ledgerCode" | "active" | "limitAmountMinor" | "limitBasis" | "limitAction"
+>;
 
 export interface CategoryRepository {
   /** Every category, by name. */

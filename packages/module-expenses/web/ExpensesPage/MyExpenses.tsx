@@ -28,6 +28,8 @@ import { t } from "../i18n";
 import { loadFailedNotice } from "../tableNotes";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
 
+import { WarningChips } from "../WarningChips";
+
 import { ClaimDialog } from "./ClaimDialog";
 
 type Row = ExpenseRowPartsFragment;
@@ -45,14 +47,17 @@ const COLUMNS: DataTableColumn<Row>[] = [
     id: "expense",
     header: t("expenses.column.expense"),
     cell: (row) => (
-      <Link
-        to="/expenses/$expenseId"
-        params={{ expenseId: row.id }}
-        className="font-medium hover:underline"
-        onClick={(event) => event.stopPropagation()}
-      >
-        {expenseName({ merchant: row.merchant, miles: row.mileage?.miles ?? null })}
-      </Link>
+      <div className="flex flex-col items-start gap-1">
+        <Link
+          to="/expenses/$expenseId"
+          params={{ expenseId: row.id }}
+          className="font-medium hover:underline"
+          onClick={(event) => event.stopPropagation()}
+        >
+          {expenseName({ merchant: row.merchant, miles: row.mileage?.miles ?? null })}
+        </Link>
+        <WarningChips warnings={row.warnings} />
+      </div>
     ),
   },
   { id: "date", header: t("expenses.column.date"), cell: (row) => weekdayDay(row.spendDate) },

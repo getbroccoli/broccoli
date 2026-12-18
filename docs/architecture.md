@@ -10,7 +10,7 @@ Broccoli is a single-tenant modular monolith. Each company gets one Postgres dat
 - [web](../packages/web) owns the app shell, router, Apollo client and built-in screens. It mounts enabled modules’ pages and contributions.
 - [web-sdk](../packages/web-sdk) provides the shared UI, GraphQL and router helpers, the contracts for extending app screens, and the page catalog, which the API also reads.
 - [module-time-off](../packages/module-time-off) owns time off policies, allowances, bookings and requests, including their tables, migrations and screens.
-- [module-expenses](../packages/module-expenses) owns expenses, their lines, categories and claims, including their tables, migrations and screens.
+- [module-expenses](../packages/module-expenses) owns expenses, their lines, categories, category limits, claim checks and claims, including their tables, migrations and screens.
 - [module-example](../packages/module-example) is a test-only module with records, pages and actions used by integration tests and opt-in QA. The production server and web app exclude it.
 - [create-module](../packages/create-module) is the `npm create @getbroccoli/module` template: a working module that builds outside this repository against the SDKs on npm.
 - [config](../packages/config) shares TypeScript, ESLint and Prettier configuration and the checks for import boundaries and SDK contracts.

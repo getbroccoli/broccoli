@@ -18,25 +18,44 @@ type Props = {
   categories: readonly ExpenseCategoryPartsFragment[];
   currency: string;
   disabled: boolean;
+  /** Off when the company is not VAT registered. */
+  showVat?: boolean;
 };
 
 /** An expense's lines, one row each, and what they add up to with their VAT. */
-export function LinesEditor({ lines, onChange, categories, currency, disabled }: Props) {
+export function LinesEditor({
+  lines,
+  onChange,
+  categories,
+  currency,
+  disabled,
+  showVat = true,
+}: Props) {
   const sum = linesSum(lines, currency);
 
   return (
     <div className="overflow-hidden rounded-xl border border-border">
-      <div className="hidden grid-cols-[1.5fr_1.3fr_1fr_0.9fr_2rem] gap-2 border-b border-border px-3 py-2 text-[11px] tracking-wide text-muted-foreground uppercase sm:grid">
+      <div
+        className={
+          showVat
+            ? "hidden grid-cols-[1.5fr_1.3fr_1fr_0.9fr_2rem] gap-2 border-b border-border px-3 py-2 text-[11px] tracking-wide text-muted-foreground uppercase sm:grid"
+            : "hidden grid-cols-[1.5fr_1.3fr_1fr_2rem] gap-2 border-b border-border px-3 py-2 text-[11px] tracking-wide text-muted-foreground uppercase sm:grid"
+        }
+      >
         <span>{t("expense.category")}</span>
         <span>{t("expense.line.description")}</span>
         <span className="text-right">{t("expense.line.amount")}</span>
-        <span className="text-right">{t("expense.vat")}</span>
+        {showVat && <span className="text-right">{t("expense.vat")}</span>}
       </div>
       <ul>
         {lines.map((line, index) => (
           <li
             key={index}
-            className="grid grid-cols-2 gap-2 border-b border-border px-3 py-2 sm:grid-cols-[1.5fr_1.3fr_1fr_0.9fr_2rem]"
+            className={
+              showVat
+                ? "grid grid-cols-2 gap-2 border-b border-border px-3 py-2 sm:grid-cols-[1.5fr_1.3fr_1fr_0.9fr_2rem]"
+                : "grid grid-cols-2 gap-2 border-b border-border px-3 py-2 sm:grid-cols-[1.5fr_1.3fr_1fr_2rem]"
+            }
           >
             <LineFields
               line={line}
@@ -46,6 +65,7 @@ export function LinesEditor({ lines, onChange, categories, currency, disabled }:
               }
               categories={categories}
               disabled={disabled}
+              showVat={showVat}
             />
             <Button
               type="button"
@@ -74,7 +94,9 @@ export function LinesEditor({ lines, onChange, categories, currency, disabled }:
         </Button>
         <p className="text-xs text-muted-foreground tabular-nums" aria-live="polite">
           {sum
-            ? `${t("expense.linesSum", { total: formatMoneyValue(sum.total) })} · ${t("expense.linesVat", { vat: formatMoneyValue(sum.vat) })}`
+            ? showVat
+              ? `${t("expense.linesSum", { total: formatMoneyValue(sum.total) })} · ${t("expense.linesVat", { vat: formatMoneyValue(sum.vat) })}`
+              : t("expense.linesSum", { total: formatMoneyValue(sum.total) })
             : t("expense.linesInvalid")}
         </p>
       </div>

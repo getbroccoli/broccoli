@@ -29,6 +29,7 @@ import { claimFilterOf, type ClaimSelection } from "./claimSelection";
 import { toClaimViews, type ClaimView } from "./claimView";
 import type { ExpensesDependencies } from "./dependencies";
 import { EXPENSE, EXPENSE_RECORD_TYPE, expenseRecordValue, isClaimable } from "./expenseRecordType";
+import type { ExpenseCheckService } from "./expenseCheckService";
 import { refreshEmployeeMileage, repriceForClaim } from "./mileageReprice";
 
 /** Most expenses one claim takes. */
@@ -76,7 +77,8 @@ export function createClaimService({
   records,
   approvals,
   employees,
-}: Omit<ExpensesDependencies, "companyCurrency">): ClaimService {
+  checks,
+}: Omit<ExpensesDependencies, "companyCurrency"> & { checks: ExpenseCheckService }): ClaimService {
   const views = (claims: readonly StoredClaim[]) => toClaimViews(orm, claims);
   const claimsPage = (
     page: PageArgs,
@@ -121,6 +123,8 @@ export function createClaimService({
       const employeeId = ownEmployeeId(caller);
       const ids = claimedIds(input.expenseIds);
       const title = claimTitle(input.title);
+      // Receipt hashes use another connection, so they are read before the expenses are locked.
+      const prepared = await checks.prepareClaim(caller, employeeId);
       const claim = await transact(async (tx) => {
         const ctx = records.securityForWrite(caller, tx);
         const locked = await lockOwnExpenses(ctx, tx, employeeId, ids);
@@ -129,6 +133,7 @@ export function createClaimService({
           tx,
           ids.map((id) => byId.get(id)!),
         );
+        await checks.assertClaimable(ctx, tx, expenses, prepared);
         const total = totalOf(expenses);
         const created = await claimRepository(tx).insert({
           employeeId,

@@ -17,6 +17,8 @@ import { saveFailureText } from "../expenseText";
 import { t } from "../i18n";
 import { MileageExpense } from "../MileagePage/MileageExpense";
 
+import { WarningChips } from "../WarningChips";
+
 import { ClaimLink } from "./ClaimLink";
 import { DeleteExpenseButton } from "./DeleteExpenseButton";
 import { ExpenseEditor } from "./ExpenseEditor";
@@ -91,6 +93,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
       }
       attachments={<RecordAttachments recordType="expenses.Expense" recordId={expense.id} />}
     >
+      <WarningChips warnings={expense.warnings} />
       <ExpenseEditor
         // A save brings the expense as stored, which the fields start from again.
         key={JSON.stringify(initial)}

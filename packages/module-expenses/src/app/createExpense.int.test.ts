@@ -139,7 +139,7 @@ test("lists the employee's own expenses, newest spend first", async ({ orm, seed
 test("writes one history line when an expense is recorded", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const employee = await expensesEmployee(orm, seed);
-  const expense = await recordMeal(services, employee.ctx);
+  const expense = await recordMeal(services, employee.ctx, { receipt: false });
 
   const history = await services.records.readHistory(
     employee.ctx,
