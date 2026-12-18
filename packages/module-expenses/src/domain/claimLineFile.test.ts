@@ -22,6 +22,10 @@ const MEAL: ClaimLineRecord = {
   miles: null,
   ratePence: null,
   taxableMinor: 0n,
+  originalCurrency: null,
+  originalMinor: null,
+  rate: null,
+  source: null,
   claimFields: { centre: "North" },
   expenseFields: { project: "Atlas" },
 };
@@ -137,6 +141,34 @@ describe("claimLinesFile", () => {
       "North",
       "Atlas",
     ]);
+  });
+
+  it("prints a foreign dinner's original amount, currency, rate and source", () => {
+    const file = claimLinesFile(
+      [
+        {
+          ...MEAL,
+          amountMinor: 4_312n,
+          vatMinor: 719n,
+          originalCurrency: "EUR",
+          originalMinor: 5_000n,
+          rate: "0.8624000000",
+          source: "ecb_daily",
+        },
+      ],
+      { claim: [], expense: [] },
+    );
+    const line = rows(file.text)[1]!;
+    const header = rows(file.text)[0]!;
+
+    expect(line[header.indexOf("Net")]).toBe("35.93");
+    expect(line[header.indexOf("VAT")]).toBe("7.19");
+    expect(line[header.indexOf("Gross")]).toBe("43.12");
+    expect(line[header.indexOf("Currency")]).toBe("GBP");
+    expect(line[header.indexOf("Original amount")]).toBe("50.00");
+    expect(line[header.indexOf("Original currency")]).toBe("EUR");
+    expect(line[header.indexOf("Rate")]).toBe("0.8624000000");
+    expect(line[header.indexOf("Rate source")]).toBe("ECB daily");
   });
 
   it("quotes a cell that holds a comma, a quote or a line break", () => {

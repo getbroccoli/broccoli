@@ -16,6 +16,9 @@ export interface ClaimLineField {
   label: string;
 }
 
+/** Where a foreign amount's rate came from. Stored the same way as the expense. */
+export type ForeignRateSource = "ecb_daily" | "entered_rate" | "card_statement";
+
 /** One expense line as the accounts file prints it. */
 export interface ClaimLineRecord {
   claimId: string;
@@ -37,6 +40,12 @@ export interface ClaimLineRecord {
   miles: string | null;
   ratePence: number | null;
   taxableMinor: bigint;
+  /** The amount as entered, when the receipt was paid in another currency. */
+  originalCurrency: string | null;
+  originalMinor: bigint | null;
+  /** The cross rate into the company currency, and where it came from. */
+  rate: string | null;
+  source: ForeignRateSource | null;
   claimFields: Readonly<Record<string, string>>;
   expenseFields: Readonly<Record<string, string>>;
 }
@@ -52,8 +61,8 @@ const FILE_NAME = "claim-lines.csv";
 
 /**
  * The accounts CSV for these lines. Claim custom fields, then expense custom fields, follow the
- * fixed columns and repeat on every line. Original-currency columns stay empty: foreign spend is
- * not stored.
+ * fixed columns and repeat on every line. A receipt paid in another currency fills the original
+ * amount, currency, rate and source. A domestic line leaves them empty.
  */
 export function claimLinesFile(
   lines: readonly ClaimLineRecord[],
@@ -106,6 +115,12 @@ const PAYMENT_LABEL: Record<PaymentMethod, string> = {
   other: "Other",
 };
 
+const SOURCE_LABEL: Record<ForeignRateSource, string> = {
+  ecb_daily: "ECB daily",
+  entered_rate: "Entered rate",
+  card_statement: "Card statement",
+};
+
 const STATUS_LABEL = { submitted: "Submitted", approved: "Approved" } as const;
 
 function headers(fields: {
@@ -123,7 +138,7 @@ function lineCells(
   line: ClaimLineRecord,
   fields: { claim: readonly ClaimLineField[]; expense: readonly ClaimLineField[] },
 ): string[] {
-  const [category, net, vat, gross, vatRate, miles, rate, taxable] = accountsLineCells(line);
+  const cells = accountCells(line);
   return [
     line.claimId,
     line.claimTitle,
@@ -135,24 +150,68 @@ function lineCells(
     line.spendDate,
     line.merchant ?? "",
     line.description ?? "",
-    category ?? "",
+    cells.category,
     line.ledgerCode ?? "",
-    net ?? "",
-    vat ?? "",
-    gross ?? "",
+    cells.net,
+    cells.vat,
+    cells.gross,
     line.currency,
-    vatRate ?? "",
-    // Foreign spend is not stored, so these four stay empty.
-    "",
-    "",
-    "",
-    "",
-    miles ?? "",
-    rate ?? "",
-    taxable ?? "",
+    cells.vatRate,
+    cells.originalAmount,
+    cells.originalCurrency,
+    cells.rate,
+    cells.source,
+    cells.miles,
+    cells.mileageRate,
+    cells.taxable,
     ...fieldCells(line.claimFields, fields.claim),
     ...fieldCells(line.expenseFields, fields.expense),
   ];
+}
+
+/** The accounts cells, in this file's column order. Net, VAT and gross stay in the company currency. */
+function accountCells(line: ClaimLineRecord) {
+  const [
+    category = "",
+    net = "",
+    vat = "",
+    gross = "",
+    vatRate = "",
+    originalCurrency = "",
+    originalAmount = "",
+    rate = "",
+    source = "",
+    miles = "",
+    mileageRate = "",
+    taxable = "",
+  ] = accountsLineCells({
+    categoryName: line.categoryName,
+    amountMinor: line.amountMinor,
+    vatMinor: line.vatMinor,
+    vatRate: line.vatRate,
+    currency: line.currency,
+    miles: line.miles,
+    ratePence: line.ratePence,
+    taxableMinor: line.taxableMinor,
+    originalCurrency: line.originalCurrency,
+    originalMinor: line.originalMinor,
+    rate: line.rate,
+    source: line.source === null ? null : SOURCE_LABEL[line.source],
+  });
+  return {
+    category,
+    net,
+    vat,
+    gross,
+    vatRate,
+    originalAmount,
+    originalCurrency,
+    rate,
+    source,
+    miles,
+    mileageRate,
+    taxable,
+  };
 }
 
 function fieldCells(

@@ -121,6 +121,43 @@ test("keeps a mileage line's miles and an empty ledger code, and a paid claim's 
   expect(line[header.indexOf("Employee")]).toBe("Aisha Begum");
 });
 
+test("prints a foreign dinner's original amount, currency, rate and source", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const finance = await financeEmployee(orm, seed);
+  const employee = await expensesEmployee(orm, seed);
+  await orm.execute(
+    sql`insert into exchange_rates (currency, date, per_eur) values ('GBP', '2026-12-08', '0.8624000000')`,
+  );
+  const meals = await categoryId(services, "Meals");
+  const expense = await services.expenses.createExpense(employee.ctx, {
+    spendDate: "2026-12-08",
+    merchant: "Dinner",
+    description: null,
+    foreign: { currency: "EUR", source: "ecb_daily" },
+    lines: [{ categoryId: meals, description: null, original: "50.00", vatRate: "standard_20" }],
+  });
+  await services.claims.claimExpenses(employee.ctx, {
+    expenseIds: [expense.id],
+    title: "Paris",
+  });
+
+  const file = await services.lines.exportLines(finance.ctx, { employeeIds: [employee.id] });
+  const table = rows(file.text);
+  const line = table[1]!;
+
+  expect(line[index(table, "Net")]).toBe("35.93");
+  expect(line[index(table, "VAT")]).toBe("7.19");
+  expect(line[index(table, "Gross")]).toBe("43.12");
+  expect(line[index(table, "Currency")]).toBe("GBP");
+  expect(line[index(table, "Original amount")]).toBe("50.00");
+  expect(line[index(table, "Original currency")]).toBe("EUR");
+  expect(line[index(table, "Rate")]).toBe("0.8624000000");
+  expect(line[index(table, "Rate source")]).toBe("ECB daily");
+});
+
 test("a London submitted day keeps the claims from that day", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const finance = await financeEmployee(orm, seed);

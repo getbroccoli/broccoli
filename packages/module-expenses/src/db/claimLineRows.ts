@@ -6,7 +6,7 @@ import { expenseClaims } from "./expenseClaimsTable";
 import { expenseLines } from "./expenseLinesTable";
 import { expenses } from "./expensesTable";
 import type { ExpenseStatus, PaymentMethod } from "./statuses";
-import type { VatRate } from "../domain";
+import type { ForeignRateSource, VatRate } from "../domain";
 
 /** One line still in a claim, with the claim, expense and category the accounts file needs. */
 export interface AccountLineRow {
@@ -30,6 +30,11 @@ export interface AccountLineRow {
   miles: string | null;
   ratePence: number | null;
   taxableMinor: bigint;
+  originalMinor: bigint | null;
+  originalCurrency: string | null;
+  /** The expense's cross rate into the company currency, repeated on each of its lines. */
+  rate: string | null;
+  source: ForeignRateSource | null;
 }
 
 /** How many lines the filter's claims still hold. Rejected expenses are already off the claim. */
@@ -70,6 +75,10 @@ export function findAccountLines(db: Orm | Tx, filter: ClaimFilter): Promise<Acc
       miles: expenseLines.miles,
       ratePence: expenseLines.ratePence,
       taxableMinor: expenseLines.taxableMinor,
+      originalMinor: expenseLines.originalMinor,
+      originalCurrency: expenseLines.originalCurrency,
+      rate: expenses.foreignRate,
+      source: expenses.foreignSource,
     })
     .from(expenseClaims)
     .innerJoin(expenses, eq(expenses.claimId, expenseClaims.id))

@@ -113,6 +113,10 @@ function lineRecord(row: AccountLineRow, employee: Employee | undefined): ClaimL
     miles: row.miles,
     ratePence: row.ratePence,
     taxableMinor: row.taxableMinor,
+    originalCurrency: row.originalCurrency,
+    originalMinor: row.originalMinor,
+    rate: row.rate,
+    source: row.source,
     claimFields: {},
     expenseFields: {},
   };

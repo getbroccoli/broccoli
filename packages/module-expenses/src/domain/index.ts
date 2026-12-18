@@ -19,6 +19,7 @@ export {
   type ClaimLineField,
   type ClaimLineFile,
   type ClaimLineRecord,
+  type ForeignRateSource,
   claimDisplayTitle,
   claimLinesFile,
 } from "./claimLineFile";
