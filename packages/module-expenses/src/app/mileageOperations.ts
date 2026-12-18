@@ -38,7 +38,10 @@ export function mileageOperations({
   companyCurrency,
   readOne,
   appendChanges,
-}: ExpensesDependencies & {
+}: Pick<
+  ExpensesDependencies,
+  "orm" | "transact" | "logger" | "records" | "companyCurrency"
+> & {
   readOne: (id: string) => Promise<ExpenseView>;
   appendChanges: AppendChanges;
 }) {
