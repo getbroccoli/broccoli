@@ -1,6 +1,6 @@
 import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
 import { type Connection, type PageArgs, paginate, type Tx } from "@getbroccoli/sdk/db";
-import type { Money } from "@getbroccoli/sdk/money";
+import { type Money, moneyText } from "@getbroccoli/sdk/money";
 import type { FieldChange, HistoryLine } from "@getbroccoli/sdk/records";
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
@@ -116,8 +116,10 @@ export function createClaimService({
           record: { recordType: CLAIM_RECORD_TYPE, recordId: created.id },
           requesterEmployeeId: employeeId,
           title: approvalTitle(`${employee?.firstName} ${employee?.lastName}`, title, ids.length),
-          // In the order the employee picked them, so the task lists them as they did.
-          items: ids.map((recordId) => ({ record: { recordType: EXPENSE_RECORD_TYPE, recordId } })),
+          description: `${expensesText(ids.length)} · ${moneyText(total)}. Approve or reject each expense. Approved ones are paid as one claim.`,
+          items: expenses
+            .toSorted((a, b) => a.spendDate.localeCompare(b.spendDate))
+            .map(({ id }) => ({ record: { recordType: EXPENSE_RECORD_TYPE, recordId: id } })),
           requireRejectReason: true,
         });
         return created;
@@ -252,8 +254,10 @@ function claimedChanges(expense: StoredExpense): FieldChange[] {
 }
 
 /** The approver's task title: whose claim and what it is for. */
+function expensesText(count: number): string {
+  return `${count} expense${count === 1 ? "" : "s"}`;
+}
+
 function approvalTitle(name: string, title: string | null, expenseCount: number): string {
-  return title
-    ? `${name}'s claim: ${title}`
-    : `${name}'s claim of ${expenseCount} expense${expenseCount === 1 ? "" : "s"}`;
+  return title ? `${name}'s claim: ${title}` : `${name}'s claim of ${expensesText(expenseCount)}`;
 }

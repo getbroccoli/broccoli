@@ -9,7 +9,7 @@ import {
   test,
 } from "#test/support";
 
-import { EXPENSE_RECORD_TYPE } from "./expenseRecordType";
+import { EXPENSE_RECORD_TYPE, expenseProperty } from "./expenseRecordType";
 
 test("the manager gets one task for the claim, with each expense to decide", async ({
   orm,
@@ -23,6 +23,19 @@ test("the manager gets one task for the claim, with each expense to decide", asy
 
   const { needsYou } = await services.tasks.listMyTasks(manager.ctx);
   expect(needsYou.map(({ title }) => title)).toEqual(["Aisha Begum's claim: Leeds client visit"]);
+});
+
+test("the task says what is asked: each expense, paid as one claim", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const { employee, manager } = await expensesTeam(orm, seed);
+  const expenseIds = await recordLeedsVisit(services, employee.ctx);
+
+  await services.claims.claimExpenses(employee.ctx, { expenseIds, title: null });
+
+  const { needsYou } = await services.tasks.listMyTasks(manager.ctx);
+  expect(needsYou[0]?.description).toBe(
+    "4 expenses · £214.60. Approve or reject each expense. Approved ones are paid as one claim.",
+  );
 });
 
 test("approving three and rejecting the taxi leaves £186.40 to pay and the taxi not claimed", async ({
@@ -215,4 +228,40 @@ test("notes each decision in its expense's history", async ({ orm, seed }) => {
       { field: "decisionComment", oldValue: null, newValue: "No receipt" },
     ],
   });
+});
+
+test("each expense reads as its merchant and total, as the manager's task lists it", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const [lner] = await recordLeedsVisit(services, employee.ctx);
+
+  const read = await expenseProperty(orm).readRecords([lner!]);
+
+  expect(read.get(lner!)?.record).toMatchObject({ title: "LNER · £92.00" });
+});
+
+test("the task lists the expenses by spend date, whatever order they were picked in", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const { employee, manager } = await expensesTeam(orm, seed);
+  const expenseIds = await recordLeedsVisit(services, employee.ctx);
+  const claim = await services.claims.claimExpenses(employee.ctx, {
+    expenseIds: expenseIds.toReversed(),
+    title: null,
+  });
+  const [task] = (await services.tasks.listMyTasks(manager.ctx)).needsYou;
+
+  await services.tasks.markDone(manager.ctx, task!.id, {
+    result: { items: rejectLast(4, "No receipt"), comment: null },
+  });
+
+  const listed = await services.expenses.readClaimExpenses(employee.ctx, [claim.id]);
+  expect(listed.get(claim.id)?.map(({ merchant, status }) => [merchant, status])).toEqual(
+    expect.arrayContaining([["Taxi", "rejected"]]),
+  );
 });

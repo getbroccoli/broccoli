@@ -37,7 +37,10 @@ export function expenseProperty(orm: Orm): RecordProperty {
       const repository = expenseRepository(tx ?? orm);
       const rows = await (tx ? repository.lockByIds(ids) : repository.findByIds(ids));
       return new Map(
-        rows.map((row) => [row.id, { subject: row.employeeId, value: row.shared, record: row }]),
+        rows.map((row) => [
+          row.id,
+          { subject: row.employeeId, value: row.shared, record: withTitle(row) },
+        ]),
       );
     },
     expression: sql`${expenses.shared}`,
@@ -83,25 +86,22 @@ export function requireNotClaimed(expense: StoredExpense): void {
   }
 }
 
-/**
- * Expenses as records: their history, receipts and who may read them. Each is titled
- * "Taxi · £28.20", as a claim's approval lists it.
- */
+/** An expense as its record reads, titled "Taxi · £28.20", as a claim's approval lists it. */
+function withTitle(row: StoredExpense) {
+  return {
+    ...row,
+    title: `${row.merchant} · ${moneyText({ minor: row.totalMinor, currency: row.totalCurrency })}`,
+  };
+}
+
+/** Expenses as records: their history, receipts and who may read them. */
 export function expenseRecordType(orm: Orm): RecordTypeRegistration {
   const repository = expenseRepository(orm);
   return {
     graphqlType: "Expense",
     canonicalId: parseUuid,
     loadRecords: async (ids) =>
-      new Map(
-        (await repository.findByIds(ids)).map((row) => [
-          row.id,
-          {
-            ...row,
-            title: `${row.merchant} · ${moneyText({ minor: row.totalMinor, currency: row.totalCurrency })}`,
-          },
-        ]),
-      ),
+      new Map((await repository.findByIds(ids)).map((row) => [row.id, withTitle(row)])),
     subjectsOf: async (ids) =>
       new Map((await repository.findByIds(ids)).map(({ id, employeeId }) => [id, employeeId])),
     // Saved only through the expense's own update mutation, which refuses a claimed expense.

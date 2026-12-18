@@ -16,7 +16,7 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
             <th scope="col" className="px-4 py-3 font-medium">
               {t("expenses.column.expense")}
             </th>
-            <th scope="col" className="px-4 py-3 font-medium">
+            <th scope="col" className="px-4 py-3 font-medium max-sm:hidden">
               {t("expenses.column.date")}
             </th>
             <th scope="col" className="px-4 py-3 font-medium max-sm:hidden">
@@ -47,7 +47,9 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
                   </span>
                 )}
               </th>
-              <td className="px-4 py-3 whitespace-nowrap">{weekdayDay(expense.spendDate)}</td>
+              <td className="px-4 py-3 whitespace-nowrap max-sm:hidden">
+                {weekdayDay(expense.spendDate)}
+              </td>
               <td className="px-4 py-3 max-sm:hidden">{categoryText(expense.lines)}</td>
               <td className="px-4 py-3">
                 <ExpenseStatusPill {...expense} />
