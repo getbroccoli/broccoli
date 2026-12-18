@@ -11,6 +11,8 @@ export interface TaskDecisionItemRow {
   openPage: { label: string; path: string } | null;
   code: string | null;
   comment: string | null;
+  /** Short notes for the approver. Empty when there are none. */
+  notes: string[];
 }
 
 /** A task's item rows and whether rejecting an item needs its reason. */

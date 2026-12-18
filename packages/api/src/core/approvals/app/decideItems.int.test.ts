@@ -67,9 +67,15 @@ test("shows each item's title and decision on the decided task", async ({ orm, s
   expect(decisions.get(task.id)).toMatchObject({
     requireRejectReason: true,
     items: [
-      { position: 1, title: "Train to Leeds", code: "approved", comment: null },
-      { position: 2, title: "Hotel in Leeds", code: "rejected", comment: "No receipt" },
-      { position: 3, title: "Team dinner", code: "approved", comment: null },
+      {
+        position: 1,
+        title: "Train to Leeds",
+        code: "approved",
+        comment: null,
+        notes: ["Over the Meals limit"],
+      },
+      { position: 2, title: "Hotel in Leeds", code: "rejected", comment: "No receipt", notes: [] },
+      { position: 3, title: "Team dinner", code: "approved", comment: null, notes: [] },
     ],
   });
 });
@@ -148,6 +154,7 @@ async function itemTask(orm: Orm, seed: TestSeed, { hidden }: { hidden?: number 
                 descriptionMarkdown: null,
                 attachments: null,
                 openPage: null,
+                notes: recordId === lines[0]!.id ? ["Over the Meals limit"] : [],
               },
             ]),
         ),

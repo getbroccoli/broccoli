@@ -1,5 +1,5 @@
 import { t } from "../copy";
-import { cn } from "../ui";
+import { cn, StatusPill } from "../ui";
 import type { TaskDecisionItem } from "./taskActions";
 
 type Props = {
@@ -77,9 +77,10 @@ export function TaskItemDecisionRow({
   );
 }
 
-/** The record's title and link, or its position when it has no title. */
+/** The record's title and link, or its position when it has no title, with its notes under it. */
 export function TaskItemTitle({ item }: { item: TaskDecisionItem }) {
   const title = item.title || t("tasks.decision.item", { position: String(item.position) });
+  const notes = item.readable === false ? [] : (item.notes ?? []);
   return (
     <div className="min-w-0 flex-1 text-[14px] font-medium">
       {item.readable === false ? (
@@ -90,6 +91,15 @@ export function TaskItemTitle({ item }: { item: TaskDecisionItem }) {
         </a>
       ) : (
         <span>{title}</span>
+      )}
+      {notes.length > 0 && (
+        <ul className="mt-1 flex flex-wrap gap-1">
+          {notes.map((note) => (
+            <li key={note}>
+              <StatusPill tone="PENDING">{note}</StatusPill>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

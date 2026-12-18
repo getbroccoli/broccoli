@@ -1,5 +1,15 @@
 # @getbroccoli/web-sdk
 
+## 0.1.47
+
+### Added
+
+- `TaskDecisionItem.notes`: short warnings shown under an approval item's title. A query that omits them still renders the decision.
+
+### What to change in your module
+
+- Nothing required. A task query that shows a decision adds `notes` on each result-form item. Set `broccoli.webSdk` to `^0.1.47` when the module's own screen renders those notes.
+
 ## 0.1.46
 
 ### Added
