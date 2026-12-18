@@ -34,8 +34,10 @@ it("keeps a restricted extra grant with an inactive field when another object's 
         actions: ["read", "update"],
         scope: "all_reports",
         fields: ["custom.archiveReason"],
+        fieldsWildcard: false,
         sensitiveFields: null,
         onlyRecords: { category: ["certificates"] },
+        hasOnlyRecords: true,
       },
     ],
   };
@@ -89,8 +91,10 @@ const HR = {
       actions: ["read"],
       scope: "all_reports",
       fields: null,
+      fieldsWildcard: false,
       sensitiveFields: ["custom.salaryBand"],
       onlyRecords: null,
+      hasOnlyRecords: false,
     },
     {
       key: "custom.edit",
@@ -98,8 +102,10 @@ const HR = {
       actions: ["update"],
       scope: "all_reports",
       fields: ["jobTitle", "custom.tShirtSize"],
+      fieldsWildcard: false,
       sensitiveFields: null,
       onlyRecords: null,
+      hasOnlyRecords: false,
     },
   ],
 };

@@ -5,7 +5,9 @@ import {
   changedCount,
   extraGrantsOf,
   grantInputsOf,
+  gridGrants,
   ticksOfProfile,
+  toggleTick,
   withoutGrant,
 } from "./profileDraft";
 import type { ProfileGrant } from "./profileGrid";
@@ -170,9 +172,85 @@ it("compares a code restricted document grant as an extra grant of a built-in pr
   expect(grantInputsOf(OBJECTS, ticks, builtIn, removed)).toEqual([EMPLOYEE_READ]);
 });
 
+it("keeps a stored grant with a null record restriction as an other grant", () => {
+  const profile = {
+    ...BASE,
+    grants: [
+      stored({
+        key: "document.read",
+        object: "document",
+        actions: ["read"],
+        scope: "all",
+        fields: null,
+        fieldsWildcard: false,
+        sensitiveFields: null,
+        onlyRecords: null,
+        hasOnlyRecords: true,
+      }),
+    ],
+  };
+  const grant = {
+    object: "document",
+    actions: ["read"],
+    scope: "all",
+    onlyRecords: null,
+  };
+  const ticks = ticksOfProfile(profile, OBJECTS);
+
+  expect(gridGrants(profile.grants)).toEqual([grant]);
+  expect(extraGrantsOf(profile, OBJECTS)).toEqual([grant]);
+  expect(ticks.document).toEqual({});
+  expect(grantInputsOf(OBJECTS, ticks, profile)).toBeUndefined();
+
+  ticks.employee = toggleTick(ticks.employee!, "all", "read", true);
+
+  expect(grantInputsOf(OBJECTS, ticks, profile)).toEqual([
+    { object: "employee", actions: ["read"], scope: "all" },
+    { object: "document", actions: ["read"], scope: "all", onlyRecords: null },
+  ]);
+});
+
+it("keeps a stored literal wildcard field list distinct from the wildcard", () => {
+  const profile = {
+    ...BASE,
+    grants: [
+      stored({
+        key: "employee.update",
+        object: "employee",
+        actions: ["update"],
+        scope: "all",
+        fields: ["*"],
+        fieldsWildcard: false,
+        sensitiveFields: null,
+        onlyRecords: null,
+        hasOnlyRecords: false,
+      }),
+    ],
+  };
+  const grant = { object: "employee", actions: ["update"], scope: "all", fields: ["*"] };
+  const ticks = ticksOfProfile(profile, OBJECTS);
+
+  expect(gridGrants(profile.grants)).toEqual([grant]);
+  expect(grantInputsOf(OBJECTS, ticks, profile)).toBeUndefined();
+
+  ticks.document = toggleTick(ticks.document!, "all", "read", true);
+
+  expect(grantInputsOf(OBJECTS, ticks, profile)).toEqual([
+    { object: "document", actions: ["read"], scope: "all" },
+    {
+      object: "employee",
+      actions: ["update"],
+      scope: "all",
+      fields: ["*"],
+      fieldsWildcard: false,
+    },
+  ]);
+});
+
 function stored(
   overrides: Partial<Omit<StoredGrant, "onlyRecords">> & { onlyRecords?: unknown } = {},
 ): StoredGrant {
+  const onlyRecords = overrides.onlyRecords ?? null;
   return {
     key: "grant",
     object: "document",
@@ -181,7 +259,9 @@ function stored(
     fields: null,
     sensitiveFields: null,
     ...overrides,
-    onlyRecords: overrides.onlyRecords ?? null,
+    fieldsWildcard: overrides.fieldsWildcard ?? false,
+    onlyRecords,
+    hasOnlyRecords: overrides.hasOnlyRecords ?? onlyRecords !== null,
   };
 }
 

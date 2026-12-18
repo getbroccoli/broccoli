@@ -86,11 +86,31 @@ it("lists the grants the grid cannot show as other grants in their order", () =>
   ]);
 });
 
+it("lists grants with an unknown scope, empty actions or an unknown action in their order", () => {
+  const objects = [{ object: "employee", actions: ["read"] }];
+  const ordinary: ProfileGrant = { object: "employee", actions: ["read"], scope: "all" };
+  const unknownScope: ProfileGrant = {
+    ...ordinary,
+    scope: "workflow" as ProfileGrant["scope"],
+  };
+  const emptyActions: ProfileGrant = { ...ordinary, actions: [] };
+  const unknownAction: ProfileGrant = {
+    ...ordinary,
+    actions: ["administer" as ProfileGrant["actions"][number]],
+  };
+
+  expect(otherGrants([ordinary, unknownScope, emptyActions, unknownAction], objects)).toEqual([
+    unknownScope,
+    emptyActions,
+    unknownAction,
+  ]);
+});
+
 function restrictedGrant(onlyRecords: unknown): ProfileGrant {
   return {
     object: "document",
     actions: ["read"],
     scope: "all",
-    onlyRecords: onlyRecords as ProfileGrant["onlyRecords"],
+    onlyRecords,
   };
 }

@@ -143,6 +143,79 @@ test("keeps a stored malformed document restriction when echoed and removes it w
   expect(omitted.grants.map(({ object }) => object)).not.toContain("document");
 });
 
+test("keeps a stored null document restriction when echoed and removes it when omitted", async ({
+  orm,
+  seed,
+}) => {
+  const service = permissionProfileService(orm);
+  const { key } = await seed.permissionProfile({
+    label: "Legacy",
+    grants: [
+      {
+        object: "document",
+        actions: ["read"],
+        scope: "all",
+        onlyRecords: null as unknown as undefined,
+      },
+    ],
+  });
+  const stored = (await service.readProfiles(ADMIN)).find(({ key: k }) => k === key)!;
+  const storedDocument = stored.grants.find(({ object }) => object === "document")!;
+  expect(storedDocument.onlyRecords).toBeNull();
+
+  const echoed = await service.saveProfile(ADMIN, {
+    key,
+    updatedAt: stored.updatedAt,
+    label: "Legacy",
+    grants: [{ object: "document", actions: ["read"], scope: "all", onlyRecords: null }],
+  });
+
+  const echoedDocument = echoed.grants.find(({ object }) => object === "document")!;
+  expect(echoedDocument.onlyRecords).toBeNull();
+
+  const omitted = await service.saveProfile(ADMIN, {
+    key,
+    updatedAt: echoed.updatedAt,
+    label: "Legacy",
+    grants: [],
+  });
+
+  expect(omitted.grants).toEqual([]);
+});
+
+test("keeps a stored literal wildcard field list when echoed and removes it when omitted", async ({
+  orm,
+  seed,
+}) => {
+  const service = permissionProfileService(orm);
+  const { key } = await seed.permissionProfile({
+    label: "Legacy",
+    grants: [{ object: "employee", actions: ["update"], scope: "all", fields: ["*"] }],
+  });
+  const stored = (await service.readProfiles(ADMIN)).find(({ key: k }) => k === key)!;
+  const storedEmployee = stored.grants.find(({ object }) => object === "employee")!;
+  expect(storedEmployee.fields).toEqual(["*"]);
+
+  const echoed = await service.saveProfile(ADMIN, {
+    key,
+    updatedAt: stored.updatedAt,
+    label: "Legacy",
+    grants: [{ object: "employee", actions: ["update"], scope: "all", fields: ["*"] }],
+  });
+
+  const echoedEmployee = echoed.grants.find(({ object }) => object === "employee")!;
+  expect(echoedEmployee.fields).toEqual(["*"]);
+
+  const omitted = await service.saveProfile(ADMIN, {
+    key,
+    updatedAt: echoed.updatedAt,
+    label: "Legacy",
+    grants: [],
+  });
+
+  expect(omitted.grants).toEqual([]);
+});
+
 test("saves a plain document grant on a custom profile", async ({ orm, seed }) => {
   const service = permissionProfileService(orm);
   const { key } = await seed.permissionProfile({

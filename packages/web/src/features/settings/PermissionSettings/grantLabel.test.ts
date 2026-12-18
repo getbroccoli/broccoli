@@ -43,6 +43,24 @@ it("labels an other grant by its actions and scope", () => {
   expect(otherGrantLabel(grant)).toBe("View, Delete · All reports");
 });
 
+it("labels an other grant with an unknown scope by its raw stored value", () => {
+  const grant = otherGrant(["read"], "workflow");
+
+  expect(otherGrantLabel(grant)).toBe("View · workflow");
+});
+
+it("keeps an unknown action raw in an other grant's label", () => {
+  const grant = otherGrant(["read", "administer"], "all");
+
+  expect(otherGrantLabel(grant)).toBe("View, administer · Everyone");
+});
+
+it("labels an other grant with no actions by its scope only", () => {
+  const grant = otherGrant([], "all");
+
+  expect(otherGrantLabel(grant)).toBe("Everyone");
+});
+
 it.for([{}, { category: [] }, { category: "x" }, []] as unknown[])(
   "marks a malformed restriction (%s) as unknown",
   (onlyRecords) => {
@@ -62,8 +80,12 @@ function restricted(
     object,
     actions,
     scope,
-    onlyRecords: onlyRecords as ProfileGrant["onlyRecords"],
+    onlyRecords,
   };
+}
+
+function otherGrant(actions: readonly string[], scope: string): ProfileGrant {
+  return { object: "time_off", actions, scope } as unknown as ProfileGrant;
 }
 
 const OBJECTS: readonly LabelObject[] = [

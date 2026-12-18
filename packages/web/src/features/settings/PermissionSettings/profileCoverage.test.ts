@@ -51,6 +51,7 @@ it("counts a restricted document grant as covering Documents", () => {
   const restricted = {
     ...grant("document", "all_reports"),
     onlyRecords: { category: ["certificates"] },
+    hasOnlyRecords: true,
   };
   const custom = profileWith({ grants: [restricted] });
 
@@ -80,8 +81,10 @@ function grant(object: string, scope: string): PermissionProfile["grants"][numbe
     actions: ["read"],
     scope,
     fields: null,
+    fieldsWildcard: false,
     sensitiveFields: null,
     onlyRecords: null,
+    hasOnlyRecords: false,
   };
 }
 

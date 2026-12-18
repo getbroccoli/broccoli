@@ -85,8 +85,10 @@ const FORMER_HR = {
       actions: ["read"],
       scope: "all",
       fields: null,
+      fieldsWildcard: false,
       sensitiveFields: [SALARY_BAND],
       onlyRecords: null,
+      hasOnlyRecords: false,
     },
   ],
 };
@@ -105,8 +107,10 @@ const FORMER_PAYROLL = {
       actions: ["read"],
       scope: "all",
       fields: null,
+      fieldsWildcard: false,
       sensitiveFields: [],
       onlyRecords: null,
+      hasOnlyRecords: false,
     },
   ],
 };

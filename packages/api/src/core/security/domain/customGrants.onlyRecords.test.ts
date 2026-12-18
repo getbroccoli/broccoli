@@ -161,6 +161,31 @@ it("echoes a stored grant whose onlyRecords is malformed", () => {
   expect(parseCustomGrants(submitted, catalog, stored)).toEqual(submitted);
 });
 
+it("echoes a stored grant whose onlyRecords is null", () => {
+  const onlyRecords = null as unknown as StoredGrant["onlyRecords"];
+  const stored: StoredGrant[] = [
+    { key: "document.read.all", object: "document", actions: ["read"], scope: "all", onlyRecords },
+  ];
+  const submitted = [{ object: "document", actions: ["read"], scope: "all", onlyRecords }];
+
+  expect(parseCustomGrants(submitted, catalog, stored)).toEqual(submitted);
+});
+
+it("echoes a stored grant whose fields is a literal wildcard list", () => {
+  const stored: StoredGrant[] = [
+    {
+      key: "employee.update.all",
+      object: "employee",
+      actions: ["update"],
+      scope: "all",
+      fields: ["*"],
+    },
+  ];
+  const submitted = [{ object: "employee", actions: ["update"], scope: "all", fields: ["*"] }];
+
+  expect(parseCustomGrants(submitted, catalog, stored)).toEqual(submitted);
+});
+
 it("echoes a stored grant with reordered actions and onlyRecords values", () => {
   const stored: StoredGrant[] = [
     {
