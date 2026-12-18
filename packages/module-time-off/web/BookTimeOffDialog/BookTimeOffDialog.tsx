@@ -84,7 +84,13 @@ export function BookTimeOffDialog({
         <DialogHeader>
           <DialogTitle>{words.title}</DialogTitle>
         </DialogHeader>
-        <div className={cn("grid gap-6", pane && "md:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]")}>
+        <fieldset
+          disabled={saving}
+          className={cn(
+            "grid min-w-0 gap-6",
+            pane && "md:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]",
+          )}
+        >
           <div className="flex flex-col gap-5">
             <Field label={t("timeOff.dialog.who")}>
               {people.length === 1 && person ? (
@@ -180,7 +186,7 @@ export function BookTimeOffDialog({
               )}
             </aside>
           )}
-        </div>
+        </fieldset>
         <DialogFooter className="items-center max-sm:mt-auto max-sm:shrink-0 max-sm:rounded-none sm:justify-between">
           <p className="text-sm text-muted-foreground">
             {person ? words.footer : t("timeOff.dialog.pickWho")}
