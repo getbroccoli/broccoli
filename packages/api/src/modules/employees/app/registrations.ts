@@ -2,11 +2,14 @@
 
 import type { CalendarDate } from "@getbroccoli/sdk/dates";
 
+import type { EmailBankDetailsChangedJob } from "./bankAccounts/emailBankDetailsChangedJob";
 import type { SendInviteJob } from "./invites/sendInviteJob";
 
 declare module "@getbroccoli/sdk/jobs" {
   interface Jobs {
     "employees.sendInvite": SendInviteJob;
+    /** Tells a person their bank details changed; it holds no details. */
+    "employees.emailBankDetailsChanged": EmailBankDetailsChangedJob;
   }
 }
 

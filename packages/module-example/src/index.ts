@@ -231,5 +231,19 @@ const EXAMPLE_PERMISSIONS: ModulePermissions = {
         },
       ],
     },
+    {
+      key: "acme.example.FINANCE",
+      label: "Finance",
+      description: "Reads everyone's bank details.",
+      grants: [],
+      coreGrants: [
+        {
+          key: "acme.example.bank_account.read.all",
+          object: "bank_account",
+          actions: ["read"],
+          scope: "all",
+        },
+      ],
+    },
   ],
 };

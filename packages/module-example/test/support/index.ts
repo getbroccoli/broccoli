@@ -4,6 +4,7 @@ export {
   agentConnectionService,
   agentTokenService,
   assembleProfiles,
+  bankAccountService,
   checkAppPages,
   checkManualProcesses,
   checkRecordPorts,

@@ -477,6 +477,13 @@
       "when": 1797541711800,
       "tag": "0068_receipt_reading",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797580087002,
+      "tag": "0069_bank_accounts",
+      "breakpoints": true
     }
   ]
 }

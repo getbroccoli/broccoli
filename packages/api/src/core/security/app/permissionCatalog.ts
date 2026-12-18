@@ -41,6 +41,8 @@ export function permissionCatalog(
   for (const grant of definitions.ADMIN.grants) {
     // shortcut: The editor cannot preserve onlyRecords. Offer these objects once it can.
     if (grant.object === "document" || narrowedObjects.has(grant.object)) continue;
+    // Bank details are granted only by code: built-in profiles and module core grants.
+    if (grant.object === "bank_account") continue;
     const registration = registrations.get(grant.object);
     const entry = catalog.get(grant.object) ?? {
       actions: [],

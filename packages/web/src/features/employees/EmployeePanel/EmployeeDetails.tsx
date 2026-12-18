@@ -9,6 +9,7 @@ import { t } from "@/i18n";
 
 import { cachedDepartmentName, cachedEmployeeName, cachedLocationName } from "../cache";
 import { useCustomFieldPeople } from "../useCustomFieldPeople";
+import { BankDetailsCard } from "./BankDetailsCard";
 import { PersonField } from "./PersonField";
 import { employeeDescriptionWith } from "./employeeDescription";
 import { termsPeriodsOn } from "./EmploymentTermsTab";
@@ -102,6 +103,9 @@ export function EmployeeDetails({ employee, draft, canEdit, canTest }: Props) {
               )}
             </section>
           ))}
+        {employee.bankDetails && (
+          <BankDetailsCard employee={employee} details={employee.bankDetails} />
+        )}
       </div>
     </section>
   );

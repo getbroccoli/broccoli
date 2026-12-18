@@ -23,6 +23,7 @@ export function employeeChangeSentence({
   newLabel?: string | null;
 }): string | null {
   if (field === "workingWeek") return weekSentence(oldValue, newValue);
+  if (field === "bankDetails") return t("people.history.bankDetailsChanged");
   const fromModule = personHistoryParts
     .allParts()
     .map(({ changedAs }) => changedAs({ field, oldValue, newValue, oldLabel, newLabel }))

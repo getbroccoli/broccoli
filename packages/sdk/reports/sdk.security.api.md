@@ -78,6 +78,7 @@ export interface ModulePermissions {
 
 // @public
 export interface ModuleProfile {
+    coreGrants?: readonly Grant[];
     description: string;
     grants: readonly Grant[];
     key: string;
@@ -101,6 +102,7 @@ export type PermissionObject = keyof PermissionObjects;
 
 // @public
 export interface PermissionObjects {
+    bank_account: true;
     document: true;
     // (undocumented)
     employee: true;

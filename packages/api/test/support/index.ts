@@ -143,6 +143,7 @@ export {
   mailSettings,
   passwordResetEmail,
 } from "./services";
+export { bankAccountService } from "./bankAccountService";
 export { permissionCheckService, permissionProfileService } from "./permissionProfileService";
 export { permissionsModule } from "../../src/modules/permissions";
 export { listViewService, type EmployeeServices } from "./services";

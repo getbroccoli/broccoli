@@ -109,3 +109,11 @@ Reading Sam's working weeks for 2026 returns:
 ```
 
 Sam is back on the terms' pattern from 1 December. Had an admin later changed the terms' pattern to 480 minutes from 1 January 2027, Sam's 2026 weeks would read the same.
+
+## Bank details
+
+A person's UK bank details for paying them: account holder (1 to 140 characters), sort code (6 digits), account number (8 digits) and an optional building society roll number (at most 18 characters). One row per person in `bank_accounts`, changed in place, with when and by whom; removing deletes the row, and deleting the person deletes it too.
+
+- `Employee.bankDetails` answers `{ account, canChange }`, or null for a caller whose grants do not reach the person's `bank_account` (see [permissions](../../../../../docs/permissions.md#bank-details)).
+- `employees.setBankAccount` saves or, with a null account, removes them. Dashes and spaces in the numbers are ignored; a bad field is refused by name, with a message that never quotes the value. It is refused while acting as someone.
+- A change appends one history line, field `bankDetails`, with no values, and queues the job `employees.emailBankDetailsChanged`, which emails the person whose details changed, without the numbers. Logs carry the employee and history ids only.

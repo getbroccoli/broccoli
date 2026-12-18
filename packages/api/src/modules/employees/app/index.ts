@@ -71,3 +71,9 @@ export {
   type InviteDetails,
 } from "./invites/employeeInviteService";
 export { createSandboxPeopleService } from "./sandboxPeopleService";
+export {
+  type BankAccountService,
+  type BankDetails,
+  createBankAccountService,
+  type SavedBankAccount,
+} from "./bankAccounts/bankAccountService";

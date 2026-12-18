@@ -63,6 +63,7 @@ import { createAgentAccess } from "./agentAccess";
 import { createOptionalModules, moduleDeclarationsOf } from "./createOptionalModules";
 import { createDemoFillService, DEMO_OWNER_NAME, demoModule } from "./demo";
 import {
+  createBankAccountService,
   createEmployeeInviteService,
   createEmployeeReadService,
   createEmployeeSetupService,
@@ -253,7 +254,11 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     processes: { fieldsInUse },
   });
   // After the declarations parse, so a grant names fields already known to be well formed.
-  const { profiles, operations } = moduleProfiles(created, customFields.grantableFields());
+  const { profiles, operations } = moduleProfiles(
+    created,
+    customFields.grantableFields(),
+    core.logger,
+  );
   buildProfiles = profiles;
   // Processes and notifications read the custom date and person fields through these.
   const recordTypesWithFields = customFields.addTo(recordTypes);
@@ -356,6 +361,11 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     readCompany: company.readStoredCompany,
     profiles,
   });
+  const bankAccounts = createBankAccountService({
+    ...core,
+    mailSettings: mail.mailSettings,
+    readCompany: company.readStoredCompany,
+  });
   // Built once: the import serves them and the external agent puts its files through them.
   const importServices = createImportServices({
     ...core,
@@ -392,6 +402,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
       ...core,
       mode: deployment.mode,
       invites,
+      bankAccounts,
       termsParts: partsOf("termsPart"),
       customFields,
       profiles,

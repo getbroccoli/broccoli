@@ -242,8 +242,11 @@ test("duplicating an edited Employee copies its effective grants", async ({ orm,
 
   const copy = await permissionProfileService(orm).duplicateProfile(ADMIN, { key: "EMPLOYEE" });
 
+  // A copy holds no core grant such as bank_account.
   expect(copy.grants.map(({ object, actions, scope }) => ({ object, actions, scope }))).toEqual(
-    WITHOUT_REPORTS_EDIT.map(({ object, actions, scope }) => ({ object, actions, scope })),
+    WITHOUT_REPORTS_EDIT.filter(({ object }) => object !== "bank_account").map(
+      ({ object, actions, scope }) => ({ object, actions, scope }),
+    ),
   );
 });
 

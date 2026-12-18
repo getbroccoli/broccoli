@@ -2,7 +2,7 @@ import type { RecordPort } from "@getbroccoli/sdk/records";
 import type { PermissionObject } from "@getbroccoli/sdk/security";
 import { expect, it } from "vitest";
 
-import { EXAMPLE_REGISTRATION } from "#test/support";
+import { createLogger, EXAMPLE_REGISTRATION } from "#test/support";
 
 import type { GrantableField } from "../core/security";
 import { moduleProfiles } from "./moduleProfiles";
@@ -72,5 +72,6 @@ function fleetProfiles(fields: string[]) {
       ],
     ]),
     customFields,
+    createLogger("silent"),
   );
 }

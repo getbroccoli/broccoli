@@ -149,6 +149,19 @@ Add terms "Scotland" in Settings › Employment terms first, and a location "Gla
 - [ ] Adjusting your own balance says "You, your managers and admins see this." under Why.
 - [ ] At phone width the Adjust dialog fills the screen and History rows wrap without scrolling sideways.
 
+## Bank details
+
+Seed as `docs/qa/setup.md` says, with the example module on: Lena holds Finance (`acme.example.FINANCE`), Tom manages Aisha.
+
+- [ ] Signed in as Aisha, her own Overview shows a "Bank details" card with "No bank details", "Add bank details" and "When they change, Aisha gets an email."
+- [ ] Add bank details opens Account holder, Sort code, Account number and Roll number ("Only for some building society accounts"); Save with sort code `20 15 7` shows "Enter a 6-digit sort code." under that field and saves nothing.
+- [ ] Saving `Aisha Begum`, `20-15-75`, `31261234` shows Sort code 20-15-75, Account number 31261234, Account holder and Last changed with today; History reads "changed bank details" without numbers, and Aisha's mail has "Your bank details changed" with "You changed your bank details on <day>." and no numbers.
+- [ ] As the owner on Aisha's panel: the card shows her details with Edit; Edit → Remove bank details asks "Remove Aisha’s bank details?" with "Aisha gets an email that they were removed."; Remove shows "No bank details" and Aisha's mail names the owner.
+- [ ] As Lena (Finance): Aisha's panel shows the card read-only, without Edit or the email note.
+- [ ] As Tom (Aisha's manager, not Finance): Aisha's panel shows no Bank details card, and her History shows "changed bank details" without values.
+- [ ] Settings → Permissions offers no bank details row for any profile.
+- [ ] At phone width the card's rows stack label above value and the form's buttons wrap.
+
 ## Remove
 
 - [ ] ⋯ → "Remove <name>" asks "Remove <name>?" with an optional reason; Cancel keeps them.
