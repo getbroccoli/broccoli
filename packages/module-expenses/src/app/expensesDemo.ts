@@ -65,10 +65,7 @@ async function writeDemo(
   for (const [index, person] of people.entries()) {
     await baseExpenses(book, person.id, index);
   }
-  await showcases(
-    book,
-    people.map(({ id }) => id),
-  );
+  await showcases(book, people);
   await remember(book);
   return {
     expenseCount: book.expenseIds.length,
@@ -104,15 +101,17 @@ async function baseExpenses(book: Book, employeeId: string, index: number): Prom
 
 /**
  * Claims in the statuses the base rows do not cover, a split hotel receipt, and one journey
- * past 10,000 miles. Spread across the people; a company of one still gets each.
+ * past 10,000 miles. Claims spread across the people. The journey belongs to the person who
+ * can sign in: acting as someone else cannot open their unshared expenses.
  */
-async function showcases(book: Book, employeeIds: readonly string[]): Promise<void> {
+async function showcases(book: Book, people: readonly Employee[]): Promise<void> {
+  const employeeIds = people.map(({ id }) => id);
   const at = (slot: number) => employeeIds[slot % employeeIds.length]!;
   await submitHotel(book, at(0));
   await withdrawOne(book, at(1));
   await approveToPay(book, at(2));
   await approvePaid(book, at(3));
-  await addLongMileage(book, at(0));
+  await addLongMileage(book, people.find((person) => person.userId !== null)?.id ?? at(0));
 }
 
 async function submitHotel(book: Book, employeeId: string): Promise<void> {

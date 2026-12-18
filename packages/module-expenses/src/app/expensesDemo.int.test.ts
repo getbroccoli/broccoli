@@ -75,6 +75,21 @@ test("fills a claim in every status, a split hotel receipt and a long journey", 
   expect(Number(journey?.mileage?.miles)).toBeGreaterThan(10000);
 });
 
+test("puts the long journey on the person who can sign in", async ({ orm, seed, transact }) => {
+  const services = expensesServices(orm);
+  const people = await demoPeople(seed);
+  const owner = { ...people[2]!, userId: "user-owner" };
+  await fill(services, transact, [people[0]!, people[1]!, owner, people[3]!, people[4]!]);
+
+  const ownerRows = await ownExpenses(services, orm, owner.id);
+  const otherRows = await ownExpenses(services, orm, people[0]!.id);
+
+  expect(Number(ownerRows.find(({ kind }) => kind === "mileage")?.mileage?.miles)).toBeGreaterThan(
+    10000,
+  );
+  expect(otherRows.some(({ kind }) => kind === "mileage")).toBe(false);
+});
+
 type Services = ReturnType<typeof expensesServices>;
 
 async function demoPeople(seed: TestSeed): Promise<Employee[]> {
@@ -100,4 +115,9 @@ function asPerson(orm: Orm, employeeId: string) {
     profiles: ["EMPLOYEE"],
     definitions: registeredProfiles(),
   });
+}
+
+async function ownExpenses(services: Services, orm: Orm, employeeId: string) {
+  const page = await services.expenses.listOwnExpenses(asPerson(orm, employeeId), {});
+  return page.edges.map(({ node }) => node);
 }
