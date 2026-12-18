@@ -97,6 +97,52 @@ test("still refuses a submitted grant on an object outside the catalog", async (
   expect(profile.grants).toEqual(stored.grants);
 });
 
+test("keeps a stored malformed document restriction when echoed and removes it when omitted", async ({
+  orm,
+  seed,
+}) => {
+  const service = permissionProfileService(orm);
+  const { key } = await seed.permissionProfile({
+    label: "Legacy",
+    grants: [
+      { object: "document", actions: ["read"], scope: "all", onlyRecords: { category: [] } },
+    ],
+  });
+  const stored = (await service.readProfiles(ADMIN)).find(({ key: k }) => k === key)!;
+  const storedDocument = stored.grants.find(({ object }) => object === "document")!;
+  expect(storedDocument.onlyRecords).toEqual({ category: [] });
+  const documentInput = {
+    object: storedDocument.object,
+    actions: storedDocument.actions,
+    scope: storedDocument.scope,
+    onlyRecords: storedDocument.onlyRecords,
+  };
+  const employeeGrant = { object: "employee", actions: ["read"], scope: "all" };
+
+  const echoed = await service.saveProfile(ADMIN, {
+    key,
+    updatedAt: stored.updatedAt,
+    label: "Legacy",
+    grants: [documentInput, employeeGrant],
+  });
+
+  const echoedDocument = echoed.grants.find(({ object }) => object === "document")!;
+  expect(echoedDocument.onlyRecords).toEqual(storedDocument.onlyRecords);
+  expect(echoed.grants).toContainEqual({
+    key: expect.stringMatching(/^custom\./) as string,
+    ...employeeGrant,
+  });
+
+  const omitted = await service.saveProfile(ADMIN, {
+    key,
+    updatedAt: echoed.updatedAt,
+    label: "Legacy",
+    grants: [employeeGrant],
+  });
+
+  expect(omitted.grants.map(({ object }) => object)).not.toContain("document");
+});
+
 test("saves a plain document grant on a custom profile", async ({ orm, seed }) => {
   const service = permissionProfileService(orm);
   const { key } = await seed.permissionProfile({
