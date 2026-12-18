@@ -29,14 +29,23 @@ test("reads a renamed location by its new name", async ({ orm, seed }) => {
   expect(records.get(location.id)?.title).toBe("London HQ");
 });
 
-test("refuses listing locations to a caller who reads no people and reads none", async ({
+test("refuses listing locations to a caller who reads no people", async ({ orm }) => {
+  const nobody = signedIn(orm, { employeeId: null, grants: [] });
+
+  await expect(locationRecordType(orm).port!.list(nobody, {})).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+});
+
+test("hides a location's terms in its history from whoever cannot manage Settings", async ({
   orm,
   seed,
 }) => {
   const location = await seed.location("London office");
-  const nobody = signedIn(orm, { employeeId: null, grants: [] });
-  const { port } = locationRecordType(orm);
+  const { hiddenFields } = locationRecordType(orm);
 
-  await expect(port!.list(nobody, {})).rejects.toMatchObject({ code: "FORBIDDEN" });
-  expect(await port!.read(nobody, [location.id])).toEqual(new Map());
+  expect(await hiddenFields!(EMPLOYEE, [location.id])).toEqual(
+    new Map([[location.id, new Set(["termsId"])]]),
+  );
+  expect(await hiddenFields!(ADMIN, [location.id])).toEqual(new Map());
 });

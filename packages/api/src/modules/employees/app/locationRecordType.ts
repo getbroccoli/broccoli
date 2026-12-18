@@ -24,6 +24,11 @@ export function locationRecordType(orm: Orm): RecordTypeRegistration {
     loadRecords: async (ids) =>
       new Map((await repository.findByIds(ids)).map((location) => [location.id, location])),
     readableIds: async (ctx, ids) => new Set((await readable(ctx, ids)).map(({ id }) => id)),
+    // Settings history also records which terms new people start on there, an admin matter.
+    hiddenFields: (ctx, ids) =>
+      Promise.resolve(
+        new Map(ctx.can("MANAGE_WORKSPACE") ? [] : ids.map((id) => [id, TERMS_HIDDEN])),
+      ),
     port: {
       object: EMPLOYEE,
       label: "Location",
@@ -49,6 +54,8 @@ export function locationRecordType(orm: Orm): RecordTypeRegistration {
     },
   };
 }
+
+const TERMS_HIDDEN: ReadonlySet<string> = new Set(["termsId"]);
 
 /** The locations among `ids` that exist, when the caller reads any person; none otherwise. */
 export async function readableLocations(
