@@ -29,7 +29,6 @@ export { createRecordCloneService, type RecordCloneService } from "./recordClone
 export {
   createReceiptReadService,
   type ReceiptReadDependencies,
-  type ReceiptReadJob,
   type ReceiptReadService,
 } from "./receiptReadService";
 export {

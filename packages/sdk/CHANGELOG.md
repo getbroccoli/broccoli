@@ -10,7 +10,7 @@
 
 ### Changed
 
-- Record attachments read from any list or download carry `sha256`.
+- Record attachment lists and reads carry `sha256`.
 
 ### What to change in your module
 

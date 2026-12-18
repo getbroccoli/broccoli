@@ -7,8 +7,9 @@ import { type Decisions, DecisionsError } from "@getbroccoli/sdk/ai";
 import type { Deployment } from "../../env";
 import {
   checkOpenRouterKey,
+  createBroccoliAiSession,
   createResolvedDecisions,
-  type BroccoliAiTokenStore,
+  type BroccoliAiSession,
   type DecisionsSource,
   type OriginalFileRead,
 } from "../../../integrations/ai";
@@ -91,6 +92,10 @@ export function createAiSettingsService({
   const readConfig = async (db: Orm | Tx) =>
     aiConfig(await readSavedAiSource(db, secretBox), openRouter.key);
   const managedSource = managedSourceOf(orm, secretBox, broccoliAiUrl);
+  const aiSession = createBroccoliAiSession({
+    read: () => tokens.read(system),
+    save: (token) => tokens.save(system, token),
+  });
   const decisions = createResolvedDecisions({
     readSource: async () =>
       deployment.mode === "managed"
@@ -100,7 +105,7 @@ export function createAiSettingsService({
             broccoliAiUrlOutsideSandbox(broccoliAiUrl),
             openRouter.url,
           ),
-    tokens: { read: () => tokens.read(system), save: (token) => tokens.save(system, token) },
+    session: aiSession,
   });
   const receiptReading = createReceiptReadingTools({
     orm,
@@ -109,7 +114,7 @@ export function createAiSettingsService({
     deployment,
     broccoliAiUrl,
     readConfig,
-    tokens: { read: () => tokens.read(system), save: (token) => tokens.save(system, token) },
+    session: aiSession,
   });
   return {
     read: async (ctx) => {
@@ -180,7 +185,7 @@ function createReceiptReadingTools({
   deployment,
   broccoliAiUrl,
   readConfig,
-  tokens,
+  session,
 }: {
   orm: Orm;
   transact: Transact;
@@ -188,7 +193,7 @@ function createReceiptReadingTools({
   deployment: Deployment;
   broccoliAiUrl: string | null;
   readConfig: (db: Orm | Tx) => Promise<AiConfig>;
-  tokens: BroccoliAiTokenStore;
+  session: BroccoliAiSession;
 }): Pick<AiSettingsService, "readReceiptReading" | "setReceiptReading" | "receiptReader"> {
   const settingsOf = async (db: Orm | Tx): Promise<ReceiptReadingSettings> => {
     const allowed = (await instanceRepository(db).readReceiptReadingAllowedAt()) !== null;
@@ -238,7 +243,7 @@ function createReceiptReadingTools({
         return settingsOf(tx);
       });
     },
-    receiptReader: createReceiptReadingClient({ readSource: receiptSource, tokens }),
+    receiptReader: createReceiptReadingClient({ readSource: receiptSource, session }),
   };
 }
 

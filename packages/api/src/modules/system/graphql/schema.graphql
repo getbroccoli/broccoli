@@ -175,7 +175,7 @@ type SystemMutations {
   saveMailSettings(input: MailSettingsInput!): SetupSaveMailSettingsPayload!
   "Sends the caller a test email with the saved mail choice; refused with a ConflictError without one, and an UnavailableError carries the provider's reason. Admins only."
   sendTestEmail: SetupSendTestEmailPayload!
-  "Turns reading receipts with AI on or off. Self-hosted owner or setup holder only; while receipt reading is unavailable on this workspace a UnavailableError says so and nothing is stored."
+  "Turns reading receipts with AI on or off. Needs MANAGE_WORKSPACE or the setup holder, and never while acting as another employee; while receipt reading is unavailable on this workspace an UnavailableError says so and nothing is stored."
   setReceiptReading(input: AiReceiptReadingInput!): AiSetReceiptReadingPayload!
   "Completes setup from the ready step: adds the people the owner approved, links the owner to the person they are and invites the people they chose. Refused with a ConflictError at any other step, such as after another tab went back to the review, and with an InvalidInputError for a note that is too long (`note` / `too_long`) or holds a link Broccoli would email (`note` / `has_link`). Admins only."
   completeSetup(input: SetupCompleteInput): SetupCompletePayload!

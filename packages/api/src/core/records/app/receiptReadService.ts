@@ -10,18 +10,6 @@ import type { AiSettingsService } from "../../instance";
 import { recordAttachmentRepository } from "../db";
 import { parseReceiptReadRequest } from "../domain";
 
-/** What a queued receipt read carries: the attachment and the category names to offer the model. */
-export interface ReceiptReadJob {
-  attachmentId: string;
-  categoryNames: string[];
-}
-
-declare module "@getbroccoli/sdk/jobs" {
-  interface Jobs {
-    "files.readReceipt": ReceiptReadJob;
-  }
-}
-
 /** Queues receipt reads and runs the job that publishes each reading. */
 export interface ReceiptReadService extends Files {
   jobs: JobHandlers;
@@ -82,35 +70,41 @@ export function createReceiptReadService({
               { attachmentId: payload.attachmentId, outcome, durationMs: Date.now() - startedAt },
               "Receipt read finished",
             );
-          const source = await readReceiptSource({
-            transact,
-            system,
-            attachmentId: payload.attachmentId,
-            aiSettings,
-            files,
-          });
-          if (source.kind === "stale") {
-            log("stale");
-            return;
+          try {
+            const source = await readReceiptSource({
+              transact,
+              system,
+              attachmentId: payload.attachmentId,
+              aiSettings,
+              files,
+            });
+            if (source.kind === "stale") {
+              log("stale");
+              return;
+            }
+            if (source.kind === "unavailable") {
+              log("unavailable");
+              return;
+            }
+            const result = await aiSettings.receiptReader.readReceipt({
+              bytes: source.bytes,
+              categoryNames: payload.categoryNames,
+            });
+            await publishReceiptRead(transact, payload.attachmentId, result);
+            log(result.status === "read" ? "read" : result.reason);
+          } catch (error) {
+            logger.error(
+              {
+                attachmentId: payload.attachmentId,
+                outcome: "failed",
+                durationMs: Date.now() - startedAt,
+              },
+              "Receipt read job failed",
+            );
+            throw error;
           }
-          if (source.kind === "unavailable") {
-            log("unavailable");
-            return;
-          }
-          const result = await aiSettings.receiptReader.readReceipt({
-            bytes: source.bytes,
-            categoryNames: payload.categoryNames,
-          });
-          await publishReceiptRead(transact, payload.attachmentId, result);
-          log(result.status === "read" ? "read" : result.reason);
         },
-        onFailed: (payload) => {
-          logger.error(
-            { attachmentId: payload.attachmentId, outcome: "failed", durationMs: 0 },
-            "Receipt read job failed",
-          );
-          return Promise.resolve();
-        },
+        onFailed: () => Promise.resolve(),
       },
     },
   };

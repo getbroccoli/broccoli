@@ -71,7 +71,6 @@ export type { HistoryCauseModule } from "./domain";
 export type {
   AttachmentDownload,
   ReceiptReadDependencies,
-  ReceiptReadJob,
   ReceiptReadService,
   LoadedRecord,
   ReadEmployeeNames,

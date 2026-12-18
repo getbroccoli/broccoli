@@ -12,3 +12,15 @@ declare module "@getbroccoli/sdk/processes" {
     "records.setFields": SetFieldsParams;
   }
 }
+
+/** What a queued receipt read carries: the attachment and the category names to offer the model. */
+export interface ReceiptReadJob {
+  attachmentId: string;
+  categoryNames: string[];
+}
+
+declare module "@getbroccoli/sdk/jobs" {
+  interface Jobs {
+    "files.readReceipt": ReceiptReadJob;
+  }
+}

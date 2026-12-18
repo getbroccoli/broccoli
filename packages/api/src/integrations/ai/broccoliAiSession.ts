@@ -87,7 +87,7 @@ async function issueToken(url: string): Promise<string> {
   }
   const parsed = issuedTokenSchema.safeParse(parseJson(await readBody(response)));
   if (!parsed.success) {
-    throw new DecisionsError("Broccoli AI issued an unreadable token", false);
+    throw new DecisionsError("Broccoli AI issued an unreadable token", true);
   }
   return parsed.data.token;
 }

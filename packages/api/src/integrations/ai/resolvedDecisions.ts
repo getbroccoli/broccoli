@@ -5,6 +5,7 @@ import { urlUnder } from "../../utils";
 import {
   BROCCOLI_CLIENT_HEADERS,
   createBroccoliAiSession,
+  type BroccoliAiSession,
   type BroccoliAiTokenStore,
 } from "./broccoliAiSession";
 import { createDecisions, UnauthorizedDecisionsError } from "./decisions";
@@ -34,12 +35,14 @@ export interface ResolvedDecisions extends Decisions {
  */
 export function createResolvedDecisions({
   readSource,
-  tokens,
+  ...authentication
 }: {
   readSource: () => Promise<DecisionsSource>;
-  tokens: BroccoliAiTokenStore;
-}): ResolvedDecisions {
-  const session = createBroccoliAiSession(tokens);
+} & ({ session: BroccoliAiSession } | { tokens: BroccoliAiTokenStore })): ResolvedDecisions {
+  const session =
+    "session" in authentication
+      ? authentication.session
+      : createBroccoliAiSession(authentication.tokens);
   /** Sends one request to the source of the moment, with a new Broccoli AI token once if needed. */
   const askSource = async <T>(
     source: DecisionsSource,

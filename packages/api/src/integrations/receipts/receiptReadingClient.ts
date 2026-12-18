@@ -3,7 +3,7 @@ import { DecisionsError } from "@getbroccoli/sdk/ai";
 import type { ReceiptReadResult, ReceiptReading } from "@getbroccoli/sdk/files";
 
 import { urlUnder } from "../../utils";
-import { BROCCOLI_CLIENT_HEADERS, createBroccoliAiSession, type BroccoliAiTokenStore } from "../ai";
+import { BROCCOLI_CLIENT_HEADERS, type BroccoliAiSession } from "../ai";
 
 /** One receipt's bytes and the category names the model may answer with. */
 export interface ReceiptReadRequest {
@@ -27,16 +27,15 @@ const RECEIPT_READ_TIMEOUT_MS = 150_000;
 
 export function createReceiptReadingClient({
   readSource,
-  tokens,
+  session,
   timeoutMs = RECEIPT_READ_TIMEOUT_MS,
 }: {
   /** The source receipts are read through now; null when this workspace cannot read them. */
   readSource: () => Promise<ReceiptSource | null>;
-  /** The install's free Broccoli AI token, issued on first use. */
-  tokens: BroccoliAiTokenStore;
+  /** The install's shared Broccoli AI token session, also used by AI decisions. */
+  session: BroccoliAiSession;
   timeoutMs?: number;
 }): ReceiptReadingClient {
-  const session = createBroccoliAiSession(tokens);
   const post = (source: ReceiptSource, credential: string, request: ReceiptReadRequest) =>
     postReceipt({
       url: source.url,
@@ -214,7 +213,7 @@ const receiptFieldSchema = z.union([
 const receiptItemSchema = z.object({ description: z.string(), amount: z.string() }).strict();
 
 const receiptItemsSchema = z.union([
-  z.object({ value: z.array(receiptItemSchema).min(1), confidence: confidenceSchema }).strict(),
+  z.object({ value: z.array(receiptItemSchema), confidence: confidenceSchema }).strict(),
   z.object({ unread: unreadReasonSchema }).strict(),
 ]);
 
