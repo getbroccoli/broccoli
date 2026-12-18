@@ -1,4 +1,4 @@
-import { weekdayDay } from "@getbroccoli/web-sdk/format";
+import { calendarDayOf, weekdayDay } from "@getbroccoli/web-sdk/format";
 
 import type { BankAccountInput, BankDetailsCard_DetailsFragment } from "@/__generated__/graphql";
 import { t } from "@/i18n";
@@ -35,9 +35,10 @@ export function bankAccountInput(draft: BankDraft): BankAccountInput {
   return { ...draft, rollNumber: draft.rollNumber.trim() || null };
 }
 
-/** When the details last changed, in the app's day format: "Sat 14 Mar 2026". */
+/** The London day the details last changed, in the app's day format: "Sat 14 Mar 2026". */
 export function lastChangedText(changedAt: string): string {
-  return `${weekdayDay(changedAt.slice(0, 10))} ${changedAt.slice(0, 4)}`;
+  const day = calendarDayOf(new Date(changedAt), "Europe/London");
+  return `${weekdayDay(day)} ${day.slice(0, 4)}`;
 }
 
 /** Each refused field's message, by form field, from the API's `account.<field>` errors. */

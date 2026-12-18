@@ -92,13 +92,20 @@ export function BankDetailsCard({ employee, details }: Props) {
                   field === "sortCode" || field === "accountNumber" ? "numeric" : undefined
                 }
                 aria-invalid={Boolean(fieldErrors[field])}
-                aria-describedby={`bank-${field}-error`}
-                placeholder={
-                  field === "rollNumber" ? t("people.bankDetails.rollNumberHint") : undefined
+                aria-describedby={
+                  field === "rollNumber"
+                    ? `bank-${field}-hint bank-${field}-error`
+                    : `bank-${field}-error`
                 }
                 disabled={loading}
                 onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
               />
+              {/* A line, not a placeholder, so it wraps on a phone instead of being cut off. */}
+              {field === "rollNumber" && (
+                <p id={`bank-${field}-hint`} className="text-xs text-muted-foreground">
+                  {t("people.bankDetails.rollNumberHint")}
+                </p>
+              )}
               <FieldError id={`bank-${field}-error`} message={fieldErrors[field]} />
             </div>
           ))}
