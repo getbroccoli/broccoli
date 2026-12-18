@@ -225,3 +225,10 @@ Boundary checks over GraphQL:
 - [ ] With Chris's cookie, `mutation { documents { deleteCategory(input: { key: "contract" }) { error { __typename } } } }` answers ConflictError, and Contract stays.
 - [ ] With Chris's cookie, `reorderCategories` sending every employee category key but `other`, in the order the page shows, answers ConflictError, and reloading the page shows the same order.
 - [ ] With Chris's cookie, `renameCategory` with a name of 101 characters answers InvalidInputError on `name` with `too_long`.
+
+## Interrupted uploads
+
+After the other checks, as Priya, repeat these on Ana's panel and the Company tab. Delete the extra documents afterward.
+
+- [ ] In DevTools Network, use custom throttling with 1 kbit/s upload and 3 seconds latency. Add a valid PDF named Pending upload. While it is pending, Escape and clicking outside keep Add document open; File, Category, Name, Cancel and Add are disabled, and dragging another file over the drop zone does not highlight it or replace the first file. Restore No throttling. Success closes the dialog and lists the submitted document once.
+- [ ] Block `*/api/documents?*` in DevTools Network request blocking, then add a valid PDF named Retried upload with a non-default category. The failure keeps that file, category and name and enables the controls. Remove the block and retry: success lists Retried upload once. Repeat the failure, then Cancel and reopen: the file, name and error are cleared, the default category is selected, and Add is disabled. Remove the block before continuing.
