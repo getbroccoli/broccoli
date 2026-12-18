@@ -1,7 +1,8 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { Link, useNavigate } from "@getbroccoli/web-sdk/router";
-import { Button, DataTable, type DataTableColumn } from "@getbroccoli/web-sdk/ui";
+import { Button, DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sdk/ui";
+import { Receipt } from "@phosphor-icons/react";
 
 import { type ExpenseClaimPartsFragment, MyExpenseClaimsDocument } from "../__generated__/graphql";
 import { claimTitle, submittedDay } from "../expenseText";
@@ -74,7 +75,7 @@ export function MyClaims() {
       onRowClick={(row) =>
         void navigate({ to: "/expenses/claims/$claimId", params: { claimId: row.id } })
       }
-      emptyState={t("expenses.claimsEmpty")}
+      emptyState={<TableState icon={Receipt} title={t("expenses.claimsEmpty")} />}
       notice={
         error && (
           <p className="text-sm text-muted-foreground">

@@ -6,9 +6,10 @@ import {
   Button,
   DataTable,
   type DataTableColumn,
+  TableState,
   TableViews,
 } from "@getbroccoli/web-sdk/ui";
-import { Plus } from "@phosphor-icons/react";
+import { Plus, Receipt } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import {
@@ -105,10 +106,15 @@ export function MyExpenses({ showAll }: { showAll: boolean }) {
         onRowClick={(row) =>
           void navigate({ to: "/expenses/$expenseId", params: { expenseId: row.id } })
         }
-        emptyState={emptyExpensesText({
-          showAll,
-          hasExpenses: (anyExpense.data?.myExpenses.edges.length ?? 0) > 0,
-        })}
+        emptyState={
+          <TableState
+            icon={Receipt}
+            title={emptyExpensesText({
+              showAll,
+              hasExpenses: (anyExpense.data?.myExpenses.edges.length ?? 0) > 0,
+            })}
+          />
+        }
         notice={
           shown.error && (
             <p className="text-sm text-muted-foreground">

@@ -55,6 +55,13 @@ type ListProps = {
 };
 
 function CategoryList({ categories, onOpen }: ListProps) {
+  if (categories.length === 0) {
+    return (
+      <p className="rounded-xl border border-border px-4 py-3 text-sm text-muted-foreground">
+        {t("settings.expenses.empty")}
+      </p>
+    );
+  }
   return (
     <ul className="divide-y divide-border rounded-xl border border-border">
       {categories.map((category) => (
