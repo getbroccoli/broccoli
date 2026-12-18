@@ -1,14 +1,19 @@
-import { addDays, formatShortDay, todayInLondon } from "@getbroccoli/sdk/dates";
+import { addDays, formatShortDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
 import {
   ADMIN,
+  decideAll,
   expect,
   expensesEmployee,
   expensesServices,
   expensesTeam,
+  financeEmployee,
   recordMeal,
   recordMileage,
   test,
 } from "#test/support";
+
+/** The day the check service uses in these tests, so a later clock does not age the fixtures. */
+const AS_OF = parseCalendarDate("2026-12-18")!;
 
 test("a meals line over a blocking limit refuses submit and stays unclaimed", async ({
   orm,
@@ -50,16 +55,15 @@ test("two meals claimed together on one day can cross a daily limit", async ({ o
   const services = expensesServices(orm);
   const employee = await expensesEmployee(orm, seed);
   await setMealsLimit(services, { amountMinor: 2500n, basis: "per_day", action: "block" });
-  const today = todayInLondon();
   const first = await recordMeal(services, employee.ctx, {
     amount: "15.00",
     merchant: "Pret",
-    spendDate: today,
+    spendDate: AS_OF,
   });
   const second = await recordMeal(services, employee.ctx, {
     amount: "15.00",
     merchant: "Cafe",
-    spendDate: today,
+    spendDate: AS_OF,
   });
 
   await expect(
@@ -71,13 +75,12 @@ test("a submitted meal counts toward the next claim on that day", async ({ orm, 
   const services = expensesServices(orm);
   const employee = await expensesEmployee(orm, seed);
   await setMealsLimit(services, { amountMinor: 2500n, basis: "per_day", action: "block" });
-  const today = todayInLondon();
-  const first = await recordMeal(services, employee.ctx, { amount: "20.00", spendDate: today });
+  const first = await recordMeal(services, employee.ctx, { amount: "20.00", spendDate: AS_OF });
   await services.claims.claimExpenses(employee.ctx, { expenseIds: [first.id], title: null });
   const second = await recordMeal(services, employee.ctx, {
     amount: "10.00",
     merchant: "Cafe",
-    spendDate: today,
+    spendDate: AS_OF,
   });
 
   await expect(
@@ -128,7 +131,7 @@ test("refuses a spend older than the maximum age", async ({ orm, seed }) => {
   const employee = await expensesEmployee(orm, seed);
   const old = await recordMeal(services, employee.ctx, {
     merchant: "Cafe",
-    spendDate: addDays(todayInLondon(), -91),
+    spendDate: addDays(AS_OF, -91),
   });
 
   await expect(
@@ -140,7 +143,7 @@ test("allows a spend on the earliest day", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const employee = await expensesEmployee(orm, seed);
   const edge = await recordMeal(services, employee.ctx, {
-    spendDate: addDays(todayInLondon(), -90),
+    spendDate: addDays(AS_OF, -90),
   });
 
   const claim = await services.claims.claimExpenses(employee.ctx, {
@@ -154,7 +157,7 @@ test("allows a spend on the earliest day", async ({ orm, seed }) => {
 test("a possible duplicate warns and does not block", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const employee = await expensesEmployee(orm, seed);
-  const day = todayInLondon();
+  const day = AS_OF;
   await recordMeal(services, employee.ctx, { merchant: "Taxi", amount: "28.20", spendDate: day });
   const again = await recordMeal(services, employee.ctx, {
     merchant: "Taxi",
@@ -187,6 +190,85 @@ test("mileage needs no receipt", async ({ orm, seed }) => {
   expect(
     (await services.checks.warningsFor(employee.ctx, [journey.id])).get(journey.id) ?? [],
   ).toEqual([]);
+});
+
+test("a claimed expense does not become too old when the age limit shrinks", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const { employee, manager } = await expensesTeam(orm, seed);
+  const old = await recordMeal(services, employee.ctx, {
+    spendDate: addDays(AS_OF, -80),
+    merchant: "Cafe",
+  });
+  await services.claims.claimExpenses(employee.ctx, { expenseIds: [old.id], title: null });
+  await services.settings.update(ADMIN, {
+    vatRegistered: true,
+    receiptRequiredAbove: "0.00",
+    maxSpendAgeDays: 30,
+  });
+
+  expect(
+    (await services.checks.approvalNotes(manager.ctx, [old.id])).get(old.id) ?? [],
+  ).not.toContain("Too old to claim");
+  const stillOpen = await recordMeal(services, employee.ctx, {
+    spendDate: addDays(AS_OF, -80),
+    merchant: "Pret",
+  });
+  expect(
+    (await services.checks.warningsFor(employee.ctx, [stillOpen.id]))
+      .get(stillOpen.id)
+      ?.map((warning) => warning.text),
+  ).toContain("Too old to claim");
+});
+
+test("the approver hears about a duplicate draft they cannot read", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const { employee, manager } = await expensesTeam(orm, seed);
+  await recordMeal(services, employee.ctx, { merchant: "Taxi", amount: "28.20", spendDate: AS_OF });
+  const claimed = await recordMeal(services, employee.ctx, {
+    merchant: "Taxi",
+    amount: "28.20",
+    spendDate: AS_OF,
+  });
+  await services.claims.claimExpenses(employee.ctx, { expenseIds: [claimed.id], title: null });
+
+  expect(
+    (await services.checks.approvalNotes(manager.ctx, [claimed.id])).get(claimed.id) ?? [],
+  ).toContain("Possible duplicate");
+});
+
+test("a paid claim does not count toward the next day's limit", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const { employee, manager } = await expensesTeam(orm, seed);
+  const finance = await financeEmployee(orm, seed);
+  await setMealsLimit(services, { amountMinor: 2500n, basis: "per_day", action: "block" });
+  const paidMeal = await recordMeal(services, employee.ctx, { amount: "20.00", spendDate: AS_OF });
+  const claim = await services.claims.claimExpenses(employee.ctx, {
+    expenseIds: [paidMeal.id],
+    title: null,
+  });
+  const [task] = (await services.tasks.listMyTasks(manager.ctx)).needsYou;
+  await services.tasks.markDone(manager.ctx, task!.id, {
+    result: { items: decideAll(1, "approved"), comment: null },
+  });
+  await services.payouts.markPaid(
+    finance.ctx,
+    { claimIds: [claim.id], paidOn: "2026-12-16", method: "payroll", reference: null },
+    AS_OF,
+  );
+  const next = await recordMeal(services, employee.ctx, {
+    amount: "10.00",
+    merchant: "Cafe",
+    spendDate: AS_OF,
+  });
+
+  const again = await services.claims.claimExpenses(employee.ctx, {
+    expenseIds: [next.id],
+    title: null,
+  });
+  expect(again.status).toBe("submitted");
 });
 
 async function setMealsLimit(

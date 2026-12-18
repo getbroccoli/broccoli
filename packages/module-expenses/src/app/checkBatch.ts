@@ -9,6 +9,7 @@ import type {
   UsedAmount,
 } from "../domain";
 import { checkExpenses } from "../domain";
+import { isClaimable } from "./expenseRecordType";
 
 /** How many files an expense has, and their SHA-256 hashes. */
 export interface ReceiptFact {
@@ -18,7 +19,10 @@ export interface ReceiptFact {
 
 /** Facts a batch of expenses is checked against. */
 export interface CheckFacts {
+  /** Expenses this caller may read. Batches and their lines come from here. */
   expenses: StoredExpense[];
+  /** Every expense of the employee, so a private draft can still match as a duplicate. */
+  owned: StoredExpense[];
   receipts: ReadonlyMap<string, ReceiptFact>;
   settings: { receiptRequiredAboveMinor: bigint; maxSpendAgeDays: number };
   limits: CategoryLimit[];
@@ -43,7 +47,12 @@ export function evaluate(
       maxSpendAgeDays: facts.settings.maxSpendAgeDays,
       limits: facts.limits,
       used: usedAmounts(facts.counted, ids),
-      others: candidates(facts.expenses, ids, facts.receipts),
+      others: candidates(
+        facts.owned,
+        ids,
+        facts.receipts,
+        new Set(facts.expenses.map((expense) => expense.id)),
+      ),
     },
   );
 }
@@ -116,6 +125,7 @@ function toCheck(
       .map((line) => ({ categoryId: line.categoryId, amountMinor: line.amountMinor })),
     receiptCount: receipts?.count ?? 0,
     receiptHashes: receipts?.hashes ?? [],
+    claimable: isClaimable(expense),
   };
 }
 
@@ -123,6 +133,7 @@ function candidates(
   expenses: readonly StoredExpense[],
   batchIds: ReadonlySet<string>,
   receipts: ReadonlyMap<string, ReceiptFact>,
+  readableIds: ReadonlySet<string>,
 ): DuplicateCandidate[] {
   return expenses.flatMap((expense) => {
     if (batchIds.has(expense.id)) return [];
@@ -136,7 +147,7 @@ function candidates(
         totalMinor: expense.totalMinor,
         currency: expense.totalCurrency,
         receiptHashes: receipts.get(expense.id)?.hashes ?? [],
-        readable: true,
+        readable: readableIds.has(expense.id),
       },
     ];
   });

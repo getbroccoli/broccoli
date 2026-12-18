@@ -51,7 +51,10 @@ export interface ExpenseCheckService {
   ): Promise<void>;
 }
 
-type CheckDeps = Pick<ExpensesDependencies, "orm" | "logger" | "records" | "companyCurrency">;
+type CheckDeps = Pick<ExpensesDependencies, "orm" | "logger" | "records" | "companyCurrency"> & {
+  /** The day age is judged against. Defaults to today in London. */
+  today?: () => CalendarDate;
+};
 
 export function createExpenseCheckService(deps: CheckDeps): ExpenseCheckService {
   return {
@@ -123,6 +126,7 @@ async function assertClaimable(
 
 interface Facts {
   expenses: StoredExpense[];
+  owned: StoredExpense[];
   lines: StoredLine[];
   receipts: ReadonlyMap<string, ReceiptFact>;
   settings: StoredExpenseSettings;
@@ -143,6 +147,7 @@ async function loadFacts(
   const repository = expenseRepository(db);
   // A transaction has one connection, so these reads run one after another.
   const expenses = await repository.findByEmployee(employeeId, readable);
+  const owned = await repository.findAllByEmployee(employeeId);
   const settings = await settingsRepository(db).read();
   const categories = await categoryRepository(db).list();
   const counted = await repository.countedLines(employeeId);
@@ -151,13 +156,14 @@ async function loadFacts(
   const lines = prepared ? [] : await repository.linesOf(expenses.map((expense) => expense.id));
   return {
     expenses,
+    owned,
     lines,
     receipts,
     settings,
     limits: limitsOf(categories),
     counted,
     currency,
-    today: todayInLondon(),
+    today: (deps.today ?? todayInLondon)(),
   };
 }
 

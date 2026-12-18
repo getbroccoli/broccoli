@@ -143,7 +143,7 @@ test("an admin adds a category; an employee cannot", async ({ env }) => {
 test("an employee records mileage and the second journey splits at 10,000 miles", async ({
   env,
 }) => {
-  await env.seed.owner();
+  await allowClaimsWithoutAReceipt((await env.signInAsOwner()).browser);
   const amira = await signInEmployee(env, "Amira");
   const first = await recordMileage(amira.browser, {
     spendDate: "2026-12-01",
@@ -259,7 +259,7 @@ interface MileageResponse {
 
 async function allowClaimsWithoutAReceipt(browser: Browser) {
   const raised = await browser.graphql(`mutation { expenses {
-    updateSettings(input: { vatRegistered: true, receiptRequiredAbove: "100000.00", maxSpendAgeDays: 90 }) {
+    updateSettings(input: { vatRegistered: true, receiptRequiredAbove: "100000.00", maxSpendAgeDays: 3650 }) {
       settings { receiptRequiredAbove { minor } } error { __typename }
     } } }`);
   expect(await raised.json()).toMatchObject({

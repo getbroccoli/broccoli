@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { BankAccounts } from "@getbroccoli/sdk/bankAccounts";
 import type { Orm } from "@getbroccoli/sdk/db";
-import { todayInLondon } from "@getbroccoli/sdk/dates";
+import { parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Notice, Notifications } from "@getbroccoli/sdk/notifications";
 import {
   approvalService,
@@ -71,7 +71,10 @@ export function expensesServices(orm: Orm, bankAccounts: BankAccounts = noBankAc
     }),
   };
   const finishClaims = finishClaimApprovals(deps);
-  const checks = createExpenseCheckService(deps);
+  const checks = createExpenseCheckService({
+    ...deps,
+    today: () => parseCalendarDate("2026-12-18")!,
+  });
   const expenseType = recordTypes[EXPENSE_RECORD_TYPE];
   if (expenseType) {
     recordTypes[EXPENSE_RECORD_TYPE] = {

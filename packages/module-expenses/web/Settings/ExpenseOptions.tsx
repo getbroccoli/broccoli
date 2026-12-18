@@ -15,7 +15,15 @@ import { t } from "../i18n";
 export function ExpenseOptions() {
   const { data, loading, error } = useQuery(ExpenseSettingsDocument);
   const settings = data?.expenseSettings;
-  if (settings) return <OptionsForm key={JSON.stringify(settings)} settings={settings} />;
+  if (settings) {
+    // The foreign tolerance shares this query. Remount only when the fields this form owns change.
+    const formKey = JSON.stringify([
+      settings.vatRegistered,
+      settings.maxSpendAgeDays,
+      settings.receiptRequiredAbove.minor,
+    ]);
+    return <OptionsForm key={formKey} settings={settings} />;
+  }
   if (loading) return <Skeleton className="h-64 rounded-xl" />;
   return (
     <p role="alert" className="text-sm text-destructive">

@@ -17,6 +17,7 @@ export function meal(overrides: Partial<CheckExpense> = {}): CheckExpense {
     lines: [{ categoryId: MEALS, amountMinor: 2800n }],
     receiptCount: 1,
     receiptHashes: ["hash-1"],
+    claimable: true,
     ...overrides,
   };
 }

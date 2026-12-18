@@ -103,8 +103,13 @@ export interface ExpenseRepository {
   /** Every expense of this employee that `readable` lets through. */
   findByEmployee(employeeId: string, readable: Condition): Promise<StoredExpense[]>;
   /**
-   * Submitted and approved lines of this employee that have a category, one row per line, so a
-   * check can leave a claim's own lines out of the sum.
+   * Every expense of this employee, including a draft this caller cannot read. Only a duplicate
+   * check may use it, and it must not show that draft's name.
+   */
+  findAllByEmployee(employeeId: string): Promise<StoredExpense[]>;
+  /**
+   * Submitted and approved lines of this employee on a claim that is not yet paid, one row per
+   * line, so a check can leave a claim's own lines out of the sum.
    */
   countedLines(employeeId: string): Promise<CountedLine[]>;
   /** Replaces an expense's fields and all its lines. */
@@ -307,6 +312,8 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
         .select()
         .from(expenses)
         .where(and(eq(expenses.employeeId, employeeId), readable)),
+    findAllByEmployee: (employeeId) =>
+      orm().select().from(expenses).where(eq(expenses.employeeId, employeeId)),
     countedLines: (employeeId) => countedCategoryLines(db, employeeId),
     findOpenMileage: (employeeId) =>
       orm()

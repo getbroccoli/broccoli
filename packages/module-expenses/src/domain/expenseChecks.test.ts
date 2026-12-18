@@ -66,6 +66,15 @@ describe("checkExpenses", () => {
     expect(checkExpenses([meal({ spendDate: addDays(TODAY, -90) })], context())).toEqual([]);
   });
 
+  it("does not age a spend that is already in a claim", () => {
+    expect(
+      checkExpenses(
+        [meal({ merchant: "Cafe", spendDate: addDays(TODAY, -91), claimable: false })],
+        context(),
+      ),
+    ).toEqual([]);
+  });
+
   it("allows only today when the maximum age is zero", () => {
     expect(checkExpenses([meal()], context({ maxSpendAgeDays: 0 }))).toEqual([]);
     expect(

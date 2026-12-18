@@ -33,6 +33,8 @@ export interface CheckExpense {
   lines: readonly CheckLine[];
   receiptCount: number;
   receiptHashes: readonly string[];
+  /** False once it sits in a claim. Age is a submit check, not a note on history. */
+  claimable: boolean;
 }
 
 /**
@@ -123,6 +125,7 @@ function receiptCheck(expense: CheckExpense, context: SpendCheckContext): Expens
 }
 
 function ageCheck(expense: CheckExpense, context: SpendCheckContext): ExpenseCheck | null {
+  if (!expense.claimable) return null;
   const earliest = addDays(context.today, -context.maxSpendAgeDays);
   if (expense.spendDate >= earliest) return null;
   const reason = `${nameOf(expense)} is too old to claim: a spend can be at most ${context.maxSpendAgeDays} days old.`;
