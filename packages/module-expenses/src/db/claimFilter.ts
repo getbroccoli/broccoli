@@ -1,4 +1,5 @@
 import { and, containsPattern, sql } from "@getbroccoli/sdk/db";
+import { recordConditionSql, type FieldKind, type RecordCondition } from "@getbroccoli/sdk/records";
 
 import { expenseClaims } from "./expenseClaimsTable";
 import type { ClaimStatus, PaymentMethod } from "./statuses";
@@ -13,7 +14,7 @@ type SqlPiece = NonNullable<Parameters<typeof and>[0]>;
  * Label conditions core already checked. An empty `anyOf` matches nothing. `none` is unlabelled.
  * `noneOf` keeps unlabelled claims. `mustHaveLabels` requires at least one.
  */
-export interface ClaimLabelFilter {
+interface ClaimLabelFilter {
   recordType: string;
   anyOf?: readonly string[];
   none?: boolean;
@@ -54,14 +55,60 @@ export function claimWhere(filter: ClaimFilter): Sql | undefined {
     between(expenseClaims.paidOn, filter.paidFrom, filter.paidTo),
     oneOf(expenseClaims.paymentMethod, filter.paymentMethods),
     labelWhere(filter.labels),
-    contains(expenseClaims.title, filter.titleContains),
-    ...(filter.searchWords ?? []).map((word) => contains(expenseClaims.title, word)),
+    contains(shownTitle(), filter.titleContains),
+    ...(filter.searchWords ?? []).map((word) => contains(shownTitle(), word)),
   );
+}
+
+/**
+ * One SQL piece per record condition. An empty inclusion list matches nothing, and so does a
+ * field this port does not store. Labels are applied separately, from the filter core already built.
+ */
+export function claimConditionWhere(conditions: readonly RecordCondition[]): Sql | undefined {
+  return and(...conditions.map(oneCondition));
+}
+
+function oneCondition(condition: RecordCondition): Sql | undefined {
+  if (condition.field === "labels") return undefined;
+  if ("in" in condition && condition.in.length === 0) return sql`false`;
+  const field = fieldSql(condition.field);
+  if (!field) return sql`false`;
+  return recordConditionSql(field.expression, field.kind, condition);
 }
 
 /** The calendar day the claim was submitted, in London. */
 function submittedOn(): Sql {
   return sql`(${expenseClaims.submittedAt} at time zone 'Europe/London')::date`;
+}
+
+/** The title a caller sees. A blank title is "Claim of {day}", in the same words as the screen. */
+function shownTitle(): Sql {
+  return sql`coalesce(nullif(btrim(${expenseClaims.title}), ''), 'Claim of ' || ${shortLondonDay(submittedOn())})`;
+}
+
+/** `formatShortDay` in SQL: "Tue 8 Sept". September keeps en-GB's "Sept". */
+function shortLondonDay(day: Sql): Sql {
+  return sql`(case extract(dow from ${day})::int
+      when 0 then 'Sun' when 1 then 'Mon' when 2 then 'Tue' when 3 then 'Wed'
+      when 4 then 'Thu' when 5 then 'Fri' else 'Sat' end)
+    || ' ' || extract(day from ${day})::int::text || ' ' ||
+    (case extract(month from ${day})::int
+      when 1 then 'Jan' when 2 then 'Feb' when 3 then 'Mar' when 4 then 'Apr'
+      when 5 then 'May' when 6 then 'Jun' when 7 then 'Jul' when 8 then 'Aug'
+      when 9 then 'Sept' when 10 then 'Oct' when 11 then 'Nov' else 'Dec' end)`;
+}
+
+function fieldSql(name: string): { kind: FieldKind; expression: Sql } | undefined {
+  if (name === "title") return { kind: "text", expression: shownTitle() };
+  if (name === "employee")
+    return { kind: "person", expression: sql`${expenseClaims.employeeId}::text` };
+  if (name === "submitted") return { kind: "date", expression: submittedOn() };
+  if (name === "status") return { kind: "choice", expression: sql`${expenseClaims.status}::text` };
+  if (name === "paidOn") return { kind: "date", expression: sql`${expenseClaims.paidOn}` };
+  if (name === "paymentMethod") {
+    return { kind: "choice", expression: sql`${expenseClaims.paymentMethod}::text` };
+  }
+  return undefined;
 }
 
 function oneOf(column: SqlPiece, values: readonly string[] | null | undefined): Sql | undefined {

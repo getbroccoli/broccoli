@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { ClaimQuery } from "./claimFilters";
 
 /** Saves a CSV the browser was given. */
@@ -23,7 +24,7 @@ export async function downloadClaims(body: unknown): Promise<void> {
   });
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(payload?.error || "Couldn’t export this list. Try again.");
+    throw new Error(payload?.error || t("management.export.failed"));
   }
   saveCsv(
     filenameOf(response.headers.get("content-disposition")) ?? "claims.csv",
@@ -45,7 +46,7 @@ export async function downloadLines(variables: Omit<ClaimQuery, "first">): Promi
   } | null;
   const file = payload?.data?.expenseClaimLinesExport;
   if (!response.ok || !file) {
-    throw new Error(payload?.errors?.[0]?.message || "Couldn’t export this list. Try again.");
+    throw new Error(payload?.errors?.[0]?.message || t("management.export.failed"));
   }
   saveCsv(file.name, file.text);
 }

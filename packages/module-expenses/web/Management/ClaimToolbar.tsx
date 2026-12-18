@@ -15,22 +15,17 @@ import { personName, usePayPeople } from "./payPeople";
 
 const MAX_CHIPS = 6;
 
-/** To pay, All and Paid, plus the filters those claims keep. Actions sit with the chips. */
-export function ClaimToolbar({
-  search,
-  view,
-  toPayCount,
-  onView,
-  onSearch,
-  actions,
-}: {
+type Props = {
   search: ManagementSearch;
   view: ClaimViewName;
   toPayCount: number | undefined;
   onView: (view: ClaimViewName) => void;
   onSearch: (filters: Omit<ManagementSearch, "tab" | "view">) => void;
   actions: ReactNode;
-}) {
+};
+
+/** To pay, All and Paid, plus the filters those claims keep. Actions sit with the chips. */
+export function ClaimToolbar({ search, view, toPayCount, onView, onSearch, actions }: Props) {
   const viewer = useViewer();
   const viewerId = viewer.employee?.id ?? null;
   const labels = useQuery(ExpenseLabelsDocument);

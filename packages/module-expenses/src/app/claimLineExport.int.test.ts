@@ -121,45 +121,56 @@ test("keeps a mileage line's miles and an empty ledger code, and a paid claim's 
   expect(line[header.indexOf("Employee")]).toBe("Aisha Begum");
 });
 
-test("filters by the London submitted day and by label, and leaves other claims out", async ({
-  orm,
-  seed,
-}) => {
+test("a London submitted day keeps the claims from that day", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const finance = await financeEmployee(orm, seed);
   const employee = await expensesEmployee(orm, seed);
   const kept = await claimed(services, employee, "Kept");
-  const dropped = await claimed(services, employee, "Dropped");
+  await claimed(services, employee, "Also that day");
   const day = dateInLondon(kept.submittedAt);
+
+  const byDay = await services.lines.exportLines(finance.ctx, {
+    submittedFrom: day,
+    submittedTo: day,
+  });
+
+  expect(byDay.text).toContain("Kept");
+  expect(byDay.text).toContain("Also that day");
+});
+
+test("a different submitted day matches no lines", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const finance = await financeEmployee(orm, seed);
+  const employee = await expensesEmployee(orm, seed);
+  await claimed(services, employee, "Kept");
+
+  const otherDay = await services.lines.exportLines(finance.ctx, { submittedTo: "2020-01-01" });
+
+  expect(otherDay).toMatchObject({ rowCount: 0 });
+  expect(otherDay.text.startsWith("\uFEFFClaim id,")).toBe(true);
+});
+
+test("a label keeps only the claims that carry it", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const finance = await financeEmployee(orm, seed);
+  const employee = await expensesEmployee(orm, seed);
+  const kept = await claimed(services, employee, "Kept");
+  await claimed(services, employee, "Dropped");
   const labelId = await insertLabel(orm, "Client");
   await orm.execute(sql`
     insert into record_labels (record_type, record_id, label_id)
     values ('expenses.Claim', ${kept.id}, ${labelId})
   `);
 
-  const byDay = await services.lines.exportLines(finance.ctx, {
-    submittedFrom: day,
-    submittedTo: day,
-  });
   const byLabel = await services.lines.exportLines(finance.ctx, { labelIds: [labelId] });
-  const otherDay = await services.lines.exportLines(finance.ctx, { submittedTo: "2020-01-01" });
 
-  expect(byDay.text).toContain("Kept");
-  expect(byDay.text).toContain("Dropped");
   expect(byLabel.text).toContain("Kept");
   expect(byLabel.text).not.toContain("Dropped");
-  expect(otherDay.rowCount).toBe(0);
-  expect(otherDay.text.startsWith("\uFEFFClaim id,")).toBe(true);
-  expect(dropped.id).not.toBe(kept.id);
 });
 
-test("refuses a caller who cannot read every claim, and an export over 10,000 lines", async ({
-  orm,
-  seed,
-}) => {
+test("refuses a caller who cannot read every claim", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const { employee, manager } = await team(orm, seed);
-  const finance = await financeEmployee(orm, seed);
   const { id: expenseId } = await recordMeal(services, employee.ctx);
   await services.claims.claimExpenses(employee.ctx, { expenseIds: [expenseId], title: "Lunch" });
 
@@ -169,8 +180,14 @@ test("refuses a caller who cannot read every claim, and an export over 10,000 li
   await expect(services.lines.exportLines(manager.ctx, {})).rejects.toMatchObject({
     code: "FORBIDDEN",
   });
-  await expect(services.lines.exportLines(ADMIN, {})).resolves.toMatchObject({ rowCount: 1 });
+});
 
+test("refuses an export over 10,000 lines", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const finance = await financeEmployee(orm, seed);
+  const employee = await expensesEmployee(orm, seed);
+  const { id: expenseId } = await recordMeal(services, employee.ctx);
+  await services.claims.claimExpenses(employee.ctx, { expenseIds: [expenseId], title: "Lunch" });
   await orm.execute(sql`
     insert into expense_lines (expense_id, position, category_id, amount_minor, vat_rate, vat_minor)
     select ${expenseId}, n, category_id, 1200, 'standard_20', 200
@@ -182,19 +199,6 @@ test("refuses a caller who cannot read every claim, and an export over 10,000 li
     code: "INVALID_INPUT",
     message: CLAIM_EXPORT_TOO_MANY_ROWS,
   });
-});
-
-test("lists the same claims the employee filter would export", async ({ orm, seed }) => {
-  const services = expensesServices(orm);
-  const finance = await financeEmployee(orm, seed);
-  const aisha = await expensesEmployee(orm, seed);
-  const sam = await expensesEmployee(orm, seed);
-  await claimed(services, aisha, "Aisha's lunch");
-  await claimed(services, sam, "Sam's taxi");
-
-  const listed = await services.claims.listClaims(finance.ctx, { employeeIds: [aisha.id] });
-
-  expect(listed.edges.map(({ node }) => node.title)).toEqual(["Aisha's lunch"]);
 });
 
 async function claimed(services: Services, person: Person, title: string) {

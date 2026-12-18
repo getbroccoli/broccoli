@@ -65,6 +65,19 @@ test("a finance holder lists every claim", async ({ orm, seed }) => {
   expect(listed.edges.map(({ node }) => node.title)).toEqual(["Leeds client visit"]);
 });
 
+test("an employee filter lists that person's claims", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const finance = await financeEmployee(orm, seed);
+  const aisha = await expensesEmployee(orm, seed);
+  const sam = await expensesEmployee(orm, seed);
+  await claim(services, aisha.ctx, "Aisha's lunch");
+  await claim(services, sam.ctx, "Sam's taxi");
+
+  const listed = await services.claims.listClaims(finance.ctx, { employeeIds: [aisha.id] });
+
+  expect(listed.edges.map(({ node }) => node.title)).toEqual(["Aisha's lunch"]);
+});
+
 test("excluding an employee leaves that person's claims out", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const finance = await financeEmployee(orm, seed);

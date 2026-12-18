@@ -14,14 +14,13 @@ import type { ManagementSearch } from "../managementSearch";
 import { claimExportOf, linesQueryOf, type ClaimViewName } from "./claimFilters";
 import { downloadClaims, downloadLines } from "./downloadClaimFile";
 
-/** Export CSV for the claims this view and its filters show. */
-export function ClaimExportMenu({
-  search,
-  view,
-}: {
+type Props = {
   search: ManagementSearch;
   view: ClaimViewName;
-}) {
+};
+
+/** Export CSV for the claims this view and its filters show. */
+export function ClaimExportMenu({ search, view }: Props) {
   const [busy, setBusy] = useState(false);
   const run = (download: () => Promise<void>) => {
     if (busy) return;

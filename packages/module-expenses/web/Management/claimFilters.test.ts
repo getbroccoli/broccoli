@@ -65,7 +65,7 @@ test("one person, one label and a single day stay chips the bar offers", () => {
   });
 });
 
-test("empty and present chips stay, and an empty submitted day matches nothing", () => {
+test("an empty submitted day matches nothing", () => {
   expect(filterSearchOf([{ field: "submitted", operator: "isEmpty", value: null }], null)).toEqual({
     noDate: "1",
   });
@@ -76,6 +76,9 @@ test("empty and present chips stay, and an empty submitted day matches nothing",
   expect(chipsOf({ noDate: "1" })).toEqual([
     { field: "submitted", operator: "isEmpty", value: null },
   ]);
+});
+
+test("a present employee stays a chip and filters nobody out", () => {
   expect(
     filterSearchOf([{ field: "employee", operator: "isNotEmpty", value: null }], null),
   ).toEqual({ hasEmployee: "1" });
@@ -83,6 +86,9 @@ test("empty and present chips stay, and an empty submitted day matches nothing",
     { field: "employee", operator: "isNotEmpty", value: null },
   ]);
   expect(claimQueryOf({ hasEmployee: "1" }, "all").employeeIds).toBeNull();
+});
+
+test("an empty employee stays a chip", () => {
   expect(chipsOf({ noEmployee: "1" })).toEqual([
     { field: "employee", operator: "isEmpty", value: null },
   ]);
@@ -95,13 +101,19 @@ test("a date chip with no day stays on the bar and off the address", () => {
   expect(filterSearchOf(chips, null)).toEqual({ labels: CLIENT });
 });
 
-test("is me, an empty label and a cleared bar become the address they mean", () => {
+test("is me becomes that employee", () => {
   expect(filterSearchOf([{ field: "employee", operator: "isMe", value: true }], AISHA)).toEqual({
     employee: AISHA,
   });
+});
+
+test("an empty label becomes unlabelled", () => {
   expect(filterSearchOf([{ field: "labels", operator: "isEmpty", value: true }], null)).toEqual({
     unlabelled: "1",
   });
+});
+
+test("a cleared bar filters nothing", () => {
   expect(filterSearchOf([], null)).toEqual({});
   expect(claimQueryOf({}, "all").statuses).toBeNull();
   expect(claimExportOf({}, "all").filter).toEqual([]);

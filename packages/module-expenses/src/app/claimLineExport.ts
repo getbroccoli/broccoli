@@ -16,8 +16,6 @@ import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
 import { claimFilterOf, type ClaimSelection } from "./claimSelection";
 import type { ExpensesDependencies } from "./dependencies";
 
-export type { ClaimLineFile as ClaimLineExport };
-
 /** The accounts download: one row per line of the claims the filter shows. */
 export interface ClaimLineExportService {
   /**
@@ -54,15 +52,17 @@ async function exportLines(
     );
     return file;
   } catch (error) {
-    deps.logger.warn(
-      {
-        userId: ctx.user?.userId ?? null,
-        recordType: CLAIM_RECORD_TYPE,
-        code: error instanceof ApplicationError ? error.code : "failed",
-        outcome: "refused",
-      },
-      "Refused a claim lines export",
-    );
+    if (error instanceof ApplicationError) {
+      deps.logger.warn(
+        {
+          userId: ctx.user?.userId ?? null,
+          recordType: CLAIM_RECORD_TYPE,
+          code: error.code,
+          outcome: "refused",
+        },
+        "Refused a claim lines export",
+      );
+    }
     throw error;
   }
 }

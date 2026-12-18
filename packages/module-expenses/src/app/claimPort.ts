@@ -25,14 +25,14 @@ import { inRecordScope, isInRecordScope, type SecurityContext } from "@getbrocco
 import { z } from "zod";
 
 import {
+  claimConditionWhere,
   claimRepository,
   claimWhere,
   expenseClaims,
   type ClaimFilter,
-  type ClaimStatus,
   type StoredClaim,
 } from "../db";
-import { claimDisplayTitle, type PaymentMethod } from "../domain";
+import { claimDisplayTitle } from "../domain";
 import { CLAIM } from "./claimRecordType";
 
 /** Claims as a record list, so core can export one row per claim. Grouping stays off. */
@@ -74,7 +74,7 @@ function listBySubmitted(orm: Orm, filter: ClaimFilter, args: RecordListArgs) {
       order: { field: SUBMITTED, direction: "DESC" },
       keysetValues: { [SUBMITTED]: z.tuple([z.coerce.date(), z.uuid()]) },
       fetch: ({ order, after, limit }) =>
-        fetchSubmitted(orm, filter, order.direction, after, limit),
+        fetchSubmitted(orm, filter, args.filter ?? [], order.direction, after, limit),
     },
   );
 }
@@ -89,7 +89,8 @@ function listByPaidOn(orm: Orm, filter: ClaimFilter, args: RecordListArgs) {
     {
       order: { field: PAID_ON, direction: "DESC" },
       keysetValues: { [PAID_ON]: z.tuple([z.boolean(), keysetText, z.uuid()]) },
-      fetch: ({ order, after, limit }) => fetchPaid(orm, filter, order.direction, after, limit),
+      fetch: ({ order, after, limit }) =>
+        fetchPaid(orm, filter, args.filter ?? [], order.direction, after, limit),
     },
   );
 }
@@ -112,6 +113,7 @@ async function readReadable(
 async function fetchSubmitted(
   orm: Orm,
   filter: ClaimFilter,
+  conditions: readonly RecordCondition[],
   direction: "ASC" | "DESC",
   after: readonly unknown[] | null,
   limit: number,
@@ -119,6 +121,7 @@ async function fetchSubmitted(
   const rows = await readRows(
     orm,
     filter,
+    conditions,
     keysetOrder(
       [{ expression: sql`${expenseClaims.submittedAt}`, descending: direction === "DESC" }],
       sql`${expenseClaims.id}`,
@@ -133,6 +136,7 @@ async function fetchSubmitted(
 async function fetchPaid(
   orm: Orm,
   filter: ClaimFilter,
+  conditions: readonly RecordCondition[],
   direction: "ASC" | "DESC",
   after: readonly unknown[] | null,
   limit: number,
@@ -140,6 +144,7 @@ async function fetchPaid(
   const rows = await readRows(
     orm,
     filter,
+    conditions,
     keysetOrder(
       nullsLast(sql`${expenseClaims.paidOn}::text`, direction === "DESC"),
       sql`${expenseClaims.id}`,
@@ -154,6 +159,7 @@ async function fetchPaid(
 async function readRows(
   orm: Orm,
   filter: ClaimFilter,
+  conditions: readonly RecordCondition[],
   keyset: ReturnType<typeof keysetOrder>,
   after: readonly unknown[] | null,
   limit: number,
@@ -161,7 +167,13 @@ async function readRows(
   return ormOf(orm)
     .select()
     .from(expenseClaims)
-    .where(and(claimWhere(filter), after ? afterKeyset(keyset, after) : undefined))
+    .where(
+      and(
+        claimWhere(filter),
+        claimConditionWhere(conditions),
+        after ? afterKeyset(keyset, after) : undefined,
+      ),
+    )
     .orderBy(...orderByKeyset(keyset))
     .limit(limit);
 }
@@ -191,7 +203,7 @@ function portRecord(claim: StoredClaim): PortRecord {
   };
 }
 
-/** The port's checked conditions, including the label filter core passes beside them. */
+/** Scope, title search and labels. Field conditions are applied beside this filter. */
 function portFilterOf(args: RecordListArgs, readable: ClaimFilter["readable"]): ClaimFilter {
   const filter: ClaimFilter = {
     readable,
@@ -208,80 +220,7 @@ function portFilterOf(args: RecordListArgs, readable: ClaimFilter["readable"]): 
         }
       : null,
   };
-  for (const condition of args.filter ?? []) applyCondition(filter, condition);
   return filter;
-}
-
-function applyCondition(filter: ClaimFilter, condition: RecordCondition): void {
-  if (condition.field === "title" && "contains" in condition) {
-    filter.titleContains = condition.contains;
-    return;
-  }
-  if (condition.field === "status") return statusOf(filter, condition);
-  if (condition.field === "employee") return employeeOf(filter, condition);
-  if (condition.field === "submitted" && "from" in condition) {
-    filter.submittedFrom = later(filter.submittedFrom, condition.from);
-    filter.submittedTo = earlier(filter.submittedTo, condition.to);
-    return;
-  }
-  if (condition.field === "paidOn" && "from" in condition) {
-    filter.paidFrom = later(filter.paidFrom, condition.from);
-    filter.paidTo = earlier(filter.paidTo, condition.to);
-    return;
-  }
-  if (condition.field === "paymentMethod") {
-    if ("in" in condition) {
-      filter.paymentMethods = narrow(filter.paymentMethods, condition.in as PaymentMethod[]);
-    }
-    if ("equals" in condition) {
-      filter.paymentMethods = narrow(filter.paymentMethods, [condition.equals as PaymentMethod]);
-    }
-  }
-}
-
-function statusOf(filter: ClaimFilter, condition: RecordCondition): void {
-  if ("in" in condition) filter.statuses = narrow(filter.statuses, condition.in as ClaimStatus[]);
-  if ("equals" in condition) {
-    filter.statuses = narrow(filter.statuses, [condition.equals as ClaimStatus]);
-  }
-  if ("notIn" in condition) {
-    filter.excludedStatuses = [
-      ...(filter.excludedStatuses ?? []),
-      ...(condition.notIn as ClaimStatus[]),
-    ];
-  }
-}
-
-function employeeOf(filter: ClaimFilter, condition: RecordCondition): void {
-  if ("in" in condition) filter.employeeIds = narrow(filter.employeeIds, condition.in as string[]);
-  if ("equals" in condition) {
-    filter.employeeIds = narrow(filter.employeeIds, [String(condition.equals)]);
-  }
-  if ("notIn" in condition) {
-    filter.excludedEmployeeIds = [
-      ...(filter.excludedEmployeeIds ?? []),
-      ...(condition.notIn as string[]),
-    ];
-  }
-  if ("isEmpty" in condition && condition.isEmpty) filter.employeeIds = [];
-}
-
-function narrow<T>(current: readonly T[] | null | undefined, next: readonly T[]): T[] {
-  if (current == null) return [...next];
-  const allowed = new Set(next);
-  return current.filter((value) => allowed.has(value));
-}
-
-function later(current: string | null | undefined, next: unknown): string | null {
-  if (typeof next !== "string") return current ?? null;
-  if (!current || next > current) return next;
-  return current;
-}
-
-function earlier(current: string | null | undefined, next: unknown): string | null {
-  if (typeof next !== "string") return current ?? null;
-  if (!current || next < current) return next;
-  return current;
 }
 
 const CLAIM_FIELDS: FieldDescription[] = [
