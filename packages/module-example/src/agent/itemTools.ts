@@ -1,6 +1,7 @@
 import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import type { AgentToolPart } from "@getbroccoli/sdk/agents";
-import type { Records } from "@getbroccoli/sdk/records";
+import { isFieldShown } from "@getbroccoli/sdk/customFields";
+import type { RecordPort, Records } from "@getbroccoli/sdk/records";
 import { z } from "zod";
 
 import { ITEM_RECORD_TYPE } from "../app";
@@ -19,9 +20,15 @@ const ATTACH_FILE = {
 
 const READ_ITEM = {
   title: "Read an item",
-  description: "Read the title and linked asset's name of an item you may see.",
+  description:
+    "Read the title, linked asset's name and fields of an item you may see. A field its rule hides for the item's values is left out.",
   inputSchema: { recordId: z.string().describe("The item's id.") },
-  outputSchema: { id: z.string(), title: z.string(), assetName: z.string().nullable() },
+  outputSchema: {
+    id: z.string(),
+    title: z.string(),
+    assetName: z.string().nullable(),
+    values: z.record(z.string(), z.unknown()),
+  },
   annotations: { readOnlyHint: true },
 };
 
@@ -41,10 +48,13 @@ export function itemAgentTools(records: Records): AgentToolPart {
             const item = id ? (await records.read(ctx, ITEM_RECORD_TYPE, [id])).get(id) : undefined;
             if (!item) throw new ApplicationError("NOT_FOUND", "Record not found.");
             const assetName = item.values.assetName;
+            const shown = items.fields.filter((field) => isFieldShown(field, item.values));
+            const values = Object.fromEntries(shown.map(({ name }) => [name, item.values[name]]));
             return {
               id: item.id,
               title: item.title,
               assetName: typeof assetName === "string" ? assetName : null,
+              values,
             };
           },
         }),

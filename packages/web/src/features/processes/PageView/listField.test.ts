@@ -116,6 +116,7 @@ function fieldOf(field: Partial<Field> & Pick<Field, "kind">): Field {
     options: [],
     currency: null,
     anyCurrency: false,
+    shownWhen: null,
     ...field,
   };
 }

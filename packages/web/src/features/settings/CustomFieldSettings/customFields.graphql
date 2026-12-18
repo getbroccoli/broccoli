@@ -13,6 +13,10 @@ fragment CustomFieldFields on CustomField {
     label
     active
   }
+  shownWhen {
+    field
+    values
+  }
 }
 
 query CustomFieldRecords {
@@ -26,13 +30,29 @@ query CustomFieldRecords {
       name
       label
       kind
+      to
       options {
         id
         label
       }
+      shownWhen {
+        field
+        values
+      }
     }
     fields {
       ...CustomFieldFields @unmask
+    }
+  }
+}
+
+query ShownLinkRecords($recordType: ID!) {
+  records(recordType: $recordType, first: 100) {
+    edges {
+      node {
+        id
+        title
+      }
     }
   }
 }

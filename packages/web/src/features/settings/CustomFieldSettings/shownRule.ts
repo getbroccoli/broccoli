@@ -1,0 +1,78 @@
+import { t } from "@/i18n";
+
+import type { ShownWhenDraft } from "./customFieldDraft";
+
+type Rule = { field: string; values: readonly string[] } | null;
+type Option = { id: string; label: string };
+
+/** The fields of a record a Settings drawer and table read rules against. */
+export type ShownRuleRecord = {
+  builtInFields: readonly {
+    name: string;
+    label: string;
+    kind: string;
+    options: readonly Option[];
+    to?: string | null;
+    shownWhen?: Rule;
+  }[];
+  fields: readonly {
+    id: string;
+    label: string;
+    type: string;
+    active: boolean;
+    sensitive: boolean;
+    options: readonly Option[];
+    shownWhen?: Rule;
+  }[];
+};
+
+/** A field another field may show by: its choice options, or the record type its link points at. */
+export type ShownController = {
+  id: string;
+  label: string;
+  options: readonly Option[];
+  to: string | null;
+};
+
+/**
+ * The fields a field may show by, as the server accepts them: choice fields with options, link
+ * fields, and ordinary active custom choice fields, none with a rule of its own nor the field itself.
+ */
+export function shownControllers(
+  record: ShownRuleRecord,
+  fieldId: string | null,
+): ShownController[] {
+  const builtIn = record.builtInFields
+    .filter((field) => !field.shownWhen)
+    .filter(
+      (field) => (field.kind === "CHOICE" && field.options.length > 0) || field.kind === "LINK",
+    )
+    .map((field) => ({
+      id: field.name,
+      label: field.label,
+      options: field.options,
+      to: field.to ?? null,
+    }));
+  const custom = record.fields
+    .filter((field) => field.id !== fieldId && !field.shownWhen)
+    .filter((field) => field.type === "CHOICE" && field.active && !field.sensitive)
+    .map((field) => ({ id: field.id, label: field.label, options: field.options, to: null }));
+  return [...builtIn, ...custom];
+}
+
+/** A rule as the table and drawers read it, such as "Right to work is Visa or Settled status". */
+export function shownText(
+  rule: ShownWhenDraft,
+  record: ShownRuleRecord,
+  titles: Readonly<Record<string, string>>,
+): string {
+  const controller =
+    record.fields.find((field) => field.id === rule.field) ??
+    record.builtInFields.find((field) => field.name === rule.field);
+  const labelOf = (value: string) =>
+    controller?.options.find((option) => option.id === value)?.label ?? titles[value] ?? value;
+  return t("settings.customFields.shown.rule", {
+    field: controller?.label ?? rule.field,
+    values: rule.values.map(labelOf).join(t("settings.customFields.shown.or")),
+  });
+}

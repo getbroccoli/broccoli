@@ -91,4 +91,6 @@ const FIELD_MESSAGES: Partial<Record<string, MessageKey>> = {
   "options:invalid": "settings.customFields.options.invalid",
   "options:removed": "settings.customFields.options.removed",
   "recordType:too_many": "settings.customFields.recordTooMany",
+  "shownWhen:invalid": "settings.customFields.shown.invalid",
+  "shownWhen:in_use": "settings.customFields.shown.inUse",
 };

@@ -1,5 +1,20 @@
 # @getbroccoli/sdk
 
+## 0.1.49
+
+### Added
+
+- `shownWhen` on `FieldDescription` and `CustomFieldDeclaration`: a field shows only while a choice or link field of the same record holds one of the listed values. Screens leave it out otherwise; its value is kept.
+- `isFieldShown(field, values)` and `FieldShownWhen` in `@getbroccoli/sdk/customFields`, so agent tools and screens read the rule the same way.
+
+### Changed
+
+- `CustomFieldDefinition` carries the field's `shownWhen` rule when it has one.
+
+### What to change in your module
+
+- Nothing required. A module with fields that apply only to some records sets `shownWhen`, leaves hidden fields out of its agent tools with `isFieldShown`, and sets `"sdk": "^0.1.49"`.
+
 ## 0.1.48
 
 ### Added

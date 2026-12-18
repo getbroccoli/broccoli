@@ -1,5 +1,9 @@
 import { invalidInput } from "@getbroccoli/sdk";
-import type { CustomFieldOption, CustomFieldType } from "@getbroccoli/sdk/customFields";
+import type {
+  CustomFieldOption,
+  CustomFieldType,
+  FieldShownWhen,
+} from "@getbroccoli/sdk/customFields";
 
 import {
   type CustomField,
@@ -21,6 +25,8 @@ export interface CustomFieldCreateInput {
   sensitive?: boolean;
   /** The choice's options in order; none for other types. */
   options?: { label: string }[];
+  /** Shows the field only while another field of the record holds one of these values. */
+  shownWhen?: FieldShownWhen;
 }
 
 /** The parts of a field to change; the options are all of them, in their new order. */
@@ -32,6 +38,8 @@ export interface CustomFieldUpdateInput {
   active?: boolean;
   sensitive?: boolean;
   options?: { id?: string; label: string; active?: boolean }[];
+  /** The field's new rule; null shows it always. */
+  shownWhen?: FieldShownWhen | null;
 }
 
 /** The definition of the field this input describes: named after its label, after the record type's last field. */
@@ -61,6 +69,7 @@ export function settingsFieldDefinition(
             [],
           )
         : [],
+    ...(input.shownWhen && { shownWhen: input.shownWhen }),
   };
 }
 
@@ -79,6 +88,7 @@ export function settingsFieldAfter(
     ...(changes.options !== undefined && {
       options: optionsAfterChange(before, changes.options),
     }),
+    ...(changes.shownWhen !== undefined && { shownWhen: changes.shownWhen ?? undefined }),
   };
 }
 

@@ -13,6 +13,7 @@ import {
   typeText,
 } from "./customFieldDisplay";
 import { CUSTOM_FIELD_SHEET } from "./CustomFieldEditor";
+import { ShownRuleText } from "./ShownWhenPicker";
 
 type Props = {
   record: CustomFieldRecord;
@@ -80,6 +81,11 @@ export function ModuleFieldDrawer({ record, field, modules, onClose }: Props) {
               {field.type === "CHOICE" && (
                 <CardRow label={t("settings.customFields.card.options")}>
                   <Options options={field.options} />
+                </CardRow>
+              )}
+              {field.shownWhen && (
+                <CardRow label={t("settings.customFields.shown.moduleRule")}>
+                  <ShownRuleText rule={field.shownWhen} record={record} />
                 </CardRow>
               )}
             </dl>

@@ -39,6 +39,7 @@ export const CREATED_BY: ListField = {
   default: null,
   currency: null,
   anyCurrency: false,
+  shownWhen: null,
   options: [],
 };
 

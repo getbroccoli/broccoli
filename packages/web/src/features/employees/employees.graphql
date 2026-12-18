@@ -25,5 +25,9 @@ query PeopleCustomFields {
       label
       active
     }
+    shownWhen {
+      field
+      values
+    }
   }
 }

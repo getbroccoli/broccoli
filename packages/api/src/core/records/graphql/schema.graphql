@@ -365,6 +365,16 @@ type FieldDescriptionInfo {
   groupable: Boolean!
   "The path a read-only formula field reads, a link field, a dot, then the linked record's field; null for a stored field."
   formula: String
+  "Shows the field only while another field of the record holds one of these values; null shows it always."
+  shownWhen: FieldShownWhen
+}
+
+"A field shows only while the named field of the same record holds one of these values; hidden values are kept."
+type FieldShownWhen {
+  "The choice or link field that decides, such as `custom.rightToWork`."
+  field: ID!
+  "Option ids for a choice, record ids for a link."
+  values: [ID!]!
 }
 
 "One value of a field among the records that meet a list's filters, and how many hold it."

@@ -14,5 +14,6 @@ export function descriptionOfField(field: CustomField): FieldDescription {
     filterable: true,
     // A person's value is an employee id, which no reader knows the order of.
     sortable: field.type !== "person",
+    ...(field.shownWhen && { shownWhen: field.shownWhen }),
   };
 }

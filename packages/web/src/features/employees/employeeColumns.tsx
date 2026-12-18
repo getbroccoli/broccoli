@@ -1,5 +1,6 @@
 import type { FragmentType } from "@apollo/client";
 import { useFragment } from "@apollo/client/react";
+import { isFieldShown } from "@getbroccoli/sdk/customFields";
 import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
 import type { DataTableColumn } from "@getbroccoli/web-sdk/ui";
 
@@ -128,8 +129,12 @@ function customFieldColumn(
     sortKey: field.id,
     className: "min-w-32 max-w-[240px] truncate",
     cell: ({ fields }) => {
-      const value = fields.find((reading) => reading.field.id === field.id)?.valueJson;
-      if (value === null || value === undefined) return EMPTY_VALUE;
+      const values = Object.fromEntries(
+        fields.map(({ field, valueJson }) => [field.id, valueJson]),
+      );
+      const value = values[field.id];
+      // A field its rule hides for this person keeps its column, with an empty cell.
+      if (value === null || value === undefined || !isFieldShown(field, values)) return EMPTY_VALUE;
       const text = `${value as string | number | boolean}`;
       return field.type === "PERSON" ? (
         <CustomFieldPersonName id={text} loading={namesLoading} />

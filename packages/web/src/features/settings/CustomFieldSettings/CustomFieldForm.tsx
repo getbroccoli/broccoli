@@ -8,12 +8,15 @@ import { OptionList } from "./CustomFieldOptions";
 import { SwitchRow } from "./CustomFieldSwitch";
 import type { CustomFieldDraft } from "./customFieldDraft";
 import { SensitiveFieldList, type SensitiveProfileRow } from "./SensitiveFieldList";
+import { ShownWhenPicker } from "./ShownWhenPicker";
 
 /** The types the Type select offers, in the order the board lists them. */
 const FIELD_TYPES = ["TEXT", "NUMBER", "DATE", "BOOLEAN", "CHOICE", "PERSON"] as const;
 
 type Props = {
   record: CustomFieldRecord;
+  /** The saved field's id, so "Show only when" never offers the field itself; null for a new one. */
+  fieldId: string | null;
   draft: CustomFieldDraft;
   onChange: (draft: CustomFieldDraft) => void;
   /** A saved field keeps its type and edits its options' activity instead of removing them. */
@@ -31,9 +34,10 @@ type Props = {
   onProfileChange: (key: string, choice: SensitiveFieldChoice) => void;
 };
 
-/** A field's editable parts: label, type, options, list column, sensitive and its profiles, position and activity. */
+/** A field's editable parts: label, type, options, list column, when it shows, sensitive and its profiles, position and activity. */
 export function CustomFieldForm({
   record,
+  fieldId,
   draft,
   onChange,
   saved,
@@ -116,6 +120,14 @@ export function CustomFieldForm({
           onChange={(inList) => change({ inList })}
         />
       )}
+
+      <ShownWhenPicker
+        record={record}
+        fieldId={fieldId}
+        rule={draft.shownWhen}
+        disabled={disabled}
+        onChange={(shownWhen) => change({ shownWhen })}
+      />
 
       {record.permissionObject !== null && (
         <div className="flex flex-col gap-5 border-t border-border pt-6">

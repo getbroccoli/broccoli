@@ -1,4 +1,5 @@
 import type { ComponentRenderProps } from "@json-render/react";
+import { isFieldShown } from "@getbroccoli/sdk/customFields";
 import { cn } from "@getbroccoli/web-sdk/ui";
 import { use } from "react";
 
@@ -13,14 +14,17 @@ type Props = { recordType: string; recordId: unknown; fields: string[] };
 
 /**
  * A record's fields that hold a value, each under its label, as the viewer may read them: a field
- * with none is left out, so a request waiting for a decision shows no empty decision lines.
+ * with none is left out, so a request waiting for a decision shows no empty decision lines, and so
+ * is one its rule hides for the record's values.
  */
 export function RecordDetailPart({ element }: ComponentRenderProps<Props>) {
   const { recordType, recordId, fields } = element.props;
   const inSide = use(PageSide);
   const record = usePageRecord(recordType, idOf(recordId), fields);
   if (record.status !== "ready") return <RecordUnavailable record={record} />;
-  const shown = record.fields.filter((field) => hasValue(record.values[field.name]));
+  const shown = record.fields.filter(
+    (field) => hasValue(record.values[field.name]) && isFieldShown(field, record.values),
+  );
   // Nothing to say is said as nothing, not as an empty box.
   if (shown.length === 0) return null;
   if (inSide) {

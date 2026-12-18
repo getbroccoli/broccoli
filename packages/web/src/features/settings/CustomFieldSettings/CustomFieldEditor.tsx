@@ -14,14 +14,12 @@ import type { SensitiveFieldChoice } from "../PermissionSettings/sensitiveFieldC
 import { useUnsavedChanges } from "../useUnsavedChanges";
 import { DeleteCustomField } from "./DeleteCustomField";
 import {
-  canSaveNew,
+  canSave,
   type CustomFieldDraft,
   customFieldDraftOf,
-  customFieldUpdateInput,
+  changeCount,
   NEW_CUSTOM_FIELD_DRAFT,
   NO_SENSITIVE_FIELD_CHOICE,
-  sameDraft,
-  sameProfileChoices,
 } from "./customFieldDraft";
 import { type CustomFieldRecord, fieldTypeName, recordCopy } from "./customFieldDisplay";
 import { FieldDrawerHeader } from "./FieldDrawerHeader";
@@ -94,12 +92,7 @@ export function CustomFieldEditor({
     objects,
     refetchSettings,
   });
-  const changes = saved
-    ? Number(customFieldUpdateInput(saved, draft) !== null) +
-      Number(!sameProfileChoices(draft.profiles, savedProfiles))
-    : sameDraft(draft, NEW_CUSTOM_FIELD_DRAFT)
-      ? 0
-      : 1;
+  const changes = changeCount(saved, draft, savedProfiles);
   const { blocker, finish } = useUnsavedChanges(changes, onClose);
   const copy = recordCopy(record.recordType);
   const label = draft.label.trim();
@@ -160,6 +153,7 @@ export function CustomFieldEditor({
             )}
             <CustomFieldForm
               record={record}
+              fieldId={saved?.id ?? null}
               draft={draft}
               onChange={setDraft}
               saved={saved !== null}
@@ -215,7 +209,10 @@ export function CustomFieldEditor({
               <Button type="button" variant="outline" disabled={busy} onClick={close}>
                 {t("settings.customFields.cancel")}
               </Button>
-              <Button type="submit" disabled={busy || (saved ? changes === 0 : !canSaveNew(draft))}>
+              <Button
+                type="submit"
+                disabled={busy || !canSave(draft, { saved: saved !== null, changes })}
+              >
                 {t("settings.customFields.save")}
               </Button>
             </div>
