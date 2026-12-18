@@ -1,0 +1,179 @@
+import { useQuery } from "@getbroccoli/web-sdk/data";
+import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
+import { useNavigate } from "@getbroccoli/web-sdk/router";
+import {
+  BulkBar,
+  Button,
+  DataTable,
+  type DataTableColumn,
+  type DataTableGroup,
+  StatusPill,
+} from "@getbroccoli/web-sdk/ui";
+import { useState } from "react";
+
+import { ExpenseClaimsDocument, type ExpenseClaimPartsFragment } from "../__generated__/graphql";
+import { claimColumn } from "../ExpensePage/ClaimLink";
+import { claimTitle, selectedTotal, submittedDay } from "../expenseText";
+import { t } from "../i18n";
+import { countLabel, loadFailedNotice } from "../tableNotes";
+
+import { ClaimViews } from "./ClaimViews";
+import { MarkPaidDialog } from "./MarkPaidDialog";
+import { PersonLine } from "./PersonLine";
+import { type PayPerson, personName, usePayPeople } from "./payPeople";
+
+type Row = ExpenseClaimPartsFragment;
+
+// shortcut: the first 200 claims only; add the table pager when a company pays more.
+const PAGE = 200;
+const SORT = { key: "submitted", direction: "desc" } as const;
+
+/** Claims waiting to be paid, grouped by the person, so Finance can mark several paid. */
+export function ToPayTable({
+  toPayCount,
+  onView,
+}: {
+  toPayCount: number | undefined;
+  onView: (view: "to_pay" | "all" | "paid") => void;
+}) {
+  const navigate = useNavigate();
+  const { data, loading, error, refetch } = useQuery(ExpenseClaimsDocument, {
+    variables: { statuses: ["TO_PAY"], first: PAGE },
+  });
+  const rows = data?.expenseClaims.edges.map(({ node }) => node);
+  const people = usePayPeople(
+    (rows ?? []).flatMap((row) => [row.employeeId, row.approvedByEmployeeId]),
+  );
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [paying, setPaying] = useState(false);
+  const picked = (rows ?? []).filter((row) => selected.has(row.id));
+  const total = selectedTotal(picked, selected);
+
+  return (
+    <>
+      <DataTable
+        tableId="expenses-to-pay"
+        columns={columns(people)}
+        rows={rows}
+        groups={rows && groupsOf(rows, people, collapsed, setCollapsed)}
+        getRowId={({ id }) => id}
+        sort={SORT}
+        onSortChange={() => undefined}
+        isLoading={loading}
+        toolbar={<ClaimViews active="to_pay" toPayCount={toPayCount} onChange={onView} />}
+        selection={{
+          selectedIds: selected,
+          onChange: setSelected,
+          rowLabel: (row) => claimTitle(row),
+        }}
+        bulkBar={
+          <BulkBar
+            count={selected.size}
+            onClear={() => setSelected(new Set())}
+            actions={
+              <>
+                {total && (
+                  <span className="text-sm font-medium tabular-nums">
+                    {formatMoneyValue(total)}
+                  </span>
+                )}
+                <Button type="button" size="sm" onClick={() => setPaying(true)}>
+                  {t("management.markPaid")}
+                </Button>
+              </>
+            }
+          />
+        }
+        onRowClick={(row) =>
+          void navigate({ to: "/expenses/claims/$claimId", params: { claimId: row.id } })
+        }
+        emptyState={t("management.emptyToPay")}
+        notice={loadFailedNotice(error, refetch)}
+        summary={countLabel(rows, t("management.claimsCountOne"), (count) =>
+          t("management.claimsCount", { count }),
+        )}
+      />
+      {paying && (
+        <MarkPaidDialog
+          claims={picked.map((row) => ({
+            id: row.id,
+            title: claimTitle(row),
+            employeeName: personName(people.get(row.employeeId)),
+            total: row.total,
+            hasBank: !people.has(row.employeeId) || Boolean(people.get(row.employeeId)?.bank),
+          }))}
+          onPaid={() => setSelected(new Set())}
+          onClose={() => setPaying(false)}
+        />
+      )}
+    </>
+  );
+}
+
+function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
+  return [
+    claimColumn(),
+    {
+      id: "approved",
+      header: t("management.column.approvedBy"),
+      className: "max-sm:hidden",
+      cell: (row) => <PersonLine person={people.get(row.approvedByEmployeeId ?? "")} />,
+    },
+    {
+      id: "submitted",
+      header: t("expenses.column.submitted"),
+      className: "max-sm:hidden",
+      cell: (row) => submittedDay(row.submittedAt),
+    },
+    {
+      id: "paidTo",
+      header: t("management.column.paidTo"),
+      className: "max-sm:hidden",
+      cell: (row) => {
+        const person = people.get(row.employeeId);
+        if (!person) return null;
+        return person.bank ? (
+          <span className="tabular-nums">{person.bank}</span>
+        ) : (
+          <StatusPill tone="PENDING">{t("management.noBankDetails")}</StatusPill>
+        );
+      },
+    },
+    {
+      id: "total",
+      header: t("expenses.column.total"),
+      className: "text-right tabular-nums",
+      cell: (row) => formatMoneyValue(row.total),
+    },
+  ];
+}
+
+function groupsOf(
+  rows: readonly Row[],
+  people: Map<string, PayPerson>,
+  collapsed: ReadonlySet<string>,
+  setCollapsed: (next: ReadonlySet<string>) => void,
+): DataTableGroup<Row>[] {
+  const byEmployee = new Map<string, Row[]>();
+  for (const row of rows) {
+    const list = byEmployee.get(row.employeeId) ?? [];
+    list.push(row);
+    byEmployee.set(row.employeeId, list);
+  }
+  return [...byEmployee].map(([employeeId, groupRows]) => ({
+    id: employeeId,
+    label: personName(people.get(employeeId)) || "…",
+    count: groupRows.length,
+    rows: groupRows,
+    isCollapsed: collapsed.has(employeeId),
+    onToggle: () => setCollapsed(toggle(collapsed, employeeId)),
+  }));
+}
+
+function toggle(collapsed: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(collapsed);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  return next;
+}

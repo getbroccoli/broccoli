@@ -8,4 +8,9 @@ export {
   recordMileage,
   rejectLast,
 } from "./expenses";
-export { expensesEmployee, expensesServices, expensesTeam } from "./services";
+export {
+  expensesEmployee,
+  expensesServices,
+  expensesTeam,
+  financeEmployee,
+} from "./services";

@@ -1,17 +1,26 @@
 import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
-import { type Connection, type PageArgs, paginate, type Tx } from "@getbroccoli/sdk/db";
-import { type Money, moneyText } from "@getbroccoli/sdk/money";
+import {
+  type Connection,
+  type KeysetRow,
+  type PageArgs,
+  paginate,
+  type Tx,
+} from "@getbroccoli/sdk/db";
+import { moneyText, type Money } from "@getbroccoli/sdk/money";
 import type { FieldChange, HistoryLine } from "@getbroccoli/sdk/records";
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   CLAIM_SORT_VALUES,
   claimRepository,
+  type ClaimSortValues,
+  type ClaimStatus,
   expenseRepository,
   type StoredClaim,
   type StoredExpense,
 } from "../db";
 import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
+import { toClaimViews, type ClaimView } from "./claimView";
 import type { ExpensesDependencies } from "./dependencies";
 import { EXPENSE, EXPENSE_RECORD_TYPE, expenseRecordValue, isClaimable } from "./expenseRecordType";
 import { refreshEmployeeMileage, repriceForClaim } from "./mileageReprice";
@@ -22,15 +31,7 @@ const MAX_CLAIM_EXPENSES = 100;
 /** Most characters of a claim's title. */
 const MAX_TITLE_LENGTH = 120;
 
-/** A claim as screens show it, with how many expenses wait in it now. */
-export interface ClaimView extends Omit<
-  StoredClaim,
-  "submittedTotalMinor" | "totalMinor" | "totalCurrency"
-> {
-  submittedTotal: Money;
-  total: Money;
-  expenseCount: number;
-}
+export type { ClaimView } from "./claimView";
 
 /** An employee's claims: expenses sent together to be approved and paid back, or withdrawn. */
 export interface ClaimService {
@@ -50,6 +51,11 @@ export interface ClaimService {
   withdrawClaim(ctx: SecurityContext, claimId: string): Promise<ClaimView>;
   /** The caller's own claims, newest first. */
   listOwnClaims(ctx: SecurityContext, page: PageArgs): Promise<Connection<ClaimView>>;
+  /** The claims the caller may read, newest first, of these statuses when given. */
+  listClaims(
+    ctx: SecurityContext,
+    args: PageArgs & { statuses?: readonly ClaimStatus[] | null },
+  ): Promise<Connection<ClaimView>>;
   /** The claims among these ids the caller may read, their approvers' too, by id. */
   readClaims(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, ClaimView>>;
   /** A claim's history, newest first, for who may read the claim. */
@@ -68,10 +74,25 @@ export function createClaimService({
   approvals,
   employees,
 }: Omit<ExpensesDependencies, "companyCurrency">): ClaimService {
-  const views = async (claims: readonly StoredClaim[]) => {
-    const counts = await claimRepository(orm).countExpenses(claims.map(({ id }) => id));
-    return claims.map((claim) => claimView(claim, counts.get(claim.id) ?? 0));
-  };
+  const views = (claims: readonly StoredClaim[]) => toClaimViews(orm, claims);
+  const claimsPage = (
+    page: PageArgs,
+    fetch: (query: {
+      after: ClaimSortValues | null;
+      limit: number;
+    }) => Promise<KeysetRow<StoredClaim, ClaimSortValues>[]>,
+  ) =>
+    paginate(page, {
+      order: { field: "SUBMITTED_AT", direction: "DESC" },
+      keysetValues: { SUBMITTED_AT: CLAIM_SORT_VALUES },
+      fetch,
+    }).then(async (connection) => {
+      const nodes = await views(connection.edges.map(({ node }) => node));
+      return {
+        ...connection,
+        edges: connection.edges.map((edge, index) => ({ ...edge, node: nodes[index]! })),
+      };
+    });
   const appendHistory = (
     tx: Tx,
     ctx: SecurityContext,
@@ -136,7 +157,7 @@ export function createClaimService({
         return created;
       });
       logger.info({ claimId: claim.id, expenseCount: ids.length }, "Submitted an expense claim");
-      return claimView(claim, ids.length);
+      return (await views([claim]))[0]!;
     },
     async withdrawClaim(caller, claimId) {
       const withdrawn = await transact(async (tx) => {
@@ -167,20 +188,21 @@ export function createClaimService({
         return claimRepository(tx).withdraw(claim.id);
       });
       logger.info({ claimId: withdrawn.id }, "Withdrew an expense claim");
-      return claimView(withdrawn, 0);
+      return (await views([withdrawn]))[0]!;
+    },
+    async listClaims(ctx, { statuses = null, ...page }) {
+      const scope = await ctx.recordScope(CLAIM, "read");
+      if (scope === "none") return paginate(page, emptyClaims);
+      const employeeIds = scope === "all" ? null : [...scope];
+      return claimsPage(page, ({ after, limit }) =>
+        claimRepository(orm).findReadablePage({ statuses, employeeIds }, { after, limit }),
+      );
     },
     async listOwnClaims(ctx, page) {
       const employeeId = ownEmployeeId(ctx);
-      const connection = await paginate(page, {
-        order: { field: "SUBMITTED_AT", direction: "DESC" },
-        keysetValues: { SUBMITTED_AT: CLAIM_SORT_VALUES },
-        fetch: ({ after, limit }) => claimRepository(orm).findPage(employeeId, { after, limit }),
-      });
-      const nodes = await views(connection.edges.map(({ node }) => node));
-      return {
-        ...connection,
-        edges: connection.edges.map((edge, index) => ({ ...edge, node: nodes[index]! })),
-      };
+      return claimsPage(page, ({ after, limit }) =>
+        claimRepository(orm).findPage(employeeId, { after, limit }),
+      );
     },
     async readClaims(ctx, ids) {
       const claims = await claimRepository(orm).findByIds(ids.flatMap((id) => parseUuid(id) ?? []));
@@ -191,17 +213,11 @@ export function createClaimService({
   };
 }
 
-function claimView(
-  { submittedTotalMinor, totalMinor, totalCurrency, ...claim }: StoredClaim,
-  expenseCount: number,
-) {
-  return {
-    ...claim,
-    submittedTotal: { minor: submittedTotalMinor, currency: totalCurrency },
-    total: { minor: totalMinor, currency: totalCurrency },
-    expenseCount,
-  };
-}
+const emptyClaims = {
+  order: { field: "SUBMITTED_AT" as const, direction: "DESC" as const },
+  keysetValues: { SUBMITTED_AT: CLAIM_SORT_VALUES },
+  fetch: () => [],
+};
 
 /** Only its employee withdraws a claim. */
 function isOwn(ctx: SecurityContext, claim: StoredClaim): boolean {

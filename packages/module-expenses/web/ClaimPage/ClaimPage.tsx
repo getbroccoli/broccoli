@@ -11,6 +11,7 @@ import { t } from "../i18n";
 import { ClaimStatusPill } from "../ClaimStatusPill";
 
 import { ClaimExpenses } from "./ClaimExpenses";
+import { FinanceClaimActions } from "./FinanceClaimActions";
 import { WithdrawClaimButton } from "./WithdrawClaimButton";
 
 /**
@@ -53,9 +54,12 @@ export function ClaimPage() {
             {t("claim.subtitle", { date: submitted })}
           </p>
         </div>
-        {claim.status === "SUBMITTED" && claim.employeeId === viewer.employee?.id && (
-          <WithdrawClaimButton claimId={claim.id} />
-        )}
+        <div className="flex flex-wrap gap-2">
+          {claim.status === "SUBMITTED" && claim.employeeId === viewer.employee?.id && (
+            <WithdrawClaimButton claimId={claim.id} />
+          )}
+          <FinanceClaimActions claim={claim} />
+        </div>
       </header>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-labelledby="claim-expenses" className="flex min-w-0 flex-col gap-3">

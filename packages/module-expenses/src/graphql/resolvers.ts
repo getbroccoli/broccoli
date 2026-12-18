@@ -1,4 +1,5 @@
 import DataLoader from "dataloader";
+import { todayInLondon, parseCalendarDate } from "@getbroccoli/sdk/dates";
 import { mutationPayload, type PerRequest, toEnum } from "@getbroccoli/sdk/graphql";
 
 import type {
@@ -11,8 +12,9 @@ import type {
   ExpenseView,
   MileageInput,
   MileageRateInput,
+  PayoutService,
 } from "../app";
-import type { VatRate } from "../domain";
+import { canUndoFromList, type VatRate } from "../domain";
 import type {
   ExpenseLineInput,
   MileageInput as MileageGraphInput,
@@ -28,6 +30,7 @@ export interface ExpensesResolverServices {
   categories: CategoryService;
   expenses: ExpenseService;
   claims: ClaimService;
+  payouts: PayoutService;
   /** The API's per-request slot, for the resolvers' DataLoaders. */
   perRequest: PerRequest;
 }
@@ -36,9 +39,10 @@ export function createResolvers({
   categories,
   expenses,
   claims,
+  payouts,
   perRequest,
 }: ExpensesResolverServices): Resolvers {
-  const loaders = expensesLoaders({ categories, expenses, claims, perRequest });
+  const loaders = expensesLoaders({ categories, expenses, claims, payouts, perRequest });
   return {
     Query: {
       expenseCurrency: (_parent, _args, context) => expenses.readCurrency(context.getActor()),
@@ -56,6 +60,18 @@ export function createResolvers({
       mileageQuote: (_parent, { input }, context) =>
         expenses.mileageQuote(context.getActor(), quoteInput(input)),
       mileageRates: (_parent, _args, context) => expenses.listMileageRates(context.getActor()),
+      expenseClaims: (_parent, { statuses, first, after }, context) =>
+        claims.listClaims(context.getActor(), {
+          first: first ?? undefined,
+          after,
+          statuses: lower(statuses),
+        }),
+      expenses: (_parent, { statuses, first, after }, context) =>
+        expenses.listExpenses(context.getActor(), {
+          first: first ?? undefined,
+          after,
+          statuses: lower(statuses),
+        }),
     },
     Mutation: { expenses: () => ({}) },
     ExpensesMutations: {
@@ -94,6 +110,36 @@ export function createResolvers({
       withdrawClaim: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["ExpenseClaimPayload"]>(
           async () => ({ claim: await claims.withdrawClaim(context.getActor(), input.claimId) }),
+          ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
+        ),
+      markClaimsPaid: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["ExpenseClaimsPaidPayload"]>(
+          async () => ({
+            claims: await payouts.markPaid(
+              context.getActor(),
+              {
+                claimIds: input.claimIds,
+                paidOn: input.paidOn,
+                method: input.method.toLowerCase(),
+                reference: input.reference ?? null,
+              },
+              todayInLondon(),
+            ),
+          }),
+          ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
+        ),
+      undoClaimPaid: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["ExpenseClaimPayload"]>(
+          async () => ({
+            claim: await payouts.undoPaid(context.getActor(), input),
+          }),
+          ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
+        ),
+      sendExpensesBack: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["SendExpensesBackPayload"]>(
+          async () => ({
+            expenses: await payouts.sendBack(context.getActor(), input),
+          }),
           ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
         ),
       createCategory: (_parent, { input }, context) =>
@@ -167,6 +213,8 @@ export function createResolvers({
     },
     ExpenseClaim: {
       status: ({ status }) => toEnum(status),
+      paymentMethod: ({ paymentMethod }) => (paymentMethod ? toEnum(paymentMethod) : null),
+      canUndoFromList: ({ status, paidOn }) => undoFromList(status, paidOn),
       // shortcut: one history query per claim; batch it when a list selects history.
       history: ({ id }, { first, after }, context) =>
         claims.readHistory(context.getActor(), id, { first: first ?? undefined, after }),
@@ -228,6 +276,18 @@ function rateInput(input: MileageRateGraphInput): MileageRateInput {
     companyFirstPence: input.companyFirstPence,
     companyAbovePence: input.companyAbovePence,
   };
+}
+
+function lower<Status extends string>(
+  statuses: readonly Status[] | null | undefined,
+): Lowercase<Status>[] | null {
+  return statuses?.map((status) => status.toLowerCase() as Lowercase<Status>) ?? null;
+}
+
+/** Undo paid shows on the list for a claim paid within the last 30 days. */
+function undoFromList(status: string, paidOn: string | null): boolean {
+  const day = status === "paid" && paidOn ? parseCalendarDate(paidOn) : undefined;
+  return day ? canUndoFromList(day, todayInLondon()) : false;
 }
 
 function expenseInput(input: {

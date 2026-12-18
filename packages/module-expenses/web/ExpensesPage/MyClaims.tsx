@@ -1,12 +1,14 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
-import { Link, useNavigate } from "@getbroccoli/web-sdk/router";
-import { Button, DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sdk/ui";
+import { useNavigate } from "@getbroccoli/web-sdk/router";
+import { DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sdk/ui";
 import { Receipt } from "@phosphor-icons/react";
 
 import { type ExpenseClaimPartsFragment, MyExpenseClaimsDocument } from "../__generated__/graphql";
-import { claimTitle, submittedDay } from "../expenseText";
+import { claimColumn } from "../ExpensePage/ClaimLink";
+import { submittedDay } from "../expenseText";
 import { t } from "../i18n";
+import { countLabel, loadFailedNotice } from "../tableNotes";
 import { ClaimStatusPill } from "../ClaimStatusPill";
 
 type Row = ExpenseClaimPartsFragment;
@@ -17,20 +19,7 @@ const PAGE = 200;
 const SORT = { key: "submitted", direction: "desc" } as const;
 
 const COLUMNS: DataTableColumn<Row>[] = [
-  {
-    id: "claim",
-    header: t("expenses.column.claim"),
-    cell: (row) => (
-      <Link
-        to="/expenses/claims/$claimId"
-        params={{ claimId: row.id }}
-        className="font-medium hover:underline"
-        onClick={(event) => event.stopPropagation()}
-      >
-        {claimTitle(row)}
-      </Link>
-    ),
-  },
+  claimColumn(),
   {
     id: "expenses",
     header: t("expenses.column.expenses"),
@@ -76,22 +65,10 @@ export function MyClaims() {
         void navigate({ to: "/expenses/claims/$claimId", params: { claimId: row.id } })
       }
       emptyState={<TableState icon={Receipt} title={t("expenses.claimsEmpty")} />}
-      notice={
-        error && (
-          <p className="text-sm text-muted-foreground">
-            {t("expenses.loadFailed")}{" "}
-            <Button variant="link" onClick={() => void refetch()}>
-              {t("expenses.retry")}
-            </Button>
-          </p>
-        )
-      }
-      summary={
-        rows &&
-        (rows.length === 1
-          ? t("expenses.claimCountOne")
-          : t("expenses.claimCount", { count: String(rows.length) }))
-      }
+      notice={loadFailedNotice(error, refetch)}
+      summary={countLabel(rows, t("expenses.claimCountOne"), (count) =>
+        t("expenses.claimCount", { count }),
+      )}
     />
   );
 }

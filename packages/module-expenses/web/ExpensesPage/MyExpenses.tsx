@@ -25,6 +25,7 @@ import {
   selectedTotal,
 } from "../expenseText";
 import { t } from "../i18n";
+import { loadFailedNotice } from "../tableNotes";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
 
 import { ClaimDialog } from "./ClaimDialog";
@@ -121,16 +122,7 @@ export function MyExpenses({ showAll }: { showAll: boolean }) {
             })}
           />
         }
-        notice={
-          shown.error && (
-            <p className="text-sm text-muted-foreground">
-              {t("expenses.loadFailed")}{" "}
-              <Button variant="link" onClick={() => void shown.refetch()}>
-                {t("expenses.retry")}
-              </Button>
-            </p>
-          )
-        }
+        notice={loadFailedNotice(shown.error, () => shown.refetch())}
         toolbar={
           <TableViews
             views={[

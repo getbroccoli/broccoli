@@ -7,6 +7,7 @@ export {
 export {
   CLAIM_SORT_VALUES,
   type ClaimRepository,
+  type ClaimSortValues,
   claimRepository,
   type StoredClaim,
 } from "./claimRepository";
@@ -22,6 +23,7 @@ export {
 export {
   EXPENSE_SORT_VALUES,
   type ExpenseDecision,
+  type ExpenseSortValues,
   type ExpenseFields,
   type ExpenseLineWrite,
   type ExpenseRepository,
