@@ -1,4 +1,4 @@
-import { t } from "@/i18n";
+import { type MessageKey, t } from "@/i18n";
 
 import { isWellFormedOnlyRecords } from "./grantExtras";
 import { ACTION_LABELS, LIST, SCOPE_LABELS } from "./profileCoverage";
@@ -20,22 +20,34 @@ export function restrictedGrantLabel(grant: ProfileGrant, objects: readonly Labe
     (value) => property?.values.find((one) => one.value === value)?.label ?? value,
   );
   const restriction = t("settings.permissions.grant.restriction", { values: LIST.format(values) });
-  return `${grantActions(grant)} · ${t(SCOPE_LABELS[grant.scope])} · ${restriction}`;
+  return `${grantBase(grant)} · ${restriction}`;
 }
 
 /** An other grant's row: its actions and scope, saying when a malformed or empty restriction is stored. */
 export function otherGrantLabel(grant: ProfileGrant): string {
-  const base = `${grantActions(grant)} · ${t(SCOPE_LABELS[grant.scope])}`;
+  const base = grantBase(grant);
   if (grant.onlyRecords === undefined || isWellFormedOnlyRecords(grant.onlyRecords)) return base;
   return `${base} · ${t("settings.permissions.grant.unknownRestriction")}`;
 }
 
-function grantActions(grant: ProfileGrant): string {
-  return grant.actions.map((action) => t(ACTION_LABELS[action])).join(", ");
+function grantBase(grant: ProfileGrant): string {
+  const actions = grant.actions.map((action) => actionLabel(action)).join(", ");
+  const scope = scopeLabel(grant.scope);
+  return actions === "" ? scope : `${actions} · ${scope}`;
+}
+
+function actionLabel(action: string): string {
+  const label = (ACTION_LABELS as Readonly<Record<string, MessageKey | undefined>>)[action];
+  return label === undefined ? action : t(label);
+}
+
+function scopeLabel(scope: string): string {
+  const label = (SCOPE_LABELS as Readonly<Record<string, MessageKey | undefined>>)[scope];
+  return label === undefined ? scope : t(label);
 }
 
 function restrictedValues(grant: ProfileGrant): readonly string[] {
-  const onlyRecords = grant.onlyRecords ?? {};
-  const key = Object.keys(onlyRecords)[0];
-  return key === undefined ? [] : (onlyRecords[key] ?? []);
+  if (!isWellFormedOnlyRecords(grant.onlyRecords)) return [];
+  const key = Object.keys(grant.onlyRecords)[0];
+  return key === undefined ? [] : (grant.onlyRecords[key] ?? []);
 }

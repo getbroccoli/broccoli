@@ -1,6 +1,19 @@
-import type { ProfileGrant } from "./profileGrid";
+import type { ProfileGrant, Scope } from "./profileGrid";
 
 type CatalogObject = { object: string; actions: readonly string[] };
+
+/** Every scope, in the order the saved grants name them. */
+export const SCOPES: readonly Scope[] = [
+  "self",
+  "direct_reports",
+  "all_reports",
+  "managers",
+  "all",
+];
+
+function isScope(value: string): value is Scope {
+  return SCOPES.includes(value as Scope);
+}
 
 /** Whether a stored `onlyRecords` names one property with a non-empty list of non-empty string values. */
 export function isWellFormedOnlyRecords(
@@ -33,6 +46,7 @@ export function otherGrants(
   return grants.filter((grant) => {
     if (isWellFormedOnlyRecords(grant.onlyRecords)) return false;
     if (grant.onlyRecords !== undefined) return true;
+    if (!isScope(grant.scope) || grant.actions.length === 0) return true;
     const offered = catalog.get(grant.object);
     if (!offered) return true;
     if (grant.actions.some((action) => !offered.includes(action))) return true;

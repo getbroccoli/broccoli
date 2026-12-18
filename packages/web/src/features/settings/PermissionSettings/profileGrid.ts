@@ -10,6 +10,8 @@ export type PermissionObject = string;
 /** The ordinary fields a row's View or Edit reaches: `"*"` for every one, or the named ones. */
 export type FieldLimits = readonly string[] | "*";
 
+import { SCOPES } from "./grantExtras";
+
 /** A grant as the editor saves it; the server gives it a key. */
 export type ProfileGrant = {
   object: PermissionObject;
@@ -17,10 +19,10 @@ export type ProfileGrant = {
   scope: Scope;
   fields?: FieldLimits;
   sensitiveFields?: readonly string[];
-  onlyRecords?: Readonly<Record<string, readonly string[]>>;
+  onlyRecords?: unknown;
 };
 
-export { otherGrants, restrictedGrants } from "./grantExtras";
+export { otherGrants, restrictedGrants, SCOPES } from "./grantExtras";
 
 /** The field limits of one row: the ordinary fields its Edit reaches, and the sensitive fields its View and Edit reach. */
 export type RowFields = {
@@ -36,15 +38,6 @@ export type SensitiveColumn = "sensitiveView" | "sensitiveEdit";
 export type Ticks = Partial<Record<Scope, readonly RecordAction[]>> & {
   fields?: Partial<Record<Scope, RowFields>>;
 };
-
-/** Every scope, in the order the saved grants name them. */
-export const SCOPES: readonly Scope[] = [
-  "self",
-  "direct_reports",
-  "all_reports",
-  "managers",
-  "all",
-];
 
 /** The actions that write fields, by the action each grant carries. */
 const FIELD_ACTIONS: readonly RecordAction[] = ["create", "update"];

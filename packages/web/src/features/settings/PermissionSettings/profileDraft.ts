@@ -3,7 +3,6 @@ import type { PermissionGrantInput, PermissionSettingsQuery } from "@/__generate
 import type { PermissionProfile } from "../cache";
 import { canonicalOnlyRecords, otherGrants, restrictedGrants } from "./grantExtras";
 import {
-  ACTIONS,
   clearSensitiveFields,
   grantsOf,
   type ProfileGrant,
@@ -158,26 +157,26 @@ export function offeredOperations(
   return (profile?.operations ?? []).filter((operation) => offered.has(operation));
 }
 
-/** The saved grants as the editor reads them, with their field and record limits; an unknown scope or action is left out. */
+/** The saved grants as the editor reads them, with their field and record limits; malformed values stay as stored. */
 export function gridGrants(grants: PermissionProfile["grants"] | null): ProfileGrant[] {
-  return (grants ?? []).flatMap(
-    ({ object, actions, scope, fields, sensitiveFields, onlyRecords }) =>
-      isScope(scope)
-        ? [
-            {
-              object,
-              actions: actions.filter((action) => isAction(action)),
-              scope,
-              ...(fields !== null ? { fields: fields.includes("*") ? "*" : fields } : {}),
-              ...(sensitiveFields !== null && sensitiveFields.length > 0
-                ? { sensitiveFields }
-                : {}),
-              ...(onlyRecords != null
-                ? { onlyRecords: onlyRecords as ProfileGrant["onlyRecords"] }
-                : {}),
-            },
-          ]
-        : [],
+  return (grants ?? []).map(
+    ({
+      object,
+      actions,
+      scope,
+      fields,
+      fieldsWildcard,
+      sensitiveFields,
+      onlyRecords,
+      hasOnlyRecords,
+    }) => ({
+      object,
+      actions: actions as ProfileGrant["actions"],
+      scope: scope as Scope,
+      ...(fields !== null ? { fields: fieldsWildcard ? "*" : fields } : {}),
+      ...(sensitiveFields !== null && sensitiveFields.length > 0 ? { sensitiveFields } : {}),
+      ...(onlyRecords !== null ? { onlyRecords } : hasOnlyRecords ? { onlyRecords: null } : {}),
+    }),
   );
 }
 
@@ -222,14 +221,6 @@ function sameOperations(left: readonly string[], right: readonly string[]): bool
   return left.length === right.length && left.every((operation) => right.includes(operation));
 }
 
-function isAction(value: string): value is RecordAction {
-  return ACTIONS.includes(value as RecordAction);
-}
-
-function isScope(value: string): value is Scope {
-  return SCOPES.includes(value as Scope);
-}
-
 /** The ticks without actions the catalog no longer offers, so a save never resubmits one; a field name outside its list stays, since it came from the stored grants. */
 function offeredTicks(ticks: Ticks, object: ObjectEntry): Ticks {
   const offered = new Set(object.actions);
@@ -258,7 +249,12 @@ function toInput({
     object,
     actions: [...actions],
     scope,
-    ...(fields !== undefined ? { fields: fields === "*" ? ["*"] : [...fields] } : {}),
+    ...(fields !== undefined
+      ? {
+          fields: fields === "*" ? ["*"] : [...fields],
+          ...(Array.isArray(fields) && fields.includes("*") ? { fieldsWildcard: false } : {}),
+        }
+      : {}),
     ...(sensitiveFields !== undefined && sensitiveFields.length > 0
       ? { sensitiveFields: [...sensitiveFields] }
       : {}),

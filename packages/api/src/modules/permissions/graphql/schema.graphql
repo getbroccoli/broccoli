@@ -64,8 +64,12 @@ type PermissionGrant {
   fields: [String!]
   "The sensitive fields the listed read or write actions reach; only a grant naming one reaches it."
   sensitiveFields: [String!]
+  "Whether the stored grant spells every ordinary field as the `\"*\"` wildcard rather than a list holding `\"*\"` as a field name."
+  fieldsWildcard: Boolean!
   "The registered property values the grant is narrowed to, one property per grant; malformed stored values show as stored."
   onlyRecords: JSON
+  "Whether the stored grant has an `onlyRecords` key, even when its stored value is null."
+  hasOnlyRecords: Boolean!
 }
 
 "One object the advanced editor offers."
@@ -118,6 +122,8 @@ input PermissionGrantInput {
   fields: [String!]
   "The sensitive fields the listed read or write actions reach; a grant listing `update` with any also lists `read`."
   sensitiveFields: [String!]
+  "Whether a `[\"*\"]` fields list means the wildcard `\"*\"` rather than a literal field name `\"*\"`; omitted means the wildcard."
+  fieldsWildcard: Boolean
   "The registered property values the grant is narrowed to, one property per grant."
   onlyRecords: JSON
 }

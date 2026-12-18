@@ -15,8 +15,10 @@ fragment PermissionProfileFields on PermissionProfile {
     actions
     scope
     fields
+    fieldsWildcard
     sensitiveFields
     onlyRecords
+    hasOnlyRecords
   }
   codeGrants {
     key
@@ -24,8 +26,10 @@ fragment PermissionProfileFields on PermissionProfile {
     actions
     scope
     fields
+    fieldsWildcard
     sensitiveFields
     onlyRecords
+    hasOnlyRecords
   }
 }
 

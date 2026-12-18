@@ -18,6 +18,8 @@ export function createResolvers(service: PermissionProfileService): Resolvers {
     PermissionGrant: {
       // The editor's `[String!]` spells the service's `"*"`, which means every ordinary editable field.
       fields: ({ fields }) => (fields === undefined ? null : fields === "*" ? ["*"] : [...fields]),
+      fieldsWildcard: ({ fields }) => fields === "*",
+      hasOnlyRecords: ({ onlyRecords }) => onlyRecords !== undefined,
     },
     PermissionProfile: {
       history: ({ key }, { first, after }, context) =>
@@ -85,16 +87,23 @@ function grantsToSave(
     readonly actions: readonly string[];
     readonly scope: string;
     readonly fields?: readonly string[] | null;
+    readonly fieldsWildcard?: boolean | null;
     readonly sensitiveFields?: readonly string[] | null;
     readonly onlyRecords?: unknown;
   }[],
 ): unknown {
-  return grants.map(({ object, actions, scope, fields, sensitiveFields, onlyRecords }) => ({
-    object,
-    actions,
-    scope,
-    ...(fields == null ? {} : { fields: fields.length === 1 && fields[0] === "*" ? "*" : fields }),
-    ...(sensitiveFields == null ? {} : { sensitiveFields }),
-    ...(onlyRecords == null ? {} : { onlyRecords }),
-  }));
+  return grants.map(
+    ({ object, actions, scope, fields, fieldsWildcard, sensitiveFields, onlyRecords }) => {
+      const wildcard =
+        fields != null && fields.length === 1 && fields[0] === "*" && fieldsWildcard !== false;
+      return {
+        object,
+        actions,
+        scope,
+        ...(fields == null ? {} : { fields: wildcard ? "*" : fields }),
+        ...(sensitiveFields == null ? {} : { sensitiveFields }),
+        ...(onlyRecords === undefined ? {} : { onlyRecords }),
+      };
+    },
+  );
 }
