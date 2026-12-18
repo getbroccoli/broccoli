@@ -9,13 +9,14 @@ import { t } from "../i18n";
 
 import { CategorySelect } from "./CategorySelect";
 import { type ExpenseValues, type LineValues, NEW_LINE, withoutSplit } from "./expenseValues";
+import { receiptMarksHeld } from "./receiptMarks";
 import { ForeignSpend, startForeign } from "./ForeignSpend";
 import { LinesEditor } from "./LinesEditor";
 import { VatRateSelect } from "./VatRateSelect";
 
 type Props = {
   values: ExpenseValues;
-  /** The expense as stored, so a mark hides once that field is edited. */
+  /** The expense as stored. A line edit hides the total, VAT and category marks together. */
   baseline: ExpenseValues;
   marks: readonly ExpenseReceiptField[];
   receiptTotal: Money | null;
@@ -258,38 +259,19 @@ function receiptNotes(
   receiptTotal: Money | null,
   currency: string,
 ) {
+  const held = receiptMarksHeld(baseline, values);
   const fromReceipt = (field: ExpenseReceiptField, same: boolean) =>
     same && marks.includes(field) ? t("expense.fromReceipt") : null;
   const live = linesSum(values.lines, currency)?.total ?? null;
   return {
-    merchant: fromReceipt("MERCHANT", values.merchant === baseline.merchant),
-    date: fromReceipt("SPEND_DATE", values.spendDate === baseline.spendDate),
-    total: fromReceipt("TOTAL", amountsMatch(values, baseline)),
-    category: values.split ? null : fromReceipt("CATEGORY", categoriesMatch(values, baseline)),
-    vat: !values.split && vatMatch(values, baseline) && marks.includes("VAT"),
-    currency: fromReceipt(
-      "CURRENCY",
-      JSON.stringify(values.foreign) === JSON.stringify(baseline.foreign),
-    ),
+    merchant: fromReceipt("MERCHANT", held.merchant),
+    date: fromReceipt("SPEND_DATE", held.date),
+    total: fromReceipt("TOTAL", held.total),
+    category: fromReceipt("CATEGORY", held.category),
+    vat: held.vat && marks.includes("VAT"),
+    currency: fromReceipt("CURRENCY", held.currency),
     mismatch: receiptMismatchText(receiptTotal, live),
   };
-}
-
-function amountsMatch(values: ExpenseValues, baseline: ExpenseValues): boolean {
-  return values.lines.every((line, index) => {
-    const before = baseline.lines[index];
-    return before ? line.amount === before.amount : line.amount.trim() === "";
-  });
-}
-
-function categoriesMatch(values: ExpenseValues, baseline: ExpenseValues): boolean {
-  return values.lines.every(
-    (line, index) => line.categoryId === (baseline.lines[index]?.categoryId ?? ""),
-  );
-}
-
-function vatMatch(values: ExpenseValues, baseline: ExpenseValues): boolean {
-  return values.lines.every((line, index) => line.vatRate === baseline.lines[index]?.vatRate);
 }
 
 function Mark({ text }: { text: string | null }) {

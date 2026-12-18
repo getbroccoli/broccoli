@@ -1,6 +1,11 @@
 import { expect, it } from "vitest";
 
-import { newValues, type TouchedField, valuesOnServer } from "./expenseValues";
+import {
+  newValues,
+  type TouchedField,
+  valuesAfterSettledSave,
+  valuesOnServer,
+} from "./expenseValues";
 
 it("takes the server values once a pending save lands", () => {
   const local = { ...newValues("2026-12-10"), merchant: " Pret " };
@@ -73,4 +78,17 @@ it("is clean when a touched merchant equals the server in valuesOf key order", (
 
   expect(result.dirty).toBe(false);
   expect(JSON.stringify(result.values)).toBe(JSON.stringify(server));
+});
+
+it("takes the server values after a settled save even when they match the baseline", () => {
+  const server = newValues("2026-12-10");
+  const line = server.lines[0];
+  if (!line) throw new Error("missing line");
+  server.lines = [{ ...line, amount: "11.40" }];
+
+  const result = valuesAfterSettledSave(server);
+
+  expect(result.values).toEqual(server);
+  expect(result.dirty).toBe(false);
+  expect(result.touched.size).toBe(0);
 });

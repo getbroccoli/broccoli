@@ -1,5 +1,5 @@
-import type { Files, ReceiptReadResult, ReceiptReading } from "@getbroccoli/sdk/files";
-import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import type { Transact } from "@getbroccoli/sdk/db";
+import type { ReceiptReading } from "@getbroccoli/sdk/files";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
@@ -9,9 +9,14 @@ import {
   expensesServices,
   expensesTeam,
   test,
+  attach,
+  deliver,
+  expenseOf,
+  field,
+  preparedScan,
+  servicesWith,
+  UNREAD_FIELDS,
 } from "#test/support";
-
-import { EXPENSE_RECORD_TYPE } from "./expenseRecordType";
 
 test("refuses a read-only agent preparing a receipt", async ({ orm, seed }) => {
   const { services } = servicesWith(orm);
@@ -62,50 +67,6 @@ test("refuses a manager clearing a rejected report's scanned fields", async ({
 type Services = ReturnType<typeof expensesServices>;
 type ReceiptReadingPatch = Partial<ReceiptReading>;
 
-interface FakeFilesOptions {
-  queue?: boolean;
-  available?: boolean;
-}
-
-const UNREAD = { unread: "missing" } as const;
-
-const UNREAD_FIELDS: ReceiptReading = {
-  merchant: UNREAD,
-  date: UNREAD,
-  total: UNREAD,
-  currency: UNREAD,
-  net: UNREAD,
-  vatAmount: UNREAD,
-  vatRate: UNREAD,
-  tip: UNREAD,
-  discount: UNREAD,
-  receiptNumber: UNREAD,
-  country: UNREAD,
-  categoryName: UNREAD,
-  items: UNREAD,
-};
-
-function fakeFiles({ queue = true, available = true }: FakeFilesOptions = {}) {
-  const reads: { attachmentId: string; categoryNames: readonly string[] }[] = [];
-  const files: Files = {
-    readReceipt: (_tx, { attachmentId, categoryNames = [] }) => {
-      reads.push({ attachmentId, categoryNames });
-      return Promise.resolve(queue);
-    },
-    receiptReadingAvailable: () => Promise.resolve(available),
-  };
-  return { files, reads };
-}
-
-function servicesWith(orm: Orm, options: FakeFilesOptions = {}) {
-  const { files, reads } = fakeFiles(options);
-  return { services: expensesServices(orm, undefined, { files }), reads };
-}
-
-function field(value: string, confidence = 0.8) {
-  return { value, confidence };
-}
-
 function pretReading(overrides: ReceiptReadingPatch = {}): ReceiptReading {
   return {
     ...UNREAD_FIELDS,
@@ -119,37 +80,6 @@ function pretReading(overrides: ReceiptReadingPatch = {}): ReceiptReading {
   };
 }
 
-function attach(services: Services, transact: Transact, ctx: SecurityContext, expenseId: string) {
-  return transact((tx) =>
-    services.records.trusted(tx).addAttachment(ctx, {
-      recordType: EXPENSE_RECORD_TYPE,
-      recordId: expenseId,
-      name: "receipt.txt",
-      bytes: Buffer.from("receipt"),
-    }),
-  );
-}
-
-async function preparedScan(services: Services, ctx: SecurityContext, transact: Transact) {
-  const expense = await services.expenses.prepareReceipt(ctx);
-  const attachment = await attach(services, transact, ctx, expense.id);
-  await services.expenses.syncReceipt(ctx, {
-    expenseId: expense.id,
-    attachmentId: attachment.id,
-    removed: false,
-  });
-  return { expenseId: expense.id, attachmentId: attachment.id };
-}
-
-function deliver(
-  services: Services,
-  transact: Transact,
-  attachmentId: string,
-  result: ReceiptReadResult,
-) {
-  return transact((tx) => services.expenses.applyReceiptRead(tx, { attachmentId, ...result }));
-}
-
 async function filledReceipt(services: Services, ctx: SecurityContext, transact: Transact) {
   const { expenseId, attachmentId } = await preparedScan(services, ctx, transact);
   await deliver(services, transact, attachmentId, {
@@ -157,12 +87,6 @@ async function filledReceipt(services: Services, ctx: SecurityContext, transact:
     reading: pretReading(),
   });
   return { expenseId, attachmentId };
-}
-
-function expenseOf(services: Services, ctx: SecurityContext, expenseId: string) {
-  return services.expenses
-    .readExpenses(ctx, [expenseId])
-    .then((expenses) => expenses.get(expenseId)!);
 }
 
 async function rejectClaim(services: Services, managerCtx: SecurityContext) {

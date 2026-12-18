@@ -24,6 +24,17 @@ export {
   rejectLast,
 } from "./expenses";
 export {
+  attach,
+  deliver,
+  expenseOf,
+  fakeFiles,
+  field,
+  preparedScan,
+  servicesWith,
+  UNREAD,
+  UNREAD_FIELDS,
+} from "./receiptScan";
+export {
   expensesAgent,
   expensesEmployee,
   expensesServices,

@@ -1,5 +1,5 @@
 import { sql, type Orm, type Transact } from "@getbroccoli/sdk/db";
-import type { Files, ReceiptReadResult, ReceiptReading } from "@getbroccoli/sdk/files";
+import type { ReceiptReading } from "@getbroccoli/sdk/files";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
@@ -11,14 +11,18 @@ import {
   expensesServices,
   expensesTeam,
   test,
+  deliver,
+  expenseOf,
+  field,
+  preparedScan,
+  servicesWith,
+  UNREAD,
 } from "#test/support";
-
-import { EXPENSE_RECORD_TYPE } from "./expenseRecordType";
 
 test("stores and marks the fields a receipt reading fills", async ({ orm, seed, transact }) => {
   const { services } = servicesWith(orm);
   const employee = await expensesEmployee(orm, seed);
-  const { expenseId, attachmentId } = await preparedScan(services, employee, transact);
+  const { expenseId, attachmentId } = await preparedScan(services, employee.ctx, transact);
 
   await deliver(services, transact, attachmentId, { status: "read", reading: pretReading() });
 
@@ -67,7 +71,7 @@ test("applies only the first reading delivered for an attachment", async ({
 test("stops a pending scan when the reading fails", async ({ orm, seed, transact }) => {
   const { services } = servicesWith(orm);
   const employee = await expensesEmployee(orm, seed);
-  const { expenseId, attachmentId } = await preparedScan(services, employee, transact);
+  const { expenseId, attachmentId } = await preparedScan(services, employee.ctx, transact);
 
   await deliver(services, transact, attachmentId, { status: "failed", reason: "unavailable" });
 
@@ -92,7 +96,7 @@ test("applies only confident fields and active categories from a reading", async
     ({ name }) => name === "Training",
   )!;
   await services.categories.changeCategory(ADMIN, { ...training, active: false });
-  const { expenseId, attachmentId } = await preparedScan(services, employee, transact);
+  const { expenseId, attachmentId } = await preparedScan(services, employee.ctx, transact);
 
   await deliver(services, transact, attachmentId, {
     status: "read",
@@ -122,7 +126,7 @@ test("converts a euro receipt at the ECB rate stored for its date", async ({
   await orm.execute(
     sql`insert into exchange_rates (currency, date, per_eur) values (${"GBP"}, ${"2026-12-08"}, ${"0.8624000000"})`,
   );
-  const { expenseId, attachmentId } = await preparedScan(services, employee, transact);
+  const { expenseId, attachmentId } = await preparedScan(services, employee.ctx, transact);
 
   await deliver(services, transact, attachmentId, { status: "read", reading: eurReading() });
 
@@ -145,7 +149,7 @@ test("converts a euro receipt at the ECB rate stored for its date", async ({
 test("keeps the receipt total when no exchange rate is stored", async ({ orm, seed, transact }) => {
   const { services } = servicesWith(orm);
   const employee = await expensesEmployee(orm, seed);
-  const { expenseId, attachmentId } = await preparedScan(services, employee, transact);
+  const { expenseId, attachmentId } = await preparedScan(services, employee.ctx, transact);
 
   await deliver(services, transact, attachmentId, { status: "read", reading: eurReading() });
 
@@ -163,7 +167,7 @@ test("keeps the receipt total when no exchange rate is stored", async ({ orm, se
 test("writes no history line when a reading fills the expense", async ({ orm, seed, transact }) => {
   const { services } = servicesWith(orm);
   const employee = await expensesEmployee(orm, seed);
-  const { expenseId, attachmentId } = await preparedScan(services, employee, transact);
+  const { expenseId, attachmentId } = await preparedScan(services, employee.ctx, transact);
   const before = await services.expenses.readHistory(employee.ctx, expenseId, {});
 
   await deliver(services, transact, attachmentId, { status: "read", reading: pretReading() });
@@ -207,39 +211,11 @@ type Employee = Awaited<ReturnType<typeof expensesEmployee>>;
 type Seed = Parameters<typeof expensesEmployee>[1];
 type ReceiptReadingPatch = Partial<ReceiptReading>;
 
-interface FakeFilesOptions {
-  queue?: boolean;
-  available?: boolean;
-}
-
-const UNREAD = { unread: "missing" } as const;
-
 const UNREAD_FIELDS = Object.fromEntries(
   "merchant date total currency net vatAmount vatRate tip discount receiptNumber country categoryName items"
     .split(" ")
     .map((name) => [name, UNREAD]),
 ) as unknown as ReceiptReading;
-
-function fakeFiles({ queue = true, available = true }: FakeFilesOptions = {}) {
-  const reads: { attachmentId: string; categoryNames: readonly string[] }[] = [];
-  const files: Files = {
-    readReceipt: (_tx, { attachmentId, categoryNames = [] }) => {
-      reads.push({ attachmentId, categoryNames });
-      return Promise.resolve(queue);
-    },
-    receiptReadingAvailable: () => Promise.resolve(available),
-  };
-  return { files, reads };
-}
-
-function servicesWith(orm: Orm, options: FakeFilesOptions = {}) {
-  const { files, reads } = fakeFiles(options);
-  return { services: expensesServices(orm, undefined, { files }), reads };
-}
-
-function field(value: string, confidence = 0.8) {
-  return { value, confidence };
-}
 
 function reading(overrides: ReceiptReadingPatch = {}): ReceiptReading {
   return { ...UNREAD_FIELDS, ...overrides };
@@ -266,55 +242,18 @@ function eurReading(): ReceiptReading {
   });
 }
 
-function attach(services: Services, transact: Transact, ctx: SecurityContext, expenseId: string) {
-  return transact((tx) =>
-    services.records.trusted(tx).addAttachment(ctx, {
-      recordType: EXPENSE_RECORD_TYPE,
-      recordId: expenseId,
-      name: "receipt.txt",
-      bytes: Buffer.from("receipt"),
-    }),
-  );
-}
-
-async function preparedScan(services: Services, employee: Employee, transact: Transact) {
-  const expense = await services.expenses.prepareReceipt(employee.ctx);
-  const attachment = await attach(services, transact, employee.ctx, expense.id);
-  await services.expenses.syncReceipt(employee.ctx, {
-    expenseId: expense.id,
-    attachmentId: attachment.id,
-    removed: false,
-  });
-  return { expenseId: expense.id, attachmentId: attachment.id };
-}
-
-function deliver(
-  services: Services,
-  transact: Transact,
-  attachmentId: string,
-  result: ReceiptReadResult,
-) {
-  return transact((tx) => services.expenses.applyReceiptRead(tx, { attachmentId, ...result }));
-}
-
 async function filledReceipt(
   services: Services,
   employee: Employee,
   transact: Transact,
   overrides: ReceiptReadingPatch = {},
 ) {
-  const { expenseId, attachmentId } = await preparedScan(services, employee, transact);
+  const { expenseId, attachmentId } = await preparedScan(services, employee.ctx, transact);
   await deliver(services, transact, attachmentId, {
     status: "read",
     reading: pretReading(overrides),
   });
   return { expenseId, attachmentId };
-}
-
-function expenseOf(services: Services, ctx: SecurityContext, expenseId: string) {
-  return services.expenses
-    .readExpenses(ctx, [expenseId])
-    .then((expenses) => expenses.get(expenseId)!);
 }
 
 async function claimedFilledReceipt(

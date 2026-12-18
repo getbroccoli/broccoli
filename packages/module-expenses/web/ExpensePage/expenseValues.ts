@@ -143,6 +143,15 @@ export function valuesOnServer(
   return { values, touched, dirty: !sameValues(values, server) };
 }
 
+/** The form after a save has landed. The server wins even when it matches the baseline, so normalised text does not stay dirty. */
+export function valuesAfterSettledSave(server: ExpenseValues): {
+  values: ExpenseValues;
+  touched: ReadonlySet<TouchedField>;
+  dirty: false;
+} {
+  return { values: server, touched: new Set(), dirty: false };
+}
+
 function sameValues(left: ExpenseValues, right: ExpenseValues): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }

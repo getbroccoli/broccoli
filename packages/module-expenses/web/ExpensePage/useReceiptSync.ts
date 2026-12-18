@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import { t } from "../i18n";
 
-import { attachmentSyncs } from "./receiptSyncs";
+import { attachmentSyncs, runReceiptSyncs } from "./receiptSyncs";
 
 type Sync = (call: { attachmentId: string; removed: boolean }) => Promise<unknown>;
 
@@ -18,10 +18,10 @@ export function useReceiptSync(expenseId: string, sync: Sync): void {
     const nextIds = ids.length === 0 ? [] : ids.split("\0");
     const next = attachmentSyncs(seen.current, nextIds);
     seen.current = next.seen;
-    for (const call of next.calls) {
-      void sync(call).catch(() => {
+    void runReceiptSyncs(next.calls, (call) =>
+      sync(call).catch(() => {
         toast(t(call.removed ? "expenses.scanClearFailed" : "expenses.scanFailed"));
-      });
-    }
+      }),
+    );
   }, [listed.loading, ids, sync]);
 }

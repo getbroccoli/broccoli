@@ -1,5 +1,5 @@
 import { usePayloadMutation, useQuery } from "@getbroccoli/web-sdk/data";
-import { RecordAttachments } from "@getbroccoli/web-sdk/records";
+import { RecordAttachments, useRecordAttachments } from "@getbroccoli/web-sdk/records";
 import { useParams } from "@getbroccoli/web-sdk/router";
 import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { Button, Skeleton } from "@getbroccoli/web-sdk/ui";
@@ -18,7 +18,6 @@ import { ClaimDialog } from "../ExpensesPage/ClaimDialog";
 import { expenseDay, RECEIPT_POLL_MS, saveFailureText } from "../expenseText";
 import { t } from "../i18n";
 import { MileageExpense } from "../MileagePage/MileageExpense";
-import { postReceiptAttachment } from "../receiptUpload";
 
 import { WarningChips } from "../WarningChips";
 
@@ -71,6 +70,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
   const [sync, { loading: readingFile }] = usePayloadMutation(SyncReceiptDocument, {
     refetch: [ExpenseDocument, MyExpensesDocument],
   });
+  const files = useRecordAttachments("expenses.Expense", expense.id);
   const claimable = expense.status === "NOT_CLAIMED" || expense.status === "REJECTED";
   const date = expenseDay(expense.spendDate, expense.createdAt);
   const initial = valuesOf(expense, companyToday(), form.data?.expenseCurrency ?? "");
@@ -121,7 +121,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
             <ReceiptDrop
               reading={expense.readingReceipt}
               busy={readingFile}
-              onFile={(file) => void attachReceipt(file, expense.id, sync)}
+              onFile={(file) => void attachReceipt(file, expense.id, files.upload, sync)}
               onSkip={() => setByHand(true)}
             />
           )}
@@ -171,17 +171,22 @@ function emptyReceipt(expense: ExpensePartsFragment): boolean {
 async function attachReceipt(
   file: File,
   expenseId: string,
+  upload: ((file: File) => Promise<{ id: string } | { refusal: string }>) | undefined,
   sync: (options: {
     variables: { input: { expenseId: string; attachmentId: string; removed: boolean } };
   }) => Promise<unknown>,
 ) {
-  const attachmentId = await postReceiptAttachment(file, expenseId);
-  if (!attachmentId) {
+  if (!upload) {
+    toast(t("expenses.scanFailed"));
+    return;
+  }
+  const outcome = await upload(file);
+  if ("refusal" in outcome) {
     toast(t("expenses.scanFailed"));
     return;
   }
   try {
-    await sync({ variables: { input: { expenseId, attachmentId, removed: false } } });
+    await sync({ variables: { input: { expenseId, attachmentId: outcome.id, removed: false } } });
   } catch {
     toast(t("expenses.scanFailed"));
   }

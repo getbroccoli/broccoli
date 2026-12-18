@@ -7,7 +7,12 @@ import type { Money } from "../expenseText";
 import { t } from "../i18n";
 
 import { ExpenseFields } from "./ExpenseFields";
-import { type ExpenseValues, type TouchedField, valuesOnServer } from "./expenseValues";
+import {
+  type ExpenseValues,
+  type TouchedField,
+  valuesAfterSettledSave,
+  valuesOnServer,
+} from "./expenseValues";
 
 type Props = {
   initial: ExpenseValues;
@@ -41,10 +46,14 @@ export function ExpenseEditor({
   const [touched, setTouched] = useState<ReadonlySet<TouchedField>>(new Set());
   const [baseline, setBaseline] = useState(initial);
   const [pendingSave, setPendingSave] = useState<ExpenseValues | null>(null);
+  const [settledSave, setSettledSave] = useState(false);
   const initialKey = JSON.stringify(initial);
-  if (initialKey !== JSON.stringify(baseline)) {
-    const next = valuesOnServer(values, touched, baseline, initial, pendingSave);
+  if (settledSave || initialKey !== JSON.stringify(baseline)) {
+    const next = settledSave
+      ? valuesAfterSettledSave(initial)
+      : valuesOnServer(values, touched, baseline, initial, pendingSave);
     if (pendingSave !== null) setPendingSave(null);
+    if (settledSave) setSettledSave(false);
     setBaseline(initial);
     setValues(next.values);
     setTouched(next.touched);
@@ -63,7 +72,10 @@ export function ExpenseEditor({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setPendingSave(values);
-    void onSave(values).catch(() => setPendingSave(null));
+    void onSave(values).then(
+      () => setSettledSave(true),
+      () => setPendingSave(null),
+    );
   };
 
   return (

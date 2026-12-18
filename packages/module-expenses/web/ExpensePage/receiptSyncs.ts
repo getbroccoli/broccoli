@@ -21,3 +21,11 @@ export function attachmentSyncs(
   ];
   return { seen: next, calls };
 }
+
+/** Runs each sync to completion before the next. A replacement removes the old file before it queues the new one. */
+export async function runReceiptSyncs(
+  calls: readonly ReceiptSyncCall[],
+  sync: (call: ReceiptSyncCall) => Promise<unknown>,
+): Promise<void> {
+  for (const call of calls) await sync(call);
+}
