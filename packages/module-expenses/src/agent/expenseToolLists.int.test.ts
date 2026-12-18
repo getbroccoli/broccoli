@@ -14,7 +14,7 @@ import { LIST_MY_CLAIMS, LIST_MY_EXPENSES } from "./expenseToolDefinitions";
 const ORIGIN = "https://broccoli.example.com";
 
 test("lists categories with the id a new line uses", async ({ orm, seed }) => {
-  const { services, tools } = expenseAgentTools(orm);
+  const { services, tools } = await expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
 
   const listed = await tools.listCategories(agent);
@@ -24,7 +24,7 @@ test("lists categories with the id a new line uses", async ({ orm, seed }) => {
 });
 
 test("returns the next page of expenses after the first", async ({ orm, seed }) => {
-  const { services, tools } = expenseAgentTools(orm);
+  const { services, tools } = await expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
   await tools.addExpense(agent, await mealInput(services, "2026-12-01", "Older"), ORIGIN);
   await tools.addExpense(agent, await mealInput(services, "2026-12-10", "Newer"), ORIGIN);
@@ -39,7 +39,7 @@ test("returns the next page of expenses after the first", async ({ orm, seed }) 
 });
 
 test("lists only the expense statuses asked for", async ({ orm, seed }) => {
-  const { services, tools } = expenseAgentTools(orm);
+  const { services, tools } = await expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
   const claimed = await tools.addExpense(agent, await mealInput(services, "2026-12-02"), ORIGIN);
   const open = await tools.addExpense(agent, await mealInput(services, "2026-12-03"), ORIGIN);
@@ -51,7 +51,7 @@ test("lists only the expense statuses asked for", async ({ orm, seed }) => {
 });
 
 test("returns the next page of claims after the first", async ({ orm, seed }) => {
-  const { services, tools } = expenseAgentTools(orm);
+  const { services, tools } = await expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
   const earlier = await tools.addExpense(agent, await mealInput(services, "2026-12-01"), ORIGIN);
   const later = await tools.addExpense(agent, await mealInput(services, "2026-12-02"), ORIGIN);
@@ -68,7 +68,7 @@ test("returns the next page of claims after the first", async ({ orm, seed }) =>
 });
 
 test("refuses a fractional page size after the input schema accepts it", async ({ orm, seed }) => {
-  const { tools } = expenseAgentTools(orm);
+  const { tools } = await expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
   const fractional = { first: 10.5 };
   const small = { first: 0 };

@@ -10,8 +10,14 @@ import { expensesServices } from "./services";
 type Services = ReturnType<typeof expensesServices>;
 
 /** The agent tool service on this database, wired like the module. */
-export function expenseAgentTools(orm: Orm) {
+export async function expenseAgentTools(orm: Orm) {
   const services = expensesServices(orm);
+  // A meal with no file is over the default £0 receipt rule. These tests cover the tools.
+  await services.settings.update(ADMIN, {
+    vatRegistered: true,
+    receiptRequiredAbove: "100000.00",
+    maxSpendAgeDays: 90,
+  });
   return {
     services,
     tools: createExpenseAgentToolService({
