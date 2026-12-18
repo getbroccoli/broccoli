@@ -14,10 +14,7 @@ export type LabelObject = {
 };
 
 /** A restricted grant's row: its actions, scope and the value labels its restriction names. */
-export function restrictedGrantLabel(
-  grant: ProfileGrant,
-  objects: readonly LabelObject[],
-): string {
+export function restrictedGrantLabel(grant: ProfileGrant, objects: readonly LabelObject[]): string {
   const property = objects.find((one) => one.object === grant.object)?.property;
   const values = restrictedValues(grant).map(
     (value) => property?.values.find((one) => one.value === value)?.label ?? value,

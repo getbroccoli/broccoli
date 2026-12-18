@@ -77,8 +77,7 @@ function riskyLinesOf(
   };
   const draft: ProfileAccess = {
     grants:
-      changedGrantsOf(objects, ticks, profile, extraGrants) ??
-      gridGrants(profile?.grants ?? null),
+      changedGrantsOf(objects, ticks, profile, extraGrants) ?? gridGrants(profile?.grants ?? null),
     operations: operations.allowed,
   };
   return profileRisks(loaded, draft).map((risk) => riskLabel(risk, objects));

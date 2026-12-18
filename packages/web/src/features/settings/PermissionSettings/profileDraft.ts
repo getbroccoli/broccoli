@@ -45,10 +45,7 @@ export function extraGrantsOf(
 }
 
 /** The list without the first grant canonically equal to `grant`, ignoring list and object-key orders. */
-export function withoutGrant(
-  list: readonly ProfileGrant[],
-  grant: ProfileGrant,
-): ProfileGrant[] {
+export function withoutGrant(list: readonly ProfileGrant[], grant: ProfileGrant): ProfileGrant[] {
   const target = canonicalGrant(grant);
   const index = list.findIndex((one) => canonicalGrant(one) === target);
   return index === -1 ? [...list] : [...list.slice(0, index), ...list.slice(index + 1)];
@@ -175,7 +172,9 @@ export function gridGrants(grants: PermissionProfile["grants"] | null): ProfileG
               ...(sensitiveFields !== null && sensitiveFields.length > 0
                 ? { sensitiveFields }
                 : {}),
-              ...(onlyRecords != null ? { onlyRecords: onlyRecords as ProfileGrant["onlyRecords"] } : {}),
+              ...(onlyRecords != null
+                ? { onlyRecords: onlyRecords as ProfileGrant["onlyRecords"] }
+                : {}),
             },
           ]
         : [],

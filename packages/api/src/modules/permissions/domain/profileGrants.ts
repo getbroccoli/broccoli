@@ -89,8 +89,8 @@ function describeOnlyRecords(onlyRecords: unknown): string {
   if (typeof onlyRecords !== "object" || onlyRecords === null || Array.isArray(onlyRecords)) {
     return `onlyRecords ${JSON.stringify(canonicalOnlyRecords(onlyRecords))}`;
   }
-  const entries = Object.entries(onlyRecords as Record<string, unknown>).toSorted(([left], [right]) =>
-    left.localeCompare(right),
+  const entries = Object.entries(onlyRecords as Record<string, unknown>).toSorted(
+    ([left], [right]) => left.localeCompare(right),
   );
   const described = entries
     .map(([key, value]) =>
@@ -120,9 +120,7 @@ function canonicalGrants(grants: readonly ProfileGrant[]): string {
           scope,
           fields: namedFields(fields)?.toSorted() ?? fields,
           sensitiveFields: [...(sensitiveFields ?? [])].toSorted(),
-          ...(onlyRecords === undefined
-            ? {}
-            : { onlyRecords: canonicalOnlyRecords(onlyRecords) }),
+          ...(onlyRecords === undefined ? {} : { onlyRecords: canonicalOnlyRecords(onlyRecords) }),
         }),
       ),
     )

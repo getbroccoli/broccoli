@@ -27,10 +27,7 @@ export function permissionCatalog(
   stillNamed?: (recordType: RecordType) => StillNamedFields,
 ): PermissionCatalog {
   const registrations = registrationsByObject(recordTypes);
-  const catalog = new Map<
-    string,
-    PermissionCatalog[string] & { actions: RecordAction[] }
-  >();
+  const catalog = new Map<string, PermissionCatalog[string] & { actions: RecordAction[] }>();
   for (const grant of definitions.ADMIN.grants) {
     // Bank details are granted only by code: built-in profiles and module core grants.
     if (grant.object === "bank_account") continue;

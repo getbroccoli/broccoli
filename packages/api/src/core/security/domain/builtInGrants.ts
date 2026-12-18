@@ -70,7 +70,8 @@ function rowsOf(codeGrants: readonly Grant[], submitted: readonly DraftGrant[]):
     rows.set(key, row);
     return row;
   };
-  for (const grant of codeGrants) rowOf(grant.object, grant.scope, grant.onlyRecords).code.push(grant);
+  for (const grant of codeGrants)
+    rowOf(grant.object, grant.scope, grant.onlyRecords).code.push(grant);
   for (const grant of submitted) {
     rowOf(grant.object, grant.scope, grant.onlyRecords).submitted.push(grant);
   }
