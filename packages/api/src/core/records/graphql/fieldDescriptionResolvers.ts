@@ -1,7 +1,7 @@
 import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 
 import { perRequest, type Resolvers } from "../../graphql";
-import type { FieldDescription } from "@getbroccoli/sdk/records";
+import { publicRecordType, type FieldDescription } from "@getbroccoli/sdk/records";
 
 /** How a record type's fields read through `FieldDescriptionInfo`, with absent flags as false. */
 export function fieldDescriptionResolvers(
@@ -19,7 +19,7 @@ export function fieldDescriptionResolvers(
           ? currentCurrency(context)
           : (field.currency ?? null),
       anyCurrency: (field) => moneyAllowsAnyCurrency(field),
-      to: ({ to }) => to ?? null,
+      to: ({ to }) => (to ? publicRecordType(to) : null),
       filterable: ({ filterable }) => filterable ?? false,
       sortable: ({ sortable }) => sortable ?? false,
       searchable: ({ searchable }) => searchable ?? false,

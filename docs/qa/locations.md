@@ -50,3 +50,12 @@ Add a second set of terms first: in the database, or by finishing setup with tim
 ## Access
 
 - [ ] Signed in as an employee who is not an admin, `/settings` and `/settings/locations` redirect to People.
+
+## Records that link to a location
+
+With the example module loaded as in [module records](module-records.md#setup), at 1440 and 390 px:
+
+- [ ] On an item's page, Location offers every location by name; choosing "London office" saves it, and History reads "You set location to London office".
+- [ ] On All items (`/all-items`), the Location column shows "London office", and the filter "Location is any of London office" lists only the items there.
+- [ ] Renaming "London office" to "London HQ" here shows "London HQ" on the item's page and in its list; History keeps the name it had when set.
+- [ ] Deleting a location an item links to leaves the item with no location.
