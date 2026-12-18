@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-import { EXPENSE_STATUSES } from "../db";
+import { EXPENSE_STATUSES } from "../app";
 import { MILEAGE_VEHICLES, VAT_RATES } from "../domain";
 
-/** How many expenses or claims one agent call returns. The app pages the rest. */
+/** The most expenses or claims one agent call returns. The next page starts at `after`. */
 export const AGENT_PAGE = 50;
 
 const DATE = z.string().describe("A calendar date, YYYY-MM-DD, not in the future.");
@@ -55,7 +55,12 @@ const CLAIM_SUMMARY = z.object({
 });
 
 const PAGE = {
-  first: z.number().optional().describe("How many to return, at most 50."),
+  first: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe("How many to return, at most 50. A larger whole number is capped."),
   after: z
     .string()
     .nullable()

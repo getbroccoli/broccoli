@@ -9,10 +9,10 @@ import {
   EXPENSE_RECORD_TYPE,
   type ExpenseInput,
   type ExpenseService,
+  type ExpenseStatus,
   type ExpenseView,
   type MileageInput,
 } from "../app";
-import type { ExpenseStatus } from "../db";
 import {
   type AgentCategoryList,
   type AgentClaimDetail,
@@ -29,19 +29,6 @@ import {
   appLink,
 } from "./expenseAnswers";
 import { AGENT_PAGE } from "./expenseToolDefinitions";
-
-/** One page of the person's expenses. Omit `statuses` to list every status. */
-export interface AgentExpensePage {
-  first?: number;
-  after?: string | null;
-  statuses?: readonly ExpenseStatus[] | null;
-}
-
-/** One page of the person's claims. */
-export interface AgentClaimPage {
-  first?: number;
-  after?: string | null;
-}
 
 /** What the person's agent may do with expenses: their own, under the same rules as the screens. */
 export interface ExpenseAgentToolService {
@@ -85,6 +72,19 @@ export interface ExpenseAgentToolService {
     input: { expenseIds: readonly string[]; title: string | null },
     origin: string,
   ) => Promise<AgentClaimSummary>;
+}
+
+/** One page of the person's expenses. Omit `statuses` to list every status. */
+export interface AgentExpensePage {
+  first?: number;
+  after?: string | null;
+  statuses?: readonly ExpenseStatus[] | null;
+}
+
+/** One page of the person's claims. */
+export interface AgentClaimPage {
+  first?: number;
+  after?: string | null;
 }
 
 /** The agent's expense tools, calling the same services as the screens. */
@@ -203,9 +203,7 @@ async function namesById(categories: CategoryService, ctx: SecurityContext) {
   return new Map(listed.map(({ id, name }) => [id, name]));
 }
 
-/** At most one agent page. A missing or too-small size still returns one row. */
+/** At most one agent page. A missing size is that maximum. */
 function pageSize(first: number | undefined): number {
-  if (first === undefined) return AGENT_PAGE;
-  if (!Number.isInteger(first) || first < 1) return 1;
-  return Math.min(first, AGENT_PAGE);
+  return Math.min(first ?? AGENT_PAGE, AGENT_PAGE);
 }

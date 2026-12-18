@@ -1,14 +1,16 @@
-import type { Orm } from "@getbroccoli/sdk/db";
-
-import { categoryId, expect, expensesAgent, expensesServices, test } from "#test/support";
-
-import type { ExpenseInput } from "../app";
-import { createExpenseAgentToolService } from "./expenseToolService";
+import {
+  categoryId,
+  expect,
+  expenseAgentTools,
+  expensesAgent,
+  mealInput,
+  test,
+} from "#test/support";
 
 const ORIGIN = "https://broccoli.example.com";
 
 test("lists categories with the id a new line uses", async ({ orm, seed }) => {
-  const { services, tools } = agentTools(orm);
+  const { services, tools } = expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
 
   const listed = await tools.listCategories(agent);
@@ -18,7 +20,7 @@ test("lists categories with the id a new line uses", async ({ orm, seed }) => {
 });
 
 test("returns the next page of expenses after the first", async ({ orm, seed }) => {
-  const { services, tools } = agentTools(orm);
+  const { services, tools } = expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
   await tools.addExpense(agent, await mealInput(services, "2026-12-01", "Older"), ORIGIN);
   await tools.addExpense(agent, await mealInput(services, "2026-12-10", "Newer"), ORIGIN);
@@ -33,7 +35,7 @@ test("returns the next page of expenses after the first", async ({ orm, seed }) 
 });
 
 test("lists only the expense statuses asked for", async ({ orm, seed }) => {
-  const { services, tools } = agentTools(orm);
+  const { services, tools } = expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
   const claimed = await tools.addExpense(agent, await mealInput(services, "2026-12-02"), ORIGIN);
   const open = await tools.addExpense(agent, await mealInput(services, "2026-12-03"), ORIGIN);
@@ -45,7 +47,7 @@ test("lists only the expense statuses asked for", async ({ orm, seed }) => {
 });
 
 test("returns the next page of claims after the first", async ({ orm, seed }) => {
-  const { services, tools } = agentTools(orm);
+  const { services, tools } = expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
   const earlier = await tools.addExpense(agent, await mealInput(services, "2026-12-01"), ORIGIN);
   const later = await tools.addExpense(agent, await mealInput(services, "2026-12-02"), ORIGIN);
@@ -61,37 +63,11 @@ test("returns the next page of claims after the first", async ({ orm, seed }) =>
   expect(second.hasMore).toBe(false);
 });
 
-type Services = ReturnType<typeof expensesServices>;
+test("refuses a page size that is not a whole number", async ({ orm, seed }) => {
+  const { tools } = expenseAgentTools(orm);
+  const { agent } = await expensesAgent(orm, seed);
 
-function agentTools(orm: Orm) {
-  const services = expensesServices(orm);
-  return {
-    services,
-    tools: createExpenseAgentToolService({
-      expenses: services.expenses,
-      claims: services.claims,
-      records: services.records,
-      categories: services.categories,
-    }),
-  };
-}
-
-async function mealInput(
-  services: Services,
-  spendDate: string,
-  merchant = "Pret",
-): Promise<ExpenseInput> {
-  return {
-    spendDate,
-    merchant,
-    description: null,
-    lines: [
-      {
-        categoryId: await categoryId(services, "Meals"),
-        description: null,
-        amount: "4.20",
-        vatRate: "standard_20",
-      },
-    ],
-  };
-}
+  await expect(tools.listMyExpenses(agent, ORIGIN, { first: 10.5 })).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+  });
+});

@@ -1,25 +1,23 @@
 import { NO_EMPLOYEE } from "@getbroccoli/sdk/agents";
 import { addDays, todayInLondon } from "@getbroccoli/sdk/dates";
-import type { Orm } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   categoryId,
   EMPLOYEE,
   expect,
+  expenseAgentTools,
   expensesAgent,
   expensesEmployee,
   expensesServices,
+  mealInput,
   test,
 } from "#test/support";
-
-import type { ExpenseInput } from "../app";
-import { createExpenseAgentToolService } from "./expenseToolService";
 
 const ORIGIN = "https://broccoli.example.com";
 
 test("lists the person's expenses and leaves out a colleague's", async ({ orm, seed }) => {
-  const { services, tools } = agentTools(orm);
+  const { services, tools } = expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
   const colleague = await expensesEmployee(orm, seed, { firstName: "Sam", lastName: "Carter" });
   await addMeal(services, agent, "Pret");
@@ -32,7 +30,7 @@ test("lists the person's expenses and leaves out a colleague's", async ({ orm, s
 });
 
 test("adds a receipt expense with its lines", async ({ orm, seed }) => {
-  const { services, tools } = agentTools(orm);
+  const { services, tools } = expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
 
   const expense = await tools.addExpense(
@@ -80,7 +78,7 @@ test("adds a receipt expense with its lines", async ({ orm, seed }) => {
 });
 
 test("refuses a spend date after today", async ({ orm, seed }) => {
-  const { services, tools } = agentTools(orm);
+  const { services, tools } = expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
 
   await expect(
@@ -89,7 +87,7 @@ test("refuses a spend date after today", async ({ orm, seed }) => {
 });
 
 test("prices a journey past 10,000 miles in two bands", async ({ orm, seed }) => {
-  const { tools } = agentTools(orm);
+  const { tools } = expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
 
   const expense = await tools.addMileage(
@@ -118,7 +116,7 @@ test("prices a journey past 10,000 miles in two bands", async ({ orm, seed }) =>
 });
 
 test("refuses a read-only agent that adds, claims or attaches", async ({ orm, seed }) => {
-  const { services, tools } = agentTools(orm);
+  const { services, tools } = expenseAgentTools(orm);
   const { agent, person } = await expensesAgent(orm, seed, ["broccoli:read"]);
   const meal = await addMeal(services, person, "Pret");
 
@@ -137,7 +135,7 @@ test("refuses a read-only agent that adds, claims or attaches", async ({ orm, se
 });
 
 test("claims the person's expenses and reads the claim back", async ({ orm, seed }) => {
-  const { services, tools } = agentTools(orm);
+  const { services, tools } = expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
   const meal = await tools.addExpense(agent, await mealInput(services, "2026-12-10"), ORIGIN);
 
@@ -159,7 +157,7 @@ test("claims the person's expenses and reads the claim back", async ({ orm, seed
 });
 
 test("refuses a colleague's expense", async ({ orm, seed }) => {
-  const { services, tools } = agentTools(orm);
+  const { services, tools } = expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
   const colleague = await expensesEmployee(orm, seed, { firstName: "Sam", lastName: "Carter" });
   const theirs = await addMeal(services, colleague.ctx, "Theirs");
@@ -170,7 +168,7 @@ test("refuses a colleague's expense", async ({ orm, seed }) => {
 });
 
 test("refuses a claim the person cannot read", async ({ orm, seed }) => {
-  const { services, tools } = agentTools(orm);
+  const { services, tools } = expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
   const colleague = await expensesEmployee(orm, seed, { firstName: "Sam", lastName: "Carter" });
   const theirs = await addMeal(services, colleague.ctx, "Theirs");
@@ -185,7 +183,7 @@ test("refuses a claim the person cannot read", async ({ orm, seed }) => {
 });
 
 test("refuses an expense already in a claim", async ({ orm, seed }) => {
-  const { services, tools } = agentTools(orm);
+  const { services, tools } = expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
   const meal = await tools.addExpense(agent, await mealInput(services, "2026-12-10"), ORIGIN);
   await tools.claimExpenses(agent, { expenseIds: [meal.expenseId], title: null }, ORIGIN);
@@ -196,7 +194,7 @@ test("refuses an expense already in a claim", async ({ orm, seed }) => {
 });
 
 test("lists the person's claims and leaves out a colleague's", async ({ orm, seed }) => {
-  const { services, tools } = agentTools(orm);
+  const { services, tools } = expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
   const colleague = await expensesEmployee(orm, seed, { firstName: "Sam", lastName: "Carter" });
   const mine = await tools.addExpense(agent, await mealInput(services, "2026-12-10"), ORIGIN);
@@ -213,7 +211,7 @@ test("lists the person's claims and leaves out a colleague's", async ({ orm, see
 });
 
 test("returns an upload link for the person's own expense", async ({ orm, seed }) => {
-  const { services, tools } = agentTools(orm);
+  const { services, tools } = expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
   const meal = await addMeal(services, agent, "Pret");
 
@@ -229,7 +227,7 @@ test("returns an upload link for the person's own expense", async ({ orm, seed }
 });
 
 test("refuses a receipt on a colleague's expense", async ({ orm, seed }) => {
-  const { services, tools } = agentTools(orm);
+  const { services, tools } = expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
   const colleague = await expensesEmployee(orm, seed, { firstName: "Sam", lastName: "Carter" });
   const theirs = await addMeal(services, colleague.ctx, "Theirs");
@@ -240,7 +238,7 @@ test("refuses a receipt on a colleague's expense", async ({ orm, seed }) => {
 });
 
 test("refuses an upload link when no agent is connected", async ({ orm, seed }) => {
-  const { services, tools } = agentTools(orm);
+  const { services, tools } = expenseAgentTools(orm);
   const person = await expensesEmployee(orm, seed);
   const meal = await addMeal(services, person.ctx, "Pret");
 
@@ -250,7 +248,7 @@ test("refuses an upload link when no agent is connected", async ({ orm, seed }) 
 });
 
 test("tells a caller with no employee record", async ({ orm }) => {
-  const { tools } = agentTools(orm);
+  const { tools } = expenseAgentTools(orm);
 
   expect(await tools.listMyExpenses(EMPLOYEE, ORIGIN)).toEqual({
     expenses: [],
@@ -267,35 +265,6 @@ test("tells a caller with no employee record", async ({ orm }) => {
 });
 
 type Services = ReturnType<typeof expensesServices>;
-
-function agentTools(orm: Orm) {
-  const services = expensesServices(orm);
-  return {
-    services,
-    tools: createExpenseAgentToolService({
-      expenses: services.expenses,
-      claims: services.claims,
-      records: services.records,
-      categories: services.categories,
-    }),
-  };
-}
-
-async function mealInput(services: Services, spendDate: string): Promise<ExpenseInput> {
-  return {
-    spendDate,
-    merchant: "Pret",
-    description: null,
-    lines: [
-      {
-        categoryId: await categoryId(services, "Meals"),
-        description: null,
-        amount: "4.20",
-        vatRate: "standard_20",
-      },
-    ],
-  };
-}
 
 async function addMeal(services: Services, ctx: SecurityContext, merchant: string) {
   return services.expenses.createExpense(ctx, {

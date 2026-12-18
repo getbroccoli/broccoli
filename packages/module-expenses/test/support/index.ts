@@ -12,6 +12,8 @@ export { ADMIN } from "./securityContexts";
 export {
   categoryId,
   decideAll,
+  expenseAgentTools,
+  mealInput,
   recordLeedsVisit,
   recordMeal,
   recordMileage,

@@ -1,7 +1,7 @@
 {
   "elements": {
     "src": [],
-    "test/support": ["src", "src/app", "src/db", "src/domain"],
+    "test/support": ["src", "src/agent", "src/app", "src/db", "src/domain"],
     "web": []
   },
   "allowedPackages": {
@@ -23,6 +23,7 @@
     "domain": [],
     "db": ["domain"],
     "app": ["db", "domain"],
+    "agent": ["app", "domain"],
     "graphql": ["app", "domain"]
   },
   "testsMayImport": {

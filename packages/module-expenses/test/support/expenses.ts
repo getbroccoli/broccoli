@@ -1,9 +1,47 @@
+import type { Orm } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { SYSTEM } from "@getbroccoli/api/testing";
 
-import type { expensesServices } from "./services";
+import { createExpenseAgentToolService } from "../../src/agent";
+import type { ExpenseInput } from "../../src/app";
+import { expensesServices } from "./services";
 
 type Services = ReturnType<typeof expensesServices>;
+
+/** The agent tool service on this database, wired like the module. */
+export function expenseAgentTools(orm: Orm) {
+  const services = expensesServices(orm);
+  return {
+    services,
+    tools: createExpenseAgentToolService({
+      expenses: services.expenses,
+      claims: services.claims,
+      records: services.records,
+      categories: services.categories,
+    }),
+  };
+}
+
+/** One Meals line, as an agent tool records it. */
+export async function mealInput(
+  services: Services,
+  spendDate: string,
+  merchant = "Pret",
+): Promise<ExpenseInput> {
+  return {
+    spendDate,
+    merchant,
+    description: null,
+    lines: [
+      {
+        categoryId: await categoryId(services, "Meals"),
+        description: null,
+        amount: "4.20",
+        vatRate: "standard_20",
+      },
+    ],
+  };
+}
 
 /** The id of the seeded category with this name. */
 export async function categoryId(services: Services, name: string): Promise<string> {

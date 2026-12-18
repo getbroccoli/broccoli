@@ -27,3 +27,4 @@ export { finishClaimApprovals } from "./finishClaimApproval";
 export { expensesRecordTypes } from "./expensesRecordTypes";
 export type { ExpenseView, LineView, MileageJourneyView } from "./expenseView";
 export type { ExpenseCategory } from "../db";
+export { EXPENSE_STATUSES, type ExpenseStatus } from "../db";
