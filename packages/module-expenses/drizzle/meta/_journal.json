@@ -36,6 +36,13 @@
       "when": 1797613078494,
       "tag": "0004_pay_claims",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797617919277,
+      "tag": "0005_foreign",
+      "breakpoints": true
     }
   ]
 }

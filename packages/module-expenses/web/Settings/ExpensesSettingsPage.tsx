@@ -12,6 +12,7 @@ import type { ExpensesSettingsSearch } from "../expensesSettingsSearch";
 import { t } from "../i18n";
 
 import { CategorySheet } from "./CategorySheet";
+import { ForeignTolerance } from "./ForeignTolerance";
 import { MileageRates } from "./MileageRates";
 
 /** Null: a new category. */
@@ -36,11 +37,21 @@ export function ExpensesSettingsPage() {
       <Tabs
         value={tab}
         onValueChange={(next) =>
-          void navigate({ search: next === "mileage" ? { tab: "mileage" } : {} })
+          void navigate({
+            search:
+              next === "categories" ? {} : { tab: next === "mileage" ? "mileage" : "options" },
+          })
         }
         className="pb-6"
       >
         <TabsList aria-label={t("settings.expenses.title")}>
+          <TabsTab
+            value="options"
+            nativeButton={false}
+            render={<Link to="/settings/expenses" search={{ tab: "options" }} />}
+          >
+            {t("settings.expenses.tab.options")}
+          </TabsTab>
           <TabsTab
             value="categories"
             nativeButton={false}
@@ -57,7 +68,9 @@ export function ExpensesSettingsPage() {
           </TabsTab>
         </TabsList>
       </Tabs>
-      {tab === "mileage" ? (
+      {tab === "options" ? (
+        <ForeignTolerance />
+      ) : tab === "mileage" ? (
         <MileageRates />
       ) : (
         <section aria-labelledby="expense-categories" className="flex max-w-3xl flex-col gap-3">
@@ -81,7 +94,7 @@ export function ExpensesSettingsPage() {
           )}
         </section>
       )}
-      {editing && tab !== "mileage" && (
+      {editing && tab === "categories" && (
         <CategorySheet category={editing.category} onClose={() => setEditing(null)} />
       )}
     </>

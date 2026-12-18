@@ -41,7 +41,9 @@ import {
   checkAppPages,
   createAppPages,
 } from "../core/appPages";
+import { createExchangeRatesService } from "../core/exchangeRates";
 import { perRequest } from "../core/graphql";
+import { fetchBytes } from "../utils";
 import {
   checkHistoryCauses,
   checkRecordPorts,
@@ -206,6 +208,12 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
   });
   // Templates come from the modules, so the handle is filled once those templates are registered.
   const moduleNotifications = boundNotifications();
+  const ECB_HISTORY_BYTES = 2 * 1024 * 1024;
+  const exchangeRateService = createExchangeRatesService({
+    orm: core.orm,
+    logger: core.logger,
+    fetchDailyRates: (url) => fetchBytes(url, { timeoutMs: 20_000, maxBytes: ECB_HISTORY_BYTES }),
+  });
   // What every optional module gets, beside the built-in modules it may depend on by id.
   const shared: Omit<OptionalModuleDependencies, "options"> = {
     ...core,
@@ -214,6 +222,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     bankAccounts: bankAccountsHandle(bankAccountService),
     notifications: moduleNotifications.handle,
     files: receiptReads,
+    exchangeRates: exchangeRateService,
     decisions: aiSettings.decisions,
     perRequest,
     readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
@@ -393,6 +402,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
       profiles,
       aiSettings,
       receiptReads,
+      exchangeRates: exchangeRateService,
       mailSettings: mail.mailSettings,
       passwordResetEmail: mail.passwordResetEmail,
       addApprovedPeople: importServices.addApprovedPeople,

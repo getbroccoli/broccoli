@@ -1,10 +1,45 @@
+import { useQuery } from "@getbroccoli/web-sdk/data";
 import { formatMoneyValue, weekdayDay } from "@getbroccoli/web-sdk/format";
 import { Link } from "@getbroccoli/web-sdk/router";
 
-import type { ExpenseRowPartsFragment } from "../__generated__/graphql";
+import {
+  ExpenseExchangeRateDocument,
+  ExpenseSettingsDocument,
+  type ExpenseRowPartsFragment,
+} from "../__generated__/graphql";
 import { categoryText, expenseName } from "../expenseText";
+import { differencePercentText, shownRate } from "../foreignText";
 import { t } from "../i18n";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
+
+/** The card-rate warning under a flagged expense, with the live percent and the saved tolerance. */
+function ForeignWarning({
+  currency,
+  rate,
+  spendDate,
+}: {
+  currency: string;
+  rate: string;
+  spendDate: string;
+}) {
+  const { data: settings } = useQuery(ExpenseSettingsDocument, { fetchPolicy: "cache-first" });
+  const { data: quote } = useQuery(ExpenseExchangeRateDocument, {
+    variables: { currency, on: spendDate },
+    fetchPolicy: "cache-first",
+  });
+  const reference = quote?.expenseExchangeRate;
+  const tolerance = settings?.expenseSettings.foreignRateTolerancePercent;
+  if (!reference || tolerance === undefined) return null;
+  return (
+    <span className="mt-1 block text-xs font-normal text-amber-950">
+      {t("expense.foreign.differs", {
+        rate: shownRate(rate),
+        percent: differencePercentText(rate, reference.rate),
+        tolerance: String(tolerance),
+      })}
+    </span>
+  );
+}
 
 /** A claim's expenses and where each stands, each opening its page. */
 export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowPartsFragment[] }) {
@@ -44,6 +79,13 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
                     miles: expense.mileage?.miles ?? null,
                   })}
                 </Link>
+                {expense.foreign?.flag === "DIFFERS_FROM_REFERENCE" && (
+                  <ForeignWarning
+                    currency={expense.foreign.currency}
+                    rate={expense.foreign.rate}
+                    spendDate={expense.spendDate}
+                  />
+                )}
                 {expense.status === "REJECTED" && (
                   <span className="block text-xs font-normal text-muted-foreground">
                     {t("claim.backUnderNotClaimed")}

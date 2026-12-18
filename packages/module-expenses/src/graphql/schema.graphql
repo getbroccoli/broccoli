@@ -75,6 +75,8 @@ type ExpenseLine {
   ratePence: Int
   "The part of the amount above the HMRC rate. Zero when the company pays the HMRC rate or less."
   taxable: ExpenseMoney!
+  "The amount as typed, when the expense was paid in another currency."
+  original: ExpenseMoney
 }
 
 "Whether an expense is a receipt or a mileage journey."
@@ -171,6 +173,8 @@ type Expense implements AnyRecord {
   lines: [ExpenseLine!]!
   "The journey, when this expense is mileage."
   mileage: MileageJourney
+  "Set when the receipt was paid in another currency. The paid total stays `total`."
+  foreign: ExpenseForeign
   "The claim it waits in or was approved in; null while not claimed or once rejected."
   claim: ExpenseClaim
   "The claim it was last rejected from; null unless rejected."
@@ -253,14 +257,70 @@ type Query {
   expenseClaims(statuses: [ExpenseClaimStatus!], first: Int, after: String): ExpenseClaimConnection!
   "The expenses the caller may read, newest spend first, of these statuses when given."
   expenses(statuses: [ExpenseStatus!], first: Int, after: String): ExpenseConnection!
+  "The foreign-rate tolerance. Any signed-in person."
+  expenseSettings: ExpenseSettings!
+  "The ECB rate from `currency` into the company currency on `on`, or null. Any signed-in person."
+  expenseExchangeRate(currency: String!, on: Date!): ExpenseExchangeRate
+}
+
+"How a foreign amount was turned into the company currency."
+enum ExpenseForeignSource {
+  "The European Central Bank rate for the spend date."
+  ECB_DAILY
+  "A rate the person typed."
+  ENTERED_RATE
+  "The rate implied by the card statement total."
+  CARD_STATEMENT
+}
+
+"A card rate further from the ECB rate than the tolerance allows. It does not block the claim."
+enum ExpenseForeignFlag {
+  DIFFERS_FROM_REFERENCE
+}
+
+"A receipt paid in another currency. `total` is what gets paid back, in the company currency."
+type ExpenseForeign {
+  currency: String!
+  total: ExpenseMoney!
+  "Ten decimal places."
+  rate: String!
+  source: ExpenseForeignSource!
+  rateDate: Date!
+  flag: ExpenseForeignFlag
+}
+
+"The expenses settings a signed-in person can read."
+type ExpenseSettings {
+  "How far a card rate may differ from the ECB rate before a warning, as a whole percent."
+  foreignRateTolerancePercent: Int!
+  "False until a daily rate has been stored."
+  ratesAvailable: Boolean!
+}
+
+"The ECB rate into the company currency on one date."
+type ExpenseExchangeRate {
+  "Ten decimal places."
+  rate: String!
+  rateDate: Date!
 }
 
 input ExpenseLineInput {
   categoryId: ID!
   description: String
-  "Gross, VAT included, in the company currency as typed, such as `12.50`."
-  amount: String!
+  "Gross, VAT included, in the company currency as typed, such as `12.50`. Omit it when `original` is set."
+  amount: String
+  "Gross in `foreign.currency` when the receipt was paid in another currency."
+  original: String
   vatRate: ExpenseVatRate!
+}
+
+input ExpenseForeignInput {
+  currency: String!
+  source: ExpenseForeignSource!
+  "Required for ENTERED_RATE. Ignored for ECB_DAILY."
+  rate: String
+  "Required for CARD_STATEMENT. The card total in the company currency, such as `160.74`."
+  chargedTotal: String
 }
 
 input ExpenseCreateInput {
@@ -269,6 +329,8 @@ input ExpenseCreateInput {
   description: String
   "At least one, at most 50."
   lines: [ExpenseLineInput!]!
+  "Set when the receipt was paid in another currency. Each line then sends `original` and no `amount`."
+  foreign: ExpenseForeignInput
 }
 
 input ExpenseUpdateInput {
@@ -278,6 +340,11 @@ input ExpenseUpdateInput {
   description: String
   "Replace every line."
   lines: [ExpenseLineInput!]!
+  foreign: ExpenseForeignInput
+}
+
+input ExpenseSettingsInput {
+  foreignRateTolerancePercent: Int!
 }
 
 input ExpenseDeleteInput {
@@ -456,4 +523,13 @@ type ExpensesMutations {
   updateMileage(input: MileageUpdateInput!): ExpenseSavePayload!
   "Admins: sets the company pence of the mileage rates in force today. HMRC pence stay as they are."
   updateMileageRates(input: MileageRatesInput!): MileageRatesSavePayload!
+  "Admins: sets how far a card rate may differ from the ECB rate before a warning."
+  updateExpenseSettings(input: ExpenseSettingsInput!): ExpenseSettingsSavePayload!
+}
+
+union ExpenseSettingsSaveError = InvalidInputError
+
+type ExpenseSettingsSavePayload {
+  settings: ExpenseSettings
+  error: ExpenseSettingsSaveError
 }

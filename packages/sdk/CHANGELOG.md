@@ -1,5 +1,15 @@
 # @getbroccoli/sdk
 
+## 0.1.45
+
+### Added
+
+- The `@getbroccoli/sdk/exchangeRates` subpath with the `ExchangeRates` handle. `rateFor(tx, { from, to, on })` returns the cross rate between two currencies on a day, from the European Central Bank's daily rates. `available(ctx)` says whether any rate has been stored. Any signed-in caller may ask; a typed rate does not need it.
+
+### What to change in your module
+
+- Nothing, unless the module converts money at the daily rate. Then take `exchangeRates` from `create` and set `"sdk": "^0.1.45"`.
+
 ## 0.1.44
 
 ### Added

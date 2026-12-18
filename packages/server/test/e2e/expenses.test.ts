@@ -1,3 +1,5 @@
+import pg from "pg";
+
 import { expect, signInEmployee, test, type Browser } from "#test/support";
 
 const CREATE = `mutation Create($input: ExpenseCreateInput!) { expenses {
@@ -26,6 +28,19 @@ const CREATE_MILEAGE = `mutation CreateMileage($input: MileageInput!) { expenses
 
 const MY_CLAIMS = `{ myExpenseClaims {
   edges { node { title status total { minor currency } expenses { merchant status } } }
+} }`;
+
+const CREATE_FOREIGN = `mutation CreateForeign($input: ExpenseCreateInput!) { expenses {
+  create(input: $input) {
+    expense {
+      id
+      total { minor }
+      vat { minor }
+      foreign { rate source flag }
+      lines { original { minor } }
+    }
+    error { __typename }
+  }
 } }`;
 
 test("an employee adds two receipts, claims them with a title, sees it submitted and withdraws it", async ({
@@ -160,6 +175,69 @@ test("an employee records mileage and the second journey splits at 10,000 miles"
       { miles: "120.0", ratePence: 55, amount: { minor: "6600" }, taxable: { minor: "0" } },
       { miles: "31.0", ratePence: 25, amount: { minor: "775" }, taxable: { minor: "0" } },
     ],
+  });
+});
+
+test("an employee records a euro dinner at the ECB daily rate and claims it in pounds", async ({
+  env,
+}) => {
+  await env.seed.owner();
+  const amira = await signInEmployee(env, "Amira");
+  const client = new pg.Client({ connectionString: env.db.url });
+  await client.connect();
+  await client.query(
+    "insert into exchange_rates (currency, date, per_eur) values ('GBP', '2026-12-08', 0.8624000000)",
+  );
+  await client.end();
+  const meals = await categoryId(amira.browser, "Meals");
+  const created = await amira.browser.graphql(CREATE_FOREIGN, {
+    input: {
+      spendDate: "2026-12-08",
+      merchant: "Dinner",
+      description: null,
+      foreign: { currency: "EUR", source: "ECB_DAILY" },
+      lines: [
+        {
+          categoryId: meals,
+          description: null,
+          original: "50.00",
+          vatRate: "STANDARD_20",
+        },
+      ],
+    },
+  });
+  const body = await created.json();
+  expect(body).toEqual({
+    data: {
+      expenses: {
+        create: {
+          expense: {
+            id: expect.any(String) as unknown,
+            total: { minor: "4312" },
+            vat: { minor: "719" },
+            foreign: { rate: "0.8624000000", source: "ECB_DAILY", flag: null },
+            lines: [{ original: { minor: "5000" } }],
+          },
+          error: null,
+        },
+      },
+    },
+  });
+  const expenseId = (body as { data: { expenses: { create: { expense: { id: string } } } } }).data
+    .expenses.create.expense.id;
+  const claimed = await amira.browser.graphql(CLAIM, {
+    input: { expenseIds: [expenseId], title: null },
+  });
+  expect(await claimed.json()).toMatchObject({
+    data: { expenses: { claim: { error: null } } },
+  });
+  const claims = await amira.browser.graphql(MY_CLAIMS);
+  expect(await claims.json()).toMatchObject({
+    data: {
+      myExpenseClaims: {
+        edges: [{ node: { total: { minor: "4312", currency: "GBP" } } }],
+      },
+    },
   });
 });
 

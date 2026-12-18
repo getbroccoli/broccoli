@@ -1,6 +1,6 @@
 {
   "name": "@getbroccoli/sdk",
-  "version": "0.1.44",
+  "version": "0.1.45",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
@@ -87,6 +87,11 @@
       "development": "./src/files/index.ts",
       "types": "./dist/files/index.d.ts",
       "default": "./dist/files/index.js"
+    },
+    "./exchangeRates": {
+      "development": "./src/exchangeRates/index.ts",
+      "types": "./dist/exchangeRates/index.d.ts",
+      "default": "./dist/exchangeRates/index.js"
     },
     "./processes": {
       "development": "./src/processes/index.ts",

@@ -8,6 +8,7 @@ export { parseRasterImage } from "./rasterImage";
 export { csvTextOf, parseCsv } from "./csv";
 export { parseXlsx } from "./xlsx";
 export { parseOrigin } from "./origin";
+export { xmlParser } from "./xmlParser";
 export { readCookie } from "./readCookie";
 export { urlUnder } from "./urlUnder";
 export { collectRegistrations } from "./collectRegistrations";

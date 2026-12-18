@@ -40,4 +40,5 @@ export {
   tenthsOf,
 } from "./mileageRepository";
 export { expenses } from "./expensesTable";
+export { expenseSettingsRepository } from "./expenseSettingsRepository";
 export { CLAIM_STATUSES, type ClaimStatus, EXPENSE_STATUSES, type ExpenseStatus } from "./statuses";

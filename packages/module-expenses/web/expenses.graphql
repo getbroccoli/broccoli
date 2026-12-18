@@ -42,6 +42,13 @@ fragment ExpenseRowParts on Expense {
     submittedAt
   }
   decisionComment
+  foreign {
+    currency
+    rate
+    source
+    rateDate
+    flag
+  }
 }
 
 fragment ExpenseParts on Expense {
@@ -68,6 +75,9 @@ fragment ExpenseParts on Expense {
     vat {
       ...ExpenseMoneyParts @unmask
     }
+    original {
+      ...ExpenseMoneyParts @unmask
+    }
     miles
     ratePence
     taxable {
@@ -82,6 +92,16 @@ fragment ExpenseParts on Expense {
     vehicle
     passengers
     purpose
+  }
+  foreign {
+    currency
+    total {
+      ...ExpenseMoneyParts @unmask
+    }
+    rate
+    source
+    rateDate
+    flag
   }
 }
 
@@ -304,6 +324,43 @@ query ExpenseForm {
   expenseCurrency
   expenseCategories {
     ...ExpenseCategoryParts @unmask
+  }
+}
+
+query ExpenseSettings {
+  expenseSettings {
+    foreignRateTolerancePercent
+    ratesAvailable
+  }
+}
+
+query ExpenseExchangeRate($currency: String!, $on: Date!) {
+  expenseExchangeRate(currency: $currency, on: $on) {
+    rate
+    rateDate
+  }
+}
+
+mutation UpdateExpenseSettings($input: ExpenseSettingsInput!) {
+  expenses {
+    updateExpenseSettings(input: $input) {
+      settings {
+        foreignRateTolerancePercent
+        ratesAvailable
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
   }
 }
 

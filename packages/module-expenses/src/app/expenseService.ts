@@ -5,23 +5,21 @@ import {
   type ListArgs,
   type PageArgs,
   paginate,
-  type Tx,
 } from "@getbroccoli/sdk/db";
 import type { HistoryLine } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
-  categoryRepository,
   EXPENSE_SORT_VALUES,
   expenseRepository,
-  type ExpenseFields,
+  expenseSettingsRepository,
   type ExpenseSortValues,
   type ExpenseStatus,
   type StoredExpense,
-  type StoredLine,
 } from "../db";
-import { expenseLinesChange } from "../domain";
+import { MANAGE_SETTINGS } from "./categoryService";
 import type { ExpensesDependencies } from "./dependencies";
+import { appendExpenseChanges } from "./expenseChanges";
 import { type ExpenseInput, expenseFields } from "./expenseInput";
 import type { MileageInput, MileageQuoteRequest, MileageQuoteView } from "./mileage";
 import { mileageOperations } from "./mileageOperations";
@@ -87,6 +85,20 @@ export interface ExpenseService {
   listMileageRates(ctx: SecurityContext): Promise<MileageRateView[]>;
   /** Sets company pence on the rate rows in force today. HMRC pence stay as seeded. */
   updateMileageRates(ctx: SecurityContext, input: readonly MileageRateInput[]): Promise<void>;
+  /** The foreign-rate tolerance, a whole percent. Any signed-in caller. */
+  readExpenseSettings(ctx: SecurityContext): Promise<{ foreignRateTolerancePercent: number }>;
+  /** Sets the foreign-rate tolerance. Needs expenses settings. */
+  updateExpenseSettings(
+    ctx: SecurityContext,
+    input: { foreignRateTolerancePercent: number },
+  ): Promise<void>;
+  /** True once the daily job has stored a rate. Any signed-in caller. */
+  ratesAvailable(ctx: SecurityContext): Promise<boolean>;
+  /** The ECB rate into the company currency on `on`, or null. Any signed-in caller. */
+  readExchangeRate(
+    ctx: SecurityContext,
+    input: { currency: string; on: string },
+  ): Promise<{ rate: string; rateDate: string } | null>;
 }
 
 export function createExpenseService({
@@ -95,6 +107,7 @@ export function createExpenseService({
   logger,
   records,
   companyCurrency,
+  exchangeRates,
 }: ExpensesDependencies): ExpenseService {
   const property = expenseProperty(orm);
   const withLines = (rows: readonly StoredExpense[]) => expenseViews(orm, rows);
@@ -111,7 +124,7 @@ export function createExpenseService({
       await records.requireCreate(ctx, EXPENSE, employeeId, expenseRecordValue("false"));
       const currency = await companyCurrency.read(ctx);
       const created = await transact(async (tx) => {
-        const fields = await expenseFields(tx, input, currency);
+        const fields = await expenseFields(tx, input, currency, exchangeRates);
         const expense = await expenseRepository(tx).insert(employeeId, fields);
         await records.trusted(tx).appendHistory(ctx, {
           recordType: EXPENSE_RECORD_TYPE,
@@ -121,10 +134,7 @@ export function createExpenseService({
         });
         return expense;
       });
-      logger.info(
-        { expenseId: created.id, lineCount: input.lines.length, kind: "receipt" },
-        "Recorded an expense",
-      );
+      logReceipt(logger, created.id, input, "Recorded an expense");
       return readOne(created.id);
     },
     async changeExpense(caller, { expenseId, ...input }) {
@@ -139,7 +149,7 @@ export function createExpenseService({
           expense.employeeId,
           expenseRecordValue(expense.shared),
         );
-        const fields = await expenseFields(tx, input, expense.totalCurrency);
+        const fields = await expenseFields(tx, input, expense.totalCurrency, exchangeRates);
         const repository = expenseRepository(tx);
         const before = await repository.linesOf([expense.id]);
         await repository.replace(expense.id, fields);
@@ -149,10 +159,7 @@ export function createExpenseService({
         }
         return expense.id;
       });
-      logger.info(
-        { expenseId: id, lineCount: input.lines.length, kind: "receipt" },
-        "Changed an expense",
-      );
+      logReceipt(logger, id, input, "Changed an expense");
       return readOne(id);
     },
     async deleteExpense(caller, expenseId) {
@@ -213,6 +220,27 @@ export function createExpenseService({
         expenseRepository(orm).findPage(employeeId, { statuses, readable }, { after, limit }),
       );
     },
+    async readExpenseSettings(ctx) {
+      if (!ctx.user && !ctx.isSystem) ctx.requireSystem();
+      return expenseSettingsRepository(orm).read();
+    },
+    async updateExpenseSettings(ctx, { foreignRateTolerancePercent }) {
+      ctx.require(MANAGE_SETTINGS);
+      if (
+        !Number.isInteger(foreignRateTolerancePercent) ||
+        foreignRateTolerancePercent < 0 ||
+        foreignRateTolerancePercent > 100
+      ) {
+        throw invalidInput([{ field: "foreignRateTolerancePercent", code: "invalid" }]);
+      }
+      await expenseSettingsRepository(orm).update(foreignRateTolerancePercent);
+    },
+    ratesAvailable: (ctx) => exchangeRates.available(ctx),
+    async readExchangeRate(ctx, { currency, on }) {
+      if (!ctx.user && !ctx.isSystem) ctx.requireSystem();
+      const to = await companyCurrency.read(ctx);
+      return transact((tx) => exchangeRates.rateFor(tx, { from: currency, to, on }));
+    },
     ...mileageOperations({
       orm,
       transact,
@@ -224,6 +252,24 @@ export function createExpenseService({
         appendExpenseChanges(records, tx, ctx, expense, fields, before),
     }),
   };
+}
+
+function logReceipt(
+  logger: ExpensesDependencies["logger"],
+  expenseId: string,
+  input: ExpenseInput,
+  message: string,
+): void {
+  logger.info(
+    {
+      expenseId,
+      lineCount: input.lines.length,
+      kind: "receipt",
+      foreign: input.foreign !== undefined,
+      ...(input.foreign ? { source: input.foreign.source } : {}),
+    },
+    message,
+  );
 }
 
 /** Not-claimed mileage is priced again before it is shown. */
@@ -262,41 +308,6 @@ function expensesPage(
       ...connection,
       edges: connection.edges.map((edge, index) => ({ ...edge, node: nodes[index]! })),
     };
-  });
-}
-
-async function appendExpenseChanges(
-  records: ExpensesDependencies["records"],
-  tx: Tx,
-  ctx: SecurityContext,
-  expense: StoredExpense,
-  fields: ExpenseFields,
-  before: readonly StoredLine[],
-) {
-  const categoryIds = [
-    ...new Set(
-      [...before, ...fields.lines].flatMap(({ categoryId }) => (categoryId ? [categoryId] : [])),
-    ),
-  ];
-  const names = new Map(
-    (await categoryRepository(tx).findByIds(categoryIds)).map(({ id, name }) => [id, name]),
-  );
-  const changes = [
-    ...(["spendDate", "merchant", "description"] as const).flatMap((field) =>
-      expense[field] === fields[field]
-        ? []
-        : [{ field, oldValue: expense[field], newValue: fields[field] }],
-    ),
-    ...[expenseLinesChange(before, fields.lines, expense.totalCurrency, names)].filter(
-      (change) => change !== null,
-    ),
-  ];
-  if (changes.length === 0) return;
-  await records.trusted(tx).appendHistory(ctx, {
-    recordType: EXPENSE_RECORD_TYPE,
-    operation: "UPDATED",
-    cause: { kind: "EDITED_DIRECTLY" },
-    records: [{ recordId: expense.id, changes }],
   });
 }
 

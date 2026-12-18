@@ -163,7 +163,15 @@ export function fieldsOf(
       miles: milesText(line.milesTenths),
       ratePence: line.ratePence,
       taxableMinor: line.taxableMinor,
+      originalMinor: null,
+      originalCurrency: null,
     })),
+    foreignCurrency: null,
+    foreignTotalMinor: null,
+    foreignRate: null,
+    foreignSource: null,
+    foreignRateDate: null,
+    foreignFlag: null,
   };
 }
 

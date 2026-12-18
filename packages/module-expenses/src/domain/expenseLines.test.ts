@@ -123,9 +123,26 @@ describe("accountsLineCells", () => {
       miles: "120.0",
       ratePence: 55,
       taxableMinor: 0n,
+      originalCurrency: null,
+      originalMinor: null,
+      rate: null,
+      source: null,
     });
 
-    expect(cells).toEqual(["Mileage", "66.00", "0.00", "66.00", "", "120.0", "55", "0.00"]);
+    expect(cells).toEqual([
+      "Mileage",
+      "66.00",
+      "0.00",
+      "66.00",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "120.0",
+      "55",
+      "0.00",
+    ]);
   });
 
   it("shows a receipt line's net, VAT, gross and VAT percentage without miles", () => {
@@ -138,8 +155,57 @@ describe("accountsLineCells", () => {
       miles: null,
       ratePence: null,
       taxableMinor: 0n,
+      originalCurrency: null,
+      originalMinor: null,
+      rate: null,
+      source: null,
     });
 
-    expect(cells).toEqual(["Meals", "10.00", "2.00", "12.00", "20", "", "", "0.00"]);
+    expect(cells).toEqual([
+      "Meals",
+      "10.00",
+      "2.00",
+      "12.00",
+      "20",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "0.00",
+    ]);
+  });
+
+  it("shows a foreign dinner's original currency, amount, rate and source", () => {
+    const cells = accountsLineCells({
+      categoryName: "Meals",
+      amountMinor: 4_312n,
+      vatMinor: 719n,
+      vatRate: "standard_20",
+      currency: "GBP",
+      miles: null,
+      ratePence: null,
+      taxableMinor: 0n,
+      originalCurrency: "EUR",
+      originalMinor: 5_000n,
+      rate: "0.8624000000",
+      source: "ECB_DAILY",
+    });
+
+    expect(cells).toEqual([
+      "Meals",
+      "35.93",
+      "7.19",
+      "43.12",
+      "20",
+      "EUR",
+      "50.00",
+      "0.8624000000",
+      "ECB_DAILY",
+      "",
+      "",
+      "0.00",
+    ]);
   });
 });

@@ -1,8 +1,10 @@
 import {
   bigint,
+  char,
   check,
   date,
   index,
+  numeric,
   pgTable,
   sql,
   text,
@@ -49,6 +51,15 @@ export const expenses = pgTable(
     decisionComment: text("decision_comment"),
     /** The claim it was rejected out of, until it is claimed again. */
     rejectedFromClaimId: uuid("rejected_from_claim_id").references(() => expenseClaims.id),
+    /** Set together when the receipt was paid in another currency. The paid total stays `total_minor`. */
+    foreignCurrency: char("foreign_currency", { length: 3 }),
+    foreignTotalMinor: bigint("foreign_total_minor", { mode: "bigint" }),
+    foreignRate: numeric("foreign_rate", { precision: 20, scale: 10, mode: "string" }),
+    foreignSource: text("foreign_source", {
+      enum: ["ecb_daily", "entered_rate", "card_statement"],
+    }),
+    foreignRateDate: date("foreign_rate_date", { mode: "string" }),
+    foreignFlag: text("foreign_flag", { enum: ["differs_from_reference"] }),
   },
   (table) => [
     index("expenses_employee_idx").on(table.employeeId),
@@ -72,5 +83,50 @@ export const expenses = pgTable(
       "expenses_rejected_from_claim",
       sql`(${table.status} = 'rejected') = (${table.rejectedFromClaimId} is not null)`,
     ),
+    ...foreignChecks(table),
   ],
 );
+
+type ForeignColumns = {
+  foreignCurrency: unknown;
+  foreignTotalMinor: unknown;
+  foreignRate: unknown;
+  foreignSource: unknown;
+  foreignRateDate: unknown;
+  foreignFlag: unknown;
+  totalCurrency: unknown;
+};
+
+/** The foreign columns are all empty or all set, and a set rate is a positive cross rate. */
+function foreignChecks(table: ForeignColumns) {
+  return [
+    check(
+      "expenses_foreign_complete",
+      sql`(
+        ${table.foreignCurrency} is null and ${table.foreignTotalMinor} is null
+        and ${table.foreignRate} is null and ${table.foreignSource} is null
+        and ${table.foreignRateDate} is null
+      ) or (
+        ${table.foreignCurrency} is not null and ${table.foreignTotalMinor} is not null
+        and ${table.foreignRate} is not null and ${table.foreignSource} is not null
+        and ${table.foreignRateDate} is not null
+      )`,
+    ),
+    check(
+      "expenses_foreign_flag",
+      sql`${table.foreignFlag} is null or ${table.foreignFlag} = 'differs_from_reference'`,
+    ),
+    check(
+      "expenses_foreign_source",
+      sql`${table.foreignSource} is null or ${table.foreignSource} in ('ecb_daily', 'entered_rate', 'card_statement')`,
+    ),
+    check(
+      "expenses_foreign_rate_positive",
+      sql`${table.foreignRate} is null or ${table.foreignRate} > 0`,
+    ),
+    check(
+      "expenses_foreign_currency_differs",
+      sql`${table.foreignCurrency} is null or ${table.foreignCurrency} <> ${table.totalCurrency}`,
+    ),
+  ];
+}

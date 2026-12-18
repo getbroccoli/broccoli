@@ -1,6 +1,7 @@
 import type { Approvals } from "@getbroccoli/sdk/approvals";
 import type { BankAccounts } from "@getbroccoli/sdk/bankAccounts";
 import type { Employees } from "@getbroccoli/sdk/employees";
+import type { ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
 import type { PerRequest } from "@getbroccoli/sdk/graphql";
 import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import { defineModule, type ModuleDependencies } from "@getbroccoli/sdk/module";
@@ -42,7 +43,7 @@ export const expensesPermissions: ModulePermissions = {
     {
       key: MANAGE_SETTINGS,
       label: "Expenses settings",
-      description: "Change the expense categories and mileage rates.",
+      description: "Change the expense categories, mileage rates and the foreign rate tolerance.",
     },
   ],
   grants: {
@@ -81,6 +82,7 @@ type ExpensesModuleDependencies = Pick<ModuleDependencies, "orm" | "transact" | 
   employees: Employees;
   bankAccounts: BankAccounts;
   notifications: Notifications;
+  exchangeRates: ExchangeRates;
   perRequest: PerRequest;
   /** Reads an SDL file next to the module's code, such as its GraphQL schema. */
   readSdl: (moduleUrl: string, path: string) => string;

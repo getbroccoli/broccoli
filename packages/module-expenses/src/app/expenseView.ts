@@ -25,6 +25,8 @@ export interface LineView {
   miles: string | null;
   ratePence: number | null;
   taxable: Money;
+  /** The amount as typed, when the expense was paid in another currency. */
+  original: Money | null;
 }
 
 /** The journey stored for a mileage expense. Miles are one decimal, such as "151.0". */
@@ -38,10 +40,31 @@ export interface MileageJourneyView {
   purpose: string | null;
 }
 
+/** The foreign amount an expense was paid in. Null when it was paid in the company currency. */
+export interface ForeignView {
+  currency: string;
+  total: Money;
+  rate: string;
+  source: "ecb_daily" | "entered_rate" | "card_statement";
+  rateDate: string;
+  flag: "differs_from_reference" | null;
+}
+
 /** An expense with its lines, the VAT they hold, and its journey when it is mileage. */
-export interface ExpenseView extends Omit<StoredExpense, "totalMinor" | "totalCurrency"> {
+export interface ExpenseView extends Omit<
+  StoredExpense,
+  | "totalMinor"
+  | "totalCurrency"
+  | "foreignCurrency"
+  | "foreignTotalMinor"
+  | "foreignRate"
+  | "foreignSource"
+  | "foreignRateDate"
+  | "foreignFlag"
+> {
   total: Money;
   vat: Money;
+  foreign: ForeignView | null;
   lines: LineView[];
   mileage: MileageJourneyView | null;
 }
@@ -65,20 +88,76 @@ export function expenseView(
   lines: readonly StoredLine[],
   journey: StoredMileage | null,
 ): ExpenseView {
-  const { totalMinor, totalCurrency: currency, ...fields } = expense;
+  const {
+    totalMinor,
+    totalCurrency: currency,
+    foreignCurrency,
+    foreignTotalMinor,
+    foreignRate,
+    foreignSource,
+    foreignRateDate,
+    foreignFlag,
+    ...fields
+  } = expense;
   const money = (minor: bigint): Money => ({ minor, currency });
   return {
     ...fields,
     total: money(totalMinor),
     vat: money(lines.reduce((sum, { vatMinor }) => sum + vatMinor, 0n)),
-    lines: lines.map(({ amountMinor, vatMinor, taxableMinor, ...line }) => ({
-      ...line,
-      amount: money(amountMinor),
-      vat: money(vatMinor),
-      taxable: money(taxableMinor),
-    })),
+    foreign: foreignView({
+      foreignCurrency,
+      foreignTotalMinor,
+      foreignRate,
+      foreignSource,
+      foreignRateDate,
+      foreignFlag,
+    }),
+    lines: lines.map(
+      ({ amountMinor, vatMinor, taxableMinor, originalMinor, originalCurrency, ...line }) => ({
+        ...line,
+        amount: money(amountMinor),
+        vat: money(vatMinor),
+        taxable: money(taxableMinor),
+        original:
+          originalMinor === null || originalCurrency === null
+            ? null
+            : { minor: originalMinor, currency: originalCurrency },
+      }),
+    ),
     mileage: journey ? journeyView(journey) : null,
   };
+}
+
+function foreignView(expense: {
+  foreignCurrency: string | null;
+  foreignTotalMinor: bigint | null;
+  foreignRate: string | null;
+  foreignSource: ForeignView["source"] | null;
+  foreignRateDate: string | null;
+  foreignFlag: ForeignView["flag"];
+}): ForeignView | null {
+  if (
+    expense.foreignCurrency === null ||
+    expense.foreignTotalMinor === null ||
+    expense.foreignRate === null ||
+    expense.foreignSource === null ||
+    expense.foreignRateDate === null
+  ) {
+    return null;
+  }
+  return {
+    currency: expense.foreignCurrency,
+    total: { minor: expense.foreignTotalMinor, currency: expense.foreignCurrency },
+    rate: tenPlaces(expense.foreignRate),
+    source: expense.foreignSource,
+    rateDate: expense.foreignRateDate,
+    flag: expense.foreignFlag,
+  };
+}
+
+function tenPlaces(rate: string): string {
+  const [whole = "0", fraction = ""] = rate.split(".");
+  return `${whole}.${fraction.padEnd(10, "0").slice(0, 10)}`;
 }
 
 function journeyView(row: StoredMileage): MileageJourneyView {
