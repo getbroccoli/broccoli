@@ -12,7 +12,7 @@ import type { ModulePermissions } from "@getbroccoli/sdk/security";
 // eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
 import packageJson from "../package.json" with { type: "json" };
 
-import { expenseAgentTools } from "./agent/expenseTools";
+import { expenseAgentTools } from "./agent";
 import {
   CLAIM,
   claimPaidEmail,
