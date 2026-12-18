@@ -266,3 +266,42 @@ test("uses the instance credential and no token on a managed instance", async ({
     },
   ]);
 });
+
+test("publishes unreachable when the token service answers an unreadable body", async ({
+  orm,
+  transact,
+}) => {
+  const fake = await startFakeReceiptService();
+  fake.answerTokenRaw("not json");
+  const { service, settings, observed } = receiptReadService(orm, fake.url);
+  const attachmentId = await addReceiptAttachment(orm, transact);
+  await settings.setReceiptReading(OWNER, true);
+
+  await service.jobs["files.readReceipt"]!.run({ attachmentId, categoryNames: [] });
+
+  expect(observed.events).toEqual([
+    {
+      type: "files.receipt_read",
+      payload: { attachmentId, status: "failed", reason: "unreachable" },
+    },
+  ]);
+  expect(fake.receiptRequests()).toEqual([]);
+});
+
+test("accepts an empty receipt items list", async ({ orm, transact }) => {
+  const fake = await startFakeReceiptService();
+  const reading = { ...DEFAULT_RECEIPT_READING, items: { value: [], confidence: 0.9 } };
+  fake.answer(reading);
+  const { service, settings, observed } = receiptReadService(orm, fake.url);
+  const attachmentId = await addReceiptAttachment(orm, transact);
+  await settings.setReceiptReading(OWNER, true);
+
+  await service.jobs["files.readReceipt"]!.run({ attachmentId, categoryNames: [] });
+
+  expect(observed.events).toEqual([
+    {
+      type: "files.receipt_read",
+      payload: { attachmentId, status: "read", reading },
+    },
+  ]);
+});

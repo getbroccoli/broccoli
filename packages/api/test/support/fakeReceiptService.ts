@@ -34,6 +34,7 @@ export const DEFAULT_RECEIPT_READING: ReceiptReading = {
 export async function startFakeReceiptService() {
   let reading: ReceiptReading = DEFAULT_RECEIPT_READING;
   let rawAnswer: string | null = null;
+  let rawTokenAnswer: string | null = null;
   let failure: { status: number; reason: string } | null = null;
   const issuedTokens: string[] = [];
   const validTokens = new Set<string>();
@@ -43,6 +44,10 @@ export async function startFakeReceiptService() {
 
   app.post("/v1/tokens", express.json(), (request, response) => {
     requests.push({ path: request.path, headers: request.headers, body: Buffer.alloc(0) });
+    if (rawTokenAnswer !== null) {
+      response.status(200).type("application/json").send(rawTokenAnswer);
+      return;
+    }
     const token = randomBytes(32).toString("hex");
     issuedTokens.push(token);
     validTokens.add(token);
@@ -97,6 +102,9 @@ export async function startFakeReceiptService() {
     answerRaw(text: string) {
       rawAnswer = text;
       failure = null;
+    },
+    answerTokenRaw(text: string | null) {
+      rawTokenAnswer = text;
     },
     fail(status: number, reason = "scripted_failure") {
       failure = { status, reason };
