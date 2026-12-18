@@ -147,7 +147,7 @@ export function createCustomFieldDefinitions(
           ? [{ fieldId: id, recordType, controllingFieldId: shownWhen?.field }]
           : [],
       );
-      logger.warn({ rules }, "Ignored rules naming a field that cannot decide");
+      logger.warn({ rules }, "Ignored rules that cannot decide: wrong field or option");
     }
     served = fields.toSorted(byPosition);
     return decided.result;

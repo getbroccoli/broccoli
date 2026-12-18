@@ -45,7 +45,9 @@ test("shows a field always again once its rule is cleared", async ({ orm }) => {
   expect(servedRule(customFields, id)).toBeUndefined();
 });
 
-test("drops the rules naming a deleted Settings field, so one added again in its place decides nothing", async ({ orm }) => {
+test("drops the rules naming a deleted Settings field, so one added again in its place decides nothing", async ({
+  orm,
+}) => {
   const customFields = await loadedExampleFields(orm);
   const settings = customFieldSettingsService(orm, customFields);
   const { id: rightToWork } = await settings.createCustomField(ADMIN, rightToWorkInput);

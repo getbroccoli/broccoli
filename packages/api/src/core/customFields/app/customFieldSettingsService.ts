@@ -179,18 +179,16 @@ async function removeField(
       "Records or their history hold values of this field. Make it inactive instead.",
     );
   }
+  const rulesDropped = draft.stored
+    .filter((stored) => stored.shownWhen?.field === field.id)
+    .map((stored) => stored.id);
   return {
     next: draft.stored
       .filter((stored) => stored.id !== field.id)
       .map((stored) =>
-        stored.shownWhen?.field === field.id ? { ...stored, shownWhen: undefined } : stored,
+        rulesDropped.includes(stored.id) ? { ...stored, shownWhen: undefined } : stored,
       ),
-    result: {
-      field,
-      rulesDropped: draft.stored
-        .filter((stored) => stored.shownWhen?.field === field.id)
-        .map((stored) => stored.id),
-    },
+    result: { field, rulesDropped },
   };
 }
 

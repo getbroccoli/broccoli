@@ -3,7 +3,13 @@ import { Checkbox, Label } from "@getbroccoli/web-sdk/ui";
 import { t } from "@/i18n";
 
 import type { ShownWhenDraft } from "./customFieldDraft";
-import { type ShownRuleRecord, shownControllers, shownText, shownValues } from "./shownRule";
+import {
+  type ShownRuleRecord,
+  shownControllers,
+  shownFieldLabel,
+  shownText,
+  shownValues,
+} from "./shownRule";
 import { useLinkTitles } from "./useLinkTitles";
 
 /** A rule read aloud, its link values named by their records' titles. */
@@ -25,7 +31,7 @@ export function ShownWhenPicker({ record, fieldId, rule, disabled, onChange }: P
   const controllers = shownControllers(record, fieldId);
   const controller = controllers.find(({ id }) => id === rule?.field) ?? null;
   const titles = useLinkTitles(controller?.to);
-  if (controllers.length === 0) return null;
+  if (controllers.length === 0 && !rule) return null;
   const values = shownValues(controller, titles, rule?.values ?? []);
   const toggle = (value: string, ticked: boolean) => {
     if (!rule) return;
@@ -50,6 +56,14 @@ export function ShownWhenPicker({ record, fieldId, rule, disabled, onChange }: P
             {label}
           </option>
         ))}
+        {/* A saved rule whose field can no longer decide stays visible, so "Always show" clears it. */}
+        {rule && !controller && (
+          <option value={rule.field} disabled>
+            {t("settings.customFields.shown.cannotDecide", {
+              field: shownFieldLabel(record, rule.field),
+            })}
+          </option>
+        )}
       </select>
       {rule && controller && (
         <fieldset className="flex flex-col gap-1 rounded-lg border border-border px-3 py-2">

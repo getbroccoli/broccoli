@@ -66,13 +66,11 @@ export function shownText(
   record: ShownRuleRecord,
   titles: Readonly<Record<string, string>>,
 ): string {
-  const controller =
-    record.fields.find((field) => field.id === rule.field) ??
-    record.builtInFields.find((field) => field.name === rule.field);
+  const controller = controllerOf(record, rule.field);
   const labelOf = (value: string) =>
     controller?.options.find((option) => option.id === value)?.label ?? titles[value] ?? value;
   return t("settings.customFields.shown.rule", {
-    field: controller?.label ?? rule.field,
+    field: shownFieldLabel(record, rule.field),
     values: rule.values.map(labelOf).join(t("settings.customFields.shown.or")),
   });
 }
@@ -89,4 +87,16 @@ export function shownValues(
   if (!controller) return [];
   if (controller.to) return Object.entries(titles).map(([id, label]) => ({ id, label }));
   return controller.options.filter(({ id, active }) => active !== false || ticked.includes(id));
+}
+
+/** The label of the field a rule names, or its id once the record no longer has it. */
+export function shownFieldLabel(record: ShownRuleRecord, fieldId: string): string {
+  return controllerOf(record, fieldId)?.label ?? fieldId;
+}
+
+function controllerOf(record: ShownRuleRecord, fieldId: string) {
+  return (
+    record.fields.find((field) => field.id === fieldId) ??
+    record.builtInFields.find((field) => field.name === fieldId)
+  );
 }

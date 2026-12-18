@@ -27,6 +27,8 @@ export const settingsCustomFieldsEn = {
   "settings.customFields.shown.or": " or ",
   "settings.customFields.shown.label": "Show only when",
   "settings.customFields.shown.alwaysOption": "Always show",
+  "settings.customFields.shown.cannotDecide":
+    "{field} (can't decide now, so the field always shows)",
   "settings.customFields.shown.values": "Values that show it",
   "settings.customFields.shown.hint":
     "Hidden values are kept, not deleted. This hides; it doesn't protect.",

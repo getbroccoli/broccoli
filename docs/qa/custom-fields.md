@@ -281,6 +281,20 @@ At 390 px, as the owner:
 - [ ] The warranty page fits the width, its date picker opens as a full-width popover, and Save is reachable.
 - [ ] Settings shows Assets in the Record picker, and the add drawer fills the width.
 
+## Shown when
+
+As the owner at 1440 px, with the example on as above.
+
+- [ ] Add on People "Right to work" (Choice: British, Settled status, Visa) and "Visa expiry" (Date, "Show as a column in the people list" on). In Visa expiry's drawer, "Show only when" reads "Always show"; picking Right to work lists British, Settled status and Visa as checkboxes with "Tick at least one value." and Save disabled; ticking Visa enables Save.
+- [ ] After Save, the "Shown when" column reads "Right to work is Visa" for Visa expiry and "Always" for the other fields.
+- [ ] Giving Right to work a rule of its own, such as Territory is North, shows "Another field shows only by this one, so this one can't have a rule." and stores nothing.
+- [ ] On a person without a Right to work, Custom fields has no Visa expiry. Picking British and saving still shows none. Picking Visa shows Visa expiry at once, before Save; set a date and Save.
+- [ ] Picking British again and saving hides Visa expiry; People shows that person's Visa expiry cell empty. Picking Visa again shows the date kept.
+- [ ] A task field with a rule hides and shows the same way on the task panel.
+- [ ] Settings › Items: Members reads "Status is Active or Done" in the "Shown when" column, and its drawer shows "Shown only when" with the rule and no picker.
+- [ ] Making Right to work inactive shows Visa expiry on every person. Visa expiry's drawer reads "Right to work (can't decide now, so the field always shows)" under "Show only when"; picking "Always show" and saving clears the rule, and the column reads "Always".
+- [ ] At 390 px, Settings shows the rule as the row's second line, the drawer fills the width, and the panel shows or hides Visa expiry as above.
+
 ## Example off
 
 Restore `modules.ts` and restart the stack with `pnpm dev`, keeping the database.
