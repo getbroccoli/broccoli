@@ -1,11 +1,12 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { Link, useNavigate } from "@getbroccoli/web-sdk/router";
-import { Button, DataTable, type DataTableColumn, StatusPill } from "@getbroccoli/web-sdk/ui";
+import { Button, DataTable, type DataTableColumn } from "@getbroccoli/web-sdk/ui";
 
 import { type ExpenseClaimPartsFragment, MyExpenseClaimsDocument } from "../__generated__/graphql";
 import { claimTitle, submittedDay } from "../expenseText";
 import { t } from "../i18n";
+import { ClaimStatusPill } from "../StatusPills";
 
 type Row = ExpenseClaimPartsFragment;
 
@@ -44,11 +45,7 @@ const COLUMNS: DataTableColumn<Row>[] = [
   {
     id: "status",
     header: t("expenses.column.status"),
-    cell: (row) => (
-      <StatusPill tone={row.status === "SUBMITTED" ? "PENDING" : "NEUTRAL"}>
-        {t(`expenses.claimStatus.${row.status}`)}
-      </StatusPill>
-    ),
+    cell: (row) => <ClaimStatusPill status={row.status} />,
   },
   {
     id: "total",

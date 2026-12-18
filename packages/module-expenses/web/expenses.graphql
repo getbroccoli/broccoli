@@ -30,6 +30,12 @@ fragment ExpenseRowParts on Expense {
     title
     submittedAt
   }
+  rejectedFromClaim {
+    id
+    title
+    submittedAt
+  }
+  decisionComment
 }
 
 fragment ExpenseParts on Expense {
@@ -61,6 +67,7 @@ fragment ExpenseParts on Expense {
 
 fragment ExpenseClaimParts on ExpenseClaim {
   id
+  employeeId
   title
   status
   submittedAt
@@ -78,8 +85,8 @@ query ExpenseCategories {
   }
 }
 
-query MyExpenses($status: ExpenseStatus, $first: Int, $after: String) {
-  myExpenses(status: $status, first: $first, after: $after) {
+query MyExpenses($statuses: [ExpenseStatus!], $first: Int, $after: String) {
+  myExpenses(statuses: $statuses, first: $first, after: $after) {
     edges {
       node {
         ...ExpenseRowParts @unmask

@@ -21,7 +21,7 @@ import { ExpenseEditor } from "./ExpenseEditor";
 import { ExpenseLayout } from "./ExpenseLayout";
 import { inputOf, valuesOf } from "./expenseValues";
 
-/** One of the person's expenses: its receipts and fields; changed, deleted or claimed while not claimed. */
+/** One of the person's expenses: its receipts and fields; changed, deleted or claimed while not claimed or rejected. */
 export function ExpensePage() {
   // Typed here, not by the app's router, so the module also checks on its own.
   const { expenseId }: { expenseId: string } = useParams({
@@ -47,7 +47,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
   const [update, { loading, error, payloadError }] = usePayloadMutation(UpdateExpenseDocument, {
     refetch: [MyExpensesDocument],
   });
-  const notClaimed = expense.status === "NOT_CLAIMED";
+  const claimable = expense.status === "NOT_CLAIMED" || expense.status === "REJECTED";
   const date = weekdayDay(expense.spendDate);
   const initial = valuesOf(expense);
 
@@ -57,21 +57,21 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
       subtitle={
         expense.claim ? (
           <>
-            <Link
-              to="/expenses/claims/$claimId"
-              params={{ claimId: expense.claim.id }}
-              className="hover:underline"
-            >
-              {claimTitle(expense.claim)}
-            </Link>
+            <ClaimLink claim={expense.claim} />
             {` · ${date}`}
+          </>
+        ) : expense.rejectedFromClaim ? (
+          <>
+            {t("expense.rejectedFrom")}
+            <ClaimLink claim={expense.rejectedFromClaim} />
+            {t("expense.rejectedFor", { reason: expense.decisionComment ?? "", date })}
           </>
         ) : (
           t("expense.notClaimed", { date })
         )
       }
       actions={
-        notClaimed && (
+        claimable && (
           <>
             {expense.access.canDelete && <DeleteExpenseButton expenseId={expense.id} />}
             <Button disabled={dirty} onClick={() => setClaiming(true)}>
@@ -86,7 +86,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
         // A save brings the expense as stored, which the fields start from again.
         key={JSON.stringify(initial)}
         initial={initial}
-        locked={!notClaimed || !expense.access.canUpdate}
+        locked={!claimable || !expense.access.canUpdate}
         saving={loading}
         failure={saveFailureText(payloadError) ?? error?.message}
         onDirtyChange={setDirty}
@@ -108,5 +108,17 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
         />
       )}
     </ExpenseLayout>
+  );
+}
+
+function ClaimLink({
+  claim,
+}: {
+  claim: { id: string; title?: string | null; submittedAt: string };
+}) {
+  return (
+    <Link to="/expenses/claims/$claimId" params={{ claimId: claim.id }} className="hover:underline">
+      {claimTitle(claim)}
+    </Link>
   );
 }
