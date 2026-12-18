@@ -27,6 +27,8 @@ const otherHandles = {
   files: true,
   decisions: true,
   companyCurrency: true,
+  bankAccounts: true,
+  notifications: true,
   perRequest: true,
   options: true,
   readSdl: true,

@@ -1,5 +1,17 @@
 # @getbroccoli/web-sdk
 
+## 0.1.46
+
+### Added
+
+- `MenuSection`, and `MenuItem.section` (`MAIN` or `MANAGEMENT`, default `MAIN`) and `MenuItem.requiresProfile` (a full profile key). The app shows a Management item, or one that names a profile, to holders of that profile and to Admin and Owner.
+- `Viewer.permissionProfiles`: the profile keys the session already returns, so a page can read `useViewer().permissionProfiles`.
+- `notFound` from `@getbroccoli/web-sdk/router`, so a module page can refuse a direct address.
+
+### What to change in your module
+
+- Nothing required. A management screen sets `section: "MANAGEMENT"` and `requiresProfile`, and sets `broccoli.webSdk` to `^0.1.46`.
+
 ## 0.1.45
 
 ### Added

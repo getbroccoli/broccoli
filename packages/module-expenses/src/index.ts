@@ -1,8 +1,10 @@
 import type { Approvals } from "@getbroccoli/sdk/approvals";
+import type { BankAccounts } from "@getbroccoli/sdk/bankAccounts";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type { PerRequest } from "@getbroccoli/sdk/graphql";
 import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import { defineModule, type ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { Notifications } from "@getbroccoli/sdk/notifications";
 import type { Records } from "@getbroccoli/sdk/records";
 import type { ModulePermissions } from "@getbroccoli/sdk/security";
 
@@ -11,13 +13,18 @@ import packageJson from "../package.json" with { type: "json" };
 
 import {
   CLAIM,
+  claimPaidEmail,
   createCategoryService,
   createClaimService,
   createExpenseService,
+  createPayoutService,
   EXPENSE,
+  expenseSentBackEmail,
   expensesRecordTypes,
+  FINANCE_PROFILE,
   finishClaimApprovals,
   MANAGE_SETTINGS,
+  paymentUndoneEmail,
 } from "./app";
 import { createResolvers } from "./graphql";
 
@@ -63,6 +70,7 @@ export const expensesPermissions: ModulePermissions = {
       { key: `${CLAIM}.read.reports`, object: CLAIM, actions: ["read"], scope: "all_reports" },
     ],
   },
+  profiles: [FINANCE_PROFILE],
 };
 
 /** What expenses takes from Broccoli. */
@@ -71,6 +79,8 @@ type ExpensesModuleDependencies = Pick<ModuleDependencies, "orm" | "transact" | 
   companyCurrency: CompanyCurrency;
   approvals: Approvals;
   employees: Employees;
+  bankAccounts: BankAccounts;
+  notifications: Notifications;
   perRequest: PerRequest;
   /** Reads an SDL file next to the module's code, such as its GraphQL schema. */
   readSdl: (moduleUrl: string, path: string) => string;
@@ -85,22 +95,38 @@ export const expensesModule = defineModule({
   version: "0.1.0",
   sdkRange: packageJson.peerDependencies["@getbroccoli/sdk"],
   dependsOn: ["employees", "records", "approvals"],
-  create: ({ readSdl, perRequest, ...dependencies }: ExpensesModuleDependencies) => ({
+  create: ({
+    readSdl,
+    perRequest,
+    orm,
+    employees,
+    records,
+    ...dependencies
+  }: ExpensesModuleDependencies) => ({
     name: EXPENSES,
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
     resolvers: createResolvers({
-      categories: createCategoryService(dependencies),
-      expenses: createExpenseService(dependencies),
-      claims: createClaimService(dependencies),
+      categories: createCategoryService({ orm, logger: dependencies.logger }),
+      expenses: createExpenseService({ orm, employees, records, ...dependencies }),
+      claims: createClaimService({ orm, employees, records, ...dependencies }),
+      payouts: createPayoutService({ orm, employees, records, ...dependencies }),
       perRequest,
     }),
-    recordTypes: expensesRecordTypes(dependencies.orm),
+    emailTemplates: {
+      "expenses.claim_paid": claimPaidEmail(orm),
+      "expenses.payment_undone": paymentUndoneEmail(orm, records),
+      "expenses.expense_sent_back": expenseSentBackEmail(orm),
+    },
+    recordTypes: expensesRecordTypes(orm),
     // A claim's expenses are decided in the transaction of the approval that decided them.
-    eventsBeforeCommit: finishClaimApprovals(dependencies),
+    eventsBeforeCommit: finishClaimApprovals({ records, ...dependencies }),
     permissions: expensesPermissions,
     historyCauses: {
       [`${EXPENSES}.claimed`]: "Claimed",
       [`${EXPENSES}.withdrawn`]: "Claim withdrawn",
+      [`${EXPENSES}.marked_paid`]: "Marked paid",
+      [`${EXPENSES}.payment_undone`]: "Payment undone",
+      [`${EXPENSES}.sent_back`]: "Sent back",
     },
   }),
 });

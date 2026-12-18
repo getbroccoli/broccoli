@@ -1,8 +1,8 @@
 import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
 import {
   type Connection,
+  type KeysetRow,
   type ListArgs,
-  type Orm,
   type PageArgs,
   paginate,
   type Tx,
@@ -15,8 +15,8 @@ import {
   EXPENSE_SORT_VALUES,
   expenseRepository,
   type ExpenseFields,
+  type ExpenseSortValues,
   type ExpenseStatus,
-  mileageRepository,
   type StoredExpense,
   type StoredLine,
 } from "../db";
@@ -36,7 +36,7 @@ import {
   readableExpenses,
   requireNotClaimed,
 } from "./expenseRecordType";
-import { type ExpenseView, expenseView } from "./expenseView";
+import { type ExpenseView, expenseViews } from "./expenseView";
 
 /** An employee's own expenses: recorded, changed and deleted until claimed. */
 export interface ExpenseService {
@@ -58,6 +58,11 @@ export interface ExpenseService {
   ): Promise<Map<string, ExpenseView[]>>;
   /** The caller's own expenses, newest spend first, of these statuses when given. */
   listOwnExpenses(
+    ctx: SecurityContext,
+    args: ListArgs<"SPEND_DATE"> & { statuses?: readonly ExpenseStatus[] | null },
+  ): Promise<Connection<ExpenseView>>;
+  /** The expenses the caller may read, newest spend first, of these statuses when given. */
+  listExpenses(
     ctx: SecurityContext,
     args: ListArgs<"SPEND_DATE"> & { statuses?: readonly ExpenseStatus[] | null },
   ): Promise<Connection<ExpenseView>>;
@@ -92,7 +97,7 @@ export function createExpenseService({
   companyCurrency,
 }: ExpensesDependencies): ExpenseService {
   const property = expenseProperty(orm);
-  const withLines = (rows: readonly StoredExpense[]) => viewsWithLines(orm, rows);
+  const withLines = (rows: readonly StoredExpense[]) => expenseViews(orm, rows);
   const readOne = async (id: string) =>
     (await withLines(await expenseRepository(orm).findByIds([id])))[0]!;
   return {
@@ -194,25 +199,19 @@ export function createExpenseService({
         ({ claimId, rejectedFromClaimId }) => (claimId ?? rejectedFromClaimId)!,
       );
     },
+    async listExpenses(ctx, { statuses = null, ...page }) {
+      const readable = await readableExpenses(ctx, property);
+      return expensesPage(transact, page, withLines, ({ after, limit }) =>
+        expenseRepository(orm).findReadablePage({ statuses, readable }, { after, limit }),
+      );
+    },
     async listOwnExpenses(ctx, { statuses = null, ...page }) {
       const employeeId = ctx.user?.employeeId;
       if (!employeeId) return paginate(page, emptyList);
       const readable = await readableExpenses(ctx, property);
-      const connection = await paginate(page, {
-        order: { field: "SPEND_DATE", direction: "DESC" },
-        keysetValues: { SPEND_DATE: EXPENSE_SORT_VALUES },
-        fetch: ({ after, limit }) =>
-          expenseRepository(orm).findPage(employeeId, { statuses, readable }, { after, limit }),
-      });
-      const views = await presentMileage(
-        transact,
-        withLines,
-        connection.edges.map(({ node }) => node),
+      return expensesPage(transact, page, withLines, ({ after, limit }) =>
+        expenseRepository(orm).findPage(employeeId, { statuses, readable }, { after, limit }),
       );
-      return {
-        ...connection,
-        edges: connection.edges.map((edge, index) => ({ ...edge, node: views[index]! })),
-      };
     },
     ...mileageOperations({
       orm,
@@ -239,17 +238,31 @@ async function presentMileage(
   return withLines(rows.map((row) => updates.get(row.id) ?? row));
 }
 
-/** The expenses as views, each with its lines and, for mileage, its journey. */
-async function viewsWithLines(orm: Orm, rows: readonly StoredExpense[]): Promise<ExpenseView[]> {
-  const ids = rows.map(({ id }) => id);
-  const lines = Map.groupBy(
-    await expenseRepository(orm).linesOf(ids),
-    ({ expenseId }) => expenseId,
-  );
-  const journeys = new Map(
-    (await mileageRepository(orm).findByExpenseIds(ids)).map((row) => [row.expenseId, row]),
-  );
-  return rows.map((row) => expenseView(row, lines.get(row.id) ?? [], journeys.get(row.id) ?? null));
+/** One page of expenses, with not-claimed mileage priced again before it is shown. */
+function expensesPage(
+  transact: ExpensesDependencies["transact"],
+  page: ListArgs<"SPEND_DATE">,
+  withLines: (rows: readonly StoredExpense[]) => Promise<ExpenseView[]>,
+  fetch: (query: {
+    after: ExpenseSortValues | null;
+    limit: number;
+  }) => Promise<KeysetRow<StoredExpense, ExpenseSortValues>[]>,
+) {
+  return paginate(page, {
+    order: { field: "SPEND_DATE", direction: "DESC" },
+    keysetValues: { SPEND_DATE: EXPENSE_SORT_VALUES },
+    fetch,
+  }).then(async (connection) => {
+    const nodes = await presentMileage(
+      transact,
+      withLines,
+      connection.edges.map(({ node }) => node),
+    );
+    return {
+      ...connection,
+      edges: connection.edges.map((edge, index) => ({ ...edge, node: nodes[index]! })),
+    };
+  });
 }
 
 async function appendExpenseChanges(

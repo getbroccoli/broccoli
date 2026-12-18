@@ -25,6 +25,15 @@ enum ExpenseClaimStatus {
   TO_PAY
   "Decided with every expense rejected; nothing to pay."
   CLOSED
+  "Paid outside Broccoli. Undo paid puts it back to to pay."
+  PAID
+}
+
+"How Finance paid a claim, outside Broccoli."
+enum ExpensePaymentMethod {
+  BANK_TRANSFER
+  PAYROLL
+  OTHER
 }
 
 "The UK VAT rate of a line."
@@ -187,6 +196,18 @@ type ExpenseClaim implements AnyRecord {
   "What gets paid: the submitted total, a withdrawn claim keeps it; once decided, the approved expenses' sum."
   total: ExpenseMoney!
   submittedAt: DateTime!
+  "The day it was marked paid; null until then."
+  paidOn: Date
+  "How it was paid; null until then."
+  paymentMethod: ExpensePaymentMethod
+  "The payment reference, shown to the employee; null when none was given."
+  paymentReference: String
+  "Sort code and the last four digits at the moment of a bank transfer, such as 20-15-75 ••••1234."
+  paidTo: String
+  "The employee who approved its expenses, when one did."
+  approvedByEmployeeId: ID
+  "Whether the claims list offers Undo paid: paid within the last 30 days."
+  canUndoFromList: Boolean!
   "Its expenses, rejected ones too until claimed again, earliest spend first; none once withdrawn."
   expenses: [Expense!]!
 }
@@ -228,6 +249,10 @@ type Query {
   mileageQuote(input: MileageQuoteInput!): MileageQuote!
   "The mileage rates in force today, HMRC and company pence. Any signed-in person."
   mileageRates: [MileageRate!]!
+  "The claims the caller may read, newest first, of these statuses when given."
+  expenseClaims(statuses: [ExpenseClaimStatus!], first: Int, after: String): ExpenseClaimConnection!
+  "The expenses the caller may read, newest spend first, of these statuses when given."
+  expenses(statuses: [ExpenseStatus!], first: Int, after: String): ExpenseConnection!
 }
 
 input ExpenseLineInput {
@@ -316,6 +341,29 @@ input MileageRatesInput {
   rates: [MileageRateInput!]!
 }
 
+input MarkClaimsPaidInput {
+  "At most 50, all to pay."
+  claimIds: [ID!]!
+  "Not after today."
+  paidOn: Date!
+  method: ExpensePaymentMethod!
+  "At most 35 characters; blank is none. Shown to each employee."
+  reference: String
+}
+
+input UndoClaimPaidInput {
+  claimId: ID!
+  "Why the payment was undone, such as a transfer that bounced."
+  reason: String!
+}
+
+input SendExpensesBackInput {
+  "Approved expenses of claims that are to pay, at most 100."
+  expenseIds: [ID!]!
+  "Why they were sent back. Each employee is emailed."
+  reason: String!
+}
+
 input ExpenseCategoryCreateInput {
   name: String!
   ledgerCode: String
@@ -356,6 +404,20 @@ type MileageRatesSavePayload {
   error: MileageRatesSaveError
 }
 
+union ExpenseClaimsPaidError = InvalidInputError | NotFoundError | ConflictError
+
+type ExpenseClaimsPaidPayload {
+  claims: [ExpenseClaim!]
+  error: ExpenseClaimsPaidError
+}
+
+union SendExpensesBackError = InvalidInputError | NotFoundError | ConflictError
+
+type SendExpensesBackPayload {
+  expenses: [Expense!]
+  error: SendExpensesBackError
+}
+
 union ExpenseCategorySaveError = InvalidInputError | NotFoundError | ConflictError
 
 type ExpenseCategorySavePayload {
@@ -378,6 +440,12 @@ type ExpensesMutations {
   claim(input: ExpenseClaimInput!): ExpenseClaimPayload!
   "Withdraws a submitted claim of the caller and its approval; its expenses go back to not claimed."
   withdrawClaim(input: ExpenseClaimWithdrawInput!): ExpenseClaimPayload!
+  "Marks to-pay claims paid, outside Broccoli, with one date, method and reference. Finance only."
+  markClaimsPaid(input: MarkClaimsPaidInput!): ExpenseClaimsPaidPayload!
+  "Puts a paid claim back to to pay and emails its employee. Finance only."
+  undoClaimPaid(input: UndoClaimPaidInput!): ExpenseClaimPayload!
+  "Rejects approved expenses of a to-pay claim and emails their employees. An empty claim closes."
+  sendExpensesBack(input: SendExpensesBackInput!): SendExpensesBackPayload!
   "Admins: adds a category."
   createCategory(input: ExpenseCategoryCreateInput!): ExpenseCategorySavePayload!
   "Admins: renames, recodes, retires or brings back a category."

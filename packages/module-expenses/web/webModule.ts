@@ -14,6 +14,7 @@ import { connectionTypes, typePolicies } from "./__generated__/type-policies";
 import { expensesSearch } from "./expensesSearch";
 import { expensesSettingsSearch } from "./expensesSettingsSearch";
 import { t } from "./i18n";
+import { managementSearch } from "./managementSearch";
 
 /**
  * Expenses' pages, loaded when one opens. The app types its router from them, and the parts' links
@@ -47,6 +48,15 @@ const expensesPages = [
     component: lazyRouteComponent(() => import("./ClaimPage/ClaimPage"), "ClaimPage"),
   },
   {
+    frame: "app",
+    path: "/management/expenses",
+    validateSearch: managementSearch,
+    component: lazyRouteComponent(
+      () => import("./Management/ManagementExpensesPage"),
+      "ManagementExpensesPage",
+    ),
+  },
+  {
     frame: "settings",
     path: "/expenses",
     validateSearch: expensesSettingsSearch,
@@ -64,7 +74,16 @@ export const expensesWebModule: WebModuleDefinition<typeof expensesPages> = defi
   id: EXPENSES,
   webSdkRange: broccoli.webSdk,
   parts: {
-    appMenu: [{ to: "/expenses", label: t("nav.expenses"), icon: Receipt }],
+    appMenu: [
+      { to: "/expenses", label: t("nav.expenses"), icon: Receipt },
+      {
+        to: "/management/expenses",
+        label: t("nav.expenses"),
+        icon: Receipt,
+        section: "MANAGEMENT",
+        requiresProfile: "expenses.FINANCE",
+      },
+    ],
     settingsMenu: [
       {
         to: "/settings/expenses",

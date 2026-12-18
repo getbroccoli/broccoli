@@ -1,5 +1,10 @@
 export { type CategoryService, createCategoryService, MANAGE_SETTINGS } from "./categoryService";
 export { type ClaimService, type ClaimView, createClaimService } from "./claimService";
+export { claimPaidEmail } from "./claimPaid.email";
+export { FINANCE_PROFILE } from "./financeProfile";
+export { expenseSentBackEmail } from "./expenseSentBack.email";
+export { paymentUndoneEmail } from "./paymentUndone.email";
+export { createPayoutService, type PayoutService } from "./payoutService";
 export { CLAIM, CLAIM_RECORD_TYPE, claimRecordType } from "./claimRecordType";
 export type { ExpensesDependencies } from "./dependencies";
 export type { ExpenseInput } from "./expenseInput";

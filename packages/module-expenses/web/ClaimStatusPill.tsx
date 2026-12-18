@@ -15,4 +15,5 @@ const TONE: Record<ExpenseClaimStatus, StatusTone> = {
   WITHDRAWN: "NEUTRAL",
   TO_PAY: "PENDING",
   CLOSED: "NEUTRAL",
+  PAID: "POSITIVE",
 };

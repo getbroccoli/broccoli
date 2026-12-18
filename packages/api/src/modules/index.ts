@@ -51,7 +51,9 @@ import {
   recordProcessActions,
   registrationOf,
 } from "../core/records";
+import { bankAccountsHandle } from "./bankAccountsHandle";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
+import { boundNotifications } from "./boundNotifications";
 import { companyModule, createCompany } from "./company";
 import { createInstanceMail } from "./instanceMail";
 import { createModuleNotifications } from "./moduleNotifications";
@@ -196,11 +198,21 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     recordAuthorEmployees,
   );
   const companyCurrency = { read: company.readCurrency };
+  // Mail and the company already exist, so bank details can be read while the modules start.
+  const bankAccountService = createBankAccountService({
+    ...core,
+    mailSettings: mail.mailSettings,
+    readCompany: company.readStoredCompany,
+  });
+  // Templates come from the modules, so the handle is filled once those templates are registered.
+  const moduleNotifications = boundNotifications();
   // What every optional module gets, beside the built-in modules it may depend on by id.
   const shared: Omit<OptionalModuleDependencies, "options"> = {
     ...core,
     ...{ employees, bankHolidays, approvals, tasks, companyCurrency },
     records,
+    bankAccounts: bankAccountsHandle(bankAccountService),
+    notifications: moduleNotifications.handle,
     files: receiptReads,
     decisions: aiSettings.decisions,
     perRequest,
@@ -276,6 +288,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     readOutcomeLabels: outcomeLabels,
     readTaskDecisionItems: (...args) => readTaskDecisionItems(...args),
   });
+  moduleNotifications.bind(notifications);
   // The actions process steps may run, registered by the modules that own them.
   const actions = collectRegistrations<ProcessActionRegistration<unknown>>("process action", [
     notifications.actions,
@@ -361,11 +374,6 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
     readCompany: company.readStoredCompany,
     profiles,
   });
-  const bankAccounts = createBankAccountService({
-    ...core,
-    mailSettings: mail.mailSettings,
-    readCompany: company.readStoredCompany,
-  });
   // Built once: the import serves them and the external agent puts its files through them.
   const importServices = createImportServices({
     ...core,
@@ -402,7 +410,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
       ...core,
       mode: deployment.mode,
       invites,
-      bankAccounts,
+      bankAccounts: bankAccountService,
       termsParts: partsOf("termsPart"),
       customFields,
       profiles,

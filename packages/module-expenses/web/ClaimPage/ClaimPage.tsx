@@ -7,10 +7,12 @@ import type { ReactNode } from "react";
 
 import { ExpenseClaimDocument } from "../__generated__/graphql";
 import { claimMoney, claimTitle, submittedDay } from "../expenseText";
+import { paidClaimFacts } from "../payText";
 import { t } from "../i18n";
 import { ClaimStatusPill } from "../ClaimStatusPill";
 
 import { ClaimExpenses } from "./ClaimExpenses";
+import { FinanceClaimActions } from "./FinanceClaimActions";
 import { WithdrawClaimButton } from "./WithdrawClaimButton";
 
 /**
@@ -37,6 +39,7 @@ export function ClaimPage() {
   const title = claimTitle(claim);
   const submitted = submittedDay(claim.submittedAt);
   const money = claimMoney(claim);
+  const paid = paidClaimFacts(claim);
 
   return (
     <>
@@ -53,9 +56,12 @@ export function ClaimPage() {
             {t("claim.subtitle", { date: submitted })}
           </p>
         </div>
-        {claim.status === "SUBMITTED" && claim.employeeId === viewer.employee?.id && (
-          <WithdrawClaimButton claimId={claim.id} />
-        )}
+        <div className="flex flex-wrap gap-2">
+          {claim.status === "SUBMITTED" && claim.employeeId === viewer.employee?.id && (
+            <WithdrawClaimButton claimId={claim.id} />
+          )}
+          <FinanceClaimActions claim={claim} />
+        </div>
       </header>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-labelledby="claim-expenses" className="flex min-w-0 flex-col gap-3">
@@ -75,6 +81,13 @@ export function ClaimPage() {
             <ClaimStatusPill status={claim.status} />
           </Fact>
           <Fact label={t("claim.submitted")}>{submitted}</Fact>
+          {paid && (
+            <>
+              <Fact label={t("claim.paidOn")}>{paid.paidOn}</Fact>
+              <Fact label={t("claim.method")}>{paid.method}</Fact>
+              {paid.reference && <Fact label={t("claim.reference")}>{paid.reference}</Fact>}
+            </>
+          )}
           <Fact label={t("claim.submittedTotal")}>{formatMoneyValue(money.submitted)}</Fact>
           {money.rejected && (
             <Fact label={t("claim.rejected")}>{formatMoneyValue(money.rejected)}</Fact>

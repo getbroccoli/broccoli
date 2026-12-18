@@ -2,6 +2,7 @@
 export {
   lazyRouteComponent,
   Link,
+  notFound,
   Outlet,
   stripSearchParams,
   useNavigate,

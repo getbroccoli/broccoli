@@ -1,6 +1,6 @@
 {
   "name": "@getbroccoli/sdk",
-  "version": "0.1.43",
+  "version": "0.1.44",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
@@ -102,6 +102,11 @@
       "development": "./src/notifications/index.ts",
       "types": "./dist/notifications/index.d.ts",
       "default": "./dist/notifications/index.js"
+    },
+    "./bankAccounts": {
+      "development": "./src/bankAccounts/index.ts",
+      "types": "./dist/bankAccounts/index.d.ts",
+      "default": "./dist/bankAccounts/index.js"
     },
     "./agents": {
       "development": "./src/agents/index.ts",

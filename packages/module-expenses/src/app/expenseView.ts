@@ -1,7 +1,14 @@
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { Money } from "@getbroccoli/sdk/money";
 
-import type { StoredExpense, StoredLine, StoredMileage } from "../db";
-import { tenthsOf } from "../db";
+import {
+  expenseRepository,
+  mileageRepository,
+  type StoredExpense,
+  type StoredLine,
+  type StoredMileage,
+  tenthsOf,
+} from "../db";
 import type { MileageVehicle, VatRate } from "../domain";
 import { milesText } from "../domain";
 
@@ -37,6 +44,19 @@ export interface ExpenseView extends Omit<StoredExpense, "totalMinor" | "totalCu
   vat: Money;
   lines: LineView[];
   mileage: MileageJourneyView | null;
+}
+
+/** The expenses as views, each with its lines and, for mileage, its journey. */
+export async function expenseViews(
+  db: Orm | Tx,
+  rows: readonly StoredExpense[],
+): Promise<ExpenseView[]> {
+  const ids = rows.map(({ id }) => id);
+  const lines = Map.groupBy(await expenseRepository(db).linesOf(ids), ({ expenseId }) => expenseId);
+  const journeys = new Map(
+    (await mileageRepository(db).findByExpenseIds(ids)).map((row) => [row.expenseId, row]),
+  );
+  return rows.map((row) => expenseView(row, lines.get(row.id) ?? [], journeys.get(row.id) ?? null));
 }
 
 /** The expense with these of its lines, in their stored order. */

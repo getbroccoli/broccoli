@@ -83,6 +83,23 @@ test("an employee adds two receipts, claims them with a title, sees it submitted
   });
 });
 
+test("an employee marking a claim paid is told there is no such claim", async ({ env }) => {
+  const amira = await signInEmployee(env, "Amira");
+  const paid = await amira.browser.graphql(
+    `mutation Pay($id: ID!) { expenses {
+      markClaimsPaid(input: { claimIds: [$id], paidOn: "2026-12-16", method: BANK_TRANSFER }) {
+        claims { id } error { __typename }
+      }
+    } }`,
+    { id: "019b0000-0000-7000-8000-000000000001" },
+  );
+  expect(await paid.json()).toEqual({
+    data: {
+      expenses: { markClaimsPaid: { claims: null, error: { __typename: "NotFoundError" } } },
+    },
+  });
+});
+
 test("an admin adds a category; an employee cannot", async ({ env }) => {
   const { browser: owner } = await env.signInAsOwner();
   const amira = await signInEmployee(env, "Amira");

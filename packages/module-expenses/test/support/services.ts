@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 
+import type { BankAccounts } from "@getbroccoli/sdk/bankAccounts";
 import type { Orm } from "@getbroccoli/sdk/db";
 import { todayInLondon } from "@getbroccoli/sdk/dates";
+import type { Notice, Notifications } from "@getbroccoli/sdk/notifications";
 import {
   approvalService,
   createLogger,
@@ -20,15 +22,27 @@ import {
   createCategoryService,
   createClaimService,
   createExpenseService,
+  createPayoutService,
   expensesRecordTypes,
   finishClaimApprovals,
 } from "../../src/app";
+
+const noBankAccounts: BankAccounts = { read: () => Promise.resolve(new Map()) };
 
 /**
  * The expenses services on `orm`, in a GBP company, with the expense, claim and employee record
  * types registered and claims finished by their approval before the commit, as in the server.
  */
-export function expensesServices(orm: Orm) {
+export function expensesServices(orm: Orm, bankAccounts: BankAccounts = noBankAccounts) {
+  const notices: Notice[] = [];
+  const notifications: Notifications = {
+    trusted: () => ({
+      notify: (notice) => {
+        notices.push(notice);
+        return Promise.resolve("queued" as const);
+      },
+    }),
+  };
   const recordTypes = { ...expensesRecordTypes(orm), employee: employeeRecordType(orm) };
   const today = todayInLondon;
   const transact = transactWithApprovals(orm, { today, recordTypes }, (tx, events) =>
@@ -43,6 +57,8 @@ export function expensesServices(orm: Orm) {
     companyCurrency: { read: () => Promise.resolve("GBP") },
     approvals: approvalService(orm, { today, transact, recordTypes }),
     employees: employeesHandle(orm),
+    bankAccounts,
+    notifications,
   };
   const finishClaims = finishClaimApprovals(deps);
   const claims = createClaimService(deps);
@@ -51,6 +67,8 @@ export function expensesServices(orm: Orm) {
     categories: createCategoryService(deps),
     expenses: createExpenseService(deps),
     claims,
+    payouts: createPayoutService(deps),
+    notices,
     tasks: taskService(orm, {
       transact,
       decideApproval: (ctx, tx, input) => processes.decideApproval(ctx, tx, input),
@@ -74,6 +92,20 @@ export async function expensesEmployee(
     ctx: signedIn(orm, {
       employeeId: id,
       profiles: ["EMPLOYEE"],
+      definitions: registeredProfiles(),
+    }),
+  };
+}
+
+/** Lena, who holds Finance as well as the everyday profile. */
+export async function financeEmployee(orm: Orm, seed: TestSeed) {
+  const login = await seed.user({ email: `${randomUUID()}@example.com` });
+  const { id } = await seed.employee({ firstName: "Lena", lastName: "Fischer", userId: login.id });
+  return {
+    id,
+    ctx: signedIn(orm, {
+      employeeId: id,
+      profiles: ["EMPLOYEE", "expenses.FINANCE"],
       definitions: registeredProfiles(),
     }),
   };

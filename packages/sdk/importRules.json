@@ -33,6 +33,7 @@
     ],
     "src/module/menuIcons": [],
     "src/fieldErrors": ["src/applicationError"],
+    "src/bankAccounts": ["src/security"],
     "src/bankHolidays": ["src/applicationError", "src/dates", "src/security"],
     "src/money": ["src/security"],
     "src/employees": [

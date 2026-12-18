@@ -12,6 +12,7 @@ fragment ExpenseCategoryParts on ExpenseCategory {
 
 fragment ExpenseRowParts on Expense {
   id
+  employeeId
   kind
   status
   spendDate
@@ -32,6 +33,7 @@ fragment ExpenseRowParts on Expense {
   claim {
     id
     title
+    status
     submittedAt
   }
   rejectedFromClaim {
@@ -89,6 +91,12 @@ fragment ExpenseClaimParts on ExpenseClaim {
   title
   status
   submittedAt
+  paidOn
+  paymentMethod
+  paymentReference
+  paidTo
+  approvedByEmployeeId
+  canUndoFromList
   submittedTotal {
     ...ExpenseMoneyParts @unmask
   }
@@ -395,6 +403,103 @@ mutation UpdateMileageRates($input: MileageRatesInput!) {
             field
             code
           }
+        }
+      }
+    }
+  }
+}
+
+query ExpenseClaims($statuses: [ExpenseClaimStatus!], $first: Int, $after: String) {
+  expenseClaims(statuses: $statuses, first: $first, after: $after) {
+    edges {
+      node {
+        ...ExpenseClaimParts @unmask
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query ClaimedExpenses($statuses: [ExpenseStatus!], $first: Int, $after: String) {
+  expenses(statuses: $statuses, first: $first, after: $after) {
+    edges {
+      node {
+        ...ExpenseRowParts @unmask
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query PayPeople($ids: [ID!]!) {
+  employeesByIds(ids: $ids) {
+    id
+    firstName
+    lastName
+    avatarUrl
+    bankDetails {
+      account {
+        sortCode
+        accountNumber
+      }
+    }
+  }
+}
+
+mutation MarkClaimsPaid($input: MarkClaimsPaidInput!) {
+  expenses {
+    markClaimsPaid(input: $input) {
+      claims {
+        id
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation UndoClaimPaid($input: UndoClaimPaidInput!) {
+  expenses {
+    undoClaimPaid(input: $input) {
+      claim {
+        id
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation SendExpensesBack($input: SendExpensesBackInput!) {
+  expenses {
+    sendExpensesBack(input: $input) {
+      expenses {
+        id
+      }
+      error {
+        __typename
+        ... on Error {
+          message
         }
       }
     }

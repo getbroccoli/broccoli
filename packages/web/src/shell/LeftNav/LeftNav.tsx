@@ -9,6 +9,7 @@ import {
   Users,
 } from "@phosphor-icons/react";
 import { Link, useRouteContext, useRouterState } from "@tanstack/react-router";
+import type { MenuItem } from "@getbroccoli/web-sdk/module";
 import { useViewer } from "@getbroccoli/web-sdk/people";
 import { cn } from "@getbroccoli/web-sdk/ui";
 
@@ -22,6 +23,7 @@ import {
 import { useTasksNeedingYou } from "@/features/tasks";
 import { t } from "@/i18n";
 
+import { visibleInSection } from "../appMenuSections";
 import { appMenuItems, settingsMenuItems } from "../moduleMenus";
 import { ProfileMenu } from "../ProfileMenu";
 import { useInSettings } from "../useInSettings";
@@ -60,6 +62,16 @@ export function LeftNav() {
       ?.myAgentConnection,
   );
   const { main: appPageItems, management } = useAppPageItems();
+  const profiles = me.permissionProfiles ?? [];
+  const moduleItems = appMenuItems
+    .useParts()
+    .flat()
+    .filter((item) => visibleInSection(item, profiles));
+  const moduleMain = moduleItems.filter((item) => (item.section ?? "MAIN") === "MAIN");
+  const managementItems = [
+    ...moduleItems.filter((item) => item.section === "MANAGEMENT").map(moduleNavItem),
+    ...management,
+  ];
   const appItems: NavItem[] = [
     { to: "/", label: t("nav.today"), icon: House },
     {
@@ -71,10 +83,7 @@ export function LeftNav() {
     },
     { to: "/people", label: t("nav.people"), icon: Users },
     { to: "/documents", label: t("nav.documents"), icon: FileText },
-    ...appMenuItems
-      .useParts()
-      .flat()
-      .map((item) => ({ ...item, icon: item.icon ?? AppWindow })),
+    ...moduleMain.map(moduleNavItem),
     ...useManualProcessItems(),
     ...appPageItems,
     {
@@ -84,7 +93,7 @@ export function LeftNav() {
       dotLabel: agentConnected ? t("nav.agentConnected") : undefined,
     },
   ];
-  const activeIndex = activeIndexOf([...appItems, ...management], pathname);
+  const activeIndex = activeIndexOf([...appItems, ...managementItems], pathname);
   const moduleOptionsItems = useModuleOptionsItems(inSettings);
   const managesWorkspace = me.operations.includes("MANAGE_WORKSPACE");
   // Workspace settings open every part; without them, only the parts whose operation the person holds.
@@ -129,12 +138,12 @@ export function LeftNav() {
             <WorkspaceMenu />
           </div>
           <NavList label={t("nav.label")} items={appItems} activeIndex={activeIndex} />
-          {management.length > 0 && (
+          {managementItems.length > 0 && (
             <>
               <span className={cn(groupLabelClass, "md:pt-4")}>{t("nav.management")}</span>
               <NavList
                 label={t("nav.management")}
-                items={management}
+                items={managementItems}
                 activeIndex={activeIndex - appItems.length}
               />
             </>
@@ -172,6 +181,11 @@ const menuClass =
 
 const groupLabelClass =
   "px-2 pb-1 text-[10.5px] font-medium tracking-wide text-foreground/40 uppercase max-md:hidden";
+
+/** A module menu item as a nav link, without the fields that say who sees it. */
+function moduleNavItem(item: MenuItem): NavItem {
+  return { to: item.to, label: item.label, icon: item.icon ?? AppWindow };
+}
 
 /** One Settings entry per module whose settings the person may change, read once Settings opens. */
 function useModuleOptionsItems(inSettings: boolean): NavItem[] {

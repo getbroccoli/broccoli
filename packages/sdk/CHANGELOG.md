@@ -1,5 +1,16 @@
 # @getbroccoli/sdk
 
+## 0.1.44
+
+### Added
+
+- `@getbroccoli/sdk/bankAccounts`: `BankAccounts.read(ctx, employeeIds)` returns the saved UK account digits the caller may read. A missing id is unreadable; `null` means they may read it and none is saved.
+- `notifications` on the handles a module's `create` receives, so the module can queue its own email with `notifications.trusted(tx).notify`. The email is skipped when the recipient made the change.
+
+### What to change in your module
+
+- Nothing required. A module that reads bank details or sends its own email sets `"sdk": "^0.1.44"` and takes `bankAccounts` and `notifications` in `create`.
+
 ## 0.1.43
 
 ### Added
