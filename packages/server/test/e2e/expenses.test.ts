@@ -212,7 +212,7 @@ test("an employee records a euro dinner at the ECB daily rate and claims it in p
       expenses: {
         create: {
           expense: {
-            id: expect.any(String),
+            id: expect.any(String) as unknown,
             total: { minor: "4312" },
             vat: { minor: "719" },
             foreign: { rate: "0.8624000000", source: "ECB_DAILY", flag: null },
