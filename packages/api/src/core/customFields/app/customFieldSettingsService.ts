@@ -110,8 +110,14 @@ export function createCustomFieldSettingsService({
       ctx.require("MANAGE_WORKSPACE");
       const log: FieldChangeLog = { action: "delete", fieldId: id, by: ctx.user?.userId };
       try {
-        const field = await definitions.change((draft) => removeField(draft, id), ctx);
-        logger.info({ ...log, recordType: field.recordType }, "Deleted a field in Settings");
+        const { field, rulesDropped } = await definitions.change(
+          (draft) => removeField(draft, id),
+          ctx,
+        );
+        logger.info(
+          { ...log, recordType: field.recordType, rulesDropped },
+          "Deleted a field in Settings",
+        );
         return { deletedId: id };
       } catch (error) {
         logRefusal(logger, log, error);
@@ -163,7 +169,7 @@ async function changeField(
 async function removeField(
   draft: DefinitionDraft,
   id: string,
-): Promise<DefinitionChange<CustomField>> {
+): Promise<DefinitionChange<{ field: CustomField; rulesDropped: string[] }>> {
   const field = settingsFieldOf(draft.stored, id);
   await refuseNamedField(draft, field);
   const inUse = (await draft.processesUsing(field)).length > 0;
@@ -179,7 +185,12 @@ async function removeField(
       .map((stored) =>
         stored.shownWhen?.field === field.id ? { ...stored, shownWhen: undefined } : stored,
       ),
-    result: field,
+    result: {
+      field,
+      rulesDropped: draft.stored
+        .filter((stored) => stored.shownWhen?.field === field.id)
+        .map((stored) => stored.id),
+    },
   };
 }
 

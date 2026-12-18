@@ -3,7 +3,7 @@ import { t } from "@/i18n";
 import type { ShownWhenDraft } from "./customFieldDraft";
 
 type Rule = { field: string; values: readonly string[] } | null;
-type Option = { id: string; label: string };
+type Option = { id: string; label: string; active?: boolean };
 
 /** The fields of a record a Settings drawer and table read rules against. */
 export type ShownRuleRecord = {
@@ -75,4 +75,18 @@ export function shownText(
     field: controller?.label ?? rule.field,
     values: rule.values.map(labelOf).join(t("settings.customFields.shown.or")),
   });
+}
+
+/**
+ * The values a controller offers: its linked records by title, or its active options and the
+ * inactive ones the rule already names, so a saved rule stays readable and can be unticked.
+ */
+export function shownValues(
+  controller: ShownController | null,
+  titles: Readonly<Record<string, string>>,
+  ticked: readonly string[],
+): Option[] {
+  if (!controller) return [];
+  if (controller.to) return Object.entries(titles).map(([id, label]) => ({ id, label }));
+  return controller.options.filter(({ id, active }) => active !== false || ticked.includes(id));
 }

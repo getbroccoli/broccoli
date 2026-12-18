@@ -4,35 +4,6 @@ import { expect, it } from "vitest";
 import type { CustomField } from "./customField";
 import { shownRuleErrors, withValidShownRules } from "./shownRules";
 
-const RIGHT_TO_WORK: CustomField = {
-  id: "custom.rightToWork",
-  module: "custom",
-  recordType: "employee",
-  on: "Employee",
-  type: "choice",
-  label: "Right to work",
-  position: 1,
-  inList: false,
-  sensitive: false,
-  active: true,
-  options: [
-    { id: "british", label: "British", position: 1, active: true },
-    { id: "visa", label: "Visa", position: 2, active: true },
-  ],
-};
-
-const VISA_EXPIRY: CustomField = {
-  ...RIGHT_TO_WORK,
-  id: "custom.visaExpiry",
-  type: "date",
-  label: "Visa expiry",
-  position: 2,
-  options: [],
-  shownWhen: { field: "custom.rightToWork", values: ["visa"] },
-};
-
-const MANAGER: FieldDescription = { name: "manager", label: "Manager", kind: "person" };
-
 it("serves a rule naming a choice field of the record", () => {
   expect(withValidShownRules([RIGHT_TO_WORK, VISA_EXPIRY], () => []).fields).toEqual([
     RIGHT_TO_WORK,
@@ -68,7 +39,13 @@ it("serves a rule naming a built-in link field", () => {
   expect(withValidShownRules([onSite], () => [site]).ignored).toEqual([]);
 });
 
-const EMPLOYEE = { fields: [RIGHT_TO_WORK, VISA_EXPIRY], builtInFields: [MANAGER] };
+it("ignores a rule naming an option its choice does not offer", () => {
+  const typo = { ...VISA_EXPIRY, shownWhen: { field: "custom.rightToWork", values: ["vissa"] } };
+
+  expect(withValidShownRules([RIGHT_TO_WORK, typo], () => []).ignored).toEqual([
+    "custom.visaExpiry",
+  ]);
+});
 
 it("accepts a Settings rule naming a choice field and its options", () => {
   expect(shownRuleErrors(VISA_EXPIRY, EMPLOYEE)).toEqual([]);
@@ -97,3 +74,42 @@ it("refuses a rule on a field that decides when another field shows", () => {
     { field: "shownWhen", code: "in_use" },
   ]);
 });
+
+it("refuses a Settings rule naming a value twice", () => {
+  const rule = { field: "custom.rightToWork", values: ["visa", "visa"] };
+
+  expect(shownRuleErrors({ ...VISA_EXPIRY, shownWhen: rule }, EMPLOYEE)).toEqual([
+    { field: "shownWhen", code: "invalid" },
+  ]);
+});
+
+const RIGHT_TO_WORK: CustomField = {
+  id: "custom.rightToWork",
+  module: "custom",
+  recordType: "employee",
+  on: "Employee",
+  type: "choice",
+  label: "Right to work",
+  position: 1,
+  inList: false,
+  sensitive: false,
+  active: true,
+  options: [
+    { id: "british", label: "British", position: 1, active: true },
+    { id: "visa", label: "Visa", position: 2, active: true },
+  ],
+};
+
+const VISA_EXPIRY: CustomField = {
+  ...RIGHT_TO_WORK,
+  id: "custom.visaExpiry",
+  type: "date",
+  label: "Visa expiry",
+  position: 2,
+  options: [],
+  shownWhen: { field: "custom.rightToWork", values: ["visa"] },
+};
+
+const MANAGER: FieldDescription = { name: "manager", label: "Manager", kind: "person" };
+
+const EMPLOYEE = { fields: [RIGHT_TO_WORK, VISA_EXPIRY], builtInFields: [MANAGER] };

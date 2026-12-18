@@ -3,12 +3,7 @@ import { Checkbox, Label } from "@getbroccoli/web-sdk/ui";
 import { t } from "@/i18n";
 
 import type { ShownWhenDraft } from "./customFieldDraft";
-import {
-  type ShownController,
-  type ShownRuleRecord,
-  shownControllers,
-  shownText,
-} from "./shownRule";
+import { type ShownRuleRecord, shownControllers, shownText, shownValues } from "./shownRule";
 import { useLinkTitles } from "./useLinkTitles";
 
 /** A rule read aloud, its link values named by their records' titles. */
@@ -31,7 +26,7 @@ export function ShownWhenPicker({ record, fieldId, rule, disabled, onChange }: P
   const controller = controllers.find(({ id }) => id === rule?.field) ?? null;
   const titles = useLinkTitles(controller?.to);
   if (controllers.length === 0) return null;
-  const values = valuesOf(controller, titles);
+  const values = shownValues(controller, titles, rule?.values ?? []);
   const toggle = (value: string, ticked: boolean) => {
     if (!rule) return;
     const kept = rule.values.filter((held) => held !== value);
@@ -84,11 +79,4 @@ export function ShownWhenPicker({ record, fieldId, rule, disabled, onChange }: P
       <p className="text-[13px] text-muted-foreground">{t("settings.customFields.shown.hint")}</p>
     </div>
   );
-}
-
-/** The values a controller offers: its options, or its linked records by title. */
-function valuesOf(controller: ShownController | null, titles: Record<string, string>) {
-  if (!controller) return [];
-  if (!controller.to) return controller.options;
-  return Object.entries(titles).map(([id, label]) => ({ id, label }));
 }

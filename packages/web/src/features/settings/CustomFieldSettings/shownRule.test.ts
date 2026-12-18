@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { shownControllers, shownText } from "./shownRule";
+import { shownControllers, shownText, shownValues } from "./shownRule";
 
 it("offers choice fields with options and link fields that have no rule, never the field itself", () => {
   expect(shownControllers(record, "custom.visaExpiry").map(({ id }) => id)).toEqual([
@@ -22,6 +22,21 @@ it("names a link value by its record title, or its id until the title loads", ()
   const rule = { field: "categoryId", values: ["vehicle", "phone"] };
 
   expect(shownText(rule, record, { vehicle: "Vehicle" })).toBe("Category is Vehicle or phone");
+});
+
+it("offers a choice's active options and the inactive ones the rule already names", () => {
+  const controller = {
+    id: "custom.rightToWork",
+    label: "Right to work",
+    to: null,
+    options: [
+      choice("visa", "Visa"),
+      { id: "old", label: "Old", active: false },
+      { id: "gone", label: "Gone", active: false },
+    ],
+  };
+
+  expect(shownValues(controller, {}, ["gone"]).map(({ id }) => id)).toEqual(["visa", "gone"]);
 });
 
 const choice = (id: string, label: string) => ({ id, label, active: true });

@@ -142,7 +142,12 @@ export function createCustomFieldDefinitions(
       (recordType) => recordTypes[recordType]?.customFields?.builtInFields ?? [],
     );
     if (ignored.length > 0) {
-      logger.warn({ fieldIds: ignored }, "Ignored rules naming a field that cannot decide");
+      const rules = active.flatMap(({ id, recordType, shownWhen }) =>
+        ignored.includes(id)
+          ? [{ fieldId: id, recordType, controllingFieldId: shownWhen?.field }]
+          : [],
+      );
+      logger.warn({ rules }, "Ignored rules naming a field that cannot decide");
     }
     served = fields.toSorted(byPosition);
     return decided.result;

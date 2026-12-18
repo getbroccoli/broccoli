@@ -44,7 +44,8 @@ export function recordListColumns({
       // The first cell of a list that picks rows stays the keyboard's way to pick one.
       const pickable = !(index === 0 && pick);
       // A field its rule hides in this row keeps its column, with an empty cell.
-      if (pickable && !isFieldShown(field, row.values)) return null;
+      const shown = isFieldShown(field, row.values);
+      if (pickable && !shown) return null;
       // Labels change through their own save, which checks the record's update right rather than a
       // field's, so a list whose cells save at all shows them as the button that opens their picker.
       if (field.kind === "LABELS" && pickable && changeEvent.bound && row.canUpdate) {
@@ -86,7 +87,7 @@ export function recordListColumns({
           />
         );
       }
-      const value = fieldValueOf(field, row, labels, titleField, highlight);
+      const value = shown ? fieldValueOf(field, row, labels, titleField, highlight) : null;
       // Keyboard users pick a row through its first cell; a click anywhere in the row picks it too.
       if (index > 0 || !pick) return value;
       return (

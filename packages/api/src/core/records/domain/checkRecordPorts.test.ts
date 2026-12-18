@@ -217,7 +217,7 @@ it.for([
   );
 });
 
-it("refuses a field shown when a field that is not a choice or link", () => {
+it("refuses a rule naming a field that is not a choice or link", () => {
   const notes = {
     ...textField("notes", "Notes"),
     shownWhen: { field: "reference", values: ["x"] },

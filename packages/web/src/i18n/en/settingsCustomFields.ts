@@ -21,7 +21,7 @@ export const settingsCustomFieldsEn = {
   "settings.customFields.column.type": "Type",
   "settings.customFields.column.inList": "In the list",
   "settings.customFields.column.addedBy": "Added by",
-  "settings.customFields.column.shown": "Shown",
+  "settings.customFields.column.shown": "Shown when",
   "settings.customFields.shown.always": "Always",
   "settings.customFields.shown.rule": "{field} is {values}",
   "settings.customFields.shown.or": " or ",
