@@ -6,6 +6,7 @@ import {
   inArray,
   keysetOrder,
   type KeysetRow,
+  or,
   type Orm,
   orderByKeyset,
   ormOf,
@@ -35,6 +36,13 @@ export interface ExpenseFields {
   lines: readonly PricedLine[];
 }
 
+/** How a claim's approver decided one of its expenses. */
+export interface ExpenseDecision {
+  id: string;
+  status: "approved" | "rejected";
+  comment: string | null;
+}
+
 /** Sort values of the newest-spend-first order: spend date, then id. */
 export const EXPENSE_SORT_VALUES = z.tuple([z.iso.date(), z.uuid()]);
 export type ExpenseSortValues = z.infer<typeof EXPENSE_SORT_VALUES>;
@@ -45,12 +53,21 @@ const NEWEST_SPEND_FIRST = keysetOrder(
   true,
 );
 
+const EARLIEST_SPEND_FIRST = keysetOrder(
+  [{ expression: sql`${expenses.spendDate}`, descending: false }],
+  sql`${expenses.id}`,
+  false,
+);
+
 export interface ExpenseRepository {
   /** Stores a not-claimed, unshared expense with its lines. */
   insert(employeeId: string, fields: ExpenseFields): Promise<StoredExpense>;
   /** The expenses among these ids that `readable` lets through, if given. */
   findByIds(ids: readonly string[], readable?: Condition): Promise<StoredExpense[]>;
-  /** The expenses waiting in these claims that `readable` lets through, newest spend first. */
+  /**
+   * The expenses in these claims or rejected out of them that `readable` lets through, earliest
+   * spend first.
+   */
   findByClaimIds(claimIds: readonly string[], readable: Condition): Promise<StoredExpense[]>;
   /** These expenses, locked for update, in id order. */
   lockByIds(ids: readonly string[]): Promise<StoredExpense[]>;
@@ -59,14 +76,20 @@ export interface ExpenseRepository {
   /** Replaces an expense's fields and all its lines. */
   replace(id: string, fields: ExpenseFields): Promise<StoredExpense>;
   delete(id: string): Promise<void>;
-  /** Puts these expenses in a claim, shared from now on. */
+  /** Puts these expenses in a claim, shared from now on, forgetting any earlier decision. */
   markClaimed(ids: readonly string[], claimId: string): Promise<void>;
+  /** Stores each decision: approved ones stay in their claim, rejected ones leave it. */
+  decide(
+    claimId: string,
+    decisions: readonly ExpenseDecision[],
+    byEmployeeId: string | null,
+  ): Promise<void>;
   /** Takes every expense out of a claim, back to not claimed; returns their ids. */
   releaseClaim(claimId: string): Promise<string[]>;
   /** One page of an employee's expenses that `readable` lets through, newest spend first. */
   findPage(
     employeeId: string,
-    filter: { status: ExpenseStatus | null; readable: Condition },
+    filter: { statuses: readonly ExpenseStatus[] | null; readable: Condition },
     page: { after: ExpenseSortValues | null; limit: number },
   ): Promise<KeysetRow<StoredExpense, ExpenseSortValues>[]>;
 }
@@ -101,8 +124,16 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
         : orm()
             .select()
             .from(expenses)
-            .where(and(inArray(expenses.claimId, [...claimIds]), readable))
-            .orderBy(...orderByKeyset(NEWEST_SPEND_FIRST)),
+            .where(
+              and(
+                or(
+                  inArray(expenses.claimId, [...claimIds]),
+                  inArray(expenses.rejectedFromClaimId, [...claimIds]),
+                ),
+                readable,
+              ),
+            )
+            .orderBy(...orderByKeyset(EARLIEST_SPEND_FIRST)),
     lockByIds: async (ids) =>
       ids.length === 0
         ? []
@@ -132,8 +163,32 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
     async markClaimed(ids, claimId) {
       await orm()
         .update(expenses)
-        .set({ claimId, status: "submitted", shared: "true" })
+        .set({
+          claimId,
+          status: "submitted",
+          shared: "true",
+          decidedAt: null,
+          decidedByEmployeeId: null,
+          decisionComment: null,
+          rejectedFromClaimId: null,
+        })
         .where(inArray(expenses.id, [...ids]));
+    },
+    async decide(claimId, decisions, byEmployeeId) {
+      for (const { id, status, comment } of decisions) {
+        const rejected = status === "rejected";
+        await orm()
+          .update(expenses)
+          .set({
+            status,
+            claimId: rejected ? null : claimId,
+            rejectedFromClaimId: rejected ? claimId : null,
+            decidedAt: sql`now()`,
+            decidedByEmployeeId: byEmployeeId,
+            decisionComment: comment,
+          })
+          .where(eq(expenses.id, id));
+      }
     },
     async releaseClaim(claimId) {
       const rows = await orm()
@@ -143,14 +198,14 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
         .returning({ id: expenses.id });
       return rows.map(({ id }) => id).sort();
     },
-    async findPage(employeeId, { status, readable }, { after, limit }) {
+    async findPage(employeeId, { statuses, readable }, { after, limit }) {
       const rows = await orm()
         .select()
         .from(expenses)
         .where(
           and(
             eq(expenses.employeeId, employeeId),
-            status ? eq(expenses.status, status) : undefined,
+            statuses ? inArray(expenses.status, [...statuses]) : undefined,
             readable,
             after ? afterKeyset(NEWEST_SPEND_FIRST, after) : undefined,
           ),

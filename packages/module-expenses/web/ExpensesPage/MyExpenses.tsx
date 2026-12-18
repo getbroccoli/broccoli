@@ -6,15 +6,19 @@ import {
   Button,
   DataTable,
   type DataTableColumn,
-  StatusPill,
   TableViews,
 } from "@getbroccoli/web-sdk/ui";
 import { Plus } from "@phosphor-icons/react";
 import { useState } from "react";
 
-import { type ExpenseRowPartsFragment, MyExpensesDocument } from "../__generated__/graphql";
+import {
+  type ExpenseRowPartsFragment,
+  type ExpenseStatus,
+  MyExpensesDocument,
+} from "../__generated__/graphql";
 import { categoryText, claimTitle, emptyExpensesText, selectedTotal } from "../expenseText";
 import { t } from "../i18n";
+import { ExpenseStatusPill } from "../ExpenseStatusPill";
 
 import { ClaimDialog } from "./ClaimDialog";
 
@@ -24,6 +28,9 @@ type Row = ExpenseRowPartsFragment;
 const PAGE = 200;
 
 const SORT = { key: "date", direction: "desc" } as const;
+
+/** The statuses listed under Not claimed yet, which can be claimed. */
+const CLAIMABLE: ExpenseStatus[] = ["NOT_CLAIMED", "REJECTED"];
 
 const COLUMNS: DataTableColumn<Row>[] = [
   {
@@ -45,16 +52,15 @@ const COLUMNS: DataTableColumn<Row>[] = [
   {
     id: "claim",
     header: t("expenses.column.claim"),
-    cell: (row) => (row.claim ? claimTitle(row.claim) : ""),
+    cell: (row) => {
+      const claim = row.claim ?? row.rejectedFromClaim;
+      return claim ? claimTitle(claim) : "";
+    },
   },
   {
     id: "status",
     header: t("expenses.column.status"),
-    cell: (row) => (
-      <StatusPill tone={row.status === "SUBMITTED" ? "PENDING" : "NEUTRAL"}>
-        {t(`expenses.status.${row.status}`)}
-      </StatusPill>
-    ),
+    cell: (row) => <ExpenseStatusPill {...row} />,
   },
   {
     id: "total",
@@ -64,11 +70,14 @@ const COLUMNS: DataTableColumn<Row>[] = [
   },
 ];
 
-/** The person's expenses, not-claimed ones first; picking some offers to claim them together. */
+/**
+ * The person's expenses, not-claimed and rejected ones first; picking some offers to claim them
+ * together.
+ */
 export function MyExpenses({ showAll }: { showAll: boolean }) {
   const navigate = useNavigate();
   const notClaimed = useQuery(MyExpensesDocument, {
-    variables: { status: "NOT_CLAIMED", first: PAGE },
+    variables: { statuses: CLAIMABLE, first: PAGE },
   });
   const all = useQuery(MyExpensesDocument, {
     variables: { first: PAGE },
@@ -142,7 +151,7 @@ export function MyExpenses({ showAll }: { showAll: boolean }) {
           selectedIds,
           onChange: setSelectedIds,
           rowLabel: ({ merchant }) => merchant,
-          canSelect: ({ status }) => status === "NOT_CLAIMED",
+          canSelect: ({ status }) => CLAIMABLE.includes(status),
         }}
         bulkBar={
           <BulkBar

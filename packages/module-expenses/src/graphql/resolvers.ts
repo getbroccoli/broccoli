@@ -33,11 +33,11 @@ export function createResolvers({
     Query: {
       expenseCurrency: (_parent, _args, context) => expenses.readCurrency(context.getActor()),
       expenseCategories: (_parent, _args, context) => categories.listCategories(context.getActor()),
-      myExpenses: (_parent, { status, first, after }, context) =>
+      myExpenses: (_parent, { statuses, first, after }, context) =>
         expenses.listOwnExpenses(context.getActor(), {
           first: first ?? undefined,
           after,
-          status: status ? (status.toLowerCase() as Lowercase<typeof status>) : null,
+          statuses: statuses?.map((status) => status.toLowerCase() as Lowercase<typeof status>),
         }),
       myExpenseClaims: (_parent, { first, after }, context) =>
         claims.listOwnClaims(context.getActor(), { first: first ?? undefined, after }),
@@ -111,6 +111,8 @@ export function createResolvers({
         expenses.readHistory(context.getActor(), id, { first: first ?? undefined, after }),
       claim: ({ claimId }, _args, context) =>
         claimId ? loaders(context).claims.load(claimId) : null,
+      rejectedFromClaim: ({ rejectedFromClaimId }, _args, context) =>
+        rejectedFromClaimId ? loaders(context).claims.load(rejectedFromClaimId) : null,
     },
     ExpenseLine: {
       category: async ({ categoryId }, _args, context) =>
@@ -119,6 +121,9 @@ export function createResolvers({
     },
     ExpenseClaim: {
       status: ({ status }) => toEnum(status),
+      // shortcut: one history query per claim; batch it when a list selects history.
+      history: ({ id }, { first, after }, context) =>
+        claims.readHistory(context.getActor(), id, { first: first ?? undefined, after }),
       expenses: ({ id }, _args, context) => loaders(context).claimExpenses.load(id),
     },
     ExpenseMoney: {

@@ -4,8 +4,9 @@ import { Link } from "@getbroccoli/web-sdk/router";
 import type { ExpenseRowPartsFragment } from "../__generated__/graphql";
 import { categoryText } from "../expenseText";
 import { t } from "../i18n";
+import { ExpenseStatusPill } from "../ExpenseStatusPill";
 
-/** The expenses waiting in a claim, each opening its page. */
+/** A claim's expenses and where each stands, each opening its page. */
 export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowPartsFragment[] }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-border">
@@ -15,11 +16,14 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
             <th scope="col" className="px-4 py-3 font-medium">
               {t("expenses.column.expense")}
             </th>
-            <th scope="col" className="px-4 py-3 font-medium">
+            <th scope="col" className="px-4 py-3 font-medium max-sm:hidden">
               {t("expenses.column.date")}
             </th>
             <th scope="col" className="px-4 py-3 font-medium max-sm:hidden">
               {t("expenses.column.category")}
+            </th>
+            <th scope="col" className="px-4 py-3 font-medium">
+              {t("expenses.column.status")}
             </th>
             <th scope="col" className="px-4 py-3 text-right font-medium">
               {t("expenses.column.total")}
@@ -37,9 +41,19 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
                 >
                   {expense.merchant}
                 </Link>
+                {expense.status === "REJECTED" && (
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {t("claim.backUnderNotClaimed")}
+                  </span>
+                )}
               </th>
-              <td className="px-4 py-3 whitespace-nowrap">{weekdayDay(expense.spendDate)}</td>
+              <td className="px-4 py-3 whitespace-nowrap max-sm:hidden">
+                {weekdayDay(expense.spendDate)}
+              </td>
               <td className="px-4 py-3 max-sm:hidden">{categoryText(expense.lines)}</td>
+              <td className="px-4 py-3">
+                <ExpenseStatusPill {...expense} />
+              </td>
               <td className="px-4 py-3 text-right tabular-nums">
                 {formatMoneyValue(expense.total)}
               </td>

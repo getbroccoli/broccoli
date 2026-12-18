@@ -46,6 +46,24 @@ export function selectedTotal(
   return { minor: `${minor}`, currency: picked[0]!.total.currency };
 }
 
+/** A claim's money: what was submitted, and once decided what was rejected and is to pay. */
+export function claimMoney(claim: { status: string; submittedTotal: Money; total: Money }): {
+  submitted: Money;
+  rejected?: Money;
+  toPay?: Money;
+} {
+  const { submittedTotal, total } = claim;
+  if (claim.status !== "TO_PAY" && claim.status !== "CLOSED") return { submitted: submittedTotal };
+  const rejectedMinor = BigInt(submittedTotal.minor) - BigInt(total.minor);
+  return {
+    submitted: submittedTotal,
+    ...(rejectedMinor === 0n
+      ? {}
+      : { rejected: { minor: `${rejectedMinor}`, currency: total.currency } }),
+    toPay: total,
+  };
+}
+
 /** An expense's categories, each once, in line order. */
 export function categoryText(lines: readonly { category: { name: string } }[]): string {
   return [...new Set(lines.map(({ category }) => category.name))].join(", ");

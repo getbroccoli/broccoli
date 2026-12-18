@@ -15,6 +15,7 @@ export { expenseClaims } from "./expenseClaimsTable";
 export { expenseLines } from "./expenseLinesTable";
 export {
   EXPENSE_SORT_VALUES,
+  type ExpenseDecision,
   type ExpenseFields,
   type ExpenseRepository,
   expenseRepository,

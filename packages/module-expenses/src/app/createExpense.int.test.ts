@@ -123,7 +123,7 @@ test("lists the employee's own expenses, newest spend first", async ({ orm, seed
   await recordMeal(services, employee.ctx, { merchant: "Itsu" });
   await recordMeal(services, colleague.ctx, { merchant: "Leon" });
 
-  const listed = await services.expenses.listOwnExpenses(employee.ctx, { status: null });
+  const listed = await services.expenses.listOwnExpenses(employee.ctx, {});
 
   expect(listed.edges.map(({ node }) => node.merchant)).toEqual(["Itsu", "Pret"]);
 });

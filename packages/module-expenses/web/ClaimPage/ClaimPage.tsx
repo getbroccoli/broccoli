@@ -1,22 +1,28 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { useParams } from "@getbroccoli/web-sdk/router";
-import { Skeleton, StatusPill } from "@getbroccoli/web-sdk/ui";
+import { useViewer } from "@getbroccoli/web-sdk/people";
+import { Skeleton } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
 import { ExpenseClaimDocument } from "../__generated__/graphql";
-import { claimTitle, submittedDay } from "../expenseText";
+import { claimMoney, claimTitle, submittedDay } from "../expenseText";
 import { t } from "../i18n";
+import { ClaimStatusPill } from "../ClaimStatusPill";
 
 import { ClaimExpenses } from "./ClaimExpenses";
 import { WithdrawClaimButton } from "./WithdrawClaimButton";
 
-/** One of the person's claims: its expenses and where it stands; withdrawn while submitted. */
+/**
+ * A claim: its expenses, where each stands and what is to pay; its employee withdraws it while
+ * submitted.
+ */
 export function ClaimPage() {
   // Typed here, not by the app's router, so the module also checks on its own.
   const { claimId }: { claimId: string } = useParams({
     from: "/_authenticated/expenses/claims/$claimId",
   });
+  const viewer = useViewer();
   const { data, loading } = useQuery(ExpenseClaimDocument, {
     variables: { id: claimId },
   });
@@ -30,6 +36,7 @@ export function ClaimPage() {
   }
   const title = claimTitle(claim);
   const submitted = submittedDay(claim.submittedAt);
+  const money = claimMoney(claim);
 
   return (
     <>
@@ -46,7 +53,9 @@ export function ClaimPage() {
             {t("claim.subtitle", { date: submitted })}
           </p>
         </div>
-        {claim.status === "SUBMITTED" && <WithdrawClaimButton claimId={claim.id} />}
+        {claim.status === "SUBMITTED" && claim.employeeId === viewer.employee?.id && (
+          <WithdrawClaimButton claimId={claim.id} />
+        )}
       </header>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-labelledby="claim-expenses" className="flex min-w-0 flex-col gap-3">
@@ -61,12 +70,14 @@ export function ClaimPage() {
         </section>
         <dl className="flex flex-col gap-4 text-sm lg:order-none">
           <Fact label={t("claim.status")}>
-            <StatusPill tone={claim.status === "SUBMITTED" ? "PENDING" : "NEUTRAL"}>
-              {t(`expenses.claimStatus.${claim.status}`)}
-            </StatusPill>
+            <ClaimStatusPill status={claim.status} />
           </Fact>
           <Fact label={t("claim.submitted")}>{submitted}</Fact>
-          <Fact label={t("claim.submittedTotal")}>{formatMoneyValue(claim.total)}</Fact>
+          <Fact label={t("claim.submittedTotal")}>{formatMoneyValue(money.submitted)}</Fact>
+          {money.rejected && (
+            <Fact label={t("claim.rejected")}>{formatMoneyValue(money.rejected)}</Fact>
+          )}
+          {money.toPay && <Fact label={t("claim.toPay")}>{formatMoneyValue(money.toPay)}</Fact>}
         </dl>
       </div>
     </>

@@ -1,3 +1,5 @@
+import type { Approvals } from "@getbroccoli/sdk/approvals";
+import type { Employees } from "@getbroccoli/sdk/employees";
 import type { PerRequest } from "@getbroccoli/sdk/graphql";
 import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import { defineModule, type ModuleDependencies } from "@getbroccoli/sdk/module";
@@ -8,12 +10,13 @@ import type { ModulePermissions } from "@getbroccoli/sdk/security";
 import packageJson from "../package.json" with { type: "json" };
 
 import {
+  CLAIM,
   createCategoryService,
   createClaimService,
   createExpenseService,
   EXPENSE,
-  EXPENSE_RECORD_TYPE,
-  expenseRecordType,
+  expensesRecordTypes,
+  finishClaimApprovals,
   MANAGE_SETTINGS,
 } from "./app";
 import { createResolvers } from "./graphql";
@@ -23,7 +26,10 @@ export { expensesMigrations } from "./migrations";
 
 const EXPENSES = "expenses";
 
-/** Who may do what with expenses: everyone their own, claims included; admins the categories. */
+/**
+ * Who may do what with expenses: everyone their own, claims included; managers the claims of
+ * their reports and the shared expenses in them; admins the categories.
+ */
 export const expensesPermissions: ModulePermissions = {
   operations: [
     {
@@ -47,6 +53,14 @@ export const expensesPermissions: ModulePermissions = {
         actions: ["read", "update", "delete"],
         scope: "self",
       },
+      {
+        key: `${EXPENSE}.read.reports`,
+        object: EXPENSE,
+        actions: ["read"],
+        scope: "all_reports",
+      },
+      { key: `${CLAIM}.read.own`, object: CLAIM, actions: ["read"], scope: "self" },
+      { key: `${CLAIM}.read.reports`, object: CLAIM, actions: ["read"], scope: "all_reports" },
     ],
   },
 };
@@ -55,17 +69,22 @@ export const expensesPermissions: ModulePermissions = {
 type ExpensesModuleDependencies = Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   records: Records;
   companyCurrency: CompanyCurrency;
+  approvals: Approvals;
+  employees: Employees;
   perRequest: PerRequest;
   /** Reads an SDL file next to the module's code, such as its GraphQL schema. */
   readSdl: (moduleUrl: string, path: string) => string;
 };
 
-/** Expenses: people record what they paid for, split into lines with VAT, and claim it back. */
+/**
+ * Expenses: people record what they paid for, split into lines with VAT, and claim it back once
+ * their manager approves.
+ */
 export const expensesModule = defineModule({
   id: EXPENSES,
   version: "0.1.0",
   sdkRange: packageJson.peerDependencies["@getbroccoli/sdk"],
-  dependsOn: ["employees", "records"],
+  dependsOn: ["employees", "records", "approvals"],
   create: ({ readSdl, perRequest, ...dependencies }: ExpensesModuleDependencies) => ({
     name: EXPENSES,
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
@@ -75,7 +94,9 @@ export const expensesModule = defineModule({
       claims: createClaimService(dependencies),
       perRequest,
     }),
-    recordTypes: { [EXPENSE_RECORD_TYPE]: expenseRecordType(dependencies.orm) },
+    recordTypes: expensesRecordTypes(dependencies.orm),
+    // A claim's expenses are decided in the transaction of the approval that decided them.
+    eventsBeforeCommit: finishClaimApprovals(dependencies),
     permissions: expensesPermissions,
     historyCauses: {
       [`${EXPENSES}.claimed`]: "Claimed",

@@ -46,15 +46,15 @@ export interface ExpenseService {
   deleteExpense(ctx: SecurityContext, expenseId: string): Promise<void>;
   /** The expenses among these ids the caller may read, by id. */
   readExpenses(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, ExpenseView>>;
-  /** The expenses the caller may read in each of these claims, newest spend first, by claim id. */
+  /** The expenses the caller may read in each of these claims, earliest spend first, by claim id. */
   readClaimExpenses(
     ctx: SecurityContext,
     claimIds: readonly string[],
   ): Promise<Map<string, ExpenseView[]>>;
-  /** The caller's own expenses, newest spend first, of one status when given. */
+  /** The caller's own expenses, newest spend first, of these statuses when given. */
   listOwnExpenses(
     ctx: SecurityContext,
-    args: ListArgs<"SPEND_DATE"> & { status: ExpenseStatus | null },
+    args: ListArgs<"SPEND_DATE"> & { statuses?: readonly ExpenseStatus[] | null },
   ): Promise<Connection<ExpenseView>>;
   /** An expense's history, newest first, for who may read the expense. */
   readHistory(
@@ -162,9 +162,12 @@ export function createExpenseService({
         claimIds,
         await readableExpenses(ctx, property),
       );
-      return Map.groupBy(await withLines(rows), ({ claimId }) => claimId!);
+      return Map.groupBy(
+        await withLines(rows),
+        ({ claimId, rejectedFromClaimId }) => (claimId ?? rejectedFromClaimId)!,
+      );
     },
-    async listOwnExpenses(ctx, { status, ...page }) {
+    async listOwnExpenses(ctx, { statuses = null, ...page }) {
       const employeeId = ctx.user?.employeeId;
       if (!employeeId) return paginate(page, emptyList);
       const readable = await readableExpenses(ctx, property);
@@ -172,7 +175,7 @@ export function createExpenseService({
         order: { field: "SPEND_DATE", direction: "DESC" },
         keysetValues: { SPEND_DATE: EXPENSE_SORT_VALUES },
         fetch: ({ after, limit }) =>
-          expenseRepository(orm).findPage(employeeId, { status, readable }, { after, limit }),
+          expenseRepository(orm).findPage(employeeId, { statuses, readable }, { after, limit }),
       });
       const views = await withLines(connection.edges.map(({ node }) => node));
       return {

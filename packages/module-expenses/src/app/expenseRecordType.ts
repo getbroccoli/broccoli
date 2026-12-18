@@ -1,5 +1,6 @@
 import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import { type Orm, sql, type Tx } from "@getbroccoli/sdk/db";
+import { moneyText } from "@getbroccoli/sdk/money";
 import {
   type RecordProperty,
   type RecordTypeRegistration,
@@ -36,7 +37,10 @@ export function expenseProperty(orm: Orm): RecordProperty {
       const repository = expenseRepository(tx ?? orm);
       const rows = await (tx ? repository.lockByIds(ids) : repository.findByIds(ids));
       return new Map(
-        rows.map((row) => [row.id, { subject: row.employeeId, value: row.shared, record: row }]),
+        rows.map((row) => [
+          row.id,
+          { subject: row.employeeId, value: row.shared, record: withTitle(row) },
+        ]),
       );
     },
     expression: sql`${expenses.shared}`,
@@ -70,11 +74,24 @@ async function mayRead(ctx: SecurityContext, expense: StoredExpense): Promise<bo
   return isInRecordScope(scope, expense.employeeId);
 }
 
-/** Refuses to change an expense waiting in a claim: withdraw the claim first. */
+/** Whether an expense is out of any claim: never claimed, withdrawn or rejected. */
+export function isClaimable({ status }: StoredExpense): boolean {
+  return status === "not_claimed" || status === "rejected";
+}
+
+/** Refuses to change an expense in a claim: withdraw the claim first. */
 export function requireNotClaimed(expense: StoredExpense): void {
-  if (expense.status !== "not_claimed") {
-    throw new ApplicationError("CONFLICT", "This expense waits in a claim; withdraw it first.");
+  if (!isClaimable(expense)) {
+    throw new ApplicationError("CONFLICT", "This expense is in a claim; withdraw it first.");
   }
+}
+
+/** An expense as its record reads, titled "Taxi · £28.20", as a claim's approval lists it. */
+function withTitle(row: StoredExpense) {
+  return {
+    ...row,
+    title: `${row.merchant} · ${moneyText({ minor: row.totalMinor, currency: row.totalCurrency })}`,
+  };
 }
 
 /** Expenses as records: their history, receipts and who may read them. */
@@ -84,7 +101,7 @@ export function expenseRecordType(orm: Orm): RecordTypeRegistration {
     graphqlType: "Expense",
     canonicalId: parseUuid,
     loadRecords: async (ids) =>
-      new Map((await repository.findByIds(ids)).map((row) => [row.id, row])),
+      new Map((await repository.findByIds(ids)).map((row) => [row.id, withTitle(row)])),
     subjectsOf: async (ids) =>
       new Map((await repository.findByIds(ids)).map(({ id, employeeId }) => [id, employeeId])),
     // Saved only through the expense's own update mutation, which refuses a claimed expense.
@@ -93,6 +110,7 @@ export function expenseRecordType(orm: Orm): RecordTypeRegistration {
       editableFields: ["spendDate", "merchant", "description", "lines"],
       updateFieldsByAction: true,
     },
+    references: { decidedByEmployeeId: "employee" },
     property: expenseProperty(orm),
     attachments: true,
   };

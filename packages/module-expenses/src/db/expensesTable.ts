@@ -24,7 +24,7 @@ export const expenses = pgTable(
       .primaryKey()
       .default(sql`uuidv7()`),
     employeeId: uuid("employee_id").notNull(),
-    /** The claim it waits in; null while not claimed. */
+    /** The claim it waits or was approved in; null while not claimed and once rejected. */
     claimId: uuid("claim_id").references(() => expenseClaims.id),
     status: text("status", { enum: EXPENSE_STATUSES }).notNull(),
     spendDate: date("spend_date", { mode: "string" }).notNull(),
@@ -38,15 +38,30 @@ export const expenses = pgTable(
       .notNull()
       .default("false"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** When its claim's approver decided it; null until then and once claimed again. */
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decidedByEmployeeId: uuid("decided_by_employee_id"),
+    /** The approver's reason for a rejection. */
+    decisionComment: text("decision_comment"),
+    /** The claim it was rejected out of, until it is claimed again. */
+    rejectedFromClaimId: uuid("rejected_from_claim_id").references(() => expenseClaims.id),
   },
   (table) => [
     index("expenses_employee_idx").on(table.employeeId),
     index("expenses_claim_idx").on(table.claimId),
-    check("expenses_status_known", sql`${table.status} in ('not_claimed', 'submitted')`),
+    index("expenses_rejected_from_claim_idx").on(table.rejectedFromClaimId),
+    check(
+      "expenses_status_known",
+      sql`${table.status} in ('not_claimed', 'submitted', 'approved', 'rejected')`,
+    ),
     check("expenses_shared_known", sql`${table.shared} in ('false', 'true')`),
     check(
       "expenses_claim_with_status",
-      sql`(${table.status} = 'submitted') = (${table.claimId} is not null)`,
+      sql`(${table.status} in ('submitted', 'approved')) = (${table.claimId} is not null)`,
+    ),
+    check(
+      "expenses_rejected_from_claim",
+      sql`(${table.status} = 'rejected') = (${table.rejectedFromClaimId} is not null)`,
     ),
   ],
 );

@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 
 import {
   categoryText,
+  claimMoney,
   claimTitle,
   emptyExpensesText,
   linesSum,
@@ -39,6 +40,37 @@ it("adds up the selected expenses only", () => {
 
   expect(selectedTotal(rows, new Set(["a", "b"]))).toEqual({ minor: "6110", currency: "GBP" });
   expect(selectedTotal(rows, new Set())).toBeNull();
+});
+
+it("splits a decided claim into what was submitted, rejected and is to pay", () => {
+  const claim = {
+    status: "TO_PAY",
+    submittedTotal: { minor: "21460", currency: "GBP" },
+    total: { minor: "18640", currency: "GBP" },
+  };
+
+  expect(claimMoney(claim)).toEqual({
+    submitted: { minor: "21460", currency: "GBP" },
+    rejected: { minor: "2820", currency: "GBP" },
+    toPay: { minor: "18640", currency: "GBP" },
+  });
+});
+
+it("has only the submitted total before a claim is decided", () => {
+  const total = { minor: "2140", currency: "GBP" };
+
+  expect(claimMoney({ status: "WITHDRAWN", submittedTotal: total, total })).toEqual({
+    submitted: total,
+  });
+});
+
+it("leaves out the rejected total when nothing was rejected", () => {
+  const total = { minor: "2023", currency: "GBP" };
+
+  expect(claimMoney({ status: "TO_PAY", submittedTotal: total, total })).toEqual({
+    submitted: total,
+    toPay: total,
+  });
 });
 
 it("names each category of an expense once, in line order", () => {

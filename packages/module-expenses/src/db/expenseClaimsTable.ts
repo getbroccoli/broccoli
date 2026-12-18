@@ -16,13 +16,18 @@ export const expenseClaims = pgTable(
     /** Optional; screens show the dates of its expenses without one. */
     title: text("title"),
     status: text("status", { enum: CLAIM_STATUSES }).notNull(),
-    /** The sum of its expenses' totals when it was submitted. */
+    /** The sum of its expenses' totals when submitted. */
+    submittedTotalMinor: bigint("submitted_total_minor", { mode: "bigint" }).notNull(),
+    /** What gets paid: the submitted total, then of the approved expenses once decided. */
     totalMinor: bigint("total_minor", { mode: "bigint" }).notNull(),
     totalCurrency: text("total_currency").notNull(),
     submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("expense_claims_employee_idx").on(table.employeeId),
-    check("expense_claims_status_known", sql`${table.status} in ('submitted', 'withdrawn')`),
+    check(
+      "expense_claims_status_known",
+      sql`${table.status} in ('submitted', 'withdrawn', 'to_pay', 'closed')`,
+    ),
   ],
 );

@@ -10,6 +10,10 @@ enum ExpenseStatus {
   NOT_CLAIMED
   "Waiting in a submitted claim; withdraw the claim to change it."
   SUBMITTED
+  "Approved in its claim, to be paid back."
+  APPROVED
+  "Rejected from its claim with a reason; free to change, delete and claim again."
+  REJECTED
 }
 
 "Where a claim stands."
@@ -17,6 +21,10 @@ enum ExpenseClaimStatus {
   SUBMITTED
   "Withdrawn by its employee; its expenses went back to not claimed."
   WITHDRAWN
+  "Decided with at least one expense approved; their total waits to be paid."
+  TO_PAY
+  "Decided with every expense rejected; nothing to pay."
+  CLOSED
 }
 
 "The UK VAT rate of a line."
@@ -70,22 +78,32 @@ type Expense implements AnyRecord {
   "The VAT its lines hold."
   vat: ExpenseMoney!
   lines: [ExpenseLine!]!
-  "The claim it waits in; null while not claimed."
+  "The claim it waits in or was approved in; null while not claimed or once rejected."
   claim: ExpenseClaim
+  "The claim it was last rejected from; null unless rejected."
+  rejectedFromClaim: ExpenseClaim
+  "Why it was rejected, or the approver's note on approving it."
+  decisionComment: String
   createdAt: DateTime!
 }
 
-"Expenses a person sent together to be paid back."
-type ExpenseClaim {
+"Expenses a person sent together to be approved by their manager and paid back."
+type ExpenseClaim implements AnyRecord {
   id: ID!
+  "Changes to this claim, newest first: how it was decided or withdrawn."
+  history("Page size, 1 to 10000." first: Int = 50, after: String): RecordChangeConnection!
+  "What the signed-in user's grants allow; nobody changes a claim directly."
+  access: RecordAccess!
   employeeId: ID!
   "Optional; screens show its submission date without one."
   title: String
   status: ExpenseClaimStatus!
-  "The sum of its expenses when submitted; a withdrawn claim keeps it."
+  "The sum of its expenses when submitted; it never changes."
+  submittedTotal: ExpenseMoney!
+  "What gets paid: the submitted total, a withdrawn claim keeps it; once decided, the approved expenses' sum."
   total: ExpenseMoney!
   submittedAt: DateTime!
-  "The expenses waiting in it, newest spend first; none once withdrawn."
+  "Its expenses, rejected ones too until claimed again, earliest spend first; none once withdrawn."
   expenses: [Expense!]!
 }
 
@@ -114,8 +132,8 @@ type Query {
   expenseCurrency: String!
   "Every category by name, retired ones too."
   expenseCategories: [ExpenseCategory!]!
-  "The caller's own expenses, newest spend first, of one status when given."
-  myExpenses(status: ExpenseStatus, first: Int, after: String): ExpenseConnection!
+  "The caller's own expenses, newest spend first, of these statuses when given."
+  myExpenses(statuses: [ExpenseStatus!], first: Int, after: String): ExpenseConnection!
   "The caller's own claims, newest first."
   myExpenseClaims(first: Int, after: String): ExpenseClaimConnection!
   "An expense the caller may read; null otherwise."
@@ -154,7 +172,7 @@ input ExpenseDeleteInput {
 }
 
 input ExpenseClaimInput {
-  "The caller's not-claimed expenses, at most 100."
+  "The caller's not-claimed or rejected expenses, at most 100; their approver sees them by spend date."
   expenseIds: [ID!]!
   title: String
 }
@@ -210,13 +228,13 @@ type Mutation {
 type ExpensesMutations {
   "Records an expense of the caller, not claimed and seen only by them."
   create(input: ExpenseCreateInput!): ExpenseSavePayload!
-  "Changes a not-claimed expense of the caller; CONFLICT once it waits in a claim."
+  "Changes a not-claimed or rejected expense of the caller; CONFLICT while it is in a claim."
   update(input: ExpenseUpdateInput!): ExpenseSavePayload!
-  "Deletes a not-claimed expense with its receipts; CONFLICT once it waits in a claim."
+  "Deletes a not-claimed or rejected expense with its receipts; CONFLICT while it is in a claim."
   delete(input: ExpenseDeleteInput!): ExpenseDeletePayload!
-  "Submits the caller's not-claimed expenses as one claim; they are shared from now on."
+  "Submits the caller's not-claimed or rejected expenses as one claim for their manager to approve; they are shared from now on."
   claim(input: ExpenseClaimInput!): ExpenseClaimPayload!
-  "Withdraws a submitted claim of the caller; its expenses go back to not claimed."
+  "Withdraws a submitted claim of the caller and its approval; its expenses go back to not claimed."
   withdrawClaim(input: ExpenseClaimWithdrawInput!): ExpenseClaimPayload!
   "Admins: adds a category."
   createCategory(input: ExpenseCategoryCreateInput!): ExpenseCategorySavePayload!
