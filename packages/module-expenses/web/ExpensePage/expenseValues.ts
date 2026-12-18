@@ -62,6 +62,8 @@ type SavedExpense = {
     original?: Money | null;
     vatRate: ExpenseVatRate;
   }[];
+  /** The total printed on the receipt, when a reading stored one and no rate was found. */
+  receiptTotal?: Money | null;
 };
 
 /** A new expense spent today. */
@@ -96,7 +98,8 @@ export function valuesAfterRefetch(
 }
 
 /** A saved expense as the form edits it. An empty receipt starts as one blank line dated today. */
-export function valuesOf(expense: SavedExpense, today = ""): ExpenseValues {
+export function valuesOf(expense: SavedExpense, today = "", companyCurrency = ""): ExpenseValues {
+  const unreadForeign = foreignFromReceipt(expense, companyCurrency);
   return {
     merchant: expense.merchant ?? "",
     spendDate: expense.spendDate ?? today,
@@ -109,17 +112,31 @@ export function valuesOf(expense: SavedExpense, today = ""): ExpenseValues {
           rate: shownRate(expense.foreign.rate),
           charged: expense.total ? amountText(expense.total) : "",
         }
-      : null,
-    lines:
-      expense.lines.length === 0
-        ? [NEW_LINE]
-        : expense.lines.map((line) => ({
-            categoryId: line.category?.id ?? "",
-            description: line.description ?? "",
-            amount: amountText(line.original ?? line.amount),
-            vatRate: line.vatRate,
-          })),
+      : unreadForeign,
+    lines: linesOf(expense, unreadForeign),
   };
+}
+
+/** A receipt in another currency, with no stored rate, opens the foreign fields on that total. */
+function foreignFromReceipt(expense: SavedExpense, companyCurrency: string): ForeignDraft | null {
+  const receipt = expense.receiptTotal;
+  if (!receipt || !companyCurrency || receipt.currency === companyCurrency || expense.foreign) {
+    return null;
+  }
+  return { currency: receipt.currency, source: "ECB_DAILY", rate: "", charged: "" };
+}
+
+function linesOf(expense: SavedExpense, unreadForeign: ForeignDraft | null): LineValues[] {
+  if (expense.lines.length === 0) {
+    const receipt = unreadForeign ? expense.receiptTotal : null;
+    return [receipt ? { ...NEW_LINE, amount: amountText(receipt) } : NEW_LINE];
+  }
+  return expense.lines.map((line) => ({
+    categoryId: line.category?.id ?? "",
+    description: line.description ?? "",
+    amount: amountText(line.original ?? line.amount),
+    vatRate: line.vatRate,
+  }));
 }
 
 /** The input that saves the form, trimmed, with blank text left out. */

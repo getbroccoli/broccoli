@@ -72,7 +72,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
   });
   const claimable = expense.status === "NOT_CLAIMED" || expense.status === "REJECTED";
   const date = expenseDay(expense.spendDate, expense.createdAt);
-  const initial = valuesOf(expense, companyToday());
+  const initial = valuesOf(expense, companyToday(), form.data?.expenseCurrency ?? "");
   const scanning = form.data?.expenseReceiptReading === true;
   const showDrop =
     scanning && claimable && (expense.readingReceipt || (emptyReceipt(expense) && !byHand));
