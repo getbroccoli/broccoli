@@ -48,6 +48,6 @@ export function canonicalOnlyRecords(restriction: unknown): unknown {
     .toSorted()
     .map((key) => {
       const value = record[key];
-      return [key, Array.isArray(value) ? [...value].toSorted() : value];
+      return [key, Array.isArray(value) ? (value as unknown[]).toSorted() : value];
     });
 }
