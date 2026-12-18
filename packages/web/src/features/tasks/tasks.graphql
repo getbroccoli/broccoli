@@ -126,6 +126,7 @@ query TaskPanel($id: ID!, $after: String) {
         position
         readable
         title
+        notes
         openPage {
           label
           path

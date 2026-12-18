@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { BankAccounts } from "@getbroccoli/sdk/bankAccounts";
 import type { Orm } from "@getbroccoli/sdk/db";
-import { todayInLondon } from "@getbroccoli/sdk/dates";
+import { parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Notice, Notifications } from "@getbroccoli/sdk/notifications";
 import {
   approvalService,
@@ -23,8 +23,11 @@ import {
   createCategoryService,
   createClaimLineExport,
   createClaimService,
+  createExpenseCheckService,
   createExpenseService,
   createPayoutService,
+  createSettingsService,
+  EXPENSE_RECORD_TYPE,
   expensesRecordTypes,
   finishClaimApprovals,
 } from "../../src/app";
@@ -68,10 +71,24 @@ export function expensesServices(orm: Orm, bankAccounts: BankAccounts = noBankAc
     }),
   };
   const finishClaims = finishClaimApprovals(deps);
-  const claims = createClaimService(deps);
+  const checks = createExpenseCheckService({
+    ...deps,
+    today: () => parseCalendarDate("2026-12-18")!,
+  });
+  const expenseType = recordTypes[EXPENSE_RECORD_TYPE];
+  if (expenseType) {
+    recordTypes[EXPENSE_RECORD_TYPE] = {
+      ...expenseType,
+      approvalNotes: (ctx, ids) => checks.approvalNotes(ctx, ids),
+    };
+  }
+  const claims = createClaimService({ ...deps, checks });
   return {
+    transact,
     records: deps.records,
     exchangeRates: deps.exchangeRates,
+    settings: createSettingsService(deps),
+    checks,
     categories: createCategoryService(deps),
     expenses: createExpenseService(deps),
     claims,

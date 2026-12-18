@@ -6,6 +6,7 @@ export const codegenMappers = {
   ExpenseLine: "../app#LineView as ExpenseLineModel",
   ExpenseClaim: "../app#ClaimView as ExpenseClaimModel",
   ExpenseCategory: "../app#ExpenseCategory as ExpenseCategoryModel",
+  ExpenseSettings: "../app#ExpenseSettingsModel",
   ExpenseMoney: "@getbroccoli/sdk/money#Money as ExpenseMoneyModel",
   MileageJourney: "../app#MileageJourneyView as MileageJourneyModel",
   MileageQuote: "../app#MileageQuoteView as MileageQuoteModel",

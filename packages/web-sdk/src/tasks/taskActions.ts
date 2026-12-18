@@ -18,6 +18,8 @@ export interface TaskDecisionItem {
   readable?: boolean;
   title: string | null;
   openPage: { label: string; path: string } | null;
+  /** Short notes under the title. Absent on queries that predate them. */
+  notes?: readonly string[];
 }
 
 /** A task's result form, as its decision shows it. */

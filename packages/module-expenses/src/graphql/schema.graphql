@@ -54,6 +54,39 @@ type ExpenseCategory {
   ledgerCode: String
   "Whether employees can pick it; a retired one stays on the lines that have it."
   active: Boolean!
+  "Null when the category has no limit."
+  limit: ExpenseCategoryLimit
+}
+
+"How a category limit adds up the lines of that category."
+enum ExpenseLimitBasis {
+  "This expense's own lines."
+  PER_EXPENSE
+  "Lines on the same spend date, including others already submitted or approved."
+  PER_DAY
+  "Lines in the same calendar month, including others already submitted or approved."
+  PER_MONTH
+}
+
+"Warn leaves the claim possible. Block stops submit."
+enum ExpenseLimitAction {
+  WARN
+  BLOCK
+}
+
+"A category's limit, in the company currency."
+type ExpenseCategoryLimit {
+  amount: ExpenseMoney!
+  basis: ExpenseLimitBasis!
+  action: ExpenseLimitAction!
+}
+
+"A warning on an expense, before submit and on the approver's decision."
+type ExpenseWarning {
+  "Short text, such as \"Over the Meals limit\"."
+  text: String!
+  "True when submitting is refused until this is resolved."
+  blocks: Boolean!
 }
 
 "One part of an expense. A receipt line has a category; a mileage line has miles and a rate."
@@ -182,6 +215,8 @@ type Expense implements AnyRecord {
   "Why it was rejected, or the approver's note on approving it."
   decisionComment: String
   createdAt: DateTime!
+  "What the caller should see before they submit, and the approver after. Empty when nothing applies."
+  warnings: [ExpenseWarning!]!
 }
 
 "Expenses a person sent together to be approved by their manager and paid back."
@@ -249,6 +284,8 @@ type ExpenseClaimLinesExport {
 type Query {
   "The company currency every expense is in."
   expenseCurrency: String!
+  "VAT, the receipt threshold, how old a spend may be, and the foreign-rate tolerance. Any signed-in person."
+  expenseSettings: ExpenseSettings!
   "Every category by name, retired ones too."
   expenseCategories: [ExpenseCategory!]!
   "The caller's own expenses, newest spend first, of these statuses when given."
@@ -297,8 +334,6 @@ type Query {
   ): ExpenseClaimLinesExport!
   "The expenses the caller may read, newest spend first, of these statuses when given."
   expenses(statuses: [ExpenseStatus!], first: Int, after: String): ExpenseConnection!
-  "The foreign-rate tolerance. Any signed-in person."
-  expenseSettings: ExpenseSettings!
   "The ECB rate from `currency` into the company currency on `on`, or null. Any signed-in person."
   expenseExchangeRate(currency: String!, on: Date!): ExpenseExchangeRate
 }
@@ -335,6 +370,12 @@ type ExpenseSettings {
   foreignRateTolerancePercent: Int!
   "False until a daily rate has been stored."
   ratesAvailable: Boolean!
+  "Off hides the VAT fields."
+  vatRegistered: Boolean!
+  "A receipt expense above this needs a receipt. Zero means every one does."
+  receiptRequiredAbove: ExpenseMoney!
+  "A spend older than this many days cannot be claimed."
+  maxSpendAgeDays: Int!
 }
 
 "The ECB rate into the company currency on one date."
@@ -471,9 +512,24 @@ input SendExpensesBackInput {
   reason: String!
 }
 
+input ExpenseCategoryLimitInput {
+  "Major units of the company currency, such as 25.00."
+  amount: String!
+  basis: ExpenseLimitBasis!
+  action: ExpenseLimitAction!
+}
+
+input UpdateExpenseSettingsInput {
+  vatRegistered: Boolean!
+  "Major units. Zero means every receipt expense needs a receipt."
+  receiptRequiredAbove: String!
+  maxSpendAgeDays: Int!
+}
+
 input ExpenseCategoryCreateInput {
   name: String!
   ledgerCode: String
+  limit: ExpenseCategoryLimitInput
 }
 
 input ExpenseCategoryUpdateInput {
@@ -481,6 +537,8 @@ input ExpenseCategoryUpdateInput {
   name: String!
   ledgerCode: String
   active: Boolean!
+  "Null clears the limit. Omit it to leave the saved limit as it is."
+  limit: ExpenseCategoryLimitInput
 }
 
 union ExpenseSaveError = InvalidInputError | NotFoundError | ConflictError
@@ -525,6 +583,13 @@ type SendExpensesBackPayload {
   error: SendExpensesBackError
 }
 
+union ExpenseSettingsSaveError = InvalidInputError
+
+type ExpenseSettingsPayload {
+  settings: ExpenseSettings
+  error: ExpenseSettingsSaveError
+}
+
 union ExpenseCategorySaveError = InvalidInputError | NotFoundError | ConflictError
 
 type ExpenseCategorySavePayload {
@@ -553,6 +618,8 @@ type ExpensesMutations {
   undoClaimPaid(input: UndoClaimPaidInput!): ExpenseClaimPayload!
   "Rejects approved expenses of a to-pay claim and emails their employees. An empty claim closes."
   sendExpensesBack(input: SendExpensesBackInput!): SendExpensesBackPayload!
+  "Admins: sets VAT, the receipt threshold and the maximum age of a spend."
+  updateSettings(input: UpdateExpenseSettingsInput!): ExpenseSettingsPayload!
   "Admins: adds a category."
   createCategory(input: ExpenseCategoryCreateInput!): ExpenseCategorySavePayload!
   "Admins: renames, recodes, retires or brings back a category."
@@ -566,8 +633,6 @@ type ExpensesMutations {
   "Admins: sets how far a card rate may differ from the ECB rate before a warning."
   updateExpenseSettings(input: ExpenseSettingsInput!): ExpenseSettingsSavePayload!
 }
-
-union ExpenseSettingsSaveError = InvalidInputError
 
 type ExpenseSettingsSavePayload {
   settings: ExpenseSettings

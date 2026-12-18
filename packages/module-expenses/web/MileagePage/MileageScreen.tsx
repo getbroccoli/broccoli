@@ -7,6 +7,8 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { claimTitle, type Money } from "../expenseText";
 import { t } from "../i18n";
 
+import { WarningChips } from "../WarningChips";
+
 import { MileageAmount } from "./MileageAmount";
 import { MileageFields } from "./MileageFields";
 import { quoteVariables, type MileageValues } from "./mileageValues";
@@ -31,6 +33,7 @@ type Props = {
   saving: boolean;
   failure: string | undefined;
   actions?: ReactNode;
+  warnings?: readonly { text: string }[];
   onSave: (values: MileageValues) => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
 };
@@ -47,6 +50,7 @@ export function MileageScreen({
   saving,
   failure,
   actions,
+  warnings = [],
   onSave,
   onDirtyChange,
 }: Props) {
@@ -84,6 +88,7 @@ export function MileageScreen({
       </header>
       <div className={quote || stored.length > 0 ? "grid min-w-0 gap-8 lg:grid-cols-2" : "min-w-0"}>
         <form onSubmit={submit} className="flex min-w-0 flex-col gap-4">
+          <WarningChips warnings={warnings} />
           <MileageFields values={values} onChange={change} disabled={locked || saving} />
           {locked && <p className="text-sm text-muted-foreground">{t("expense.lockedHint")}</p>}
           {failure && (

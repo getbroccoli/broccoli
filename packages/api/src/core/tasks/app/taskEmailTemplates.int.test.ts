@@ -27,8 +27,17 @@ test("the requester email names a readable untitled rejection by its position", 
       openPage: null,
       code: "rejected",
       comment: "No receipt",
+      notes: [],
     },
-    { position: 3, readable: false, title: null, openPage: null, code: null, comment: null },
+    {
+      position: 3,
+      readable: false,
+      title: null,
+      openPage: null,
+      code: null,
+      comment: null,
+      notes: [],
+    },
   ];
   const templates = taskEmailTemplates({
     orm,

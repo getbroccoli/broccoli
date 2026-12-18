@@ -1,0 +1,212 @@
+import { addDays, parseCalendarDate } from "@getbroccoli/sdk/dates";
+import { describe, expect, it } from "vitest";
+
+import { checkExpenses, refusalMessage } from "./expenseChecks";
+import { context, meal, mealsLimit, MEALS, TODAY } from "./expenseCheckSamples";
+
+describe("checkExpenses", () => {
+  it("refuses a receipt over the threshold with no file", () => {
+    const checks = checkExpenses(
+      [
+        meal({
+          receiptCount: 0,
+          receiptHashes: [],
+          totalMinor: 1n,
+          lines: [{ categoryId: MEALS, amountMinor: 1n }],
+        }),
+      ],
+      context(),
+    );
+
+    expect(checks).toEqual([
+      {
+        expenseId: "expense-1",
+        code: "missing_receipt",
+        text: "Missing receipt",
+        reason: "Taxi needs a receipt: it's over £0.00.",
+      },
+    ]);
+    expect(refusalMessage(checks)).toBe("Taxi needs a receipt: it's over £0.00.");
+  });
+
+  it("allows a receipt whose total equals the threshold", () => {
+    const atThreshold = meal({
+      receiptCount: 0,
+      receiptHashes: [],
+      totalMinor: 1000n,
+      lines: [{ categoryId: MEALS, amountMinor: 1000n }],
+    });
+
+    expect(checkExpenses([atThreshold], context({ receiptRequiredAboveMinor: 1000n }))).toEqual([]);
+  });
+
+  it("lets mileage go without a receipt", () => {
+    const journey = meal({ kind: "mileage", merchant: null, receiptCount: 0, receiptHashes: [] });
+
+    expect(checkExpenses([journey], context())).toEqual([]);
+  });
+
+  it("refuses a spend older than the maximum age", () => {
+    const checks = checkExpenses(
+      [meal({ merchant: "Cafe", spendDate: addDays(TODAY, -91) })],
+      context(),
+    );
+
+    expect(checks).toEqual([
+      {
+        expenseId: "expense-1",
+        code: "too_old",
+        text: "Too old to claim",
+        reason: "Cafe is too old to claim: a spend can be at most 90 days old.",
+      },
+    ]);
+  });
+
+  it("allows a spend on the earliest day", () => {
+    expect(checkExpenses([meal({ spendDate: addDays(TODAY, -90) })], context())).toEqual([]);
+  });
+
+  it("does not age a spend that is already in a claim", () => {
+    expect(
+      checkExpenses(
+        [meal({ merchant: "Cafe", spendDate: addDays(TODAY, -91), claimable: false })],
+        context(),
+      ),
+    ).toEqual([]);
+  });
+
+  it("allows only today when the maximum age is zero", () => {
+    expect(checkExpenses([meal()], context({ maxSpendAgeDays: 0 }))).toEqual([]);
+    expect(
+      checkExpenses([meal({ spendDate: addDays(TODAY, -1) })], context({ maxSpendAgeDays: 0 }))[0],
+    ).toMatchObject({
+      code: "too_old",
+    });
+  });
+
+  it("refuses a spend dated after today", () => {
+    const checks = checkExpenses([meal({ spendDate: addDays(TODAY, 1) })], context());
+
+    expect(checks).toEqual([
+      {
+        expenseId: "expense-1",
+        code: "in_future",
+        text: "In the future",
+        reason: "Taxi's spend date is in the future.",
+      },
+    ]);
+  });
+
+  it("refuses a meals line over a blocking per-expense limit", () => {
+    const over = meal({ totalMinor: 2600n, lines: [{ categoryId: MEALS, amountMinor: 2600n }] });
+    const checks = checkExpenses([over], context({ limits: [mealsLimit()] }));
+
+    expect(checks).toEqual([
+      {
+        expenseId: "expense-1",
+        code: "over_limit",
+        text: "Over the Meals limit",
+        reason: "Meals is over its £25.00 an expense limit (£26.00 used).",
+      },
+    ]);
+  });
+
+  it("warns, and still allows submit, when the limit only warns", () => {
+    const over = meal({ totalMinor: 2600n, lines: [{ categoryId: MEALS, amountMinor: 2600n }] });
+    const checks = checkExpenses([over], context({ limits: [mealsLimit({ action: "warn" })] }));
+
+    expect(checks).toEqual([
+      {
+        expenseId: "expense-1",
+        code: "over_limit",
+        text: "Over the Meals limit",
+        reason: null,
+      },
+    ]);
+    expect(refusalMessage(checks)).toBeNull();
+  });
+
+  it("counts submitted meals on that day plus this claim", () => {
+    const claim = meal({ totalMinor: 1000n, lines: [{ categoryId: MEALS, amountMinor: 1000n }] });
+    const checks = checkExpenses(
+      [claim],
+      context({
+        limits: [mealsLimit({ basis: "per_day" })],
+        used: [{ categoryId: MEALS, spendDate: TODAY, amountMinor: 2000n }],
+      }),
+    );
+
+    expect(checks[0]?.reason).toBe("Meals is over its £25.00 a day limit (£30.00 used).");
+  });
+
+  it("counts a calendar month and ignores the month before", () => {
+    const claim = meal({ totalMinor: 500n, lines: [{ categoryId: MEALS, amountMinor: 500n }] });
+    const checks = checkExpenses(
+      [claim],
+      context({
+        limits: [mealsLimit({ basis: "per_month", amountMinor: 20000n })],
+        used: [
+          { categoryId: MEALS, spendDate: parseCalendarDate("2026-12-01")!, amountMinor: 19800n },
+          { categoryId: MEALS, spendDate: parseCalendarDate("2026-11-30")!, amountMinor: 50000n },
+        ],
+      }),
+    );
+
+    expect(checks[0]?.reason).toBe("Meals is over its £200.00 a month limit (£203.00 used).");
+  });
+
+  it("allows a line equal to the limit", () => {
+    const exact = meal({ totalMinor: 2500n, lines: [{ categoryId: MEALS, amountMinor: 2500n }] });
+
+    expect(checkExpenses([exact], context({ limits: [mealsLimit()] }))).toEqual([]);
+  });
+
+  it("judges a per-expense limit on that expense alone", () => {
+    const mine = meal({
+      totalMinor: 1000n,
+      lines: [{ categoryId: MEALS, amountMinor: 1000n }],
+      receiptHashes: ["mine"],
+    });
+    const sibling = meal({
+      id: "sibling",
+      merchant: "Lunch",
+      totalMinor: 3000n,
+      lines: [{ categoryId: MEALS, amountMinor: 3000n }],
+      receiptHashes: ["sibling"],
+    });
+    const checks = checkExpenses(
+      [mine, sibling],
+      context({
+        limits: [mealsLimit()],
+        used: [{ categoryId: MEALS, spendDate: TODAY, amountMinor: 100000n }],
+      }),
+    );
+
+    expect(checks.map((check) => check.expenseId)).toEqual(["sibling"]);
+  });
+
+  it("adds two meals claimed together on the same day", () => {
+    const first = meal({
+      id: "a",
+      totalMinor: 1500n,
+      lines: [{ categoryId: MEALS, amountMinor: 1500n }],
+      receiptHashes: ["a"],
+    });
+    const second = meal({
+      id: "b",
+      merchant: "Lunch",
+      totalMinor: 1500n,
+      lines: [{ categoryId: MEALS, amountMinor: 1500n }],
+      receiptHashes: ["b"],
+    });
+    const checks = checkExpenses(
+      [first, second],
+      context({ limits: [mealsLimit({ basis: "per_day" })] }),
+    );
+
+    expect(checks.map((check) => check.reason)).toEqual([
+      "Meals is over its £25.00 a day limit (£30.00 used).",
+      "Meals is over its £25.00 a day limit (£30.00 used).",
+    ]);
+  });
+});

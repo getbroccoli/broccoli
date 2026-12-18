@@ -49,13 +49,11 @@ export function createTaskApprovalRecords({
     const found = await readableRecords(ctx, reader, recordType, ids, logger);
     const foundIds = [...found.keys()];
     const whole = view === "WHOLE_SUBJECT";
-    const [descriptions, links] = await readDetails(
-      { records, pages },
-      ctx,
-      recordType,
-      foundIds,
-      view,
-    );
+    const [[descriptions, links], notes] = await Promise.all([
+      readDetails({ records, pages }, ctx, recordType, foundIds, view),
+      // A title-only read is the rejection email. It names the item and skips its notes.
+      approvalNotesOf(registration, ctx, foundIds, view),
+    ]);
     const withAttachments = whole && registration.attachments === true;
     return new Map(
       foundIds.map((recordId) => [
@@ -67,6 +65,7 @@ export function createTaskApprovalRecords({
           descriptionMarkdown: descriptions?.get(recordId) ?? null,
           attachments: withAttachments ? { recordType, recordId, canChange: false as const } : null,
           openPage: links?.get(recordId) ?? null,
+          notes: notes.get(recordId) ?? [],
         },
       ]),
     );
@@ -124,4 +123,15 @@ async function readableRecords(
 
 function titleOf(record: Record<string, unknown> | undefined): string | null {
   return typeof record?.title === "string" ? record.title : null;
+}
+
+/** Notes the type offers an approver. A title-only read does not ask. */
+async function approvalNotesOf(
+  registration: NonNullable<ReturnType<typeof registrationOf>>,
+  ctx: SecurityContext,
+  ids: string[],
+  view: TaskApprovalRecordView,
+): Promise<Map<string, readonly string[]>> {
+  if (view === "TITLE_ONLY" || ids.length === 0 || !registration.approvalNotes) return new Map();
+  return registration.approvalNotes(ctx, ids);
 }

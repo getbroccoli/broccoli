@@ -1,6 +1,10 @@
+import { invalidInput } from "@getbroccoli/sdk";
 import { parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import { toEnum } from "@getbroccoli/sdk/graphql";
+import { parseMoneyAmount } from "@getbroccoli/sdk/money";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import type { ExpenseInput, MileageInput, MileageRateInput } from "../app";
+import type { ExpenseInput, ExpenseService, MileageInput, MileageRateInput } from "../app";
 import { canUndoFromList, type VatRate } from "../domain";
 import type {
   ExpenseForeignInput,
@@ -69,6 +73,57 @@ export function expenseInput(input: {
       ...(line.original != null ? { original: line.original } : {}),
     })),
     ...(input.foreign ? { foreign: foreignInput(input.foreign) } : {}),
+  };
+}
+
+type LimitBasis = "per_expense" | "per_day" | "per_month";
+type LimitAction = "warn" | "block";
+
+/** The three columns of a category limit. All null when there is no limit. */
+export interface CategoryLimitColumns {
+  limitAmountMinor: bigint | null;
+  limitBasis: LimitBasis | null;
+  limitAction: LimitAction | null;
+}
+
+const NO_LIMIT: CategoryLimitColumns = {
+  limitAmountMinor: null,
+  limitBasis: null,
+  limitAction: null,
+};
+
+/** The limit GraphQL stored, or three nulls when the input clears it. */
+export async function categoryLimit(
+  ctx: SecurityContext,
+  expenses: Pick<ExpenseService, "readCurrency">,
+  limit: { amount: string; basis: string; action: string } | null,
+): Promise<CategoryLimitColumns> {
+  if (!limit) return NO_LIMIT;
+  const money = parseMoneyAmount(limit.amount, await expenses.readCurrency(ctx));
+  if (!money || money.minor <= 0n) throw invalidInput([{ field: "limit", code: "invalid" }]);
+  return {
+    limitAmountMinor: money.minor,
+    limitBasis: limit.basis.toLowerCase() as LimitBasis,
+    limitAction: limit.action.toLowerCase() as LimitAction,
+  };
+}
+
+/** A category's limit for the screen, or null when it has none. */
+export async function categoryLimitField(
+  category: CategoryLimitColumns,
+  currency: () => Promise<string>,
+) {
+  if (
+    category.limitAmountMinor === null ||
+    category.limitBasis === null ||
+    category.limitAction === null
+  ) {
+    return null;
+  }
+  return {
+    amount: { minor: category.limitAmountMinor, currency: await currency() },
+    basis: toEnum(category.limitBasis),
+    action: toEnum(category.limitAction),
   };
 }
 

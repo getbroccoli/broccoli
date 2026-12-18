@@ -128,6 +128,7 @@ function rowsOf(
             openPage: record.openPage ?? null,
             code: outcome?.code ?? null,
             comment: outcome?.comment ?? null,
+            notes: [...(record.notes ?? [])],
           },
         ]
       : [
@@ -138,6 +139,7 @@ function rowsOf(
             openPage: null,
             code: null,
             comment: null,
+            notes: [],
           },
         ];
   });

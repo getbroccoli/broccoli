@@ -11,6 +11,7 @@ import { categoryText, expenseName } from "../expenseText";
 import { differencePercentText, shownRate } from "../foreignText";
 import { t } from "../i18n";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
+import { WarningChips } from "../WarningChips";
 
 /** The card-rate warning under a flagged expense, with the live percent and the saved tolerance. */
 function ForeignWarning({
@@ -45,10 +46,10 @@ function ForeignWarning({
 export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowPartsFragment[] }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-border">
-      <table className="w-full text-sm">
+      <table className="w-full text-sm max-sm:table-fixed">
         <thead className="text-left text-[11px] tracking-wide text-muted-foreground uppercase">
           <tr className="border-b border-border">
-            <th scope="col" className="px-4 py-3 font-medium">
+            <th scope="col" className="px-4 py-3 font-medium max-sm:w-[58%]">
               {t("expenses.column.expense")}
             </th>
             <th scope="col" className="px-4 py-3 font-medium max-sm:hidden">
@@ -68,11 +69,11 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
         <tbody>
           {expenses.map((expense) => (
             <tr key={expense.id} className="border-b border-border last:border-0">
-              <th scope="row" className="px-4 py-3 text-left font-medium">
+              <th scope="row" className="px-4 py-3 text-left font-medium max-sm:w-[58%]">
                 <Link
                   to="/expenses/$expenseId"
                   params={{ expenseId: expense.id }}
-                  className="[overflow-wrap:anywhere] hover:underline"
+                  className="break-words hover:underline"
                 >
                   {expenseName({
                     merchant: expense.merchant,
@@ -86,6 +87,7 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
                     spendDate={expense.spendDate}
                   />
                 )}
+                <WarningChips warnings={expense.warnings} />
                 {expense.status === "REJECTED" && (
                   <span className="block text-xs font-normal text-muted-foreground">
                     {t("claim.backUnderNotClaimed")}

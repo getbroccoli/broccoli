@@ -80,6 +80,8 @@ type TaskResultItem {
   title: String
   "A link opening the item's own page; null when no single page opens it or the reader cannot open it."
   openPage: ApprovalRecordPage
+  "Short notes for the approver, such as a warning. Empty when there are none."
+  notes: [String!]!
 }
 
 "What a task's assignee gave when they marked it done."

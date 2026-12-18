@@ -1,8 +1,16 @@
-import { expect, expensesEmployee, expensesServices, recordMileage, test } from "#test/support";
+import {
+  allowOldSpends,
+  expect,
+  expensesEmployee,
+  expensesServices,
+  recordMileage,
+  test,
+} from "#test/support";
 
 test("prices a car journey before 6 April at the HMRC rate", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const employee = await expensesEmployee(orm, seed);
+  await allowOldSpends(services);
   const earlier = await recordMileage(services, employee.ctx, {
     spendDate: "2026-03-01",
     miles: "9880.0",
@@ -84,6 +92,7 @@ test("prices a car journey in December at the company rate", async ({ orm, seed 
 test("quotes a March journey in the tax year that started 6 April 2025", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const employee = await expensesEmployee(orm, seed);
+  await allowOldSpends(services);
   const earlier = await recordMileage(services, employee.ctx, {
     spendDate: "2026-03-01",
     miles: "9880.0",

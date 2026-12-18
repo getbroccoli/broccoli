@@ -1,5 +1,15 @@
 # @getbroccoli/sdk
 
+## 0.1.46
+
+### Added
+
+- `RecordTypeRegistration.approvalNotes`: short notes for an approval of the type's records, as the reader may see them. Core asks only when the decision shows more than the title.
+
+### What to change in your module
+
+- Nothing required. A record type whose approver should see a warning implements `approvalNotes` and sets `"sdk": "^0.1.46"`.
+
 ## 0.1.45
 
 ### Added

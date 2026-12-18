@@ -145,6 +145,7 @@ export interface TaskDecisionForm {
 
 // @public
 export interface TaskDecisionItem {
+    notes?: readonly string[];
     // (undocumented)
     openPage: {
         label: string;

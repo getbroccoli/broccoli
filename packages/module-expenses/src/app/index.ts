@@ -1,4 +1,17 @@
 export { type CategoryService, createCategoryService, MANAGE_SETTINGS } from "./categoryService";
+export {
+  type ExpenseCheckService,
+  type PreparedClaimCheck,
+  type ReceiptFact,
+  createExpenseCheckService,
+} from "./expenseCheckService";
+export {
+  createSettingsService,
+  type ExpenseSettingsInput,
+  type ExpenseSettingsModel,
+  type ExpenseSettingsView,
+  type SettingsService,
+} from "./settingsService";
 export { type ClaimService, type ClaimView, createClaimService } from "./claimService";
 export { createClaimLineExport, type ClaimLineExportService } from "./claimLineExport";
 export { type ClaimSelection } from "./claimSelection";

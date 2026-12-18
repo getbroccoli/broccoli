@@ -14,10 +14,18 @@ type Props = {
   onChange: (change: Partial<LineValues>) => void;
   categories: readonly ExpenseCategoryPartsFragment[];
   disabled: boolean;
+  showVat?: boolean;
 };
 
 /** One line's category, description, amount and VAT rate. */
-export function LineFields({ line, position, onChange, categories, disabled }: Props) {
+export function LineFields({
+  line,
+  position,
+  onChange,
+  categories,
+  disabled,
+  showVat = true,
+}: Props) {
   const label = (field: string) => t("expense.line.label", { position: String(position), field });
   return (
     <>
@@ -50,14 +58,16 @@ export function LineFields({ line, position, onChange, categories, disabled }: P
           disabled={disabled}
         />
       </LineCell>
-      <LineCell caption={t("expense.vat")}>
-        <VatRateSelect
-          aria-label={label(t("expense.vat"))}
-          value={line.vatRate}
-          onChange={(vatRate) => onChange({ vatRate })}
-          disabled={disabled}
-        />
-      </LineCell>
+      {showVat && (
+        <LineCell caption={t("expense.vat")}>
+          <VatRateSelect
+            aria-label={label(t("expense.vat"))}
+            value={line.vatRate}
+            onChange={(vatRate) => onChange({ vatRate })}
+            disabled={disabled}
+          />
+        </LineCell>
+      )}
     </>
   );
 }

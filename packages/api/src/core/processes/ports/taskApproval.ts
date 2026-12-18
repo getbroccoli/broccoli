@@ -21,6 +21,8 @@ export interface TaskApprovalRecord extends TaskApprovalSubjectKey {
   attachments: { recordType: RecordType; recordId: string; canChange: false } | null;
   /** A link opening the record's own page; null when no single page opens it. */
   openPage: { label: string; path: string } | null;
+  /** Short notes for the approver. Empty when the type has none or this read is titles only. */
+  notes?: readonly string[];
 }
 
 /**

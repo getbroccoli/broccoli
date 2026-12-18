@@ -1,5 +1,29 @@
 # @getbroccoli/web-sdk
 
+## 0.1.48
+
+### Added
+
+- `StatusPill` takes an optional `className`, merged after its own classes, so a long warning can wrap (`whitespace-normal`) without changing every status.
+
+### Changed
+
+- Approval notes under a decision item wrap when the sentence is wider than the card.
+
+### What to change in your module
+
+- Nothing required. A screen that shows a long warning in a `StatusPill` passes `className` and sets `broccoli.webSdk` to `^0.1.48`.
+
+## 0.1.47
+
+### Added
+
+- `TaskDecisionItem.notes`: short warnings shown under an approval item's title. A query that omits them still renders the decision.
+
+### What to change in your module
+
+- Nothing required. A task query that shows a decision adds `notes` on each result-form item. Set `broccoli.webSdk` to `^0.1.47` when the module's own screen renders those notes.
+
 ## 0.1.46
 
 ### Added

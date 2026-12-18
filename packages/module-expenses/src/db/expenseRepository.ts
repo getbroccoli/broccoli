@@ -16,6 +16,7 @@ import {
 import { z } from "zod";
 
 import type { VatRate } from "../domain";
+import { countedCategoryLines, type CountedLine } from "./countedLines";
 import { expenseLines } from "./expenseLinesTable";
 import { expenses } from "./expensesTable";
 import { mileageRepository, type MileageWrite } from "./mileageRepository";
@@ -67,6 +68,8 @@ export interface ExpenseDecision {
   comment: string | null;
 }
 
+export type { CountedLine } from "./countedLines";
+
 /** Sort values of the newest-spend-first order: spend date, then id. */
 export const EXPENSE_SORT_VALUES = z.tuple([z.iso.date(), z.uuid()]);
 export type ExpenseSortValues = z.infer<typeof EXPENSE_SORT_VALUES>;
@@ -97,6 +100,18 @@ export interface ExpenseRepository {
   lockByIds(ids: readonly string[]): Promise<StoredExpense[]>;
   /** The lines of these expenses, by position. */
   linesOf(expenseIds: readonly string[]): Promise<StoredLine[]>;
+  /** Every expense of this employee that `readable` lets through. */
+  findByEmployee(employeeId: string, readable: Condition): Promise<StoredExpense[]>;
+  /**
+   * Every expense of this employee, including a draft this caller cannot read. Only a duplicate
+   * check may use it, and it must not show that draft's name.
+   */
+  findAllByEmployee(employeeId: string): Promise<StoredExpense[]>;
+  /**
+   * Submitted and approved lines of this employee on a claim that is not yet paid, one row per
+   * line, so a check can leave a claim's own lines out of the sum.
+   */
+  countedLines(employeeId: string): Promise<CountedLine[]>;
   /** Replaces an expense's fields and all its lines. */
   replace(id: string, fields: ExpenseFields): Promise<StoredExpense>;
   delete(id: string): Promise<void>;
@@ -292,6 +307,14 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
         .returning({ id: expenses.id });
       return rows.map(({ id }) => id).sort();
     },
+    findByEmployee: (employeeId, readable) =>
+      orm()
+        .select()
+        .from(expenses)
+        .where(and(eq(expenses.employeeId, employeeId), readable)),
+    findAllByEmployee: (employeeId) =>
+      orm().select().from(expenses).where(eq(expenses.employeeId, employeeId)),
+    countedLines: (employeeId) => countedCategoryLines(db, employeeId),
     findOpenMileage: (employeeId) =>
       orm()
         .select()

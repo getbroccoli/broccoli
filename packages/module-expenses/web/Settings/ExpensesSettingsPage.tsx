@@ -1,4 +1,5 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
+import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { Link, useNavigate, useSearch } from "@getbroccoli/web-sdk/router";
 import { Button, Skeleton, StatusPill, Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
 import { Plus } from "@phosphor-icons/react";
@@ -12,6 +13,7 @@ import type { ExpensesSettingsSearch } from "../expensesSettingsSearch";
 import { t } from "../i18n";
 
 import { CategorySheet } from "./CategorySheet";
+import { ExpenseOptions } from "./ExpenseOptions";
 import { ForeignTolerance } from "./ForeignTolerance";
 import { MileageRates } from "./MileageRates";
 
@@ -36,12 +38,10 @@ export function ExpensesSettingsPage() {
       <p className="pb-6 text-sm text-muted-foreground">{t("settings.expenses.subtitle")}</p>
       <Tabs
         value={tab}
-        onValueChange={(next) =>
-          void navigate({
-            search:
-              next === "categories" ? {} : { tab: next === "mileage" ? "mileage" : "options" },
-          })
-        }
+        onValueChange={(next) => {
+          const tab = typeof next === "string" ? next : "";
+          void navigate({ search: searchOf(tab) });
+        }}
         className="pb-6"
       >
         <TabsList aria-label={t("settings.expenses.title")}>
@@ -69,7 +69,10 @@ export function ExpensesSettingsPage() {
         </TabsList>
       </Tabs>
       {tab === "options" ? (
-        <ForeignTolerance />
+        <div className="flex max-w-3xl flex-col gap-8">
+          <ExpenseOptions />
+          <ForeignTolerance />
+        </div>
       ) : tab === "mileage" ? (
         <MileageRates />
       ) : (
@@ -121,22 +124,53 @@ function CategoryList({ categories, onOpen }: ListProps) {
           <button
             type="button"
             onClick={() => onOpen(category)}
-            className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+            className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 text-left text-sm hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
           >
-            <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">
-              {category.name}
+            <span className="min-w-[8rem] flex-1">
+              <span className="block font-medium break-words">{category.name}</span>
+              {category.ledgerCode && (
+                <span className="mt-0.5 block text-xs text-muted-foreground">
+                  {t("settings.expenses.ledgerCode", { code: category.ledgerCode })}
+                </span>
+              )}
             </span>
-            {category.ledgerCode && (
-              <span className="text-muted-foreground tabular-nums">
-                {t("settings.expenses.ledgerCode", { code: category.ledgerCode })}
+            {(category.limit || !category.active) && (
+              <span className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
+                {category.limit && (
+                  <span className="text-muted-foreground tabular-nums">
+                    {t("settings.expenses.limit.summary", {
+                      amount: formatMoneyValue(category.limit.amount),
+                      basis: basisPhrase(category.limit.basis),
+                    })}
+                  </span>
+                )}
+                {category.limit && (
+                  <StatusPill tone={category.limit.action === "BLOCK" ? "NEGATIVE" : "PENDING"}>
+                    {category.limit.action === "BLOCK"
+                      ? t("settings.expenses.limit.action.BLOCK")
+                      : t("settings.expenses.limit.action.WARN")}
+                  </StatusPill>
+                )}
+                {!category.active && (
+                  <StatusPill tone="NEUTRAL">{t("settings.expenses.off")}</StatusPill>
+                )}
               </span>
-            )}
-            {!category.active && (
-              <StatusPill tone="NEUTRAL">{t("settings.expenses.off")}</StatusPill>
             )}
           </button>
         </li>
       ))}
     </ul>
   );
+}
+
+function searchOf(tab: string): ExpensesSettingsSearch {
+  if (tab === "mileage") return { tab: "mileage" };
+  if (tab === "options") return { tab: "options" };
+  return {};
+}
+
+function basisPhrase(basis: string): string {
+  if (basis === "PER_DAY") return t("settings.expenses.limit.basis.PER_DAY");
+  if (basis === "PER_MONTH") return t("settings.expenses.limit.basis.PER_MONTH");
+  return t("settings.expenses.limit.basis.PER_EXPENSE");
 }

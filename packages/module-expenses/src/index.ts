@@ -7,7 +7,7 @@ import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import { defineModule, type ModuleDependencies } from "@getbroccoli/sdk/module";
 import type { Notifications } from "@getbroccoli/sdk/notifications";
 import type { Records } from "@getbroccoli/sdk/records";
-import type { ModulePermissions } from "@getbroccoli/sdk/security";
+import type { ModulePermissions, SecurityContext } from "@getbroccoli/sdk/security";
 
 // eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
 import packageJson from "../package.json" with { type: "json" };
@@ -19,9 +19,13 @@ import {
   createCategoryService,
   createClaimLineExport,
   createClaimService,
+  createExpenseCheckService,
   createExpenseService,
   createPayoutService,
+  createSettingsService,
   EXPENSE,
+  EXPENSE_RECORD_TYPE,
+  expenseRecordType,
   expenseSentBackEmail,
   expensesDemo,
   expensesRecordTypes,
@@ -46,7 +50,8 @@ export const expensesPermissions: ModulePermissions = {
     {
       key: MANAGE_SETTINGS,
       label: "Expenses settings",
-      description: "Change the expense categories, mileage rates and the foreign rate tolerance.",
+      description:
+        "Change expense categories, mileage rates, the foreign rate tolerance and the checks on a claim.",
     },
   ],
   grants: {
@@ -100,6 +105,7 @@ export const expensesModule = defineModule({
   version: "0.1.0",
   sdkRange: packageJson.peerDependencies["@getbroccoli/sdk"],
   dependsOn: ["employees", "records", "approvals"],
+  // eslint-disable-next-line broccoli/max-lines-per-function -- the module's composition root
   create: ({
     readSdl,
     perRequest,
@@ -108,17 +114,21 @@ export const expensesModule = defineModule({
     records,
     ...dependencies
   }: ExpensesModuleDependencies) => {
+    const checks = createExpenseCheckService({ orm, records, ...dependencies });
     const categories = createCategoryService({ orm, logger: dependencies.logger });
+    const settings = createSettingsService({ orm, ...dependencies });
     const expenses = createExpenseService({ orm, employees, records, ...dependencies });
-    const claims = createClaimService({ orm, employees, records, ...dependencies });
+    const claims = createClaimService({ orm, employees, records, ...dependencies, checks });
     const payouts = createPayoutService({ orm, employees, records, ...dependencies });
     return {
       name: EXPENSES,
       typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
       resolvers: createResolvers({
         categories,
+        settings,
         expenses,
         claims,
+        checks,
         lines: createClaimLineExport({ orm, employees, logger: dependencies.logger }),
         payouts,
         perRequest,
@@ -128,7 +138,14 @@ export const expensesModule = defineModule({
         "expenses.payment_undone": paymentUndoneEmail(orm, records),
         "expenses.expense_sent_back": expenseSentBackEmail(orm),
       },
-      recordTypes: expensesRecordTypes(orm),
+      recordTypes: {
+        ...expensesRecordTypes(orm),
+        [EXPENSE_RECORD_TYPE]: {
+          ...expenseRecordType(orm),
+          approvalNotes: (ctx: SecurityContext, ids: readonly string[]) =>
+            checks.approvalNotes(ctx, ids),
+        },
+      },
       // A claim's expenses are decided in the transaction of the approval that decided them.
       eventsBeforeCommit: finishClaimApprovals({ records, ...dependencies }),
       permissions: expensesPermissions,

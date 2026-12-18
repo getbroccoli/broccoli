@@ -29,12 +29,18 @@ test("exports every line of the filtered claims with net, VAT, gross and the led
   const aisha = await expensesEmployee(orm, seed, { firstName: "Aisha", lastName: "Begum" });
   const sam = await expensesEmployee(orm, seed, { firstName: "Sam", lastName: "Carter" });
   const meals = await categoryId(services, "Meals");
+  // A ledger code is the point of this export. The category has no limit.
   await services.categories.changeCategory(ADMIN, {
     id: meals,
     name: "Meals",
     ledgerCode: "6400",
     active: true,
+    limitAmountMinor: null,
+    limitBasis: null,
+    limitAction: null,
   });
+  // This claim has no file. The export is not about the receipt rule.
+  await allowClaimsWithoutAReceipt(services);
   const claim = await services.claims.claimExpenses(aisha.ctx, {
     expenseIds: [
       (
@@ -132,6 +138,8 @@ test("prints a foreign dinner's original amount, currency, rate and source", asy
     sql`insert into exchange_rates (currency, date, per_eur) values ('GBP', '2026-12-08', '0.8624000000')`,
   );
   const meals = await categoryId(services, "Meals");
+  // A foreign dinner has no file. The export is not about the receipt rule.
+  await allowClaimsWithoutAReceipt(services);
   const expense = await services.expenses.createExpense(employee.ctx, {
     spendDate: "2026-12-08",
     merchant: "Dinner",
@@ -237,6 +245,15 @@ test("refuses an export over 10,000 lines", async ({ orm, seed }) => {
     message: CLAIM_EXPORT_TOO_MANY_ROWS,
   });
 });
+
+/** These claims have no receipt. The default £0 rule would refuse them. */
+async function allowClaimsWithoutAReceipt(services: Services) {
+  await services.settings.update(ADMIN, {
+    vatRegistered: true,
+    receiptRequiredAbove: "100000.00",
+    maxSpendAgeDays: 90,
+  });
+}
 
 async function claimed(services: Services, person: Person, title: string) {
   const expense = await recordMeal(services, person.ctx, { merchant: title });
