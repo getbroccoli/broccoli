@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import {
   categoryId,
   expect,
@@ -6,6 +8,8 @@ import {
   mealInput,
   test,
 } from "#test/support";
+
+import { LIST_MY_CLAIMS, LIST_MY_EXPENSES } from "./expenseToolDefinitions";
 
 const ORIGIN = "https://broccoli.example.com";
 
@@ -63,11 +67,20 @@ test("returns the next page of claims after the first", async ({ orm, seed }) =>
   expect(second.hasMore).toBe(false);
 });
 
-test("refuses a page size that is not a whole number", async ({ orm, seed }) => {
+test("refuses a fractional page size after the input schema accepts it", async ({ orm, seed }) => {
   const { tools } = expenseAgentTools(orm);
   const { agent } = await expensesAgent(orm, seed);
+  const fractional = { first: 10.5 };
+  const small = { first: 0 };
 
-  await expect(tools.listMyExpenses(agent, ORIGIN, { first: 10.5 })).rejects.toMatchObject({
+  expect(z.object(LIST_MY_EXPENSES.inputSchema).parse(fractional)).toEqual(fractional);
+  expect(z.object(LIST_MY_EXPENSES.inputSchema).parse(small)).toEqual(small);
+  expect(z.object(LIST_MY_CLAIMS.inputSchema).parse(fractional)).toEqual(fractional);
+
+  await expect(tools.listMyExpenses(agent, ORIGIN, fractional)).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+  });
+  await expect(tools.listMyExpenses(agent, ORIGIN, small)).rejects.toMatchObject({
     code: "INVALID_INPUT",
   });
 });

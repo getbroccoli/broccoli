@@ -57,10 +57,10 @@ const CLAIM_SUMMARY = z.object({
 const PAGE = {
   first: z
     .number()
-    .int()
-    .min(1)
     .optional()
-    .describe("How many to return, at most 50. A larger whole number is capped."),
+    .describe(
+      "How many to return, at most 50. A larger whole number is capped. A fraction or a number below 1 is refused.",
+    ),
   after: z
     .string()
     .nullable()
