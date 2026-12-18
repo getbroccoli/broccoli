@@ -227,7 +227,7 @@ test("a core migration failure writes no off row", async ({ live, orm, databaseU
 });
 
 test("leaves an admin-off built-in module out of the loaded modules", async ({ live, orm }) => {
-  const builtIn = optionalModules({ timeOff: true });
+  const builtIn = optionalModules({ timeOff: true, expenses: false });
   await orm.execute(sql`
     insert into module_off (module_id, cause) values ('timeOff', 'turned_off_by_admin')
   `);

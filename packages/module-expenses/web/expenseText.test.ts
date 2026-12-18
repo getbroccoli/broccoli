@@ -1,0 +1,99 @@
+import { expect, it } from "vitest";
+
+import {
+  categoryText,
+  claimTitle,
+  emptyExpensesText,
+  linesSum,
+  saveFailureText,
+  selectedTotal,
+  submittedDay,
+} from "./expenseText";
+
+it("adds up lines and the VAT their gross amounts hold", () => {
+  const lines = [
+    { amount: "96.00", vatRate: "STANDARD_20" },
+    { amount: "12", vatRate: "ZERO_RATED" },
+  ] as const;
+
+  expect(linesSum(lines, "GBP")).toEqual({
+    total: { minor: "10800", currency: "GBP" },
+    vat: { minor: "1600", currency: "GBP" },
+  });
+});
+
+it("rounds half a penny of VAT up, as the server does", () => {
+  expect(linesSum([{ amount: "0.21", vatRate: "REDUCED_5" }], "GBP")?.vat.minor).toBe("1");
+});
+
+it.each(["", "abc", "1.234", "0", "-5"])("has no sum while an amount reads %j", (amount) => {
+  expect(linesSum([{ amount, vatRate: "NO_VAT" }], "GBP")).toBeNull();
+});
+
+it("adds up the selected expenses only", () => {
+  const rows = [
+    { id: "a", total: { minor: "5430", currency: "GBP" } },
+    { id: "b", total: { minor: "680", currency: "GBP" } },
+    { id: "c", total: { minor: "999", currency: "GBP" } },
+  ];
+
+  expect(selectedTotal(rows, new Set(["a", "b"]))).toEqual({ minor: "6110", currency: "GBP" });
+  expect(selectedTotal(rows, new Set())).toBeNull();
+});
+
+it("names each category of an expense once, in line order", () => {
+  const lines = [
+    { category: { name: "Accommodation" } },
+    { category: { name: "Meals" } },
+    { category: { name: "Accommodation" } },
+  ];
+
+  expect(categoryText(lines)).toBe("Accommodation, Meals");
+});
+
+it("titles a claim by its title, or by its submission date without one", () => {
+  expect(claimTitle({ title: "Leeds trip", submittedAt: "2026-12-09T17:30:00Z" })).toBe(
+    "Leeds trip",
+  );
+  expect(claimTitle({ title: null, submittedAt: "2026-12-09T17:30:00Z" })).toBe(
+    "Claim of Wed 9 Dec",
+  );
+});
+
+it("dates a claim by its London day, not its UTC one", () => {
+  expect(submittedDay("2026-06-01T23:30:00Z")).toBe("Tue 2 Jun");
+  expect(claimTitle({ title: null, submittedAt: "2026-06-01T23:30:00Z" })).toBe(
+    "Claim of Tue 2 Jun",
+  );
+});
+
+it("says every expense is claimed only to someone who has expenses", () => {
+  expect(emptyExpensesText({ showAll: false, hasExpenses: true })).toBe(
+    "Every expense is claimed.",
+  );
+  expect(emptyExpensesText({ showAll: false, hasExpenses: false })).toBe(
+    "No expenses yet. Add one with New.",
+  );
+  expect(emptyExpensesText({ showAll: true, hasExpenses: true })).toBe(
+    "No expenses yet. Add one with New.",
+  );
+});
+
+it("explains a refused amount or date by its field", () => {
+  const refused = (field: string, code: string) => ({
+    message: "The input is invalid.",
+    fields: [{ field, code }],
+  });
+
+  expect(saveFailureText(refused("lines.0.amount", "positive"))).toBe(
+    "Each amount is a number above 0, such as 12.50.",
+  );
+  expect(saveFailureText(refused("spendDate", "in_future"))).toBe("The date can’t be after today.");
+});
+
+it("falls back to the error's message for any other refusal", () => {
+  expect(saveFailureText({ message: "This expense waits in a claim; withdraw it first." })).toBe(
+    "This expense waits in a claim; withdraw it first.",
+  );
+  expect(saveFailureText(null)).toBeUndefined();
+});

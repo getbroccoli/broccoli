@@ -1,0 +1,71 @@
+import {
+  defineWebModule,
+  type WebModuleDefinition,
+  type WebModulePage,
+} from "@getbroccoli/web-sdk/module";
+import { lazyRouteComponent } from "@getbroccoli/web-sdk/router";
+import { Receipt } from "@phosphor-icons/react";
+
+// eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
+import { broccoli } from "../package.json";
+import introspection from "./__generated__/possible-types";
+import { connectionTypes, typePolicies } from "./__generated__/type-policies";
+
+import { expensesSearch } from "./expensesSearch";
+import { t } from "./i18n";
+
+/**
+ * Expenses' pages, loaded when one opens. The app types its router from them, and the parts' links
+ * are typed by that router, so the definition below declares its type instead of inferring it.
+ */
+const expensesPages = [
+  {
+    frame: "app",
+    path: "/expenses",
+    validateSearch: expensesSearch,
+    component: lazyRouteComponent(() => import("./ExpensesPage/ExpensesPage"), "ExpensesPage"),
+  },
+  {
+    frame: "app",
+    path: "/expenses/new",
+    component: lazyRouteComponent(() => import("./ExpensePage/NewExpensePage"), "NewExpensePage"),
+  },
+  {
+    frame: "app",
+    path: "/expenses/$expenseId",
+    component: lazyRouteComponent(() => import("./ExpensePage/ExpensePage"), "ExpensePage"),
+  },
+  {
+    frame: "app",
+    path: "/expenses/claims/$claimId",
+    component: lazyRouteComponent(() => import("./ClaimPage/ClaimPage"), "ClaimPage"),
+  },
+  {
+    frame: "settings",
+    path: "/expenses",
+    component: lazyRouteComponent(
+      () => import("./Settings/ExpensesSettingsPage"),
+      "ExpensesSettingsPage",
+    ),
+  },
+] as const satisfies readonly WebModulePage[];
+
+const EXPENSES = "expenses";
+
+/** Expenses' pages and menus: everyone's own expenses and claims, and its categories in Settings. */
+export const expensesWebModule: WebModuleDefinition<typeof expensesPages> = defineWebModule({
+  id: EXPENSES,
+  webSdkRange: broccoli.webSdk,
+  parts: {
+    appMenu: [{ to: "/expenses", label: t("nav.expenses"), icon: Receipt }],
+    settingsMenu: [
+      {
+        to: "/settings/expenses",
+        label: t("settings.expenses.title"),
+        operation: `${EXPENSES}.MANAGE_SETTINGS`,
+      },
+    ],
+  },
+  pages: expensesPages,
+  cache: { possibleTypes: introspection.possibleTypes, typePolicies, connectionTypes },
+});

@@ -11,5 +11,5 @@ export default defineConfig(
   mutationPayloadsConfig(),
   maxLinesPerFunctionConfig(50),
   // A build may leave time off out: the API's code never names it.
-  moduleIdConfig({ id: "timeOff" }),
+  moduleIdConfig({ ids: ["timeOff"] }),
 );

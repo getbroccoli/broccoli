@@ -1,0 +1,220 @@
+import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
+import { type Connection, type PageArgs, paginate, type Tx } from "@getbroccoli/sdk/db";
+import type { Money } from "@getbroccoli/sdk/money";
+import type { FieldChange } from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+
+import {
+  CLAIM_SORT_VALUES,
+  claimRepository,
+  expenseRepository,
+  type StoredClaim,
+  type StoredExpense,
+} from "../db";
+import type { ExpensesDependencies } from "./dependencies";
+import { EXPENSE, EXPENSE_RECORD_TYPE, expenseRecordValue } from "./expenseRecordType";
+
+/** Most expenses one claim takes. */
+const MAX_CLAIM_EXPENSES = 100;
+
+/** Most characters of a claim's title. */
+const MAX_TITLE_LENGTH = 120;
+
+/** A claim as screens show it, with how many expenses wait in it now. */
+export interface ClaimView extends Omit<StoredClaim, "totalMinor" | "totalCurrency"> {
+  total: Money;
+  expenseCount: number;
+}
+
+/** An employee's claims: expenses sent together to be paid back, and withdrawn again. */
+export interface ClaimService {
+  /**
+   * Submits the caller's not-claimed expenses as one claim, shared from now on. NOT_FOUND for an
+   * expense that is not the caller's, CONFLICT for one already waiting in a claim.
+   */
+  claimExpenses(
+    ctx: SecurityContext,
+    input: { expenseIds: readonly string[]; title: string | null },
+  ): Promise<ClaimView>;
+  /** Withdraws a submitted claim: its expenses go back to not claimed, its total stays. */
+  withdrawClaim(ctx: SecurityContext, claimId: string): Promise<ClaimView>;
+  /** The caller's own claims, newest first. */
+  listOwnClaims(ctx: SecurityContext, page: PageArgs): Promise<Connection<ClaimView>>;
+  /** The claims among these ids the caller may read, by id. */
+  readClaims(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, ClaimView>>;
+}
+
+export function createClaimService({
+  orm,
+  transact,
+  logger,
+  records,
+}: Omit<ExpensesDependencies, "companyCurrency">): ClaimService {
+  const views = async (claims: readonly StoredClaim[]) => {
+    const counts = await claimRepository(orm).countExpenses(claims.map(({ id }) => id));
+    return claims.map((claim) => claimView(claim, counts.get(claim.id) ?? 0));
+  };
+  const appendHistory = (
+    tx: Tx,
+    ctx: SecurityContext,
+    {
+      kind,
+      claimId,
+      changes,
+    }: { kind: string; claimId: string; changes: Map<string, FieldChange[]> },
+  ) =>
+    records.trusted(tx).appendHistory(ctx, {
+      recordType: EXPENSE_RECORD_TYPE,
+      operation: "UPDATED",
+      cause: { kind: `expenses.${kind}`, ref: claimId },
+      records: [...changes].map(([recordId, fieldChanges]) => ({
+        recordId,
+        changes: fieldChanges,
+      })),
+    });
+  return {
+    async claimExpenses(caller, input) {
+      const employeeId = ownEmployeeId(caller);
+      const ids = claimedIds(input.expenseIds);
+      const title = claimTitle(input.title);
+      const claim = await transact(async (tx) => {
+        const ctx = records.securityForWrite(caller, tx);
+        const expenses = await lockOwnExpenses(ctx, tx, employeeId, ids);
+        const total = totalOf(expenses);
+        const created = await claimRepository(tx).insert({
+          employeeId,
+          title,
+          totalMinor: total.minor,
+          totalCurrency: total.currency,
+        });
+        await expenseRepository(tx).markClaimed(
+          expenses.map(({ id }) => id),
+          created.id,
+        );
+        await appendHistory(tx, ctx, {
+          kind: "claimed",
+          claimId: created.id,
+          changes: new Map(expenses.map((expense) => [expense.id, claimedChanges(expense)])),
+        });
+        return created;
+      });
+      logger.info({ claimId: claim.id, expenseCount: ids.length }, "Submitted an expense claim");
+      return claimView(claim, ids.length);
+    },
+    async withdrawClaim(caller, claimId) {
+      const withdrawn = await transact(async (tx) => {
+        const ctx = records.securityForWrite(caller, tx);
+        const id = parseUuid(claimId);
+        const claim = id ? await claimRepository(tx).lock(id) : null;
+        if (!claim || !isOwn(ctx, claim)) {
+          throw new ApplicationError("NOT_FOUND", "There is no such claim.");
+        }
+        if (claim.status !== "submitted") {
+          throw new ApplicationError("CONFLICT", "This claim is no longer submitted.");
+        }
+        const released = await expenseRepository(tx).releaseClaim(claim.id);
+        const change = { field: "status", oldValue: "submitted", newValue: "not_claimed" };
+        await appendHistory(tx, ctx, {
+          kind: "withdrawn",
+          claimId: claim.id,
+          changes: new Map(released.map((expenseId) => [expenseId, [change]])),
+        });
+        return claimRepository(tx).withdraw(claim.id);
+      });
+      logger.info({ claimId: withdrawn.id }, "Withdrew an expense claim");
+      return claimView(withdrawn, 0);
+    },
+    async listOwnClaims(ctx, page) {
+      const employeeId = ownEmployeeId(ctx);
+      const connection = await paginate(page, {
+        order: { field: "SUBMITTED_AT", direction: "DESC" },
+        keysetValues: { SUBMITTED_AT: CLAIM_SORT_VALUES },
+        fetch: ({ after, limit }) => claimRepository(orm).findPage(employeeId, { after, limit }),
+      });
+      const nodes = await views(connection.edges.map(({ node }) => node));
+      return {
+        ...connection,
+        edges: connection.edges.map((edge, index) => ({ ...edge, node: nodes[index]! })),
+      };
+    },
+    async readClaims(ctx, ids) {
+      const claims = await claimRepository(orm).findByIds(ids.flatMap((id) => parseUuid(id) ?? []));
+      const own = claims.filter((claim) => isOwn(ctx, claim));
+      return new Map((await views(own)).map((view) => [view.id, view]));
+    },
+  };
+}
+
+function claimView({ totalMinor, totalCurrency, ...claim }: StoredClaim, expenseCount: number) {
+  return { ...claim, total: { minor: totalMinor, currency: totalCurrency }, expenseCount };
+}
+
+/** Claims are their employee's alone until approvers and finance read them. */
+function isOwn(ctx: SecurityContext, claim: StoredClaim): boolean {
+  return claim.employeeId === ctx.user?.employeeId;
+}
+
+function ownEmployeeId(ctx: SecurityContext): string {
+  const employeeId = ctx.user?.employeeId;
+  if (!employeeId) throw new ApplicationError("FORBIDDEN", "Only an employee claims expenses.");
+  return employeeId;
+}
+
+function claimedIds(expenseIds: readonly string[]): string[] {
+  const ids = [...new Set(expenseIds)];
+  if (ids.length === 0) throw invalidInput([{ field: "expenseIds", code: "required" }]);
+  if (ids.length > MAX_CLAIM_EXPENSES)
+    throw invalidInput([{ field: "expenseIds", code: "too_many" }]);
+  return ids;
+}
+
+function claimTitle(title: string | null): string | null {
+  const trimmed = title?.trim() || null;
+  if ((trimmed?.length ?? 0) > MAX_TITLE_LENGTH) {
+    throw invalidInput([{ field: "title", code: "too_long" }]);
+  }
+  return trimmed;
+}
+
+/** The caller's own expenses, locked; NOT_FOUND for any other, CONFLICT for one already claimed. */
+async function lockOwnExpenses(
+  ctx: SecurityContext,
+  tx: Tx,
+  employeeId: string,
+  ids: readonly string[],
+): Promise<StoredExpense[]> {
+  const parsed = ids.map((id) => parseUuid(id));
+  const expenses = await expenseRepository(tx).lockByIds(parsed.filter((id) => id !== null));
+  if (
+    parsed.includes(null) ||
+    expenses.length !== ids.length ||
+    expenses.some((e) => e.employeeId !== employeeId)
+  ) {
+    throw new ApplicationError("NOT_FOUND", "There is no such expense.");
+  }
+  if (expenses.some(({ status }) => status !== "not_claimed")) {
+    throw new ApplicationError("CONFLICT", "An expense already waits in a claim.");
+  }
+  for (const shared of new Set(expenses.map((expense) => expense.shared))) {
+    await ctx.requireInScope(EXPENSE, "update", employeeId, expenseRecordValue(shared));
+  }
+  return expenses;
+}
+
+/** The sum of the expenses' totals; INVALID_INPUT when they are in different currencies. */
+function totalOf(expenses: readonly StoredExpense[]): Money {
+  const currency = expenses[0]!.totalCurrency;
+  if (expenses.some(({ totalCurrency }) => totalCurrency !== currency)) {
+    throw invalidInput([{ field: "expenseIds", code: "currencies_differ" }]);
+  }
+  return { minor: expenses.reduce((sum, { totalMinor }) => sum + totalMinor, 0n), currency };
+}
+
+function claimedChanges(expense: StoredExpense): FieldChange[] {
+  return [
+    { field: "status", oldValue: expense.status, newValue: "submitted" },
+    ...(expense.shared === "true"
+      ? []
+      : [{ field: "shared", oldValue: "false", newValue: "true" }]),
+  ];
+}

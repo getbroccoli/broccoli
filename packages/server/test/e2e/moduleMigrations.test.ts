@@ -17,17 +17,22 @@ const run = inject("testRun");
 const READY = { httpStatus: 200, status: "ready" };
 const withoutTimeOff = { modules: optionalModules({ timeOff: false }) };
 
-it("a build with time off has recorded both journals when startup resolves", async () => {
+it("a build with its built-in modules has recorded every journal when startup resolves", async () => {
   const { url, orm } = await emptyDatabase();
   const server = await startTestBroccoliServer(url);
   onTestFinished(() => server.stop());
 
   const counts = await orm.execute(sql`
     select (select count(*)::int from drizzle.__drizzle_migrations) as core,
-           (select count(*)::int from drizzle.__time_off_migrations) as time_off
+           (select count(*)::int from drizzle.__time_off_migrations) as time_off,
+           (select count(*)::int from drizzle.__expenses_migrations) as expenses
   `);
   expect(counts.rows).toEqual([
-    { core: journalLength("api"), time_off: journalLength("module-time-off") },
+    {
+      core: journalLength("api"),
+      time_off: journalLength("module-time-off"),
+      expenses: journalLength("module-expenses"),
+    },
   ]);
 });
 

@@ -4,7 +4,11 @@ export {
   MODULE_GRANTABLE_CORE_OBJECTS,
   withoutRemovedCoreGrants,
 } from "./moduleCoreGrants";
-export { declaredOperations, type DeclaredOperation } from "./declaredOperations";
+export {
+  declaredOperations,
+  type DeclaredOperation,
+  type GrantingModule,
+} from "./declaredOperations";
 export {
   builtInChanges,
   effectiveGrants,

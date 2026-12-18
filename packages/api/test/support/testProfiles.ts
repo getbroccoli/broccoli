@@ -1,12 +1,12 @@
 import type { ProfileDefinitions } from "@getbroccoli/sdk/security";
 
-import { assembleProfiles } from "../../src/core/security";
+import { assembleProfiles, type GrantingModule } from "../../src/core/security";
 
-/** A module's manifest permissions, registered by a package's test support. */
-export interface DeclaringModule {
-  id: string;
-  permissions?: unknown;
-}
+/**
+ * A module's manifest permissions, registered by a package's test support; with its record types'
+ * permission objects and properties when its grants narrow them, as the server reads them.
+ */
+export type DeclaringModule = Pick<GrantingModule, "id" | "permissions" | "objects" | "properties">;
 
 const declaringModules: DeclaringModule[] = [];
 

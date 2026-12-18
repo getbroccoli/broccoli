@@ -1,6 +1,7 @@
 import type { WebModuleDefinition } from "@getbroccoli/web-sdk/module";
 
 import { addWebModules } from "@/addWebModules";
+import { expensesWebModule } from "@getbroccoli/module-expenses/web";
 import { timeOffWebModule } from "@getbroccoli/module-time-off/web";
 import { mountModulePages } from "@/mountModulePages";
 
@@ -9,7 +10,7 @@ import { mountModulePages } from "@/mountModulePages";
  * built-in modules, then the packaged ones the server loaded.
  */
 export function composeWebModules(packaged: readonly WebModuleDefinition[]) {
-  const webModules = [timeOffWebModule, ...packaged] as const;
+  const webModules = [timeOffWebModule, expensesWebModule, ...packaged] as const;
   addWebModules(webModules);
   return {
     routeTree: mountModulePages(webModules),

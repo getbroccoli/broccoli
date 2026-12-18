@@ -6,6 +6,7 @@
 @import "@getbroccoli/web-sdk/styles.css";
 
 /* Modules' screens live outside this package, so Tailwind scans them for their classes. */
+@source "../../module-expenses/web";
 @source "../../module-time-off/web";
 
 @layer base {

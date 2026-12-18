@@ -1,0 +1,225 @@
+"An amount of money: signed minor units as decimal text, so pence never round, and the currency's ISO 4217 code."
+type ExpenseMoney {
+  minor: String!
+  currency: String!
+}
+
+"Where an expense stands."
+enum ExpenseStatus {
+  "Free to change, delete and claim."
+  NOT_CLAIMED
+  "Waiting in a submitted claim; withdraw the claim to change it."
+  SUBMITTED
+}
+
+"Where a claim stands."
+enum ExpenseClaimStatus {
+  SUBMITTED
+  "Withdrawn by its employee; its expenses went back to not claimed."
+  WITHDRAWN
+}
+
+"The UK VAT rate of a line."
+enum ExpenseVatRate {
+  STANDARD_20
+  REDUCED_5
+  "Zero-rated: VAT applies at 0%, such as most food and train tickets."
+  ZERO_RATED
+  "Outside VAT, such as a bus fare abroad or a supplier not registered for VAT."
+  NO_VAT
+}
+
+"Where a line's money went, such as Meals. Every signed-in person reads them; admins set them."
+type ExpenseCategory {
+  id: ID!
+  name: String!
+  "The company's account code for exports."
+  ledgerCode: String
+  "Whether employees can pick it; a retired one stays on the lines that have it."
+  active: Boolean!
+}
+
+"One part of an expense: what one category took of it."
+type ExpenseLine {
+  id: ID!
+  "From 1, in the order the person entered them."
+  position: Int!
+  category: ExpenseCategory!
+  description: String
+  "Gross, VAT included."
+  amount: ExpenseMoney!
+  vatRate: ExpenseVatRate!
+  "The VAT the amount holds, worked out from its rate."
+  vat: ExpenseMoney!
+}
+
+"One thing a person paid for with their own money. Only its employee reads it until its first claim."
+type Expense implements AnyRecord {
+  id: ID!
+  "Changes to this expense, newest first; field changes only once it was claimed."
+  history("Page size, 1 to 10000." first: Int = 50, after: String): RecordChangeConnection!
+  "What the signed-in user's grants allow; a claimed expense still refuses changes until it is withdrawn."
+  access: RecordAccess!
+  employeeId: ID!
+  status: ExpenseStatus!
+  spendDate: Date!
+  merchant: String!
+  description: String
+  "The sum of its lines."
+  total: ExpenseMoney!
+  "The VAT its lines hold."
+  vat: ExpenseMoney!
+  lines: [ExpenseLine!]!
+  "The claim it waits in; null while not claimed."
+  claim: ExpenseClaim
+  createdAt: DateTime!
+}
+
+"Expenses a person sent together to be paid back."
+type ExpenseClaim {
+  id: ID!
+  employeeId: ID!
+  "Optional; screens show its submission date without one."
+  title: String
+  status: ExpenseClaimStatus!
+  "The sum of its expenses when submitted; a withdrawn claim keeps it."
+  total: ExpenseMoney!
+  submittedAt: DateTime!
+  "The expenses waiting in it, newest spend first; none once withdrawn."
+  expenses: [Expense!]!
+}
+
+type ExpenseEdge {
+  node: Expense!
+  cursor: String!
+}
+
+type ExpenseConnection {
+  edges: [ExpenseEdge!]!
+  pageInfo: PageInfo!
+}
+
+type ExpenseClaimEdge {
+  node: ExpenseClaim!
+  cursor: String!
+}
+
+type ExpenseClaimConnection {
+  edges: [ExpenseClaimEdge!]!
+  pageInfo: PageInfo!
+}
+
+type Query {
+  "The company currency every expense is in."
+  expenseCurrency: String!
+  "Every category by name, retired ones too."
+  expenseCategories: [ExpenseCategory!]!
+  "The caller's own expenses, newest spend first, of one status when given."
+  myExpenses(status: ExpenseStatus, first: Int, after: String): ExpenseConnection!
+  "The caller's own claims, newest first."
+  myExpenseClaims(first: Int, after: String): ExpenseClaimConnection!
+  "An expense the caller may read; null otherwise."
+  expense(id: ID!): Expense
+  "A claim the caller may read; null otherwise."
+  expenseClaim(id: ID!): ExpenseClaim
+}
+
+input ExpenseLineInput {
+  categoryId: ID!
+  description: String
+  "Gross, VAT included, in the company currency as typed, such as `12.50`."
+  amount: String!
+  vatRate: ExpenseVatRate!
+}
+
+input ExpenseCreateInput {
+  spendDate: Date!
+  merchant: String!
+  description: String
+  "At least one, at most 50."
+  lines: [ExpenseLineInput!]!
+}
+
+input ExpenseUpdateInput {
+  id: ID!
+  spendDate: Date!
+  merchant: String!
+  description: String
+  "Replace every line."
+  lines: [ExpenseLineInput!]!
+}
+
+input ExpenseDeleteInput {
+  id: ID!
+}
+
+input ExpenseClaimInput {
+  "The caller's not-claimed expenses, at most 100."
+  expenseIds: [ID!]!
+  title: String
+}
+
+input ExpenseClaimWithdrawInput {
+  claimId: ID!
+}
+
+input ExpenseCategoryCreateInput {
+  name: String!
+  ledgerCode: String
+}
+
+input ExpenseCategoryUpdateInput {
+  id: ID!
+  name: String!
+  ledgerCode: String
+  active: Boolean!
+}
+
+union ExpenseSaveError = InvalidInputError | NotFoundError | ConflictError
+
+type ExpenseSavePayload {
+  expense: Expense
+  error: ExpenseSaveError
+}
+
+union ExpenseDeleteError = NotFoundError | ConflictError
+
+type ExpenseDeletePayload {
+  deletedId: ID
+  error: ExpenseDeleteError
+}
+
+union ExpenseClaimError = InvalidInputError | NotFoundError | ConflictError
+
+type ExpenseClaimPayload {
+  claim: ExpenseClaim
+  error: ExpenseClaimError
+}
+
+union ExpenseCategorySaveError = InvalidInputError | NotFoundError | ConflictError
+
+type ExpenseCategorySavePayload {
+  category: ExpenseCategory
+  error: ExpenseCategorySaveError
+}
+
+type Mutation {
+  expenses: ExpensesMutations!
+}
+
+type ExpensesMutations {
+  "Records an expense of the caller, not claimed and seen only by them."
+  create(input: ExpenseCreateInput!): ExpenseSavePayload!
+  "Changes a not-claimed expense of the caller; CONFLICT once it waits in a claim."
+  update(input: ExpenseUpdateInput!): ExpenseSavePayload!
+  "Deletes a not-claimed expense with its receipts; CONFLICT once it waits in a claim."
+  delete(input: ExpenseDeleteInput!): ExpenseDeletePayload!
+  "Submits the caller's not-claimed expenses as one claim; they are shared from now on."
+  claim(input: ExpenseClaimInput!): ExpenseClaimPayload!
+  "Withdraws a submitted claim of the caller; its expenses go back to not claimed."
+  withdrawClaim(input: ExpenseClaimWithdrawInput!): ExpenseClaimPayload!
+  "Admins: adds a category."
+  createCategory(input: ExpenseCategoryCreateInput!): ExpenseCategorySavePayload!
+  "Admins: renames, recodes, retires or brings back a category."
+  updateCategory(input: ExpenseCategoryUpdateInput!): ExpenseCategorySavePayload!
+}

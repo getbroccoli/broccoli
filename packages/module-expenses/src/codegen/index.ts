@@ -1,0 +1,13 @@
+/** Resolver parent types for codegen; paths are relative to `graphql/resolvers.gen.ts`. */
+export const codegenMappers = {
+  // A mutation namespace holds no data; its field resolves to an empty object.
+  ExpensesMutations: "Record<PropertyKey, never>",
+  Expense: "../app#ExpenseView as ExpenseModel",
+  ExpenseLine: "../app#LineView as ExpenseLineModel",
+  ExpenseClaim: "../app#ClaimView as ExpenseClaimModel",
+  ExpenseCategory: "../app#ExpenseCategory as ExpenseCategoryModel",
+  ExpenseMoney: "@getbroccoli/sdk/money#Money as ExpenseMoneyModel",
+  // The history the records host returns, as the SDK describes it.
+  RecordChange: "@getbroccoli/sdk/records#HistoryLine",
+  RecordChangeAuthor: "@getbroccoli/sdk/records#HistoryAuthor",
+};

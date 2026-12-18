@@ -1,5 +1,15 @@
 # @getbroccoli/web-sdk
 
+## 0.1.45
+
+### Added
+
+- `DatePicker` and `CalendarDayPicker` take an optional `toDate`, the latest `YYYY-MM-DD` date that can be picked, such as today for a day already past.
+
+### What to change in your module
+
+- Nothing.
+
 ## 0.1.44
 
 ### Changed
