@@ -117,6 +117,32 @@ export async function financeEmployee(orm: Orm, seed: TestSeed) {
   };
 }
 
+/**
+ * An employee and their connected agent. The agent's user id is the one `signedIn` uses, so an
+ * upload link finds the connection.
+ */
+export async function expensesAgent(
+  orm: Orm,
+  seed: TestSeed,
+  scopes: readonly string[] = ["broccoli:read", "broccoli:write"],
+) {
+  const person = await expensesEmployee(orm, seed, { firstName: "Aisha", lastName: "Begum" });
+  const { connectionId } = await seed.agentConnection({
+    userId: `test-${person.id}`,
+    scopes: [...scopes],
+  });
+  return {
+    id: person.id,
+    person: person.ctx,
+    agent: signedIn(orm, {
+      employeeId: person.id,
+      profiles: ["EMPLOYEE"],
+      definitions: registeredProfiles(),
+      agentConnection: { id: connectionId, scopes },
+    }),
+  };
+}
+
 /** Aisha and her line manager Rachel, both with the everyday profile. */
 export async function expensesTeam(orm: Orm, seed: TestSeed) {
   const employee = await expensesEmployee(orm, seed, { firstName: "Aisha", lastName: "Begum" });

@@ -1,0 +1,160 @@
+import { moneyAmountText } from "@getbroccoli/sdk/money";
+
+import type { ClaimView, ExpenseView, LineView } from "../app";
+
+/** One line as an agent reads it. Amounts are decimal text, such as "12.50". */
+export interface AgentExpenseLine {
+  categoryId: string | null;
+  description: string | null;
+  amount: string;
+  vatRate: string;
+  vat: string;
+  miles: string | null;
+  ratePence: number | null;
+}
+
+/** An expense on a list: enough to choose one, without its lines. */
+export interface AgentExpenseSummary {
+  expenseId: string;
+  status: string;
+  kind: string;
+  spendDate: string;
+  merchant: string | null;
+  description: string | null;
+  total: string;
+  currency: string;
+  claimId: string | null;
+  rejectedFromClaimId: string | null;
+  decisionComment: string | null;
+  miles: string | null;
+  lineCount: number;
+  link: string;
+}
+
+/** An expense with the lines the person entered, or the bands a journey priced. */
+export interface AgentExpenseDetail extends AgentExpenseSummary {
+  lines: AgentExpenseLine[];
+}
+
+/** A receipt image on an expense the agent may read. */
+export interface AgentReceipt {
+  attachmentId: string;
+  name: string;
+  url: string;
+}
+
+/** One expense inside a claim, with the receipts attached to it. */
+export interface AgentClaimExpense extends AgentExpenseDetail {
+  receipts: AgentReceipt[];
+}
+
+/** A claim as a list shows it. */
+export interface AgentClaimSummary {
+  claimId: string;
+  status: string;
+  title: string | null;
+  total: string;
+  currency: string;
+  expenseCount: number;
+  submittedAt: string;
+  link: string;
+}
+
+/** A claim with the expenses in it, earliest spend first, rejected ones included. */
+export interface AgentClaimDetail extends AgentClaimSummary {
+  submittedTotal: string;
+  paidOn: string | null;
+  paymentMethod: string | null;
+  paymentReference: string | null;
+  paidTo: string | null;
+  expenses: AgentClaimExpense[];
+}
+
+/** The person's own expenses, one page. `reason` is set when they have no employee record. */
+export interface AgentExpenseList {
+  expenses: AgentExpenseSummary[];
+  hasMore: boolean;
+  reason: string | null;
+}
+
+/** The person's own claims, one page. `reason` is set when they have no employee record. */
+export interface AgentClaimList {
+  claims: AgentClaimSummary[];
+  hasMore: boolean;
+  reason: string | null;
+}
+
+/** The expense as a list row, linked in the app. */
+export function expenseSummary(expense: ExpenseView, origin: string): AgentExpenseSummary {
+  return {
+    expenseId: expense.id,
+    status: expense.status,
+    kind: expense.kind,
+    spendDate: expense.spendDate,
+    merchant: expense.merchant,
+    description: expense.description,
+    total: moneyAmountText(expense.total),
+    currency: expense.total.currency,
+    claimId: expense.claimId,
+    rejectedFromClaimId: expense.rejectedFromClaimId,
+    decisionComment: expense.decisionComment,
+    miles: expense.mileage?.miles ?? null,
+    lineCount: expense.lines.length,
+    link: appLink(origin, `/expenses/${expense.id}`),
+  };
+}
+
+/** The expense with its lines. */
+export function expenseDetail(expense: ExpenseView, origin: string): AgentExpenseDetail {
+  return { ...expenseSummary(expense, origin), lines: expense.lines.map(lineOf) };
+}
+
+/** The claim as a list row. */
+export function claimSummary(claim: ClaimView, origin: string): AgentClaimSummary {
+  return {
+    claimId: claim.id,
+    status: claim.status,
+    title: claim.title,
+    total: moneyAmountText(claim.total),
+    currency: claim.total.currency,
+    expenseCount: claim.expenseCount,
+    submittedAt: claim.submittedAt.toISOString(),
+    link: appLink(origin, `/expenses/claims/${claim.id}`),
+  };
+}
+
+/** The claim with its expenses. */
+export function claimDetail(
+  claim: ClaimView,
+  expenses: AgentClaimExpense[],
+  origin: string,
+): AgentClaimDetail {
+  return {
+    ...claimSummary(claim, origin),
+    submittedTotal: moneyAmountText(claim.submittedTotal),
+    paidOn: claim.paidOn,
+    paymentMethod: claim.paymentMethod,
+    paymentReference: claim.paymentReference,
+    paidTo: claim.paidTo,
+    expenses,
+  };
+}
+
+/** A same-origin path as an absolute link for the agent's shell. */
+export function appLink(origin: string, path: string): string {
+  const root = origin.replace(/\/$/, "");
+  const suffix = path.startsWith("/") ? path : `/${path}`;
+  return `${root}${suffix}`;
+}
+
+function lineOf(line: LineView): AgentExpenseLine {
+  return {
+    categoryId: line.categoryId,
+    description: line.description,
+    amount: moneyAmountText(line.amount),
+    vatRate: line.vatRate,
+    vat: moneyAmountText(line.vat),
+    miles: line.miles,
+    ratePence: line.ratePence,
+  };
+}

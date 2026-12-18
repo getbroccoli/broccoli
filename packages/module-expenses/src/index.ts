@@ -12,6 +12,7 @@ import type { ModulePermissions } from "@getbroccoli/sdk/security";
 // eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
 import packageJson from "../package.json" with { type: "json" };
 
+import { expenseAgentTools } from "./agent/expenseTools";
 import {
   CLAIM,
   claimPaidEmail,
@@ -21,6 +22,7 @@ import {
   createPayoutService,
   EXPENSE,
   expenseSentBackEmail,
+  expensesDemo,
   expensesRecordTypes,
   FINANCE_PROFILE,
   finishClaimApprovals,
@@ -104,31 +106,39 @@ export const expensesModule = defineModule({
     employees,
     records,
     ...dependencies
-  }: ExpensesModuleDependencies) => ({
-    name: EXPENSES,
-    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
-    resolvers: createResolvers({
-      categories: createCategoryService({ orm, logger: dependencies.logger }),
-      expenses: createExpenseService({ orm, employees, records, ...dependencies }),
-      claims: createClaimService({ orm, employees, records, ...dependencies }),
-      payouts: createPayoutService({ orm, employees, records, ...dependencies }),
-      perRequest,
-    }),
-    emailTemplates: {
-      "expenses.claim_paid": claimPaidEmail(orm),
-      "expenses.payment_undone": paymentUndoneEmail(orm, records),
-      "expenses.expense_sent_back": expenseSentBackEmail(orm),
-    },
-    recordTypes: expensesRecordTypes(orm),
-    // A claim's expenses are decided in the transaction of the approval that decided them.
-    eventsBeforeCommit: finishClaimApprovals({ records, ...dependencies }),
-    permissions: expensesPermissions,
-    historyCauses: {
-      [`${EXPENSES}.claimed`]: "Claimed",
-      [`${EXPENSES}.withdrawn`]: "Claim withdrawn",
-      [`${EXPENSES}.marked_paid`]: "Marked paid",
-      [`${EXPENSES}.payment_undone`]: "Payment undone",
-      [`${EXPENSES}.sent_back`]: "Sent back",
-    },
-  }),
+  }: ExpensesModuleDependencies) => {
+    const categories = createCategoryService({ orm, logger: dependencies.logger });
+    const expenses = createExpenseService({ orm, employees, records, ...dependencies });
+    const claims = createClaimService({ orm, employees, records, ...dependencies });
+    const payouts = createPayoutService({ orm, employees, records, ...dependencies });
+    return {
+      name: EXPENSES,
+      typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
+      resolvers: createResolvers({ categories, expenses, claims, payouts, perRequest }),
+      emailTemplates: {
+        "expenses.claim_paid": claimPaidEmail(orm),
+        "expenses.payment_undone": paymentUndoneEmail(orm, records),
+        "expenses.expense_sent_back": expenseSentBackEmail(orm),
+      },
+      recordTypes: expensesRecordTypes(orm),
+      // A claim's expenses are decided in the transaction of the approval that decided them.
+      eventsBeforeCommit: finishClaimApprovals({ records, ...dependencies }),
+      permissions: expensesPermissions,
+      historyCauses: {
+        [`${EXPENSES}.claimed`]: "Claimed",
+        [`${EXPENSES}.withdrawn`]: "Claim withdrawn",
+        [`${EXPENSES}.marked_paid`]: "Marked paid",
+        [`${EXPENSES}.payment_undone`]: "Payment undone",
+        [`${EXPENSES}.sent_back`]: "Sent back",
+      },
+      parts: {
+        demo: expensesDemo({
+          records,
+          companyCurrency: dependencies.companyCurrency,
+          logger: dependencies.logger,
+        }),
+        agentTools: expenseAgentTools({ expenses, claims, records }),
+      },
+    };
+  },
 });
