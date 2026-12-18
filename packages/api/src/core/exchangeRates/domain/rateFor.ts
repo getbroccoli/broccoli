@@ -31,8 +31,9 @@ function needed(from: string, to: string): string[] {
 }
 
 /**
- * The latest complete date on or before `on`. A day after every stored date uses the newest even
- * when it is more than seven days back. A later stored date blocks that fallback.
+ * The latest date on or before `on` that holds every needed currency. A day after the newest such
+ * date uses that date even when it is more than seven days back. A later complete date blocks that
+ * fallback; a later row that misses a needed currency does not.
  */
 function rateDateFor(
   rows: readonly EuroRateRow[],
