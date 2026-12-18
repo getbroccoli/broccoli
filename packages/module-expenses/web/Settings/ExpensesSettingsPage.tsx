@@ -124,11 +124,9 @@ function CategoryList({ categories, onOpen }: ListProps) {
           <button
             type="button"
             onClick={() => onOpen(category)}
-            className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+            className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 text-left text-sm hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
           >
-            <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">
-              {category.name}
-            </span>
+            <span className="max-w-full grow font-medium break-words">{category.name}</span>
             {category.ledgerCode && (
               <span className="text-muted-foreground tabular-nums">
                 {t("settings.expenses.ledgerCode", { code: category.ledgerCode })}

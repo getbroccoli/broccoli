@@ -577,6 +577,7 @@ type Props_8<SortKey extends string> = {
 type Props_9 = {
     tone: StatusTone;
     children: ReactNode;
+    className?: string;
 };
 
 // @public

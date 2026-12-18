@@ -93,10 +93,12 @@ export function TaskItemTitle({ item }: { item: TaskDecisionItem }) {
         <span>{title}</span>
       )}
       {notes.length > 0 && (
-        <ul className="mt-1 flex flex-wrap gap-1">
+        <ul className="mt-1 flex w-full min-w-0 max-w-full flex-wrap gap-1">
           {notes.map((note) => (
-            <li key={note}>
-              <StatusPill tone="PENDING">{note}</StatusPill>
+            <li key={note} className="max-w-full min-w-0">
+              <StatusPill tone="PENDING" className="max-w-full whitespace-normal text-left">
+                <span className="min-w-0">{note}</span>
+              </StatusPill>
             </li>
           ))}
         </ul>

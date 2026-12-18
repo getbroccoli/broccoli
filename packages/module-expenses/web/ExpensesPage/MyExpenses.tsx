@@ -47,7 +47,7 @@ const COLUMNS: DataTableColumn<Row>[] = [
     id: "expense",
     header: t("expenses.column.expense"),
     cell: (row) => (
-      <div className="flex flex-col items-start gap-1">
+      <div className="flex min-w-0 max-w-full flex-col items-start gap-1">
         <Link
           to="/expenses/$expenseId"
           params={{ expenseId: row.id }}
