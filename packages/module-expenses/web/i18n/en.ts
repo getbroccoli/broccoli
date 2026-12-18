@@ -1,3 +1,5 @@
+import { filtersEn } from "./filtersEn";
+
 /** English copy of the expenses module, which it brings with it. */
 export const expensesEn = {
   "nav.expenses": "Expenses",
@@ -291,30 +293,5 @@ export const expensesEn = {
   "management.filter.labels": "Label",
   "management.filter.person": "Find a person",
   "management.filter.removePerson": "Remove {name}",
-  "filters.add": "Filter…",
-  "filters.search": "Search fields or choice values…",
-  "filters.properties": "Fields",
-  "filters.values": "Choice values",
-  "filters.noMatches": "No matches",
-  "filters.select": "select…",
-  "filters.clear": "Clear",
-  "filters.unavailable": "Unavailable",
-  "filters.notApplied": "Not applied",
-  "filters.remove": "Remove filter for {field}",
-  "filters.contains": "contains",
-  "filters.is": "is",
-  "filters.isAnyOf": "is any of",
-  "filters.notAnyOf": "is not any of",
-  "filters.isMe": "is me",
-  "filters.atLeast": "at least",
-  "filters.atMost": "at most",
-  "filters.onOrAfter": "on or after",
-  "filters.onOrBefore": "on or before",
-  "filters.between": "between",
-  "filters.isEmpty": "is empty",
-  "filters.isNotEmpty": "is not empty",
-  "filters.from": "From",
-  "filters.to": "To",
-  "filters.yes": "Yes",
-  "filters.no": "No",
+  ...filtersEn,
 };
