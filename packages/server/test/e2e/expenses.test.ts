@@ -49,8 +49,8 @@ test("an employee adds two receipts, claims them with a title, sees it submitted
               status: "SUBMITTED",
               total: { minor: "11760", currency: "GBP" },
               expenses: [
-                { merchant: "Pret", status: "SUBMITTED" },
                 { merchant: "Premier Inn", status: "SUBMITTED" },
+                { merchant: "Pret", status: "SUBMITTED" },
               ],
             },
           },
