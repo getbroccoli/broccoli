@@ -18,7 +18,13 @@ import {
   permissionProfilesRepository,
   type StoredGrant,
 } from "../../../core/security";
-import { assertProfileLabelAvailable, nextCopyLabel, parseOperations } from "../domain";
+import {
+  assertProfileLabelAvailable,
+  heldProfileRefusal,
+  isLabelTaken,
+  nextCopyLabel,
+  parseOperations,
+} from "../domain";
 import {
   grantsToStore,
   operationCatalog,
@@ -34,6 +40,7 @@ import { permissionProfileRecordType } from "./permissionProfileRecordType";
 import { parseUpdatedAt, profileConflict } from "./profileVersion";
 import { readCustomProfile } from "./readCustomProfile";
 import { listProfiles, readProfiles } from "./readProfiles";
+import { removeProfileCoreGrant as removeCoreGrant } from "./removeProfileCoreGrant";
 import { saveBuiltInProfile } from "./saveBuiltInProfile";
 import { storedCustomProfileChanges } from "./storedCustomProfileChanges";
 import { switchProfileActive } from "./switchProfileActive";
@@ -50,6 +57,8 @@ export interface EditableProfile {
   grants: StoredGrant[];
   /** What code gives the built-in profile, before its stored changes; empty for a custom profile. */
   codeGrants: StoredGrant[];
+  /** A module profile's remaining core grants from code; empty for built-in and custom profiles. */
+  coreGrants: StoredGrant[];
   /** Every operation the profile gives, including a stored one no module offers any more. */
   operations: string[];
   /** What code gives the built-in profile, before its stored changes; empty for a custom profile. */
@@ -89,6 +98,11 @@ export interface PermissionProfileService {
       grants?: unknown;
       operations?: unknown;
     },
+  ): Promise<EditableProfile>;
+  /** Needs MANAGE_PERMISSIONS and own identity. Removes one of a module profile's core grants, stored so module updates keep it off. */
+  removeProfileCoreGrant(
+    ctx: SecurityContext,
+    input: { key: string; updatedAt: string; grantKey: string },
   ): Promise<EditableProfile>;
   /**
    * Needs MANAGE_PERMISSIONS and the caller's own identity. Switches Admin or a custom profile on
@@ -239,6 +253,9 @@ export function createPermissionProfileService({
       });
     },
 
+    removeProfileCoreGrant: (ctx, input) =>
+      removeCoreGrant(ctx, { transact, definitions, logger }, input),
+
     async setProfileActive(ctx, { key, active, updatedAt }) {
       ctx.require("MANAGE_PERMISSIONS");
       ctx.requireOwnIdentity();
@@ -330,22 +347,8 @@ export function createPermissionProfileService({
   };
 }
 
-/** Whether a write lost a race for a label another profile just took. */
-function isLabelTaken(error: unknown): boolean {
-  return (
-    error instanceof ApplicationError &&
-    error.code === "INVALID_INPUT" &&
-    error.fieldErrors.some(({ field, code }) => field === "label" && code === "taken")
-  );
-}
-
 /** How many copy names a duplicate tries before refusing: the database's case rule can keep one taken. */
 const MAX_DUPLICATE_ATTEMPTS = 3;
 
 /** The refusal when competing copies kept claiming each next name, so the caller has none left to blame. */
 const COPY_NAME_RACE_REFUSAL = "Another copy was just made; try again.";
-
-/** The reason a profile cannot go until nobody holds it, with the exact people it names. */
-function heldProfileRefusal(peopleCount: number): string {
-  return `Remove it from ${peopleCount} ${peopleCount === 1 ? "person" : "people"} first`;
-}

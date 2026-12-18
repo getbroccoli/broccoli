@@ -27,7 +27,10 @@ export {
   declaredOperations,
   effectiveGrants,
   isCustomProfileKey,
+  isModuleCoreGrant,
   mayGrantAtScope,
+  MODULE_GRANTABLE_CORE_OBJECTS,
+  withoutRemovedCoreGrants,
   parseCustomGrants,
   parseGiveableProfiles,
 } from "./domain";

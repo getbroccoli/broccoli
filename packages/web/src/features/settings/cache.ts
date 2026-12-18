@@ -31,6 +31,11 @@ export function isEditableProfile(profile: { key: string }): boolean {
   return isCustomProfile(profile) || EDITABLE_BUILT_IN_KEYS.has(profile.key);
 }
 
+/** Whether a profile is a module's own read-only profile, whose core grants an admin may review and remove. */
+export function isModuleProfile(profile: { key: string; builtIn: boolean }): boolean {
+  return !profile.builtIn && !isCustomProfile(profile);
+}
+
 /** Removes a deleted location from every cached list. */
 export function forgetLocation(cache: ApolloCache, id: string): void {
   evictRecord(cache, "Location", id);

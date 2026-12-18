@@ -61,6 +61,8 @@ A module declares its own profiles in `permissions.profiles`: `{ key, label, des
 
 A module profile may also hold `coreGrants`: read grants on core objects for its holders, after its own grants. `bank_account` is the only object a module may be granted, so a Finance profile reads the bank details it pays expenses to. The start refuses, naming the module, profile and grant, a core grant on any other object, with an action other than `read`, naming `fields` or `sensitiveFields`, narrowed by `onlyRecords`, or keyed outside the module or twice in the profile. Each applied core grant is logged at start with its module, profile, grant key and object. A module that is off gives no core grant, as it gives no profile.
 
+Settings › Permissions opens a module profile read-only and lists its remaining core grants under **Core grants**, such as "View · Everyone · Bank details · from Example", each with **Remove**. Removing one stores its key on that profile's code-owned row: holders lose its access at once, the profile's history appends one permissions line naming the removed grant, and the removal stays through module updates; a later core grant the module adds still applies. A stored removal is applied wherever profiles are read into the build's definitions, so every security context follows it, and the removal is logged with its module, profile, grant key and object.
+
 A module profile holds no operations, but a module may name its own profiles in its options' `changedBy`: their holders change that module's options, and only that module's, as `MANAGE_MODULE_OPTIONS` would, and Settings opens for them with only that module's page. While acting as someone the acted employee's profiles count; a connected agent also needs `broccoli:write`.
 
 A module that is off adds no profile: a profile it declared stays stored for whoever holds it or an open invite gives, counts for nothing, shows nowhere, can't be given and stays through edits to the person's other profiles and through a new invite; turning the module back on restores it. Acting as compares only loaded profiles. Switching a module off on a database in use is otherwise [not supported yet](architecture.md#1-shape-of-the-system).
@@ -188,7 +190,7 @@ A person's UK bank details add one object, `bank_account`, whose subject is the 
 
 Changing, or removing, needs update reach for the person and the caller's own identity: an admin acting as someone changes nothing. Each change appends one history line, field `bankDetails`, with no values, which readers of the person's history see as "changed bank details", and emails the person who changed, without the numbers. A reader without read reach gets `bankDetails: null`, never whether details exist. Deleting the person deletes their details; deleting the person who changed them keeps the details.
 
-The editor offers `bank_account` to no profile: Employee's and Admin's grants and module core grants come from code, and the permission catalog keeps the object out.
+The permission catalog keeps `bank_account` out of the editable grids, so custom profiles cannot grant it. Employee's and Admin's `bank_account` grants and a module profile's core grant come from code: a module profile lists its remaining core grants in its read-only **Core grants** block with **Remove**, while a built-in code grant the grid cannot show appears under **Other grants**.
 
 ## Acting as
 

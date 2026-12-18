@@ -1,7 +1,7 @@
-import { type MessageKey, t } from "@/i18n";
+import { t } from "@/i18n";
 
 import { isWellFormedOnlyRecords } from "./grantExtras";
-import { ACTION_LABELS, LIST, SCOPE_LABELS } from "./profileCoverage";
+import { actionLabel, LIST, scopeLabel } from "./grantWords";
 import type { ProfileGrant } from "./profileGrid";
 
 /** One catalog object as a grant label reads its property's value labels. */
@@ -34,16 +34,6 @@ function grantBase(grant: ProfileGrant): string {
   const actions = grant.actions.map((action) => actionLabel(action)).join(", ");
   const scope = scopeLabel(grant.scope);
   return actions === "" ? scope : `${actions} · ${scope}`;
-}
-
-function actionLabel(action: string): string {
-  const label = (ACTION_LABELS as Readonly<Record<string, MessageKey | undefined>>)[action];
-  return label === undefined ? action : t(label);
-}
-
-function scopeLabel(scope: string): string {
-  const label = (SCOPE_LABELS as Readonly<Record<string, MessageKey | undefined>>)[scope];
-  return label === undefined ? scope : t(label);
 }
 
 function restrictedValues(grant: ProfileGrant): readonly string[] {

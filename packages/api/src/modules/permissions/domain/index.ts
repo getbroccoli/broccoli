@@ -7,4 +7,10 @@ export {
   sameOperations,
   type ProfileGrant,
 } from "./profileGrants";
-export { assertProfileLabelAvailable, definedLabel, nextCopyLabel } from "./profileLabels";
+export {
+  assertProfileLabelAvailable,
+  definedLabel,
+  heldProfileRefusal,
+  isLabelTaken,
+  nextCopyLabel,
+} from "./profileLabels";

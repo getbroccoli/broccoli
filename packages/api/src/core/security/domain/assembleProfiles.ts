@@ -13,6 +13,7 @@ import {
 
 import { checkEach, collectProblems, isNamespacedBy, moduleProblem } from "../../../utils";
 import { declaredOperations, type GrantingModule } from "./declaredOperations";
+import { MODULE_GRANTABLE_CORE_OBJECTS } from "./moduleCoreGrants";
 import { ACTIONS, COVERED, isBuiltIn, parseDeclarations } from "./permissionDeclarations";
 
 export { declaredOperations };
@@ -329,6 +330,3 @@ function foreignField(
   const sensitive = (grant.sensitiveFields ?? []).find((id) => !isOwn(id, true));
   return sensitive === undefined ? null : { id: sensitive, kind: "sensitive" };
 }
-
-/** The only core objects a module profile may hold a core grant on: reading bank details is all Finance needs. */
-const MODULE_GRANTABLE_CORE_OBJECTS = ["bank_account"] as const;

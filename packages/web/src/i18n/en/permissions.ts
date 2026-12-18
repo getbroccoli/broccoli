@@ -147,8 +147,13 @@ export const permissionsEn = {
   "settings.permissions.grant.unknownRestriction": "Unknown record restriction",
   "settings.permissions.grant.remove": "Remove",
   "settings.permissions.grant.removeLabel": "Remove {grant}",
+  "settings.permissions.coreGrants.title": "Core grants",
+  "settings.permissions.coreGrants.note":
+    "These grants come from the module. Remove one to stop it giving access.",
+  "settings.permissions.coreGrants.from": "from {module}",
   "settings.permissions.object.employee": "Profiles",
   "settings.permissions.object.document": "Documents",
+  "settings.permissions.object.bank_account": "Bank details",
   "settings.permissions.object.time_off": "Time off",
   "settings.permissions.object.working_pattern": "Working patterns",
   "settings.permissions.object.terms": "Employment terms",

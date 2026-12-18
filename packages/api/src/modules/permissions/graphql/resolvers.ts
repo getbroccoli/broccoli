@@ -76,6 +76,17 @@ export function createResolvers(service: PermissionProfileService): Resolvers {
           const { key } = await service.deleteProfile(context.getActor(), input);
           return { deletedProfileId: key };
         }, ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"]),
+      removeProfileCoreGrant: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["PermissionProfileSavePayload"]>(
+          async () => ({
+            profile: await service.removeProfileCoreGrant(context.getActor(), {
+              key: input.key,
+              updatedAt: input.updatedAt,
+              grantKey: input.grantKey,
+            }),
+          }),
+          ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
+        ),
     },
   };
 }

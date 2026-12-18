@@ -1,4 +1,9 @@
 export { assembleProfiles, type GrantableField } from "./assembleProfiles";
+export {
+  isModuleCoreGrant,
+  MODULE_GRANTABLE_CORE_OBJECTS,
+  withoutRemovedCoreGrants,
+} from "./moduleCoreGrants";
 export { declaredOperations, type DeclaredOperation } from "./declaredOperations";
 export {
   builtInChanges,

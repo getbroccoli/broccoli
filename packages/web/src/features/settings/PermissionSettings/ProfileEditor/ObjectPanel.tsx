@@ -104,17 +104,18 @@ export function ObjectPanel(props: Props) {
           noteKey="settings.permissions.recordRestrictions.note"
           rows={restricted.map((grant) => ({
             label: restrictedGrantLabel(grant, objects),
-            grant,
+            onRemove: () => onRemoveExtraGrant(grant),
           }))}
           disabled={disabled}
-          onRemove={onRemoveExtraGrant}
         />
         <GrantList
           titleKey="settings.permissions.otherGrants.title"
           noteKey="settings.permissions.otherGrants.note"
-          rows={others.map((grant) => ({ label: otherGrantLabel(grant), grant }))}
+          rows={others.map((grant) => ({
+            label: otherGrantLabel(grant),
+            onRemove: () => onRemoveExtraGrant(grant),
+          }))}
           disabled={disabled}
-          onRemove={onRemoveExtraGrant}
         />
       </section>
     );
