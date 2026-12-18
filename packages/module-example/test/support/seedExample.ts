@@ -14,7 +14,7 @@ export async function seedItem(
   orm: Orm,
   input: Pick<
     typeof exampleItems.$inferInsert,
-    "reference" | "date" | "assigneeId" | "coordinatorId" | "assetId" | "notes"
+    "reference" | "date" | "assigneeId" | "coordinatorId" | "assetId" | "locationId" | "notes"
   > &
     Partial<
       Pick<

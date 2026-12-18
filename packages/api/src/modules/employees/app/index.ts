@@ -64,6 +64,7 @@ export {
   type TermsPublishService,
 } from "./employmentTerms/termsPublishService";
 export { termsRecordType } from "./employmentTerms/termsRecordType";
+export { locationRecordType } from "./locationRecordType";
 export type { DatedWorkingWeek, TermsOverview } from "./employmentTerms/readTermsOverviews";
 export {
   createEmployeeInviteService,

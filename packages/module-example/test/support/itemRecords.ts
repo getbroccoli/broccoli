@@ -5,6 +5,7 @@ import {
   createLogger,
   employeeRecordType,
   employeesHandle,
+  locationRecordType,
   readProfileDefinitions,
   recordsHandle,
   signedIn,
@@ -30,6 +31,7 @@ export async function itemRecords(orm: Orm, seed: TestSeed) {
   const records = recordsHandle(orm, {
     ...module.recordTypes,
     employee: employeeRecordType(orm),
+    location: locationRecordType(orm),
   });
   const bus = createEventBus(createLogger("silent"));
   const events: unknown[] = [];

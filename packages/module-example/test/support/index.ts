@@ -23,6 +23,7 @@ export {
   employeeRecordType,
   employeesHandle,
   expect,
+  locationRecordType,
   lockWait,
   moduleEmailTemplates,
   notificationFlow,

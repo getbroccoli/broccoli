@@ -26,6 +26,8 @@ export const exampleItems = pgTable(
     assetId: uuid("asset_id").references(() => exampleAssets.id, { onDelete: "set null" }),
     // The fixture migration references employees without importing core's table.
     assigneeId: uuid("assignee_id"),
+    // A company location; its migration clears it when the location is deleted, as for employees.
+    locationId: uuid("location_id"),
     coordinatorId: uuid("coordinator_id"),
     date: date("date"),
     status: text("status", { enum: ITEM_STATUSES }).notNull(),
@@ -47,6 +49,7 @@ export const exampleItems = pgTable(
     index("example_items_date_idx").on(table.date),
     // Removing an asset clears its items' asset through this index.
     index("example_items_asset_idx").on(table.assetId),
+    index("example_items_location_idx").on(table.locationId),
     check(
       "example_items_status_check",
       sql`${table.status} in (${sql.raw(ITEM_STATUSES.map((status) => `'${status}'`).join(", "))})`,

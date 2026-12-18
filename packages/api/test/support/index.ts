@@ -93,7 +93,7 @@ export { agentActivityOf, agentActivityService } from "./agentActivityService";
 export { agentTokenService } from "./agentTokenService";
 export { mcpAgentToolService, ownerAgent, startAgentMcpServer } from "./mcpAgentToolService";
 export { startDisconnectingProxy, type DisconnectingProxy } from "./disconnectingProxy";
-export { employeesHandle } from "./employeesHandle";
+export { employeesHandle, locationRecordType } from "./employeesHandle";
 export { recordExportDependencies, recordsHandle } from "./recordsHandle";
 export { labelServices, LABEL_TEST_RECORD_TYPE } from "./labelServices";
 export { test, slackTest } from "./fixture";

@@ -6,6 +6,7 @@ import { createEmployeeReadService } from "./employeeReadService";
 import { createEmployeeSetupService } from "./employeeSetupService";
 import { readMemberships } from "./employmentTerms/membershipsAfterMove";
 import { readWorkingWeeksIn } from "./employmentTerms/employeeWorkingPatternService";
+import { readableLocations } from "./locationRecordType";
 
 /** The employees handle other modules get: checked reads apply the caller's scope, trusted ones join `tx`. */
 export function createEmployeesHandle({ orm }: Pick<ModuleDependencies, "orm">): Employees {
@@ -13,6 +14,10 @@ export function createEmployeesHandle({ orm }: Pick<ModuleDependencies, "orm">):
   return {
     read: reads.readEmployees,
     list: (ctx, { search, ...page }) => reads.listEmployees(ctx, { ...page, filter: { search } }),
+    readLocations: async (ctx, locationIds) =>
+      new Map(
+        (await readableLocations(orm, ctx, locationIds)).map((location) => [location.id, location]),
+      ),
     setUpTerms: createEmployeeSetupService().setUpTerms,
     trusted: (tx) => ({
       async read(employeeIds) {

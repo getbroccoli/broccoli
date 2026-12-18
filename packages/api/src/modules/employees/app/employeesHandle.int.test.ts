@@ -206,3 +206,19 @@ async function backendPid(tx: Tx) {
   const { rows } = await ormOf(tx).execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
   return rows[0]!.pid;
 }
+
+test("reads the requested locations to a caller who reads people", async ({ orm, seed }) => {
+  const london = await seed.location("London office");
+  await seed.location("Leeds");
+
+  const found = await employeesHandle(orm).readLocations(EMPLOYEE, [london.id, "not-an-id"]);
+
+  expect(found).toEqual(new Map([[london.id, london]]));
+});
+
+test("reads no location to a caller who reads no people", async ({ orm, seed }) => {
+  const london = await seed.location("London office");
+  const nobody = signedIn(orm, { employeeId: null, grants: [] });
+
+  expect(await employeesHandle(orm).readLocations(nobody, [london.id])).toEqual(new Map());
+});

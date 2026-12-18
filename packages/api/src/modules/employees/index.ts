@@ -28,6 +28,7 @@ import {
   type EmployeeInviteService,
   employeeDirectory,
   employeeRecordType,
+  locationRecordType,
   termsRecordType,
 } from "./app";
 import { invitePlugin } from "./betterAuth";
@@ -58,6 +59,7 @@ export {
   EMPLOYEE_TRIGGERING_EVENTS,
   employeeDirectory,
   employeeRecordType,
+  locationRecordType,
   securityForWrite,
   termsRecordType,
 } from "./app";
@@ -164,6 +166,7 @@ export function employeesModule({
     ),
     recordTypes: {
       employee: employeeRecordType(dependencies.orm),
+      location: locationRecordType(dependencies.orm),
       terms: { ...termsRecordType(dependencies.orm), clone: services.cloneTerms },
     },
     jobs: { ...invites.jobs, ...bankAccounts.jobs },

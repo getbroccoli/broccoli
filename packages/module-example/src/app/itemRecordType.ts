@@ -71,6 +71,7 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
     columns: {
       reference: exampleItems.reference,
       asset: exampleItems.assetId,
+      location: exampleItems.locationId,
       assignee: exampleItems.assigneeId,
       coordinator: exampleItems.coordinatorId,
       date: exampleItems.date,
@@ -99,7 +100,10 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
       new Map(
         (await items.findByIds(ids)).map(({ id, assigneeId }) => [id, assigneeId ?? "public"]),
       ),
-    permissions: { object: ITEM, editableFields: ["assignee", "notes", "asset", "cost"] },
+    permissions: {
+      object: ITEM,
+      editableFields: ["assignee", "notes", "asset", "location", "cost"],
+    },
     property,
     fieldSaved: (_ctx, tx, { recordId, field }) => {
       tx.publish("acme.example.item_updated", { itemId: recordId, fields: [field] });
@@ -163,6 +167,7 @@ const STATUS_OPTIONS = ITEM_STATUSES.map((id) => ({ id, label: STATUS_LABELS[id]
 const ITEM_FIELDS: FieldDescription[] = [
   { name: "reference", label: "Reference", kind: "text", filterable: true },
   { name: "asset", label: "Asset", kind: "link", to: "acme.example.Asset", filterable: true },
+  { name: "location", label: "Location", kind: "link", to: "location", filterable: true },
   { name: "assignee", label: "Assignee", kind: "person", filterable: true, groupable: true },
   { name: "coordinator", label: "Coordinator", kind: "person", filterable: true },
   { name: "date", label: "Date", kind: "date", filterable: true, sortable: true },
@@ -196,6 +201,7 @@ function itemRecord(item: Item): PortRecord {
     values: {
       reference: item.reference,
       asset: item.assetId,
+      location: item.locationId,
       assignee: item.assigneeId,
       coordinator: item.coordinatorId,
       date: item.date,

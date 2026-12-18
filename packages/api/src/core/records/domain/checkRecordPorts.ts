@@ -20,9 +20,13 @@ export interface PortModule {
 
 /**
  * Refuses, naming the module and the record type, a malformed port among the modules' record
- * types, so a screen never meets a title, field or link it cannot draw.
+ * types, so a screen never meets a title, field or link it cannot draw. A link may also reach a
+ * ported record type of core's own, such as `location`.
  */
-export function checkRecordPorts(modules: readonly PortModule[]): void {
+export function checkRecordPorts(
+  modules: readonly PortModule[],
+  core: RecordTypeRegistry = {},
+): void {
   const declared = modules.flatMap((module) =>
     Object.entries(module.recordTypes ?? {}).map(([recordType, registration]) => ({
       module,
@@ -30,18 +34,23 @@ export function checkRecordPorts(modules: readonly PortModule[]): void {
       registration,
     })),
   );
-  const owners = new Map(
-    declared.map(({ module, recordType, registration }) => [
-      recordType,
-      { moduleId: module.id, ported: Boolean(registration?.port) },
-    ]),
-  );
+  const owners = new Map<string, { moduleId: string | null; ported: boolean }>([
+    ...Object.entries(core).map(
+      ([recordType, registration]) =>
+        [recordType, { moduleId: null, ported: Boolean(registration?.port) }] as const,
+    ),
+    ...declared.map(
+      ({ module, recordType, registration }) =>
+        [recordType, { moduleId: module.id, ported: Boolean(registration?.port) }] as const,
+    ),
+  ]);
   checkEach(declared, ({ module, recordType, registration }) =>
     checkRecordType(module, recordType, registration, owners),
   );
 }
 
-type PortOwners = ReadonlyMap<string, { moduleId: string; ported: boolean }>;
+/** Each record type's module, null for core's own, and whether it has a port. */
+type PortOwners = ReadonlyMap<string, { moduleId: string | null; ported: boolean }>;
 
 function checkManagedFields(
   module: PortModule,
@@ -97,7 +106,9 @@ function checkRecordType(
     const owner = to === undefined ? undefined : owners.get(to);
     return (
       owner?.ported === true &&
-      (owner.moduleId === module.id || module.dependsOn.includes(owner.moduleId))
+      (owner.moduleId === null ||
+        owner.moduleId === module.id ||
+        module.dependsOn.includes(owner.moduleId))
     );
   };
   checkPort(registration.port, refuse, reaches);

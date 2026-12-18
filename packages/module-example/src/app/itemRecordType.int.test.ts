@@ -49,6 +49,7 @@ test("reads stored field values only for visible items", async ({ orm, seed }) =
     values: {
       reference: "I-1",
       asset: null,
+      location: null,
       assignee: sam,
       coordinator: null,
       date,
@@ -145,6 +146,22 @@ test.for(["%", "_", "\\"])("matches %s literally in a reference", async (charact
   });
 
   expect(page.edges.map(({ node }) => node.id)).toEqual([match]);
+});
+
+test("lists only the items at a company location", async ({ orm, seed }) => {
+  const london = await seed.location("London office");
+  const leeds = await seed.location("Leeds");
+  const inLondon = await seedItem(orm, { reference: "I-1", date, locationId: london.id });
+  await seedItem(orm, { reference: "I-2", date, locationId: leeds.id });
+  await seedItem(orm, { reference: "I-3", date });
+
+  const page = await itemPort(orm).list(allReader(orm), {
+    filter: [{ field: "location", equals: london.id }],
+  });
+
+  expect(page.edges.map(({ node }) => [node.id, node.values.location])).toEqual([
+    [inLondon, london.id],
+  ]);
 });
 
 test("searches item titles by case-insensitive literal substring", async ({ orm }) => {
@@ -385,6 +402,7 @@ test("returns only normal field values when a search matches notes", async ({ or
   expect(page.edges[0]!.node.values).toEqual({
     reference: "Plain title",
     asset: null,
+    location: null,
     assignee: null,
     coordinator: null,
     date,

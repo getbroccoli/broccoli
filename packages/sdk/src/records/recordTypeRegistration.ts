@@ -284,7 +284,10 @@ export interface FieldDescription {
   default?: string;
   /** A number field's money as an ISO 4217 currency code, such as `GBP`, or a money field's fixed code, `"company"` to start in the company currency, or absent for any currency with no default. */
   currency?: string;
-  /** A link field's record type, exactly as registered: one with a port, of this module or a module it depends on. */
+  /**
+   * A link field's record type, exactly as registered: one with a port, of this module or a module it
+   * depends on, or core's `location`.
+   */
   to?: string;
   filterable?: boolean;
   sortable?: boolean;

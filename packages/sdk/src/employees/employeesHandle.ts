@@ -2,6 +2,7 @@ import type { CalendarDate } from "../dates";
 import type { Connection, PageArgs, Tx } from "../db";
 import type { SecurityContext } from "../security";
 import type { Employee, EmploymentPeriod } from "./employee";
+import type { Location } from "./locationName";
 import type { TermsSetup } from "./termsSetup";
 import type { WorkingWeek } from "./workingPattern";
 import type { TermsMembership } from "./workingPatternTimeline";
@@ -18,6 +19,11 @@ export interface Employees {
   read(ctx: SecurityContext, employeeIds: readonly string[]): Promise<Map<string, Employee>>;
   /** One page of the employees the caller may read, by name, optionally only those matching `search`. */
   list(ctx: SecurityContext, args: EmployeePageArgs): Promise<Connection<Employee>>;
+  /** Each company location among `locationIds`, by id, when the caller may read people; missing ids are left out. */
+  readLocations(
+    ctx: SecurityContext,
+    locationIds: readonly string[],
+  ): Promise<Map<string, Location>>;
   /**
    * Sets up each nation's terms on its working week in the caller's transaction; refuses a caller
    * without setup access to manage the workspace.

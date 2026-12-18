@@ -20,6 +20,7 @@ export {
 } from "./inviteRepository";
 export { departmentRepository } from "./departmentRepository";
 export { locationRepository } from "./locationRepository";
+export { locations } from "./locationsTable";
 export { prepareEmployeeSandboxImport, readEmployeeSandboxSeed } from "./employeeSandboxSeed";
 export { sandboxPeopleRepository } from "./sandboxPeopleRepository";
 export {

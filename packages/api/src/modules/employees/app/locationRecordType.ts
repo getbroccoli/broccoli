@@ -1,0 +1,71 @@
+import { parseUuid } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
+import {
+  type FieldDescription,
+  listRecords,
+  type RecordTypeRegistration,
+} from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+
+import { locationRepository, locations } from "../db";
+import type { Location } from "../domain";
+
+/**
+ * Company locations as a record type modules link to, pick from and filter by. Whoever reads any
+ * person reads every location's name, as Settings lists them; only Settings changes them.
+ */
+export function locationRecordType(orm: Orm): RecordTypeRegistration {
+  const repository = locationRepository(orm);
+  const readable = (ctx: SecurityContext, ids: readonly string[]) =>
+    readableLocations(orm, ctx, ids);
+  return {
+    graphqlType: "RecordRow",
+    canonicalId: parseUuid,
+    loadRecords: async (ids) =>
+      new Map((await repository.findByIds(ids)).map((location) => [location.id, location])),
+    readableIds: async (ctx, ids) => new Set((await readable(ctx, ids)).map(({ id }) => id)),
+    port: {
+      object: EMPLOYEE,
+      label: "Location",
+      labelPlural: "Locations",
+      title: "name",
+      fields: LOCATION_FIELDS,
+      // A location is about nobody, so any read grant on people reaches every one.
+      list: (ctx, args) =>
+        listRecords(ctx, args, {
+          db: orm,
+          table: locations,
+          id: locations.id,
+          title: locations.name,
+          scope: { object: EMPLOYEE },
+          fields: LOCATION_FIELDS,
+          columns: { name: locations.name },
+          toRecord: locationRecord,
+        }),
+      read: async (ctx, ids) =>
+        new Map(
+          (await readable(ctx, ids)).map((location) => [location.id, locationRecord(location)]),
+        ),
+    },
+  };
+}
+
+/** The locations among `ids` that exist, when the caller reads any person; none otherwise. */
+export async function readableLocations(
+  orm: Orm,
+  ctx: SecurityContext,
+  ids: readonly string[],
+): Promise<Location[]> {
+  if ((await ctx.recordScope(EMPLOYEE, "read")) === "none") return [];
+  return locationRepository(orm).findByIds(ids.flatMap((id) => parseUuid(id) ?? []));
+}
+
+const EMPLOYEE = "employee";
+
+const LOCATION_FIELDS: FieldDescription[] = [
+  { name: "name", label: "Name", kind: "text", filterable: true, searchable: true },
+];
+
+function locationRecord({ id, name }: Location) {
+  return { id, title: name, values: { name } };
+}

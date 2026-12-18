@@ -8,6 +8,7 @@ import {
   employeesHandle,
   exampleModule,
   exampleProcessActions,
+  locationRecordType,
   recordsHandle,
 } from "#test/support";
 
@@ -24,7 +25,7 @@ it("accepts the example module's pages and record ports at start", async () => {
     expect(() =>
       checkManualProcesses(modules, exampleProcessActions(orm, example), example.triggeringEvents),
     ).not.toThrow();
-    expect(() => checkRecordPorts(modules)).not.toThrow();
+    expect(() => checkRecordPorts(modules, { location: locationRecordType(orm) })).not.toThrow();
   } finally {
     await database.close();
   }
