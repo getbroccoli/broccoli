@@ -13,7 +13,7 @@
     "src/uuid": [],
     "src/dates": [],
     "src/db": ["src/applicationError", "src/events"],
-    "src/events": [],
+    "src/events": ["src/receiptReading"],
     "src/jobs": ["src/db"],
     "src/graphql": ["src/applicationError", "src/security"],
     "src/security": ["src/applicationError"],
@@ -60,6 +60,8 @@
     "src/processes": ["src/db", "src/module/menuIcons", "src/records", "src/security"],
     "src/agents": ["src/security"],
     "src/ai": [],
-    "src/customFields": []
+    "src/customFields": [],
+    "src/receiptReading": [],
+    "src/files": ["src/db", "src/security", "src/receiptReading"]
   }
 }

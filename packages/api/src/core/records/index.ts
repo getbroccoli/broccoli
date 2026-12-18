@@ -33,6 +33,7 @@ export {
   createRecordCloneService,
   createRecordHistoryReaderService,
   createRecordHistoryService,
+  createReceiptReadService,
   createRecordPortService,
   createRecordsHandle,
   createWriteModeService,
@@ -69,6 +70,8 @@ export {
 export type { HistoryCauseModule } from "./domain";
 export type {
   AttachmentDownload,
+  ReceiptReadDependencies,
+  ReceiptReadService,
   LoadedRecord,
   ReadEmployeeNames,
   ReadEmployeesByUser,

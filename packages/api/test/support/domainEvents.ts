@@ -34,6 +34,10 @@ export function domainEvents(orm: Orm) {
       events.push({ type: "tasks.task_status_changed", payload });
       return Promise.resolve();
     },
+    "files.receipt_read": (payload) => {
+      events.push({ type: "files.receipt_read", payload });
+      return Promise.resolve();
+    },
   });
   return { transact: transactor(orm, eventBus), events };
 }

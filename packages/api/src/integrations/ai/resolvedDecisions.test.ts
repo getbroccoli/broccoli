@@ -3,7 +3,7 @@ import { DecisionsError } from "@getbroccoli/sdk/ai";
 
 import { MANAGED_INSTANCE_CREDENTIAL, startFakeDecisions } from "#test/support";
 
-import { createResolvedDecisions } from ".";
+import { createBroccoliAiSession, createResolvedDecisions } from ".";
 
 it("keeps an issued token when its first save fails", async () => {
   const relay = await startFakeDecisions();
@@ -12,7 +12,7 @@ it("keeps an issued token when its first save fails", async () => {
   let failSave = true;
   const decisions = createResolvedDecisions({
     readSource: () => Promise.resolve({ kind: "broccoli_ai", url: relay.url }),
-    tokens: {
+    session: createBroccoliAiSession({
       read: tokens.read,
       save: (token) => {
         if (failSave) {
@@ -21,7 +21,7 @@ it("keeps an issued token when its first save fails", async () => {
         }
         return tokens.save(token);
       },
-    },
+    }),
   });
   await expect(decisions.decide({}, QUESTIONS)).rejects.toThrow("Token save failed");
 
@@ -42,7 +42,7 @@ it("serializes token reads across concurrent decisions", async () => {
   let maxReadsInFlight = 0;
   const decisions = createResolvedDecisions({
     readSource: () => Promise.resolve({ kind: "broccoli_ai", url: relay.url }),
-    tokens: {
+    session: createBroccoliAiSession({
       read: async () => {
         readsInFlight += 1;
         maxReadsInFlight = Math.max(maxReadsInFlight, readsInFlight);
@@ -53,7 +53,7 @@ it("serializes token reads across concurrent decisions", async () => {
         return token;
       },
       save: tokens.save,
-    },
+    }),
   });
 
   const first = decisions.decide({}, QUESTIONS);
@@ -73,7 +73,7 @@ it("a relay URL with a trailing slash reaches the token and decisions endpoints"
   onTestFinished(() => relay.stop());
   const decisions = createResolvedDecisions({
     readSource: () => Promise.resolve({ kind: "broccoli_ai", url: `${relay.url}/` }),
-    tokens: tokenStore(),
+    session: createBroccoliAiSession(tokenStore()),
   });
 
   const answer = await decisions.decide({}, QUESTIONS);
@@ -90,7 +90,7 @@ it("an oversized refusal drops the provider message and stays non-retryable", as
   relay.fail(403, "x".repeat(1024 * 1024));
   const decisions = createResolvedDecisions({
     readSource: () => Promise.resolve({ kind: "broccoli_ai", url: relay.url }),
-    tokens: tokenStore(),
+    session: createBroccoliAiSession(tokenStore()),
   });
 
   const refusal = decisions.decide({}, QUESTIONS);
@@ -109,7 +109,7 @@ it("does not retry an instance credential refused with 401", async () => {
         url: relay.url,
         credential: MANAGED_INSTANCE_CREDENTIAL,
       }),
-    tokens: tokenStore(),
+    session: createBroccoliAiSession(tokenStore()),
   });
 
   const refusal = decisions.decide({}, QUESTIONS);

@@ -32,6 +32,7 @@ export const PERMISSIONS_ITEM: NavItem = {
   to: "/settings/permissions",
   label: t("settings.permissions.nav"),
 };
+export const AI_ITEM: NavItem = { to: "/settings/ai", label: t("settings.ai.title") };
 export const EMAIL_ITEM: NavItem = { to: "/settings/email", label: t("settings.email.title") };
 /** For the owner, who alone tries their agent's preview and publishes it; never in a sandbox. */
 export const STUDIO_ITEM: NavItem = { to: "/settings/studio", label: t("studio.title") };
@@ -51,6 +52,7 @@ export const BUILT_IN_SETTINGS_ITEMS: NavItem[] = [
   LABELS_ITEM,
   MODULES_ITEM,
   PERMISSIONS_ITEM,
+  AI_ITEM,
   EMAIL_ITEM,
   STUDIO_ITEM,
   WORKSPACE_ITEM,

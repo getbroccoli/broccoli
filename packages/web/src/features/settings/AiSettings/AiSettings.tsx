@@ -1,0 +1,80 @@
+import { useQuery } from "@apollo/client/react";
+import { toast } from "sonner";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { Button, Label, Skeleton, Switch } from "@getbroccoli/web-sdk/ui";
+
+import { AiSettingsDocument, SetReceiptReadingDocument } from "@/__generated__/graphql";
+import { t } from "@/i18n";
+
+/** The Settings page's AI section: whether receipts may be sent to Broccoli's receipt service. */
+export function AiSettings() {
+  const { data, error, refetch } = useQuery(AiSettingsDocument);
+  const [save, { loading: saving, error: saveError, payloadError }] =
+    usePayloadMutation(SetReceiptReadingDocument);
+  const ai = data?.setup.ai;
+  const allowed = ai?.receiptReading.allowed ?? false;
+  const available = ai?.receiptReading.available ?? false;
+  const saveFailed = Boolean(saveError || payloadError);
+
+  const toggle = async (next: boolean) => {
+    try {
+      await save({ variables: { input: { allowed: next } } });
+      toast.success(t("settings.ai.saved"));
+    } catch {
+      // `usePayloadMutation` keeps the failure for display.
+    }
+  };
+
+  return (
+    <section className="flex max-w-2xl flex-col gap-4">
+      <p className="text-sm text-muted-foreground">{t("settings.ai.description")}</p>
+      {data ? (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-start justify-between gap-6">
+            <div className="flex max-w-[52ch] flex-col gap-1">
+              <Label htmlFor="receipt-reading-toggle">{t("settings.ai.receiptReading")}</Label>
+              <p id="receipt-reading-detail" className="text-sm text-muted-foreground">
+                {t("settings.ai.receiptReadingDetail")}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="text-sm text-muted-foreground">
+                {t(allowed ? "settings.ai.on" : "settings.ai.off")}
+              </span>
+              <Switch
+                id="receipt-reading-toggle"
+                checked={allowed}
+                disabled={!ai || !available || saving}
+                aria-describedby={
+                  !ai || !available
+                    ? "receipt-reading-detail receipt-reading-unavailable"
+                    : "receipt-reading-detail"
+                }
+                onCheckedChange={(next) => void toggle(next)}
+              />
+            </div>
+          </div>
+          {(!ai || !available) && (
+            <p id="receipt-reading-unavailable" className="text-sm text-muted-foreground">
+              {t("settings.ai.unavailable")}
+            </p>
+          )}
+          {saveFailed && (
+            <p role="alert" className="text-sm text-destructive">
+              {t("settings.ai.saveFailed")}
+            </p>
+          )}
+        </div>
+      ) : error ? (
+        <div role="alert" className="flex flex-col items-start gap-3">
+          <p className="text-sm text-destructive">{t("settings.ai.loadFailed")}</p>
+          <Button type="button" variant="outline" onClick={() => void refetch()}>
+            {t("settings.ai.retry")}
+          </Button>
+        </div>
+      ) : (
+        <Skeleton className="h-[120px] rounded-xl" />
+      )}
+    </section>
+  );
+}

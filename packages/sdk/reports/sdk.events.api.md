@@ -80,6 +80,9 @@ export type DomainEvent = { [Type in EventType]: {
 export interface DomainEvents {
     "approvals.approval_finished": ApprovalFinishedPayload;
     "approvals.approval_requested": ApprovalRequestedPayload;
+    "files.receipt_read": {
+        attachmentId: string;
+    } & ReceiptReadResult;
 }
 
 // @public

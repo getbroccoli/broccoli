@@ -26,6 +26,8 @@ export const recordAttachments = pgTable(
     name: text("name").notNull(),
     sizeBytes: integer("size_bytes").notNull(),
     mimeType: text("mime_type").notNull(),
+    /** The SHA-256 of the file's bytes, lowercase hex, so modules can find exact duplicates. */
+    sha256: text("sha256").notNull(),
     /** Who added it, as history stores an author: a person, their agent, or Broccoli itself. */
     addedByKind: text("added_by_kind").$type<Lowercase<AuthorKind>>().notNull(),
     addedById: text("added_by_id"),
@@ -34,5 +36,6 @@ export const recordAttachments = pgTable(
   (table) => [
     // Serves a record's oldest-first attachments, which is also the keyset of its cursor.
     index("record_attachments_record_idx").on(table.recordType, table.recordId, table.id),
+    index("record_attachments_sha256_idx").on(table.sha256),
   ],
 );

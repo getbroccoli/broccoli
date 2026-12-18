@@ -31,6 +31,7 @@ import { menuIconOf } from "./menuIconOf";
 import { NavList, type NavItem } from "./NavList";
 
 import {
+  AI_ITEM,
   CUSTOM_FIELDS_ITEM,
   DEPARTMENTS_ITEM,
   DOCUMENTS_ITEM,
@@ -107,7 +108,7 @@ export function LeftNav() {
       : []),
   ];
   const systemItems = [
-    ...(managesWorkspace ? [EMAIL_ITEM] : []),
+    ...(managesWorkspace ? [AI_ITEM, EMAIL_ITEM] : []),
     ...(me.operations.includes("TURN_MODULES_ON_AND_OFF") && mode !== "SANDBOX"
       ? [MODULES_ITEM]
       : []),

@@ -2,6 +2,7 @@ import type { Decisions } from "@getbroccoli/sdk/ai";
 import type { Approvals } from "@getbroccoli/sdk/approvals";
 import type { BankHolidays } from "@getbroccoli/sdk/bankHolidays";
 import type { Employees } from "@getbroccoli/sdk/employees";
+import type { Files } from "@getbroccoli/sdk/files";
 import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import type { PerRequest } from "@getbroccoli/sdk/graphql";
 import type {
@@ -33,6 +34,7 @@ export type OptionalModuleDependencies = ModuleDependencies & {
   approvals: Approvals;
   tasks: Tasks;
   records: Records;
+  files: Files;
   decisions: Decisions;
   perRequest: PerRequest;
   /** Its own options, which admins change in Settings. */

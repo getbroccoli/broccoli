@@ -7,13 +7,21 @@ import { type Decisions, DecisionsError } from "@getbroccoli/sdk/ai";
 import type { Deployment } from "../../env";
 import {
   checkOpenRouterKey,
+  createBroccoliAiSession,
   createResolvedDecisions,
+  type BroccoliAiSession,
   type DecisionsSource,
   type OriginalFileRead,
 } from "../../../integrations/ai";
+import {
+  createReceiptReadingClient,
+  type ReceiptReadingClient,
+  type ReceiptSource,
+} from "../../../integrations/receipts";
 import { instanceRepository } from "../db";
 import { aiConfig, type AiConfig, type AiSource, type SavedAiSource } from "../domain";
 import { createBroccoliAiTokensService } from "./broccoliAiTokensService";
+import { readInstanceCredential } from "./instanceCredential";
 
 /**
  * Where the instance sends AI decisions: the owner's choice on a self-hosted instance, Broccoli AI
@@ -28,6 +36,20 @@ export interface AiSettingsService {
   decisions: Decisions;
   /** A model reading a file in full, once the owner allowed it. */
   originalFileReader: OriginalFileReader;
+  /** The owner's receipt reading consent and whether this workspace can read receipts. */
+  readReceiptReading: (ctx: SecurityContext, db?: Orm | Tx) => Promise<ReceiptReadingSettings>;
+  /** Turns receipt reading on or off; refuses with UNAVAILABLE while it cannot be turned on. */
+  setReceiptReading: (ctx: SecurityContext, allowed: boolean) => Promise<ReceiptReadingSettings>;
+  /** Reads one receipt through the AI source of the moment. */
+  receiptReader: ReceiptReadingClient;
+}
+
+/** The owner's consent to read receipts with Broccoli AI, and whether this workspace can. */
+export interface ReceiptReadingSettings {
+  allowed: boolean;
+  available: boolean;
+  /** The AI source receipts are read through; null in a sandbox. */
+  source: AiSource | null;
 }
 
 /** Reads a whole file with the AI the owner chose when allowing it, not the one chosen now. */
@@ -69,18 +91,11 @@ export function createAiSettingsService({
   const system = PrincipalSecurityContext.system();
   const readConfig = async (db: Orm | Tx) =>
     aiConfig(await readSavedAiSource(db, secretBox), openRouter.key);
-  const managedSource = async (): Promise<DecisionsSource> => {
-    const url = broccoliAiUrlOutsideSandbox(broccoliAiUrl);
-    const encrypted = await instanceRepository(orm).readInstanceCredential();
-    if (encrypted === null) {
-      throw new DecisionsError("The instance has no Broccoli AI credential before init", false);
-    }
-    return {
-      kind: "broccoli_ai_instance",
-      url,
-      credential: secretBox.decrypt(encrypted),
-    };
-  };
+  const managedSource = managedSourceOf(orm, secretBox, broccoliAiUrl);
+  const aiSession = createBroccoliAiSession({
+    read: () => tokens.read(system),
+    save: (token) => tokens.save(system, token),
+  });
   const decisions = createResolvedDecisions({
     readSource: async () =>
       deployment.mode === "managed"
@@ -90,7 +105,16 @@ export function createAiSettingsService({
             broccoliAiUrlOutsideSandbox(broccoliAiUrl),
             openRouter.url,
           ),
-    tokens: { read: () => tokens.read(system), save: (token) => tokens.save(system, token) },
+    session: aiSession,
+  });
+  const receiptReading = createReceiptReadingTools({
+    orm,
+    transact,
+    secretBox,
+    deployment,
+    broccoliAiUrl,
+    readConfig,
+    session: aiSession,
   });
   return {
     read: async (ctx) => {
@@ -149,6 +173,93 @@ export function createAiSettingsService({
         );
       },
     },
+    ...receiptReading,
+  };
+}
+
+/** Receipt reading's consent, availability and reader, wired to this instance's AI settings. */
+function createReceiptReadingTools({
+  orm,
+  transact,
+  secretBox,
+  deployment,
+  broccoliAiUrl,
+  readConfig,
+  session,
+}: {
+  orm: Orm;
+  transact: Transact;
+  secretBox: SecretBox;
+  deployment: Deployment;
+  broccoliAiUrl: string | null;
+  readConfig: (db: Orm | Tx) => Promise<AiConfig>;
+  session: BroccoliAiSession;
+}): Pick<AiSettingsService, "readReceiptReading" | "setReceiptReading" | "receiptReader"> {
+  const settingsOf = async (db: Orm | Tx): Promise<ReceiptReadingSettings> => {
+    const allowed = (await instanceRepository(db).readReceiptReadingAllowedAt()) !== null;
+    if (deployment.mode === "sandbox") {
+      return { allowed, available: false, source: null };
+    }
+    if (deployment.mode === "managed") {
+      return {
+        allowed,
+        available: (await readInstanceCredential(db, secretBox)) !== null,
+        source: "broccoli_ai",
+      };
+    }
+    const { source } = await readConfig(db);
+    return { allowed, available: source === "broccoli_ai", source };
+  };
+  const receiptSource = async (): Promise<ReceiptSource | null> => {
+    if (broccoliAiUrl === null) return null;
+    if (deployment.mode === "managed") {
+      const credential = await readInstanceCredential(orm, secretBox);
+      return credential === null
+        ? null
+        : { kind: "broccoli_ai_instance", url: broccoliAiUrl, credential };
+    }
+    if (deployment.mode === "sandbox") return null;
+    const { source } = await readConfig(orm);
+    return source === "broccoli_ai" ? { kind: "broccoli_ai", url: broccoliAiUrl } : null;
+  };
+  return {
+    readReceiptReading: async (ctx, db = orm) => {
+      ctx.requireOwnIdentity();
+      ctx.requireSetupAccess("MANAGE_WORKSPACE");
+      return settingsOf(db);
+    },
+    setReceiptReading: async (ctx, allowed) => {
+      ctx.requireOwnIdentity();
+      ctx.requireSetupAccess("MANAGE_WORKSPACE");
+      return transact(async (tx) => {
+        const current = await settingsOf(tx);
+        if (allowed && !current.available) {
+          throw new ApplicationError(
+            "UNAVAILABLE",
+            "Receipt reading isn’t available on this workspace yet.",
+          );
+        }
+        await instanceRepository(tx).storeReceiptReadingAllowedAt(allowed ? new Date() : null);
+        return settingsOf(tx);
+      });
+    },
+    receiptReader: createReceiptReadingClient({ readSource: receiptSource, session }),
+  };
+}
+
+/** The managed instance's own Broccoli AI source, read fresh for each request. */
+function managedSourceOf(
+  orm: Orm,
+  secretBox: SecretBox,
+  broccoliAiUrl: string | null,
+): () => Promise<DecisionsSource> {
+  return async () => {
+    const url = broccoliAiUrlOutsideSandbox(broccoliAiUrl);
+    const credential = await readInstanceCredential(orm, secretBox);
+    if (credential === null) {
+      throw new DecisionsError("The instance has no Broccoli AI credential before init", false);
+    }
+    return { kind: "broccoli_ai_instance", url, credential };
   };
 }
 

@@ -223,6 +223,7 @@ export interface RecordAttachment {
     recordId: string;
     // (undocumented)
     recordType: RecordType;
+    sha256: string;
     // (undocumented)
     sizeBytes: number;
     url: string;

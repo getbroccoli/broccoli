@@ -50,6 +50,7 @@ export interface NewRecordAttachment {
   name: string;
   sizeBytes: number;
   mimeType: string;
+  sha256: string;
   addedBy: HistoryAuthor;
   addedAt: Date;
 }
@@ -86,6 +87,7 @@ export function recordAttachmentRepository(db: Orm | Tx): RecordAttachmentReposi
           name: attachment.name,
           sizeBytes: attachment.sizeBytes,
           mimeType: attachment.mimeType,
+          sha256: attachment.sha256,
           addedByKind: lowercase(attachment.addedBy.kind),
           addedById: attachment.addedBy.id,
           addedAt: attachment.addedAt,
@@ -186,6 +188,7 @@ function toStored(row: RecordAttachmentRow): StoredRecordAttachment {
     name: row.name,
     sizeBytes: row.sizeBytes,
     mimeType: row.mimeType,
+    sha256: row.sha256,
     addedBy: { kind: uppercase<AuthorKind>(row.addedByKind), id: row.addedById },
     addedAt: row.addedAt,
     url: recordAttachmentUrl(row.id),

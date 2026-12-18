@@ -87,6 +87,18 @@ export const settingsEn = {
   "settings.workspace.currency.retry": "Try again",
   "settings.workspace.dangerZone": "Danger zone",
   "settings.workspace.inDemo": "You’re in the demo. Choose “Exit demo” to start your own setup.",
+  "settings.ai.title": "AI",
+  "settings.ai.description": "How Broccoli uses AI to read your files.",
+  "settings.ai.receiptReading": "Read receipts with AI",
+  "settings.ai.receiptReadingDetail":
+    "When on, receipt photos and PDFs are sent to Broccoli’s receipt service and read by an AI model through OpenRouter. Broccoli never stores or logs the file or the values it reads.",
+  "settings.ai.on": "On",
+  "settings.ai.off": "Off",
+  "settings.ai.unavailable": "Receipt reading isn’t available on this workspace yet.",
+  "settings.ai.saved": "Receipt reading setting saved.",
+  "settings.ai.saveFailed": "The setting could not be saved. Try again.",
+  "settings.ai.loadFailed": "The setting could not be loaded.",
+  "settings.ai.retry": "Try again",
   "settings.email.title": "Email",
   "settings.email.description":
     "How Broccoli sends email, such as password reset links. People need email to reset a forgotten password.",

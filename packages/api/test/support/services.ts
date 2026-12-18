@@ -61,14 +61,20 @@ export function aiSettings(
     mode = "self_hosted",
     url = "http://127.0.0.1:9",
     environmentKey = null,
-  }: { mode?: Exclude<Mode, "sandbox">; url?: string; environmentKey?: string | null } = {},
+    secretBox = TEST_SECRET_BOX,
+  }: {
+    mode?: Mode;
+    url?: string;
+    environmentKey?: string | null;
+    secretBox?: SecretBox;
+  } = {},
 ): AiSettingsService {
   const dataDir = mkdtempSync(join(tmpdir(), "broccoli-data-"));
   onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
   return createAiSettingsService({
     orm,
     transact: testTransactor(orm),
-    secretBox: TEST_SECRET_BOX,
+    secretBox,
     dataDir,
     deployment:
       mode === "managed"
@@ -78,8 +84,18 @@ export function aiSettings(
             accountsOrigin: "https://accounts.example.com",
             mailRelayUrl: "http://127.0.0.1:9",
           }
-        : { mode },
-    broccoliAiUrl: url,
+        : mode === "sandbox"
+          ? {
+              mode,
+              sandboxId: "test-sandbox",
+              runId: "test-run",
+              readoutToken: "test-readout",
+              name: "Test sandbox",
+              release: "1.0",
+              slot: "AGENT",
+            }
+          : { mode },
+    broccoliAiUrl: mode === "sandbox" ? null : url,
     openRouter: { url, key: environmentKey },
   });
 }

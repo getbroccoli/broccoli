@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
 import type { Tx } from "@getbroccoli/sdk/db";
 import { authorOf, type HistoryAppend, type RecordAttachment } from "@getbroccoli/sdk/records";
@@ -96,6 +98,7 @@ export async function storeAttachment({
     name: uploaded.name,
     sizeBytes: bytes.length,
     mimeType: uploaded.mimeType,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
     addedBy: authorOf(ctx),
     addedAt: clock(),
   });

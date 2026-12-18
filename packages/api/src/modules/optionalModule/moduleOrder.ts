@@ -24,6 +24,7 @@ const otherHandles = {
   logger: true,
   secretBox: true,
   jobs: true,
+  files: true,
   decisions: true,
   companyCurrency: true,
   perRequest: true,

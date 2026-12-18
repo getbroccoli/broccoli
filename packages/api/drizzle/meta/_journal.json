@@ -470,6 +470,13 @@
       "when": 1797522443287,
       "tag": "0066_approval_items",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797541711800,
+      "tag": "0068_receipt_reading",
+      "breakpoints": true
     }
   ]
 }

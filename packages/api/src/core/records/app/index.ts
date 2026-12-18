@@ -27,6 +27,11 @@ export {
 } from "./recordAttachmentService";
 export { createRecordCloneService, type RecordCloneService } from "./recordCloneService";
 export {
+  createReceiptReadService,
+  type ReceiptReadDependencies,
+  type ReceiptReadService,
+} from "./receiptReadService";
+export {
   createRecordFieldSaveOfManyService,
   type RecordFieldSaveOfManyService,
 } from "./recordFieldSaveOfManyService";
