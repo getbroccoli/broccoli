@@ -14,9 +14,10 @@ import {
 } from "@getbroccoli/sdk/db";
 import { z } from "zod";
 
+import { claimWhere, type ClaimFilter } from "./claimFilter";
 import { expenseClaims } from "./expenseClaimsTable";
 import { expenses } from "./expensesTable";
-import type { ClaimStatus, PaymentMethod } from "./statuses";
+import type { PaymentMethod } from "./statuses";
 
 export type StoredClaim = typeof expenseClaims.$inferSelect;
 
@@ -32,9 +33,6 @@ export interface ClaimPayment {
   paidTo: string | null;
   paymentBatchId: string;
 }
-
-/** A SQL condition, such as the claims a caller's record scope reaches. */
-type Condition = ReturnType<typeof sql>;
 
 const NEWEST_FIRST = keysetOrder(
   [{ expression: sql`${expenseClaims.submittedAt}`, descending: true }],
@@ -67,9 +65,9 @@ export interface ClaimRepository {
   undoPaid(id: string): Promise<StoredClaim>;
   /** The claims one Mark paid action paid. */
   findByBatch(batchId: string): Promise<StoredClaim[]>;
-  /** One page of claims `readable` lets through, newest first. */
+  /** One page of claims the filter keeps, newest submitted first. */
   findReadablePage(
-    filter: { statuses: readonly ClaimStatus[] | null; readable: Condition },
+    filter: ClaimFilter,
     page: { after: ClaimSortValues | null; limit: number },
   ): Promise<KeysetRow<StoredClaim, ClaimSortValues>[]>;
   /** One page of an employee's claims, newest first. */
@@ -167,17 +165,11 @@ export function claimRepository(db: Orm | Tx): ClaimRepository {
     },
     findByBatch: (batchId) =>
       orm().select().from(expenseClaims).where(eq(expenseClaims.paymentBatchId, batchId)),
-    async findReadablePage({ statuses, readable }, { after, limit }) {
+    async findReadablePage(filter, { after, limit }) {
       const rows = await orm()
         .select()
         .from(expenseClaims)
-        .where(
-          and(
-            readable,
-            statuses ? inArray(expenseClaims.status, [...statuses]) : undefined,
-            after ? afterKeyset(NEWEST_FIRST, after) : undefined,
-          ),
-        )
+        .where(and(claimWhere(filter), after ? afterKeyset(NEWEST_FIRST, after) : undefined))
         .orderBy(...orderByKeyset(NEWEST_FIRST))
         .limit(limit);
       return rows.map((row) => ({ node: row, values: [row.submittedAt, row.id] }));

@@ -1,12 +1,15 @@
 export {
   createLogger,
+  createRecordPortService,
   EMPLOYEE,
   expect,
+  recordExportDependencies,
   registeredProfiles,
   signedIn,
   SYSTEM,
   test,
   type TestSeed,
+  withLabels,
 } from "@getbroccoli/api/testing";
 export { ADMIN } from "./securityContexts";
 export {

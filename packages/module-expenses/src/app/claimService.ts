@@ -19,13 +19,13 @@ import {
   CLAIM_SORT_VALUES,
   claimRepository,
   type ClaimSortValues,
-  type ClaimStatus,
   expenseClaims,
   expenseRepository,
   type StoredClaim,
   type StoredExpense,
 } from "../db";
 import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
+import { claimFilterOf, type ClaimSelection } from "./claimSelection";
 import { toClaimViews, type ClaimView } from "./claimView";
 import type { ExpensesDependencies } from "./dependencies";
 import { EXPENSE, EXPENSE_RECORD_TYPE, expenseRecordValue, isClaimable } from "./expenseRecordType";
@@ -57,11 +57,8 @@ export interface ClaimService {
   withdrawClaim(ctx: SecurityContext, claimId: string): Promise<ClaimView>;
   /** The caller's own claims, newest first. */
   listOwnClaims(ctx: SecurityContext, page: PageArgs): Promise<Connection<ClaimView>>;
-  /** The claims the caller may read, newest first, of these statuses when given. */
-  listClaims(
-    ctx: SecurityContext,
-    args: PageArgs & { statuses?: readonly ClaimStatus[] | null },
-  ): Promise<Connection<ClaimView>>;
+  /** The claims the caller may read, newest first, narrowed by the management filters when given. */
+  listClaims(ctx: SecurityContext, args: PageArgs & ClaimSelection): Promise<Connection<ClaimView>>;
   /** The claims among these ids the caller may read, their approvers' too, by id. */
   readClaims(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, ClaimView>>;
   /** A claim's history, newest first, for who may read the claim. */
@@ -198,13 +195,40 @@ export function createClaimService({
       logger.info({ claimId: withdrawn.id }, "Withdrew an expense claim");
       return (await views([withdrawn]))[0]!;
     },
-    async listClaims(ctx, { statuses = null, ...page }) {
+    async listClaims(ctx, { statuses = null, ...selection }) {
       const scope = await ctx.recordScope(CLAIM, "read");
+      const {
+        first,
+        after,
+        employeeIds,
+        excludedEmployeeIds,
+        submittedFrom,
+        submittedTo,
+        labelIds,
+        excludedLabelIds,
+        unlabelled,
+        labelled,
+      } = selection;
+      const page = { first, after };
       if (scope === "none") return paginate(page, emptyClaims);
       // A read scope always holds "public", which is not an employee id.
       const readable = inRecordScope(scope, expenseClaims.employeeId);
-      return claimsPage(page, ({ after, limit }) =>
-        claimRepository(orm).findReadablePage({ statuses, readable }, { after, limit }),
+      const filter = claimFilterOf(
+        {
+          statuses,
+          employeeIds,
+          excludedEmployeeIds,
+          submittedFrom,
+          submittedTo,
+          labelIds,
+          excludedLabelIds,
+          unlabelled,
+          labelled,
+        },
+        readable,
+      );
+      return claimsPage(page, ({ after: cursor, limit }) =>
+        claimRepository(orm).findReadablePage(filter, { after: cursor, limit }),
       );
     },
     async listOwnClaims(ctx, page) {
