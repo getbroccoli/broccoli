@@ -10,7 +10,7 @@ import { countLabel, loadFailedNotice } from "../tableNotes";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
 
 import { PersonLine } from "./PersonLine";
-import { usePayPeople } from "./payPeople";
+import { type PayPerson, usePayPeople } from "./payPeople";
 
 type Row = ExpenseRowPartsFragment;
 
@@ -26,7 +26,7 @@ export function ClaimedExpenses() {
     variables: { statuses: [...CLAIMED], first: PAGE },
   });
   const rows = data?.expenses.edges.map(({ node }) => node);
-  const people = usePayPeople((rows ?? []).map((row) => row.employeeId));
+  const { people } = usePayPeople((rows ?? []).map((row) => row.employeeId));
 
   return (
     <DataTable
@@ -47,7 +47,7 @@ export function ClaimedExpenses() {
   );
 }
 
-function columns(people: ReturnType<typeof usePayPeople>): DataTableColumn<Row>[] {
+function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
   return [
     {
       id: "expense",

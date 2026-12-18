@@ -1,16 +1,11 @@
-import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { Input, Label } from "@getbroccoli/web-sdk/ui";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
-import {
-  ClaimedExpensesDocument,
-  ExpenseClaimDocument,
-  ExpenseClaimsDocument,
-  type ExpenseRowPartsFragment,
-  SendExpensesBackDocument,
-} from "../__generated__/graphql";
+import { type ExpenseRowPartsFragment, SendExpensesBackDocument } from "../__generated__/graphql";
+import { forgetExpenseLists } from "../cache";
 import { expenseName } from "../expenseText";
 import { t } from "../i18n";
 import { dialogActions, ManagementDialog } from "./actionDialog";
@@ -27,9 +22,8 @@ export function SendBackDialog({
     () => new Set(expenses.length === 1 ? [expenses[0]!.id] : []),
   );
   const [reason, setReason] = useState("");
-  const [send, { loading, error, payloadError }] = usePayloadMutation(SendExpensesBackDocument, {
-    refetch: [ExpenseClaimsDocument, ClaimedExpensesDocument, ExpenseClaimDocument],
-  });
+  const cache = useCache();
+  const [send, { loading, error, payloadError }] = usePayloadMutation(SendExpensesBackDocument);
   const failure = payloadError?.message ?? error?.message;
   const count = picked.size;
 
@@ -37,6 +31,7 @@ export function SendBackDialog({
     event.preventDefault();
     try {
       await send({ variables: { input: { expenseIds: [...picked], reason } } });
+      forgetExpenseLists(cache);
       toast(t("management.sentBack"));
       onClose();
     } catch {

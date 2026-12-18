@@ -20,7 +20,7 @@ import { countLabel, loadFailedNotice } from "../tableNotes";
 import { ClaimViews } from "./ClaimViews";
 import { MarkPaidDialog } from "./MarkPaidDialog";
 import { PersonLine } from "./PersonLine";
-import { type PayPerson, personName, usePayPeople } from "./payPeople";
+import { type PayPerson, personName, toPayGroupLabel, usePayPeople } from "./payPeople";
 
 type Row = ExpenseClaimPartsFragment;
 
@@ -41,7 +41,7 @@ export function ToPayTable({
     variables: { statuses: ["TO_PAY"], first: PAGE },
   });
   const rows = data?.expenseClaims.edges.map(({ node }) => node);
-  const people = usePayPeople(
+  const { people, namesReady } = usePayPeople(
     (rows ?? []).flatMap((row) => [row.employeeId, row.approvedByEmployeeId]),
   );
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -49,18 +49,21 @@ export function ToPayTable({
   const [paying, setPaying] = useState(false);
   const picked = (rows ?? []).filter((row) => selected.has(row.id));
   const total = selectedTotal(picked, selected);
+  const groups = rows && groupsOf(rows, people, namesReady, collapsed, setCollapsed);
+  // Names are the only employee label at phone width, so wait instead of painting a placeholder.
+  const waitingForNames = Boolean(rows?.length) && !groups;
 
   return (
     <>
       <DataTable
         tableId="expenses-to-pay"
         columns={columns(people)}
-        rows={rows}
-        groups={rows && groupsOf(rows, people, collapsed, setCollapsed)}
+        rows={waitingForNames ? undefined : rows}
+        groups={groups}
         getRowId={({ id }) => id}
         sort={SORT}
         onSortChange={() => undefined}
-        isLoading={loading}
+        isLoading={loading || waitingForNames}
         toolbar={<ClaimViews active="to_pay" toPayCount={toPayCount} onChange={onView} />}
         selection={{
           selectedIds: selected,
@@ -152,9 +155,11 @@ function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
 function groupsOf(
   rows: readonly Row[],
   people: Map<string, PayPerson>,
+  namesReady: boolean,
   collapsed: ReadonlySet<string>,
   setCollapsed: (next: ReadonlySet<string>) => void,
-): DataTableGroup<Row>[] {
+): DataTableGroup<Row>[] | undefined {
+  if (!namesReady) return undefined;
   const byEmployee = new Map<string, Row[]>();
   for (const row of rows) {
     const list = byEmployee.get(row.employeeId) ?? [];
@@ -163,7 +168,7 @@ function groupsOf(
   }
   return [...byEmployee].map(([employeeId, groupRows]) => ({
     id: employeeId,
-    label: personName(people.get(employeeId)) || "…",
+    label: toPayGroupLabel(people.get(employeeId), namesReady) || t("management.column.employee"),
     count: groupRows.length,
     rows: groupRows,
     isCollapsed: collapsed.has(employeeId),

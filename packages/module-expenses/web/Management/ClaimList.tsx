@@ -39,7 +39,7 @@ export function ClaimList({
     variables: view === "paid" ? { statuses: ["PAID"], first: PAGE } : { first: PAGE },
   });
   const rows = data?.expenseClaims.edges.map(({ node }) => node);
-  const people = usePayPeople((rows ?? []).map((row) => row.employeeId));
+  const { people } = usePayPeople((rows ?? []).map((row) => row.employeeId));
   const [undoing, setUndoing] = useState<Row | null>(null);
 
   return (

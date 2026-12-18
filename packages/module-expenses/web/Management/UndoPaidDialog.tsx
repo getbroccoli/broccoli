@@ -1,14 +1,10 @@
-import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { Input, Label } from "@getbroccoli/web-sdk/ui";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
-import {
-  ClaimedExpensesDocument,
-  ExpenseClaimDocument,
-  ExpenseClaimsDocument,
-  UndoClaimPaidDocument,
-} from "../__generated__/graphql";
+import { UndoClaimPaidDocument } from "../__generated__/graphql";
+import { forgetExpenseLists } from "../cache";
 import { t } from "../i18n";
 import { dialogActions, ManagementDialog } from "./actionDialog";
 
@@ -22,15 +18,15 @@ type Props = {
 /** Puts a paid claim back to To pay and emails its employee the reason. */
 export function UndoPaidDialog({ claimId, title, employeeName, onClose }: Props) {
   const [reason, setReason] = useState("");
-  const [undo, { loading, error, payloadError }] = usePayloadMutation(UndoClaimPaidDocument, {
-    refetch: [ExpenseClaimsDocument, ClaimedExpensesDocument, ExpenseClaimDocument],
-  });
+  const cache = useCache();
+  const [undo, { loading, error, payloadError }] = usePayloadMutation(UndoClaimPaidDocument);
   const failure = payloadError?.message ?? error?.message;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     try {
       await undo({ variables: { input: { claimId, reason } } });
+      forgetExpenseLists(cache);
       toast(t("management.undone"));
       onClose();
     } catch {

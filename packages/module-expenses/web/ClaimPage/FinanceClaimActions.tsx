@@ -14,7 +14,7 @@ import { UndoPaidDialog } from "../Management/UndoPaidDialog";
 /** Undo paid, or send approved expenses back, for someone who pays claims. */
 export function FinanceClaimActions({ claim }: { claim: ExpenseClaimPartsFragment }) {
   const viewer = useViewer();
-  const people = usePayPeople([claim.employeeId]);
+  const { people } = usePayPeople([claim.employeeId]);
   const [undoing, setUndoing] = useState(false);
   const [sending, setSending] = useState(false);
   if (!canPayClaims(viewer)) return null;

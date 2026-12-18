@@ -1,16 +1,12 @@
-import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { calendarDayOf } from "@getbroccoli/web-sdk/format";
 import { DatePicker, Input, Label } from "@getbroccoli/web-sdk/ui";
 import { Info } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
-import {
-  ClaimedExpensesDocument,
-  ExpenseClaimDocument,
-  ExpenseClaimsDocument,
-  MarkClaimsPaidDocument,
-} from "../__generated__/graphql";
+import { MarkClaimsPaidDocument } from "../__generated__/graphql";
+import { forgetExpenseLists } from "../cache";
 import { SELECT_CLASS } from "../ExpensePage/fieldStyles";
 import { type Money, selectedTotal } from "../expenseText";
 import { t } from "../i18n";
@@ -42,9 +38,8 @@ export function MarkPaidDialog({
   const [paidOn, setPaidOn] = useState(today);
   const [method, setMethod] = useState<(typeof METHODS)[number]>("BANK_TRANSFER");
   const [reference, setReference] = useState("");
-  const [mark, { loading, error, payloadError }] = usePayloadMutation(MarkClaimsPaidDocument, {
-    refetch: [ExpenseClaimsDocument, ClaimedExpensesDocument, ExpenseClaimDocument],
-  });
+  const cache = useCache();
+  const [mark, { loading, error, payloadError }] = usePayloadMutation(MarkClaimsPaidDocument);
   const total = selectedTotal(claims, new Set(claims.map(({ id }) => id)));
   const missing = method === "BANK_TRANSFER" ? claims.find((claim) => !claim.hasBank) : undefined;
   const failure = missing
@@ -66,6 +61,7 @@ export function MarkPaidDialog({
           },
         },
       });
+      forgetExpenseLists(cache);
       toast(
         count === 1
           ? t("management.markedPaidOne")
