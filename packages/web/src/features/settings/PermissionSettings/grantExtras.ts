@@ -37,7 +37,7 @@ export function restrictedGrants(grants: readonly ProfileGrant[]): ProfileGrant[
   return grants.filter((grant) => isWellFormedOnlyRecords(grant.onlyRecords));
 }
 
-/** The grants the grid cannot show: an unoffered object or action, Add outside Everyone, or a malformed or empty record restriction. */
+/** The grants the grid cannot show: an unoffered object or action, Add outside Everyone, a literal `["*"]` field list, or a malformed or empty record restriction. */
 export function otherGrants(
   grants: readonly ProfileGrant[],
   objects: readonly CatalogObject[],
@@ -47,6 +47,7 @@ export function otherGrants(
     if (isWellFormedOnlyRecords(grant.onlyRecords)) return false;
     if (grant.onlyRecords !== undefined) return true;
     if (!isScope(grant.scope) || grant.actions.length === 0) return true;
+    if (Array.isArray(grant.fields) && grant.fields.includes("*")) return true;
     const offered = catalog.get(grant.object);
     if (!offered) return true;
     if (grant.actions.some((action) => !offered.includes(action))) return true;

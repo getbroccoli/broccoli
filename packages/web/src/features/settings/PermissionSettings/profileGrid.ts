@@ -114,9 +114,12 @@ export function ticksOf(object: PermissionObject, grants: readonly ProfileGrant[
     (one) => one.object === object && one.onlyRecords === undefined,
   )) {
     const { scope } = grant;
-    ticks[scope] = [...(ticks[scope] ?? []), ...grant.actions];
-    const reads = grant.actions.includes("read");
-    const writes = grant.actions.includes("update");
+    if (!SCOPES.includes(scope)) continue;
+    const actions = grant.actions.filter((action) => ACTIONS.includes(action));
+    if (actions.length === 0) continue;
+    ticks[scope] = [...(ticks[scope] ?? []), ...actions];
+    const reads = actions.includes("read");
+    const writes = actions.includes("update");
     if (!reads && !writes) continue;
     const current = fields[scope];
     // A stored write without limits writes nothing, so it loads as no fields rather than All.
