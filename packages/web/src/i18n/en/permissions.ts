@@ -137,7 +137,18 @@ export const permissionsEn = {
   "settings.permissions.rowDescription.managers": "Their managers, up to the top",
   "settings.permissions.gridNote":
     "Greyed ticks are already covered by a wider scope in the same column. Each row with a tick saves as one grant.",
+  "settings.permissions.recordRestrictions.title": "Record restrictions",
+  "settings.permissions.recordRestrictions.note":
+    "These grants only reach the records listed. Remove one to stop it giving access.",
+  "settings.permissions.otherGrants.title": "Other grants",
+  "settings.permissions.otherGrants.note":
+    "These grants are on objects or actions this release no longer offers. Remove one to stop it giving access.",
+  "settings.permissions.grant.restriction": "{values} only",
+  "settings.permissions.grant.unknownRestriction": "Unknown record restriction",
+  "settings.permissions.grant.remove": "Remove",
+  "settings.permissions.grant.removeLabel": "Remove {grant}",
   "settings.permissions.object.employee": "Profiles",
+  "settings.permissions.object.document": "Documents",
   "settings.permissions.object.time_off": "Time off",
   "settings.permissions.object.working_pattern": "Working patterns",
   "settings.permissions.object.terms": "Employment terms",

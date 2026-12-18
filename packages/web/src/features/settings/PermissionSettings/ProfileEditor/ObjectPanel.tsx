@@ -3,11 +3,14 @@ import { t } from "@/i18n";
 
 import type { PermissionProfile } from "../../cache";
 import { selectableFields } from "../fieldsLabel";
+import { otherGrants, restrictedGrants } from "../grantExtras";
+import { otherGrantLabel, restrictedGrantLabel } from "../grantLabel";
 import { objectLabel } from "../objectLabel";
 import { operationLabel } from "../operationLabels";
 import { PermissionGrid } from "../PermissionGrid";
 import { toggleTick } from "../profileDraft";
 import {
+  type ProfileGrant,
   resetRow,
   toggleEditField,
   toggleSensitiveField,
@@ -15,6 +18,7 @@ import {
   type Ticks,
 } from "../profileGrid";
 import { AllowedPanel } from "./AllowedPanel";
+import { GrantList } from "./GrantList";
 
 type ObjectEntry = PermissionSettingsQuery["permissionProfiles"]["objects"][number];
 type OperationEntry = PermissionSettingsQuery["permissionProfiles"]["operations"][number];
@@ -25,10 +29,14 @@ export type ChangeTicks = (object: string, change: (ticks: Ticks) => Ticks) => v
 type Props = (
   | {
       object: ObjectEntry;
+      objects: readonly ObjectEntry[];
       ticks: Ticks;
+      /** The profile's record-restricted and other grants, kept beside the grid. */
+      extraGrants: readonly ProfileGrant[];
       /** A built-in's code ticks, so its rows show Edited and Reset to built-in; undefined for a custom profile. */
       codeTicks: Ticks | undefined;
       onChange: ChangeTicks;
+      onRemoveExtraGrant: (grant: ProfileGrant) => void;
     }
   | {
       operation: OperationEntry;
@@ -51,7 +59,18 @@ export function ObjectPanel(props: Props) {
   );
 
   if ("object" in props) {
-    const { object, ticks, codeTicks, disabled, onChange } = props;
+    const {
+      object,
+      objects,
+      ticks,
+      extraGrants,
+      codeTicks,
+      disabled,
+      onChange,
+      onRemoveExtraGrant,
+    } = props;
+    const restricted = restrictedGrants(extraGrants);
+    const others = otherGrants(extraGrants, objects);
     return (
       <section className="flex min-w-0 flex-col gap-2">
         {caption}
@@ -80,6 +99,23 @@ export function ObjectPanel(props: Props) {
           }
         />
         <p className="text-xs text-muted-foreground">{t("settings.permissions.gridNote")}</p>
+        <GrantList
+          titleKey="settings.permissions.recordRestrictions.title"
+          noteKey="settings.permissions.recordRestrictions.note"
+          rows={restricted.map((grant) => ({
+            label: restrictedGrantLabel(grant, objects),
+            grant,
+          }))}
+          disabled={disabled}
+          onRemove={onRemoveExtraGrant}
+        />
+        <GrantList
+          titleKey="settings.permissions.otherGrants.title"
+          noteKey="settings.permissions.otherGrants.note"
+          rows={others.map((grant) => ({ label: otherGrantLabel(grant), grant }))}
+          disabled={disabled}
+          onRemove={onRemoveExtraGrant}
+        />
       </section>
     );
   }

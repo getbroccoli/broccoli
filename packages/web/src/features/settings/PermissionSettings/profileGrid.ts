@@ -17,7 +17,10 @@ export type ProfileGrant = {
   scope: Scope;
   fields?: FieldLimits;
   sensitiveFields?: readonly string[];
+  onlyRecords?: Readonly<Record<string, readonly string[]>>;
 };
+
+export { otherGrants, restrictedGrants } from "./grantExtras";
 
 /** The field limits of one row: the ordinary fields its Edit reaches, and the sensitive fields its View and Edit reach. */
 export type RowFields = {
@@ -114,7 +117,9 @@ export function ticksOf(object: PermissionObject, grants: readonly ProfileGrant[
   const ticks: Ticks = {};
   const fields: Partial<Record<Scope, RowFields>> = {};
   const limits: Partial<Record<Scope, FieldLimits>> = {};
-  for (const grant of grants.filter((one) => one.object === object)) {
+  for (const grant of grants.filter(
+    (one) => one.object === object && one.onlyRecords === undefined,
+  )) {
     const { scope } = grant;
     ticks[scope] = [...(ticks[scope] ?? []), ...grant.actions];
     const reads = grant.actions.includes("read");

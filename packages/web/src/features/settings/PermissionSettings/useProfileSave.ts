@@ -13,7 +13,7 @@ import { t } from "@/i18n";
 import { type PermissionProfile, rememberProfile } from "../cache";
 import { grantInputsOf } from "./profileDraft";
 import { profileFailure } from "./profileFailure";
-import type { Ticks } from "./profileGrid";
+import type { ProfileGrant, Ticks } from "./profileGrid";
 
 type Props = {
   /** The profile as loaded; null for a new one. */
@@ -24,6 +24,7 @@ type Props = {
   label: string;
   description: string;
   ticks: Record<string, Ticks>;
+  extraGrants: readonly ProfileGrant[];
 };
 
 /**
@@ -31,7 +32,15 @@ type Props = {
  * every save writes the payload into the cached list. Says whether it saved; a refusal shows as
  * `failure`.
  */
-export function useProfileSave({ profile, objects, operations, label, description, ticks }: Props) {
+export function useProfileSave({
+  profile,
+  objects,
+  operations,
+  label,
+  description,
+  ticks,
+  extraGrants,
+}: Props) {
   // The profile just created; the loaded one stays a prop, so a change to its holders shows.
   const [justCreated, setJustCreated] = useState<PermissionProfile | null>(null);
   const stored = justCreated ?? profile;
@@ -67,7 +76,7 @@ export function useProfileSave({ profile, objects, operations, label, descriptio
   const draft = () => ({
     label: profile?.builtIn ? profile.label : label.trim(),
     description: profile?.builtIn ? null : description.trim() || null,
-    grants: grantInputsOf(objects, ticks, profile),
+    grants: grantInputsOf(objects, ticks, profile, extraGrants),
     operations,
   });
 

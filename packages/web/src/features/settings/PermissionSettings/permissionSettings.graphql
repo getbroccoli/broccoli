@@ -16,6 +16,7 @@ fragment PermissionProfileFields on PermissionProfile {
     scope
     fields
     sensitiveFields
+    onlyRecords
   }
   codeGrants {
     key
@@ -24,6 +25,7 @@ fragment PermissionProfileFields on PermissionProfile {
     scope
     fields
     sensitiveFields
+    onlyRecords
   }
 }
 
@@ -39,6 +41,14 @@ query PermissionSettings {
         name
         label
         sensitive
+      }
+      property {
+        name
+        values {
+          value
+          label
+          sensitive
+        }
       }
     }
     operations {
