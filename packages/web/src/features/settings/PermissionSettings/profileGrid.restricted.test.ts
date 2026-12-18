@@ -106,6 +106,58 @@ it("lists grants with an unknown scope, empty actions or an unknown action in th
   ]);
 });
 
+it("lists grants with a literal wildcard field list as other grants in their order", () => {
+  const objects = [{ object: "employee", actions: ["read", "create", "update"] }];
+  const ordinaryRead: ProfileGrant = { object: "employee", actions: ["read"], scope: "all" };
+  const literalRead: ProfileGrant = { ...ordinaryRead, fields: ["*"] };
+  const ordinaryCreate: ProfileGrant = { object: "employee", actions: ["create"], scope: "all" };
+  const literalCreate: ProfileGrant = { ...ordinaryCreate, fields: ["*"] };
+  const ordinaryUpdate: ProfileGrant = {
+    object: "employee",
+    actions: ["update"],
+    scope: "all",
+    fields: ["title"],
+  };
+  const literalUpdate: ProfileGrant = { ...ordinaryUpdate, fields: ["*"] };
+  const literalReadUpdate: ProfileGrant = {
+    object: "employee",
+    actions: ["read", "update"],
+    scope: "all",
+    fields: ["*"],
+  };
+
+  expect(
+    otherGrants(
+      [
+        ordinaryRead,
+        literalRead,
+        ordinaryCreate,
+        literalCreate,
+        ordinaryUpdate,
+        literalUpdate,
+        literalReadUpdate,
+      ],
+      objects,
+    ),
+  ).toEqual([literalRead, literalCreate, literalUpdate, literalReadUpdate]);
+});
+
+it("ignores an unknown action and an unknown scope in ticksOf", () => {
+  const unknownAction: ProfileGrant = {
+    object: "document",
+    actions: ["administer" as ProfileGrant["actions"][number]],
+    scope: "all",
+  };
+  const unknownScope: ProfileGrant = {
+    object: "document",
+    actions: ["read"],
+    scope: "workflow" as ProfileGrant["scope"],
+  };
+
+  expect(ticksOf("document", [unknownAction])).toEqual({});
+  expect(ticksOf("document", [unknownScope])).toEqual({});
+});
+
 function restrictedGrant(onlyRecords: unknown): ProfileGrant {
   return {
     object: "document",

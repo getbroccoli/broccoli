@@ -231,6 +231,7 @@ it("keeps a stored literal wildcard field list distinct from the wildcard", () =
   const ticks = ticksOfProfile(profile, OBJECTS);
 
   expect(gridGrants(profile.grants)).toEqual([grant]);
+  expect(ticks).toEqual({ document: {}, employee: {} });
   expect(grantInputsOf(OBJECTS, ticks, profile)).toBeUndefined();
 
   ticks.document = toggleTick(ticks.document!, "all", "read", true);
