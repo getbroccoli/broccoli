@@ -13,7 +13,7 @@ import { Plus } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { type ExpenseRowPartsFragment, MyExpensesDocument } from "../__generated__/graphql";
-import { categoryText, claimTitle, selectedTotal } from "../expenseText";
+import { categoryText, claimTitle, emptyExpensesText, selectedTotal } from "../expenseText";
 import { t } from "../i18n";
 
 import { ClaimDialog } from "./ClaimDialog";
@@ -74,6 +74,8 @@ export function MyExpenses({ showAll }: { showAll: boolean }) {
     variables: { first: PAGE },
     skip: !showAll,
   });
+  // Tells "nothing yet" from "every expense is claimed" when none waits.
+  const anyExpense = useQuery(MyExpensesDocument, { variables: { first: 1 }, skip: showAll });
   const shown = showAll ? all : notClaimed;
   const rows = shown.data?.myExpenses.edges.map(({ node }) => node);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
@@ -94,7 +96,10 @@ export function MyExpenses({ showAll }: { showAll: boolean }) {
         onRowClick={(row) =>
           void navigate({ to: "/expenses/$expenseId", params: { expenseId: row.id } })
         }
-        emptyState={showAll ? t("expenses.empty") : t("expenses.emptyNotClaimed")}
+        emptyState={emptyExpensesText({
+          showAll,
+          hasExpenses: (anyExpense.data?.myExpenses.edges.length ?? 0) > 0,
+        })}
         notice={
           shown.error && (
             <p className="text-sm text-muted-foreground">
@@ -122,7 +127,7 @@ export function MyExpenses({ showAll }: { showAll: boolean }) {
           />
         }
         toolbarEnd={
-          <Button size="sm" render={<Link to="/expenses/new" />}>
+          <Button size="sm" nativeButton={false} render={<Link to="/expenses/new" />}>
             <Plus aria-hidden />
             {t("expenses.new")}
           </Button>

@@ -56,6 +56,7 @@ export const expensesEn = {
   "expense.merchant": "Merchant",
   "expense.date": "Date",
   "expense.pickDate": "Pick a date",
+  "expense.dateInFuture": "The date can’t be after today.",
   "expense.category": "Category",
   "expense.chooseCategory": "Choose a category",
   "expense.total": "Total",

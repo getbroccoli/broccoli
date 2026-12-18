@@ -1,10 +1,10 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
-import { formatMoneyValue, weekdayDay } from "@getbroccoli/web-sdk/format";
+import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { Link, useNavigate } from "@getbroccoli/web-sdk/router";
 import { Button, DataTable, type DataTableColumn, StatusPill } from "@getbroccoli/web-sdk/ui";
 
 import { type ExpenseClaimPartsFragment, MyExpenseClaimsDocument } from "../__generated__/graphql";
-import { claimTitle } from "../expenseText";
+import { claimTitle, submittedDay } from "../expenseText";
 import { t } from "../i18n";
 
 type Row = ExpenseClaimPartsFragment;
@@ -33,12 +33,13 @@ const COLUMNS: DataTableColumn<Row>[] = [
     id: "expenses",
     header: t("expenses.column.expenses"),
     cell: (row) => row.expenses.length,
-    className: "text-right tabular-nums",
+    // Hidden on a phone, so the status fits; the claim's page lists its expenses.
+    className: "text-right tabular-nums max-sm:hidden",
   },
   {
     id: "submitted",
     header: t("expenses.column.submitted"),
-    cell: (row) => weekdayDay(row.submittedAt.slice(0, 10)),
+    cell: (row) => submittedDay(row.submittedAt),
   },
   {
     id: "status",

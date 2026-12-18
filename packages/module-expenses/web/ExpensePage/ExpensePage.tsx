@@ -13,7 +13,7 @@ import {
   UpdateExpenseDocument,
 } from "../__generated__/graphql";
 import { ClaimDialog } from "../ExpensesPage/ClaimDialog";
-import { claimTitle } from "../expenseText";
+import { claimTitle, saveFailureText } from "../expenseText";
 import { t } from "../i18n";
 
 import { DeleteExpenseButton } from "./DeleteExpenseButton";
@@ -88,7 +88,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
         initial={initial}
         locked={!notClaimed || !expense.access.canUpdate}
         saving={loading}
-        failure={payloadError?.message ?? error?.message}
+        failure={saveFailureText(payloadError) ?? error?.message}
         onDirtyChange={setDirty}
         onSave={async (values) => {
           try {

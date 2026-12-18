@@ -34,10 +34,18 @@ export function ExpensesPage() {
         className="pb-6"
       >
         <TabsList aria-label={t("expenses.title")}>
-          <TabsTab value="expenses" render={<Link to="/expenses" search={{}} />}>
+          <TabsTab
+            value="expenses"
+            nativeButton={false}
+            render={<Link to="/expenses" search={{}} />}
+          >
             {t("expenses.tab.expenses")}
           </TabsTab>
-          <TabsTab value="claims" render={<Link to="/expenses" search={{ tab: "claims" }} />}>
+          <TabsTab
+            value="claims"
+            nativeButton={false}
+            render={<Link to="/expenses" search={{ tab: "claims" }} />}
+          >
             {t("expenses.tab.claims")}
           </TabsTab>
         </TabsList>

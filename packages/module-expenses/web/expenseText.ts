@@ -1,4 +1,4 @@
-import { parseMoneyAmount, weekdayDay } from "@getbroccoli/web-sdk/format";
+import { calendarDayOf, parseMoneyAmount, weekdayDay } from "@getbroccoli/web-sdk/format";
 
 import type { ExpenseVatRate } from "./__generated__/graphql";
 import { t } from "./i18n";
@@ -53,5 +53,39 @@ export function categoryText(lines: readonly { category: { name: string } }[]): 
 
 /** A claim's title, or "Claim of Wed 9 Dec" without one. */
 export function claimTitle(claim: { title?: string | null; submittedAt: string }): string {
-  return claim.title ?? t("expenses.claimOf", { date: weekdayDay(claim.submittedAt.slice(0, 10)) });
+  return claim.title ?? t("expenses.claimOf", { date: submittedDay(claim.submittedAt) });
+}
+
+/** The London day a claim was submitted, such as "Wed 9 Dec"; the company is in the UK. */
+export function submittedDay(submittedAt: string): string {
+  return weekdayDay(calendarDayOf(new Date(submittedAt), "Europe/London"));
+}
+
+/** An empty expenses list's text; "every expense is claimed" only to someone who has expenses. */
+export function emptyExpensesText({
+  showAll,
+  hasExpenses,
+}: {
+  showAll: boolean;
+  hasExpenses: boolean;
+}): string {
+  return !showAll && hasExpenses ? t("expenses.emptyNotClaimed") : t("expenses.empty");
+}
+
+/** Why a save failed: the refused fields this form explains, else the error's message. */
+export function saveFailureText(
+  error:
+    { message: string; fields?: readonly { field: string; code: string }[] } | null | undefined,
+): string | undefined {
+  if (!error) return undefined;
+  const explained = new Set(
+    (error.fields ?? []).flatMap(({ field, code }) => fieldText(field, code)),
+  );
+  return explained.size > 0 ? [...explained].join(" ") : error.message;
+}
+
+function fieldText(field: string, code: string): string[] {
+  if (field === "spendDate" && code === "in_future") return [t("expense.dateInFuture")];
+  if (/^lines\.\d+\.amount$/.test(field)) return [t("expense.linesInvalid")];
+  return [];
 }

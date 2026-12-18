@@ -4,6 +4,7 @@ import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { toast } from "sonner";
 
 import { CreateExpenseDocument, MyExpensesDocument } from "../__generated__/graphql";
+import { saveFailureText } from "../expenseText";
 import { t } from "../i18n";
 
 import { ExpenseEditor } from "./ExpenseEditor";
@@ -30,7 +31,7 @@ export function NewExpensePage() {
         initial={newValues(companyToday())}
         locked={false}
         saving={loading}
-        failure={payloadError?.message ?? error?.message}
+        failure={saveFailureText(payloadError) ?? error?.message}
         onSave={async (values) => {
           try {
             const { expense } = await create({ variables: { input: inputOf(values) } });

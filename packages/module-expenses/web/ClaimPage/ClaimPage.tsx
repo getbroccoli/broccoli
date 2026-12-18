@@ -1,11 +1,11 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
-import { formatMoneyValue, weekdayDay } from "@getbroccoli/web-sdk/format";
+import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { useParams } from "@getbroccoli/web-sdk/router";
 import { Skeleton, StatusPill } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
 import { ExpenseClaimDocument } from "../__generated__/graphql";
-import { claimTitle } from "../expenseText";
+import { claimTitle, submittedDay } from "../expenseText";
 import { t } from "../i18n";
 
 import { ClaimExpenses } from "./ClaimExpenses";
@@ -29,7 +29,7 @@ export function ClaimPage() {
     );
   }
   const title = claimTitle(claim);
-  const submitted = weekdayDay(claim.submittedAt.slice(0, 10));
+  const submitted = submittedDay(claim.submittedAt);
 
   return (
     <>
