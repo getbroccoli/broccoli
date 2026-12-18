@@ -28,6 +28,14 @@ interface RecordTypeBasics {
    * rights; a type with them off refuses every attachment path as a type nobody registered.
    */
   attachments?: boolean;
+  /**
+   * Short notes for an approval of these records, as this reader may see them. Absent when the
+   * type has none. Core does not call it for a title-only read.
+   */
+  approvalNotes?(
+    ctx: SecurityContext,
+    ids: readonly string[],
+  ): Promise<Map<string, readonly string[]>>;
   /** True when people may label these records with the instance's shared labels. */
   labels?: boolean;
   /**
