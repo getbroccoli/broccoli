@@ -87,7 +87,12 @@ export function expenseRecordType(orm: Orm): RecordTypeRegistration {
       new Map((await repository.findByIds(ids)).map((row) => [row.id, row])),
     subjectsOf: async (ids) =>
       new Map((await repository.findByIds(ids)).map(({ id, employeeId }) => [id, employeeId])),
-    permissions: { object: EXPENSE, editableFields: [] },
+    // Saved only through the expense's own update mutation, which refuses a claimed expense.
+    permissions: {
+      object: EXPENSE,
+      editableFields: ["spendDate", "merchant", "description", "lines"],
+      updateFieldsByAction: true,
+    },
     property: expenseProperty(orm),
     attachments: true,
   };

@@ -1,7 +1,10 @@
 import { expect, signInEmployee, test, type Browser } from "#test/support";
 
 const CREATE = `mutation Create($input: ExpenseCreateInput!) { expenses {
-  create(input: $input) { expense { id total { minor } vat { minor } } error { __typename } }
+  create(input: $input) {
+    expense { id total { minor } vat { minor } access { canUpdate canDelete } }
+    error { __typename }
+  }
 } }`;
 
 const CLAIM = `mutation Claim($input: ExpenseClaimInput!) { expenses {
@@ -24,7 +27,11 @@ test("an employee adds two receipts, claims them with a title, sees it submitted
     { categoryId: await categoryId(amira.browser, "Accommodation"), amount: "96.00" },
     { categoryId: meals, amount: "12.00", vatRate: "ZERO_RATED" },
   ]);
-  expect(hotel).toMatchObject({ total: { minor: "10800" }, vat: { minor: "1600" } });
+  expect(hotel).toMatchObject({
+    total: { minor: "10800" },
+    vat: { minor: "1600" },
+    access: { canUpdate: true, canDelete: true },
+  });
   const lunch = await recordExpense(amira.browser, "Pret", [{ categoryId: meals, amount: "9.60" }]);
 
   const claimed = await amira.browser.graphql(CLAIM, {

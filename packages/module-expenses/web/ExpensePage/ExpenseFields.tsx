@@ -39,14 +39,17 @@ export function ExpenseFields({ values, onChange, categories, currency, disabled
         />
       </Row>
       <Row id="expense-date" label={t("expense.date")}>
-        <DatePicker
-          id="expense-date"
-          aria-label={t("expense.date")}
-          value={values.spendDate}
-          placeholder={t("expense.pickDate")}
-          onChange={(spendDate) => set({ spendDate })}
-          disabled={disabled}
-        />
+        {/* A row, so the picker's flex-1 widens it instead of squashing its height. */}
+        <div className="flex">
+          <DatePicker
+            id="expense-date"
+            aria-label={t("expense.date")}
+            value={values.spendDate}
+            placeholder={t("expense.pickDate")}
+            onChange={(spendDate) => set({ spendDate })}
+            disabled={disabled}
+          />
+        </div>
       </Row>
       {!values.split && (
         <>

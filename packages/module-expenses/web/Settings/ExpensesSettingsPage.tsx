@@ -22,13 +22,8 @@ export function ExpensesSettingsPage() {
 
   return (
     <>
-      <header className="flex flex-col gap-1 pb-6">
-        <title>{`${t("settings.expenses.title")} · ${t("app.name")}`}</title>
-        <h1 tabIndex={-1} className="text-[26px] leading-tight font-semibold outline-none">
-          {t("settings.expenses.title")}
-        </h1>
-        <p className="text-sm text-muted-foreground">{t("settings.expenses.subtitle")}</p>
-      </header>
+      {/* The settings frame shows the page's heading. */}
+      <p className="pb-6 text-sm text-muted-foreground">{t("settings.expenses.subtitle")}</p>
       <section aria-labelledby="expense-categories" className="flex max-w-3xl flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <h2 id="expense-categories" className="text-[15px] font-semibold">
