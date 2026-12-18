@@ -27,6 +27,33 @@ test("claims two expenses together under a title", async ({ orm, seed }) => {
   ]);
 });
 
+test("lists a claim's expenses earliest spend first", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const taxi = await recordMeal(services, employee.ctx, {
+    merchant: "Taxi",
+    spendDate: "2026-12-07",
+  });
+  const lner = await recordMeal(services, employee.ctx, {
+    merchant: "LNER",
+    spendDate: "2026-12-04",
+  });
+  const hotel = await recordMeal(services, employee.ctx, {
+    merchant: "Premier Inn",
+    spendDate: "2026-12-05",
+  });
+  const claim = await services.claims.claimExpenses(employee.ctx, {
+    expenseIds: [taxi.id, lner.id, hotel.id],
+    title: null,
+  });
+
+  const listed = (await services.expenses.readClaimExpenses(employee.ctx, [claim.id])).get(
+    claim.id,
+  );
+
+  expect(listed?.map(({ merchant }) => merchant)).toEqual(["LNER", "Premier Inn", "Taxi"]);
+});
+
 test("shows the claim under the employee's claims as submitted", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const employee = await expensesEmployee(orm, seed);

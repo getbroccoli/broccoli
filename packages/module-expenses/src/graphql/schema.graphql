@@ -103,7 +103,7 @@ type ExpenseClaim implements AnyRecord {
   "What gets paid: the submitted total, a withdrawn claim keeps it; once decided, the approved expenses' sum."
   total: ExpenseMoney!
   submittedAt: DateTime!
-  "Its expenses, rejected ones too until claimed again, newest spend first; none once withdrawn."
+  "Its expenses, rejected ones too until claimed again, earliest spend first; none once withdrawn."
   expenses: [Expense!]!
 }
 

@@ -53,13 +53,19 @@ const NEWEST_SPEND_FIRST = keysetOrder(
   true,
 );
 
+const EARLIEST_SPEND_FIRST = keysetOrder(
+  [{ expression: sql`${expenses.spendDate}`, descending: false }],
+  sql`${expenses.id}`,
+  false,
+);
+
 export interface ExpenseRepository {
   /** Stores a not-claimed, unshared expense with its lines. */
   insert(employeeId: string, fields: ExpenseFields): Promise<StoredExpense>;
   /** The expenses among these ids that `readable` lets through, if given. */
   findByIds(ids: readonly string[], readable?: Condition): Promise<StoredExpense[]>;
   /**
-   * The expenses in these claims or rejected out of them that `readable` lets through, newest
+   * The expenses in these claims or rejected out of them that `readable` lets through, earliest
    * spend first.
    */
   findByClaimIds(claimIds: readonly string[], readable: Condition): Promise<StoredExpense[]>;
@@ -127,7 +133,7 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
                 readable,
               ),
             )
-            .orderBy(...orderByKeyset(NEWEST_SPEND_FIRST)),
+            .orderBy(...orderByKeyset(EARLIEST_SPEND_FIRST)),
     lockByIds: async (ids) =>
       ids.length === 0
         ? []

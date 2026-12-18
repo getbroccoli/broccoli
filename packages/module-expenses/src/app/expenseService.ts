@@ -46,7 +46,7 @@ export interface ExpenseService {
   deleteExpense(ctx: SecurityContext, expenseId: string): Promise<void>;
   /** The expenses among these ids the caller may read, by id. */
   readExpenses(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, ExpenseView>>;
-  /** The expenses the caller may read in each of these claims, newest spend first, by claim id. */
+  /** The expenses the caller may read in each of these claims, earliest spend first, by claim id. */
   readClaimExpenses(
     ctx: SecurityContext,
     claimIds: readonly string[],
