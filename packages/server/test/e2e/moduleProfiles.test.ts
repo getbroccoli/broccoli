@@ -24,6 +24,11 @@ exampleTest(
       data: {
         moduleProfiles: [
           {
+            id: "expenses.FINANCE",
+            label: "Finance",
+            description: "Pays expense claims, undoes a payment and sends expenses back.",
+          },
+          {
             id: "acme.example.COORDINATOR",
             label: "Coordinator",
             description: "Views and updates shared items across assignees.",
@@ -125,7 +130,7 @@ exampleTest(
   },
 );
 
-test("with the example module absent a signed-in Coordinator sees only EMPLOYEE and no module profiles", async ({
+test("with the example module absent a signed-in Coordinator sees only the EMPLOYEE permission profile and the expenses module profile", async ({
   env,
 }) => {
   await env.seed.owner();
@@ -134,7 +139,10 @@ test("with the example module absent a signed-in Coordinator sees only EMPLOYEE 
   const response = await ana.browser.graphql("{ me { permissionProfiles } moduleProfiles { id } }");
 
   expect(await response.json()).toEqual({
-    data: { me: { permissionProfiles: ["EMPLOYEE"] }, moduleProfiles: [] },
+    data: {
+      me: { permissionProfiles: ["EMPLOYEE"] },
+      moduleProfiles: [{ id: "expenses.FINANCE" }],
+    },
   });
 });
 
