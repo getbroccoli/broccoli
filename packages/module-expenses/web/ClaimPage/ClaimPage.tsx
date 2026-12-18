@@ -65,7 +65,9 @@ export function ClaimPage() {
           {claim.expenses.length > 0 ? (
             <ClaimExpenses expenses={claim.expenses} />
           ) : (
-            <p className="text-sm text-muted-foreground">{t("claim.noExpenses")}</p>
+            <p className="rounded-xl border border-border px-4 py-3 text-sm text-muted-foreground">
+              {t("claim.noExpenses")}
+            </p>
           )}
         </section>
         <dl className="flex flex-col gap-4 text-sm lg:order-none">

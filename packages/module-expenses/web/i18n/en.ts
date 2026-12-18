@@ -105,6 +105,7 @@ export const expensesEn = {
   "settings.expenses.title": "Expenses",
   "settings.expenses.subtitle": "How your company claims and pays back expenses.",
   "settings.expenses.categories": "Categories",
+  "settings.expenses.empty": "No categories yet.",
   "settings.expenses.category": "Category",
   "settings.expenses.add": "Add category",
   "settings.expenses.ledgerCode": "Ledger code {code}",
