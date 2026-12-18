@@ -206,7 +206,7 @@ it("a built-in Employee save keeps every document grant", () => {
 });
 
 it("a built-in Employee save keeps its bank_account grant", () => {
-  const saved = builtInChanges(EMPLOYEE, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT, catalog);
+  const saved = builtInChanges(EMPLOYEE, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT);
 
   const bankKeys = effectiveGrants(EMPLOYEE, { removed: saved.removed, added: [] })
     .filter(({ object }) => object === "bank_account")

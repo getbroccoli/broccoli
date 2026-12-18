@@ -82,6 +82,7 @@ const HR = {
   peopleCount: 0,
   operations: [],
   updatedAt: "2026-12-10T00:00:00.000Z",
+  coreGrants: [],
   codeGrants: [],
   codeOperations: [],
   grants: [

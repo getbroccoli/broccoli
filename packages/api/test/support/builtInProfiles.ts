@@ -46,6 +46,7 @@ export const EMPLOYEE_GRID: GridGrant[] = [
     scope: "all_reports",
     onlyRecords: { category: ["certificates", "performance_review"] },
   },
+  { object: "bank_account", actions: ["read", "update"], scope: "self" },
 ];
 
 /** Employee's grid with All reports Edit unticked: managers no longer edit their reports. */

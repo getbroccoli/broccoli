@@ -58,9 +58,30 @@ it("counts a restricted document grant as covering Documents", () => {
   expect(profileCoverage(custom, OBJECTS, OPERATIONS)).toBe("Documents");
 });
 
+it("names a module profile's core grant as Bank details from its module", () => {
+  const finance = profileWith({
+    key: "acme.example.FINANCE",
+    coreGrants: [grant("bank_account", "all")],
+  });
+
+  expect(profileCoverage(finance, OBJECTS, OPERATIONS)).toBe("Bank details · from Example");
+});
+
+it("names a module profile's groups before its core grant", () => {
+  const finance = profileWith({
+    key: "example.FINANCE",
+    grants: [grant("employee", "all")],
+    coreGrants: [grant("bank_account", "all")],
+  });
+
+  expect(profileCoverage(finance, OBJECTS, OPERATIONS)).toBe(
+    "People · Bank details · from Example",
+  );
+});
+
 type CoveredProfile = Pick<
   PermissionProfile,
-  "key" | "builtIn" | "grants" | "codeGrants" | "operations"
+  "key" | "builtIn" | "grants" | "coreGrants" | "codeGrants" | "operations"
 >;
 
 function profileWith(profile: Partial<CoveredProfile>): CoveredProfile {
@@ -68,6 +89,7 @@ function profileWith(profile: Partial<CoveredProfile>): CoveredProfile {
     key: "custom.00000000-0000-4000-8000-000000000001",
     builtIn: false,
     grants: [],
+    coreGrants: [],
     codeGrants: [],
     operations: [],
     ...profile,
