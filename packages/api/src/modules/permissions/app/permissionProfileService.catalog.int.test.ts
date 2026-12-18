@@ -34,7 +34,10 @@ test("keeps a stored grant on an object the catalog no longer offers when the ed
     actions: ["delete"],
     scope: "direct_reports",
   });
-  expect(saved.grants).toContainEqual(retired);
+  expect(saved.grants).toContainEqual({
+    ...retired,
+    key: expect.stringMatching(/^custom\./) as string,
+  });
 
   const profile = (await service.readProfiles(ADMIN)).find(({ key: k }) => k === key)!;
   expect(profile.grants).toEqual(saved.grants);

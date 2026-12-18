@@ -1,15 +1,27 @@
+import type { Orm } from "@getbroccoli/sdk/db";
 import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 
 import {
   ADMIN,
+  documentRecordTypeFor,
+  employeeRecordType,
   expect,
   permissionProfileService,
   readProfileDefinitions,
   test,
 } from "#test/support";
 
+function serviceOn(orm: Orm) {
+  return permissionProfileService(orm, {
+    recordTypes: () => ({
+      employee: employeeRecordType(orm),
+      document: documentRecordTypeFor(orm),
+    }),
+  });
+}
+
 test("stores and reads back a document grant restricted to categories", async ({ orm }) => {
-  const service = permissionProfileService(orm);
+  const service = serviceOn(orm);
   const grant = {
     object: "document",
     actions: ["read"],
@@ -30,7 +42,7 @@ test("stores and reads back a document grant restricted to categories", async ({
 test("logs a changed document restriction and ignores onlyRecords value order on save", async ({
   orm,
 }) => {
-  const service = permissionProfileService(orm);
+  const service = serviceOn(orm);
   const grant = {
     object: "document",
     actions: ["read"],
@@ -82,7 +94,7 @@ test("logs a changed document restriction and ignores onlyRecords value order on
 test("removing an Admin copy's sensitive document grant leaves only the plain grant", async ({
   orm,
 }) => {
-  const service = permissionProfileService(orm);
+  const service = serviceOn(orm);
   const copy = await service.duplicateProfile(ADMIN, { key: "ADMIN" });
   const sensitiveCategories = ["right_to_work", "identity", "fit_notes", "disciplinary"];
   expect(

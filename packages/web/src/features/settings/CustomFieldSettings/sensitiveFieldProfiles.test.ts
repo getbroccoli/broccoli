@@ -38,6 +38,7 @@ const OBJECTS = [
       { name: "jobTitle", label: null, sensitive: false },
       { name: SALARY_BAND, label: "Salary band", sensitive: true },
     ],
+    property: null,
   },
 ];
 
@@ -85,6 +86,7 @@ const FORMER_HR = {
       scope: "all",
       fields: null,
       sensitiveFields: [SALARY_BAND],
+      onlyRecords: null,
     },
   ],
 };
@@ -104,6 +106,7 @@ const FORMER_PAYROLL = {
       scope: "all",
       fields: null,
       sensitiveFields: [],
+      onlyRecords: null,
     },
   ],
 };

@@ -181,7 +181,7 @@ function stored(
     fields: null,
     sensitiveFields: null,
     ...overrides,
-    onlyRecords: (overrides.onlyRecords ?? null) as StoredGrant["onlyRecords"],
+    onlyRecords: overrides.onlyRecords ?? null,
   };
 }
 

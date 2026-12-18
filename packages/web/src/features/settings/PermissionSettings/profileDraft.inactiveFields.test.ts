@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
-import { grantInputsOf, ticksOfProfile } from "./profileDraft";
-import { toggleEditField, toggleTick } from "./profileGrid";
+import { grantInputsOf, ticksOfProfile, toggleTick } from "./profileDraft";
+import { toggleEditField } from "./profileGrid";
 
 it("keeps the stored names of inactive fields the editor no longer lists", () => {
   const objects = [EMPLOYEE_OBJECT];

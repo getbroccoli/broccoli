@@ -94,10 +94,11 @@ it("sameGrants ignores onlyRecords key and value order", () => {
   expect(sameGrants(left, right)).toBe(true);
 });
 
-it.each([
+const RESTRICTIONS: readonly { name: string; onlyRecords: ProfileGrant["onlyRecords"] }[] = [
   { name: "value", onlyRecords: { category: ["contract"] } },
   { name: "property", onlyRecords: { shared: ["certificates"] } },
-])("sameGrants tells apart a different onlyRecords $name", ({ onlyRecords }) => {
+];
+it.each(RESTRICTIONS)("sameGrants tells apart a different onlyRecords $name", ({ onlyRecords }) => {
   const base: ProfileGrant = {
     object: "document",
     actions: ["read"],

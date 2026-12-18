@@ -50,7 +50,7 @@ test("lists the document category property and labels, and no property for emplo
     values: expect.arrayContaining([
       { value: "contract", label: "Contract", sensitive: false },
       { value: "fit_notes", label: "Fit notes", sensitive: true },
-    ]),
+    ]) as unknown,
   });
   expect(objects.find(({ object }) => object === "employee")?.property).toBeNull();
 });
@@ -178,7 +178,7 @@ test("omitting a restricted document grant removes it and logs the grant change"
       actions: ["read"],
       scope: "self",
       onlyRecords: {
-        category: expect.arrayContaining(["certificates", "performance_review"]),
+        category: expect.arrayContaining(["certificates", "performance_review"]) as unknown,
       },
     }),
   );
