@@ -1,7 +1,6 @@
 export {
   describeGrants,
   describeOperations,
-  hiddenStoredGrants,
   hiddenStoredOperations,
   parseOperations,
   sameGrants,

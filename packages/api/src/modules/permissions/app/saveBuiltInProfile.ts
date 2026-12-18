@@ -27,7 +27,6 @@ import {
   definedLabel,
   describeGrants,
   describeOperations,
-  hiddenStoredGrants,
   hiddenStoredOperations,
   parseOperations,
   sameGrants,
@@ -133,9 +132,16 @@ function storedChanges(
   grantCatalog: PermissionCatalog,
   operationCatalog: readonly Operation[],
 ): StoredChanges {
-  const submitted = grants === undefined ? undefined : parseCustomGrants(grants, grantCatalog);
+  const submitted =
+    grants === undefined
+      ? undefined
+      : parseCustomGrants(
+          grants,
+          grantCatalog,
+          effectiveGrants(definition.grants, row ?? NO_CHANGES),
+        );
   return {
-    ...changedGrants(definition, row, submitted, grantCatalog),
+    ...changedGrants(definition, row, submitted),
     ...changedOperations(definition, row, operations, operationCatalog),
   };
 }
@@ -145,24 +151,18 @@ function changedGrants(
   definition: ProfileDefinition,
   row: StoredPermissionProfile | null,
   submitted: readonly DraftGrant[] | undefined,
-  grantCatalog: PermissionCatalog,
 ): Pick<StoredChanges, "removed" | "added"> {
   const removed = row?.removed ?? [];
   const added = row?.added ?? [];
   if (submitted === undefined) {
     return { removed, added };
   }
-  const { removed: dropped, added: copies } = builtInChanges(
-    definition.grants,
-    submitted,
-    grantCatalog,
-  );
+  const { removed: dropped, added: copies } = builtInChanges(definition.grants, submitted);
   const codeKeys = new Set(definition.grants.map(({ key }) => key));
   return {
-    // A removed key code does not have now stays, so a returning module's grant stays off; so does
-    // a stored grant the editor cannot offer.
+    // A removed key code does not have now stays, so a returning module's grant stays off.
     removed: [...removed.filter((key) => !codeKeys.has(key)), ...dropped],
-    added: [...hiddenStoredGrants(added, grantCatalog), ...grantsToStore(copies)],
+    added: grantsToStore(copies),
   };
 }
 

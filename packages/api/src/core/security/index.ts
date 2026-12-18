@@ -22,6 +22,7 @@ export {
 export {
   assembleProfiles,
   builtInChanges,
+  canonicalOnlyRecords,
   customProfileKey,
   declaredOperations,
   effectiveGrants,

@@ -64,6 +64,8 @@ type PermissionGrant {
   fields: [String!]
   "The sensitive fields the listed read or write actions reach; only a grant naming one reaches it."
   sensitiveFields: [String!]
+  "The registered property values the grant is narrowed to, one property per grant; malformed stored values show as stored."
+  onlyRecords: JSON
 }
 
 "One object the advanced editor offers."
@@ -74,6 +76,24 @@ type PermissionObjectCatalogEntry {
   actions: [String!]!
   "The fields a grant may name: its ordinary editable fields, then its sensitive ones."
   fields: [PermissionCatalogField!]!
+  "The registered property its records narrow by, with its values; null when it registers none."
+  property: PermissionObjectProperty
+}
+
+"The registered property of a permission object whose grants may narrow by onlyRecords."
+type PermissionObjectProperty {
+  "The property key grants name, such as `category`."
+  name: String!
+  "Every value the property holds: its static values, or the live ones loaded."
+  values: [PermissionObjectPropertyValue!]!
+}
+
+"One value of a permission object's registered property."
+type PermissionObjectPropertyValue {
+  value: String!
+  label: String!
+  "Whether a grant without onlyRecords withholds this value."
+  sensitive: Boolean!
 }
 
 "One field the advanced editor's field list offers."
@@ -98,6 +118,8 @@ input PermissionGrantInput {
   fields: [String!]
   "The sensitive fields the listed read or write actions reach; a grant listing `update` with any also lists `read`."
   sensitiveFields: [String!]
+  "The registered property values the grant is narrowed to, one property per grant."
+  onlyRecords: JSON
 }
 
 input PermissionProfileCreateInput {

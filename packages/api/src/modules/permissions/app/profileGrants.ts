@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 
 import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
-import type { ProfileDefinitions, RecordAction } from "@getbroccoli/sdk/security";
+import type {
+  PermissionObject,
+  ProfileDefinitions,
+  RecordAction,
+} from "@getbroccoli/sdk/security";
 
 import type { CustomFields } from "../../../core/customFields";
 import {
@@ -9,6 +13,7 @@ import {
   customProfileKey,
   type DeclaredOperation,
   permissionCatalog,
+  permissionObjectProperty,
   registrationsByObject,
   type PermissionCatalog,
   type StoredGrant,
@@ -22,11 +27,25 @@ export interface PermissionCatalogField {
   sensitive: boolean;
 }
 
+/** One value of a permission object's registered property, with its label and whether a plain grant withholds it. */
+export interface PermissionObjectPropertyValue {
+  value: string;
+  label: string;
+  sensitive: boolean;
+}
+
+/** The registered property a permission object's records narrow by, with its values. */
+export interface PermissionObjectPropertyEntry {
+  name: string;
+  values: PermissionObjectPropertyValue[];
+}
+
 /** What the grid offers for one permission object. */
 export interface PermissionObjectCatalogEntry {
   object: string;
   actions: RecordAction[];
   fields: PermissionCatalogField[];
+  property: PermissionObjectPropertyEntry | null;
 }
 
 /** One operation the editor may allow, with the module that owns it and its label for the module's ones. */
@@ -85,26 +104,47 @@ export function profileGrantCatalog(
   });
 }
 
-/** The catalog's objects with their fields labelled for the editor's field list. */
-export function permissionObjects(
+/** The catalog's objects with their fields labelled for the editor's field list and their registered property's values. */
+export async function permissionObjects(
   catalog: PermissionCatalog,
   recordTypes: RecordTypeRegistry,
   customFields: CustomFields,
-): PermissionObjectCatalogEntry[] {
+): Promise<PermissionObjectCatalogEntry[]> {
   const registrations = registrationsByObject(recordTypes);
-  return Object.entries(catalog).map(([object, { actions, fields, sensitiveFields }]) => {
-    const registration = registrations.get(object);
-    const labels = new Map(
-      (registration ? customFields.activeFields(registration.recordType) : []).map(
-        ({ id, label }) => [id, label],
-      ),
-    );
-    const described = (sensitive: boolean) =>
-      (sensitive ? sensitiveFields : fields).map((name) => ({
-        name,
-        label: labels.get(name) ?? null,
-        sensitive,
-      }));
-    return { object, actions: [...actions], fields: [...described(false), ...described(true)] };
-  });
+  return Promise.all(
+    Object.entries(catalog).map(async ([object, { actions, fields, sensitiveFields }]) => {
+      const registration = registrations.get(object);
+      const labels = new Map(
+        (registration ? customFields.activeFields(registration.recordType) : []).map(
+          ({ id, label }) => [id, label],
+        ),
+      );
+      const described = (sensitive: boolean) =>
+        (sensitive ? sensitiveFields : fields).map((name) => ({
+          name,
+          label: labels.get(name) ?? null,
+          sensitive,
+        }));
+      return {
+        object,
+        actions: [...actions],
+        fields: [...described(false), ...described(true)],
+        property: await propertyOf(recordTypes, object),
+      };
+    }),
+  );
+}
+
+/** The object's registered property with its static or live values, or null when it registers none. */
+async function propertyOf(
+  recordTypes: RecordTypeRegistry,
+  object: string,
+): Promise<PermissionObjectPropertyEntry | null> {
+  const property = permissionObjectProperty(recordTypes, object as PermissionObject);
+  if (!property) return null;
+  const values = "values" in property ? property.values : await property.loadValues();
+  return {
+    name: property.name,
+    values: values.map(({ value, label, sensitive }) => ({ value, label, sensitive })),
+  };
 }

@@ -64,7 +64,7 @@ export interface EditableProfile {
 export interface PermissionProfileService {
   /** Needs MANAGE_PERMISSIONS and the caller's own identity. Built-in profiles first, then module profiles, then custom ones by label, each with its people count. */
   readProfiles(ctx: SecurityContext): Promise<EditableProfile[]>;
-  /** What the grid offers: every permission object with the actions it supports and the fields it lists. Needs MANAGE_PERMISSIONS and the caller's own identity. */
+  /** What the grid offers: every permission object with the actions it supports, the fields it lists and its registered property's values. Needs MANAGE_PERMISSIONS and the caller's own identity. */
   readObjects(ctx: SecurityContext): Promise<PermissionObjectCatalogEntry[]>;
   /** Every operation the editor may allow, in code Admin's order. Needs MANAGE_PERMISSIONS and the caller's own identity. */
   readOperations(ctx: SecurityContext): Promise<OperationCatalogEntry[]>;
@@ -75,10 +75,9 @@ export interface PermissionProfileService {
   ): Promise<EditableProfile>;
   /**
    * Needs MANAGE_PERMISSIONS and the caller's own identity. A custom profile replaces its label,
-   * description and the grants the grid offers, keeping the stored grants it cannot show (an object
-   * it no longer offers, Add outside Everyone); a built-in keeps code's label and description and
-   * stores only its grant and operation changes. Without `grants` or `operations`, keeps every
-   * stored one.
+   * description and grants, so a stored grant the submitted list omits is removed; a built-in keeps
+   * code's label and description and stores only its grant and operation changes. Without `grants`
+   * or `operations`, keeps every stored one.
    */
   saveProfile(
     ctx: SecurityContext,
@@ -140,7 +139,6 @@ export function createPermissionProfileService({
       return readProfiles(ctx, orm, definitions);
     },
 
-    // eslint-disable-next-line @typescript-eslint/require-await -- refusals reject, as callers await them.
     async readObjects(ctx) {
       ctx.require("MANAGE_PERMISSIONS");
       ctx.requireOwnIdentity();

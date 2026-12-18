@@ -16,10 +16,10 @@ interface ObjectRegistration {
 }
 
 /**
- * Every object Admin grants, with its actions and the fields a grant may name: its record type's
- * editable and sensitive fields now, and the stored ones `stillNamed` adds, so a grant keeps a field
- * that became inactive; `act_as` is offered only on employees. Read per call, so a field made
- * sensitive later shows without a restart.
+ * Every object Admin grants, with its actions, its registered property and the fields a grant may
+ * name: its record type's editable and sensitive fields now, and the stored ones `stillNamed` adds,
+ * so a grant keeps a field that became inactive; `act_as` is offered only on employees. Read per
+ * call, so a field made sensitive later shows without a restart.
  */
 export function permissionCatalog(
   definitions: ProfileDefinitions,
@@ -27,26 +27,19 @@ export function permissionCatalog(
   stillNamed?: (recordType: RecordType) => StillNamedFields,
 ): PermissionCatalog {
   const registrations = registrationsByObject(recordTypes);
-  const narrowedObjects = new Set(
-    Object.values(definitions).flatMap((profile) =>
-      (profile?.grants ?? []).flatMap(({ object, onlyRecords }) =>
-        onlyRecords === undefined ? [] : [object],
-      ),
-    ),
-  );
   const catalog = new Map<
     string,
-    { actions: RecordAction[]; fields: string[]; sensitiveFields: string[] }
+    PermissionCatalog[string] & { actions: RecordAction[] }
   >();
   for (const grant of definitions.ADMIN.grants) {
-    // shortcut: The editor cannot preserve onlyRecords. Offer these objects once it can.
-    if (grant.object === "document" || narrowedObjects.has(grant.object)) continue;
     // Bank details are granted only by code: built-in profiles and module core grants.
     if (grant.object === "bank_account") continue;
     const registration = registrations.get(grant.object);
+    const property = permissionObjectProperty(recordTypes, grant.object);
     const entry = catalog.get(grant.object) ?? {
       actions: [],
       ...offeredFields(registration, stillNamed),
+      ...(property ? { property: { name: property.name } } : {}),
     };
     for (const action of grant.actions) {
       if (action === "act_as" && grant.object !== "employee") continue;
