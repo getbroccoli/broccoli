@@ -1,8 +1,8 @@
 import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
 import { type Connection, type PageArgs, paginate, type Tx } from "@getbroccoli/sdk/db";
 import type { Money } from "@getbroccoli/sdk/money";
-import type { FieldChange } from "@getbroccoli/sdk/records";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import type { FieldChange, HistoryLine } from "@getbroccoli/sdk/records";
+import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   CLAIM_SORT_VALUES,
@@ -11,8 +11,9 @@ import {
   type StoredClaim,
   type StoredExpense,
 } from "../db";
+import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
 import type { ExpensesDependencies } from "./dependencies";
-import { EXPENSE, EXPENSE_RECORD_TYPE, expenseRecordValue } from "./expenseRecordType";
+import { EXPENSE, EXPENSE_RECORD_TYPE, expenseRecordValue, isClaimable } from "./expenseRecordType";
 
 /** Most expenses one claim takes. */
 const MAX_CLAIM_EXPENSES = 100;
@@ -26,22 +27,32 @@ export interface ClaimView extends Omit<StoredClaim, "totalMinor" | "totalCurren
   expenseCount: number;
 }
 
-/** An employee's claims: expenses sent together to be paid back, and withdrawn again. */
+/** An employee's claims: expenses sent together to be approved and paid back, or withdrawn. */
 export interface ClaimService {
   /**
-   * Submits the caller's not-claimed expenses as one claim, shared from now on. NOT_FOUND for an
-   * expense that is not the caller's, CONFLICT for one already waiting in a claim.
+   * Submits the caller's not-claimed or rejected expenses as one claim, shared from now on, and
+   * asks their manager to approve it. NOT_FOUND for an expense that is not the caller's, CONFLICT
+   * for one already in a claim.
    */
   claimExpenses(
     ctx: SecurityContext,
     input: { expenseIds: readonly string[]; title: string | null },
   ): Promise<ClaimView>;
-  /** Withdraws a submitted claim: its expenses go back to not claimed, its total stays. */
+  /**
+   * Withdraws a submitted claim and its approval: its expenses go back to not claimed, its total
+   * stays.
+   */
   withdrawClaim(ctx: SecurityContext, claimId: string): Promise<ClaimView>;
   /** The caller's own claims, newest first. */
   listOwnClaims(ctx: SecurityContext, page: PageArgs): Promise<Connection<ClaimView>>;
-  /** The claims among these ids the caller may read, by id. */
+  /** The claims among these ids the caller may read, their approvers' too, by id. */
   readClaims(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, ClaimView>>;
+  /** A claim's history, newest first, for who may read the claim. */
+  readHistory(
+    ctx: SecurityContext,
+    claimId: string,
+    args: PageArgs,
+  ): Promise<Connection<HistoryLine>>;
 }
 
 export function createClaimService({
@@ -49,6 +60,8 @@ export function createClaimService({
   transact,
   logger,
   records,
+  approvals,
+  employees,
 }: Omit<ExpensesDependencies, "companyCurrency">): ClaimService {
   const views = async (claims: readonly StoredClaim[]) => {
     const counts = await claimRepository(orm).countExpenses(claims.map(({ id }) => id));
@@ -73,6 +86,7 @@ export function createClaimService({
       })),
     });
   return {
+    readHistory: (ctx, claimId, args) => records.readHistory(ctx, CLAIM_RECORD_TYPE, claimId, args),
     async claimExpenses(caller, input) {
       const employeeId = ownEmployeeId(caller);
       const ids = claimedIds(input.expenseIds);
@@ -96,6 +110,16 @@ export function createClaimService({
           claimId: created.id,
           changes: new Map(expenses.map((expense) => [expense.id, claimedChanges(expense)])),
         });
+        const employee = (await employees.trusted(tx).read([employeeId])).get(employeeId);
+        await approvals.trusted(tx).requestApproval({
+          approvalProcessKey: "manager_approval",
+          record: { recordType: CLAIM_RECORD_TYPE, recordId: created.id },
+          requesterEmployeeId: employeeId,
+          title: approvalTitle(`${employee?.firstName} ${employee?.lastName}`, title, ids.length),
+          // In the order the employee picked them, so the task lists them as they did.
+          items: ids.map((recordId) => ({ record: { recordType: EXPENSE_RECORD_TYPE, recordId } })),
+          requireRejectReason: true,
+        });
         return created;
       });
       logger.info({ claimId: claim.id, expenseCount: ids.length }, "Submitted an expense claim");
@@ -112,6 +136,13 @@ export function createClaimService({
         if (claim.status !== "submitted") {
           throw new ApplicationError("CONFLICT", "This claim is no longer submitted.");
         }
+        const employee = (await employees.trusted(tx).read([claim.employeeId])).get(
+          claim.employeeId,
+        );
+        await approvals.trusted(tx).cancelApproval(ctx, {
+          record: { recordType: CLAIM_RECORD_TYPE, recordId: claim.id },
+          reason: `${employee?.firstName} withdrew this claim.`,
+        });
         const released = await expenseRepository(tx).releaseClaim(claim.id);
         const change = { field: "status", oldValue: "submitted", newValue: "not_claimed" };
         await appendHistory(tx, ctx, {
@@ -139,8 +170,9 @@ export function createClaimService({
     },
     async readClaims(ctx, ids) {
       const claims = await claimRepository(orm).findByIds(ids.flatMap((id) => parseUuid(id) ?? []));
-      const own = claims.filter((claim) => isOwn(ctx, claim));
-      return new Map((await views(own)).map((view) => [view.id, view]));
+      const scope = await ctx.recordScope(CLAIM, "read");
+      const readable = claims.filter(({ employeeId }) => isInRecordScope(scope, employeeId));
+      return new Map((await views(readable)).map((view) => [view.id, view]));
     },
   };
 }
@@ -149,7 +181,7 @@ function claimView({ totalMinor, totalCurrency, ...claim }: StoredClaim, expense
   return { ...claim, total: { minor: totalMinor, currency: totalCurrency }, expenseCount };
 }
 
-/** Claims are their employee's alone until approvers and finance read them. */
+/** Only its employee withdraws a claim. */
 function isOwn(ctx: SecurityContext, claim: StoredClaim): boolean {
   return claim.employeeId === ctx.user?.employeeId;
 }
@@ -192,8 +224,8 @@ async function lockOwnExpenses(
   ) {
     throw new ApplicationError("NOT_FOUND", "There is no such expense.");
   }
-  if (expenses.some(({ status }) => status !== "not_claimed")) {
-    throw new ApplicationError("CONFLICT", "An expense already waits in a claim.");
+  if (!expenses.every(isClaimable)) {
+    throw new ApplicationError("CONFLICT", "An expense is already in a claim.");
   }
   for (const shared of new Set(expenses.map((expense) => expense.shared))) {
     await ctx.requireInScope(EXPENSE, "update", employeeId, expenseRecordValue(shared));
@@ -217,4 +249,11 @@ function claimedChanges(expense: StoredExpense): FieldChange[] {
       ? []
       : [{ field: "shared", oldValue: "false", newValue: "true" }]),
   ];
+}
+
+/** The approver's task title: whose claim and what it is for. */
+function approvalTitle(name: string, title: string | null, expenseCount: number): string {
+  return title
+    ? `${name}'s claim: ${title}`
+    : `${name}'s claim of ${expenseCount} expense${expenseCount === 1 ? "" : "s"}`;
 }

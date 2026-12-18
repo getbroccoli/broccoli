@@ -31,3 +31,40 @@ export async function recordMeal(
     ],
   });
 }
+
+/** Aisha's four expenses from the Leeds client visit, in this order; £214.60 together. */
+export async function recordLeedsVisit(services: Services, ctx: SecurityContext) {
+  const expenses = [];
+  for (const [merchant, amount] of [
+    ["LNER", "92.00"],
+    ["Premier Inn", "64.40"],
+    ["Pret", "30.00"],
+    ["Taxi", "28.20"],
+  ] as const) {
+    expenses.push(await recordMeal(services, ctx, { merchant, amount }));
+  }
+  return expenses.map(({ id }) => id);
+}
+
+/** Approves every item but the last, which is rejected with this reason. */
+/** Approves every item but the last, which is rejected for this reason. */
+export function rejectLast(count: number, reason: string) {
+  return decideEach(count, (position) =>
+    position === count ? { code: "rejected", comment: reason } : { code: "approved" },
+  );
+}
+
+/** The same decision on every item. */
+export function decideAll(count: number, code: "approved" | "rejected", comment?: string) {
+  return decideEach(count, () => ({ code, comment }));
+}
+
+function decideEach(
+  count: number,
+  decide: (position: number) => { code: "approved" | "rejected"; comment?: string },
+) {
+  return Array.from({ length: count }, (_, index) => ({
+    position: index + 1,
+    ...decide(index + 1),
+  }));
+}

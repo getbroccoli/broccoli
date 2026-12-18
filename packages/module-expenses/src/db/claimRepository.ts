@@ -36,6 +36,8 @@ export interface ClaimRepository {
   /** The claim locked for update, or null. */
   lock(id: string): Promise<StoredClaim | null>;
   withdraw(id: string): Promise<StoredClaim>;
+  /** Stores a decided claim's status and the total of the expenses left in it. */
+  decide(id: string, status: "to_pay" | "closed", totalMinor: bigint): Promise<void>;
   /** How many expenses wait in each of these claims, by claim id; absent when none. */
   countExpenses(claimIds: readonly string[]): Promise<Map<string, number>>;
   /** One page of an employee's claims, newest first. */
@@ -77,6 +79,9 @@ export function claimRepository(db: Orm | Tx): ClaimRepository {
         .where(eq(expenseClaims.id, id))
         .returning();
       return row!;
+    },
+    async decide(id, status, totalMinor) {
+      await orm().update(expenseClaims).set({ status, totalMinor }).where(eq(expenseClaims.id, id));
     },
     async countExpenses(claimIds) {
       if (claimIds.length === 0) return new Map();
