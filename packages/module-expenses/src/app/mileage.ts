@@ -16,9 +16,6 @@ import {
 } from "../domain";
 import { MAX_TEXT_LENGTH, spendDateRefusals } from "./expenseInput";
 
-/** Most passengers one car or van journey carries. */
-const MAX_PASSENGERS = 8;
-
 /** A mileage journey as its employee sends it. Miles are text, such as "151.0" or "9880". */
 export interface MileageInput {
   spendDate: string;
@@ -91,14 +88,110 @@ export interface Journey {
   purpose: string | null;
 }
 
-interface ClaimedMiles {
-  spendDate: string;
-  miles: string;
-}
-
 export interface PricedFrom {
   rates: readonly StoredMileageRate[];
   claimed: ReadonlyMap<string, ClaimedMiles[]>;
+}
+
+export async function loadRatesAndMiles(
+  db: Orm | Tx,
+  employeeIds: readonly string[],
+  excludeId: string | null,
+): Promise<PricedFrom> {
+  const repository = mileageRepository(db);
+  const rates = await repository.list();
+  const claimed = await repository.claimedCarMiles(employeeIds, excludeId);
+  return { rates, claimed: Map.groupBy(claimed, (row) => row.employeeId) };
+}
+
+export function quoteFrom(
+  loaded: PricedFrom,
+  employeeId: string,
+  journey: Journey,
+  currency: string,
+  extraTenths: number,
+): MileageQuote | null {
+  const rates = inForceOne(loaded.rates, journey.vehicle, journey.spendDate);
+  if (!rates) return null;
+  const passenger = passengerPence(loaded.rates, journey);
+  if (!passenger) return null;
+  return quoteMileage({
+    vehicle: journey.vehicle,
+    milesTenths: journey.milesTenths,
+    passengers: journey.passengers,
+    countedTenths: countedTenths(loaded.claimed.get(employeeId), journey.spendDate) + extraTenths,
+    currency,
+    rates: {
+      hmrcFirstPence: rates.hmrcFirst,
+      hmrcAbovePence: rates.hmrcAbove,
+      companyFirstPence: rates.companyFirst,
+      companyAbovePence: rates.companyAbove,
+    },
+    passengerPence: passenger,
+  });
+}
+
+export function fieldsOf(
+  journey: Journey,
+  quote: MileageQuote,
+  currency: string,
+  description: string | null,
+): ExpenseFields {
+  return {
+    spendDate: journey.spendDate,
+    merchant: null,
+    description,
+    totalMinor: quote.totalMinor,
+    totalCurrency: currency,
+    kind: "mileage",
+    mileage: {
+      origin: journey.origin,
+      destination: journey.destination,
+      returnJourney: journey.returnJourney,
+      miles: milesText(journey.milesTenths),
+      vehicle: journey.vehicle,
+      passengers: journey.passengers,
+      purpose: journey.purpose,
+    },
+    lines: quote.lines.map((line, index) => ({
+      position: index + 1,
+      categoryId: null,
+      description: null,
+      amountMinor: line.amountMinor,
+      vatRate: "no_vat" as const,
+      vatMinor: 0n,
+      miles: milesText(line.milesTenths),
+      ratePence: line.ratePence,
+      taxableMinor: line.taxableMinor,
+    })),
+  };
+}
+
+export function ratesInForce(rows: readonly StoredMileageRate[], day: string): StoredMileageRate[] {
+  const best = new Map<string, StoredMileageRate>();
+  for (const row of rows) {
+    if (row.effectiveFrom > day) continue;
+    const current = best.get(row.vehicle);
+    if (!current || row.effectiveFrom > current.effectiveFrom) best.set(row.vehicle, row);
+  }
+  return [...best.values()];
+}
+
+function inForceOne(
+  rows: readonly StoredMileageRate[],
+  vehicle: string,
+  day: string,
+): StoredMileageRate | null {
+  return ratesInForce(rows, day).find((row) => row.vehicle === vehicle) ?? null;
+}
+
+/** Most passengers one car or van journey carries. */
+const MAX_PASSENGERS = 8;
+
+/** The miles already claimed for one employee in the tax years a quote needs. */
+interface ClaimedMiles {
+  spendDate: string;
+  miles: string;
 }
 
 function parseMileage(input: MileageInput): Journey {
@@ -160,44 +253,6 @@ async function quoted(
   return quoteFrom(loaded, employeeId, journey, currency, extraTenths);
 }
 
-export async function loadRatesAndMiles(
-  db: Orm | Tx,
-  employeeIds: readonly string[],
-  excludeId: string | null,
-): Promise<PricedFrom> {
-  const repository = mileageRepository(db);
-  const rates = await repository.list();
-  const claimed = await repository.claimedCarMiles(employeeIds, excludeId);
-  return { rates, claimed: Map.groupBy(claimed, (row) => row.employeeId) };
-}
-
-export function quoteFrom(
-  loaded: PricedFrom,
-  employeeId: string,
-  journey: Journey,
-  currency: string,
-  extraTenths: number,
-): MileageQuote | null {
-  const rates = inForceOne(loaded.rates, journey.vehicle, journey.spendDate);
-  if (!rates) return null;
-  const passenger = passengerPence(loaded.rates, journey);
-  if (!passenger) return null;
-  return quoteMileage({
-    vehicle: journey.vehicle,
-    milesTenths: journey.milesTenths,
-    passengers: journey.passengers,
-    countedTenths: countedTenths(loaded.claimed.get(employeeId), journey.spendDate) + extraTenths,
-    currency,
-    rates: {
-      hmrcFirstPence: rates.hmrcFirst,
-      hmrcAbovePence: rates.hmrcAbove,
-      companyFirstPence: rates.companyFirst,
-      companyAbovePence: rates.companyAbove,
-    },
-    passengerPence: passenger,
-  });
-}
-
 function passengerPence(rates: readonly StoredMileageRate[], journey: Journey) {
   if (journey.vehicle !== "car_or_van" || journey.passengers === 0) {
     return { hmrc: 0, company: 0 };
@@ -225,42 +280,6 @@ function payable(quote: MileageQuote | null): MileageQuote {
   return quote;
 }
 
-export function fieldsOf(
-  journey: Journey,
-  quote: MileageQuote,
-  currency: string,
-  description: string | null,
-): ExpenseFields {
-  return {
-    spendDate: journey.spendDate,
-    merchant: null,
-    description,
-    totalMinor: quote.totalMinor,
-    totalCurrency: currency,
-    kind: "mileage",
-    mileage: {
-      origin: journey.origin,
-      destination: journey.destination,
-      returnJourney: journey.returnJourney,
-      miles: milesText(journey.milesTenths),
-      vehicle: journey.vehicle,
-      passengers: journey.passengers,
-      purpose: journey.purpose,
-    },
-    lines: quote.lines.map((line, index) => ({
-      position: index + 1,
-      categoryId: null,
-      description: null,
-      amountMinor: line.amountMinor,
-      vatRate: "no_vat" as const,
-      vatMinor: 0n,
-      miles: milesText(line.milesTenths),
-      ratePence: line.ratePence,
-      taxableMinor: line.taxableMinor,
-    })),
-  };
-}
-
 function viewOf(quote: MileageQuote, currency: string, start: string): MileageQuoteView {
   const money = (minor: bigint): Money => ({ minor, currency });
   return {
@@ -276,22 +295,4 @@ function viewOf(quote: MileageQuote, currency: string, start: string): MileageQu
     milesBefore: milesText(quote.milesBeforeTenths),
     milesAfter: milesText(quote.milesAfterTenths),
   };
-}
-
-export function ratesInForce(rows: readonly StoredMileageRate[], day: string): StoredMileageRate[] {
-  const best = new Map<string, StoredMileageRate>();
-  for (const row of rows) {
-    if (row.effectiveFrom > day) continue;
-    const current = best.get(row.vehicle);
-    if (!current || row.effectiveFrom > current.effectiveFrom) best.set(row.vehicle, row);
-  }
-  return [...best.values()];
-}
-
-function inForceOne(
-  rows: readonly StoredMileageRate[],
-  vehicle: string,
-  day: string,
-): StoredMileageRate | null {
-  return ratesInForce(rows, day).find((row) => row.vehicle === vehicle) ?? null;
 }

@@ -1,4 +1,4 @@
-import type { MileageBand } from "./__generated__/graphql";
+import type { MileageBand, MileageVehicle } from "./__generated__/graphql";
 import { t } from "./i18n";
 
 /** Miles the higher company rate covers in one tax year. The bar fills to this. */
@@ -43,10 +43,30 @@ export function higherRateFill(milesAfter: string): number {
   return Math.min(100, (miles / HIGHER_RATE_MILES) * 100);
 }
 
-/** The amount row's words. A stored line whose band no longer matches the quote stays plain. */
-export function mileageLineLabel(band: MileageBand | null, miles: string): string {
+/**
+ * True when this journey starts under 10,000 miles and finishes over that line.
+ * A journey that is already past the line does not cross it.
+ */
+export function crossesHigherRate(milesBefore: string, milesAfter: string): boolean {
+  const before = quoteTenths(milesBefore);
+  const after = quoteTenths(milesAfter);
+  if (before === null || after === null) return false;
+  return before < HIGHER_RATE_MILES * 10 && after > HIGHER_RATE_MILES * 10;
+}
+
+/**
+ * The amount row's words. A motorcycle or bicycle has one rate, so its line stays plain.
+ * A stored line whose band no longer matches the quote stays plain too.
+ */
+export function mileageLineLabel(
+  band: MileageBand | null,
+  miles: string,
+  vehicle: MileageVehicle,
+): string {
   const shown = milesLabel(miles);
-  if (band === "FIRST") return t("mileage.line.first", { miles: shown });
+  if (band === "FIRST" && vehicle === "CAR_OR_VAN") {
+    return t("mileage.line.first", { miles: shown });
+  }
   if (band === "ABOVE") return t("mileage.line.above", { miles: shown });
   if (band === "PASSENGER") return t("mileage.line.passenger", { miles: shown });
   return t("mileage.line.plain", { miles: shown });
@@ -97,4 +117,11 @@ export function carRateWarning(rate: CarRate): string | null {
     });
   }
   return null;
+}
+
+/** Tenths in a quote's mile string, including zero. Null when it is not one decimal. */
+function quoteTenths(miles: string): number | null {
+  const match = /^(\d{1,5})(?:\.(\d))?$/.exec(miles);
+  if (!match) return null;
+  return Number(match[1]) * 10 + Number(match[2] ?? "0");
 }

@@ -9,7 +9,13 @@ import {
 } from "../__generated__/graphql";
 import { t } from "../i18n";
 import type { Money } from "../expenseText";
-import { bandsMatchingQuote, higherRateFill, mileageLineLabel, milesLabel } from "../mileageText";
+import {
+  bandsMatchingQuote,
+  crossesHigherRate,
+  higherRateFill,
+  mileageLineLabel,
+  milesLabel,
+} from "../mileageText";
 
 type StoredLine = {
   id: string;
@@ -43,7 +49,8 @@ export function MileageAmount({ input, claimed, stored, storedTotal }: Props) {
     fetchPolicy: "network-only",
   });
   const priced = input ? quote.data?.mileageQuote : undefined;
-  const lines = shownLines(stored, priced, claimed || !priced);
+  const vehicle = input?.vehicle ?? "CAR_OR_VAN";
+  const lines = shownLines(stored, priced, claimed || !priced, vehicle);
   const total = claimed || !priced ? storedTotal : priced.total;
   const above = priced?.lines.find((line) => line.band === "ABOVE");
   if (lines.length === 0 && !priced) {
@@ -62,7 +69,7 @@ export function MileageAmount({ input, claimed, stored, storedTotal }: Props) {
     <aside className="flex min-w-0 flex-col gap-4">
       <h2 className="text-[15px] font-semibold">{t("mileage.amount")}</h2>
       {lines.length > 0 && total && <AmountTable lines={lines} total={total} />}
-      {priced && <MilesSince quote={priced} above={above} />}
+      {priced && vehicle === "CAR_OR_VAN" && <MilesSince quote={priced} above={above} />}
       {input && quote.error && (
         <p role="alert" className="text-sm text-destructive">
           {t("mileage.quoteFailed")}
@@ -76,6 +83,7 @@ function shownLines(
   stored: readonly StoredLine[],
   priced: MileageQuoteQuery["mileageQuote"] | undefined,
   useStored: boolean,
+  vehicle: MileageQuoteInput["vehicle"],
 ): ShownLine[] {
   const kept = stored.filter(
     (line): line is StoredLine & { miles: string; ratePence: number } =>
@@ -88,14 +96,14 @@ function shownLines(
     );
     return kept.map((line, index) => ({
       key: line.id,
-      label: mileageLineLabel(bands[index] ?? null, line.miles),
+      label: mileageLineLabel(bands[index] ?? null, line.miles, vehicle),
       ratePence: line.ratePence,
       amount: line.amount,
     }));
   }
   return (priced?.lines ?? []).map((line, index) => ({
     key: `${line.band}-${index}`,
-    label: mileageLineLabel(line.band, line.miles),
+    label: mileageLineLabel(line.band, line.miles, vehicle),
     ratePence: line.ratePence,
     amount: line.amount,
   }));
@@ -181,7 +189,7 @@ function MilesSince({ quote, above }: SinceProps) {
           style={{ width: `${higherRateFill(quote.milesAfter)}%` }}
         />
       </div>
-      {above && (
+      {above && crossesHigherRate(quote.milesBefore, quote.milesAfter) && (
         <p className="text-sm text-muted-foreground">
           {t("mileage.crosses", {
             miles: milesLabel(above.miles),
