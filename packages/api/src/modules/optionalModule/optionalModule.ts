@@ -3,6 +3,7 @@ import type { Approvals } from "@getbroccoli/sdk/approvals";
 import type { BankAccounts } from "@getbroccoli/sdk/bankAccounts";
 import type { BankHolidays } from "@getbroccoli/sdk/bankHolidays";
 import type { Employees } from "@getbroccoli/sdk/employees";
+import type { ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
 import type { Files } from "@getbroccoli/sdk/files";
 import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import type { Notifications } from "@getbroccoli/sdk/notifications";
@@ -41,6 +42,7 @@ export type OptionalModuleDependencies = ModuleDependencies & {
   /** Queues a module's own email. Filled once the modules' templates exist. */
   notifications: Notifications;
   files: Files;
+  exchangeRates: ExchangeRates;
   decisions: Decisions;
   perRequest: PerRequest;
   /** Its own options, which admins change in Settings. */

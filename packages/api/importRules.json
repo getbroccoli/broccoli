@@ -70,6 +70,7 @@
       "src/core/moduleOff",
       "src/core/moduleOptions",
       "src/core/notifications",
+      "src/core/exchangeRates",
       "src/core/records",
       "src/core/processes",
       "src/core/liveStop",
@@ -266,6 +267,7 @@
       "src/core/graphql",
       "src/core/moduleManifest"
     ],
+    "src/core/exchangeRates": ["src/utils"],
     "src/core/records": [
       "src/core/agentAccess",
       "src/core/auth",
@@ -302,6 +304,7 @@
     "src/core/secrets": [],
     "test/support": [
       "src/core/*",
+      "src/core/exchangeRates/app",
       "src/core/agentAccess/db",
       "src/core/agentAccess/domain",
       "src/core/instance/app",

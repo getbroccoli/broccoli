@@ -1,3 +1,4 @@
+export { cardRate, convertMinor, differsFromReference } from "./foreignAmount";
 export {
   canUndoFromList,
   MAX_PAID_CLAIMS,

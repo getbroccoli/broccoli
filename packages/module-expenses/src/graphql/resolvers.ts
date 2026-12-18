@@ -1,5 +1,5 @@
 import DataLoader from "dataloader";
-import { todayInLondon, parseCalendarDate } from "@getbroccoli/sdk/dates";
+import { todayInLondon } from "@getbroccoli/sdk/dates";
 import { mutationPayload, type PerRequest, toEnum } from "@getbroccoli/sdk/graphql";
 
 import type {
@@ -7,23 +7,19 @@ import type {
   ClaimService,
   ClaimView,
   ExpenseCategory,
-  ExpenseInput,
   ExpenseService,
   ExpenseView,
-  MileageInput,
-  MileageRateInput,
   PayoutService,
 } from "../app";
-import { canUndoFromList, type VatRate } from "../domain";
-import type {
-  ExpenseLineInput,
-  MileageInput as MileageGraphInput,
-  MileageQuoteInput,
-  MileageRateInput as MileageRateGraphInput,
-  MileageUpdateInput,
-  Resolvers,
-  ResolversTypes,
-} from "./resolvers.gen";
+import type { Resolvers, ResolversTypes } from "./resolvers.gen";
+import {
+  expenseInput,
+  journeyInput,
+  lower,
+  quoteInput,
+  rateInput,
+  undoFromList,
+} from "./resolverInput";
 
 /** The services the module's resolvers call. */
 export interface ExpensesResolverServices {
@@ -72,6 +68,16 @@ export function createResolvers({
           after,
           statuses: lower(statuses),
         }),
+      expenseSettings: async (_parent, _args, context) => {
+        const actor = context.getActor();
+        const [settings, ratesAvailable] = await Promise.all([
+          expenses.readExpenseSettings(actor),
+          expenses.ratesAvailable(actor),
+        ]);
+        return { ...settings, ratesAvailable };
+      },
+      expenseExchangeRate: (_parent, { currency, on }, context) =>
+        expenses.readExchangeRate(context.getActor(), { currency, on }),
     },
     Mutation: { expenses: () => ({}) },
     ExpensesMutations: {
@@ -179,6 +185,16 @@ export function createResolvers({
           }),
           ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
         ),
+      updateExpenseSettings: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["ExpenseSettingsSavePayload"]>(async () => {
+          const actor = context.getActor();
+          await expenses.updateExpenseSettings(actor, input);
+          const [settings, ratesAvailable] = await Promise.all([
+            expenses.readExpenseSettings(actor),
+            expenses.ratesAvailable(actor),
+          ]);
+          return { settings: { ...settings, ratesAvailable } };
+        }, ["INVALID_INPUT"]),
       updateMileageRates: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["MileageRatesSavePayload"]>(async () => {
           const actor = context.getActor();
@@ -189,6 +205,12 @@ export function createResolvers({
     Expense: {
       kind: ({ kind }) => toEnum(kind),
       status: ({ status }) => toEnum(status),
+      foreign: ({ foreign }) =>
+        foreign && {
+          ...foreign,
+          source: toEnum(foreign.source),
+          flag: foreign.flag ? toEnum(foreign.flag) : null,
+        },
       // shortcut: one history query per expense; batch it when a list selects history.
       history: ({ id }, { first, after }, context) =>
         expenses.readHistory(context.getActor(), id, { first: first ?? undefined, after }),
@@ -249,62 +271,4 @@ function expensesLoaders({ categories, expenses, claims, perRequest }: ExpensesR
       }),
     };
   });
-}
-
-function journeyInput(
-  input: MileageGraphInput | MileageQuoteInput | Omit<MileageUpdateInput, "id">,
-): MileageInput {
-  return {
-    spendDate: input.spendDate,
-    origin: input.origin,
-    destination: input.destination,
-    returnJourney: input.returnJourney,
-    miles: input.miles,
-    vehicle: input.vehicle.toLowerCase(),
-    passengers: input.passengers,
-    purpose: input.purpose ?? null,
-  };
-}
-
-function quoteInput(input: MileageQuoteInput) {
-  return { ...journeyInput(input), expenseId: input.expenseId ?? null };
-}
-
-function rateInput(input: MileageRateGraphInput): MileageRateInput {
-  return {
-    vehicle: input.vehicle.toLowerCase(),
-    companyFirstPence: input.companyFirstPence,
-    companyAbovePence: input.companyAbovePence,
-  };
-}
-
-function lower<Status extends string>(
-  statuses: readonly Status[] | null | undefined,
-): Lowercase<Status>[] | null {
-  return statuses?.map((status) => status.toLowerCase() as Lowercase<Status>) ?? null;
-}
-
-/** Undo paid shows on the list for a claim paid within the last 30 days. */
-function undoFromList(status: string, paidOn: string | null): boolean {
-  const day = status === "paid" && paidOn ? parseCalendarDate(paidOn) : undefined;
-  return day ? canUndoFromList(day, todayInLondon()) : false;
-}
-
-function expenseInput(input: {
-  spendDate: string;
-  merchant: string;
-  description?: string | null;
-  lines: readonly ExpenseLineInput[];
-}): ExpenseInput {
-  return {
-    spendDate: input.spendDate,
-    merchant: input.merchant,
-    description: input.description ?? null,
-    lines: input.lines.map((line) => ({
-      categoryId: line.categoryId,
-      description: line.description ?? null,
-      amount: line.amount,
-      vatRate: line.vatRate.toLowerCase() as VatRate,
-    })),
-  };
 }

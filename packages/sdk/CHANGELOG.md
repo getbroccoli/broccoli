@@ -6,10 +6,12 @@
 
 - `@getbroccoli/sdk/bankAccounts`: `BankAccounts.read(ctx, employeeIds)` returns the saved UK account digits the caller may read. A missing id is unreadable; `null` means they may read it and none is saved.
 - `notifications` on the handles a module's `create` receives, so the module can queue its own email with `notifications.trusted(tx).notify`. The email is skipped when the recipient made the change.
+- The `@getbroccoli/sdk/exchangeRates` subpath with the `ExchangeRates` handle. `rateFor(tx, { from, to, on })` returns the cross rate between two currencies on a day, from the European Central Bank's daily rates. `available(ctx)` says whether any rate has been stored. Any signed-in caller may ask; a typed rate does not need it.
 
 ### What to change in your module
 
 - Nothing required. A module that reads bank details or sends its own email sets `"sdk": "^0.1.44"` and takes `bankAccounts` and `notifications` in `create`.
+- Nothing, unless the module converts money at the daily rate. Then take `exchangeRates` from `create` and set `"sdk": "^0.1.44"`.
 
 ## 0.1.43
 

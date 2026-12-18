@@ -1,5 +1,6 @@
 import {
   bigint,
+  char,
   check,
   index,
   integer,
@@ -40,6 +41,9 @@ export const expenseLines = pgTable(
     taxableMinor: bigint("taxable_minor", { mode: "bigint" })
       .notNull()
       .default(sql`0`),
+    /** The amount as typed, when the expense was paid in another currency. */
+    originalMinor: bigint("original_minor", { mode: "bigint" }),
+    originalCurrency: char("original_currency", { length: 3 }),
   },
   (table) => [
     unique("expense_lines_position_unique").on(table.expenseId, table.position),
@@ -56,6 +60,10 @@ export const expenseLines = pgTable(
     check(
       "expense_lines_mileage_vat",
       sql`${table.miles} is null or (${table.vatRate} = 'no_vat' and ${table.vatMinor} = 0)`,
+    ),
+    check(
+      "expense_lines_original_pair",
+      sql`(${table.originalMinor} is null) = (${table.originalCurrency} is null)`,
     ),
   ],
 );

@@ -38,6 +38,8 @@ export interface ExpenseLineWrite {
   miles: string | null;
   ratePence: number | null;
   taxableMinor: bigint;
+  originalMinor: bigint | null;
+  originalCurrency: string | null;
 }
 
 /** An expense's own fields as its employee enters them, with its lines priced. */
@@ -50,6 +52,12 @@ export interface ExpenseFields {
   kind: "receipt" | "mileage";
   lines: readonly ExpenseLineWrite[];
   mileage: MileageWrite | null;
+  foreignCurrency: string | null;
+  foreignTotalMinor: bigint | null;
+  foreignRate: string | null;
+  foreignSource: "ecb_daily" | "entered_rate" | "card_statement" | null;
+  foreignRateDate: string | null;
+  foreignFlag: "differs_from_reference" | null;
 }
 
 /** How a claim's approver decided one of its expenses. */

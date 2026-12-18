@@ -25,6 +25,7 @@ const otherHandles = {
   secretBox: true,
   jobs: true,
   files: true,
+  exchangeRates: true,
   decisions: true,
   companyCurrency: true,
   bankAccounts: true,

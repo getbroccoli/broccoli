@@ -1,7 +1,12 @@
 import { CURRENCY_MINOR_UNITS } from "@getbroccoli/web-sdk/format";
 
-import type { ExpenseCreateInput, ExpenseVatRate } from "../__generated__/graphql";
+import type {
+  ExpenseCreateInput,
+  ExpenseForeignSource,
+  ExpenseVatRate,
+} from "../__generated__/graphql";
 import { linesSum, type Money } from "../expenseText";
+import { shownRate } from "../foreignText";
 
 /** One line as the form holds it: text as typed. */
 export type LineValues = {
@@ -11,6 +16,16 @@ export type LineValues = {
   vatRate: ExpenseVatRate;
 };
 
+/** A receipt paid in another currency, as the form holds the rate and the card total. */
+export type ForeignDraft = {
+  currency: string;
+  source: ExpenseForeignSource;
+  /** The rate field. Empty until the ECB rate arrives or the person types one. */
+  rate: string;
+  /** The card total in the company currency, when `source` is the card statement. */
+  charged: string;
+};
+
 /** An expense as the form holds it; one line shows as plain fields until it is split. */
 export type ExpenseValues = {
   merchant: string;
@@ -18,6 +33,8 @@ export type ExpenseValues = {
   description: string;
   split: boolean;
   lines: LineValues[];
+  /** Null while the receipt is in the company currency. */
+  foreign: ForeignDraft | null;
 };
 
 /** A line as it starts: standard-rated, the most common UK rate. */
@@ -32,17 +49,31 @@ type SavedExpense = {
   merchant: string | null;
   spendDate: string;
   description?: string | null;
+  total?: Money;
+  foreign?: {
+    currency: string;
+    rate: string;
+    source: ExpenseForeignSource;
+  } | null;
   lines: readonly {
     category: { id: string } | null;
     description?: string | null;
     amount: Money;
+    original?: Money | null;
     vatRate: ExpenseVatRate;
   }[];
 };
 
 /** A new expense spent today. */
 export function newValues(today: string): ExpenseValues {
-  return { merchant: "", spendDate: today, description: "", split: false, lines: [NEW_LINE] };
+  return {
+    merchant: "",
+    spendDate: today,
+    description: "",
+    split: false,
+    lines: [NEW_LINE],
+    foreign: null,
+  };
 }
 
 /** A saved expense as the form edits it. */
@@ -52,10 +83,18 @@ export function valuesOf(expense: SavedExpense): ExpenseValues {
     spendDate: expense.spendDate,
     description: expense.description ?? "",
     split: expense.lines.length > 1,
+    foreign: expense.foreign
+      ? {
+          currency: expense.foreign.currency,
+          source: expense.foreign.source,
+          rate: shownRate(expense.foreign.rate),
+          charged: expense.total ? amountText(expense.total) : "",
+        }
+      : null,
     lines: expense.lines.map((line) => ({
       categoryId: line.category?.id ?? "",
       description: line.description ?? "",
-      amount: amountText(line.amount),
+      amount: amountText(line.original ?? line.amount),
       vatRate: line.vatRate,
     })),
   };
@@ -70,9 +109,19 @@ export function inputOf(values: ExpenseValues): ExpenseCreateInput {
     lines: values.lines.map((line) => ({
       categoryId: line.categoryId,
       description: line.description.trim() || null,
-      amount: line.amount.trim(),
       vatRate: line.vatRate,
+      ...(values.foreign ? { original: line.amount.trim() } : { amount: line.amount.trim() }),
     })),
+    ...(values.foreign ? { foreign: foreignInput(values.foreign) } : {}),
+  };
+}
+
+function foreignInput(foreign: ForeignDraft): NonNullable<ExpenseCreateInput["foreign"]> {
+  return {
+    currency: foreign.currency,
+    source: foreign.source,
+    ...(foreign.source === "ENTERED_RATE" ? { rate: foreign.rate.trim() } : {}),
+    ...(foreign.source === "CARD_STATEMENT" ? { chargedTotal: foreign.charged.trim() } : {}),
   };
 }
 
@@ -83,6 +132,7 @@ export function withoutSplit(values: ExpenseValues, currency: string): ExpenseVa
   return {
     ...values,
     split: false,
+    foreign: values.foreign ?? null,
     lines: [{ ...first, description: "", amount: sum ? amountText(sum.total) : first.amount }],
   };
 }

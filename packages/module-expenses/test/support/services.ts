@@ -6,6 +6,7 @@ import { todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Notice, Notifications } from "@getbroccoli/sdk/notifications";
 import {
   approvalService,
+  createExchangeRatesService,
   createLogger,
   employeeRecordType,
   employeesHandle,
@@ -59,6 +60,11 @@ export function expensesServices(orm: Orm, bankAccounts: BankAccounts = noBankAc
     employees: employeesHandle(orm),
     bankAccounts,
     notifications,
+    exchangeRates: createExchangeRatesService({
+      orm,
+      logger: createLogger("silent"),
+      fetchDailyRates: () => Promise.resolve(null),
+    }),
   };
   const finishClaims = finishClaimApprovals(deps);
   const claims = createClaimService(deps);

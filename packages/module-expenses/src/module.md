@@ -188,11 +188,12 @@ What the journey's page reads (`expense`):
 - History: creating and changing an expense are the record's own changes; claiming and withdrawing add a change with cause `expenses.claimed` or `expenses.withdrawn`; a decision adds the status, approver and reason to each expense and the status and total to the claim, caused by the approval run.
 - The approver is the person's manager, then the owner, another admin, and last the person themself if they can sign in (the core fallback).
 - Logs carry ids, statuses and counts, never merchants, descriptions, amounts, places, purpose, miles or pence. A mileage log says `kind: "mileage"` and how many lines, or how many rates changed.
+- A receipt can be paid in another currency. The amount paid back is still the company currency: each line is converted on its own and the expense total is their sum. The European Central Bank's daily rate is the default. A person can type a rate, or the total their card charged. A card total that differs from the ECB rate by more than the saved tolerance is flagged and still paid. Mileage stays in the company currency.
 - Mileage is priced from the company rate in force on the spend date. Cars and vans split at 10,000 miles in the UK tax year (6 April to 5 April), counting only that employee's submitted and approved car miles. A motorcycle, a bicycle and passenger miles are one rate and do not move that counter. The amount above the HMRC rate is the taxable excess. An open journey is priced again when it is read, changed, withdrawn or claimed; a claimed one keeps its lines. A mileage line has miles and a rate instead of a category.
 
 ## Categories
 
-Seeded on install: Travel, Accommodation, Meals, Subsistence, Client entertainment, Equipment, Training, Phone and internet, Office supplies, Other. Whoever holds `expenses.MANAGE_SETTINGS` adds categories, renames them, sets their ledger code and turns them off; a category is never deleted, since lines keep pointing at it. Names are unique ignoring case and outer spaces.
+Seeded on install: Travel, Accommodation, Meals, Subsistence, Client entertainment, Equipment, Training, Phone and internet, Office supplies, Other. Whoever holds `expenses.MANAGE_SETTINGS` adds categories, renames them, sets their ledger code, turns them off and sets the foreign rate tolerance; a category is never deleted, since lines keep pointing at it. Names are unique ignoring case and outer spaces.
 
 ## Data model
 

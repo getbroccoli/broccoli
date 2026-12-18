@@ -88,6 +88,11 @@
       "types": "./dist/files/index.d.ts",
       "default": "./dist/files/index.js"
     },
+    "./exchangeRates": {
+      "development": "./src/exchangeRates/index.ts",
+      "types": "./dist/exchangeRates/index.d.ts",
+      "default": "./dist/exchangeRates/index.js"
+    },
     "./processes": {
       "development": "./src/processes/index.ts",
       "types": "./dist/processes/index.d.ts",

@@ -54,6 +54,7 @@ it("trims what was typed and leaves blank text out", () => {
     spendDate: "2026-12-12",
     description: " ",
     split: false,
+    foreign: null,
     lines: [{ ...NEW_LINE, categoryId: "meals", amount: " 9.60 ", description: "  " }],
   };
 

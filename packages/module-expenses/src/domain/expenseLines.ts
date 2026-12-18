@@ -95,7 +95,7 @@ const VAT_RATE_CELL: Record<VatRate, string> = {
   no_vat: "",
 };
 
-/** One accounts row: category, net, VAT, gross, VAT rate, miles, rate pence, taxable excess. */
+/** One accounts row: category, net, VAT, gross, VAT rate, original currency and amount, rate, source, miles, rate pence, taxable excess. */
 export function accountsLineCells(line: {
   categoryName: string | null;
   amountMinor: bigint;
@@ -105,14 +105,26 @@ export function accountsLineCells(line: {
   miles: string | null;
   ratePence: number | null;
   taxableMinor: bigint;
+  originalCurrency: string | null;
+  originalMinor: bigint | null;
+  rate: string | null;
+  source: string | null;
 }): string[] {
   const money = (minor: bigint) => moneyAmountText({ minor, currency: line.currency });
+  const original =
+    line.originalMinor === null || line.originalCurrency === null
+      ? ""
+      : moneyAmountText({ minor: line.originalMinor, currency: line.originalCurrency });
   return [
     line.categoryName ?? "Mileage",
     money(line.amountMinor - line.vatMinor),
     money(line.vatMinor),
     money(line.amountMinor),
     VAT_RATE_CELL[line.vatRate],
+    line.originalCurrency ?? "",
+    original,
+    line.rate ?? "",
+    line.source ?? "",
     line.miles ?? "",
     line.ratePence === null ? "" : String(line.ratePence),
     money(line.taxableMinor),

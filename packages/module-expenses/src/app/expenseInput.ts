@@ -1,15 +1,26 @@
-import { invalidInput, parseUuid } from "@getbroccoli/sdk";
+import { invalidInput } from "@getbroccoli/sdk";
 import { todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
-import { parseMoneyAmount } from "@getbroccoli/sdk/money";
+
+import type { ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
 
 import { categoryRepository, type ExpenseFields } from "../db";
-import { type LineInput, priceLines, type VatRate } from "../domain";
+import { type VatRate } from "../domain";
+
+import { pricedReceipt } from "./foreignSpend";
 
 /** Most characters of a merchant, a place, a purpose or a description. */
 export const MAX_TEXT_LENGTH = 200;
 
-/** An expense as its employee sends it: amounts as text in the company currency, such as "12.50". */
+/** A receipt paid in another currency. The server derives the company-currency amounts. */
+export interface ForeignInput {
+  currency: string;
+  source: "ecb_daily" | "entered_rate" | "card_statement";
+  rate?: string;
+  chargedTotal?: string;
+}
+
+/** An expense as its employee sends it. A foreign one sends `original` on each line and no `amount`. */
 export interface ExpenseInput {
   spendDate: string;
   merchant: string;
@@ -17,9 +28,11 @@ export interface ExpenseInput {
   lines: readonly {
     categoryId: string;
     description: string | null;
-    amount: string;
+    amount?: string;
+    original?: string;
     vatRate: VatRate;
   }[];
+  foreign?: ForeignInput;
 }
 
 /** The expense's fields with its lines priced; refuses a future spend date or a retired or unknown category. */
@@ -27,6 +40,7 @@ export async function expenseFields(
   tx: Tx,
   input: ExpenseInput,
   currency: string,
+  exchangeRates: ExchangeRates,
 ): Promise<ExpenseFields> {
   const merchant = input.merchant.trim();
   const refused = [
@@ -35,22 +49,15 @@ export async function expenseFields(
     ...spendDateRefusals(input.spendDate),
   ];
   if (refused.length > 0) throw invalidInput(refused);
-  const priced = priceLines(parsedLines(input.lines, currency));
+  const priced = await pricedReceipt(tx, input, currency, exchangeRates);
   await requireActiveCategories(tx, priced.lines);
   return {
     spendDate: input.spendDate,
     merchant,
     description: shortText(input.description, "description"),
-    totalMinor: priced.totalMinor,
-    totalCurrency: currency,
     kind: "receipt",
     mileage: null,
-    lines: priced.lines.map((line) => ({
-      ...line,
-      miles: null,
-      ratePence: null,
-      taxableMinor: 0n,
-    })),
+    ...priced,
   };
 }
 
@@ -63,29 +70,18 @@ export function spendDateRefusals(spendDate: string): { field: string; code: str
   return spendDate > todayInLondon() ? [{ field: "spendDate", code: "in_future" }] : [];
 }
 
-function parsedLines(lines: ExpenseInput["lines"], currency: string): LineInput[] {
-  const refused: { field: string; code: string }[] = [];
-  const parsed = lines.map((line, index) => {
-    const amount = parseMoneyAmount(line.amount, currency);
-    if (!amount) refused.push({ field: `lines.${index}.amount`, code: "invalid" });
-    return {
-      categoryId: parseUuid(line.categoryId) ?? "",
-      description: shortText(line.description, `lines.${index}.description`),
-      amountMinor: amount?.minor ?? 0n,
-      vatRate: line.vatRate,
-    };
-  });
-  if (refused.length > 0) throw invalidInput(refused);
-  return parsed;
-}
-
-async function requireActiveCategories(tx: Tx, lines: readonly LineInput[]): Promise<void> {
-  const ids = [...new Set(lines.map(({ categoryId }) => categoryId).filter(Boolean))];
+async function requireActiveCategories(
+  tx: Tx,
+  lines: readonly { categoryId: string | null }[],
+): Promise<void> {
+  const ids = [...new Set(lines.flatMap(({ categoryId }) => (categoryId ? [categoryId] : [])))];
   const active = new Set(
     (await categoryRepository(tx).findByIds(ids)).filter((c) => c.active).map(({ id }) => id),
   );
   const refused = lines.flatMap(({ categoryId }, index) =>
-    active.has(categoryId) ? [] : [{ field: `lines.${index}.category`, code: "unavailable" }],
+    categoryId !== null && active.has(categoryId)
+      ? []
+      : [{ field: `lines.${index}.category`, code: "unavailable" }],
   );
   if (refused.length > 0) throw invalidInput(refused);
 }

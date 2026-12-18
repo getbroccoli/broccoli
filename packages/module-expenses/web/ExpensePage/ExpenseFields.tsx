@@ -9,6 +9,7 @@ import { t } from "../i18n";
 
 import { CategorySelect } from "./CategorySelect";
 import { type ExpenseValues, type LineValues, NEW_LINE, withoutSplit } from "./expenseValues";
+import { ForeignSpend, startForeign } from "./ForeignSpend";
 import { LinesEditor } from "./LinesEditor";
 import { VatRateSelect } from "./VatRateSelect";
 
@@ -23,9 +24,10 @@ type Props = {
 /** An expense's fields, label beside value: one line as Category, Total and VAT, or its lines once split. */
 export function ExpenseFields({ values, onChange, categories, currency, disabled }: Props) {
   const line = values.lines[0] ?? NEW_LINE;
+  const moneyCurrency = values.foreign?.currency ?? currency;
   const set = (change: Partial<ExpenseValues>) => onChange({ ...values, ...change });
   const setLine = (change: Partial<LineValues>) => set({ lines: [{ ...line, ...change }] });
-  const vat = linesSum([line], currency)?.vat;
+  const vat = linesSum([line], moneyCurrency)?.vat;
 
   return (
     <div className="flex flex-col gap-4">
@@ -64,27 +66,41 @@ export function ExpenseFields({ values, onChange, categories, currency, disabled
               disabled={disabled}
             />
           </Row>
-          <Row id="expense-total" label={t("expense.total")}>
-            <Input
-              id="expense-total"
-              inputMode="decimal"
-              required
-              value={line.amount}
-              onChange={(event) => setLine({ amount: event.target.value })}
-              disabled={disabled}
-            />
-            {!disabled && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="w-fit"
-                onClick={() => set({ split: true, lines: [line, NEW_LINE] })}
-              >
-                {t("expense.split")}
-              </Button>
-            )}
-          </Row>
+          {values.foreign ? (
+            <>
+              <ForeignSpend
+                values={values}
+                onChange={onChange}
+                companyCurrency={currency}
+                disabled={disabled}
+              />
+              {!disabled && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-fit"
+                  onClick={() => set({ split: true, lines: [line, NEW_LINE] })}
+                >
+                  {t("expense.split")}
+                </Button>
+              )}
+            </>
+          ) : (
+            <Row id="expense-total" label={t("expense.total")}>
+              <Input
+                id="expense-total"
+                inputMode="decimal"
+                required
+                value={line.amount}
+                onChange={(event) => setLine({ amount: event.target.value })}
+                disabled={disabled}
+              />
+              {!disabled && (
+                <LineActions values={values} currency={currency} onChange={onChange} line={line} />
+              )}
+            </Row>
+          )}
           <Row id="expense-vat" label={t("expense.vat")}>
             <VatRateSelect
               id="expense-vat"
@@ -111,6 +127,14 @@ export function ExpenseFields({ values, onChange, categories, currency, disabled
       </Row>
       {values.split && (
         <section aria-labelledby="expense-lines" className="flex flex-col gap-2">
+          {values.foreign && (
+            <ForeignSpend
+              values={values}
+              onChange={onChange}
+              companyCurrency={currency}
+              disabled={disabled}
+            />
+          )}
           <div className="flex items-center justify-between">
             <h2 id="expense-lines" className="text-[15px] font-semibold">
               {t("expense.lines")}
@@ -120,7 +144,7 @@ export function ExpenseFields({ values, onChange, categories, currency, disabled
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => onChange(withoutSplit(values, currency))}
+                onClick={() => onChange(withoutSplit(values, moneyCurrency))}
               >
                 {t("expense.undoSplit")}
               </Button>
@@ -130,12 +154,64 @@ export function ExpenseFields({ values, onChange, categories, currency, disabled
             lines={values.lines}
             onChange={(lines) => set({ lines })}
             categories={categories}
-            currency={currency}
+            currency={moneyCurrency}
             disabled={disabled}
           />
+          {!disabled && !values.foreign && (
+            <ForeignButton values={values} currency={currency} onChange={onChange} />
+          )}
         </section>
       )}
     </div>
+  );
+}
+
+function LineActions({
+  values,
+  currency,
+  onChange,
+  line,
+}: {
+  values: ExpenseValues;
+  currency: string;
+  onChange: (values: ExpenseValues) => void;
+  line: LineValues;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="w-fit"
+        onClick={() => onChange({ ...values, split: true, lines: [line, NEW_LINE] })}
+      >
+        {t("expense.split")}
+      </Button>
+      <ForeignButton values={values} currency={currency} onChange={onChange} />
+    </div>
+  );
+}
+
+function ForeignButton({
+  values,
+  currency,
+  onChange,
+}: {
+  values: ExpenseValues;
+  currency: string;
+  onChange: (values: ExpenseValues) => void;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="w-fit"
+      onClick={() => onChange(startForeign(values, currency))}
+    >
+      {t("expense.foreign.start")}
+    </Button>
   );
 }
 
