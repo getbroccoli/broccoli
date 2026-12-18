@@ -52,10 +52,7 @@ export async function expenseViews(
   rows: readonly StoredExpense[],
 ): Promise<ExpenseView[]> {
   const ids = rows.map(({ id }) => id);
-  const lines = Map.groupBy(
-    await expenseRepository(db).linesOf(ids),
-    ({ expenseId }) => expenseId,
-  );
+  const lines = Map.groupBy(await expenseRepository(db).linesOf(ids), ({ expenseId }) => expenseId);
   const journeys = new Map(
     (await mileageRepository(db).findByExpenseIds(ids)).map((row) => [row.expenseId, row]),
   );

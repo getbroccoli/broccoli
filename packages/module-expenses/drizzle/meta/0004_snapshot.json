@@ -287,12 +287,8 @@
           "name": "expense_lines_expense_id_expenses_id_fk",
           "tableFrom": "expense_lines",
           "tableTo": "expenses",
-          "columnsFrom": [
-            "expense_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["expense_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -300,12 +296,8 @@
           "name": "expense_lines_category_id_expense_categories_id_fk",
           "tableFrom": "expense_lines",
           "tableTo": "expense_categories",
-          "columnsFrom": [
-            "category_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["category_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -315,10 +307,7 @@
         "expense_lines_position_unique": {
           "name": "expense_lines_position_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "expense_id",
-            "position"
-          ]
+          "columns": ["expense_id", "position"]
         }
       },
       "policies": {},
@@ -397,10 +386,7 @@
         "expense_mileage_rates_vehicle_from": {
           "name": "expense_mileage_rates_vehicle_from",
           "nullsNotDistinct": false,
-          "columns": [
-            "vehicle",
-            "effective_from"
-          ]
+          "columns": ["vehicle", "effective_from"]
         }
       },
       "policies": {},
@@ -487,12 +473,8 @@
           "name": "expense_mileage_expense_id_expenses_id_fk",
           "tableFrom": "expense_mileage",
           "tableTo": "expenses",
-          "columnsFrom": [
-            "expense_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["expense_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -677,12 +659,8 @@
           "name": "expenses_claim_id_expense_claims_id_fk",
           "tableFrom": "expenses",
           "tableTo": "expense_claims",
-          "columnsFrom": [
-            "claim_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["claim_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -690,12 +668,8 @@
           "name": "expenses_rejected_from_claim_id_expense_claims_id_fk",
           "tableFrom": "expenses",
           "tableTo": "expense_claims",
-          "columnsFrom": [
-            "rejected_from_claim_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["rejected_from_claim_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
