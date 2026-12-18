@@ -5,6 +5,7 @@ import {
   claimMoney,
   claimTitle,
   emptyExpensesText,
+  expenseName,
   linesSum,
   saveFailureText,
   selectedTotal,
@@ -128,4 +129,20 @@ it("falls back to the error's message for any other refusal", () => {
     "This expense waits in a claim; withdraw it first.",
   );
   expect(saveFailureText(null)).toBeUndefined();
+});
+
+it("calls a line without a category Mileage", () => {
+  expect(categoryText([{ category: null }])).toBe("Mileage");
+});
+
+it("names a mileage expense by its whole miles", () => {
+  expect(expenseName({ merchant: null, miles: "38.0" })).toBe("Mileage · 38 miles");
+});
+
+it("keeps a decimal of a mileage expense's miles", () => {
+  expect(expenseName({ merchant: null, miles: "38.5" })).toBe("Mileage · 38.5 miles");
+});
+
+it("names a receipt by its merchant", () => {
+  expect(expenseName({ merchant: "Pret", miles: null })).toBe("Pret");
 });

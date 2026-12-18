@@ -71,3 +71,34 @@ function decideEach(
     ...decide(index + 1),
   }));
 }
+
+interface MileageInput {
+  spendDate: string;
+  origin: string;
+  destination: string;
+  returnJourney: boolean;
+  miles: string;
+  vehicle: "car_or_van" | "motorcycle" | "bicycle";
+  passengers: number;
+  purpose: string | null;
+}
+
+const MILEAGE_DEFAULTS: MileageInput = {
+  spendDate: "2026-12-05",
+  origin: "Leeds",
+  destination: "York",
+  returnJourney: false,
+  miles: "10.0",
+  vehicle: "car_or_van",
+  passengers: 0,
+  purpose: null,
+};
+
+/** A not-claimed mileage expense with the usual journey fields, overridden as the test says. */
+export async function recordMileage(
+  services: Services,
+  ctx: SecurityContext,
+  input: Partial<MileageInput> = {},
+) {
+  return services.expenses.createMileage(ctx, { ...MILEAGE_DEFAULTS, ...input });
+}

@@ -12,6 +12,7 @@ import introspection from "./__generated__/possible-types";
 import { connectionTypes, typePolicies } from "./__generated__/type-policies";
 
 import { expensesSearch } from "./expensesSearch";
+import { expensesSettingsSearch } from "./expensesSettingsSearch";
 import { t } from "./i18n";
 
 /**
@@ -32,6 +33,11 @@ const expensesPages = [
   },
   {
     frame: "app",
+    path: "/expenses/mileage/new",
+    component: lazyRouteComponent(() => import("./MileagePage/NewMileagePage"), "NewMileagePage"),
+  },
+  {
+    frame: "app",
     path: "/expenses/$expenseId",
     component: lazyRouteComponent(() => import("./ExpensePage/ExpensePage"), "ExpensePage"),
   },
@@ -43,6 +49,7 @@ const expensesPages = [
   {
     frame: "settings",
     path: "/expenses",
+    validateSearch: expensesSettingsSearch,
     component: lazyRouteComponent(
       () => import("./Settings/ExpensesSettingsPage"),
       "ExpensesSettingsPage",

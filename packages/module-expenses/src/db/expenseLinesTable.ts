@@ -3,6 +3,7 @@ import {
   check,
   index,
   integer,
+  numeric,
   pgTable,
   sql,
   text,
@@ -26,14 +27,19 @@ export const expenseLines = pgTable(
       .references(() => expenses.id, { onDelete: "cascade" }),
     /** From 1, in the order the person entered them. */
     position: integer("position").notNull(),
-    categoryId: uuid("category_id")
-      .notNull()
-      .references(() => expenseCategories.id),
+    /** Set on a receipt line. A mileage line leaves it empty and carries miles instead. */
+    categoryId: uuid("category_id").references(() => expenseCategories.id),
     description: text("description"),
     /** Gross, in the expense's currency. */
     amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
     vatRate: text("vat_rate", { enum: VAT_RATES }).notNull(),
     vatMinor: bigint("vat_minor", { mode: "bigint" }).notNull(),
+    /** Set on a mileage line, with its rate. One decimal. */
+    miles: numeric("miles", { precision: 7, scale: 1, mode: "string" }),
+    ratePence: integer("rate_pence"),
+    taxableMinor: bigint("taxable_minor", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
   },
   (table) => [
     unique("expense_lines_position_unique").on(table.expenseId, table.position),
@@ -43,5 +49,13 @@ export const expenseLines = pgTable(
       sql`${table.vatRate} in ('standard_20', 'reduced_5', 'zero_rated', 'no_vat')`,
     ),
     check("expense_lines_amount_positive", sql`${table.amountMinor} > 0`),
+    check(
+      "expense_lines_one_shape",
+      sql`(${table.categoryId} is not null and ${table.miles} is null and ${table.ratePence} is null) or (${table.categoryId} is null and ${table.miles} is not null and ${table.ratePence} is not null)`,
+    ),
+    check(
+      "expense_lines_mileage_vat",
+      sql`${table.miles} is null or (${table.vatRate} = 'no_vat' and ${table.vatMinor} = 0)`,
+    ),
   ],
 );

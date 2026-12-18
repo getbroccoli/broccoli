@@ -90,7 +90,7 @@ export function requireNotClaimed(expense: StoredExpense): void {
 function withTitle(row: StoredExpense) {
   return {
     ...row,
-    title: `${row.merchant} · ${moneyText({ minor: row.totalMinor, currency: row.totalCurrency })}`,
+    title: `${row.merchant ?? "Mileage"} · ${moneyText({ minor: row.totalMinor, currency: row.totalCurrency })}`,
   };
 }
 

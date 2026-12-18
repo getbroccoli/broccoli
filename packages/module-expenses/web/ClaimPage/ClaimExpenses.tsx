@@ -2,7 +2,7 @@ import { formatMoneyValue, weekdayDay } from "@getbroccoli/web-sdk/format";
 import { Link } from "@getbroccoli/web-sdk/router";
 
 import type { ExpenseRowPartsFragment } from "../__generated__/graphql";
-import { categoryText } from "../expenseText";
+import { categoryText, expenseName } from "../expenseText";
 import { t } from "../i18n";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
 
@@ -39,7 +39,10 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
                   params={{ expenseId: expense.id }}
                   className="[overflow-wrap:anywhere] hover:underline"
                 >
-                  {expense.merchant}
+                  {expenseName({
+                    merchant: expense.merchant,
+                    miles: expense.mileage?.miles ?? null,
+                  })}
                 </Link>
                 {expense.status === "REJECTED" && (
                   <span className="block text-xs font-normal text-muted-foreground">

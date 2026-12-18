@@ -27,8 +27,12 @@ export const expenses = pgTable(
     /** The claim it waits or was approved in; null while not claimed and once rejected. */
     claimId: uuid("claim_id").references(() => expenseClaims.id),
     status: text("status", { enum: EXPENSE_STATUSES }).notNull(),
+    /** A receipt has a merchant; a mileage journey does not. */
+    kind: text("kind", { enum: ["receipt", "mileage"] })
+      .notNull()
+      .default("receipt"),
     spendDate: date("spend_date", { mode: "string" }).notNull(),
-    merchant: text("merchant").notNull(),
+    merchant: text("merchant"),
     description: text("description"),
     /** The sum of its lines, kept with them. */
     totalMinor: bigint("total_minor", { mode: "bigint" }).notNull(),
@@ -53,6 +57,11 @@ export const expenses = pgTable(
     check(
       "expenses_status_known",
       sql`${table.status} in ('not_claimed', 'submitted', 'approved', 'rejected')`,
+    ),
+    check("expenses_kind_known", sql`${table.kind} in ('receipt', 'mileage')`),
+    check(
+      "expenses_receipt_has_merchant",
+      sql`(${table.kind} = 'receipt') = (${table.merchant} is not null)`,
     ),
     check("expenses_shared_known", sql`${table.shared} in ('false', 'true')`),
     check(

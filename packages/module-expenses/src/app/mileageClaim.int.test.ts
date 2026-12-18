@@ -1,0 +1,187 @@
+import {
+  ADMIN,
+  expect,
+  expensesEmployee,
+  expensesServices,
+  recordMileage,
+  test,
+} from "#test/support";
+
+test("reprices an unclaimed journey when read after a company rate edit", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const journey = await recordMileage(services, employee.ctx, {
+    spendDate: "2026-12-05",
+    miles: "10.0",
+  });
+  expect(journey.lines).toMatchObject([
+    { ratePence: 55, amount: { minor: 550n, currency: "GBP" } },
+  ]);
+
+  await services.expenses.updateMileageRates(ADMIN, [
+    { vehicle: "car_or_van", companyFirstPence: 65, companyAbovePence: 25 },
+  ]);
+  const read = (await services.expenses.readExpenses(employee.ctx, [journey.id])).get(journey.id)!;
+
+  expect(read.lines).toMatchObject([{ ratePence: 65, amount: { minor: 650n, currency: "GBP" } }]);
+});
+
+test("keeps a claimed journey at the rate it was claimed at after a rate edit", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const journey = await recordMileage(services, employee.ctx, {
+    spendDate: "2026-12-05",
+    miles: "10.0",
+  });
+  await services.claims.claimExpenses(employee.ctx, { expenseIds: [journey.id], title: null });
+
+  await services.expenses.updateMileageRates(ADMIN, [
+    { vehicle: "car_or_van", companyFirstPence: 65, companyAbovePence: 25 },
+  ]);
+  const read = (await services.expenses.readExpenses(employee.ctx, [journey.id])).get(journey.id)!;
+
+  expect(read.lines).toMatchObject([{ ratePence: 55, amount: { minor: 550n, currency: "GBP" } }]);
+});
+
+test("prices a journey created and claimed after a rate edit at the new rate", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  await services.expenses.updateMileageRates(ADMIN, [
+    { vehicle: "car_or_van", companyFirstPence: 65, companyAbovePence: 25 },
+  ]);
+
+  const journey = await recordMileage(services, employee.ctx, {
+    spendDate: "2026-12-05",
+    miles: "10.0",
+  });
+  await services.claims.claimExpenses(employee.ctx, { expenseIds: [journey.id], title: null });
+  const read = (await services.expenses.readExpenses(employee.ctx, [journey.id])).get(journey.id)!;
+
+  expect(read.lines).toMatchObject([{ ratePence: 65, amount: { minor: 650n, currency: "GBP" } }]);
+});
+
+test("does not count one draft journey's miles against another", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const claimed = await recordMileage(services, employee.ctx, {
+    spendDate: "2026-12-01",
+    miles: "9000.0",
+  });
+  await services.claims.claimExpenses(employee.ctx, {
+    expenseIds: [claimed.id],
+    title: null,
+  });
+  await recordMileage(services, employee.ctx, { spendDate: "2026-12-05", miles: "2000.0" });
+
+  const small = await recordMileage(services, employee.ctx, {
+    spendDate: "2026-12-05",
+    miles: "100.0",
+  });
+
+  expect(small.lines).toMatchObject([
+    { miles: "100.0", ratePence: 55, amount: { minor: 5500n, currency: "GBP" } },
+  ]);
+});
+
+test("prices claimed journeys in their expenseIds order", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const claimed = await recordMileage(services, employee.ctx, {
+    spendDate: "2026-12-01",
+    miles: "9000.0",
+  });
+  await services.claims.claimExpenses(employee.ctx, {
+    expenseIds: [claimed.id],
+    title: null,
+  });
+  const big = await recordMileage(services, employee.ctx, {
+    spendDate: "2026-12-05",
+    miles: "2000.0",
+  });
+  const small = await recordMileage(services, employee.ctx, {
+    spendDate: "2026-12-05",
+    miles: "100.0",
+  });
+
+  await services.claims.claimExpenses(employee.ctx, {
+    expenseIds: [big.id, small.id],
+    title: null,
+  });
+  const read = (await services.expenses.readExpenses(employee.ctx, [small.id])).get(small.id)!;
+
+  expect(read.lines).toMatchObject([
+    { miles: "100.0", ratePence: 25, amount: { minor: 2500n, currency: "GBP" } },
+  ]);
+});
+
+test("keeps an earlier journey in the first band when a later claim comes first", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const claimed = await recordMileage(services, employee.ctx, {
+    spendDate: "2026-12-01",
+    miles: "9000.0",
+  });
+  await services.claims.claimExpenses(employee.ctx, {
+    expenseIds: [claimed.id],
+    title: null,
+  });
+  const small = await recordMileage(services, employee.ctx, {
+    spendDate: "2026-12-05",
+    miles: "100.0",
+  });
+  const big = await recordMileage(services, employee.ctx, {
+    spendDate: "2026-12-05",
+    miles: "2000.0",
+  });
+
+  await services.claims.claimExpenses(employee.ctx, {
+    expenseIds: [small.id, big.id],
+    title: null,
+  });
+  const read = await services.expenses.readExpenses(employee.ctx, [small.id, big.id]);
+
+  expect(read.get(small.id)!.lines).toMatchObject([
+    { miles: "100.0", ratePence: 55, amount: { minor: 5500n, currency: "GBP" } },
+  ]);
+  expect(read.get(big.id)!.lines).toMatchObject([
+    { miles: "900.0", ratePence: 55, amount: { minor: 49500n, currency: "GBP" } },
+    { miles: "1100.0", ratePence: 25, amount: { minor: 27500n, currency: "GBP" } },
+  ]);
+});
+
+test("recomputes an unclaimed journey when its claim is withdrawn", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const claimed = await recordMileage(services, employee.ctx, {
+    spendDate: "2026-12-01",
+    miles: "9900.0",
+  });
+  const claim = await services.claims.claimExpenses(employee.ctx, {
+    expenseIds: [claimed.id],
+    title: null,
+  });
+  const journey = await recordMileage(services, employee.ctx, {
+    spendDate: "2026-12-05",
+    miles: "200.0",
+  });
+  expect(journey.lines).toMatchObject([
+    { miles: "100.0", ratePence: 55, amount: { minor: 5500n, currency: "GBP" } },
+    { miles: "100.0", ratePence: 25, amount: { minor: 2500n, currency: "GBP" } },
+  ]);
+
+  await services.claims.withdrawClaim(employee.ctx, claim.id);
+  const read = (await services.expenses.readExpenses(employee.ctx, [journey.id])).get(journey.id)!;
+
+  expect(read.lines).toMatchObject([
+    { miles: "200.0", ratePence: 55, amount: { minor: 11000n, currency: "GBP" } },
+  ]);
+});

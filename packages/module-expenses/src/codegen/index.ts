@@ -7,6 +7,10 @@ export const codegenMappers = {
   ExpenseClaim: "../app#ClaimView as ExpenseClaimModel",
   ExpenseCategory: "../app#ExpenseCategory as ExpenseCategoryModel",
   ExpenseMoney: "@getbroccoli/sdk/money#Money as ExpenseMoneyModel",
+  MileageJourney: "../app#MileageJourneyView as MileageJourneyModel",
+  MileageQuote: "../app#MileageQuoteView as MileageQuoteModel",
+  MileageQuoteLine: "../app#MileageQuoteLineView as MileageQuoteLineModel",
+  MileageRate: "../app#MileageRateView as MileageRateModel",
   // The history the records host returns, as the SDK describes it.
   RecordChange: "@getbroccoli/sdk/records#HistoryLine",
   RecordChangeAuthor: "@getbroccoli/sdk/records#HistoryAuthor",

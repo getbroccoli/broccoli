@@ -55,7 +55,7 @@ test("refuses to change an expense waiting in a claim", async ({ orm, seed }) =>
       description: null,
       lines: [
         {
-          categoryId: expense.lines[0]!.categoryId,
+          categoryId: expense.lines[0]!.categoryId!,
           description: null,
           amount: "1.00",
           vatRate: "no_vat",

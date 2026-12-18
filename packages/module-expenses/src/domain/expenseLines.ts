@@ -1,5 +1,5 @@
 import { invalidInput } from "@getbroccoli/sdk";
-import { moneyText } from "@getbroccoli/sdk/money";
+import { moneyAmountText, moneyText } from "@getbroccoli/sdk/money";
 import type { FieldChange } from "@getbroccoli/sdk/records";
 
 /** The UK VAT rates a line can carry; zero-rated and VAT-free both hold none but read apart in accounts. */
@@ -62,24 +62,59 @@ export function priceLines(lines: readonly LineInput[]): {
   };
 }
 
+/** One line as history shows it. A mileage line has no category, so it reads as Mileage. */
+type HistoryLine = { categoryId: string | null; amountMinor: bigint };
+
 /**
  * The expense's lines before and after as one history change, each line as its category and
  * amount ("Meals £30.00"); null when they read the same.
  */
+
 export function expenseLinesChange(
-  before: readonly Pick<LineInput, "categoryId" | "amountMinor">[],
-  after: readonly Pick<LineInput, "categoryId" | "amountMinor">[],
+  before: readonly HistoryLine[],
+  after: readonly HistoryLine[],
   currency: string,
   categoryNames: ReadonlyMap<string, string>,
 ): FieldChange | null {
-  const text = (lines: typeof before) =>
+  const text = (lines: readonly HistoryLine[]) =>
     lines
-      .map(
-        ({ categoryId, amountMinor }) =>
-          `${categoryNames.get(categoryId) ?? ""} ${moneyText({ minor: amountMinor, currency })}`,
-      )
+      .map(({ categoryId, amountMinor }) => {
+        const name = categoryId === null ? "Mileage" : (categoryNames.get(categoryId) ?? "");
+        return `${name} ${moneyText({ minor: amountMinor, currency })}`;
+      })
       .join(", ");
   const oldValue = text(before);
   const newValue = text(after);
   return oldValue === newValue ? null : { field: "lines", oldValue, newValue };
+}
+
+const VAT_RATE_CELL: Record<VatRate, string> = {
+  standard_20: "20",
+  reduced_5: "5",
+  zero_rated: "0",
+  no_vat: "",
+};
+
+/** One accounts row: category, net, VAT, gross, VAT rate, miles, rate pence, taxable excess. */
+export function accountsLineCells(line: {
+  categoryName: string | null;
+  amountMinor: bigint;
+  vatMinor: bigint;
+  vatRate: VatRate;
+  currency: string;
+  miles: string | null;
+  ratePence: number | null;
+  taxableMinor: bigint;
+}): string[] {
+  const money = (minor: bigint) => moneyAmountText({ minor, currency: line.currency });
+  return [
+    line.categoryName ?? "Mileage",
+    money(line.amountMinor - line.vatMinor),
+    money(line.vatMinor),
+    money(line.amountMinor),
+    VAT_RATE_CELL[line.vatRate],
+    line.miles ?? "",
+    line.ratePence === null ? "" : String(line.ratePence),
+    money(line.taxableMinor),
+  ];
 }

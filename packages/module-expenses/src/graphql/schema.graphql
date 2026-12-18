@@ -47,18 +47,98 @@ type ExpenseCategory {
   active: Boolean!
 }
 
-"One part of an expense: what one category took of it."
+"One part of an expense. A receipt line has a category; a mileage line has miles and a rate."
 type ExpenseLine {
   id: ID!
   "From 1, in the order the person entered them."
   position: Int!
-  category: ExpenseCategory!
+  "Null on a mileage line, which is Mileage rather than a category."
+  category: ExpenseCategory
   description: String
   "Gross, VAT included."
   amount: ExpenseMoney!
   vatRate: ExpenseVatRate!
   "The VAT the amount holds, worked out from its rate."
   vat: ExpenseMoney!
+  "Set on a mileage line, one decimal, such as 120.0."
+  miles: String
+  "Company pence per mile on a mileage line."
+  ratePence: Int
+  "The part of the amount above the HMRC rate. Zero when the company pays the HMRC rate or less."
+  taxable: ExpenseMoney!
+}
+
+"Whether an expense is a receipt or a mileage journey."
+enum ExpenseKind {
+  RECEIPT
+  MILEAGE
+}
+
+"The vehicle a mileage journey was made in."
+enum MileageVehicle {
+  CAR_OR_VAN
+  MOTORCYCLE
+  BICYCLE
+}
+
+"Which part of the tax year's 10,000 miles a mileage line pays."
+enum MileageBand {
+  FIRST
+  ABOVE
+  PASSENGER
+}
+
+"Who a mileage rate row prices. Passengers are not a vehicle the journey records."
+enum MileageRateVehicle {
+  CAR_OR_VAN
+  MOTORCYCLE
+  BICYCLE
+  PASSENGER
+}
+
+"The journey stored for a mileage expense."
+type MileageJourney {
+  origin: String!
+  destination: String!
+  "True when the miles are a round trip."
+  returnJourney: Boolean!
+  "One decimal, such as 151.0."
+  miles: String!
+  vehicle: MileageVehicle!
+  passengers: Int!
+  purpose: String
+}
+
+"One priced band of a mileage quote."
+type MileageQuoteLine {
+  band: MileageBand!
+  "One decimal."
+  miles: String!
+  ratePence: Int!
+  amount: ExpenseMoney!
+  taxable: ExpenseMoney!
+}
+
+"What a journey would pay now, and where it sits against the tax year's 10,000 miles."
+type MileageQuote {
+  lines: [MileageQuoteLine!]!
+  total: ExpenseMoney!
+  "The 6 April that opens the tax year of the spend date."
+  taxYearStart: Date!
+  "Car and van miles already counted this tax year, one decimal."
+  milesBefore: String!
+  "Those miles plus this journey, when it is a car or van."
+  milesAfter: String!
+}
+
+"HMRC and company pence per mile in force for one vehicle."
+type MileageRate {
+  vehicle: MileageRateVehicle!
+  effectiveFrom: Date!
+  hmrcFirstPence: Int!
+  hmrcAbovePence: Int!
+  companyFirstPence: Int!
+  companyAbovePence: Int!
 }
 
 "One thing a person paid for with their own money. Only its employee reads it until its first claim."
@@ -69,15 +149,19 @@ type Expense implements AnyRecord {
   "What the signed-in user's grants allow; a claimed expense still refuses changes until it is withdrawn."
   access: RecordAccess!
   employeeId: ID!
+  kind: ExpenseKind!
   status: ExpenseStatus!
   spendDate: Date!
-  merchant: String!
+  "Null for a mileage journey."
+  merchant: String
   description: String
   "The sum of its lines."
   total: ExpenseMoney!
   "The VAT its lines hold."
   vat: ExpenseMoney!
   lines: [ExpenseLine!]!
+  "The journey, when this expense is mileage."
+  mileage: MileageJourney
   "The claim it waits in or was approved in; null while not claimed or once rejected."
   claim: ExpenseClaim
   "The claim it was last rejected from; null unless rejected."
@@ -140,6 +224,10 @@ type Query {
   expense(id: ID!): Expense
   "A claim the caller may read; null otherwise."
   expenseClaim(id: ID!): ExpenseClaim
+  "What a mileage journey would pay now. The caller's own miles are the ones already counted."
+  mileageQuote(input: MileageQuoteInput!): MileageQuote!
+  "The mileage rates in force today, HMRC and company pence. Any signed-in person."
+  mileageRates: [MileageRate!]!
 }
 
 input ExpenseLineInput {
@@ -181,6 +269,53 @@ input ExpenseClaimWithdrawInput {
   claimId: ID!
 }
 
+input MileageInput {
+  spendDate: Date!
+  origin: String!
+  destination: String!
+  returnJourney: Boolean!
+  "Miles as typed, at most one decimal, such as 151.0."
+  miles: String!
+  vehicle: MileageVehicle!
+  passengers: Int!
+  purpose: String
+}
+
+input MileageUpdateInput {
+  id: ID!
+  spendDate: Date!
+  origin: String!
+  destination: String!
+  returnJourney: Boolean!
+  miles: String!
+  vehicle: MileageVehicle!
+  passengers: Int!
+  purpose: String
+}
+
+input MileageQuoteInput {
+  "Left out of the miles already counted, so a journey is not counted against itself."
+  expenseId: ID
+  spendDate: Date!
+  origin: String!
+  destination: String!
+  returnJourney: Boolean!
+  miles: String!
+  vehicle: MileageVehicle!
+  passengers: Int!
+  purpose: String
+}
+
+input MileageRateInput {
+  vehicle: MileageRateVehicle!
+  companyFirstPence: Int!
+  companyAbovePence: Int!
+}
+
+input MileageRatesInput {
+  rates: [MileageRateInput!]!
+}
+
 input ExpenseCategoryCreateInput {
   name: String!
   ledgerCode: String
@@ -214,6 +349,13 @@ type ExpenseClaimPayload {
   error: ExpenseClaimError
 }
 
+union MileageRatesSaveError = InvalidInputError
+
+type MileageRatesSavePayload {
+  rates: [MileageRate!]
+  error: MileageRatesSaveError
+}
+
 union ExpenseCategorySaveError = InvalidInputError | NotFoundError | ConflictError
 
 type ExpenseCategorySavePayload {
@@ -240,4 +382,10 @@ type ExpensesMutations {
   createCategory(input: ExpenseCategoryCreateInput!): ExpenseCategorySavePayload!
   "Admins: renames, recodes, retires or brings back a category."
   updateCategory(input: ExpenseCategoryUpdateInput!): ExpenseCategorySavePayload!
+  "Records a mileage journey of the caller, not claimed and seen only by them."
+  createMileage(input: MileageInput!): ExpenseSavePayload!
+  "Changes a not-claimed mileage journey of the caller; CONFLICT once it waits in a claim."
+  updateMileage(input: MileageUpdateInput!): ExpenseSavePayload!
+  "Admins: sets the company pence of the mileage rates in force today. HMRC pence stay as they are."
+  updateMileageRates(input: MileageRatesInput!): MileageRatesSavePayload!
 }
