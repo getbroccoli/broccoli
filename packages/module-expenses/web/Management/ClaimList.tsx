@@ -14,6 +14,7 @@ import { paidSummary } from "../payText";
 import { countLabel, loadFailedNotice } from "../tableNotes";
 
 import { claimQueryOf } from "./claimFilters";
+import { ClaimEmpty } from "./ClaimEmpty";
 import { ClaimExportMenu } from "./ClaimExportMenu";
 import { ClaimToolbar } from "./ClaimToolbar";
 import { PersonLine } from "./PersonLine";
@@ -72,7 +73,13 @@ export function ClaimList({
         onRowClick={(row) =>
           void navigate({ to: "/expenses/claims/$claimId", params: { claimId: row.id } })
         }
-        emptyState={t("management.emptyClaims")}
+        emptyState={
+          <ClaimEmpty
+            search={search}
+            idle={t("management.emptyClaims")}
+            onClear={() => onSearch({})}
+          />
+        }
         notice={loadFailedNotice(error, refetch)}
         summary={countLabel(rows, t("management.claimsCountOne"), (count) =>
           t("management.claimsCount", { count }),

@@ -20,6 +20,11 @@ export type ManagementSearch = {
   hasEmployee?: "1";
 };
 
+/** True when the address is narrowing the claims, so an empty table is the filter's doing. */
+export function claimsAreFiltered(search: ManagementSearch): boolean {
+  return Object.keys(claimFiltersOf(search)).length > 0;
+}
+
 /** The filters in the address, without the tab or the claims view. */
 export function claimFiltersOf(search: ManagementSearch): Omit<ManagementSearch, "tab" | "view"> {
   return {

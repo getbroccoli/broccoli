@@ -256,6 +256,7 @@ export const expensesEn = {
   "management.sendBackFailed": "The expenses couldn’t be sent back. {message}",
   "management.emptyToPay": "Nothing to pay.",
   "management.emptyClaims": "No claims.",
+  "management.emptyFiltered": "No claims match these filters.",
   "management.emptyExpenses": "No claimed expenses.",
   "management.claimsCount": "{count} claims",
   "management.claimsCountOne": "1 claim",

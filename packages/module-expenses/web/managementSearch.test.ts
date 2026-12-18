@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { claimFiltersOf, managementSearch } from "./managementSearch";
+import { claimFiltersOf, claimsAreFiltered, managementSearch } from "./managementSearch";
 
 const AISHA = "019b0000-0000-7000-8000-000000000001";
 
@@ -31,4 +31,7 @@ test("keeps a real view, person and day, and drops anything else", () => {
     noDate: "1",
     hasEmployee: "1",
   });
+  expect(claimsAreFiltered({})).toBe(false);
+  expect(claimsAreFiltered({ view: "paid" })).toBe(false);
+  expect(claimsAreFiltered({ from: "2026-12-19" })).toBe(true);
 });

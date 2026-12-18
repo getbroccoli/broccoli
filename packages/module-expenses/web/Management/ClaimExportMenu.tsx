@@ -42,13 +42,16 @@ export function ClaimExportMenu({
           </Button>
         }
       />
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => run(() => downloadClaims(claimExportOf(search, view)))}>
+      <DropdownMenuContent align="end" className="w-max">
+        <DropdownMenuItem
+          className="whitespace-nowrap"
+          onClick={() => run(() => downloadClaims(claimExportOf(search, view)))}
+        >
           {t("management.export.claims")}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => run(() => downloadLines(lines))}>
           <span className="flex flex-col items-start">
-            <span>{t("management.export.lines")}</span>
+            <span className="whitespace-nowrap">{t("management.export.lines")}</span>
             <span className="text-xs text-muted-foreground">
               {t("management.export.linesHint")}
             </span>

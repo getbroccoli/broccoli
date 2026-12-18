@@ -19,6 +19,7 @@ import type { ManagementSearch } from "../managementSearch";
 import { countLabel, loadFailedNotice } from "../tableNotes";
 
 import { claimQueryOf } from "./claimFilters";
+import { ClaimEmpty } from "./ClaimEmpty";
 import { ClaimExportMenu } from "./ClaimExportMenu";
 import { ClaimToolbar } from "./ClaimToolbar";
 import { MarkPaidDialog } from "./MarkPaidDialog";
@@ -107,7 +108,13 @@ export function ToPayTable({
         onRowClick={(row) =>
           void navigate({ to: "/expenses/claims/$claimId", params: { claimId: row.id } })
         }
-        emptyState={t("management.emptyToPay")}
+        emptyState={
+          <ClaimEmpty
+            search={search}
+            idle={t("management.emptyToPay")}
+            onClear={() => onSearch({})}
+          />
+        }
         notice={loadFailedNotice(error, refetch)}
         summary={countLabel(rows, t("management.claimsCountOne"), (count) =>
           t("management.claimsCount", { count }),
