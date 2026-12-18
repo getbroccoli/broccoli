@@ -48,28 +48,27 @@ test("renames a profile without changing its key, holders or stored grants", asy
   );
 });
 
-test("keeps a copied Employee grant to add their own time off, which the grid cannot show, on a grid save", async ({
+test("keeps a copy's time off create and document restrictions on a complete save", async ({
   orm,
 }) => {
   const service = permissionProfileService(orm);
   const copy = await service.duplicateProfile(ADMIN, { key: "EMPLOYEE" });
+  const grants = copy.grants.map(
+    ({ object, actions, scope, fields, sensitiveFields, onlyRecords }) => ({
+      object,
+      actions,
+      scope,
+      fields,
+      sensitiveFields,
+      onlyRecords,
+    }),
+  );
 
-  // The grid offers Add on the All row only, so it sends Employee's grants without time_off create at self.
   await service.saveProfile(ADMIN, {
     key: copy.key,
     updatedAt: copy.updatedAt,
     label: copy.label,
-    grants: [
-      { object: "employee", actions: ["read"], scope: "all" },
-      { object: "employee", actions: ["update"], scope: "self", fields: "*" },
-      { object: "employee", actions: ["act_as"], scope: "direct_reports" },
-      { object: "employee", actions: ["update"], scope: "all_reports", fields: "*" },
-      { object: "working_pattern", actions: ["read"], scope: "self" },
-      { object: "working_pattern", actions: ["read"], scope: "all_reports" },
-      { object: "time_off", actions: ["read", "delete"], scope: "self" },
-      { object: "time_off", actions: ["read"], scope: "all_reports" },
-      { object: "terms", actions: ["read"], scope: "self" },
-    ],
+    grants: [...grants, { object: "terms", actions: ["read"], scope: "self" }],
   });
 
   const stored = await permissionProfilesRepository(orm).find(copy.key);
@@ -80,6 +79,42 @@ test("keeps a copied Employee grant to add their own time off, which the grid ca
       .toSorted();
   expect(actionsAt("time_off", "self")).toEqual(["create", "delete", "read"]);
   expect(actionsAt("terms", "self")).toEqual(["read"]);
+  const documentRestrictions = (
+    list: readonly { object: string; scope: string; onlyRecords?: unknown }[],
+  ) =>
+    list
+      .filter(({ object }) => object === "document")
+      .map(({ scope, onlyRecords }) => ({ scope, onlyRecords }))
+      .toSorted((left, right) => left.scope.localeCompare(right.scope));
+  expect(documentRestrictions(stored?.added ?? [])).toEqual(documentRestrictions(copy.grants));
+});
+
+test("removes a copy's time_off create grant when the complete list omits it", async ({ orm }) => {
+  const service = permissionProfileService(orm);
+  const copy = await service.duplicateProfile(ADMIN, { key: "EMPLOYEE" });
+  const grants = copy.grants
+    .filter(({ object, actions }) => !(object === "time_off" && actions.includes("create")))
+    .map(({ object, actions, scope, fields, sensitiveFields, onlyRecords }) => ({
+      object,
+      actions,
+      scope,
+      fields,
+      sensitiveFields,
+      onlyRecords,
+    }));
+
+  await service.saveProfile(ADMIN, {
+    key: copy.key,
+    updatedAt: copy.updatedAt,
+    label: copy.label,
+    grants,
+  });
+
+  const stored = await permissionProfilesRepository(orm).find(copy.key);
+  const actionsAtSelf = stored?.added
+    .filter(({ object, scope }) => object === "time_off" && scope === "self")
+    .flatMap(({ actions }) => actions);
+  expect(actionsAtSelf).not.toContain("create");
 });
 
 test("refuses renaming a profile to a taken label, ignoring case", async ({ orm, seed }) => {

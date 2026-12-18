@@ -10,13 +10,13 @@
 //   export function groupsOf(
 //     objects: readonly { object: string }[],
 //     operations: readonly { key: string; module: string | null; label: string | null }[],
-//     draft: { ticks: Record<string, Ticks>; operations: readonly string[] },
+//     draft: { ticks: Record<string, Ticks>; operations: readonly string[]; extraGrants?: readonly ProfileGrant[] },
 //     hideNoAccess: boolean,
 //   ): EditorGroup[];
 import { expect, it } from "vitest";
 
 import { type EditorGroup, groupsOf } from "./editorItems";
-import type { Ticks } from "./profileGrid";
+import type { ProfileGrant, Ticks } from "./profileGrid";
 
 it("groups the items as Workspace, People and Time off, in that order", () => {
   const groups = groupsOf(OBJECTS, OPERATIONS, NOTHING_TICKED, false);
@@ -89,6 +89,45 @@ it("puts an object of no known module under Workspace", () => {
     ["Workspace", ["acme_example_item"]],
     ["People", ["employee"]],
   ]);
+});
+
+it("names the document object and its group Documents", () => {
+  const groups = groupsOf([{ object: "document" }], [], NOTHING_TICKED, false);
+
+  expect(groups.map((group) => group.label)).toEqual(["Documents"]);
+  expect(itemOf(groups, "document")?.label).toBe("Documents");
+});
+
+it("gives a restricted document grant All reports access and keeps its group", () => {
+  const extraGrants: readonly ProfileGrant[] = [
+    {
+      object: "document",
+      actions: ["read"],
+      scope: "all_reports",
+      onlyRecords: { category: ["certificates"] },
+    },
+  ];
+  const draft = { ticks: {}, operations: [], extraGrants };
+
+  const groups = groupsOf([{ object: "document" }], [], draft, true);
+  const item = itemOf(groups, "document");
+
+  expect(groups.map((group) => group.label)).toEqual(["Documents"]);
+  expect(item?.summary).toBe("All reports");
+  expect(item?.hasAccess).toBe(true);
+});
+
+it("gives a time_off create grant at self Self access", () => {
+  const extraGrants: readonly ProfileGrant[] = [
+    { object: "time_off", actions: ["create"], scope: "self" },
+  ];
+  const draft = { ticks: {}, operations: [], extraGrants };
+
+  const groups = groupsOf([{ object: "time_off" }], [], draft, false);
+  const item = itemOf(groups, "time_off");
+
+  expect(item?.summary).toBe("Self");
+  expect(item?.hasAccess).toBe(true);
 });
 
 function keysOf(groups: readonly EditorGroup[]): string[][] {

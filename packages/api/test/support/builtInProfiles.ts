@@ -21,7 +21,32 @@ export const EMPLOYEE_GRID: GridGrant[] = [
   { object: "working_pattern", actions: ["read"], scope: "self" },
   { object: "working_pattern", actions: ["read"], scope: "all_reports" },
   { object: "time_off", actions: ["read", "delete"], scope: "self" },
+  { object: "time_off", actions: ["create"], scope: "self" },
   { object: "time_off", actions: ["read"], scope: "all_reports" },
+  {
+    object: "document",
+    actions: ["read"],
+    scope: "self",
+    onlyRecords: {
+      category: [
+        "contract",
+        "payslips",
+        "fit_notes",
+        "certificates",
+        "performance_review",
+        "other",
+        "policies",
+        "handbook",
+      ],
+    },
+  },
+  {
+    object: "document",
+    actions: ["read"],
+    scope: "all_reports",
+    onlyRecords: { category: ["certificates", "performance_review"] },
+  },
+  { object: "bank_account", actions: ["read", "update"], scope: "self" },
 ];
 
 /** Employee's grid with All reports Edit unticked: managers no longer edit their reports. */

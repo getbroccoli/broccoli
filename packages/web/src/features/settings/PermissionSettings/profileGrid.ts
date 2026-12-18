@@ -10,6 +10,8 @@ export type PermissionObject = string;
 /** The ordinary fields a row's View or Edit reaches: `"*"` for every one, or the named ones. */
 export type FieldLimits = readonly string[] | "*";
 
+import { SCOPES } from "./grantExtras";
+
 /** A grant as the editor saves it; the server gives it a key. */
 export type ProfileGrant = {
   object: PermissionObject;
@@ -17,7 +19,10 @@ export type ProfileGrant = {
   scope: Scope;
   fields?: FieldLimits;
   sensitiveFields?: readonly string[];
+  onlyRecords?: unknown;
 };
+
+export { otherGrants, restrictedGrants, SCOPES } from "./grantExtras";
 
 /** The field limits of one row: the ordinary fields its Edit reaches, and the sensitive fields its View and Edit reach. */
 export type RowFields = {
@@ -33,15 +38,6 @@ export type SensitiveColumn = "sensitiveView" | "sensitiveEdit";
 export type Ticks = Partial<Record<Scope, readonly RecordAction[]>> & {
   fields?: Partial<Record<Scope, RowFields>>;
 };
-
-/** Every scope, in the order the saved grants name them. */
-export const SCOPES: readonly Scope[] = [
-  "self",
-  "direct_reports",
-  "all_reports",
-  "managers",
-  "all",
-];
 
 /** The actions that write fields, by the action each grant carries. */
 const FIELD_ACTIONS: readonly RecordAction[] = ["create", "update"];
@@ -114,11 +110,16 @@ export function ticksOf(object: PermissionObject, grants: readonly ProfileGrant[
   const ticks: Ticks = {};
   const fields: Partial<Record<Scope, RowFields>> = {};
   const limits: Partial<Record<Scope, FieldLimits>> = {};
-  for (const grant of grants.filter((one) => one.object === object)) {
+  for (const grant of grants.filter(
+    (one) => one.object === object && one.onlyRecords === undefined,
+  )) {
     const { scope } = grant;
-    ticks[scope] = [...(ticks[scope] ?? []), ...grant.actions];
-    const reads = grant.actions.includes("read");
-    const writes = grant.actions.includes("update");
+    if (!SCOPES.includes(scope)) continue;
+    const actions = grant.actions.filter((action) => ACTIONS.includes(action));
+    if (actions.length === 0) continue;
+    ticks[scope] = [...(ticks[scope] ?? []), ...actions];
+    const reads = actions.includes("read");
+    const writes = actions.includes("update");
     if (!reads && !writes) continue;
     const current = fields[scope];
     // A stored write without limits writes nothing, so it loads as no fields rather than All.

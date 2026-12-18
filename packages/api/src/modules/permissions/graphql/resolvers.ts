@@ -18,6 +18,8 @@ export function createResolvers(service: PermissionProfileService): Resolvers {
     PermissionGrant: {
       // The editor's `[String!]` spells the service's `"*"`, which means every ordinary editable field.
       fields: ({ fields }) => (fields === undefined ? null : fields === "*" ? ["*"] : [...fields]),
+      fieldsWildcard: ({ fields }) => fields === "*",
+      hasOnlyRecords: ({ onlyRecords }) => onlyRecords !== undefined,
     },
     PermissionProfile: {
       history: ({ key }, { first, after }, context) =>
@@ -74,6 +76,17 @@ export function createResolvers(service: PermissionProfileService): Resolvers {
           const { key } = await service.deleteProfile(context.getActor(), input);
           return { deletedProfileId: key };
         }, ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"]),
+      removeProfileCoreGrant: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["PermissionProfileSavePayload"]>(
+          async () => ({
+            profile: await service.removeProfileCoreGrant(context.getActor(), {
+              key: input.key,
+              updatedAt: input.updatedAt,
+              grantKey: input.grantKey,
+            }),
+          }),
+          ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
+        ),
     },
   };
 }
@@ -85,14 +98,23 @@ function grantsToSave(
     readonly actions: readonly string[];
     readonly scope: string;
     readonly fields?: readonly string[] | null;
+    readonly fieldsWildcard?: boolean | null;
     readonly sensitiveFields?: readonly string[] | null;
+    readonly onlyRecords?: unknown;
   }[],
 ): unknown {
-  return grants.map(({ object, actions, scope, fields, sensitiveFields }) => ({
-    object,
-    actions,
-    scope,
-    ...(fields == null ? {} : { fields: fields.length === 1 && fields[0] === "*" ? "*" : fields }),
-    ...(sensitiveFields == null ? {} : { sensitiveFields }),
-  }));
+  return grants.map(
+    ({ object, actions, scope, fields, fieldsWildcard, sensitiveFields, onlyRecords }) => {
+      const wildcard =
+        fields != null && fields.length === 1 && fields[0] === "*" && fieldsWildcard !== false;
+      return {
+        object,
+        actions,
+        scope,
+        ...(fields == null ? {} : { fields: wildcard ? "*" : fields }),
+        ...(sensitiveFields == null ? {} : { sensitiveFields }),
+        ...(onlyRecords === undefined ? {} : { onlyRecords }),
+      };
+    },
+  );
 }

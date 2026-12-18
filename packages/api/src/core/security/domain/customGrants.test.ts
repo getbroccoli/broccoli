@@ -10,6 +10,12 @@ const catalog: PermissionCatalog = {
     fields: ["firstName", "email", "jobTitle", "locationId", "managerId"],
     sensitiveFields: [NI],
   },
+  document: {
+    actions: ["read"],
+    fields: [],
+    sensitiveFields: [],
+    property: { name: "category" },
+  },
 };
 
 it("parses a known object, action and scope into a grant without a key", () => {

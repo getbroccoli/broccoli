@@ -4,26 +4,11 @@ import { expect, it } from "vitest";
 import { EMPLOYEE_GRID, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT } from "#test/support";
 
 import { builtInChanges, effectiveGrants } from "./builtInGrants";
-import type { PermissionCatalog } from "./customGrants";
 
 const EMPLOYEE = PERMISSION_PROFILES.EMPLOYEE.grants;
 
-const catalog: PermissionCatalog = {
-  employee: {
-    actions: ["create", "read", "update", "delete", "act_as"],
-    fields: ["firstName", "lastName", "email", "jobTitle", "avatar"],
-    sensitiveFields: [],
-  },
-  working_pattern: {
-    actions: ["create", "read", "update", "delete"],
-    fields: [],
-    sensitiveFields: [],
-  },
-  time_off: { actions: ["create", "read", "update", "delete"], fields: [], sensitiveFields: [] },
-};
-
 it("unticking All reports Edit removes the code grant and stores no copy", () => {
-  expect(builtInChanges(EMPLOYEE, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT, catalog)).toEqual({
+  expect(builtInChanges(EMPLOYEE, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT)).toEqual({
     removed: ["employee.update.reports"],
     added: [],
   });
@@ -40,7 +25,7 @@ it("a narrowed Fields list stores a copy that replaces the code grant", () => {
     },
   ];
 
-  expect(builtInChanges(EMPLOYEE, narrowed, catalog)).toEqual({
+  expect(builtInChanges(EMPLOYEE, narrowed)).toEqual({
     removed: ["employee.update.reports"],
     added: [
       {
@@ -54,8 +39,8 @@ it("a narrowed Fields list stores a copy that replaces the code grant", () => {
   });
 });
 
-it("submitting code's own grid stores nothing", () => {
-  expect(builtInChanges(EMPLOYEE, EMPLOYEE_GRID, catalog)).toEqual({ removed: [], added: [] });
+it("submitting the complete Employee grid stores nothing", () => {
+  expect(builtInChanges(EMPLOYEE, EMPLOYEE_GRID)).toEqual({ removed: [], added: [] });
 });
 
 it("one code grant the grid splits into several grants stores nothing", () => {
@@ -74,7 +59,7 @@ it("one code grant the grid splits into several grants stores nothing", () => {
     { object: "employee", actions: ["create"], scope: "all", fields: "*" },
   ] as const;
 
-  expect(builtInChanges(code, grid, catalog)).toEqual({ removed: [], added: [] });
+  expect(builtInChanges(code, grid)).toEqual({ removed: [], added: [] });
 });
 
 it("a changed row removes all its code grants and the copy replaces the first key", () => {
@@ -98,7 +83,7 @@ it("a changed row removes all its code grants and the copy replaces the first ke
     { object: "employee", actions: ["update"], scope: "all_reports", fields: ["firstName"] },
   ] as const;
 
-  expect(builtInChanges(code, grid, catalog)).toEqual({
+  expect(builtInChanges(code, grid)).toEqual({
     removed: ["employee.update.names", "employee.update.titles"],
     added: [
       {
@@ -112,37 +97,35 @@ it("a changed row removes all its code grants and the copy replaces the first ke
   });
 });
 
-it("a code grant the grid does not offer stays when its row changes", () => {
-  const withoutOwnTimeOffDelete = EMPLOYEE_GRID.map((grant) =>
-    grant.object === "time_off" && grant.scope === "self"
-      ? { ...grant, actions: ["read" as const] }
-      : grant,
+it("a time_off self row submitted as read removes every code grant on the row and adds only the read copy", () => {
+  const submitted = EMPLOYEE_GRID.filter(
+    (grant) => grant.object !== "time_off" || grant.scope !== "self",
   );
+  submitted.push({ object: "time_off", actions: ["read"], scope: "self" });
 
-  expect(builtInChanges(EMPLOYEE, withoutOwnTimeOffDelete, catalog)).toEqual({
-    removed: ["time_off.delete.self", "time_off.read.self"],
+  expect(builtInChanges(EMPLOYEE, submitted)).toEqual({
+    removed: ["time_off.create.self", "time_off.delete.self", "time_off.read.self"],
     added: [
-      { object: "time_off", actions: ["read"], scope: "self", replaces: "time_off.delete.self" },
+      { object: "time_off", actions: ["read"], scope: "self", replaces: "time_off.create.self" },
     ],
   });
 });
 
-it("an action the grid does not offer stays as a copy when its code grant is removed", () => {
-  const code = [
-    {
-      key: "time_off.manage.self",
-      object: "time_off",
-      actions: ["create", "read", "delete"],
-      scope: "self",
-    },
-  ] as const;
-  const grid = [{ object: "time_off", actions: ["read"], scope: "self" }] as const;
+it("a hidden time_off create action omitted from the complete list is removed, not copied", () => {
+  const submitted = EMPLOYEE_GRID.filter(
+    (grant) =>
+      !(grant.object === "time_off" && grant.scope === "self" && grant.actions.includes("create")),
+  );
 
-  expect(builtInChanges(code, grid, catalog)).toEqual({
-    removed: ["time_off.manage.self"],
+  expect(builtInChanges(EMPLOYEE, submitted)).toEqual({
+    removed: ["time_off.create.self", "time_off.delete.self", "time_off.read.self"],
     added: [
-      { object: "time_off", actions: ["read"], scope: "self", replaces: "time_off.manage.self" },
-      { object: "time_off", actions: ["create"], scope: "self", replaces: "time_off.manage.self" },
+      {
+        object: "time_off",
+        actions: ["read", "delete"],
+        scope: "self",
+        replaces: "time_off.create.self",
+      },
     ],
   });
 });
@@ -153,14 +136,67 @@ it("a row without code grants stores a plain addition", () => {
     { object: "working_pattern", actions: ["read"] as const, scope: "managers" as const },
   ];
 
-  expect(builtInChanges(EMPLOYEE, grid, catalog)).toEqual({
+  expect(builtInChanges(EMPLOYEE, grid)).toEqual({
     removed: [],
     added: [{ object: "working_pattern", actions: ["read"], scope: "managers" }],
   });
 });
 
+it("omitting both Document restricted grants removes their code keys with no copies", () => {
+  const submitted = EMPLOYEE_GRID.filter((grant) => grant.object !== "document");
+
+  expect(builtInChanges(EMPLOYEE, submitted)).toEqual({
+    removed: ["document.read.self", "document.read.reports"],
+    added: [],
+  });
+});
+
+it("changing a Document restriction removes the old row's code key and adds the new copy without replaces", () => {
+  const changed = EMPLOYEE_GRID.map((grant) =>
+    grant.object === "document" && grant.scope === "all_reports"
+      ? { ...grant, onlyRecords: { category: ["certificates"] } }
+      : grant,
+  );
+
+  expect(builtInChanges(EMPLOYEE, changed)).toEqual({
+    removed: ["document.read.reports"],
+    added: [
+      {
+        object: "document",
+        actions: ["read"],
+        scope: "all_reports",
+        onlyRecords: { category: ["certificates"] },
+      },
+    ],
+  });
+});
+
+it("a submitted-only restricted row adds a copy with its onlyRecords and no replaces", () => {
+  const submitted = [
+    ...EMPLOYEE_GRID,
+    {
+      object: "document",
+      actions: ["read"] as const,
+      scope: "managers" as const,
+      onlyRecords: { category: ["certificates"] },
+    },
+  ];
+
+  expect(builtInChanges(EMPLOYEE, submitted)).toEqual({
+    removed: [],
+    added: [
+      {
+        object: "document",
+        actions: ["read"],
+        scope: "managers",
+        onlyRecords: { category: ["certificates"] },
+      },
+    ],
+  });
+});
+
 it("a built-in Employee save keeps every document grant", () => {
-  const saved = builtInChanges(EMPLOYEE, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT, catalog);
+  const saved = builtInChanges(EMPLOYEE, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT);
 
   const documentKeys = effectiveGrants(EMPLOYEE, { removed: saved.removed, added: [] })
     .filter(({ object }) => object === "document")
@@ -170,7 +206,7 @@ it("a built-in Employee save keeps every document grant", () => {
 });
 
 it("a built-in Employee save keeps its bank_account grant", () => {
-  const saved = builtInChanges(EMPLOYEE, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT, catalog);
+  const saved = builtInChanges(EMPLOYEE, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT);
 
   const bankKeys = effectiveGrants(EMPLOYEE, { removed: saved.removed, added: [] })
     .filter(({ object }) => object === "bank_account")

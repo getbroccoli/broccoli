@@ -210,6 +210,38 @@ it("activating a profile is no risk", () => {
   expect(deactivationRisk({ key: "ADMIN", active: false, peopleCount: 5 })).toBe(null);
 });
 
+it("keeping a loaded restricted document grant is no risk", () => {
+  const loaded = { grants: [restrictedDocument({ category: ["certificates"] })], operations: [] };
+  const draft = {
+    grants: [restrictedDocument({ category: ["certificates"] })],
+    operations: [],
+  };
+
+  expect(profileRisks(loaded, draft)).toEqual([]);
+});
+
+it("removing a loaded restricted document grant is no risk", () => {
+  const loaded = { grants: [restrictedDocument({ category: ["certificates"] })], operations: [] };
+
+  expect(profileRisks(loaded, NEW_PROFILE)).toEqual([]);
+});
+
+it("changing a restriction value only is no risk", () => {
+  const loaded = { grants: [restrictedDocument({ category: ["certificates"] })], operations: [] };
+  const draft = { grants: [restrictedDocument({ category: ["contract"] })], operations: [] };
+
+  expect(profileRisks(loaded, draft)).toEqual([]);
+});
+
+function restrictedDocument(onlyRecords: Record<string, readonly string[]>) {
+  return {
+    object: "document",
+    actions: ["read"] as const,
+    scope: "all" as const,
+    onlyRecords,
+  };
+}
+
 function grant(
   actions: readonly ("read" | "update" | "delete" | "act_as")[],
   scope: "self" | "direct_reports" | "all_reports" | "managers" | "all",

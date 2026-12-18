@@ -6,8 +6,9 @@ import { PermissionSettingsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 import { PageHeader } from "@/shell";
 
-import { isEditableProfile, type PermissionProfile } from "../cache";
+import { isEditableProfile, isModuleProfile, type PermissionProfile } from "../cache";
 import { ProfileEditor } from "./ProfileEditor";
+import { ModuleProfilePage } from "./ProfileEditor/ModuleProfilePage";
 
 type Props = {
   /** Null: a new profile. */
@@ -30,7 +31,14 @@ export function PermissionStack({ profileKey, onClose }: Props) {
   // Who holds the profile is no part of the draft, so its count follows the newest loaded one.
   const profile = base && live ? { ...base, peopleCount: live.peopleCount } : base;
 
-  // Owner and module profiles stay read-only, even at their address.
+  const moduleProfile = profile && isModuleProfile(profile) ? profile : null;
+
+  // Module profiles open read-only to review and remove their core grants.
+  if (view && moduleProfile) {
+    return <ModuleProfilePage profile={moduleProfile} />;
+  }
+
+  // Owner profiles stay read-only, even at their address.
   if (view && (profileKey === null || (profile && isEditableProfile(profile)))) {
     return (
       <ProfileEditor

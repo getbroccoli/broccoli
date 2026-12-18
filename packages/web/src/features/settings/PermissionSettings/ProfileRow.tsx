@@ -4,7 +4,12 @@ import { cn } from "@getbroccoli/web-sdk/ui";
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { isCustomProfile, isEditableProfile, type PermissionProfile } from "../cache";
+import {
+  isCustomProfile,
+  isEditableProfile,
+  isModuleProfile,
+  type PermissionProfile,
+} from "../cache";
 import { profileCoverage } from "./profileCoverage";
 import { ProfileMenu } from "./ProfileMenu";
 
@@ -19,7 +24,7 @@ type Props = {
 /** One profile row: its name and kind, what it covers, how many people hold it and its menu. */
 export function ProfileRow({ profile, objects, operations, onRefresh }: Props) {
   const navigate = useNavigate();
-  const openable = isEditableProfile(profile);
+  const openable = isEditableProfile(profile) || isModuleProfile(profile);
 
   return (
     <tr

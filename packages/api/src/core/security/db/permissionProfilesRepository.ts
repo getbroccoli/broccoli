@@ -29,9 +29,9 @@ export interface NewPermissionProfile {
   operationsAdded: string[];
 }
 
-/** What a new built-in row holds; the first save or deactivation of a profile code defines. */
+/** What a new code-defined profile row holds: a built-in save/deactivation or a module profile's core grant removals. */
 export interface NewBuiltInPermissionProfile {
-  key: "EMPLOYEE" | "ADMIN";
+  key: string;
   active: boolean;
   label: string;
   removed: string[];
