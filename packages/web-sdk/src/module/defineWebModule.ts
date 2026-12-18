@@ -104,6 +104,9 @@ export interface WebModuleParts {
   agent?: AgentPart;
 }
 
+/** Where a module's menu item sits. MAIN is the app menu; MANAGEMENT is the section under it. */
+export type MenuSection = "MAIN" | "MANAGEMENT";
+
 /** A module's item in a menu. */
 export interface MenuItem {
   to: LinkProps["to"];
@@ -111,4 +114,8 @@ export interface MenuItem {
   icon?: Icon;
   /** The operation that opens what it links to; without one, only workspace settings open it. */
   operation?: string;
+  /** The menu section. Defaults to MAIN. MANAGEMENT stays hidden until a profile or Admin or Owner. */
+  section?: MenuSection;
+  /** A full profile key, such as `expenses.FINANCE`. Holders, Admin and Owner see the item. */
+  requiresProfile?: string;
 }

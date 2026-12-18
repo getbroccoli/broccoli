@@ -86,9 +86,14 @@ export interface MenuItem {
     // (undocumented)
     label: string;
     operation?: string;
+    requiresProfile?: string;
+    section?: MenuSection;
     // (undocumented)
     to: LinkProps["to"];
 }
+
+// @public
+type MenuSection = "MAIN" | "MANAGEMENT";
 
 // @public
 interface ModuleSetupPage {

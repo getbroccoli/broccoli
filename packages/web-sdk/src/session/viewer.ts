@@ -8,6 +8,8 @@ export interface Viewer {
   employee?: { id: string } | null;
   /** What they may do, so a screen shows only what they can use. */
   operations: readonly string[];
+  /** Profile keys the session already returns, such as `expenses.FINANCE`. */
+  permissionProfiles?: readonly string[];
 }
 
 /** Provides the signed-in user to the pages the app shows them. */

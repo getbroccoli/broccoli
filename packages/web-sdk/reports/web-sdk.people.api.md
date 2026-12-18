@@ -75,6 +75,7 @@ export interface Viewer {
     } | null;
     id: string;
     operations: readonly string[];
+    permissionProfiles?: readonly string[];
 }
 
 // @public
