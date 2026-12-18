@@ -54,11 +54,14 @@ export function claimMoney(claim: { status: string; submittedTotal: Money; total
 } {
   const { submittedTotal, total } = claim;
   if (claim.status !== "TO_PAY" && claim.status !== "CLOSED") return { submitted: submittedTotal };
-  const rejected = {
-    minor: `${BigInt(submittedTotal.minor) - BigInt(total.minor)}`,
-    currency: total.currency,
+  const rejectedMinor = BigInt(submittedTotal.minor) - BigInt(total.minor);
+  return {
+    submitted: submittedTotal,
+    ...(rejectedMinor === 0n
+      ? {}
+      : { rejected: { minor: `${rejectedMinor}`, currency: total.currency } }),
+    toPay: total,
   };
-  return { submitted: submittedTotal, rejected, toPay: total };
 }
 
 /** An expense's categories, each once, in line order. */

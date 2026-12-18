@@ -64,6 +64,15 @@ it("has only the submitted total before a claim is decided", () => {
   });
 });
 
+it("leaves out the rejected total when nothing was rejected", () => {
+  const total = { minor: "2023", currency: "GBP" };
+
+  expect(claimMoney({ status: "TO_PAY", submittedTotal: total, total })).toEqual({
+    submitted: total,
+    toPay: total,
+  });
+});
+
 it("names each category of an expense once, in line order", () => {
   const lines = [
     { category: { name: "Accommodation" } },
