@@ -72,6 +72,7 @@ They claim two expenses with a title (`expenses.claim`), which writes the claim 
     "employee_id": "0193…p1",
     "title": "Leeds trip",
     "status": "submitted",
+    "submitted_total_minor": 13570,
     "total_minor": 13570,
     "total_currency": "GBP",
     "submitted_at": "2026-12-09T10:12:00Z"
@@ -91,6 +92,7 @@ What goes out under **My claims** (`myExpenseClaims`):
   "title": "Leeds trip",
   "status": "SUBMITTED",
   "submittedAt": "2026-12-09T10:12:00Z",
+  "submittedTotal": { "minor": "13570", "currency": "GBP" },
   "total": { "minor": "13570", "currency": "GBP" },
   "expenses": [{ "id": "0193…e1" }, { "id": "0193…e2" }]
 }
@@ -102,7 +104,7 @@ Claiming starts the core `manager_approval` process on the claim: one task, with
 
 ```json
 {
-  "expense_claims": { "status": "to_pay", "total_minor": 18640 },
+  "expense_claims": { "status": "to_pay", "submitted_total_minor": 21460, "total_minor": 18640 },
   "expenses": [
     { "merchant": "Premier Inn", "status": "approved", "claim_id": "0193…c1" },
     {
@@ -139,6 +141,6 @@ Seeded on install: Travel, Accommodation, Meals, Subsistence, Client entertainme
 - **`expense_categories`:** a category people pick for a line: `name`, optional `ledger_code` for the accounts, `active`.
 - **`expenses`:** one receipt or spend: `spend_date`, `merchant`, optional `description`, `total_minor` with `total_currency`, `status` (`not_claimed`, `submitted`, `approved`, `rejected`), the `claim_id` it is in (set while `submitted` or `approved`), `shared`, and once decided `decided_at`, `decided_by_employee_id` and `decision_comment`; a rejected expense keeps `rejected_from_claim_id` until it is claimed again.
 - **`expense_lines`:** the parts of an expense in `position` order: category, optional description, `amount_minor`, `vat_rate` and the `vat_minor` worked out from it.
-- **`expense_claims`:** what a person claimed together: optional `title`, `status` (`submitted`, `withdrawn`, `to_pay`, `closed`), `total_minor` with `total_currency` (at submission, then the approved sum to pay), and `submitted_at`.
+- **`expense_claims`:** what a person claimed together: optional `title`, `status` (`submitted`, `withdrawn`, `to_pay`, `closed`), `submitted_total_minor` (at submission, never changes), `total_minor` (at submission, then the approved sum to pay) with `total_currency`, and `submitted_at`.
 
 Deleting an employee deletes their expenses, lines and claims.

@@ -88,6 +88,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "submitted_total_minor": {
+          "name": "submitted_total_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
         "total_minor": {
           "name": "total_minor",
           "type": "bigint",

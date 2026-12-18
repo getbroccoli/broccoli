@@ -22,7 +22,11 @@ const MAX_CLAIM_EXPENSES = 100;
 const MAX_TITLE_LENGTH = 120;
 
 /** A claim as screens show it, with how many expenses wait in it now. */
-export interface ClaimView extends Omit<StoredClaim, "totalMinor" | "totalCurrency"> {
+export interface ClaimView extends Omit<
+  StoredClaim,
+  "submittedTotalMinor" | "totalMinor" | "totalCurrency"
+> {
+  submittedTotal: Money;
   total: Money;
   expenseCount: number;
 }
@@ -98,6 +102,7 @@ export function createClaimService({
         const created = await claimRepository(tx).insert({
           employeeId,
           title,
+          submittedTotalMinor: total.minor,
           totalMinor: total.minor,
           totalCurrency: total.currency,
         });
@@ -179,8 +184,16 @@ export function createClaimService({
   };
 }
 
-function claimView({ totalMinor, totalCurrency, ...claim }: StoredClaim, expenseCount: number) {
-  return { ...claim, total: { minor: totalMinor, currency: totalCurrency }, expenseCount };
+function claimView(
+  { submittedTotalMinor, totalMinor, totalCurrency, ...claim }: StoredClaim,
+  expenseCount: number,
+) {
+  return {
+    ...claim,
+    submittedTotal: { minor: submittedTotalMinor, currency: totalCurrency },
+    total: { minor: totalMinor, currency: totalCurrency },
+    expenseCount,
+  };
 }
 
 /** Only its employee withdraws a claim. */

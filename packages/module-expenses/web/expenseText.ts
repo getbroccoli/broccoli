@@ -46,25 +46,19 @@ export function selectedTotal(
   return { minor: `${minor}`, currency: picked[0]!.total.currency };
 }
 
-/**
- * A claim's money: what was submitted, and once decided what was rejected and is to pay. A decided
- * claim's total is what it pays; its listed expenses add up to what was submitted.
- */
-export function claimMoney(claim: {
-  status: string;
-  total: Money;
-  expenses: readonly { status: string; total: Money }[];
-}): { submitted: Money; rejected?: Money; toPay?: Money } {
-  if (claim.status !== "TO_PAY" && claim.status !== "CLOSED") return { submitted: claim.total };
-  const sum = (expenses: readonly { total: Money }[]) => ({
-    minor: `${expenses.reduce((total, expense) => total + BigInt(expense.total.minor), 0n)}`,
-    currency: claim.total.currency,
-  });
-  return {
-    submitted: sum(claim.expenses),
-    rejected: sum(claim.expenses.filter(({ status }) => status === "REJECTED")),
-    toPay: claim.total,
+/** A claim's money: what was submitted, and once decided what was rejected and is to pay. */
+export function claimMoney(claim: { status: string; submittedTotal: Money; total: Money }): {
+  submitted: Money;
+  rejected?: Money;
+  toPay?: Money;
+} {
+  const { submittedTotal, total } = claim;
+  if (claim.status !== "TO_PAY" && claim.status !== "CLOSED") return { submitted: submittedTotal };
+  const rejected = {
+    minor: `${BigInt(submittedTotal.minor) - BigInt(total.minor)}`,
+    currency: total.currency,
   };
+  return { submitted: submittedTotal, rejected, toPay: total };
 }
 
 /** An expense's categories, each once, in line order. */

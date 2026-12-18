@@ -30,7 +30,10 @@ const NEWEST_FIRST = keysetOrder(
 
 export interface ClaimRepository {
   insert(
-    claim: Pick<StoredClaim, "employeeId" | "title" | "totalMinor" | "totalCurrency">,
+    claim: Pick<
+      StoredClaim,
+      "employeeId" | "title" | "submittedTotalMinor" | "totalMinor" | "totalCurrency"
+    >,
   ): Promise<StoredClaim>;
   findByIds(ids: readonly string[]): Promise<StoredClaim[]>;
   /** The claim locked for update, or null. */

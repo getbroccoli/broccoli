@@ -98,7 +98,9 @@ type ExpenseClaim implements AnyRecord {
   "Optional; screens show its submission date without one."
   title: String
   status: ExpenseClaimStatus!
-  "The sum of its expenses when submitted, a withdrawn claim keeps it; once decided, the approved ones' sum to pay."
+  "The sum of its expenses when submitted; it never changes."
+  submittedTotal: ExpenseMoney!
+  "What gets paid: the submitted total, a withdrawn claim keeps it; once decided, the approved expenses' sum."
   total: ExpenseMoney!
   submittedAt: DateTime!
   "Its expenses, rejected ones too until claimed again, newest spend first; none once withdrawn."

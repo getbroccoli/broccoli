@@ -5,6 +5,7 @@ import {
   expensesTeam,
   decideAll,
   recordLeedsVisit,
+  recordMeal,
   rejectLast,
   test,
 } from "#test/support";
@@ -152,6 +153,14 @@ test("the manager reads the claim and its expenses", async ({ orm, seed }) => {
   ).toHaveLength(4);
 });
 
+test("the manager does not read an expense their report has not claimed", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const { employee, manager } = await expensesTeam(orm, seed);
+  const lunch = await recordMeal(services, employee.ctx);
+
+  expect((await services.expenses.readExpenses(manager.ctx, [lunch.id])).size).toBe(0);
+});
+
 test("a rejected expense is claimed again in a new claim", async ({ orm, seed }) => {
   const services = expensesServices(orm);
   const { employee, manager } = await expensesTeam(orm, seed);
@@ -173,6 +182,27 @@ test("a rejected expense is claimed again in a new claim", async ({ orm, seed })
     claimId: again.id,
     rejectedFromClaimId: null,
     decisionComment: null,
+  });
+});
+
+test("a decided claim keeps what was submitted after its rejected expense is claimed again", async ({
+  orm,
+  seed,
+}) => {
+  const services = expensesServices(orm);
+  const { employee, manager } = await expensesTeam(orm, seed);
+  const expenseIds = await recordLeedsVisit(services, employee.ctx);
+  const claim = await services.claims.claimExpenses(employee.ctx, { expenseIds, title: null });
+  const [task] = (await services.tasks.listMyTasks(manager.ctx)).needsYou;
+  await services.tasks.markDone(manager.ctx, task!.id, {
+    result: { items: rejectLast(4, "No receipt"), comment: null },
+  });
+
+  await services.claims.claimExpenses(employee.ctx, { expenseIds: [expenseIds[3]!], title: null });
+
+  expect((await services.claims.readClaims(employee.ctx, [claim.id])).get(claim.id)).toMatchObject({
+    submittedTotal: { minor: 21460n, currency: "GBP" },
+    total: { minor: 18640n, currency: "GBP" },
   });
 });
 

@@ -71,6 +71,9 @@ fragment ExpenseClaimParts on ExpenseClaim {
   title
   status
   submittedAt
+  submittedTotal {
+    ...ExpenseMoneyParts @unmask
+  }
   total {
     ...ExpenseMoneyParts @unmask
   }

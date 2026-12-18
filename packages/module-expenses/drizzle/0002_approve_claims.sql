@@ -1,6 +1,9 @@
 ALTER TABLE "expense_claims" DROP CONSTRAINT "expense_claims_status_known";--> statement-breakpoint
 ALTER TABLE "expenses" DROP CONSTRAINT "expenses_status_known";--> statement-breakpoint
 ALTER TABLE "expenses" DROP CONSTRAINT "expenses_claim_with_status";--> statement-breakpoint
+ALTER TABLE "expense_claims" ADD COLUMN "submitted_total_minor" bigint;--> statement-breakpoint
+UPDATE "expense_claims" SET "submitted_total_minor" = "total_minor";--> statement-breakpoint
+ALTER TABLE "expense_claims" ALTER COLUMN "submitted_total_minor" SET NOT NULL;--> statement-breakpoint
 ALTER TABLE "expenses" ADD COLUMN "decided_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "expenses" ADD COLUMN "decided_by_employee_id" uuid;--> statement-breakpoint
 ALTER TABLE "expenses" ADD COLUMN "decision_comment" text;--> statement-breakpoint
