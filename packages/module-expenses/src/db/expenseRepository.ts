@@ -15,9 +15,10 @@ import {
 } from "@getbroccoli/sdk/db";
 import { z } from "zod";
 
-import type { PricedLine } from "../domain";
+import type { VatRate } from "../domain";
 import { expenseLines } from "./expenseLinesTable";
 import { expenses } from "./expensesTable";
+import { mileageRepository, type MileageWrite } from "./mileageRepository";
 import type { ExpenseStatus } from "./statuses";
 
 /** A SQL condition, such as the readable condition of a records list. */
@@ -26,14 +27,29 @@ type Condition = ReturnType<typeof sql>;
 export type StoredExpense = typeof expenses.$inferSelect;
 export type StoredLine = typeof expenseLines.$inferSelect;
 
+/** A line ready to store. A receipt line has a category; a mileage line has miles and a rate. */
+export interface ExpenseLineWrite {
+  position: number;
+  categoryId: string | null;
+  description: string | null;
+  amountMinor: bigint;
+  vatRate: VatRate;
+  vatMinor: bigint;
+  miles: string | null;
+  ratePence: number | null;
+  taxableMinor: bigint;
+}
+
 /** An expense's own fields as its employee enters them, with its lines priced. */
 export interface ExpenseFields {
   spendDate: string;
-  merchant: string;
+  merchant: string | null;
   description: string | null;
   totalMinor: bigint;
   totalCurrency: string;
-  lines: readonly PricedLine[];
+  kind: "receipt" | "mileage";
+  lines: readonly ExpenseLineWrite[];
+  mileage: MileageWrite | null;
 }
 
 /** How a claim's approver decided one of its expenses. */
@@ -86,6 +102,8 @@ export interface ExpenseRepository {
   ): Promise<void>;
   /** Takes every expense out of a claim, back to not claimed; returns their ids. */
   releaseClaim(claimId: string): Promise<string[]>;
+  /** An employee's mileage expenses that are still not claimed. */
+  findOpenMileage(employeeId: string): Promise<StoredExpense[]>;
   /** One page of an employee's expenses that `readable` lets through, newest spend first. */
   findPage(
     employeeId: string,
@@ -96,18 +114,29 @@ export interface ExpenseRepository {
 
 export function expenseRepository(db: Orm | Tx): ExpenseRepository {
   const orm = () => ormOf(db);
-  const insertLines = async (expenseId: string, lines: readonly PricedLine[]) => {
+  const insertLines = async (expenseId: string, lines: readonly ExpenseLineWrite[]) => {
     await orm()
       .insert(expenseLines)
       .values(lines.map((line) => ({ ...line, expenseId })));
   };
+  const writeMileage = async (
+    expenseId: string,
+    mileage: MileageWrite | null,
+    replace: boolean,
+  ) => {
+    if (!mileage) return;
+    const journeys = mileageRepository(db);
+    if (replace) await journeys.replace(expenseId, mileage);
+    else await journeys.insert(expenseId, mileage);
+  };
   return {
-    async insert(employeeId, { lines, ...fields }) {
+    async insert(employeeId, { lines, mileage, ...fields }) {
       const [row] = await orm()
         .insert(expenses)
         .values({ ...fields, employeeId, status: "not_claimed" })
         .returning();
       await insertLines(row!.id, lines);
+      await writeMileage(row!.id, mileage, false);
       return row!;
     },
     findByIds: async (ids, readable) =>
@@ -151,10 +180,11 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
             .from(expenseLines)
             .where(inArray(expenseLines.expenseId, [...expenseIds]))
             .orderBy(asc(expenseLines.expenseId), asc(expenseLines.position)),
-    async replace(id, { lines, ...fields }) {
+    async replace(id, { lines, mileage, ...fields }) {
       const [row] = await orm().update(expenses).set(fields).where(eq(expenses.id, id)).returning();
       await orm().delete(expenseLines).where(eq(expenseLines.expenseId, id));
       await insertLines(id, lines);
+      await writeMileage(id, mileage, true);
       return row!;
     },
     async delete(id) {
@@ -198,6 +228,17 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
         .returning({ id: expenses.id });
       return rows.map(({ id }) => id).sort();
     },
+    findOpenMileage: (employeeId) =>
+      orm()
+        .select()
+        .from(expenses)
+        .where(
+          and(
+            eq(expenses.employeeId, employeeId),
+            eq(expenses.kind, "mileage"),
+            eq(expenses.status, "not_claimed"),
+          ),
+        ),
     async findPage(employeeId, { statuses, readable }, { after, limit }) {
       const rows = await orm()
         .select()

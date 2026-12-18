@@ -1,4 +1,5 @@
 export {
+  accountsLineCells,
   expenseLinesChange,
   type LineInput,
   MAX_LINES,
@@ -8,3 +9,18 @@ export {
   type VatRate,
   vatInside,
 } from "./expenseLines";
+export {
+  MILEAGE_BANDS,
+  MILEAGE_VEHICLES,
+  type MileageBand,
+  type MileageBandRates,
+  type MileageQuote,
+  type MileageQuoteInput,
+  type MileageVehicle,
+  milesText,
+  parseMilesTenths,
+  type QuotedMileageLine,
+  quoteMileage,
+  taxYearEnd,
+  taxYearStart,
+} from "./mileagePrice";

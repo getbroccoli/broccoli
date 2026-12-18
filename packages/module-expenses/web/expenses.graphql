@@ -12,11 +12,15 @@ fragment ExpenseCategoryParts on ExpenseCategory {
 
 fragment ExpenseRowParts on Expense {
   id
+  kind
   status
   spendDate
   merchant
   total {
     ...ExpenseMoneyParts @unmask
+  }
+  mileage {
+    miles
   }
   lines {
     id
@@ -62,6 +66,20 @@ fragment ExpenseParts on Expense {
     vat {
       ...ExpenseMoneyParts @unmask
     }
+    miles
+    ratePence
+    taxable {
+      ...ExpenseMoneyParts @unmask
+    }
+  }
+  mileage {
+    origin
+    destination
+    returnJourney
+    miles
+    vehicle
+    passengers
+    purpose
   }
 }
 
@@ -278,5 +296,107 @@ query ExpenseForm {
   expenseCurrency
   expenseCategories {
     ...ExpenseCategoryParts @unmask
+  }
+}
+
+query MileageQuote($input: MileageQuoteInput!) {
+  mileageQuote(input: $input) {
+    taxYearStart
+    milesBefore
+    milesAfter
+    total {
+      ...ExpenseMoneyParts @unmask
+    }
+    lines {
+      band
+      miles
+      ratePence
+      amount {
+        ...ExpenseMoneyParts @unmask
+      }
+      taxable {
+        ...ExpenseMoneyParts @unmask
+      }
+    }
+  }
+}
+
+query MileageRates {
+  mileageRates {
+    vehicle
+    hmrcFirstPence
+    hmrcAbovePence
+    companyFirstPence
+    companyAbovePence
+  }
+}
+
+mutation CreateMileage($input: MileageInput!) {
+  expenses {
+    createMileage(input: $input) {
+      expense {
+        ...ExpenseParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation UpdateMileage($input: MileageUpdateInput!) {
+  expenses {
+    updateMileage(input: $input) {
+      expense {
+        ...ExpenseParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation UpdateMileageRates($input: MileageRatesInput!) {
+  expenses {
+    updateMileageRates(input: $input) {
+      rates {
+        vehicle
+        hmrcFirstPence
+        hmrcAbovePence
+        companyFirstPence
+        companyAbovePence
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
   }
 }

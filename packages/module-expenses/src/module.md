@@ -1,8 +1,8 @@
 # Expenses
 
-Expenses lets a person record what they spent as they go, split each receipt into lines with UK VAT, then claim some or all of them back together. Their manager approves the claim, or approves and rejects each expense with a reason. A claim shows where it stands under **My claims** and can be withdrawn while it waits. Admins keep the categories people pick for each line. Every amount is in the company currency.
+Expenses lets a person record what they spent as they go, split each receipt into lines with UK VAT, or record a mileage journey at the company's pence per mile, then claim some or all of them back together. Their manager approves the claim, or approves and rejects each expense with a reason. A claim shows where it stands under **My claims** and can be withdrawn while it waits. Admins keep the categories people pick for each line, and the company mileage rates. Every amount is in the company currency.
 
-Payment, mileage, limits, receipt reading, export and agent tools arrive later on these tables.
+Payment, limits, receipt reading, export and agent tools arrive later on these tables.
 
 ## Main flow
 
@@ -98,7 +98,7 @@ What goes out under **My claims** (`myExpenseClaims`):
 }
 ```
 
-Withdrawing (`expenses.withdrawClaim`) sets the claim to `withdrawn`, keeping its total, cancels its approval and puts its expenses back to `not_claimed` with no claim, so they can change and be claimed again.
+Withdrawing (`expenses.withdrawClaim`) sets the claim to `withdrawn`, keeping its total, cancels its approval and puts its expenses back to `not_claimed` with no claim, so they can change and be claimed again. A withdrawn mileage journey no longer counts towards the 10,000 miles, and an open one is priced again.
 
 Claiming starts the core `manager_approval` process on the claim: one task, with each expense as an item to decide, and a reason required to reject. When the approver approves three expenses and rejects the taxi with "No receipt", the rows become:
 
@@ -120,6 +120,63 @@ Claiming starts the core `manager_approval` process on the claim: one task, with
 
 A claim with every expense rejected becomes `closed` with nothing to pay. An approval that ends with nobody deciding (cancelled, or no approver at all) withdraws the claim.
 
+An employee records a car journey (`expenses.createMileage`). With 9,880 car miles already claimed in the tax year that starts on 6 April 2026, 151 miles on 5 December splits at the company rate:
+
+```json
+{
+  "spendDate": "2026-12-05",
+  "origin": "Acme Corp · Leeds LS1 4AP",
+  "destination": "Client office · York YO1 7HH",
+  "returnJourney": true,
+  "miles": "151",
+  "vehicle": "car_or_van",
+  "passengers": 0,
+  "purpose": "Client visit, York"
+}
+```
+
+Rows it writes:
+
+```json
+{
+  "expenses": {
+    "kind": "mileage",
+    "status": "not_claimed",
+    "merchant": null,
+    "spend_date": "2026-12-05",
+    "total_minor": 7375,
+    "total_currency": "GBP"
+  },
+  "expense_mileage": {
+    "origin": "Acme Corp · Leeds LS1 4AP",
+    "destination": "Client office · York YO1 7HH",
+    "return_journey": true,
+    "miles": "151.0",
+    "vehicle": "car_or_van",
+    "passengers": 0,
+    "purpose": "Client visit, York"
+  },
+  "expense_lines": [
+    { "miles": "120.0", "rate_pence": 55, "amount_minor": 6600, "taxable_minor": 0 },
+    { "miles": "31.0", "rate_pence": 25, "amount_minor": 775, "taxable_minor": 0 }
+  ]
+}
+```
+
+What the journey's page reads (`expense`):
+
+```json
+{
+  "kind": "MILEAGE",
+  "total": { "minor": "7375", "currency": "GBP" },
+  "mileage": { "miles": "151.0", "vehicle": "CAR_OR_VAN" },
+  "lines": [
+    { "miles": "120.0", "ratePence": 55, "amount": { "minor": "6600", "currency": "GBP" } },
+    { "miles": "31.0", "ratePence": 25, "amount": { "minor": "775", "currency": "GBP" } }
+  ]
+}
+```
+
 ## Rules
 
 - A line's VAT is never typed: it is the VAT inside the line's amount at its UK rate (`standard_20`, `reduced_5`, `zero_rated`, `no_vat`), rounded half up to the penny. An expense's total is the sum of its lines; both are stored so lists read no lines.
@@ -130,7 +187,8 @@ A claim with every expense rejected becomes `closed` with nothing to pay. An app
 - An expense is a record type (`expenses.Expense`) and private until claimed: claiming shares it, so whoever may read shared expenses (approvers, later) can; withdrawing keeps it shared. A claim is a record type too (`expenses.Claim`): the person reads their own, their manager reads their reports' claims and shared expenses.
 - History: creating and changing an expense are the record's own changes; claiming and withdrawing add a change with cause `expenses.claimed` or `expenses.withdrawn`; a decision adds the status, approver and reason to each expense and the status and total to the claim, caused by the approval run.
 - The approver is the person's manager, then the owner, another admin, and last the person themself if they can sign in (the core fallback).
-- Logs carry ids, statuses and counts, never merchants, descriptions or amounts.
+- Logs carry ids, statuses and counts, never merchants, descriptions, amounts, places, purpose, miles or pence. A mileage log says `kind: "mileage"` and how many lines, or how many rates changed.
+- Mileage is priced from the company rate in force on the spend date. Cars and vans split at 10,000 miles in the UK tax year (6 April to 5 April), counting only that employee's submitted and approved car miles. A motorcycle, a bicycle and passenger miles are one rate and do not move that counter. The amount above the HMRC rate is the taxable excess. An open journey is priced again when it is read, changed, withdrawn or claimed; a claimed one keeps its lines. A mileage line has miles and a rate instead of a category.
 
 ## Categories
 
@@ -139,8 +197,10 @@ Seeded on install: Travel, Accommodation, Meals, Subsistence, Client entertainme
 ## Data model
 
 - **`expense_categories`:** a category people pick for a line: `name`, optional `ledger_code` for the accounts, `active`.
-- **`expenses`:** one receipt or spend: `spend_date`, `merchant`, optional `description`, `total_minor` with `total_currency`, `status` (`not_claimed`, `submitted`, `approved`, `rejected`), the `claim_id` it is in (set while `submitted` or `approved`), `shared`, and once decided `decided_at`, `decided_by_employee_id` and `decision_comment`; a rejected expense keeps `rejected_from_claim_id` until it is claimed again.
-- **`expense_lines`:** the parts of an expense in `position` order: category, optional description, `amount_minor`, `vat_rate` and the `vat_minor` worked out from it.
+- **`expenses`:** one receipt or mileage journey: `kind` (`receipt`, `mileage`), `spend_date`, `merchant` (a receipt only), optional `description`, `total_minor` with `total_currency`, `status` (`not_claimed`, `submitted`, `approved`, `rejected`), the `claim_id` it is in (set while `submitted` or `approved`), `shared`, and once decided `decided_at`, `decided_by_employee_id` and `decision_comment`; a rejected expense keeps `rejected_from_claim_id` until it is claimed again.
+- **`expense_lines`:** the parts of an expense in `position` order. A receipt line has a category, optional description, `amount_minor`, `vat_rate` and the `vat_minor` worked out from it. A mileage line has `miles`, `rate_pence` and `taxable_minor` instead of a category, and no VAT.
+- **`expense_mileage`:** the journey on a mileage expense: origin, destination, whether it is a return, `miles`, `vehicle` (`car_or_van`, `motorcycle`, `bicycle`), passengers (a car or van only, 0 to 8) and an optional purpose.
+- **`expense_mileage_rates`:** HMRC and company pence for a vehicle (`car_or_van`, `motorcycle`, `bicycle`, `passenger`) from an `effective_from` date. The row in force is the latest one on or before the day. Settings change the company pence of the row in force today. HMRC pence stay as seeded.
 - **`expense_claims`:** what a person claimed together: optional `title`, `status` (`submitted`, `withdrawn`, `to_pay`, `closed`), `submitted_total_minor` (at submission, never changes), `total_minor` (at submission, then the approved sum to pay) with `total_currency`, and `submitted_at`.
 
 Deleting an employee deletes their expenses, lines and claims.

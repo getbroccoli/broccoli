@@ -29,11 +29,11 @@ export const NEW_LINE: LineValues = {
 };
 
 type SavedExpense = {
-  merchant: string;
+  merchant: string | null;
   spendDate: string;
   description?: string | null;
   lines: readonly {
-    category: { id: string };
+    category: { id: string } | null;
     description?: string | null;
     amount: Money;
     vatRate: ExpenseVatRate;
@@ -48,12 +48,12 @@ export function newValues(today: string): ExpenseValues {
 /** A saved expense as the form edits it. */
 export function valuesOf(expense: SavedExpense): ExpenseValues {
   return {
-    merchant: expense.merchant,
+    merchant: expense.merchant ?? "",
     spendDate: expense.spendDate,
     description: expense.description ?? "",
     split: expense.lines.length > 1,
     lines: expense.lines.map((line) => ({
-      categoryId: line.category.id,
+      categoryId: line.category?.id ?? "",
       description: line.description ?? "",
       amount: amountText(line.amount),
       vatRate: line.vatRate,

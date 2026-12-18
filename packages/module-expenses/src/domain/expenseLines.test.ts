@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { expenseLinesChange, priceLines, vatInside } from "./expenseLines";
+import { accountsLineCells, expenseLinesChange, priceLines, vatInside } from "./expenseLines";
 
 const MEALS = "019b0000-0000-7000-8000-000000000001";
 const TRAVEL = "019b0000-0000-7000-8000-000000000002";
@@ -94,5 +94,52 @@ describe("expenseLinesChange", () => {
     const lines = [{ categoryId: MEALS, amountMinor: 3_000n }];
 
     expect(expenseLinesChange(lines, lines, "GBP", names)).toBeNull();
+  });
+
+  it("reads a line without a category as Mileage", () => {
+    expect(
+      expenseLinesChange(
+        [{ categoryId: null, amountMinor: 6_600n }],
+        [{ categoryId: null, amountMinor: 7_375n }],
+        "GBP",
+        new Map<string, string>(),
+      ),
+    ).toEqual({
+      field: "lines",
+      oldValue: "Mileage £66.00",
+      newValue: "Mileage £73.75",
+    });
+  });
+});
+
+describe("accountsLineCells", () => {
+  it("shows a mileage line's net, VAT, gross, miles, rate and taxable excess", () => {
+    const cells = accountsLineCells({
+      categoryName: null,
+      amountMinor: 6_600n,
+      vatMinor: 0n,
+      vatRate: "no_vat",
+      currency: "GBP",
+      miles: "120.0",
+      ratePence: 55,
+      taxableMinor: 0n,
+    });
+
+    expect(cells).toEqual(["Mileage", "66.00", "0.00", "66.00", "", "120.0", "55", "0.00"]);
+  });
+
+  it("shows a receipt line's net, VAT, gross and VAT percentage without miles", () => {
+    const cells = accountsLineCells({
+      categoryName: "Meals",
+      amountMinor: 1_200n,
+      vatMinor: 200n,
+      vatRate: "standard_20",
+      currency: "GBP",
+      miles: null,
+      ratePence: null,
+      taxableMinor: 0n,
+    });
+
+    expect(cells).toEqual(["Meals", "10.00", "2.00", "12.00", "20", "", "", "0.00"]);
   });
 });

@@ -1,5 +1,6 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
-import { Button, Skeleton, StatusPill } from "@getbroccoli/web-sdk/ui";
+import { Link, useNavigate, useSearch } from "@getbroccoli/web-sdk/router";
+import { Button, Skeleton, StatusPill, Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
 import { Plus } from "@phosphor-icons/react";
 import { useState } from "react";
 
@@ -7,16 +8,24 @@ import {
   ExpenseCategoriesDocument,
   type ExpenseCategoryPartsFragment,
 } from "../__generated__/graphql";
+import type { ExpensesSettingsSearch } from "../expensesSettingsSearch";
 import { t } from "../i18n";
 
 import { CategorySheet } from "./CategorySheet";
+import { MileageRates } from "./MileageRates";
 
 /** Null: a new category. */
 type Editing = { category: ExpenseCategoryPartsFragment | null } | null;
 
-/** The Expenses settings: the categories employees pick for their expense lines. */
+/** The Expenses settings: categories, and the mileage rates the company pays. */
 export function ExpensesSettingsPage() {
-  const { data, loading, error } = useQuery(ExpenseCategoriesDocument, {});
+  // Typed here, not by the app's router, so the module also checks on its own.
+  const search: ExpensesSettingsSearch = useSearch({ from: "/_authenticated/settings/expenses" });
+  const navigate = useNavigate({ from: "/settings/expenses" });
+  const tab = search.tab ?? "categories";
+  const { data, loading, error } = useQuery(ExpenseCategoriesDocument, {
+    skip: tab !== "categories",
+  });
   const [editing, setEditing] = useState<Editing>(null);
   const categories = data?.expenseCategories;
 
@@ -24,27 +33,57 @@ export function ExpensesSettingsPage() {
     <>
       {/* The settings frame shows the page's heading. */}
       <p className="pb-6 text-sm text-muted-foreground">{t("settings.expenses.subtitle")}</p>
-      <section aria-labelledby="expense-categories" className="flex max-w-3xl flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <h2 id="expense-categories" className="text-[15px] font-semibold">
-            {t("settings.expenses.categories")}
-          </h2>
-          <Button variant="outline" size="sm" onClick={() => setEditing({ category: null })}>
-            <Plus aria-hidden />
-            {t("settings.expenses.add")}
-          </Button>
-        </div>
-        {categories ? (
-          <CategoryList categories={categories} onOpen={(category) => setEditing({ category })} />
-        ) : loading ? (
-          <Skeleton className="h-64 rounded-xl" />
-        ) : (
-          <p role="alert" className="text-sm text-destructive">
-            {error ? t("settings.expenses.loadFailed") : null}
-          </p>
-        )}
-      </section>
-      {editing && <CategorySheet category={editing.category} onClose={() => setEditing(null)} />}
+      <Tabs
+        value={tab}
+        onValueChange={(next) =>
+          void navigate({ search: next === "mileage" ? { tab: "mileage" } : {} })
+        }
+        className="pb-6"
+      >
+        <TabsList aria-label={t("settings.expenses.title")}>
+          <TabsTab
+            value="categories"
+            nativeButton={false}
+            render={<Link to="/settings/expenses" search={{}} />}
+          >
+            {t("settings.expenses.tab.categories")}
+          </TabsTab>
+          <TabsTab
+            value="mileage"
+            nativeButton={false}
+            render={<Link to="/settings/expenses" search={{ tab: "mileage" }} />}
+          >
+            {t("settings.expenses.tab.rates")}
+          </TabsTab>
+        </TabsList>
+      </Tabs>
+      {tab === "mileage" ? (
+        <MileageRates />
+      ) : (
+        <section aria-labelledby="expense-categories" className="flex max-w-3xl flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="expense-categories" className="text-[15px] font-semibold">
+              {t("settings.expenses.categories")}
+            </h2>
+            <Button variant="outline" size="sm" onClick={() => setEditing({ category: null })}>
+              <Plus aria-hidden />
+              {t("settings.expenses.add")}
+            </Button>
+          </div>
+          {categories ? (
+            <CategoryList categories={categories} onOpen={(category) => setEditing({ category })} />
+          ) : loading ? (
+            <Skeleton className="h-64 rounded-xl" />
+          ) : (
+            <p role="alert" className="text-sm text-destructive">
+              {error ? t("settings.expenses.loadFailed") : null}
+            </p>
+          )}
+        </section>
+      )}
+      {editing && tab !== "mileage" && (
+        <CategorySheet category={editing.category} onClose={() => setEditing(null)} />
+      )}
     </>
   );
 }

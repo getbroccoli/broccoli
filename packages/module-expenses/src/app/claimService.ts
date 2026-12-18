@@ -14,6 +14,7 @@ import {
 import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
 import type { ExpensesDependencies } from "./dependencies";
 import { EXPENSE, EXPENSE_RECORD_TYPE, expenseRecordValue, isClaimable } from "./expenseRecordType";
+import { refreshEmployeeMileage, repriceForClaim } from "./mileageReprice";
 
 /** Most expenses one claim takes. */
 const MAX_CLAIM_EXPENSES = 100;
@@ -97,7 +98,12 @@ export function createClaimService({
       const title = claimTitle(input.title);
       const claim = await transact(async (tx) => {
         const ctx = records.securityForWrite(caller, tx);
-        const expenses = await lockOwnExpenses(ctx, tx, employeeId, ids);
+        const locked = await lockOwnExpenses(ctx, tx, employeeId, ids);
+        const byId = new Map(locked.map((expense) => [expense.id, expense]));
+        const expenses = await repriceForClaim(
+          tx,
+          ids.map((id) => byId.get(id)!),
+        );
         const total = totalOf(expenses);
         const created = await claimRepository(tx).insert({
           employeeId,
@@ -157,6 +163,7 @@ export function createClaimService({
           claimId: claim.id,
           changes: new Map(released.map((expenseId) => [expenseId, [change]])),
         });
+        await refreshEmployeeMileage(tx, claim.employeeId);
         return claimRepository(tx).withdraw(claim.id);
       });
       logger.info({ claimId: withdrawn.id }, "Withdrew an expense claim");

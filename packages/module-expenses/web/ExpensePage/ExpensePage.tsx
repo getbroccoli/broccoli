@@ -15,6 +15,7 @@ import {
 import { ClaimDialog } from "../ExpensesPage/ClaimDialog";
 import { saveFailureText } from "../expenseText";
 import { t } from "../i18n";
+import { MileageExpense } from "../MileagePage/MileageExpense";
 
 import { ClaimLink } from "./ClaimLink";
 import { DeleteExpenseButton } from "./DeleteExpenseButton";
@@ -39,6 +40,13 @@ export function ExpensePage() {
       <p className="text-sm text-muted-foreground">{t("expense.notFound")}</p>
     );
   }
+  if (expense.kind === "MILEAGE") {
+    return expense.mileage ? (
+      <MileageExpense expense={{ ...expense, mileage: expense.mileage }} />
+    ) : (
+      <p className="text-sm text-muted-foreground">{t("expense.notFound")}</p>
+    );
+  }
   return <ExpenseView key={expense.id} expense={expense} />;
 }
 
@@ -54,7 +62,7 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
 
   return (
     <ExpenseLayout
-      title={expense.merchant}
+      title={expense.merchant ?? ""}
       subtitle={
         expense.claim ? (
           <>

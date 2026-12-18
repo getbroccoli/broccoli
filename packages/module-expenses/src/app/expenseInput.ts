@@ -6,8 +6,8 @@ import { parseMoneyAmount } from "@getbroccoli/sdk/money";
 import { categoryRepository, type ExpenseFields } from "../db";
 import { type LineInput, priceLines, type VatRate } from "../domain";
 
-/** Most characters of a merchant or a description. */
-const MAX_TEXT_LENGTH = 200;
+/** Most characters of a merchant, a place, a purpose or a description. */
+export const MAX_TEXT_LENGTH = 200;
 
 /** An expense as its employee sends it: amounts as text in the company currency, such as "12.50". */
 export interface ExpenseInput {
@@ -43,11 +43,19 @@ export async function expenseFields(
     description: shortText(input.description, "description"),
     totalMinor: priced.totalMinor,
     totalCurrency: currency,
-    lines: priced.lines,
+    kind: "receipt",
+    mileage: null,
+    lines: priced.lines.map((line) => ({
+      ...line,
+      miles: null,
+      ratePence: null,
+      taxableMinor: 0n,
+    })),
   };
 }
 
-function spendDateRefusals(spendDate: string): { field: string; code: string }[] {
+/** A spend date that is not a real day, or that is still in the future in London. */
+export function spendDateRefusals(spendDate: string): { field: string; code: string }[] {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(spendDate) || Number.isNaN(Date.parse(spendDate))) {
     return [{ field: "spendDate", code: "invalid" }];
   }

@@ -17,7 +17,13 @@ import {
   type ExpenseStatus,
   MyExpensesDocument,
 } from "../__generated__/graphql";
-import { categoryText, claimTitle, emptyExpensesText, selectedTotal } from "../expenseText";
+import {
+  categoryText,
+  claimTitle,
+  emptyExpensesText,
+  expenseName,
+  selectedTotal,
+} from "../expenseText";
 import { t } from "../i18n";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
 
@@ -44,7 +50,7 @@ const COLUMNS: DataTableColumn<Row>[] = [
         className="font-medium hover:underline"
         onClick={(event) => event.stopPropagation()}
       >
-        {row.merchant}
+        {expenseName({ merchant: row.merchant, miles: row.mileage?.miles ?? null })}
       </Link>
     ),
   },
@@ -142,10 +148,20 @@ export function MyExpenses({ showAll }: { showAll: boolean }) {
           />
         }
         toolbarEnd={
-          <Button size="sm" nativeButton={false} render={<Link to="/expenses/new" />}>
-            <Plus aria-hidden />
-            {t("expenses.new")}
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              nativeButton={false}
+              render={<Link to="/expenses/mileage/new" />}
+            >
+              {t("expenses.enterMiles")}
+            </Button>
+            <Button size="sm" nativeButton={false} render={<Link to="/expenses/new" />}>
+              <Plus aria-hidden />
+              {t("expenses.new")}
+            </Button>
+          </div>
         }
         summary={
           rows &&
@@ -156,7 +172,8 @@ export function MyExpenses({ showAll }: { showAll: boolean }) {
         selection={{
           selectedIds,
           onChange: setSelectedIds,
-          rowLabel: ({ merchant }) => merchant,
+          rowLabel: (row) =>
+            expenseName({ merchant: row.merchant, miles: row.mileage?.miles ?? null }),
           canSelect: ({ status }) => CLAIMABLE.includes(status),
         }}
         bulkBar={

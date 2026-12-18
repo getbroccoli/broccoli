@@ -35,7 +35,7 @@ export const expensesPermissions: ModulePermissions = {
     {
       key: MANAGE_SETTINGS,
       label: "Expenses settings",
-      description: "Change the expense categories.",
+      description: "Change the expense categories and mileage rates.",
     },
   ],
   grants: {

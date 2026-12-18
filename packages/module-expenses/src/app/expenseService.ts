@@ -1,4 +1,4 @@
-import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
+import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
 import {
   type Connection,
   type ListArgs,
@@ -16,12 +16,17 @@ import {
   expenseRepository,
   type ExpenseFields,
   type ExpenseStatus,
+  mileageRepository,
   type StoredExpense,
   type StoredLine,
 } from "../db";
 import { expenseLinesChange } from "../domain";
 import type { ExpensesDependencies } from "./dependencies";
 import { type ExpenseInput, expenseFields } from "./expenseInput";
+import type { MileageInput, MileageQuoteRequest, MileageQuoteView } from "./mileage";
+import { mileageOperations } from "./mileageOperations";
+import { refreshOpenMileage } from "./mileageReprice";
+import type { MileageRateInput, MileageRateView } from "./mileageRates";
 import {
   EXPENSE,
   EXPENSE_RECORD_TYPE,
@@ -64,6 +69,19 @@ export interface ExpenseService {
   ): Promise<Connection<HistoryLine>>;
   /** The company currency every expense is in, for screens that add up amounts as typed. */
   readCurrency(ctx: SecurityContext): Promise<string>;
+  /** Records an unshared, not-claimed mileage expense of the caller. */
+  createMileage(ctx: SecurityContext, input: MileageInput): Promise<ExpenseView>;
+  /** Replaces a not-claimed mileage expense; CONFLICT once it waits in a claim. */
+  updateMileage(
+    ctx: SecurityContext,
+    input: MileageInput & { expenseId: string },
+  ): Promise<ExpenseView>;
+  /** The price of a journey now, without storing it. `expenseId` is left out of the miles counted. */
+  mileageQuote(ctx: SecurityContext, input: MileageQuoteRequest): Promise<MileageQuoteView>;
+  /** The mileage rates in force today. Any signed-in caller. */
+  listMileageRates(ctx: SecurityContext): Promise<MileageRateView[]>;
+  /** Sets company pence on the rate rows in force today. HMRC pence stay as seeded. */
+  updateMileageRates(ctx: SecurityContext, input: readonly MileageRateInput[]): Promise<void>;
 }
 
 export function createExpenseService({
@@ -98,7 +116,10 @@ export function createExpenseService({
         });
         return expense;
       });
-      logger.info({ expenseId: created.id, lineCount: input.lines.length }, "Recorded an expense");
+      logger.info(
+        { expenseId: created.id, lineCount: input.lines.length, kind: "receipt" },
+        "Recorded an expense",
+      );
       return readOne(created.id);
     },
     async changeExpense(caller, { expenseId, ...input }) {
@@ -106,6 +127,7 @@ export function createExpenseService({
         const ctx = records.securityForWrite(caller, tx);
         const expense = await lockReadableExpense(ctx, tx, expenseId);
         requireNotClaimed(expense);
+        if (expense.kind !== "receipt") throw invalidInput([{ field: "kind", code: "invalid" }]);
         await ctx.requireInScope(
           EXPENSE,
           "update",
@@ -118,11 +140,14 @@ export function createExpenseService({
         await repository.replace(expense.id, fields);
         // An unshared expense is its employee's draft: only its creation and deletion are history.
         if (expense.shared === "true") {
-          await appendChanges(tx, ctx, expense, fields, before);
+          await appendExpenseChanges(records, tx, ctx, expense, fields, before);
         }
         return expense.id;
       });
-      logger.info({ expenseId: id, lineCount: input.lines.length }, "Changed an expense");
+      logger.info(
+        { expenseId: id, lineCount: input.lines.length, kind: "receipt" },
+        "Changed an expense",
+      );
       return readOne(id);
     },
     async deleteExpense(caller, expenseId) {
@@ -155,7 +180,9 @@ export function createExpenseService({
         valid,
         await readableExpenses(ctx, property),
       );
-      return new Map((await withLines(rows)).map((view) => [view.id, view]));
+      return new Map(
+        (await presentMileage(transact, withLines, rows)).map((view) => [view.id, view]),
+      );
     },
     async readClaimExpenses(ctx, claimIds) {
       const rows = await expenseRepository(orm).findByClaimIds(
@@ -177,54 +204,87 @@ export function createExpenseService({
         fetch: ({ after, limit }) =>
           expenseRepository(orm).findPage(employeeId, { statuses, readable }, { after, limit }),
       });
-      const views = await withLines(connection.edges.map(({ node }) => node));
+      const views = await presentMileage(
+        transact,
+        withLines,
+        connection.edges.map(({ node }) => node),
+      );
       return {
         ...connection,
         edges: connection.edges.map((edge, index) => ({ ...edge, node: views[index]! })),
       };
     },
+    ...mileageOperations({
+      orm,
+      transact,
+      logger,
+      records,
+      companyCurrency,
+      readOne,
+      appendChanges: (tx, ctx, expense, fields, before) =>
+        appendExpenseChanges(records, tx, ctx, expense, fields, before),
+    }),
   };
-
-  async function appendChanges(
-    tx: Tx,
-    ctx: SecurityContext,
-    expense: StoredExpense,
-    fields: ExpenseFields,
-    before: readonly StoredLine[],
-  ) {
-    const categoryIds = [
-      ...new Set([...before, ...fields.lines].map(({ categoryId }) => categoryId)),
-    ];
-    const names = new Map(
-      (await categoryRepository(tx).findByIds(categoryIds)).map(({ id, name }) => [id, name]),
-    );
-    const changes = [
-      ...(["spendDate", "merchant", "description"] as const).flatMap((field) =>
-        expense[field] === fields[field]
-          ? []
-          : [{ field, oldValue: expense[field], newValue: fields[field] }],
-      ),
-      ...[expenseLinesChange(before, fields.lines, expense.totalCurrency, names)].filter(
-        (c) => c !== null,
-      ),
-    ];
-    if (changes.length === 0) return;
-    await records.trusted(tx).appendHistory(ctx, {
-      recordType: EXPENSE_RECORD_TYPE,
-      operation: "UPDATED",
-      cause: { kind: "EDITED_DIRECTLY" },
-      records: [{ recordId: expense.id, changes }],
-    });
-  }
 }
 
-/** The expenses as views, each with its lines. */
+/** Not-claimed mileage is priced again before it is shown. */
+async function presentMileage(
+  transact: ExpensesDependencies["transact"],
+  withLines: (rows: readonly StoredExpense[]) => Promise<ExpenseView[]>,
+  rows: readonly StoredExpense[],
+): Promise<ExpenseView[]> {
+  const open = rows.some((row) => row.kind === "mileage" && row.status === "not_claimed");
+  if (!open) return withLines(rows);
+  const updates = await transact((tx) => refreshOpenMileage(tx, rows));
+  return withLines(rows.map((row) => updates.get(row.id) ?? row));
+}
+
+/** The expenses as views, each with its lines and, for mileage, its journey. */
 async function viewsWithLines(orm: Orm, rows: readonly StoredExpense[]): Promise<ExpenseView[]> {
+  const ids = rows.map(({ id }) => id);
   const lines = Map.groupBy(
-    await expenseRepository(orm).linesOf(rows.map(({ id }) => id)),
+    await expenseRepository(orm).linesOf(ids),
     ({ expenseId }) => expenseId,
   );
-  return rows.map((row) => expenseView(row, lines.get(row.id) ?? []));
+  const journeys = new Map(
+    (await mileageRepository(orm).findByExpenseIds(ids)).map((row) => [row.expenseId, row]),
+  );
+  return rows.map((row) => expenseView(row, lines.get(row.id) ?? [], journeys.get(row.id) ?? null));
+}
+
+async function appendExpenseChanges(
+  records: ExpensesDependencies["records"],
+  tx: Tx,
+  ctx: SecurityContext,
+  expense: StoredExpense,
+  fields: ExpenseFields,
+  before: readonly StoredLine[],
+) {
+  const categoryIds = [
+    ...new Set(
+      [...before, ...fields.lines].flatMap(({ categoryId }) => (categoryId ? [categoryId] : [])),
+    ),
+  ];
+  const names = new Map(
+    (await categoryRepository(tx).findByIds(categoryIds)).map(({ id, name }) => [id, name]),
+  );
+  const changes = [
+    ...(["spendDate", "merchant", "description"] as const).flatMap((field) =>
+      expense[field] === fields[field]
+        ? []
+        : [{ field, oldValue: expense[field], newValue: fields[field] }],
+    ),
+    ...[expenseLinesChange(before, fields.lines, expense.totalCurrency, names)].filter(
+      (change) => change !== null,
+    ),
+  ];
+  if (changes.length === 0) return;
+  await records.trusted(tx).appendHistory(ctx, {
+    recordType: EXPENSE_RECORD_TYPE,
+    operation: "UPDATED",
+    cause: { kind: "EDITED_DIRECTLY" },
+    records: [{ recordId: expense.id, changes }],
+  });
 }
 
 const emptyList = {

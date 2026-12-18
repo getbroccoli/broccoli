@@ -64,9 +64,19 @@ export function claimMoney(claim: { status: string; submittedTotal: Money; total
   };
 }
 
-/** An expense's categories, each once, in line order. */
-export function categoryText(lines: readonly { category: { name: string } }[]): string {
-  return [...new Set(lines.map(({ category }) => category.name))].join(", ");
+/** An expense's categories, each once, in line order. A mileage line has no category. */
+export function categoryText(lines: readonly { category: { name: string } | null }[]): string {
+  return [...new Set(lines.map(({ category }) => category?.name ?? t("expenses.mileage")))].join(
+    ", ",
+  );
+}
+
+/** A receipt's merchant, or "Mileage · 38 miles" (a trailing ".0" dropped). */
+export function expenseName(row: { merchant: string | null; miles: string | null }): string {
+  if (row.merchant !== null) return row.merchant;
+  const miles = row.miles ?? "0";
+  const shown = miles.endsWith(".0") ? miles.slice(0, -2) : miles;
+  return t("expenses.mileageName", { miles: shown });
 }
 
 /** A claim's title, or "Claim of Wed 9 Dec" without one. */
@@ -104,6 +114,18 @@ export function saveFailureText(
 
 function fieldText(field: string, code: string): string[] {
   if (field === "spendDate" && code === "in_future") return [t("expense.dateInFuture")];
+  if (field === "spendDate" && code === "rates") return [t("mileage.noRates")];
+  if (field === "origin" && code === "required") return [t("mileage.originRequired")];
+  if (field === "destination" && code === "required") return [t("mileage.destinationRequired")];
+  if (
+    code === "too_long" &&
+    (field === "origin" || field === "destination" || field === "purpose")
+  ) {
+    return [t("mileage.tooLong")];
+  }
+  if (field === "miles" && code === "invalid") return [t("mileage.milesInvalid")];
+  if (field === "miles" && code === "amount") return [t("mileage.milesAmount")];
+  if (field === "passengers") return [t("mileage.passengersInvalid")];
   if (/^lines\.\d+\.amount$/.test(field)) return [t("expense.linesInvalid")];
   return [];
 }

@@ -9,9 +9,19 @@ import type {
   ExpenseInput,
   ExpenseService,
   ExpenseView,
+  MileageInput,
+  MileageRateInput,
 } from "../app";
 import type { VatRate } from "../domain";
-import type { ExpenseLineInput, Resolvers, ResolversTypes } from "./resolvers.gen";
+import type {
+  ExpenseLineInput,
+  MileageInput as MileageGraphInput,
+  MileageQuoteInput,
+  MileageRateInput as MileageRateGraphInput,
+  MileageUpdateInput,
+  Resolvers,
+  ResolversTypes,
+} from "./resolvers.gen";
 
 /** The services the module's resolvers call. */
 export interface ExpensesResolverServices {
@@ -43,6 +53,9 @@ export function createResolvers({
         claims.listOwnClaims(context.getActor(), { first: first ?? undefined, after }),
       expense: (_parent, { id }, context) => loaders(context).expenses.load(id),
       expenseClaim: (_parent, { id }, context) => loaders(context).claims.load(id),
+      mileageQuote: (_parent, { input }, context) =>
+        expenses.mileageQuote(context.getActor(), quoteInput(input)),
+      mileageRates: (_parent, _args, context) => expenses.listMileageRates(context.getActor()),
     },
     Mutation: { expenses: () => ({}) },
     ExpensesMutations: {
@@ -103,8 +116,32 @@ export function createResolvers({
           }),
           ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
         ),
+      createMileage: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["ExpenseSavePayload"]>(
+          async () => ({
+            expense: await expenses.createMileage(context.getActor(), journeyInput(input)),
+          }),
+          ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
+        ),
+      updateMileage: (_parent, { input: { id, ...input } }, context) =>
+        mutationPayload<ResolversTypes["ExpenseSavePayload"]>(
+          async () => ({
+            expense: await expenses.updateMileage(context.getActor(), {
+              ...journeyInput(input),
+              expenseId: id,
+            }),
+          }),
+          ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
+        ),
+      updateMileageRates: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["MileageRatesSavePayload"]>(async () => {
+          const actor = context.getActor();
+          await expenses.updateMileageRates(actor, input.rates.map(rateInput));
+          return { rates: await expenses.listMileageRates(actor) };
+        }, ["INVALID_INPUT"]),
     },
     Expense: {
+      kind: ({ kind }) => toEnum(kind),
       status: ({ status }) => toEnum(status),
       // shortcut: one history query per expense; batch it when a list selects history.
       history: ({ id }, { first, after }, context) =>
@@ -115,9 +152,18 @@ export function createResolvers({
         rejectedFromClaimId ? loaders(context).claims.load(rejectedFromClaimId) : null,
     },
     ExpenseLine: {
-      category: async ({ categoryId }, _args, context) =>
-        (await loaders(context).categories.load(categoryId))!,
+      category: ({ categoryId }, _args, context) =>
+        categoryId ? loaders(context).categories.load(categoryId) : null,
       vatRate: ({ vatRate }) => toEnum(vatRate),
+    },
+    MileageJourney: {
+      vehicle: ({ vehicle }) => toEnum(vehicle),
+    },
+    MileageQuoteLine: {
+      band: ({ band }) => toEnum(band),
+    },
+    MileageRate: {
+      vehicle: ({ vehicle }) => toEnum(vehicle),
     },
     ExpenseClaim: {
       status: ({ status }) => toEnum(status),
@@ -155,6 +201,33 @@ function expensesLoaders({ categories, expenses, claims, perRequest }: ExpensesR
       }),
     };
   });
+}
+
+function journeyInput(
+  input: MileageGraphInput | MileageQuoteInput | Omit<MileageUpdateInput, "id">,
+): MileageInput {
+  return {
+    spendDate: input.spendDate,
+    origin: input.origin,
+    destination: input.destination,
+    returnJourney: input.returnJourney,
+    miles: input.miles,
+    vehicle: input.vehicle.toLowerCase(),
+    passengers: input.passengers,
+    purpose: input.purpose ?? null,
+  };
+}
+
+function quoteInput(input: MileageQuoteInput) {
+  return { ...journeyInput(input), expenseId: input.expenseId ?? null };
+}
+
+function rateInput(input: MileageRateGraphInput): MileageRateInput {
+  return {
+    vehicle: input.vehicle.toLowerCase(),
+    companyFirstPence: input.companyFirstPence,
+    companyAbovePence: input.companyAbovePence,
+  };
 }
 
 function expenseInput(input: {

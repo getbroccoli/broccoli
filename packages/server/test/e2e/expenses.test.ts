@@ -11,6 +11,19 @@ const CLAIM = `mutation Claim($input: ExpenseClaimInput!) { expenses {
   claim(input: $input) { claim { id } error { __typename } }
 } }`;
 
+const CREATE_MILEAGE = `mutation CreateMileage($input: MileageInput!) { expenses {
+  createMileage(input: $input) {
+    expense {
+      id
+      kind
+      merchant
+      total { minor }
+      lines { miles ratePence amount { minor } taxable { minor } }
+    }
+    error { __typename }
+  }
+} }`;
+
 const MY_CLAIMS = `{ myExpenseClaims {
   edges { node { title status total { minor currency } expenses { merchant status } } }
 } }`;
@@ -94,8 +107,64 @@ test("an admin adds a category; an employee cannot", async ({ env }) => {
   });
 });
 
+test("an employee records mileage and the second journey splits at 10,000 miles", async ({
+  env,
+}) => {
+  await env.seed.owner();
+  const amira = await signInEmployee(env, "Amira");
+  const first = await recordMileage(amira.browser, {
+    spendDate: "2026-12-01",
+    origin: "Leeds",
+    destination: "York",
+    returnJourney: false,
+    miles: "9880",
+    vehicle: "CAR_OR_VAN",
+    passengers: 0,
+    purpose: null,
+  });
+  await amira.browser.graphql(CLAIM, { input: { expenseIds: [first.id], title: null } });
+
+  const journey = await recordMileage(amira.browser, {
+    spendDate: "2026-12-05",
+    origin: "Leeds",
+    destination: "York",
+    returnJourney: true,
+    miles: "151.0",
+    vehicle: "CAR_OR_VAN",
+    passengers: 0,
+    purpose: null,
+  });
+
+  expect(journey).toMatchObject({
+    kind: "MILEAGE",
+    merchant: null,
+    total: { minor: "7375" },
+    lines: [
+      { miles: "120.0", ratePence: 55, amount: { minor: "6600" }, taxable: { minor: "0" } },
+      { miles: "31.0", ratePence: 25, amount: { minor: "775" }, taxable: { minor: "0" } },
+    ],
+  });
+});
+
 interface ClaimResponse {
   data: { expenses: { claim: { claim: { id: string } } } };
+}
+
+interface MileageExpense {
+  id: string;
+  kind: string;
+  merchant: string | null;
+  total: { minor: string };
+  lines: {
+    miles: string;
+    ratePence: number;
+    amount: { minor: string };
+    taxable: { minor: string };
+  }[];
+}
+
+interface MileageResponse {
+  data: { expenses: { createMileage: { expense: MileageExpense } } };
 }
 
 async function categoryId(browser: Browser, name: string): Promise<string> {
@@ -124,5 +193,23 @@ async function recordExpense(
       data: { expenses: { create: { expense: { id: string; total: unknown; vat: unknown } } } };
     }
   ).data.expenses.create;
+  return expense;
+}
+
+async function recordMileage(
+  browser: Browser,
+  input: {
+    spendDate: string;
+    origin: string;
+    destination: string;
+    returnJourney: boolean;
+    miles: string;
+    vehicle: "CAR_OR_VAN" | "MOTORCYCLE" | "BICYCLE";
+    passengers: number;
+    purpose: string | null;
+  },
+): Promise<MileageExpense> {
+  const created = await browser.graphql(CREATE_MILEAGE, { input });
+  const { expense } = ((await created.json()) as MileageResponse).data.expenses.createMileage;
   return expense;
 }
