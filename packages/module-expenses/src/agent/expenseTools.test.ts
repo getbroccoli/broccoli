@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { expenseAgentTools } from "./expenseTools";
 
 const TOOLS = [
+  "expenses_list_categories",
   "expenses_list_my_expenses",
   "expenses_list_my_claims",
   "expenses_read_claim",
@@ -18,6 +19,7 @@ test("offers the person's own expense tools and nothing for paying or settings",
     expenses: {} as never,
     claims: {} as never,
     records: {} as never,
+    categories: {} as never,
   });
 
   part.register(
@@ -30,6 +32,7 @@ test("offers the person's own expense tools and nothing for paying or settings",
   expect(Object.keys(part.scopes)).toEqual([...TOOLS]);
   expect(names).toEqual([...TOOLS]);
   expect(part.scopes).toEqual({
+    expenses_list_categories: { scope: "broccoli:read" },
     expenses_list_my_expenses: { scope: "broccoli:read" },
     expenses_list_my_claims: { scope: "broccoli:read" },
     expenses_read_claim: { scope: "broccoli:read" },

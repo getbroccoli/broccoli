@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { EXPENSE_STATUSES } from "../db";
 import { MILEAGE_VEHICLES, VAT_RATES } from "../domain";
 
 /** How many expenses or claims one agent call returns. The app pages the rest. */
@@ -16,6 +17,7 @@ const LINE = z.object({
 
 const EXPENSE_LINE = z.object({
   categoryId: z.string().nullable(),
+  categoryName: z.string().nullable(),
   description: z.string().nullable(),
   amount: z.string(),
   vatRate: z.string(),
@@ -52,14 +54,32 @@ const CLAIM_SUMMARY = z.object({
   link: z.string(),
 });
 
+const PAGE = {
+  first: z.number().optional().describe("How many to return, at most 50."),
+  after: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("The endCursor of the previous page. Null starts at the first page."),
+};
+
 /** Statuses are not_claimed, submitted, approved or rejected. A rejected expense can be claimed again. */
 export const LIST_MY_EXPENSES = {
   title: "List my expenses",
   description:
     "The person's own expenses, newest spend first. not_claimed and rejected can be claimed; submitted and approved are already in a claim.",
+  inputSchema: {
+    ...PAGE,
+    statuses: z
+      .array(z.enum(EXPENSE_STATUSES))
+      .nullable()
+      .optional()
+      .describe("Only these statuses. Omit this to list every status."),
+  },
   outputSchema: {
     expenses: z.array(EXPENSE_SUMMARY),
     hasMore: z.boolean(),
+    endCursor: z.string().nullable(),
     reason: z.string().nullable(),
   },
   annotations: { readOnlyHint: true },
@@ -69,10 +89,28 @@ export const LIST_MY_CLAIMS = {
   title: "List my claims",
   description:
     "The person's own claims, newest first. A status is submitted, withdrawn, to_pay, closed or paid.",
+  inputSchema: PAGE,
   outputSchema: {
     claims: z.array(CLAIM_SUMMARY),
     hasMore: z.boolean(),
+    endCursor: z.string().nullable(),
     reason: z.string().nullable(),
+  },
+  annotations: { readOnlyHint: true },
+};
+
+export const LIST_CATEGORIES = {
+  title: "List expense categories",
+  description:
+    "The company's expense categories, retired ones too. A new line uses an active category's id.",
+  outputSchema: {
+    categories: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        active: z.boolean().describe("False when the category is retired."),
+      }),
+    ),
   },
   annotations: { readOnlyHint: true },
 };
@@ -93,7 +131,13 @@ export const READ_CLAIM = {
       EXPENSE_SUMMARY.extend({
         lines: z.array(EXPENSE_LINE),
         receipts: z.array(
-          z.object({ attachmentId: z.string(), name: z.string(), url: z.string() }),
+          z.object({
+            attachmentId: z.string(),
+            name: z.string(),
+            url: z
+              .string()
+              .describe("A link the person opens in Broccoli. An agent cannot download it."),
+          }),
         ),
       }),
     ),

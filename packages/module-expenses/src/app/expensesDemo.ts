@@ -1,4 +1,3 @@
-import { ApplicationError } from "@getbroccoli/sdk";
 import { addDays, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { Employee } from "@getbroccoli/sdk/employees";
@@ -77,19 +76,19 @@ async function writeDemo(
 /** A few not-claimed expenses for one person, one of them rejected out of a closed claim. */
 async function baseExpenses(book: Book, employeeId: string, index: number): Promise<void> {
   const shift = index % 3;
-  await addReceipt(book, employeeId, {
+  await addReceiptExpense(book, employeeId, {
     spendDate: daysAgo(4 + shift),
     merchant: "Pret",
     description: null,
     lines: [line(book, "Meals", null, "4.20")],
   });
-  await addReceipt(book, employeeId, {
+  await addReceiptExpense(book, employeeId, {
     spendDate: daysAgo(6 + shift),
     merchant: "LNER",
     description: null,
     lines: [line(book, "Travel", null, "28.00")],
   });
-  const taxi = await addReceipt(book, employeeId, {
+  const taxi = await addReceiptExpense(book, employeeId, {
     spendDate: daysAgo(8 + shift),
     merchant: "Taxi",
     description: null,
@@ -109,13 +108,13 @@ async function showcases(book: Book, people: readonly Employee[]): Promise<void>
   const at = (slot: number) => employeeIds[slot % employeeIds.length]!;
   await submitHotel(book, at(0));
   await withdrawOne(book, at(1));
-  await approveToPay(book, at(2));
-  await approvePaid(book, at(3));
+  await approveToPay(book, at(2), approverFor(people, at(2)));
+  await approvePaid(book, at(3), approverFor(people, at(3)));
   await addLongMileage(book, people.find((person) => person.userId !== null)?.id ?? at(0));
 }
 
 async function submitHotel(book: Book, employeeId: string): Promise<void> {
-  const hotel = await addReceipt(book, employeeId, {
+  const hotel = await addReceiptExpense(book, employeeId, {
     spendDate: daysAgo(5),
     merchant: "Premier Inn",
     description: "Client visit",
@@ -129,7 +128,7 @@ async function submitHotel(book: Book, employeeId: string): Promise<void> {
 }
 
 async function withdrawOne(book: Book, employeeId: string): Promise<void> {
-  const coffee = await addReceipt(book, employeeId, {
+  const coffee = await addReceiptExpense(book, employeeId, {
     spendDate: daysAgo(9),
     merchant: "Costa",
     description: null,
@@ -141,37 +140,27 @@ async function withdrawOne(book: Book, employeeId: string): Promise<void> {
   await attach(book, coffee.id, "costa.png");
 }
 
-async function approveToPay(book: Book, employeeId: string): Promise<void> {
-  const rail = await addReceipt(book, employeeId, {
+async function approveToPay(book: Book, employeeId: string, approverId: string): Promise<void> {
+  const rail = await addReceiptExpense(book, employeeId, {
     spendDate: daysAgo(11),
     merchant: "National Rail",
     description: null,
     lines: [line(book, "Travel", null, "64.00")],
   });
   const claim = await openClaim(book, employeeId, [rail], "Rail");
-  await expenseRepository(book.tx).decide(
-    claim.id,
-    [{ id: rail.id, status: "approved", comment: null }],
-    null,
-  );
-  await claimRepository(book.tx).decide(claim.id, "to_pay", rail.totalMinor);
+  await approveThenToPay(book, claim.id, rail, approverId);
   await attach(book, rail.id, "national-rail.png");
 }
 
-async function approvePaid(book: Book, employeeId: string): Promise<void> {
-  const desk = await addReceipt(book, employeeId, {
+async function approvePaid(book: Book, employeeId: string, approverId: string): Promise<void> {
+  const desk = await addReceiptExpense(book, employeeId, {
     spendDate: daysAgo(14),
     merchant: "WeWork",
     description: null,
     lines: [line(book, "Office supplies", null, "36.00")],
   });
   const claim = await openClaim(book, employeeId, [desk], "Desk day");
-  await expenseRepository(book.tx).decide(
-    claim.id,
-    [{ id: desk.id, status: "approved", comment: null }],
-    null,
-  );
-  await claimRepository(book.tx).decide(claim.id, "to_pay", desk.totalMinor);
+  await approveThenToPay(book, claim.id, desk, approverId);
   await claimRepository(book.tx).markPaid(claim.id, {
     paidOn: daysAgo(2),
     paymentMethod: "payroll",
@@ -240,7 +229,21 @@ async function openClaim(
   return claim;
 }
 
-async function addReceipt(
+async function approveThenToPay(
+  book: Book,
+  claimId: string,
+  expense: StoredExpense,
+  approverId: string,
+): Promise<void> {
+  await expenseRepository(book.tx).decide(
+    claimId,
+    [{ id: expense.id, status: "approved", comment: null }],
+    approverId,
+  );
+  await claimRepository(book.tx).decide(claimId, "to_pay", expense.totalMinor);
+}
+
+async function addReceiptExpense(
   book: Book,
   employeeId: string,
   input: ExpenseInput,
@@ -293,8 +296,13 @@ function line(book: Book, category: string, description: string | null, amount: 
 
 function categoryId(categories: Map<string, string>, name: string): string {
   const id = categories.get(name);
-  if (!id) throw new ApplicationError("NOT_FOUND", `There is no ${name} category.`);
+  if (!id) throw new Error(`There is no ${name} category.`);
   return id;
+}
+
+/** Someone other than the claimant, so a demo approval names a person. */
+function approverFor(people: readonly Employee[], employeeId: string): string {
+  return people.find((person) => person.id !== employeeId)?.id ?? employeeId;
 }
 
 function daysAgo(days: number): string {

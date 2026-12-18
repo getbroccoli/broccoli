@@ -4,6 +4,7 @@ import {
   ADMIN,
   categoryId,
   expect,
+  expensesAgent,
   expensesEmployee,
   expensesServices,
   recordMeal,
@@ -11,6 +12,13 @@ import {
 } from "#test/support";
 
 import { EXPENSE_RECORD_TYPE } from "./expenseRecordType";
+
+test("refuses a read-only agent that records an expense", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const { agent } = await expensesAgent(orm, seed, ["broccoli:read"]);
+
+  await expect(recordMeal(services, agent)).rejects.toMatchObject({ code: "FORBIDDEN" });
+});
 
 test("records an expense of two lines with the VAT each holds", async ({ orm, seed }) => {
   const services = expensesServices(orm);

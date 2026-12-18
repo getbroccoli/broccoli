@@ -5,6 +5,8 @@ import type { ClaimView, ExpenseView, LineView } from "../app";
 /** One line as an agent reads it. Amounts are decimal text, such as "12.50". */
 export interface AgentExpenseLine {
   categoryId: string | null;
+  /** The category's name, so the agent can show it without another lookup. Null on a mileage band. */
+  categoryName: string | null;
   description: string | null;
   amount: string;
   vatRate: string;
@@ -36,7 +38,7 @@ export interface AgentExpenseDetail extends AgentExpenseSummary {
   lines: AgentExpenseLine[];
 }
 
-/** A receipt image on an expense the agent may read. */
+/** A receipt image. The url is for the person in Broccoli; an agent cannot download it. */
 export interface AgentReceipt {
   attachmentId: string;
   name: string;
@@ -74,6 +76,8 @@ export interface AgentClaimDetail extends AgentClaimSummary {
 export interface AgentExpenseList {
   expenses: AgentExpenseSummary[];
   hasMore: boolean;
+  /** Pass this as `after` to read the next page. Null on the last page. */
+  endCursor: string | null;
   reason: string | null;
 }
 
@@ -81,7 +85,21 @@ export interface AgentExpenseList {
 export interface AgentClaimList {
   claims: AgentClaimSummary[];
   hasMore: boolean;
+  /** Pass this as `after` to read the next page. Null on the last page. */
+  endCursor: string | null;
   reason: string | null;
+}
+
+/** A category a line can use. A retired one stays so an old line still names it. */
+export interface AgentCategory {
+  id: string;
+  name: string;
+  active: boolean;
+}
+
+/** Every expense category, retired ones included. */
+export interface AgentCategoryList {
+  categories: AgentCategory[];
 }
 
 /** The expense as a list row, linked in the app. */
@@ -104,9 +122,16 @@ export function expenseSummary(expense: ExpenseView, origin: string): AgentExpen
   };
 }
 
-/** The expense with its lines. */
-export function expenseDetail(expense: ExpenseView, origin: string): AgentExpenseDetail {
-  return { ...expenseSummary(expense, origin), lines: expense.lines.map(lineOf) };
+/** The expense with its lines. `categoryNames` is id to name. */
+export function expenseDetail(
+  expense: ExpenseView,
+  origin: string,
+  categoryNames: ReadonlyMap<string, string>,
+): AgentExpenseDetail {
+  return {
+    ...expenseSummary(expense, origin),
+    lines: expense.lines.map((line) => lineOf(line, categoryNames)),
+  };
 }
 
 /** The claim as a list row. */
@@ -140,16 +165,15 @@ export function claimDetail(
   };
 }
 
-/** A same-origin path as an absolute link for the agent's shell. */
+/** A same-origin path, already starting with `/`, as an absolute link for the agent's shell. */
 export function appLink(origin: string, path: string): string {
-  const root = origin.replace(/\/$/, "");
-  const suffix = path.startsWith("/") ? path : `/${path}`;
-  return `${root}${suffix}`;
+  return `${origin}${path}`;
 }
 
-function lineOf(line: LineView): AgentExpenseLine {
+function lineOf(line: LineView, categoryNames: ReadonlyMap<string, string>): AgentExpenseLine {
   return {
     categoryId: line.categoryId,
+    categoryName: line.categoryId ? (categoryNames.get(line.categoryId) ?? null) : null,
     description: line.description,
     amount: moneyAmountText(line.amount),
     vatRate: line.vatRate,

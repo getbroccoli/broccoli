@@ -68,8 +68,13 @@ test("adds a receipt expense with its lines", async ({ orm, seed }) => {
     lineCount: 2,
     link: `${ORIGIN}/expenses/${expense.expenseId}`,
     lines: [
-      { description: "Room", amount: "89.00", vatRate: "standard_20" },
-      { description: "Breakfast", amount: "12.50", vatRate: "standard_20" },
+      {
+        description: "Room",
+        amount: "89.00",
+        vatRate: "standard_20",
+        categoryName: "Accommodation",
+      },
+      { description: "Breakfast", amount: "12.50", vatRate: "standard_20", categoryName: "Meals" },
     ],
   });
 });
@@ -104,16 +109,18 @@ test("prices a journey past 10,000 miles in two bands", async ({ orm, seed }) =>
 
   expect(expense.miles).toBe("10500.0");
   expect(expense.kind).toBe("mileage");
-  expect(expense.lines.map(({ miles, ratePence }) => [miles, ratePence])).toEqual([
-    ["10000.0", 55],
-    ["500.0", 25],
+  expect(
+    expense.lines.map(({ miles, ratePence, categoryName }) => [miles, ratePence, categoryName]),
+  ).toEqual([
+    ["10000.0", 55, null],
+    ["500.0", 25, null],
   ]);
 });
 
 test("refuses a read-only agent that adds, claims or attaches", async ({ orm, seed }) => {
   const { services, tools } = agentTools(orm);
-  const { agent } = await expensesAgent(orm, seed, ["broccoli:read"]);
-  const meal = await addMeal(services, agent, "Pret");
+  const { agent, person } = await expensesAgent(orm, seed, ["broccoli:read"]);
+  const meal = await addMeal(services, person, "Pret");
 
   await expect(
     tools.addExpense(agent, await mealInput(services, "2026-12-10"), ORIGIN),
@@ -125,7 +132,7 @@ test("refuses a read-only agent that adds, claims or attaches", async ({ orm, se
     tools.claimExpenses(agent, { expenseIds: [meal.id], title: null }, ORIGIN),
   ).rejects.toMatchObject({ code: "FORBIDDEN" });
   await expect(
-    tools.addReceipt(agent, { expenseId: meal.id, fileName: "receipt.png" }, ORIGIN),
+    tools.attachReceipt(agent, { expenseId: meal.id, fileName: "receipt.png" }, ORIGIN),
   ).rejects.toMatchObject({ code: "FORBIDDEN" });
 });
 
@@ -147,7 +154,7 @@ test("claims the person's expenses and reads the claim back", async ({ orm, seed
     link: `${ORIGIN}/expenses/claims/${claim.claimId}`,
   });
   expect(read.expenses).toMatchObject([
-    { expenseId: meal.expenseId, lines: [{ amount: "4.20" }], receipts: [] },
+    { expenseId: meal.expenseId, lines: [{ amount: "4.20", categoryName: "Meals" }], receipts: [] },
   ]);
 });
 
@@ -210,7 +217,7 @@ test("returns an upload link for the person's own expense", async ({ orm, seed }
   const { agent } = await expensesAgent(orm, seed);
   const meal = await addMeal(services, agent, "Pret");
 
-  const link = await tools.addReceipt(
+  const link = await tools.attachReceipt(
     agent,
     { expenseId: meal.id, fileName: "receipt.png" },
     ORIGIN,
@@ -228,7 +235,7 @@ test("refuses a receipt on a colleague's expense", async ({ orm, seed }) => {
   const theirs = await addMeal(services, colleague.ctx, "Theirs");
 
   await expect(
-    tools.addReceipt(agent, { expenseId: theirs.id, fileName: "receipt.png" }, ORIGIN),
+    tools.attachReceipt(agent, { expenseId: theirs.id, fileName: "receipt.png" }, ORIGIN),
   ).rejects.toMatchObject({ code: "NOT_FOUND" });
 });
 
@@ -238,7 +245,7 @@ test("refuses an upload link when no agent is connected", async ({ orm, seed }) 
   const meal = await addMeal(services, person.ctx, "Pret");
 
   await expect(
-    tools.addReceipt(person.ctx, { expenseId: meal.id, fileName: "receipt.png" }, ORIGIN),
+    tools.attachReceipt(person.ctx, { expenseId: meal.id, fileName: "receipt.png" }, ORIGIN),
   ).rejects.toMatchObject({ code: "FORBIDDEN" });
 });
 
@@ -248,11 +255,13 @@ test("tells a caller with no employee record", async ({ orm }) => {
   expect(await tools.listMyExpenses(EMPLOYEE, ORIGIN)).toEqual({
     expenses: [],
     hasMore: false,
+    endCursor: null,
     reason: NO_EMPLOYEE,
   });
   expect(await tools.listMyClaims(EMPLOYEE, ORIGIN)).toEqual({
     claims: [],
     hasMore: false,
+    endCursor: null,
     reason: NO_EMPLOYEE,
   });
 });
@@ -267,6 +276,7 @@ function agentTools(orm: Orm) {
       expenses: services.expenses,
       claims: services.claims,
       records: services.records,
+      categories: services.categories,
     }),
   };
 }

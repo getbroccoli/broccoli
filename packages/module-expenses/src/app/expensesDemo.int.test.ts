@@ -46,24 +46,29 @@ test("gives each person not-claimed expenses, including one rejected", async ({
   }
 });
 
-test("fills a claim in every status, a split hotel receipt and a long journey", async ({
-  orm,
-  seed,
-  transact,
-}) => {
+test("fills a claim in every status", async ({ orm, seed, transact }) => {
   const services = expensesServices(orm);
   const people = await demoPeople(seed);
   await fill(services, transact, people);
   const finance = await financeEmployee(orm, seed);
   const claims = await services.claims.listClaims(finance.ctx, {});
-  const ctx = asPerson(orm, people[0]!.id);
-  const rows = (await services.expenses.listOwnExpenses(ctx, {})).edges.map(({ node }) => node);
-  const hotel = rows.find(({ merchant }) => merchant === "Premier Inn");
-  const journey = rows.find(({ kind }) => kind === "mileage");
+  const byTitle = new Map(claims.edges.map(({ node }) => [node.title, node]));
 
   expect(new Set(claims.edges.map(({ node }) => node.status))).toEqual(
     new Set(["submitted", "withdrawn", "to_pay", "closed", "paid"]),
   );
+  expect(byTitle.get("Rail")?.approvedByEmployeeId).toBe(people[0]!.id);
+  expect(byTitle.get("Desk day")?.approvedByEmployeeId).toBe(people[0]!.id);
+});
+
+test("splits the hotel receipt into room and breakfast", async ({ orm, seed, transact }) => {
+  const services = expensesServices(orm);
+  const people = await demoPeople(seed);
+  await fill(services, transact, people);
+  const ctx = asPerson(orm, people[0]!.id);
+  const rows = (await services.expenses.listOwnExpenses(ctx, {})).edges.map(({ node }) => node);
+  const hotel = rows.find(({ merchant }) => merchant === "Premier Inn");
+
   expect(hotel?.lines.map(({ description, amount }) => [description, amount.minor])).toEqual([
     ["Room", 8900n],
     ["Breakfast", 1250n],
@@ -72,7 +77,24 @@ test("fills a claim in every status, a split hotel receipt and a long journey", 
   expect(files.get(hotel!.id)?.map(({ name, mimeType }) => [name, mimeType])).toEqual([
     ["premier-inn.png", "image/png"],
   ]);
-  expect(Number(journey?.mileage?.miles)).toBeGreaterThan(10000);
+});
+
+test("puts the long journey on the first person when nobody can sign in", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const services = expensesServices(orm);
+  const people = await demoPeople(seed);
+  await fill(services, transact, people);
+
+  const first = await ownExpenses(services, orm, people[0]!.id);
+  const second = await ownExpenses(services, orm, people[1]!.id);
+
+  expect(Number(first.find(({ kind }) => kind === "mileage")?.mileage?.miles)).toBeGreaterThan(
+    10000,
+  );
+  expect(second.some(({ kind }) => kind === "mileage")).toBe(false);
 });
 
 test("puts the long journey on the person who can sign in", async ({ orm, seed, transact }) => {
