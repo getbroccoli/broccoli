@@ -68,7 +68,7 @@ function OptionsForm({ settings }: { settings: Settings }) {
   };
 
   return (
-    <form onSubmit={(event) => void save(event)} className="flex max-w-md flex-col gap-6">
+    <form onSubmit={(event) => void save(event)} className="flex max-w-sm flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
           <Label htmlFor="expense-vat-registered">{t("settings.expenses.options.vat")}</Label>
@@ -122,10 +122,11 @@ function OptionsForm({ settings }: { settings: Settings }) {
           {t("settings.expenses.checks.saveFailed", { message: failure })}
         </p>
       )}
-      <div className="flex justify-end gap-2">
+      <div className="flex gap-2">
         <Button
           type="button"
           variant="outline"
+          size="sm"
           disabled={updated.loading}
           onClick={() => {
             setVatRegistered(settings.vatRegistered);
@@ -135,7 +136,7 @@ function OptionsForm({ settings }: { settings: Settings }) {
         >
           {t("settings.expenses.cancel")}
         </Button>
-        <Button type="submit" disabled={updated.loading || !canSave}>
+        <Button type="submit" size="sm" disabled={updated.loading || !canSave}>
           {t("settings.expenses.save")}
         </Button>
       </div>

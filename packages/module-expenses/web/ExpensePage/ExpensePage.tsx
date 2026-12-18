@@ -93,7 +93,11 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
       }
       attachments={<RecordAttachments recordType="expenses.Expense" recordId={expense.id} />}
     >
-      <WarningChips warnings={expense.warnings} />
+      {expense.warnings.length > 0 && (
+        <div className="mb-6">
+          <WarningChips warnings={expense.warnings} />
+        </div>
+      )}
       <ExpenseEditor
         // A save brings the expense as stored, which the fields start from again.
         key={JSON.stringify(initial)}

@@ -126,29 +126,35 @@ function CategoryList({ categories, onOpen }: ListProps) {
             onClick={() => onOpen(category)}
             className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 text-left text-sm hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
           >
-            <span className="max-w-full grow font-medium break-words">{category.name}</span>
-            {category.ledgerCode && (
-              <span className="text-muted-foreground tabular-nums">
-                {t("settings.expenses.ledgerCode", { code: category.ledgerCode })}
+            <span className="min-w-[8rem] flex-1">
+              <span className="block font-medium break-words">{category.name}</span>
+              {category.ledgerCode && (
+                <span className="mt-0.5 block text-xs text-muted-foreground">
+                  {t("settings.expenses.ledgerCode", { code: category.ledgerCode })}
+                </span>
+              )}
+            </span>
+            {(category.limit || !category.active) && (
+              <span className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
+                {category.limit && (
+                  <span className="text-muted-foreground tabular-nums">
+                    {t("settings.expenses.limit.summary", {
+                      amount: formatMoneyValue(category.limit.amount),
+                      basis: basisPhrase(category.limit.basis),
+                    })}
+                  </span>
+                )}
+                {category.limit && (
+                  <StatusPill tone={category.limit.action === "BLOCK" ? "NEGATIVE" : "PENDING"}>
+                    {category.limit.action === "BLOCK"
+                      ? t("settings.expenses.limit.action.BLOCK")
+                      : t("settings.expenses.limit.action.WARN")}
+                  </StatusPill>
+                )}
+                {!category.active && (
+                  <StatusPill tone="NEUTRAL">{t("settings.expenses.off")}</StatusPill>
+                )}
               </span>
-            )}
-            {category.limit && (
-              <span className="text-muted-foreground tabular-nums">
-                {t("settings.expenses.limit.summary", {
-                  amount: formatMoneyValue(category.limit.amount),
-                  basis: basisPhrase(category.limit.basis),
-                })}
-              </span>
-            )}
-            {category.limit && (
-              <StatusPill tone={category.limit.action === "BLOCK" ? "NEGATIVE" : "PENDING"}>
-                {category.limit.action === "BLOCK"
-                  ? t("settings.expenses.limit.action.BLOCK")
-                  : t("settings.expenses.limit.action.WARN")}
-              </StatusPill>
-            )}
-            {!category.active && (
-              <StatusPill tone="NEUTRAL">{t("settings.expenses.off")}</StatusPill>
             )}
           </button>
         </li>
