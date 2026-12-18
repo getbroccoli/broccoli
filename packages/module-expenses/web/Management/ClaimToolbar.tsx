@@ -1,7 +1,7 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
 import { useViewer } from "@getbroccoli/web-sdk/people";
-import { FilterBar, type FilterField } from "@getbroccoli/web-sdk/ui";
-import type { ReactNode } from "react";
+import { FilterBar, type FilterChip, type FilterField } from "@getbroccoli/web-sdk/ui";
+import { type ReactNode, useState } from "react";
 
 import { ExpenseLabelsDocument } from "../__generated__/graphql";
 import { filterBarText } from "../filterBarText";
@@ -9,7 +9,7 @@ import { t } from "../i18n";
 import type { ManagementSearch } from "../managementSearch";
 
 import { ClaimEmployeePicker } from "./ClaimEmployeePicker";
-import { chipsOf, filterSearchOf, type ClaimViewName } from "./claimFilters";
+import { chipsOf, filterSearchOf, pendingChipsOf, type ClaimViewName } from "./claimFilters";
 import { ClaimViews } from "./ClaimViews";
 import { personName, usePayPeople } from "./payPeople";
 
@@ -32,8 +32,13 @@ export function ClaimToolbar({
   actions: ReactNode;
 }) {
   const viewer = useViewer();
+  const viewerId = viewer.employee?.id ?? null;
   const labels = useQuery(ExpenseLabelsDocument);
-  const chips = chipsOf(search);
+  const stored = chipsOf(search);
+  // A chip with no value yet is absent from the address. Hold the bar's chips until that settles.
+  const [held, setHeld] = useState<FilterChip[] | null>(null);
+  if (held && settled(held, stored, viewerId)) setHeld(null);
+  const chips = held ?? stored;
   const { people } = usePayPeople(personIds(chips));
   return (
     <FilterBar
@@ -41,7 +46,10 @@ export function ClaimToolbar({
       chips={chips}
       maxChips={MAX_CHIPS}
       text={filterBarText()}
-      onChange={(next) => onSearch(filterSearchOf(next, viewer.employee?.id ?? null))}
+      onChange={(next) => {
+        setHeld(next);
+        onSearch(filterSearchOf(next, viewerId));
+      }}
       renderPersonPicker={(picker) => <ClaimEmployeePicker {...picker} />}
       personLabel={(id) => personName(people.get(id)) || undefined}
       trailing={actions}
@@ -63,6 +71,17 @@ function fields(labels: readonly { id: string; name: string }[]): FilterField[] 
       options: labels.map((label) => ({ id: label.id, label: label.name })),
     },
   ];
+}
+
+/** The address has caught up and no chip is still waiting for a value. */
+function settled(
+  held: readonly FilterChip[],
+  stored: readonly FilterChip[],
+  viewerId: string | null,
+): boolean {
+  if (pendingChipsOf(held, viewerId).length > 0) return false;
+  const address = (chips: readonly FilterChip[]) => JSON.stringify(filterSearchOf(chips, viewerId));
+  return address(held) === address(stored);
 }
 
 function personIds(chips: ReturnType<typeof chipsOf>): string[] {

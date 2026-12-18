@@ -118,6 +118,12 @@ type ClaimFilterSearch = Pick<
   | "hasEmployee"
 >;
 
+/** Chips that do not narrow the list yet, so the bar can keep them while a value is chosen. */
+export const pendingChipsOf = (
+  chips: readonly FilterChip[],
+  viewerId: string | null,
+): FilterChip[] => chips.filter((chip) => conditionOf(chip, viewerId) == null);
+
 /** The address for these chips. Tab and view stay with the caller. `is me` becomes that employee. */
 export function filterSearchOf(
   chips: readonly FilterChip[],

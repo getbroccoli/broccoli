@@ -1,6 +1,12 @@
 import { expect, test } from "vitest";
 
-import { chipsOf, claimExportOf, claimQueryOf, filterSearchOf } from "./claimFilters";
+import {
+  chipsOf,
+  claimExportOf,
+  claimQueryOf,
+  filterSearchOf,
+  pendingChipsOf,
+} from "./claimFilters";
 
 const AISHA = "019b0000-0000-7000-8000-000000000001";
 const SAM = "019b0000-0000-7000-8000-000000000002";
@@ -80,6 +86,13 @@ test("empty and present chips stay, and an empty submitted day matches nothing",
   expect(chipsOf({ noEmployee: "1" })).toEqual([
     { field: "employee", operator: "isEmpty", value: null },
   ]);
+});
+
+test("a date chip with no day stays on the bar and off the address", () => {
+  const unfinished = { field: "submitted", operator: "atLeast" as const, value: null };
+  const chips = [unfinished, { field: "labels", operator: "isAnyOf" as const, value: [CLIENT] }];
+  expect(pendingChipsOf(chips, null)).toEqual([unfinished]);
+  expect(filterSearchOf(chips, null)).toEqual({ labels: CLIENT });
 });
 
 test("is me, an empty label and a cleared bar become the address they mean", () => {
