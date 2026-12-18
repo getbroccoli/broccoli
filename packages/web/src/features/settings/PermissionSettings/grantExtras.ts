@@ -40,18 +40,14 @@ export function otherGrants(
   });
 }
 
-/** One `onlyRecords` value with its object keys and string value lists sorted, so equal narrowings compare equal. */
-export function canonicalOnlyRecords(onlyRecords: unknown): unknown {
-  if (Array.isArray(onlyRecords)) {
-    return onlyRecords.every((value): value is string => typeof value === "string")
-      ? [...onlyRecords].toSorted()
-      : onlyRecords.map(canonicalOnlyRecords);
-  }
-  if (typeof onlyRecords !== "object" || onlyRecords === null) return onlyRecords;
-  const record = onlyRecords as Record<string, unknown>;
-  return Object.fromEntries(
-    Object.keys(record)
-      .toSorted()
-      .map((key) => [key, canonicalOnlyRecords(record[key])]),
-  );
+/** The keys and each string list of a stored restriction sorted, so equal narrowings compare equal. */
+export function canonicalOnlyRecords(restriction: unknown): unknown {
+  if (typeof restriction !== "object" || restriction === null) return restriction;
+  const record = restriction as Record<string, unknown>;
+  return Object.keys(record)
+    .toSorted()
+    .map((key) => {
+      const value = record[key];
+      return [key, Array.isArray(value) ? [...value].toSorted() : value];
+    });
 }
