@@ -170,7 +170,7 @@ input ExpenseDeleteInput {
 }
 
 input ExpenseClaimInput {
-  "The caller's not-claimed or rejected expenses, at most 100, in the order their approver sees them."
+  "The caller's not-claimed or rejected expenses, at most 100; their approver sees them by spend date."
   expenseIds: [ID!]!
   title: String
 }

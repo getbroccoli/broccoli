@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { ExpenseClaimDocument } from "../__generated__/graphql";
 import { claimMoney, claimTitle, submittedDay } from "../expenseText";
 import { t } from "../i18n";
-import { ClaimStatusPill } from "../StatusPills";
+import { ClaimStatusPill } from "../ClaimStatusPill";
 
 import { ClaimExpenses } from "./ClaimExpenses";
 import { WithdrawClaimButton } from "./WithdrawClaimButton";

@@ -1,7 +1,7 @@
 import { useQuery, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { weekdayDay } from "@getbroccoli/web-sdk/format";
 import { RecordAttachments } from "@getbroccoli/web-sdk/records";
-import { Link, useParams } from "@getbroccoli/web-sdk/router";
+import { useParams } from "@getbroccoli/web-sdk/router";
 import { Button, Skeleton } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -13,9 +13,10 @@ import {
   UpdateExpenseDocument,
 } from "../__generated__/graphql";
 import { ClaimDialog } from "../ExpensesPage/ClaimDialog";
-import { claimTitle, saveFailureText } from "../expenseText";
+import { saveFailureText } from "../expenseText";
 import { t } from "../i18n";
 
+import { ClaimLink } from "./ClaimLink";
 import { DeleteExpenseButton } from "./DeleteExpenseButton";
 import { ExpenseEditor } from "./ExpenseEditor";
 import { ExpenseLayout } from "./ExpenseLayout";
@@ -108,17 +109,5 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
         />
       )}
     </ExpenseLayout>
-  );
-}
-
-function ClaimLink({
-  claim,
-}: {
-  claim: { id: string; title?: string | null; submittedAt: string };
-}) {
-  return (
-    <Link to="/expenses/claims/$claimId" params={{ claimId: claim.id }} className="hover:underline">
-      {claimTitle(claim)}
-    </Link>
   );
 }

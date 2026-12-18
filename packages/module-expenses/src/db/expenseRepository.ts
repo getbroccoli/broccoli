@@ -76,7 +76,7 @@ export interface ExpenseRepository {
   decide(
     claimId: string,
     decisions: readonly ExpenseDecision[],
-    decided: { at: Date; byEmployeeId: string | null },
+    byEmployeeId: string | null,
   ): Promise<void>;
   /** Takes every expense out of a claim, back to not claimed; returns their ids. */
   releaseClaim(claimId: string): Promise<string[]>;
@@ -168,7 +168,7 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
         })
         .where(inArray(expenses.id, [...ids]));
     },
-    async decide(claimId, decisions, { at, byEmployeeId }) {
+    async decide(claimId, decisions, byEmployeeId) {
       for (const { id, status, comment } of decisions) {
         const rejected = status === "rejected";
         await orm()
@@ -177,7 +177,7 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
             status,
             claimId: rejected ? null : claimId,
             rejectedFromClaimId: rejected ? claimId : null,
-            decidedAt: at,
+            decidedAt: sql`now()`,
             decidedByEmployeeId: byEmployeeId,
             decisionComment: comment,
           })

@@ -6,7 +6,7 @@ import { Button, DataTable, type DataTableColumn } from "@getbroccoli/web-sdk/ui
 import { type ExpenseClaimPartsFragment, MyExpenseClaimsDocument } from "../__generated__/graphql";
 import { claimTitle, submittedDay } from "../expenseText";
 import { t } from "../i18n";
-import { ClaimStatusPill } from "../StatusPills";
+import { ClaimStatusPill } from "../ClaimStatusPill";
 
 type Row = ExpenseClaimPartsFragment;
 

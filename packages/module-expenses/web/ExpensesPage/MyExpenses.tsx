@@ -18,7 +18,7 @@ import {
 } from "../__generated__/graphql";
 import { categoryText, claimTitle, emptyExpensesText, selectedTotal } from "../expenseText";
 import { t } from "../i18n";
-import { ExpenseStatusPill } from "../StatusPills";
+import { ExpenseStatusPill } from "../ExpenseStatusPill";
 
 import { ClaimDialog } from "./ClaimDialog";
 

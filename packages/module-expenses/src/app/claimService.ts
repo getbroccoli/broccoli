@@ -254,10 +254,10 @@ function claimedChanges(expense: StoredExpense): FieldChange[] {
 }
 
 /** The approver's task title: whose claim and what it is for. */
-function expensesText(count: number): string {
-  return `${count} expense${count === 1 ? "" : "s"}`;
-}
-
 function approvalTitle(name: string, title: string | null, expenseCount: number): string {
   return title ? `${name}'s claim: ${title}` : `${name}'s claim of ${expensesText(expenseCount)}`;
+}
+
+function expensesText(count: number): string {
+  return `${count} expense${count === 1 ? "" : "s"}`;
 }

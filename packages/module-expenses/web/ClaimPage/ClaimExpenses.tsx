@@ -4,7 +4,7 @@ import { Link } from "@getbroccoli/web-sdk/router";
 import type { ExpenseRowPartsFragment } from "../__generated__/graphql";
 import { categoryText } from "../expenseText";
 import { t } from "../i18n";
-import { ExpenseStatusPill } from "../StatusPills";
+import { ExpenseStatusPill } from "../ExpenseStatusPill";
 
 /** A claim's expenses and where each stands, each opening its page. */
 export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowPartsFragment[] }) {

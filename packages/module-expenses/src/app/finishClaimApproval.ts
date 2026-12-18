@@ -42,13 +42,7 @@ async function finishClaimApproval(
     logger.info({ claimId: claim.id, runId: finished.runId }, "Withdrew an undecided claim");
     return;
   }
-  const { approvedCount, rejectedCount } = await decideClaim(
-    records,
-    tx,
-    claim,
-    finished,
-    finished.outcome.byEmployeeId,
-  );
+  const { approvedCount, rejectedCount } = await decideClaim(records, tx, claim, finished);
   logger.info(
     { claimId: claim.id, runId: finished.runId, approvedCount, rejectedCount },
     "Decided an expense claim",
@@ -61,9 +55,9 @@ async function decideClaim(
   tx: Tx,
   claim: StoredClaim,
   finished: DomainEvents["approvals.approval_finished"],
-  byEmployeeId: string | null,
 ): Promise<{ approvedCount: number; rejectedCount: number }> {
   const ref: Cause = { kind: "PROCESS_RUN", ref: finished.runId };
+  const byEmployeeId = finished.outcome?.byEmployeeId ?? null;
   const decisions: ExpenseDecision[] = finished.items.map(({ recordId, code, comment }) => ({
     id: recordId,
     status: code,
@@ -71,7 +65,7 @@ async function decideClaim(
   }));
   const expenses = expenseRepository(tx);
   const decided = await expenses.findByIds(decisions.map(({ id }) => id));
-  await expenses.decide(claim.id, decisions, { at: new Date(), byEmployeeId });
+  await expenses.decide(claim.id, decisions, byEmployeeId);
   const approvedIds = new Set(
     decisions.filter(({ status }) => status === "approved").map(({ id }) => id),
   );
