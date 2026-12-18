@@ -28,6 +28,7 @@ import { ExpenseEditor } from "./ExpenseEditor";
 import { ExpenseLayout } from "./ExpenseLayout";
 import { ReceiptDrop } from "./ReceiptDrop";
 import { inputOf, valuesOf } from "./expenseValues";
+import { useReceiptSync } from "./useReceiptSync";
 
 /** One of the person's expenses: its receipts and fields; changed, deleted or claimed while not claimed or rejected. */
 export function ExpensePage() {
@@ -78,6 +79,9 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
     scanning && claimable && (expense.readingReceipt || (emptyReceipt(expense) && !byHand));
   const title =
     expense.merchant ?? (expense.readingReceipt ? t("expense.readingReceipt") : t("expense.new"));
+  useReceiptSync(expense.id, (call) =>
+    sync({ variables: { input: { expenseId: expense.id, ...call } } }),
+  );
 
   return (
     <ExpenseLayout

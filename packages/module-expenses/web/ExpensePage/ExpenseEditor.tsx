@@ -1,13 +1,13 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
 import { Button, Skeleton } from "@getbroccoli/web-sdk/ui";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 
 import { ExpenseFormDocument, type ExpenseReceiptField } from "../__generated__/graphql";
 import type { Money } from "../expenseText";
 import { t } from "../i18n";
 
 import { ExpenseFields } from "./ExpenseFields";
-import { type ExpenseValues, type TouchedField, valuesAfterRefetch } from "./expenseValues";
+import { type ExpenseValues, type TouchedField, valuesOnServer } from "./expenseValues";
 
 type Props = {
   initial: ExpenseValues;
@@ -40,14 +40,19 @@ export function ExpenseEditor({
   const [values, setValues] = useState(initial);
   const [touched, setTouched] = useState<ReadonlySet<TouchedField>>(new Set());
   const [baseline, setBaseline] = useState(initial);
+  const [pendingSave, setPendingSave] = useState<ExpenseValues | null>(null);
   const initialKey = JSON.stringify(initial);
   if (initialKey !== JSON.stringify(baseline)) {
-    const edited = JSON.stringify(values) !== JSON.stringify(baseline);
+    const next = valuesOnServer(values, touched, baseline, initial, pendingSave);
+    if (pendingSave !== null) setPendingSave(null);
     setBaseline(initial);
-    setValues(edited ? valuesAfterRefetch(values, touched, initial) : initial);
-    if (!edited) setTouched(new Set());
+    setValues(next.values);
+    setTouched(next.touched);
   }
   const dirty = JSON.stringify(values) !== initialKey;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   if (!data) return <Skeleton className="h-[320px] rounded-xl" />;
   const change = (next: ExpenseValues) => {
@@ -57,9 +62,8 @@ export function ExpenseEditor({
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void onSave(values)
-      .then(() => setTouched(new Set()))
-      .catch(() => undefined);
+    setPendingSave(values);
+    void onSave(values).catch(() => setPendingSave(null));
   };
 
   return (

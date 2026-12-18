@@ -117,13 +117,33 @@ export function valuesOf(expense: SavedExpense, today = "", companyCurrency = ""
   };
 }
 
-/** A receipt in another currency, with no stored rate, opens the foreign fields on that total. */
+/** A still-empty receipt in another currency, with no stored rate, opens the foreign fields on that total. */
 function foreignFromReceipt(expense: SavedExpense, companyCurrency: string): ForeignDraft | null {
   const receipt = expense.receiptTotal;
   if (!receipt || !companyCurrency || receipt.currency === companyCurrency || expense.foreign) {
     return null;
   }
+  if (expense.lines.length > 0 || expense.total) return null;
   return { currency: receipt.currency, source: "ECB_DAILY", rate: "", charged: "" };
+}
+
+/** What a refetch keeps. A save that just landed, or an untouched form, takes the server and is clean. */
+export function valuesOnServer(
+  local: ExpenseValues,
+  touched: ReadonlySet<TouchedField>,
+  baseline: ExpenseValues,
+  server: ExpenseValues,
+  pendingSave: ExpenseValues | null,
+): { values: ExpenseValues; touched: ReadonlySet<TouchedField>; dirty: boolean } {
+  if ((pendingSave !== null && sameValues(pendingSave, local)) || sameValues(local, baseline)) {
+    return { values: server, touched: new Set(), dirty: false };
+  }
+  const values = valuesAfterRefetch(local, touched, server);
+  return { values, touched, dirty: !sameValues(values, server) };
+}
+
+function sameValues(left: ExpenseValues, right: ExpenseValues): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
 }
 
 function linesOf(expense: SavedExpense, unreadForeign: ForeignDraft | null): LineValues[] {

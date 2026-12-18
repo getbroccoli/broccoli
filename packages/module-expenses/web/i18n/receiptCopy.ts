@@ -7,6 +7,7 @@ export const receiptCopy = {
   "expenses.enterByHand": "Enter by hand",
   "expenses.readingReceipt": "Reading receipt…",
   "expenses.scanFailed": "That receipt couldn’t be added.",
+  "expenses.scanClearFailed": "That receipt couldn’t be cleared.",
   "expense.dropReceipt": "Drop a receipt here or choose one",
   "expense.chooseFile": "Choose file",
   "expense.noReceipt": "No receipt",

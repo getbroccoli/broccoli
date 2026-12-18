@@ -33,9 +33,22 @@ function linesChanged(before: readonly StoredLine[], after: readonly ExpenseLine
 }
 
 function foreignChanged(expense: StoredExpense, fields: ExpenseFields): boolean {
-  return (
+  if (
     expense.foreignCurrency !== fields.foreignCurrency ||
     expense.foreignRate !== fields.foreignRate ||
     expense.foreignSource !== fields.foreignSource
+  ) {
+    return true;
+  }
+  return domesticAfterForeignReceipt(expense, fields);
+}
+
+/** A no-rate fill leaves the currency mark while the foreign columns stay empty. A domestic save drops it. */
+function domesticAfterForeignReceipt(expense: StoredExpense, fields: ExpenseFields): boolean {
+  return (
+    fields.foreignCurrency === null &&
+    expense.filledFromReceipt.includes("currency") &&
+    expense.receiptTotalCurrency !== null &&
+    expense.receiptTotalCurrency !== expense.totalCurrency
   );
 }

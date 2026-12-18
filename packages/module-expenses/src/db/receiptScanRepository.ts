@@ -13,7 +13,8 @@ export interface ReceiptScanRepository {
   pendingIds(expenseIds: readonly string[]): Promise<Set<string>>;
   /** Replaces any earlier reading for the expense with a pending one. */
   insertPending(expenseId: string, attachmentId: string): Promise<void>;
-  setStatus(expenseId: string, status: ScanStatus): Promise<void>;
+  /** Marks this attachment's reading. Another attachment on the expense is left alone. */
+  setStatus(attachmentId: string, status: ScanStatus): Promise<void>;
   delete(expenseId: string): Promise<void>;
 }
 
@@ -53,11 +54,11 @@ export function receiptScanRepository(db: Orm | Tx): ReceiptScanRepository {
         .insert(expenseReceiptScans)
         .values({ expenseId, attachmentId, status: "pending" });
     },
-    async setStatus(expenseId, status) {
+    async setStatus(attachmentId, status) {
       await orm()
         .update(expenseReceiptScans)
         .set({ status })
-        .where(eq(expenseReceiptScans.expenseId, expenseId));
+        .where(eq(expenseReceiptScans.attachmentId, attachmentId));
     },
     async delete(expenseId) {
       await orm().delete(expenseReceiptScans).where(eq(expenseReceiptScans.expenseId, expenseId));

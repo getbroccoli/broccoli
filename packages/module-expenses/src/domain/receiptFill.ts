@@ -231,8 +231,15 @@ function merchantOf(value: string | null, stored: string | null): string | null 
 }
 
 function dateOf(value: string | null, stored: string | null, today: string): string | null {
-  if (stored !== null || value === null || !ISO_DATE.test(value) || !realDate(value)) return null;
-  return value > today ? null : value;
+  if (stored !== null || value === null) return null;
+  return receiptDate({ value, confidence: CONFIDENCE }, today);
+}
+
+/** A confident real calendar day on or before `today`. An impossible day such as 31 February is refused. */
+export function receiptDate(field: ReceiptField, today: string): string | null {
+  if ("unread" in field || field.confidence < CONFIDENCE) return null;
+  if (!ISO_DATE.test(field.value) || !realDate(field.value) || field.value > today) return null;
+  return field.value;
 }
 
 function vatOf(

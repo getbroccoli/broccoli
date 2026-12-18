@@ -14,6 +14,7 @@ import {
 } from "../db";
 import {
   fillFromReceipt,
+  receiptDate,
   type ReceiptFill,
   type ReceiptFillLine,
   type ReceiptRate,
@@ -44,21 +45,26 @@ export async function applyReceiptRead(
   event: ReceiptEvent,
 ): Promise<void> {
   const scans = receiptScanRepository(tx);
-  const scan = await scans.findByAttachment(event.attachmentId);
-  if (!scan || scan.status !== "pending") {
-    if (scan) logScan(dependencies.logger, scan.expenseId, event.attachmentId, "ignored", 0);
+  const found = await scans.findByAttachment(event.attachmentId);
+  if (!found || found.status !== "pending") {
+    if (found) logScan(dependencies.logger, found.expenseId, event.attachmentId, "ignored", 0);
     return;
   }
-  const [expense] = await expenseRepository(tx).findByIds([scan.expenseId]);
+  const [expense] = await expenseRepository(tx).lockByIds([found.expenseId]);
   if (!expense) return;
+  const scan = await scans.findByAttachment(event.attachmentId);
+  if (!scan || scan.status !== "pending" || scan.expenseId !== expense.id) {
+    logScan(dependencies.logger, expense.id, event.attachmentId, "ignored", 0);
+    return;
+  }
   if (!isClaimable(expense)) {
-    await scans.setStatus(expense.id, "failed");
+    await scans.setStatus(event.attachmentId, "failed");
     logScan(dependencies.logger, expense.id, event.attachmentId, "failed", 0);
     return;
   }
   const filled = await filledFrom(dependencies, tx, expense, event);
   if (filled.outcome === "failed") {
-    await scans.setStatus(expense.id, "failed");
+    await scans.setStatus(event.attachmentId, "failed");
     logScan(dependencies.logger, expense.id, event.attachmentId, "failed", 0);
     return;
   }
@@ -69,7 +75,7 @@ export async function applyReceiptRead(
       filled.line ? lineOf(filled.line) : null,
     );
   }
-  await scans.setStatus(expense.id, "read");
+  await scans.setStatus(event.attachmentId, "read");
   logScan(dependencies.logger, expense.id, event.attachmentId, filled.outcome, filled.fieldCount);
 }
 
@@ -105,7 +111,7 @@ async function rateForReading(
 ): Promise<ReceiptRate | null> {
   if (event.status !== "read") return null;
   const code = currencyCode(event.reading.currency);
-  const on = usableDate(event.reading.date, todayInLondon()) ?? expense.spendDate;
+  const on = receiptDate(event.reading.date, todayInLondon()) ?? expense.spendDate;
   if (!code || code === expense.totalCurrency || !on) return null;
   return exchangeRates.rateFor(tx, { from: code, to: expense.totalCurrency, on });
 }
@@ -160,9 +166,4 @@ function resultOf(event: ReceiptEvent): ReceiptReadResult {
 function currencyCode(field: ReceiptField): string | null {
   if ("unread" in field || field.confidence < 0.8) return null;
   return parseCurrencyCode(field.value.trim());
-}
-
-function usableDate(field: ReceiptField, today: string): string | null {
-  if ("unread" in field || field.confidence < 0.8) return null;
-  return /^\d{4}-\d{2}-\d{2}$/.test(field.value) && field.value <= today ? field.value : null;
 }

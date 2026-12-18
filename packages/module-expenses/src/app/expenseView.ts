@@ -13,7 +13,7 @@ import {
 import { type MileageVehicle, RECEIPT_MARKS, type ReceiptMark, type VatRate } from "../domain";
 import { milesText } from "../domain";
 
-/** An expense line as screens show it. A mileage line has miles instead of a category. */
+/** An expense line as screens show it. A receipt line may have no category yet. A mileage line has miles instead. */
 export interface LineView {
   id: string;
   expenseId: string;

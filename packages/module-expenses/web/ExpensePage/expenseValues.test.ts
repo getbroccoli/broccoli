@@ -122,6 +122,34 @@ it("keeps a stored foreign rate and charged total", () => {
   });
 });
 
+it("keeps a domestically saved receipt domestic", () => {
+  const values = valuesOf(
+    {
+      merchant: "Hotel",
+      spendDate: "2026-12-08",
+      description: null,
+      total: { minor: "15300", currency: "GBP" },
+      foreign: null,
+      lines: [
+        {
+          category: { id: "meals" },
+          description: null,
+          amount: { minor: "15300", currency: "GBP" },
+          vatRate: "STANDARD_20",
+        },
+      ],
+      receiptTotal: { minor: "18000", currency: "EUR" },
+    },
+    "2026-12-10",
+    "GBP",
+  );
+
+  expect(values.foreign).toBeNull();
+  expect(values.lines).toEqual([
+    { categoryId: "meals", description: "", amount: "153.00", vatRate: "STANDARD_20" },
+  ]);
+});
+
 it("trims what was typed and leaves blank text out", () => {
   const values = {
     merchant: "  Pret  ",

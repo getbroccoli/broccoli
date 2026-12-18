@@ -28,7 +28,7 @@ type Condition = ReturnType<typeof sql>;
 export type StoredExpense = typeof expenses.$inferSelect;
 export type StoredLine = typeof expenseLines.$inferSelect;
 
-/** A line ready to store. A receipt line has a category; a mileage line has miles and a rate. */
+/** A line ready to store. A receipt line may have no category yet; a mileage line has miles and a rate. */
 export interface ExpenseLineWrite {
   position: number;
   categoryId: string | null;

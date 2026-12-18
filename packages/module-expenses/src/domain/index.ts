@@ -15,6 +15,7 @@ export {
 } from "./expenseChecks";
 export {
   fillFromReceipt,
+  receiptDate,
   RECEIPT_MARKS,
   type ReceiptCategory,
   type ReceiptFill,
