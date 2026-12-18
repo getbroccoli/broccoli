@@ -47,19 +47,7 @@ test("an employee adds two receipts, claims them with a title, sees it submitted
   env,
 }) => {
   const { browser: owner } = await env.signInAsOwner();
-  const raised = await owner.graphql(`mutation { expenses {
-    updateSettings(input: { vatRegistered: true, receiptRequiredAbove: "100000.00", maxSpendAgeDays: 90 }) {
-      settings { receiptRequiredAbove { minor } }
-      error { __typename }
-    }
-  } }`);
-  expect(await raised.json()).toMatchObject({
-    data: {
-      expenses: {
-        updateSettings: { error: null, settings: { receiptRequiredAbove: { minor: "10000000" } } },
-      },
-    },
-  });
+  await allowClaimsWithoutAReceipt(owner);
   const amira = await signInEmployee(env, "Amira");
   const currency = await amira.browser.graphql("{ expenseCurrency }");
   expect(await currency.json()).toEqual({ data: { expenseCurrency: "GBP" } });
@@ -194,7 +182,8 @@ test("an employee records mileage and the second journey splits at 10,000 miles"
 test("an employee records a euro dinner at the ECB daily rate and claims it in pounds", async ({
   env,
 }) => {
-  await env.seed.owner();
+  const { browser: owner } = await env.signInAsOwner();
+  await allowClaimsWithoutAReceipt(owner);
   const amira = await signInEmployee(env, "Amira");
   const client = new pg.Client({ connectionString: env.db.url });
   await client.connect();
@@ -209,14 +198,7 @@ test("an employee records a euro dinner at the ECB daily rate and claims it in p
       merchant: "Dinner",
       description: null,
       foreign: { currency: "EUR", source: "ECB_DAILY" },
-      lines: [
-        {
-          categoryId: meals,
-          description: null,
-          original: "50.00",
-          vatRate: "STANDARD_20",
-        },
-      ],
+      lines: [{ categoryId: meals, description: null, original: "50.00", vatRate: "STANDARD_20" }],
     },
   });
   const body = await created.json();
@@ -273,6 +255,23 @@ interface MileageExpense {
 
 interface MileageResponse {
   data: { expenses: { createMileage: { expense: MileageExpense } } };
+}
+
+async function allowClaimsWithoutAReceipt(browser: Browser) {
+  const raised = await browser.graphql(`mutation { expenses {
+    updateSettings(input: { vatRegistered: true, receiptRequiredAbove: "100000.00", maxSpendAgeDays: 90 }) {
+      settings { receiptRequiredAbove { minor } } error { __typename }
+    } } }`);
+  expect(await raised.json()).toMatchObject({
+    data: {
+      expenses: {
+        updateSettings: {
+          error: null,
+          settings: { receiptRequiredAbove: { minor: "10000000" } },
+        },
+      },
+    },
+  });
 }
 
 async function categoryId(browser: Browser, name: string): Promise<string> {

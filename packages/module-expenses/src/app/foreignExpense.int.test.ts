@@ -303,6 +303,12 @@ type RateSeed = readonly [currency: string, perEur: string];
 async function setUp(orm: Orm, seed: Seed, rates: readonly RateSeed[] = []) {
   const services = expensesServices(orm);
   const employee = await expensesEmployee(orm, seed);
+  // These tests are about the rate. A dinner is over the default £0 receipt rule.
+  await services.settings.update(ADMIN, {
+    vatRegistered: true,
+    receiptRequiredAbove: "100000.00",
+    maxSpendAgeDays: 90,
+  });
   for (const [currency, perEur] of rates) {
     const date = "2026-12-08";
     await orm.execute(
