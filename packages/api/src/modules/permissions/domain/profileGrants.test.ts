@@ -1,6 +1,12 @@
 import { expect, it } from "vitest";
 
-import { hiddenStoredOperations, parseOperations } from "./profileGrants";
+import {
+  describeGrants,
+  hiddenStoredOperations,
+  parseOperations,
+  sameGrants,
+  type ProfileGrant,
+} from "./profileGrants";
 
 it("returns the submitted operations the catalog offers", () => {
   expect(parseOperations(["timeOff.MANAGE_SETTINGS"], CATALOG)).toEqual([
@@ -36,3 +42,68 @@ const CATALOG = [
   "employees.MANAGE_TERMS",
   "timeOff.MANAGE_SETTINGS",
 ];
+
+const NI = "example.nationalInsuranceNumber";
+
+it("describes a read document grant restricted by onlyRecords", () => {
+  const grant: ProfileGrant = {
+    object: "document",
+    actions: ["read"],
+    scope: "all_reports",
+    onlyRecords: { category: ["performance_review", "certificates"] },
+  };
+
+  expect(describeGrants([grant])).toBe(
+    "View document (all reports): onlyRecords category: certificates, performance_review",
+  );
+});
+
+it("describes an edit grant with a sensitive field and onlyRecords", () => {
+  const grant: ProfileGrant = {
+    object: "document",
+    actions: ["update"],
+    scope: "all",
+    fields: "*",
+    sensitiveFields: [NI],
+    onlyRecords: { category: ["certificates"] },
+  };
+
+  expect(describeGrants([grant])).toBe(
+    "Edit document (all): sensitive: example.nationalInsuranceNumber; onlyRecords category: certificates",
+  );
+});
+
+it("sameGrants ignores onlyRecords key and value order", () => {
+  const left: ProfileGrant[] = [
+    {
+      object: "document",
+      actions: ["read"],
+      scope: "all",
+      onlyRecords: { status: ["open", "closed"], category: ["certificates", "contract"] },
+    },
+  ];
+  const right: ProfileGrant[] = [
+    {
+      object: "document",
+      actions: ["read"],
+      scope: "all",
+      onlyRecords: { category: ["contract", "certificates"], status: ["closed", "open"] },
+    },
+  ];
+
+  expect(sameGrants(left, right)).toBe(true);
+});
+
+it.each([
+  { name: "value", onlyRecords: { category: ["contract"] } },
+  { name: "property", onlyRecords: { shared: ["certificates"] } },
+])("sameGrants tells apart a different onlyRecords $name", ({ onlyRecords }) => {
+  const base: ProfileGrant = {
+    object: "document",
+    actions: ["read"],
+    scope: "all",
+    onlyRecords: { category: ["certificates"] },
+  };
+
+  expect(sameGrants([base], [{ ...base, onlyRecords }])).toBe(false);
+});

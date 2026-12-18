@@ -20,11 +20,12 @@ it("omits grants from a draft that changes only the label", () => {
         actions: ["update"],
         scope: "direct_reports",
         fields: ["jobTitle"],
-        sensitiveFields: ["example.salary"],
+        sensitiveFields: null,
+        onlyRecords: null,
       },
     ],
   };
-  const objects = [{ object: "employee", actions: ["update"], fields: [] }];
+  const objects = [{ object: "employee", actions: ["update"], fields: [], property: null }];
   const ticks = ticksOfProfile(profile, objects);
 
   const draft = { label: "People ops", grants: grantInputsOf(objects, ticks, profile) };
@@ -32,7 +33,7 @@ it("omits grants from a draft that changes only the label", () => {
   expect(draft.grants).toBeUndefined();
 });
 
-it("omits a saved action the catalog hides when another object's grid changes", () => {
+it("keeps a saved grant the catalog cannot show beside the grid's grants when another object's grid changes", () => {
   const object = "acme.example.item";
   const profile = {
     ...COPY,
@@ -44,19 +45,55 @@ it("omits a saved action the catalog hides when another object's grid changes", 
         scope: "all",
         fields: null,
         sensitiveFields: [],
+        onlyRecords: null,
       },
     ],
   };
   const objects = [
-    { object, actions: ["read"], fields: [] },
-    { object: "employee", actions: ["read"], fields: [] },
+    { object, actions: ["read"], fields: [], property: null },
+    { object: "employee", actions: ["read"], fields: [], property: null },
   ];
   const ticks = ticksOfProfile(profile, objects);
+  expect(ticks[object]).toEqual({});
   ticks.employee = toggleTick(ticks.employee!, "all", "read", true);
 
   expect(grantInputsOf(objects, ticks, profile)).toEqual([
-    { object, actions: ["read"], scope: "all" },
     { object: "employee", actions: ["read"], scope: "all" },
+    { object, actions: ["read", "act_as"], scope: "all" },
+  ]);
+});
+
+it("keeps a restricted document grant when another object's grid changes", () => {
+  const profile = {
+    ...COPY,
+    grants: [
+      {
+        key: "document",
+        object: "document",
+        actions: ["read"],
+        scope: "all_reports",
+        fields: null,
+        sensitiveFields: null,
+        onlyRecords: { category: ["certificates"] },
+      },
+    ],
+  };
+  const objects = [
+    { object: "document", actions: ["read"], fields: [], property: null },
+    { object: "employee", actions: ["read"], fields: [], property: null },
+  ];
+  const ticks = ticksOfProfile(profile, objects);
+  expect(ticks.document).toEqual({});
+  ticks.employee = toggleTick(ticks.employee!, "all", "read", true);
+
+  expect(grantInputsOf(objects, ticks, profile)).toEqual([
+    { object: "employee", actions: ["read"], scope: "all" },
+    {
+      object: "document",
+      actions: ["read"],
+      scope: "all_reports",
+      onlyRecords: { category: ["certificates"] },
+    },
   ]);
 });
 
@@ -159,6 +196,7 @@ it("resets a built-in row to code and counts the reset as a change", () => {
         scope: "all",
         fields: null,
         sensitiveFields: null,
+        onlyRecords: null,
       },
     ],
     codeGrants: [
@@ -169,6 +207,7 @@ it("resets a built-in row to code and counts the reset as a change", () => {
         scope: "all",
         fields: null,
         sensitiveFields: null,
+        onlyRecords: null,
       },
       {
         key: "employee.update.reports",
@@ -177,6 +216,7 @@ it("resets a built-in row to code and counts the reset as a change", () => {
         scope: "all_reports",
         fields: ["firstName", "jobTitle"],
         sensitiveFields: null,
+        onlyRecords: null,
       },
     ],
   };
@@ -236,9 +276,15 @@ const EMPLOYEE_OBJECT = {
     { name: "locationId", label: null, sensitive: false },
     { name: NI, label: "National Insurance number", sensitive: true },
   ],
+  property: null,
 };
 
-const WORKING_PATTERN_OBJECT = { object: "working_pattern", actions: ["read"], fields: [] };
+const WORKING_PATTERN_OBJECT = {
+  object: "working_pattern",
+  actions: ["read"],
+  fields: [],
+  property: null,
+};
 
 const HR = {
   ...COPY,
@@ -251,6 +297,7 @@ const HR = {
       scope: "all_reports",
       fields: null,
       sensitiveFields: [NI],
+      onlyRecords: null,
     },
     {
       key: "custom.hr-edit",
@@ -259,6 +306,7 @@ const HR = {
       scope: "all_reports",
       fields: ["jobTitle", "locationId"],
       sensitiveFields: [NI],
+      onlyRecords: null,
     },
   ],
 };

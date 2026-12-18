@@ -8,8 +8,16 @@ import {
 
 import { permissionCatalog, permissionObjectProperty } from "./permissionCatalog";
 
-it("offers no document object", () => {
-  expect(permissionCatalog(PERMISSION_PROFILES, {})).not.toHaveProperty("document");
+it("offers document from Admin's grants with its actions", () => {
+  expect(permissionCatalog(PERMISSION_PROFILES, {}).document).toEqual({
+    actions: ["create", "read", "update", "delete"],
+    fields: [],
+    sensitiveFields: [],
+  });
+});
+
+it("gives an object without a registered property no property", () => {
+  expect(permissionCatalog(PERMISSION_PROFILES, {})).not.toHaveProperty("time_off.property");
 });
 
 it("gives a permission object the static property its record type registers", () => {
@@ -69,7 +77,7 @@ it("refuses incompatible properties for one permission object in either order", 
   expect(() => permissionObjectProperty({ other_example, example }, "example")).toThrow(/example/);
 });
 
-it("omits a property object whose employee profile has a narrowed grant from the editor", () => {
+it("keeps a property object offered when Employee and Admin narrow it by onlyRecords", () => {
   const plainRead = {
     key: "example.read.all",
     object: "example",
@@ -87,12 +95,17 @@ it("omits a property object whose employee profile has a narrowed grant from the
     },
     ADMIN: {
       ...PERMISSION_PROFILES.ADMIN,
-      grants: [...PERMISSION_PROFILES.ADMIN.grants, plainRead],
+      grants: [
+        ...PERMISSION_PROFILES.ADMIN.grants,
+        { ...plainRead, onlyRecords: { shared: ["true"] } },
+      ],
     },
   };
   const example = sharedExampleRegistration(new Map(), new Map());
 
-  expect(permissionCatalog(definitions, { example })).not.toHaveProperty("example");
+  expect(permissionCatalog(definitions, { example })).toMatchObject({
+    example: { actions: ["read"], property: { name: "shared" } },
+  });
 });
 
 it.each([

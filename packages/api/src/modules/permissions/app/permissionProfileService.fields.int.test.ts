@@ -1,4 +1,11 @@
-import { ADMIN, expect, permissionProfileService, test } from "#test/support";
+import {
+  ADMIN,
+  documentRecordTypeFor,
+  employeeRecordType,
+  expect,
+  permissionProfileService,
+  test,
+} from "#test/support";
 
 test("lists employee's ordinary editable fields, without labels, in the catalog", async ({
   orm,
@@ -24,6 +31,28 @@ test("lists no fields for an object without a record type", async ({ orm }) => {
   const objects = await permissionProfileService(orm).readObjects(ADMIN);
 
   expect(objects.find(({ object }) => object === "time_off")?.fields).toEqual([]);
+});
+
+test("lists the document category property and labels, and no property for employee", async ({
+  orm,
+}) => {
+  const service = permissionProfileService(orm, {
+    recordTypes: () => ({
+      employee: employeeRecordType(orm),
+      document: documentRecordTypeFor(orm),
+    }),
+  });
+
+  const objects = await service.readObjects(ADMIN);
+
+  expect(objects.find(({ object }) => object === "document")?.property).toEqual({
+    name: "category",
+    values: expect.arrayContaining([
+      { value: "contract", label: "Contract", sensitive: false },
+      { value: "fit_notes", label: "Fit notes", sensitive: true },
+    ]),
+  });
+  expect(objects.find(({ object }) => object === "employee")?.property).toBeNull();
 });
 
 test("saves a named field list and reads it back unchanged", async ({ orm }) => {
@@ -71,18 +100,16 @@ test("replaces stored field limits with the submitted ones on save", async ({ or
 test("keeps a copy of Employee as it was when the editor saves it unchanged", async ({ orm }) => {
   const service = permissionProfileService(orm);
   const copy = await service.duplicateProfile(ADMIN, { key: "EMPLOYEE" });
-  const offered = new Set((await service.readObjects(ADMIN)).map(({ object }) => object));
-  // The grid sends only the objects it offers, and Add on the Everyone row only.
-  const editorGrants = copy.grants
-    .filter(({ object }) => offered.has(object))
-    .filter(({ actions, scope }) => scope === "all" || !actions.includes("create"))
-    .map(({ object, actions, scope, fields, sensitiveFields }) => ({
+  const editorGrants = copy.grants.map(
+    ({ object, actions, scope, fields, sensitiveFields, onlyRecords }) => ({
       object,
       actions,
       scope,
       fields,
       sensitiveFields,
-    }));
+      onlyRecords,
+    }),
+  );
 
   const saved = await service.saveProfile(ADMIN, {
     key: copy.key,
@@ -98,7 +125,6 @@ test("keeps a copy of Employee as it was when the editor saves it unchanged", as
     scope: "all_reports",
     fields: ["firstName", "lastName", "avatar", "jobTitle"],
   });
-  // Document grants are hidden from the grid; a save keeps them narrowed to their categories.
   expect(saved.grants).toContainEqual({
     key: expect.stringMatching(/^custom\./) as string,
     object: "document",
@@ -106,7 +132,63 @@ test("keeps a copy of Employee as it was when the editor saves it unchanged", as
     scope: "all_reports",
     onlyRecords: { category: ["certificates", "performance_review"] },
   });
+  expect(saved.grants).toContainEqual({
+    key: expect.stringMatching(/^custom\./) as string,
+    object: "time_off",
+    actions: ["create"],
+    scope: "self",
+  });
   expect(saved.grants).toHaveLength(copy.grants.length);
   const history = await service.readProfileHistory(ADMIN, { key: copy.key });
   expect(history.edges.map(({ node }) => node.operation)).toEqual(["CREATED"]);
+});
+
+test("omitting a restricted document grant removes it and logs the grant change", async ({
+  orm,
+}) => {
+  const service = permissionProfileService(orm);
+  const copy = await service.duplicateProfile(ADMIN, { key: "EMPLOYEE" });
+  const editorGrants = copy.grants
+    .filter(({ object, scope }) => !(object === "document" && scope === "all_reports"))
+    .map(({ object, actions, scope, fields, sensitiveFields, onlyRecords }) => ({
+      object,
+      actions,
+      scope,
+      fields,
+      sensitiveFields,
+      onlyRecords,
+    }));
+
+  const saved = await service.saveProfile(ADMIN, {
+    key: copy.key,
+    updatedAt: copy.updatedAt,
+    label: copy.label,
+    grants: editorGrants,
+  });
+
+  expect(saved.grants).not.toContainEqual(
+    expect.objectContaining({
+      object: "document",
+      onlyRecords: { category: ["certificates", "performance_review"] },
+    }),
+  );
+  expect(saved.grants).toContainEqual(
+    expect.objectContaining({
+      object: "document",
+      actions: ["read"],
+      scope: "self",
+      onlyRecords: {
+        category: expect.arrayContaining(["certificates", "performance_review"]),
+      },
+    }),
+  );
+  const history = await service.readProfileHistory(ADMIN, { key: copy.key });
+  expect(history.edges[0]?.node).toMatchObject({ operation: "UPDATED" });
+  expect(history.edges[0]?.node.changes).toContainEqual({
+    field: "grants",
+    oldValue: expect.stringContaining(
+      "onlyRecords category: certificates, performance_review",
+    ) as string,
+    newValue: expect.any(String) as string,
+  });
 });

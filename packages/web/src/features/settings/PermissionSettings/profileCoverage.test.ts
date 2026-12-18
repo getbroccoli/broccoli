@@ -41,6 +41,22 @@ it("says No permissions when a profile has neither a grant nor an operation", ()
   expect(profileCoverage(profileWith({}), OBJECTS, OPERATIONS)).toBe("No permissions");
 });
 
+it("counts a document read grant as covering Documents", () => {
+  const custom = profileWith({ grants: [grant("document", "all")] });
+
+  expect(profileCoverage(custom, OBJECTS, OPERATIONS)).toBe("Documents");
+});
+
+it("counts a restricted document grant as covering Documents", () => {
+  const restricted = {
+    ...grant("document", "all_reports"),
+    onlyRecords: { category: ["certificates"] },
+  };
+  const custom = profileWith({ grants: [restricted] });
+
+  expect(profileCoverage(custom, OBJECTS, OPERATIONS)).toBe("Documents");
+});
+
 type CoveredProfile = Pick<
   PermissionProfile,
   "key" | "builtIn" | "grants" | "codeGrants" | "operations"
@@ -65,10 +81,11 @@ function grant(object: string, scope: string): PermissionProfile["grants"][numbe
     scope,
     fields: null,
     sensitiveFields: null,
+    onlyRecords: null,
   };
 }
 
-const OBJECTS = ["employee", "terms", "time_off", "working_pattern", "process_run"].map(
+const OBJECTS = ["employee", "terms", "time_off", "working_pattern", "process_run", "document"].map(
   (object) => ({ object, actions: ["read", "create", "update", "delete", "act_as"] }),
 );
 

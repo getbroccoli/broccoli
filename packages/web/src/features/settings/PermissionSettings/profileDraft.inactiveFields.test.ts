@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { grantInputsOf, ticksOfProfile } from "./profileDraft";
-import { toggleEditField } from "./profileGrid";
+import { toggleEditField, toggleTick } from "./profileGrid";
 
 it("keeps the stored names of inactive fields the editor no longer lists", () => {
   const objects = [EMPLOYEE_OBJECT];
@@ -24,6 +24,41 @@ it("keeps the stored names of inactive fields the editor no longer lists", () =>
   ]);
 });
 
+it("keeps a restricted extra grant with an inactive field when another object's grid changes", () => {
+  const profile = {
+    ...HR,
+    grants: [
+      {
+        key: "custom.document",
+        object: "document",
+        actions: ["read", "update"],
+        scope: "all_reports",
+        fields: ["custom.archiveReason"],
+        sensitiveFields: null,
+        onlyRecords: { category: ["certificates"] },
+      },
+    ],
+  };
+  const objects = [
+    { object: "document", actions: ["read", "update"], fields: [], property: null },
+    { object: "employee", actions: ["read"], fields: [], property: null },
+  ];
+  const ticks = ticksOfProfile(profile, objects);
+  expect(ticks.document).toEqual({});
+  ticks.employee = toggleTick(ticks.employee!, "all", "read", true);
+
+  expect(grantInputsOf(objects, ticks, profile)).toEqual([
+    { object: "employee", actions: ["read"], scope: "all" },
+    {
+      object: "document",
+      actions: ["read", "update"],
+      scope: "all_reports",
+      fields: ["custom.archiveReason"],
+      onlyRecords: { category: ["certificates"] },
+    },
+  ]);
+});
+
 const ORDINARY = ["firstName", "jobTitle", "locationId"];
 
 /** The editor's list: active fields only, so neither inactive field below is in it. */
@@ -31,6 +66,7 @@ const EMPLOYEE_OBJECT = {
   object: "employee",
   actions: ["read", "update"],
   fields: ORDINARY.map((name) => ({ name, label: null, sensitive: false })),
+  property: null,
 };
 
 /** HR views the inactive sensitive Salary band and edits Job title and the inactive T-shirt size. */
@@ -54,6 +90,7 @@ const HR = {
       scope: "all_reports",
       fields: null,
       sensitiveFields: ["custom.salaryBand"],
+      onlyRecords: null,
     },
     {
       key: "custom.edit",
@@ -62,6 +99,7 @@ const HR = {
       scope: "all_reports",
       fields: ["jobTitle", "custom.tShirtSize"],
       sensitiveFields: null,
+      onlyRecords: null,
     },
   ],
 };
