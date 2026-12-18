@@ -56,3 +56,21 @@ it("takes an untouched field from the server and is clean when the merge matches
   expect(result.values.merchant).toBe("Pret");
   expect(result.dirty).toBe(false);
 });
+
+it("is clean when a touched merchant equals the server in valuesOf key order", () => {
+  const baseline = { ...newValues("2026-12-10"), merchant: "" };
+  const local = { ...newValues("2026-12-10"), merchant: "Pret" };
+  const server = {
+    merchant: "Pret",
+    spendDate: "2026-12-10",
+    description: "",
+    split: false,
+    foreign: null,
+    lines: newValues("2026-12-10").lines,
+  };
+
+  const result = valuesOnServer(local, new Set<TouchedField>(["merchant"]), baseline, server, null);
+
+  expect(result.dirty).toBe(false);
+  expect(JSON.stringify(result.values)).toBe(JSON.stringify(server));
+});

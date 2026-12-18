@@ -81,13 +81,14 @@ export function newValues(today: string): ExpenseValues {
 /** A field the person has edited, which a refetch must not overwrite. */
 export type TouchedField = "merchant" | "spendDate" | "description" | "lines" | "foreign";
 
-/** Keeps what the person typed and takes the server for the rest. */
+/** Keeps what the person typed and takes the server for the rest, in the server's key order, so a matching form compares equal. */
 export function valuesAfterRefetch(
   local: ExpenseValues,
   touched: ReadonlySet<TouchedField>,
   server: ExpenseValues,
 ): ExpenseValues {
   return {
+    ...server,
     merchant: touched.has("merchant") ? local.merchant : server.merchant,
     spendDate: touched.has("spendDate") ? local.spendDate : server.spendDate,
     description: touched.has("description") ? local.description : server.description,
