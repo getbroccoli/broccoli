@@ -236,6 +236,16 @@ type ExpenseClaimConnection {
   pageInfo: PageInfo!
 }
 
+"The accounts file for the claims a filter shows: one row per expense line."
+type ExpenseClaimLinesExport {
+  "The download name, `claim-lines.csv`."
+  name: String!
+  "UTF-8 CSV text, with a byte order mark and CRLF row endings."
+  text: String!
+  "How many lines the file holds. The header is not counted."
+  rowCount: Int!
+}
+
 type Query {
   "The company currency every expense is in."
   expenseCurrency: String!
@@ -253,8 +263,38 @@ type Query {
   mileageQuote(input: MileageQuoteInput!): MileageQuote!
   "The mileage rates in force today, HMRC and company pence. Any signed-in person."
   mileageRates: [MileageRate!]!
-  "The claims the caller may read, newest first, of these statuses when given."
-  expenseClaims(statuses: [ExpenseClaimStatus!], first: Int, after: String): ExpenseClaimConnection!
+  "The claims the caller may read, newest first. Statuses, people, submitted days and labels narrow it."
+  expenseClaims(
+    statuses: [ExpenseClaimStatus!]
+    "Matches a claim whose employee is one of these. Empty matches nothing."
+    employeeIds: [ID!]
+    excludedEmployeeIds: [ID!]
+    "A London calendar day. The claim's submitted day is on or after it."
+    submittedFrom: Date
+    "A London calendar day. The claim's submitted day is on or before it."
+    submittedTo: Date
+    "Matches a claim carrying any of these labels. Empty matches nothing."
+    labelIds: [ID!]
+    excludedLabelIds: [ID!]
+    "Only claims with no label."
+    unlabelled: Boolean
+    "Only claims with at least one label."
+    labelled: Boolean
+    first: Int
+    after: String
+  ): ExpenseClaimConnection!
+  "One row per line of the claims this filter shows. Only a caller who reads every claim."
+  expenseClaimLinesExport(
+    statuses: [ExpenseClaimStatus!]
+    employeeIds: [ID!]
+    excludedEmployeeIds: [ID!]
+    submittedFrom: Date
+    submittedTo: Date
+    labelIds: [ID!]
+    excludedLabelIds: [ID!]
+    unlabelled: Boolean
+    labelled: Boolean
+  ): ExpenseClaimLinesExport!
   "The expenses the caller may read, newest spend first, of these statuses when given."
   expenses(statuses: [ExpenseStatus!], first: Int, after: String): ExpenseConnection!
   "The foreign-rate tolerance. Any signed-in person."

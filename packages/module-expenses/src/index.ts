@@ -17,6 +17,7 @@ import {
   CLAIM,
   claimPaidEmail,
   createCategoryService,
+  createClaimLineExport,
   createClaimService,
   createExpenseService,
   createPayoutService,
@@ -114,7 +115,14 @@ export const expensesModule = defineModule({
     return {
       name: EXPENSES,
       typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
-      resolvers: createResolvers({ categories, expenses, claims, payouts, perRequest }),
+      resolvers: createResolvers({
+        categories,
+        expenses,
+        claims,
+        lines: createClaimLineExport({ orm, employees, logger: dependencies.logger }),
+        payouts,
+        perRequest,
+      }),
       emailTemplates: {
         "expenses.claim_paid": claimPaidEmail(orm),
         "expenses.payment_undone": paymentUndoneEmail(orm, records),

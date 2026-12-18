@@ -14,6 +14,16 @@ export {
   type PaymentMethod,
 } from "./payment";
 export {
+  CLAIM_EXPORT_MAX_ROWS,
+  CLAIM_EXPORT_TOO_MANY_ROWS,
+  type ClaimLineField,
+  type ClaimLineFile,
+  type ClaimLineRecord,
+  type ForeignRateSource,
+  claimDisplayTitle,
+  claimLinesFile,
+} from "./claimLineFile";
+export {
   accountsLineCells,
   expenseLinesChange,
   type LineInput,

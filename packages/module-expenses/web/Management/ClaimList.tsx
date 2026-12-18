@@ -8,11 +8,15 @@ import { ExpenseClaimsDocument, type ExpenseClaimPartsFragment } from "../__gene
 import { claimColumn } from "../ExpensePage/ClaimLink";
 import { claimTitle, submittedDay } from "../expenseText";
 import { t } from "../i18n";
+import type { ManagementSearch } from "../managementSearch";
 import { ClaimStatusPill } from "../ClaimStatusPill";
 import { paidSummary } from "../payText";
 import { countLabel, loadFailedNotice } from "../tableNotes";
 
-import { ClaimViews } from "./ClaimViews";
+import { claimQueryOf } from "./claimFilters";
+import { ClaimEmpty } from "./ClaimEmpty";
+import { ClaimExportMenu } from "./ClaimExportMenu";
+import { ClaimToolbar } from "./ClaimToolbar";
 import { PersonLine } from "./PersonLine";
 import { personName, usePayPeople } from "./payPeople";
 import { UndoPaidDialog } from "./UndoPaidDialog";
@@ -20,23 +24,26 @@ import { UndoPaidDialog } from "./UndoPaidDialog";
 type Row = ExpenseClaimPartsFragment;
 type View = "all" | "paid";
 
-// shortcut: the first 200 claims only; add the table pager when a company has more.
-const PAGE = 200;
+// shortcut: claimQueryOf asks for the first 200 claims; add the table pager when a company has more.
 const SORT = { key: "submitted", direction: "desc" } as const;
 
 /** Every claim, or the paid ones, with Undo paid for a payment from the last 30 days. */
 export function ClaimList({
   view,
+  search,
   toPayCount,
   onView,
+  onSearch,
 }: {
   view: View;
+  search: ManagementSearch;
   toPayCount: number | undefined;
   onView: (next: "to_pay" | "all" | "paid") => void;
+  onSearch: (filters: Omit<ManagementSearch, "tab" | "view">) => void;
 }) {
   const navigate = useNavigate();
   const { data, loading, error, refetch } = useQuery(ExpenseClaimsDocument, {
-    variables: view === "paid" ? { statuses: ["PAID"], first: PAGE } : { first: PAGE },
+    variables: claimQueryOf(search, view),
   });
   const rows = data?.expenseClaims.edges.map(({ node }) => node);
   const { people } = usePayPeople((rows ?? []).map((row) => row.employeeId));
@@ -52,11 +59,27 @@ export function ClaimList({
         sort={SORT}
         onSortChange={() => undefined}
         isLoading={loading}
-        toolbar={<ClaimViews active={view} toPayCount={toPayCount} onChange={onView} />}
+        toolbar={(actions) => (
+          <ClaimToolbar
+            search={search}
+            view={view}
+            toPayCount={toPayCount}
+            onView={onView}
+            onSearch={onSearch}
+            actions={actions}
+          />
+        )}
+        toolbarEnd={<ClaimExportMenu search={search} view={view} />}
         onRowClick={(row) =>
           void navigate({ to: "/expenses/claims/$claimId", params: { claimId: row.id } })
         }
-        emptyState={t("management.emptyClaims")}
+        emptyState={
+          <ClaimEmpty
+            search={search}
+            idle={t("management.emptyClaims")}
+            onClear={() => onSearch({})}
+          />
+        }
         notice={loadFailedNotice(error, refetch)}
         summary={countLabel(rows, t("management.claimsCountOne"), (count) =>
           t("management.claimsCount", { count }),

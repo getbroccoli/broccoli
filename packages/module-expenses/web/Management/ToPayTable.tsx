@@ -15,30 +15,37 @@ import { ExpenseClaimsDocument, type ExpenseClaimPartsFragment } from "../__gene
 import { claimColumn } from "../ExpensePage/ClaimLink";
 import { claimTitle, selectedTotal, submittedDay } from "../expenseText";
 import { t } from "../i18n";
+import type { ManagementSearch } from "../managementSearch";
 import { countLabel, loadFailedNotice } from "../tableNotes";
 
-import { ClaimViews } from "./ClaimViews";
+import { claimQueryOf } from "./claimFilters";
+import { ClaimEmpty } from "./ClaimEmpty";
+import { ClaimExportMenu } from "./ClaimExportMenu";
+import { ClaimToolbar } from "./ClaimToolbar";
 import { MarkPaidDialog } from "./MarkPaidDialog";
 import { PersonLine } from "./PersonLine";
 import { type PayPerson, personName, toPayGroupLabel, usePayPeople } from "./payPeople";
 
 type Row = ExpenseClaimPartsFragment;
 
-// shortcut: the first 200 claims only; add the table pager when a company pays more.
-const PAGE = 200;
+// shortcut: claimQueryOf asks for the first 200 claims; add the table pager when a company pays more.
 const SORT = { key: "submitted", direction: "desc" } as const;
 
 /** Claims waiting to be paid, grouped by the person, so Finance can mark several paid. */
 export function ToPayTable({
+  search,
   toPayCount,
   onView,
+  onSearch,
 }: {
+  search: ManagementSearch;
   toPayCount: number | undefined;
   onView: (view: "to_pay" | "all" | "paid") => void;
+  onSearch: (filters: Omit<ManagementSearch, "tab" | "view">) => void;
 }) {
   const navigate = useNavigate();
   const { data, loading, error, refetch } = useQuery(ExpenseClaimsDocument, {
-    variables: { statuses: ["TO_PAY"], first: PAGE },
+    variables: claimQueryOf(search, "to_pay"),
   });
   const rows = data?.expenseClaims.edges.map(({ node }) => node);
   const { people, namesReady } = usePayPeople(
@@ -64,7 +71,17 @@ export function ToPayTable({
         sort={SORT}
         onSortChange={() => undefined}
         isLoading={loading || waitingForNames}
-        toolbar={<ClaimViews active="to_pay" toPayCount={toPayCount} onChange={onView} />}
+        toolbar={(actions) => (
+          <ClaimToolbar
+            search={search}
+            view="to_pay"
+            toPayCount={toPayCount}
+            onView={onView}
+            onSearch={onSearch}
+            actions={actions}
+          />
+        )}
+        toolbarEnd={<ClaimExportMenu search={search} view="to_pay" />}
         selection={{
           selectedIds: selected,
           onChange: setSelected,
@@ -91,7 +108,13 @@ export function ToPayTable({
         onRowClick={(row) =>
           void navigate({ to: "/expenses/claims/$claimId", params: { claimId: row.id } })
         }
-        emptyState={t("management.emptyToPay")}
+        emptyState={
+          <ClaimEmpty
+            search={search}
+            idle={t("management.emptyToPay")}
+            onClear={() => onSearch({})}
+          />
+        }
         notice={loadFailedNotice(error, refetch)}
         summary={countLabel(rows, t("management.claimsCountOne"), (count) =>
           t("management.claimsCount", { count }),

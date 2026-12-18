@@ -21,6 +21,7 @@ import {
 
 import {
   createCategoryService,
+  createClaimLineExport,
   createClaimService,
   createExpenseService,
   createPayoutService,
@@ -74,6 +75,7 @@ export function expensesServices(orm: Orm, bankAccounts: BankAccounts = noBankAc
     categories: createCategoryService(deps),
     expenses: createExpenseService(deps),
     claims,
+    lines: createClaimLineExport(deps),
     payouts: createPayoutService(deps),
     notices,
     tasks: taskService(orm, {

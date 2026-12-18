@@ -4,6 +4,7 @@ import { mutationPayload, type PerRequest, toEnum } from "@getbroccoli/sdk/graph
 
 import type {
   CategoryService,
+  ClaimLineExportService,
   ClaimService,
   ClaimView,
   ExpenseCategory,
@@ -11,6 +12,7 @@ import type {
   ExpenseView,
   PayoutService,
 } from "../app";
+import { selectionOf } from "./claimArgs";
 import type { Resolvers, ResolversTypes } from "./resolvers.gen";
 import {
   expenseInput,
@@ -26,6 +28,7 @@ export interface ExpensesResolverServices {
   categories: CategoryService;
   expenses: ExpenseService;
   claims: ClaimService;
+  lines: ClaimLineExportService;
   payouts: PayoutService;
   /** The API's per-request slot, for the resolvers' DataLoaders. */
   perRequest: PerRequest;
@@ -35,6 +38,7 @@ export function createResolvers({
   categories,
   expenses,
   claims,
+  lines,
   payouts,
   perRequest,
 }: ExpensesResolverServices): Resolvers {
@@ -56,12 +60,14 @@ export function createResolvers({
       mileageQuote: (_parent, { input }, context) =>
         expenses.mileageQuote(context.getActor(), quoteInput(input)),
       mileageRates: (_parent, _args, context) => expenses.listMileageRates(context.getActor()),
-      expenseClaims: (_parent, { statuses, first, after }, context) =>
+      expenseClaims: (_parent, args, context) =>
         claims.listClaims(context.getActor(), {
-          first: first ?? undefined,
-          after,
-          statuses: lower(statuses),
+          first: args.first ?? undefined,
+          after: args.after,
+          ...selectionOf(args),
         }),
+      expenseClaimLinesExport: (_parent, args, context) =>
+        lines.exportLines(context.getActor(), selectionOf(args)),
       expenses: (_parent, { statuses, first, after }, context) =>
         expenses.listExpenses(context.getActor(), {
           first: first ?? undefined,
@@ -249,7 +255,12 @@ export function createResolvers({
 }
 
 /** Per-request DataLoaders, so a list reads its categories, expenses and claims in one query each. */
-function expensesLoaders({ categories, expenses, claims, perRequest }: ExpensesResolverServices) {
+function expensesLoaders({
+  categories,
+  expenses,
+  claims,
+  perRequest,
+}: Omit<ExpensesResolverServices, "lines">) {
   return perRequest((context) => {
     const ctx = context.getActor();
     return {

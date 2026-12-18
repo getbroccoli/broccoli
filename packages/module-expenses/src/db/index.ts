@@ -4,6 +4,8 @@ export {
   categoryRepository,
   type ExpenseCategory,
 } from "./categoryRepository";
+export { type ClaimFilter, claimConditionWhere, claimWhere } from "./claimFilter";
+export { countAccountLines, findAccountLines, type AccountLineRow } from "./claimLineRows";
 export {
   CLAIM_SORT_VALUES,
   type ClaimRepository,

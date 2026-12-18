@@ -3,6 +3,7 @@ import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 
 import { claimRepository } from "../db";
+import { claimPort } from "./claimPort";
 
 /** Claims' permission object; a claim's subject is its employee. */
 export const CLAIM = "expenses.claim";
@@ -28,6 +29,8 @@ export function claimRecordType(orm: Orm): RecordTypeRegistration {
       new Map((await claimRepository(orm).findByIds(ids)).map((row) => [row.id, row])),
     subjectsOf: (ids) => employeesOf(orm, ids),
     permissions: { object: CLAIM, editableFields: [] },
+    labels: true,
+    port: claimPort(orm),
     processes: { readSubjects: (tx, ids) => employeesOf(tx, ids) },
   };
 }

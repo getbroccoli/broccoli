@@ -1,5 +1,7 @@
 export { type CategoryService, createCategoryService, MANAGE_SETTINGS } from "./categoryService";
 export { type ClaimService, type ClaimView, createClaimService } from "./claimService";
+export { createClaimLineExport, type ClaimLineExportService } from "./claimLineExport";
+export { type ClaimSelection } from "./claimSelection";
 export { claimPaidEmail } from "./claimPaid.email";
 export { FINANCE_PROFILE } from "./financeProfile";
 export { expenseSentBackEmail } from "./expenseSentBack.email";
