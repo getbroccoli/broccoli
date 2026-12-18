@@ -1,3 +1,5 @@
+import { addDays, todayInLondon } from "@getbroccoli/sdk/dates";
+
 import {
   ADMIN,
   categoryId,
@@ -71,6 +73,30 @@ test("refuses an amount that is not money", async ({ orm, seed }) => {
 
   await expect(recordMeal(services, employee.ctx, { amount: "twelve" })).rejects.toMatchObject({
     code: "INVALID_INPUT",
+  });
+});
+
+test("refuses a spend date after today in London", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+
+  await expect(
+    services.expenses.createExpense(employee.ctx, {
+      spendDate: addDays(todayInLondon(), 1),
+      merchant: "Pret",
+      description: null,
+      lines: [
+        {
+          categoryId: await categoryId(services, "Meals"),
+          description: null,
+          amount: "9.75",
+          vatRate: "standard_20",
+        },
+      ],
+    }),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "spendDate", code: "in_future" }],
   });
 });
 

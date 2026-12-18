@@ -85,6 +85,7 @@ type CalendarDayPickerProps = {
     value: string;
     onPick: (value: string) => void;
     fromDate?: string;
+    toDate?: string;
     autoFocus?: boolean;
 };
 
@@ -501,6 +502,7 @@ type Props_3 = {
     autoFocus?: boolean;
     disabled?: boolean;
     fromDate?: string;
+    toDate?: string;
     format?: (value: string) => string | null;
     clearLabel?: string;
     "aria-label"?: string;

@@ -1,4 +1,5 @@
 import { invalidInput, parseUuid } from "@getbroccoli/sdk";
+import { todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Tx } from "@getbroccoli/sdk/db";
 import { parseMoneyAmount } from "@getbroccoli/sdk/money";
 
@@ -21,7 +22,7 @@ export interface ExpenseInput {
   }[];
 }
 
-/** The expense's fields with its lines priced; refuses a retired or unknown category. */
+/** The expense's fields with its lines priced; refuses a future spend date or a retired or unknown category. */
 export async function expenseFields(
   tx: Tx,
   input: ExpenseInput,
@@ -31,9 +32,7 @@ export async function expenseFields(
   const refused = [
     ...(merchant === "" ? [{ field: "merchant", code: "required" }] : []),
     ...(merchant.length > MAX_TEXT_LENGTH ? [{ field: "merchant", code: "too_long" }] : []),
-    ...(!/^\d{4}-\d{2}-\d{2}$/.test(input.spendDate) || Number.isNaN(Date.parse(input.spendDate))
-      ? [{ field: "spendDate", code: "invalid" }]
-      : []),
+    ...spendDateRefusals(input.spendDate),
   ];
   if (refused.length > 0) throw invalidInput(refused);
   const priced = priceLines(parsedLines(input.lines, currency));
@@ -46,6 +45,14 @@ export async function expenseFields(
     totalCurrency: currency,
     lines: priced.lines,
   };
+}
+
+function spendDateRefusals(spendDate: string): { field: string; code: string }[] {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(spendDate) || Number.isNaN(Date.parse(spendDate))) {
+    return [{ field: "spendDate", code: "invalid" }];
+  }
+  // The company is in the UK, so its today is London's.
+  return spendDate > todayInLondon() ? [{ field: "spendDate", code: "in_future" }] : [];
 }
 
 function parsedLines(lines: ExpenseInput["lines"], currency: string): LineInput[] {

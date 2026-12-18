@@ -1,4 +1,5 @@
 import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
+import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { Button, DatePicker, Input, Label } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
@@ -46,6 +47,7 @@ export function ExpenseFields({ values, onChange, categories, currency, disabled
             aria-label={t("expense.date")}
             value={values.spendDate}
             placeholder={t("expense.pickDate")}
+            toDate={companyToday()}
             onChange={(spendDate) => set({ spendDate })}
             disabled={disabled}
           />
