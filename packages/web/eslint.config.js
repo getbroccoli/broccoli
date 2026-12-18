@@ -27,11 +27,11 @@ export default defineConfig(
   globalIgnores(["src/__generated__/"]),
   // A component's markup is one level of abstraction, so it may run longer (RULE73).
   maxLinesPerFunctionConfig(50, 170),
-  // A build may leave time off out: only the module list names it.
+  // A build may leave time off or expenses out: only the module list names them.
   optionalModuleConfig({
-    id: "timeOff",
+    ids: ["timeOff", "expenses"],
     schema: "../{api,module-*}/src/**/*.graphql",
-    moduleSdl: "../module-time-off/**",
+    moduleSdl: "../module-{time-off,expenses}/**",
     entryPoints: ["src/modules.ts"],
   }),
   {

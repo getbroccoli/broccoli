@@ -98,7 +98,7 @@ async function startModulesServer(databaseUrl: string, dataDir: string) {
       const { modules, catalogue, removeStaging } = await loadLiveBuildPackages({
         ...core,
         ...testLiveImage,
-        builtIn: optionalModules({ timeOff: true }),
+        builtIn: optionalModules({ timeOff: true, expenses: false }),
       });
       onTestFinished(removeStaging);
       return createModules(core, {

@@ -103,59 +103,59 @@ it("names the module and its unknown page frame when mounting fails", async () =
   // The shared Reports route tree has already mounted; a new app mounts its pages once.
   vi.resetModules();
   const { mountModulePages } = await import("./mountModulePages");
-  const expenses = defineWebModule({
-    id: "expenses",
+  const travel = defineWebModule({
+    id: "travel",
     webSdkRange: "^0.1.0",
     parts: {},
     pages: [
       {
         // @ts-expect-error A packaged JavaScript module can supply an unknown frame.
         frame: "setting",
-        path: "/expenses",
+        path: "/travel",
         component: () => null,
       },
     ],
   });
 
-  expect(() => mountModulePages([expenses])).toThrow(
-    "The web module expenses has a page in the unknown frame setting",
+  expect(() => mountModulePages([travel])).toThrow(
+    "The web module travel has a page in the unknown frame setting",
   );
 });
 
 it("refuses a module that declares a setup page without a setup step", () => {
-  const expenses = defineWebModule({
-    id: "expenses",
+  const travel = defineWebModule({
+    id: "travel",
     webSdkRange: "^0.1.0",
     parts: {},
-    pages: [{ frame: "setup", path: "/expenses", component: () => null }],
+    pages: [{ frame: "setup", path: "/travel", component: () => null }],
   });
 
-  expect(() => mountModulePages([expenses])).toThrow(
-    new Error("The web module expenses has a setup page but no setup step with its id and path"),
+  expect(() => mountModulePages([travel])).toThrow(
+    new Error("The web module travel has a setup page but no setup step with its id and path"),
   );
 });
 
 it.each([
-  ["expenseDefaults", "/setup/expenses" as ModuleSetupPage["path"]],
-  ["expenses", "/setup/who"],
+  ["travelDefaults", "/setup/travel" as ModuleSetupPage["path"]],
+  ["travel", "/setup/who"],
 ] as const)(
-  "refuses setup step %s at %s for the expenses module's /setup/expenses page",
+  "refuses setup step %s at %s for the travel module's /setup/travel page",
   (id, path) => {
-    const expenses = defineWebModule({
-      id: "expenses",
+    const travel = defineWebModule({
+      id: "travel",
       webSdkRange: "^0.1.0",
       parts: {
         setup: {
-          page: { id, title: "Expenses", path },
+          page: { id, title: "Travel", path },
           finishInput: () => ({}),
           forget: () => {},
         },
       },
-      pages: [{ frame: "setup", path: "/expenses", component: () => null }],
+      pages: [{ frame: "setup", path: "/travel", component: () => null }],
     });
 
-    expect(() => mountModulePages([expenses])).toThrow(
-      new Error("The web module expenses has a setup page but no setup step with its id and path"),
+    expect(() => mountModulePages([travel])).toThrow(
+      new Error("The web module travel has a setup page but no setup step with its id and path"),
     );
   },
 );

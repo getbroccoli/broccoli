@@ -1,0 +1,1 @@
+export { expensesWebModule } from "./webModule";

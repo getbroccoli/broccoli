@@ -37,6 +37,7 @@
   },
   "dependencies": {
     "@getbroccoli/api": "workspace:*",
+    "@getbroccoli/module-expenses": "workspace:*",
     "@getbroccoli/module-time-off": "workspace:*"
   }
 }

@@ -1,0 +1,94 @@
+import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
+import { type Orm, sql, type Tx } from "@getbroccoli/sdk/db";
+import {
+  type RecordProperty,
+  type RecordTypeRegistration,
+  readableConditionOf,
+  recordValueOf,
+} from "@getbroccoli/sdk/records";
+import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
+
+import { expenseRepository, expenses, type StoredExpense } from "../db";
+
+/** Expenses' permission object; an expense's subject is its employee. */
+export const EXPENSE = "expenses.expense";
+
+/** The record type expenses are registered under, for history and receipts. */
+export const EXPENSE_RECORD_TYPE = "expenses.Expense";
+
+/** Whether an expense was ever claimed: an unshared one is its employee's alone. */
+export const SHARED_VALUES = [
+  { value: "false", label: "Unshared", sensitive: true },
+  { value: "true", label: "Shared", sensitive: false },
+] as const;
+
+/** The expense's `shared` value, for permission checks. */
+export function expenseRecordValue(shared: StoredExpense["shared"]) {
+  return recordValueOf({ name: "shared" }, SHARED_VALUES, shared);
+}
+
+/** The shared property of expenses, reading each one's current value. */
+export function expenseProperty(orm: Orm): RecordProperty {
+  return {
+    name: "shared",
+    values: SHARED_VALUES,
+    readRecords: async (ids, tx) => {
+      const repository = expenseRepository(tx ?? orm);
+      const rows = await (tx ? repository.lockByIds(ids) : repository.findByIds(ids));
+      return new Map(
+        rows.map((row) => [row.id, { subject: row.employeeId, value: row.shared, record: row }]),
+      );
+    },
+    expression: sql`${expenses.shared}`,
+  };
+}
+
+/** The condition that lets through only the expenses the caller may read. */
+export function readableExpenses(ctx: SecurityContext, property: RecordProperty) {
+  return readableConditionOf(ctx, {
+    scope: { object: EXPENSE, subject: expenses.employeeId },
+    property,
+  });
+}
+
+/** The locked expense when the caller may read it; a hidden one is refused as missing. */
+export async function lockReadableExpense(
+  ctx: SecurityContext,
+  tx: Tx,
+  expenseId: string,
+): Promise<StoredExpense> {
+  const id = parseUuid(expenseId);
+  const [expense] = id ? await expenseRepository(tx).lockByIds([id]) : [];
+  if (!expense || !(await mayRead(ctx, expense))) {
+    throw new ApplicationError("NOT_FOUND", "There is no such expense.");
+  }
+  return expense;
+}
+
+async function mayRead(ctx: SecurityContext, expense: StoredExpense): Promise<boolean> {
+  const scope = await ctx.recordValueScope(EXPENSE, "read", expenseRecordValue(expense.shared));
+  return isInRecordScope(scope, expense.employeeId);
+}
+
+/** Refuses to change an expense waiting in a claim: withdraw the claim first. */
+export function requireNotClaimed(expense: StoredExpense): void {
+  if (expense.status !== "not_claimed") {
+    throw new ApplicationError("CONFLICT", "This expense waits in a claim; withdraw it first.");
+  }
+}
+
+/** Expenses as records: their history, receipts and who may read them. */
+export function expenseRecordType(orm: Orm): RecordTypeRegistration {
+  const repository = expenseRepository(orm);
+  return {
+    graphqlType: "Expense",
+    canonicalId: parseUuid,
+    loadRecords: async (ids) =>
+      new Map((await repository.findByIds(ids)).map((row) => [row.id, row])),
+    subjectsOf: async (ids) =>
+      new Map((await repository.findByIds(ids)).map(({ id, employeeId }) => [id, employeeId])),
+    permissions: { object: EXPENSE, editableFields: [] },
+    property: expenseProperty(orm),
+    attachments: true,
+  };
+}

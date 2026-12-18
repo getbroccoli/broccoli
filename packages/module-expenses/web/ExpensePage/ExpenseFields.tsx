@@ -1,0 +1,147 @@
+import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
+import { Button, DatePicker, Input, Label } from "@getbroccoli/web-sdk/ui";
+import type { ReactNode } from "react";
+
+import type { ExpenseCategoryPartsFragment } from "../__generated__/graphql";
+import { linesSum } from "../expenseText";
+import { t } from "../i18n";
+
+import { CategorySelect } from "./CategorySelect";
+import { type ExpenseValues, type LineValues, NEW_LINE, withoutSplit } from "./expenseValues";
+import { LinesEditor } from "./LinesEditor";
+import { VatRateSelect } from "./VatRateSelect";
+
+type Props = {
+  values: ExpenseValues;
+  onChange: (values: ExpenseValues) => void;
+  categories: readonly ExpenseCategoryPartsFragment[];
+  currency: string;
+  disabled: boolean;
+};
+
+/** An expense's fields, label beside value: one line as Category, Total and VAT, or its lines once split. */
+export function ExpenseFields({ values, onChange, categories, currency, disabled }: Props) {
+  const line = values.lines[0] ?? NEW_LINE;
+  const set = (change: Partial<ExpenseValues>) => onChange({ ...values, ...change });
+  const setLine = (change: Partial<LineValues>) => set({ lines: [{ ...line, ...change }] });
+  const vat = linesSum([line], currency)?.vat;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Row id="expense-merchant" label={t("expense.merchant")}>
+        <Input
+          id="expense-merchant"
+          required
+          maxLength={200}
+          value={values.merchant}
+          onChange={(event) => set({ merchant: event.target.value })}
+          disabled={disabled}
+        />
+      </Row>
+      <Row id="expense-date" label={t("expense.date")}>
+        <DatePicker
+          id="expense-date"
+          aria-label={t("expense.date")}
+          value={values.spendDate}
+          placeholder={t("expense.pickDate")}
+          onChange={(spendDate) => set({ spendDate })}
+          disabled={disabled}
+        />
+      </Row>
+      {!values.split && (
+        <>
+          <Row id="expense-category" label={t("expense.category")}>
+            <CategorySelect
+              id="expense-category"
+              value={line.categoryId}
+              onChange={(categoryId) => setLine({ categoryId })}
+              categories={categories}
+              disabled={disabled}
+            />
+          </Row>
+          <Row id="expense-total" label={t("expense.total")}>
+            <Input
+              id="expense-total"
+              inputMode="decimal"
+              required
+              value={line.amount}
+              onChange={(event) => setLine({ amount: event.target.value })}
+              disabled={disabled}
+            />
+            {!disabled && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-fit"
+                onClick={() => set({ split: true, lines: [line, NEW_LINE] })}
+              >
+                {t("expense.split")}
+              </Button>
+            )}
+          </Row>
+          <Row id="expense-vat" label={t("expense.vat")}>
+            <VatRateSelect
+              id="expense-vat"
+              value={line.vatRate}
+              onChange={(vatRate) => setLine({ vatRate })}
+              disabled={disabled}
+            />
+            {vat && (
+              <p className="text-xs text-muted-foreground tabular-nums">{formatMoneyValue(vat)}</p>
+            )}
+          </Row>
+        </>
+      )}
+      <Row id="expense-description" label={t("expense.description")}>
+        <textarea
+          id="expense-description"
+          rows={2}
+          maxLength={2000}
+          value={values.description}
+          onChange={(event) => set({ description: event.target.value })}
+          disabled={disabled}
+          className="min-h-16 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+        />
+      </Row>
+      {values.split && (
+        <section aria-labelledby="expense-lines" className="flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <h2 id="expense-lines" className="text-[15px] font-semibold">
+              {t("expense.lines")}
+            </h2>
+            {!disabled && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onChange(withoutSplit(values, currency))}
+              >
+                {t("expense.undoSplit")}
+              </Button>
+            )}
+          </div>
+          <LinesEditor
+            lines={values.lines}
+            onChange={(lines) => set({ lines })}
+            categories={categories}
+            currency={currency}
+            disabled={disabled}
+          />
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** A field's label beside its value on wide screens, above it on a phone. */
+function Row({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-1.5 sm:grid-cols-[9rem_1fr] sm:items-start">
+      <Label htmlFor={id} className="text-muted-foreground sm:pt-2">
+        {label}
+      </Label>
+      <div className="flex min-w-0 flex-col gap-1.5">{children}</div>
+    </div>
+  );
+}

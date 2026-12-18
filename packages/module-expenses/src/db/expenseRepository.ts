@@ -1,0 +1,163 @@
+import {
+  afterKeyset,
+  and,
+  asc,
+  eq,
+  inArray,
+  keysetOrder,
+  type KeysetRow,
+  type Orm,
+  orderByKeyset,
+  ormOf,
+  sql,
+  type Tx,
+} from "@getbroccoli/sdk/db";
+import { z } from "zod";
+
+import type { PricedLine } from "../domain";
+import { expenseLines } from "./expenseLinesTable";
+import { expenses } from "./expensesTable";
+import type { ExpenseStatus } from "./statuses";
+
+/** A SQL condition, such as the readable condition of a records list. */
+type Condition = ReturnType<typeof sql>;
+
+export type StoredExpense = typeof expenses.$inferSelect;
+export type StoredLine = typeof expenseLines.$inferSelect;
+
+/** An expense's own fields as its employee enters them, with its lines priced. */
+export interface ExpenseFields {
+  spendDate: string;
+  merchant: string;
+  description: string | null;
+  totalMinor: bigint;
+  totalCurrency: string;
+  lines: readonly PricedLine[];
+}
+
+/** Sort values of the newest-spend-first order: spend date, then id. */
+export const EXPENSE_SORT_VALUES = z.tuple([z.iso.date(), z.uuid()]);
+export type ExpenseSortValues = z.infer<typeof EXPENSE_SORT_VALUES>;
+
+const NEWEST_SPEND_FIRST = keysetOrder(
+  [{ expression: sql`${expenses.spendDate}`, descending: true }],
+  sql`${expenses.id}`,
+  true,
+);
+
+export interface ExpenseRepository {
+  /** Stores a not-claimed, unshared expense with its lines. */
+  insert(employeeId: string, fields: ExpenseFields): Promise<StoredExpense>;
+  /** The expenses among these ids that `readable` lets through, if given. */
+  findByIds(ids: readonly string[], readable?: Condition): Promise<StoredExpense[]>;
+  /** The expenses waiting in these claims that `readable` lets through, newest spend first. */
+  findByClaimIds(claimIds: readonly string[], readable: Condition): Promise<StoredExpense[]>;
+  /** These expenses, locked for update, in id order. */
+  lockByIds(ids: readonly string[]): Promise<StoredExpense[]>;
+  /** The lines of these expenses, by position. */
+  linesOf(expenseIds: readonly string[]): Promise<StoredLine[]>;
+  /** Replaces an expense's fields and all its lines. */
+  replace(id: string, fields: ExpenseFields): Promise<StoredExpense>;
+  delete(id: string): Promise<void>;
+  /** Puts these expenses in a claim, shared from now on. */
+  markClaimed(ids: readonly string[], claimId: string): Promise<void>;
+  /** Takes every expense out of a claim, back to not claimed; returns their ids. */
+  releaseClaim(claimId: string): Promise<string[]>;
+  /** One page of an employee's expenses that `readable` lets through, newest spend first. */
+  findPage(
+    employeeId: string,
+    filter: { status: ExpenseStatus | null; readable: Condition },
+    page: { after: ExpenseSortValues | null; limit: number },
+  ): Promise<KeysetRow<StoredExpense, ExpenseSortValues>[]>;
+}
+
+export function expenseRepository(db: Orm | Tx): ExpenseRepository {
+  const orm = () => ormOf(db);
+  const insertLines = async (expenseId: string, lines: readonly PricedLine[]) => {
+    await orm()
+      .insert(expenseLines)
+      .values(lines.map((line) => ({ ...line, expenseId })));
+  };
+  return {
+    async insert(employeeId, { lines, ...fields }) {
+      const [row] = await orm()
+        .insert(expenses)
+        .values({ ...fields, employeeId, status: "not_claimed" })
+        .returning();
+      await insertLines(row!.id, lines);
+      return row!;
+    },
+    findByIds: async (ids, readable) =>
+      ids.length === 0
+        ? []
+        : orm()
+            .select()
+            .from(expenses)
+            .where(and(inArray(expenses.id, [...ids]), readable))
+            .orderBy(asc(expenses.id)),
+    findByClaimIds: async (claimIds, readable) =>
+      claimIds.length === 0
+        ? []
+        : orm()
+            .select()
+            .from(expenses)
+            .where(and(inArray(expenses.claimId, [...claimIds]), readable))
+            .orderBy(...orderByKeyset(NEWEST_SPEND_FIRST)),
+    lockByIds: async (ids) =>
+      ids.length === 0
+        ? []
+        : orm()
+            .select()
+            .from(expenses)
+            .where(inArray(expenses.id, [...ids]))
+            .orderBy(asc(expenses.id))
+            .for("update"),
+    linesOf: async (expenseIds) =>
+      expenseIds.length === 0
+        ? []
+        : orm()
+            .select()
+            .from(expenseLines)
+            .where(inArray(expenseLines.expenseId, [...expenseIds]))
+            .orderBy(asc(expenseLines.expenseId), asc(expenseLines.position)),
+    async replace(id, { lines, ...fields }) {
+      const [row] = await orm().update(expenses).set(fields).where(eq(expenses.id, id)).returning();
+      await orm().delete(expenseLines).where(eq(expenseLines.expenseId, id));
+      await insertLines(id, lines);
+      return row!;
+    },
+    async delete(id) {
+      await orm().delete(expenses).where(eq(expenses.id, id));
+    },
+    async markClaimed(ids, claimId) {
+      await orm()
+        .update(expenses)
+        .set({ claimId, status: "submitted", shared: "true" })
+        .where(inArray(expenses.id, [...ids]));
+    },
+    async releaseClaim(claimId) {
+      const rows = await orm()
+        .update(expenses)
+        .set({ claimId: null, status: "not_claimed" })
+        .where(eq(expenses.claimId, claimId))
+        .returning({ id: expenses.id });
+      return rows.map(({ id }) => id).sort();
+    },
+    async findPage(employeeId, { status, readable }, { after, limit }) {
+      const rows = await orm()
+        .select()
+        .from(expenses)
+        .where(
+          and(
+            eq(expenses.employeeId, employeeId),
+            status ? eq(expenses.status, status) : undefined,
+            readable,
+            after ? afterKeyset(NEWEST_SPEND_FIRST, after) : undefined,
+          ),
+        )
+        .orderBy(...orderByKeyset(NEWEST_SPEND_FIRST))
+        .limit(limit);
+      return rows.map((row) => ({ node: row, values: [row.spendDate, row.id] }));
+    },
+  };
+}

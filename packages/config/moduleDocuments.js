@@ -15,36 +15,36 @@ import {
 } from "graphql";
 
 /**
- * ESLint config for an app that may run without a module (docs/architecture.md): every GraphQL
- * document validates against the schema without the module's SDL, with the fragments it spreads,
- * so none selects the module's fields, types or enum values; and no code names the module's id,
- * so the app's features take its parts through their extension points.
- * @param {{ id: string; schema: string; moduleSdl: string; entryPoints: string[] }} options
- *   The module's id; globs: the API's SDL and the module's SDL among it, and the files that may
- *   still name it, such as the module list.
+ * ESLint config for an app that may run without its optional modules (docs/architecture.md):
+ * every GraphQL document validates against the schema without the modules' SDL, with the
+ * fragments it spreads, so none selects their fields, types or enum values; and no code names a
+ * module's id, so the app's features take their parts through their extension points.
+ * @param {{ ids: string[]; schema: string; moduleSdl: string; entryPoints: string[] }} options
+ *   The modules' ids; globs: the API's SDL and the modules' SDL among it, and the files that may
+ *   still name them, such as the module list.
  */
-export function optionalModuleConfig({ id, schema, moduleSdl, entryPoints }) {
+export function optionalModuleConfig({ ids, schema, moduleSdl, entryPoints }) {
   return [
     {
       files: ["src/**/*.graphql"],
       plugins: PLUGINS,
       rules: { "broccoli-modules/module-documents": ["error", { schema, moduleSdl }] },
     },
-    moduleIdConfig({ id, ignores: entryPoints }),
+    moduleIdConfig({ ids, ignores: entryPoints }),
   ];
 }
 
 /**
- * ESLint config that reports a module's id in source code outside `ignores`, such as the API's
- * core, which takes every optional module's parts through extension points.
- * @param {{ id: string; ignores?: string[] }} options
+ * ESLint config that reports optional modules' ids in source code outside `ignores`, such as the
+ * API's core, which takes every optional module's parts through extension points.
+ * @param {{ ids: string[]; ignores?: string[] }} options
  */
-export function moduleIdConfig({ id, ignores = [] }) {
+export function moduleIdConfig({ ids, ignores = [] }) {
   return {
     files: ["src/**/*.{ts,tsx}"],
     ignores,
     plugins: PLUGINS,
-    rules: { "broccoli-modules/module-id": ["error", { id }] },
+    rules: { "broccoli-modules/module-id": ["error", { ids }] },
   };
 }
 
@@ -173,20 +173,26 @@ function withSpreadFragments(definitions, fragments) {
   return all;
 }
 
-/** Reports the module's id as a literal: a feature it extends declares an extension point instead. */
+/** Reports an optional module's id as a literal: a feature it extends declares an extension point instead. */
 export const moduleIdRule = {
   meta: {
     type: "problem",
-    schema: [{ type: "object", properties: { id: { type: "string" } }, required: ["id"] }],
+    schema: [
+      {
+        type: "object",
+        properties: { ids: { type: "array", items: { type: "string" } } },
+        required: ["ids"],
+      },
+    ],
   },
   create(context) {
-    const { id } = context.options[0];
+    const ids = new Set(context.options[0].ids);
     return {
       Literal(node) {
-        if (node.value === id) {
+        if (ids.has(node.value)) {
           context.report({
             node,
-            message: `Only the ${id} module and its entry points name it; take its parts through an extension point.`,
+            message: `Only the ${node.value} module and its entry points name it; take its parts through an extension point.`,
           });
         }
       },

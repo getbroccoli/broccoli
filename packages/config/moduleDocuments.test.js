@@ -50,17 +50,28 @@ it("rejects a module field in a fragment spread from another document", () => {
   ]);
 });
 
-it("reports a module's id outside its own code, and nothing else", () => {
+it("reports each optional module's id outside its own code, and nothing else", () => {
+  const options = [{ ids: ["timeOff", "expenses"] }];
   new RuleTester().run("module-id", moduleIdRule, {
-    valid: [{ code: 'const key = "timeOff.title";', options: [{ id: "timeOff" }] }],
+    valid: [{ code: 'const key = "timeOff.title";', options }],
     invalid: [
       {
         code: 'enabledModules.has("timeOff");',
-        options: [{ id: "timeOff" }],
+        options,
         errors: [
           {
             message:
               "Only the timeOff module and its entry points name it; take its parts through an extension point.",
+          },
+        ],
+      },
+      {
+        code: 'enabledModules.has("expenses");',
+        options,
+        errors: [
+          {
+            message:
+              "Only the expenses module and its entry points name it; take its parts through an extension point.",
           },
         ],
       },

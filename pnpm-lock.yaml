@@ -261,6 +261,88 @@ importers:
         specifier: 5.0.3
         version: 5.0.3(@types/node@24.19.1)(happy-dom@21.0.4)(vite@8.3.4(@types/node@24.19.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/module-expenses:
+    dependencies:
+      '@getbroccoli/sdk':
+        specifier: workspace:*
+        version: link:../sdk
+      dataloader:
+        specifier: 2.2.3
+        version: 2.2.3
+      zod:
+        specifier: 4.6.5
+        version: 4.6.5
+    devDependencies:
+      '@getbroccoli/api':
+        specifier: workspace:*
+        version: link:../api
+      '@getbroccoli/config':
+        specifier: workspace:*
+        version: link:../config
+      '@getbroccoli/web-sdk':
+        specifier: workspace:*
+        version: link:../web-sdk
+      '@graphql-codegen/cli':
+        specifier: 7.4.3
+        version: 7.4.3(@parcel/watcher@2.5.1)(@types/node@24.19.1)(graphql@16.14.2)(supports-color@8.1.1)(typescript@6.0.3)
+      '@graphql-codegen/client-preset':
+        specifier: 6.2.2
+        version: 6.2.2(graphql@16.14.2)
+      '@graphql-codegen/fragment-matcher':
+        specifier: 7.1.0
+        version: 7.1.0(graphql@16.14.2)
+      '@graphql-codegen/typescript':
+        specifier: 6.1.0
+        version: 6.1.0(graphql@16.14.2)
+      '@graphql-codegen/typescript-resolvers':
+        specifier: 6.1.0
+        version: 6.1.0(graphql@16.14.2)
+      '@graphql-typed-document-node/core':
+        specifier: 3.2.0
+        version: 3.2.0(graphql@16.14.2)
+      '@phosphor-icons/react':
+        specifier: 2.1.10
+        version: 2.1.10(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@types/node':
+        specifier: 24.19.1
+        version: 24.19.1
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      drizzle-kit:
+        specifier: 0.31.11
+        version: 0.31.11
+      eslint:
+        specifier: 10.12.0
+        version: 10.12.0(jiti@2.7.0)(supports-color@8.1.1)
+      eslint-plugin-react-hooks:
+        specifier: 7.1.1
+        version: 7.1.1(eslint@10.12.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)
+      graphql:
+        specifier: 16.14.2
+        version: 16.14.2
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
+      sonner:
+        specifier: 2.0.8
+        version: 2.0.8(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      tsdown:
+        specifier: 0.23.0
+        version: 0.23.0(tsx@4.23.15)(typescript@6.0.3)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.0.3
+        version: 5.0.3(@types/node@24.19.1)(happy-dom@21.0.4)(vite@8.3.4(@types/node@24.19.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/module-time-off:
     dependencies:
       '@getbroccoli/sdk':
@@ -406,6 +488,9 @@ importers:
       '@getbroccoli/api':
         specifier: workspace:*
         version: link:../api
+      '@getbroccoli/module-expenses':
+        specifier: workspace:*
+        version: link:../module-expenses
       '@getbroccoli/module-time-off':
         specifier: workspace:*
         version: link:../module-time-off
@@ -467,6 +552,9 @@ importers:
       '@fontsource-variable/hanken-grotesk':
         specifier: 5.3.0
         version: 5.3.0
+      '@getbroccoli/module-expenses':
+        specifier: workspace:*
+        version: link:../module-expenses
       '@getbroccoli/module-time-off':
         specifier: workspace:*
         version: link:../module-time-off

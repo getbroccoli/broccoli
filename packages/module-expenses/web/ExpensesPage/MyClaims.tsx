@@ -1,0 +1,98 @@
+import { useQuery } from "@getbroccoli/web-sdk/data";
+import { formatMoneyValue, weekdayDay } from "@getbroccoli/web-sdk/format";
+import { Link, useNavigate } from "@getbroccoli/web-sdk/router";
+import { Button, DataTable, type DataTableColumn, StatusPill } from "@getbroccoli/web-sdk/ui";
+
+import { type ExpenseClaimPartsFragment, MyExpenseClaimsDocument } from "../__generated__/graphql";
+import { claimTitle } from "../expenseText";
+import { t } from "../i18n";
+
+type Row = ExpenseClaimPartsFragment;
+
+// shortcut: the first 200 claims only; add the table pager when someone sends more.
+const PAGE = 200;
+
+const SORT = { key: "submitted", direction: "desc" } as const;
+
+const COLUMNS: DataTableColumn<Row>[] = [
+  {
+    id: "claim",
+    header: t("expenses.column.claim"),
+    cell: (row) => (
+      <Link
+        to="/expenses/claims/$claimId"
+        params={{ claimId: row.id }}
+        className="font-medium hover:underline"
+        onClick={(event) => event.stopPropagation()}
+      >
+        {claimTitle(row)}
+      </Link>
+    ),
+  },
+  {
+    id: "expenses",
+    header: t("expenses.column.expenses"),
+    cell: (row) => row.expenses.length,
+    className: "text-right tabular-nums",
+  },
+  {
+    id: "submitted",
+    header: t("expenses.column.submitted"),
+    cell: (row) => weekdayDay(row.submittedAt.slice(0, 10)),
+  },
+  {
+    id: "status",
+    header: t("expenses.column.status"),
+    cell: (row) => (
+      <StatusPill tone={row.status === "SUBMITTED" ? "PENDING" : "NEUTRAL"}>
+        {t(`expenses.claimStatus.${row.status}`)}
+      </StatusPill>
+    ),
+  },
+  {
+    id: "total",
+    header: t("expenses.column.total"),
+    cell: (row) => formatMoneyValue(row.total),
+    className: "text-right tabular-nums",
+  },
+];
+
+/** The claims the person sent, newest first; each opens its page. */
+export function MyClaims() {
+  const navigate = useNavigate();
+  const { data, loading, error, refetch } = useQuery(MyExpenseClaimsDocument, {
+    variables: { first: PAGE },
+  });
+  const rows = data?.myExpenseClaims.edges.map(({ node }) => node);
+
+  return (
+    <DataTable
+      columns={COLUMNS}
+      rows={rows}
+      getRowId={({ id }) => id}
+      sort={SORT}
+      onSortChange={() => undefined}
+      isLoading={loading}
+      onRowClick={(row) =>
+        void navigate({ to: "/expenses/claims/$claimId", params: { claimId: row.id } })
+      }
+      emptyState={t("expenses.claimsEmpty")}
+      notice={
+        error && (
+          <p className="text-sm text-muted-foreground">
+            {t("expenses.loadFailed")}{" "}
+            <Button variant="link" onClick={() => void refetch()}>
+              {t("expenses.retry")}
+            </Button>
+          </p>
+        )
+      }
+      summary={
+        rows &&
+        (rows.length === 1
+          ? t("expenses.claimCountOne")
+          : t("expenses.claimCount", { count: String(rows.length) }))
+      }
+    />
+  );
+}

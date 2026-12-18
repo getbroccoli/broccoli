@@ -50,7 +50,7 @@ it("keeps menu parts in definition order", () => {
 });
 
 it("leaves a turned-off module out of the app menu", () => {
-  addWebModules([menuModule("expenses", "Expenses")]);
+  addWebModules([menuModule("travel", "Travel")]);
 
   expect(appMenuItems.partsOf(new Set())).toEqual([]);
 });

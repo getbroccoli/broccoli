@@ -43,6 +43,7 @@ export type {
   DraftGrant,
   GiveableProfiles,
   GrantableField,
+  GrantingModule,
   PermissionCatalog,
   PermissionObjectProperty,
   StoredBuiltInChanges,

@@ -1,0 +1,272 @@
+fragment ExpenseMoneyParts on ExpenseMoney {
+  minor
+  currency
+}
+
+fragment ExpenseCategoryParts on ExpenseCategory {
+  id
+  name
+  ledgerCode
+  active
+}
+
+fragment ExpenseRowParts on Expense {
+  id
+  status
+  spendDate
+  merchant
+  total {
+    ...ExpenseMoneyParts @unmask
+  }
+  lines {
+    id
+    category {
+      id
+      name
+    }
+  }
+  claim {
+    id
+    title
+    submittedAt
+  }
+}
+
+fragment ExpenseParts on Expense {
+  ...ExpenseRowParts @unmask
+  description
+  access {
+    canUpdate
+    canDelete
+  }
+  vat {
+    ...ExpenseMoneyParts @unmask
+  }
+  lines {
+    id
+    position
+    category {
+      ...ExpenseCategoryParts @unmask
+    }
+    description
+    amount {
+      ...ExpenseMoneyParts @unmask
+    }
+    vatRate
+    vat {
+      ...ExpenseMoneyParts @unmask
+    }
+  }
+}
+
+fragment ExpenseClaimParts on ExpenseClaim {
+  id
+  title
+  status
+  submittedAt
+  total {
+    ...ExpenseMoneyParts @unmask
+  }
+  expenses {
+    ...ExpenseRowParts @unmask
+  }
+}
+
+query ExpenseCategories {
+  expenseCategories {
+    ...ExpenseCategoryParts @unmask
+  }
+}
+
+query MyExpenses($status: ExpenseStatus, $first: Int, $after: String) {
+  myExpenses(status: $status, first: $first, after: $after) {
+    edges {
+      node {
+        ...ExpenseRowParts @unmask
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query MyExpenseClaims($first: Int, $after: String) {
+  myExpenseClaims(first: $first, after: $after) {
+    edges {
+      node {
+        ...ExpenseClaimParts @unmask
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query Expense($id: ID!) {
+  expense(id: $id) {
+    ...ExpenseParts @unmask
+  }
+}
+
+query ExpenseClaim($id: ID!) {
+  expenseClaim(id: $id) {
+    ...ExpenseClaimParts @unmask
+  }
+}
+
+mutation CreateExpense($input: ExpenseCreateInput!) {
+  expenses {
+    create(input: $input) {
+      expense {
+        ...ExpenseParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation UpdateExpense($input: ExpenseUpdateInput!) {
+  expenses {
+    update(input: $input) {
+      expense {
+        ...ExpenseParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation DeleteExpense($input: ExpenseDeleteInput!) {
+  expenses {
+    delete(input: $input) {
+      deletedId
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation ClaimExpenses($input: ExpenseClaimInput!) {
+  expenses {
+    claim(input: $input) {
+      claim {
+        ...ExpenseClaimParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation WithdrawExpenseClaim($input: ExpenseClaimWithdrawInput!) {
+  expenses {
+    withdrawClaim(input: $input) {
+      claim {
+        ...ExpenseClaimParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation CreateExpenseCategory($input: ExpenseCategoryCreateInput!) {
+  expenses {
+    createCategory(input: $input) {
+      category {
+        ...ExpenseCategoryParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation UpdateExpenseCategory($input: ExpenseCategoryUpdateInput!) {
+  expenses {
+    updateCategory(input: $input) {
+      category {
+        ...ExpenseCategoryParts @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+query ExpenseForm {
+  expenseCurrency
+  expenseCategories {
+    ...ExpenseCategoryParts @unmask
+  }
+}

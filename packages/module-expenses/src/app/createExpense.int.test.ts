@@ -1,0 +1,118 @@
+import {
+  ADMIN,
+  categoryId,
+  expect,
+  expensesEmployee,
+  expensesServices,
+  recordMeal,
+  test,
+} from "#test/support";
+
+import { EXPENSE_RECORD_TYPE } from "./expenseRecordType";
+
+test("records an expense of two lines with the VAT each holds", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+
+  const expense = await services.expenses.createExpense(employee.ctx, {
+    spendDate: "2026-12-10",
+    merchant: "Premier Inn",
+    description: "Leeds client visit",
+    lines: [
+      {
+        categoryId: await categoryId(services, "Accommodation"),
+        description: "One night",
+        amount: "180.00",
+        vatRate: "standard_20",
+      },
+      {
+        categoryId: await categoryId(services, "Meals"),
+        description: null,
+        amount: "6.40",
+        vatRate: "zero_rated",
+      },
+    ],
+  });
+
+  expect(expense).toMatchObject({
+    employeeId: employee.id,
+    status: "not_claimed",
+    shared: "false",
+    total: { minor: 18640n, currency: "GBP" },
+    vat: { minor: 3000n, currency: "GBP" },
+    lines: [
+      { position: 1, amount: { minor: 18000n }, vat: { minor: 3000n } },
+      { position: 2, amount: { minor: 640n }, vat: { minor: 0n } },
+    ],
+  });
+});
+
+test("refuses a retired category", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const training = (await services.categories.listCategories(ADMIN)).find(
+    ({ name }) => name === "Training",
+  )!;
+  await services.categories.changeCategory(ADMIN, { ...training, active: false });
+
+  await expect(
+    services.expenses.createExpense(employee.ctx, {
+      spendDate: "2026-12-10",
+      merchant: "Udemy",
+      description: null,
+      lines: [{ categoryId: training.id, description: null, amount: "20.00", vatRate: "no_vat" }],
+    }),
+  ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+});
+
+test("refuses an amount that is not money", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+
+  await expect(recordMeal(services, employee.ctx, { amount: "twelve" })).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+  });
+});
+
+test("an expense not yet claimed is read only by its employee", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const colleague = await expensesEmployee(orm, seed);
+  const expense = await recordMeal(services, employee.ctx);
+
+  const read = async (ctx: typeof ADMIN) => [
+    ...(await services.expenses.readExpenses(ctx, [expense.id])).keys(),
+  ];
+
+  expect(await read(employee.ctx)).toEqual([expense.id]);
+  expect(await read(colleague.ctx)).toEqual([]);
+  expect(await read(ADMIN)).toEqual([]);
+});
+
+test("lists the employee's own expenses, newest spend first", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const colleague = await expensesEmployee(orm, seed);
+  await recordMeal(services, employee.ctx, { merchant: "Pret" });
+  await recordMeal(services, employee.ctx, { merchant: "Itsu" });
+  await recordMeal(services, colleague.ctx, { merchant: "Leon" });
+
+  const listed = await services.expenses.listOwnExpenses(employee.ctx, { status: null });
+
+  expect(listed.edges.map(({ node }) => node.merchant)).toEqual(["Itsu", "Pret"]);
+});
+
+test("writes one history line when an expense is recorded", async ({ orm, seed }) => {
+  const services = expensesServices(orm);
+  const employee = await expensesEmployee(orm, seed);
+  const expense = await recordMeal(services, employee.ctx);
+
+  const history = await services.records.readHistory(
+    employee.ctx,
+    EXPENSE_RECORD_TYPE,
+    expense.id,
+    {},
+  );
+
+  expect(history.edges.map(({ node }) => node.operation)).toEqual(["CREATED"]);
+});

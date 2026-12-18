@@ -198,6 +198,9 @@ async function freshPackageJournals(
   return fresh;
 }
 
+/** The journals of the server's built-in modules, Time off and Expenses. */
+const BUILT_IN_JOURNALS = ["__time_off_migrations", "__expenses_migrations"];
+
 /** Checks journal ownership before trusted sandbox preparation writes migrations. */
 async function requireInstalledModuleJournals(
   db: NodePgDatabase,
@@ -215,8 +218,8 @@ async function requireInstalledModuleJournals(
     }
     owned.add(table);
   }
-  // Time off can be absent from an image even when it ran earlier as a built-in.
-  owned.add("__time_off_migrations");
+  // Built-in modules can be absent from an image even when they ran earlier.
+  for (const table of BUILT_IN_JOURNALS) owned.add(table);
   const { rows } = await db.execute<{ tablename: string }>(sql`
     select tablename from pg_catalog.pg_tables where schemaname = ${MIGRATIONS_SCHEMA}
   `);
