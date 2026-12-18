@@ -16,7 +16,7 @@ import {
   transactWithApprovals,
 } from "#test/support";
 
-test("tools/list offers twelve tools and identifies the card and its app-only decision", async ({
+test("tools/list offers nineteen tools and identifies the card and its app-only decision", async ({
   env,
 }) => {
   const { accessToken } = await connectedOwner(env);
@@ -29,6 +29,13 @@ test("tools/list offers twelve tools and identifies the card and its app-only de
   };
   expect(result.tools.map(({ name }) => name).sort()).toEqual([
     "decide_approval",
+    "expenses_add_expense",
+    "expenses_add_mileage",
+    "expenses_attach_file",
+    "expenses_claim_expenses",
+    "expenses_list_my_claims",
+    "expenses_list_my_expenses",
+    "expenses_read_claim",
     "find_people",
     "list_labels",
     "list_module_options",
