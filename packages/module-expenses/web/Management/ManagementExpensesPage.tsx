@@ -6,18 +6,16 @@ import { Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
 import { ExpenseClaimsDocument } from "../__generated__/graphql";
 import { canPayClaims } from "../financeAccess";
 import { t } from "../i18n";
-import type { ManagementSearch } from "../managementSearch";
+import { claimFiltersOf, type ManagementSearch } from "../managementSearch";
 
+import { claimQueryOf } from "./claimFilters";
 import { ClaimedExpenses } from "./ClaimedExpenses";
 import { ClaimList } from "./ClaimList";
 import { ToPayTable } from "./ToPayTable";
 
-// shortcut: the first 200 to-pay claims decide the view's count.
-const PAGE = 200;
-
 /**
  * Finance's claims and expenses.
- * intended: Export CSV, the filter, Group and Sort are out of scope. Columns stays.
+ * intended: Group and Sort stay out of scope. Columns stays. The expenses tab has no export.
  */
 export function ManagementExpensesPage() {
   const viewer = useViewer();
@@ -30,14 +28,23 @@ export function ManagementExpensesPage() {
   const navigate = useNavigate();
   const tab = search.tab ?? "claims";
   const view = search.view ?? "to_pay";
+  const filters = claimFiltersOf(search);
   const toPay = useQuery(ExpenseClaimsDocument, {
-    variables: { statuses: ["TO_PAY"], first: PAGE },
+    variables: claimQueryOf(search, "to_pay"),
     skip: tab !== "claims",
   });
   const toPayCount = toPay.data?.expenseClaims.edges.length;
 
   const open = (next: ManagementSearch) =>
     void navigate({ to: "/management/expenses", search: next });
+  const onSearch = (next: Omit<ManagementSearch, "tab" | "view">) =>
+    open({
+      ...(search.tab ? { tab: search.tab } : {}),
+      ...(search.view ? { view: search.view } : {}),
+      ...next,
+    });
+  const onView = (next: "to_pay" | "all" | "paid") =>
+    open({ ...filters, ...(next === "to_pay" ? {} : { view: next }) });
 
   return (
     <>
@@ -53,7 +60,13 @@ export function ManagementExpensesPage() {
       </header>
       <Tabs
         value={tab}
-        onValueChange={(next) => open(next === "expenses" ? { tab: "expenses" } : {})}
+        onValueChange={(next) =>
+          open(
+            next === "expenses"
+              ? { tab: "expenses", ...filters }
+              : { ...filters, ...(search.view ? { view: search.view } : {}) },
+          )
+        }
         className="pb-6"
       >
         <TabsList aria-label={t("expenses.title")}>
@@ -64,15 +77,14 @@ export function ManagementExpensesPage() {
       {tab === "expenses" ? (
         <ClaimedExpenses />
       ) : view === "to_pay" ? (
-        <ToPayTable
-          toPayCount={toPayCount}
-          onView={(next) => open(next === "to_pay" ? {} : { view: next })}
-        />
+        <ToPayTable search={search} toPayCount={toPayCount} onView={onView} onSearch={onSearch} />
       ) : (
         <ClaimList
           view={view}
+          search={search}
           toPayCount={toPayCount}
-          onView={(next) => open(next === "to_pay" ? {} : { view: next })}
+          onView={onView}
+          onSearch={onSearch}
         />
       )}
     </>

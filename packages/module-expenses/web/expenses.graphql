@@ -466,8 +466,32 @@ mutation UpdateMileageRates($input: MileageRatesInput!) {
   }
 }
 
-query ExpenseClaims($statuses: [ExpenseClaimStatus!], $first: Int, $after: String) {
-  expenseClaims(statuses: $statuses, first: $first, after: $after) {
+query ExpenseClaims(
+  $statuses: [ExpenseClaimStatus!]
+  $employeeIds: [ID!]
+  $excludedEmployeeIds: [ID!]
+  $submittedFrom: Date
+  $submittedTo: Date
+  $labelIds: [ID!]
+  $excludedLabelIds: [ID!]
+  $unlabelled: Boolean
+  $labelled: Boolean
+  $first: Int
+  $after: String
+) {
+  expenseClaims(
+    statuses: $statuses
+    employeeIds: $employeeIds
+    excludedEmployeeIds: $excludedEmployeeIds
+    submittedFrom: $submittedFrom
+    submittedTo: $submittedTo
+    labelIds: $labelIds
+    excludedLabelIds: $excludedLabelIds
+    unlabelled: $unlabelled
+    labelled: $labelled
+    first: $first
+    after: $after
+  ) {
     edges {
       node {
         ...ExpenseClaimParts @unmask
@@ -491,6 +515,25 @@ query ClaimedExpenses($statuses: [ExpenseStatus!], $first: Int, $after: String) 
       hasNextPage
       endCursor
     }
+  }
+}
+
+query FilterEmployees($search: String) {
+  employees(filter: { search: $search }, first: 20) {
+    edges {
+      node {
+        id
+        firstName
+        lastName
+      }
+    }
+  }
+}
+
+query ExpenseLabels {
+  labels {
+    id
+    name
   }
 }
 
