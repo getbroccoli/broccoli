@@ -25,6 +25,12 @@ export interface ReceiptReadDependencies {
   aiSettings: Pick<AiSettingsService, "readReceiptReading" | "receiptReader">;
 }
 
+/**
+ * How long one job attempt may run: two token issues (30 s each) and two receipt reads
+ * (150 s each) at worst, with margin. Expiring sooner would retry a send still in flight.
+ */
+const RECEIPT_READ_EXPIRE_SECONDS = 420;
+
 /** What outcome a finished job logs: the result, or why it stopped before one. */
 type ReceiptReadOutcome = "read" | "unavailable" | "refused" | "unreachable" | "stale";
 
@@ -105,6 +111,7 @@ export function createReceiptReadService({
           }
         },
         onFailed: () => Promise.resolve(),
+        expireInSeconds: RECEIPT_READ_EXPIRE_SECONDS,
       },
     },
   };

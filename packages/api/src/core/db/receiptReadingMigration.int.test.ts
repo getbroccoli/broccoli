@@ -58,7 +58,11 @@ function preReceiptReadingMigrations(): string {
   const journal = JSON.parse(readFileSync(join(sourceFolder, "meta/_journal.json"), "utf8")) as {
     entries: { tag: string }[];
   } & Record<string, unknown>;
-  const entries = journal.entries.filter(({ tag }) => !tag.startsWith("0068_"));
+  const receiptReadingIndex = journal.entries.findIndex(({ tag }) => tag.startsWith("0068_"));
+  const entries = journal.entries.slice(
+    0,
+    receiptReadingIndex === -1 ? undefined : receiptReadingIndex,
+  );
   mkdirSync(join(folder, "meta"), { recursive: true });
   writeFileSync(join(folder, "meta/_journal.json"), JSON.stringify({ ...journal, entries }));
   for (const { tag } of entries) {

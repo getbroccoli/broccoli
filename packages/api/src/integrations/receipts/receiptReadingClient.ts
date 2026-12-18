@@ -13,7 +13,7 @@ export interface ReceiptReadRequest {
 
 /** Reads receipts through Broccoli AI, choosing the source of the moment on each call. */
 export interface ReceiptReadingClient {
-  /** Reads one receipt, or says why it could not; never rejects for a refusal or outage. */
+  /** Reads one receipt, or says why it could not; source lookup failures reject so a job retries. */
   readReceipt(request: ReceiptReadRequest): Promise<ReceiptReadResult>;
 }
 
