@@ -88,10 +88,12 @@ export function requireNotClaimed(expense: StoredExpense): void {
 
 /** An expense as its record reads, titled "Taxi · £28.20", as a claim's approval lists it. */
 function withTitle(row: StoredExpense) {
-  return {
-    ...row,
-    title: `${row.merchant ?? "Mileage"} · ${moneyText({ minor: row.totalMinor, currency: row.totalCurrency })}`,
-  };
+  const name = row.kind === "mileage" ? "Mileage" : (row.merchant ?? "Expense");
+  const amount =
+    row.totalMinor === null
+      ? ""
+      : ` · ${moneyText({ minor: row.totalMinor, currency: row.totalCurrency })}`;
+  return { ...row, title: `${name}${amount}` };
 }
 
 /** Expenses as records: their history, receipts and who may read them. */

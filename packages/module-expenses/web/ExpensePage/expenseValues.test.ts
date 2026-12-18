@@ -1,6 +1,14 @@
 import { expect, it } from "vitest";
 
-import { amountText, inputOf, NEW_LINE, valuesOf, withoutSplit } from "./expenseValues";
+import {
+  amountText,
+  inputOf,
+  NEW_LINE,
+  newValues,
+  valuesAfterRefetch,
+  valuesOf,
+  withoutSplit,
+} from "./expenseValues";
 
 const PREMIER_INN = {
   merchant: "Premier Inn",
@@ -72,4 +80,14 @@ it("undoes a split into one line of the first category holding the whole sum", (
   expect(values.lines).toEqual([
     { categoryId: "accommodation", description: "", amount: "108.00", vatRate: "STANDARD_20" },
   ]);
+});
+
+it("keeps a touched field and refetches an untouched one", () => {
+  const local = { ...newValues("2026-12-10"), merchant: "Typed Cafe", spendDate: "2026-12-10" };
+  const server = { ...newValues("2026-12-08"), merchant: "Pret", spendDate: "2026-12-08" };
+
+  const values = valuesAfterRefetch(local, new Set(["merchant"] as const), server);
+
+  expect(values.merchant).toBe("Typed Cafe");
+  expect(values.spendDate).toBe("2026-12-08");
 });

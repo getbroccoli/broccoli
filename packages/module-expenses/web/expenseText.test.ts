@@ -7,6 +7,7 @@ import {
   emptyExpensesText,
   expenseName,
   linesSum,
+  receiptMismatchText,
   saveFailureText,
   selectedTotal,
   submittedDay,
@@ -145,4 +146,35 @@ it("keeps a decimal of a mileage expense's miles", () => {
 
 it("names a receipt by its merchant", () => {
   expect(expenseName({ merchant: "Pret", miles: null })).toBe("Pret");
+});
+
+it("names an expense reading its receipt before a merchant appears", () => {
+  expect(expenseName({ merchant: null, miles: null, readingReceipt: true })).toBe(
+    "Reading receipt…",
+  );
+});
+
+it("names a pending receipt by its merchant while it reads", () => {
+  expect(expenseName({ merchant: "Pret", miles: null, readingReceipt: true })).toBe("Pret");
+});
+
+it("warns when the receipt total differs from the expense total", () => {
+  expect(
+    receiptMismatchText({ minor: "18000", currency: "GBP" }, { minor: "15000", currency: "GBP" }),
+  ).toBe(
+    "The receipt says £180.00, the total is £150.00. Split it if part is personal, or check the total.",
+  );
+});
+
+it.each([
+  ["equal amounts", { minor: "18000", currency: "GBP" }, { minor: "18000", currency: "GBP" }],
+  ["no receipt", null, { minor: "15000", currency: "GBP" }],
+  ["no total", { minor: "18000", currency: "GBP" }, null],
+  [
+    "different currencies",
+    { minor: "18000", currency: "EUR" },
+    { minor: "15000", currency: "GBP" },
+  ],
+] as const)("has no receipt mismatch for %s", (_case, receipt, total) => {
+  expect(receiptMismatchText(receipt, total)).toBeNull();
 });

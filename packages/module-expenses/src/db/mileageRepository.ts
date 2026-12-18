@@ -62,7 +62,7 @@ export function mileageRepository(db: Orm | Tx): MileageRepository {
             .where(inArray(expenseMileage.expenseId, [...expenseIds])),
     async claimedCarMiles(employeeIds, excludeId) {
       if (employeeIds.length === 0) return [];
-      return orm()
+      const rows = await orm()
         .select({
           employeeId: expenses.employeeId,
           spendDate: expenses.spendDate,
@@ -78,6 +78,9 @@ export function mileageRepository(db: Orm | Tx): MileageRepository {
             excludeId ? sql`${expenses.id} <> ${excludeId}` : undefined,
           ),
         );
+      return rows.flatMap((row) =>
+        row.spendDate === null ? [] : [{ ...row, spendDate: row.spendDate }],
+      );
     },
     list: () =>
       orm()

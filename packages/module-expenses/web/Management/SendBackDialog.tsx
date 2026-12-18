@@ -58,7 +58,9 @@ export function SendBackDialog({
               <span className="flex-1">
                 {expenseName({ merchant: expense.merchant, miles: expense.mileage?.miles ?? null })}
               </span>
-              <span className="tabular-nums">{formatMoneyValue(expense.total)}</span>
+              <span className="tabular-nums">
+                {expense.total ? formatMoneyValue(expense.total) : ""}
+              </span>
             </label>
           </li>
         ))}

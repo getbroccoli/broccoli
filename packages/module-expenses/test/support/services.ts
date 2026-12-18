@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { BankAccounts } from "@getbroccoli/sdk/bankAccounts";
 import type { Orm } from "@getbroccoli/sdk/db";
 import { parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import type { Files } from "@getbroccoli/sdk/files";
 import type { Notice, Notifications } from "@getbroccoli/sdk/notifications";
 import {
   approvalService,
@@ -34,11 +35,20 @@ import {
 
 const noBankAccounts: BankAccounts = { read: () => Promise.resolve(new Map()) };
 
+const noReceiptReading: Files = {
+  readReceipt: () => Promise.resolve(false),
+  receiptReadingAvailable: () => Promise.resolve(false),
+};
+
 /**
  * The expenses services on `orm`, in a GBP company, with the expense, claim and employee record
  * types registered and claims finished by their approval before the commit, as in the server.
  */
-export function expensesServices(orm: Orm, bankAccounts: BankAccounts = noBankAccounts) {
+export function expensesServices(
+  orm: Orm,
+  bankAccounts: BankAccounts = noBankAccounts,
+  { files = noReceiptReading }: { files?: Files } = {},
+) {
   const notices: Notice[] = [];
   const notifications: Notifications = {
     trusted: () => ({
@@ -64,6 +74,7 @@ export function expensesServices(orm: Orm, bankAccounts: BankAccounts = noBankAc
     employees: employeesHandle(orm),
     bankAccounts,
     notifications,
+    files,
     exchangeRates: createExchangeRatesService({
       orm,
       logger: createLogger("silent"),

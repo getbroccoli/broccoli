@@ -5,7 +5,9 @@ import {
   type ListArgs,
   type PageArgs,
   paginate,
+  type Tx,
 } from "@getbroccoli/sdk/db";
+import type { ReceiptReadResult } from "@getbroccoli/sdk/files";
 import type { HistoryLine } from "@getbroccoli/sdk/records";
 import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
@@ -15,6 +17,7 @@ import {
   expenseSettingsRepository,
   type ExpenseSortValues,
   type ExpenseStatus,
+  receiptStore,
   type StoredExpense,
 } from "../db";
 import { MANAGE_SETTINGS } from "./categoryService";
@@ -35,6 +38,8 @@ import {
   requireNotClaimed,
 } from "./expenseRecordType";
 import { type ExpenseView, expenseViews } from "./expenseView";
+import { keptMarks } from "./receiptMarks";
+import { receiptOperations, type SyncReceiptInput } from "./receiptOperations";
 
 /** An employee's own expenses: recorded, changed and deleted until claimed. */
 export interface ExpenseService {
@@ -99,16 +104,18 @@ export interface ExpenseService {
     ctx: SecurityContext,
     input: { currency: string; on: string },
   ): Promise<{ rate: string; rateDate: string } | null>;
+  /** An empty receipt the caller can fill from a scan or by typing. */
+  prepareReceipt(ctx: SecurityContext): Promise<ExpenseView>;
+  /** Queues a reading, or clears the fields that file filled when `removed` is set. */
+  syncReceipt(ctx: SecurityContext, input: SyncReceiptInput): Promise<ExpenseView>;
+  /** Applies one published receipt reading inside the caller's transaction. */
+  applyReceiptRead(tx: Tx, event: { attachmentId: string } & ReceiptReadResult): Promise<void>;
+  /** Whether this workspace can read receipts. Any signed-in caller. */
+  receiptReadingAvailable(ctx: SecurityContext): Promise<boolean>;
 }
 
-export function createExpenseService({
-  orm,
-  transact,
-  logger,
-  records,
-  companyCurrency,
-  exchangeRates,
-}: ExpensesDependencies): ExpenseService {
+export function createExpenseService(dependencies: ExpensesDependencies): ExpenseService {
+  const { orm, transact, logger, records, companyCurrency, exchangeRates } = dependencies;
   const property = expenseProperty(orm);
   const withLines = (rows: readonly StoredExpense[]) => expenseViews(orm, rows);
   const readOne = async (id: string) =>
@@ -154,7 +161,9 @@ export function createExpenseService({
         const fields = await expenseFields(tx, input, expense.totalCurrency, exchangeRates);
         const repository = expenseRepository(tx);
         const before = await repository.linesOf([expense.id]);
+        const marks = keptMarks(expense, fields, before);
         await repository.replace(expense.id, fields);
+        await receiptStore(tx).setMarks(expense.id, marks);
         // An unshared expense is its employee's draft: only its creation and deletion are history.
         if (expense.shared === "true") {
           await appendExpenseChanges(records, tx, ctx, expense, fields, before);
@@ -244,6 +253,7 @@ export function createExpenseService({
       const to = await companyCurrency.read(ctx);
       return transact((tx) => exchangeRates.rateFor(tx, { from: currency, to, on }));
     },
+    ...receiptOperations(dependencies, readOne),
     ...mileageOperations({
       orm,
       transact,

@@ -1,7 +1,9 @@
 import { filtersEn } from "./filtersEn";
+import { receiptCopy } from "./receiptCopy";
 
 /** English copy of the expenses module, which it brings with it. */
 export const expensesEn = {
+  ...receiptCopy,
   "nav.expenses": "Expenses",
   "expenses.title": "Expenses",
   "expenses.subtitle": "What you spent, and the claims you sent to be paid back.",

@@ -33,18 +33,14 @@ export function NewExpensePage() {
         saving={loading}
         failure={saveFailureText(payloadError) ?? error?.message}
         onSave={async (values) => {
-          try {
-            const { expense } = await create({ variables: { input: inputOf(values) } });
-            toast(t("expense.saved"));
-            if (expense) {
-              void navigate({
-                to: "/expenses/$expenseId",
-                params: { expenseId: expense.id },
-                replace: true,
-              });
-            }
-          } catch {
-            // The form shows the failure.
+          const { expense } = await create({ variables: { input: inputOf(values) } });
+          toast(t("expense.saved"));
+          if (expense) {
+            void navigate({
+              to: "/expenses/$expenseId",
+              params: { expenseId: expense.id },
+              replace: true,
+            });
           }
         }}
       />

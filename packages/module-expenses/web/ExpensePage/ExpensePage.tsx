@@ -1,21 +1,24 @@
-import { useQuery, usePayloadMutation } from "@getbroccoli/web-sdk/data";
-import { weekdayDay } from "@getbroccoli/web-sdk/format";
+import { usePayloadMutation, useQuery } from "@getbroccoli/web-sdk/data";
 import { RecordAttachments } from "@getbroccoli/web-sdk/records";
 import { useParams } from "@getbroccoli/web-sdk/router";
+import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { Button, Skeleton } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import {
   ExpenseDocument,
+  ExpenseFormDocument,
   type ExpensePartsFragment,
   MyExpensesDocument,
+  SyncReceiptDocument,
   UpdateExpenseDocument,
 } from "../__generated__/graphql";
 import { ClaimDialog } from "../ExpensesPage/ClaimDialog";
-import { saveFailureText } from "../expenseText";
+import { expenseDay, RECEIPT_POLL_MS, saveFailureText } from "../expenseText";
 import { t } from "../i18n";
 import { MileageExpense } from "../MileagePage/MileageExpense";
+import { postReceiptAttachment } from "../receiptUpload";
 
 import { WarningChips } from "../WarningChips";
 
@@ -23,17 +26,21 @@ import { ClaimLink } from "./ClaimLink";
 import { DeleteExpenseButton } from "./DeleteExpenseButton";
 import { ExpenseEditor } from "./ExpenseEditor";
 import { ExpenseLayout } from "./ExpenseLayout";
+import { ReceiptDrop } from "./ReceiptDrop";
 import { inputOf, valuesOf } from "./expenseValues";
 
 /** One of the person's expenses: its receipts and fields; changed, deleted or claimed while not claimed or rejected. */
 export function ExpensePage() {
-  // Typed here, not by the app's router, so the module also checks on its own.
   const { expenseId }: { expenseId: string } = useParams({
     from: "/_authenticated/expenses/$expenseId",
   });
+  const [poll, setPoll] = useState(false);
   const { data, loading } = useQuery(ExpenseDocument, {
     variables: { id: expenseId },
+    pollInterval: poll ? RECEIPT_POLL_MS : 0,
   });
+  const reading = data?.expense?.readingReceipt ?? false;
+  if (reading !== poll) setPoll(reading);
   const expense = data?.expense;
   if (!expense) {
     return loading ? (
@@ -53,18 +60,28 @@ export function ExpensePage() {
 }
 
 function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
+  const form = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
   const [dirty, setDirty] = useState(false);
+  const [byHand, setByHand] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [update, { loading, error, payloadError }] = usePayloadMutation(UpdateExpenseDocument, {
     refetch: [MyExpensesDocument],
   });
+  const [sync, { loading: readingFile }] = usePayloadMutation(SyncReceiptDocument, {
+    refetch: [ExpenseDocument, MyExpensesDocument],
+  });
   const claimable = expense.status === "NOT_CLAIMED" || expense.status === "REJECTED";
-  const date = weekdayDay(expense.spendDate);
-  const initial = valuesOf(expense);
+  const date = expenseDay(expense.spendDate, expense.createdAt);
+  const initial = valuesOf(expense, companyToday());
+  const scanning = form.data?.expenseReceiptReading === true;
+  const showDrop =
+    scanning && claimable && (expense.readingReceipt || (emptyReceipt(expense) && !byHand));
+  const title =
+    expense.merchant ?? (expense.readingReceipt ? t("expense.readingReceipt") : t("expense.new"));
 
   return (
     <ExpenseLayout
-      title={expense.merchant ?? ""}
+      title={title}
       subtitle={
         expense.claim ? (
           <>
@@ -85,13 +102,28 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
         claimable && (
           <>
             {expense.access.canDelete && <DeleteExpenseButton expenseId={expense.id} />}
-            <Button disabled={dirty} onClick={() => setClaiming(true)}>
+            <Button
+              disabled={dirty || expense.readingReceipt || expense.total === null}
+              onClick={() => setClaiming(true)}
+            >
               {t("expenses.claim")}
             </Button>
           </>
         )
       }
-      attachments={<RecordAttachments recordType="expenses.Expense" recordId={expense.id} />}
+      attachments={
+        <div className="flex flex-col gap-4">
+          {showDrop && (
+            <ReceiptDrop
+              reading={expense.readingReceipt}
+              busy={readingFile}
+              onFile={(file) => void attachReceipt(file, expense.id, sync)}
+              onSkip={() => setByHand(true)}
+            />
+          )}
+          <RecordAttachments recordType="expenses.Expense" recordId={expense.id} />
+        </div>
+      }
     >
       {expense.warnings.length > 0 && (
         <div className="mb-6">
@@ -99,24 +131,20 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
         </div>
       )}
       <ExpenseEditor
-        // A save brings the expense as stored, which the fields start from again.
-        key={JSON.stringify(initial)}
         initial={initial}
+        marks={expense.filledFromReceipt}
+        receiptTotal={expense.receiptTotal}
         locked={!claimable || !expense.access.canUpdate}
         saving={loading}
         failure={saveFailureText(payloadError) ?? error?.message}
         onDirtyChange={setDirty}
         onSave={async (values) => {
-          try {
-            await update({ variables: { input: { id: expense.id, ...inputOf(values) } } });
-            setDirty(false);
-            toast(t("expense.saved"));
-          } catch {
-            // The form shows the failure.
-          }
+          await update({ variables: { input: { id: expense.id, ...inputOf(values) } } });
+          setDirty(false);
+          toast(t("expense.saved"));
         }}
       />
-      {claiming && (
+      {claiming && expense.total && (
         <ClaimDialog
           expenseIds={[expense.id]}
           total={expense.total}
@@ -125,4 +153,32 @@ function ExpenseView({ expense }: { expense: ExpensePartsFragment }) {
       )}
     </ExpenseLayout>
   );
+}
+
+function emptyReceipt(expense: ExpensePartsFragment): boolean {
+  return (
+    expense.merchant === null &&
+    expense.spendDate === null &&
+    expense.total === null &&
+    expense.lines.length === 0
+  );
+}
+
+async function attachReceipt(
+  file: File,
+  expenseId: string,
+  sync: (options: {
+    variables: { input: { expenseId: string; attachmentId: string; removed: boolean } };
+  }) => Promise<unknown>,
+) {
+  const attachmentId = await postReceiptAttachment(file, expenseId);
+  if (!attachmentId) {
+    toast(t("expenses.scanFailed"));
+    return;
+  }
+  try {
+    await sync({ variables: { input: { expenseId, attachmentId, removed: false } } });
+  } catch {
+    toast(t("expenses.scanFailed"));
+  }
 }

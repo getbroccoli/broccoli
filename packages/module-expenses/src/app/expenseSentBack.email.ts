@@ -29,7 +29,10 @@ export function expenseSentBackEmail(orm: Orm): NotificationEmailTemplate<SentBa
           reason,
           expenses: expenses.map((expense) => ({
             merchant: expense.merchant ?? "Mileage",
-            total: moneyText({ minor: expense.totalMinor, currency: expense.totalCurrency }),
+            total:
+              expense.totalMinor === null
+                ? ""
+                : moneyText({ minor: expense.totalMinor, currency: expense.totalCurrency }),
           })),
         },
         senderName: null,

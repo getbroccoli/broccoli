@@ -2,6 +2,7 @@ import type { Approvals } from "@getbroccoli/sdk/approvals";
 import type { BankAccounts } from "@getbroccoli/sdk/bankAccounts";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type { ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
+import type { Files } from "@getbroccoli/sdk/files";
 import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 import type { Notifications } from "@getbroccoli/sdk/notifications";
@@ -16,4 +17,5 @@ export type ExpensesDependencies = Pick<ModuleDependencies, "orm" | "transact" |
   bankAccounts: BankAccounts;
   notifications: Notifications;
   exchangeRates: ExchangeRates;
+  files: Files;
 };

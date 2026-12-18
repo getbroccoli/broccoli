@@ -29,15 +29,16 @@ export const expenses = pgTable(
     /** The claim it waits or was approved in; null while not claimed and once rejected. */
     claimId: uuid("claim_id").references(() => expenseClaims.id),
     status: text("status", { enum: EXPENSE_STATUSES }).notNull(),
-    /** A receipt has a merchant; a mileage journey does not. */
+    /** A receipt may start empty; a mileage journey has no merchant. */
     kind: text("kind", { enum: ["receipt", "mileage"] })
       .notNull()
       .default("receipt"),
-    spendDate: date("spend_date", { mode: "string" }).notNull(),
+    /** Empty until a receipt is filled or typed. A claimed expense always has one. */
+    spendDate: date("spend_date", { mode: "string" }),
     merchant: text("merchant"),
     description: text("description"),
-    /** The sum of its lines, kept with them. */
-    totalMinor: bigint("total_minor", { mode: "bigint" }).notNull(),
+    /** The sum of its lines, kept with them. Empty on a receipt that is not filled yet. */
+    totalMinor: bigint("total_minor", { mode: "bigint" }),
     totalCurrency: text("total_currency").notNull(),
     /** "false" until its first claim, then "true" for good: only its employee reads an unshared one. */
     shared: text("shared", { enum: ["false", "true"] })
@@ -60,6 +61,14 @@ export const expenses = pgTable(
     }),
     foreignRateDate: date("foreign_rate_date", { mode: "string" }),
     foreignFlag: text("foreign_flag", { enum: ["differs_from_reference"] }),
+    /** Fields the last receipt reading wrote. The person dropping one removes its mark. */
+    filledFromReceipt: text("filled_from_receipt")
+      .array()
+      .notNull()
+      .default(sql`ARRAY[]::text[]`),
+    /** The total printed on the receipt, kept so a later edit can show they differ. */
+    receiptTotalMinor: bigint("receipt_total_minor", { mode: "bigint" }),
+    receiptTotalCurrency: char("receipt_total_currency", { length: 3 }),
   },
   (table) => [
     index("expenses_employee_idx").on(table.employeeId),
@@ -72,7 +81,22 @@ export const expenses = pgTable(
     check("expenses_kind_known", sql`${table.kind} in ('receipt', 'mileage')`),
     check(
       "expenses_receipt_has_merchant",
-      sql`(${table.kind} = 'receipt') = (${table.merchant} is not null)`,
+      sql`${table.kind} = 'receipt' or ${table.merchant} is null`,
+    ),
+    check(
+      "expenses_claimed_complete",
+      sql`${table.status} not in ('submitted', 'approved') or (
+        ${table.spendDate} is not null and ${table.totalMinor} is not null
+        and (${table.kind} = 'mileage' or ${table.merchant} is not null)
+      )`,
+    ),
+    check(
+      "expenses_filled_from_receipt",
+      sql`${table.filledFromReceipt} <@ ARRAY['merchant', 'spend_date', 'total', 'vat', 'category', 'currency']::text[]`,
+    ),
+    check(
+      "expenses_receipt_total_pair",
+      sql`(${table.receiptTotalMinor} is null) = (${table.receiptTotalCurrency} is null)`,
     ),
     check("expenses_shared_known", sql`${table.shared} in ('false', 'true')`),
     check(

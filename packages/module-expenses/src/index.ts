@@ -1,7 +1,9 @@
 import type { Approvals } from "@getbroccoli/sdk/approvals";
+import type { BeforeCommitHandler } from "@getbroccoli/sdk/db";
 import type { BankAccounts } from "@getbroccoli/sdk/bankAccounts";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type { ExchangeRates } from "@getbroccoli/sdk/exchangeRates";
+import type { Files } from "@getbroccoli/sdk/files";
 import type { PerRequest } from "@getbroccoli/sdk/graphql";
 import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import { defineModule, type ModuleDependencies } from "@getbroccoli/sdk/module";
@@ -30,6 +32,7 @@ import {
   expensesDemo,
   expensesRecordTypes,
   FINANCE_PROFILE,
+  applyReceiptReads,
   finishClaimApprovals,
   MANAGE_SETTINGS,
   paymentUndoneEmail,
@@ -91,6 +94,7 @@ type ExpensesModuleDependencies = Pick<ModuleDependencies, "orm" | "transact" | 
   bankAccounts: BankAccounts;
   notifications: Notifications;
   exchangeRates: ExchangeRates;
+  files: Files;
   perRequest: PerRequest;
   /** Reads an SDL file next to the module's code, such as its GraphQL schema. */
   readSdl: (moduleUrl: string, path: string) => string;
@@ -146,8 +150,11 @@ export const expensesModule = defineModule({
             checks.approvalNotes(ctx, ids),
         },
       },
-      // A claim's expenses are decided in the transaction of the approval that decided them.
-      eventsBeforeCommit: finishClaimApprovals({ records, ...dependencies }),
+      // A claim's expenses are decided, and a receipt reading is applied, before that transaction commits.
+      eventsBeforeCommit: (async (tx, events) => {
+        await finishClaimApprovals({ records, ...dependencies })(tx, events);
+        await applyReceiptReads(dependencies)(tx, events);
+      }) satisfies BeforeCommitHandler,
       permissions: expensesPermissions,
       historyCauses: {
         [`${EXPENSES}.claimed`]: "Claimed",

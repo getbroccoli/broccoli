@@ -3,8 +3,8 @@ import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { Button, DatePicker, Input, Label } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
-import type { ExpenseCategoryPartsFragment } from "../__generated__/graphql";
-import { linesSum } from "../expenseText";
+import type { ExpenseCategoryPartsFragment, ExpenseReceiptField } from "../__generated__/graphql";
+import { linesSum, receiptMismatchText, type Money } from "../expenseText";
 import { t } from "../i18n";
 
 import { CategorySelect } from "./CategorySelect";
@@ -15,6 +15,10 @@ import { VatRateSelect } from "./VatRateSelect";
 
 type Props = {
   values: ExpenseValues;
+  /** The expense as stored, so a mark hides once that field is edited. */
+  baseline: ExpenseValues;
+  marks: readonly ExpenseReceiptField[];
+  receiptTotal: Money | null;
   onChange: (values: ExpenseValues) => void;
   categories: readonly ExpenseCategoryPartsFragment[];
   currency: string;
@@ -26,6 +30,9 @@ type Props = {
 /** An expense's fields, label beside value: one line as Category, Total and VAT, or its lines once split. */
 export function ExpenseFields({
   values,
+  baseline,
+  marks,
+  receiptTotal,
   onChange,
   categories,
   currency,
@@ -37,6 +44,7 @@ export function ExpenseFields({
   const set = (change: Partial<ExpenseValues>) => onChange({ ...values, ...change });
   const setLine = (change: Partial<LineValues>) => set({ lines: [{ ...line, ...change }] });
   const vat = linesSum([line], moneyCurrency)?.vat;
+  const notes = receiptNotes(values, baseline, marks, receiptTotal, moneyCurrency);
 
   return (
     <div className="flex flex-col gap-4">
@@ -49,6 +57,7 @@ export function ExpenseFields({
           onChange={(event) => set({ merchant: event.target.value })}
           disabled={disabled}
         />
+        <Mark text={notes.merchant} />
       </Row>
       <Row id="expense-date" label={t("expense.date")}>
         {/* A row, so the picker's flex-1 widens it instead of squashing its height. */}
@@ -63,6 +72,7 @@ export function ExpenseFields({
             disabled={disabled}
           />
         </div>
+        <Mark text={notes.date} />
       </Row>
       {!values.split && (
         <>
@@ -74,6 +84,7 @@ export function ExpenseFields({
               categories={categories}
               disabled={disabled}
             />
+            <Mark text={notes.category} />
           </Row>
           {values.foreign ? (
             <>
@@ -83,6 +94,9 @@ export function ExpenseFields({
                 companyCurrency={currency}
                 disabled={disabled}
               />
+              <Mark text={notes.currency} />
+              <Mark text={notes.total} />
+              <Mark text={notes.mismatch} />
               {!disabled && (
                 <Button
                   type="button"
@@ -105,6 +119,8 @@ export function ExpenseFields({
                 onChange={(event) => setLine({ amount: event.target.value })}
                 disabled={disabled}
               />
+              <Mark text={notes.total} />
+              <Mark text={notes.mismatch} />
               {!disabled && (
                 <LineActions values={values} currency={currency} onChange={onChange} line={line} />
               )}
@@ -118,6 +134,9 @@ export function ExpenseFields({
                 onChange={(vatRate) => setLine({ vatRate })}
                 disabled={disabled}
               />
+              {notes.vat && (
+                <p className="text-xs text-muted-foreground">{t("expense.fromReceiptVat")}</p>
+              )}
               {vat && (
                 <p className="text-xs text-muted-foreground tabular-nums">
                   {formatMoneyValue(vat)}
@@ -148,6 +167,9 @@ export function ExpenseFields({
               disabled={disabled}
             />
           )}
+          {values.foreign && <Mark text={notes.currency} />}
+          <Mark text={notes.total} />
+          <Mark text={notes.mismatch} />
           <div className="flex items-center justify-between">
             <h2 id="expense-lines" className="text-[15px] font-semibold">
               {t("expense.lines")}
@@ -227,6 +249,52 @@ function ForeignButton({
       {t("expense.foreign.start")}
     </Button>
   );
+}
+
+function receiptNotes(
+  values: ExpenseValues,
+  baseline: ExpenseValues,
+  marks: readonly ExpenseReceiptField[],
+  receiptTotal: Money | null,
+  currency: string,
+) {
+  const fromReceipt = (field: ExpenseReceiptField, same: boolean) =>
+    same && marks.includes(field) ? t("expense.fromReceipt") : null;
+  const live = linesSum(values.lines, currency)?.total ?? null;
+  return {
+    merchant: fromReceipt("MERCHANT", values.merchant === baseline.merchant),
+    date: fromReceipt("SPEND_DATE", values.spendDate === baseline.spendDate),
+    total: fromReceipt("TOTAL", amountsMatch(values, baseline)),
+    category: values.split ? null : fromReceipt("CATEGORY", categoriesMatch(values, baseline)),
+    vat: !values.split && vatMatch(values, baseline) && marks.includes("VAT"),
+    currency: fromReceipt(
+      "CURRENCY",
+      JSON.stringify(values.foreign) === JSON.stringify(baseline.foreign),
+    ),
+    mismatch: receiptMismatchText(receiptTotal, live),
+  };
+}
+
+function amountsMatch(values: ExpenseValues, baseline: ExpenseValues): boolean {
+  return values.lines.every((line, index) => {
+    const before = baseline.lines[index];
+    return before ? line.amount === before.amount : line.amount.trim() === "";
+  });
+}
+
+function categoriesMatch(values: ExpenseValues, baseline: ExpenseValues): boolean {
+  return values.lines.every(
+    (line, index) => line.categoryId === (baseline.lines[index]?.categoryId ?? ""),
+  );
+}
+
+function vatMatch(values: ExpenseValues, baseline: ExpenseValues): boolean {
+  return values.lines.every((line, index) => line.vatRate === baseline.lines[index]?.vatRate);
+}
+
+function Mark({ text }: { text: string | null }) {
+  if (!text) return null;
+  return <p className="text-xs text-muted-foreground">{text}</p>;
 }
 
 /** A field's label beside its value on wide screens, above it on a phone. */

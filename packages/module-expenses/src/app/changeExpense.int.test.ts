@@ -50,7 +50,7 @@ test("refuses to change an expense waiting in a claim", async ({ orm, seed }) =>
   await expect(
     services.expenses.changeExpense(employee.ctx, {
       expenseId: expense.id,
-      spendDate: expense.spendDate,
+      spendDate: expense.spendDate!,
       merchant: "Changed",
       description: null,
       lines: [

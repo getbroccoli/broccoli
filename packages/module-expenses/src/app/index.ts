@@ -37,6 +37,7 @@ export {
   expenseRecordType,
 } from "./expenseRecordType";
 export { createExpenseService, type ExpenseService } from "./expenseService";
+export { applyReceiptReads } from "./applyReceiptRead";
 export { expensesDemo } from "./expensesDemo";
 export { finishClaimApprovals } from "./finishClaimApproval";
 export { expensesRecordTypes } from "./expensesRecordTypes";

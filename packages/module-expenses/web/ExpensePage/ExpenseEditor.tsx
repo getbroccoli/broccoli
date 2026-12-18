@@ -2,11 +2,12 @@ import { useQuery } from "@getbroccoli/web-sdk/data";
 import { Button, Skeleton } from "@getbroccoli/web-sdk/ui";
 import { type FormEvent, useState } from "react";
 
-import { ExpenseFormDocument } from "../__generated__/graphql";
+import { ExpenseFormDocument, type ExpenseReceiptField } from "../__generated__/graphql";
+import type { Money } from "../expenseText";
 import { t } from "../i18n";
 
 import { ExpenseFields } from "./ExpenseFields";
-import type { ExpenseValues } from "./expenseValues";
+import { type ExpenseValues, type TouchedField, valuesAfterRefetch } from "./expenseValues";
 
 type Props = {
   initial: ExpenseValues;
@@ -18,28 +19,56 @@ type Props = {
   onSave: (values: ExpenseValues) => Promise<void>;
   /** Told whether the fields differ from `initial`, such as to hold Claim back. */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Fields the last reading wrote. Empty on a hand entry. */
+  marks?: readonly ExpenseReceiptField[];
+  /** The receipt's own total, when a reading stored one. */
+  receiptTotal?: Money | null;
 };
 
-/** An expense's fields with Save, which shows once something changed. */
-export function ExpenseEditor({ initial, locked, saving, failure, onSave, onDirtyChange }: Props) {
+/** An expense's fields with Save, which shows once something changed. A refetch keeps what was typed. */
+export function ExpenseEditor({
+  initial,
+  locked,
+  saving,
+  failure,
+  onSave,
+  onDirtyChange,
+  marks = [],
+  receiptTotal = null,
+}: Props) {
   const { data } = useQuery(ExpenseFormDocument, { fetchPolicy: "cache-first" });
   const [values, setValues] = useState(initial);
-  const dirty = JSON.stringify(values) !== JSON.stringify(initial);
+  const [touched, setTouched] = useState<ReadonlySet<TouchedField>>(new Set());
+  const [baseline, setBaseline] = useState(initial);
+  const initialKey = JSON.stringify(initial);
+  if (initialKey !== JSON.stringify(baseline)) {
+    const edited = JSON.stringify(values) !== JSON.stringify(baseline);
+    setBaseline(initial);
+    setValues(edited ? valuesAfterRefetch(values, touched, initial) : initial);
+    if (!edited) setTouched(new Set());
+  }
+  const dirty = JSON.stringify(values) !== initialKey;
 
   if (!data) return <Skeleton className="h-[320px] rounded-xl" />;
   const change = (next: ExpenseValues) => {
+    setTouched((current) => addTouched(current, values, next));
     setValues(next);
-    onDirtyChange?.(JSON.stringify(next) !== JSON.stringify(initial));
+    onDirtyChange?.(JSON.stringify(next) !== initialKey);
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void onSave(values);
+    void onSave(values)
+      .then(() => setTouched(new Set()))
+      .catch(() => undefined);
   };
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <ExpenseFields
         values={values}
+        baseline={initial}
+        marks={marks}
+        receiptTotal={receiptTotal}
         onChange={change}
         categories={data.expenseCategories}
         currency={data.expenseCurrency}
@@ -54,7 +83,16 @@ export function ExpenseEditor({ initial, locked, saving, failure, onSave, onDirt
       )}
       {!locked && dirty && (
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" disabled={saving} onClick={() => change(initial)}>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={saving}
+            onClick={() => {
+              setTouched(new Set());
+              setValues(initial);
+              onDirtyChange?.(false);
+            }}
+          >
             {t("settings.expenses.cancel")}
           </Button>
           <Button type="submit" disabled={saving}>
@@ -64,4 +102,26 @@ export function ExpenseEditor({ initial, locked, saving, failure, onSave, onDirt
       )}
     </form>
   );
+}
+
+function addTouched(
+  current: ReadonlySet<TouchedField>,
+  prev: ExpenseValues,
+  next: ExpenseValues,
+): ReadonlySet<TouchedField> {
+  const added = touchedFields(prev, next).filter((field) => !current.has(field));
+  if (added.length === 0) return current;
+  return new Set([...current, ...added]);
+}
+
+function touchedFields(prev: ExpenseValues, next: ExpenseValues): TouchedField[] {
+  const fields: TouchedField[] = [];
+  if (prev.merchant !== next.merchant) fields.push("merchant");
+  if (prev.spendDate !== next.spendDate) fields.push("spendDate");
+  if (prev.description !== next.description) fields.push("description");
+  if (prev.split !== next.split || JSON.stringify(prev.lines) !== JSON.stringify(next.lines)) {
+    fields.push("lines");
+  }
+  if (JSON.stringify(prev.foreign) !== JSON.stringify(next.foreign)) fields.push("foreign");
+  return fields;
 }

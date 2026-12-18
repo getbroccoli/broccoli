@@ -14,6 +14,17 @@ export {
   type UsedAmount,
 } from "./expenseChecks";
 export {
+  fillFromReceipt,
+  RECEIPT_MARKS,
+  type ReceiptCategory,
+  type ReceiptFill,
+  type ReceiptFillInput,
+  type ReceiptFillLine,
+  type ReceiptMark,
+  type ReceiptRate,
+  type StoredReceipt,
+} from "./receiptFill";
+export {
   canUndoFromList,
   MAX_PAID_CLAIMS,
   MAX_REFERENCE_LENGTH,

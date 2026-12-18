@@ -74,8 +74,11 @@ export type { CountedLine } from "./countedLines";
 export const EXPENSE_SORT_VALUES = z.tuple([z.iso.date(), z.uuid()]);
 export type ExpenseSortValues = z.infer<typeof EXPENSE_SORT_VALUES>;
 
+/** A draft has no spend date, so the list uses the London day it was created. */
+const LIST_SPEND_DAY = sql<string>`coalesce(${expenses.spendDate}, (${expenses.createdAt} at time zone 'Europe/London')::date)::text`;
+
 const NEWEST_SPEND_FIRST = keysetOrder(
-  [{ expression: sql`${expenses.spendDate}`, descending: true }],
+  [{ expression: LIST_SPEND_DAY, descending: true }],
   sql`${expenses.id}`,
   true,
 );
@@ -154,12 +157,12 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
     { after, limit }: { after: ExpenseSortValues | null; limit: number },
   ): Promise<KeysetRow<StoredExpense, ExpenseSortValues>[]> => {
     const rows = await orm()
-      .select()
+      .select({ expense: expenses, spendDay: LIST_SPEND_DAY })
       .from(expenses)
       .where(and(where, after ? afterKeyset(NEWEST_SPEND_FIRST, after) : undefined))
       .orderBy(...orderByKeyset(NEWEST_SPEND_FIRST))
       .limit(limit);
-    return rows.map((row) => ({ node: row, values: [row.spendDate, row.id] }));
+    return rows.map(({ expense, spendDay }) => ({ node: expense, values: [spendDay, expense.id] }));
   };
   const insertLines = async (expenseId: string, lines: readonly ExpenseLineWrite[]) => {
     await orm()
@@ -272,7 +275,7 @@ export function expenseRepository(db: Orm | Tx): ExpenseRepository {
         .select({ totalMinor: expenses.totalMinor })
         .from(expenses)
         .where(and(eq(expenses.claimId, claimId), eq(expenses.status, "approved")));
-      return rows.reduce((sum, { totalMinor }) => sum + totalMinor, 0n);
+      return rows.reduce((sum, { totalMinor }) => sum + (totalMinor ?? 0n), 0n);
     },
     async findSentBackWith(expenseId) {
       const [expense] = await orm().select().from(expenses).where(eq(expenses.id, expenseId));

@@ -185,6 +185,16 @@ type MileageRate {
   companyAbovePence: Int!
 }
 
+"A field a receipt reading wrote. The client never sends these."
+enum ExpenseReceiptField {
+  MERCHANT
+  SPEND_DATE
+  TOTAL
+  VAT
+  CATEGORY
+  CURRENCY
+}
+
 "One thing a person paid for with their own money. Only its employee reads it until its first claim."
 type Expense implements AnyRecord {
   id: ID!
@@ -195,14 +205,21 @@ type Expense implements AnyRecord {
   employeeId: ID!
   kind: ExpenseKind!
   status: ExpenseStatus!
-  spendDate: Date!
-  "Null for a mileage journey."
+  "Null until a receipt is filled or typed. A claimed expense always has one."
+  spendDate: Date
+  "Null for a mileage journey, and until a receipt is filled or typed."
   merchant: String
   description: String
-  "The sum of its lines."
-  total: ExpenseMoney!
-  "The VAT its lines hold."
-  vat: ExpenseMoney!
+  "The sum of its lines. Null until a receipt has a total."
+  total: ExpenseMoney
+  "The VAT its lines hold. Null when it has no lines."
+  vat: ExpenseMoney
+  "Fields the last receipt reading wrote. Empty once the person changes that field."
+  filledFromReceipt: [ExpenseReceiptField!]!
+  "True while a receipt reading is queued for this expense."
+  readingReceipt: Boolean!
+  "The total printed on the receipt, when a reading stored one."
+  receiptTotal: ExpenseMoney
   lines: [ExpenseLine!]!
   "The journey, when this expense is mileage."
   mileage: MileageJourney
@@ -281,11 +298,20 @@ type ExpenseClaimLinesExport {
   rowCount: Int!
 }
 
+input SyncReceiptInput {
+  expenseId: ID!
+  attachmentId: ID!
+  "True when the file was removed. Clears the fields that file filled."
+  removed: Boolean!
+}
+
 type Query {
   "The company currency every expense is in."
   expenseCurrency: String!
   "VAT, the receipt threshold, how old a spend may be, and the foreign-rate tolerance. Any signed-in person."
   expenseSettings: ExpenseSettings!
+  "Whether this workspace can read a receipt into an expense. Any signed-in caller."
+  expenseReceiptReading: Boolean!
   "Every category by name, retired ones too."
   expenseCategories: [ExpenseCategory!]!
   "The caller's own expenses, newest spend first, of these statuses when given."
@@ -604,6 +630,10 @@ type Mutation {
 type ExpensesMutations {
   "Records an expense of the caller, not claimed and seen only by them."
   create(input: ExpenseCreateInput!): ExpenseSavePayload!
+  "Records an empty receipt of the caller, ready to be filled from a scan or by hand."
+  prepareReceipt: ExpenseSavePayload!
+  "Queues a reading of a file on the expense, or clears what that file filled when it is removed."
+  syncReceipt(input: SyncReceiptInput!): ExpenseSavePayload!
   "Changes a not-claimed or rejected expense of the caller; CONFLICT while it is in a claim."
   update(input: ExpenseUpdateInput!): ExpenseSavePayload!
   "Deletes a not-claimed or rejected expense with its receipts; CONFLICT while it is in a claim."

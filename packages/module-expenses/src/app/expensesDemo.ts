@@ -218,7 +218,7 @@ async function openClaim(
   expenses: readonly StoredExpense[],
   title: string | null,
 ): Promise<StoredClaim> {
-  const total = expenses.reduce((sum, expense) => sum + expense.totalMinor, 0n);
+  const total = expenses.reduce((sum, expense) => sum + (expense.totalMinor ?? 0n), 0n);
   const claim = await claimRepository(book.tx).insert({
     employeeId,
     title,
@@ -245,7 +245,7 @@ async function approveThenToPay(
     [{ id: expense.id, status: "approved", comment: null }],
     approverId,
   );
-  await claimRepository(book.tx).decide(claimId, "to_pay", expense.totalMinor);
+  await claimRepository(book.tx).decide(claimId, "to_pay", expense.totalMinor ?? 0n);
 }
 
 async function addReceiptExpense(

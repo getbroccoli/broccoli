@@ -71,7 +71,7 @@ async function decideClaim(
   );
   const totalMinor = decided
     .filter(({ id }) => approvedIds.has(id))
-    .reduce((sum, { totalMinor }) => sum + totalMinor, 0n);
+    .reduce((sum, { totalMinor }) => sum + (totalMinor ?? 0n), 0n);
   const status = approvedIds.size > 0 ? "to_pay" : "closed";
   await claimRepository(tx).decide(claim.id, status, totalMinor);
   await records.trusted(tx).appendHistory(SYSTEM, {

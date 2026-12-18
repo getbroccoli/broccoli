@@ -2,46 +2,15 @@ import pg from "pg";
 
 import { expect, signInEmployee, test, type Browser } from "#test/support";
 
-const CREATE = `mutation Create($input: ExpenseCreateInput!) { expenses {
-  create(input: $input) {
-    expense { id total { minor } vat { minor } access { canUpdate canDelete } }
-    error { __typename }
-  }
-} }`;
+const CREATE = `mutation Create($input: ExpenseCreateInput!) { expenses { create(input: $input) { expense { id total { minor } vat { minor } access { canUpdate canDelete } } error { __typename } } } }`;
 
-const CLAIM = `mutation Claim($input: ExpenseClaimInput!) { expenses {
-  claim(input: $input) { claim { id } error { __typename } }
-} }`;
+const CLAIM = `mutation Claim($input: ExpenseClaimInput!) { expenses { claim(input: $input) { claim { id } error { __typename } } } }`;
 
-const CREATE_MILEAGE = `mutation CreateMileage($input: MileageInput!) { expenses {
-  createMileage(input: $input) {
-    expense {
-      id
-      kind
-      merchant
-      total { minor }
-      lines { miles ratePence amount { minor } taxable { minor } }
-    }
-    error { __typename }
-  }
-} }`;
+const CREATE_MILEAGE = `mutation CreateMileage($input: MileageInput!) { expenses { createMileage(input: $input) { expense { id kind merchant total { minor } lines { miles ratePence amount { minor } taxable { minor } } } error { __typename } } } }`;
 
-const MY_CLAIMS = `{ myExpenseClaims {
-  edges { node { title status total { minor currency } expenses { merchant status } } }
-} }`;
+const MY_CLAIMS = `{ myExpenseClaims { edges { node { title status total { minor currency } expenses { merchant status } } } } }`;
 
-const CREATE_FOREIGN = `mutation CreateForeign($input: ExpenseCreateInput!) { expenses {
-  create(input: $input) {
-    expense {
-      id
-      total { minor }
-      vat { minor }
-      foreign { rate source flag }
-      lines { original { minor } }
-    }
-    error { __typename }
-  }
-} }`;
+const CREATE_FOREIGN = `mutation CreateForeign($input: ExpenseCreateInput!) { expenses { create(input: $input) { expense { id total { minor } vat { minor } foreign { rate source flag } lines { original { minor } } } error { __typename } } } }`;
 
 test("an employee adds two receipts, claims them with a title, sees it submitted and withdraws it", async ({
   env,

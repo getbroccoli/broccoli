@@ -30,7 +30,7 @@ export function MileageExpense({ expense }: Props) {
     refetch: [MyExpensesDocument],
   });
   const notClaimed = expense.status === "NOT_CLAIMED";
-  const initial = mileageValuesOf(expense);
+  const initial = mileageValuesOf({ ...expense, spendDate: expense.spendDate ?? "" });
 
   return (
     <>
@@ -60,14 +60,14 @@ export function MileageExpense({ expense }: Props) {
           notClaimed && (
             <>
               {expense.access.canDelete && <DeleteExpenseButton expenseId={expense.id} />}
-              <Button disabled={dirty} onClick={() => setClaiming(true)}>
+              <Button disabled={dirty || expense.total === null} onClick={() => setClaiming(true)}>
                 {t("expenses.claim")}
               </Button>
             </>
           )
         }
       />
-      {claiming && (
+      {claiming && expense.total && (
         <ClaimDialog
           expenseIds={[expense.id]}
           total={expense.total}

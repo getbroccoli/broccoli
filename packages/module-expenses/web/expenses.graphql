@@ -49,6 +49,12 @@ fragment ExpenseRowParts on Expense {
     submittedAt
   }
   decisionComment
+  createdAt
+  readingReceipt
+  filledFromReceipt
+  receiptTotal {
+    ...ExpenseMoneyParts @unmask
+  }
   foreign {
     currency
     rate
@@ -332,11 +338,45 @@ mutation UpdateExpenseCategory($input: ExpenseCategoryUpdateInput!) {
 
 query ExpenseForm {
   expenseCurrency
+  expenseReceiptReading
   expenseCategories {
     ...ExpenseCategoryParts @unmask
   }
   expenseSettings {
     vatRegistered
+  }
+}
+
+mutation PrepareReceipt {
+  expenses {
+    prepareReceipt {
+      expense {
+        id
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation SyncReceipt($input: SyncReceiptInput!) {
+  expenses {
+    syncReceipt(input: $input) {
+      expense {
+        id
+        readingReceipt
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
   }
 }
 
