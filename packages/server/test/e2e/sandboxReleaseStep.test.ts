@@ -35,14 +35,16 @@ test("a sandbox records all migration counts before startup resolves", async ({
   expect(await waitForStartup(server)).toEqual({ httpStatus: 200, status: "ready" });
   const {
     rows: [counts],
-  } = await orm.execute<{ core: number; sandbox: number; time_off: number }>(sql`
+  } = await orm.execute<{ core: number; sandbox: number; time_off: number; expenses: number }>(sql`
     select ${coreAndSandboxCounts},
-           (select count(*)::int from drizzle.__time_off_migrations) as time_off`);
+           (select count(*)::int from drizzle.__time_off_migrations) as time_off,
+           (select count(*)::int from drizzle.__expenses_migrations) as expenses`);
   expect(JSON.parse(await readFile(join(dataDir, "release-step.json"), "utf8"))).toEqual({
     journals: [
       { journal: "__drizzle_migrations", applied: counts!.core },
       { journal: "__sandbox_migrations", applied: counts!.sandbox },
       { journal: "__time_off_migrations", applied: counts!.time_off },
+      { journal: "__expenses_migrations", applied: counts!.expenses },
     ],
   });
 });
