@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 
 import { ExpenseClaimDocument } from "../__generated__/graphql";
 import { claimMoney, claimTitle, submittedDay } from "../expenseText";
+import { paidClaimFacts } from "../payText";
 import { t } from "../i18n";
 import { ClaimStatusPill } from "../ClaimStatusPill";
 
@@ -38,6 +39,7 @@ export function ClaimPage() {
   const title = claimTitle(claim);
   const submitted = submittedDay(claim.submittedAt);
   const money = claimMoney(claim);
+  const paid = paidClaimFacts(claim);
 
   return (
     <>
@@ -79,6 +81,13 @@ export function ClaimPage() {
             <ClaimStatusPill status={claim.status} />
           </Fact>
           <Fact label={t("claim.submitted")}>{submitted}</Fact>
+          {paid && (
+            <>
+              <Fact label={t("claim.paidOn")}>{paid.paidOn}</Fact>
+              <Fact label={t("claim.method")}>{paid.method}</Fact>
+              {paid.reference && <Fact label={t("claim.reference")}>{paid.reference}</Fact>}
+            </>
+          )}
           <Fact label={t("claim.submittedTotal")}>{formatMoneyValue(money.submitted)}</Fact>
           {money.rejected && (
             <Fact label={t("claim.rejected")}>{formatMoneyValue(money.rejected)}</Fact>

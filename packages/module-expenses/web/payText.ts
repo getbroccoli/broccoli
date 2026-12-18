@@ -17,7 +17,30 @@ export function paymentMethodLabel(method: string): string {
   return "Other";
 }
 
-/** A paid claim's day and method, such as "Sat 12 Dec · Bank transfer". */
-export function paidSummary(paidOn: string, method: string): string {
-  return `${weekdayDay(paidOn)} · ${paymentMethodLabel(method)}`;
+/**
+ * A paid claim's day, method and reference, such as "Fri 18 Dec · Bank transfer · ACME-EXP-18DEC".
+ * A blank reference is left out.
+ */
+export function paidSummary(paidOn: string, method: string, reference?: string | null): string {
+  const summary = `${weekdayDay(paidOn)} · ${paymentMethodLabel(method)}`;
+  const given = reference?.trim();
+  return given ? `${summary} · ${given}` : summary;
+}
+
+/**
+ * Paid on, method and reference for a paid claim's facts. Nothing until it is paid, and never the
+ * paid-to account: that snapshot stays off the claim page.
+ */
+export function paidClaimFacts(claim: {
+  status: string;
+  paidOn: string | null;
+  paymentMethod: string | null;
+  paymentReference: string | null;
+}): { paidOn: string; method: string; reference: string | null } | null {
+  if (claim.status !== "PAID" || !claim.paidOn || !claim.paymentMethod) return null;
+  return {
+    paidOn: weekdayDay(claim.paidOn),
+    method: paymentMethodLabel(claim.paymentMethod),
+    reference: claim.paymentReference?.trim() || null,
+  };
 }

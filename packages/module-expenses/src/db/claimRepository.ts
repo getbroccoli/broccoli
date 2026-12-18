@@ -33,6 +33,9 @@ export interface ClaimPayment {
   paymentBatchId: string;
 }
 
+/** A SQL condition, such as the claims a caller's record scope reaches. */
+type Condition = ReturnType<typeof sql>;
+
 const NEWEST_FIRST = keysetOrder(
   [{ expression: sql`${expenseClaims.submittedAt}`, descending: true }],
   sql`${expenseClaims.id}`,
@@ -64,12 +67,9 @@ export interface ClaimRepository {
   undoPaid(id: string): Promise<StoredClaim>;
   /** The claims one Mark paid action paid. */
   findByBatch(batchId: string): Promise<StoredClaim[]>;
-  /**
-   * One page of claims the caller may read, newest first. `employeeIds` null is every employee;
-   * an empty list is nobody.
-   */
+  /** One page of claims `readable` lets through, newest first. */
   findReadablePage(
-    filter: { statuses: readonly ClaimStatus[] | null; employeeIds: readonly string[] | null },
+    filter: { statuses: readonly ClaimStatus[] | null; readable: Condition },
     page: { after: ClaimSortValues | null; limit: number },
   ): Promise<KeysetRow<StoredClaim, ClaimSortValues>[]>;
   /** One page of an employee's claims, newest first. */
@@ -167,14 +167,13 @@ export function claimRepository(db: Orm | Tx): ClaimRepository {
     },
     findByBatch: (batchId) =>
       orm().select().from(expenseClaims).where(eq(expenseClaims.paymentBatchId, batchId)),
-    async findReadablePage({ statuses, employeeIds }, { after, limit }) {
-      if (employeeIds && employeeIds.length === 0) return [];
+    async findReadablePage({ statuses, readable }, { after, limit }) {
       const rows = await orm()
         .select()
         .from(expenseClaims)
         .where(
           and(
-            employeeIds ? inArray(expenseClaims.employeeId, [...employeeIds]) : undefined,
+            readable,
             statuses ? inArray(expenseClaims.status, [...statuses]) : undefined,
             after ? afterKeyset(NEWEST_FIRST, after) : undefined,
           ),

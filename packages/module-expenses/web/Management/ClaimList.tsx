@@ -112,7 +112,9 @@ function columns(
       className: "max-sm:hidden",
       cell: (row) => (
         <span className="flex items-center gap-2">
-          {row.paidOn && row.paymentMethod ? paidSummary(row.paidOn, row.paymentMethod) : null}
+          {row.paidOn && row.paymentMethod
+            ? paidSummary(row.paidOn, row.paymentMethod, row.paymentReference)
+            : null}
           {row.canUndoFromList && (
             <Button
               type="button"

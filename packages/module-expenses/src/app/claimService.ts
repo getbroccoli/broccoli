@@ -8,13 +8,14 @@ import {
 } from "@getbroccoli/sdk/db";
 import { moneyText, type Money } from "@getbroccoli/sdk/money";
 import type { FieldChange, HistoryLine } from "@getbroccoli/sdk/records";
-import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
+import { inRecordScope, isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   CLAIM_SORT_VALUES,
   claimRepository,
   type ClaimSortValues,
   type ClaimStatus,
+  expenseClaims,
   expenseRepository,
   type StoredClaim,
   type StoredExpense,
@@ -193,9 +194,10 @@ export function createClaimService({
     async listClaims(ctx, { statuses = null, ...page }) {
       const scope = await ctx.recordScope(CLAIM, "read");
       if (scope === "none") return paginate(page, emptyClaims);
-      const employeeIds = scope === "all" ? null : [...scope];
+      // A read scope always holds "public", which is not an employee id.
+      const readable = inRecordScope(scope, expenseClaims.employeeId);
       return claimsPage(page, ({ after, limit }) =>
-        claimRepository(orm).findReadablePage({ statuses, employeeIds }, { after, limit }),
+        claimRepository(orm).findReadablePage({ statuses, readable }, { after, limit }),
       );
     },
     async listOwnClaims(ctx, page) {
