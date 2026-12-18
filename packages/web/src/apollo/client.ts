@@ -57,6 +57,14 @@ export function createApolloClient({
         TaskApproval: { merge: true },
         // A record's id is unique within its record type only.
         RecordRow: { keyFields: ["recordType", "id"] },
+        // A saved profile returns its complete grant lists, so a shorter list replaces the cache.
+        PermissionProfile: {
+          fields: {
+            grants: { merge: false },
+            codeGrants: { merge: false },
+            coreGrants: { merge: false },
+          },
+        },
       }),
     }),
     dataMasking: true,
