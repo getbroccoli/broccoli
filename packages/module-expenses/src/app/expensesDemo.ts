@@ -20,7 +20,10 @@ import { EXPENSE_RECORD_TYPE } from "./expenseRecordType";
 import { mileageFields } from "./mileage";
 
 /** What filling the demo company needs from Expenses. */
-type DemoDeps = Pick<ExpensesDependencies, "records" | "companyCurrency" | "logger">;
+type DemoDeps = Pick<
+  ExpensesDependencies,
+  "records" | "companyCurrency" | "logger" | "exchangeRates"
+>;
 
 /** Sample expenses and claims for the demo company, written once its people exist. */
 export function expensesDemo(deps: DemoDeps): DemoPart {
@@ -39,6 +42,7 @@ interface Book {
   ctx: SecurityContext;
   tx: Tx;
   currency: string;
+  exchangeRates: DemoDeps["exchangeRates"];
   categories: Map<string, string>;
   expenseIds: string[];
   claimIds: string[];
@@ -56,6 +60,7 @@ async function writeDemo(
     ctx,
     tx,
     currency: await deps.companyCurrency.read(ctx),
+    exchangeRates: deps.exchangeRates,
     categories: await categoryIds(tx),
     expenseIds: [],
     claimIds: [],
@@ -248,7 +253,7 @@ async function addReceiptExpense(
   employeeId: string,
   input: ExpenseInput,
 ): Promise<StoredExpense> {
-  const fields = await expenseFields(book.tx, input, book.currency);
+  const fields = await expenseFields(book.tx, input, book.currency, book.exchangeRates);
   const expense = await expenseRepository(book.tx).insert(employeeId, fields);
   book.expenseIds.push(expense.id);
   return expense;

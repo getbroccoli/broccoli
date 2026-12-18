@@ -70,6 +70,7 @@ export function expensesServices(orm: Orm, bankAccounts: BankAccounts = noBankAc
   const claims = createClaimService(deps);
   return {
     records: deps.records,
+    exchangeRates: deps.exchangeRates,
     categories: createCategoryService(deps),
     expenses: createExpenseService(deps),
     claims,

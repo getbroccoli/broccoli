@@ -127,6 +127,7 @@ function fill(services: Services, transact: Transact, people: readonly Employee[
     records: services.records,
     companyCurrency: { read: () => Promise.resolve("GBP") },
     logger: createLogger("silent"),
+    exchangeRates: services.exchangeRates,
   });
   return transact((tx) => demo.fill(SYSTEM, tx, people));
 }

@@ -136,6 +136,7 @@ export const expensesModule = defineModule({
           records,
           companyCurrency: dependencies.companyCurrency,
           logger: dependencies.logger,
+          exchangeRates: dependencies.exchangeRates,
         }),
         agentTools: expenseAgentTools({ expenses, claims, records, categories }),
       },
