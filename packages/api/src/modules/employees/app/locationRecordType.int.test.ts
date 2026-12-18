@@ -4,6 +4,7 @@ import {
   employeeServices,
   expect,
   locationRecordType,
+  recordsHandle,
   signedIn,
   test,
 } from "#test/support";
@@ -41,11 +42,21 @@ test("hides a location's terms in its history from whoever cannot manage Setting
   orm,
   seed,
 }) => {
-  const location = await seed.location("London office");
-  const { hiddenFields } = locationRecordType(orm);
+  const termsId = await seed.terms();
+  const location = await employeeServices(orm).createLocation(ADMIN, {
+    name: "London office",
+    termsId,
+  });
+  const history = recordsHandle(orm, { location: locationRecordType(orm) });
 
-  expect(await hiddenFields!(EMPLOYEE, [location.id])).toEqual(
-    new Map([[location.id, new Set(["termsId"])]]),
+  const read = async (ctx: typeof ADMIN) =>
+    (await history.readHistory(ctx, "location", location.id, {})).edges[0]?.node.changes;
+
+  expect(await read(EMPLOYEE)).toEqual([
+    expect.objectContaining({ field: "name", newValue: "London office" }),
+    expect.objectContaining({ field: "termsId", newValue: null, newHidden: true }),
+  ]);
+  expect(await read(ADMIN)).toContainEqual(
+    expect.objectContaining({ field: "termsId", newValue: termsId }),
   );
-  expect(await hiddenFields!(ADMIN, [location.id])).toEqual(new Map());
 });
