@@ -7,7 +7,7 @@ import {
   paginate,
 } from "@getbroccoli/sdk/db";
 import type { HistoryLine } from "@getbroccoli/sdk/records";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   EXPENSE_SORT_VALUES,
@@ -118,6 +118,7 @@ export function createExpenseService({
     readHistory: (ctx, expenseId, args) =>
       records.readHistory(ctx, EXPENSE_RECORD_TYPE, expenseId, args),
     async createExpense(ctx, input) {
+      requireAgentWriteScope(ctx);
       const employeeId = ctx.user?.employeeId;
       if (!employeeId)
         throw new ApplicationError("FORBIDDEN", "Only an employee records expenses.");
@@ -138,6 +139,7 @@ export function createExpenseService({
       return readOne(created.id);
     },
     async changeExpense(caller, { expenseId, ...input }) {
+      requireAgentWriteScope(caller);
       const id = await transact(async (tx) => {
         const ctx = records.securityForWrite(caller, tx);
         const expense = await lockReadableExpense(ctx, tx, expenseId);
@@ -163,6 +165,7 @@ export function createExpenseService({
       return readOne(id);
     },
     async deleteExpense(caller, expenseId) {
+      requireAgentWriteScope(caller);
       const id = await transact(async (tx) => {
         const ctx = records.securityForWrite(caller, tx);
         const expense = await lockReadableExpense(ctx, tx, expenseId);

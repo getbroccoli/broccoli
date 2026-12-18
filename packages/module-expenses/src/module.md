@@ -2,7 +2,7 @@
 
 Expenses lets a person record what they spent as they go, split each receipt into lines with UK VAT, or record a mileage journey at the company's pence per mile, then claim some or all of them back together. Their manager approves the claim, or approves and rejects each expense with a reason. A claim shows where it stands under **My claims** and can be withdrawn while it waits. Admins keep the categories people pick for each line, and the company mileage rates. Every amount is in the company currency.
 
-Payment, limits, receipt reading, export and agent tools arrive later on these tables.
+Limits, receipt reading and export arrive later on these tables. A person's agent lists categories, expenses and claims, adds an expense or a journey, attaches a receipt and claims their own expenses under the same rules. The demo company includes a few not-claimed expenses for each person, one of them rejected, claims in every status with sample receipt images, and one mileage expense past 10,000 miles.
 
 ## Main flow
 

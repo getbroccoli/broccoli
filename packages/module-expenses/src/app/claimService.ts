@@ -8,7 +8,12 @@ import {
 } from "@getbroccoli/sdk/db";
 import { moneyText, type Money } from "@getbroccoli/sdk/money";
 import type { FieldChange, HistoryLine } from "@getbroccoli/sdk/records";
-import { inRecordScope, isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
+import {
+  inRecordScope,
+  isInRecordScope,
+  requireAgentWriteScope,
+  type SecurityContext,
+} from "@getbroccoli/sdk/security";
 
 import {
   CLAIM_SORT_VALUES,
@@ -115,6 +120,7 @@ export function createClaimService({
   return {
     readHistory: (ctx, claimId, args) => records.readHistory(ctx, CLAIM_RECORD_TYPE, claimId, args),
     async claimExpenses(caller, input) {
+      requireAgentWriteScope(caller);
       const employeeId = ownEmployeeId(caller);
       const ids = claimedIds(input.expenseIds);
       const title = claimTitle(input.title);
@@ -161,6 +167,7 @@ export function createClaimService({
       return (await views([claim]))[0]!;
     },
     async withdrawClaim(caller, claimId) {
+      requireAgentWriteScope(caller);
       const withdrawn = await transact(async (tx) => {
         const ctx = records.securityForWrite(caller, tx);
         const id = parseUuid(claimId);

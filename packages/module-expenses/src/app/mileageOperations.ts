@@ -1,6 +1,6 @@
 import { ApplicationError, invalidInput, parseUuid } from "@getbroccoli/sdk";
 import type { Tx } from "@getbroccoli/sdk/db";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { expenseRepository, type ExpenseFields, type StoredExpense, type StoredLine } from "../db";
 import { MANAGE_SETTINGS } from "./categoryService";
@@ -44,6 +44,7 @@ export function mileageOperations({
 }) {
   return {
     async createMileage(ctx: SecurityContext, input: MileageInput): Promise<ExpenseView> {
+      requireAgentWriteScope(ctx);
       const employeeId = requireEmployee(ctx);
       await records.requireCreate(ctx, EXPENSE, employeeId, expenseRecordValue("false"));
       const currency = await companyCurrency.read(ctx);
@@ -68,6 +69,7 @@ export function mileageOperations({
       caller: SecurityContext,
       { expenseId, ...input }: MileageInput & { expenseId: string },
     ): Promise<ExpenseView> {
+      requireAgentWriteScope(caller);
       const saved = await transact(async (tx) => {
         const ctx = records.securityForWrite(caller, tx);
         const expense = await lockReadableExpense(ctx, tx, expenseId);

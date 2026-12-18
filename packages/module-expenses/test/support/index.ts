@@ -1,11 +1,28 @@
-export { EMPLOYEE, expect, signedIn, SYSTEM, test, type TestSeed } from "@getbroccoli/api/testing";
+export {
+  createLogger,
+  EMPLOYEE,
+  expect,
+  registeredProfiles,
+  signedIn,
+  SYSTEM,
+  test,
+  type TestSeed,
+} from "@getbroccoli/api/testing";
 export { ADMIN } from "./securityContexts";
 export {
   categoryId,
   decideAll,
+  expenseAgentTools,
+  mealInput,
   recordLeedsVisit,
   recordMeal,
   recordMileage,
   rejectLast,
 } from "./expenses";
-export { expensesEmployee, expensesServices, expensesTeam, financeEmployee } from "./services";
+export {
+  expensesAgent,
+  expensesEmployee,
+  expensesServices,
+  expensesTeam,
+  financeEmployee,
+} from "./services";

@@ -70,6 +70,7 @@ export function expensesServices(orm: Orm, bankAccounts: BankAccounts = noBankAc
   const claims = createClaimService(deps);
   return {
     records: deps.records,
+    exchangeRates: deps.exchangeRates,
     categories: createCategoryService(deps),
     expenses: createExpenseService(deps),
     claims,
@@ -113,6 +114,32 @@ export async function financeEmployee(orm: Orm, seed: TestSeed) {
       employeeId: id,
       profiles: ["EMPLOYEE", "expenses.FINANCE"],
       definitions: registeredProfiles(),
+    }),
+  };
+}
+
+/**
+ * An employee and their connected agent. The agent's user id is the one `signedIn` uses, so an
+ * upload link finds the connection.
+ */
+export async function expensesAgent(
+  orm: Orm,
+  seed: TestSeed,
+  scopes: readonly string[] = ["broccoli:read", "broccoli:write"],
+) {
+  const person = await expensesEmployee(orm, seed, { firstName: "Aisha", lastName: "Begum" });
+  const { connectionId } = await seed.agentConnection({
+    userId: `test-${person.id}`,
+    scopes: [...scopes],
+  });
+  return {
+    id: person.id,
+    person: person.ctx,
+    agent: signedIn(orm, {
+      employeeId: person.id,
+      profiles: ["EMPLOYEE"],
+      definitions: registeredProfiles(),
+      agentConnection: { id: connectionId, scopes },
     }),
   };
 }
