@@ -181,8 +181,11 @@ const SAMPLE_ROWS = 3;
 /** Enough of a cell for the model to see what its column holds. */
 const MAX_CELL_LENGTH = 100;
 
-/** The currencies a symbol names; a code in the cell names any other. */
-const SYMBOL_CURRENCIES: Readonly<Record<string, string>> = { "£": "GBP", "€": "EUR", $: "USD" };
+/**
+ * The currencies a symbol names; a code in the cell names any other. `$` is left out: many
+ * currencies use it, so it reads in the field's currency.
+ */
+const SYMBOL_CURRENCIES: Readonly<Record<string, string>> = { "£": "GBP", "€": "EUR" };
 
 /** The header is the sheet's first row, so records start on its second. */
 const FIRST_RECORD_ROW = 2;
@@ -251,8 +254,7 @@ function readMoney(field: FieldDescription, text: string, companyCurrency: strin
   const fieldCurrency =
     field.currency === undefined || field.currency === "company" ? companyCurrency : field.currency;
   const named = parseCurrencyCode(
-    /[A-Za-z]{3}/.exec(text)?.[0]?.toUpperCase() ??
-      SYMBOL_CURRENCIES[/[£€$]/.exec(text)?.[0] ?? ""],
+    /[A-Za-z]{3}/.exec(text)?.[0]?.toUpperCase() ?? SYMBOL_CURRENCIES[/[£€]/.exec(text)?.[0] ?? ""],
   );
   if (named && named !== fieldCurrency && field.currency !== undefined) {
     return { problem: "INVALID_CURRENCY" };

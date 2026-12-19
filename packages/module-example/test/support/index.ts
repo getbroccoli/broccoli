@@ -59,4 +59,4 @@ export { exampleModule, itemRecordType, assetRecordType } from "../../src";
 
 export { attachmentItems, ITEM_TYPE, PDF } from "./attachmentItems";
 export { privateItems } from "./privateItems";
-export { recordImporter, SERIAL } from "./recordImporter";
+export { INSURED, recordImporter, SERIAL } from "./recordImporter";

@@ -174,6 +174,12 @@ describe("reviewImportRows", () => {
     ]);
   });
 
+  it("reads a dollar sign in the field's currency, as many currencies use it", () => {
+    const [row] = reviewImportRows([["$40"]], { cost: 0 }, [cost], "CAD");
+
+    expect(row!.values).toEqual({ cost: { minor: "4000", currency: "CAD" } });
+  });
+
   it("refuses a decimal comma rather than reading it as thousands", () => {
     const [row] = review([["I-1", "12,5", "12,50"]], { reference: 0, points: 1, cost: 2 });
 
