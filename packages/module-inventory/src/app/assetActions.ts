@@ -12,11 +12,7 @@ import { requireEvery } from "./access";
 import { nextFreeTag, savingTag } from "./assetTag";
 import { ASSET, ASSET_RECORD_TYPE } from "./names";
 
-const TAG = z
-  .string()
-  .trim()
-  .min(1, "Tag can't be empty.")
-  .max(40, "Tag can have at most 40 characters.");
+const TAG = z.string().trim().max(40, "Tag can have at most 40 characters.");
 
 export const ADD_ASSET_PARAMS = z.strictObject({
   model: z.uuid("Choose a model."),
@@ -80,6 +76,11 @@ export function assetActions(records: Records, logger?: Logger) {
       params: SET_TAG_PARAMS,
       run: async (ctx, tx, { assetId, tag }) => {
         const asset = await lockedAsset(ctx, tx, assetId);
+        if (!tag) {
+          throw new ApplicationError("INVALID_INPUT", "Tag can't be empty.", [
+            { field: "tag", code: "invalid", message: "Tag can't be empty." },
+          ]);
+        }
         if (asset.tag === tag) return;
         await savingTag(tag, () => assetRepository(tx).setTag(assetId, tag));
         await appendChange(records, ctx, tx, assetId, "tag", asset.tag, tag);
