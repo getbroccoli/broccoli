@@ -29,7 +29,8 @@ it("names each new linked record once, under its field", () => {
       created={null}
     />,
   );
-  const text = html.replace(/<[^>]+>/g, "");
+  // The text between tags, in order; reading it leaves the markup as React rendered it.
+  const text = [...html.matchAll(/>([^<]*)</g)].map(([, part]) => part).join("");
 
   expect(text).toContain("Adds new asset: Drill, Ladder");
   expect(text).toContain("Adds new site: Leeds");
