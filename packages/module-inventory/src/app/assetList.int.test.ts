@@ -96,7 +96,7 @@ test("exports the asset list as CSV", async ({ orm, seed }) => {
   ]);
 });
 
-test("counts a model's assets and lists categories alphabetically", async ({ orm, seed }) => {
+test("counts a model's assets and lists categories in their order", async ({ orm, seed }) => {
   const { as, addAsset, ports } = await inventory(orm, seed);
   const manager = await as("inventory.MANAGER");
   await addAsset(manager, { name: "Chair" });
@@ -107,12 +107,12 @@ test("counts a model's assets and lists categories alphabetically", async ({ orm
   expect(models.edges.map(({ node }) => node.values)).toMatchObject([{ name: "Chair", assets: 1 }]);
   expect(categories.edges.map(({ node }) => node.title)).toEqual([
     "Electronic device",
-    "Furniture",
-    "Keys and access cards",
     "Office equipment",
-    "Other",
-    "Software licence",
+    "Furniture",
     "Uniform and workwear",
     "Vehicle",
+    "Software licence",
+    "Keys and access cards",
+    "Other",
   ]);
 });

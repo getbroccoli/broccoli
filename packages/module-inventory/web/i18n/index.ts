@@ -1,6 +1,6 @@
 import { moduleT } from "@getbroccoli/web-sdk/i18n";
 
-import { labelsEn } from "./en";
+import { labelsEn, settingsEn } from "./en";
 
 /** Inventory's `t`: the shared copy and its own. */
-export const t = moduleT(labelsEn);
+export const t = moduleT({ ...labelsEn, ...settingsEn });

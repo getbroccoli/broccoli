@@ -3,6 +3,7 @@ export { createAssets } from "./assetCreate";
 export { ASSET_CUSTOM_FIELDS } from "./assetCustomFields";
 export { assetPage } from "./assetPage";
 export { assetRecordType } from "./assetRecordType";
+export { categoryActions } from "./categoryActions";
 export { categoryRecordType } from "./categoryRecordType";
 export {
   HANDED_OUT_EMAIL,
@@ -25,6 +26,7 @@ export {
   ASSET_RECORD_TYPE,
   CATEGORY,
   CATEGORY_RECORD_TYPE,
+  MANAGE_CATEGORIES,
   HOLDING,
   HOLDING_RECORD_TYPE,
   MODEL,

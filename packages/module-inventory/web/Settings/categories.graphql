@@ -1,0 +1,49 @@
+query InventoryCategories {
+  recordTypes {
+    recordType
+    fields {
+      name
+      label
+      shownWhen {
+        field
+        values
+      }
+    }
+  }
+  records(
+    recordType: "inventory.Category"
+    filter: [{ field: "active", inJson: [true, false] }]
+    order: { field: "position", direction: ASC }
+    first: 100
+  ) {
+    edges {
+      node {
+        id
+        recordType
+        title
+        valuesJson
+      }
+    }
+  }
+}
+
+mutation CallInventoryPageAction($input: AppPageCallInput!) {
+  appPages {
+    call(input: $input) {
+      resultJson
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+            message
+          }
+        }
+      }
+    }
+  }
+}

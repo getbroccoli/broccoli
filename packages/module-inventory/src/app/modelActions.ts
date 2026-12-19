@@ -8,6 +8,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { modelRepository } from "../db";
 import { CATEGORY } from "../domain";
 import { requireEvery } from "./access";
+import { refuseInactiveCategory } from "./activeCategory";
 import { MODEL, MODEL_RECORD_TYPE } from "./names";
 
 const ADD_MODEL_PARAMS = z.strictObject({
@@ -74,6 +75,7 @@ async function insertModel(
   logger?: Logger,
 ) {
   await requireEvery(ctx, MODEL, "create");
+  await refuseInactiveCategory(tx, category);
   const model = await modelRepository(tx)
     .insert({
       name,

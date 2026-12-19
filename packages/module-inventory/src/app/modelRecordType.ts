@@ -12,6 +12,7 @@ import {
 import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { assetRepository, inventoryModels, type Model, modelRepository } from "../db";
+import { refuseInactiveCategory } from "./activeCategory";
 import { ASSET, CATEGORY_RECORD_TYPE, MODEL } from "./names";
 
 export const MODEL_FIELDS: FieldDescription[] = [
@@ -75,8 +76,11 @@ export function modelRecordType(orm: Orm): RecordTypeRegistration {
       editableFields: ["name", "manufacturer", "category", "supportContact", "supportInstructions"],
     },
     // A model's name titles its assets.
-    fieldSaved: async (_ctx, tx, { recordId, field }) => {
+    fieldSaved: async (_ctx, tx, { recordId, field, newValue }) => {
       if (field === "name") await assetRepository(tx).retitle({ modelId: recordId });
+      if (field === "category" && typeof newValue === "string") {
+        await refuseInactiveCategory(tx, newValue);
+      }
     },
     attachments: true,
     port: {

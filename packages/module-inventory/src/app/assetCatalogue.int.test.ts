@@ -61,7 +61,9 @@ test("each seeded category shows only its own asset fields", async ({ orm, seed 
 test("seeds eight categories with fixed ids", async ({ orm }) => {
   const rows = await orm.select().from(inventoryCategories);
 
-  expect(rows).toEqual(expect.arrayContaining([...SEEDED_CATEGORIES]));
+  expect(rows.map(({ id, name }) => ({ id, name }))).toEqual(
+    expect.arrayContaining([...SEEDED_CATEGORIES]),
+  );
   expect(rows).toHaveLength(SEEDED_CATEGORIES.length);
 });
 

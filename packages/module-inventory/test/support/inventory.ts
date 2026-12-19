@@ -3,7 +3,11 @@ import { todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { Notifications } from "@getbroccoli/sdk/notifications";
 import type { RecordType, RecordTypeRegistry } from "@getbroccoli/sdk/records";
-import { PERMISSION_PROFILES, type SecurityContext } from "@getbroccoli/sdk/security";
+import {
+  PERMISSION_PROFILES,
+  type Operation,
+  type SecurityContext,
+} from "@getbroccoli/sdk/security";
 import {
   assembleProfiles,
   checkAppPages,
@@ -80,19 +84,17 @@ export async function inventory(orm: Orm, seed: TestSeed) {
     ),
   );
   const ports = createRecordPortService(registry, recordExportDependencies(orm, registry));
-  const people = createNotificationPeopleAdapter({
-    orm,
-    profiles: assembleProfiles(
-      [
-        {
-          id: inventoryModule.id,
-          permissions: module.permissions,
-          objects: [ASSET, HOLDING, MODEL, CATEGORY_OBJECT],
-        },
-      ],
-      [],
-    ),
-  });
+  const definitions = assembleProfiles(
+    [
+      {
+        id: inventoryModule.id,
+        permissions: module.permissions,
+        objects: [ASSET, HOLDING, MODEL, CATEGORY_OBJECT],
+      },
+    ],
+    [],
+  );
+  const people = createNotificationPeopleAdapter({ orm, profiles: definitions });
   const flow = notificationFlow(orm, {
     today: todayInLondon,
     recordTypes: registry,
@@ -135,6 +137,30 @@ export async function inventory(orm: Orm, seed: TestSeed) {
       employeeId: employeeId ?? (await seed.employee()).id,
       grants: grants(profile),
     });
+  /** An admin: Admin holds every operation the module declares. */
+  const asAdmin = async (employeeId?: string) =>
+    signedIn(orm, {
+      employeeId: employeeId ?? (await seed.employee()).id,
+      profiles: ["ADMIN"],
+      definitions,
+    });
+  /**
+   * An employee whose custom profile holds these operations and the employee grants, so a category
+   * action can be allowed without the inventory manager profile.
+   */
+  const holding = async (operations: readonly Operation[], employeeId?: string) =>
+    signedIn(orm, {
+      employeeId: employeeId ?? (await seed.employee()).id,
+      profiles: ["custom.inventory"],
+      definitions: {
+        ...definitions,
+        "custom.inventory": {
+          builtIn: false,
+          grants: definitions.EMPLOYEE.grants,
+          operations: [...operations],
+        },
+      },
+    });
   const call = (ctx: SecurityContext, action: string, values: Record<string, unknown>) =>
     service.call(ctx, { action, values });
   /** A new asset of a new model named `name`, added by `ctx`, with these values besides. */
@@ -158,6 +184,8 @@ export async function inventory(orm: Orm, seed: TestSeed) {
     call,
     imports,
     as,
+    asAdmin,
+    holding,
     addAsset,
     customFields,
     pages,

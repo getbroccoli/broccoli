@@ -64,12 +64,12 @@ The manager then saves the vehicle's details on the asset page (mutation `record
 - Status: an asset in stock goes to In repair, Lost or Retired, and from those back to In stock. Only handing it out makes it Assigned, and an assigned asset changes status only once it is taken back.
 - An asset with holders, or a model with assets, can't be deleted.
 - Overdue means the return-by date is before today.
-- Categories are seeded and fixed: Electronic device, Office equipment, Furniture, Uniform and workwear, Vehicle, Software licence, Keys and access cards, Other. The custom fields of each show only on assets of that category.
+- Categories start as eight seeded ones, with fixed ids: Electronic device, Office equipment, Furniture, Uniform and workwear, Vehicle, Software licence, Keys and access cards, Other. An admin renames, reorders, adds and makes them inactive in Settings › Inventory. A category with models is made inactive, never deleted. The custom fields of each show only on assets of that category.
 - A holding records one person's time with an asset; the module reads holdings and the asset's holder, and hands assets out and takes them back in a later change.
 
 ## Data model
 
-- `inventory_categories`: the seeded categories, with fixed ids.
+- `inventory_categories`: the categories, seeded with fixed ids, then renamed, reordered and made inactive. Each has a name, whether it is active, and a position.
 - `inventory_models`: name, manufacturer, category, support contact and instructions.
 - `inventory_assets`: tag (unique), title, model, serial number, status, condition, holder, holder since, return by, location, purchase date and price, warranty end, notes and the custom `fields`.
 - `inventory_holdings`: asset, employee, title, from, until, return by, condition out and in, notes.
@@ -77,5 +77,6 @@ The manager then saves the vehicle's details on the asset page (mutation `record
 
 ## Access
 
-- Inventory manager (`inventory.MANAGER`): creates, reads, updates and deletes every asset and model; reads every holding and category.
+- Inventory manager (`inventory.MANAGER`): creates, reads, updates and deletes every asset and model; reads every holding and category. Does not manage categories.
 - Employee: reads the assets and holdings of themselves and their reports, and every model and category.
+- Inventory categories (`inventory.MANAGE_CATEGORIES`): add, rename, reorder and make inactive the categories of assets. Admin and Owner hold it.
