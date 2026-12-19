@@ -39,6 +39,7 @@ export {
   createWriteModeService,
   MAX_RECORD_READ_IDS,
   recordProcessActions,
+  withFormulaFields,
 } from "./app";
 export {
   assertRecordFilterCount,

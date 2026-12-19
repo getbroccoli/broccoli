@@ -105,7 +105,7 @@ test("a manager's read-only agent reads a report's unshared item only once it is
   await callAction(owner, "acme.example.shareItem", { itemId: item.id });
 
   expect(await read()).toMatchObject({
-    result: { structuredContent: { id: item.id, title: "Laptop" } },
+    result: { structuredContent: { id: item.id, title: "Laptop", assetName: null } },
   });
 });
 

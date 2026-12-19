@@ -62,19 +62,18 @@ export const exampleModule = defineModule({
   sdkRange: manifest.sdk,
   dependsOn: manifest.dependsOn,
   create: ({ orm, employees, records, logger }: ExampleDependencies) => {
-    const items = itemRecordType(orm);
     return {
       name: manifest.id,
       recordTypes: {
         "acme.example.Asset": assetRecordType(orm),
-        [ITEM_RECORD_TYPE]: items,
+        [ITEM_RECORD_TYPE]: itemRecordType(orm),
       },
       permissions: EXAMPLE_PERMISSIONS,
       options: EXAMPLE_OPTIONS,
       parts: {
         demo: exampleDemo,
         reset: exampleReset(records),
-        agentTools: itemAgentTools(records, items.port!),
+        agentTools: itemAgentTools(records),
       },
       processes: [itemsProcess, reviewProcess, requestProcess, checklistProcess, warrantyProcess],
       processActions: {

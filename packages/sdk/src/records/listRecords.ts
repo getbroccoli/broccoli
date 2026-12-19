@@ -126,7 +126,7 @@ export function tableSourceOf<Table extends PgTable>(source: RecordListSource<Ta
     property,
     toRecord,
   } = source;
-  const { table, id, columns, money } = "storage" in source ? source.storage : source;
+  const { table, id, columns, money, expressions } = "storage" in source ? source.storage : source;
   return {
     db,
     table,
@@ -137,6 +137,7 @@ export function tableSourceOf<Table extends PgTable>(source: RecordListSource<Ta
     fields,
     columns,
     ...(money && { money }),
+    ...(expressions && { expressions }),
     ...(customColumn && { customFields: customColumn }),
     ...(property && { property }),
     toRecord,
@@ -157,6 +158,8 @@ export type RecordListSource<Table extends PgTable> = RecordListDetails<Table> &
         columns: Readonly<Record<string, AnyPgColumn>>;
         /** Each money field's two columns, by field name. */
         money?: RecordStorage<Table>["money"];
+        /** Each formula field's SQL value, by field name. */
+        expressions?: RecordStorage<Table>["expressions"];
       }
     | {
         /** The table and its field columns, named once by `recordStorage`. */
@@ -165,6 +168,7 @@ export type RecordListSource<Table extends PgTable> = RecordListDetails<Table> &
         id?: never;
         columns?: never;
         money?: never;
+        expressions?: never;
       }
   );
 

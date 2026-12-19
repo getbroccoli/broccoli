@@ -41,6 +41,115 @@ it("refuses a link to a core record type without a port", () => {
   );
 });
 
+it("accepts a formula field that reads a field of a linked record", () => {
+  expect(() =>
+    checkRecordPorts([fleet({ [job]: jobWith(truckLink, plate), [truck]: truckRegistration })]),
+  ).not.toThrow();
+});
+
+it("accepts a filterable formula field whose storage names its expression", () => {
+  const registration = jobWith(truckLink, { ...plate, filterable: true });
+  const storage = { ...jobStorage, expressions: { plate: sql`'plate'` } };
+  const filterable = { ...registration, port: { ...registration.port, storage } };
+
+  expect(() =>
+    checkRecordPorts([fleet({ [job]: filterable, [truck]: truckRegistration })]),
+  ).not.toThrow();
+});
+
+it.for([
+  {
+    change: { formula: "plate" },
+    reason: "field plate must read a link field, a dot, then a field of the linked record",
+  },
+  {
+    change: { formula: "trailer.plate" },
+    reason: "field plate reads trailer, which is not one of its link fields",
+  },
+  {
+    change: { formula: "truck.colour" },
+    reason: "field plate reads colour, which acme.fleet.Truck does not have",
+  },
+  {
+    change: { kind: "markdown" },
+    reason: "field plate must have the kind, to, options and currency of acme.fleet.Truck's plate",
+  },
+  {
+    change: { searchable: true },
+    reason: "field plate is a formula field, which cannot be searchable",
+  },
+  {
+    change: { filterable: true },
+    reason: "field plate filters, sorts or groups without an expression in its storage",
+  },
+] as const)("refuses a formula field: $reason", ({ change, reason }) => {
+  const field = { ...plate, ...change };
+  expect(() =>
+    checkRecordPorts([fleet({ [job]: jobWith(truckLink, field), [truck]: truckRegistration })]),
+  ).toThrow(new Error(`Module acme.fleet: record type acme.fleet.Job ${reason}.`));
+});
+
+it("refuses an editable formula field", () => {
+  const registration = jobWith(truckLink, plate);
+  const permissions = { ...scoped.permissions, editableFields: ["plate"] };
+
+  expect(() =>
+    checkRecordPorts([
+      fleet({ [job]: { ...registration, permissions }, [truck]: truckRegistration }),
+    ]),
+  ).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job field plate is a formula field, which cannot be in editableFields.",
+    ),
+  );
+});
+
+it("refuses a formula field as the title", () => {
+  const registration = jobWith(truckLink, plate);
+  const titled = { ...registration, port: { ...registration.port, title: "plate" } };
+
+  expect(() => checkRecordPorts([fleet({ [job]: titled, [truck]: truckRegistration })])).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job field plate is a formula field, which cannot be the title.",
+    ),
+  );
+});
+
+it.for(["reference", "colour"])(
+  "refuses an expression for %s, which is no formula field",
+  (name) => {
+    const registration = jobWith(truckLink, plate);
+    const storage = { ...jobStorage, expressions: { [name]: sql`'x'` } };
+    const expressed = { ...registration, port: { ...registration.port, storage } };
+
+    expect(() =>
+      checkRecordPorts([fleet({ [job]: expressed, [truck]: truckRegistration })]),
+    ).toThrow(
+      new Error(
+        `Module acme.fleet: record type acme.fleet.Job names an expression for ${name}, which is no formula field.`,
+      ),
+    );
+  },
+);
+
+it("refuses a formula field that reads another formula field", () => {
+  const jobLink = { name: "job", label: "Job", kind: "link", to: job } as const;
+  const jobReference = { ...textField("jobReference", "Job"), formula: "job.reference" };
+  const trucks = {
+    ...truckRegistration,
+    port: { ...truckPort, fields: [...truckPort.fields, jobLink, jobReference] },
+  };
+  const reading = { ...plate, name: "reference2", formula: "truck.jobReference" };
+
+  expect(() =>
+    checkRecordPorts([fleet({ [job]: jobWith(truckLink, reading), [truck]: trucks })]),
+  ).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job field reference2 reads jobReference, which is a formula field.",
+    ),
+  );
+});
+
 it.for([
   {
     field: { name: "truck", label: "Truck", kind: "link", to: "acme.fleet.Truck" },
@@ -402,6 +511,29 @@ const ownReading = { ...basics, readableIds: () => Promise.resolve(new Set<strin
 const reject = () => Promise.reject(new Error("Unexpected"));
 const textField = (name: string, label: string) => ({ name, label, kind: "text" as const });
 const created = { name: "createdAt", label: "Created", kind: "datetime", sortable: true } as const;
+it.for([
+  {
+    change: { sortable: true },
+    reason: "is a money formula field, which a list cannot filter, sort or group by",
+  },
+  {
+    change: { currency: "EUR" },
+    reason: "must have the kind, to, options and currency of acme.fleet.Truck's price",
+  },
+] as const)("refuses a money formula field that $reason", ({ change, reason }) => {
+  const pricedTruck = {
+    ...truckRegistration,
+    port: { ...truckPort, fields: [...truckPort.fields, price] },
+  };
+  const registration = jobWith(truckLink, { ...price, formula: "truck.price", ...change });
+  const storage = { ...jobStorage, expressions: { price: sql`0` } };
+  const priced = { ...registration, port: { ...registration.port, storage } };
+
+  expect(() => checkRecordPorts([fleet({ [job]: priced, [truck]: pricedTruck })])).toThrow(
+    new Error(`Module acme.fleet: record type acme.fleet.Job field price ${reason}.`),
+  );
+});
+
 function port(label: string, plural: string, fields: FieldDescription[]) {
   return { label, labelPlural: plural, title: fields[0]!.name, fields, list: reject, read: reject };
 }
@@ -409,6 +541,9 @@ const jobPort = port("Job", "Jobs", [textField("reference", "Reference")]);
 const jobRegistration = { ...scoped, port: jobPort };
 const truckPort = port("Truck", "Trucks", [textField("plate", "Plate")]);
 const truckRegistration = { ...scoped, permissions: perm("acme.fleet.truck"), port: truckPort };
+const truckLink = { name: "truck", label: "Truck", kind: "link", to: truck } as const;
+const plate = { name: "plate", label: "Plate", kind: "text", formula: "truck.plate" } as const;
+const price = { name: "price", label: "Price", kind: "money", currency: "GBP" } as const;
 const garageTruck = { ...truckRegistration, permissions: perm("acme.garage.truck") };
 const garage = {
   id: "acme.garage",

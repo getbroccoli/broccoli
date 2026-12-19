@@ -295,6 +295,13 @@ export interface FieldDescription {
   searchable?: boolean;
   /** A filterable choice, person or boolean field a list may group its records by. */
   groupable?: boolean;
+  /**
+   * A read-only field's path, a link field, a dot, then a field of the linked record, such as
+   * `asset.name`: Broccoli reads its value through the linked record's port with the reader's own
+   * rights and stores nothing. To filter, sort or group by it, the port's storage names its SQL
+   * expression in `expressions`.
+   */
+  formula?: string;
 }
 
 /** One value a choice field offers. */

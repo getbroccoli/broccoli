@@ -49,7 +49,7 @@ const itemPage: AppPageDeclaration = {
         props: {
           recordType: "acme.example.Item",
           recordId: { $state: "/route/item/id" },
-          fields: ["date"],
+          fields: ["date", "assetName"],
         },
         children: [],
       },
@@ -187,7 +187,16 @@ const itemListPage: AppPageDeclaration = {
         type: "RecordList",
         props: {
           recordType: "acme.example.Item",
-          columns: ["reference", "asset", "location", "assignee", "status", "date", "cost"],
+          columns: [
+            "reference",
+            "asset",
+            "assetName",
+            "location",
+            "assignee",
+            "status",
+            "date",
+            "cost",
+          ],
           views: [
             { name: "All items" },
             { name: "Open items", filter: [{ field: "status", in: ["planned", "active"] }] },

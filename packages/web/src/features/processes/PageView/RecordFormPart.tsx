@@ -175,7 +175,8 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
           pageTitle.host,
         )}
       {record.fields
-        .filter((field) => field !== titleField)
+        // A formula field reads the linked record, so a form neither shows nor sends it.
+        .filter((field) => field !== titleField && !field.formula)
         .map((field) => (
           <div
             key={`${id}-${field.name}`}
@@ -286,6 +287,7 @@ function startValuesOf(
   return Object.fromEntries(
     fields.flatMap((name) => {
       const field = record.fields.find((each) => each.name === name);
+      if (field?.formula) return [];
       const value = startOf(field, record.values[name]);
       return blank && field?.kind === "MONEY" && value === null ? [] : [[name, value]];
     }),

@@ -43,6 +43,7 @@ export {
   testTransactor,
   transactor,
   type TestSeed,
+  withFormulaFields,
   withLabels,
 } from "@getbroccoli/api/testing";
 export { buildExampleVersion, exampleJournal } from "./buildExampleVersion";

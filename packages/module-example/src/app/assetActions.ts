@@ -30,8 +30,21 @@ export function assetActions(records: Records) {
       params: z.strictObject({ assetId: z.uuid(), name: assetName }),
       run: async (ctx, tx, { assetId, name }) => {
         await requireAssetRight(ctx, "update");
+        const [before] = await assetRepository(tx).findByIds([assetId]);
         const asset = await savingName(() => assetRepository(tx).rename(assetId, name));
-        if (!asset) throw new ApplicationError("NOT_FOUND", "There is no such asset.");
+        if (!before || !asset) throw new ApplicationError("NOT_FOUND", "There is no such asset.");
+        // The history line also tells open pages, such as an item showing the asset's name, to read again.
+        await records.trusted(tx).appendHistory(ctx, {
+          recordType: "acme.example.Asset",
+          operation: "UPDATED",
+          cause: { kind: "EDITED_DIRECTLY" },
+          records: [
+            {
+              recordId: assetId,
+              changes: [{ field: "name", oldValue: before.name, newValue: asset.name }],
+            },
+          ],
+        });
         return { name: asset.name };
       },
     } satisfies PageActionRegistration<{ assetId: string; name: string }>,

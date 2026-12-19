@@ -1,8 +1,16 @@
+import { invalidInput } from "@getbroccoli/sdk";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
-import type { Records, RecordTypeRegistry, TrustedRecords } from "@getbroccoli/sdk/records";
+import type {
+  PortRecord,
+  Records,
+  RecordType,
+  RecordTypeRegistry,
+  TrustedRecords,
+} from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { isUserAuthor } from "../domain";
+import { isUserAuthor, registrationOf } from "../domain";
 import {
   createRecordAttachmentService,
   type RecordAttachmentService,
@@ -15,7 +23,9 @@ import {
   type VisibleHistoryLine,
 } from "./recordHistoryReaderService";
 import { createRecordHistoryService } from "./recordHistoryService";
+import { MAX_RECORD_READ_IDS } from "./recordPortService";
 import { describeRecords } from "./recordDescriptions";
+import { withoutFormulaFields } from "./withFormulaFields";
 import { createWriteModeService } from "./writeModeService";
 
 /** The employee linked to each of these users, by user id, for naming a history line's author. */
@@ -69,6 +79,7 @@ export function createRecordsHandle(
   const deleteLabels: RecordLabels["deleteLabels"] = (...args) => labels().deleteLabels(...args);
   return {
     // The registry is read now, so a record type registered after the handle is described too.
+    read: (ctx, recordType, ids) => readByIds(ctx, recordTypes(), recordType, ids),
     describe: (ctx, recordType, ids) =>
       describeRecords(ctx, recordTypes(), employees, recordType, ids),
     // Hidden as GraphQL hides them, so a module reads no value its caller may not.
@@ -89,8 +100,16 @@ export function createRecordsHandle(
     },
     writeModes,
     requireCreate,
-    saveField: fieldSaves.saveField,
-    saveFields: fieldSaves.saveFields,
+    saveField: (ctx, tx, { field, value, ...change }) =>
+      fieldSaves.saveFields(ctx, tx, {
+        ...change,
+        values: withoutFormulaFields(recordTypes(), change.recordType, { [field]: value }),
+      }),
+    saveFields: (ctx, tx, change) =>
+      fieldSaves.saveFields(ctx, tx, {
+        ...change,
+        values: withoutFormulaFields(recordTypes(), change.recordType, change.values),
+      }),
     delete: createRecordDeleteService({
       recordTypes,
       deleteAttachments,
@@ -139,4 +158,29 @@ async function withAuthorEmployees(
           : null,
     },
   }));
+}
+
+/** The records among these ids the port lets the caller read, keyed as the caller wrote each id; malformed ids are left out. */
+async function readByIds(
+  ctx: SecurityContext,
+  registry: RecordTypeRegistry,
+  recordType: RecordType,
+  ids: readonly string[],
+): Promise<Map<string, PortRecord>> {
+  if (ids.length > MAX_RECORD_READ_IDS) throw invalidInput([{ field: "ids", code: "too_many" }]);
+  const registration = registrationOf(registry, recordType);
+  const canonical = new Map(
+    ids.flatMap((id) => {
+      const own = registration?.canonicalId(id);
+      return own ? [[id, own] as const] : [];
+    }),
+  );
+  if (!registration?.port || canonical.size === 0) return new Map();
+  const found = await registration.port.read(ctx, [...new Set(canonical.values())]);
+  return new Map(
+    [...canonical].flatMap(([id, own]) => {
+      const record = found.get(own);
+      return record?.id === own ? [[id, record] as const] : [];
+    }),
+  );
 }

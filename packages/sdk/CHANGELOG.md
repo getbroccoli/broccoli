@@ -1,5 +1,17 @@
 # @getbroccoli/sdk
 
+## 0.1.48
+
+### Added
+
+- `FieldDescription.formula`: a read-only port field that shows a field of a linked record, such as `asset.name`. Broccoli reads it through the linked type's port with the reader's own rights and stores nothing; forms never show it and saves drop it.
+- `RecordStorage.expressions`: the SQL value of each formula field a list filters, sorts or groups by.
+- `Records.read(ctx, recordType, ids)`: the records the caller may read through the type's registered port, with formula fields filled, for agent tools. It keys each record as its id was given, leaves malformed ids out and refuses more than 1,000 ids.
+
+### What to change in your module
+
+- Nothing required. To show a linked record's field, add a formula field to the port and set `"sdk": "^0.1.48"`. A module that passed its own port to its agent tools may read through `records.read` instead to get formula values.
+
 ## 0.1.47
 
 ### Added

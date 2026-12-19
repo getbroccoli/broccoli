@@ -1,6 +1,6 @@
 import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import type { AgentToolPart } from "@getbroccoli/sdk/agents";
-import type { RecordPort, Records } from "@getbroccoli/sdk/records";
+import type { Records } from "@getbroccoli/sdk/records";
 import { z } from "zod";
 
 import { ITEM_RECORD_TYPE } from "../app";
@@ -19,14 +19,14 @@ const ATTACH_FILE = {
 
 const READ_ITEM = {
   title: "Read an item",
-  description: "Read the title of an item you may see.",
+  description: "Read the title and linked asset's name of an item you may see.",
   inputSchema: { recordId: z.string().describe("The item's id.") },
-  outputSchema: { id: z.string(), title: z.string() },
+  outputSchema: { id: z.string(), title: z.string(), assetName: z.string().nullable() },
   annotations: { readOnlyHint: true },
 };
 
 /** Example agent tools that use the same record access checks as pages. */
-export function itemAgentTools(records: Records, items: RecordPort): AgentToolPart {
+export function itemAgentTools(records: Records): AgentToolPart {
   return {
     scopes: {
       example_attach_file: { scope: "broccoli:write" },
@@ -38,9 +38,14 @@ export function itemAgentTools(records: Records, items: RecordPort): AgentToolPa
           tool: "example_read_item",
           answer: async () => {
             const id = parseUuid(recordId);
-            const item = id ? (await items.read(ctx, [id])).get(id) : undefined;
+            const item = id ? (await records.read(ctx, ITEM_RECORD_TYPE, [id])).get(id) : undefined;
             if (!item) throw new ApplicationError("NOT_FOUND", "Record not found.");
-            return { id: item.id, title: item.title };
+            const assetName = item.values.assetName;
+            return {
+              id: item.id,
+              title: item.title,
+              assetName: typeof assetName === "string" ? assetName : null,
+            };
           },
         }),
       );

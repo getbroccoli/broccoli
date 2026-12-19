@@ -109,6 +109,7 @@ function fieldOf(field: Partial<Field> & Pick<Field, "kind">): Field {
     sortable: false,
     searchable: false,
     groupable: false,
+    formula: null,
     to: null,
     required: false,
     default: null,

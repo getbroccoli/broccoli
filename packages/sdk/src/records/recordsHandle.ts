@@ -7,6 +7,7 @@ import type {
   Subject,
 } from "../security";
 import type { Label } from "./label";
+import type { PortRecord } from "./recordTypeRegistration";
 import type { HistoryAppend, HistoryLine, RecordType } from "./recordHistory";
 import type {
   RecordAttachment,
@@ -51,6 +52,16 @@ export interface Records {
     recordId: string,
     args: PageArgs,
   ): Promise<Connection<HistoryLine>>;
+  /**
+   * The records among these ids the caller may read, keyed as each id was given, through the type's
+   * registered port, so with its formula fields filled. Malformed ids are left out; more than 1,000
+   * ids are refused. A type nobody registered with a port reads as empty.
+   */
+  read(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    ids: readonly string[],
+  ): Promise<Map<string, PortRecord>>;
   /**
    * Markdown describing each record among these ids the caller may read, by canonical id, at most
    * 2,000 characters; a type without a port or read grant, and a record it does not find, read as

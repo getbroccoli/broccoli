@@ -363,6 +363,8 @@ type FieldDescriptionInfo {
   searchable: Boolean!
   "Whether a list may group its records by this field's values."
   groupable: Boolean!
+  "The path a read-only formula field reads, a link field, a dot, then the linked record's field; null for a stored field."
+  formula: String
 }
 
 "One value of a field among the records that meet a list's filters, and how many hold it."

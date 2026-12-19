@@ -1,3 +1,4 @@
+import type { SQL } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 
 /**
@@ -13,6 +14,8 @@ export interface RecordStorage<Table extends PgTable = PgTable> {
   columns: Readonly<Record<string, AnyPgColumn>>;
   /** The two columns of each money field, by the field name its port uses; each one of the table's columns. */
   money?: Readonly<Record<string, { minor: AnyPgColumn; currency: AnyPgColumn }>>;
+  /** The SQL value of each formula field a list filters, sorts or groups by, by its field name. */
+  expressions?: Readonly<Record<string, SQL>>;
 }
 
 /** A column of `table`, so a column of another table is a type error. */
@@ -30,11 +33,13 @@ export function recordStorage<Table extends PgTable>({
   id,
   columns,
   money,
+  expressions,
 }: {
   table: Table;
   id: TableColumn<Table>;
   columns: Readonly<Record<string, TableColumn<Table>>>;
   money?: Readonly<Record<string, TableMoneyColumns<Table>>>;
+  expressions?: Readonly<Record<string, SQL>>;
 }): RecordStorage<Table> {
-  return { table, id, columns, ...(money && { money }) };
+  return { table, id, columns, ...(money && { money }), ...(expressions && { expressions }) };
 }

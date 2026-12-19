@@ -56,6 +56,7 @@ export interface FieldDescription {
     default?: string;
     // (undocumented)
     filterable?: boolean;
+    formula?: string;
     groupable?: boolean;
     // (undocumented)
     kind: FieldKind;
@@ -380,12 +381,14 @@ export type RecordListSource<Table extends PgTable> = RecordListDetails<Table> &
     id: AnyPgColumn;
     columns: Readonly<Record<string, AnyPgColumn>>;
     money?: RecordStorage<Table>["money"];
+    expressions?: RecordStorage<Table>["expressions"];
 } | {
     storage: RecordStorage<Table>;
     table?: never;
     id?: never;
     columns?: never;
     money?: never;
+    expressions?: never;
 });
 
 // @public (undocumented)
@@ -483,6 +486,7 @@ export interface Records {
     describe(ctx: SecurityContext, recordType: RecordType, ids: readonly string[]): Promise<Map<string, string>>;
     listAttachments(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, RecordAttachment[]>>;
     listLabels(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, Label[]>>;
+    read(ctx: SecurityContext, recordType: RecordType, ids: readonly string[]): Promise<Map<string, PortRecord>>;
     readHistory(ctx: SecurityContext, recordType: RecordType, recordId: string, args: PageArgs): Promise<Connection<HistoryLine>>;
     requireCreate(ctx: SecurityContext, object: PermissionObject, subject: Subject, record?: RecordValue): Promise<Exclude<WriteMode, "refused">>;
     saveField(ctx: SecurityContext, tx: Tx, change: RecordFieldSave): Promise<void>;
@@ -497,6 +501,7 @@ export interface Records {
 // @public
 export interface RecordStorage<Table extends PgTable = PgTable> {
     columns: Readonly<Record<string, AnyPgColumn>>;
+    expressions?: Readonly<Record<string, SQL>>;
     id: AnyPgColumn;
     money?: Readonly<Record<string, {
         minor: AnyPgColumn;
@@ -512,6 +517,7 @@ export function recordStorage<Table extends PgTable>(input: {
     id: TableColumn<Table>;
     columns: Readonly<Record<string, TableColumn<Table>>>;
     money?: Readonly<Record<string, TableMoneyColumns<Table>>>;
+    expressions?: Readonly<Record<string, SQL>>;
 }): RecordStorage<Table>;
 
 // @public (undocumented)
