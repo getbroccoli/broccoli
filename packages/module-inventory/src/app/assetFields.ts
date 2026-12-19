@@ -1,0 +1,102 @@
+import type { FieldDescription, FieldOptionTone } from "@getbroccoli/sdk/records";
+
+import { ASSET_CONDITIONS, ASSET_STATUSES, type AssetStatus } from "../domain";
+import { CATEGORY_RECORD_TYPE, MODEL_RECORD_TYPE } from "./names";
+
+const STATUS_OPTIONS: Record<AssetStatus, { label: string; tone: FieldOptionTone }> = {
+  IN_STOCK: { label: "In stock", tone: "NEUTRAL" },
+  ASSIGNED: { label: "Assigned", tone: "POSITIVE" },
+  IN_REPAIR: { label: "In repair", tone: "PENDING" },
+  LOST: { label: "Lost", tone: "NEGATIVE" },
+  RETIRED: { label: "Retired", tone: "NEUTRAL" },
+};
+
+const CONDITION_LABELS: Record<(typeof ASSET_CONDITIONS)[number], string> = {
+  NEW: "New",
+  GOOD: "Good",
+  WORN: "Worn",
+  DAMAGED: "Damaged",
+};
+
+/** An asset's condition, as an asset and a holding name it. */
+export const CONDITION_OPTIONS = ASSET_CONDITIONS.map((id) => ({
+  id,
+  label: CONDITION_LABELS[id],
+}));
+
+/** The field only whoever may update every asset reads. */
+export const PURCHASE_PRICE = "purchasePrice";
+
+export const ASSET_FIELDS: FieldDescription[] = [
+  { name: "title", label: "Asset", kind: "text", searchable: true, sortable: true },
+  { name: "tag", label: "Tag", kind: "text", required: true, searchable: true, sortable: true },
+  {
+    name: "model",
+    label: "Model",
+    kind: "link",
+    to: MODEL_RECORD_TYPE,
+    required: true,
+    filterable: true,
+  },
+  {
+    name: "category",
+    label: "Category",
+    kind: "link",
+    to: CATEGORY_RECORD_TYPE,
+    formula: "model.category",
+    filterable: true,
+  },
+  { name: "serialNumber", label: "Serial number", kind: "text", searchable: true },
+  {
+    name: "status",
+    label: "Status",
+    kind: "choice",
+    options: ASSET_STATUSES.map((id) => ({ id, ...STATUS_OPTIONS[id] })),
+    required: true,
+    default: "IN_STOCK",
+    filterable: true,
+    groupable: true,
+  },
+  {
+    name: "condition",
+    label: "Condition",
+    kind: "choice",
+    options: CONDITION_OPTIONS,
+    required: true,
+    default: "GOOD",
+    filterable: true,
+  },
+  { name: "holder", label: "Holder", kind: "person", filterable: true },
+  { name: "holderSince", label: "Since", kind: "date", sortable: true },
+  {
+    name: "returnBy",
+    label: "Return by",
+    kind: "date",
+    filterable: true,
+    sortable: true,
+    pastTone: "NEGATIVE",
+  },
+  { name: "location", label: "Location", kind: "link", to: "location", filterable: true },
+  { name: "purchaseDate", label: "Purchase date", kind: "date", filterable: true, sortable: true },
+  { name: PURCHASE_PRICE, label: "Purchase price", kind: "money", currency: "company" },
+  {
+    name: "warrantyUntil",
+    label: "Warranty until",
+    kind: "date",
+    filterable: true,
+    sortable: true,
+  },
+  { name: "notes", label: "Notes", kind: "markdown" },
+];
+
+/** The fields people edit straight on an asset; the tag goes through its own action. */
+export const EDITABLE_ASSET_FIELDS = [
+  "model",
+  "serialNumber",
+  "condition",
+  "location",
+  "purchaseDate",
+  PURCHASE_PRICE,
+  "warrantyUntil",
+  "notes",
+];

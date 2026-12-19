@@ -1,0 +1,154 @@
+import { isFieldShown } from "@getbroccoli/sdk/customFields";
+
+import { expect, inventory, test } from "#test/support";
+import { inventoryCategories } from "../db";
+import { CATEGORY, SEEDED_CATEGORIES } from "../domain";
+
+test("a Ford Transit Custom van gets tag 00001 and shows the vehicle fields", async ({
+  orm,
+  seed,
+}) => {
+  const { call, as, ports } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  const model = await call(manager, "inventory.addModel", {
+    name: "Ford Transit Custom",
+    manufacturer: "Ford",
+    category: CATEGORY.VEHICLE,
+  });
+
+  const asset = await call(manager, "inventory.addAsset", { model: model!.id });
+
+  expect(asset).toMatchObject({ tag: "00001" });
+  const [row] = await ports.readRecordsByIds(manager, "inventory.Asset", [String(asset!.id)]);
+  expect(row).toMatchObject({
+    title: "Ford Transit Custom · 00001",
+    values: { category: CATEGORY.VEHICLE, status: "IN_STOCK" },
+  });
+  const shown = await shownFields(ports, manager, row!.values);
+  expect(shown).toEqual(expect.arrayContaining(["inventory.vin", "inventory.registration"]));
+  expect(shown).not.toContain("inventory.operatingSystem");
+});
+
+test("each seeded category shows only its own asset fields", async ({ orm, seed }) => {
+  const { call, as, ports } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  const expected: Record<string, string[]> = {
+    [CATEGORY.ELECTRONIC_DEVICE]: ["inventory.operatingSystem"],
+    [CATEGORY.VEHICLE]: [
+      "inventory.vin",
+      "inventory.registration",
+      "inventory.modelYear",
+      "inventory.fuel",
+      "inventory.insurer",
+      "inventory.insurerContact",
+      "inventory.policyNumber",
+    ],
+    [CATEGORY.UNIFORM_AND_WORKWEAR]: ["inventory.uniformType", "inventory.size"],
+    [CATEGORY.SOFTWARE_LICENCE]: ["inventory.version", "inventory.link"],
+  };
+
+  for (const { id: category } of SEEDED_CATEGORIES) {
+    const model = await call(manager, "inventory.addModel", {
+      name: `Model ${category}`,
+      category,
+    });
+    const asset = await call(manager, "inventory.addAsset", { model: model!.id });
+    const [row] = await ports.readRecordsByIds(manager, "inventory.Asset", [String(asset!.id)]);
+    expect(await shownFields(ports, manager, row!.values)).toEqual(expected[category] ?? []);
+  }
+});
+
+test("seeds eight categories with fixed ids", async ({ orm }) => {
+  const rows = await orm.select().from(inventoryCategories).orderBy(inventoryCategories.position);
+
+  expect(rows.map(({ id, name }) => ({ id, name }))).toEqual(
+    SEEDED_CATEGORIES.map(({ id, name }) => ({ id, name })),
+  );
+});
+
+test("numbers tags in turn and skips one already taken", async ({ orm, seed }) => {
+  const { call, as } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  const model = await call(manager, "inventory.addModel", {
+    name: "Laptop",
+    category: CATEGORY.OTHER,
+  });
+
+  await call(manager, "inventory.addAsset", { model: model!.id, tag: " 00002 " });
+  const first = await call(manager, "inventory.addAsset", { model: model!.id });
+  const second = await call(manager, "inventory.addAsset", { model: model!.id });
+
+  expect([first!.tag, second!.tag]).toEqual(["00001", "00003"]);
+});
+
+test("an add that fails takes no number", async ({ orm, seed }) => {
+  const { call, as } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  const model = await call(manager, "inventory.addModel", {
+    name: "Laptop",
+    category: CATEGORY.OTHER,
+  });
+  const missingLocation = "0193f1c4-0000-7000-8000-000000000000";
+
+  await expect(
+    call(manager, "inventory.addAsset", { model: model!.id, location: missingLocation }),
+  ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  const asset = await call(manager, "inventory.addAsset", { model: model!.id });
+
+  expect(asset!.tag).toBe("00001");
+});
+
+test("refuses a tag another asset holds, when adding and when changing it", async ({
+  orm,
+  seed,
+}) => {
+  const { call, as } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  const model = await call(manager, "inventory.addModel", {
+    name: "Laptop",
+    category: CATEGORY.OTHER,
+  });
+  await call(manager, "inventory.addAsset", { model: model!.id, tag: "00042" });
+  const other = await call(manager, "inventory.addAsset", { model: model!.id, tag: "00043" });
+  const taken = { code: "CONFLICT", message: "Tag 00042 is taken." };
+
+  await expect(
+    call(manager, "inventory.addAsset", { model: model!.id, tag: "00042" }),
+  ).rejects.toMatchObject(taken);
+  await expect(
+    call(manager, "inventory.setAssetTag", { assetId: other!.id, tag: "00042" }),
+  ).rejects.toMatchObject(taken);
+});
+
+test("a new tag retitles the asset", async ({ orm, seed }) => {
+  const { call, as, ports } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  const model = await call(manager, "inventory.addModel", {
+    name: "Laptop",
+    category: CATEGORY.OTHER,
+  });
+  const asset = await call(manager, "inventory.addAsset", { model: model!.id });
+
+  await call(manager, "inventory.setAssetTag", { assetId: asset!.id, tag: "LAP-7" });
+
+  const [row] = await ports.readRecordsByIds(manager, "inventory.Asset", [String(asset!.id)]);
+  expect(row).toMatchObject({ title: "Laptop · LAP-7", values: { tag: "LAP-7" } });
+});
+
+type Ports = Awaited<ReturnType<typeof inventory>>["ports"];
+
+/** The module fields the asset page shows for a record with these values, as the web decides. */
+async function shownFields(
+  ports: Ports,
+  ctx: Parameters<Ports["listRecordTypes"]>[0],
+  values: Record<string, unknown>,
+): Promise<string[]> {
+  const types = await ports.listRecordTypes(ctx);
+  const asset = types.find(({ recordType }) => recordType === "inventory.Asset")!;
+  return asset.fields
+    .filter(
+      ({ name, shownWhen }) =>
+        name.startsWith("inventory.") && shownWhen && isFieldShown({ shownWhen }, values),
+    )
+    .map(({ name }) => name);
+}
