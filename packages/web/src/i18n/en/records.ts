@@ -107,6 +107,8 @@ export const recordsEn = {
   "records.import.review.hint":
     "Fix a problem in the file and upload it again, or leave it: rows with problems are skipped.",
   "records.import.review.notCreated": "{count} created. The rows above weren’t created.",
+  "records.import.review.newRecords": "Creates these first: {records}",
+  "records.import.review.newRecord": "{title} (new {lowerField})",
   "records.import.footer": "{ready} ready · {skipped} skipped",
   "records.import.back": "Back",
   "records.import.next": "Next",
@@ -128,6 +130,8 @@ export const recordsEn = {
   "records.import.problem.date": "{field}: “{cell}” isn’t a date",
   "records.import.problem.flag": "{field}: “{cell}” isn’t yes or no",
   "records.import.problem.notCreated": "Couldn’t create this row",
+  "records.import.problem.ambiguous": "More than one {lowerField} “{cell}”",
+  "records.import.problem.person": "Nobody with this email",
   "records.import.problem.customFields": "Created without its custom fields",
   "records.import.problem.customFieldsBecause": "Created without its custom fields: {cell}",
   "records.import.refusal.unsupportedFile":

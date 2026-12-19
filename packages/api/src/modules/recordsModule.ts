@@ -6,7 +6,7 @@ import type { BuiltInModuleManifest } from "../core/moduleManifest";
 import {
   type ReadEmployeesByUser,
   type ReadLabels,
-  type RecordImportDependencies,
+  type RecordImportInputs,
   recordsManifest,
 } from "../core/records";
 import { createRecordPersonNames } from "./employees";
@@ -21,7 +21,7 @@ export function recordsModule(
   saveField: Records["saveField"],
   historyCauseLabels: Readonly<Record<string, string>>,
   companyCurrency: CompanyCurrency,
-  imports: Pick<RecordImportDependencies, "decisions" | "setFields" | "customFieldIds">,
+  imports: RecordImportInputs,
 ): BuiltInModuleManifest {
   return recordsManifest(
     core,

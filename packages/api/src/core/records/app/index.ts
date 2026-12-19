@@ -59,5 +59,6 @@ export {
   IMPORT_MAX_COLUMNS,
   IMPORT_MAX_ROWS,
   type RecordImportDependencies,
+  type RecordImportInputs,
   type RecordImportService,
 } from "./recordImportService";

@@ -21,7 +21,11 @@ test("an item owner reads, reviews and creates items from a CSV file", async ({ 
 
   expect(read.status).toBe(200);
   expect(read.headers.get("cache-control")).toBe("no-store");
-  expect(file).toMatchObject({ mapping: { reference: 0, points: 1 }, rows: file.rows });
+  expect(file).toMatchObject({
+    mapping: { reference: 0, points: 1 },
+    rows: file.rows,
+    labels: { reference: "Reference", asset: "Asset" },
+  });
   expect(review.status).toBe(200);
   expect(await review.json()).toMatchObject({
     rows: [
@@ -31,6 +35,33 @@ test("an item owner reads, reviews and creates items from a CSV file", async ({ 
   });
   expect(create.status).toBe(200);
   expect(await create.json()).toMatchObject({ created: 1, problems: [{ row: 3 }] });
+});
+
+test("names each missing asset once and matches a coordinator by work email", async ({ env }) => {
+  await env.seed.owner();
+  const sam = await env.seed.employee({ firstName: "Sam", email: "sam@example.com" });
+  const { browser } = await signInEmployee(env, "Ida", [
+    "acme.example.ITEM_OWNER",
+    "acme.example.ASSET_MANAGER",
+  ]);
+  const sheet =
+    "Reference,Asset,Coordinator\nPump,Crane,Sam@example.com\nValve,Crane,sam@example.com";
+
+  const read = await browser.post(FILE_PATH, Buffer.from(sheet));
+  const file = (await read.json()) as { mapping: object; rows: string[][] };
+  const review = await browser.post(`${IMPORT_PATH}/review`, {
+    recordType: ITEM_TYPE,
+    mapping: file.mapping,
+    rows: file.rows,
+  });
+
+  expect(await review.json()).toMatchObject({
+    rows: [
+      { row: 2, values: { coordinator: sam.id }, problems: [] },
+      { row: 3, values: { coordinator: sam.id }, problems: [] },
+    ],
+    newRecords: [{ field: "asset", title: "Crane", values: {} }],
+  });
 });
 
 test("refuses a file sent without a browser session", async ({ env }) => {

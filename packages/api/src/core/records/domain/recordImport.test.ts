@@ -26,6 +26,14 @@ const cost: FieldDescription = { name: "cost", label: "Cost", kind: "money", cur
 const date: FieldDescription = { name: "date", label: "Due date", kind: "date" };
 const flag: FieldDescription = { name: "urgent", label: "Urgent", kind: "boolean" };
 const fields = [reference, status, points, cost, date, flag];
+const model: FieldDescription = { name: "model", label: "Model", kind: "link", to: "acme.Model" };
+const holder: FieldDescription = { name: "holder", label: "Holder", kind: "person" };
+const manufacturer = {
+  name: "model.manufacturer",
+  label: "Model manufacturer",
+  kind: "text" as const,
+  ofNewRecord: { link: "model", field: "manufacturer" },
+};
 
 describe("importColumnsOf", () => {
   it("reads the first row as headers and a few cells below as samples", () => {
@@ -135,6 +143,7 @@ describe("reviewImportRows", () => {
         urgent: true,
       },
       problems: [],
+      newRecords: [],
     });
   });
 
@@ -221,6 +230,68 @@ describe("reviewImportRows", () => {
     expect(row!.problems).toEqual([
       { field: "reference", code: "REQUIRED_VALUE_MISSING", text: "" },
     ]);
+  });
+
+  it("fills a link with the record whose title is the cell's exact text", () => {
+    const matches = { model: new Map([["Dell XPS 15", ["model-1"]]]) };
+
+    const [row] = reviewImportRows([["Dell XPS 15"]], { model: 0 }, [model], "GBP", matches);
+
+    expect(row!.values).toEqual({ model: "model-1" });
+    expect(row!.problems).toEqual([]);
+  });
+
+  it("reports a link cell no title matches, or one two records share", () => {
+    const matches = { model: new Map([["Dell XPS 15", ["model-1", "model-2"]]]) };
+
+    const rows = reviewImportRows(
+      [["dell xps 15"], ["Dell XPS 15"]],
+      { model: 0 },
+      [model],
+      "GBP",
+      matches,
+    );
+
+    expect(rows.map(({ problems }) => problems)).toEqual([
+      [{ field: "model", code: "LINKED_RECORD_NOT_FOUND", text: "dell xps 15" }],
+      [{ field: "model", code: "LINKED_RECORD_AMBIGUOUS", text: "Dell XPS 15" }],
+    ]);
+  });
+
+  it("fills a person with the employee whose work email the cell holds, ignoring case", () => {
+    const matches = { holder: new Map([["sam@acme.test", ["employee-1"]]]) };
+
+    const rows = reviewImportRows(
+      [["Sam@Acme.test"], ["nobody@acme.test"]],
+      { holder: 0 },
+      [holder],
+      "GBP",
+      matches,
+    );
+
+    expect(rows[0]!.values).toEqual({ holder: "employee-1" });
+    expect(rows[1]!.problems).toEqual([
+      { field: "holder", code: "PERSON_NOT_FOUND", text: "nobody@acme.test" },
+    ]);
+  });
+
+  it("names a missing linked record as new when its link creates missing records, with its own columns", () => {
+    const fields = [{ ...model, createsMissing: true }, manufacturer];
+
+    const [row] = reviewImportRows(
+      [["MacBook Pro 14", "Apple"]],
+      { model: 0, "model.manufacturer": 1 },
+      fields,
+      "GBP",
+      { model: new Map() },
+    );
+
+    expect(row).toEqual({
+      row: 2,
+      values: {},
+      problems: [],
+      newRecords: [{ field: "model", title: "MacBook Pro 14", values: { manufacturer: "Apple" } }],
+    });
   });
 
   it("skips rows without any value", () => {

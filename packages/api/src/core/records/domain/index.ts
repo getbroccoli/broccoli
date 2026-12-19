@@ -66,7 +66,16 @@ export {
   reviewImportRows,
   type ImportColumn,
   type ImportColumns,
+  type ImportField,
   type ImportProblem,
   type ImportProblemCode,
   type ImportRowReview,
+  type NewLinkedRecord,
 } from "./recordImport";
+export {
+  importCellTexts,
+  newLinkedRecords,
+  newRecordKey,
+  type ImportCellTexts,
+  type ImportMatches,
+} from "./importMatches";

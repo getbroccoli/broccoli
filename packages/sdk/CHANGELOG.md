@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.1.53
+
+### Added
+
+- `RecordCreate.createsMissing`: link fields for which an import creates the linked records no title matches, once per name, through the linked type's own `create`, before the rows that name them. Each lists the linked type's `create` fields more import columns may fill.
+
+### Changed
+
+- Imports read link fields by the linked record's exact title and person fields by work email, so `create.run` may get a linked record's id or a person's employee id. A title or email that matches nothing, or several records, is a problem on its row.
+
+### What to change in your module
+
+- Nothing required. A record type whose `create.fields` names a link or person field now gets those columns in imports: check the id in `run` as your own edits do, and set `"sdk": "^0.1.53"`. Add `createsMissing` to a link whose missing records an import should add.
+
 ## 0.1.52
 
 ### Added

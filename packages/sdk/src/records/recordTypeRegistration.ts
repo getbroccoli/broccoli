@@ -459,9 +459,15 @@ export interface RecordCreate {
   fields: readonly string[];
   /**
    * Creates one record inside `tx` and returns its id. Each value is in its field's saved form (a
-   * choice's option id, a `YYYY-MM-DD` date, money as `MoneyJson`); a field left out has no value,
-   * and core saves the type's custom fields itself. It checks the caller's permission and the
-   * module's rules, refusing with an `ApplicationError`.
+   * choice's option id, a `YYYY-MM-DD` date, money as `MoneyJson`, a link's record id, a person's
+   * employee id); a field left out has no value, and core saves the type's custom fields itself. It
+   * checks the caller's permission and the module's rules, refusing with an `ApplicationError`.
    */
   run: (ctx: SecurityContext, tx: Tx, values: Readonly<Record<string, unknown>>) => Promise<string>;
+  /**
+   * Link fields, by name, for which an import creates a linked record no title matches, once per
+   * name, through the linked type's own `create`. Each lists the linked type's `create` fields that
+   * more columns of the import may fill, such as a model's manufacturer; often none.
+   */
+  createsMissing?: Readonly<Record<string, readonly string[]>>;
 }

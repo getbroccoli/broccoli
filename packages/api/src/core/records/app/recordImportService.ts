@@ -1,6 +1,7 @@
 import { ApplicationError, invalidInput, type Logger } from "@getbroccoli/sdk";
 import { DecisionsError, type Decisions } from "@getbroccoli/sdk/ai";
 import type { Transact } from "@getbroccoli/sdk/db";
+import type { Employees } from "@getbroccoli/sdk/employees";
 import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import type {
   FieldDescription,
@@ -15,34 +16,39 @@ import { readSpreadsheet } from "../../../utils";
 import {
   columnsByHeader,
   IMPORT_UNMASKED_KEYS,
-  IMPORTABLE_KINDS,
   importColumnsOf,
   importQuestions,
+  newLinkedRecords,
+  newRecordKey,
   readImportAnswers,
   registrationOf,
   reviewImportRows,
   type ImportColumn,
   type ImportColumns,
+  type ImportField,
+  type ImportProblem,
   type ImportRowReview,
+  type NewLinkedRecord,
 } from "../domain";
-import { createImportedRecordCreator } from "./importedRecordCreator";
+import { createImportedRecordCreator, type ImportedRecordCreator } from "./importedRecordCreator";
+import { createImportLinkService } from "./importLinkService";
 import { portGranted, takesImports } from "./recordPortService";
 
 /**
  * Creates records of a type from a spreadsheet, for callers whose grants let them create its
  * records: read the file and suggest which column fills which field, review every row, then
  * create the rows without problems. Nothing is kept between the steps: each one gets the rows.
+ * Link cells name records by exact title and person cells people by work email.
  */
 export interface RecordImportService {
   /** The file's first sheet: its columns, the rows below its header and the suggested mapping. */
   readFile(ctx: SecurityContext, recordType: RecordType, bytes: Uint8Array): Promise<ImportFile>;
   /** Every row that holds a value, as the record it creates, with its problems. */
-  review(
-    ctx: SecurityContext,
-    recordType: RecordType,
-    input: ImportInput,
-  ): Promise<ImportRowReview[]>;
-  /** Creates each row without problems, one transaction each; returns the rows left with problems. */
+  review(ctx: SecurityContext, recordType: RecordType, input: ImportInput): Promise<ImportReview>;
+  /**
+   * Creates the new linked records the rows without problems name, then each of those rows, one
+   * transaction each; returns the rows left with problems.
+   */
   create(ctx: SecurityContext, recordType: RecordType, input: ImportInput): Promise<ImportResult>;
 }
 
@@ -56,10 +62,18 @@ export interface ImportFile {
   rows: string[][];
   /** The names of the fields a column may fill, in the type's order. */
   fields: string[];
+  /** Each of those fields' label, including the columns of a new linked record. */
+  labels: Record<string, string>;
   /** The suggested column of each field. */
   mapping: ImportColumns;
   /** Who suggested the mapping: the AI, or header names when AI is off. */
   mappedBy: "MAPPED_BY_AI" | "MAPPED_BY_HEADER_NAMES";
+}
+
+export interface ImportReview {
+  rows: ImportRowReview[];
+  /** The linked records the ready rows name that no title matches, once each, created first. */
+  newRecords: NewLinkedRecord[];
 }
 
 export interface ImportInput {
@@ -84,7 +98,15 @@ export interface RecordImportDependencies {
   setFields: Records["setFields"];
   /** The ids of the custom fields the type serves now; core saves those, never the module. */
   customFieldIds: (recordType: RecordType) => readonly string[];
+  /** Finds the people person cells name by work email. */
+  employees: Pick<Employees, "list">;
 }
+
+/** What the import takes from other modules and the AI, given by whoever composes the records. */
+export type RecordImportInputs = Pick<
+  RecordImportDependencies,
+  "decisions" | "setFields" | "customFieldIds" | "employees"
+>;
 
 /** Within Setup's import limits, so a whole file is reviewed and created in one request. */
 export const IMPORT_MAX_ROWS = 10_000;
@@ -93,20 +115,24 @@ export const IMPORT_MAX_COLUMNS = 100;
 export function createRecordImportService(deps: RecordImportDependencies): RecordImportService {
   const { registry, logger, companyCurrency } = deps;
   const creator = createImportedRecordCreator(deps);
+  const links = createImportLinkService(deps);
   const importable = async (ctx: SecurityContext, recordType: RecordType) => {
     const registration = await requireImport(ctx, registry, recordType);
     return {
       registration,
-      fields: importableFields(registration, deps.customFieldIds(recordType)),
+      fields: await links.importFields(ctx, registration, deps.customFieldIds(recordType)),
     };
   };
-  const reviewRows = async (ctx: SecurityContext, fields: FieldDescription[], input: ImportInput) =>
-    reviewImportRows(
+  const reviewRows = async (ctx: SecurityContext, fields: ImportField[], input: ImportInput) => {
+    const mapping = checkedMapping(input.mapping, fields);
+    return reviewImportRows(
       input.rows,
-      checkedMapping(input.mapping, fields),
+      mapping,
       fields,
       await companyCurrency.read(ctx),
+      await links.match(ctx, input.rows, mapping, fields),
     );
+  };
   return {
     async readFile(ctx, recordType, bytes) {
       const { fields } = await importable(ctx, recordType);
@@ -127,12 +153,14 @@ export function createRecordImportService(deps: RecordImportDependencies): Recor
         columns,
         rows: sheet.rows.slice(1),
         fields: fields.map(({ name }) => name),
+        labels: Object.fromEntries(fields.map(({ name, label }) => [name, label])),
         ...suggested,
       };
     },
     async review(ctx, recordType, input) {
       const { fields } = await importable(ctx, recordType);
-      return reviewRows(ctx, fields, input);
+      const rows = await reviewRows(ctx, fields, input);
+      return { rows, newRecords: newLinkedRecords(rows) };
     },
     async create(ctx, recordType, input) {
       const { registration, fields } = await importable(ctx, recordType);
@@ -143,8 +171,11 @@ export function createRecordImportService(deps: RecordImportDependencies): Recor
       };
       const problems: ImportRowReview[] = [];
       let created = 0;
+      const rows = await reviewRows(ctx, fields, input);
+      const linked = await createLinkedRecords(ctx, creator, registry, fields, rows);
       // shortcut: one request creates up to IMPORT_MAX_ROWS rows in turn; move to a job if files grow.
-      for (const row of await reviewRows(ctx, fields, input)) {
+      for (const reviewed of rows) {
+        const row = withLinkedIds(reviewed, linked);
         if (row.problems.length > 0) {
           problems.push(row);
           continue;
@@ -154,7 +185,13 @@ export function createRecordImportService(deps: RecordImportDependencies): Recor
         if (result.problem) problems.push({ ...row, problems: [result.problem] });
       }
       logger.info(
-        { userId: ctx.user?.userId, recordType, created, problems: problems.length },
+        {
+          userId: ctx.user?.userId,
+          recordType,
+          created,
+          linkedCreated: [...linked.values()].filter((made) => "id" in made).length,
+          problems: problems.length,
+        },
         "Imported records",
       );
       return { created, problems };
@@ -181,19 +218,40 @@ async function requireImport(
   return registration;
 }
 
-/**
- * The port's fields a cell can fill: those of a kind read from text that the type creates records
- * with or that are its custom fields. The title field needs a value, as every record shows one.
- */
-function importableFields(
-  registration: RecordTypeRegistration,
-  customIds: readonly string[],
-): FieldDescription[] {
-  const port = registration.port!;
-  const filled = new Set([...registration.create!.fields, ...customIds]);
-  return port.fields
-    .filter(({ name, kind }) => IMPORTABLE_KINDS.has(kind) && filled.has(name))
-    .map((field) => (field.name === port.title ? { ...field, required: true } : field));
+/** A new linked record's id or problem, by its link field and title. */
+type LinkedRecords = ReadonlyMap<string, { id: string } | { problem: ImportProblem }>;
+
+/** Creates each new linked record the ready rows name, before any row that names it. */
+async function createLinkedRecords(
+  ctx: SecurityContext,
+  creator: ImportedRecordCreator,
+  registry: RecordTypeRegistry,
+  fields: readonly ImportField[],
+  rows: readonly ImportRowReview[],
+): Promise<LinkedRecords> {
+  const made = new Map<string, { id: string } | { problem: ImportProblem }>();
+  for (const record of newLinkedRecords(rows)) {
+    const recordType = fields.find(({ name }) => name === record.field)!.to as RecordType;
+    const registration = registrationOf(registry, recordType)!;
+    made.set(
+      newRecordKey(record),
+      await creator.createLinked(ctx, { recordType, registration }, record),
+    );
+  }
+  return made;
+}
+
+/** The row with each new linked record's id as its link's value, or the problem creating it met. */
+function withLinkedIds(row: ImportRowReview, linked: LinkedRecords): ImportRowReview {
+  if (row.problems.length > 0) return row;
+  const values = { ...row.values };
+  const problems: ImportProblem[] = [];
+  for (const record of row.newRecords) {
+    const made = linked.get(newRecordKey(record))!;
+    if ("id" in made) values[record.field] = made.id;
+    else problems.push(made.problem);
+  }
+  return { ...row, values, problems };
 }
 
 /** The file's first sheet that holds a value, within the import's limits. */
