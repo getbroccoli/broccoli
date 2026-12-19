@@ -18,6 +18,8 @@ import { agentConnectionService } from "./agentConnectionService";
 import { fileStorage } from "./statelessServices";
 import { testTransactor } from "./testTransactor";
 
+export { withFormulaFields } from "../../src/core/records";
+
 /** The records handle, reading history and attachments of `recordTypes`. */
 export function recordsHandle(orm: Orm, recordTypes: RecordTypeRegistry = {}): Records {
   const logger = createLogger("silent");

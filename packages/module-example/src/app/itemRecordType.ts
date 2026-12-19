@@ -1,6 +1,6 @@
 import { parseUuid } from "@getbroccoli/sdk";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
-import { sql } from "@getbroccoli/sdk/db";
+import { eq, sql } from "@getbroccoli/sdk/db";
 import { moneyJson } from "@getbroccoli/sdk/money";
 import {
   countRecords,
@@ -17,7 +17,7 @@ import {
 } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import { exampleItems, type Item, ITEM_STATUSES, itemRepository } from "../db";
+import { exampleAssets, exampleItems, type Item, ITEM_STATUSES, itemRepository } from "../db";
 
 /** Items' permission object; an item's subject is its assignee. */
 export const ITEM = "acme.example.item";
@@ -80,6 +80,14 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
       points: exampleItems.points,
     },
     money: { cost: { minor: exampleItems.costMinor, currency: exampleItems.costCurrency } },
+    // shortcut: an item reader without the asset grant can probe asset names through this filter;
+    // fine for demo assets, grant asset reads to every item reader before copying it.
+    expressions: {
+      assetName: sql`(${orm
+        .select({ name: exampleAssets.name })
+        .from(exampleAssets)
+        .where(eq(exampleAssets.id, exampleItems.assetId))})`,
+    },
   });
   const listSource: RecordListSource<typeof exampleItems> = {
     db: orm,
@@ -167,6 +175,13 @@ const STATUS_OPTIONS = ITEM_STATUSES.map((id) => ({ id, label: STATUS_LABELS[id]
 const ITEM_FIELDS: FieldDescription[] = [
   { name: "reference", label: "Reference", kind: "text", filterable: true },
   { name: "asset", label: "Asset", kind: "link", to: "acme.example.Asset", filterable: true },
+  {
+    name: "assetName",
+    label: "Asset name",
+    kind: "text",
+    formula: "asset.name",
+    filterable: true,
+  },
   { name: "location", label: "Location", kind: "link", to: "location", filterable: true },
   { name: "assignee", label: "Assignee", kind: "person", filterable: true, groupable: true },
   { name: "coordinator", label: "Coordinator", kind: "person", filterable: true },

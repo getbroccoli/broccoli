@@ -33,6 +33,7 @@ export const CREATED_BY: ListField = {
   sortable: false,
   searchable: false,
   groupable: false,
+  formula: null,
   to: null,
   required: false,
   default: null,

@@ -23,8 +23,11 @@ export function fieldValueOf<Table extends PgTable>(
   name: string,
 ): FieldValue | undefined {
   const { fields, customFields: customColumn } = source;
-  const { columns, money } = "storage" in source ? source.storage : source;
+  const { columns, money, expressions } = "storage" in source ? source.storage : source;
   const kind = fields.find((field) => field.name === name)?.kind;
+  const expression =
+    expressions && Object.hasOwn(expressions, name) ? expressions[name] : undefined;
+  if (expression && kind !== "money") return { kind, expression, isCustom: false };
   const pair = money && Object.hasOwn(money, name) ? money[name] : undefined;
   if (kind === "money") {
     if (!pair?.minor || !pair?.currency) {

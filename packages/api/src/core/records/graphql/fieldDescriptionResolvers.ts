@@ -24,6 +24,7 @@ export function fieldDescriptionResolvers(
       sortable: ({ sortable }) => sortable ?? false,
       searchable: ({ searchable }) => searchable ?? false,
       groupable: ({ groupable }) => groupable ?? false,
+      formula: ({ formula }) => formula ?? null,
     },
   };
 }

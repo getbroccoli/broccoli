@@ -42,6 +42,7 @@ export {
   type RecordAttachmentHandleDependencies,
 } from "./recordsHandle";
 export { createWriteModeService, type WriteModeService } from "./writeModeService";
+export { withFormulaFields } from "./withFormulaFields";
 export {
   createRecordPortService,
   MAX_RECORD_READ_IDS,

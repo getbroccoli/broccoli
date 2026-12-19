@@ -1,5 +1,6 @@
 import type { CustomFieldDeclaration } from "@getbroccoli/sdk/customFields";
 import type {
+  FieldDescription,
   RecordPort,
   RecordTypeRegistration,
   RecordTypeRegistry,
@@ -7,6 +8,7 @@ import type {
 import { checkEach, isNamespacedBy, moduleProblem } from "../../../utils";
 import { editableFieldsOf } from "./editableFieldsOf";
 import { fieldProblem } from "./fieldProblem";
+import { formulaFieldProblem } from "./formulaFieldProblem";
 import { portReferences } from "./withPortReferences";
 
 /** A module as the port check reads it: its id, the modules it depends on and its record types. */
@@ -34,14 +36,14 @@ export function checkRecordPorts(
       registration,
     })),
   );
-  const owners = new Map<string, { moduleId: string | null; ported: boolean }>([
+  const owners = new Map<string, PortOwner>([
     ...Object.entries(core).map(
       ([recordType, registration]) =>
-        [recordType, { moduleId: null, ported: Boolean(registration?.port) }] as const,
+        [recordType, { moduleId: null, ...portOf(registration) }] as const,
     ),
     ...declared.map(
       ({ module, recordType, registration }) =>
-        [recordType, { moduleId: module.id, ported: Boolean(registration?.port) }] as const,
+        [recordType, { moduleId: module.id, ...portOf(registration) }] as const,
     ),
   ]);
   checkEach(declared, ({ module, recordType, registration }) =>
@@ -49,8 +51,13 @@ export function checkRecordPorts(
   );
 }
 
-/** Each record type's module, null for core's own, and whether it has a port. */
-type PortOwners = ReadonlyMap<string, { moduleId: string | null; ported: boolean }>;
+/** Each record type's module, null for core's own, whether it has a port, and its port's fields. */
+type PortOwner = { moduleId: string | null; ported: boolean; fields?: readonly FieldDescription[] };
+type PortOwners = ReadonlyMap<string, PortOwner>;
+
+function portOf(registration: RecordTypeRegistration | undefined) {
+  return { ported: Boolean(registration?.port), fields: registration?.port?.fields };
+}
 
 function checkManagedFields(
   module: PortModule,
@@ -112,12 +119,38 @@ function checkRecordType(
     );
   };
   checkPort(registration.port, refuse, reaches);
+  checkFormulaFields(registration, refuse, (to) => (to ? owners.get(to)?.fields : undefined));
   checkReadOnlyFields(registration, refuse);
   checkEditableColumns(module, recordType, registration);
   for (const [field, reference] of Object.entries(portReferences(registration.port.fields))) {
     const declared = registration.references?.[field];
     if (declared !== undefined && declared !== reference) {
       throw refuse(`field ${field} must reference ${reference}, as its port field does`);
+    }
+  }
+}
+
+/** Refuses a formula field the type cannot read, naming the field, and an expression for no formula field. */
+function checkFormulaFields(
+  registration: RecordTypeRegistration,
+  refuse: (reason: string) => Error,
+  linkedFields: (recordType: string | undefined) => readonly FieldDescription[] | undefined,
+): void {
+  const port = registration.port!;
+  for (const field of port.fields) {
+    if (field.formula === undefined) continue;
+    const reason = formulaFieldProblem(
+      { ...field, formula: field.formula },
+      port,
+      editableFieldsOf(registration),
+      linkedFields,
+    );
+    if (reason) throw refuse(`field ${field.name} ${reason}`);
+  }
+  // A list reads an expression before a column, so one on a stored field would filter by other values.
+  for (const name of Object.keys(port.storage?.expressions ?? {})) {
+    if (port.fields.find((field) => field.name === name)?.formula === undefined) {
+      throw refuse(`names an expression for ${name}, which is no formula field`);
     }
   }
 }

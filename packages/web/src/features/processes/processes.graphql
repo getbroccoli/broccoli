@@ -76,6 +76,7 @@ query RecordListType {
       sortable
       searchable
       groupable
+      formula
       to
       required
       default

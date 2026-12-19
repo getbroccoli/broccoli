@@ -82,6 +82,7 @@ test("describes only the record types the caller may read", async ({ env }) => {
               kind: "LINK",
               to: "acme.example.Asset",
             },
+            { ...fieldDefaults, name: "assetName", label: "Asset name", kind: "TEXT" },
             {
               ...fieldDefaults,
               name: "location",
