@@ -27,7 +27,7 @@ export const myInventoryPage: AppPageDeclaration = {
       mineTab: { type: "Tab", props: { label: "My assets", count: true }, children: ["mine"] },
       teamTab: {
         type: "Tab",
-        props: { label: "My team", count: true },
+        props: { label: "My team", count: true, hideWhenEmpty: true },
         children: ["team"],
       },
       mine: assetList({

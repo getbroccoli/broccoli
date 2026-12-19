@@ -40,7 +40,7 @@ export const myAssetPage: AppPageDeclaration = {
       },
       manuals: {
         type: "Button",
-        props: { label: "Manuals on the model page" },
+        props: { label: "Manuals on the model page", variant: "secondary" },
         on: {
           press: {
             action: "call",
