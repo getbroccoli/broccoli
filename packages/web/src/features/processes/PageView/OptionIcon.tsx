@@ -1,28 +1,37 @@
 import { createElement, useEffect, useState } from "react";
 
-import { hasPhosphorIcon, loadPhosphorIcon, type OptionIconComponent } from "./optionIcon";
+import {
+  hasPhosphorIcon,
+  iconToDraw,
+  loadPhosphorIcon,
+  type OptionIconComponent,
+} from "./optionIcon";
+
+type Props = { name?: string | null };
 
 /** A choice option's Phosphor icon, or nothing when it has none or the name is not one. */
-export function OptionIcon({ name }: { name?: string | null }) {
+export function OptionIcon({ name }: Props) {
   const icon = useOptionIcon(name);
-  if (!name || !hasPhosphorIcon(name)) return null;
-  if (!icon) return <span aria-hidden className="inline-block size-4 shrink-0" />;
+  if (!icon) {
+    if (!name || !hasPhosphorIcon(name)) return null;
+    return <span aria-hidden className="inline-block size-4 shrink-0" />;
+  }
   return createElement(icon, { "aria-hidden": true, className: "size-4 shrink-0" });
 }
 
-/** The icon once its chunk has loaded; null while it loads or when the name is not one. */
+/** The icon for this name once its chunk has loaded; never the icon loaded for another name. */
 function useOptionIcon(name: string | null | undefined): OptionIconComponent | null {
   const known = name && hasPhosphorIcon(name) ? name : null;
-  const [icon, setIcon] = useState<OptionIconComponent | null>(null);
+  const [held, setHeld] = useState<{ name: string; icon: OptionIconComponent } | null>(null);
   useEffect(() => {
     if (!known) return;
     let cancelled = false;
-    void loadPhosphorIcon(known).then((loaded) => {
-      if (!cancelled) setIcon(loaded);
+    void loadPhosphorIcon(known).then((icon) => {
+      if (!cancelled && icon) setHeld({ name: known, icon });
     });
     return () => {
       cancelled = true;
     };
   }, [known]);
-  return known ? icon : null;
+  return iconToDraw(known, held);
 }

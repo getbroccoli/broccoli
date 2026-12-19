@@ -19,6 +19,19 @@ it("accepts a Note and a Menu that opens a Set status sub-menu", () => {
   expect(parsePageSpec({ root: "page", elements }, { kind: "app" }).problem).toBeNull();
 });
 
+it("accepts two sub-menus in one menu", () => {
+  const elements = {
+    page: { type: "Page", props: { title: "Item" }, slots: { actions: ["menu"] } },
+    menu: { type: "Menu", props: { label: "Item actions" }, children: ["setStatus", "setOwner"] },
+    setStatus: { type: "Menu", props: { label: "Set status" }, children: ["done"] },
+    setOwner: { type: "Menu", props: { label: "Set owner" }, children: ["me"] },
+    done: { type: "Button", props: { label: "Done" } },
+    me: { type: "Button", props: { label: "Me" } },
+  };
+
+  expect(parsePageSpec({ root: "page", elements }, { kind: "app" }).problem).toBeNull();
+});
+
 it("refuses a sub-menu without a label", () => {
   const elements = {
     page: { type: "Page", props: { title: "Item" }, slots: { actions: ["menu"] } },

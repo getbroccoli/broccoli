@@ -5,7 +5,7 @@
 ### Added
 
 - `Note`: an info line with an information icon. Its `text` may be literal or read from the page's state. It changes nothing.
-- A `Menu` may hold one sub-menu. The child's label is the item, with a ›, and its buttons open beside it. A sub-menu needs a label and holds only buttons.
+- A `Menu` may hold sub-menus, one level deep. Each child's label is the item, with a ›, and its buttons open beside it. A sub-menu needs a label and holds only buttons.
 - `DropdownMenuSub`, `DropdownMenuSubTrigger` and `DropdownMenuSubContent` are exported for that sub-menu.
 
 ### Changed

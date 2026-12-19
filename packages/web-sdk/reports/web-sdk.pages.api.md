@@ -431,7 +431,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: true;
         readonly events: readonly [];
-        readonly description: "An overflow menu (`^0.1.24`) of Button children, or of one sub-menu (`^0.1.49`), in the Page actions or RecordList actions and bulkActions slots. Its screen-reader label defaults to \"More actions\". Each shown Button is a menu item with its own press action. A Menu child is a sub-menu: its label is the item, with a ›, and its Buttons open beside it. A sub-menu needs a label and holds only Buttons.";
+        readonly description: "An overflow menu (`^0.1.24`) of Button children, or of sub-menus one level deep (`^0.1.49`), in the Page actions or RecordList actions and bulkActions slots. Its screen-reader label defaults to \"More actions\". Each shown Button is a menu item with its own press action. A Menu child is a sub-menu: its label is the item, with a ›, and its Buttons open beside it. A sub-menu needs a label and holds only Buttons.";
     };
     readonly Dialog: {
         readonly props: z.ZodObject<{

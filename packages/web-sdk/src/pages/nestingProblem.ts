@@ -95,7 +95,7 @@ function subMenusOf(elements: Record<string, PageElement>): Set<string> {
   return nested;
 }
 
-/** Whether a parent may hold this child. A sub-menu holds Buttons; a menu also holds one sub-menu. */
+/** Whether a parent may hold this child. A sub-menu holds Buttons; a menu also holds sub-menus. */
 function childFits(parent: string, child: string, nestedMenu: boolean): boolean {
   if (parent === "Menu") return child === "Button" || (child === "Menu" && !nestedMenu);
   return child !== "Menu";

@@ -23,6 +23,18 @@ export function hasPhosphorIcon(name: string | null | undefined): boolean {
 
 const loaded = new Map<string, OptionIconComponent>();
 
+/**
+ * The icon already loaded for this name. A held icon is used only when it is this name,
+ * so a new label never keeps the previous icon.
+ */
+export function iconToDraw(
+  name: string | null | undefined,
+  held: { name: string; icon: OptionIconComponent } | null,
+): OptionIconComponent | null {
+  if (typeof name !== "string" || !hasPhosphorIcon(name)) return null;
+  return loaded.get(name) ?? (held?.name === name ? held.icon : null);
+}
+
 /** The named Phosphor icon, or null when the name is not one. */
 export function loadPhosphorIcon(name: string): Promise<OptionIconComponent | null> {
   const cached = loaded.get(name);

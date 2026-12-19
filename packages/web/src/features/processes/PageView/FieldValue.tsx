@@ -104,11 +104,21 @@ export function FieldValue({
     case "CHOICE": {
       const option = field.options.find(({ id: optionId }) => optionId === id);
       const label = option?.label ?? textValueOf(field, id);
-      const content = (
-        <span className="inline-flex min-w-0 items-center gap-1.5">
-          <OptionIcon name={option?.icon} />
-          <span className="truncate">{label}</span>
+      const content = option?.icon ? (
+        <span
+          className={
+            variant === "detail"
+              ? "inline-flex min-w-0 items-start gap-1.5"
+              : "inline-flex min-w-0 items-center gap-1.5"
+          }
+        >
+          <OptionIcon name={option.icon} />
+          <span className={variant === "detail" ? "min-w-0 wrap-anywhere" : "min-w-0 truncate"}>
+            {label}
+          </span>
         </span>
+      ) : (
+        label
       );
       return !plain && option?.tone ? (
         <StatusPill tone={option.tone}>{content}</StatusPill>
