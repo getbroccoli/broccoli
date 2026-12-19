@@ -29,6 +29,11 @@ exampleTest(
             description: "Pays expense claims, undoes a payment and sends expenses back.",
           },
           {
+            id: "inventory.MANAGER",
+            label: "Inventory manager",
+            description: "Keeps the catalogue: adds, changes and deletes assets and models.",
+          },
+          {
             id: "acme.example.COORDINATOR",
             label: "Coordinator",
             description: "Views and updates shared items across assignees.",
@@ -130,7 +135,7 @@ exampleTest(
   },
 );
 
-test("with the example module absent a signed-in Coordinator sees only the EMPLOYEE permission profile and the expenses module profile", async ({
+test("with the example module absent a signed-in Coordinator sees only the EMPLOYEE permission profile and the built-in module profiles", async ({
   env,
 }) => {
   await env.seed.owner();
@@ -141,7 +146,7 @@ test("with the example module absent a signed-in Coordinator sees only the EMPLO
   expect(await response.json()).toEqual({
     data: {
       me: { permissionProfiles: ["EMPLOYEE"] },
-      moduleProfiles: [{ id: "expenses.FINANCE" }],
+      moduleProfiles: [{ id: "expenses.FINANCE" }, { id: "inventory.MANAGER" }],
     },
   });
 });

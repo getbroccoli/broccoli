@@ -25,13 +25,15 @@ it("a build with its built-in modules has recorded every journal when startup re
   const counts = await orm.execute(sql`
     select (select count(*)::int from drizzle.__drizzle_migrations) as core,
            (select count(*)::int from drizzle.__time_off_migrations) as time_off,
-           (select count(*)::int from drizzle.__expenses_migrations) as expenses
+           (select count(*)::int from drizzle.__expenses_migrations) as expenses,
+           (select count(*)::int from drizzle.__inventory_migrations) as inventory
   `);
   expect(counts.rows).toEqual([
     {
       core: journalLength("api"),
       time_off: journalLength("module-time-off"),
       expenses: journalLength("module-expenses"),
+      inventory: journalLength("module-inventory"),
     },
   ]);
 });

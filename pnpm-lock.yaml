@@ -525,6 +525,9 @@ importers:
       '@getbroccoli/module-expenses':
         specifier: workspace:*
         version: link:../module-expenses
+      '@getbroccoli/module-inventory':
+        specifier: workspace:*
+        version: link:../module-inventory
       '@getbroccoli/module-time-off':
         specifier: workspace:*
         version: link:../module-time-off

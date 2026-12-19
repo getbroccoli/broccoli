@@ -17,6 +17,7 @@
     "*.ts",
     "../api/src/**/registrations.ts",
     "../module-expenses/src/**/registrations.ts",
+    "../module-inventory/src/**/registrations.ts",
     "../module-time-off/src/**/registrations.ts",
     "../module-example/src/**/registrations.ts"
   ]
