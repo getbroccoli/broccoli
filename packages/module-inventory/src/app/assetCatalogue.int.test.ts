@@ -1,6 +1,6 @@
 import { isFieldShown } from "@getbroccoli/sdk/customFields";
 
-import { expect, inventory, test } from "#test/support";
+import { expect, inventory, test, testTransactor } from "#test/support";
 import { inventoryCategories } from "../db";
 import { CATEGORY, SEEDED_CATEGORIES } from "../domain";
 
@@ -95,6 +95,28 @@ test.for([
     });
   },
 );
+
+test("refuses a negative purchase price on an asset's page and keeps the old one", async ({
+  orm,
+  seed,
+}) => {
+  const { as, addAsset, ports, records } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  const asset = await addAsset(manager, { purchasePrice: { minor: "189900", currency: "GBP" } });
+
+  const save = testTransactor(orm)((tx) =>
+    records.saveField(manager, tx, {
+      recordType: "inventory.Asset",
+      recordId: asset.id,
+      field: "purchasePrice",
+      value: { minor: "-100", currency: "GBP" },
+    }),
+  );
+
+  await expect(save).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  const [row] = await ports.readRecordsByIds(manager, "inventory.Asset", [asset.id]);
+  expect(row!.values.purchasePrice).toEqual({ minor: "189900", currency: "GBP" });
+});
 
 test("an add that fails takes no number", async ({ orm, seed }) => {
   const { call, as } = await inventory(orm, seed);

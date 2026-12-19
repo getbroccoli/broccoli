@@ -1,6 +1,6 @@
-import { parseUuid } from "@getbroccoli/sdk";
+import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import { type Orm, sql } from "@getbroccoli/sdk/db";
-import { moneyJson } from "@getbroccoli/sdk/money";
+import { moneyJson, parseMoney } from "@getbroccoli/sdk/money";
 import {
   countRecords,
   listRecords,
@@ -115,8 +115,11 @@ export function assetRecordType(orm: Orm): RecordTypeRegistration {
     permissions: { object: ASSET, editableFields: EDITABLE_ASSET_FIELDS },
     hiddenFields: async (ctx, ids) =>
       new Map((await seesPrice(ctx)) ? [] : ids.map((id) => [id, new Set([PURCHASE_PRICE])])),
-    fieldSaved: async (_ctx, tx, { recordId, field }) => {
+    fieldSaved: async (_ctx, tx, { recordId, field, newValue }) => {
       if (field === "model") await assetRepository(tx).retitle({ id: recordId });
+      if (field === PURCHASE_PRICE && (parseMoney(newValue)?.minor ?? 0n) < 0n) {
+        throw new ApplicationError("INVALID_INPUT", "A purchase price can't be below zero.");
+      }
     },
     customFields: recordCustomFields({
       port,
