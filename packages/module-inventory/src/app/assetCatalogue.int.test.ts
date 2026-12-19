@@ -83,14 +83,18 @@ test("numbers tags in turn and skips one already taken", async ({ orm, seed }) =
 test.for([
   { minor: "189900", currency: "ZZZ" },
   { minor: "99999999999999999999", currency: "GBP" },
-])("refuses a purchase price that isn't money: $minor $currency", async (price, { orm, seed }) => {
-  const { as, addAsset } = await inventory(orm, seed);
-  const manager = await as("inventory.MANAGER");
+  { minor: "-100", currency: "GBP" },
+])(
+  "refuses a purchase price that isn't zero or more in a known currency: $minor $currency",
+  async (price, { orm, seed }) => {
+    const { as, addAsset } = await inventory(orm, seed);
+    const manager = await as("inventory.MANAGER");
 
-  await expect(addAsset(manager, { purchasePrice: price })).rejects.toMatchObject({
-    code: "INVALID_INPUT",
-  });
-});
+    await expect(addAsset(manager, { purchasePrice: price })).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
+  },
+);
 
 test("an add that fails takes no number", async ({ orm, seed }) => {
   const { call, as } = await inventory(orm, seed);
