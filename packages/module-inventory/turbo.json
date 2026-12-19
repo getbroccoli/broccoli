@@ -3,6 +3,10 @@
   "extends": ["//"],
   "tasks": {
     "build": { "dependsOn": ["@getbroccoli/api#build", "@getbroccoli/sdk#build"] },
-    "test:integration": { "dependsOn": ["@getbroccoli/api#build", "@getbroccoli/sdk#build"] }
+    "test:integration": { "dependsOn": ["@getbroccoli/api#build", "@getbroccoli/sdk#build"] },
+    "codegen:web": { "inputs": ["codegen.web.ts", "web/**/*.graphql"] },
+    "typecheck": { "dependsOn": ["^typecheck", "codegen:web"] },
+    "lint": { "dependsOn": ["^typecheck", "codegen:web"] },
+    "test": { "dependsOn": ["^typecheck", "codegen:web"] }
   }
 }

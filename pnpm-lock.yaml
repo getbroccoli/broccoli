@@ -348,6 +348,9 @@ importers:
       '@getbroccoli/sdk':
         specifier: workspace:*
         version: link:../sdk
+      '@paulmillr/qr':
+        specifier: 0.3.0
+        version: 0.3.0
       zod:
         specifier: 4.6.5
         version: 4.6.5
@@ -358,15 +361,54 @@ importers:
       '@getbroccoli/config':
         specifier: workspace:*
         version: link:../config
+      '@getbroccoli/web-sdk':
+        specifier: workspace:*
+        version: link:../web-sdk
+      '@graphql-codegen/cli':
+        specifier: 7.4.3
+        version: 7.4.3(@parcel/watcher@2.5.1)(@types/node@24.19.1)(graphql@16.14.2)(supports-color@8.1.1)(typescript@6.0.3)
+      '@graphql-codegen/client-preset':
+        specifier: 6.2.2
+        version: 6.2.2(graphql@16.14.2)
+      '@graphql-codegen/fragment-matcher':
+        specifier: 7.1.0
+        version: 7.1.0(graphql@16.14.2)
+      '@graphql-codegen/typescript':
+        specifier: 6.1.0
+        version: 6.1.0(graphql@16.14.2)
+      '@graphql-typed-document-node/core':
+        specifier: 3.2.0
+        version: 3.2.0(graphql@16.14.2)
+      '@phosphor-icons/react':
+        specifier: 2.1.10
+        version: 2.1.10(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@types/node':
         specifier: 24.19.1
         version: 24.19.1
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.0)
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
       eslint:
         specifier: 10.12.0
         version: 10.12.0(jiti@2.7.0)(supports-color@8.1.1)
+      eslint-plugin-react-hooks:
+        specifier: 7.1.1
+        version: 7.1.1(eslint@10.12.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)
+      graphql:
+        specifier: 16.14.2
+        version: 16.14.2
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
       tsdown:
         specifier: 0.23.0
         version: 0.23.0(tsx@4.23.15)(typescript@6.0.3)
@@ -592,6 +634,9 @@ importers:
       '@getbroccoli/module-expenses':
         specifier: workspace:*
         version: link:../module-expenses
+      '@getbroccoli/module-inventory':
+        specifier: workspace:*
+        version: link:../module-inventory
       '@getbroccoli/module-time-off':
         specifier: workspace:*
         version: link:../module-time-off
@@ -2702,6 +2747,10 @@ packages:
   '@parcel/watcher@2.5.1':
     resolution: {integrity: sha512-dfUnCxiN9H4ap84DvD2ubjw+3vUNpstxa0TneY/Paat8a3R4uQZDLSvWjmznAY/DoahqTHl9V46HF/Zs3F29pg==}
     engines: {node: '>= 10.0.0'}
+
+  '@paulmillr/qr@0.3.0':
+    resolution: {integrity: sha512-3s/cagXuoXTA2gWSfSfJNanNgm2ifmqgoX8WLOs5//3qrIJ3WWHFjqFqCxvYGf46Afwv6PctT9eAOXLDGwp96Q==}
+    deprecated: 'Switch to "qr" (new package name) for security updates: npm install qr'
 
   '@phosphor-icons/react@2.1.10':
     resolution: {integrity: sha512-vt8Tvq8GLjheAZZYa+YG/pW7HDbov8El/MANW8pOAz4eGxrwhnbfrQZq0Cp4q8zBEu8NIhHdnr+r8thnfRSNYA==}
@@ -9579,6 +9628,8 @@ snapshots:
       '@parcel/watcher-win32-arm64': 2.5.1
       '@parcel/watcher-win32-ia32': 2.5.1
       '@parcel/watcher-win32-x64': 2.5.1
+
+  '@paulmillr/qr@0.3.0': {}
 
   '@phosphor-icons/react@2.1.10(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:

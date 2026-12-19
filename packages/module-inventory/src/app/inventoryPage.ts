@@ -59,14 +59,29 @@ export const inventoryPage: AppPageDeclaration = {
           toolbar: true,
           filterBar: true,
           selection: { $bindState: "/selected/asset" },
+          bulkSelection: { $bindState: "/bulk/assets" },
         },
-        slots: { actions: ["newAsset"] },
+        slots: { actions: ["newAsset"], bulkActions: ["printLabels"] },
         on: {
           select: {
             action: "navigate",
             params: {
               page: "/inventory/assets/:asset",
               params: { asset: { $state: "/selected/asset" } },
+            },
+          },
+        },
+        children: [],
+      },
+      printLabels: {
+        type: "Button",
+        props: { label: "Print labels", icon: "Printer", variant: "secondary" },
+        on: {
+          press: {
+            action: "navigate",
+            params: {
+              page: "/inventory/labels/:assets",
+              params: { assets: { $state: "/bulk/assets" } },
             },
           },
         },
