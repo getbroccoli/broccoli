@@ -64,6 +64,8 @@ export function createResolvers({
     Query: {
       expenseCurrency: (_parent, _args, context) => expenses.readCurrency(context.getActor()),
       expenseSettings: (_parent, _args, context) => readSettings(context),
+      expenseReceiptReading: (_parent, _args, context) =>
+        expenses.receiptReadingAvailable(context.getActor()),
       expenseCategories: (_parent, _args, context) => categories.listCategories(context.getActor()),
       myExpenses: (_parent, { statuses, first, after }, context) =>
         expenses.listOwnExpenses(context.getActor(), {
@@ -97,6 +99,18 @@ export function createResolvers({
     },
     Mutation: { expenses: () => ({}) },
     ExpensesMutations: {
+      prepareReceipt: (_parent, _args, context) =>
+        mutationPayload<ResolversTypes["ExpenseSavePayload"]>(
+          async () => ({ expense: await expenses.prepareReceipt(context.getActor()) }),
+          ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
+        ),
+      syncReceipt: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["ExpenseSavePayload"]>(
+          async () => ({
+            expense: await expenses.syncReceipt(context.getActor(), input),
+          }),
+          ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
+        ),
       create: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["ExpenseSavePayload"]>(
           async () => ({
@@ -237,6 +251,7 @@ export function createResolvers({
     Expense: {
       kind: ({ kind }) => toEnum(kind),
       status: ({ status }) => toEnum(status),
+      filledFromReceipt: ({ filledFromReceipt }) => filledFromReceipt.map((field) => toEnum(field)),
       foreign: ({ foreign }) =>
         foreign && {
           ...foreign,

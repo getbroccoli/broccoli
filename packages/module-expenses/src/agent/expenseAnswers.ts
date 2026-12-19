@@ -20,11 +20,14 @@ export interface AgentExpenseSummary {
   expenseId: string;
   status: string;
   kind: string;
-  spendDate: string;
+  /** Null while an empty receipt has no date yet. */
+  spendDate: string | null;
   merchant: string | null;
   description: string | null;
-  total: string;
-  currency: string;
+  /** Null while an empty receipt has no total yet. */
+  total: string | null;
+  /** Null while an empty receipt has no total yet. */
+  currency: string | null;
   claimId: string | null;
   rejectedFromClaimId: string | null;
   decisionComment: string | null;
@@ -111,8 +114,8 @@ export function expenseSummary(expense: ExpenseView, origin: string): AgentExpen
     spendDate: expense.spendDate,
     merchant: expense.merchant,
     description: expense.description,
-    total: moneyAmountText(expense.total),
-    currency: expense.total.currency,
+    total: expense.total === null ? null : moneyAmountText(expense.total),
+    currency: expense.total?.currency ?? null,
     claimId: expense.claimId,
     rejectedFromClaimId: expense.rejectedFromClaimId,
     decisionComment: expense.decisionComment,

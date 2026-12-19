@@ -54,5 +54,13 @@ export {
   tenthsOf,
 } from "./mileageRepository";
 export { expenses } from "./expensesTable";
+export { expenseReceiptScans } from "./expenseReceiptScansTable";
+export {
+  type ReceiptScanRepository,
+  receiptScanRepository,
+  type ScanStatus,
+  type StoredScan,
+} from "./receiptScanRepository";
+export { type ReceiptColumnPatch, type ReceiptStore, receiptStore } from "./receiptStore";
 export { expenseSettingsRepository } from "./expenseSettingsRepository";
 export { CLAIM_STATUSES, type ClaimStatus, EXPENSE_STATUSES, type ExpenseStatus } from "./statuses";

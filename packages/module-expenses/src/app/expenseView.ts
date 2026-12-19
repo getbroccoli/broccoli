@@ -4,15 +4,16 @@ import type { Money } from "@getbroccoli/sdk/money";
 import {
   expenseRepository,
   mileageRepository,
+  receiptScanRepository,
   type StoredExpense,
   type StoredLine,
   type StoredMileage,
   tenthsOf,
 } from "../db";
-import type { MileageVehicle, VatRate } from "../domain";
+import { type MileageVehicle, RECEIPT_MARKS, type ReceiptMark, type VatRate } from "../domain";
 import { milesText } from "../domain";
 
-/** An expense line as screens show it. A mileage line has miles instead of a category. */
+/** An expense line as screens show it. A receipt line may have no category yet. A mileage line has miles instead. */
 export interface LineView {
   id: string;
   expenseId: string;
@@ -61,12 +62,20 @@ export interface ExpenseView extends Omit<
   | "foreignSource"
   | "foreignRateDate"
   | "foreignFlag"
+  | "receiptTotalMinor"
+  | "receiptTotalCurrency"
+  | "filledFromReceipt"
 > {
-  total: Money;
-  vat: Money;
+  total: Money | null;
+  vat: Money | null;
+  /** The total printed on the receipt, when a reading stored one. */
+  receiptTotal: Money | null;
+  /** True while a receipt reading is queued and not applied yet. */
+  readingReceipt: boolean;
   foreign: ForeignView | null;
   lines: LineView[];
   mileage: MileageJourneyView | null;
+  filledFromReceipt: ReceiptMark[];
 }
 
 /** The expenses as views, each with its lines and, for mileage, its journey. */
@@ -79,7 +88,10 @@ export async function expenseViews(
   const journeys = new Map(
     (await mileageRepository(db).findByExpenseIds(ids)).map((row) => [row.expenseId, row]),
   );
-  return rows.map((row) => expenseView(row, lines.get(row.id) ?? [], journeys.get(row.id) ?? null));
+  const pending = await receiptScanRepository(db).pendingIds(ids);
+  return rows.map((row) =>
+    expenseView(row, lines.get(row.id) ?? [], journeys.get(row.id) ?? null, pending.has(row.id)),
+  );
 }
 
 /** The expense with these of its lines, in their stored order. */
@@ -87,6 +99,7 @@ export function expenseView(
   expense: StoredExpense,
   lines: readonly StoredLine[],
   journey: StoredMileage | null,
+  readingReceipt: boolean,
 ): ExpenseView {
   const {
     totalMinor,
@@ -97,13 +110,18 @@ export function expenseView(
     foreignSource,
     foreignRateDate,
     foreignFlag,
+    receiptTotalMinor,
+    receiptTotalCurrency,
+    filledFromReceipt,
     ...fields
   } = expense;
-  const money = (minor: bigint): Money => ({ minor, currency });
   return {
     ...fields,
-    total: money(totalMinor),
-    vat: money(lines.reduce((sum, { vatMinor }) => sum + vatMinor, 0n)),
+    total: totalMinor === null ? null : { minor: totalMinor, currency },
+    vat: vatOf(lines, currency),
+    receiptTotal: moneyOrNull(receiptTotalMinor, receiptTotalCurrency),
+    readingReceipt,
+    filledFromReceipt: storedMarks(filledFromReceipt),
     foreign: foreignView({
       foreignCurrency,
       foreignTotalMinor,
@@ -112,20 +130,38 @@ export function expenseView(
       foreignRateDate,
       foreignFlag,
     }),
-    lines: lines.map(
-      ({ amountMinor, vatMinor, taxableMinor, originalMinor, originalCurrency, ...line }) => ({
-        ...line,
-        amount: money(amountMinor),
-        vat: money(vatMinor),
-        taxable: money(taxableMinor),
-        original:
-          originalMinor === null || originalCurrency === null
-            ? null
-            : { minor: originalMinor, currency: originalCurrency },
-      }),
-    ),
+    lines: lineViews(lines, currency),
     mileage: journey ? journeyView(journey) : null,
   };
+}
+
+function vatOf(lines: readonly StoredLine[], currency: string): Money | null {
+  if (lines.length === 0) return null;
+  return { minor: lines.reduce((sum, { vatMinor }) => sum + vatMinor, 0n), currency };
+}
+
+function moneyOrNull(minor: bigint | null, currency: string | null): Money | null {
+  if (minor === null || currency === null) return null;
+  return { minor, currency };
+}
+
+function storedMarks(marks: readonly string[]): ReceiptMark[] {
+  return marks.filter((mark): mark is ReceiptMark =>
+    (RECEIPT_MARKS as readonly string[]).includes(mark),
+  );
+}
+
+function lineViews(lines: readonly StoredLine[], currency: string): LineView[] {
+  const money = (minor: bigint): Money => ({ minor, currency });
+  return lines.map(
+    ({ amountMinor, vatMinor, taxableMinor, originalMinor, originalCurrency, ...line }) => ({
+      ...line,
+      amount: money(amountMinor),
+      vat: money(vatMinor),
+      taxable: money(taxableMinor),
+      original: moneyOrNull(originalMinor, originalCurrency),
+    }),
+  );
 }
 
 function foreignView(expense: {

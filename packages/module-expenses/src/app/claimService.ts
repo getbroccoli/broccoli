@@ -6,7 +6,7 @@ import {
   paginate,
   type Tx,
 } from "@getbroccoli/sdk/db";
-import { moneyText, type Money } from "@getbroccoli/sdk/money";
+import { moneyText } from "@getbroccoli/sdk/money";
 import type { FieldChange, HistoryLine } from "@getbroccoli/sdk/records";
 import {
   inRecordScope,
@@ -24,6 +24,7 @@ import {
   type StoredClaim,
   type StoredExpense,
 } from "../db";
+import { assertClaimReady, totalOf } from "./claimReady";
 import { CLAIM, CLAIM_RECORD_TYPE } from "./claimRecordType";
 import { claimFilterOf, type ClaimSelection } from "./claimSelection";
 import { toClaimViews, type ClaimView } from "./claimView";
@@ -128,6 +129,7 @@ export function createClaimService({
       const claim = await transact(async (tx) => {
         const ctx = records.securityForWrite(caller, tx);
         const locked = await lockOwnExpenses(ctx, tx, employeeId, ids);
+        await assertClaimReady(tx, locked);
         const byId = new Map(locked.map((expense) => [expense.id, expense]));
         const expenses = await repriceForClaim(
           tx,
@@ -159,7 +161,7 @@ export function createClaimService({
           title: approvalTitle(`${employee?.firstName} ${employee?.lastName}`, title, ids.length),
           description: `${expensesText(ids.length)} · ${moneyText(total)}. Approve or reject each expense. Approved ones are paid as one claim.`,
           items: expenses
-            .toSorted((a, b) => a.spendDate.localeCompare(b.spendDate))
+            .toSorted((a, b) => (a.spendDate ?? "").localeCompare(b.spendDate ?? ""))
             .map(({ id }) => ({ record: { recordType: EXPENSE_RECORD_TYPE, recordId: id } })),
           requireRejectReason: true,
         });
@@ -307,15 +309,6 @@ async function lockOwnExpenses(
     await ctx.requireInScope(EXPENSE, "update", employeeId, expenseRecordValue(shared));
   }
   return expenses;
-}
-
-/** The sum of the expenses' totals; INVALID_INPUT when they are in different currencies. */
-function totalOf(expenses: readonly StoredExpense[]): Money {
-  const currency = expenses[0]!.totalCurrency;
-  if (expenses.some(({ totalCurrency }) => totalCurrency !== currency)) {
-    throw invalidInput([{ field: "expenseIds", code: "currencies_differ" }]);
-  }
-  return { minor: expenses.reduce((sum, { totalMinor }) => sum + totalMinor, 0n), currency };
 }
 
 function claimedChanges(expense: StoredExpense): FieldChange[] {

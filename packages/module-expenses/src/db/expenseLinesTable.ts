@@ -28,7 +28,7 @@ export const expenseLines = pgTable(
       .references(() => expenses.id, { onDelete: "cascade" }),
     /** From 1, in the order the person entered them. */
     position: integer("position").notNull(),
-    /** Set on a receipt line. A mileage line leaves it empty and carries miles instead. */
+    /** Set on a receipt line once a category is chosen. Empty until then. A mileage line carries miles instead. */
     categoryId: uuid("category_id").references(() => expenseCategories.id),
     description: text("description"),
     /** Gross, in the expense's currency. */
@@ -55,7 +55,7 @@ export const expenseLines = pgTable(
     check("expense_lines_amount_positive", sql`${table.amountMinor} > 0`),
     check(
       "expense_lines_one_shape",
-      sql`(${table.categoryId} is not null and ${table.miles} is null and ${table.ratePence} is null) or (${table.categoryId} is null and ${table.miles} is not null and ${table.ratePence} is not null)`,
+      sql`(${table.miles} is null and ${table.ratePence} is null) or (${table.categoryId} is null and ${table.miles} is not null and ${table.ratePence} is not null)`,
     ),
     check(
       "expense_lines_mileage_vat",

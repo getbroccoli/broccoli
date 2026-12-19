@@ -33,10 +33,11 @@ export async function countedCategoryLines(
         inArray(expenses.status, ["submitted", "approved"]),
         ne(expenseClaims.status, "paid"),
         isNotNull(expenseLines.categoryId),
+        isNotNull(expenses.spendDate),
       ),
     );
   return rows.flatMap((row) =>
-    row.categoryId === null
+    row.categoryId === null || row.spendDate === null
       ? []
       : [
           {

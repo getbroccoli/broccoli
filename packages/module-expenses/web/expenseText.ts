@@ -1,6 +1,11 @@
-import { calendarDayOf, parseMoneyAmount, weekdayDay } from "@getbroccoli/web-sdk/format";
+import {
+  calendarDayOf,
+  formatMoneyValue,
+  parseMoneyAmount,
+  weekdayDay,
+} from "@getbroccoli/web-sdk/format";
 
-import type { ExpenseVatRate } from "./__generated__/graphql";
+import type { ExpenseKind, ExpenseVatRate } from "./__generated__/graphql";
 import { t } from "./i18n";
 
 /** Money as the API sends it: minor units as text, in a currency. */
@@ -37,10 +42,12 @@ export function linesSum(
 
 /** What the selected expenses add up to; null with nothing selected. */
 export function selectedTotal(
-  rows: readonly { id: string; total: Money }[],
+  rows: readonly { id: string; total: Money | null }[],
   selectedIds: ReadonlySet<string>,
 ): Money | null {
-  const picked = rows.filter(({ id }) => selectedIds.has(id));
+  const picked = rows.filter(
+    (row): row is { id: string; total: Money } => selectedIds.has(row.id) && row.total !== null,
+  );
   if (picked.length === 0) return null;
   const minor = picked.reduce((sum, { total }) => sum + BigInt(total.minor), 0n);
   return { minor: `${minor}`, currency: picked[0]!.total.currency };
@@ -71,12 +78,47 @@ export function categoryText(lines: readonly { category: { name: string } | null
   );
 }
 
-/** A receipt's merchant, or "Mileage · 38 miles" (a trailing ".0" dropped). */
-export function expenseName(row: { merchant: string | null; miles: string | null }): string {
+/** How often a list or an open expense refreshes while a receipt is still being read. */
+export const RECEIPT_POLL_MS = 3000;
+
+/** A receipt's merchant, "Reading receipt…" while that is still unknown, or "Mileage · 38 miles". */
+export function expenseName(row: {
+  merchant: string | null;
+  miles: string | null;
+  readingReceipt?: boolean;
+}): string {
+  if (row.readingReceipt && row.merchant === null) return t("expenses.readingReceipt");
   if (row.merchant !== null) return row.merchant;
-  const miles = row.miles ?? "0";
+  if (row.miles === null) return t("expenses.column.expense");
+  const miles = row.miles;
   const shown = miles.endsWith(".0") ? miles.slice(0, -2) : miles;
   return t("expenses.mileageName", { miles: shown });
+}
+
+/** Categories on a list row. Mileage has none; a receipt skips a line that has none yet. */
+export function expenseCategories(row: {
+  kind: ExpenseKind;
+  lines: readonly { category: { name: string } | null }[];
+}): string {
+  if (row.kind === "MILEAGE") return categoryText(row.lines);
+  const names = row.lines.flatMap(({ category }) => (category ? [category.name] : []));
+  return [...new Set(names)].join(", ");
+}
+
+/** The London day an expense was spent, or the day it was created when it has no spend date yet. */
+export function expenseDay(spendDate: string | null, createdAt: string): string {
+  return weekdayDay(spendDate ?? calendarDayOf(new Date(createdAt), "Europe/London"));
+}
+
+/** The warning when a receipt's total and the expense total differ, in the same currency. */
+export function receiptMismatchText(receipt: Money | null, total: Money | null): string | null {
+  if (!receipt || !total || receipt.currency !== total.currency || receipt.minor === total.minor) {
+    return null;
+  }
+  return t("expense.receiptMismatch", {
+    receipt: formatMoneyValue(receipt),
+    total: formatMoneyValue(total),
+  });
 }
 
 /** A claim's title, or "Claim of Wed 9 Dec" without one. */

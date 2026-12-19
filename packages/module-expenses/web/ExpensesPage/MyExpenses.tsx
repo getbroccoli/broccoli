@@ -1,5 +1,5 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
-import { formatMoneyValue, weekdayDay } from "@getbroccoli/web-sdk/format";
+import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { Link, useNavigate } from "@getbroccoli/web-sdk/router";
 import {
   BulkBar,
@@ -9,19 +9,22 @@ import {
   TableState,
   TableViews,
 } from "@getbroccoli/web-sdk/ui";
-import { Plus, Receipt } from "@phosphor-icons/react";
+import { Receipt } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import {
   type ExpenseRowPartsFragment,
   type ExpenseStatus,
+  type MyExpensesQuery,
   MyExpensesDocument,
 } from "../__generated__/graphql";
 import {
-  categoryText,
   claimTitle,
   emptyExpensesText,
+  expenseCategories,
+  expenseDay,
   expenseName,
+  RECEIPT_POLL_MS,
   selectedTotal,
 } from "../expenseText";
 import { t } from "../i18n";
@@ -31,6 +34,7 @@ import { ExpenseStatusPill } from "../ExpenseStatusPill";
 import { WarningChips } from "../WarningChips";
 
 import { ClaimDialog } from "./ClaimDialog";
+import { NewExpenseMenu } from "./NewExpenseMenu";
 
 type Row = ExpenseRowPartsFragment;
 
@@ -56,14 +60,26 @@ const COLUMNS: DataTableColumn<Row>[] = [
           className="font-medium hover:underline"
           onClick={(event) => event.stopPropagation()}
         >
-          {expenseName({ merchant: row.merchant, miles: row.mileage?.miles ?? null })}
+          {expenseName({
+            merchant: row.merchant,
+            miles: row.mileage?.miles ?? null,
+            readingReceipt: row.readingReceipt,
+          })}
         </Link>
         <WarningChips warnings={row.warnings} />
       </div>
     ),
   },
-  { id: "date", header: t("expenses.column.date"), cell: (row) => weekdayDay(row.spendDate) },
-  { id: "category", header: t("expenses.column.category"), cell: (row) => categoryText(row.lines) },
+  {
+    id: "date",
+    header: t("expenses.column.date"),
+    cell: (row) => expenseDay(row.spendDate, row.createdAt),
+  },
+  {
+    id: "category",
+    header: t("expenses.column.category"),
+    cell: (row) => expenseCategories(row),
+  },
   {
     id: "claim",
     header: t("expenses.column.claim"),
@@ -80,7 +96,7 @@ const COLUMNS: DataTableColumn<Row>[] = [
   {
     id: "total",
     header: t("expenses.column.total"),
-    cell: (row) => formatMoneyValue(row.total),
+    cell: (row) => (row.total ? formatMoneyValue(row.total) : ""),
     className: "text-right tabular-nums",
   },
 ];
@@ -91,13 +107,18 @@ const COLUMNS: DataTableColumn<Row>[] = [
  */
 export function MyExpenses({ showAll }: { showAll: boolean }) {
   const navigate = useNavigate();
+  const [poll, setPoll] = useState(false);
   const notClaimed = useQuery(MyExpensesDocument, {
     variables: { statuses: CLAIMABLE, first: PAGE },
+    pollInterval: poll ? RECEIPT_POLL_MS : 0,
   });
   const all = useQuery(MyExpensesDocument, {
     variables: { first: PAGE },
     skip: !showAll,
+    pollInterval: poll ? RECEIPT_POLL_MS : 0,
   });
+  const reading = receiptReading(notClaimed.data) || receiptReading(all.data);
+  if (reading !== poll) setPoll(reading);
   // Tells "nothing yet" from "every expense is claimed" when none waits.
   const anyExpense = useQuery(MyExpensesDocument, { variables: { first: 1 }, skip: showAll });
   const shown = showAll ? all : notClaimed;
@@ -148,18 +169,7 @@ export function MyExpenses({ showAll }: { showAll: boolean }) {
         }
         toolbarEnd={
           <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              nativeButton={false}
-              render={<Link to="/expenses/mileage/new" />}
-            >
-              {t("expenses.enterMiles")}
-            </Button>
-            <Button size="sm" nativeButton={false} render={<Link to="/expenses/new" />}>
-              <Plus aria-hidden />
-              {t("expenses.new")}
-            </Button>
+            <NewExpenseMenu />
           </div>
         }
         summary={
@@ -172,8 +182,13 @@ export function MyExpenses({ showAll }: { showAll: boolean }) {
           selectedIds,
           onChange: setSelectedIds,
           rowLabel: (row) =>
-            expenseName({ merchant: row.merchant, miles: row.mileage?.miles ?? null }),
-          canSelect: ({ status }) => CLAIMABLE.includes(status),
+            expenseName({
+              merchant: row.merchant,
+              miles: row.mileage?.miles ?? null,
+              readingReceipt: row.readingReceipt,
+            }),
+          canSelect: (row) =>
+            CLAIMABLE.includes(row.status) && !row.readingReceipt && row.total !== null,
         }}
         bulkBar={
           <BulkBar
@@ -204,4 +219,8 @@ export function MyExpenses({ showAll }: { showAll: boolean }) {
       )}
     </>
   );
+}
+
+function receiptReading(data: MyExpensesQuery | undefined): boolean {
+  return data?.myExpenses.edges.some(({ node }) => node.readingReceipt) ?? false;
 }

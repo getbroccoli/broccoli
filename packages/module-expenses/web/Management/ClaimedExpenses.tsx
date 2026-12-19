@@ -1,10 +1,10 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
-import { formatMoneyValue, weekdayDay } from "@getbroccoli/web-sdk/format";
+import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { Link, useNavigate } from "@getbroccoli/web-sdk/router";
 import { DataTable, type DataTableColumn } from "@getbroccoli/web-sdk/ui";
 
 import { ClaimedExpensesDocument, type ExpenseRowPartsFragment } from "../__generated__/graphql";
-import { categoryText, claimTitle, expenseName } from "../expenseText";
+import { claimTitle, expenseCategories, expenseDay, expenseName } from "../expenseText";
 import { t } from "../i18n";
 import { countLabel, loadFailedNotice } from "../tableNotes";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
@@ -73,13 +73,13 @@ function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
       id: "date",
       header: t("expenses.column.date"),
       className: "max-sm:hidden",
-      cell: (row) => weekdayDay(row.spendDate),
+      cell: (row) => expenseDay(row.spendDate, row.createdAt),
     },
     {
       id: "category",
       header: t("expenses.column.category"),
       className: "max-sm:hidden",
-      cell: (row) => categoryText(row.lines),
+      cell: (row) => expenseCategories(row),
     },
     {
       id: "claim",
@@ -111,7 +111,7 @@ function columns(people: Map<string, PayPerson>): DataTableColumn<Row>[] {
       id: "total",
       header: t("expenses.column.total"),
       className: "text-right tabular-nums",
-      cell: (row) => formatMoneyValue(row.total),
+      cell: (row) => (row.total ? formatMoneyValue(row.total) : ""),
     },
   ];
 }

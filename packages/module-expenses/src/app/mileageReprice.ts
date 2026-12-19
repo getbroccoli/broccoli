@@ -68,7 +68,7 @@ async function repriceEach(
   const lines = Map.groupBy(await expenseRepository(tx).linesOf(ids), (line) => line.expenseId);
   const extra = new Map<string, number>();
   for (const expense of ordered) {
-    if (expense.kind !== "mileage") continue;
+    if (expense.kind !== "mileage" || expense.spendDate === null) continue;
     const key = `${expense.employeeId}|${taxYearStart(expense.spendDate)}`;
     const result = await repriceOne(
       tx,
@@ -93,8 +93,9 @@ async function repriceOne(
   loaded: PricedFrom,
   extraTenths: number,
 ): Promise<{ expense: StoredExpense; carTenths: number } | null> {
-  if (!journey) return null;
-  const parsed = journeyOf(expense, journey);
+  const spendDate = expense.spendDate;
+  if (!journey || spendDate === null) return null;
+  const parsed = journeyOf({ ...expense, spendDate }, journey);
   const carTenths = parsed.vehicle === "car_or_van" ? parsed.milesTenths : 0;
   const quote = quoteFrom(loaded, expense.employeeId, parsed, expense.totalCurrency, extraTenths);
   // A rate of nothing cannot be stored. Leave the lines already there rather than fail the read.
@@ -111,7 +112,7 @@ async function repriceOne(
   return { expense: stored, carTenths };
 }
 
-function journeyOf(expense: StoredExpense, row: StoredMileage): Journey {
+function journeyOf(expense: StoredExpense & { spendDate: string }, row: StoredMileage): Journey {
   return {
     spendDate: expense.spendDate,
     origin: row.origin,

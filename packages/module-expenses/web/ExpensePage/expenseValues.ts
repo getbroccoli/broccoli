@@ -47,9 +47,9 @@ export const NEW_LINE: LineValues = {
 
 type SavedExpense = {
   merchant: string | null;
-  spendDate: string;
+  spendDate: string | null;
   description?: string | null;
-  total?: Money;
+  total?: Money | null;
   foreign?: {
     currency: string;
     rate: string;
@@ -62,6 +62,8 @@ type SavedExpense = {
     original?: Money | null;
     vatRate: ExpenseVatRate;
   }[];
+  /** The total printed on the receipt, when a reading stored one and no rate was found. */
+  receiptTotal?: Money | null;
 };
 
 /** A new expense spent today. */
@@ -76,11 +78,32 @@ export function newValues(today: string): ExpenseValues {
   };
 }
 
-/** A saved expense as the form edits it. */
-export function valuesOf(expense: SavedExpense): ExpenseValues {
+/** A field the person has edited, which a refetch must not overwrite. */
+export type TouchedField = "merchant" | "spendDate" | "description" | "lines" | "foreign";
+
+/** Keeps what the person typed and takes the server for the rest, in the server's key order, so a matching form compares equal. */
+export function valuesAfterRefetch(
+  local: ExpenseValues,
+  touched: ReadonlySet<TouchedField>,
+  server: ExpenseValues,
+): ExpenseValues {
+  return {
+    ...server,
+    merchant: touched.has("merchant") ? local.merchant : server.merchant,
+    spendDate: touched.has("spendDate") ? local.spendDate : server.spendDate,
+    description: touched.has("description") ? local.description : server.description,
+    split: touched.has("lines") ? local.split : server.split,
+    lines: touched.has("lines") ? local.lines : server.lines,
+    foreign: touched.has("foreign") ? local.foreign : server.foreign,
+  };
+}
+
+/** A saved expense as the form edits it. An empty receipt starts as one blank line dated today. */
+export function valuesOf(expense: SavedExpense, today = "", companyCurrency = ""): ExpenseValues {
+  const unreadForeign = foreignFromReceipt(expense, companyCurrency);
   return {
     merchant: expense.merchant ?? "",
-    spendDate: expense.spendDate,
+    spendDate: expense.spendDate ?? today,
     description: expense.description ?? "",
     split: expense.lines.length > 1,
     foreign: expense.foreign
@@ -90,14 +113,60 @@ export function valuesOf(expense: SavedExpense): ExpenseValues {
           rate: shownRate(expense.foreign.rate),
           charged: expense.total ? amountText(expense.total) : "",
         }
-      : null,
-    lines: expense.lines.map((line) => ({
-      categoryId: line.category?.id ?? "",
-      description: line.description ?? "",
-      amount: amountText(line.original ?? line.amount),
-      vatRate: line.vatRate,
-    })),
+      : unreadForeign,
+    lines: linesOf(expense, unreadForeign),
   };
+}
+
+/** A still-empty receipt in another currency, with no stored rate, opens the foreign fields on that total. */
+function foreignFromReceipt(expense: SavedExpense, companyCurrency: string): ForeignDraft | null {
+  const receipt = expense.receiptTotal;
+  if (!receipt || !companyCurrency || receipt.currency === companyCurrency || expense.foreign) {
+    return null;
+  }
+  if (expense.lines.length > 0 || expense.total) return null;
+  return { currency: receipt.currency, source: "ECB_DAILY", rate: "", charged: "" };
+}
+
+/** What a refetch keeps. A save that just landed, or an untouched form, takes the server and is clean. */
+export function valuesOnServer(
+  local: ExpenseValues,
+  touched: ReadonlySet<TouchedField>,
+  baseline: ExpenseValues,
+  server: ExpenseValues,
+  pendingSave: ExpenseValues | null,
+): { values: ExpenseValues; touched: ReadonlySet<TouchedField>; dirty: boolean } {
+  if ((pendingSave !== null && sameValues(pendingSave, local)) || sameValues(local, baseline)) {
+    return { values: server, touched: new Set(), dirty: false };
+  }
+  const values = valuesAfterRefetch(local, touched, server);
+  return { values, touched, dirty: !sameValues(values, server) };
+}
+
+/** The form after a save has landed. The server wins even when it matches the baseline, so normalised text does not stay dirty. */
+export function valuesAfterSettledSave(server: ExpenseValues): {
+  values: ExpenseValues;
+  touched: ReadonlySet<TouchedField>;
+  dirty: false;
+} {
+  return { values: server, touched: new Set(), dirty: false };
+}
+
+function sameValues(left: ExpenseValues, right: ExpenseValues): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function linesOf(expense: SavedExpense, unreadForeign: ForeignDraft | null): LineValues[] {
+  if (expense.lines.length === 0) {
+    const receipt = unreadForeign ? expense.receiptTotal : null;
+    return [receipt ? { ...NEW_LINE, amount: amountText(receipt) } : NEW_LINE];
+  }
+  return expense.lines.map((line) => ({
+    categoryId: line.category?.id ?? "",
+    description: line.description ?? "",
+    amount: amountText(line.original ?? line.amount),
+    vatRate: line.vatRate,
+  }));
 }
 
 /** The input that saves the form, trimmed, with blank text left out. */

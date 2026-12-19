@@ -52,8 +52,11 @@ export async function countAccountLines(db: Orm | Tx, filter: ClaimFilter): Prom
  * The filter's lines, newest claim first, then spend date, expense and line position.
  * One query (the names are read separately).
  */
-export function findAccountLines(db: Orm | Tx, filter: ClaimFilter): Promise<AccountLineRow[]> {
-  return ormOf(db)
+export async function findAccountLines(
+  db: Orm | Tx,
+  filter: ClaimFilter,
+): Promise<AccountLineRow[]> {
+  const rows = await ormOf(db)
     .select({
       claimId: expenseClaims.id,
       claimTitle: expenseClaims.title,
@@ -92,4 +95,8 @@ export function findAccountLines(db: Orm | Tx, filter: ClaimFilter): Promise<Acc
       asc(expenses.id),
       asc(expenseLines.position),
     );
+  return rows.map((row) => {
+    if (row.spendDate === null) throw new Error("A claimed expense has no spend date.");
+    return { ...row, spendDate: row.spendDate };
+  });
 }

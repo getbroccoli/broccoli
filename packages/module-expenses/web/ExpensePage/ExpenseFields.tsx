@@ -3,18 +3,23 @@ import { companyToday } from "@getbroccoli/web-sdk/terms";
 import { Button, DatePicker, Input, Label } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
-import type { ExpenseCategoryPartsFragment } from "../__generated__/graphql";
-import { linesSum } from "../expenseText";
+import type { ExpenseCategoryPartsFragment, ExpenseReceiptField } from "../__generated__/graphql";
+import { linesSum, receiptMismatchText, type Money } from "../expenseText";
 import { t } from "../i18n";
 
 import { CategorySelect } from "./CategorySelect";
 import { type ExpenseValues, type LineValues, NEW_LINE, withoutSplit } from "./expenseValues";
+import { receiptMarksHeld } from "./receiptMarks";
 import { ForeignSpend, startForeign } from "./ForeignSpend";
 import { LinesEditor } from "./LinesEditor";
 import { VatRateSelect } from "./VatRateSelect";
 
 type Props = {
   values: ExpenseValues;
+  /** The expense as stored. A line edit hides the total, VAT and category marks together. */
+  baseline: ExpenseValues;
+  marks: readonly ExpenseReceiptField[];
+  receiptTotal: Money | null;
   onChange: (values: ExpenseValues) => void;
   categories: readonly ExpenseCategoryPartsFragment[];
   currency: string;
@@ -26,6 +31,9 @@ type Props = {
 /** An expense's fields, label beside value: one line as Category, Total and VAT, or its lines once split. */
 export function ExpenseFields({
   values,
+  baseline,
+  marks,
+  receiptTotal,
   onChange,
   categories,
   currency,
@@ -37,6 +45,7 @@ export function ExpenseFields({
   const set = (change: Partial<ExpenseValues>) => onChange({ ...values, ...change });
   const setLine = (change: Partial<LineValues>) => set({ lines: [{ ...line, ...change }] });
   const vat = linesSum([line], moneyCurrency)?.vat;
+  const notes = receiptNotes(values, baseline, marks, receiptTotal, moneyCurrency);
 
   return (
     <div className="flex flex-col gap-4">
@@ -49,6 +58,7 @@ export function ExpenseFields({
           onChange={(event) => set({ merchant: event.target.value })}
           disabled={disabled}
         />
+        <Mark text={notes.merchant} />
       </Row>
       <Row id="expense-date" label={t("expense.date")}>
         {/* A row, so the picker's flex-1 widens it instead of squashing its height. */}
@@ -63,6 +73,7 @@ export function ExpenseFields({
             disabled={disabled}
           />
         </div>
+        <Mark text={notes.date} />
       </Row>
       {!values.split && (
         <>
@@ -74,6 +85,7 @@ export function ExpenseFields({
               categories={categories}
               disabled={disabled}
             />
+            <Mark text={notes.category} />
           </Row>
           {values.foreign ? (
             <>
@@ -83,6 +95,9 @@ export function ExpenseFields({
                 companyCurrency={currency}
                 disabled={disabled}
               />
+              <Mark text={notes.currency} />
+              <Mark text={notes.total} />
+              <Mark text={notes.mismatch} />
               {!disabled && (
                 <Button
                   type="button"
@@ -105,25 +120,21 @@ export function ExpenseFields({
                 onChange={(event) => setLine({ amount: event.target.value })}
                 disabled={disabled}
               />
+              <Mark text={notes.total} />
+              <Mark text={notes.mismatch} />
               {!disabled && (
                 <LineActions values={values} currency={currency} onChange={onChange} line={line} />
               )}
             </Row>
           )}
           {showVat && (
-            <Row id="expense-vat" label={t("expense.vat")}>
-              <VatRateSelect
-                id="expense-vat"
-                value={line.vatRate}
-                onChange={(vatRate) => setLine({ vatRate })}
-                disabled={disabled}
-              />
-              {vat && (
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  {formatMoneyValue(vat)}
-                </p>
-              )}
-            </Row>
+            <VatRow
+              rate={line.vatRate}
+              vat={vat}
+              fromReceipt={notes.vat}
+              disabled={disabled}
+              onRate={(vatRate) => setLine({ vatRate })}
+            />
           )}
         </>
       )}
@@ -148,6 +159,9 @@ export function ExpenseFields({
               disabled={disabled}
             />
           )}
+          {values.foreign && <Mark text={notes.currency} />}
+          <Mark text={notes.total} />
+          <Mark text={notes.mismatch} />
           <div className="flex items-center justify-between">
             <h2 id="expense-lines" className="text-[15px] font-semibold">
               {t("expense.lines")}
@@ -177,6 +191,30 @@ export function ExpenseFields({
         </section>
       )}
     </div>
+  );
+}
+
+function VatRow({
+  rate,
+  vat,
+  fromReceipt,
+  disabled,
+  onRate,
+}: {
+  rate: LineValues["vatRate"];
+  vat: Money | undefined;
+  fromReceipt: boolean;
+  disabled: boolean;
+  onRate: (vatRate: LineValues["vatRate"]) => void;
+}) {
+  return (
+    <Row id="expense-vat" label={t("expense.vat")}>
+      <VatRateSelect id="expense-vat" value={rate} onChange={onRate} disabled={disabled} />
+      {fromReceipt && (
+        <p className="text-xs text-muted-foreground">{t("expense.fromReceiptVat")}</p>
+      )}
+      {vat && <p className="text-xs text-muted-foreground tabular-nums">{formatMoneyValue(vat)}</p>}
+    </Row>
   );
 }
 
@@ -227,6 +265,33 @@ function ForeignButton({
       {t("expense.foreign.start")}
     </Button>
   );
+}
+
+function receiptNotes(
+  values: ExpenseValues,
+  baseline: ExpenseValues,
+  marks: readonly ExpenseReceiptField[],
+  receiptTotal: Money | null,
+  currency: string,
+) {
+  const held = receiptMarksHeld(baseline, values);
+  const fromReceipt = (field: ExpenseReceiptField, same: boolean) =>
+    same && marks.includes(field) ? t("expense.fromReceipt") : null;
+  const live = linesSum(values.lines, currency)?.total ?? null;
+  return {
+    merchant: fromReceipt("MERCHANT", held.merchant),
+    date: fromReceipt("SPEND_DATE", held.date),
+    total: fromReceipt("TOTAL", held.total),
+    category: fromReceipt("CATEGORY", held.category),
+    vat: held.vat && marks.includes("VAT"),
+    currency: fromReceipt("CURRENCY", held.currency),
+    mismatch: receiptMismatchText(receiptTotal, live),
+  };
+}
+
+function Mark({ text }: { text: string | null }) {
+  if (!text) return null;
+  return <p className="text-xs text-muted-foreground">{text}</p>;
 }
 
 /** A field's label beside its value on wide screens, above it on a phone. */

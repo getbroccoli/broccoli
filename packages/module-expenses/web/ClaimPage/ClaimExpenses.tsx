@@ -1,5 +1,5 @@
 import { useQuery } from "@getbroccoli/web-sdk/data";
-import { formatMoneyValue, weekdayDay } from "@getbroccoli/web-sdk/format";
+import { formatMoneyValue } from "@getbroccoli/web-sdk/format";
 import { Link } from "@getbroccoli/web-sdk/router";
 
 import {
@@ -7,7 +7,7 @@ import {
   ExpenseSettingsDocument,
   type ExpenseRowPartsFragment,
 } from "../__generated__/graphql";
-import { categoryText, expenseName } from "../expenseText";
+import { expenseCategories, expenseDay, expenseName } from "../expenseText";
 import { differencePercentText, shownRate } from "../foreignText";
 import { t } from "../i18n";
 import { ExpenseStatusPill } from "../ExpenseStatusPill";
@@ -80,7 +80,7 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
                     miles: expense.mileage?.miles ?? null,
                   })}
                 </Link>
-                {expense.foreign?.flag === "DIFFERS_FROM_REFERENCE" && (
+                {expense.foreign?.flag === "DIFFERS_FROM_REFERENCE" && expense.spendDate && (
                   <ForeignWarning
                     currency={expense.foreign.currency}
                     rate={expense.foreign.rate}
@@ -95,14 +95,14 @@ export function ClaimExpenses({ expenses }: { expenses: readonly ExpenseRowParts
                 )}
               </th>
               <td className="px-4 py-3 whitespace-nowrap max-sm:hidden">
-                {weekdayDay(expense.spendDate)}
+                {expenseDay(expense.spendDate, expense.createdAt)}
               </td>
-              <td className="px-4 py-3 max-sm:hidden">{categoryText(expense.lines)}</td>
+              <td className="px-4 py-3 max-sm:hidden">{expenseCategories(expense)}</td>
               <td className="px-4 py-3">
                 <ExpenseStatusPill {...expense} />
               </td>
               <td className="px-4 py-3 text-right tabular-nums">
-                {formatMoneyValue(expense.total)}
+                {expense.total ? formatMoneyValue(expense.total) : ""}
               </td>
             </tr>
           ))}
