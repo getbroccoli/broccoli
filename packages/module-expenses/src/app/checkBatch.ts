@@ -39,7 +39,10 @@ export function evaluate(
 ): ExpenseCheck[] {
   const ids = new Set(batch.map((expense) => expense.id));
   return checkExpenses(
-    batch.map((expense) => toCheck(expense, lines, facts.receipts.get(expense.id))),
+    batch.flatMap((expense) => {
+      const check = toCheck(expense, lines, facts.receipts.get(expense.id));
+      return check ? [check] : [];
+    }),
     {
       today: facts.today,
       currency: facts.currency,
@@ -112,12 +115,15 @@ function toCheck(
   expense: StoredExpense,
   lines: readonly StoredLine[],
   receipts: ReceiptFact | undefined,
-): CheckExpense {
+): CheckExpense | null {
+  // A receipt waiting on its scan has no spend yet, so age, limits and duplicates do not apply.
+  const spendDate = expense.spendDate === null ? null : parseCalendarDate(expense.spendDate);
+  if (!spendDate || expense.totalMinor === null) return null;
   return {
     id: expense.id,
     kind: expense.kind,
     merchant: expense.merchant,
-    spendDate: dayOf(expense.spendDate),
+    spendDate,
     totalMinor: expense.totalMinor,
     currency: expense.totalCurrency,
     lines: lines
@@ -136,8 +142,8 @@ function candidates(
   readableIds: ReadonlySet<string>,
 ): DuplicateCandidate[] {
   return expenses.flatMap((expense) => {
-    if (batchIds.has(expense.id)) return [];
-    const spendDate = parseCalendarDate(expense.spendDate);
+    if (batchIds.has(expense.id) || expense.totalMinor === null) return [];
+    const spendDate = expense.spendDate === null ? null : parseCalendarDate(expense.spendDate);
     if (!spendDate) return [];
     return [
       {
@@ -171,10 +177,4 @@ function usedAmounts(lines: readonly CountedLine[], batchIds: ReadonlySet<string
     });
   }
   return [...totals.values()];
-}
-
-function dayOf(value: string): CalendarDate {
-  const day = parseCalendarDate(value);
-  if (!day) throw new Error("Expense spend date is not a calendar day");
-  return day;
 }

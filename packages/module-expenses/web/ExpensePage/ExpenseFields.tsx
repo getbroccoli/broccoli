@@ -128,22 +128,13 @@ export function ExpenseFields({
             </Row>
           )}
           {showVat && (
-            <Row id="expense-vat" label={t("expense.vat")}>
-              <VatRateSelect
-                id="expense-vat"
-                value={line.vatRate}
-                onChange={(vatRate) => setLine({ vatRate })}
-                disabled={disabled}
-              />
-              {notes.vat && (
-                <p className="text-xs text-muted-foreground">{t("expense.fromReceiptVat")}</p>
-              )}
-              {vat && (
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  {formatMoneyValue(vat)}
-                </p>
-              )}
-            </Row>
+            <VatRow
+              rate={line.vatRate}
+              vat={vat}
+              fromReceipt={notes.vat}
+              disabled={disabled}
+              onRate={(vatRate) => setLine({ vatRate })}
+            />
           )}
         </>
       )}
@@ -200,6 +191,30 @@ export function ExpenseFields({
         </section>
       )}
     </div>
+  );
+}
+
+function VatRow({
+  rate,
+  vat,
+  fromReceipt,
+  disabled,
+  onRate,
+}: {
+  rate: LineValues["vatRate"];
+  vat: Money | undefined;
+  fromReceipt: boolean;
+  disabled: boolean;
+  onRate: (vatRate: LineValues["vatRate"]) => void;
+}) {
+  return (
+    <Row id="expense-vat" label={t("expense.vat")}>
+      <VatRateSelect id="expense-vat" value={rate} onChange={onRate} disabled={disabled} />
+      {fromReceipt && (
+        <p className="text-xs text-muted-foreground">{t("expense.fromReceiptVat")}</p>
+      )}
+      {vat && <p className="text-xs text-muted-foreground tabular-nums">{formatMoneyValue(vat)}</p>}
+    </Row>
   );
 }
 
