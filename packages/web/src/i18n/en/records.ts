@@ -67,7 +67,9 @@ export const recordsEn = {
   "records.import.menu": "Import",
   "records.import.title": "Import {labelPlural}",
   "records.import.fileLine": "{name} · {count} rows",
+  "records.import.fileLine.one": "{name} · 1 row",
   "records.import.fileSheetLine": "{name} · sheet {sheet} · {count} rows",
+  "records.import.fileSheetLine.one": "{name} · sheet {sheet} · 1 row",
   "records.import.steps": "Import steps",
   "records.import.step.file": "File",
   "records.import.step.columns": "Columns",
@@ -90,6 +92,7 @@ export const recordsEn = {
   "records.import.columns.aiOff":
     "AI is off, so Broccoli matched columns by their names. Check each one.",
   "records.import.columns.count": "{count} columns · {imported} imported",
+  "records.import.columns.count.one": "1 column · {imported} imported",
   "records.import.review.title": "Rows",
   "records.import.review.all": "All {count}",
   "records.import.review.problems": "Problems {count}",
@@ -98,6 +101,7 @@ export const recordsEn = {
   "records.import.review.check": "Check",
   "records.import.review.ready": "Ready",
   "records.import.review.count": "{count} rows",
+  "records.import.review.count.one": "1 row",
   "records.import.review.none": "No rows match.",
   "records.import.review.hint":
     "Fix a problem in the file and upload it again, or leave it: rows with problems are skipped.",
@@ -107,9 +111,11 @@ export const recordsEn = {
   "records.import.next": "Next",
   "records.import.checking": "Checking…",
   "records.import.create": "Create {count} {labelPlural}",
+  "records.import.create.one": "Create 1 {label}",
   "records.import.creating": "Creating…",
   "records.import.done": "Done",
   "records.import.created": "{count} {labelPlural} created",
+  "records.import.created.one": "1 {label} created",
   "records.import.createFailed":
     "The import stopped. Some rows may have been created: check the list before you import the file again.",
   "records.import.close": "Close",

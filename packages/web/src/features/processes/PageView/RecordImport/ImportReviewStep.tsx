@@ -4,6 +4,7 @@ import { Input, StatusPill, Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk
 
 import { t } from "@/i18n";
 
+import { countText } from "./countText";
 import { importProblemText } from "./importProblemText";
 import type { ImportFile, ImportMapping, ImportRowReview } from "./recordImportApi";
 
@@ -100,7 +101,7 @@ export function ImportReviewStep({ file, mapping, reviews, fields, created }: Pr
         <p className="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground">
           {rows.length === 0
             ? t("records.import.review.none")
-            : t("records.import.review.count", { count: String(rows.length) })}
+            : countText(rows.length, "records.import.review.count")}
         </p>
       </div>
       <p className="flex items-start gap-2.5 rounded-xl bg-brand-soft/60 px-3.5 py-3 text-sm">

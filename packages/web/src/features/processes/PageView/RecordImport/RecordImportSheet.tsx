@@ -3,6 +3,7 @@ import { Button, Sheet, SheetContent, SheetTitle } from "@getbroccoli/web-sdk/ui
 
 import { t } from "@/i18n";
 
+import { countText } from "./countText";
 import { ImportColumnsStep } from "./ImportColumnsStep";
 import { ImportFileStep } from "./ImportFileStep";
 import { ImportReviewStep } from "./ImportReviewStep";
@@ -25,8 +26,8 @@ const STEPS: readonly ImportStep[] = ["file", "columns", "review"];
  * field, and every row with its problems, approving to create the ready rows.
  */
 export function RecordImportSheet({ type, onClose }: Props) {
-  const labelPlural = type.labelPlural.toLowerCase();
-  const flow = useRecordImport(type.recordType, labelPlural, onClose);
+  const names = { label: type.label.toLowerCase(), labelPlural: type.labelPlural.toLowerCase() };
+  const flow = useRecordImport(type.recordType, names, onClose);
   const { step, read, busy } = flow;
   const fields = (read?.file.fields ?? []).map(
     (name) => type.fields.find((field) => field.name === name) ?? { name, label: name },
@@ -46,20 +47,16 @@ export function RecordImportSheet({ type, onClose }: Props) {
             <UploadSimple size={20} />
           </span>
           <div className="min-w-0 flex-1">
-            <SheetTitle className="truncate">
-              {t("records.import.title", { labelPlural })}
-            </SheetTitle>
+            <SheetTitle className="truncate">{t("records.import.title", names)}</SheetTitle>
             {read && (
               <p className="truncate text-[13px] text-muted-foreground">
                 {read.file.sheet
-                  ? t("records.import.fileSheetLine", {
+                  ? countText(read.file.rows.length, "records.import.fileSheetLine", {
                       name: read.name,
                       sheet: read.file.sheet,
-                      count: String(read.file.rows.length),
                     })
-                  : t("records.import.fileLine", {
+                  : countText(read.file.rows.length, "records.import.fileLine", {
                       name: read.name,
-                      count: String(read.file.rows.length),
                     })}
               </p>
             )}
@@ -94,7 +91,7 @@ export function RecordImportSheet({ type, onClose }: Props) {
           )}
           {step === "file" && (
             <ImportFileStep
-              label={type.label.toLowerCase()}
+              label={names.label}
               busy={busy}
               onChoose={(file) => void flow.choose(file)}
             />
@@ -153,7 +150,7 @@ export function RecordImportSheet({ type, onClose }: Props) {
                     disabled={Boolean(busy) || ready === 0}
                     onClick={() => void flow.create()}
                   >
-                    {t("records.import.create", { count: String(ready), labelPlural })}
+                    {countText(ready, "records.import.create", names)}
                   </Button>
                 )}
               </>

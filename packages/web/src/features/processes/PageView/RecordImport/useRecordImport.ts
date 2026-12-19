@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { recordListsRevision } from "@/apollo";
 import { t } from "@/i18n";
 
+import { countText } from "./countText";
 import {
   type Answer,
   createImport,
@@ -41,7 +42,7 @@ export interface RecordImport {
 
 export function useRecordImport(
   recordType: string,
-  labelPlural: string,
+  names: { label: string; labelPlural: string },
   onClose: () => void,
 ): RecordImport {
   const [step, setStep] = useState<ImportStep>("file");
@@ -102,7 +103,7 @@ export function useRecordImport(
         toast.error(t("records.import.createFailed"));
         return onClose();
       }
-      toast.success(t("records.import.created", { count: String(result.created), labelPlural }));
+      toast.success(countText(result.created, "records.import.created", names));
       if (result.problems.length === 0) return onClose();
       setCreated(result.created);
       setReviews(result.problems);

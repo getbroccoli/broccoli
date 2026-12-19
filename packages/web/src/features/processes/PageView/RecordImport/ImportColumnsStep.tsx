@@ -1,5 +1,6 @@
 import { t } from "@/i18n";
 
+import { countText } from "./countText";
 import { MatchNote } from "./MatchNote";
 import type { ImportFile, ImportMapping } from "./recordImportApi";
 
@@ -76,8 +77,7 @@ export function ImportColumnsStep({ file, mapping, fields, label, onMap }: Props
           </tbody>
         </table>
         <p className="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground">
-          {t("records.import.columns.count", {
-            count: String(file.columns.length),
+          {countText(file.columns.length, "records.import.columns.count", {
             imported: String(imported),
           })}
         </p>
