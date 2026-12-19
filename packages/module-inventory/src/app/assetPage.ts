@@ -22,9 +22,50 @@ export const assetPage: AppPageDeclaration = {
       page: {
         type: "Page",
         props: { title: { $state: "/route/asset/title" } },
-        slots: { actions: ["menu"], side: ["state", "tag", "details", "labels", "notes"] },
-        children: ["holdersSection", "files", "history"],
+        slots: {
+          actions: ["handOut", "takeBack", "menu"],
+          side: ["state", "tag", "details", "labels", "notes"],
+        },
+        children: ["holdersSection", "files", "history", "handOutDialog", "takeBackDialog"],
       },
+      handOut: openWhen("Hand out", "handOut", "IN_STOCK"),
+      takeBack: openWhen("Take back", "takeBack", "ASSIGNED"),
+      handOutDialog: dialog("Hand out", "handOut", ["handOutForm", "handOutNote"], ["handOutSave"]),
+      handOutForm: holdingForm("handOut", {
+        holder: "Anyone but you.",
+        from: "Empty: today.",
+        returnBy: "For a loan. Empty: theirs until taken back.",
+        conditionOut: "",
+      }),
+      handOutNote: note("They get an email that this asset was handed to them."),
+      handOutSave: callButton("Hand out", "primary", "inventory.handOut", {
+        holder: { $state: "/form/handOut/holder" },
+        from: { $state: "/form/handOut/from" },
+        returnBy: { $state: "/form/handOut/returnBy" },
+        conditionOut: { $state: "/form/handOut/conditionOut" },
+      }),
+      takeBackDialog: dialog(
+        "Take back",
+        "takeBack",
+        ["takeBackForm", "takeBackNote"],
+        ["markLost", "takeBackSave"],
+      ),
+      takeBackForm: holdingForm("takeBack", {
+        until: "Empty: today.",
+        conditionIn: "",
+        location: "The asset goes back in stock there.",
+      }),
+      takeBackNote: note("Mark lost if it never came back: its history keeps the holder."),
+      markLost: callButton("Mark lost", "destructive", "inventory.takeBack", {
+        outcome: "LOST",
+        until: { $state: "/form/takeBack/until" },
+      }),
+      takeBackSave: callButton("Take back", "primary", "inventory.takeBack", {
+        outcome: "RETURNED",
+        until: { $state: "/form/takeBack/until" },
+        conditionIn: { $state: "/form/takeBack/conditionIn" },
+        location: { $state: "/form/takeBack/location" },
+      }),
       menu: {
         type: "Menu",
         props: { label: "Asset actions" },
@@ -98,7 +139,7 @@ export const assetPage: AppPageDeclaration = {
         type: "RecordList",
         props: {
           recordType: HOLDING_RECORD_TYPE,
-          columns: ["holder", "from", "until", "conditionOut", "conditionIn"],
+          columns: ["holder", "from", "heldUntil", "conditionChange", "returned"],
           filter: [{ field: "asset", equals: ASSET_ID }],
           order: { field: "from", direction: "DESC" },
           empty: "Nobody has held this asset yet.",
@@ -125,6 +166,64 @@ function statusButton(label: string, status: AssetStatus, icon: string, from: As
       press: {
         action: "call",
         params: { name: "inventory.setAssetStatus", values: { assetId: ASSET_ID, status } },
+      },
+    },
+    children: [],
+  };
+}
+
+/** A primary Button opening the dialog `key`, shown while the asset is `status`, to a viewer who may update it. */
+function openWhen(label: string, key: string, status: AssetStatus) {
+  return {
+    type: "Button",
+    props: {
+      label,
+      variant: "primary",
+      requires: { ...THIS_ASSET, access: "update" },
+      shownWhen: { ...THIS_ASSET, field: "status", values: [status] },
+    },
+    on: { press: { action: "setState", params: { statePath: `/dialog/${key}`, value: true } } },
+    children: [],
+  };
+}
+
+/** The dialog `key`: its form state at `/form/<key>`, opened by `/dialog/<key>`. */
+function dialog(title: string, key: string, children: string[], actions: string[]) {
+  return {
+    type: "Dialog",
+    props: { title, open: { $bindState: `/dialog/${key}` }, form: { $bindState: `/form/${key}` } },
+    slots: { actions },
+    children,
+  };
+}
+
+/** A blank holding form of the hinted fields, in the dialog `key`'s form state. */
+function holdingForm(key: string, hints: Record<string, string>) {
+  return {
+    type: "RecordForm",
+    props: {
+      recordType: HOLDING_RECORD_TYPE,
+      fields: Object.keys(hints),
+      state: { $bindState: `/form/${key}` },
+      hints: Object.fromEntries(Object.entries(hints).filter(([, hint]) => hint)),
+    },
+    children: [],
+  };
+}
+
+function note(text: string) {
+  return { type: "Note", props: { text }, children: [] };
+}
+
+/** A Button calling `action` on this asset with `values`. */
+function callButton(label: string, variant: string, action: string, values: object) {
+  return {
+    type: "Button",
+    props: { label, variant },
+    on: {
+      press: {
+        action: "call",
+        params: { name: action, values: { assetId: ASSET_ID, ...values } },
       },
     },
     children: [],

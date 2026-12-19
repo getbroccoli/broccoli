@@ -11,7 +11,13 @@ export async function handOut(
 ): Promise<void> {
   await orm
     .update(inventoryAssets)
-    .set({ status: "ASSIGNED", holderId: employeeId, holderSince: from, returnBy })
+    .set({
+      status: "ASSIGNED",
+      holderId: employeeId,
+      holderSince: from,
+      returnBy,
+      locationId: null,
+    })
     .where(eq(inventoryAssets.id, assetId));
   await orm
     .insert(inventoryHoldings)

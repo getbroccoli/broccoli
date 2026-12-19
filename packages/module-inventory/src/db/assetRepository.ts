@@ -11,6 +11,11 @@ type Sql = ReturnType<typeof sql>;
 
 export type Asset = typeof inventoryAssets.$inferSelect;
 export type NewAsset = Omit<typeof inventoryAssets.$inferInsert, "id" | "createdAt" | "title">;
+/** An asset's holder and the fields that change with them. */
+export type AssetHolding = Pick<
+  Asset,
+  "status" | "holderId" | "holderSince" | "returnBy" | "condition" | "locationId"
+>;
 
 /** Reads and writes assets, their tags and the titles that follow their model's name. */
 export interface AssetRepository {
@@ -26,6 +31,8 @@ export interface AssetRepository {
   /** Sets the tag and the title with it; a taken tag fails on `ASSET_TAG_INDEX`. */
   setTag(id: string, tag: string): Promise<void>;
   setStatus(id: string, status: AssetStatus): Promise<void>;
+  /** Writes who holds the asset, where it is kept and how it stands, as handing it out or taking it back leaves it. */
+  setHolding(id: string, holding: AssetHolding): Promise<void>;
   /** Titles these assets, or every asset of `modelId`, after their model's current name. */
   retitle(where: { id: string } | { modelId: string }): Promise<void>;
   hasHoldings(id: string): Promise<boolean>;
@@ -78,6 +85,9 @@ export function assetRepository(db: Orm | Tx): AssetRepository {
     },
     setStatus: async (id, status) => {
       await orm.update(inventoryAssets).set({ status }).where(eq(inventoryAssets.id, id));
+    },
+    setHolding: async (id, holding) => {
+      await orm.update(inventoryAssets).set(holding).where(eq(inventoryAssets.id, id));
     },
     retitle: async (where) => {
       await orm

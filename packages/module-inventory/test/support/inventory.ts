@@ -1,15 +1,23 @@
+import { todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Orm } from "@getbroccoli/sdk/db";
-import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
-import type { SecurityContext } from "@getbroccoli/sdk/security";
+import type { Notifications } from "@getbroccoli/sdk/notifications";
+import type { RecordType, RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import { PERMISSION_PROFILES, type SecurityContext } from "@getbroccoli/sdk/security";
 import {
+  assembleProfiles,
   checkAppPages,
   checkRecordPorts,
   createAppPageService,
   createEventBus,
   createLogger,
+  createNotificationPeopleAdapter,
   createRecordPortService,
   customFieldsService,
+  employeeRecordType,
+  employeesHandle,
   locationRecordType,
+  moduleEmailTemplates,
+  notificationFlow,
   recordExportDependencies,
   recordsHandle,
   signedIn,
@@ -20,19 +28,31 @@ import {
 } from "@getbroccoli/api/testing";
 
 import { inventoryModule } from "../../src";
+import { ASSET, CATEGORY as CATEGORY_OBJECT, HOLDING, MODEL } from "../../src/app";
 import { CATEGORY } from "../../src/domain";
 
 const OTHER = CATEGORY.OTHER;
 
 /**
  * Inventory as the server wires it on `orm`: its record types with formula, label and custom fields,
- * its pages and actions, and a records handle that saves custom fields.
+ * its pages and actions, a records handle that saves custom fields, and notifications whose
+ * queued emails `flow` collects.
  */
 export async function inventory(orm: Orm, seed: TestSeed) {
   const registry: RecordTypeRegistry = {};
   const logger = createLogger("silent");
   const records = recordsHandle(orm, registry, (...args) => customFields.setFields(...args));
-  const module = inventoryModule.create({ orm, logger, records });
+  const notifications: Notifications = {
+    trusted: (tx) => flow.notifications.trusted(tx),
+    forPageAction: (ctx, tx) => flow.notifications.forPageAction(ctx, tx),
+  };
+  const module = inventoryModule.create({
+    orm,
+    logger,
+    records,
+    employees: employeesHandle(orm),
+    notifications,
+  });
   const customFields = customFieldsService(
     orm,
     [{ id: inventoryModule.id, fields: module.fields }],
@@ -43,28 +63,61 @@ export async function inventory(orm: Orm, seed: TestSeed) {
     registry,
     customFields.addTo(
       withLabels(
-        withFormulaFields({ ...module.recordTypes, location: locationRecordType(orm) }),
+        withFormulaFields({
+          ...module.recordTypes,
+          location: locationRecordType(orm),
+          employee: employeeRecordType(orm),
+        }),
         orm,
       ),
     ),
   );
   const ports = createRecordPortService(registry, recordExportDependencies(orm, registry));
+  const people = createNotificationPeopleAdapter({
+    orm,
+    profiles: assembleProfiles(
+      [
+        {
+          id: inventoryModule.id,
+          permissions: module.permissions,
+          objects: [ASSET, HOLDING, MODEL, CATEGORY_OBJECT],
+        },
+      ],
+      [],
+    ),
+  });
+  const flow = notificationFlow(orm, {
+    today: todayInLondon,
+    recordTypes: registry,
+    emailTemplates: moduleEmailTemplates(
+      [{ id: inventoryModule.id, emailTemplates: module.emailTemplates }],
+      {
+        readRecipientSecurity: (employeeId) => people.readRecipientSecurity(employeeId),
+        isReadable: async (ctx, recordType, recordId) =>
+          (await ports.readRecordsByIds(ctx, recordType as RecordType, [recordId])).length > 0,
+      },
+    ),
+  });
   const actions = module.pageActions;
   const modules = [{ id: inventoryModule.id, dependsOn: inventoryModule.dependsOn, ...module }];
   checkRecordPorts(modules, { location: locationRecordType(orm) });
   const pages = checkAppPages(modules);
+  const transact = transactor(orm, createEventBus(logger));
   const service = createAppPageService({
     pages,
     actions,
     records: ports,
-    transact: transactor(orm, createEventBus(logger)),
+    transact,
     logger,
   });
-  const grants = (profile: "EMPLOYEE" | "inventory.MANAGER") =>
-    profile === "EMPLOYEE"
+  // Everyone holds the built-in Employee grants, such as reading people, besides a profile's own.
+  const grants = (profile: "EMPLOYEE" | "inventory.MANAGER") => [
+    ...PERMISSION_PROFILES.EMPLOYEE.grants,
+    ...(profile === "EMPLOYEE"
       ? module.permissions.grants!.EMPLOYEE!
-      : module.permissions.profiles!.find(({ key }) => key === profile)!.grants;
-  /** A new employee signed in with `profile`'s inventory grants. */
+      : module.permissions.profiles!.find(({ key }) => key === profile)!.grants),
+  ];
+  /** A new employee signed in with `profile`'s inventory grants and everyone's. */
   const as = async (profile: "EMPLOYEE" | "inventory.MANAGER", employeeId?: string) =>
     signedIn(orm, {
       employeeId: employeeId ?? (await seed.employee()).id,
@@ -83,5 +136,18 @@ export async function inventory(orm: Orm, seed: TestSeed) {
       tag: string;
     };
   };
-  return { module, records, registry, ports, service, call, as, addAsset, customFields, pages };
+  return {
+    module,
+    transact,
+    records,
+    registry,
+    ports,
+    service,
+    call,
+    as,
+    addAsset,
+    customFields,
+    pages,
+    flow,
+  };
 }

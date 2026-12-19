@@ -9,11 +9,17 @@ import {
   recordStorage,
   type RecordTypeRegistration,
 } from "@getbroccoli/sdk/records";
+import { formatShortDay, parseCalendarDate } from "@getbroccoli/sdk/dates";
 import { inRecordScope } from "@getbroccoli/sdk/security";
 
-import { inventoryHoldings } from "../db";
-import { CONDITION_OPTIONS } from "./assetFields";
+import { type Holding, inventoryHoldings } from "../db";
+import { CONDITION_OPTIONS, conditionLabel } from "./assetFields";
 import { ASSET_RECORD_TYPE, HOLDING } from "./names";
+
+const OUTCOME_OPTIONS = [
+  { id: "RETURNED", label: "Returned", tone: "NEUTRAL" },
+  { id: "LOST", label: "Lost", tone: "NEGATIVE" },
+] as const;
 
 const HOLDING_FIELDS: FieldDescription[] = [
   { name: "title", label: "Holding", kind: "text" },
@@ -22,14 +28,25 @@ const HOLDING_FIELDS: FieldDescription[] = [
   { name: "from", label: "From", kind: "date", sortable: true },
   { name: "until", label: "Until", kind: "date", sortable: true },
   { name: "returnBy", label: "Return by", kind: "date", pastTone: "NEGATIVE" },
-  { name: "conditionOut", label: "Condition", kind: "choice", options: CONDITION_OPTIONS },
-  { name: "conditionIn", label: "Returned", kind: "choice", options: CONDITION_OPTIONS },
+  {
+    name: "conditionOut",
+    label: "Condition",
+    kind: "choice",
+    options: CONDITION_OPTIONS,
+    required: true,
+    default: "GOOD",
+  },
+  { name: "conditionIn", label: "Condition back", kind: "choice", options: CONDITION_OPTIONS },
+  { name: "outcome", label: "Outcome", kind: "choice", options: OUTCOME_OPTIONS },
+  { name: "location", label: "Kept at", kind: "link", to: "location" },
   { name: "notes", label: "Notes", kind: "text" },
+  // Read-only, as the Holders table shows them: "Now" while held, "Good → Worn", a Returned badge.
+  { name: "heldUntil", label: "Until", kind: "text" },
+  { name: "conditionChange", label: "Condition", kind: "text" },
+  { name: "returned", label: "Returned", kind: "choice", options: OUTCOME_OPTIONS },
 ];
 
-type Holding = typeof inventoryHoldings.$inferSelect;
-
-/** Who held an asset and when, read-only until people hand assets out and take them back. */
+/** Who held an asset and when, and how it came back; only handing out and taking back write it. */
 export function holdingRecordType(orm: Orm): RecordTypeRegistration {
   const storage = recordStorage({
     table: inventoryHoldings,
@@ -43,6 +60,8 @@ export function holdingRecordType(orm: Orm): RecordTypeRegistration {
       returnBy: inventoryHoldings.returnBy,
       conditionOut: inventoryHoldings.conditionOut,
       conditionIn: inventoryHoldings.conditionIn,
+      outcome: inventoryHoldings.outcome,
+      location: inventoryHoldings.locationId,
       notes: inventoryHoldings.notes,
     },
   });
@@ -107,7 +126,14 @@ function holdingRecord(holding: Holding): PortRecord {
       returnBy: holding.returnBy,
       conditionOut: holding.conditionOut,
       conditionIn: holding.conditionIn,
+      outcome: holding.outcome,
+      location: holding.locationId,
       notes: holding.notes,
+      heldUntil: holding.until ? formatShortDay(parseCalendarDate(holding.until)!) : "Now",
+      conditionChange: [holding.conditionOut, holding.conditionIn]
+        .flatMap((condition) => (condition ? [conditionLabel(condition)] : []))
+        .join(" → "),
+      returned: holding.outcome,
     },
   };
 }
