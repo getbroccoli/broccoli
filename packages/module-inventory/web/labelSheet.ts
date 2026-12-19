@@ -9,6 +9,7 @@ export const LABEL_SHEET = {
   columnGapMm: 2.54,
   rowGapMm: 0,
   pageWidthMm: 210,
+  pageHeightMm: 297,
 } as const;
 
 /** One place on a sheet: empty, or the index of the label that prints there. */
@@ -31,6 +32,17 @@ export function labelSlots(count: number, startAt: number, perSheet: number): La
       return index >= 0 && index < count ? index : null;
     }),
   );
+}
+
+const CSS_PX_PER_INCH = 96;
+const MM_PER_INCH = 25.4;
+
+/** How far to zoom one sheet so it fits a frame of this size. A full sheet stays at 1. */
+export function previewZoom(widthPx: number, heightPx: number): number {
+  if (widthPx <= 0 || heightPx <= 0) return 1;
+  const sheetWidth = (LABEL_SHEET.pageWidthMm / MM_PER_INCH) * CSS_PX_PER_INCH;
+  const sheetHeight = (LABEL_SHEET.pageHeightMm / MM_PER_INCH) * CSS_PX_PER_INCH;
+  return Math.min(1, widthPx / sheetWidth, heightPx / sheetHeight);
 }
 
 /** Where place `slot` sits on the sheet, from the top left of the page. */

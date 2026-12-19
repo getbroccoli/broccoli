@@ -23,7 +23,7 @@ export function LabelsHeader({ count }: Props) {
         <p className="pt-1 text-sm text-muted-foreground">{t("labels.subtitle")}</p>
       </div>
       <div className="flex items-center gap-2">
-        <Button type="button" variant="secondary" onClick={back}>
+        <Button type="button" variant="outline" onClick={back}>
           {t("labels.back")}
         </Button>
         <Button type="button" onClick={() => window.print()}>

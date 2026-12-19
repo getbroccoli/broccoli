@@ -7,6 +7,7 @@
 @media screen {
   .labels-preview-sheets {
     zoom: var(--labels-zoom, 1);
+    margin-inline: auto;
   }
 
   .labels-slot {

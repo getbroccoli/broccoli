@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { committedStart, labelSlots, slotBox, startEntry } from "./labelSheet";
+import { committedStart, labelSlots, previewZoom, slotBox, startEntry } from "./labelSheet";
 
 const PER_SHEET = 21;
 
@@ -43,6 +43,17 @@ it("shows the clamped place once editing finishes", () => {
   expect(committedStart("")).toBe("1");
   expect(committedStart("22")).toBe("21");
   expect(committedStart("20")).toBe("20");
+});
+
+it("shrinks the preview until one whole sheet fits the frame", () => {
+  const wide = (210 / 25.4) * 96;
+  const tall = (297 / 25.4) * 96;
+
+  expect(previewZoom(wide, tall)).toBe(1);
+  expect(previewZoom(wide / 2, tall)).toBeCloseTo(0.5);
+  expect(previewZoom(wide, tall / 2)).toBeCloseTo(0.5);
+  expect(previewZoom(wide / 2, tall / 4)).toBeCloseTo(0.25);
+  expect(previewZoom(0, tall)).toBe(1);
 });
 
 it("places the first label of the second row under the first column", () => {

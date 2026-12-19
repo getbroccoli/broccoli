@@ -1,14 +1,12 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
-import { LABEL_SHEET } from "../labelSheet";
+import { previewZoom } from "../labelSheet";
 
 import { LabelSheets, type SheetProps } from "./LabelSheets";
 
-const SHEET_WIDTH_PX = (LABEL_SHEET.pageWidthMm / 25.4) * 96;
-
 type Props = SheetProps;
 
-/** The sheets scaled to the width of the preview, still at A4 proportions. */
+/** The sheets scaled so one whole sheet fits the preview, still at A4 proportions. */
 export function LabelPreview(props: Props) {
   const { frame, zoom } = useSheetZoom();
   return (
@@ -22,21 +20,43 @@ export function LabelPreview(props: Props) {
   );
 }
 
-/** How far to zoom a 210mm sheet so it fits the preview. */
+/** The room under the preview before the card edge, so the sheet ends inside the page. */
+function frameHeight(node: HTMLElement): number {
+  const top = node.getBoundingClientRect().top;
+  const scroller = scrollBox(node);
+  const bottom = scroller ? scroller.getBoundingClientRect().bottom : window.innerHeight;
+  const pad = node.parentElement
+    ? Number.parseFloat(getComputedStyle(node.parentElement).paddingBottom) || 0
+    : 0;
+  return Math.max(0, bottom - top - pad);
+}
+
+function scrollBox(node: HTMLElement): HTMLElement | null {
+  let current = node.parentElement;
+  while (current) {
+    const overflow = getComputedStyle(current).overflowY;
+    if (overflow === "auto" || overflow === "scroll") return current;
+    current = current.parentElement;
+  }
+  return null;
+}
+
+/** How far to zoom one sheet so it fits the preview. */
 function useSheetZoom() {
   const frame = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
   useLayoutEffect(() => {
     const node = frame.current;
     if (!node) return;
-    const apply = () => {
-      const width = node.clientWidth;
-      setZoom(width > 0 ? Math.min(1, width / SHEET_WIDTH_PX) : 1);
-    };
+    const apply = () => setZoom(previewZoom(node.clientWidth, frameHeight(node)));
     apply();
     const observer = new ResizeObserver(apply);
     observer.observe(node);
-    return () => observer.disconnect();
+    window.addEventListener("resize", apply);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", apply);
+    };
   }, []);
   return { frame, zoom };
 }
