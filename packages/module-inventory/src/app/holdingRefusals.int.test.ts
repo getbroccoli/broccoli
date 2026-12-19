@@ -1,0 +1,241 @@
+import { addDays, todayInLondon } from "@getbroccoli/sdk/dates";
+import { sql } from "@getbroccoli/sdk/db";
+import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
+
+import { expect, handOut, laptopForSam, signedIn, test } from "#test/support";
+
+const TODAY = todayInLondon();
+const YESTERDAY = addDays(TODAY, -1);
+const TOMORROW = addDays(TODAY, 1);
+
+test("refuses both to someone who reads assets but can't change them", async ({ orm, seed }) => {
+  const { call, manager, sam, laptop, readAsset, holdings } = await laptopForSam(orm, seed);
+  const reader = signedIn(orm, {
+    employeeId: (await seed.employee()).id,
+    grants: [
+      ...PERMISSION_PROFILES.EMPLOYEE.grants,
+      { key: "t.asset", object: "inventory.asset", actions: ["read"], scope: "all" },
+      { key: "t.holding", object: "inventory.holding", actions: ["read"], scope: "all" },
+    ],
+  });
+
+  await expect(
+    call(reader, "inventory.handOut", { assetId: laptop.id, holder: sam.id, condition: "GOOD" }),
+  ).rejects.toMatchObject({ code: "FORBIDDEN", message: "You are not allowed to do this." });
+  await call(manager, "inventory.handOut", {
+    assetId: laptop.id,
+    holder: sam.id,
+    condition: "GOOD",
+  });
+  await expect(
+    call(reader, "inventory.takeBack", { assetId: laptop.id, outcome: "LOST" }),
+  ).rejects.toMatchObject({ code: "FORBIDDEN", message: "You are not allowed to do this." });
+  expect(await readAsset()).toMatchObject({ status: "ASSIGNED", holder: sam.id });
+  expect(await holdings()).toHaveLength(1);
+});
+
+test("refuses handing an asset to yourself or taking it back from yourself", async ({
+  orm,
+  seed,
+}) => {
+  const { call, as, addAsset, manager, laptop } = await laptopForSam(orm, seed);
+  const managerId = manager.user!.employeeId!;
+
+  await expect(
+    call(manager, "inventory.handOut", {
+      assetId: laptop.id,
+      holder: managerId,
+      condition: "GOOD",
+    }),
+  ).rejects.toMatchObject({ code: "CONFLICT", message: "You can't hand an asset to yourself." });
+
+  const other = await as("inventory.MANAGER");
+  const phone = await addAsset(other, { name: "Phone" });
+  await call(other, "inventory.handOut", {
+    assetId: phone.id,
+    holder: managerId,
+    condition: "GOOD",
+  });
+  await expect(
+    call(manager, "inventory.takeBack", { assetId: phone.id, outcome: "LOST" }),
+  ).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "You can't take an asset back from yourself.",
+  });
+});
+
+test("hands out only an asset in stock, and takes back only an assigned one", async ({
+  orm,
+  seed,
+}) => {
+  const { call, addAsset, manager, sam, laptop } = await laptopForSam(orm, seed);
+  const inRepair = await addAsset(manager, { name: "Printer" });
+  const lost = await addAsset(manager, { name: "Phone" });
+  const inStock = await addAsset(manager, { name: "Monitor" });
+  await call(manager, "inventory.setAssetStatus", { assetId: inRepair.id, status: "IN_REPAIR" });
+  await call(manager, "inventory.setAssetStatus", { assetId: lost.id, status: "LOST" });
+  await call(manager, "inventory.handOut", {
+    assetId: laptop.id,
+    holder: sam.id,
+    condition: "GOOD",
+  });
+  const notNow = { code: "CONFLICT", message: "This action isn't available for this record now." };
+
+  for (const asset of [laptop, inRepair, lost]) {
+    await expect(
+      call(manager, "inventory.handOut", { assetId: asset.id, holder: sam.id, condition: "GOOD" }),
+    ).rejects.toMatchObject(notNow);
+  }
+  for (const asset of [inStock, inRepair, lost]) {
+    await expect(
+      call(manager, "inventory.takeBack", { assetId: asset.id, outcome: "LOST" }),
+    ).rejects.toMatchObject(notNow);
+  }
+});
+
+test("refuses days after today, and a take back before the hand out", async ({ orm, seed }) => {
+  const { call, manager, sam, london, laptop, holdings } = await laptopForSam(orm, seed);
+  const later = { code: "INVALID_INPUT", message: "Pick today or an earlier day." };
+
+  await expect(
+    call(manager, "inventory.handOut", {
+      assetId: laptop.id,
+      holder: sam.id,
+      from: TOMORROW,
+      condition: "GOOD",
+    }),
+  ).rejects.toMatchObject(later);
+  await call(manager, "inventory.handOut", {
+    assetId: laptop.id,
+    holder: sam.id,
+    from: YESTERDAY,
+    returnBy: addDays(TODAY, 30),
+    condition: "GOOD",
+  });
+  await expect(
+    call(manager, "inventory.takeBack", { assetId: laptop.id, until: TOMORROW, outcome: "LOST" }),
+  ).rejects.toMatchObject(later);
+  await expect(
+    call(manager, "inventory.takeBack", {
+      assetId: laptop.id,
+      until: addDays(TODAY, -2),
+      outcome: "LOST",
+    }),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    message: `Taken back on can't be before ${YESTERDAY}.`,
+  });
+  await call(manager, "inventory.takeBack", {
+    assetId: laptop.id,
+    until: YESTERDAY,
+    outcome: "RETURNED",
+    condition: "GOOD",
+    location: london.id,
+  });
+  expect(await holdings()).toEqual([
+    expect.objectContaining({ from: YESTERDAY, until: YESTERDAY }),
+  ]);
+});
+
+test("hands out again from the day the last holder gave it back, never before", async ({
+  orm,
+  seed,
+}) => {
+  const { call, manager, sam, london, laptop } = await laptopForSam(orm, seed);
+  await call(manager, "inventory.handOut", {
+    assetId: laptop.id,
+    holder: sam.id,
+    from: addDays(TODAY, -10),
+    condition: "GOOD",
+  });
+  await call(manager, "inventory.takeBack", {
+    assetId: laptop.id,
+    until: addDays(TODAY, -5),
+    outcome: "RETURNED",
+    condition: "GOOD",
+    location: london.id,
+  });
+
+  await expect(
+    call(manager, "inventory.handOut", {
+      assetId: laptop.id,
+      holder: sam.id,
+      from: addDays(TODAY, -6),
+      condition: "GOOD",
+    }),
+  ).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: `From can't be before the last holder gave it back (${addDays(TODAY, -5)}).`,
+  });
+  await call(manager, "inventory.handOut", {
+    assetId: laptop.id,
+    holder: sam.id,
+    from: addDays(TODAY, -5),
+    condition: "GOOD",
+  });
+});
+
+test("asks for the condition and the place when taking an asset back", async ({ orm, seed }) => {
+  const { call, manager, sam, laptop, readAsset } = await laptopForSam(orm, seed);
+  await call(manager, "inventory.handOut", {
+    assetId: laptop.id,
+    holder: sam.id,
+    condition: "GOOD",
+  });
+
+  await expect(
+    call(manager, "inventory.takeBack", { assetId: laptop.id, outcome: "RETURNED" }),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "condition" }, { field: "location" }],
+  });
+  expect(await readAsset()).toMatchObject({ status: "ASSIGNED" });
+});
+
+test("refuses a holder who doesn't exist and writes nothing", async ({ orm, seed }) => {
+  const { call, manager, laptop, readAsset, holdings, flow } = await laptopForSam(orm, seed);
+
+  await expect(
+    call(manager, "inventory.handOut", {
+      assetId: laptop.id,
+      holder: "00000000-0000-4000-8000-000000000001",
+      condition: "GOOD",
+    }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND", message: "There is no such person." });
+  expect(await readAsset()).toMatchObject({ status: "IN_STOCK", holder: null });
+  expect(await holdings()).toEqual([]);
+  expect(flow.queuedJobs).toEqual([]);
+});
+
+test("hands an asset to someone who hasn't joined, without an email", async ({ orm, seed }) => {
+  const { call, manager, laptop, readAsset, flow } = await laptopForSam(orm, seed);
+  const newcomer = await seed.employee({ firstName: "Nia", lastName: "Shaw" });
+
+  await call(manager, "inventory.handOut", {
+    assetId: laptop.id,
+    holder: newcomer.id,
+    condition: "GOOD",
+  });
+
+  expect(await readAsset()).toMatchObject({ status: "ASSIGNED", holder: newcomer.id });
+  expect(flow.queuedJobs).toEqual([]);
+});
+
+test("the database keeps one open holding per asset, and an assigned asset nowhere", async ({
+  orm,
+  seed,
+}) => {
+  const { call, manager, sam, london, laptop } = await laptopForSam(orm, seed);
+  await call(manager, "inventory.handOut", {
+    assetId: laptop.id,
+    holder: sam.id,
+    condition: "GOOD",
+  });
+
+  await expect(handOut(orm, laptop.id, sam.id)).rejects.toThrow();
+  await expect(
+    orm.execute(
+      sql`update inventory_assets set location_id = ${london.id} where id = ${laptop.id}`,
+    ),
+  ).rejects.toThrow();
+});

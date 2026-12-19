@@ -133,7 +133,7 @@ async function addAsset(tx: Tx, params: AddAssetParams): Promise<Asset> {
 }
 
 /** The asset, locked, once the caller may update every asset. */
-async function lockedAsset(ctx: SecurityContext, tx: Tx, assetId: string): Promise<Asset> {
+export async function lockedAsset(ctx: SecurityContext, tx: Tx, assetId: string): Promise<Asset> {
   await requireEvery(ctx, ASSET, "update");
   const asset = await assetRepository(tx).lock(assetId);
   if (!asset) throw new ApplicationError("NOT_FOUND", "There is no such asset.");

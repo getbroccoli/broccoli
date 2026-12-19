@@ -11,7 +11,7 @@ import {
 } from "@getbroccoli/sdk/records";
 import { inRecordScope } from "@getbroccoli/sdk/security";
 
-import { inventoryHoldings } from "../db";
+import { type Holding, inventoryHoldings } from "../db";
 import { CONDITION_OPTIONS } from "./assetFields";
 import { ASSET_RECORD_TYPE, HOLDING } from "./names";
 
@@ -22,14 +22,29 @@ const HOLDING_FIELDS: FieldDescription[] = [
   { name: "from", label: "From", kind: "date", sortable: true },
   { name: "until", label: "Until", kind: "date", sortable: true },
   { name: "returnBy", label: "Return by", kind: "date", pastTone: "NEGATIVE" },
-  { name: "conditionOut", label: "Condition", kind: "choice", options: CONDITION_OPTIONS },
-  { name: "conditionIn", label: "Returned", kind: "choice", options: CONDITION_OPTIONS },
+  {
+    name: "conditionOut",
+    label: "Condition",
+    kind: "choice",
+    options: CONDITION_OPTIONS,
+    required: true,
+    default: "GOOD",
+  },
+  { name: "conditionIn", label: "Condition back", kind: "choice", options: CONDITION_OPTIONS },
+  {
+    name: "outcome",
+    label: "Outcome",
+    kind: "choice",
+    options: [
+      { id: "RETURNED", label: "Returned", tone: "POSITIVE" },
+      { id: "LOST", label: "Lost", tone: "NEGATIVE" },
+    ],
+  },
+  { name: "location", label: "Kept at", kind: "link", to: "location" },
   { name: "notes", label: "Notes", kind: "text" },
 ];
 
-type Holding = typeof inventoryHoldings.$inferSelect;
-
-/** Who held an asset and when, read-only until people hand assets out and take them back. */
+/** Who held an asset and when, and how it came back; only handing out and taking back write it. */
 export function holdingRecordType(orm: Orm): RecordTypeRegistration {
   const storage = recordStorage({
     table: inventoryHoldings,
@@ -43,6 +58,8 @@ export function holdingRecordType(orm: Orm): RecordTypeRegistration {
       returnBy: inventoryHoldings.returnBy,
       conditionOut: inventoryHoldings.conditionOut,
       conditionIn: inventoryHoldings.conditionIn,
+      outcome: inventoryHoldings.outcome,
+      location: inventoryHoldings.locationId,
       notes: inventoryHoldings.notes,
     },
   });
@@ -107,6 +124,8 @@ function holdingRecord(holding: Holding): PortRecord {
       returnBy: holding.returnBy,
       conditionOut: holding.conditionOut,
       conditionIn: holding.conditionIn,
+      outcome: holding.outcome,
+      location: holding.locationId,
       notes: holding.notes,
     },
   };

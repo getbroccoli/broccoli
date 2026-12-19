@@ -1,4 +1,6 @@
 import { defineModule, type ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { Employees } from "@getbroccoli/sdk/employees";
+import type { Notifications } from "@getbroccoli/sdk/notifications";
 import type { Records } from "@getbroccoli/sdk/records";
 
 // eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
@@ -8,11 +10,16 @@ import {
   ASSET_CUSTOM_FIELDS,
   ASSET_RECORD_TYPE,
   assetActions,
+  assetHandedOutEmail,
   assetPage,
   assetRecordType,
+  assetTakenBackEmail,
   CATEGORY_RECORD_TYPE,
   categoryRecordType,
+  HANDED_OUT_EMAIL,
+  HOLDING_HISTORY_CAUSES,
   HOLDING_RECORD_TYPE,
+  holdingActions,
   holdingRecordType,
   inventoryPage,
   inventoryPermissions,
@@ -20,6 +27,7 @@ import {
   modelActions,
   modelPage,
   modelRecordType,
+  TAKEN_BACK_EMAIL,
 } from "./app";
 import { inventoryMigrations } from "./migrations";
 
@@ -31,6 +39,8 @@ export { CATEGORY } from "./domain";
 /** What inventory takes from Broccoli. */
 type InventoryModuleDependencies = Pick<ModuleDependencies, "orm" | "logger"> & {
   records: Records;
+  employees: Employees;
+  notifications?: Notifications;
 };
 
 /** Inventory: the company's assets and their models, who holds each and where it is. */
@@ -39,7 +49,7 @@ export const inventoryModule = defineModule({
   version: "0.1.0",
   sdkRange: packageJson.peerDependencies["@getbroccoli/sdk"],
   dependsOn: ["employees", "records"],
-  create: ({ orm, logger, records }: InventoryModuleDependencies) => ({
+  create: ({ orm, logger, records, employees, notifications }: InventoryModuleDependencies) => ({
     name: "inventory",
     recordTypes: {
       [ASSET_RECORD_TYPE]: assetRecordType(orm),
@@ -50,7 +60,16 @@ export const inventoryModule = defineModule({
     fields: ASSET_CUSTOM_FIELDS,
     permissions: inventoryPermissions,
     appPages: [inventoryPage, assetPage, modelPage],
-    pageActions: { ...assetActions(records, logger), ...modelActions(records, logger) },
+    pageActions: {
+      ...assetActions(records, logger),
+      ...modelActions(records, logger),
+      ...holdingActions({ records, employees, notifications, logger }),
+    },
+    historyCauses: HOLDING_HISTORY_CAUSES,
+    emailTemplates: {
+      [HANDED_OUT_EMAIL]: assetHandedOutEmail(orm),
+      [TAKEN_BACK_EMAIL]: assetTakenBackEmail(orm),
+    },
   }),
 });
 

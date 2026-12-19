@@ -67,9 +67,15 @@ export const inventoryAssets = pgTable(
       "inventory_assets_purchase_price_pair_check",
       sql`(${table.purchasePriceMinor} is null) = (${table.purchasePriceCurrency} is null)`,
     ),
+    // An assigned asset is with its holder, never kept at a location.
+    check(
+      "inventory_assets_assigned_nowhere_check",
+      sql`${table.status} <> 'ASSIGNED' or ${table.locationId} is null`,
+    ),
   ],
 );
 
-function quoted(values: readonly string[]) {
+/** `values` as a SQL list of string literals, for a check on a column of known codes. */
+export function quoted(values: readonly string[]) {
   return sql.raw(values.map((value) => `'${value}'`).join(", "));
 }

@@ -1,0 +1,307 @@
+import { z } from "zod";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+import { todayInLondon } from "@getbroccoli/sdk/dates";
+import { isForeignKeyViolation, isUniqueViolation, type Tx } from "@getbroccoli/sdk/db";
+import type { Employees } from "@getbroccoli/sdk/employees";
+import type { PageActionRegistration } from "@getbroccoli/sdk/module";
+import type { Notifications, PageNotice } from "@getbroccoli/sdk/notifications";
+import type { Records } from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+
+import {
+  type Asset,
+  type AssetHolding,
+  assetRepository,
+  holdingRepository,
+  ONE_OPEN_HOLDING_INDEX,
+} from "../db";
+import { ASSET_CONDITIONS } from "../domain";
+import { CONDITION_OPTIONS } from "./assetFields";
+import { lockedAsset } from "./assetActions";
+import { namesOf } from "./namesOf";
+import { ASSET_RECORD_TYPE, HOLDING_RECORD_TYPE } from "./names";
+
+const DAY = z.iso.date();
+/** Stored ids are lowercase, so a history label is found by the id as given. */
+const ID = z.uuid().toLowerCase();
+const CONDITION = z.enum(ASSET_CONDITIONS);
+
+const HAND_OUT_PARAMS = z.strictObject({
+  assetId: z.uuid(),
+  holder: ID,
+  from: DAY.nullish(),
+  returnBy: DAY.nullish(),
+  condition: CONDITION,
+});
+type HandOutParams = z.infer<typeof HAND_OUT_PARAMS>;
+
+const TAKE_BACK_PARAMS = z.discriminatedUnion("outcome", [
+  z.strictObject({
+    assetId: z.uuid(),
+    outcome: z.literal("RETURNED"),
+    until: DAY.nullish(),
+    condition: CONDITION,
+    location: ID,
+  }),
+  z.strictObject({ assetId: z.uuid(), outcome: z.literal("LOST"), until: DAY.nullish() }),
+]);
+type TakeBackParams = z.infer<typeof TAKE_BACK_PARAMS>;
+
+/** The asset's port field each holding column shows as, for its history line. */
+const HOLDING_FIELDS: Record<keyof AssetHolding, string> = {
+  status: "status",
+  holderId: "holder",
+  holderSince: "holderSince",
+  returnBy: "returnBy",
+  condition: "condition",
+  locationId: "location",
+};
+
+export const HANDED_OUT_EMAIL = "inventory.asset_handed_out";
+export const TAKEN_BACK_EMAIL = "inventory.asset_taken_back";
+
+/** The history causes hand out and take back write, with the label each shows. */
+export const HOLDING_HISTORY_CAUSES = {
+  "inventory.handed_out": "Handed out",
+  "inventory.taken_back": "Taken back",
+  "inventory.marked_lost": "Marked lost",
+} as const;
+
+/** What handing out and taking back use: without `notifications`, nobody is emailed. */
+export interface HoldingActionDependencies {
+  records: Records;
+  employees: Employees;
+  notifications?: Notifications;
+  logger?: Logger;
+}
+
+/** Handing an asset to a person and taking it back, each run as the person who pressed the button. */
+export function holdingActions(dependencies: HoldingActionDependencies) {
+  return {
+    "inventory.handOut": {
+      params: HAND_OUT_PARAMS,
+      shownWhen: {
+        recordType: ASSET_RECORD_TYPE,
+        field: "status",
+        values: ["IN_STOCK"],
+        recordIdParam: "assetId",
+      },
+      run: (ctx, tx, params) => handOut(dependencies, ctx, tx, params),
+    } satisfies PageActionRegistration<HandOutParams>,
+    "inventory.takeBack": {
+      params: TAKE_BACK_PARAMS,
+      shownWhen: {
+        recordType: ASSET_RECORD_TYPE,
+        field: "status",
+        values: ["ASSIGNED"],
+        recordIdParam: "assetId",
+      },
+      run: (ctx, tx, params) => takeBack(dependencies, ctx, tx, params),
+    } satisfies PageActionRegistration<TakeBackParams>,
+  };
+}
+
+async function handOut(
+  { records, employees, notifications, logger }: HoldingActionDependencies,
+  ctx: SecurityContext,
+  tx: Tx,
+  { assetId, holder, from, returnBy, condition }: HandOutParams,
+): Promise<void> {
+  const asset = await lockedAsset(ctx, tx, assetId);
+  const callerId = ctx.user?.employeeId ?? null;
+  const names = await namesOf(employees, ctx, [holder], [asset.locationId]);
+  const holderName = names.get(holder);
+  if (!holderName) throw new ApplicationError("NOT_FOUND", "There is no such person.");
+  if (holder === callerId) {
+    throw new ApplicationError("CONFLICT", "You can't hand an asset to yourself.");
+  }
+  const since = from ?? todayInLondon();
+  requireNotLater(since);
+  await requireAfterLastHolder(tx, assetId, since);
+  const holding = await openingHolding(() =>
+    holdingRepository(tx).insert({
+      assetId,
+      employeeId: holder,
+      title: asset.title,
+      from: since,
+      returnBy: returnBy ?? null,
+      conditionOut: condition,
+      handedOutById: callerId,
+    }),
+  );
+  await setHolding(records, ctx, tx, asset, names, {
+    cause: "inventory.handed_out",
+    reason: `Handed out to ${holderName}`,
+    next: {
+      status: "ASSIGNED",
+      holderId: holder,
+      holderSince: since,
+      returnBy: returnBy ?? null,
+      condition,
+      locationId: null,
+    },
+  });
+  logger?.info({ assetId, holdingId: holding.id }, "Asset handed out");
+  await notifyHolder(notifications, logger, ctx, tx, assetId, {
+    recipient: { kind: "employee", employeeId: holder },
+    emailTemplateKey: HANDED_OUT_EMAIL,
+    record: { recordType: HOLDING_RECORD_TYPE, recordId: holding.id },
+    key: `inventory.handOut:${holding.id}`,
+  });
+}
+
+async function takeBack(
+  { records, employees, notifications, logger }: HoldingActionDependencies,
+  ctx: SecurityContext,
+  tx: Tx,
+  params: TakeBackParams,
+): Promise<void> {
+  const asset = await lockedAsset(ctx, tx, params.assetId);
+  const holding = await holdingRepository(tx).findOpen(asset.id);
+  if (!holding) throw new ApplicationError("CONFLICT", "This asset isn't handed out.");
+  if (holding.employeeId === ctx.user?.employeeId) {
+    throw new ApplicationError("CONFLICT", "You can't take an asset back from yourself.");
+  }
+  const until = params.until ?? todayInLondon();
+  requireNotLater(until);
+  if (until < holding.from) {
+    throw new ApplicationError("INVALID_INPUT", `Taken back on can't be before ${holding.from}.`, [
+      { field: "until", code: "invalid" },
+    ]);
+  }
+  const returned = params.outcome === "RETURNED" ? params : null;
+  const names = await namesOf(employees, ctx, [holding.employeeId], [returned?.location ?? null]);
+  const holderName = names.get(holding.employeeId) ?? "someone";
+  await keptAtKnownLocation(async () => {
+    await holdingRepository(tx).close(holding.id, {
+      until,
+      outcome: params.outcome,
+      conditionIn: returned?.condition ?? null,
+      locationId: returned?.location ?? null,
+      takenBackById: ctx.user?.employeeId ?? null,
+    });
+    await setHolding(records, ctx, tx, asset, names, {
+      cause: returned ? "inventory.taken_back" : "inventory.marked_lost",
+      reason: returned
+        ? `Taken back from ${holderName}, ${conditionWord(returned.condition)}`
+        : `Marked lost while with ${holderName}`,
+      next: {
+        status: returned ? "IN_STOCK" : "LOST",
+        holderId: null,
+        holderSince: null,
+        returnBy: null,
+        condition: returned?.condition ?? asset.condition,
+        locationId: returned?.location ?? null,
+      },
+    });
+  });
+  logger?.info(
+    { assetId: asset.id, holdingId: holding.id, outcome: params.outcome },
+    "Asset taken back",
+  );
+  await notifyHolder(notifications, logger, ctx, tx, asset.id, {
+    recipient: { kind: "employee", employeeId: holding.employeeId },
+    emailTemplateKey: TAKEN_BACK_EMAIL,
+    record: { recordType: HOLDING_RECORD_TYPE, recordId: holding.id },
+    key: `inventory.takeBack:${holding.id}`,
+  });
+}
+
+async function requireAfterLastHolder(tx: Tx, assetId: string, from: string): Promise<void> {
+  const lastUntil = await holdingRepository(tx).lastUntil(assetId);
+  if (lastUntil && from < lastUntil) {
+    throw new ApplicationError(
+      "CONFLICT",
+      `From can't be before the last holder gave it back (${lastUntil}).`,
+    );
+  }
+}
+
+function requireNotLater(day: string): void {
+  if (day > todayInLondon()) {
+    throw new ApplicationError("INVALID_INPUT", "Pick today or an earlier day.");
+  }
+}
+
+function conditionWord(condition: string): string {
+  return (CONDITION_OPTIONS.find(({ id }) => id === condition)?.label ?? condition).toLowerCase();
+}
+
+async function openingHolding<Result>(write: () => Promise<Result>): Promise<Result> {
+  try {
+    return await write();
+  } catch (error) {
+    if (isUniqueViolation(error, ONE_OPEN_HOLDING_INDEX)) {
+      throw new ApplicationError("CONFLICT", "This asset is already handed out.");
+    }
+    throw error;
+  }
+}
+
+async function keptAtKnownLocation(write: () => Promise<void>): Promise<void> {
+  try {
+    await write();
+  } catch (error) {
+    if (!isForeignKeyViolation(error)) throw error;
+    throw new ApplicationError("INVALID_INPUT", "Choose a location from the list.", [
+      { field: "location", code: "invalid" },
+    ]);
+  }
+}
+
+/** Writes the asset's new holder fields and one history line with those that changed, naming people and places by `names`. */
+async function setHolding(
+  records: Records,
+  ctx: SecurityContext,
+  tx: Tx,
+  asset: Asset,
+  names: ReadonlyMap<string, string>,
+  {
+    cause,
+    reason,
+    next,
+  }: { cause: keyof typeof HOLDING_HISTORY_CAUSES; reason: string; next: AssetHolding },
+): Promise<void> {
+  await assetRepository(tx).setHolding(asset.id, next);
+  const labelled = (key: "oldLabel" | "newLabel", value: string | null) => {
+    const name = value && names.get(value);
+    return name ? { [key]: name } : {};
+  };
+  const changes = (Object.keys(HOLDING_FIELDS) as (keyof AssetHolding)[])
+    .filter((column) => asset[column] !== next[column])
+    .map((column) => ({
+      field: HOLDING_FIELDS[column],
+      oldValue: asset[column],
+      newValue: next[column],
+      ...labelled("oldLabel", asset[column]),
+      ...labelled("newLabel", next[column]),
+    }));
+  await records.trusted(tx).appendHistory(ctx, {
+    recordType: ASSET_RECORD_TYPE,
+    operation: "UPDATED",
+    cause: { kind: cause },
+    reason,
+    records: [{ recordId: asset.id, changes }],
+  });
+}
+
+/** Emails the holder; a refusal, such as a holder who hasn't joined, leaves the change made. */
+async function notifyHolder(
+  notifications: Notifications | undefined,
+  logger: Logger | undefined,
+  ctx: SecurityContext,
+  tx: Tx,
+  assetId: string,
+  notice: PageNotice,
+): Promise<void> {
+  if (!notifications) return;
+  try {
+    await notifications.forPageAction(ctx, tx).notify(notice);
+  } catch (error) {
+    if (!(error instanceof ApplicationError)) throw error;
+    logger?.info(
+      { assetId, holdingId: notice.record.recordId, code: error.code },
+      "Holder not emailed",
+    );
+  }
+}
