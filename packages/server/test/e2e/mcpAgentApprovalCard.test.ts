@@ -16,7 +16,7 @@ import {
   transactWithApprovals,
 } from "#test/support";
 
-test("tools/list offers twenty tools and identifies the card and its app-only decision", async ({
+test("tools/list offers twenty-two tools and identifies the card and its app-only decision", async ({
   env,
 }) => {
   const { accessToken } = await connectedOwner(env);
@@ -38,6 +38,8 @@ test("tools/list offers twenty tools and identifies the card and its app-only de
     "expenses_list_my_expenses",
     "expenses_read_claim",
     "find_people",
+    "inventory_find_assets",
+    "inventory_list_my_assets",
     "list_labels",
     "list_module_options",
     "list_my_tasks",

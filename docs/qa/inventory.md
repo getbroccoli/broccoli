@@ -113,3 +113,24 @@ Sign in as the owner. AI is off. Have one vehicle asset, so the count and the re
 - [ ] There is no way to delete a category.
 - [ ] An inventory manager sees no Inventory item in Settings. Opening `/settings/inventory` sends them to a settings page they may open, or home.
 - [ ] At 1440 and at 390 the page and the open drawer fit the width. "N assets" stays on the row, and "…" stays on screen.
+
+## Agent
+
+A person connects an agent with read access, and an inventory manager has handed them a laptop. A second token is created with Time off only.
+
+- [ ] The agent's instructions say to list the assets they hold with `inventory_list_my_assets`, and to find an asset or who holds it with `inventory_find_assets` by tag, serial number or model name. They do not offer handing out, taking back or editing.
+- [ ] `inventory_list_my_assets` lists only the assets that person holds, with tag, model, category, status, holder and support contact. The answer has no purchase price and no earlier holder.
+- [ ] `inventory_find_assets` with the laptop's tag, with `42` for tag `00042`, and with the model name, returns that asset and who holds it. A query with no readable match returns no assets and "No asset you can see matches "<query>"."
+- [ ] An employee finds assets they or their reports hold, and not stock or another team's. An inventory manager finds stock too.
+- [ ] Someone with no employee record gets an empty list and "You have no employee record in Broccoli."
+- [ ] A token whose areas omit Inventory is refused `inventory_list_my_assets` with "This token does not reach inventory." The area list names Inventory.
+
+## Demo
+
+Explore the demo, then open Inventory by its address. You are Oliver Bennett.
+
+- [ ] Models lists about eight models, including MacBook Pro 14, Dell XPS 13, iPhone 15, Dell UltraSharp 27, Ergonomic office chair, Ford Transit Custom, Hi-vis jacket and Office key card. Support contact is `it@example.com`.
+- [ ] Assets lists about thirty, with tags `00001` onwards. About twenty are Assigned, including Oliver's MacBook Pro 14 and iPhone 15. One return date is already past. One asset is In repair. The rest are In stock at London or Manchester.
+- [ ] Serial numbers look like `DEMO-0001`. No purchase price shows on My assets. No hand-out email arrives.
+- [ ] Daniel Okafor's engineers hold laptops, so My team has rows for a manager of those engineers.
+- [ ] Exit demo leaves no assets, holdings or models, and the seeded categories remain. A second demo starts tags at `00001` again.

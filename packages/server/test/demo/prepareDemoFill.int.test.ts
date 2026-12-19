@@ -1,11 +1,13 @@
-import { parseCalendarDate } from "@getbroccoli/sdk/dates";
+import { parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import {
   employeeRepository,
   permissionProfileService,
   prepareDemoPeople,
 } from "@getbroccoli/api/testing";
-import { sql, type Tx } from "@getbroccoli/sdk/db";
+import { sql, type Orm, type Tx } from "@getbroccoli/sdk/db";
 import type { Employee } from "@getbroccoli/sdk/employees";
+
+import { inventoryParts } from "./inventoryParts";
 
 import {
   ADMIN,
@@ -228,4 +230,82 @@ test("ignores profiles returned by a live demo part", async ({ orm, seed, transa
   expect(rows).toEqual([]);
 });
 
+test("fills Inventory with models and assets, some handed out", async ({ orm, transact }) => {
+  const { demo } = await inventoryParts(orm);
+  const london = todayInLondon();
+
+  await transact(await demoFillService(orm, { demoParts: [demo] }).prepareDemoFill(today));
+
+  expect(await inventoryCatalogue(orm, london)).toEqual({
+    models: 8,
+    assets: 30,
+    assigned: 20,
+    stock: 9,
+    repair: 1,
+    openHoldings: 20,
+    overdue: 1,
+    oliver: 2,
+    oliverTitles: "MacBook Pro 14 · 00001|iPhone 15 · 00002",
+    places: "London,Manchester",
+    assignedAtAPlace: 0,
+    stockNowhere: 0,
+    fielded: 0,
+    supported: 8,
+    macbookPrice: "189900",
+    tagLast: 30,
+    tags: numberedTags(),
+  });
+  expect(await queuedNotificationJobs(orm)).toEqual([]);
+});
+
 const today = parseCalendarDate("2026-10-13")!;
+
+function numberedTags(): string[] {
+  return Array.from({ length: 30 }, (_, index) => String(index + 1).padStart(5, "0"));
+}
+
+async function inventoryCatalogue(orm: Orm, london: string) {
+  const { rows } = await orm.execute<Record<string, unknown>>(sql`
+    select
+      (select count(*)::int from inventory_models) as models,
+      (select count(*)::int from inventory_assets) as assets,
+      (select count(*)::int from inventory_assets
+        where status = 'ASSIGNED' and location_id is null) as assigned,
+      (select count(*)::int from inventory_assets where status = 'IN_STOCK') as stock,
+      (select count(*)::int from inventory_assets where status = 'IN_REPAIR') as repair,
+      (select count(*)::int from inventory_holdings where until is null) as "openHoldings",
+      (select count(*)::int from inventory_assets where return_by < ${london}) as overdue,
+      (select count(*)::int from inventory_assets a
+        join employees e on e.id = a.holder_id
+        where e.email = 'oliver.bennett@example.com') as oliver,
+      (select string_agg(a.title, '|' order by a.tag) from inventory_assets a
+        join employees e on e.id = a.holder_id
+        where e.email = 'oliver.bennett@example.com') as "oliverTitles",
+      (select string_agg(distinct l.name, ',' order by l.name) from inventory_assets a
+        join locations l on l.id = a.location_id) as places,
+      (select count(*)::int from inventory_assets
+        where status = 'ASSIGNED' and location_id is not null) as "assignedAtAPlace",
+      (select count(*)::int from inventory_assets
+        where status <> 'ASSIGNED' and location_id is null) as "stockNowhere",
+      (select count(*)::int from inventory_assets where fields <> '{}'::jsonb) as fielded,
+      (select count(*)::int from inventory_models
+        where support_contact = 'it@example.com') as supported,
+      (select purchase_price_minor::text from inventory_assets a
+        join inventory_models m on m.id = a.model_id
+        where a.tag = '00001') as "macbookPrice",
+      (select last from inventory_tag_counter) as "tagLast",
+      (select array_agg(tag order by tag) from inventory_assets) as tags
+  `);
+  return rows[0];
+}
+
+async function queuedNotificationJobs(orm: Orm) {
+  const present = await orm.execute<{ name: string | null }>(
+    sql`select to_regclass('pgboss.job')::text as name`,
+  );
+  if (present.rows[0]?.name == null) return [];
+  const jobs = await orm.execute(
+    sql`select name from pgboss.job where name = 'notifications.send'`,
+  );
+  return jobs.rows;
+}

@@ -33,6 +33,8 @@ export interface HoldingRepository {
   /** Opens a holding; a second open one for the asset fails on `ONE_OPEN_HOLDING_INDEX`. */
   insert(holding: NewHolding): Promise<Holding>;
   close(id: string, closing: HoldingClosing): Promise<void>;
+  /** Deletes every holding, so a reset can then delete the assets. */
+  deleteAll(): Promise<void>;
 }
 
 export function holdingRepository(db: Orm | Tx): HoldingRepository {
@@ -62,6 +64,9 @@ export function holdingRepository(db: Orm | Tx): HoldingRepository {
     },
     close: async (id, closing) => {
       await orm.update(inventoryHoldings).set(closing).where(eq(inventoryHoldings.id, id));
+    },
+    deleteAll: async () => {
+      await orm.delete(inventoryHoldings);
     },
   };
 }

@@ -6,6 +6,7 @@ import type { Records } from "@getbroccoli/sdk/records";
 // eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
 import packageJson from "../package.json" with { type: "json" };
 
+import { inventoryAgentTools } from "./agent";
 import {
   ASSET_CUSTOM_FIELDS,
   ASSET_RECORD_TYPE,
@@ -23,8 +24,10 @@ import {
   HOLDING_RECORD_TYPE,
   holdingActions,
   holdingRecordType,
+  inventoryDemo,
   inventoryPage,
   inventoryPermissions,
+  inventoryReset,
   labelsPage,
   MODEL_RECORD_TYPE,
   createModels,
@@ -55,32 +58,41 @@ export const inventoryModule = defineModule({
   version: "0.1.0",
   sdkRange: packageJson.peerDependencies["@getbroccoli/sdk"],
   dependsOn: ["employees", "records"],
-  create: ({ orm, logger, records, employees, notifications }: InventoryModuleDependencies) => ({
-    name: "inventory",
-    recordTypes: {
-      [ASSET_RECORD_TYPE]: {
-        ...assetRecordType(orm, employees),
-        create: createAssets({ records, employees, logger }),
+  create: ({ orm, logger, records, employees, notifications }: InventoryModuleDependencies) => {
+    const assets = assetRecordType(orm, employees);
+    if (!assets.port) throw new Error("The asset record type has no port.");
+    return {
+      name: "inventory",
+      recordTypes: {
+        [ASSET_RECORD_TYPE]: {
+          ...assets,
+          create: createAssets({ records, employees, logger }),
+        },
+        [MODEL_RECORD_TYPE]: { ...modelRecordType(orm), create: createModels(records, logger) },
+        [CATEGORY_RECORD_TYPE]: categoryRecordType(orm),
+        [HOLDING_RECORD_TYPE]: holdingRecordType(orm),
       },
-      [MODEL_RECORD_TYPE]: { ...modelRecordType(orm), create: createModels(records, logger) },
-      [CATEGORY_RECORD_TYPE]: categoryRecordType(orm),
-      [HOLDING_RECORD_TYPE]: holdingRecordType(orm),
-    },
-    fields: ASSET_CUSTOM_FIELDS,
-    permissions: inventoryPermissions,
-    appPages: [inventoryPage, assetPage, modelPage, myInventoryPage, myAssetPage, labelsPage],
-    pageActions: {
-      ...assetActions(records, logger),
-      ...modelActions(records, logger),
-      ...holdingActions({ records, employees, notifications, logger }),
-      ...categoryActions(logger),
-    },
-    historyCauses: HOLDING_HISTORY_CAUSES,
-    emailTemplates: {
-      [HANDED_OUT_EMAIL]: assetHandedOutEmail(orm),
-      [TAKEN_BACK_EMAIL]: assetTakenBackEmail(orm),
-    },
-  }),
+      fields: ASSET_CUSTOM_FIELDS,
+      permissions: inventoryPermissions,
+      appPages: [inventoryPage, assetPage, modelPage, myInventoryPage, myAssetPage, labelsPage],
+      pageActions: {
+        ...assetActions(records, logger),
+        ...modelActions(records, logger),
+        ...holdingActions({ records, employees, notifications, logger }),
+        ...categoryActions(logger),
+      },
+      historyCauses: HOLDING_HISTORY_CAUSES,
+      emailTemplates: {
+        [HANDED_OUT_EMAIL]: assetHandedOutEmail(orm),
+        [TAKEN_BACK_EMAIL]: assetTakenBackEmail(orm),
+      },
+      parts: {
+        demo: inventoryDemo({ records, employees, logger }),
+        reset: inventoryReset(records),
+        agentTools: inventoryAgentTools({ records, employees, assets: assets.port }),
+      },
+    };
+  },
 });
 
 export default { definition: inventoryModule, migrations: inventoryMigrations };

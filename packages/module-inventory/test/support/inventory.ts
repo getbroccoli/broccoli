@@ -57,11 +57,12 @@ export async function inventory(orm: Orm, seed: TestSeed) {
     trusted: (tx) => flow.notifications.trusted(tx),
     forPageAction: (ctx, tx) => flow.notifications.forPageAction(ctx, tx),
   };
+  const employees = employeesHandle(orm);
   const module = inventoryModule.create({
     orm,
     logger,
     records,
-    employees: employeesHandle(orm),
+    employees,
     notifications,
   });
   const customFields = customFieldsService(
@@ -161,6 +162,20 @@ export async function inventory(orm: Orm, seed: TestSeed) {
         },
       },
     });
+  /**
+   * That person, signed in through a connected agent. The connection's user id is the one
+   * `signedIn` uses, so the agent is the same person.
+   */
+  const agent = async (profile: "EMPLOYEE" | "inventory.MANAGER", employeeId?: string) => {
+    const id = employeeId ?? (await seed.employee()).id;
+    const scopes = ["broccoli:read"];
+    const { connectionId } = await seed.agentConnection({ userId: `test-${id}`, scopes });
+    return signedIn(orm, {
+      employeeId: id,
+      grants: grants(profile),
+      agentConnection: { id: connectionId, scopes },
+    });
+  };
   const call = (ctx: SecurityContext, action: string, values: Record<string, unknown>) =>
     service.call(ctx, { action, values });
   /** A new asset of a new model named `name`, added by `ctx`, with these values besides. */
@@ -186,6 +201,8 @@ export async function inventory(orm: Orm, seed: TestSeed) {
     as,
     asAdmin,
     holding,
+    agent,
+    employees,
     addAsset,
     customFields,
     pages,

@@ -1,5 +1,12 @@
-import { permissionProfileService } from "@getbroccoli/api/testing";
+import {
+  deleteAllEmployees as deleteWorkspace,
+  demoService as workspaceDemo,
+  permissionProfileService,
+} from "@getbroccoli/api/testing";
 import { parseCalendarDate } from "@getbroccoli/sdk/dates";
+import { sql } from "@getbroccoli/sdk/db";
+
+import { inventoryParts } from "./inventoryParts";
 
 import {
   ADMIN,
@@ -241,6 +248,45 @@ test("refuses to reveal demo data status to an employee", async ({ orm }) => {
 
   await expect(demo.getDemoData(EMPLOYEE)).rejects.toMatchObject({
     code: "FORBIDDEN",
+  });
+});
+
+test("exiting the demo clears Inventory", async ({ orm, seed, transact }) => {
+  const owner = await seed.owner();
+  await seed.assignment();
+  await seed.setupStep("done");
+  const { demo, reset } = await inventoryParts(orm);
+  await transact(
+    await demoFillService(orm, { demoParts: [demo] }).prepareDemoFill(
+      parseCalendarDate("2026-10-13"),
+    ),
+  );
+  const before = await orm.execute<{ assets: number }>(
+    sql`select count(*)::int as assets from inventory_assets`,
+  );
+  expect(before.rows[0]?.assets).toBe(30);
+
+  await workspaceDemo(orm, {
+    deleteAllEmployees: deleteWorkspace(orm, { resetParts: [reset] }),
+  }).exitDemo(owner);
+
+  const after = await orm.execute(sql`
+    select
+      (select count(*)::int from inventory_assets) as assets,
+      (select count(*)::int from inventory_models) as models,
+      (select count(*)::int from inventory_holdings) as holdings,
+      (select count(*)::int from inventory_assets
+        where status = 'ASSIGNED' and holder_id is null) as "assignedWithoutHolder",
+      (select last from inventory_tag_counter) as "tagLast",
+      (select count(*)::int from inventory_categories) as categories
+  `);
+  expect(after.rows[0]).toEqual({
+    assets: 0,
+    models: 0,
+    holdings: 0,
+    assignedWithoutHolder: 0,
+    tagLast: 0,
+    categories: 8,
   });
 });
 
