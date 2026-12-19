@@ -250,3 +250,4 @@ export { seedLiveSettings } from "./liveSettingsFixture";
 export { ITEM_TYPE, itemForSam, uploadPath } from "./recordAttachments";
 export { ADMIN, OWNER } from "./securityContexts";
 export { listenForEcho } from "./echoSocket";
+export { INVENTORY_MENU_WARNINGS } from "./inventoryMenuWarnings";

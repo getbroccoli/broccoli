@@ -172,7 +172,7 @@ async function readsEveryAsset(ctx: SecurityContext): Promise<boolean> {
 
 /**
  * The caller's reports, for My team: asset read subjects other than themself and public.
- * Whoever reads every asset gets none, so that tab stays hidden.
+ * Whoever reads every asset gets none, so the field is false on every row.
  */
 async function reportHolderIds(ctx: SecurityContext): Promise<readonly string[]> {
   const scope = await ctx.recordScope(ASSET, "read");

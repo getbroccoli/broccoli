@@ -10,8 +10,8 @@ import {
   tempSandboxFolder,
   test,
   waitForStartup,
+  INVENTORY_MENU_WARNINGS,
 } from "#test/support";
-import { INVENTORY_MENU_WARNINGS } from "./inventoryMenuWarnings";
 
 const sandbox = () => ({
   sandboxId: randomUUID(),

@@ -8,8 +8,8 @@ import {
   runnerSlot,
   sandboxRuns,
   waitForRun,
+  INVENTORY_MENU_WARNINGS,
 } from "#test/support";
-import { INVENTORY_MENU_WARNINGS } from "./inventoryMenuWarnings";
 
 test("the ready run records the journal counts from its child's release step", async ({
   live,

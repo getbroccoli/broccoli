@@ -16,8 +16,8 @@ import {
   test,
   waitForRun,
   type ChildLauncher,
+  INVENTORY_MENU_WARNINGS,
 } from "#test/support";
-import { INVENTORY_MENU_WARNINGS } from "./inventoryMenuWarnings";
 
 test("declared migrations refuse a new entry before an applied entry as changed lineage", async ({
   databaseUrl,

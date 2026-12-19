@@ -71,13 +71,13 @@ Hold the "Inventory manager" profile. AI is off, so columns match by header name
 Sign in as an employee who holds an asset, as their line manager, as another employee, and as someone who holds the Inventory manager profile. The asset's model has a support contact and support instructions, and the asset has a purchase price and a file.
 
 - [ ] Main lists Inventory for every signed-in person, at `/my-inventory`. Management lists Inventory only for the Inventory manager, at `/inventory`.
-- [ ] `/my-inventory` reads "Inventory" and "What the company gave you, and how to get help with it.", with the tab "My assets". "My team" shows only when a report holds something.
-- [ ] My assets lists the assets the person holds, column Asset, and the footer "N assets". It has no Filter pill: a page can have only one, and My team uses it. With none, it reads "Nothing is in your name yet." and has no My team tab.
+- [ ] `/my-inventory` reads "Inventory" and "What the company gave you, and how to get help with it.", with the tabs "My assets" and "My team". My team counts what a report holds. With none, the count is 0 and the list is empty. The tab stays: a list with views stays on the page.
+- [ ] My assets lists the assets the person holds, column Asset, and the footer "N assets". It has no Filter pill: a page can have only one, and My team uses it. With none, it reads "Nothing is in your name yet."
 - [ ] A row opens `/my-inventory/<tag>`. The title is the asset's name. There is no subtitle. The breadcrumb returns to `/my-inventory`. An unknown tag, or a tag the person cannot read, is not found.
-- [ ] Support reads "From the model", the model's instructions and its support contact, and "Manuals on the model page" opens that model. The model page shows its manuals, and Delete stays hidden.
+- [ ] Support reads "From the model", the model's instructions and its support contact, and "Manuals on the model page" opens that model. Its attachments are the manuals, and Delete stays hidden.
 - [ ] Files lists the asset's files and the holder can download one. Another employee cannot open the asset or its file.
-- [ ] The side reads Status, Since, Tag, Serial number, Condition, the category's fields and Warranty until. There is no purchase price, no History, no Holders list, and no Hand out, Take back or menu.
+- [ ] The side shows Status, Since, Tag and Condition, and a serial number, a category field or a warranty date when the asset has one. Empty ones are left out. There is no purchase price, no History, no Holders list, and no Hand out, Take back or menu.
 - [ ] My team, for a line manager, has the views All and Overdue and the columns Holder, Asset, Since and Return by. It lists what their reports hold, not what they hold. An overdue return date is red. A row opens the same asset view, still read only.
-- [ ] An Inventory manager's Main › Inventory has My assets only, no My team tab.
+- [ ] An Inventory manager's Main › Inventory shows My assets, and My team at 0. They read every asset, so none count as a report's. The catalogue stays under Management › Inventory.
 - [ ] Acting as the holder or their line manager, the asset's History has no holder change and no reason naming an earlier holder. As the Inventory manager, both remain.
 - [ ] The hand-out email's "Open asset" opens `/my-inventory/<tag>`.

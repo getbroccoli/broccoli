@@ -13,7 +13,7 @@ import { readHolding } from "./readHolding";
 interface HandedOutValues {
   title: string;
   returnBy: string | null;
-  /** The holder's view. The management page when the asset's tag cannot be read. */
+  /** The holder's view, addressed by the asset's tag. */
   path: string;
 }
 
@@ -26,14 +26,14 @@ export function assetHandedOutEmail(orm: Orm): NotificationEmailTemplate<HandedO
       if (!holding) return null;
       const { assetId, title, returnBy } = holding;
       // The holding stores the composed title, not the tag the holder's page is addressed by.
+      // A holding cannot outlive its asset, so a missing row is a broken read, not another link.
       const asset = (await assetRepository(orm).findByIds([assetId]))[0];
+      if (!asset) return null;
       return {
         values: {
           title,
           returnBy,
-          path: asset
-            ? `/my-inventory/${encodeURIComponent(asset.tag)}`
-            : `/inventory/assets/${assetId}`,
+          path: `/my-inventory/${encodeURIComponent(asset.tag)}`,
         },
         senderName: null,
       };
