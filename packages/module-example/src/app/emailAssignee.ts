@@ -1,6 +1,7 @@
 import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import type { Tx, Orm } from "@getbroccoli/sdk/db";
 import type { PageActionRegistration } from "@getbroccoli/sdk/module";
+import type { Records } from "@getbroccoli/sdk/records";
 import type {
   NotificationEmailTemplate,
   Notifications,
@@ -15,14 +16,15 @@ import { lockReadableItem, requireItemUpdateGrant } from "./itemChanges";
 const PARAMS = z.strictObject({ itemId: z.uuid() });
 
 /** Emails an item's assignee from the item page. The item itself does not change. */
-export function emailAssignee(notifications?: Notifications) {
+export function emailAssignee(records: Records, notifications?: Notifications) {
   return {
     "acme.example.emailAssignee": {
       params: PARAMS,
       async run(ctx, tx, { itemId }) {
         requireItemUpdateGrant(ctx);
-        await lockReadableItem(ctx, tx, itemId);
-        const outcome = await notifyAssignee(notifications, ctx, tx, itemId);
+        const author = records.securityForWrite(ctx, tx);
+        await lockReadableItem(author, tx, itemId);
+        const outcome = await notifyAssignee(notifications, author, tx, itemId);
         if (outcome === "no_recipient_for_step") {
           throw new ApplicationError("CONFLICT", "This item has nobody to email.");
         }

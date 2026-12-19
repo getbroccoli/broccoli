@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Keep the page-action email cases on the shared page flow. */
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { NotificationEmailTemplate, PageNotice } from "@getbroccoli/sdk/notifications";
 import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
@@ -26,6 +27,18 @@ test("refuses a page action email with no signed-in user", async ({ orm }) => {
   const flow = pageFlow(orm);
 
   await expect(flow.notify(SYSTEM, assignedNotice())).rejects.toMatchObject({
+    code: "UNAUTHENTICATED",
+    message: "Sign in to do this.",
+  });
+  expect(flow.queuedJobs).toEqual([]);
+});
+
+test("refuses a signed-out caller before checking whose template it is", async ({ orm }) => {
+  const flow = pageFlow(orm);
+
+  await expect(
+    flow.notify(SYSTEM, assignedNotice({ emailTemplateKey: "tasks.task_assigned" })),
+  ).rejects.toMatchObject({
     code: "UNAUTHENTICATED",
     message: "Sign in to do this.",
   });
@@ -105,6 +118,33 @@ test("refuses a page action email with a key over 200 characters", async ({ orm,
   expect(flow.queuedJobs).toEqual([]);
 });
 
+test("refuses a page action email with an empty template key", async ({ orm, seed }) => {
+  const { ctx } = await signedInCaller(orm, seed);
+  const flow = pageFlow(orm);
+
+  await expect(flow.notify(ctx, assignedNotice({ emailTemplateKey: "" }))).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    message: "Email is the only way to tell someone.",
+  });
+  expect(flow.queuedJobs).toEqual([]);
+});
+
+test("refuses a page action email with a template key over 200 characters", async ({
+  orm,
+  seed,
+}) => {
+  const { ctx } = await signedInCaller(orm, seed);
+  const flow = pageFlow(orm);
+
+  await expect(
+    flow.notify(ctx, assignedNotice({ emailTemplateKey: "x".repeat(201) })),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    message: "Email is the only way to tell someone.",
+  });
+  expect(flow.queuedJobs).toEqual([]);
+});
+
 test("refuses a person field the record type does not register", async ({ orm, seed }) => {
   const { ctx } = await signedInCaller(orm, seed);
   const flow = pageFlow(orm);
@@ -139,6 +179,35 @@ test("refuses an employee id that names nobody", async ({ orm, seed }) => {
     flow.notify(
       ctx,
       assignedNotice({ recipient: { kind: "employee", employeeId: MISSING_EMPLOYEE_ID } }),
+    ),
+  ).rejects.toMatchObject({
+    code: "NOT_FOUND",
+    message: "There is no such person.",
+  });
+  expect(flow.queuedJobs).toEqual([]);
+});
+
+test("refuses an employee id that is empty", async ({ orm, seed }) => {
+  const { ctx } = await signedInCaller(orm, seed);
+  const flow = pageFlow(orm);
+
+  await expect(
+    flow.notify(ctx, assignedNotice({ recipient: { kind: "employee", employeeId: "" } })),
+  ).rejects.toMatchObject({
+    code: "NOT_FOUND",
+    message: "There is no such person.",
+  });
+  expect(flow.queuedJobs).toEqual([]);
+});
+
+test("refuses an employee id that is not a uuid", async ({ orm, seed }) => {
+  const { ctx } = await signedInCaller(orm, seed);
+  const flow = pageFlow(orm);
+
+  await expect(
+    flow.notify(
+      ctx,
+      assignedNotice({ recipient: { kind: "employee", employeeId: "not-a-person" } }),
     ),
   ).rejects.toMatchObject({
     code: "NOT_FOUND",

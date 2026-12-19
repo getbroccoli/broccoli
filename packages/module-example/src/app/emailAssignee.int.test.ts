@@ -1,5 +1,6 @@
 import type { Orm } from "@getbroccoli/sdk/db";
-import type { RecordType } from "@getbroccoli/sdk/records";
+import type { Notifications } from "@getbroccoli/sdk/notifications";
+import type { Records, RecordType } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
@@ -65,6 +66,56 @@ test("emails a joined assignee about their item", async ({ orm, seed }) => {
     status: "planned",
   });
   expect((await recordHistory.read(orm, "acme.example.Item", itemId, {})).edges).toEqual([]);
+});
+
+test("emails the assignee through the context bound to the write transaction", async ({
+  orm,
+  seed,
+}) => {
+  await seed.mailSettings();
+  const realRecords = recordsHandle(orm);
+  let rebound: SecurityContext | undefined;
+  const records: Records = {
+    ...realRecords,
+    securityForWrite(ctx, tx) {
+      const context = realRecords.securityForWrite(ctx, tx);
+      rebound = context;
+      return context;
+    },
+  };
+  const { flow, grantsOf, run } = emailPage(orm, {
+    records,
+    wrapNotifications: (notifications) => ({
+      ...notifications,
+      forPageAction(ctx, tx) {
+        return {
+          notify(notice) {
+            if (!rebound || ctx !== rebound) {
+              throw new Error("The page action did not email through the bound context.");
+            }
+            return notifications.forPageAction(ctx, tx).notify(notice);
+          },
+        };
+      },
+    }),
+  });
+  const ben = await seed.employee({ firstName: "Ben", lastName: "Cole" });
+  const samuel = await joinedEmployee(seed, "Samuel", "Hart", "samuel");
+  const itemId = await seedItem(orm, {
+    reference: "C-4",
+    assigneeId: samuel.id,
+    status: "planned",
+  });
+  const coordinator = signedIn(orm, {
+    employeeId: ben.id,
+    grants: grantsOf("acme.example.COORDINATOR"),
+  });
+
+  expect(await run(coordinator, itemId)).toEqual({ message: "Email sent" });
+  await flow.deliver();
+
+  expect(flow.mail.messages).toHaveLength(1);
+  expect(flow.mail.messages[0]!.to).toBe(samuel.email);
 });
 
 test("shows a hostile item reference as text in the assignment email", async ({ orm, seed }) => {
@@ -201,11 +252,20 @@ async function joinedEmployee(seed: TestSeed, firstName: string, lastName: strin
   });
 }
 
-function emailPage(orm: Orm) {
+function emailPage(
+  orm: Orm,
+  {
+    records = recordsHandle(orm),
+    wrapNotifications = (notifications: Notifications) => notifications,
+  }: {
+    records?: Records;
+    wrapNotifications?: (notifications: Notifications) => Notifications;
+  } = {},
+) {
   const base = exampleModule.create({
     orm,
     employees: employeesHandle(orm),
-    records: recordsHandle(orm),
+    records,
   });
   const grantsOf = (key: string) =>
     key === "EMPLOYEE"
@@ -230,8 +290,8 @@ function emailPage(orm: Orm) {
   const example = exampleModule.create({
     orm,
     employees: employeesHandle(orm),
-    records: recordsHandle(orm),
-    notifications: flow.notifications,
+    records,
+    notifications: wrapNotifications(flow.notifications),
   });
   const action = example.pageActions["acme.example.emailAssignee"];
   return {

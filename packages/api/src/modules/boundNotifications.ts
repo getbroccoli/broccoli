@@ -34,7 +34,8 @@ export function boundNotifications(): {
 
 /**
  * The handle one module gets: `trusted` is unchanged, and page mail refuses a template key this
- * module does not own. An empty or over-long key falls through, so that refusal stays email-only.
+ * module does not own. A caller who is not signed in, and an empty or over-long key, fall through,
+ * so those refusals stay sign-in and email-only.
  */
 export function moduleScopedNotifications(
   moduleId: string,
@@ -47,7 +48,7 @@ export function moduleScopedNotifications(
     forPageAction(ctx, tx) {
       return {
         notify(notice) {
-          if (anotherModulesTemplate(moduleId, notice)) {
+          if (ctx.user && anotherModulesTemplate(moduleId, notice)) {
             throw new ApplicationError("INVALID_INPUT", NOT_THIS_MODULE);
           }
           return notifications.forPageAction(ctx, tx).notify(notice);

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+import { ApplicationError, parseUuid, type Logger } from "@getbroccoli/sdk";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { JobQueue, Jobs } from "@getbroccoli/sdk/jobs";
 import type { PageNotice, NotifyOutcome } from "@getbroccoli/sdk/notifications";
@@ -18,7 +18,7 @@ const pageNoticeSchema = z
       z.object({ kind: z.literal("record_employee"), field: z.string() }).strict(),
       z.object({ kind: z.literal("record_employees"), field: z.string() }).strict(),
     ]),
-    emailTemplateKey: z.string(),
+    emailTemplateKey: z.string().min(1).max(200),
     record: z.object({ recordType: z.string(), recordId: z.string() }).strict(),
     key: z.string().min(1).max(200),
   })
@@ -122,8 +122,8 @@ async function queuePageRecipients(
   notice: PageNotice,
   ids: readonly (string | null)[],
 ): Promise<NotifyOutcome> {
-  const remaining = ids.filter((id): id is string => !!id && id !== callerId);
-  if (ids.every((id) => !id)) return decided(logger, notice, null, "no_recipient_for_step");
+  const remaining = ids.filter((id): id is string => id != null && id !== callerId);
+  if (ids.every((id) => id == null)) return decided(logger, notice, null, "no_recipient_for_step");
   if (remaining.length === 0) {
     return decided(logger, notice, callerId, "recipient_made_the_change");
   }
@@ -146,6 +146,7 @@ async function requireJoinedRecipients(
   employeeIds: readonly string[],
 ): Promise<void> {
   for (const employeeId of employeeIds) {
+    if (!parseUuid(employeeId)) throw new ApplicationError("NOT_FOUND", "There is no such person.");
     const person = await people.readRecipient(employeeId);
     if (!person) throw new ApplicationError("NOT_FOUND", "There is no such person.");
     if (!person.joined) throw new ApplicationError("CONFLICT", "This person has not joined.");

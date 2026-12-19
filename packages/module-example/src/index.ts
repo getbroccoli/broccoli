@@ -105,7 +105,7 @@ export const exampleModule = defineModule({
         ...updateItem(employees, records),
         ...saveItem(records, logger),
         ...itemPrivacyActions(records),
-        ...emailAssignee(notifications),
+        ...emailAssignee(records, notifications),
       },
       emailTemplates: {
         "acme.example.item_problem": itemProblemEmail(orm, employees),
