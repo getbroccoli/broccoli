@@ -1,8 +1,10 @@
+import { t } from "../i18n";
+
 /** A field an asset shows only for one category, and where it was declared. */
 export interface CategoryField {
   name: string;
   label: string;
-  source: "Inventory" | "Custom field";
+  source: string;
 }
 
 /** One category as the settings list and its drawer show it. */
@@ -38,7 +40,9 @@ export function fieldsForCategory(
       {
         name: field.name,
         label: field.label,
-        source: field.name.startsWith("custom.") ? "Custom field" : "Inventory",
+        source: field.name.startsWith("custom.")
+          ? t("settings.inventory.source.custom")
+          : t("settings.inventory.source.module"),
       },
     ];
   });
@@ -46,18 +50,22 @@ export function fieldsForCategory(
 
 /** The row's second line: the category's own fields, or none. */
 export function fieldSubtitle(labels: readonly string[]): string {
-  return labels.length === 0 ? "No own fields" : `Fields: ${labels.join(", ")}`;
+  return labels.length === 0
+    ? t("settings.inventory.fields.none")
+    : t("settings.inventory.fields", { fields: labels.join(", ") });
 }
 
 /** "1 asset" or "12 assets". */
 export function assetCountText(count: number): string {
-  return count === 1 ? "1 asset" : `${count} assets`;
+  return count === 1
+    ? t("settings.inventory.assets.one")
+    : t("settings.inventory.assets", { count: String(count) });
 }
 
 /** The drawer's second line. A count the caller may not see is left out. */
 export function drawerSubtitle(assets: number | null): string {
-  if (assets === null) return "Category";
-  return `Category · ${assetCountText(assets)}`;
+  if (assets === null) return t("settings.inventory.drawer");
+  return t("settings.inventory.drawer.counted", { assets: assetCountText(assets) });
 }
 
 interface ListedCategory {

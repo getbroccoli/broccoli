@@ -73,7 +73,7 @@ export const inventoryModule = defineModule({
       ...assetActions(records, logger),
       ...modelActions(records, logger),
       ...holdingActions({ records, employees, notifications, logger }),
-      ...categoryActions(orm, logger),
+      ...categoryActions(logger),
     },
     historyCauses: HOLDING_HISTORY_CAUSES,
     emailTemplates: {

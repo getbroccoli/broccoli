@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
-import { asc, eq, isUniqueViolation, type Orm, ormOf, sql, type Tx } from "@getbroccoli/sdk/db";
+import { asc, eq, isUniqueViolation, ormOf, sql, type Tx } from "@getbroccoli/sdk/db";
 import type { PageActionRegistration } from "@getbroccoli/sdk/module";
 
 import { inventoryCategories } from "../db";
@@ -28,7 +28,7 @@ type ChangeCategory = z.infer<typeof CHANGE_CATEGORY>;
 type MoveCategory = z.infer<typeof MOVE_CATEGORY>;
 
 /** Add, rename and reorder categories. None is ever deleted. */
-export function categoryActions(orm: Orm, logger: Logger) {
+export function categoryActions(logger: Logger) {
   return {
     "inventory.addCategory": {
       params: ADD_CATEGORY,
