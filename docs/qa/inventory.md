@@ -59,7 +59,7 @@ Hold the "Inventory manager" profile. AI is off, so columns match by header name
 
 - [ ] On Assets, "…" includes Import beside Export CSV.
 - [ ] The dialog is "Import assets", with the steps File, Columns and Review. Choosing a file does not save anything yet.
-- [ ] Columns read "Matched by name". Model, Tag, Holder, Since, Location and the Model manufacturer and Model category columns are matched. A tag typed `42` is described as padded to `00042`.
+- [ ] Columns read "Matched by name", and say AI is off. Model, Tag, Holder, Since, Location and the Model manufacturer and Model category columns are matched. Holder reads "Matched by work email". A tag typed `42` is saved as `00042`. The columns step does not say the tag will be padded.
 - [ ] Review lists each missing model as new, once, and the ready rows. It does not report "No model" for a name the catalogue lacks. An unknown category name or an unknown holder email is a problem on its row.
 - [ ] Approving creates the ready rows and skips the problem rows. The list shows the new assets: a row with a holder is Assigned to that person, a row without one is In stock at its location.
 - [ ] An assigned asset's Holders tab has one open holding, and History reads "Handed out to <name>". Mailpit has no mail from the import.
