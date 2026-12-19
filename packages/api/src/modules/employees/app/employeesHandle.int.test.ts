@@ -1,18 +1,20 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
 
 import {
+  calendarDate,
   EMPLOYEE,
   employeeServices,
   employeesHandle,
   expect,
   expectBlockedBy,
   OWNER,
+  seedEmploymentEnd,
   signedIn,
   test,
 } from "#test/support";
 
-import { employeeRepository } from "../db";
+import { employeeRepository, employments } from "../db";
 
 test("reads only the requested employees the caller may read", async ({ orm, seed }) => {
   const caller = await seed.employee();
@@ -221,4 +223,61 @@ test("reads no location to a caller who reads no people", async ({ orm, seed }) 
   const nobody = signedIn(orm, { employeeId: null, grants: [] });
 
   expect(await employeesHandle(orm).readLocations(nobody, [london.id])).toEqual(new Map());
+});
+
+test("reads the leaving day, past or future, of employees whose latest employment ends", async ({
+  orm,
+  seed,
+}) => {
+  const left = await seed.employee({ startDate: "2020-01-01" });
+  const leaving = await seed.employee({ startDate: "2020-01-01" });
+  const staying = await seed.employee({ startDate: "2020-01-01" });
+  await seedEmploymentEnd(orm, left.id, "2026-01-31");
+  await seedEmploymentEnd(orm, leaving.id, "2099-12-31");
+
+  const found = await employeesHandle(orm).readLeavingDates(OWNER, [
+    left.id,
+    leaving.id,
+    staying.id,
+  ]);
+
+  expect(found).toEqual(
+    new Map([
+      [left.id, "2026-01-31"],
+      [leaving.id, "2099-12-31"],
+    ]),
+  );
+});
+
+test("a rehire whose later employment is open is not leaving", async ({ orm, seed }) => {
+  const rehired = await seed.employee({ startDate: "2020-01-01" });
+  await seedEmploymentEnd(orm, rehired.id, "2021-12-31");
+  await orm
+    .insert(employments)
+    .values({ employeeId: rehired.id, startDate: calendarDate("2023-01-01") });
+
+  expect(await employeesHandle(orm).readLeavingDates(OWNER, [rehired.id])).toEqual(new Map());
+});
+
+test("an employee with no employment is not leaving", async ({ orm, seed }) => {
+  const unemployed = await seed.employee();
+  await orm.delete(employments).where(eq(employments.employeeId, unemployed.id));
+
+  expect(await employeesHandle(orm).readLeavingDates(OWNER, [unemployed.id])).toEqual(new Map());
+});
+
+test("leaves out leaving employees the caller may not read", async ({ orm, seed }) => {
+  const caller = await seed.employee();
+  const other = await seed.employee({ startDate: "2020-01-01" });
+  await seedEmploymentEnd(orm, other.id, "2026-01-31");
+
+  const found = await employeesHandle(orm).readLeavingDates(callerWithReports(orm, caller.id), [
+    other.id,
+  ]);
+
+  expect(found).toEqual(new Map());
+});
+
+test("leaves out ids that are not ids", async ({ orm }) => {
+  expect(await employeesHandle(orm).readLeavingDates(OWNER, ["not-an-id"])).toEqual(new Map());
 });

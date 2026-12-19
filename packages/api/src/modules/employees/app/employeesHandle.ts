@@ -18,6 +18,7 @@ export function createEmployeesHandle({ orm }: Pick<ModuleDependencies, "orm">):
       new Map(
         (await readableLocations(orm, ctx, locationIds)).map((location) => [location.id, location]),
       ),
+    readLeavingDates: reads.readLeavingDates,
     setUpTerms: createEmployeeSetupService().setUpTerms,
     trusted: (tx) => ({
       async read(employeeIds) {

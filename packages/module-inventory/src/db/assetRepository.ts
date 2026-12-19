@@ -1,4 +1,4 @@
-import { and, anyOf, eq, ormOf, type Orm, sql, type Tx } from "@getbroccoli/sdk/db";
+import { and, anyOf, eq, isNotNull, ormOf, type Orm, sql, type Tx } from "@getbroccoli/sdk/db";
 
 import type { AssetStatus } from "../domain";
 import { inventoryAssets } from "./inventoryAssetsTable";
@@ -36,6 +36,8 @@ export interface AssetRepository {
   /** Titles these assets, or every asset of `modelId`, after their model's current name. */
   retitle(where: { id: string } | { modelId: string }): Promise<void>;
   hasHoldings(id: string): Promise<boolean>;
+  /** Everyone who holds an asset, once each. */
+  holderIds(): Promise<string[]>;
   /** How many assets each of these models has. */
   countByModel(modelIds: readonly string[]): Promise<Map<string, number>>;
 }
@@ -107,6 +109,13 @@ export function assetRepository(db: Orm | Tx): AssetRepository {
           .where(eq(inventoryHoldings.assetId, id))
           .limit(1)
       ).length > 0,
+    holderIds: async () =>
+      (
+        await orm
+          .selectDistinct({ holderId: inventoryAssets.holderId })
+          .from(inventoryAssets)
+          .where(isNotNull(inventoryAssets.holderId))
+      ).map(({ holderId }) => holderId!),
     countByModel: async (modelIds) => {
       const rows = await orm
         .select({ modelId: inventoryAssets.modelId, count: sql<number>`count(*)::int` })

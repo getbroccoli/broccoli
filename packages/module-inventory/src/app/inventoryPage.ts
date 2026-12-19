@@ -10,6 +10,9 @@ export const OVERDUE = [
   { field: "returnBy", notIn: ["$today"] },
 ];
 
+/** An asset whose holder's latest employment has an end date, past or future. */
+export const HOLDER_LEAVING = [{ field: "leavingOn", isEmpty: false }];
+
 /** The catalogue, for inventory managers: every asset in one tab, every model in the other. */
 export const inventoryPage: AppPageDeclaration = {
   path: "/inventory",
@@ -46,6 +49,12 @@ export const inventoryPage: AppPageDeclaration = {
             { name: "In stock", filter: [{ field: "status", in: ["IN_STOCK"] }] },
             { name: "Assigned", filter: [{ field: "status", in: ["ASSIGNED"] }] },
             { name: "Overdue", filter: OVERDUE },
+            {
+              name: "Holder leaving",
+              filter: HOLDER_LEAVING,
+              order: { field: "leavingOn", direction: "ASC" },
+              columns: ["title", "category", "holder", "leavingOn"],
+            },
           ],
           toolbar: true,
           filterBar: true,

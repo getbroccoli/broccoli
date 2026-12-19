@@ -25,6 +25,14 @@ export interface Employees {
     locationIds: readonly string[],
   ): Promise<Map<string, Location>>;
   /**
+   * Each readable employee's leaving day, the end of their latest employment, past or future, by the
+   * id asked for; employees not leaving, unreadable or missing are left out.
+   */
+  readLeavingDates(
+    ctx: SecurityContext,
+    employeeIds: readonly string[],
+  ): Promise<Map<string, CalendarDate>>;
+  /**
    * Sets up each nation's terms on its working week in the caller's transaction; refuses a caller
    * without setup access to manage the workspace.
    */

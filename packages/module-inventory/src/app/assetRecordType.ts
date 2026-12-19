@@ -1,5 +1,7 @@
 import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
 import { type Orm, sql } from "@getbroccoli/sdk/db";
+import type { Employees } from "@getbroccoli/sdk/employees";
 import { moneyJson, parseMoney } from "@getbroccoli/sdk/money";
 import {
   countRecords,
@@ -27,7 +29,7 @@ const IN_STOCK_SUBJECT = "00000000-0000-0000-0000-000000000000";
 /** A reader short of "all" reads only held assets, never the stock. */
 const HELD: RecordCondition = { field: "holder", isEmpty: false };
 
-export function assetRecordType(orm: Orm): RecordTypeRegistration {
+export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegistration {
   const assets = assetRepository(orm);
   const storage = recordStorage({
     table: inventoryAssets,
@@ -67,6 +69,20 @@ export function assetRecordType(orm: Orm): RecordTypeRegistration {
     customFields: inventoryAssets.fields,
     toRecord: assetRecord,
   };
+  /** The list source with each holder's leaving day the caller may read, filled and filterable. */
+  const sourceFor = async (
+    ctx: SecurityContext,
+  ): Promise<RecordListSource<typeof inventoryAssets>> => {
+    const leavingDays = await employees.readLeavingDates(ctx, await assets.holderIds());
+    return {
+      ...source,
+      storage: {
+        ...storage,
+        expressions: { ...storage.expressions, leavingOn: leavingOnSql(leavingDays) },
+      },
+      toRecord: (asset) => withLeavingDay(assetRecord(asset), leavingDays),
+    };
+  };
   const port: RecordPort = {
     label: "Asset",
     labelPlural: "Assets",
@@ -75,13 +91,13 @@ export function assetRecordType(orm: Orm): RecordTypeRegistration {
     storage,
     list: async (ctx, args) => {
       const filter = (await readsEveryAsset(ctx)) ? args.filter : [...(args.filter ?? []), HELD];
-      const page = await listRecords<typeof inventoryAssets>(ctx, { ...args, filter }, source);
+      const page = await listRecords(ctx, { ...args, filter }, await sourceFor(ctx));
       const shown = await priceShown(ctx);
       return { ...page, edges: page.edges.map((edge) => ({ ...edge, node: shown(edge.node) })) };
     },
     count: async (ctx, args) => {
       const filter = (await readsEveryAsset(ctx)) ? args.filter : [...(args.filter ?? []), HELD];
-      return countRecords<typeof inventoryAssets>(ctx, { ...args, filter }, source);
+      return countRecords(ctx, { ...args, filter }, await sourceFor(ctx));
     },
     read: async (ctx, ids) => {
       const scope = await ctx.recordScope(ASSET, "read");
@@ -95,7 +111,13 @@ export function assetRecordType(orm: Orm): RecordTypeRegistration {
             );
       const shown = await priceShown(ctx);
       const found = await assets.findByIds(assetIds(ids), readable);
-      return new Map(found.map((asset) => [asset.id, shown(assetRecord(asset))]));
+      const leavingDays = await employees.readLeavingDates(
+        ctx,
+        found.flatMap(({ holderId }) => holderId ?? []),
+      );
+      return new Map(
+        found.map((asset) => [asset.id, shown(withLeavingDay(assetRecord(asset), leavingDays))]),
+      );
     },
   };
   return {
@@ -173,6 +195,24 @@ function assetRecord(asset: Asset): PortRecord {
       warrantyUntil: asset.warrantyUntil,
       notes: asset.notes,
     },
+  };
+}
+
+/** Each asset's holder's leaving day from `leavingDays`, as SQL a filter, the order and a cursor compare. */
+function leavingOnSql(leavingDays: ReadonlyMap<string, CalendarDate>) {
+  if (leavingDays.size === 0) return sql`null::date`;
+  // One array parameter per side, not one per holder: a query binds at most 65,535 parameters.
+  return sql`(select l.day from unnest(${sql.param([...leavingDays.keys()])}::uuid[], ${sql.param([...leavingDays.values()])}::date[]) as l(id, day) where l.id = ${inventoryAssets.holderId})`;
+}
+
+function withLeavingDay(
+  record: PortRecord,
+  leavingDays: ReadonlyMap<string, CalendarDate>,
+): PortRecord {
+  const holder = record.values.holder as string | null;
+  return {
+    ...record,
+    values: { ...record.values, leavingOn: (holder && leavingDays.get(holder)) ?? null },
   };
 }
 

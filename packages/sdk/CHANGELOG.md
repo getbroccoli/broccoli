@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.1.55
+
+### Added
+
+- `Employees.readLeavingDates(ctx, employeeIds)`: each readable employee's leaving day, the end of their latest employment, past or future; others are left out.
+
+### Changed
+
+- `Employees` has one more method. A test double that builds the whole handle adds it.
+
+### What to change in your module
+
+- Nothing required. A module that lists who is leaving calls it and sets `"sdk": "^0.1.55"`.
+
 ## 0.1.54
 
 ### Added
