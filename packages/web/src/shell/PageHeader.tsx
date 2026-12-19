@@ -118,7 +118,7 @@ export function PageHeader({
             {titleHost && <span ref={titleHost} className="peer block" />}
             <span className="peer-not-empty:hidden">{title}</span>
           </h1>
-          {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </div>
         {tabs && <div className="overflow-x-auto [&_[data-slot=tabs-list]]:min-w-max">{tabs}</div>}
       </header>

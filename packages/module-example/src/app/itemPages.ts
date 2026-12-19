@@ -40,12 +40,12 @@ const itemPage: AppPageDeclaration = {
       },
       setStatus: {
         type: "Menu",
-        props: { label: "Set status" },
+        props: { label: "Set status", icon: "Cube" },
         children: ["markPlanned", "markActive", "markDone"],
       },
-      markPlanned: statusButton("Planned", "planned"),
-      markActive: statusButton("Active", "active"),
-      markDone: statusButton("Done", "done"),
+      markPlanned: statusButton("Planned", "planned", "Clock"),
+      markActive: statusButton("Active", "active", "Play"),
+      markDone: statusButton("Done", "done", "Check"),
       edit: {
         type: "Button",
         props: {
@@ -118,11 +118,12 @@ const itemPage: AppPageDeclaration = {
 };
 
 /** A Set status item: it sets the item's status when the viewer may update it. */
-function statusButton(label: string, status: "planned" | "active" | "done") {
+function statusButton(label: string, status: "planned" | "active" | "done", icon: string) {
   return {
     type: "Button" as const,
     props: {
       label,
+      icon,
       requires: {
         recordType: "acme.example.Item",
         recordId: { $state: "/route/item/id" },

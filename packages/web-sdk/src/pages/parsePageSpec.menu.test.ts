@@ -12,8 +12,8 @@ it("accepts a Note and a Menu that opens a Set status sub-menu", () => {
     },
     note: { type: "Note", props: { text: "The date shows in red once it has passed." } },
     menu: { type: "Menu", props: { label: "Item actions" }, children: ["setStatus"] },
-    setStatus: { type: "Menu", props: { label: "Set status" }, children: ["done"] },
-    done: { type: "Button", props: { label: "Done" } },
+    setStatus: { type: "Menu", props: { label: "Set status", icon: "Cube" }, children: ["done"] },
+    done: { type: "Button", props: { label: "Done", icon: "Check" } },
   };
 
   expect(parsePageSpec({ root: "page", elements }, { kind: "app" }).problem).toBeNull();
@@ -30,6 +30,18 @@ it("accepts two sub-menus in one menu", () => {
   };
 
   expect(parsePageSpec({ root: "page", elements }, { kind: "app" }).problem).toBeNull();
+});
+
+it("refuses a button icon that is not a Phosphor name", () => {
+  const elements = {
+    page: { type: "Page", props: { title: "Item" }, slots: { actions: ["menu"] } },
+    menu: { type: "Menu", props: {}, children: ["done"] },
+    done: { type: "Button", props: { label: "Done", icon: "check" } },
+  };
+
+  expect(parsePageSpec({ root: "page", elements }, { kind: "app" }).problem).toBe(
+    "element done has invalid props at icon.",
+  );
 });
 
 it("refuses a sub-menu without a label", () => {

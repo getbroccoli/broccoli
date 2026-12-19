@@ -13,11 +13,13 @@ import { idOf } from "./idOf";
 import { draftActionBlocked, DraftUploads } from "./draftUploads";
 import { InDialog } from "./inDialog";
 import { InMenu } from "./inMenu";
+import { OptionIcon } from "./OptionIcon";
 import { DialogForm, PageCall } from "./pageCall";
 import { type ShownWhen, useShownWhen } from "./useShownWhen";
 
 type Props = {
   label: string;
+  icon?: string;
   variant?: "primary" | "secondary" | "destructive";
   requires?:
     | { recordType: string; recordId: unknown; access: "update" | "delete" }
@@ -45,7 +47,7 @@ function StateButton({
 }
 
 function ShownButton({ element, emit }: ComponentRenderProps<Props>) {
-  const { label, variant = "primary", requires } = element.props;
+  const { label, icon, variant = "primary", requires } = element.props;
   const inDialog = use(InDialog);
   const inMenu = use(InMenu);
   const bulkDisabled = use(BulkActionsDisabled);
@@ -122,6 +124,7 @@ function ShownButton({ element, emit }: ComponentRenderProps<Props>) {
         disabled={blocked || busy}
         onClick={pressInForm}
       >
+        {icon && <OptionIcon name={icon} />}
         {label}
       </DropdownMenuItem>
     );
@@ -131,7 +134,7 @@ function ShownButton({ element, emit }: ComponentRenderProps<Props>) {
       type={submits ? "submit" : "button"}
       size={inDialog ? "default" : clearPicked ? "sm" : "lg"}
       variant={BUTTON_VARIANTS[variant]}
-      className={inDialog || clearPicked ? undefined : "w-full sm:w-fit sm:px-4"}
+      className={inDialog || clearPicked ? undefined : "sm:px-4"}
       disabled={blocked}
       aria-busy={busy && pressed}
       onClick={(event) => {
@@ -141,6 +144,7 @@ function ShownButton({ element, emit }: ComponentRenderProps<Props>) {
       }}
     >
       {busy && pressed && <CircleNotch aria-hidden className="size-4 motion-safe:animate-spin" />}
+      {icon && <OptionIcon name={icon} />}
       {label}
     </Button>
   );

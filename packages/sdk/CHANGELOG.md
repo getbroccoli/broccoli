@@ -13,7 +13,7 @@
 
 ### What to change in your module
 
-- Nothing required. A module that sets `icon` or `pastTone` sets `"sdk": "^0.1.51"`. A name that is not a Phosphor component name, `pastTone` on a field that is not a date, or any tone other than `NEGATIVE` is refused at startup. A page that shows a `Note` or a sub-menu sets its catalog and `broccoli.webSdk` to `^0.1.49`.
+- Nothing required. A module that sets `icon` or `pastTone` sets `"sdk": "^0.1.51"`. A name that is not a Phosphor component name, `pastTone` on a field that is not a date, or any tone other than `NEGATIVE` is refused at startup. A page that shows a `Note`, a sub-menu, or an icon on a button or sub-menu sets its catalog and `broccoli.webSdk` to `^0.1.49`.
 
 ## 0.1.51
 

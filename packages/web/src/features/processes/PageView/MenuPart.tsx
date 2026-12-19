@@ -14,12 +14,16 @@ import { use, useCallback, useState } from "react";
 import { t } from "@/i18n";
 
 import { InMenu } from "./inMenu";
+import { OptionIcon } from "./OptionIcon";
 
 /**
  * An overflow menu whose trigger shows once at least one child can be shown. Inside another menu
  * it is a sub-menu: its label is the item, with a ›, and its buttons open beside it.
  */
-export function MenuPart({ element, children }: ComponentRenderProps<{ label?: string }>) {
+export function MenuPart({
+  element,
+  children,
+}: ComponentRenderProps<{ label?: string; icon?: string }>) {
   const inMenu = use(InMenu);
   const [count, setCount] = useState(0);
   const [open, setOpen] = useState(false);
@@ -34,7 +38,12 @@ export function MenuPart({ element, children }: ComponentRenderProps<{ label?: s
   if (inMenu) {
     return (
       <DropdownMenuSub>
-        {count > 0 && <DropdownMenuSubTrigger ref={inMenu}>{label}</DropdownMenuSubTrigger>}
+        {count > 0 && (
+          <DropdownMenuSubTrigger ref={inMenu}>
+            {element.props.icon && <OptionIcon name={element.props.icon} />}
+            {label}
+          </DropdownMenuSubTrigger>
+        )}
         <DropdownMenuSubContent keepMounted className="w-auto max-w-80">
           {items}
         </DropdownMenuSubContent>

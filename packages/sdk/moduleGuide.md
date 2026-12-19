@@ -358,7 +358,7 @@ An input's `kind` is `text`, `email`, `long_text`, `date` or, from catalog `^0.1
 
 ### Deleting from a menu
 
-With catalog `^0.1.24`, put a `Menu` in a Page or RecordList's `actions` slot. Add the confirmation Dialog to the Page's children. The Menu hides when none of its actions are available. From catalog `^0.1.49`, that Menu may hold Menus, one level deep. Each child's `label` is the item, with a ›, and its Buttons open beside it. It needs a label and holds only Buttons; it hides when none of them can be shown. A `Note` in a page's children is an info line from the same catalog: an information icon and its `text`, literal or read from the page's state, which changes nothing.
+With catalog `^0.1.24`, put a `Menu` in a Page or RecordList's `actions` slot. Add the confirmation Dialog to the Page's children. The Menu hides when none of its actions are available. From catalog `^0.1.49`, that Menu may hold Menus, one level deep. Each child's `label` is the item, with a ›, and its Buttons open beside it. It needs a label and holds only Buttons; it hides when none of them can be shown. A Button, and that sub-menu, may name `icon`, a Phosphor component name drawn before the label. A `Note` in a page's children is an info line from the same catalog: an information icon and its `text`, literal or read from the page's state, which changes nothing.
 
 ```json
 "more": { "type": "Menu", "props": {}, "children": ["askDelete"] },

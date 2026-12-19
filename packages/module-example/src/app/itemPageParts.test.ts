@@ -27,7 +27,7 @@ it("shows a note and a Set status sub-menu on the item page", () => {
   });
   expect(spec?.elements.setStatus).toMatchObject({
     type: "Menu",
-    props: { label: "Set status" },
+    props: { label: "Set status", icon: "Cube" },
     children: ["markPlanned", "markActive", "markDone"],
   });
   expect(spec?.elements.menu).toMatchObject({
@@ -38,6 +38,7 @@ it("shows a note and a Set status sub-menu on the item page", () => {
     type: "Button",
     props: {
       label: "Done",
+      icon: "Check",
       requires: {
         recordType: "acme.example.Item",
         recordId: { $state: "/route/item/id" },
