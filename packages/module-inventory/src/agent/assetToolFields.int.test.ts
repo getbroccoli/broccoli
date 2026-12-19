@@ -1,9 +1,7 @@
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 import { ADMIN, expect, inventory, test, testTransactor } from "#test/support";
-import { ASSET_RECORD_TYPE } from "../app";
 import { CATEGORY } from "../domain";
-import { createAssetAgentToolService } from "./assetToolService";
 
 type Kit = Awaited<ReturnType<typeof inventory>>;
 
@@ -24,9 +22,9 @@ test("shows a category's fields and keeps a choice's stored id", async ({ orm, s
   await saveCategoryFields(orm, kit, manager, laptop.id, van.id);
 
   const agent = await kit.agent("inventory.MANAGER", keeper.id);
-  const tools = assetTools(kit);
-  const laptopFields = (await tools.findAssets(agent, { query: "00011" })).assets[0]!.fields;
-  const vanFields = (await tools.findAssets(agent, { query: "00012" })).assets[0]!.fields;
+  const laptopFields = (await kit.agentTools.findAssets(agent, { query: "00011" })).assets[0]!
+    .fields;
+  const vanFields = (await kit.agentTools.findAssets(agent, { query: "00012" })).assets[0]!.fields;
 
   expect(laptopFields["Operating system"]).toBe("macos");
   expect(laptopFields).not.toHaveProperty("VIN");
@@ -35,16 +33,6 @@ test("shows a category's fields and keeps a choice's stored id", async ({ orm, s
   expect(vanFields.Registration).toBeNull();
   expect(vanFields).not.toHaveProperty("Operating system");
 });
-
-function assetTools(kit: Kit) {
-  const port = kit.module.recordTypes[ASSET_RECORD_TYPE].port;
-  if (!port) throw new Error("The asset record type has no port.");
-  return createAssetAgentToolService({
-    records: kit.records,
-    employees: kit.employees,
-    assets: port,
-  });
-}
 
 /** A laptop's operating system, a van's VIN, and a Settings field the agent must leave out. */
 async function saveCategoryFields(

@@ -11,9 +11,7 @@ import {
   testTransactor,
   type TestSeed,
 } from "#test/support";
-import { ASSET_RECORD_TYPE } from "../app";
 import { CATEGORY } from "../domain";
-import { createAssetAgentToolService, type AssetAgentToolService } from "./assetToolService";
 
 const SINCE = addDays(todayInLondon(), -12);
 const EARLIER = addDays(SINCE, -10);
@@ -60,7 +58,7 @@ test("Sam's agent does not find an asset he no longer holds", async ({ orm, seed
     location: kit.london.id,
   });
 
-  const answer = await assetAgentTools(kit).findAssets(await kit.agent("EMPLOYEE", kit.sam.id), {
+  const answer = await kit.agentTools.findAssets(await kit.agent("EMPLOYEE", kit.sam.id), {
     query: "00077",
   });
 
@@ -88,7 +86,7 @@ test("a manager finds a held asset by its tag, a short number or its model", asy
   await handTo(kit, manager, asset.id, sam.id);
   const found = async (query: string) =>
     (
-      await assetAgentTools(kit).findAssets(await kit.agent("inventory.MANAGER", keeper.id), {
+      await kit.agentTools.findAssets(await kit.agent("inventory.MANAGER", keeper.id), {
         query,
       })
     ).assets;
@@ -109,12 +107,9 @@ test("a manager finds a stock asset at its location with no holder", async ({ or
     location: london.id,
   });
 
-  const answer = await assetAgentTools(kit).findAssets(
-    await kit.agent("inventory.MANAGER", keeper.id),
-    {
-      query: "00030",
-    },
-  );
+  const answer = await kit.agentTools.findAssets(await kit.agent("inventory.MANAGER", keeper.id), {
+    query: "00030",
+  });
 
   expect(answer.assets).toMatchObject([
     { id: chair.id, status: "IN_STOCK", holder: null, location: { id: london.id, name: "London" } },
@@ -151,7 +146,7 @@ test("an employee finds their own and a report's asset, not another team's or st
     priya.id,
   );
   await kit.addAsset(manager, { name: "Stock chair", tag: "00024", location: london.id });
-  const service = assetAgentTools(kit);
+  const service = kit.agentTools;
   const agent = await kit.agent("EMPLOYEE", tom.id);
 
   const seen = await service.findAssets(agent, { query: "laptop" });
@@ -182,7 +177,7 @@ test("a manager's agent never hears a purchase price", async ({ orm, seed }) => 
     purchasePrice: { minor: "189900", currency: "GBP" },
   });
   await handTo(kit, manager, asset.id, holder.id);
-  const service = assetAgentTools(kit);
+  const service = kit.agentTools;
   const nina = await kit.agent("inventory.MANAGER", holder.id);
 
   const listed = await service.listMyAssets(nina);
@@ -200,7 +195,7 @@ test("lists nothing when the caller has no employee record", async ({ orm, seed 
   const kit = await inventory(orm, seed);
   const nobody = signedIn(orm, { employeeId: null, grants: [] });
 
-  await expect(assetAgentTools(kit).listMyAssets(nobody)).resolves.toEqual({
+  await expect(kit.agentTools.listMyAssets(nobody)).resolves.toEqual({
     assets: [],
     hasMore: false,
     reason: NO_EMPLOYEE,
@@ -215,29 +210,16 @@ test("returns the first matches in tag order and says when more remain", async (
     await kit.addAsset(manager, { name: "Widget", tag });
   }
 
-  const answer = await assetAgentTools(kit).findAssets(
-    await kit.agent("inventory.MANAGER", keeper.id),
-    {
-      query: "Widget",
-      first: 2,
-    },
-  );
+  const answer = await kit.agentTools.findAssets(await kit.agent("inventory.MANAGER", keeper.id), {
+    query: "Widget",
+    first: 2,
+  });
 
   expect(answer.hasMore).toBe(true);
   expect(answer.assets.map(({ tag }) => tag)).toEqual(["00001", "00002"]);
 });
 
 type Kit = Awaited<ReturnType<typeof inventory>>;
-
-function assetAgentTools(kit: Kit): AssetAgentToolService {
-  const port = kit.module.recordTypes[ASSET_RECORD_TYPE].port;
-  if (!port) throw new Error("The asset record type has no port.");
-  return createAssetAgentToolService({
-    records: kit.records,
-    employees: kit.employees,
-    assets: port,
-  });
-}
 
 function handTo(
   kit: Kit,
@@ -327,5 +309,5 @@ async function samHeldEarlier(kit: Desk, samId: string) {
 }
 
 async function listAsSam(kit: Desk, samId: string) {
-  return assetAgentTools(kit).listMyAssets(await kit.agent("EMPLOYEE", samId));
+  return kit.agentTools.listMyAssets(await kit.agent("EMPLOYEE", samId));
 }

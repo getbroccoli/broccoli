@@ -34,7 +34,14 @@ import {
 } from "@getbroccoli/api/testing";
 
 import { inventoryModule } from "../../src";
-import { ASSET, CATEGORY as CATEGORY_OBJECT, HOLDING, MODEL } from "../../src/app";
+import { createAssetAgentToolService } from "../../src/agent";
+import {
+  ASSET,
+  ASSET_RECORD_TYPE,
+  CATEGORY as CATEGORY_OBJECT,
+  HOLDING,
+  MODEL,
+} from "../../src/app";
 import { CATEGORY } from "../../src/domain";
 
 const OTHER = CATEGORY.OTHER;
@@ -65,6 +72,9 @@ export async function inventory(orm: Orm, seed: TestSeed) {
     employees,
     notifications,
   });
+  const assets = module.recordTypes[ASSET_RECORD_TYPE].port;
+  if (!assets) throw new Error("The asset record type has no port.");
+  const agentTools = createAssetAgentToolService({ records, employees, assets });
   const customFields = customFieldsService(
     orm,
     [{ id: inventoryModule.id, fields: module.fields }],
@@ -202,6 +212,7 @@ export async function inventory(orm: Orm, seed: TestSeed) {
     asAdmin,
     holding,
     agent,
+    agentTools,
     employees,
     addAsset,
     customFields,
