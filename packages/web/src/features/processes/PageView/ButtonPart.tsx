@@ -134,7 +134,8 @@ function ShownButton({ element, emit }: ComponentRenderProps<Props>) {
       type={submits ? "submit" : "button"}
       size={inDialog ? "default" : clearPicked ? "sm" : "lg"}
       variant={BUTTON_VARIANTS[variant]}
-      className={inDialog || clearPicked ? undefined : "sm:px-4"}
+      // Own width on every screen. A page column stretches its children, and full width wraps the header.
+      className={inDialog || clearPicked ? undefined : "w-fit sm:px-4"}
       disabled={blocked}
       aria-busy={busy && pressed}
       onClick={(event) => {
