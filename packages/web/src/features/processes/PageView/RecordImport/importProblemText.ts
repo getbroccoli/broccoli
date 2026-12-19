@@ -32,6 +32,10 @@ export function importProblemText(
       return t("records.import.problem.person");
     case "RECORD_REFUSED":
       return text || t("records.import.problem.notCreated");
+    case "LINKED_RECORD_REFUSED":
+      return text
+        ? t("records.import.problem.linkedRefusedBecause", params)
+        : t("records.import.problem.linkedRefused", params);
     case "CUSTOM_FIELDS_NOT_SAVED":
       return text
         ? t("records.import.problem.customFieldsBecause", params)

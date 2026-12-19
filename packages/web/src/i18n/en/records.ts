@@ -87,6 +87,7 @@ export const recordsEn = {
   "records.import.columns.skip": "Don’t import",
   "records.import.columns.byAi": "Matched by AI",
   "records.import.columns.byName": "Matched by name",
+  "records.import.columns.byEmail": "Matched by work email",
   "records.import.columns.chosen": "Your choice",
   "records.import.columns.none": "No matching field",
   "records.import.columns.chooseOne": "Choose a field for at least one column.",
@@ -107,8 +108,7 @@ export const recordsEn = {
   "records.import.review.hint":
     "Fix a problem in the file and upload it again, or leave it: rows with problems are skipped.",
   "records.import.review.notCreated": "{count} created. The rows above weren’t created.",
-  "records.import.review.newRecords": "Creates these first: {records}",
-  "records.import.review.newRecord": "{title} (new {lowerField})",
+  "records.import.review.newRecords": "Adds new {lowerField}:",
   "records.import.footer": "{ready} ready · {skipped} skipped",
   "records.import.back": "Back",
   "records.import.next": "Next",
@@ -132,6 +132,8 @@ export const recordsEn = {
   "records.import.problem.notCreated": "Couldn’t create this row",
   "records.import.problem.ambiguous": "More than one {lowerField} “{cell}”",
   "records.import.problem.person": "Nobody with this email",
+  "records.import.problem.linkedRefused": "New {lowerField} not added",
+  "records.import.problem.linkedRefusedBecause": "New {lowerField} not added: {cell}",
   "records.import.problem.customFields": "Created without its custom fields",
   "records.import.problem.customFieldsBecause": "Created without its custom fields: {cell}",
   "records.import.refusal.unsupportedFile":

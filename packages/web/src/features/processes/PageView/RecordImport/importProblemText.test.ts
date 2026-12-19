@@ -27,6 +27,16 @@ it("names a linked record no title matches or several do, and a person no email 
   ).toBe("Nobody with this email");
 });
 
+it("says a new linked record was not added, and why when its record type said", () => {
+  const refused = (text: string) =>
+    importProblemText({ field: "asset", code: "LINKED_RECORD_REFUSED", text }, { asset: "Asset" });
+
+  expect(refused("Name needs 1 to 100 characters.")).toBe(
+    "New asset not added: Name needs 1 to 100 characters.",
+  );
+  expect(refused("")).toBe("New asset not added");
+});
+
 it("says a required field is empty", () => {
   expect(
     importProblemText({ field: "status", code: "REQUIRED_VALUE_MISSING", text: "" }, labels),

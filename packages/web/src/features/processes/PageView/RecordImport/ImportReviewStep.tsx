@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Input, StatusPill, Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
@@ -38,19 +38,27 @@ export function ImportReviewStep({ file, mapping, reviews, newRecords, fields, c
   const rows = (only === "problems" ? withProblems : reviews).filter(
     ({ row }) => !needle || cellsOf(row).some((cell) => cell.toLowerCase().includes(needle)),
   );
-  const newRecordList = newRecords
-    .map(({ field, title }) =>
-      t("records.import.review.newRecord", {
-        title,
-        lowerField: (labels[field] ?? field).toLowerCase(),
-      }),
-    )
-    .join(", ");
+  const newByField = [...Map.groupBy(newRecords, ({ field }) => field)];
   return (
     <div className="flex flex-col gap-4">
-      {newRecordList && (
+      {newByField.length > 0 && (
         <ImportNotice>
-          {t("records.import.review.newRecords", { records: newRecordList })}
+          <span className="min-w-0">
+            {newByField.map(([field, records]) => (
+              <span key={field} className="block">
+                {t("records.import.review.newRecords", {
+                  lowerField: (labels[field] ?? field).toLowerCase(),
+                })}{" "}
+                {records.map(({ title }, index) => (
+                  <Fragment key={title}>
+                    {index > 0 && ", "}
+                    {/* Cut like the table's cells, so one long title can't stretch the notice. */}
+                    <span className="inline-block max-w-56 truncate align-bottom">{title}</span>
+                  </Fragment>
+                ))}
+              </span>
+            ))}
+          </span>
         </ImportNotice>
       )}
       <div className="overflow-hidden rounded-xl border border-border">

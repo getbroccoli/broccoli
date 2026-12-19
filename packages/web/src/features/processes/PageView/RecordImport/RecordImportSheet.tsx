@@ -14,7 +14,7 @@ export type ImportedType = {
   recordType: string;
   label: string;
   labelPlural: string;
-  fields: readonly { name: string; label: string }[];
+  fields: readonly { name: string; label: string; kind?: string }[];
 };
 
 type Props = { type: ImportedType; onClose: () => void };

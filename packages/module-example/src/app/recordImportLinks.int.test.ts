@@ -169,8 +169,8 @@ test("leaves out the items whose new asset the module refuses, saying why", asyn
 
   expect(result.created).toBe(1);
   expect(result.problems.map(({ row, problems }) => ({ row, problems }))).toMatchObject([
-    { row: 2, problems: [{ field: "asset", code: "RECORD_REFUSED" }] },
-    { row: 3, problems: [{ field: "asset", code: "RECORD_REFUSED" }] },
+    { row: 2, problems: [{ field: "asset", code: "LINKED_RECORD_REFUSED" }] },
+    { row: 3, problems: [{ field: "asset", code: "LINKED_RECORD_REFUSED" }] },
   ]);
   const assets = await orm.select().from(exampleAssets);
   expect(assets.map(({ name }) => name)).toEqual(["Drill"]);

@@ -70,7 +70,7 @@ export function createImportedRecordCreator({
         return { id: await transact((tx) => registration.create!.run(ctx, tx, own)) };
       } catch (error) {
         const { text } = refusalOf(error, recordType, {});
-        return { problem: { field, code: "RECORD_REFUSED", text } };
+        return { problem: { field, code: "LINKED_RECORD_REFUSED", text } };
       }
     },
   };

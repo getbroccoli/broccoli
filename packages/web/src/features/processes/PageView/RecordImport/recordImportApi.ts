@@ -17,6 +17,7 @@ export type ImportProblem = {
     | "LINKED_RECORD_AMBIGUOUS"
     | "PERSON_NOT_FOUND"
     | "RECORD_REFUSED"
+    | "LINKED_RECORD_REFUSED"
     | "CUSTOM_FIELDS_NOT_SAVED";
   text: string;
 };
