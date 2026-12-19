@@ -50,6 +50,11 @@ it.each<{ name: string; condition: RecordListFilter; chip: FilterChip }>([
     chip: { field: "date", operator: "atMost", value: "2026-02-01" },
   },
   {
+    name: "to with a null from",
+    condition: { field: "date", from: null, to: "2026-02-01" },
+    chip: { field: "date", operator: "atMost", value: "2026-02-01" },
+  },
+  {
     name: "an empty value",
     condition: { field: "reference", isEmpty: true },
     chip: { field: "reference", operator: "isEmpty", value: null },
@@ -114,6 +119,17 @@ it("splits a view's conditions into the chips it can show and the rest", () => {
   expect(viewChipsOf([shown, hidden], fields)).toEqual({
     chips: [{ field: "status", operator: "isAnyOf", value: ["planned"] }],
     hidden: [hidden],
+  });
+});
+
+it("hides a range chip whose field keeps another condition hidden, as Overdue before today does", () => {
+  const before: RecordListFilter = { field: "date", from: null, to: "2026-12-19" };
+  const notToday: RecordListFilter = { field: "date", notIn: ["2026-12-19"] };
+  const shown: RecordListFilter = { field: "status", in: ["planned"] };
+
+  expect(viewChipsOf([shown, before, notToday], fields)).toEqual({
+    chips: [{ field: "status", operator: "isAnyOf", value: ["planned"] }],
+    hidden: [before, notToday],
   });
 });
 

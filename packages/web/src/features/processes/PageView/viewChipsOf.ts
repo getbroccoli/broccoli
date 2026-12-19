@@ -12,16 +12,22 @@ export function viewChipsOf(
   filter: readonly RecordListFilter[],
   fields: readonly FilterField[],
 ): { chips: FilterChip[]; hidden: RecordListFilter[] } {
-  const chips: FilterChip[] = [];
-  const hidden: RecordListFilter[] = [];
-  for (const condition of filter) {
+  const split = filter.map((condition) => {
     const field = fields.find(({ name }) => name === condition.field);
     const raw = chipOf(condition, field);
     const chip = raw && normalizeChip(raw, field);
-    if (chip && isAvailable(chip, fields)) chips.push(chip);
-    else hidden.push(condition);
-  }
-  return { chips, hidden };
+    return { condition, chip: chip && isAvailable(chip, fields) ? chip : null };
+  });
+  const withHidden = new Set(
+    split.flatMap(({ chip, condition }) => (chip ? [] : [condition.field])),
+  );
+  // A range chip would read wider than its field's filter when another condition on it stays hidden.
+  const shows = ({ chip, condition }: (typeof split)[number]) =>
+    chip !== null && !(RANGES.has(chip.operator) && withHidden.has(condition.field));
+  return {
+    chips: split.filter(shows).map(({ chip }) => chip!),
+    hidden: split.filter((item) => !shows(item)).map(({ condition }) => condition),
+  };
 }
 
 function normalizeChip(chip: FilterChip, field: FilterField | undefined): FilterChip {
@@ -33,6 +39,10 @@ function lowerLabelIds(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(lowerLabelIds);
   return typeof value === "string" && LABEL_ID.test(value) ? value.toLowerCase() : value;
 }
+
+const BOUNDS = new Set(["from", "to"]);
+
+const RANGES = new Set<FilterOperator>(["atLeast", "atMost", "between"]);
 
 const LABEL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -67,9 +77,11 @@ function chipOf(condition: RecordListFilter, field: FilterField | undefined): Fi
 
 /** The condition's operators, sorted, so two operators on one field read as one unfamiliar key. */
 function keysOf(condition: RecordListFilter): string {
-  const keys = Object.keys(condition).filter(
-    (key) => key !== "field" && condition[key as keyof RecordListFilter] !== undefined,
-  );
+  const keys = Object.keys(condition).filter((key) => {
+    const value = condition[key as keyof RecordListFilter];
+    // A null bound leaves that side of the range open.
+    return key !== "field" && value !== undefined && !(BOUNDS.has(key) && value === null);
+  });
   return keys.sort().join(",");
 }
 
