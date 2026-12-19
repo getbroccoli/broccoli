@@ -52,6 +52,11 @@ interface RecordTypeBasics {
    * absent when records of the type cannot be cloned. It checks the caller's permission.
    */
   clone?: (ctx: SecurityContext, tx: Tx, input: { id: string; name: string }) => Promise<string>;
+  /**
+   * Creates records of the type from field values, such as the rows of an imported spreadsheet;
+   * absent when people may not create its records from a list.
+   */
+  create?: RecordCreate;
   /** What a process needs to run on its records; absent when no process may be about one. */
   processes?: RecordProcessCapabilities;
   /**
@@ -437,3 +442,16 @@ export interface PortRecord {
 
 /** The record types that keep history, each registered by the module that owns it. */
 export type RecordTypeRegistry = { [Type in RecordType]?: RecordTypeRegistration };
+
+/** How a record type creates one record from field values by name. */
+export interface RecordCreate {
+  /** The port's fields `run` takes values for; the type's custom fields are offered as well. */
+  fields: readonly string[];
+  /**
+   * Creates one record inside `tx` and returns its id. Each value is in its field's saved form (a
+   * choice's option id, a `YYYY-MM-DD` date, money as `MoneyJson`); a field left out has no value,
+   * and core saves the type's custom fields itself. It checks the caller's permission and the
+   * module's rules, refusing with an `ApplicationError`.
+   */
+  run: (ctx: SecurityContext, tx: Tx, values: Readonly<Record<string, unknown>>) => Promise<string>;
+}

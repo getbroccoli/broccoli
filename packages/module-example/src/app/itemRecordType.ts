@@ -192,6 +192,7 @@ export const ITEM_FIELDS: FieldDescription[] = [
     kind: "choice",
     options: STATUS_OPTIONS,
     required: true,
+    default: "planned",
     filterable: true,
     groupable: true,
   },

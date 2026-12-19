@@ -41,8 +41,8 @@ afterAll(() => built?.[Symbol.dispose]());
 it("names Example, its SDK ranges, dependencies and entries in the packed manifest", () => {
   expect(manifest).toEqual({
     id: "acme.example",
-    version: "0.1.6",
-    sdk: "^0.1.49",
+    version: "0.1.7",
+    sdk: "^0.1.50",
     webSdk: "^0.1.38",
     dependsOn: [],
     server: "server/index.mjs",

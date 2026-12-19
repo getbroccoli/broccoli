@@ -276,6 +276,7 @@
       "src/core/instance",
       "src/core/pagination",
       "src/core/security",
+      "src/core/sendApplicationError",
       "src/utils"
     ],
     "src/core/live": [

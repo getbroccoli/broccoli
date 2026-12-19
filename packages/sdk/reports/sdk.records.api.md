@@ -300,6 +300,12 @@ export function recordConditionSql(expression: SQL, kind: FieldKind | undefined,
 export type RecordCountArgs = Pick<RecordListArgs, "filter" | "titleContains" | "search" | "customFields" | "labels">;
 
 // @public
+export interface RecordCreate {
+    fields: readonly string[];
+    run: (ctx: SecurityContext, tx: Tx, values: Readonly<Record<string, unknown>>) => Promise<string>;
+}
+
+// @public
 export interface RecordCustomFields {
     builtInFields: readonly FieldDescription[];
     column: AnyPgColumn;

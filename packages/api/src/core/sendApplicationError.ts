@@ -1,7 +1,7 @@
 import type express from "express";
 import { ApplicationError } from "@getbroccoli/sdk";
 
-const HTTP_STATUS_OF = {
+export const HTTP_STATUS_OF = {
   UNAUTHENTICATED: 401,
   FORBIDDEN: 403,
   INVALID_INPUT: 400,

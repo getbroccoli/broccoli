@@ -34,6 +34,8 @@ import {
   saveItem,
   assetRecordType,
   assetActions,
+  createAssets,
+  createItems,
   assetPages,
   itemPages,
   checklistPage,
@@ -62,11 +64,12 @@ export const exampleModule = defineModule({
   sdkRange: manifest.sdk,
   dependsOn: manifest.dependsOn,
   create: ({ orm, employees, records, logger }: ExampleDependencies) => {
+    const items = { ...itemRecordType(orm), create: createItems(records) };
     return {
       name: manifest.id,
       recordTypes: {
-        "acme.example.Asset": assetRecordType(orm),
-        [ITEM_RECORD_TYPE]: itemRecordType(orm),
+        "acme.example.Asset": { ...assetRecordType(orm), create: createAssets },
+        [ITEM_RECORD_TYPE]: items,
       },
       permissions: EXAMPLE_PERMISSIONS,
       options: EXAMPLE_OPTIONS,

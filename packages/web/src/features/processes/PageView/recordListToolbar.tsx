@@ -16,6 +16,8 @@ export type RecordListToolbarProps = {
   searchPlaceholder: string | undefined;
   /** The record type an export downloads, when the viewer may read its list. */
   recordType?: string;
+  /** Opens the spreadsheet import, when the viewer may import the list's records. */
+  onImport?: () => void;
   actions?: ReactNode;
 };
 
@@ -83,7 +85,11 @@ export function recordListToolbar({
       <RecordListToolbarEnd {...parts} sorts={sorts} />
     ),
     menu: (main || props.recordType) && (
-      <RecordListToolbarMenu list={parts.list} recordType={parts.recordType} />
+      <RecordListToolbarMenu
+        list={parts.list}
+        recordType={parts.recordType}
+        onImport={parts.onImport}
+      />
     ),
   };
 }

@@ -11,6 +11,7 @@ import { foldTitleOf } from "./foldTitleOf";
 import { PageCall } from "./pageCall";
 import { fieldsOf, type ListRecordType } from "./listField";
 import { RecordListBulkBar } from "./RecordListBulkBar";
+import { useImportSheet } from "./RecordImport";
 import { RecordListData } from "./RecordListData";
 import { recordListSearchActions } from "./recordListSearchActions";
 import { recordListSearchNoticeOf } from "./recordListSearchNoticeOf";
@@ -77,6 +78,7 @@ export function RecordListPart({
     total,
     resetPending,
   );
+  const imports = useImportSheet(type);
   const fields = columnsFieldsOf(columns, type);
   const labels = useLinkedLabels(fields, rows);
   const failed =
@@ -147,11 +149,9 @@ export function RecordListPart({
           columns: tableColumns,
           filterBar: hasFilterBar,
           searchHint: searchHintOf(type?.fields ?? [], type?.titleField),
-          searchPlaceholder:
-            hasFilterBar && type
-              ? t("filters.searchRecords", { records: type.labelPlural.toLowerCase() })
-              : undefined,
+          searchPlaceholder: hasFilterBar ? searchPlaceholderOf(type) : undefined,
           recordType: canExportOf(type, refused) ? element.props.recordType : undefined,
+          onImport: imports.open,
           actions: !fold && !emptyLine && slots?.actions,
           reopen: foldedEmpty ? () => setOpen(true) : undefined,
           inCard,
@@ -222,8 +222,14 @@ export function RecordListPart({
         />
       )}
       {showResults && (emptyLine ? emptyList : list)}
+      {imports.sheet}
     </div>
   );
+}
+
+/** A filter bar's search placeholder, naming the records it searches. */
+function searchPlaceholderOf(type: ListRecordType | undefined) {
+  return type && t("filters.searchRecords", { records: type.labelPlural.toLowerCase() });
 }
 
 /** Whether a list shows Export CSV: its record type is known and the viewer was not refused. */

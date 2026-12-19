@@ -57,6 +57,7 @@ export type {
   PortRecord,
   RecordCountArgs,
   RecordCondition,
+  RecordCreate,
   RecordCustomFields,
   RecordGroup,
   RecordGroupArgs,

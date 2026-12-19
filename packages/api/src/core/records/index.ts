@@ -16,14 +16,16 @@ import {
   createRecordCloneService,
   createRecordFieldSaveOfManyService,
   createRecordHistoryReaderService,
+  createRecordImportService,
   createRecordPortService,
   type ReadEmployeeNames,
   type ReadEmployeesByUser,
   type ReadLabels,
   type RecordAttachmentHandleDependencies,
+  type RecordImportDependencies,
 } from "./app";
 import { causeResolvers, createResolvers } from "./graphql";
-import { recordAttachmentsRouter, recordExportRouter } from "./http";
+import { recordAttachmentsRouter, recordExportRouter, recordImportRouter } from "./http";
 
 // Public values.
 export {
@@ -34,6 +36,7 @@ export {
   createRecordHistoryReaderService,
   createRecordHistoryService,
   createReceiptReadService,
+  createRecordImportService,
   createRecordPortService,
   createRecordsHandle,
   createWriteModeService,
@@ -85,6 +88,8 @@ export type {
   RecordAttachmentHandleDependencies,
   RecordFieldSaveService,
   RecordHistoryReaderService,
+  RecordImportDependencies,
+  RecordImportService,
   RecordListPage,
   RecordPortDependencies,
   RecordPortService,
@@ -96,8 +101,8 @@ export type { RecordAttachmentsView } from "./graphql";
 export type { RecordGroupRow } from "./domain";
 
 /**
- * The shared record capabilities in the API: the history types, the `recordHistory` query and
- * cloning, for each record type the modules register.
+ * The shared record capabilities in the API: the history types, the `recordHistory` query,
+ * cloning, export and import, for each record type the modules register.
  */
 export function recordsManifest(
   { orm, transact, logger }: { orm: Orm; transact: Transact; logger: Logger },
@@ -109,6 +114,7 @@ export function recordsManifest(
   saveField: Records["saveField"],
   historyCauseLabels: Readonly<Record<string, string>>,
   companyCurrency: CompanyCurrency,
+  imports: Pick<RecordImportDependencies, "decisions" | "setFields" | "customFieldIds">,
 ): {
   name: string;
   typeDefs: string;
@@ -157,6 +163,12 @@ export function recordsManifest(
         .use(
           recordAttachmentsRouter(attachmentService, resolveSecurity, resolveAgentSecurity, logger),
         )
-        .use(recordExportRouter(port, resolveSecurity)),
+        .use(recordExportRouter(port, resolveSecurity))
+        .use(
+          recordImportRouter(
+            createRecordImportService({ registry, transact, logger, companyCurrency, ...imports }),
+            resolveSecurity,
+          ),
+        ),
   };
 }

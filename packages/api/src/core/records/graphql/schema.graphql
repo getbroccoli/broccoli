@@ -338,6 +338,8 @@ type RecordTypeDescription {
   fields: [FieldDescriptionInfo!]!
   "Whether the caller's grants let them create its records."
   canCreate: Boolean!
+  "Whether the caller may create its records by importing a spreadsheet."
+  canImport: Boolean!
 }
 
 "A field of a record type as screens see it."

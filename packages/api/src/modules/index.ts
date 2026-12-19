@@ -531,6 +531,11 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
         (ctx, tx, change) => records.saveField(ctx, tx, change),
         historyCauseLabels,
         companyCurrency,
+        {
+          decisions: aiSettings.decisions,
+          setFields,
+          customFieldIds: (recordType) => customFields.activeFields(recordType).map(({ id }) => id),
+        },
       ),
       pages,
     ],

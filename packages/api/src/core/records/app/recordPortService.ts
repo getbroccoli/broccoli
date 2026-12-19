@@ -100,6 +100,8 @@ export interface RecordTypeDescription {
   fields: readonly FieldDescription[];
   /** Whether the caller's grants let them create its records. */
   canCreate: boolean;
+  /** Whether the caller may create its records by importing a spreadsheet. */
+  canImport: boolean;
 }
 
 /** A record of a ported type, with the values of the fields asked for, null when empty. */
@@ -149,7 +151,8 @@ export function createRecordPortService(
             const canCreate =
               "permissions" in registration &&
               (await portGranted(ctx, recordType, registration, "create"));
-            return [{ ...descriptionOf(recordType, registration.port!), canCreate }];
+            const canImport = canCreate && takesImports(registration);
+            return [{ ...descriptionOf(recordType, registration.port!), canCreate, canImport }];
           }),
         )
       ).flat(),
@@ -278,7 +281,13 @@ async function readablePort(
   return registration.port;
 }
 
-async function portGranted(
+/** Whether the type's records can be imported: it has a port and creates records from values. */
+export function takesImports(registration: RecordTypeRegistration): boolean {
+  return Boolean(registration.create && registration.port);
+}
+
+/** Whether the caller's grants allow `action` on the type's records. */
+export async function portGranted(
   ctx: SecurityContext,
   recordType: RecordType,
   registration: RecordTypeRegistration,
@@ -311,7 +320,7 @@ function rowOf(recordType: RecordType, record: PortRecord, fields: readonly stri
 function descriptionOf(
   recordType: RecordType,
   port: RecordPort,
-): Omit<RecordTypeDescription, "canCreate"> {
+): Omit<RecordTypeDescription, "canCreate" | "canImport"> {
   return {
     recordType,
     module: moduleOfRecordType(recordType),

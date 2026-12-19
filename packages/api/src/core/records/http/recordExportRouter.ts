@@ -8,6 +8,7 @@ import { noStore, sendDownload } from "../../files";
 import { asBrowserUser, type SecurityResolver } from "../../security";
 import type { RecordPortService } from "../app";
 import { EXPORT_TOO_MANY_ROWS_MESSAGE, recordExportRefusalOf } from "../domain";
+import { jsonBody } from "./jsonBody";
 
 /** The route path under the `/api` the server mounts this router at. */
 const ROUTE = "/record-exports";
@@ -66,18 +67,15 @@ export function recordExportRouter(
 ): express.Router {
   return express
     .Router()
-    .post(ROUTE, noStore, asBrowserUser(resolveSecurity), parseJsonBody, sendExport(port))
+    .post(
+      ROUTE,
+      noStore,
+      asBrowserUser(resolveSecurity),
+      jsonBody(MAX_BODY_BYTES),
+      sendExport(port),
+    )
     .use(exportErrorHandler());
 }
-
-/** Parses a bounded JSON body; anything else is refused as invalid export input. */
-const parseJsonBody: express.RequestHandler = (request, response, next) => {
-  const parse = express.json({ limit: MAX_BODY_BYTES, inflate: false });
-  parse(request, response, (error?: unknown) => {
-    if (error) next(invalidInput([{ field: "body", code: "invalid" }]));
-    else next();
-  });
-};
 
 /** Reads the request, exports the list and sends the CSV file as its answer. */
 function sendExport(port: RecordPortService): express.RequestHandler {

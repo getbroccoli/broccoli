@@ -36,6 +36,7 @@ export {
   recordProcessActions,
   recordsHandle,
   signedIn,
+  startLiveDecisions,
   storedFileIds,
   SYSTEM,
   taskService,
@@ -58,3 +59,4 @@ export { exampleModule, itemRecordType, assetRecordType } from "../../src";
 
 export { attachmentItems, ITEM_TYPE, PDF } from "./attachmentItems";
 export { privateItems } from "./privateItems";
+export { INSURED, recordImporter, SERIAL } from "./recordImporter";
