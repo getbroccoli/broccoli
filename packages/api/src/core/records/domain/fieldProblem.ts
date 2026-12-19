@@ -74,6 +74,30 @@ function propertyProblemOf(field: FieldDescription): string | null {
   if (field.to !== undefined && field.kind !== "link") {
     return "has to, which only a link field has";
   }
+  if (field.pastTone !== undefined && field.kind !== "date") {
+    return "has pastTone, which only a date field has";
+  }
+  if (field.pastTone !== undefined && !isNegativePastTone(field.pastTone)) {
+    return `has pastTone ${field.pastTone}, which is not NEGATIVE`;
+  }
+  return optionIconProblem(field);
+}
+
+/** A Phosphor React component name, such as `Laptop` or `CalendarBlank`. */
+const PHOSPHOR_ICON_NAME = /^[A-Z][A-Za-z0-9]{0,40}$/;
+
+/** Whether the tone is the one red past date. A module's plain JavaScript can pass another. */
+function isNegativePastTone(tone: string): boolean {
+  return tone === "NEGATIVE";
+}
+
+/** Why a choice option's icon cannot be drawn, or null when every icon is a Phosphor name. */
+function optionIconProblem(field: FieldDescription): string | null {
+  for (const option of field.options ?? []) {
+    if (option.icon !== undefined && !PHOSPHOR_ICON_NAME.test(option.icon)) {
+      return `has option ${option.id} with icon ${option.icon}, which is not a Phosphor name`;
+    }
+  }
   return null;
 }
 

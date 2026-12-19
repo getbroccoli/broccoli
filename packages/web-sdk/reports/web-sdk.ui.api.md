@@ -278,6 +278,17 @@ export function DropdownMenuRadioItem(input: Menu.RadioItem.Props & {
 export function DropdownMenuSeparator(input: Menu.Separator.Props): React_2.JSX.Element;
 
 // @public (undocumented)
+export function DropdownMenuSub(input: Menu.SubmenuRoot.Props): React_2.JSX.Element;
+
+// @public (undocumented)
+export function DropdownMenuSubContent(input: React_2.ComponentProps<typeof DropdownMenuContent>): React_2.JSX.Element;
+
+// @public (undocumented)
+export function DropdownMenuSubTrigger(input: Menu.SubmenuTrigger.Props & {
+    inset?: boolean;
+}): React_2.JSX.Element;
+
+// @public (undocumented)
 export function DropdownMenuTrigger(input: Menu.Trigger.Props): React_2.JSX.Element;
 
 // @public

@@ -1,5 +1,22 @@
 # @getbroccoli/web-sdk
 
+## 0.1.50
+
+### Added
+
+- `Note`: an info line with an information icon. Its `text` may be literal or read from the page's state. It changes nothing.
+- A `Menu` may hold sub-menus, one level deep. Each child's label is the item, with a ›, and its buttons open beside it. A sub-menu needs a label and holds only buttons.
+- `DropdownMenuSub`, `DropdownMenuSubTrigger` and `DropdownMenuSubContent` are exported for that sub-menu.
+- A `Button` and a sub-menu may name `icon`, a Phosphor component name drawn before the label.
+
+### Changed
+
+- A choice option's `icon` is drawn before its label in lists, details and status. A date field's `pastTone` of `NEGATIVE` shows a date before today in red.
+
+### What to change in your module
+
+- Nothing required. A page that uses `Note`, a sub-menu, or an icon on a button or sub-menu sets its catalog to `^0.1.50` and `broccoli.webSdk` to `^0.1.50`.
+
 ## 0.1.49
 
 ### Added

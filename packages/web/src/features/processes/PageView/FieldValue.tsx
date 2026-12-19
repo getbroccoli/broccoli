@@ -7,7 +7,16 @@ import { LabelChips } from "@/features/labels";
 
 import { LinkedTitle } from "./LinkedTitle";
 import { hasMoneyAmount, moneyValueOf } from "./moneyValue";
-import { CREATED_BY, type ListField, dateTimeOf, textValueOf, viewerToday } from "./listField";
+import {
+  CREATED_BY,
+  type ListField,
+  dateTimeOf,
+  dateToneOf,
+  textValueOf,
+  viewerToday,
+} from "./listField";
+import { OptionIcon } from "./OptionIcon";
+import { ToneLabel } from "./ToneLabel";
 import { CreatedByValue, type RecordAuthor } from "./CreatedByValue";
 import { titleHighlightOf } from "./titleHighlightOf";
 import type { LinkedLabels } from "./useLinkedLabels";
@@ -71,8 +80,16 @@ export function FieldValue({
           <LinkedTitle recordType={field.to} ids={labels.linkIds.get(field.name) ?? [id]} id={id} />
         )
       );
-    case "DATE":
-      return <span className="tabular-nums">{textValueOf(field, id, companyToday())}</span>;
+    case "DATE": {
+      const today = companyToday();
+      const text = textValueOf(field, id, today);
+      const tone = dateToneOf(field.pastTone, id, today);
+      return tone ? (
+        <ToneLabel label={text} tone={tone} />
+      ) : (
+        <span className="tabular-nums">{text}</span>
+      );
+    }
     case "DATETIME": {
       const shown = dateTimeOf(id, viewerToday());
       if (!shown) return <span>{id}</span>;
@@ -86,10 +103,32 @@ export function FieldValue({
     }
     case "CHOICE": {
       const option = field.options.find(({ id: optionId }) => optionId === id);
-      return !plain && option?.tone ? (
-        <StatusPill tone={option.tone}>{option.label}</StatusPill>
+      const label = option?.label ?? textValueOf(field, id);
+      const detail = variant === "detail";
+      const content = option?.icon ? (
+        <span
+          className={
+            detail
+              ? "inline-flex min-w-0 items-start gap-1.5"
+              : "inline-flex min-w-0 items-center gap-1.5"
+          }
+        >
+          <OptionIcon name={option.icon} />
+          <span className={detail ? "min-w-0 wrap-anywhere" : "min-w-0 truncate"}>{label}</span>
+        </span>
       ) : (
-        textValueOf(field, id)
+        label
+      );
+      // A pill is one line. A detail overrides that so a long label wraps inside the card.
+      return !plain && option?.tone ? (
+        <StatusPill
+          tone={option.tone}
+          className={detail ? "max-w-full min-w-0 whitespace-normal wrap-anywhere" : undefined}
+        >
+          {content}
+        </StatusPill>
+      ) : (
+        content
       );
     }
     case "BOOLEAN":

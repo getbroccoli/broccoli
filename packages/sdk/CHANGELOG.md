@@ -1,5 +1,20 @@
 # @getbroccoli/sdk
 
+## 0.1.52
+
+### Added
+
+- `FieldOption.icon`: a Phosphor component name, such as `Laptop`, drawn before the option's label in lists, details and status.
+- `FieldDescription.pastTone`: set `"NEGATIVE"` on a date field so a date before today shows in red. Today and later stay plain.
+
+### Changed
+
+- Nothing.
+
+### What to change in your module
+
+- Nothing required. A module that sets `icon` or `pastTone` sets `"sdk": "^0.1.52"`. A name that is not a Phosphor component name, `pastTone` on a field that is not a date, or any tone other than `NEGATIVE` is refused at startup. A page that shows a `Note`, a sub-menu, or an icon on a button or sub-menu sets its catalog and `broccoli.webSdk` to `^0.1.50`.
+
 ## 0.1.51
 
 ### Added

@@ -1,6 +1,7 @@
 import { it, expect } from "vitest";
 
 import {
+  checkAppPages,
   checkManualProcesses,
   checkRecordPorts,
   connectDatabase,
@@ -26,6 +27,7 @@ it("accepts the example module's pages and record ports at start", async () => {
       checkManualProcesses(modules, exampleProcessActions(orm, example), example.triggeringEvents),
     ).not.toThrow();
     expect(() => checkRecordPorts(modules, { location: locationRecordType(orm) })).not.toThrow();
+    expect(() => checkAppPages(modules)).not.toThrow();
   } finally {
     await database.close();
   }
