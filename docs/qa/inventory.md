@@ -97,3 +97,19 @@ Have at least three assets of two models. Open the pages by address as the owner
 - [ ] Ticking more than 100 and Print labels shows "Select at most 100 rows to open them on a page." and stays on the list.
 - [ ] An address with an unknown id, or Inventory turned off, is not found.
 - [ ] At phone width the preview fits or scrolls and the options sit below it.
+
+## Settings › Categories
+
+Sign in as the owner. AI is off. Have one vehicle asset, so the count and the rename have something to show.
+
+- [ ] Settings lists Inventory. The page reads "Inventory" and "The kinds of assets your company keeps.", then "Categories" and "Add category".
+- [ ] The list header is "CATEGORY". Electronic device reads "Fields: Operating system". Other reads "No own fields". Each row shows how many assets it has, such as "1 asset" or "2 assets".
+- [ ] "…" is "Actions for <name>". On the first row "Move up" does nothing and "Move down" is available. Moving Vehicle up keeps that order after a reload.
+- [ ] A row opens a drawer titled with the category's name, "Category · N assets", Name, Active, and "Fields shown for this category". Vehicle lists VIN and the other vehicle fields, each marked "Inventory". The note reads "Add your own in Custom fields with "Show only when Category is <name>"." Custom fields is a link. Cancel closes it. Save shows "Category saved."
+- [ ] Renaming Vehicle to "Company car" shows that name on the vehicle asset.
+- [ ] "Add category" asks only for a name. Saving "Lab equipment" shows "Category added." and a new model can use that category.
+- [ ] An empty name cannot be saved. A name already used says "There is already a category called <name>."
+- [ ] Making a category inactive keeps its models and assets, shows an "Inactive" pill, and a new model's Category choices omit it. Saving a model into it says "This category is inactive: choose another."
+- [ ] There is no way to delete a category.
+- [ ] An inventory manager sees no Inventory item in Settings. Opening `/settings/inventory` sends them to a settings page they may open, or home.
+- [ ] At 1440 and at 390 the page and the open drawer fit the width. "N assets" stays on the row, and "…" stays on screen.

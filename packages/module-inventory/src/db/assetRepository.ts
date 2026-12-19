@@ -40,6 +40,8 @@ export interface AssetRepository {
   holderIds(): Promise<string[]>;
   /** How many assets each of these models has. */
   countByModel(modelIds: readonly string[]): Promise<Map<string, number>>;
+  /** How many assets each of these categories has, through the assets' models. */
+  countByCategory(categoryIds: readonly string[]): Promise<Map<string, number>>;
 }
 
 export function assetRepository(db: Orm | Tx): AssetRepository {
@@ -123,6 +125,18 @@ export function assetRepository(db: Orm | Tx): AssetRepository {
         .where(anyOf(inventoryAssets.modelId, modelIds))
         .groupBy(inventoryAssets.modelId);
       return new Map(rows.map(({ modelId, count }) => [modelId, count]));
+    },
+    countByCategory: async (categoryIds) => {
+      const rows = await orm
+        .select({
+          categoryId: inventoryModels.categoryId,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(inventoryAssets)
+        .innerJoin(inventoryModels, eq(inventoryAssets.modelId, inventoryModels.id))
+        .where(anyOf(inventoryModels.categoryId, categoryIds))
+        .groupBy(inventoryModels.categoryId);
+      return new Map(rows.map(({ categoryId, count }) => [categoryId, count]));
     },
   };
 }

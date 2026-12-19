@@ -16,6 +16,7 @@ import {
   assetRecordType,
   assetTakenBackEmail,
   CATEGORY_RECORD_TYPE,
+  categoryActions,
   categoryRecordType,
   HANDED_OUT_EMAIL,
   HOLDING_HISTORY_CAUSES,
@@ -72,6 +73,7 @@ export const inventoryModule = defineModule({
       ...assetActions(records, logger),
       ...modelActions(records, logger),
       ...holdingActions({ records, employees, notifications, logger }),
+      ...categoryActions(orm, logger),
     },
     historyCauses: HOLDING_HISTORY_CAUSES,
     emailTemplates: {

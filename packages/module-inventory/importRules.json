@@ -12,7 +12,8 @@
       "@paulmillr/qr",
       "@phosphor-icons/react",
       "react",
-      "react-dom"
+      "react-dom",
+      "sonner"
     ]
   },
   "allowedTestPackages": {

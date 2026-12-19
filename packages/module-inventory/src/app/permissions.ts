@@ -1,6 +1,6 @@
 import type { ModulePermissions } from "@getbroccoli/sdk/security";
 
-import { ASSET, CATEGORY, HOLDING, MODEL } from "./names";
+import { ASSET, CATEGORY, HOLDING, MANAGE_CATEGORIES, MODEL } from "./names";
 
 /** The profile the Inventory page asks for. */
 export const MANAGER_PROFILE_KEY = "inventory.MANAGER";
@@ -10,6 +10,13 @@ export const MANAGER_PROFILE_KEY = "inventory.MANAGER";
  * Inventory manager keeps the whole catalogue.
  */
 export const inventoryPermissions: ModulePermissions = {
+  operations: [
+    {
+      key: MANAGE_CATEGORIES,
+      label: "Inventory categories",
+      description: "Add, rename, reorder and make inactive the categories of assets.",
+    },
+  ],
   grants: {
     EMPLOYEE: [
       { key: `${ASSET}.read.own`, object: ASSET, actions: ["read"], scope: "self" },
