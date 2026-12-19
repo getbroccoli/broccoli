@@ -104,24 +104,29 @@ export function FieldValue({
     case "CHOICE": {
       const option = field.options.find(({ id: optionId }) => optionId === id);
       const label = option?.label ?? textValueOf(field, id);
+      const detail = variant === "detail";
       const content = option?.icon ? (
         <span
           className={
-            variant === "detail"
+            detail
               ? "inline-flex min-w-0 items-start gap-1.5"
               : "inline-flex min-w-0 items-center gap-1.5"
           }
         >
           <OptionIcon name={option.icon} />
-          <span className={variant === "detail" ? "min-w-0 wrap-anywhere" : "min-w-0 truncate"}>
-            {label}
-          </span>
+          <span className={detail ? "min-w-0 wrap-anywhere" : "min-w-0 truncate"}>{label}</span>
         </span>
       ) : (
         label
       );
+      // A pill is one line. A detail overrides that so a long label wraps inside the card.
       return !plain && option?.tone ? (
-        <StatusPill tone={option.tone}>{content}</StatusPill>
+        <StatusPill
+          tone={option.tone}
+          className={detail ? "max-w-full min-w-0 whitespace-normal wrap-anywhere" : undefined}
+        >
+          {content}
+        </StatusPill>
       ) : (
         content
       );

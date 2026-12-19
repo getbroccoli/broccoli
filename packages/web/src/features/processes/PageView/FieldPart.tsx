@@ -21,7 +21,7 @@ export function FieldPart({ element }: ComponentRenderProps<Props>) {
     isFieldShown(field, record.values) && (
       <dl className="flex flex-col gap-0.5 text-sm">
         <dt className="text-muted-foreground">{field.label}</dt>
-        <dd className="font-medium">
+        <dd className="min-w-0 font-medium">
           <FieldValue
             field={field}
             value={record.values[name]}
