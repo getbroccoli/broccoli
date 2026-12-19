@@ -1,6 +1,6 @@
 {
   "id": "acme.example",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "sdk": "^0.1.50",
   "webSdk": "^0.1.38",
   "dependsOn": [],
