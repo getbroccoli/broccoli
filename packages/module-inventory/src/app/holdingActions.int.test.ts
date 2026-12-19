@@ -119,10 +119,12 @@ test("marks a held asset lost: Lost, nowhere, and the holding closed as lost", a
       outcome: "LOST",
       conditionIn: null,
       location: null,
+      conditionChange: "New",
+      returned: "LOST",
     }),
   ]);
   const lostMail = (await delivered())[1]!;
-  expect(lostMail.subject).toBe("Laptop · 00001 was taken back");
+  expect(lostMail.subject).toBe("Laptop · 00001 was marked lost");
   expect(lostMail.blocks).toContainEqual(
     expect.objectContaining({ type: "paragraph", text: "It was marked lost." }),
   );
@@ -156,7 +158,10 @@ test("writes one history line on the asset for each hand out and take back", asy
   ).toEqual([
     { kind: "inventory.marked_lost", reason: "Marked lost while with Sam Carter" },
     { kind: "inventory.handed_out", reason: "Handed out to Sam Carter" },
-    { kind: "inventory.taken_back", reason: "Taken back from Sam Carter, worn" },
+    {
+      kind: "inventory.taken_back",
+      reason: "Taken back from Sam Carter, worn, kept at London office",
+    },
     { kind: "inventory.handed_out", reason: "Handed out to Sam Carter" },
   ]);
   const [, , takenBack, handedOut] = await history();
@@ -181,7 +186,10 @@ test("writes one history line on the asset for each hand out and take back", asy
   expect(takenBack!.changes.map(({ field }) => field)).not.toContain("returnBy");
 });
 
-test("lists every holding of an asset, newest first", async ({ orm, seed }) => {
+test("lists every holding of an asset, newest first, as the Holders table shows it", async ({
+  orm,
+  seed,
+}) => {
   const { call, manager, sam, london, laptop, holdings } = await laptopForSam(orm, seed);
   const ada = await seed.employee({ firstName: "Ada", lastName: "Lane" });
   await call(manager, "inventory.handOut", {
@@ -194,7 +202,7 @@ test("lists every holding of an asset, newest first", async ({ orm, seed }) => {
     assetId: laptop.id,
     until: addDays(TODAY, -5),
     outcome: "RETURNED",
-    conditionIn: "GOOD",
+    conditionIn: "WORN",
     location: london.id,
   });
   await call(manager, "inventory.handOut", {
@@ -203,9 +211,21 @@ test("lists every holding of an asset, newest first", async ({ orm, seed }) => {
     conditionOut: "GOOD",
   });
 
-  expect((await holdings()).map(({ holder, until }) => ({ holder, until }))).toEqual([
-    { holder: ada.id, until: null },
-    { holder: sam.id, until: addDays(TODAY, -5) },
+  expect(await holdings()).toEqual([
+    expect.objectContaining({
+      holder: ada.id,
+      until: null,
+      heldUntil: "Now",
+      conditionChange: "Good",
+      returned: null,
+    }),
+    expect.objectContaining({
+      holder: sam.id,
+      until: addDays(TODAY, -5),
+      heldUntil: formatShortDay(addDays(TODAY, -5)),
+      conditionChange: "Good → Worn",
+      returned: "RETURNED",
+    }),
   ]);
 });
 

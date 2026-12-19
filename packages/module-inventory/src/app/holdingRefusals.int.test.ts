@@ -54,7 +54,7 @@ test("refuses handing an asset to yourself or taking it back from yourself", asy
       holder: managerId,
       conditionOut: "GOOD",
     }),
-  ).rejects.toMatchObject({ code: "CONFLICT", message: "You can't hand an asset to yourself." });
+  ).rejects.toMatchObject(refused("holder", "You can't hand an asset to yourself."));
 
   const other = await as("inventory.MANAGER");
   const phone = await addAsset(other, { name: "Phone" });

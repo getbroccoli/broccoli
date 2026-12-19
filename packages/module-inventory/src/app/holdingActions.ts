@@ -118,7 +118,7 @@ async function handOut(
   const holderName = names.get(holder);
   if (!holderName) throw new ApplicationError("NOT_FOUND", "There is no such person.");
   if (holder === callerId) {
-    throw new ApplicationError("CONFLICT", "You can't hand an asset to yourself.");
+    throw fieldRefusal("holder", "You can't hand an asset to yourself.");
   }
   const since = from ?? todayInLondon();
   requireNotLater(since, "from");
@@ -186,7 +186,7 @@ async function takeBack(
     await setHolding(records, ctx, tx, asset, names, {
       cause: returned ? "inventory.taken_back" : "inventory.marked_lost",
       reason: returned
-        ? `Taken back from ${holderName}, ${conditionWord(returned.conditionIn)}`
+        ? `Taken back from ${holderName}, ${conditionWord(returned.conditionIn)}, kept at ${names.get(returned.location) ?? "a location"}`
         : `Marked lost while with ${holderName}`,
       next: {
         status: returned ? "IN_STOCK" : "LOST",

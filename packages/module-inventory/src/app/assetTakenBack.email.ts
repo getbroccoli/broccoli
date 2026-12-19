@@ -32,9 +32,11 @@ export function assetTakenBackEmail(orm: Orm): NotificationEmailTemplate<TakenBa
 }
 
 function renderTakenBack({ title, conditionIn }: TakenBackValues): NotificationEmailContent {
-  const text = conditionIn ? `It came back ${conditionWord(conditionIn)}.` : "It was marked lost.";
+  const [subject, text] = conditionIn
+    ? [`${title} was taken back`, `It came back ${conditionWord(conditionIn)}.`]
+    : [`${title} was marked lost`, "It was marked lost."];
   return {
-    subject: `${title} was taken back`,
+    subject,
     blocks: [{ type: "paragraph", text }],
     action: null,
     reason: "you held this asset",

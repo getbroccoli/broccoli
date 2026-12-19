@@ -55,9 +55,7 @@ export const assetPage: AppPageDeclaration = {
         conditionIn: "",
         location: "The asset goes back in stock there.",
       }),
-      takeBackNote: note(
-        "Mark lost: the asset becomes Lost. Its history keeps the holder as the last holder.",
-      ),
+      takeBackNote: note("Mark lost if it never came back: its history keeps the holder."),
       markLost: callButton("Mark lost", "destructive", "inventory.takeBack", {
         outcome: "LOST",
         until: { $state: "/form/takeBack/until" },
@@ -141,15 +139,7 @@ export const assetPage: AppPageDeclaration = {
         type: "RecordList",
         props: {
           recordType: HOLDING_RECORD_TYPE,
-          columns: [
-            "holder",
-            "from",
-            "until",
-            "conditionOut",
-            "conditionIn",
-            "outcome",
-            "location",
-          ],
+          columns: ["holder", "from", "heldUntil", "conditionChange", "returned"],
           filter: [{ field: "asset", equals: ASSET_ID }],
           order: { field: "from", direction: "DESC" },
           empty: "Nobody has held this asset yet.",
