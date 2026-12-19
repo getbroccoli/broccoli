@@ -1,0 +1,158 @@
+import { z } from "zod";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+import { isForeignKeyViolation, type Tx } from "@getbroccoli/sdk/db";
+import { parseMoney } from "@getbroccoli/sdk/money";
+import type { PageActionRegistration, PageActionShownWhen } from "@getbroccoli/sdk/module";
+import type { Records } from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+
+import { type Asset, assetRepository, modelRepository } from "../db";
+import { ASSET_STATUSES, type AssetStatus, statusChangeRefusal } from "../domain";
+import { requireEvery } from "./access";
+import { nextFreeTag, savingTag } from "./assetTag";
+import { ASSET, ASSET_RECORD_TYPE } from "./names";
+
+const TAG = z
+  .string()
+  .trim()
+  .min(1, "Tag can't be empty.")
+  .max(40, "Tag can have at most 40 characters.");
+
+const ADD_ASSET_PARAMS = z.strictObject({
+  model: z.uuid("Choose a model."),
+  tag: z.string().trim().max(40, "Tag can have at most 40 characters.").nullish(),
+  serialNumber: z.string().trim().max(200).nullish(),
+  location: z.uuid().nullish(),
+  purchaseDate: z.iso.date().nullish(),
+  purchasePrice: z
+    .unknown()
+    .transform((value, check) => {
+      if (value == null) return null;
+      const price = parseMoney(value);
+      if (price && price.minor >= 0n) return price;
+      check.addIssue({
+        code: "custom",
+        message: "Enter a price of zero or more in a known currency.",
+      });
+      return z.NEVER;
+    })
+    .optional(),
+});
+type AddAssetParams = z.infer<typeof ADD_ASSET_PARAMS>;
+
+const SET_TAG_PARAMS = z.strictObject({ assetId: z.uuid(), tag: TAG });
+const SET_STATUS_PARAMS = z.strictObject({ assetId: z.uuid(), status: z.enum(ASSET_STATUSES) });
+const ASSET_ID_PARAMS = z.strictObject({ assetId: z.uuid() });
+
+/** The asset a Set status item changes: any but an assigned one, which goes back by being taken back. */
+export const STATUS_SETTABLE_ASSET = {
+  recordType: ASSET_RECORD_TYPE,
+  field: "status",
+  values: ASSET_STATUSES.filter((status) => status !== "ASSIGNED"),
+} as const satisfies Omit<PageActionShownWhen, "recordIdParam">;
+
+/** The asset pages' actions, each run as the person who pressed the button. */
+export function assetActions(records: Records, logger?: Logger) {
+  return {
+    "inventory.addAsset": {
+      params: ADD_ASSET_PARAMS,
+      run: async (ctx, tx, params) => {
+        await requireEvery(ctx, ASSET, "create");
+        const asset = await addAsset(tx, params);
+        await records.trusted(tx).appendHistory(ctx, {
+          recordType: ASSET_RECORD_TYPE,
+          operation: "CREATED",
+          cause: { kind: "EDITED_DIRECTLY" },
+          records: [{ recordId: asset.id, changes: [] }],
+        });
+        logger?.info({ assetId: asset.id }, "Asset added");
+        return { id: asset.id, tag: asset.tag };
+      },
+    } satisfies PageActionRegistration<AddAssetParams>,
+    "inventory.setAssetTag": {
+      params: SET_TAG_PARAMS,
+      run: async (ctx, tx, { assetId, tag }) => {
+        const asset = await lockedAsset(ctx, tx, assetId);
+        if (asset.tag === tag) return;
+        await savingTag(tag, () => assetRepository(tx).setTag(assetId, tag));
+        await appendChange(records, ctx, tx, assetId, "tag", asset.tag, tag);
+        logger?.info({ assetId }, "Asset tag set");
+      },
+    } satisfies PageActionRegistration<z.infer<typeof SET_TAG_PARAMS>>,
+    "inventory.setAssetStatus": {
+      params: SET_STATUS_PARAMS,
+      shownWhen: { ...STATUS_SETTABLE_ASSET, recordIdParam: "assetId" },
+      run: async (ctx, tx, { assetId, status }) => {
+        const asset = await lockedAsset(ctx, tx, assetId);
+        const refusal = statusChangeRefusal(asset.status, status);
+        if (refusal) throw new ApplicationError("CONFLICT", refusal);
+        await assetRepository(tx).setStatus(assetId, status);
+        await appendChange(records, ctx, tx, assetId, "status", asset.status, status);
+        logger?.info({ assetId, from: asset.status, to: status }, "Asset status set");
+      },
+    } satisfies PageActionRegistration<{ assetId: string; status: AssetStatus }>,
+    "inventory.deleteAsset": {
+      params: ASSET_ID_PARAMS,
+      run: async (ctx, tx, { assetId }) => {
+        await requireEvery(ctx, ASSET, "delete");
+        if (await assetRepository(tx).hasHoldings(assetId)) {
+          throw new ApplicationError("CONFLICT", "This asset has holders, so it can't be deleted.");
+        }
+        await records.delete(ctx, tx, { recordType: ASSET_RECORD_TYPE, recordId: assetId });
+        logger?.info({ assetId }, "Asset deleted");
+      },
+    } satisfies PageActionRegistration<{ assetId: string }>,
+  };
+}
+
+async function addAsset(tx: Tx, params: AddAssetParams): Promise<Asset> {
+  const [model] = await modelRepository(tx).findByIds([params.model]);
+  if (!model)
+    throw new ApplicationError("INVALID_INPUT", "Choose a model.", [
+      { field: "model", code: "invalid" },
+    ]);
+  const tag = params.tag || (await nextFreeTag(tx));
+  try {
+    return await savingTag(tag, () =>
+      assetRepository(tx).insert({
+        tag,
+        modelId: model.id,
+        serialNumber: params.serialNumber || null,
+        locationId: params.location ?? null,
+        purchaseDate: params.purchaseDate ?? null,
+        purchasePriceMinor: params.purchasePrice?.minor ?? null,
+        purchasePriceCurrency: params.purchasePrice?.currency ?? null,
+      }),
+    );
+  } catch (error) {
+    if (!isForeignKeyViolation(error)) throw error;
+    throw new ApplicationError("INVALID_INPUT", "Choose a location from the list.", [
+      { field: "location", code: "invalid" },
+    ]);
+  }
+}
+
+/** The asset, locked, once the caller may update every asset. */
+async function lockedAsset(ctx: SecurityContext, tx: Tx, assetId: string): Promise<Asset> {
+  await requireEvery(ctx, ASSET, "update");
+  const asset = await assetRepository(tx).lock(assetId);
+  if (!asset) throw new ApplicationError("NOT_FOUND", "There is no such asset.");
+  return asset;
+}
+
+async function appendChange(
+  records: Records,
+  ctx: SecurityContext,
+  tx: Tx,
+  recordId: string,
+  field: string,
+  oldValue: string,
+  newValue: string,
+): Promise<void> {
+  await records.trusted(tx).appendHistory(ctx, {
+    recordType: ASSET_RECORD_TYPE,
+    operation: "UPDATED",
+    cause: { kind: "EDITED_DIRECTLY" },
+    records: [{ recordId, changes: [{ field, oldValue, newValue }] }],
+  });
+}

@@ -83,11 +83,28 @@ export function groupByDay<Line extends Pick<HistoryLine, "occurredAt">>(
   return groups.map(({ label, lines }) => ({ label, lines }));
 }
 
+/**
+ * The field history names by `key`; a custom field's change, keyed `fields.<id>`, also finds a
+ * field the description lists under its bare id, as module pages do.
+ */
+function fieldOf(description: RecordDescription, key: string) {
+  const byKey = (wanted: string) => description.fields.find((field) => field.key === wanted);
+  return (
+    byKey(key) ??
+    (key.startsWith(CUSTOM_FIELD_KEY) ? byKey(key.slice(CUSTOM_FIELD_KEY.length)) : undefined)
+  );
+}
+
 /** A field's label: the record type's, else a custom field's id, else the key in sentence case. */
 export function fieldLabel(description: RecordDescription, key: string): string {
-  const label = description.fields.find((field) => field.key === key)?.label;
+  const label = fieldOf(description, key)?.label;
   if (label) return label;
   return key.startsWith(CUSTOM_FIELD_KEY) ? key.slice(CUSTOM_FIELD_KEY.length) : sentenceCase(key);
+}
+
+/** "Job title" as "job title", inside a sentence; an acronym such as "VIN" stays as it is. */
+export function labelInSentence(label: string): string {
+  return /^[A-Z]{2}/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1);
 }
 
 /** How history names a custom field's changes: this, then the field's id. */
@@ -149,7 +166,7 @@ export function longChangeOf(
   description: RecordDescription,
 ): LongChange | null {
   if (change.oldHidden || change.newHidden) return null;
-  const markdown = description.fields.find(({ key }) => key === change.field)?.markdown ?? false;
+  const markdown = fieldOf(description, change.field)?.markdown ?? false;
   const values = shownValues(change, description);
   if (!isLongChange(values.oldValue, values.newValue, markdown)) return null;
   return { ...values, diff: diffSummary(values.oldValue, values.newValue), markdown };
@@ -163,8 +180,7 @@ export function shownValues(
   { field, oldValue, newValue, oldLabel, newLabel, oldHidden, newHidden }: FieldChange,
   description: RecordDescription,
 ): { oldValue: string | null; newValue: string | null } {
-  const format =
-    description.fields.find(({ key }) => key === field)?.format ?? ((value: string) => value);
+  const format = fieldOf(description, field)?.format ?? ((value: string) => value);
   const shown = (hidden: boolean, label: string | null | undefined, value: string | null) =>
     hidden ? t("records.history.hidden") : (label ?? (value === null ? null : format(value)));
   return {

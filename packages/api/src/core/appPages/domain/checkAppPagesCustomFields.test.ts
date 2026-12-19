@@ -1,6 +1,7 @@
 import { jsonb, pgTable } from "@getbroccoli/sdk/db";
 import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
+import type { PermissionObject } from "@getbroccoli/sdk/security";
 import { expect, it } from "vitest";
 
 import { fleet } from "#test/support";
@@ -110,5 +111,67 @@ it("refuses a custom field name a Settings field cannot have in the details", ()
 
   expect(refusal(pages, withCustomFieldsOnJobs)).toBe(
     "Module acme.fleet: page /jobs/:job element details shows field custom.Bad-Name, which acme.fleet.Job does not describe.",
+  );
+});
+
+/** The job's page with a module field in its details and in a form that saves each change. */
+function jobWithModuleField(field: string): AppPageDeclaration {
+  const page = jobDetail(["reference", field]);
+  const spec = structuredClone(page.spec) as {
+    elements: Record<string, unknown> & { page: { children: string[] } };
+  };
+  spec.elements.page.children.push("form");
+  spec.elements.form = {
+    type: "RecordForm",
+    props: {
+      recordType: "acme.fleet.Job",
+      recordId: { $state: "/route/job/id" },
+      fields: [field],
+      state: { $bindState: "/edit" },
+    },
+    on: { change: { action: "saveField" } },
+    children: [],
+  };
+  return { ...page, spec };
+}
+
+function moduleFieldRefusal(page: AppPageDeclaration, on: string) {
+  const module: AppPageModule = {
+    ...fleet({ processes: [], pages: [] }),
+    recordTypes: withStoredJobs,
+    fields: [{ id: "acme.fleet.vin", on, type: "text", label: "VIN", position: 10 }],
+    appPages: [jobs, page],
+  };
+  try {
+    checkAppPages([module]);
+  } catch (error) {
+    return (error as Error).message;
+  }
+  return null;
+}
+
+const job = withCustomFieldsOnJobs["acme.fleet.Job"]!;
+if (!("permissions" in job)) throw new Error("Expected a scoped record type");
+
+/** Jobs that take custom fields and keep storage, so a form may save each change. */
+const withStoredJobs: Record<string, RecordTypeRegistration> = {
+  ...withCustomFieldsOnJobs,
+  "acme.fleet.Job": {
+    ...job,
+    port: {
+      ...job.port!,
+      object: "acme.fleet.job" as PermissionObject,
+      storage: { table: jobFields, id: jobFields.fields, columns: {} },
+    },
+  },
+};
+
+it("accepts a field its module declares on the record type in details and a saving form", () => {
+  expect(moduleFieldRefusal(jobWithModuleField("acme.fleet.vin"), "acme.fleet.Job")).toBeNull();
+});
+
+it("refuses a module field declared on another record type", () => {
+  expect(moduleFieldRefusal(jobWithModuleField("acme.fleet.vin"), "Employee")).toBe(
+    "Module acme.fleet: page /jobs/:job element details shows field acme.fleet.vin, which acme.fleet.Job does not describe.",
   );
 });

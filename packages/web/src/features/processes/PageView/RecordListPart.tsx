@@ -15,6 +15,7 @@ import { useImportSheet } from "./RecordImport";
 import { RecordListData } from "./RecordListData";
 import { recordListSearchActions } from "./recordListSearchActions";
 import { recordListSearchNoticeOf } from "./recordListSearchNoticeOf";
+import { canExportOf, plainListMenuShows } from "./plainListMenu";
 import { recordListToolbar } from "./recordListToolbar";
 import { useRowCheck, useRowPick } from "./rowControls";
 import { recordListColumns } from "./recordListColumns";
@@ -65,16 +66,15 @@ export function RecordListPart({
   const { columns, sort, hasToolbar } = query;
   const main = hasToolbar || query.views.length > 0;
   const hasFilterBar = Boolean(element.props.filterBar && type);
-  const canFilter = viewer.canFilter;
   const refused = types.data && !type;
-  const showControls = main || hasFilterBar || personal.canRestore || canExportOf(type, refused);
+  const ownControls = main || hasFilterBar || personal.canRestore;
   const filtered =
     Boolean(query.search) || query.viewerFilter.length > 0 || viewer.chipFilters.length > 0;
   // The first list of a tab counts it; it reports after each load.
   useTabRowCount(
     query.group ? groupCount : after === null ? connection?.edges.length : undefined,
     more,
-    main || canFilter,
+    main || viewer.canFilter,
     total,
     resetPending,
   );
@@ -128,10 +128,11 @@ export function RecordListPart({
   const noRows = hasNoRows(notice, after, listRead.data, tableGroups, rows);
   // A filter that matches nothing keeps the table, so the toolbar and the chip being typed stay put.
   const emptyLine = noRows && !filtered;
+  const showControls = ownControls || plainListMenuShows(type, refused, emptyLine);
   const foldedEmpty = Boolean(
     fold && !notice && after === null && (tableGroups ? groupCount === 0 : !rows?.length),
   );
-  const showEmptyFold = foldedEmpty && (query.views.length > 0 || filtered || canFilter);
+  const showEmptyFold = foldedEmpty && (query.views.length > 0 || filtered || viewer.canFilter);
   const showResults = !fold || (foldedEmpty ? showEmptyFold && noRows : open);
   const emptyList = (
     <EmptyRecordList
@@ -230,11 +231,6 @@ export function RecordListPart({
 /** A filter bar's search placeholder, naming the records it searches. */
 function searchPlaceholderOf(type: ListRecordType | undefined) {
   return type && t("filters.searchRecords", { records: type.labelPlural.toLowerCase() });
-}
-
-/** Whether a list shows Export CSV: its record type is known and the viewer was not refused. */
-function canExportOf(type: ListRecordType | undefined, refused: boolean | undefined) {
-  return Boolean(type) && !refused;
 }
 
 /** What a list's bulk bar sets: the fields its `bulkSetFields` name, as the record type describes them. */

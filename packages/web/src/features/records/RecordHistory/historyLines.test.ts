@@ -3,7 +3,7 @@ process.env.TZ = "America/Los_Angeles";
 import { expect, it } from "vitest";
 import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
 
-import { type HistoryLine, longChangeOf, summaryOf } from "./historyLines";
+import { type HistoryLine, labelInSentence, longChangeOf, summaryOf } from "./historyLines";
 import type { RecordDescription } from "../recordDescription";
 
 it("summarises one changed field with its label and stored text", () => {
@@ -133,6 +133,10 @@ it("keeps a missing new value null when a field is cleared", () => {
   });
 });
 
+it("lowers a label inside a sentence but keeps an acronym as it is", () => {
+  expect([labelInSentence("Job title"), labelInSentence("VIN")]).toEqual(["job title", "VIN"]);
+});
+
 it("labels a custom field missing from the description with its declaration id", () => {
   const fieldChange = change({
     field: "fields.example.territory",
@@ -143,6 +147,18 @@ it("labels a custom field missing from the description with its declaration id",
   const summary = summaryOf({ ...line, changes: [fieldChange] }, description);
 
   expect(summary).toMatchObject({ kind: "changed", label: "example.territory" });
+});
+
+it("labels a custom field a page lists under its declaration id with that field's label", () => {
+  const territory = { key: "example.territory", label: "Territory", editor: "text" as const };
+  const fieldChange = change({ field: "fields.example.territory", newValue: "north" });
+
+  const summary = summaryOf(
+    { ...line, changes: [fieldChange] },
+    { ...description, fields: [...description.fields, { ...territory, format: (value) => value }] },
+  );
+
+  expect(summary).toMatchObject({ kind: "changed", label: "Territory" });
 });
 
 it("labels an unknown field in sentence case and leaves its values unformatted", () => {

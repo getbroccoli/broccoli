@@ -198,8 +198,8 @@ async function freshPackageJournals(
   return fresh;
 }
 
-/** The journals of the server's built-in modules, Time off and Expenses. */
-const BUILT_IN_JOURNALS = ["__time_off_migrations", "__expenses_migrations"];
+/** The journals of the server's built-in modules, Time off, Expenses and Inventory. */
+const BUILT_IN_JOURNALS = ["time_off", "expenses", "inventory"].map((id) => `__${id}_migrations`);
 
 /** Checks journal ownership before trusted sandbox preparation writes migrations. */
 async function requireInstalledModuleJournals(

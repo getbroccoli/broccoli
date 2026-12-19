@@ -18,13 +18,8 @@ import {
 import { actionProblem } from "./actionParams";
 import type { TriggeringEvents } from "./eventTrigger";
 import { assigneeProblem, triggerProblem } from "./processTriggerChecks";
-import {
-  checkPageSpec,
-  pageRecordChecks,
-  type PageRecordChecks,
-  type PortOf,
-  UNREACHED,
-} from "./checkPageSpec";
+import { checkPageSpec, UNREACHED } from "./checkPageSpec";
+import { pageRecordChecks, type PageRecordChecks, type PortOf } from "./pageRecordChecks";
 import { type PublicLink, publicLinkOf, publicPagesProblem } from "./publicProcesses";
 import { checkEach, collectProblems, moduleProblem } from "../../../utils";
 
@@ -211,9 +206,9 @@ function processProblem(process: ProcessDeclaration, reach: ProcessReach): strin
 /** The page's spec as parsed, or why it was refused: as any page's, and its heading its declared title. */
 function parsePage(
   page: PageDeclaration,
-  { portOf, canonicalId, capabilityOn, takesCustomFields }: PageRecordChecks,
+  { portOf, canonicalId, capabilityOn, takesCustomField }: PageRecordChecks,
 ): PageSpec | string {
-  const spec = checkPageSpec(page, "process", portOf, canonicalId, capabilityOn, takesCustomFields);
+  const spec = checkPageSpec(page, "process", portOf, canonicalId, capabilityOn, takesCustomField);
   if (typeof spec === "string") return spec;
   // The declaration's title names the page in the app; its heading may not say otherwise.
   for (const [key, element] of Object.entries(spec.elements)) {

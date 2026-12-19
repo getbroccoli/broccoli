@@ -1,0 +1,44 @@
+# QA: Inventory
+
+A manual check of the inventory catalogue (models, assets, their custom fields and holders) against a development stack.
+
+## Setup
+
+1. Start the stack and explore the demo company as in [QA setup](setup.md); you are the demo's owner.
+2. Open `/inventory` by its address: the Management menu lists Inventory only to whoever holds the "Inventory manager" profile, and the owner holds none.
+
+## Models
+
+- [ ] `/inventory` reads "Inventory", "Every asset the company owns: who holds it and where it is.", with the tabs "Assets" and "Models", each with its count.
+- [ ] With no models yet, the Models tab reads "No models yet." with no "…" menu above it; once a model exists, "…" › Export CSV sits in the table's card.
+- [ ] On Models, "New model" opens a dialog with Name, Manufacturer and Category; saving "MacBook Pro 14" by "Apple" in "Electronic device" opens the model's page.
+- [ ] The model page has the tabs Details, Assets (with its count) and History; Details shows Name, Manufacturer, Category, Support contact, Support instructions and Attachments with "Add file", each part set apart by the same gap as on the asset page.
+- [ ] Add "Ford Transit Custom" by "Ford" in "Vehicle" too; the Models tab footer reads "2 models".
+
+## Assets
+
+- [ ] On Assets, "New asset" opens a dialog with Model, Tag ("Leave empty for the next number."), Serial number, Location, Purchase date and Purchase price.
+- [ ] Saving a MacBook Pro 14 with the tag empty opens "MacBook Pro 14 · 00001": status "In stock", condition "Good", category "Electronic device".
+- [ ] A new asset with tag `00001` says "Tag 00001 is taken." and keeps the dialog open; emptying the tag saves it as `00002`.
+- [ ] The asset page shows Holders ("Nobody has held this asset yet.", with no "…" menu above it), Attachments ("Add file") and History; at the side Status, Category, Tag, Model, Serial number, Location, Condition, the category's fields, Purchase date, Purchase price, Warranty until, Labels and Notes.
+- [ ] Saving -1.00 as the Purchase price on the asset page is refused with "A purchase price can't be below zero." and the old price stays; 0.00 saves.
+- [ ] An electronic device shows Operating system and no vehicle fields; setting it to macOS adds "You set operating system to macOS" to History.
+- [ ] A Ford Transit Custom shows VIN, Registration, Model year, Fuel, Insurer, Insurer contact and Policy number and no Operating system; each saves as you go and appears in History by its label.
+- [ ] "…" › Set status (a cube icon) lists In repair, Lost and Retired for an asset in stock, each with its icon; In repair changes the status and History reads "changed status In stock → In repair"; from In repair it offers In stock.
+
+## The list
+
+- [ ] The list has the columns Asset, Category, Status, Holder, Return by and Location, statuses as pills (In stock grey, Assigned green, In repair amber, Lost red, Retired grey) and the footer "N assets".
+- [ ] The filter searches tag and serial number: `C02XG` leaves "1 asset".
+- [ ] All, In stock, Assigned and Overdue filter the list; Overdue lists an assigned asset whose return date has passed, with the date in red, and not one due today. Its chips show only "Status is any of Assigned": no "select…" and no Return by date.
+- [ ] "…" › Export CSV downloads the visible columns, one row per asset.
+- [ ] At phone width each asset is a card with its fields and the footer stays below.
+
+## Holders
+
+Hand-out is not built yet: seed one in the database. Set an asset's `status` to `ASSIGNED`, `holder_id` to a demo employee's id, `holder_since` and `return_by`, and add an `inventory_holdings` row for them (`title`, `from`, `condition_out`).
+
+- [ ] The asset's Holders table lists the holder with From, Until, Condition and Returned; the side shows Holder, Since and Return by.
+- [ ] In Settings › Permissions › Test permissions, Act as the holder: `/inventory` lists only their asset, and its page is read-only.
+- [ ] Only for whoever may update every asset: Purchase price is left out of the page, history and export for everyone else, holders and managers included. Acting as the holder, the page has no Purchase price row, nor any other empty field.
+- [ ] Acting as the holder, the model page's Assets tab counts none of the stock.

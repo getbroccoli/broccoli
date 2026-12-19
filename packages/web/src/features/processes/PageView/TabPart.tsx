@@ -35,7 +35,10 @@ export function TabPart({ element, children }: ComponentRenderProps<{ label: str
   }, [slug, send]);
   return (
     <TabsPanel value={slug} keepMounted>
-      <TabRows value={rows}>{children}</TabRows>
+      {/* A tab's parts sit apart as a page's do; the wrapper, not the panel, is flex, so a hidden tab stays hidden. */}
+      <TabRows value={rows}>
+        <div className="flex flex-col gap-6">{children}</div>
+      </TabRows>
     </TabsPanel>
   );
 }

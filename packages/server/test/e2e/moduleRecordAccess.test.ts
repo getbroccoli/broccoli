@@ -11,7 +11,15 @@ test("describes only the record types the caller may read", async ({ env }) => {
     }
   }`);
 
-  expect(await response.json()).toEqual({
+  const { data } = (await response.json()) as { data: { recordTypes: { module: string }[] } };
+  const isInventory = ({ module }: { module: string }) => module === "inventory";
+  expect(data.recordTypes.filter(isInventory)).toMatchObject([
+    { recordType: "inventory.Asset" },
+    { recordType: "inventory.Model" },
+    { recordType: "inventory.Category" },
+    { recordType: "inventory.Holding" },
+  ]);
+  expect({ data: { recordTypes: data.recordTypes.filter((type) => !isInventory(type)) } }).toEqual({
     data: {
       recordTypes: [
         {

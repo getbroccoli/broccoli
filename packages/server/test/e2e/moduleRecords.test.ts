@@ -223,7 +223,7 @@ test("resetting the demo workspace removes its items and assets", async ({ env }
 });
 
 baseTest(
-  "without the example module an admin sees locations and claims, and the example journal is absent",
+  "without the example module an admin sees locations, claims and inventory, and the example journal is absent",
   async ({ env }) => {
     await env.seed.owner();
     const admin = await signInEmployee(env, "Ben", ["ADMIN"]);
@@ -231,7 +231,16 @@ baseTest(
     const response = await admin.browser.graphql("{ recordTypes { recordType } }");
 
     expect(await response.json()).toEqual({
-      data: { recordTypes: [{ recordType: "LOCATION" }, { recordType: "expenses.Claim" }] },
+      data: {
+        recordTypes: [
+          { recordType: "LOCATION" },
+          { recordType: "expenses.Claim" },
+          { recordType: "inventory.Asset" },
+          { recordType: "inventory.Model" },
+          { recordType: "inventory.Category" },
+          { recordType: "inventory.Holding" },
+        ],
+      },
     });
     const result = await databaseFor(env).execute(
       sql`select to_regclass('drizzle.__example_migrations') as journal`,

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": { "dependsOn": ["@getbroccoli/api#build", "@getbroccoli/sdk#build"] },
+    "test:integration": { "dependsOn": ["@getbroccoli/api#build", "@getbroccoli/sdk#build"] }
+  }
+}

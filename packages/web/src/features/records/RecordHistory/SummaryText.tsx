@@ -1,7 +1,7 @@
 import { type MessageKey, t } from "@/i18n";
 
 import { ChangeValues } from "./ChangeValues";
-import type { LongChange, Summary } from "./historyLines";
+import { type LongChange, type Summary, labelInSentence } from "./historyLines";
 
 type Props = {
   summary: Summary;
@@ -13,12 +13,12 @@ export function SummaryText({ summary }: Props) {
     case "changed":
       return summary.diff ? (
         <>
-          {t("records.history.changed", { field: lower(summary.label) })}{" "}
+          {t("records.history.changed", { field: labelInSentence(summary.label) })}{" "}
           <span className="text-muted-foreground">· {lineCount(summary.diff)}</span>
         </>
       ) : (
         <>
-          {t(changeVerb(summary), { field: lower(summary.label) })}{" "}
+          {t(changeVerb(summary), { field: labelInSentence(summary.label) })}{" "}
           <ChangeValues oldValue={summary.oldValue} newValue={summary.newValue} />
         </>
       );
@@ -118,9 +118,4 @@ function lineCount({ kind, lines }: LongChange["diff"]): string {
         count,
       });
   }
-}
-
-/** "Job title" as "job title", inside a sentence. */
-function lower(label: string): string {
-  return label.charAt(0).toLowerCase() + label.slice(1);
 }
