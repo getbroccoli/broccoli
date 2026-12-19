@@ -1,8 +1,16 @@
+import { MAX_LISTED_RECORDS } from "@getbroccoli/web-sdk/pages";
+
 import type { PathSegment } from "../../../utils";
 
-/** The longest address a page opens at, and the longest text a param takes. */
-const MAX_ADDRESS_LENGTH = 500;
+/** The longest address a page opens at, and the longest text a param, or one id a param lists, takes. */
+const MAX_ADDRESS_LENGTH = 4_000;
 const MAX_PARAM_LENGTH = 200;
+
+/** A page as matching reads it: its path, and which params list records. */
+type MatchedPage = {
+  segments: readonly PathSegment[];
+  recordParams?: Readonly<Record<string, { many?: boolean }>>;
+};
 
 /** The names of the path's params, in order. */
 export function paramNamesOf(segments: readonly PathSegment[]): string[] {
@@ -19,7 +27,7 @@ export function addressShapeOf(segments: readonly PathSegment[]): string {
  * trailing slash counts for nothing. A static segment beats a param at the first place two
  * matching pages differ.
  */
-export function matchAddress<Page extends { segments: readonly PathSegment[] }>(
+export function matchAddress<Page extends MatchedPage>(
   pages: readonly Page[],
   address: string,
 ): { page: Page; values: Record<string, string> } | null {
@@ -28,7 +36,7 @@ export function matchAddress<Page extends { segments: readonly PathSegment[] }>(
   const parts = decodedParts(address.slice(1).replace(/\/$/, ""));
   if (!parts) return null;
   const matches = pages.flatMap((page) => {
-    const values = valuesOf(page.segments, parts);
+    const values = valuesOf(page, parts);
     return values ? [{ page, values }] : [];
   });
   const rank = ({ page }: { page: Page }) =>
@@ -45,7 +53,7 @@ function decodedParts(path: string): string[] | null {
 }
 
 function valuesOf(
-  segments: readonly PathSegment[],
+  { segments, recordParams }: MatchedPage,
   parts: readonly string[],
 ): Record<string, string> | null {
   if (segments.length !== parts.length) return null;
@@ -54,7 +62,10 @@ function valuesOf(
     const part = parts[index]!;
     if (segment.kind === "static" && part !== segment.text) return null;
     if (segment.kind === "param") {
-      if (part.length < 1 || part.length > MAX_PARAM_LENGTH) return null;
+      const many = recordParams?.[segment.name]?.many === true;
+      const texts = many ? part.split(",") : [part];
+      if (texts.length > MAX_LISTED_RECORDS) return null;
+      if (texts.some((text) => text.length < 1 || text.length > MAX_PARAM_LENGTH)) return null;
       values[segment.name] = part;
     }
   }

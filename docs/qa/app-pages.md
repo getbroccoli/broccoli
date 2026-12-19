@@ -155,3 +155,11 @@ On a module page whose record type declares a `datetime` field, such as an issue
 - [ ] The date and time follow the browser's time zone to the minute in the en-GB 24-hour format. In a non-UTC browser time zone the local day and time are shown; default task descriptions use Europe/London.
 - [ ] At 390 px the narrow list row keeps the date-only cell with its title and screen-reader text, and the detail line wraps without sideways scroll.
 - [ ] Text that is not an ISO instant (simulated in the Compose database) shows unchanged in the list cell, details and history.
+
+## State buttons and ticked rows
+
+- [ ] At 1440 px and 390 px an item in Planned shows **Start** beside Edit, and an Active or Done item shows no Start. Start makes the item Active and its button goes without a reload.
+- [ ] As the owner, calling `appPages { call(input: { action: "acme.example.startItem", valuesJson: { itemId: "<id>" } }) }` on an Active item answers `ConflictError` "This action isn't available for this record now." and the status stays Active; on an id nobody can read it answers `NotFoundError`.
+- [ ] On All items, ticking three rows and choosing **Open selected** opens `/items/selected/<three ids>` titled "Selected items", listing those three, each a card with its reference, status and assignee; Back returns to All items. In the bar, **Open selected** is as small as **Set Asset**, and at 390 px it keeps its own width.
+- [ ] As Samuel, the same address with one item he can't read shows not found, and with only his own items lists them.
+- [ ] With more than 100 items, ticking the header, choosing **Select all** and then **Open selected** keeps All items open and toasts "Select at most 100 rows to open them on a page." at 1440 px and 390 px.

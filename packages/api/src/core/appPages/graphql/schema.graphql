@@ -7,7 +7,7 @@ type AppPage {
   path: String!
   "The checked page spec the browser renders."
   specJson: JSON!
-  "The page's state: me, the viewer's employee id, and route, each address param's text or record."
+  "The page's state: me, the viewer's employee id, and route, each address param's text, record, or list of records."
   stateJson: JSON!
   "The module's pages above this one, shortest first, each with its title and address."
   trailJson: JSON!

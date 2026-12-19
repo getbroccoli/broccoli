@@ -18,6 +18,7 @@ import {
 import { MAX_RECORD_PORT_FIELDS } from "../../records";
 import { listQueryProblem } from "./listQueryProblem";
 import { saveFieldProblem } from "./saveFieldProblem";
+import { stateFieldProblem } from "./stateFieldProblem";
 
 /** A module as a page check reads it: its id, the modules it depends on, and its record types. */
 export interface PageModule {
@@ -156,12 +157,8 @@ function recordReadProblem(
       return shownFieldsProblem(element, portOf, takesCustomFields);
     case "RecordForm":
       return recordFormProblem(element, kind, portOf, titleField);
-    case "Button": {
-      const { requires } = element.props;
-      return requires && !portOf(requires.recordType)
-        ? `requires ${requires.access} of record type ${requires.recordType}, ${UNREACHED}`
-        : null;
-    }
+    case "Button":
+      return buttonProblem(element.props, portOf);
     case "Status":
     case "Markdown": {
       const { recordType, field } = element.props;
@@ -187,6 +184,20 @@ function recordReadProblem(
     default:
       return null;
   }
+}
+
+/** Why a button's required access or shown-when field names a record it cannot read; null when none. */
+function buttonProblem(
+  { requires, shownWhen }: Extract<PageElement, { type: "Button" }>["props"],
+  portOf: PortOf,
+): string | null {
+  if (requires && !portOf(requires.recordType)) {
+    return `requires ${requires.access} of record type ${requires.recordType}, ${UNREACHED}`;
+  }
+  if (!shownWhen) return null;
+  const problem = recordFieldsProblem(shownWhen.recordType, [shownWhen.field], portOf);
+  const state = problem ? null : stateFieldProblem(portOf(shownWhen.recordType)!, shownWhen);
+  return problem ?? (state && `is ${state}`);
 }
 
 /** Why a record's shown fields cannot be read; who created the record counts as one it describes. */

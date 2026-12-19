@@ -28,6 +28,7 @@ export interface AppPageDeclaration {
     params?: Readonly<Record<string, {
         recordType: string;
         field?: string;
+        many?: boolean;
     }>>;
     path: string;
     spec: unknown;
@@ -165,10 +166,19 @@ export interface PageActionRegistration<Params> {
     // (undocumented)
     params: z.ZodType<Params>;
     run(ctx: SecurityContext, tx: Tx, params: Params): Promise<void | PageActionResult>;
+    shownWhen?: PageActionShownWhen;
 }
 
 // @public
 export type PageActionResult = Readonly<Record<string, string | number | boolean | null>>;
+
+// @public
+export interface PageActionShownWhen {
+    field: string;
+    recordIdParam: string;
+    recordType: string;
+    values: readonly string[];
+}
 
 // @public
 export interface ResetPart {

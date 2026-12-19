@@ -22,6 +22,7 @@ export {
   menuProblem,
   moduleProcessFieldUses,
   pageRecordChecks,
+  stateFieldProblem,
   UNREACHED,
   withToday,
   FROM_EVENT,

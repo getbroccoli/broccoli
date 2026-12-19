@@ -102,6 +102,7 @@ export {
   UNREACHED,
 } from "./checkPageSpec";
 export { bindingsOf, type ValueBindings } from "./pageSteps";
+export { stateFieldProblem } from "./stateFieldProblem";
 export { actionsAfter, handOffAtStart, openVisitOf, planResult } from "./plannedChange";
 export {
   createScreenRuns,

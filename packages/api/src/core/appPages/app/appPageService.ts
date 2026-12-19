@@ -1,13 +1,18 @@
 import { ApplicationError, invalidInput, type Logger } from "@getbroccoli/sdk";
 import { dateInLondon } from "@getbroccoli/sdk/dates";
 import type { Transact } from "@getbroccoli/sdk/db";
-import type { PageActionRegistration, PageActionResult } from "@getbroccoli/sdk/module";
+import { isFieldShown } from "@getbroccoli/sdk/customFields";
+import type {
+  PageActionRegistration,
+  PageActionResult,
+  PageActionShownWhen,
+} from "@getbroccoli/sdk/module";
 import { authorOf, type RecordType } from "@getbroccoli/sdk/records";
 import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
 import type { PageSpec } from "@getbroccoli/web-sdk/pages";
 
 import { withToday } from "../../processes";
-import { MAX_RECORD_READ_IDS, moduleOfRecordType, type RecordPortService } from "../../records";
+import { MAX_RECORD_READ_IDS, type RecordPortService } from "../../records";
 import {
   type AppMenuEntry,
   appMenuOf,
@@ -16,15 +21,19 @@ import {
   matchAddress,
   pageActionResultProblem,
   type RecordParam,
+  recordPageRoute,
   trailOf,
 } from "../domain";
+
+type RecordReads = Pick<RecordPortService, "listRecords" | "readRecordsByIds">;
 
 /** Opens the app pages of the modules that run, lists their menu entries and runs their page actions. */
 export interface AppPageService {
   /**
    * The page at this address with its state: `/me`, the viewer's employee id, and `/route`, each
-   * param's text or its record's id and title. Null when no page matches, or a record param finds
-   * no record the viewer may read, or two. Stores nothing.
+   * param's text, its record's id and title, or a list of those for a param listing records. Null
+   * when no page matches, a record param finds no record the viewer may read, or two, or a param
+   * listing records names one the viewer may not read. Stores nothing.
    */
   open(ctx: SecurityContext, address: string): Promise<OpenedAppPage | null>;
   /** The app menu entries the caller may see, by position, then path. */
@@ -42,7 +51,8 @@ export interface AppPageService {
   /**
    * Runs the named page action as the caller in one transaction and returns its result. Refuses
    * with NOT_FOUND an action no running module registers, as INVALID_INPUT values over 64 KB or
-   * its schema refuses, and passes on the action's own refusals.
+   * its schema refuses, with CONFLICT a call while its `shownWhen` record holds another value,
+   * and passes on the action's own refusals.
    */
   call(
     ctx: SecurityContext,
@@ -87,44 +97,19 @@ export function createAppPageService({
 }: {
   pages: readonly CheckedAppPage[];
   actions: Readonly<Record<string, PageActionRegistration<unknown>>>;
-  records: Pick<RecordPortService, "listRecords" | "readRecordsByIds">;
+  records: RecordReads;
   transact: Transact;
   logger: Logger;
 }): AppPageService {
   const menu = appMenuOf(pages);
 
-  /** The record a param names, as the viewer reads it; null when none or two. */
-  async function routeRecord(
-    ctx: SecurityContext,
-    page: CheckedAppPage,
-    param: RecordParam,
-    value: string,
-  ) {
-    const recordType = param.recordType as RecordType;
-    const found = await readableOrNone(() =>
-      param.field
-        ? records
-            .listRecords(ctx, recordType, {
-              first: 2,
-              fields: [],
-              filter: [{ field: param.field, equalsJson: value }],
-            })
-            .then(({ edges }) => edges.map(({ node }) => node))
-        : records.readRecordsByIds(ctx, recordType, [value], []),
-    );
-    if (found.length > 1) {
-      logger.warn(
-        {
-          moduleId: page.moduleId,
-          pattern: page.path,
-          recordType,
-          outcome: "record_key_not_unique",
-        },
-        "App page record key not unique",
-      );
-      return null;
-    }
-    return found[0] ? { id: found[0].id, title: found[0].title } : null;
+  /** A param's value in the page's state: its text, or the record or records it names. */
+  function routeValue(ctx: SecurityContext, page: CheckedAppPage, name: string, value: string) {
+    const param = Object.hasOwn(page.recordParams, name) ? page.recordParams[name] : undefined;
+    if (!param) return value;
+    return param.many
+      ? routeRecords(records, ctx, param, value)
+      : routeRecord({ records, logger }, ctx, page, param, value);
   }
 
   return {
@@ -135,8 +120,7 @@ export function createAppPageService({
       const route: Record<string, unknown> = {};
       const titles: Record<string, string> = {};
       for (const [name, value] of Object.entries(values)) {
-        const param = Object.hasOwn(page.recordParams, name) ? page.recordParams[name] : undefined;
-        const record = param ? await routeRecord(ctx, page, param, value) : value;
+        const record = await routeValue(ctx, page, name, value);
         if (record === null) {
           logger.info(
             { moduleId: page.moduleId, pattern: page.path, outcome: "record_not_found" },
@@ -145,7 +129,7 @@ export function createAppPageService({
           return null;
         }
         route[name] = record;
-        if (typeof record === "object") titles[name] = record.title;
+        if (typeof record === "object" && !Array.isArray(record)) titles[name] = record.title;
       }
       const state = { me: ctx.user?.employeeId ?? null, route };
       return {
@@ -201,6 +185,7 @@ export function createAppPageService({
         if (!registration) throw new ApplicationError("NOT_FOUND", "This action doesn't exist.");
         requireAgentWriteScope(ctx);
         const params = parsedValues(registration, values);
+        await requireShown(records, ctx, registration.shownWhen, params);
         const result = await transact(async (tx) => {
           const returned = await registration.run(ctx, tx, params);
           // A bad result throws inside the transaction, so a module bug never commits half a call.
@@ -228,30 +213,85 @@ export function createAppPageService({
   };
 }
 
-/** What a link to a record on its module's page says, such as "Open item" for an Item. */
-function openLabelOf(typeLabel: string): string {
-  return `Open ${typeLabel.charAt(0).toLowerCase()}${typeLabel.slice(1)}`;
+/** The record a param names, as the viewer reads it; null when none or two. */
+async function routeRecord(
+  { records, logger }: { records: RecordReads; logger: Logger },
+  ctx: SecurityContext,
+  page: CheckedAppPage,
+  param: RecordParam,
+  value: string,
+) {
+  const recordType = param.recordType as RecordType;
+  const found = await readableOrNone(() =>
+    param.field
+      ? records
+          .listRecords(ctx, recordType, {
+            first: 2,
+            fields: [],
+            filter: [{ field: param.field, equalsJson: value }],
+          })
+          .then(({ edges }) => edges.map(({ node }) => node))
+      : records.readRecordsByIds(ctx, recordType, [value], []),
+  );
+  if (found.length > 1) {
+    logger.warn(
+      {
+        moduleId: page.moduleId,
+        pattern: page.path,
+        recordType,
+        outcome: "record_key_not_unique",
+      },
+      "App page record key not unique",
+    );
+    return null;
+  }
+  return found[0] ? { id: found[0].id, title: found[0].title } : null;
+}
+
+/** The records a param lists by id, each once in the order named, as the viewer reads them; null when one is not. */
+async function routeRecords(
+  records: RecordReads,
+  ctx: SecurityContext,
+  param: RecordParam,
+  value: string,
+) {
+  const ids = [...new Set(value.split(","))];
+  const found = await readableOrNone(() =>
+    records.readRecordsByIds(ctx, param.recordType as RecordType, ids, []),
+  );
+  const byId = new Map(found.map(({ id, title }) => [id, { id, title }]));
+  const listed = ids.flatMap((id) => byId.get(id) ?? []);
+  return listed.length === ids.length ? listed : null;
 }
 
 /**
- * The only page whose path has one param, addressing a record of this type by its id, with that
- * param's name and the type's label; null when no page or several do.
+ * Refuses a call while its record holds none of the values its action runs for, as its page's
+ * button hides then, and one naming a record the caller cannot read as missing.
  */
-function recordPageRoute(
-  pages: readonly CheckedAppPage[],
-  recordType: RecordType,
-): { page: CheckedAppPage; paramName: string; label: string } | null {
-  const moduleId = moduleOfRecordType(recordType);
-  const routes = pages.flatMap((page) => {
-    if (page.moduleId !== moduleId) return [];
-    const names = page.segments.flatMap((segment) =>
-      segment.kind === "param" ? [segment.name] : [],
-    );
-    const param = names.length === 1 ? page.recordParams[names[0]!] : undefined;
-    const byId = param?.recordType === recordType && param.field === null;
-    return byId ? [{ page, paramName: names[0]!, label: param.label }] : [];
-  });
-  return routes.length === 1 ? routes[0]! : null;
+async function requireShown(
+  records: RecordReads,
+  ctx: SecurityContext,
+  shownWhen: PageActionShownWhen | undefined,
+  params: unknown,
+) {
+  if (!shownWhen) return;
+  const { recordType, recordIdParam, field } = shownWhen;
+  const id = (params as Record<string, unknown>)[recordIdParam];
+  const [record] =
+    typeof id === "string"
+      ? await readableOrNone(() =>
+          records.readRecordsByIds(ctx, recordType as RecordType, [id], [field]),
+        )
+      : [];
+  if (!record) throw new ApplicationError("NOT_FOUND", "There is no such record.");
+  if (!isFieldShown({ shownWhen }, record.values)) {
+    throw new ApplicationError("CONFLICT", "This action isn't available for this record now.");
+  }
+}
+
+/** What a link to a record on its module's page says, such as "Open item" for an Item. */
+function openLabelOf(typeLabel: string): string {
+  return `Open ${typeLabel.charAt(0).toLowerCase()}${typeLabel.slice(1)}`;
 }
 
 /** Logs why a page action saved nothing: a refusal the caller sees, or a failure. */

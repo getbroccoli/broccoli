@@ -10,6 +10,7 @@ export { parsePageSpec } from "./parsePageSpec";
 export { tabSlugOf } from "./tabSlugOf";
 export { inputStateOf, longestInputStateOf, pageInputsOf, stateValueAt } from "./pageState";
 export { MAX_INPUT_LENGTHS, MONTH_INPUT_PATTERN } from "./inputForm";
+export { MAX_LISTED_RECORDS } from "./listedRecords";
 export { MAX_MARKDOWN_LENGTH } from "./markdownLength";
 export { portFilterOf } from "./portFilterOf";
 

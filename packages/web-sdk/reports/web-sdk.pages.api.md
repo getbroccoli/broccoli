@@ -44,6 +44,9 @@ export const MAX_INPUT_LENGTHS: {
 export const MAX_LIST_FILTERS = 20;
 
 // @public
+export const MAX_LISTED_RECORDS = 100;
+
+// @public
 export const MAX_MARKDOWN_LENGTH = 20000;
 
 // @public
@@ -391,10 +394,22 @@ export const PAGE_CATALOG: {
                 recordType: z.ZodString;
                 access: z.ZodLiteral<"create">;
             }, z.core.$strict>], "access">>;
+            shownWhen: z.ZodOptional<z.ZodObject<{
+                field: z.ZodString;
+                recordType: z.ZodString;
+                recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                    $state: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
+                    $item: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
+                    $index: z.ZodLiteral<true>;
+                }, z.core.$strict>]>;
+                values: z.ZodArray<z.ZodString>;
+            }, z.core.$strict>>;
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly ["press"];
-        readonly description: "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: \"update\"` with `recordId`) or add a record of that type (`access: \"create\"`). Use `access: \"delete\"` with `recordId` for a viewer who may delete the record (`^0.1.24`). The `destructive` variant (`^0.1.24`) marks an action such as deletion. While the call its press runs is under way, it shows a spinner.";
+        readonly description: "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: \"update\"` with `recordId`) or add a record of that type (`access: \"create\"`). Use `access: \"delete\"` with `recordId` for a viewer who may delete the record (`^0.1.24`). The `destructive` variant (`^0.1.24`) marks an action such as deletion. While the call its press runs is under way, it shows a spinner. With `shownWhen` (`^0.1.49`), it shows only while the record's field `field` holds one of `values`, as the viewer reads it; give the page action it calls the same `shownWhen`, so the server refuses a call while the button is hidden.";
     };
     readonly Menu: {
         readonly props: z.ZodObject<{
