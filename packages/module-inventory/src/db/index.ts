@@ -16,10 +16,4 @@ export {
   modelRepository,
   type NewModel,
 } from "./modelRepository";
-export {
-  type Holding,
-  type HoldingClosing,
-  type HoldingRepository,
-  holdingRepository,
-  type NewHolding,
-} from "./holdingRepository";
+export { type Holding, type HoldingRepository, holdingRepository } from "./holdingRepository";

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
-import { todayInLondon } from "@getbroccoli/sdk/dates";
+import { formatShortDay, parseCalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
 import { isForeignKeyViolation, isUniqueViolation, type Tx } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type { PageActionRegistration } from "@getbroccoli/sdk/module";
@@ -48,7 +48,8 @@ const TAKE_BACK_PARAMS = z.discriminatedUnion("outcome", [
 type TakeBackParams = z.infer<typeof TAKE_BACK_PARAMS>;
 
 /** The asset's port field each holding column shows as, for its history line. */
-const HOLDING_FIELDS: Record<keyof AssetHolding, string> = {
+const HOLDING_LOCATION_FOREIGN_KEY = "inventory_holdings_location_id_locations_id_fk";
+const ASSET_HOLDING_FIELDS: Record<keyof AssetHolding, string> = {
   status: "status",
   holderId: "holder",
   holderSince: "holderSince",
@@ -108,6 +109,9 @@ async function handOut(
   { assetId, holder, from, returnBy, condition }: HandOutParams,
 ): Promise<void> {
   const asset = await lockedAsset(ctx, tx, assetId);
+  // The page checked the status before this lock; another call may have changed it since.
+  if (asset.status !== "IN_STOCK")
+    throw new ApplicationError("CONFLICT", "This asset isn't in stock.");
   const callerId = ctx.user?.employeeId ?? null;
   const names = await namesOf(employees, ctx, [holder], [asset.locationId]);
   const holderName = names.get(holder);
@@ -116,7 +120,7 @@ async function handOut(
     throw new ApplicationError("CONFLICT", "You can't hand an asset to yourself.");
   }
   const since = from ?? todayInLondon();
-  requireNotLater(since);
+  requireNotLater(since, "from");
   await requireAfterLastHolder(tx, assetId, since);
   const holding = await openingHolding(() =>
     holdingRepository(tx).insert({
@@ -163,11 +167,13 @@ async function takeBack(
     throw new ApplicationError("CONFLICT", "You can't take an asset back from yourself.");
   }
   const until = params.until ?? todayInLondon();
-  requireNotLater(until);
+  requireNotLater(until, "until");
   if (until < holding.from) {
-    throw new ApplicationError("INVALID_INPUT", `Taken back on can't be before ${holding.from}.`, [
-      { field: "until", code: "invalid" },
-    ]);
+    throw new ApplicationError(
+      "INVALID_INPUT",
+      `Until can't be before ${shortDay(holding.from)}.`,
+      [{ field: "until", code: "invalid" }],
+    );
   }
   const returned = params.outcome === "RETURNED" ? params : null;
   const names = await namesOf(employees, ctx, [holding.employeeId], [returned?.location ?? null]);
@@ -212,15 +218,22 @@ async function requireAfterLastHolder(tx: Tx, assetId: string, from: string): Pr
   if (lastUntil && from < lastUntil) {
     throw new ApplicationError(
       "CONFLICT",
-      `From can't be before the last holder gave it back (${lastUntil}).`,
+      `From can't be before ${shortDay(lastUntil)}, when the last holder gave it back.`,
+      [{ field: "from", code: "invalid" }],
     );
   }
 }
 
-function requireNotLater(day: string): void {
+function requireNotLater(day: string, field: "from" | "until"): void {
   if (day > todayInLondon()) {
-    throw new ApplicationError("INVALID_INPUT", "Pick today or an earlier day.");
+    throw new ApplicationError("INVALID_INPUT", "Pick today or an earlier day.", [
+      { field, code: "invalid" },
+    ]);
   }
+}
+
+function shortDay(day: string): string {
+  return formatShortDay(parseCalendarDate(day)!);
 }
 
 function conditionWord(condition: string): string {
@@ -242,7 +255,7 @@ async function keptAtKnownLocation(write: () => Promise<void>): Promise<void> {
   try {
     await write();
   } catch (error) {
-    if (!isForeignKeyViolation(error)) throw error;
+    if (!isForeignKeyViolation(error, HOLDING_LOCATION_FOREIGN_KEY)) throw error;
     throw new ApplicationError("INVALID_INPUT", "Choose a location from the list.", [
       { field: "location", code: "invalid" },
     ]);
@@ -267,10 +280,10 @@ async function setHolding(
     const name = value && names.get(value);
     return name ? { [key]: name } : {};
   };
-  const changes = (Object.keys(HOLDING_FIELDS) as (keyof AssetHolding)[])
+  const changes = (Object.keys(ASSET_HOLDING_FIELDS) as (keyof AssetHolding)[])
     .filter((column) => asset[column] !== next[column])
     .map((column) => ({
-      field: HOLDING_FIELDS[column],
+      field: ASSET_HOLDING_FIELDS[column],
       oldValue: asset[column],
       newValue: next[column],
       ...labelled("oldLabel", asset[column]),

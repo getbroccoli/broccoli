@@ -6,12 +6,8 @@ export type AssetStatus = (typeof ASSET_STATUSES)[number];
 /** How worn an asset is. */
 export const ASSET_CONDITIONS = ["NEW", "GOOD", "WORN", "DAMAGED"] as const;
 
-export type AssetCondition = (typeof ASSET_CONDITIONS)[number];
-
 /** How a holding ended: the asset came back, or it was lost while held. */
 export const HOLDING_OUTCOMES = ["RETURNED", "LOST"] as const;
-
-export type HoldingOutcome = (typeof HOLDING_OUTCOMES)[number];
 
 /**
  * Why an asset may not go from `from` to `to`, or null when it may: an asset in stock goes to

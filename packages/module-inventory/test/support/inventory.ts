@@ -102,11 +102,12 @@ export async function inventory(orm: Orm, seed: TestSeed) {
   const modules = [{ id: inventoryModule.id, dependsOn: inventoryModule.dependsOn, ...module }];
   checkRecordPorts(modules, { location: locationRecordType(orm) });
   const pages = checkAppPages(modules);
+  const transact = transactor(orm, createEventBus(logger));
   const service = createAppPageService({
     pages,
     actions,
     records: ports,
-    transact: transactor(orm, createEventBus(logger)),
+    transact,
     logger,
   });
   // Everyone holds the built-in Employee grants, such as reading people, besides a profile's own.
@@ -137,6 +138,7 @@ export async function inventory(orm: Orm, seed: TestSeed) {
   };
   return {
     module,
+    transact,
     records,
     registry,
     ports,
