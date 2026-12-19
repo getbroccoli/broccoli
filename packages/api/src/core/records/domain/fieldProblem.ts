@@ -31,7 +31,7 @@ export function fieldProblem(
   const flagProblem = flagProblemOf(field);
   if (flagProblem) return flagProblem;
   if (field.kind === "link" && !reaches(field.to)) {
-    return "must link to a record type with a port of this module or one it depends on";
+    return "must link to a record type with a port of core, this module or one it depends on";
   }
   return null;
 }

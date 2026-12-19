@@ -25,6 +25,22 @@ it("accepts a link to a port of a declared dependency", () => {
   ).not.toThrow();
 });
 
+it("accepts a link to a core record type with a port", () => {
+  expect(() =>
+    checkRecordPorts([fleet({ [job]: linkedJob("location") })], { location: truckRegistration }),
+  ).not.toThrow();
+});
+
+it("refuses a link to a core record type without a port", () => {
+  expect(() =>
+    checkRecordPorts([fleet({ [job]: linkedJob("location") })], { location: scoped }),
+  ).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job field truck must link to a record type with a port of core, this module or one it depends on.",
+    ),
+  );
+});
+
 it.for([
   {
     field: { name: "truck", label: "Truck", kind: "link", to: "acme.fleet.Truck" },
@@ -111,7 +127,7 @@ it("refuses a link whose target declares a null port", () => {
 
   expect(() => checkRecordPorts([fleet({ [job]: linkedJob(truck), [truck]: target })])).toThrow(
     new Error(
-      "Module acme.fleet: record type acme.fleet.Job field truck must link to a record type with a port of this module or one it depends on.",
+      "Module acme.fleet: record type acme.fleet.Job field truck must link to a record type with a port of core, this module or one it depends on.",
     ),
   );
 });
@@ -193,7 +209,7 @@ it.for([
 
   expect(() => checkRecordPorts([module, garage])).toThrow(
     new Error(
-      "Module acme.fleet: record type acme.fleet.Job field truck must link to a record type with a port of this module or one it depends on.",
+      "Module acme.fleet: record type acme.fleet.Job field truck must link to a record type with a port of core, this module or one it depends on.",
     ),
   );
 });

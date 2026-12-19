@@ -80,6 +80,7 @@ import {
   employeeDirectory,
   employeeRecordType,
   employeesModule,
+  locationRecordType,
   securityForWrite,
 } from "./employees";
 import { externalAgentsModule } from "./externalAgents";
@@ -242,8 +243,14 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
   const moduleDeclarations = moduleDeclarationsOf(ordered, created);
   // All run, so one start names the problems of each; registering record types and templates below
   // reads their ports and names, so all must pass first. The records manifest below reads the labels.
-  checkEach([checkRecordPorts, checkModuleEmailTemplates, checkHistoryCauses], (check) =>
-    check(moduleDeclarations),
+  checkEach(
+    [
+      (modules: typeof moduleDeclarations) =>
+        checkRecordPorts(modules, { location: locationRecordType(core.orm) }),
+      checkModuleEmailTemplates,
+      checkHistoryCauses,
+    ],
+    (check) => check(moduleDeclarations),
   );
   // The words the modules give their own causes, which a record's History shows.
   const historyCauseLabels = historyCausesOf(moduleDeclarations);

@@ -5,6 +5,13 @@ import { fieldErrorsOf } from "../fieldErrors";
 
 const NAME_MAX_LENGTH = 100;
 
+/** A company location, such as an office or "Remote": a record type modules link to as `location`. */
+export interface Location {
+  id: string;
+  /** Unique, ignoring case and surrounding spaces. */
+  name: string;
+}
+
 /** A location name as stored: trimmed, 1 to 100 characters. */
 export const locationNameSchema = z.string().trim().min(1).max(NAME_MAX_LENGTH);
 

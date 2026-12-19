@@ -1,5 +1,16 @@
 # @getbroccoli/sdk
 
+## 0.1.47
+
+### Added
+
+- A link field may name core's `location` record type: the company's locations, which Settings › Locations adds and renames. Lists filter by it and pages pick and show it by its current name.
+- `Employees.readLocations(ctx, locationIds)` returns each location's id and name, when the caller may read any person. The `Location` type is exported from `@getbroccoli/sdk/employees`.
+
+### What to change in your module
+
+- Nothing required. A module that links its records to company locations adds a `uuid` column that references `public.locations(id) on delete set null`, a link field `to: "location"`, and sets `"sdk": "^0.1.47"`.
+
 ## 0.1.46
 
 ### Added

@@ -2,7 +2,7 @@ import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 
 const CATALOG = "^0.1.7";
 
-/** One item, found by its reference, with its date and the three fields that save on change beside, and an Edit button. */
+/** One item, found by its reference, with its date and the fields that save on change beside, and an Edit button. */
 const itemPage: AppPageDeclaration = {
   path: "/items/:item",
   frame: "app",
@@ -19,7 +19,7 @@ const itemPage: AppPageDeclaration = {
         },
         slots: {
           actions: ["edit"],
-          side: ["detail", "cost", "points", "status", "assignee", "asset", "members"],
+          side: ["detail", "cost", "points", "status", "assignee", "asset", "location", "members"],
         },
         children: ["history"],
       },
@@ -61,7 +61,8 @@ const itemPage: AppPageDeclaration = {
         },
         children: [],
       },
-      cost: itemCostForm(),
+      cost: savedFieldForm("cost"),
+      location: savedFieldForm("location"),
       points: itemFieldForm("points"),
       status: itemFieldForm("status"),
       assignee: itemFieldForm("assignee"),
@@ -71,15 +72,15 @@ const itemPage: AppPageDeclaration = {
   },
 };
 
-/** The item's cost in a form that saves each valid change through Broccoli's field save. */
-function itemCostForm() {
+/** One field of the item in a form that saves each valid change through Broccoli's field save. */
+function savedFieldForm(field: "cost" | "location") {
   return {
     type: "RecordForm",
     props: {
       recordType: "acme.example.Item",
       recordId: { $state: "/route/item/id" },
-      fields: ["cost"],
-      state: { $bindState: "/edit/cost" },
+      fields: [field],
+      state: { $bindState: `/edit/${field}` },
     },
     on: { change: { action: "saveField" } },
     children: [],
@@ -186,7 +187,7 @@ const itemListPage: AppPageDeclaration = {
         type: "RecordList",
         props: {
           recordType: "acme.example.Item",
-          columns: ["reference", "asset", "assignee", "status", "date", "cost"],
+          columns: ["reference", "asset", "location", "assignee", "status", "date", "cost"],
           views: [
             { name: "All items" },
             { name: "Open items", filter: [{ field: "status", in: ["planned", "active"] }] },

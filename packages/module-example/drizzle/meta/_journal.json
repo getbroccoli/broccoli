@@ -29,6 +29,13 @@
       "when": 1797496463456,
       "tag": "0003_item_shared",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797633202780,
+      "tag": "0004_item_location",
+      "breakpoints": true
     }
   ]
 }

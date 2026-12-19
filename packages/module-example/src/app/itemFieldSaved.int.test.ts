@@ -92,3 +92,24 @@ test("lets the shipped admin set and clear an item's asset through field saves",
     },
   ]);
 });
+
+test("links an item to a company location through a field save", async ({ orm, seed }) => {
+  const { records, asAdmin, transact } = await itemRecords(orm, seed);
+  const london = await seed.location("London office");
+  const itemId = await seedItem(orm, { reference: "I-3" });
+
+  await transact((tx) =>
+    records.saveField(asAdmin(), tx, {
+      recordType: "acme.example.Item",
+      recordId: itemId,
+      field: "location",
+      value: london.id,
+    }),
+  );
+
+  expect(await itemRepository(orm).findByIds([itemId])).toMatchObject([{ locationId: london.id }]);
+  const history = await records.readHistory(SYSTEM, "acme.example.Item", itemId, {});
+  expect(history.edges).toMatchObject([
+    { node: { changes: [{ field: "location", newValue: london.id, newLabel: "London office" }] } },
+  ]);
+});

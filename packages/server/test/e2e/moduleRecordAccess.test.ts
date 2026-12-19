@@ -15,6 +15,14 @@ test("describes only the record types the caller may read", async ({ env }) => {
     data: {
       recordTypes: [
         {
+          recordType: "LOCATION",
+          module: "broccoli",
+          label: "Location",
+          labelPlural: "Locations",
+          titleField: "name",
+          fields: [{ ...fieldDefaults, name: "name", label: "Name", kind: "TEXT" }],
+        },
+        {
           recordType: "expenses.Claim",
           module: "expenses",
           label: "Claim",
@@ -73,6 +81,13 @@ test("describes only the record types the caller may read", async ({ env }) => {
               label: "Asset",
               kind: "LINK",
               to: "acme.example.Asset",
+            },
+            {
+              ...fieldDefaults,
+              name: "location",
+              label: "Location",
+              kind: "LINK",
+              to: "LOCATION",
             },
             { ...fieldDefaults, name: "assignee", label: "Assignee", kind: "PERSON" },
             { ...fieldDefaults, name: "coordinator", label: "Coordinator", kind: "PERSON" },
@@ -144,7 +159,7 @@ test("reports that an admin may delete both records and edit the item's assignee
   const itemAccess = {
     canUpdate: true,
     canDelete: true,
-    editableFields: ["assignee", "notes", "asset", "cost"],
+    editableFields: ["assignee", "notes", "asset", "location", "cost"],
   };
   const assetAccess = { canUpdate: true, canDelete: true, editableFields: ["name"] };
   expect(await response.json()).toEqual({

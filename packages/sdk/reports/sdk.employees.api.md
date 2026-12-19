@@ -100,6 +100,7 @@ export interface EmployeePageArgs extends PageArgs {
 export interface Employees {
     list(ctx: SecurityContext, args: EmployeePageArgs): Promise<Connection<Employee>>;
     read(ctx: SecurityContext, employeeIds: readonly string[]): Promise<Map<string, Employee>>;
+    readLocations(ctx: SecurityContext, locationIds: readonly string[]): Promise<Map<string, Location>>;
     setUpTerms(ctx: SecurityContext, tx: Tx, setup: TermsSetup): Promise<SetUpTerms>;
     trusted(tx: Tx): TrustedEmployees;
 }
@@ -128,6 +129,13 @@ export function firstReplaced<R extends Assignment>(lane: readonly R[], isReplac
 
 // @public
 export function isSameOwner(a: AssignmentOwner, b: AssignmentOwner): boolean;
+
+// @public
+export interface Location {
+    // (undocumented)
+    id: string;
+    name: string;
+}
 
 // @public
 export const locationNameSchema: z.ZodString;
