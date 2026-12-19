@@ -1,5 +1,6 @@
 import type { Logger } from "@getbroccoli/sdk";
 import type { Employees } from "@getbroccoli/sdk/employees";
+import type { Notifications } from "@getbroccoli/sdk/notifications";
 import {
   defineModule,
   type ModuleDependencies,
@@ -16,6 +17,8 @@ import {
   itemsProcess,
   exampleReset,
   exampleDemo,
+  emailAssignee,
+  itemAssignedEmail,
   itemActions,
   itemPage,
   itemUpdated,
@@ -56,6 +59,7 @@ type ExampleDependencies = Pick<ModuleDependencies, "orm"> & {
   employees: Employees;
   records: Records;
   logger?: Logger;
+  notifications?: Notifications;
 };
 
 export const exampleModule = defineModule({
@@ -63,7 +67,7 @@ export const exampleModule = defineModule({
   version: manifest.version,
   sdkRange: manifest.sdk,
   dependsOn: manifest.dependsOn,
-  create: ({ orm, employees, records, logger }: ExampleDependencies) => {
+  create: ({ orm, employees, records, logger, notifications }: ExampleDependencies) => {
     const items = { ...itemRecordType(orm), create: createItems(employees, records) };
     return {
       name: manifest.id,
@@ -101,8 +105,12 @@ export const exampleModule = defineModule({
         ...updateItem(employees, records),
         ...saveItem(records, logger),
         ...itemPrivacyActions(records),
+        ...emailAssignee(notifications),
       },
-      emailTemplates: { "acme.example.item_problem": itemProblemEmail(orm, employees) },
+      emailTemplates: {
+        "acme.example.item_problem": itemProblemEmail(orm, employees),
+        "acme.example.item_assigned": itemAssignedEmail(orm),
+      },
     };
   },
 });

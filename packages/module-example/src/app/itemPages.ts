@@ -8,7 +8,7 @@ const ITEM_CATALOG = "^0.1.50";
 
 const EDIT_CATALOG = "^0.1.7";
 
-/** One item, found by its reference. Status shows on the detail and changes from Set status; Start shows while it is planned; the other fields save on change, beside an Edit button. */
+/** One item, found by its reference. Status shows on the detail and changes from Set status; Start shows while it is planned; Email assignee shows while the caller may update; the other fields save on change, beside an Edit button. */
 const itemPage: AppPageDeclaration = {
   path: "/items/:item",
   frame: "app",
@@ -24,7 +24,7 @@ const itemPage: AppPageDeclaration = {
           titleField: "reference",
         },
         slots: {
-          actions: ["start", "edit", "menu"],
+          actions: ["start", "email", "edit", "menu"],
           side: ["detail", "cost", "points", "assignee", "asset", "location", "members"],
         },
         children: ["note", "history"],
@@ -85,6 +85,28 @@ const itemPage: AppPageDeclaration = {
             action: "call",
             params: {
               name: "acme.example.startItem",
+              values: { itemId: { $state: "/route/item/id" } },
+            },
+          },
+        },
+        children: [],
+      },
+      email: {
+        type: "Button",
+        props: {
+          label: "Email assignee",
+          variant: "secondary",
+          requires: {
+            recordType: "acme.example.Item",
+            recordId: { $state: "/route/item/id" },
+            access: "update",
+          },
+        },
+        on: {
+          press: {
+            action: "call",
+            params: {
+              name: "acme.example.emailAssignee",
               values: { itemId: { $state: "/route/item/id" } },
             },
           },
