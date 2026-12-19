@@ -32,13 +32,13 @@ export const assetPage: AppPageDeclaration = {
       },
       setStatus: {
         type: "Menu",
-        props: { label: "Set status", icon: "ArrowsClockwise" },
+        props: { label: "Set status", icon: "Cube" },
         children: ["toInStock", "toInRepair", "toLost", "toRetired"],
       },
-      toInStock: statusButton("In stock", "IN_STOCK", OUT_OF_STOCK),
-      toInRepair: statusButton("In repair", "IN_REPAIR", ["IN_STOCK"]),
-      toLost: statusButton("Lost", "LOST", ["IN_STOCK"]),
-      toRetired: statusButton("Retired", "RETIRED", ["IN_STOCK"]),
+      toInStock: statusButton("In stock", "IN_STOCK", "Package", OUT_OF_STOCK),
+      toInRepair: statusButton("In repair", "IN_REPAIR", "Cube", ["IN_STOCK"]),
+      toLost: statusButton("Lost", "LOST", "Info", ["IN_STOCK"]),
+      toRetired: statusButton("Retired", "RETIRED", "X", ["IN_STOCK"]),
       delete: {
         type: "Button",
         props: {
@@ -112,11 +112,12 @@ export const assetPage: AppPageDeclaration = {
 };
 
 /** A Set status item: shown while the asset's status is one of `from`, to a viewer who may update it. */
-function statusButton(label: string, status: AssetStatus, from: AssetStatus[]) {
+function statusButton(label: string, status: AssetStatus, icon: string, from: AssetStatus[]) {
   return {
     type: "Button",
     props: {
       label,
+      icon,
       requires: { ...THIS_ASSET, access: "update" },
       shownWhen: { ...THIS_ASSET, field: STATUS_SETTABLE_ASSET.field, values: from },
     },

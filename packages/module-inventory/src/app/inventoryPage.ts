@@ -80,6 +80,7 @@ export const inventoryPage: AppPageDeclaration = {
           recordType: MODEL_RECORD_TYPE,
           columns: ["name", "manufacturer", "category", "assets"],
           selection: { $bindState: "/selected/model" },
+          empty: "No models yet.",
         },
         slots: { actions: ["newModel"] },
         on: {

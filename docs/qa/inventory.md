@@ -10,8 +10,9 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 ## Models
 
 - [ ] `/inventory` reads "Inventory", "Every asset the company owns: who holds it and where it is.", with the tabs "Assets" and "Models", each with its count.
+- [ ] With no models yet, the Models tab reads "No models yet."
 - [ ] On Models, "New model" opens a dialog with Name, Manufacturer and Category; saving "MacBook Pro 14" by "Apple" in "Electronic device" opens the model's page.
-- [ ] The model page has the tabs Details, Assets (with its count) and History; Details shows Name, Manufacturer, Category, Support contact, Support instructions and Attachments with "Add file".
+- [ ] The model page has the tabs Details, Assets (with its count) and History; Details shows Name, Manufacturer, Category, Support contact, Support instructions and Attachments with "Add file", each part set apart by the same gap as on the asset page.
 - [ ] Add "Ford Transit Custom" by "Ford" in "Vehicle" too; the Models tab footer reads "2 models".
 
 ## Assets
@@ -20,9 +21,10 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 - [ ] Saving a MacBook Pro 14 with the tag empty opens "MacBook Pro 14 · 00001": status "In stock", condition "Good", category "Electronic device".
 - [ ] A new asset with tag `00001` says "Tag 00001 is taken." and keeps the dialog open; emptying the tag saves it as `00002`.
 - [ ] The asset page shows Holders ("Nobody has held this asset yet."), Attachments ("Add file") and History; at the side Status, Category, Tag, Model, Serial number, Location, Condition, the category's fields, Purchase date, Purchase price, Warranty until, Labels and Notes.
+- [ ] Saving -1.00 as the Purchase price on the asset page is refused with "A purchase price can't be below zero." and the old price stays; 0.00 saves.
 - [ ] An electronic device shows Operating system and no vehicle fields; setting it to macOS adds "You set operating system to macOS" to History.
 - [ ] A Ford Transit Custom shows VIN, Registration, Model year, Fuel, Insurer, Insurer contact and Policy number and no Operating system; each saves as you go and appears in History by its label.
-- [ ] "…" › Set status lists In repair, Lost and Retired for an asset in stock; In repair changes the status and History reads "changed status In stock → In repair"; from In repair it offers In stock.
+- [ ] "…" › Set status (a cube icon) lists In repair, Lost and Retired for an asset in stock, each with its icon; In repair changes the status and History reads "changed status In stock → In repair"; from In repair it offers In stock.
 
 ## The list
 
