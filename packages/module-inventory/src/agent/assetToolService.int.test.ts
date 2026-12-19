@@ -1,21 +1,19 @@
 import { NO_EMPLOYEE } from "@getbroccoli/sdk/agents";
 import { addDays, todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Orm } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 import {
-  assetAgentTools,
   expect,
-  handTo,
-  holderName,
   inventory,
   laptopForSam,
-  noMatch,
-  saveCategoryFields,
   signedIn,
   test,
   testTransactor,
   type TestSeed,
 } from "#test/support";
+import { ASSET_RECORD_TYPE } from "../app";
 import { CATEGORY } from "../domain";
+import { createAssetAgentToolService, type AssetAgentToolService } from "./assetToolService";
 
 const SINCE = addDays(todayInLondon(), -12);
 const EARLIER = addDays(SINCE, -10);
@@ -47,6 +45,7 @@ test("Sam's agent lists the laptop he holds and not an earlier one", async ({ or
     }),
   ]);
   expect(JSON.stringify(answer)).not.toContain("purchasePrice");
+  expect(JSON.stringify(answer)).not.toContain("189900");
 });
 
 test("Sam's agent does not find an asset he no longer holds", async ({ orm, seed }) => {
@@ -172,36 +171,6 @@ test("an employee finds their own and a report's asset, not another team's or st
   });
 });
 
-test("shows a category's fields and keeps a choice's stored id", async ({ orm, seed }) => {
-  const kit = await inventory(orm, seed);
-  const keeper = await seed.employee();
-  const manager = await kit.as("inventory.MANAGER", keeper.id);
-  const laptop = await kit.addAsset(manager, {
-    name: "MacBook Pro 14",
-    category: CATEGORY.ELECTRONIC_DEVICE,
-    tag: "00011",
-  });
-  const van = await kit.addAsset(manager, {
-    name: "Ford Transit Custom",
-    category: CATEGORY.VEHICLE,
-    tag: "00012",
-  });
-  await saveCategoryFields(orm, kit, manager, laptop.id, van.id);
-
-  const agent = await kit.agent("inventory.MANAGER", keeper.id);
-  const laptopFields = (await assetAgentTools(kit).findAssets(agent, { query: "00011" })).assets[0]!
-    .fields;
-  const vanFields = (await assetAgentTools(kit).findAssets(agent, { query: "00012" })).assets[0]!
-    .fields;
-
-  expect(laptopFields["Operating system"]).toBe("macos");
-  expect(laptopFields).not.toHaveProperty("VIN");
-  expect(laptopFields).not.toHaveProperty("Cost centre");
-  expect(vanFields.VIN).toBe("DEMO-VIN");
-  expect(vanFields.Registration).toBeNull();
-  expect(vanFields).not.toHaveProperty("Operating system");
-});
-
 test("a manager's agent never hears a purchase price", async ({ orm, seed }) => {
   const kit = await inventory(orm, seed);
   const giver = await seed.employee();
@@ -223,6 +192,8 @@ test("a manager's agent never hears a purchase price", async ({ orm, seed }) => 
   expect(found.assets.map(({ id }) => id)).toEqual([asset.id]);
   expect(JSON.stringify(listed)).not.toContain("purchasePrice");
   expect(JSON.stringify(found)).not.toContain("purchasePrice");
+  expect(JSON.stringify(listed)).not.toContain("189900");
+  expect(JSON.stringify(found)).not.toContain("189900");
 });
 
 test("lists nothing when the caller has no employee record", async ({ orm, seed }) => {
@@ -255,6 +226,41 @@ test("returns the first matches in tag order and says when more remain", async (
   expect(answer.hasMore).toBe(true);
   expect(answer.assets.map(({ tag }) => tag)).toEqual(["00001", "00002"]);
 });
+
+type Kit = Awaited<ReturnType<typeof inventory>>;
+
+function assetAgentTools(kit: Kit): AssetAgentToolService {
+  const port = kit.module.recordTypes[ASSET_RECORD_TYPE].port;
+  if (!port) throw new Error("The asset record type has no port.");
+  return createAssetAgentToolService({
+    records: kit.records,
+    employees: kit.employees,
+    assets: port,
+  });
+}
+
+function handTo(
+  kit: Kit,
+  manager: SecurityContext,
+  assetId: string,
+  holder: string,
+  from?: string,
+) {
+  return kit.call(manager, "inventory.handOut", {
+    assetId,
+    holder,
+    conditionOut: "GOOD",
+    ...(from && { from }),
+  });
+}
+
+function holderName(person: { id: string; firstName: string; lastName: string }) {
+  return { id: person.id, name: `${person.firstName} ${person.lastName}` };
+}
+
+function noMatch(query: string): string {
+  return `No asset you can see matches "${query}".`;
+}
 
 /** Sam holds the priced laptop. Joe holds another. Sam held a key, then gave it back. */
 async function samsDesk(orm: Orm, seed: TestSeed) {

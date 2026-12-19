@@ -34,5 +34,4 @@ export {
 } from "./names";
 export { inventoryDemo } from "./inventoryDemo";
 export { inventoryReset } from "./inventoryReset";
-export { namesOf } from "./namesOf";
 export { inventoryPermissions, MANAGER_PROFILE_KEY } from "./permissions";

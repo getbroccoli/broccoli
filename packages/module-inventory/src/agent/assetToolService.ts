@@ -10,9 +10,26 @@ import {
   ASSET_RECORD_TYPE,
   CATEGORY_RECORD_TYPE,
   MODEL_RECORD_TYPE,
-  namesOf,
 } from "../app";
 import { importedTag } from "../domain";
+
+/** What the person's agent may read about assets, under the same rights as the asset list. */
+export interface AssetAgentToolService {
+  /** The assets the signed-in person holds. */
+  listMyAssets: (ctx: SecurityContext) => Promise<AssetAgentAnswer>;
+  /** Assets matching a tag, serial number or model name that the person may see. */
+  findAssets: (
+    ctx: SecurityContext,
+    query: { query: string; first?: number },
+  ) => Promise<AssetAgentAnswer>;
+}
+
+/** A page of assets the caller may read, or why there are none. */
+export interface AssetAgentAnswer {
+  assets: AssetAgentAsset[];
+  hasMore: boolean;
+  reason: string | null;
+}
 
 /** One asset as a person's agent reads it. Purchase price is never here. */
 export interface AssetAgentAsset {
@@ -34,24 +51,6 @@ export interface AssetAgentAsset {
   fields: Record<string, unknown>;
 }
 
-/** A page of assets the caller may read, or why there are none. */
-export interface AssetAgentAnswer {
-  assets: AssetAgentAsset[];
-  hasMore: boolean;
-  reason: string | null;
-}
-
-/** What the person's agent may read about assets, under the same rights as the asset list. */
-export interface AssetAgentToolService {
-  /** The assets the signed-in person holds. */
-  listMyAssets(ctx: SecurityContext): Promise<AssetAgentAnswer>;
-  /** Assets matching a tag, serial number or model name that the person may see. */
-  findAssets(
-    ctx: SecurityContext,
-    query: { query: string; first?: number },
-  ): Promise<AssetAgentAnswer>;
-}
-
 interface AssetToolDependencies {
   records: Records;
   employees: Employees;
@@ -62,6 +61,7 @@ interface CatalogueNames {
   models: Map<string, string>;
   categories: Map<string, string>;
   people: Map<string, string>;
+  places: Map<string, string>;
 }
 
 const OWN_PAGE = 100;
@@ -132,14 +132,33 @@ async function catalogueNames(
   ctx: SecurityContext,
   rows: readonly PortRecord[],
 ): Promise<CatalogueNames> {
-  const holders = rows.flatMap((row) => text(row.values.holder) ?? []);
-  const places = rows.map((row) => text(row.values.location));
-  const [models, categories, people] = await Promise.all([
+  const [models, categories, people, places] = await Promise.all([
     named(records, ctx, MODEL_RECORD_TYPE, unique(rows.map((row) => text(row.values.model)))),
     named(records, ctx, CATEGORY_RECORD_TYPE, unique(rows.map((row) => text(row.values.category)))),
-    namesOf(employees, ctx, holders, places),
+    personNames(employees, ctx, unique(rows.map((row) => text(row.values.holder)))),
+    placeNames(employees, ctx, unique(rows.map((row) => text(row.values.location)))),
   ]);
-  return { models, categories, people };
+  return { models, categories, people, places };
+}
+
+async function personNames(
+  employees: Employees,
+  ctx: SecurityContext,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
+  const found = await employees.read(ctx, ids);
+  return new Map(
+    [...found.values()].map((person) => [person.id, `${person.firstName} ${person.lastName}`]),
+  );
+}
+
+async function placeNames(
+  employees: Employees,
+  ctx: SecurityContext,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
+  const found = await employees.readLocations(ctx, ids);
+  return new Map([...found.values()].map((place) => [place.id, place.name]));
 }
 
 async function named(
@@ -171,7 +190,7 @@ function toAsset(row: PortRecord, names: CatalogueNames): AssetAgentAsset {
     holder: optionalLink(text(values.holder), names.people),
     holderSince: text(values.holderSince),
     returnBy: text(values.returnBy),
-    location: optionalLink(text(values.location), names.people),
+    location: optionalLink(text(values.location), names.places),
     supportContact: text(values.supportContact),
     supportInstructions: text(values.supportInstructions),
     fields: shownFields(values),
