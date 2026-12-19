@@ -1,0 +1,112 @@
+import { moneyJson, parseCurrencyCode, parseMoneyAmount } from "@getbroccoli/sdk/money";
+import type { FieldDescription } from "@getbroccoli/sdk/records";
+
+import { matchKey } from "./importMatches";
+import type { ImportField, ImportProblemCode } from "./recordImport";
+
+/** A cell's value, why it has none, or the title of the new linked record it names. */
+export type CellReading =
+  { value: unknown } | { problem: ImportProblemCode } | { newTitle: string };
+
+/** A field no column holds: a choice's default, nothing for a required field, else left out. */
+export function unmappedValue(field: FieldDescription): CellReading | undefined {
+  if (field.kind === "choice" && field.default !== undefined) return { value: field.default };
+  return field.required ? { value: null } : undefined;
+}
+
+/** A filled or empty cell of any field but a date, which `readDate` reads with its column. */
+export function readCell(
+  field: ImportField,
+  text: string,
+  companyCurrency: string,
+  found: ReadonlyMap<string, readonly string[]> | undefined,
+): CellReading {
+  if (field.kind === "boolean") return readFlag(text);
+  if (text === "") return { value: field.kind === "choice" ? (field.default ?? null) : null };
+  switch (field.kind) {
+    case "choice":
+      return readChoice(field, text);
+    case "number":
+      return readNumber(text);
+    case "money":
+      return readMoney(field, text, companyCurrency);
+    case "link":
+    case "person":
+      return readMatch(field, text, found);
+    default:
+      return { value: text };
+  }
+}
+
+/** A date cell, given the date its column read it as. */
+export function readDate(text: string, date: string | null): CellReading {
+  if (text === "") return { value: null };
+  return date === null ? { problem: "INVALID_DATE" } : { value: date };
+}
+
+/** Text compared without case, spaces or punctuation, as a header or a choice is. */
+export function comparable(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/**
+ * The currencies a symbol names; a code in the cell names any other. `$` is left out: many
+ * currencies use it, so it reads in the field's currency.
+ */
+const SYMBOL_CURRENCIES: Readonly<Record<string, string>> = { "£": "GBP", "€": "EUR" };
+
+const TRUE_WORDS = new Set(["yes", "y", "true", "1", "x"]);
+const FALSE_WORDS = new Set(["no", "n", "false", "0"]);
+
+/** The one record or person the text names; a link may name a new record instead. */
+function readMatch(
+  field: ImportField,
+  text: string,
+  found: ReadonlyMap<string, readonly string[]> | undefined,
+): CellReading {
+  const ids = found?.get(matchKey(field, text)) ?? [];
+  if (ids.length === 1) return { value: ids[0] };
+  if (ids.length > 1) return { problem: "LINKED_RECORD_AMBIGUOUS" };
+  if (field.kind === "person") return { problem: "PERSON_NOT_FOUND" };
+  return field.createsMissing ? { newTitle: text } : { problem: "LINKED_RECORD_NOT_FOUND" };
+}
+
+function readFlag(text: string): CellReading {
+  const word = text.toLowerCase();
+  if (word === "" || FALSE_WORDS.has(word)) return { value: false };
+  return TRUE_WORDS.has(word) ? { value: true } : { problem: "INVALID_FLAG" };
+}
+
+function readChoice(field: FieldDescription, text: string): CellReading {
+  const wanted = comparable(text);
+  const option = field.options?.find(
+    ({ id, label }) => comparable(id) === wanted || comparable(label) === wanted,
+  );
+  return option ? { value: option.id } : { problem: "UNKNOWN_OPTION" };
+}
+
+function readNumber(text: string): CellReading {
+  const plain = withoutThousandsCommas(text);
+  const number = plain === null ? Number.NaN : Number(plain);
+  return Number.isFinite(number) ? { value: number } : { problem: "INVALID_NUMBER" };
+}
+
+/** An amount in the field's currency, or in the one its cell names, such as `12.50 EUR` or `£12.50`. */
+function readMoney(field: FieldDescription, text: string, companyCurrency: string): CellReading {
+  const fieldCurrency =
+    field.currency === undefined || field.currency === "company" ? companyCurrency : field.currency;
+  const named = parseCurrencyCode(
+    /[A-Za-z]{3}/.exec(text)?.[0]?.toUpperCase() ?? SYMBOL_CURRENCIES[/[£€]/.exec(text)?.[0] ?? ""],
+  );
+  if (named && named !== fieldCurrency && field.currency !== undefined) {
+    return { problem: "INVALID_CURRENCY" };
+  }
+  const plain = withoutThousandsCommas(text);
+  const money = plain && parseMoneyAmount(plain.replace(/[^\d.-]/g, ""), named ?? fieldCurrency);
+  return money ? { value: moneyJson(money) } : { problem: "INVALID_MONEY" };
+}
+
+/** The text without thousands commas; null when a comma is not one, as in the decimal `12,50`. */
+function withoutThousandsCommas(text: string): string | null {
+  return /,(?!\d{3}(?!\d))/.test(text) ? null : text.replaceAll(",", "");
+}

@@ -13,6 +13,30 @@ it("names the field and the cell it could not read", () => {
   );
 });
 
+it("names a linked record no title matches or several do, and a person no email matches", () => {
+  const asset = (code: "LINKED_RECORD_NOT_FOUND" | "LINKED_RECORD_AMBIGUOUS") =>
+    importProblemText({ field: "asset", code, text: "Dell XPS 15" }, { asset: "Asset" });
+
+  expect(asset("LINKED_RECORD_NOT_FOUND")).toBe("No asset “Dell XPS 15”");
+  expect(asset("LINKED_RECORD_AMBIGUOUS")).toBe("More than one asset “Dell XPS 15”");
+  expect(
+    importProblemText(
+      { field: "holder", code: "PERSON_NOT_FOUND", text: "m.jones@acme.co.uk" },
+      {},
+    ),
+  ).toBe("Nobody with this email");
+});
+
+it("says a new linked record was not added, and why when its record type said", () => {
+  const refused = (text: string) =>
+    importProblemText({ field: "asset", code: "LINKED_RECORD_REFUSED", text }, { asset: "Asset" });
+
+  expect(refused("Name needs 1 to 100 characters.")).toBe(
+    "New asset not added: Name needs 1 to 100 characters",
+  );
+  expect(refused("")).toBe("New asset not added");
+});
+
 it("says a required field is empty", () => {
   expect(
     importProblemText({ field: "status", code: "REQUIRED_VALUE_MISSING", text: "" }, labels),

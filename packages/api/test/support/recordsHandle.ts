@@ -83,6 +83,7 @@ export function recordImportService(
     transact: testTransactor(orm),
     logger: createLogger("silent"),
     companyCurrency: { read: () => Promise.resolve("GBP") },
+    employees: createEmployeesHandle({ orm }),
     ...imports,
   });
 }

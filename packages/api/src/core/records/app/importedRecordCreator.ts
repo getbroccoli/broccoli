@@ -3,9 +3,12 @@ import type { Transact } from "@getbroccoli/sdk/db";
 import type { RecordType, RecordTypeRegistration, Records } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
-import type { ImportProblem, ImportRowReview } from "../domain";
+import type { ImportProblem, ImportRowReview, NewLinkedRecord } from "../domain";
 
-/** Creates one reviewed import row's record through its type, then its custom field values. */
+/**
+ * Creates one reviewed import row's record through its type, then its custom field values, and
+ * the new linked records rows name, each through its own type.
+ */
 export interface ImportedRecordCreator {
   /** Whether the record was created, and the row's problem when anything was refused. */
   createRow(
@@ -13,6 +16,12 @@ export interface ImportedRecordCreator {
     target: ImportTarget,
     row: ImportRowReview,
   ): Promise<{ created: boolean; problem: ImportProblem | null }>;
+  /** The new linked record's id, or its problem, on its link field, when its type refused it. */
+  createLinked(
+    ctx: SecurityContext,
+    linked: { recordType: RecordType; registration: RecordTypeRegistration },
+    record: NewLinkedRecord,
+  ): Promise<{ id: string } | { problem: ImportProblem }>;
 }
 
 export interface ImportTarget {
@@ -53,6 +62,15 @@ export function createImportedRecordCreator({
       } catch (error) {
         const refusal = refusalOf(error, recordType, values);
         return { created: true, problem: { ...refusal, code: "CUSTOM_FIELDS_NOT_SAVED" } };
+      }
+    },
+    async createLinked(ctx, { recordType, registration }, { field, title, values }) {
+      const own = { ...values, [registration.port!.title]: title };
+      try {
+        return { id: await transact((tx) => registration.create!.run(ctx, tx, own)) };
+      } catch (error) {
+        const { text } = refusalOf(error, recordType, {});
+        return { problem: { field, code: "LINKED_RECORD_REFUSED", text } };
       }
     },
   };

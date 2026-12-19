@@ -32,8 +32,8 @@ test("imports a 30-row file by its headers when AI is off: 28 rows ready, 2 with
     mapping: { reference: 0, status: 1, points: 2, cost: 3, date: 4, notes: 5 },
   });
   expect(file.rows).toHaveLength(30);
-  expect(reviewed.filter(({ problems }) => problems.length === 0)).toHaveLength(28);
-  expect(reviewed.filter(({ problems }) => problems.length > 0)).toMatchObject([
+  expect(reviewed.rows.filter(({ problems }) => problems.length === 0)).toHaveLength(28);
+  expect(reviewed.rows.filter(({ problems }) => problems.length > 0)).toMatchObject([
     { row: 8, problems: [{ field: "status", code: "UNKNOWN_OPTION" }] },
     { row: 20, problems: [{ field: "points", code: "INVALID_NUMBER" }] },
   ]);

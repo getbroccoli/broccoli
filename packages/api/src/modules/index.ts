@@ -535,6 +535,7 @@ export function createModules(dependencies: ModuleDependencies, settings: Module
           decisions: aiSettings.decisions,
           setFields,
           customFieldIds: (recordType) => customFields.activeFields(recordType).map(({ id }) => id),
+          employees,
         },
       ),
       pages,

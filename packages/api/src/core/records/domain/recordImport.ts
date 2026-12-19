@@ -1,9 +1,10 @@
 import type { Answers, JsonObject, Question } from "@getbroccoli/sdk/ai";
 import { parseDateColumn } from "@getbroccoli/sdk/dates";
-import { moneyJson, parseCurrencyCode, parseMoneyAmount } from "@getbroccoli/sdk/money";
 import type { FieldDescription, FieldKind } from "@getbroccoli/sdk/records";
 
 import { columnIndex, columnLetter } from "../../../utils";
+import { type CellReading, comparable, readCell, readDate, unmappedValue } from "./importCells";
+import type { ImportMatches } from "./importMatches";
 
 /** Per field name, the 0-based column of the sheet that fills it; a field left out stays empty. */
 export type ImportColumns = Readonly<Record<string, number>>;
@@ -20,6 +21,25 @@ export interface ImportRowReview {
   row: number;
   values: Record<string, unknown>;
   problems: ImportProblem[];
+  /** The linked records the row names that no title matches, which the import creates first. */
+  newRecords: NewLinkedRecord[];
+}
+
+/** A linked record an import creates before the rows that name it, as no record has its title. */
+export interface NewLinkedRecord {
+  /** The link field whose cells name it. */
+  field: string;
+  title: string;
+  /** Its other fields' values, from the import's columns for them. */
+  values: Record<string, unknown>;
+}
+
+/** A field a column may fill: a port's field, a link that may create missing records, or a field of one. */
+export interface ImportField extends FieldDescription {
+  /** On a link field: a cell no title matches names a new linked record instead of a problem. */
+  createsMissing?: boolean;
+  /** On a column of a new linked record: its link field, and the linked type's field it fills. */
+  ofNewRecord?: { link: string; field: string };
 }
 
 /** Why a row is not created: about one field, or the record type's own refusal (`field` null). */
@@ -38,11 +58,20 @@ export type ImportProblemCode =
   | "INVALID_CURRENCY"
   | "INVALID_DATE"
   | "INVALID_FLAG"
+  | "LINKED_RECORD_NOT_FOUND"
+  | "LINKED_RECORD_AMBIGUOUS"
+  | "PERSON_NOT_FOUND"
   | "RECORD_REFUSED"
+  | "LINKED_RECORD_REFUSED"
   | "CUSTOM_FIELDS_NOT_SAVED";
 
-/** The kinds whose cell text reads as one value; people and links wait for matching by name. */
+/**
+ * The kinds whose cell text reads as one value: a link names its record by title, a person by
+ * work email. A list of people waits for a way to write several in one cell.
+ */
 export const IMPORTABLE_KINDS: ReadonlySet<FieldKind> = new Set([
+  "link",
+  "person",
   "text",
   "markdown",
   "number",
@@ -129,13 +158,15 @@ export function readImportAnswers(
 
 /**
  * Each row below the header that holds any value, read into the fields' saved values with its
- * problems. A date column is read as a whole, so its order (day or month first) is the column's.
+ * problems and the linked records it creates first. A date column is read as a whole, so its
+ * order (day or month first) is the column's.
  */
 export function reviewImportRows(
   rows: readonly (readonly string[])[],
   columns: ImportColumns,
-  fields: readonly FieldDescription[],
+  fields: readonly ImportField[],
   companyCurrency: string,
+  matches: ImportMatches = {},
 ): ImportRowReview[] {
   const filled = rows
     .map((cells, index) => ({ cells, row: index + FIRST_RECORD_ROW }))
@@ -147,31 +178,52 @@ export function reviewImportRows(
       .filter(({ kind }) => kind === "date")
       .map(({ name }) => [name, parseDateColumn(filled.map(({ cells }) => cellOf(cells, name)))]),
   );
-  return filled.map(({ cells, row }, index) => {
-    const values: Record<string, unknown> = {};
-    const problems: ImportProblem[] = [];
-    for (const field of fields) {
+  return filled.map(({ cells, row }, index) =>
+    reviewRow(row, fields, (field) => {
       const text = cellOf(cells, field.name);
-      const read =
-        columns[field.name] === undefined
-          ? unmappedValue(field)
-          : field.kind === "date"
-            ? readDate(text, dates.get(field.name)![index]!)
-            : readCell(field, text, companyCurrency);
-      if (read === undefined) continue;
-      if ("problem" in read) {
-        problems.push({ field: field.name, code: read.problem, text });
-      } else if (read.value === null && field.required) {
-        problems.push({ field: field.name, code: "REQUIRED_VALUE_MISSING", text });
-      } else {
-        values[field.name] = read.value;
-      }
-    }
-    return { row, values, problems };
-  });
+      if (columns[field.name] === undefined) return { text, reading: unmappedValue(field) };
+      const reading =
+        field.kind === "date"
+          ? readDate(text, dates.get(field.name)![index]!)
+          : readCell(field, text, companyCurrency, matches[field.name]);
+      return { text, reading };
+    }),
+  );
 }
 
-type CellReading = { value: unknown } | { problem: ImportProblemCode };
+/** One row's values, problems and new linked records, reading each field's cell with `read`. */
+function reviewRow(
+  row: number,
+  fields: readonly ImportField[],
+  read: (field: ImportField) => { text: string; reading: CellReading | undefined },
+): ImportRowReview {
+  const problems: ImportProblem[] = [];
+  const titles: Record<string, string> = {};
+  const valuesOf = (some: readonly ImportField[]) => {
+    const values: Record<string, unknown> = {};
+    for (const field of some) {
+      const { text, reading } = read(field);
+      if (reading === undefined) continue;
+      if ("newTitle" in reading) {
+        titles[field.name] = reading.newTitle;
+      } else if ("problem" in reading) {
+        problems.push({ field: field.name, code: reading.problem, text });
+      } else if (reading.value === null && field.required) {
+        problems.push({ field: field.name, code: "REQUIRED_VALUE_MISSING", text });
+      } else {
+        values[field.ofNewRecord?.field ?? field.name] = reading.value;
+      }
+    }
+    return values;
+  };
+  const values = valuesOf(fields.filter(({ ofNewRecord }) => !ofNewRecord));
+  const newRecords = Object.entries(titles).map(([field, title]) => ({
+    field,
+    title,
+    values: valuesOf(fields.filter(({ ofNewRecord }) => ofNewRecord?.link === field)),
+  }));
+  return { row, values, problems, newRecords };
+}
 
 const NONE = "none";
 
@@ -181,17 +233,8 @@ const SAMPLE_ROWS = 3;
 /** Enough of a cell for the model to see what its column holds. */
 const MAX_CELL_LENGTH = 100;
 
-/**
- * The currencies a symbol names; a code in the cell names any other. `$` is left out: many
- * currencies use it, so it reads in the field's currency.
- */
-const SYMBOL_CURRENCIES: Readonly<Record<string, string>> = { "£": "GBP", "€": "EUR" };
-
 /** The header is the sheet's first row, so records start on its second. */
 const FIRST_RECORD_ROW = 2;
-
-const TRUE_WORDS = new Set(["yes", "y", "true", "1", "x"]);
-const FALSE_WORDS = new Set(["no", "n", "false", "0"]);
 
 function fieldInstructions(field: FieldDescription): string {
   const options = field.options?.map(({ label }) => label).join(", ");
@@ -206,74 +249,4 @@ function fieldInstructions(field: FieldDescription): string {
 
 function cut(text: string): string {
   return text.slice(0, MAX_CELL_LENGTH);
-}
-
-/** A field no column holds: a choice's default, nothing for a required field, else left out. */
-function unmappedValue(field: FieldDescription): CellReading | undefined {
-  if (field.kind === "choice" && field.default !== undefined) return { value: field.default };
-  return field.required ? { value: null } : undefined;
-}
-
-function readCell(field: FieldDescription, text: string, companyCurrency: string): CellReading {
-  if (field.kind === "boolean") return readFlag(text);
-  if (text === "") return { value: field.kind === "choice" ? (field.default ?? null) : null };
-  switch (field.kind) {
-    case "choice":
-      return readChoice(field, text);
-    case "number":
-      return readNumber(text);
-    case "money":
-      return readMoney(field, text, companyCurrency);
-    default:
-      return { value: text };
-  }
-}
-
-function readFlag(text: string): CellReading {
-  const word = text.toLowerCase();
-  if (word === "" || FALSE_WORDS.has(word)) return { value: false };
-  return TRUE_WORDS.has(word) ? { value: true } : { problem: "INVALID_FLAG" };
-}
-
-function readChoice(field: FieldDescription, text: string): CellReading {
-  const wanted = comparable(text);
-  const option = field.options?.find(
-    ({ id, label }) => comparable(id) === wanted || comparable(label) === wanted,
-  );
-  return option ? { value: option.id } : { problem: "UNKNOWN_OPTION" };
-}
-
-function readNumber(text: string): CellReading {
-  const plain = withoutThousandsCommas(text);
-  const number = plain === null ? Number.NaN : Number(plain);
-  return Number.isFinite(number) ? { value: number } : { problem: "INVALID_NUMBER" };
-}
-
-/** An amount in the field's currency, or in the one its cell names, such as `12.50 EUR` or `£12.50`. */
-function readMoney(field: FieldDescription, text: string, companyCurrency: string): CellReading {
-  const fieldCurrency =
-    field.currency === undefined || field.currency === "company" ? companyCurrency : field.currency;
-  const named = parseCurrencyCode(
-    /[A-Za-z]{3}/.exec(text)?.[0]?.toUpperCase() ?? SYMBOL_CURRENCIES[/[£€]/.exec(text)?.[0] ?? ""],
-  );
-  if (named && named !== fieldCurrency && field.currency !== undefined) {
-    return { problem: "INVALID_CURRENCY" };
-  }
-  const plain = withoutThousandsCommas(text);
-  const money = plain && parseMoneyAmount(plain.replace(/[^\d.-]/g, ""), named ?? fieldCurrency);
-  return money ? { value: moneyJson(money) } : { problem: "INVALID_MONEY" };
-}
-
-/** The text without thousands commas; null when a comma is not one, as in the decimal `12,50`. */
-function withoutThousandsCommas(text: string): string | null {
-  return /,(?!\d{3}(?!\d))/.test(text) ? null : text.replaceAll(",", "");
-}
-
-function readDate(text: string, date: string | null): CellReading {
-  if (text === "") return { value: null };
-  return date === null ? { problem: "INVALID_DATE" } : { value: date };
-}
-
-function comparable(text: string): string {
-  return text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }

@@ -22,7 +22,7 @@ import {
   type ReadEmployeesByUser,
   type ReadLabels,
   type RecordAttachmentHandleDependencies,
-  type RecordImportDependencies,
+  type RecordImportInputs,
 } from "./app";
 import { causeResolvers, createResolvers } from "./graphql";
 import { recordAttachmentsRouter, recordExportRouter, recordImportRouter } from "./http";
@@ -89,6 +89,7 @@ export type {
   RecordFieldSaveService,
   RecordHistoryReaderService,
   RecordImportDependencies,
+  RecordImportInputs,
   RecordImportService,
   RecordListPage,
   RecordPortDependencies,
@@ -114,7 +115,7 @@ export function recordsManifest(
   saveField: Records["saveField"],
   historyCauseLabels: Readonly<Record<string, string>>,
   companyCurrency: CompanyCurrency,
-  imports: Pick<RecordImportDependencies, "decisions" | "setFields" | "customFieldIds">,
+  imports: RecordImportInputs,
 ): {
   name: string;
   typeDefs: string;

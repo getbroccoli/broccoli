@@ -9,7 +9,7 @@ type Props = {
   file: ImportFile;
   mapping: ImportMapping;
   /** Each field a column may fill, with its label, in the type's order. */
-  fields: readonly { name: string; label: string }[];
+  fields: readonly { name: string; label: string; kind?: string }[];
   /** The record type's singular label. */
   label: string;
   onMap: (column: number, field: string | null) => void;
@@ -69,7 +69,12 @@ export function ImportColumnsStep({ file, mapping, fields, label, onMap }: Props
                       </select>
                     </td>
                     <td className="px-4 py-2.5">
-                      <MatchNote file={file} field={field} column={column} />
+                      <MatchNote
+                        file={file}
+                        field={field}
+                        column={column}
+                        kind={fields.find(({ name }) => name === field)?.kind}
+                      />
                     </td>
                   </tr>
                 );

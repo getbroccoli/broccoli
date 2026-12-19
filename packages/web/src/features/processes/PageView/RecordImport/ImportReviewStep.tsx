@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Input, StatusPill, Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
@@ -6,12 +6,19 @@ import { t } from "@/i18n";
 import { countText } from "./countText";
 import { ImportNotice } from "./ImportNotice";
 import { importProblemText } from "./importProblemText";
-import type { ImportFile, ImportMapping, ImportRowReview } from "./recordImportApi";
+import type {
+  ImportFile,
+  ImportMapping,
+  ImportRowReview,
+  NewLinkedRecord,
+} from "./recordImportApi";
 
 type Props = {
   file: ImportFile;
   mapping: ImportMapping;
   reviews: readonly ImportRowReview[];
+  /** The linked records creating adds first, each once. */
+  newRecords: readonly NewLinkedRecord[];
   /** Each field a column may fill, with its label, in the type's order. */
   fields: readonly { name: string; label: string }[];
   /** How many records the create made, once it left some rows; null before creating. */
@@ -19,7 +26,7 @@ type Props = {
 };
 
 /** Every row with the cells it imports and its problems, all of them or only those with problems. */
-export function ImportReviewStep({ file, mapping, reviews, fields, created }: Props) {
+export function ImportReviewStep({ file, mapping, reviews, newRecords, fields, created }: Props) {
   const [only, setOnly] = useState<"all" | "problems">("all");
   const [filter, setFilter] = useState("");
   const shown = fields.filter(({ name }) => mapping[name] !== undefined);
@@ -31,8 +38,29 @@ export function ImportReviewStep({ file, mapping, reviews, fields, created }: Pr
   const rows = (only === "problems" ? withProblems : reviews).filter(
     ({ row }) => !needle || cellsOf(row).some((cell) => cell.toLowerCase().includes(needle)),
   );
+  const newByField = [...Map.groupBy(newRecords, ({ field }) => field)];
   return (
     <div className="flex flex-col gap-4">
+      {newByField.length > 0 && (
+        <ImportNotice>
+          <span className="min-w-0">
+            {newByField.map(([field, records]) => (
+              <span key={field} className="block">
+                {t("records.import.review.newRecords", {
+                  lowerField: (labels[field] ?? field).toLowerCase(),
+                })}{" "}
+                {records.map(({ title }, index) => (
+                  <Fragment key={title}>
+                    {index > 0 && ", "}
+                    {/* Cut like the table's cells, so one long title can't stretch the notice. */}
+                    <span className="inline-block max-w-56 truncate align-bottom">{title}</span>
+                  </Fragment>
+                ))}
+              </span>
+            ))}
+          </span>
+        </ImportNotice>
+      )}
       <div className="overflow-hidden rounded-xl border border-border">
         <div className="flex flex-wrap items-center gap-3 border-b border-border px-3 py-2.5">
           <Tabs value={only} onValueChange={(value) => setOnly(value as typeof only)}>

@@ -1,6 +1,7 @@
 import { DecisionsError, type Decisions } from "@getbroccoli/sdk/ai";
 import type { CustomFieldDeclaration } from "@getbroccoli/sdk/customFields";
 import type { Orm } from "@getbroccoli/sdk/db";
+import type { Grant } from "@getbroccoli/sdk/security";
 
 import { recordImportService, signedIn } from "@getbroccoli/api/testing";
 import { assetCustomFields } from "./assetCustomFields";
@@ -28,14 +29,14 @@ export const INSURED: CustomFieldDeclaration = {
 };
 
 /**
- * The spreadsheet import over the example records, signed in as a new person with `profile`;
- * AI is off unless `decisions` answers.
+ * The spreadsheet import over the example records, signed in as a new person with `profile`, or
+ * each of several, plus any other `grants`; AI is off unless `decisions` answers.
  */
 export async function recordImporter(
   orm: Orm,
   seed: { employee: () => Promise<{ id: string }> },
-  profile: string,
-  options: { decisions?: Decisions } = {},
+  profile: string | readonly string[],
+  options: { decisions?: Decisions; grants?: readonly Grant[] } = {},
 ) {
   const { customFields, recordTypes, ports, grantsOf } = await assetCustomFields(orm, [
     SERIAL,
@@ -47,6 +48,7 @@ export async function recordImporter(
     setFields: customFields.setFields,
     customFieldIds: (recordType) => customFields.activeFields(recordType).map(({ id }) => id),
   });
-  const owner = signedIn(orm, { employeeId, grants: grantsOf(profile) });
-  return { imports, owner, employeeId, ports };
+  const grants = [...[profile].flat().flatMap(grantsOf), ...(options.grants ?? [])];
+  const owner = signedIn(orm, { employeeId, grants });
+  return { imports, owner, employeeId, ports, recordTypes };
 }

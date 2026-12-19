@@ -24,8 +24,22 @@ export function importProblemText(
       return t("records.import.problem.date", params);
     case "INVALID_FLAG":
       return t("records.import.problem.flag", params);
+    case "LINKED_RECORD_NOT_FOUND":
+      return t("records.import.problem.unknownOption", params);
+    case "LINKED_RECORD_AMBIGUOUS":
+      return t("records.import.problem.ambiguous", params);
+    case "PERSON_NOT_FOUND":
+      return t("records.import.problem.person");
     case "RECORD_REFUSED":
       return text || t("records.import.problem.notCreated");
+    case "LINKED_RECORD_REFUSED":
+      return text
+        ? // A pill reads as a label, so the module's sentence loses its full stop.
+          t("records.import.problem.linkedRefusedBecause", {
+            ...params,
+            cell: text.replace(/\.$/, ""),
+          })
+        : t("records.import.problem.linkedRefused", params);
     case "CUSTOM_FIELDS_NOT_SAVED":
       return text
         ? t("records.import.problem.customFieldsBecause", params)

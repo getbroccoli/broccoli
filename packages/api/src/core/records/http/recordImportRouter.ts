@@ -42,8 +42,9 @@ const rowsBodySchema = z
 /**
  * The record import routes under `/api`, each answering as JSON and never cached:
  * `POST /record-imports/file?recordType=` takes a CSV or Excel file as the raw body and answers its
- * columns, rows and suggested mapping; `POST /record-imports/review` answers every row's problems;
- * `POST /record-imports/create` creates the rows without problems.
+ * columns, rows and suggested mapping; `POST /record-imports/review` answers every row's problems
+ * and the new linked records the import creates first; `POST /record-imports/create` creates the
+ * rows without problems.
  */
 export function recordImportRouter(
   imports: RecordImportService,
@@ -75,7 +76,7 @@ export function recordImportRouter(
     )
     .post(`${ROUTE}/review`, ...signedIn, parseJsonBody, async (request, response) => {
       const { recordType, ...input } = rowsOf(request.body);
-      response.json({ rows: await imports.review(contextOf(response), recordType, input) });
+      response.json(await imports.review(contextOf(response), recordType, input));
     })
     .post(`${ROUTE}/create`, ...signedIn, parseJsonBody, async (request, response) => {
       const { recordType, ...input } = rowsOf(request.body);

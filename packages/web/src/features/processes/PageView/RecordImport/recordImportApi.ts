@@ -13,7 +13,11 @@ export type ImportProblem = {
     | "INVALID_CURRENCY"
     | "INVALID_DATE"
     | "INVALID_FLAG"
+    | "LINKED_RECORD_NOT_FOUND"
+    | "LINKED_RECORD_AMBIGUOUS"
+    | "PERSON_NOT_FOUND"
     | "RECORD_REFUSED"
+    | "LINKED_RECORD_REFUSED"
     | "CUSTOM_FIELDS_NOT_SAVED";
   text: string;
 };
@@ -21,12 +25,20 @@ export type ImportProblem = {
 /** One row of the sheet, numbered as the spreadsheet shows it, with what keeps it from being created. */
 export type ImportRowReview = { row: number; problems: ImportProblem[] };
 
+/** A record a link column names that nothing matches, which creating adds first, once. */
+export type NewLinkedRecord = { field: string; title: string };
+
+/** Every row's problems, and the linked records creating adds before the rows. */
+export type ImportReview = { rows: ImportRowReview[]; newRecords: NewLinkedRecord[] };
+
 /** A read file: its first sheet's columns and rows, the fields it may fill and the suggested mapping. */
 export type ImportFile = {
   sheet: string | null;
   columns: { header: string; samples: string[] }[];
   rows: string[][];
   fields: string[];
+  /** Each field's label, including a new linked record's columns, which the type lacks. */
+  labels: Record<string, string>;
   mapping: ImportMapping;
   mappedBy: "MAPPED_BY_AI" | "MAPPED_BY_HEADER_NAMES";
 };
@@ -62,16 +74,13 @@ export function readImportFile(recordType: string, file: File): Promise<Answer<I
   );
 }
 
-/** Every row's problems under `mapping`. */
-export async function reviewImport(
+/** Every row's problems under `mapping`, and the linked records creating adds first. */
+export function reviewImport(
   recordType: string,
   mapping: ImportMapping,
   rows: string[][],
-): Promise<Answer<ImportRowReview[]>> {
-  const answer = await answerOf<{ rows: ImportRowReview[] }>(
-    postJson("/api/record-imports/review", { recordType, mapping, rows }),
-  );
-  return answer.ok ? { ok: true, value: answer.value.rows } : answer;
+): Promise<Answer<ImportReview>> {
+  return answerOf(postJson("/api/record-imports/review", { recordType, mapping, rows }));
 }
 
 /** Creates the rows without problems and answers how many were created and the rows left. */

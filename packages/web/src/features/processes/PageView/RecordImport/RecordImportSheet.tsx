@@ -14,7 +14,7 @@ export type ImportedType = {
   recordType: string;
   label: string;
   labelPlural: string;
-  fields: readonly { name: string; label: string }[];
+  fields: readonly { name: string; label: string; kind?: string }[];
 };
 
 type Props = { type: ImportedType; onClose: () => void };
@@ -30,7 +30,11 @@ export function RecordImportSheet({ type, onClose }: Props) {
   const flow = useRecordImport(type.recordType, names, onClose);
   const { step, read, busy } = flow;
   const fields = (read?.file.fields ?? []).map(
-    (name) => type.fields.find((field) => field.name === name) ?? { name, label: name },
+    (name) =>
+      type.fields.find((field) => field.name === name) ?? {
+        name,
+        label: read?.file.labels[name] ?? name,
+      },
   );
   const ready = flow.reviews.filter(({ problems }) => problems.length === 0).length;
   return (
@@ -110,6 +114,7 @@ export function RecordImportSheet({ type, onClose }: Props) {
               file={read.file}
               mapping={flow.mapping}
               reviews={flow.reviews}
+              newRecords={flow.newRecords}
               fields={fields}
               created={flow.created}
             />

@@ -11,6 +11,7 @@ import {
   type ImportFile,
   type ImportMapping,
   type ImportRowReview,
+  type NewLinkedRecord,
   readImportFile,
   reviewImport,
 } from "./recordImportApi";
@@ -27,6 +28,8 @@ export interface RecordImport {
   read: { name: string; file: ImportFile } | null;
   mapping: ImportMapping;
   reviews: ImportRowReview[];
+  /** The linked records creating adds first; none once created. */
+  newRecords: NewLinkedRecord[];
   /** How many records the create made, once it left rows with problems; null before. */
   created: number | null;
   /** What is happening now, such as checking the rows; null when idle. */
@@ -49,6 +52,7 @@ export function useRecordImport(
   const [read, setRead] = useState<RecordImport["read"]>(null);
   const [mapping, setMapping] = useState<ImportMapping>({});
   const [reviews, setReviews] = useState<ImportRowReview[]>([]);
+  const [newRecords, setNewRecords] = useState<NewLinkedRecord[]>([]);
   const [created, setCreated] = useState<number | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +72,7 @@ export function useRecordImport(
     read,
     mapping,
     reviews,
+    newRecords,
     created,
     busy,
     error,
@@ -85,11 +90,12 @@ export function useRecordImport(
     },
     async review() {
       if (!read) return;
-      const rows = await run(t("records.import.checking"), () =>
+      const review = await run(t("records.import.checking"), () =>
         reviewImport(recordType, mapping, read.file.rows),
       );
-      if (!rows) return;
-      setReviews(rows);
+      if (!review) return;
+      setReviews(review.rows);
+      setNewRecords(review.newRecords);
       setStep("review");
     },
     async create() {
@@ -107,6 +113,7 @@ export function useRecordImport(
       if (result.problems.length === 0) return onClose();
       setCreated(result.created);
       setReviews(result.problems);
+      setNewRecords([]);
     },
     back() {
       setError(null);
