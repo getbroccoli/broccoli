@@ -4,13 +4,15 @@ import type {
   NotificationEmailTemplate,
 } from "@getbroccoli/sdk/notifications";
 
+import { conditionWord } from "./assetFields";
 import { HOLDING_RECORD_TYPE } from "./names";
 import { readHolding } from "./readHolding";
 
 /** What the email to the last holder says. */
 interface TakenBackValues {
   title: string;
-  lost: boolean;
+  /** The condition it came back in, or null when it was marked lost. */
+  conditionIn: string | null;
 }
 
 /** The email a person gets when an asset they held is taken back or marked lost. */
@@ -21,7 +23,7 @@ export function assetTakenBackEmail(orm: Orm): NotificationEmailTemplate<TakenBa
       const holding = await readHolding(orm, recordId);
       if (!holding?.outcome) return null;
       return {
-        values: { title: holding.title, lost: holding.outcome === "LOST" },
+        values: { title: holding.title, conditionIn: holding.conditionIn },
         senderName: null,
       };
     },
@@ -29,10 +31,11 @@ export function assetTakenBackEmail(orm: Orm): NotificationEmailTemplate<TakenBa
   };
 }
 
-function renderTakenBack({ title, lost }: TakenBackValues): NotificationEmailContent {
+function renderTakenBack({ title, conditionIn }: TakenBackValues): NotificationEmailContent {
+  const text = conditionIn ? `It came back ${conditionWord(conditionIn)}.` : "It was marked lost.";
   return {
     subject: `${title} was taken back`,
-    blocks: lost ? [{ type: "paragraph", text: "It was marked lost." }] : [],
+    blocks: [{ type: "paragraph", text }],
     action: null,
     reason: "you held this asset",
   };

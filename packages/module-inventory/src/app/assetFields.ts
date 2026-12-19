@@ -24,6 +24,11 @@ export const CONDITION_OPTIONS = ASSET_CONDITIONS.map((id) => ({
   label: CONDITION_LABELS[id],
 }));
 
+/** A condition as a word inside a sentence: "worn". */
+export function conditionWord(condition: string): string {
+  return (CONDITION_OPTIONS.find(({ id }) => id === condition)?.label ?? condition).toLowerCase();
+}
+
 /** The field only whoever may update every asset reads. */
 export const PURCHASE_PRICE = "purchasePrice";
 

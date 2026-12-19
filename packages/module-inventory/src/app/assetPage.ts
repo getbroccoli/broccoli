@@ -42,7 +42,7 @@ export const assetPage: AppPageDeclaration = {
         holder: { $state: "/form/handOut/holder" },
         from: { $state: "/form/handOut/from" },
         returnBy: { $state: "/form/handOut/returnBy" },
-        condition: { $state: "/form/handOut/conditionOut" },
+        conditionOut: { $state: "/form/handOut/conditionOut" },
       }),
       takeBackDialog: dialog(
         "Take back",
@@ -65,7 +65,7 @@ export const assetPage: AppPageDeclaration = {
       takeBackSave: callButton("Take back", "primary", "inventory.takeBack", {
         outcome: "RETURNED",
         until: { $state: "/form/takeBack/until" },
-        condition: { $state: "/form/takeBack/conditionIn" },
+        conditionIn: { $state: "/form/takeBack/conditionIn" },
         location: { $state: "/form/takeBack/location" },
       }),
       menu: {

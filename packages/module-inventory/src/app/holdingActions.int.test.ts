@@ -16,7 +16,7 @@ test("handing a laptop to Sam until yesterday puts it in Overdue and emails Sam"
     assetId: laptop.id,
     holder: sam.id,
     returnBy: YESTERDAY,
-    condition: "GOOD",
+    conditionOut: "GOOD",
   });
 
   expect(await readAsset()).toMatchObject({
@@ -49,13 +49,13 @@ test("taking it back as Worn at London office returns it to stock and closes the
     assetId: laptop.id,
     holder: sam.id,
     returnBy: YESTERDAY,
-    condition: "GOOD",
+    conditionOut: "GOOD",
   });
 
   await call(manager, "inventory.takeBack", {
     assetId: laptop.id,
     outcome: "RETURNED",
-    condition: "WORN",
+    conditionIn: "WORN",
     location: london.id,
   });
 
@@ -83,6 +83,9 @@ test("taking it back as Worn at London office returns it to stock and closes the
     { to: sam.email, subject: "Laptop · 00001 was handed to you" },
     { to: sam.email, subject: "Laptop · 00001 was taken back" },
   ]);
+  expect((await delivered())[1]!.blocks).toContainEqual(
+    expect.objectContaining({ type: "paragraph", text: "It came back worn." }),
+  );
 });
 
 test("marks a held asset lost: Lost, nowhere, and the holding closed as lost", async ({
@@ -97,7 +100,7 @@ test("marks a held asset lost: Lost, nowhere, and the holding closed as lost", a
     assetId: laptop.id,
     holder: sam.id,
     from: YESTERDAY,
-    condition: "NEW",
+    conditionOut: "NEW",
   });
 
   await call(manager, "inventory.takeBack", { assetId: laptop.id, outcome: "LOST" });
@@ -133,18 +136,18 @@ test("writes one history line on the asset for each hand out and take back", asy
   await call(manager, "inventory.handOut", {
     assetId: laptop.id,
     holder: sam.id,
-    condition: "GOOD",
+    conditionOut: "GOOD",
   });
   await call(manager, "inventory.takeBack", {
     assetId: laptop.id,
     outcome: "RETURNED",
-    condition: "WORN",
+    conditionIn: "WORN",
     location: london.id,
   });
   await call(manager, "inventory.handOut", {
     assetId: laptop.id,
     holder: sam.id,
-    condition: "WORN",
+    conditionOut: "WORN",
   });
   await call(manager, "inventory.takeBack", { assetId: laptop.id, outcome: "LOST" });
 
@@ -185,19 +188,19 @@ test("lists every holding of an asset, newest first", async ({ orm, seed }) => {
     assetId: laptop.id,
     holder: sam.id,
     from: addDays(TODAY, -10),
-    condition: "GOOD",
+    conditionOut: "GOOD",
   });
   await call(manager, "inventory.takeBack", {
     assetId: laptop.id,
     until: addDays(TODAY, -5),
     outcome: "RETURNED",
-    condition: "GOOD",
+    conditionIn: "GOOD",
     location: london.id,
   });
   await call(manager, "inventory.handOut", {
     assetId: laptop.id,
     holder: ada.id,
-    condition: "GOOD",
+    conditionOut: "GOOD",
   });
 
   expect((await holdings()).map(({ holder, until }) => ({ holder, until }))).toEqual([
@@ -216,7 +219,7 @@ test("the holder reads their open holding and the asset, then only the closed ho
   await call(manager, "inventory.handOut", {
     assetId: laptop.id,
     holder: sam.id,
-    condition: "GOOD",
+    conditionOut: "GOOD",
   });
   const holdingsOf = async (ctx: typeof asSam) =>
     (await ports.listRecords(ctx, "inventory.Holding", {})).edges.map(({ node }) => node.values);
@@ -231,7 +234,7 @@ test("the holder reads their open holding and the asset, then only the closed ho
   await call(manager, "inventory.takeBack", {
     assetId: laptop.id,
     outcome: "RETURNED",
-    condition: "GOOD",
+    conditionIn: "GOOD",
     location: london.id,
   });
 

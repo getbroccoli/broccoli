@@ -8,6 +8,12 @@ const TODAY = todayInLondon();
 const YESTERDAY = addDays(TODAY, -1);
 const TOMORROW = addDays(TODAY, 1);
 const shortDay = (day: string) => formatShortDay(parseCalendarDate(day)!);
+/** A refusal the dialog shows under one field, in its own words. */
+const refused = (field: string, message: string) => ({
+  code: "INVALID_INPUT",
+  message,
+  fieldErrors: [{ field, code: "invalid", message }],
+});
 
 test("refuses both to someone who reads assets but can't change them", async ({ orm, seed }) => {
   const { call, manager, sam, laptop, readAsset, holdings } = await laptopForSam(orm, seed);
@@ -21,12 +27,12 @@ test("refuses both to someone who reads assets but can't change them", async ({ 
   });
 
   await expect(
-    call(reader, "inventory.handOut", { assetId: laptop.id, holder: sam.id, condition: "GOOD" }),
+    call(reader, "inventory.handOut", { assetId: laptop.id, holder: sam.id, conditionOut: "GOOD" }),
   ).rejects.toMatchObject({ code: "FORBIDDEN", message: "You are not allowed to do this." });
   await call(manager, "inventory.handOut", {
     assetId: laptop.id,
     holder: sam.id,
-    condition: "GOOD",
+    conditionOut: "GOOD",
   });
   await expect(
     call(reader, "inventory.takeBack", { assetId: laptop.id, outcome: "LOST" }),
@@ -46,7 +52,7 @@ test("refuses handing an asset to yourself or taking it back from yourself", asy
     call(manager, "inventory.handOut", {
       assetId: laptop.id,
       holder: managerId,
-      condition: "GOOD",
+      conditionOut: "GOOD",
     }),
   ).rejects.toMatchObject({ code: "CONFLICT", message: "You can't hand an asset to yourself." });
 
@@ -55,7 +61,7 @@ test("refuses handing an asset to yourself or taking it back from yourself", asy
   await call(other, "inventory.handOut", {
     assetId: phone.id,
     holder: managerId,
-    condition: "GOOD",
+    conditionOut: "GOOD",
   });
   await expect(
     call(manager, "inventory.takeBack", { assetId: phone.id, outcome: "LOST" }),
@@ -78,13 +84,17 @@ test("hands out only an asset in stock, and takes back only an assigned one", as
   await call(manager, "inventory.handOut", {
     assetId: laptop.id,
     holder: sam.id,
-    condition: "GOOD",
+    conditionOut: "GOOD",
   });
   const notNow = { code: "CONFLICT", message: "This action isn't available for this record now." };
 
   for (const asset of [laptop, inRepair, lost]) {
     await expect(
-      call(manager, "inventory.handOut", { assetId: asset.id, holder: sam.id, condition: "GOOD" }),
+      call(manager, "inventory.handOut", {
+        assetId: asset.id,
+        holder: sam.id,
+        conditionOut: "GOOD",
+      }),
     ).rejects.toMatchObject(notNow);
   }
   for (const asset of [inStock, inRepair, lost]) {
@@ -100,7 +110,7 @@ test("refuses a hand out once the asset left stock while the dialog was open", a
 }) => {
   const { module, transact, call, manager, sam, laptop, readAsset } = await laptopForSam(orm, seed);
   await call(manager, "inventory.setAssetStatus", { assetId: laptop.id, status: "LOST" });
-  const params = { assetId: laptop.id, holder: sam.id, condition: "GOOD" as const };
+  const params = { assetId: laptop.id, holder: sam.id, conditionOut: "GOOD" as const };
 
   // Straight to the action, as a call that passed the page's check before the status changed.
   await expect(
@@ -111,18 +121,14 @@ test("refuses a hand out once the asset left stock while the dialog was open", a
 
 test("refuses days after today, and a take back before the hand out", async ({ orm, seed }) => {
   const { call, manager, sam, london, laptop, holdings } = await laptopForSam(orm, seed);
-  const later = (field: string) => ({
-    code: "INVALID_INPUT",
-    message: "Pick today or an earlier day.",
-    fieldErrors: [{ field, code: "invalid" }],
-  });
+  const later = (field: string) => refused(field, "Pick today or an earlier day.");
 
   await expect(
     call(manager, "inventory.handOut", {
       assetId: laptop.id,
       holder: sam.id,
       from: TOMORROW,
-      condition: "GOOD",
+      conditionOut: "GOOD",
     }),
   ).rejects.toMatchObject(later("from"));
   await call(manager, "inventory.handOut", {
@@ -130,7 +136,7 @@ test("refuses days after today, and a take back before the hand out", async ({ o
     holder: sam.id,
     from: YESTERDAY,
     returnBy: addDays(TODAY, 30),
-    condition: "GOOD",
+    conditionOut: "GOOD",
   });
   await expect(
     call(manager, "inventory.takeBack", { assetId: laptop.id, until: TOMORROW, outcome: "LOST" }),
@@ -141,15 +147,12 @@ test("refuses days after today, and a take back before the hand out", async ({ o
       until: addDays(TODAY, -2),
       outcome: "LOST",
     }),
-  ).rejects.toMatchObject({
-    code: "INVALID_INPUT",
-    message: `Until can't be before ${shortDay(YESTERDAY)}.`,
-  });
+  ).rejects.toMatchObject(refused("until", `Until can't be before ${shortDay(YESTERDAY)}.`));
   await call(manager, "inventory.takeBack", {
     assetId: laptop.id,
     until: YESTERDAY,
     outcome: "RETURNED",
-    condition: "GOOD",
+    conditionIn: "GOOD",
     location: london.id,
   });
   expect(await holdings()).toEqual([
@@ -166,13 +169,13 @@ test("hands out again from the day the last holder gave it back, never before", 
     assetId: laptop.id,
     holder: sam.id,
     from: addDays(TODAY, -10),
-    condition: "GOOD",
+    conditionOut: "GOOD",
   });
   await call(manager, "inventory.takeBack", {
     assetId: laptop.id,
     until: addDays(TODAY, -5),
     outcome: "RETURNED",
-    condition: "GOOD",
+    conditionIn: "GOOD",
     location: london.id,
   });
 
@@ -181,48 +184,51 @@ test("hands out again from the day the last holder gave it back, never before", 
       assetId: laptop.id,
       holder: sam.id,
       from: addDays(TODAY, -6),
-      condition: "GOOD",
+      conditionOut: "GOOD",
     }),
-  ).rejects.toMatchObject({
-    code: "CONFLICT",
-    message: `From can't be before ${shortDay(addDays(TODAY, -5))}, when the last holder gave it back.`,
-    fieldErrors: [{ field: "from", code: "invalid" }],
-  });
+  ).rejects.toMatchObject(
+    refused(
+      "from",
+      `From can't be before ${shortDay(addDays(TODAY, -5))}, when the last holder gave it back.`,
+    ),
+  );
   await call(manager, "inventory.handOut", {
     assetId: laptop.id,
     holder: sam.id,
     from: addDays(TODAY, -5),
-    condition: "GOOD",
+    conditionOut: "GOOD",
   });
 });
 
-test("asks for the condition and the place when taking an asset back", async ({ orm, seed }) => {
+test("asks for the condition when handing out, and the place too when taking back", async ({
+  orm,
+  seed,
+}) => {
   const { call, manager, sam, laptop, readAsset } = await laptopForSam(orm, seed);
+  await expect(
+    call(manager, "inventory.handOut", { assetId: laptop.id, holder: sam.id }),
+  ).rejects.toMatchObject({ code: "INVALID_INPUT", fieldErrors: [{ field: "conditionOut" }] });
   await call(manager, "inventory.handOut", {
     assetId: laptop.id,
     holder: sam.id,
-    condition: "GOOD",
+    conditionOut: "GOOD",
   });
 
   await expect(
     call(manager, "inventory.takeBack", { assetId: laptop.id, outcome: "RETURNED" }),
   ).rejects.toMatchObject({
     code: "INVALID_INPUT",
-    fieldErrors: [{ field: "condition" }, { field: "location" }],
+    fieldErrors: [{ field: "conditionIn" }, { field: "location" }],
   });
   expect(await readAsset()).toMatchObject({ status: "ASSIGNED" });
   await expect(
     call(manager, "inventory.takeBack", {
       assetId: laptop.id,
       outcome: "RETURNED",
-      condition: "GOOD",
+      conditionIn: "GOOD",
       location: crypto.randomUUID(),
     }),
-  ).rejects.toMatchObject({
-    code: "INVALID_INPUT",
-    message: "Choose a location from the list.",
-    fieldErrors: [{ field: "location", code: "invalid" }],
-  });
+  ).rejects.toMatchObject(refused("location", "Choose a location from the list."));
   expect(await readAsset()).toMatchObject({ status: "ASSIGNED" });
 });
 
@@ -233,7 +239,7 @@ test("refuses a holder who doesn't exist and writes nothing", async ({ orm, seed
     call(manager, "inventory.handOut", {
       assetId: laptop.id,
       holder: "00000000-0000-4000-8000-000000000001",
-      condition: "GOOD",
+      conditionOut: "GOOD",
     }),
   ).rejects.toMatchObject({ code: "NOT_FOUND", message: "There is no such person." });
   expect(await readAsset()).toMatchObject({ status: "IN_STOCK", holder: null });
@@ -248,7 +254,7 @@ test("hands an asset to someone who hasn't joined, without an email", async ({ o
   await call(manager, "inventory.handOut", {
     assetId: laptop.id,
     holder: newcomer.id,
-    condition: "GOOD",
+    conditionOut: "GOOD",
   });
 
   expect(await readAsset()).toMatchObject({ status: "ASSIGNED", holder: newcomer.id });
@@ -263,7 +269,7 @@ test("the database keeps one open holding per asset, and an assigned asset nowhe
   await call(manager, "inventory.handOut", {
     assetId: laptop.id,
     holder: sam.id,
-    condition: "GOOD",
+    conditionOut: "GOOD",
   });
 
   await expect(handOut(orm, laptop.id, sam.id)).rejects.toMatchObject({

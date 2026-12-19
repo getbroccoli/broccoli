@@ -44,10 +44,11 @@ Hold the "Inventory manager" profile yourself, and have a demo employee who has 
 - [ ] Handing it out until yesterday closes the dialog: Status Assigned, the holder, Since today and Return by yesterday in red; Location is empty; the asset is in Overdue; History reads "Handed out" with "Handed out to <name>".
 - [ ] Mailpit has "<asset> was handed to you" for the holder, with "Return it by <day>." and "Open asset"; a holder who has not joined gets no email and the hand out still saves.
 - [ ] "Take back" opens a dialog with Until ("Empty: today."), Condition back, Kept at ("The asset goes back in stock there."), the note about Mark lost, and the buttons "Mark lost" and "Take back".
-- [ ] Take back with no condition or place marks those fields; taking it back as Worn at London office makes it In stock, Worn, at London office, out of Overdue; History reads "Taken back" with "Taken back from <name>, worn"; Mailpit has "<asset> was taken back".
+- [ ] Take back with no condition or place marks those fields; taking it back as Worn at London office makes it In stock, Worn, at London office, out of Overdue; History reads "Taken back" with "Taken back from <name>, worn"; Mailpit has "<asset> was taken back" with "It came back worn."
 - [ ] The Holders table lists each holding newest first with Holder, From, Until, Condition, Condition back, Outcome and Kept at.
-- [ ] "Mark lost" makes it Lost with no location and keeps its condition; the holding's Outcome reads Lost; the email adds "It was marked lost."
-- [ ] Setting Location on an assigned asset is refused.
+- [ ] Hand out from before the last return marks From with "From can't be before <day>, when the last holder gave it back."
+- [ ] "Mark lost" makes it Lost with no location and keeps its condition; the holding's Outcome reads Lost; the email reads "It was marked lost."
+- [ ] Setting Location on an assigned asset is refused, with the generic "This could not be saved. Try again."
 - [ ] In Settings › Permissions › Test permissions, Act as the holder: `/inventory` lists only their asset, and its page is read-only.
 - [ ] Only for whoever may update every asset: Purchase price is left out of the page, history and export for everyone else, holders and managers included. Acting as the holder, the page has no Purchase price row, nor any other empty field.
 - [ ] Acting as the holder, the model page's Assets tab counts none of the stock.

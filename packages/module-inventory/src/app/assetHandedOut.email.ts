@@ -36,7 +36,11 @@ function renderHandedOut({ assetId, title, returnBy }: HandedOutValues): Notific
     blocks: returnDay
       ? [{ type: "paragraph", text: `Return it by ${formatShortDay(returnDay)}.` }]
       : [],
-    action: { label: "Open asset", path: `/inventory/assets/${assetId}`, hint: "See the asset." },
+    action: {
+      label: "Open asset",
+      path: `/inventory/assets/${assetId}`,
+      hint: "It opens in Broccoli once you sign in.",
+    },
     reason: "you hold this asset",
   };
 }
