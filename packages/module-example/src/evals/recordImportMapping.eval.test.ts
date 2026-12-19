@@ -22,12 +22,9 @@ test("maps item columns whose headers name the fields in other words", async ({
     console.info(`Model cost: $${model.cost().toFixed(5)}`);
     await model.stop();
   });
-  const { imports, owner } = await recordImporter(
-    orm,
-    seed,
-    "acme.example.ITEM_OWNER",
-    model.decisions,
-  );
+  const { imports, owner } = await recordImporter(orm, seed, "acme.example.ITEM_OWNER", {
+    decisions: model.decisions,
+  });
 
   const file = await imports.readFile(owner, "acme.example.Item", new TextEncoder().encode(FILE));
 

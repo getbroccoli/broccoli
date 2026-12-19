@@ -1,3 +1,5 @@
+import { vi } from "vitest";
+import { ApplicationError } from "@getbroccoli/sdk";
 import type { Decisions } from "@getbroccoli/sdk/ai";
 
 import { expect, recordImporter, SERIAL, test } from "#test/support";
@@ -64,7 +66,9 @@ test("maps the columns as AI answers, sending headers as they are", async ({ orm
       } as never);
     },
   };
-  const { imports, owner } = await recordImporter(orm, seed, "acme.example.ITEM_OWNER", ai);
+  const { imports, owner } = await recordImporter(orm, seed, "acme.example.ITEM_OWNER", {
+    decisions: ai,
+  });
 
   const file = await imports.readFile(owner, ITEM_TYPE, bytes("Punkte,Kennung\n3,Pump"));
 
@@ -133,6 +137,77 @@ test("imports assets with their custom field values", async ({ orm, seed }) => {
   expect(page.edges.map(({ node }) => node.values)).toEqual([
     { name: "Crane", [SERIAL.id]: "SN-1" },
   ]);
+});
+
+test("leaves custom fields alone when no column holds them", async ({ orm, seed }) => {
+  const setFields = vi.fn();
+  const { imports, owner } = await recordImporter(orm, seed, "acme.example.ASSET_MANAGER", {
+    setFields,
+  });
+
+  const file = await imports.readFile(owner, ASSET_TYPE, bytes("Name\nCrane"));
+
+  expect(await imports.create(owner, ASSET_TYPE, file)).toEqual({ created: 1, problems: [] });
+  expect(setFields).not.toHaveBeenCalled();
+});
+
+test("keeps an asset whose custom fields were refused, saying why", async ({ orm, seed }) => {
+  const refused = new ApplicationError("FORBIDDEN", "You can’t change serial numbers.");
+  const { imports, owner } = await recordImporter(orm, seed, "acme.example.ASSET_MANAGER", {
+    setFields: () => Promise.reject(refused),
+  });
+  const file = await imports.readFile(owner, ASSET_TYPE, bytes("Name,Serial number\nCrane,SN-1"));
+
+  expect(await imports.create(owner, ASSET_TYPE, file)).toEqual({
+    created: 1,
+    problems: [
+      {
+        row: 2,
+        values: { name: "Crane", [SERIAL.id]: "SN-1" },
+        problems: [
+          {
+            field: null,
+            code: "CUSTOM_FIELDS_NOT_SAVED",
+            text: "You can’t change serial numbers.",
+          },
+        ],
+      },
+    ],
+  });
+});
+
+test("says a row's custom fields failed without passing on an unexpected error", async ({
+  orm,
+  seed,
+}) => {
+  const { imports, owner } = await recordImporter(orm, seed, "acme.example.ASSET_MANAGER", {
+    setFields: () => Promise.reject(new Error("connection reset")),
+  });
+  const file = await imports.readFile(owner, ASSET_TYPE, bytes("Name,Serial number\nCrane,SN-1"));
+
+  const { problems } = await imports.create(owner, ASSET_TYPE, file);
+
+  expect(problems.flatMap(({ problems }) => problems)).toEqual([
+    { field: null, code: "CUSTOM_FIELDS_NOT_SAVED", text: "" },
+  ]);
+});
+
+test("refuses a mapping with two fields on one column or a field the import lacks", async ({
+  orm,
+  seed,
+}) => {
+  const { imports, owner } = await recordImporter(orm, seed, "acme.example.ITEM_OWNER");
+  const rows = [["Pump", "Note"]];
+  const mappings: Record<string, number>[] = [
+    { reference: 0, notes: 0 },
+    { reference: 0, assigneeId: 1 },
+  ];
+
+  for (const mapping of mappings) {
+    await expect(imports.review(owner, ITEM_TYPE, { mapping, rows })).rejects.toMatchObject({
+      fieldErrors: [{ field: "mapping", code: "invalid" }],
+    });
+  }
 });
 
 test("refuses a file that is not a spreadsheet", async ({ orm, seed }) => {

@@ -6,6 +6,7 @@ import type { RecordType } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { noStore } from "../../files";
+import { HTTP_STATUS_OF } from "../../sendApplicationError";
 import { asBrowserUser, type SecurityResolver } from "../../security";
 import { IMPORT_MAX_COLUMNS, IMPORT_MAX_ROWS, type RecordImportService } from "../app";
 import { jsonBody } from "./jsonBody";
@@ -20,15 +21,6 @@ const MAX_BODY_BYTES = 16 * 1024 * 1024;
 const parseJsonBody = jsonBody(MAX_BODY_BYTES);
 /** Far more than a person importing files by hand needs. */
 const REQUESTS_PER_MINUTE = 30;
-
-const STATUS_OF = {
-  UNAUTHENTICATED: 401,
-  FORBIDDEN: 403,
-  INVALID_INPUT: 400,
-  UNAVAILABLE: 503,
-  CONFLICT: 409,
-  NOT_FOUND: 404,
-} as const;
 
 const recordTypeSchema = z.string().min(1);
 
@@ -108,15 +100,23 @@ const importErrorHandler: express.ErrorRequestHandler = (error, _request, respon
     next(error);
     return;
   }
-  if (error instanceof ApplicationError) {
-    response
-      .status(STATUS_OF[error.code])
-      .json({ code: error.code, fieldErrors: error.fieldErrors });
+  if (isTooLarge(error)) {
+    response.status(413).json({ code: "TOO_LARGE" });
     return;
   }
-  if ((error as { status?: unknown }).status === 413) {
-    response.status(413).json({ code: "TOO_LARGE" });
+  if (error instanceof ApplicationError) {
+    response
+      .status(HTTP_STATUS_OF[error.code])
+      .json({ code: error.code, fieldErrors: error.fieldErrors });
     return;
   }
   next(error);
 };
+
+/** A file over its limit, or rows sent back over theirs. */
+function isTooLarge(error: unknown): boolean {
+  if (error instanceof ApplicationError) {
+    return error.fieldErrors.some(({ code }) => code === "too_large");
+  }
+  return (error as { status?: unknown }).status === 413;
+}

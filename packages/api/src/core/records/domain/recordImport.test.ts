@@ -73,6 +73,14 @@ describe("importQuestions", () => {
     expect(questions.status!.options).toEqual({ A: "Column A", B: "Column B", none: "No column" });
     expect(questions.status!.instructions).toContain("Planned, In progress");
   });
+
+  it("cuts long headers and samples to 100 characters", () => {
+    const long = "x".repeat(500);
+
+    const { state } = importQuestions([{ header: long, samples: [long] }], [reference]);
+
+    expect(state).toEqual({ headers: { A: "x".repeat(100) }, samples: { A: ["x".repeat(100)] } });
+  });
 });
 
 describe("readImportAnswers", () => {
@@ -149,6 +157,30 @@ describe("reviewImportRows", () => {
       urgent: false,
     });
     expect(row!.problems).toEqual([]);
+  });
+
+  it("leaves out fields no column holds, except a choice with a default", () => {
+    const [row] = review([["I-1"]], { reference: 0 });
+
+    expect(row!.values).toEqual({ reference: "I-1", status: "planned" });
+  });
+
+  it("reads a currency symbol as its currency and refuses one the field does not take", () => {
+    const inEuros = (cell: string) => reviewImportRows([[cell]], { cost: 0 }, [cost], "EUR")[0]!;
+
+    expect(inEuros("€12.50").values).toEqual({ cost: { minor: "1250", currency: "EUR" } });
+    expect(inEuros("£12.50").problems).toEqual([
+      { field: "cost", code: "INVALID_CURRENCY", text: "£12.50" },
+    ]);
+  });
+
+  it("refuses a decimal comma rather than reading it as thousands", () => {
+    const [row] = review([["I-1", "12,5", "12,50"]], { reference: 0, points: 1, cost: 2 });
+
+    expect(row!.problems).toEqual([
+      { field: "points", code: "INVALID_NUMBER", text: "12,5" },
+      { field: "cost", code: "INVALID_MONEY", text: "12,50" },
+    ]);
   });
 
   it("reports each cell it cannot read with the cell's text", () => {

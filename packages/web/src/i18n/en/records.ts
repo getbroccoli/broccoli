@@ -110,6 +110,8 @@ export const recordsEn = {
   "records.import.creating": "Creating…",
   "records.import.done": "Done",
   "records.import.created": "{count} {labelPlural} created",
+  "records.import.createFailed":
+    "The import stopped. Some rows may have been created: check the list before you import the file again.",
   "records.import.close": "Close",
   "records.import.problem.required": "{field} is empty",
   "records.import.problem.unknownOption": "No {lowerField} “{cell}”",
@@ -118,6 +120,9 @@ export const recordsEn = {
   "records.import.problem.currency": "{field}: no currency “{cell}”",
   "records.import.problem.date": "{field}: “{cell}” isn’t a date",
   "records.import.problem.flag": "{field}: “{cell}” isn’t yes or no",
+  "records.import.problem.notCreated": "Couldn’t create this row",
+  "records.import.problem.customFields": "Created without its custom fields",
+  "records.import.problem.customFieldsBecause": "Created without its custom fields: {cell}",
   "records.import.refusal.unsupportedFile": "Broccoli reads CSV and Excel files only.",
   "records.import.refusal.empty": "The file has no rows below its header.",
   "records.import.refusal.tooManyRows": "The file has more than 10,000 rows.",

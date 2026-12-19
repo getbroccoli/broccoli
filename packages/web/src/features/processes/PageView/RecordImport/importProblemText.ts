@@ -25,7 +25,10 @@ export function importProblemText(
     case "INVALID_FLAG":
       return t("records.import.problem.flag", params);
     case "RECORD_REFUSED":
+      return text || t("records.import.problem.notCreated");
     case "CUSTOM_FIELDS_NOT_SAVED":
-      return text;
+      return text
+        ? t("records.import.problem.customFieldsBecause", params)
+        : t("records.import.problem.customFields");
   }
 }

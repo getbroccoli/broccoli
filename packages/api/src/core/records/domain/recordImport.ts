@@ -26,7 +26,7 @@ export interface ImportRowReview {
 export interface ImportProblem {
   field: string | null;
   code: ImportProblemCode;
-  /** The cell's text, or the refusal's sentence. */
+  /** The cell's text, or the refusal's sentence; empty when the create failed unexpectedly. */
   text: string;
 }
 
@@ -92,9 +92,11 @@ export function importQuestions(
   };
   return {
     state: {
-      headers: Object.fromEntries(letters.map((letter, index) => [letter, columns[index]!.header])),
+      headers: Object.fromEntries(
+        letters.map((letter, index) => [letter, cut(columns[index]!.header)]),
+      ),
       samples: Object.fromEntries(
-        letters.map((letter, index) => [letter, columns[index]!.samples]),
+        letters.map((letter, index) => [letter, columns[index]!.samples.map(cut)]),
       ),
     },
     questions: Object.fromEntries(
@@ -151,9 +153,12 @@ export function reviewImportRows(
     for (const field of fields) {
       const text = cellOf(cells, field.name);
       const read =
-        field.kind === "date"
-          ? readDate(text, dates.get(field.name)![index]!)
-          : readCell(field, text, companyCurrency);
+        columns[field.name] === undefined
+          ? unmappedValue(field)
+          : field.kind === "date"
+            ? readDate(text, dates.get(field.name)![index]!)
+            : readCell(field, text, companyCurrency);
+      if (read === undefined) continue;
       if ("problem" in read) {
         problems.push({ field: field.name, code: read.problem, text });
       } else if (read.value === null && field.required) {
@@ -173,6 +178,12 @@ const NONE = "none";
 /** A few cells per column are enough for the model to see what the column holds. */
 const SAMPLE_ROWS = 3;
 
+/** Enough of a cell for the model to see what its column holds. */
+const MAX_CELL_LENGTH = 100;
+
+/** The currencies a symbol names; a code in the cell names any other. */
+const SYMBOL_CURRENCIES: Readonly<Record<string, string>> = { "£": "GBP", "€": "EUR", $: "USD" };
+
 /** The header is the sheet's first row, so records start on its second. */
 const FIRST_RECORD_ROW = 2;
 
@@ -188,6 +199,16 @@ function fieldInstructions(field: FieldDescription): string {
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+function cut(text: string): string {
+  return text.slice(0, MAX_CELL_LENGTH);
+}
+
+/** A field no column holds: a choice's default, nothing for a required field, else left out. */
+function unmappedValue(field: FieldDescription): CellReading | undefined {
+  if (field.kind === "choice" && field.default !== undefined) return { value: field.default };
+  return field.required ? { value: null } : undefined;
 }
 
 function readCell(field: FieldDescription, text: string, companyCurrency: string): CellReading {
@@ -220,7 +241,8 @@ function readChoice(field: FieldDescription, text: string): CellReading {
 }
 
 function readNumber(text: string): CellReading {
-  const number = Number(text.replaceAll(",", ""));
+  const plain = withoutThousandsCommas(text);
+  const number = plain === null ? Number.NaN : Number(plain);
   return Number.isFinite(number) ? { value: number } : { problem: "INVALID_NUMBER" };
 }
 
@@ -228,12 +250,21 @@ function readNumber(text: string): CellReading {
 function readMoney(field: FieldDescription, text: string, companyCurrency: string): CellReading {
   const fieldCurrency =
     field.currency === undefined || field.currency === "company" ? companyCurrency : field.currency;
-  const named = parseCurrencyCode(/[A-Za-z]{3}/.exec(text)?.[0]?.toUpperCase());
+  const named = parseCurrencyCode(
+    /[A-Za-z]{3}/.exec(text)?.[0]?.toUpperCase() ??
+      SYMBOL_CURRENCIES[/[£€$]/.exec(text)?.[0] ?? ""],
+  );
   if (named && named !== fieldCurrency && field.currency !== undefined) {
     return { problem: "INVALID_CURRENCY" };
   }
-  const money = parseMoneyAmount(text.replace(/[^\d.-]/g, ""), named ?? fieldCurrency);
+  const plain = withoutThousandsCommas(text);
+  const money = plain && parseMoneyAmount(plain.replace(/[^\d.-]/g, ""), named ?? fieldCurrency);
   return money ? { value: moneyJson(money) } : { problem: "INVALID_MONEY" };
+}
+
+/** The text without thousands commas; null when a comma is not one, as in the decimal `12,50`. */
+function withoutThousandsCommas(text: string): string | null {
+  return /,(?!\d{3}(?!\d))/.test(text) ? null : text.replaceAll(",", "");
 }
 
 function readDate(text: string, date: string | null): CellReading {

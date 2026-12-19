@@ -51,6 +51,8 @@ export interface ImportFile {
   sheet: string | null;
   columns: ImportColumn[];
   /** The rows below the header, the first being the spreadsheet's row 2. */
+  // shortcut: the file reader drops blank rows, so row numbers after one are off by the blanks
+  // above; keep blank rows in readSpreadsheet once Setup's staff file checks allow them.
   rows: string[][];
   /** The names of the fields a column may fill, in the type's order. */
   fields: string[];

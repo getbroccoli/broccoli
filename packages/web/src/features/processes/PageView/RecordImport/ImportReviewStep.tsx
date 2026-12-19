@@ -17,11 +17,11 @@ type Props = {
   created: number | null;
 };
 
-/** Every row with the cells it imports and its problems, all of them or only those with problems. */
-
 // Phones scroll the row's values under the check, so why a row is skipped stays in view.
 const CHECK_ON_PHONES =
   "max-md:sticky max-md:right-0 max-md:border-l max-md:border-border max-md:bg-background";
+
+/** Every row with the cells it imports and its problems, all of them or only those with problems. */
 export function ImportReviewStep({ file, mapping, reviews, fields, created }: Props) {
   const [only, setOnly] = useState<"all" | "problems">("all");
   const [filter, setFilter] = useState("");

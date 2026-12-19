@@ -96,8 +96,12 @@ export function useRecordImport(
       const result = await run(t("records.import.creating"), () =>
         createImport(recordType, mapping, read.file.rows),
       );
-      if (!result) return;
       recordListsRevision(recordListsRevision() + 1);
+      // Rows may have been created before the answer was lost, so a second Create could repeat them.
+      if (!result) {
+        toast.error(t("records.import.createFailed"));
+        return onClose();
+      }
       toast.success(t("records.import.created", { count: String(result.created), labelPlural }));
       if (result.problems.length === 0) return onClose();
       setCreated(result.created);

@@ -28,8 +28,6 @@ export interface ImportedRecordCreatorDependencies {
   setFields: Records["setFields"];
 }
 
-const ROW_FAILED = "Couldn’t create this row.";
-
 export function createImportedRecordCreator({
   transact,
   logger,
@@ -54,13 +52,15 @@ export function createImportedRecordCreator({
         return { created: true, problem: null };
       } catch (error) {
         const refusal = refusalOf(error, recordType, values);
-        const text = `Created without its custom fields: ${refusal.text}`;
-        return { created: true, problem: { ...refusal, code: "CUSTOM_FIELDS_NOT_SAVED", text } };
+        return { created: true, problem: { ...refusal, code: "CUSTOM_FIELDS_NOT_SAVED" } };
       }
     },
   };
 
-  /** A refused row's problem: the module's sentence, on the field it names when it has one. */
+  /**
+   * A refused row's problem: the module's sentence, on the field it names when it has one; no
+   * sentence for an unexpected failure, which the person reads as the row not being created.
+   */
   function refusalOf(
     error: unknown,
     recordType: RecordType,
@@ -68,7 +68,7 @@ export function createImportedRecordCreator({
   ): ImportProblem {
     if (!(error instanceof ApplicationError)) {
       logger.error({ err: error, recordType }, "Failed to create an imported record");
-      return { field: null, code: "RECORD_REFUSED", text: ROW_FAILED };
+      return { field: null, code: "RECORD_REFUSED", text: "" };
     }
     const [fieldError] = error.fieldErrors;
     const field = fieldError?.field.replace(/^fields\./, "");

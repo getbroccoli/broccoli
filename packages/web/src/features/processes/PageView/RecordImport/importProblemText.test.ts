@@ -27,3 +27,20 @@ it("shows the record type's own refusal as it is", () => {
     ),
   ).toBe("Another item has this reference.");
 });
+
+it("shows the record type's refusal as it is, and a row that failed without one", () => {
+  expect(importProblemText({ field: null, code: "RECORD_REFUSED", text: "Taken." }, labels)).toBe(
+    "Taken.",
+  );
+  expect(importProblemText({ field: null, code: "RECORD_REFUSED", text: "" }, labels)).toBe(
+    "Couldn’t create this row",
+  );
+});
+
+it("says a created row lost its custom fields, and why when the record type said", () => {
+  const lost = (text: string) =>
+    importProblemText({ field: null, code: "CUSTOM_FIELDS_NOT_SAVED", text }, labels);
+
+  expect(lost("No access.")).toBe("Created without its custom fields: No access.");
+  expect(lost("")).toBe("Created without its custom fields");
+});
