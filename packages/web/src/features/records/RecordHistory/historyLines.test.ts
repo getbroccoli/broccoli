@@ -145,6 +145,18 @@ it("labels a custom field missing from the description with its declaration id",
   expect(summary).toMatchObject({ kind: "changed", label: "example.territory" });
 });
 
+it("labels a custom field a page lists under its declaration id with that field's label", () => {
+  const territory = { key: "example.territory", label: "Territory", editor: "text" as const };
+  const fieldChange = change({ field: "fields.example.territory", newValue: "north" });
+
+  const summary = summaryOf(
+    { ...line, changes: [fieldChange] },
+    { ...description, fields: [...description.fields, { ...territory, format: (value) => value }] },
+  );
+
+  expect(summary).toMatchObject({ kind: "changed", label: "Territory" });
+});
+
 it("labels an unknown field in sentence case and leaves its values unformatted", () => {
   const fieldChange = change({
     field: "costCenter",
