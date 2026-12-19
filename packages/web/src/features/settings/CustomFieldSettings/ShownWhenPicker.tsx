@@ -6,9 +6,11 @@ import type { ShownWhenDraft } from "./customFieldDraft";
 import {
   type ShownRuleRecord,
   shownControllers,
+  shownByText,
   shownFieldLabel,
   shownText,
   shownValues,
+  stuckRuleText,
 } from "./shownRule";
 import { useLinkTitles } from "./useLinkTitles";
 
@@ -31,6 +33,15 @@ export function ShownWhenPicker({ record, fieldId, rule, disabled, onChange }: P
   const controllers = shownControllers(record, fieldId);
   const controller = controllers.find(({ id }) => id === rule?.field) ?? null;
   const titles = useLinkTitles(controller?.to);
+  const shownBy = fieldId && !rule ? shownByText(record, fieldId) : null;
+  if (shownBy) {
+    return (
+      <div className="flex flex-col gap-2 border-t border-border pt-6">
+        <p className="text-sm leading-none font-medium">{t("settings.customFields.shown.label")}</p>
+        <p className="text-[13px] text-muted-foreground">{shownBy}</p>
+      </div>
+    );
+  }
   if (controllers.length === 0 && !rule) return null;
   const values = shownValues(controller, titles, rule?.values ?? []);
   const toggle = (value: string, ticked: boolean) => {
@@ -90,7 +101,11 @@ export function ShownWhenPicker({ record, fieldId, rule, disabled, onChange }: P
           ))}
         </fieldset>
       )}
-      <p className="text-[13px] text-muted-foreground">{t("settings.customFields.shown.hint")}</p>
+      <p className="text-[13px] text-muted-foreground">
+        {rule && !controller
+          ? stuckRuleText(rule, record, titles)
+          : t("settings.customFields.shown.hint")}
+      </p>
     </div>
   );
 }

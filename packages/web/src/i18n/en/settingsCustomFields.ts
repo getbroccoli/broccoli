@@ -21,14 +21,21 @@ export const settingsCustomFieldsEn = {
   "settings.customFields.column.type": "Type",
   "settings.customFields.column.inList": "In the list",
   "settings.customFields.column.addedBy": "Added by",
-  "settings.customFields.column.shown": "Shown when",
+  "settings.customFields.column.shown": "Shown",
   "settings.customFields.shown.always": "Always",
   "settings.customFields.shown.rule": "{field} is {values}",
   "settings.customFields.shown.or": " or ",
   "settings.customFields.shown.label": "Show only when",
   "settings.customFields.shown.alwaysOption": "Always show",
-  "settings.customFields.shown.cannotDecide":
-    "{field} (can't decide now, so the field always shows)",
+  "settings.customFields.shown.cannotDecide": "{field} (can't decide now)",
+  "settings.customFields.shown.stuckInactive":
+    "{field} is inactive, so this field always shows, not only when {rule}. Make {field} active again, or pick Always show and save.",
+  "settings.customFields.shown.stuckSensitive":
+    "{field} is sensitive, so this field always shows, not only when {rule}. Make {field} not sensitive again, or pick Always show and save.",
+  "settings.customFields.shown.stuck":
+    "{field} can't decide now, so this field always shows, not only when {rule}. Pick Always show and save.",
+  "settings.customFields.shown.shownBy":
+    "Other fields show by this one ({fields}), so it always shows.",
   "settings.customFields.shown.values": "Values that show it",
   "settings.customFields.shown.hint":
     "Hidden values are kept, not deleted. This hides; it doesn't protect.",

@@ -162,6 +162,17 @@ it("updates the rule when its values change, and clears it with null", () => {
   });
 });
 
+it("sends a cached rule's new values without the cache's type name", () => {
+  const cached = { ...saved, shownWhen: { __typename: "FieldShownWhen", ...rightToWorkVisa } };
+  const draft = customFieldDraftOf(cached);
+  const shownWhen = draft.shownWhen && { ...draft.shownWhen, values: ["visa", "settled"] };
+
+  expect(customFieldUpdateInput(cached, { ...draft, shownWhen })).toEqual({
+    id: saved.id,
+    shownWhen: { field: "custom.rightToWork", values: ["visa", "settled"] },
+  });
+});
+
 it("orders saves so profiles lose the field before it stops being sensitive", () => {
   const field = { ...saved, sensitive: true };
   const profiles = { EMPLOYEE: { view: true, edit: false } };

@@ -100,3 +100,31 @@ function controllerOf(record: ShownRuleRecord, fieldId: string) {
     record.builtInFields.find((field) => field.name === fieldId)
   );
 }
+
+/** Which fields show by this one, as the drawer says in place of a picker; null when none does. */
+export function shownByText(record: ShownRuleRecord, fieldId: string): string | null {
+  const shownBy = record.fields.filter((field) => field.shownWhen?.field === fieldId);
+  if (shownBy.length === 0) return null;
+  return t("settings.customFields.shown.shownBy", {
+    fields: shownBy.map(({ label }) => label).join(", "),
+  });
+}
+
+/** Why a saved rule's field no longer decides, and what the admin can do about it. */
+export function stuckRuleText(
+  rule: ShownWhenDraft,
+  record: ShownRuleRecord,
+  titles: Readonly<Record<string, string>>,
+): string {
+  const field = record.fields.find(({ id }) => id === rule.field);
+  const key =
+    field?.active === false
+      ? "settings.customFields.shown.stuckInactive"
+      : field?.sensitive
+        ? "settings.customFields.shown.stuckSensitive"
+        : "settings.customFields.shown.stuck";
+  return t(key, {
+    field: shownFieldLabel(record, rule.field),
+    rule: shownText(rule, record, titles),
+  });
+}

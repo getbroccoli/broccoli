@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { shownControllers, shownText, shownValues } from "./shownRule";
+import { shownByText, shownControllers, shownText, shownValues, stuckRuleText } from "./shownRule";
 
 it("offers choice fields with options and link fields that have no rule, never the field itself", () => {
   expect(shownControllers(record, "custom.visaExpiry").map(({ id }) => id)).toEqual([
@@ -37,6 +37,27 @@ it("offers a choice's active options and the inactive ones the rule already name
   };
 
   expect(shownValues(controller, {}, ["gone"]).map(({ id }) => id)).toEqual(["visa", "gone"]);
+});
+
+it("names the fields that show by a field, and none for a field nothing shows by", () => {
+  expect(shownByText(record, "custom.rightToWork")).toBe(
+    "Other fields show by this one (Visa expiry), so it always shows.",
+  );
+  expect(shownByText(record, "custom.visaExpiry")).toBeNull();
+});
+
+it("says a saved rule no longer decides because its field is inactive", () => {
+  const inactive = {
+    ...record,
+    fields: record.fields.map((field) =>
+      field.id === "custom.rightToWork" ? { ...field, active: false } : field,
+    ),
+  };
+  const rule = { field: "custom.rightToWork", values: ["visa"] };
+
+  expect(stuckRuleText(rule, inactive, {})).toBe(
+    "Right to work is inactive, so this field always shows, not only when Right to work is Visa. Make Right to work active again, or pick Always show and save.",
+  );
 });
 
 const choice = (id: string, label: string) => ({ id, label, active: true });

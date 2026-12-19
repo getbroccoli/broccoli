@@ -161,6 +161,7 @@ function FieldRow({ row, record, modules }: RowProps) {
         </span>
         {rule && (
           <span className="block text-[13px] text-muted-foreground md:hidden">
+            {t("settings.customFields.shown.moduleRule")}{" "}
             <ShownRuleText rule={rule} record={record} />
           </span>
         )}

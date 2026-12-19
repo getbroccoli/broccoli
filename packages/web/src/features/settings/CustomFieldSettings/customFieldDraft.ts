@@ -75,7 +75,10 @@ export function customFieldDraftOf(
     sensitive: saved.sensitive,
     profiles: { ...profiles },
     options: saved.options.map(({ id, label, active }) => ({ id, label, active })),
-    shownWhen: saved.shownWhen ?? null,
+    // Only the rule's own keys: the cache's __typename would make the update input invalid.
+    shownWhen: saved.shownWhen
+      ? { field: saved.shownWhen.field, values: [...saved.shownWhen.values] }
+      : null,
   };
 }
 
