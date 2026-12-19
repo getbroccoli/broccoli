@@ -15,7 +15,7 @@
 
 ### What to change in your module
 
-- Nothing required. A page that uses `Note`, a sub-menu, or an icon on a button or sub-menu sets its catalog to `^0.1.49` and `broccoli.webSdk` to `^0.1.49`.
+- Nothing required. A page that uses `Note`, a sub-menu, or an icon on a button or sub-menu sets its catalog to `^0.1.50` and `broccoli.webSdk` to `^0.1.50`.
 
 ## 0.1.49
 

@@ -2,8 +2,8 @@ import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 
 import { STARTABLE_ITEM } from "./updateItem";
 
-/** The item page uses Note and a sub-menu, which the catalog added in 0.1.49. */
-const ITEM_CATALOG = "^0.1.49";
+/** The item page uses Note and a sub-menu, which the catalog added in 0.1.50. */
+const ITEM_CATALOG = "^0.1.50";
 
 const EDIT_CATALOG = "^0.1.7";
 

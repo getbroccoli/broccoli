@@ -41,9 +41,9 @@ afterAll(() => built?.[Symbol.dispose]());
 it("names Example, its SDK ranges, dependencies and entries in the packed manifest", () => {
   expect(manifest).toEqual({
     id: "acme.example",
-    version: "0.1.8",
-    sdk: "^0.1.51",
-    webSdk: "^0.1.49",
+    version: "0.1.9",
+    sdk: "^0.1.52",
+    webSdk: "^0.1.50",
     dependsOn: [],
     server: "server/index.mjs",
     web: "web/index.js",
@@ -104,7 +104,7 @@ it("ships the Example migration journal and every SQL file it lists", async () =
 it("exports the Example web module from the packed web entry", async () => {
   const { default: web } = (await import(join(unpacked, manifest.web))) as { default: unknown };
 
-  expect(web).toMatchObject({ id: "acme.example", webSdkRange: "^0.1.49" });
+  expect(web).toMatchObject({ id: "acme.example", webSdkRange: "^0.1.50" });
 });
 
 it("packs the Example entry, stylesheet and one lazy page chunk", () => {
