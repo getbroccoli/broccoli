@@ -5,14 +5,16 @@ import type {
   NotificationEmailTemplate,
 } from "@getbroccoli/sdk/notifications";
 
+import { assetRepository } from "../db";
 import { HOLDING_RECORD_TYPE } from "./names";
 import { readHolding } from "./readHolding";
 
 /** What the email to a new holder says. */
 interface HandedOutValues {
-  assetId: string;
   title: string;
   returnBy: string | null;
+  /** The holder's view. The management page when the asset's tag cannot be read. */
+  path: string;
 }
 
 /** The email a person gets when an asset is handed to them: what, until when, and a link to it. */
@@ -23,13 +25,24 @@ export function assetHandedOutEmail(orm: Orm): NotificationEmailTemplate<HandedO
       const holding = await readHolding(orm, recordId);
       if (!holding) return null;
       const { assetId, title, returnBy } = holding;
-      return { values: { assetId, title, returnBy }, senderName: null };
+      // The holding stores the composed title, not the tag the holder's page is addressed by.
+      const asset = (await assetRepository(orm).findByIds([assetId]))[0];
+      return {
+        values: {
+          title,
+          returnBy,
+          path: asset
+            ? `/my-inventory/${encodeURIComponent(asset.tag)}`
+            : `/inventory/assets/${assetId}`,
+        },
+        senderName: null,
+      };
     },
     render: renderHandedOut,
   };
 }
 
-function renderHandedOut({ assetId, title, returnBy }: HandedOutValues): NotificationEmailContent {
+function renderHandedOut({ title, returnBy, path }: HandedOutValues): NotificationEmailContent {
   const returnDay = returnBy && parseCalendarDate(returnBy);
   return {
     subject: `${title} was handed to you`,
@@ -38,7 +51,7 @@ function renderHandedOut({ assetId, title, returnBy }: HandedOutValues): Notific
       : [],
     action: {
       label: "Open asset",
-      path: `/inventory/assets/${assetId}`,
+      path,
       hint: "It opens in Broccoli once you sign in.",
     },
     reason: "you hold this asset",

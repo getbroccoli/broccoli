@@ -33,7 +33,7 @@ test("runs the module that npm create scaffolds", async () => {
         { recordType: "acme.parking.Booking" },
         { recordType: "acme.parking.Rules" },
       ]) as unknown,
-      appMenu: [{ path: "/spaces" }, { path: "/parking-rules" }],
+      appMenu: [{ path: "/spaces" }, { path: "/parking-rules" }, { path: "/my-inventory" }],
     },
   });
   const result = await orm.execute(

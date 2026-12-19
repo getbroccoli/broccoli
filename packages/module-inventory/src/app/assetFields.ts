@@ -39,7 +39,7 @@ export const PURCHASE_PRICE = "purchasePrice";
 
 export const ASSET_FIELDS: FieldDescription[] = [
   { name: "title", label: "Asset", kind: "text", searchable: true, sortable: true },
-  { name: "tag", label: "Tag", kind: "text", searchable: true, sortable: true },
+  { name: "tag", label: "Tag", kind: "text", searchable: true, sortable: true, filterable: true },
   {
     name: "model",
     label: "Model",
@@ -92,6 +92,24 @@ export const ASSET_FIELDS: FieldDescription[] = [
     filterable: true,
     sortable: true,
     pastTone: "NEGATIVE",
+  },
+  {
+    name: "supportContact",
+    label: "Support contact",
+    kind: "text",
+    formula: "model.supportContact",
+  },
+  {
+    name: "supportInstructions",
+    label: "Support instructions",
+    kind: "markdown",
+    formula: "model.supportInstructions",
+  },
+  {
+    name: "heldByYourReport",
+    label: "Held by your report",
+    kind: "boolean",
+    filterable: true,
   },
   { name: "location", label: "Location", kind: "link", to: "location", filterable: true },
   { name: "purchaseDate", label: "Purchase date", kind: "date", filterable: true, sortable: true },

@@ -17,6 +17,7 @@ import {
   waitForRun,
   type ChildLauncher,
 } from "#test/support";
+import { INVENTORY_MENU_WARNINGS } from "./inventoryMenuWarnings";
 
 test("declared migrations refuse a new entry before an applied entry as changed lineage", async ({
   databaseUrl,
@@ -113,6 +114,7 @@ preparedSandboxTest.for([
         state: "FAILED",
         failure,
         journals: [],
+        warnings: INVENTORY_MENU_WARNINGS,
         ...(failure === "APPLIED_MIGRATION_DIFFERS" ? { differs: "__drizzle_migrations" } : {}),
       },
     ]);

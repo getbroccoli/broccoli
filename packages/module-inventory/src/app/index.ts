@@ -14,6 +14,8 @@ export { assetHandedOutEmail } from "./assetHandedOut.email";
 export { assetTakenBackEmail } from "./assetTakenBack.email";
 export { holdingRecordType } from "./holdingRecordType";
 export { inventoryPage, OVERDUE } from "./inventoryPage";
+export { myAssetPage } from "./myAssetPage";
+export { myInventoryPage } from "./myInventoryPage";
 export { createModels, modelActions } from "./modelActions";
 export { modelPage } from "./modelPage";
 export { modelRecordType } from "./modelRecordType";

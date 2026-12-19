@@ -9,6 +9,7 @@ import {
   sandboxRuns,
   waitForRun,
 } from "#test/support";
+import { INVENTORY_MENU_WARNINGS } from "./inventoryMenuWarnings";
 
 test("the ready run records the journal counts from its child's release step", async ({
   live,
@@ -24,7 +25,11 @@ test("the ready run records the journal counts from its child's release step", a
   };
   expect(journals.length).toBeGreaterThan(0);
   const [run] = await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, prepared.runId));
-  expect(run?.migrations).toEqual({ releaseStep: "APPLIED", journals });
+  expect(run?.migrations).toEqual({
+    releaseStep: "APPLIED",
+    journals,
+    warnings: INVENTORY_MENU_WARNINGS,
+  });
 });
 
 test.for([

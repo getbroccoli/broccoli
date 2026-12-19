@@ -41,6 +41,14 @@ exampleTest(
         moduleId: "acme.example",
         section: "MAIN",
       },
+      {
+        id: "/my-inventory",
+        path: "/my-inventory",
+        label: "Inventory",
+        position: 40,
+        moduleId: "inventory",
+        section: "MAIN",
+      },
     ]);
     expect(await appPage(browser, "/assets")).toMatchObject({
       id: "/assets",
@@ -113,10 +121,19 @@ exampleTest(
   },
 );
 
-test("a Broccoli without the Example has no app pages", async ({ env }) => {
+test("a Broccoli without the Example still lists Inventory", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
 
-  expect(await appMenu(browser)).toEqual([]);
+  expect(await appMenu(browser)).toEqual([
+    {
+      id: "/my-inventory",
+      path: "/my-inventory",
+      label: "Inventory",
+      position: 40,
+      moduleId: "inventory",
+      section: "MAIN",
+    },
+  ]);
   expect(await appPage(browser, "/assets")).toBeNull();
 });
 
