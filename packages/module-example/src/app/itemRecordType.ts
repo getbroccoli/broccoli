@@ -172,7 +172,7 @@ const STATUS_LABELS: Record<(typeof ITEM_STATUSES)[number], string> = {
 
 const STATUS_OPTIONS = ITEM_STATUSES.map((id) => ({ id, label: STATUS_LABELS[id] }));
 
-const ITEM_FIELDS: FieldDescription[] = [
+export const ITEM_FIELDS: FieldDescription[] = [
   { name: "reference", label: "Reference", kind: "text", filterable: true },
   { name: "asset", label: "Asset", kind: "link", to: "acme.example.Asset", filterable: true },
   {
@@ -206,7 +206,13 @@ const ITEM_FIELDS: FieldDescription[] = [
     sortable: true,
   },
   { name: "done", label: "Done", kind: "boolean" },
-  { name: "members", label: "Members", kind: "people" },
+  // Members join once work starts, so screens and agents leave them out of a planned item.
+  {
+    name: "members",
+    label: "Members",
+    kind: "people",
+    shownWhen: { field: "status", values: ["active", "done"] },
+  },
 ];
 
 function itemRecord(item: Item): PortRecord {

@@ -148,7 +148,11 @@ export function useRecordList(props: RecordListProps, withAccess: boolean) {
       recordType,
       filter,
       search: query.search,
-      fields: rowFieldsOf(query.columns, [selectionField, checkField], createdBy),
+      fields: rowFieldsOf(
+        query.columns,
+        [selectionField, checkField, ...controllingFieldsOf(query.columns, fields)],
+        createdBy,
+      ),
       order: query.order,
       withAccess,
       withCreatedBy: createdBy,
@@ -207,6 +211,11 @@ function usePageCursor(queryKey: string) {
   const setAfter = (next: string | null) => setPosition({ queryKey, after: next });
   if (position.queryKey !== queryKey) setAfter(null);
   return { after, setAfter };
+}
+
+/** The fields that decide whether a column's field shows in a row, so a hidden one's cell stays empty. */
+function controllingFieldsOf(columns: readonly string[], fields: readonly ListField[]) {
+  return columns.map((name) => fields.find((field) => field.name === name)?.shownWhen?.field);
 }
 
 /** The fields a list's rows read: its columns, the fields its selection and check use, not who created them. */

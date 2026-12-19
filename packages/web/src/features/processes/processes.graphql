@@ -87,6 +87,10 @@ query RecordListType {
         label
         tone
       }
+      shownWhen {
+        field
+        values
+      }
     }
   }
 }

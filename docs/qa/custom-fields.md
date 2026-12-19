@@ -281,6 +281,20 @@ At 390 px, as the owner:
 - [ ] The warranty page fits the width, its date picker opens as a full-width popover, and Save is reachable.
 - [ ] Settings shows Assets in the Record picker, and the add drawer fills the width.
 
+## Shown when
+
+As the owner at 1440 px, with the example on as above.
+
+- [ ] Add on People "Right to work" (Choice: British, Settled status, Visa) and "Visa expiry" (Date, "Show as a column in the people list" on). In Visa expiry's drawer, "Show only when" reads "Always show"; picking Right to work lists British, Settled status and Visa as checkboxes with "Tick at least one value." and Save disabled; ticking Visa enables Save.
+- [ ] After Save, the "Shown" column reads "Right to work is Visa" for Visa expiry and "Always" for the other fields.
+- [ ] Opening Visa expiry again, ticking Settled status as well and saving shows "Right to work is Visa or Settled status" in the column.
+- [ ] Right to work's drawer has no picker under "Show only when"; it reads "Other fields show by this one (Visa expiry), so it always shows."
+- [ ] On a person without a Right to work, Custom fields has no Visa expiry. Picking British and saving still shows none. Picking Visa shows Visa expiry at once, before Save; set a date and Save.
+- [ ] Picking British again and saving hides Visa expiry; People shows that person's Visa expiry cell empty. Picking Visa again shows the date kept.
+- [ ] A task field with a rule hides and shows the same way on the task panel.
+- [ ] Making Right to work inactive shows Visa expiry on every person. Visa expiry's drawer reads "Right to work (can't decide now)" under "Show only when", with "Right to work is inactive, so this field always shows, not only when Right to work is Visa. Make Right to work active again, or pick Always show and save." below it; picking "Always show" and saving clears the rule, and the column reads "Always".
+- [ ] At 390 px, Settings shows the rule as the row's second line, "Shown only when Right to work is Visa", the drawer fills the width, and the panel shows or hides Visa expiry as above.
+
 ## Example off
 
 Restore `modules.ts` and restart the stack with `pnpm dev`, keeping the database.

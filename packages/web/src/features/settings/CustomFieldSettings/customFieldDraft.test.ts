@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 
 import {
+  canSave,
   canSaveNew,
   customFieldCreateInput,
   customFieldDraftOf,
@@ -23,6 +24,7 @@ it("starts editing from the saved field", () => {
       { id: "s", label: "S", active: true },
       { id: "m", label: "M", active: true },
     ],
+    shownWhen: null,
   });
 });
 
@@ -62,6 +64,16 @@ it("saves a new field only once its label has more than spaces", () => {
   expect(canSaveNew({ ...NEW_CUSTOM_FIELD_DRAFT, label: "Warranty end" })).toBe(true);
   expect(canSaveNew({ ...NEW_CUSTOM_FIELD_DRAFT, label: "" })).toBe(false);
   expect(canSaveNew({ ...NEW_CUSTOM_FIELD_DRAFT, label: "  " })).toBe(false);
+});
+
+it("saves a rule only once it ticks a value", () => {
+  const draft = { ...newDraft, shownWhen: { field: "custom.rightToWork", values: [] } };
+
+  expect(canSave(draft, { saved: false, changes: 1 })).toBe(false);
+  expect(canSave({ ...draft, shownWhen: rightToWorkVisa }, { saved: false, changes: 1 })).toBe(
+    true,
+  );
+  expect(canSave(draft, { saved: true, changes: 1 })).toBe(false);
 });
 
 it("has no update when nothing changed but spaces around the label", () => {
@@ -128,6 +140,39 @@ it("sends sensitive only when it changed", () => {
   });
 });
 
+it("creates a field shown only for the values its rule ticks", () => {
+  const draft = { ...newDraft, shownWhen: rightToWorkVisa };
+
+  expect(customFieldCreateInput("employee", draft)).toMatchObject({ shownWhen: rightToWorkVisa });
+});
+
+it("updates the rule when its values change, and clears it with null", () => {
+  const ruled = { ...saved, shownWhen: rightToWorkVisa };
+  const draft = customFieldDraftOf(ruled);
+  const widened = { field: "custom.rightToWork", values: ["visa", "settled"] };
+
+  expect(customFieldUpdateInput(ruled, draft)).toBeNull();
+  expect(customFieldUpdateInput(ruled, { ...draft, shownWhen: widened })).toEqual({
+    id: saved.id,
+    shownWhen: widened,
+  });
+  expect(customFieldUpdateInput(ruled, { ...draft, shownWhen: null })).toEqual({
+    id: saved.id,
+    shownWhen: null,
+  });
+});
+
+it("sends a cached rule's new values without the cache's type name", () => {
+  const cached = { ...saved, shownWhen: { __typename: "FieldShownWhen", ...rightToWorkVisa } };
+  const draft = customFieldDraftOf(cached);
+  const shownWhen = draft.shownWhen && { ...draft.shownWhen, values: ["visa", "settled"] };
+
+  expect(customFieldUpdateInput(cached, { ...draft, shownWhen })).toEqual({
+    id: saved.id,
+    shownWhen: { field: "custom.rightToWork", values: ["visa", "settled"] },
+  });
+});
+
 it("orders saves so profiles lose the field before it stops being sensitive", () => {
   const field = { ...saved, sensitive: true };
   const profiles = { EMPLOYEE: { view: true, edit: false } };
@@ -185,7 +230,10 @@ const newDraft = {
   sensitive: false,
   profiles: {},
   options: [],
+  shownWhen: null,
 };
+
+const rightToWorkVisa = { field: "custom.rightToWork", values: ["visa"] };
 
 const saved = {
   id: "custom.tShirtSize",

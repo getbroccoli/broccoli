@@ -25,6 +25,7 @@ const type = {
       default: null,
       currency: null,
       anyCurrency: false,
+      shownWhen: null,
       options: [{ id: "in_progress", label: "In progress", tone: null }],
     },
   ],
@@ -72,6 +73,7 @@ it.for([
     default: null,
     currency: null,
     anyCurrency: false,
+    shownWhen: null,
     options: [],
   };
   expect(historyDescriptionOf({ ...type, fields: [field] }, today).fields[0]!.format(stored)).toBe(
@@ -93,6 +95,7 @@ const dateTimeField: RecordListTypeQuery["recordTypes"][number]["fields"][number
   default: null,
   currency: null,
   anyCurrency: false,
+  shownWhen: null,
   options: [],
 };
 

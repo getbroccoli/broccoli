@@ -188,6 +188,10 @@ fragment CustomFieldReading on CustomFieldValue {
       label
       active
     }
+    shownWhen {
+      field
+      values
+    }
   }
   valueJson
 }

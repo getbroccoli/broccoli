@@ -217,6 +217,20 @@ it.for([
   );
 });
 
+it("refuses a rule naming a field that is not a choice or link", () => {
+  const notes = {
+    ...textField("notes", "Notes"),
+    shownWhen: { field: "reference", values: ["x"] },
+  };
+  const port = { ...jobPort, fields: [...jobPort.fields, notes] };
+
+  expect(() => checkRecordPorts([fleet({ [job]: { ...jobRegistration, port } })])).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job field notes shows when reference holds x, which is not a choice option or link of a field without a rule.",
+    ),
+  );
+});
+
 it("requires the title to name a text field", () => {
   const port = {
     ...jobPort,

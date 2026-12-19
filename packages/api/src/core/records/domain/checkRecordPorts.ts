@@ -1,4 +1,4 @@
-import type { CustomFieldDeclaration } from "@getbroccoli/sdk/customFields";
+import type { CustomFieldDeclaration, FieldShownWhen } from "@getbroccoli/sdk/customFields";
 import type {
   FieldDescription,
   RecordPort,
@@ -251,8 +251,23 @@ function checkPort(
     if (fieldReason) throw refuse(`field ${field.name} ${fieldReason}`);
     if (field.groupable && !port.groups)
       throw refuse(`marks ${field.name} groupable without groups`);
+    if (field.shownWhen && !decides(port.fields, field.shownWhen)) {
+      const { field: name, values } = field.shownWhen;
+      throw refuse(
+        `field ${field.name} shows when ${name} holds ${values.join(", ")}, which is not a choice option or link of a field without a rule`,
+      );
+    }
   }
   if (!port.fields.some((field) => field.name === port.title && field.kind === "text")) {
     throw refuse(`names title ${port.title}, which is not one of its text fields`);
   }
+}
+
+/** Whether a rule names a link, or a choice and its options, among the port's fields without a rule. */
+function decides(fields: readonly FieldDescription[], rule: FieldShownWhen): boolean {
+  const controller = fields.find(({ name }) => name === rule.field);
+  if (!controller || controller.shownWhen || rule.values.length === 0) return false;
+  if (controller.kind === "link") return true;
+  const ids = controller.options?.map(({ id }) => id) ?? [];
+  return controller.kind === "choice" && rule.values.every((value) => ids.includes(value));
 }

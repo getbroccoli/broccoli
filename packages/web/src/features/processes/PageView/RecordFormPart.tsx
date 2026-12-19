@@ -1,4 +1,5 @@
 import { type ComponentRenderProps, useBoundProp, useStateStore } from "@json-render/react";
+import { isFieldShown } from "@getbroccoli/sdk/customFields";
 import { cn } from "@getbroccoli/web-sdk/ui";
 import { use, useEffect, useId, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -175,8 +176,9 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
           pageTitle.host,
         )}
       {record.fields
-        // A formula field reads the linked record, so a form neither shows nor sends it.
+        // A form never shows a formula field; a field shows by the values as edited.
         .filter((field) => field !== titleField && !field.formula)
+        .filter((field) => isFieldShown(field, { ...record.values, ...values }))
         .map((field) => (
           <div
             key={`${id}-${field.name}`}

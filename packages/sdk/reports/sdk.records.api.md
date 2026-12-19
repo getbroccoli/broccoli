@@ -66,6 +66,7 @@ export interface FieldDescription {
     options?: readonly FieldOption[];
     required?: boolean;
     searchable?: boolean;
+    shownWhen?: FieldShownWhen;
     // (undocumented)
     sortable?: boolean;
     to?: string;

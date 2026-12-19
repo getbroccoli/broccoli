@@ -1,7 +1,7 @@
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 
-import type { CustomFieldValues } from "../customFields";
+import type { CustomFieldValues, FieldShownWhen } from "../customFields";
 import type { CalendarDate } from "../dates";
 import type { Connection, Orm, PageArgs, Tx } from "../db";
 import type { PermissionObject, SecurityContext, Subject } from "../security";
@@ -302,6 +302,11 @@ export interface FieldDescription {
    * expression in `expressions`.
    */
   formula?: string;
+  /**
+   * Shows the field only while another choice or link field of the record holds one of these
+   * values; forms, record pages and agents read it with `isFieldShown`. Absent: always shown.
+   */
+  shownWhen?: FieldShownWhen;
 }
 
 /** One value a choice field offers. */

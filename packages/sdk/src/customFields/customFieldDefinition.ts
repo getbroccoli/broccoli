@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { type FieldShownWhen, fieldShownWhenSchema } from "./fieldShown";
+
 /** The kinds of value a custom field holds. */
 export const CUSTOM_FIELD_TYPES = [
   "text",
@@ -30,6 +32,8 @@ export interface CustomFieldDeclaration {
   active?: boolean;
   /** A choice's options, at least one; none for other types. */
   options?: { id: string; label: string; position: number; active?: boolean }[];
+  /** Shows the field only while another field of the record holds one of these values. */
+  shownWhen?: FieldShownWhen;
 }
 
 /** A custom field with its defaults applied. */
@@ -44,6 +48,8 @@ export interface CustomFieldDefinition {
   active: boolean;
   /** Empty for types other than choice. */
   options: CustomFieldOption[];
+  /** Absent: the field always shows. */
+  shownWhen?: FieldShownWhen;
 }
 
 /** One option of a choice; an inactive one stays on the records that hold it and can't be picked. */
@@ -75,7 +81,7 @@ const optionSchema = z.strictObject({
   active: z.boolean().default(true),
 });
 
-/** Parses a declaration, options in position order; refuses options on a type other than choice, a choice without any, and repeated option ids. */
+/** Parses a declaration, options in position order; refuses options on a type other than choice, a choice without any, repeated option ids, and a rule on the field itself. */
 export const customFieldDeclarationSchema: z.ZodType<
   CustomFieldDefinition,
   CustomFieldDeclaration
@@ -90,6 +96,7 @@ export const customFieldDeclarationSchema: z.ZodType<
     sensitive: z.boolean().default(false),
     active: z.boolean().default(true),
     options: z.array(optionSchema).default([]),
+    shownWhen: fieldShownWhenSchema.optional(),
   })
   .refine(
     ({ type, options }) =>
@@ -97,6 +104,7 @@ export const customFieldDeclarationSchema: z.ZodType<
       new Set(options.map(({ id }) => id)).size === options.length,
     { path: ["options"] },
   )
+  .refine(({ id, shownWhen }) => shownWhen?.field !== id, { path: ["shownWhen"] })
   .transform((field) => ({
     ...field,
     options: field.options.toSorted((a, b) => a.position - b.position),

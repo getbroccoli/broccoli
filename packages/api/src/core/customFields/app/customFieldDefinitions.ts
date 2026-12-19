@@ -1,3 +1,4 @@
+import type { Logger } from "@getbroccoli/sdk";
 import type { Transact, Tx } from "@getbroccoli/sdk/db";
 import type {
   FieldChange,
@@ -19,6 +20,7 @@ import {
   historyField,
   type ProcessFieldUses,
   SETTINGS_MODULE,
+  withValidShownRules,
 } from "../domain";
 import { offeredBy } from "./withProcessFields";
 
@@ -109,12 +111,13 @@ interface DefinitionDependencies {
     changes: readonly ProfileGrantsChange[],
   ) => Promise<void>;
   transact: Transact;
+  logger: Logger;
 }
 
 export function createCustomFieldDefinitions(
   dependencies: DefinitionDependencies,
 ): CustomFieldDefinitions {
-  const { declared, recordTypes, transact } = dependencies;
+  const { declared, recordTypes, transact, logger } = dependencies;
   const isServed = servedBy(declared);
   // Served only once a load succeeded, so a refused start exposes none.
   let served: readonly CustomField[] = [];
@@ -133,7 +136,20 @@ export function createCustomFieldDefinitions(
       return decided;
     });
     known = decided.next;
-    served = decided.next.filter((field) => isServed(field) && field.active).toSorted(byPosition);
+    const active = decided.next.filter((field) => isServed(field) && field.active);
+    const { fields, ignored } = withValidShownRules(
+      active,
+      (recordType) => recordTypes[recordType]?.customFields?.builtInFields ?? [],
+    );
+    if (ignored.length > 0) {
+      const rules = active.flatMap(({ id, recordType, shownWhen }) =>
+        ignored.includes(id)
+          ? [{ fieldId: id, recordType, controllingFieldId: shownWhen?.field }]
+          : [],
+      );
+      logger.warn({ rules }, "Ignored rules that cannot decide: wrong field or option");
+    }
+    served = fields.toSorted(byPosition);
     return decided.result;
   };
   return {

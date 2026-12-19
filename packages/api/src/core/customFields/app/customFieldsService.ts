@@ -173,6 +173,7 @@ export function createCustomFields({
     processes,
     appendFieldNamesRemoved,
     transact,
+    logger,
   });
   const settings = createCustomFieldSettingsService({ definitions, logger });
   const change: CustomFields["change"] = (ctx, tx, input) =>
