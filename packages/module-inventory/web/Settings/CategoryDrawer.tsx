@@ -1,6 +1,7 @@
 import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   Button,
+  FieldError,
   Input,
   Label,
   Sheet,
@@ -8,8 +9,8 @@ import {
   SheetTitle,
   Switch,
 } from "@getbroccoli/web-sdk/ui";
-import { X } from "@phosphor-icons/react";
-import { type FormEvent, useState } from "react";
+import { Tag, X } from "@phosphor-icons/react";
+import { type FormEvent, type RefObject, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -41,6 +42,7 @@ export function CategoryDrawer({ category, onClose }: Props) {
   const failure = called.payloadError
     ? actionMessage(new PayloadFailure(called.payloadError), t("settings.inventory.saveFailed"))
     : (called.error?.message ?? null);
+  const nameInput = useRef<HTMLInputElement>(null);
   const close = () => !called.loading && onClose();
 
   const save = async (event: FormEvent) => {
@@ -64,7 +66,7 @@ export function CategoryDrawer({ category, onClose }: Props) {
 
   return (
     <Sheet open onOpenChange={(open) => !open && close()}>
-      <SheetContent aria-describedby={undefined} className={SHEET}>
+      <SheetContent aria-describedby={undefined} className={SHEET} initialFocus={nameInput}>
         <form onSubmit={(event) => void save(event)} className="flex min-h-0 flex-1 flex-col">
           <DrawerHeader
             title={category?.name ?? t("settings.inventory.add")}
@@ -72,7 +74,13 @@ export function CategoryDrawer({ category, onClose }: Props) {
             onClose={close}
           />
           <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 py-6">
-            <NameField name={name} disabled={called.loading} onChange={setName} />
+            <NameField
+              name={name}
+              disabled={called.loading}
+              error={failure ?? undefined}
+              inputRef={nameInput}
+              onChange={setName}
+            />
             {category && (
               <div className="flex items-center gap-3">
                 <Switch
@@ -85,11 +93,6 @@ export function CategoryDrawer({ category, onClose }: Props) {
               </div>
             )}
             {category && <ShownFields category={category} />}
-            {failure && (
-              <p role="alert" className="text-sm text-destructive">
-                {failure}
-              </p>
-            )}
           </div>
           <footer className="flex justify-end gap-3 border-t border-border px-6 py-3">
             <Button type="button" variant="outline" disabled={called.loading} onClick={close}>
@@ -116,6 +119,9 @@ function DrawerHeader({
 }) {
   return (
     <header className="flex items-start gap-4 border-b border-border px-6 py-5">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+        <Tag aria-hidden />
+      </span>
       <div className="min-w-0 flex-1">
         <SheetTitle className="truncate">{title}</SheetTitle>
         {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
@@ -136,10 +142,14 @@ function DrawerHeader({
 function NameField({
   name,
   disabled,
+  error,
+  inputRef,
   onChange,
 }: {
   name: string;
   disabled: boolean;
+  error: string | undefined;
+  inputRef: RefObject<HTMLInputElement | null>;
   onChange: (name: string) => void;
 }) {
   return (
@@ -147,12 +157,16 @@ function NameField({
       <Label htmlFor="category-name">{t("settings.inventory.name")}</Label>
       <Input
         id="category-name"
+        ref={inputRef}
         required
         maxLength={60}
         value={name}
         disabled={disabled}
+        aria-invalid={error !== undefined}
+        aria-describedby={error ? "category-name-error" : undefined}
         onChange={(event) => onChange(event.target.value)}
       />
+      <FieldError id="category-name-error" message={error} />
     </div>
   );
 }
@@ -161,6 +175,9 @@ function ShownFields({ category }: { category: CategoryRow }) {
   return (
     <div className="flex flex-col gap-3">
       <h3 className="text-sm font-medium">{t("settings.inventory.shown")}</h3>
+      {category.fields.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t("settings.inventory.fields.none")}</p>
+      )}
       {category.fields.length > 0 && (
         <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
           {category.fields.map((field) => (
