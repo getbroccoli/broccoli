@@ -34,7 +34,11 @@ export function importProblemText(
       return text || t("records.import.problem.notCreated");
     case "LINKED_RECORD_REFUSED":
       return text
-        ? t("records.import.problem.linkedRefusedBecause", params)
+        ? // A pill reads as a label, so the module's sentence loses its full stop.
+          t("records.import.problem.linkedRefusedBecause", {
+            ...params,
+            cell: text.replace(/\.$/, ""),
+          })
         : t("records.import.problem.linkedRefused", params);
     case "CUSTOM_FIELDS_NOT_SAVED":
       return text
