@@ -20,7 +20,7 @@ it("builds labels in the asked order", () => {
       id: "a",
       recordType: "inventory.Asset",
       title: "Aeron · 00001",
-      valuesJson: { tag: "00001", model: { title: "Aeron" } },
+      valuesJson: { tag: "00001", model: { title: "Aeron Chair" } },
     },
     {
       id: "b",
@@ -40,7 +40,7 @@ it("builds labels in the asked order", () => {
     {
       id: "a",
       tag: "00001",
-      model: "Aeron",
+      model: "Aeron Chair",
       address: "https://acme.example/inventory/assets/a",
     },
   ]);
