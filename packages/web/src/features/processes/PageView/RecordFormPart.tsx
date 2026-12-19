@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 
 import type { PersonOption } from "@/features/employees";
 
-import { formPersonName, type ListField } from "./listField";
+import { formPersonName, hasValue, type ListField } from "./listField";
 import { changedFieldsOf } from "./changedFieldsOf";
 import { DiscardPrompt } from "./DiscardPrompt";
 import { DraftUploads } from "./draftUploads";
@@ -101,6 +101,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   const values = form === undefined ? start : { ...start, ...form };
   const changed = changedFieldsOf(start, values).length > 0;
   const locked = asYouGo ? fieldSave.saving : buttonSave.saving;
+  const readOnly = (asYouGo || withButtons) && !record.canUpdate;
   const personOf = (id: string) => picked.get(id) ?? record.labels.people.get(id);
   const describe = (field: ListField) => (error: PageFieldError) =>
     fieldErrorText(error, { choice: field.kind === "CHOICE", value: values[field.name] ?? null });
@@ -179,6 +180,9 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
         // A form never shows a formula field; a field shows by the values as edited.
         .filter((field) => field !== titleField && !field.formula)
         .filter((field) => isFieldShown(field, { ...record.values, ...values }))
+        // A form its viewer may not change leaves out an empty field, as a detail does: one hidden
+        // from them reads as empty too.
+        .filter((field) => !readOnly || hasValue(values[field.name]))
         .map((field) => (
           <div
             key={`${id}-${field.name}`}
@@ -199,7 +203,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
               hint={hints?.[field.name]}
               shown={(id) => formPersonName(personOf(id), record.labels.peopleLoading)}
               personOf={personOf}
-              disabled={(asYouGo || withButtons) && (!record.canUpdate || locked)}
+              disabled={readOnly || ((asYouGo || withButtons) && locked)}
               onChange={(value) => edit(field, value)}
               commitMoney={moneyCommitRef(field)}
               onImagePendingChange={(pending) =>
