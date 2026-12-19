@@ -64,7 +64,7 @@ export const exampleModule = defineModule({
   sdkRange: manifest.sdk,
   dependsOn: manifest.dependsOn,
   create: ({ orm, employees, records, logger }: ExampleDependencies) => {
-    const items = { ...itemRecordType(orm), create: createItems(records) };
+    const items = { ...itemRecordType(orm), create: createItems(employees, records) };
     return {
       name: manifest.id,
       recordTypes: {

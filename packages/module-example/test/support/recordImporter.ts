@@ -50,5 +50,5 @@ export async function recordImporter(
   });
   const grants = [...[profile].flat().flatMap(grantsOf), ...(options.grants ?? [])];
   const owner = signedIn(orm, { employeeId, grants });
-  return { imports, owner, employeeId, ports };
+  return { imports, owner, employeeId, ports, recordTypes };
 }

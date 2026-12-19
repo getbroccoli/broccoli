@@ -1,6 +1,12 @@
 import type { FieldDescription } from "@getbroccoli/sdk/records";
 
-import type { ImportColumns, ImportRowReview, NewLinkedRecord } from "./recordImport";
+import {
+  IMPORTABLE_KINDS,
+  type ImportColumns,
+  type ImportField,
+  type ImportRowReview,
+  type NewLinkedRecord,
+} from "./recordImport";
 
 /**
  * Per link or person field, the ids each cell text names: the linked records whose title is the
@@ -59,4 +65,30 @@ export function newLinkedRecords(rows: readonly ImportRowReview[]): NewLinkedRec
 /** What names one new linked record across rows: its link field and title. */
 export function newRecordKey({ field, title }: Pick<NewLinkedRecord, "field" | "title">): string {
   return JSON.stringify([field, title]);
+}
+
+/**
+ * The columns that fill a new record of `link`'s type: each of its `fields` named in `extras` that
+ * its create takes and an import can fill, as `<link>.<field>`.
+ */
+export function newRecordFields(
+  link: FieldDescription,
+  linked: {
+    fields: readonly FieldDescription[];
+    creates: readonly string[];
+    extras: readonly string[];
+  },
+): ImportField[] {
+  return linked.fields
+    .filter(
+      ({ name, kind }) =>
+        linked.extras.includes(name) && linked.creates.includes(name) && IMPORTABLE_KINDS.has(kind),
+    )
+    .map((field) => ({
+      ...field,
+      name: `${link.name}.${field.name}`,
+      label: `${link.label} ${field.label.toLowerCase()}`,
+      required: false,
+      ofNewRecord: { link: link.name, field: field.name },
+    }));
 }

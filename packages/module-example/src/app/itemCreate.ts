@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ApplicationError } from "@getbroccoli/sdk";
 import type { Tx } from "@getbroccoli/sdk/db";
+import type { Employees } from "@getbroccoli/sdk/employees";
 import type { RecordCreate, Records } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
@@ -37,7 +38,7 @@ const REFUSALS: Record<string, string> = {
  * the caller's own unshared item, which their grants must let them create. An import names its asset
  * by name and may add the assets no name matches; it names its coordinator by work email.
  */
-export function createItems(records: Records): RecordCreate {
+export function createItems(employees: Employees, records: Records): RecordCreate {
   return {
     fields: Object.keys(ITEM_VALUES.shape),
     createsMissing: { asset: [] },
@@ -53,6 +54,7 @@ export function createItems(records: Records): RecordCreate {
       const values = parsedValues(input);
       await requireFreeReference(ctx, tx, null, values.reference);
       if (values.asset) await assetChange(assetRepository(tx), ctx, null, values.asset);
+      if (values.coordinator) await requirePerson(employees, tx, values.coordinator);
       const item = await itemRepository(tx).insert({
         reference: values.reference,
         assigneeId,
@@ -83,5 +85,12 @@ function parsedValues(input: Readonly<Record<string, unknown>>) {
   const field = String(parsed.error.issues[0]?.path[0] ?? "");
   throw new ApplicationError("INVALID_INPUT", REFUSALS[field] ?? "This item is not valid.", [
     { field, code: "invalid" },
+  ]);
+}
+
+async function requirePerson(employees: Employees, tx: Tx, id: string) {
+  if ((await employees.trusted(tx).read([id])).has(id)) return;
+  throw new ApplicationError("INVALID_INPUT", REFUSALS.coordinator!, [
+    { field: "coordinator", code: "not_found" },
   ]);
 }

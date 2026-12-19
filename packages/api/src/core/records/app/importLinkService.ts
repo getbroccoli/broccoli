@@ -11,6 +11,7 @@ import type { SecurityContext } from "@getbroccoli/sdk/security";
 import {
   importCellTexts,
   IMPORTABLE_KINDS,
+  newRecordFields,
   registrationOf,
   type ImportColumns,
   type ImportField,
@@ -25,7 +26,7 @@ import { portGranted, takesImports } from "./recordPortService";
 export interface ImportLinkService {
   /**
    * The port's fields a cell can fill: those the type creates records with or its custom fields.
-   * A link that creates missing records does so only for a caller who may create them, and adds
+   * A link that creates missing records does so only for a caller who may read and create them, and adds
    * the linked type's fields it declares. The title field needs a value, as every record shows one.
    */
   importFields(
@@ -51,13 +52,6 @@ export function createImportLinkService({
   registry,
   employees,
 }: ImportLinkDependencies): ImportLinkService {
-  const creatableLink = async (ctx: SecurityContext, field: FieldDescription) => {
-    if (field.to === undefined) return undefined;
-    const recordType = field.to as RecordType;
-    const linked = registrationOf(registry, recordType);
-    if (!linked || !takesImports(linked)) return undefined;
-    return (await portGranted(ctx, recordType, linked, "create")) ? linked : undefined;
-  };
   return {
     async importFields(ctx, registration, customIds) {
       const port = registration.port!;
@@ -73,7 +67,14 @@ export function createImportLinkService({
           fields.push(named);
           continue;
         }
-        fields.push({ ...named, createsMissing: true }, ...newRecordFields(field, linked, extras));
+        fields.push(
+          { ...named, createsMissing: true },
+          ...newRecordFields(field, {
+            fields: linked.port!.fields,
+            creates: linked.create!.fields,
+            extras,
+          }),
+        );
       }
       return fields;
     },
@@ -89,6 +90,17 @@ export function createImportLinkService({
       return matches;
     },
   };
+
+  /** The type `field` links to when the caller may read and create its records, which an import may add. */
+  async function creatableLink(ctx: SecurityContext, field: FieldDescription) {
+    if (field.to === undefined) return undefined;
+    const recordType = field.to as RecordType;
+    const linked = registrationOf(registry, recordType);
+    if (!linked || !takesImports(linked)) return undefined;
+    const granted = async (action: "read" | "create") =>
+      portGranted(ctx, recordType, linked, action);
+    return (await granted("read")) && (await granted("create")) ? linked : undefined;
+  }
 
   /** How to find the ids a cell of `field` names, or none when the caller may not read them. */
   async function matcher(ctx: SecurityContext, field: FieldDescription) {
@@ -114,26 +126,6 @@ export function createImportLinkService({
 
 /** Enough matches per page that a name rarely needs a second one. */
 const PAGE = 100;
-
-/** The linked type's fields an import's columns may fill for a new linked record, by `link.field`. */
-function newRecordFields(
-  link: FieldDescription,
-  linked: RecordTypeRegistration,
-  extras: readonly string[],
-): ImportField[] {
-  const creates = new Set(linked.create!.fields);
-  return linked
-    .port!.fields.filter(
-      ({ name, kind }) => extras.includes(name) && creates.has(name) && IMPORTABLE_KINDS.has(kind),
-    )
-    .map((field) => ({
-      ...field,
-      name: `${link.name}.${field.name}`,
-      label: `${link.label} ${field.label}`,
-      required: false,
-      ofNewRecord: { link: link.name, field: field.name },
-    }));
-}
 
 /** The ids of the listed items `isMatch` accepts, reading pages until two are found or none are left. */
 async function exactIds<T extends { id: string }>(

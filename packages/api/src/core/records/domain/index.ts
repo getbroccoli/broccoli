@@ -76,6 +76,7 @@ export {
   importCellTexts,
   newLinkedRecords,
   newRecordKey,
+  newRecordFields,
   type ImportCellTexts,
   type ImportMatches,
 } from "./importMatches";

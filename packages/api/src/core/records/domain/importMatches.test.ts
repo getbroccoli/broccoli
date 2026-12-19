@@ -1,7 +1,7 @@
 import type { FieldDescription } from "@getbroccoli/sdk/records";
 import { describe, expect, it } from "vitest";
 
-import { importCellTexts, newLinkedRecords } from "./importMatches";
+import { importCellTexts, newLinkedRecords, newRecordFields } from "./importMatches";
 
 const model: FieldDescription = { name: "model", label: "Model", kind: "link", to: "acme.Model" };
 const holder: FieldDescription = { name: "holder", label: "Holder", kind: "person" };
@@ -37,5 +37,31 @@ describe("newLinkedRecords", () => {
     ]);
 
     expect(records).toEqual([pump]);
+  });
+});
+
+describe("newRecordFields", () => {
+  it("adds a column for each extra field a new linked record's create takes and an import can fill", () => {
+    const linked = {
+      fields: [
+        { name: "manufacturer", label: "Manufacturer", kind: "text" as const },
+        { name: "notes", label: "Notes", kind: "text" as const },
+        { name: "tags", label: "Tags", kind: "labels" as const },
+      ],
+      creates: ["name", "manufacturer", "tags"],
+      extras: ["manufacturer", "notes", "tags"],
+    };
+
+    const fields = newRecordFields(model, linked);
+
+    expect(fields).toEqual([
+      {
+        name: "model.manufacturer",
+        label: "Model manufacturer",
+        kind: "text",
+        required: false,
+        ofNewRecord: { link: "model", field: "manufacturer" },
+      },
+    ]);
   });
 });
