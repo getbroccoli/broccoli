@@ -64,6 +64,7 @@ export interface FieldDescription {
     label: string;
     name: string;
     options?: readonly FieldOption[];
+    pastTone?: "NEGATIVE";
     required?: boolean;
     searchable?: boolean;
     shownWhen?: FieldShownWhen;
@@ -77,6 +78,7 @@ export type FieldKind = "text" | "number" | "money" | "date" | "datetime" | "boo
 
 // @public
 export interface FieldOption {
+    icon?: string;
     // (undocumented)
     id: string;
     // (undocumented)

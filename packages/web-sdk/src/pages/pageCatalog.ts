@@ -3,6 +3,7 @@ import { z } from "zod";
 // eslint-disable-next-line broccoliImports/import-rules -- the package's own metadata, outside its source folders.
 import packageJson from "../../package.json" with { type: "json" };
 import { inputFormPropsSchema } from "./inputForm";
+import { dynamicText, stateReadSchema } from "./textSchema";
 
 /** The page catalog's version: the web SDK's, since the catalog ships with it. A page names the range it was written for. */
 export const PAGE_CATALOG_VERSION: string = packageJson.version;
@@ -32,20 +33,8 @@ const recordListFilterSchema = z
   .strict();
 
 /** A page state path to read. */
-const stateReadSchema = z.object({ $state: z.string() }).strict();
-
 /** A page state path to read and write. */
 const stateBindingSchema = z.object({ $bindState: z.string() }).strict();
-
-/** A text the page holds, written as `text`, or one it reads from its state or from the item a repeat shows. */
-function dynamicText(text: z.ZodString) {
-  return z.union([
-    text,
-    stateReadSchema,
-    z.object({ $item: z.string() }).strict(),
-    z.object({ $index: z.literal(true) }).strict(),
-  ]);
-}
 
 const dynamicTextSchema = dynamicText(z.string());
 
@@ -243,12 +232,19 @@ export const PAGE_CATALOG = {
     description:
       'A button that runs its `on.press` binding\'s action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: "update"` with `recordId`) or add a record of that type (`access: "create"`). Use `access: "delete"` with `recordId` for a viewer who may delete the record (`^0.1.24`). The `destructive` variant (`^0.1.24`) marks an action such as deletion. While the call its press runs is under way, it shows a spinner. With `shownWhen` (`^0.1.49`), it shows only while the record\'s field `field` holds one of `values`, as the viewer reads it; give the page action it calls the same `shownWhen`, so the server refuses a call while the button is hidden.',
   },
+  Note: {
+    props: z.object({ text: dynamicText(z.string().trim().min(1).max(500)) }).strict(),
+    takesChildren: false,
+    events: [],
+    description:
+      "An info line (`^0.1.49`): an information icon and the text, such as who is told when the page acts. It changes nothing. The text may be literal or read from the page's state.",
+  },
   Menu: {
     props: z.object({ label: z.string().trim().min(1).optional() }).strict(),
     takesChildren: true,
     events: [],
     description:
-      'An overflow menu (`^0.1.24`) of Button children in the Page actions or RecordList actions and bulkActions slots. Its screen-reader label defaults to "More actions". Each shown Button is a menu item with its own press action.',
+      'An overflow menu (`^0.1.24`) of Button children, or of one sub-menu (`^0.1.49`), in the Page actions or RecordList actions and bulkActions slots. Its screen-reader label defaults to "More actions". Each shown Button is a menu item with its own press action. A Menu child is a sub-menu: its label is the item, with a ›, and its Buttons open beside it. A sub-menu needs a label and holds only Buttons.',
   },
   Dialog: {
     props: z

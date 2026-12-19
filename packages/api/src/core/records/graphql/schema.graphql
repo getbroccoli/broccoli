@@ -369,6 +369,8 @@ type FieldDescriptionInfo {
   formula: String
   "Shows the field only while another field of the record holds one of these values; null shows it always."
   shownWhen: FieldShownWhen
+  "How a date before today reads; null for other fields and for a date that stays plain."
+  pastTone: FieldPastTone
 }
 
 "A field shows only while the named field of the same record holds one of these values; hidden values are kept."
@@ -386,6 +388,12 @@ type RecordGroup {
   count: Int!
   "A person group's full name; null for other kinds and for the records without one."
   label: String
+}
+
+"How a date before today reads. Today and later stay plain."
+enum FieldPastTone {
+  "Red."
+  NEGATIVE
 }
 
 "How a choice option reads in colour."
@@ -417,6 +425,8 @@ type FieldOption {
   label: String!
   "How the option reads in colour; null when it shows as plain text."
   tone: FieldOptionTone
+  "A Phosphor icon name shown before the label; null when the option has none."
+  icon: String
 }
 
 "A record as screens see it."

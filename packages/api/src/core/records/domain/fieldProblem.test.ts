@@ -118,6 +118,26 @@ it.for<{ field: FieldDescription; problem: string }>([
     },
     problem: "has to, which only a link field has",
   },
+  {
+    field: { name: "notes", label: "Notes", kind: "text", pastTone: "NEGATIVE" },
+    problem: "has pastTone, which only a date field has",
+  },
+  {
+    field: {
+      name: "due",
+      label: "Due",
+      kind: "date",
+      pastTone: "POSITIVE",
+    } as unknown as FieldDescription,
+    problem: "has pastTone POSITIVE, which is not NEGATIVE",
+  },
+  {
+    field: {
+      ...stage,
+      options: [{ id: "planned", label: "Planned", icon: "laptop" }],
+    },
+    problem: "has option planned with icon laptop, which is not a Phosphor name",
+  },
 ])("refuses the $field.kind field $field.name: $problem", ({ field, problem }) => {
   expect(fieldProblem(field, reachable)).toBe(problem);
 });
@@ -136,6 +156,11 @@ it.for<FieldDescription>([
   },
   { name: "createdAt", label: "Created", kind: "datetime" },
   { name: "createdAt", label: "Created", kind: "datetime", sortable: true },
+  { name: "due", label: "Due", kind: "date", pastTone: "NEGATIVE" },
+  {
+    ...stage,
+    options: [{ id: "planned", label: "Planned", icon: "Laptop" }],
+  },
 ])("accepts the $kind field $name", (field) => {
   expect(fieldProblem(field, reachable)).toBeNull();
 });

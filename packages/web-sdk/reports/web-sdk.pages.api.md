@@ -411,13 +411,27 @@ export const PAGE_CATALOG: {
         readonly events: readonly ["press"];
         readonly description: "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: \"update\"` with `recordId`) or add a record of that type (`access: \"create\"`). Use `access: \"delete\"` with `recordId` for a viewer who may delete the record (`^0.1.24`). The `destructive` variant (`^0.1.24`) marks an action such as deletion. While the call its press runs is under way, it shows a spinner. With `shownWhen` (`^0.1.49`), it shows only while the record's field `field` holds one of `values`, as the viewer reads it; give the page action it calls the same `shownWhen`, so the server refuses a call while the button is hidden.";
     };
+    readonly Note: {
+        readonly props: z.ZodObject<{
+            text: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "An info line (`^0.1.49`): an information icon and the text, such as who is told when the page acts. It changes nothing. The text may be literal or read from the page's state.";
+    };
     readonly Menu: {
         readonly props: z.ZodObject<{
             label: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>;
         readonly takesChildren: true;
         readonly events: readonly [];
-        readonly description: "An overflow menu (`^0.1.24`) of Button children in the Page actions or RecordList actions and bulkActions slots. Its screen-reader label defaults to \"More actions\". Each shown Button is a menu item with its own press action.";
+        readonly description: "An overflow menu (`^0.1.24`) of Button children, or of one sub-menu (`^0.1.49`), in the Page actions or RecordList actions and bulkActions slots. Its screen-reader label defaults to \"More actions\". Each shown Button is a menu item with its own press action. A Menu child is a sub-menu: its label is the item, with a ›, and its Buttons open beside it. A sub-menu needs a label and holds only Buttons.";
     };
     readonly Dialog: {
         readonly props: z.ZodObject<{

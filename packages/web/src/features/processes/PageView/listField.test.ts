@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import type { RecordListTypeQuery } from "@/__generated__/graphql";
 
-import { dateTimeOf, dateTimeTextOf, hasValue, textValueOf } from "./listField";
+import { dateTimeOf, dateTimeTextOf, dateToneOf, hasValue, textValueOf } from "./listField";
 
 type Field = RecordListTypeQuery["recordTypes"][number]["fields"][number];
 
@@ -44,6 +44,17 @@ it("shows another year's date with its year", () => {
 
 it("shows stored text that is no day as it is", () => {
   expect(textValueOf(fieldOf({ kind: "DATE" }), "TBD", today)).toBe("TBD");
+});
+
+it("marks a date before today negative when the field says so", () => {
+  expect(dateToneOf("NEGATIVE", "2026-12-10", today)).toBe("NEGATIVE");
+});
+
+it("leaves today, a future date and a date without a past tone plain", () => {
+  expect(dateToneOf("NEGATIVE", today, today)).toBeNull();
+  expect(dateToneOf("NEGATIVE", "2026-12-12", today)).toBeNull();
+  expect(dateToneOf(null, "2026-12-10", today)).toBeNull();
+  expect(dateToneOf("NEGATIVE", "TBD", today)).toBeNull();
 });
 
 it("shows a date-time's local date this year and exact time", () => {
@@ -118,5 +129,6 @@ function fieldOf(field: Partial<Field> & Pick<Field, "kind">): Field {
     anyCurrency: false,
     shownWhen: null,
     ...field,
+    pastTone: field.pastTone ?? null,
   };
 }

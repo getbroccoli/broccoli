@@ -170,7 +170,17 @@ const STATUS_LABELS: Record<(typeof ITEM_STATUSES)[number], string> = {
   done: "Done",
 };
 
-const STATUS_OPTIONS = ITEM_STATUSES.map((id) => ({ id, label: STATUS_LABELS[id] }));
+const STATUS_ICONS: Record<(typeof ITEM_STATUSES)[number], string> = {
+  planned: "Clock",
+  active: "Play",
+  done: "Check",
+};
+
+const STATUS_OPTIONS = ITEM_STATUSES.map((id) => ({
+  id,
+  label: STATUS_LABELS[id],
+  icon: STATUS_ICONS[id],
+}));
 
 export const ITEM_FIELDS: FieldDescription[] = [
   { name: "reference", label: "Reference", kind: "text", filterable: true },
@@ -185,7 +195,14 @@ export const ITEM_FIELDS: FieldDescription[] = [
   { name: "location", label: "Location", kind: "link", to: "location", filterable: true },
   { name: "assignee", label: "Assignee", kind: "person", filterable: true, groupable: true },
   { name: "coordinator", label: "Coordinator", kind: "person", filterable: true },
-  { name: "date", label: "Date", kind: "date", filterable: true, sortable: true },
+  {
+    name: "date",
+    label: "Date",
+    kind: "date",
+    filterable: true,
+    sortable: true,
+    pastTone: "NEGATIVE",
+  },
   {
     name: "status",
     label: "Status",

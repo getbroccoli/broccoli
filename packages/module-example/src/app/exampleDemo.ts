@@ -14,7 +14,7 @@ export const exampleDemo = {
       DEMO_ITEMS.map((item, index) => ({
         ...item,
         assetId: assets[index % assets.length]!.id,
-        date,
+        date: "date" in item ? item.date : date,
         assigneeId: personAt(people, index).id,
         coordinatorId: personAt(people, index + 1).id,
       })),
@@ -25,7 +25,7 @@ export const exampleDemo = {
 /** The assets' names; the list page shows all three. */
 const ASSET_NAMES = ["Meeting room", "Projector", "Van"];
 
-/** The board shows today's items, so the demo's items carry today's date. */
+/** Today's items stay on the board. Two more carry a past and a future date, so a page can show a late date in red. */
 const DEMO_ITEMS = [
   {
     reference: "ISS-1",
@@ -44,8 +44,10 @@ const DEMO_ITEMS = [
     points: 2,
   },
   { reference: "ISS-4", status: "done", notes: null, points: 5 },
+  { reference: "ISS-5", status: "planned", notes: null, points: 1, date: "2020-01-15" },
+  { reference: "ISS-6", status: "active", notes: null, points: 1, date: "2099-06-01" },
 ] as const satisfies readonly (Pick<NewItem, "reference" | "status" | "notes" | "points"> &
-  Partial<Pick<NewItem, "costMinor" | "costCurrency">>)[];
+  Partial<Pick<NewItem, "costMinor" | "costCurrency" | "date">>)[];
 
 async function insertAssets(tx: Tx): Promise<Asset[]> {
   const assets: Asset[] = [];

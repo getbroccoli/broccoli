@@ -87,11 +87,13 @@ query RecordListType {
         id
         label
         tone
+        icon
       }
       shownWhen {
         field
         values
       }
+      pastTone
     }
   }
 }

@@ -312,6 +312,11 @@ export interface FieldDescription {
    * values; forms, record pages and agents read it with `isFieldShown`. Absent: always shown.
    */
   shownWhen?: FieldShownWhen;
+  /**
+   * A date before today shows in red when this is `NEGATIVE`. Today and later stay plain. Only a
+   * date field may set it, and any other value is refused at startup.
+   */
+  pastTone?: "NEGATIVE";
 }
 
 /** One value a choice field offers. */
@@ -320,6 +325,11 @@ export interface FieldOption {
   label: string;
   /** How screens show the option in colour; one without a tone reads as plain text. */
   tone?: FieldOptionTone;
+  /**
+   * A Phosphor component name, such as `Laptop`, drawn before the label in lists, details and
+   * status. A name that is not one is refused at startup.
+   */
+  icon?: string;
 }
 
 /** How a choice option reads in colour: positive green, negative red, pending amber, neutral grey. */

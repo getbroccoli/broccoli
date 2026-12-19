@@ -20,7 +20,7 @@ sandboxTest(
 
     const host = await sandboxHost(live, prepared, { modules: await withExample() });
 
-    expect(await demoCounts(host.databaseUrl)).toMatchObject({ items: 4, byDemoPeople: 4 });
+    expect(await demoCounts(host.databaseUrl)).toMatchObject({ items: 6, byDemoPeople: 6 });
   },
 );
 

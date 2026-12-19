@@ -40,20 +40,26 @@ export function nestingProblem(root: string, elements: Record<string, PageElemen
 
 /** The first child of a type its parent or slot does not take. */
 export function childTypeProblem(elements: Record<string, PageElement>): string | null {
+  const subMenus = subMenusOf(elements);
   for (const [key, element] of Object.entries(elements)) {
     const { type, slots } = element;
     if (type === "RecordList" && slots?.bulkActions && !element.props.bulkSelection)
       return `element ${key} fills slot bulkActions, which needs bulkSelection.`;
     if (type === "RecordList" && element.props.bulkSetFields && !element.props.bulkSelection)
       return `element ${key} sets bulkSetFields, which needs bulkSelection.`;
-    const wrongChild = element.children.find((child) =>
-      type === "Menu" ? elements[child]!.type !== "Button" : elements[child]!.type === "Menu",
+    if (element.type === "Menu" && subMenus.has(key) && !element.props.label) {
+      return `element ${key || '""'} is a sub-menu, which needs a label.`;
+    }
+    const wrongChild = element.children.find(
+      (child) => !childFits(type, elements[child]!.type, subMenus.has(key)),
     );
     if (wrongChild !== undefined) {
       const child = wrongChild || '""';
-      return type === "Menu"
-        ? `element ${key || '""'} puts ${child} among its children, which take only Button.`
-        : `element ${key || '""'} puts ${child} among its children, which do not take Menu.`;
+      if (type !== "Menu") {
+        return `element ${key || '""'} puts ${child} among its children, which do not take Menu.`;
+      }
+      const takes = subMenus.has(key) ? "Button" : "Button and Menu";
+      return `element ${key || '""'} puts ${child} among its children, which take only ${takes}.`;
     }
     for (const [slot, keys] of Object.entries(slots ?? {})) {
       const takes = slotsOf(type)[slot];
@@ -75,4 +81,22 @@ export function childTypeProblem(elements: Record<string, PageElement>): string 
 export function slotsOf(type: PageComponent): Record<string, readonly string[] | null> {
   const component = PAGE_CATALOG[type];
   return "slots" in component ? component.slots : {};
+}
+
+/** Menus listed by a Menu: each opens beside that item, and holds only Buttons. */
+function subMenusOf(elements: Record<string, PageElement>): Set<string> {
+  const nested = new Set<string>();
+  for (const element of Object.values(elements)) {
+    if (element.type !== "Menu") continue;
+    for (const child of element.children) {
+      if (elements[child]?.type === "Menu") nested.add(child);
+    }
+  }
+  return nested;
+}
+
+/** Whether a parent may hold this child. A sub-menu holds Buttons; a menu also holds one sub-menu. */
+function childFits(parent: string, child: string, nestedMenu: boolean): boolean {
+  if (parent === "Menu") return child === "Button" || (child === "Menu" && !nestedMenu);
+  return child !== "Menu";
 }

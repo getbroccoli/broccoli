@@ -40,6 +40,7 @@ export const CREATED_BY: ListField = {
   currency: null,
   anyCurrency: false,
   shownWhen: null,
+  pastTone: null,
   options: [],
 };
 
@@ -73,6 +74,16 @@ export function textValueOf(field: ListField, value: string, today = ""): string
     default:
       return value;
   }
+}
+
+/** Red when a date field marks past dates and this calendar day is before today; otherwise plain. */
+export function dateToneOf(
+  pastTone: string | null | undefined,
+  value: string,
+  today: string,
+): "NEGATIVE" | null {
+  if (pastTone !== "NEGATIVE" || !isCalendarDay(value) || value >= today) return null;
+  return "NEGATIVE";
 }
 
 /** Money stored as its formatted text or as MoneyJson text, as history or a chip sends it. */
