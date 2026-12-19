@@ -10,6 +10,7 @@ import {
   ASSET_CUSTOM_FIELDS,
   ASSET_RECORD_TYPE,
   assetActions,
+  createAssets,
   assetHandedOutEmail,
   assetPage,
   assetRecordType,
@@ -24,6 +25,7 @@ import {
   inventoryPage,
   inventoryPermissions,
   MODEL_RECORD_TYPE,
+  createModels,
   modelActions,
   modelPage,
   modelRecordType,
@@ -52,8 +54,11 @@ export const inventoryModule = defineModule({
   create: ({ orm, logger, records, employees, notifications }: InventoryModuleDependencies) => ({
     name: "inventory",
     recordTypes: {
-      [ASSET_RECORD_TYPE]: assetRecordType(orm, employees),
-      [MODEL_RECORD_TYPE]: modelRecordType(orm),
+      [ASSET_RECORD_TYPE]: {
+        ...assetRecordType(orm, employees),
+        create: createAssets({ records, employees, logger }),
+      },
+      [MODEL_RECORD_TYPE]: { ...modelRecordType(orm), create: createModels(records, logger) },
       [CATEGORY_RECORD_TYPE]: categoryRecordType(orm),
       [HOLDING_RECORD_TYPE]: holdingRecordType(orm),
     },

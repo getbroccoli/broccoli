@@ -7,7 +7,7 @@ import type { Records } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { type Asset, assetRepository, modelRepository } from "../db";
-import { ASSET_STATUSES, type AssetStatus, statusChangeRefusal } from "../domain";
+import { ASSET_CONDITIONS, ASSET_STATUSES, type AssetStatus, statusChangeRefusal } from "../domain";
 import { requireEvery } from "./access";
 import { nextFreeTag, savingTag } from "./assetTag";
 import { ASSET, ASSET_RECORD_TYPE } from "./names";
@@ -18,7 +18,7 @@ const TAG = z
   .min(1, "Tag can't be empty.")
   .max(40, "Tag can have at most 40 characters.");
 
-const ADD_ASSET_PARAMS = z.strictObject({
+export const ADD_ASSET_PARAMS = z.strictObject({
   model: z.uuid("Choose a model."),
   tag: z.string().trim().max(40, "Tag can have at most 40 characters.").nullish(),
   serialNumber: z.string().trim().max(200).nullish(),
@@ -39,6 +39,13 @@ const ADD_ASSET_PARAMS = z.strictObject({
     .optional(),
 });
 type AddAssetParams = z.infer<typeof ADD_ASSET_PARAMS>;
+
+/** An asset as Add asset or an import row states it, before a holder is applied. */
+export type AssetDraft = AddAssetParams & {
+  condition?: (typeof ASSET_CONDITIONS)[number] | null;
+  warrantyUntil?: string | null;
+  notes?: string | null;
+};
 
 const SET_TAG_PARAMS = z.strictObject({ assetId: z.uuid(), tag: TAG });
 const SET_STATUS_PARAMS = z.strictObject({ assetId: z.uuid(), status: z.enum(ASSET_STATUSES) });
@@ -105,7 +112,8 @@ export function assetActions(records: Records, logger?: Logger) {
   };
 }
 
-async function addAsset(tx: Tx, params: AddAssetParams): Promise<Asset> {
+/** Adds an in-stock asset, numbering a blank tag and refusing one another asset holds. */
+export async function addAsset(tx: Tx, params: AssetDraft): Promise<Asset> {
   const [model] = await modelRepository(tx).findByIds([params.model]);
   if (!model)
     throw new ApplicationError("INVALID_INPUT", "Choose a model.", [
@@ -118,10 +126,13 @@ async function addAsset(tx: Tx, params: AddAssetParams): Promise<Asset> {
         tag,
         modelId: model.id,
         serialNumber: params.serialNumber || null,
+        condition: params.condition ?? "GOOD",
         locationId: params.location ?? null,
         purchaseDate: params.purchaseDate ?? null,
         purchasePriceMinor: params.purchasePrice?.minor ?? null,
         purchasePriceCurrency: params.purchasePrice?.currency ?? null,
+        warrantyUntil: params.warrantyUntil ?? null,
+        notes: params.notes?.trim() || null,
       }),
     );
   } catch (error) {

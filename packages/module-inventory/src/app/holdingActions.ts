@@ -103,7 +103,7 @@ export function holdingActions(dependencies: HoldingActionDependencies) {
   };
 }
 
-async function handOut(
+export async function handOut(
   { records, employees, notifications, logger }: HoldingActionDependencies,
   ctx: SecurityContext,
   tx: Tx,
