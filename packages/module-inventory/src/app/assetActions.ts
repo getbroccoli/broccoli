@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ApplicationError, type Logger } from "@getbroccoli/sdk";
 import { isForeignKeyViolation, type Tx } from "@getbroccoli/sdk/db";
+import { parseMoney } from "@getbroccoli/sdk/money";
 import type { PageActionRegistration, PageActionShownWhen } from "@getbroccoli/sdk/module";
 import type { Records } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
@@ -24,8 +25,15 @@ const ADD_ASSET_PARAMS = z.strictObject({
   location: z.uuid().nullish(),
   purchaseDate: z.iso.date().nullish(),
   purchasePrice: z
-    .object({ minor: z.string().regex(/^\d+$/), currency: z.string().length(3) })
-    .nullish(),
+    .unknown()
+    .transform((value, check) => {
+      if (value == null) return null;
+      const price = parseMoney(value);
+      if (price && price.minor >= 0n) return price;
+      check.addIssue({ code: "custom", message: "Enter a price in a known currency." });
+      return z.NEVER;
+    })
+    .optional(),
 });
 type AddAssetParams = z.infer<typeof ADD_ASSET_PARAMS>;
 
@@ -65,6 +73,7 @@ export function assetActions(records: Records, logger?: Logger) {
         if (asset.tag === tag) return;
         await savingTag(tag, () => assetRepository(tx).setTag(assetId, tag));
         await appendChange(records, ctx, tx, assetId, "tag", asset.tag, tag);
+        logger?.info({ assetId }, "Asset tag set");
       },
     } satisfies PageActionRegistration<z.infer<typeof SET_TAG_PARAMS>>,
     "inventory.setAssetStatus": {
@@ -108,7 +117,7 @@ async function addAsset(tx: Tx, params: AddAssetParams): Promise<Asset> {
         serialNumber: params.serialNumber || null,
         locationId: params.location ?? null,
         purchaseDate: params.purchaseDate ?? null,
-        purchasePriceMinor: params.purchasePrice ? BigInt(params.purchasePrice.minor) : null,
+        purchasePriceMinor: params.purchasePrice?.minor ?? null,
         purchasePriceCurrency: params.purchasePrice?.currency ?? null,
       }),
     );

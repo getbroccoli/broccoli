@@ -250,12 +250,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
         }
       },
       "indexes": {

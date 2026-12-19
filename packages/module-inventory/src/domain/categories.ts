@@ -13,7 +13,7 @@ export const CATEGORY = {
   OTHER: "de55c6a6-464b-4258-a4a4-ab26e91b1b43",
 } as const;
 
-/** The seeded categories in the order people pick them. */
+/** The seeded categories with their fixed ids. */
 export const SEEDED_CATEGORIES = [
   { id: CATEGORY.ELECTRONIC_DEVICE, name: "Electronic device" },
   { id: CATEGORY.OFFICE_EQUIPMENT, name: "Office equipment" },

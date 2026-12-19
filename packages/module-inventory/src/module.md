@@ -2,7 +2,7 @@
 
 Inventory keeps the company's catalogue of what it owns and lends: each **model** (a kind of thing, such as "MacBook Pro 14", in one category) and each **asset** (one numbered piece of a model, with its tag, serial number, status, condition, location, purchase details and warranty). Inventory managers add, change and delete both from Management › Inventory; everyone else reads the assets they and their reports hold. An asset's category decides which extra details it asks for: a vehicle's VIN and insurer, a uniform's size, a licence's version.
 
-Purchase price shows only to whoever may update every asset. Everyone else, holders and managers included, gets it empty in the page, the history and the export.
+Purchase price shows only to whoever may update every asset. Everyone else, holders and their line managers included, gets it empty in the page, the history and the export.
 
 ## Main flow
 

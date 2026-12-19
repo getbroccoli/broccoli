@@ -24,8 +24,7 @@ CREATE TABLE "inventory_assets" (
 --> statement-breakpoint
 CREATE TABLE "inventory_categories" (
 	"id" uuid PRIMARY KEY NOT NULL,
-	"name" text NOT NULL,
-	"position" integer NOT NULL
+	"name" text NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "inventory_holdings" (

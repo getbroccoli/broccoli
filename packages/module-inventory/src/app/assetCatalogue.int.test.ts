@@ -59,11 +59,10 @@ test("each seeded category shows only its own asset fields", async ({ orm, seed 
 });
 
 test("seeds eight categories with fixed ids", async ({ orm }) => {
-  const rows = await orm.select().from(inventoryCategories).orderBy(inventoryCategories.position);
+  const rows = await orm.select().from(inventoryCategories);
 
-  expect(rows.map(({ id, name }) => ({ id, name }))).toEqual(
-    SEEDED_CATEGORIES.map(({ id, name }) => ({ id, name })),
-  );
+  expect(rows).toEqual(expect.arrayContaining([...SEEDED_CATEGORIES]));
+  expect(rows).toHaveLength(SEEDED_CATEGORIES.length);
 });
 
 test("numbers tags in turn and skips one already taken", async ({ orm, seed }) => {
@@ -79,6 +78,18 @@ test("numbers tags in turn and skips one already taken", async ({ orm, seed }) =
   const second = await call(manager, "inventory.addAsset", { model: model!.id });
 
   expect([first!.tag, second!.tag]).toEqual(["00001", "00003"]);
+});
+
+test.for([
+  { minor: "189900", currency: "ZZZ" },
+  { minor: "99999999999999999999", currency: "GBP" },
+])("refuses a purchase price that isn't money: $minor $currency", async (price, { orm, seed }) => {
+  const { as, addAsset } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+
+  await expect(addAsset(manager, { purchasePrice: price })).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+  });
 });
 
 test("an add that fails takes no number", async ({ orm, seed }) => {
