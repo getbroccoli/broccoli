@@ -51,6 +51,7 @@ export function ImportFileStep({ label, busy, onChoose }: Props) {
         type="button"
         size="sm"
         variant="outline"
+        autoFocus
         disabled={Boolean(busy)}
         onClick={() => input.current?.click()}
       >

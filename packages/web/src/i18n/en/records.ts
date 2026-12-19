@@ -89,6 +89,7 @@ export const recordsEn = {
   "records.import.columns.byName": "Matched by name",
   "records.import.columns.chosen": "Your choice",
   "records.import.columns.none": "No matching field",
+  "records.import.columns.chooseOne": "Choose a field for at least one column.",
   "records.import.columns.aiOff":
     "AI is off, so Broccoli matched columns by their names. Check each one.",
   "records.import.columns.count": "{count} columns · {imported} imported",
@@ -105,7 +106,7 @@ export const recordsEn = {
   "records.import.review.none": "No rows match.",
   "records.import.review.hint":
     "Fix a problem in the file and upload it again, or leave it: rows with problems are skipped.",
-  "records.import.review.notCreated": "{count} created. These rows weren’t created:",
+  "records.import.review.notCreated": "{count} created. The rows above weren’t created.",
   "records.import.footer": "{ready} ready · {skipped} skipped",
   "records.import.back": "Back",
   "records.import.next": "Next",
@@ -129,7 +130,8 @@ export const recordsEn = {
   "records.import.problem.notCreated": "Couldn’t create this row",
   "records.import.problem.customFields": "Created without its custom fields",
   "records.import.problem.customFieldsBecause": "Created without its custom fields: {cell}",
-  "records.import.refusal.unsupportedFile": "Broccoli reads CSV and Excel files only.",
+  "records.import.refusal.unsupportedFile":
+    "Broccoli reads CSV and .xlsx files only. Save an .xls file as .xlsx first.",
   "records.import.refusal.empty": "The file has no rows below its header.",
   "records.import.refusal.tooManyRows": "The file has more than 10,000 rows.",
   "records.import.refusal.tooManyColumns": "The file has more than 100 columns.",

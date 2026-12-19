@@ -1,10 +1,10 @@
-import { Info } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Input, StatusPill, Tabs, TabsList, TabsTab } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 
 import { countText } from "./countText";
+import { ImportNotice } from "./ImportNotice";
 import { importProblemText } from "./importProblemText";
 import type { ImportFile, ImportMapping, ImportRowReview } from "./recordImportApi";
 
@@ -104,12 +104,13 @@ export function ImportReviewStep({ file, mapping, reviews, fields, created }: Pr
             : countText(rows.length, "records.import.review.count")}
         </p>
       </div>
-      <p className="flex items-start gap-2.5 rounded-xl bg-brand-soft/60 px-3.5 py-3 text-sm">
-        <Info size={18} aria-hidden className="mt-0.5 shrink-0" />
-        {created === null
-          ? t("records.import.review.hint")
-          : t("records.import.review.notCreated", { count: String(created) })}
-      </p>
+      {withProblems.length > 0 && (
+        <ImportNotice>
+          {created === null
+            ? t("records.import.review.hint")
+            : t("records.import.review.notCreated", { count: String(created) })}
+        </ImportNotice>
+      )}
     </div>
   );
 }

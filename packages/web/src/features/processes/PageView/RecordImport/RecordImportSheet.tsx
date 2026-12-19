@@ -124,7 +124,9 @@ export function RecordImportSheet({ type, onClose }: Props) {
                       ready: String(ready),
                       skipped: String(flow.reviews.length - ready),
                     })
-                  : "")}
+                  : step === "columns" && Object.keys(flow.mapping).length === 0
+                    ? t("records.import.columns.chooseOne")
+                    : "")}
             </p>
             {flow.created === null ? (
               <>
