@@ -1,6 +1,6 @@
 import type { PageElement } from "@getbroccoli/web-sdk/pages";
 
-import type { PortOf } from "./checkPageSpec";
+import type { PortOf } from "./pageRecordChecks";
 
 /**
  * Why a form or list that binds `change` to `saveField` cannot save: core needs the type's storage

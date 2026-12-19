@@ -42,8 +42,8 @@ export interface RecordParam {
   label: string;
 }
 
-/** Reads the fields a record type's updates may change, if its module reaches it. */
-type EditableFieldsOf = (recordType: string) => readonly string[];
+/** Whether a record type's updates may change the field, if its module reaches the type; a custom field's save checks its rights itself. */
+type Editable = (recordType: string, field: string) => boolean;
 type AppPageMenu = NonNullable<AppPageDeclaration["menu"]>;
 
 /** A module's app page as checked at startup, with its path and spec parsed. */
@@ -119,7 +119,7 @@ function checkedPage(
   moduleId: string,
   permissions: ModulePermissions | undefined,
   page: AppPageDeclaration,
-  { canonicalId, capabilityOn, portOf, registrationOf, takesCustomFields }: PageRecordChecks,
+  { canonicalId, capabilityOn, portOf, registrationOf, takesCustomField }: PageRecordChecks,
 ): CheckedAppPage | string {
   const segments = parseAppPagePath(page.path);
   if (typeof segments === "string") return segments;
@@ -130,13 +130,15 @@ function checkedPage(
   if (typeof menu === "string") return menu;
   const recordParams = checkedRecordParams(names, page.params, portOf);
   if (typeof recordParams === "string") return recordParams;
-  const spec = checkPageSpec(page, "app", portOf, canonicalId, capabilityOn, takesCustomFields);
+  const spec = checkPageSpec(page, "app", portOf, canonicalId, capabilityOn, takesCustomField);
   if (typeof spec === "string") return spec;
   const patternReason = pagePatternProblem(spec, portOf);
   if (patternReason) return patternReason;
   const saveReason = unsaveableFieldProblem(
     spec,
-    (recordType) => editableFieldsIn(registrationOf(recordType)),
+    (recordType, field) =>
+      editableFieldsIn(registrationOf(recordType)).includes(field) ||
+      takesCustomField(recordType, field),
     portOf,
   );
   if (saveReason) return saveReason;
@@ -242,16 +244,12 @@ function checkedMenu(
  * Why a form that saves each change cannot save: one of its fields is not one the record type's
  * updates change, so the save would be refused after the person saw their own edit.
  */
-function unsaveableFieldProblem(
-  spec: PageSpec,
-  editableFields: EditableFieldsOf,
-  portOf: PortOf,
-): string | null {
+function unsaveableFieldProblem(spec: PageSpec, editable: Editable, portOf: PortOf): string | null {
   for (const [key, element] of Object.entries(spec.elements)) {
     const named = savedFieldsOf(element);
     if (!named) continue;
     const { recordType, fields, prop } = named;
-    const field = fields.find((name) => !editableFields(recordType).includes(name));
+    const field = fields.find((name) => !editable(recordType, name));
     if (field === undefined) continue;
     const label = portOf(recordType)?.label ?? recordType;
     return `element ${key} ${prop} for field ${field}, which ${label}'s updates can't change`;

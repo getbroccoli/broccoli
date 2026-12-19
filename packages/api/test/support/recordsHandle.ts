@@ -21,8 +21,12 @@ import { agentConnectionService } from "./agentConnectionService";
 import { fileStorage } from "./statelessServices";
 import { testTransactor } from "./testTransactor";
 
-/** The records handle, reading history and attachments of `recordTypes`. */
-export function recordsHandle(orm: Orm, recordTypes: RecordTypeRegistry = {}): Records {
+/** The records handle, reading history and attachments of `recordTypes`, writing custom fields with `setFields`. */
+export function recordsHandle(
+  orm: Orm,
+  recordTypes: RecordTypeRegistry = {},
+  setFields: Records["setFields"] = fieldWritesUnwired,
+): Records {
   const logger = createLogger("silent");
   const transact = testTransactor(orm);
   const labels = createLabelService({ orm, recordTypes, logger, transact, securityForWrite });
@@ -37,7 +41,7 @@ export function recordsHandle(orm: Orm, recordTypes: RecordTypeRegistry = {}): R
       uploadKey: () => Promise.resolve("11".repeat(32)),
       securityForWrite,
     },
-    fieldWritesUnwired,
+    setFields,
     createEmployeesHandle({ orm }),
     () => labels,
     createRecordAuthorEmployees({ orm }),

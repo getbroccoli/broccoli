@@ -49,6 +49,7 @@ export {
   changeReasonSchema,
   checkHistoryCauses,
   checkRecordPorts,
+  declaresField,
   editableFieldsOf,
   historyCausesOf,
   MAX_RECORD_PORT_FIELDS,

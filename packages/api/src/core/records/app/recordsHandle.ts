@@ -1,4 +1,4 @@
-import { invalidInput } from "@getbroccoli/sdk";
+import { ApplicationError, invalidInput, type Logger } from "@getbroccoli/sdk";
 import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
 import type {
@@ -17,7 +17,10 @@ import {
   type RecordAttachmentServiceDependencies,
 } from "./recordAttachmentService";
 import { createRecordDeleteService } from "./recordDeleteService";
-import { createRecordFieldSaveService } from "./recordFieldSaveService";
+import {
+  createRecordFieldSaveService,
+  type RecordFieldSaveService,
+} from "./recordFieldSaveService";
 import {
   createRecordHistoryReaderService,
   type VisibleHistoryLine,
@@ -27,6 +30,44 @@ import { MAX_RECORD_READ_IDS } from "./recordPortService";
 import { describeRecords } from "./recordDescriptions";
 import { withoutFormulaFields } from "./withFormulaFields";
 import { createWriteModeService } from "./writeModeService";
+
+const MIXED_SAVE = "Save custom fields apart from the record's own fields.";
+
+/**
+ * Saves a record's own fields through their columns, or its custom fields through `setFields`,
+ * which checks their rights and writes their history; refuses a save mixing both.
+ */
+function routedFieldSaves(
+  recordTypes: () => RecordTypeRegistry,
+  fieldSaves: RecordFieldSaveService,
+  setFields: Records["setFields"],
+  logger: Logger,
+): Records["saveFields"] {
+  return async (ctx, tx, change) => {
+    const values = withoutFormulaFields(recordTypes(), change.recordType, change.values);
+    const custom = customFieldsAmong(recordTypes(), change.recordType, Object.keys(values));
+    if (custom.length === 0) return fieldSaves.saveFields(ctx, tx, { ...change, values });
+    if (custom.length < Object.keys(values).length) {
+      logger.info(
+        { recordType: change.recordType, recordId: change.recordId, fields: Object.keys(values) },
+        "Record field save refused: custom and own fields mixed",
+      );
+      throw new ApplicationError("INVALID_INPUT", MIXED_SAVE);
+    }
+    return setFields(ctx, tx, change.recordType, change.recordId, values);
+  };
+}
+
+/** The fields among `names` that are custom fields of the record type, none when it takes none. */
+function customFieldsAmong(
+  registry: RecordTypeRegistry,
+  recordType: RecordType,
+  names: readonly string[],
+): string[] {
+  const builtIn = registrationOf(registry, recordType)?.customFields?.builtInFields;
+  if (!builtIn) return [];
+  return names.filter((name) => !builtIn.some((field) => field.name === name));
+}
 
 /** The employee linked to each of these users, by user id, for naming a history line's author. */
 export type ReadEmployeesByUser = (
@@ -70,6 +111,7 @@ export function createRecordsHandle(
     logger: attachments.logger,
     securityForWrite,
   });
+  const saveFields = routedFieldSaves(recordTypes, fieldSaves, setFields, attachments.logger);
   const { writeModes, requireCreate } = createWriteModeService();
   // A new service each call, so it reads the record types registered after the handle was built.
   const attachmentService = () =>
@@ -101,15 +143,8 @@ export function createRecordsHandle(
     writeModes,
     requireCreate,
     saveField: (ctx, tx, { field, value, ...change }) =>
-      fieldSaves.saveFields(ctx, tx, {
-        ...change,
-        values: withoutFormulaFields(recordTypes(), change.recordType, { [field]: value }),
-      }),
-    saveFields: (ctx, tx, change) =>
-      fieldSaves.saveFields(ctx, tx, {
-        ...change,
-        values: withoutFormulaFields(recordTypes(), change.recordType, change.values),
-      }),
+      saveFields(ctx, tx, { ...change, values: { [field]: value } }),
+    saveFields,
     delete: createRecordDeleteService({
       recordTypes,
       deleteAttachments,

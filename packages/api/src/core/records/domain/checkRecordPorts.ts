@@ -6,6 +6,7 @@ import type {
   RecordTypeRegistry,
 } from "@getbroccoli/sdk/records";
 import { checkEach, isNamespacedBy, moduleProblem } from "../../../utils";
+import { declaresField } from "./declaresField";
 import { editableFieldsOf } from "./editableFieldsOf";
 import { fieldProblem } from "./fieldProblem";
 import { formulaFieldProblem } from "./formulaFieldProblem";
@@ -194,10 +195,7 @@ function checkEditableColumns(
   const fields = editableFieldsOf(registration);
   const custom = (field: string) =>
     registration.customFields !== undefined &&
-    (field.startsWith("custom.") ||
-      module.fields?.some(
-        ({ id, on }) => id === field && (on === registration.graphqlType || on === recordType),
-      ) === true);
+    (field.startsWith("custom.") || declaresField(module.fields, recordType, registration, field));
   const missing = fields.find((field) => {
     if (custom(field)) return false;
     const kind = port.fields.find(({ name }) => name === field)?.kind;

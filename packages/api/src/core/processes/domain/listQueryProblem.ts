@@ -7,7 +7,7 @@ import {
 } from "@getbroccoli/web-sdk/pages";
 
 import { MAX_RECORD_PORT_FILTER_VALUES, parseRecordListArgs } from "../../records";
-import type { CanonicalId } from "./checkPageSpec";
+import type { CanonicalId } from "./pageRecordChecks";
 import { conditionWithToday, usesToday } from "./withToday";
 
 /** Any day stands in for `$today`, which each run fills; startup checks only that a date fits. */

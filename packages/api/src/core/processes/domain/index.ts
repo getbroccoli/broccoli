@@ -93,14 +93,13 @@ export {
   type RegisteredActions,
   type ManualProcessModule,
 } from "./checkManualProcesses";
+export { checkPageSpec, UNREACHED } from "./checkPageSpec";
 export {
-  checkPageSpec,
   type PageModule,
   pageRecordChecks,
   type PageRecordChecks,
   type PortOf,
-  UNREACHED,
-} from "./checkPageSpec";
+} from "./pageRecordChecks";
 export { bindingsOf, type ValueBindings } from "./pageSteps";
 export { stateFieldProblem } from "./stateFieldProblem";
 export { actionsAfter, handOffAtStart, openVisitOf, planResult } from "./plannedChange";

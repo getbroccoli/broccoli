@@ -2,7 +2,7 @@ import type { FieldDescription, RecordPort } from "@getbroccoli/sdk/records";
 import type { RecordListProps } from "@getbroccoli/web-sdk/pages";
 import { expect, it } from "vitest";
 
-import type { CanonicalId } from "./checkPageSpec";
+import type { CanonicalId } from "./pageRecordChecks";
 import { listQueryProblem } from "./listQueryProblem";
 
 const dateField: FieldDescription = {
