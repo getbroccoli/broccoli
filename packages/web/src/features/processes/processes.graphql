@@ -275,8 +275,9 @@ fragment RecordRowTitle on RecordRow {
   title
 }
 
+# Eight filled the seeded categories exactly, so one added after them stayed hidden until searched.
 query RecordPickerOptions($recordType: ID!, $titleContains: String) {
-  records(recordType: $recordType, titleContains: $titleContains, first: 8) {
+  records(recordType: $recordType, titleContains: $titleContains, first: 50) {
     edges {
       node {
         ...RecordRowTitle @unmask
