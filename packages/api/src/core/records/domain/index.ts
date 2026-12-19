@@ -56,3 +56,17 @@ export {
   withoutReasonGuard,
   withReasonGuard,
 } from "./recordHistory";
+export {
+  columnsByHeader,
+  IMPORT_UNMASKED_KEYS,
+  IMPORTABLE_KINDS,
+  importColumnsOf,
+  importQuestions,
+  readImportAnswers,
+  reviewImportRows,
+  type ImportColumn,
+  type ImportColumns,
+  type ImportProblem,
+  type ImportProblemCode,
+  type ImportRowReview,
+} from "./recordImport";

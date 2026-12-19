@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ApplicationError } from "@getbroccoli/sdk";
 import { isUniqueViolation } from "@getbroccoli/sdk/db";
 import type { PageActionRegistration } from "@getbroccoli/sdk/module";
-import type { Records } from "@getbroccoli/sdk/records";
+import type { RecordCreate, Records } from "@getbroccoli/sdk/records";
 import {
   isInRecordScope,
   type RecordAction,
@@ -60,6 +60,21 @@ export function assetActions(records: Records) {
     } satisfies PageActionRegistration<{ assetId: string; values: Record<string, unknown> }>,
   };
 }
+
+/** Creates an asset from its name, as an imported spreadsheet row does, like the Add asset action. */
+export const createAssets: RecordCreate = {
+  fields: ["name"],
+  run: async (ctx, tx, values) => {
+    await requireAssetRight(ctx, "create");
+    const name = assetName.safeParse(values.name);
+    if (!name.success) {
+      throw new ApplicationError("INVALID_INPUT", "Name needs 1 to 100 characters.", [
+        { field: "name", code: "invalid" },
+      ]);
+    }
+    return (await savingName(() => assetRepository(tx).insert(name.data))).id;
+  },
+};
 
 /** Assets are about nobody: only a scope holding "public", such as "all", reaches them. */
 async function requireAssetRight(ctx: SecurityContext, action: RecordAction): Promise<void> {

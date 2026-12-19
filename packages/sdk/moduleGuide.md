@@ -454,6 +454,12 @@ A page action, in `pageActions` by its full name `<module id>.<name>`, is `PageA
 - `run` writes in `tx` only, one transaction, with no outside calls. Throwing rolls it back. An `ApplicationError` with code `NOT_FOUND`, `CONFLICT` or `INVALID_INPUT` shows its message on the page; `FORBIDDEN` shows too. Refuse a change the record's current state forbids, such as a request already decided, with `new ApplicationError("CONFLICT", sentence)`: the person sees the sentence, and the page's next read shows the current state.
 - It returns nothing or a flat object of at most 20 keys, each a text of at most 200 characters, a number, a boolean or null; anything else rolls the call back.
 
+### Importing a spreadsheet
+
+From SDK `^0.1.50`, a record type with a port that implements `create` gets **Import** beside **Export CSV** on its lists, for people whose `create` grant covers the type. They upload a CSV or Excel file. Broccoli maps its columns to the fields `create.fields` names and the type's custom fields, with AI when it is on and by header names when it is off; it reads text, Markdown, number, money, date, flag and choice fields. It shows every row with its problems and creates the ready rows on approval, one transaction each.
+
+`create.run(ctx, tx, values)` gets the mapped fields by name in their saved form: a choice's option id, a `YYYY-MM-DD` date, money as `MoneyJson`. Broccoli saves custom fields itself once `run`'s record is saved. In `run`, check the caller with `records.requireCreate`, apply your own rules (a thrown `ApplicationError` shows as that row's problem, with its field error's `message` when it has one), insert the row and append its `CREATED` history line, as a page action that creates a record does.
+
 ## Page patterns
 
 - Show no slugs or ids in forms or lists; people pick records by name.

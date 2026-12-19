@@ -3,7 +3,12 @@ import type { CompanyCurrency } from "@getbroccoli/sdk/money";
 import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import type { BuiltInModuleManifest } from "../core/moduleManifest";
-import { type ReadEmployeesByUser, type ReadLabels, recordsManifest } from "../core/records";
+import {
+  type ReadEmployeesByUser,
+  type ReadLabels,
+  type RecordImportDependencies,
+  recordsManifest,
+} from "../core/records";
 import { createRecordPersonNames } from "./employees";
 import { attachmentDeps } from "./recordAttachments";
 
@@ -16,6 +21,7 @@ export function recordsModule(
   saveField: Records["saveField"],
   historyCauseLabels: Readonly<Record<string, string>>,
   companyCurrency: CompanyCurrency,
+  imports: Pick<RecordImportDependencies, "decisions" | "setFields" | "customFieldIds">,
 ): BuiltInModuleManifest {
   return recordsManifest(
     core,
@@ -27,5 +33,6 @@ export function recordsModule(
     saveField,
     historyCauseLabels,
     companyCurrency,
+    imports,
   );
 }

@@ -7,6 +7,8 @@ export { normalizeImage } from "./normalizeImage";
 export { parseRasterImage } from "./rasterImage";
 export { csvTextOf, parseCsv } from "./csv";
 export { parseXlsx } from "./xlsx";
+export { columnIndex, columnLetter } from "./columnLetter";
+export { readSpreadsheet, type SpreadsheetSheet } from "./spreadsheet";
 export { parseOrigin } from "./origin";
 export { xmlParser } from "./xmlParser";
 export { readCookie } from "./readCookie";

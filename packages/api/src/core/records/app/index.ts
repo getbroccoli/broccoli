@@ -54,3 +54,10 @@ export {
   type RecordTypeDescription,
 } from "./recordPortService";
 export { type ReadLabels } from "./recordExportService";
+export {
+  createRecordImportService,
+  IMPORT_MAX_COLUMNS,
+  IMPORT_MAX_ROWS,
+  type RecordImportDependencies,
+  type RecordImportService,
+} from "./recordImportService";

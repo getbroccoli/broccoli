@@ -9,6 +9,7 @@ const type = {
   label: "Item",
   labelPlural: "Items",
   canCreate: false,
+  canImport: false,
   titleField: "reference",
   fields: [
     {

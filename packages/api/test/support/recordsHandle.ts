@@ -5,7 +5,10 @@ import { createLabelService } from "../../src/core/labels";
 import { createLogger } from "../../src/core/logger";
 import {
   createRecordHistoryReaderService,
+  createRecordImportService,
   createRecordsHandle,
+  type RecordImportDependencies,
+  type RecordImportService,
   type RecordPortDependencies,
 } from "../../src/core/records";
 import {
@@ -70,3 +73,18 @@ export function recordExportDependencies(
 /** A test handle stands beside no custom fields service, so no test writes a field through it. */
 const fieldWritesUnwired: Records["setFields"] = () =>
   Promise.reject(new Error("This records handle was built without custom fields."));
+
+/** The spreadsheet import of `recordTypes` on `orm`, in a company that pays in GBP. */
+export function recordImportService(
+  orm: Orm,
+  recordTypes: RecordTypeRegistry,
+  imports: Pick<RecordImportDependencies, "decisions" | "setFields" | "customFieldIds">,
+): RecordImportService {
+  return createRecordImportService({
+    registry: recordTypes,
+    transact: testTransactor(orm),
+    logger: createLogger("silent"),
+    companyCurrency: { read: () => Promise.resolve("GBP") },
+    ...imports,
+  });
+}

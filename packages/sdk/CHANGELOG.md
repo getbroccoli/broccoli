@@ -1,5 +1,15 @@
 # @getbroccoli/sdk
 
+## 0.1.50
+
+### Added
+
+- `RecordTypeRegistration.create` (`RecordCreate`): the fields it fills and `run(ctx, tx, values)`, which creates one record from field values by name. A record type that has it gets Import beside Export CSV on its lists: people who may create its records upload a CSV or Excel file, check every row, and approve to create the ready ones.
+
+### What to change in your module
+
+- Nothing required. A record type whose records people should import implements `create`, whose `run` checks the caller with `records.requireCreate` and its own rules, appends the `CREATED` history line, and sets `"sdk": "^0.1.50"`.
+
 ## 0.1.49
 
 ### Added

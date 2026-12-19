@@ -1,4 +1,4 @@
-import { DownloadSimple } from "@phosphor-icons/react";
+import { DownloadSimple, UploadSimple } from "@phosphor-icons/react";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
@@ -6,10 +6,10 @@ import { t } from "@/i18n";
 import type { RecordListToolbarList } from "./recordListToolbar";
 import { useRecordListExport } from "./useRecordListExport";
 
-type Props = { list: RecordListToolbarList; recordType?: string };
+type Props = { list: RecordListToolbarList; recordType?: string; onImport?: () => void };
 
-/** A record list's "…" menu items: Export CSV, view actions, Move left/right, Reset columns and Reset view. */
-export function RecordListToolbarMenu({ list, recordType }: Props) {
+/** A record list's "…" menu items: Export CSV, Import, view actions, Move left/right, Reset columns and Reset view. */
+export function RecordListToolbarMenu({ list, recordType, onImport }: Props) {
   const { query, changeSearch, personal } = list;
   const { busy: exporting, exportList } = useRecordListExport({ recordType, list });
   const moveState = personal.moveState;
@@ -25,6 +25,12 @@ export function RecordListToolbarMenu({ list, recordType }: Props) {
         >
           <DownloadSimple aria-hidden />
           {t(exporting ? "processes.list.exportingCsv" : "processes.list.exportCsv")}
+        </DropdownMenuItem>
+      )}
+      {onImport && (
+        <DropdownMenuItem className={MENU_ITEM_TOUCH_TARGET} onClick={onImport}>
+          <UploadSimple aria-hidden />
+          {t("records.import.menu")}
         </DropdownMenuItem>
       )}
       {personal.enabled && (

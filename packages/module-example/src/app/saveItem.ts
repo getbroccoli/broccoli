@@ -72,11 +72,11 @@ function editsOf({ reference, status, points, notes }: SaveItemParams): ItemEdit
   return { reference, status, points, notes: notes?.trim() ? notes : null };
 }
 
-/** Refuses a reference another item holds. */
-async function requireFreeReference(
+/** Refuses a reference another item holds; a new item has no id yet. */
+export async function requireFreeReference(
   ctx: SecurityContext,
   tx: Tx,
-  itemId: string,
+  itemId: string | null,
   reference: string,
 ): Promise<void> {
   // shortcut: two edits at once can use the same reference; enforce it in storage if it becomes a key.
