@@ -1,4 +1,5 @@
 export { assetActions } from "./assetActions";
+export { createAssets } from "./assetCreate";
 export { ASSET_CUSTOM_FIELDS } from "./assetCustomFields";
 export { assetPage } from "./assetPage";
 export { assetRecordType } from "./assetRecordType";
@@ -13,7 +14,7 @@ export { assetHandedOutEmail } from "./assetHandedOut.email";
 export { assetTakenBackEmail } from "./assetTakenBack.email";
 export { holdingRecordType } from "./holdingRecordType";
 export { inventoryPage, OVERDUE } from "./inventoryPage";
-export { modelActions } from "./modelActions";
+export { createModels, modelActions } from "./modelActions";
 export { modelPage } from "./modelPage";
 export { modelRecordType } from "./modelRecordType";
 export {

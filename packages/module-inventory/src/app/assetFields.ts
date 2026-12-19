@@ -39,7 +39,7 @@ export const PURCHASE_PRICE = "purchasePrice";
 
 export const ASSET_FIELDS: FieldDescription[] = [
   { name: "title", label: "Asset", kind: "text", searchable: true, sortable: true },
-  { name: "tag", label: "Tag", kind: "text", required: true, searchable: true, sortable: true },
+  { name: "tag", label: "Tag", kind: "text", searchable: true, sortable: true },
   {
     name: "model",
     label: "Model",

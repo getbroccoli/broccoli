@@ -10,7 +10,7 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 ## Models
 
 - [ ] `/inventory` reads "Inventory", "Every asset the company owns: who holds it and where it is.", with the tabs "Assets" and "Models", each with its count.
-- [ ] With no models yet, the Models tab reads "No models yet." with no "…" menu above it; once a model exists, "…" › Export CSV sits in the table's card.
+- [ ] With no models yet, the Models tab reads "No models yet." and "…" offers Import; once a model exists, "…" also offers Export CSV.
 - [ ] On Models, "New model" opens a dialog with Name, Manufacturer and Category; saving "MacBook Pro 14" by "Apple" in "Electronic device" opens the model's page.
 - [ ] The model page has the tabs Details, Assets (with its count) and History; Details shows Name, Manufacturer, Category, Support contact, Support instructions and Attachments with "Add file", each part set apart by the same gap as on the asset page.
 - [ ] Add "Ford Transit Custom" by "Ford" in "Vehicle" too; the Models tab footer reads "2 models".
@@ -52,3 +52,16 @@ Hold the "Inventory manager" profile yourself, and have a demo employee who has 
 - [ ] In Settings › Permissions › Test permissions, Act as the holder: `/inventory` lists only their asset, and its page is read-only.
 - [ ] Only for whoever may update every asset: Purchase price is left out of the page, history and export for everyone else, holders and managers included. Acting as the holder, the page has no Purchase price row, nor any other empty field.
 - [ ] Acting as the holder, the model page's Assets tab counts none of the stock.
+
+## Import
+
+Hold the "Inventory manager" profile. AI is off, so columns match by header name. A sample sheet has about 40 assets, a few model names that are not in the catalogue yet, and holders named by work email. Have a "London office" location for the rows that stay in stock.
+
+- [ ] On Assets, "…" includes Import beside Export CSV.
+- [ ] The dialog is "Import assets", with the steps File, Columns and Review. Choosing a file does not save anything yet.
+- [ ] Columns read "Matched by name", and say AI is off. Model, Tag, Holder, Since, Location and the Model manufacturer and Model category columns are matched. Holder reads "Matched by work email". A tag typed `42` is saved as `00042`. The columns step does not say the tag will be padded.
+- [ ] Review lists each missing model as new, once, and the ready rows. It does not report "No model" for a name the catalogue lacks. An unknown category name or an unknown holder email is a problem on its row.
+- [ ] Approving creates the ready rows and skips the problem rows. The list shows the new assets: a row with a holder is Assigned to that person, a row without one is In stock at its location.
+- [ ] An assigned asset's Holders tab has one open holding, and History reads "Handed out to <name>". Mailpit has no mail from the import.
+- [ ] A tag the sheet left blank is the next free number, and it skips a number an earlier row already typed. `42` is saved as `00042`. A tag another asset holds is a problem and that row is not created. A short number typed after a blank row took that same number is the same problem.
+- [ ] A blank Model category on an asset row files that new model under Other. Models "…" also offers Import. A Models spreadsheet with an empty Category cell stays a problem, because that field is still required.
