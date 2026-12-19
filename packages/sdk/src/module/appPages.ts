@@ -34,9 +34,11 @@ export interface AppPageDeclaration {
   };
   /**
    * The params that address a record, by name: the record's id, or the value of `field`, a
-   * filterable text field of its record type. A param without an entry is plain text.
+   * filterable text field of its record type. A param without an entry is plain text. With `many`,
+   * the param lists up to 100 records by id, comma-separated, such as a list's ticked rows; the
+   * page opens only when the viewer reads every one.
    */
-  params?: Readonly<Record<string, { recordType: string; field?: string }>>;
+  params?: Readonly<Record<string, { recordType: string; field?: string; many?: boolean }>>;
   /** The page catalog versions the spec was written for, such as `^0.1.5`. */
   catalog: string;
   /** A flat spec: `root` and `elements`, each element a catalog component with its props, children and slots. */
@@ -56,4 +58,23 @@ export interface PageActionRegistration<Params> {
    * shows its message on the page.
    */
   run(ctx: SecurityContext, tx: Tx, params: Params): Promise<void | PageActionResult>;
+  /**
+   * Runs only while the record whose id is in param `recordIdParam` holds one of `values` in its
+   * field `field`, as the caller reads it: Broccoli refuses another call with CONFLICT before
+   * `run`, and one naming a record the caller cannot read with NOT_FOUND. Give the page's Button
+   * the same `shownWhen`, so it shows only while the call can run.
+   */
+  shownWhen?: PageActionShownWhen;
+}
+
+/** The record state a page action runs in: one of `values` in the record's field `field`. */
+export interface PageActionShownWhen {
+  /** The record's type, such as `acme.example.Item`. */
+  recordType: string;
+  /** The action's param that holds the record's id, such as `itemId`. */
+  recordIdParam: string;
+  /** The field whose value decides, such as `status`. */
+  field: string;
+  /** The values the action runs for, such as option ids. */
+  values: readonly string[];
 }

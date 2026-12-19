@@ -14,6 +14,7 @@ import { draftActionBlocked, DraftUploads } from "./draftUploads";
 import { InDialog } from "./inDialog";
 import { InMenu } from "./inMenu";
 import { DialogForm, PageCall } from "./pageCall";
+import { type ShownWhen, useShownWhen } from "./useShownWhen";
 
 type Props = {
   label: string;
@@ -21,15 +22,29 @@ type Props = {
   requires?:
     | { recordType: string; recordId: unknown; access: "update" | "delete" }
     | { recordType: string; access: "create" };
+  shownWhen?: ShownWhen;
 };
 
 /**
  * A button that gives its `press` event, such as the step's result; with `requires`, shown only
  * once the viewer is known to be allowed to update that record or add one of that type, and a
- * retry when that read fails. In a dialog's actions, a primary button is its form's submit button,
- * so Enter in a field presses it.
+ * retry when that read fails; with `shownWhen`, only while the record holds one of its values. In
+ * a dialog's actions, a primary button is its form's submit button, so Enter in a field presses it.
  */
-export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
+export function ButtonPart(props: ComponentRenderProps<Props>) {
+  const { shownWhen } = props.element.props;
+  return shownWhen ? <StateButton shownWhen={shownWhen} {...props} /> : <ShownButton {...props} />;
+}
+
+/** The button while its record holds a value it shows for. */
+function StateButton({
+  shownWhen,
+  ...props
+}: ComponentRenderProps<Props> & { shownWhen: ShownWhen }) {
+  return useShownWhen(shownWhen) ? <ShownButton {...props} /> : null;
+}
+
+function ShownButton({ element, emit }: ComponentRenderProps<Props>) {
   const { label, variant = "primary", requires } = element.props;
   const inDialog = use(InDialog);
   const inMenu = use(InMenu);

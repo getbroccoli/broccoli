@@ -1,13 +1,18 @@
 import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 
+import { STARTABLE_ITEM } from "./updateItem";
+
 const CATALOG = "^0.1.7";
 
-/** One item, found by its reference, with its date and the fields that save on change beside, and an Edit button. */
+/**
+ * One item, found by its reference, with its date and the fields that save on change beside, an
+ * Edit button, and a Start button while it is planned.
+ */
 const itemPage: AppPageDeclaration = {
   path: "/items/:item",
   frame: "app",
   params: { item: { recordType: "acme.example.Item", field: "reference" } },
-  catalog: CATALOG,
+  catalog: "^0.1.49",
   spec: {
     root: "page",
     elements: {
@@ -18,7 +23,7 @@ const itemPage: AppPageDeclaration = {
           titleField: "reference",
         },
         slots: {
-          actions: ["edit"],
+          actions: ["start", "edit"],
           side: ["detail", "cost", "points", "status", "assignee", "asset", "location", "members"],
         },
         children: ["history"],
@@ -39,6 +44,29 @@ const itemPage: AppPageDeclaration = {
             params: {
               page: "/items/:item/edit",
               params: { item: { $state: "/route/item/title" } },
+            },
+          },
+        },
+        children: [],
+      },
+      start: {
+        type: "Button",
+        props: {
+          label: "Start",
+          variant: "secondary",
+          shownWhen: { ...STARTABLE_ITEM, recordId: { $state: "/route/item/id" } },
+          requires: {
+            recordType: "acme.example.Item",
+            recordId: { $state: "/route/item/id" },
+            access: "update",
+          },
+        },
+        on: {
+          press: {
+            action: "call",
+            params: {
+              name: "acme.example.startItem",
+              values: { itemId: { $state: "/route/item/id" } },
             },
           },
         },
@@ -207,6 +235,18 @@ const itemListPage: AppPageDeclaration = {
           bulkSelection: { $bindState: "/bulk" },
           bulkSetFields: ["asset"],
         },
+        slots: { bulkActions: ["openSelected"] },
+        children: [],
+      },
+      openSelected: {
+        type: "Button",
+        props: { label: "Open selected", variant: "secondary" },
+        on: {
+          press: {
+            action: "navigate",
+            params: { page: "/items/selected/:items", params: { items: { $state: "/bulk" } } },
+          },
+        },
         children: [],
       },
       assets: {
@@ -218,4 +258,45 @@ const itemListPage: AppPageDeclaration = {
   },
 };
 
-export const itemPages = [itemPage, itemEditPage, itemListPage];
+/** The items ticked in the item list, each with its status and assignee, in the order ticked. */
+const selectedItemsPage: AppPageDeclaration = {
+  path: "/items/selected/:items",
+  frame: "app",
+  params: { items: { recordType: "acme.example.Item", many: true } },
+  catalog: "^0.1.49",
+  spec: {
+    root: "page",
+    elements: {
+      page: {
+        type: "Page",
+        props: { title: "Selected items" },
+        slots: { actions: ["back"] },
+        children: ["item"],
+      },
+      back: {
+        type: "Button",
+        props: { label: "Back", variant: "secondary" },
+        on: { press: { action: "navigate", params: { page: "/all-items" } } },
+        children: [],
+      },
+      item: {
+        type: "Section",
+        props: {},
+        repeat: { statePath: "/route/items", key: "id" },
+        children: ["reference", "fields"],
+      },
+      reference: { type: "Text", props: { text: { $item: "title" } }, children: [] },
+      fields: {
+        type: "RecordDetail",
+        props: {
+          recordType: "acme.example.Item",
+          recordId: { $item: "id" },
+          fields: ["status", "assignee"],
+        },
+        children: [],
+      },
+    },
+  },
+};
+
+export const itemPages = [itemPage, itemEditPage, itemListPage, selectedItemsPage];

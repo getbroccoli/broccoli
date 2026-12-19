@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Tx } from "@getbroccoli/sdk/db";
 import type { Employees } from "@getbroccoli/sdk/employees";
-import type { PageActionRegistration } from "@getbroccoli/sdk/module";
+import type { PageActionRegistration, PageActionShownWhen } from "@getbroccoli/sdk/module";
 import type { Records } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 
@@ -42,33 +42,51 @@ const UPDATE_ITEM_PARAMS = z.union([
 
 type UpdateItemParams = z.infer<typeof UPDATE_ITEM_PARAMS>;
 
-/** The item page's saves: each changes one field of one item, as the person who changed it. */
+/** The item an item page's Start button starts: a planned one. */
+export const STARTABLE_ITEM = {
+  recordType: "acme.example.Item",
+  field: "status",
+  values: ["planned"],
+} as const satisfies Omit<PageActionShownWhen, "recordIdParam">;
+
+const START_ITEM_PARAMS = z.strictObject({ itemId: z.uuid() });
+
+/**
+ * The item page's saves: each changes one field of one item, as the person who changed it; and
+ * its Start, which saves a planned item's status as active.
+ */
 export function updateItem(employees: Employees, records: Records) {
+  const update = async (caller: SecurityContext, tx: Tx, params: UpdateItemParams) => {
+    const ctx = records.securityForWrite(caller, tx);
+    // First, so a person who may not update items learns nothing of the item.
+    requireItemUpdateGrant(ctx);
+    // Before the item, as deleting an employee takes employee writes before it clears their items' assignee.
+    if ("assignee" in params) await employees.trusted(tx).holdWrites();
+    const item = await lockReadableItem(ctx, tx, params.itemId);
+    await requireItemWrite(
+      ctx,
+      item,
+      Object.keys(params).filter((key) => key !== "itemId"),
+    );
+    const change = await itemChangeOf(employees, ctx, tx, item, params);
+    if (!change) return;
+    await saveItemField(tx, records, ctx, {
+      itemId: item.id,
+      changes: change.changes,
+      cause: { kind: "EDITED_DIRECTLY" },
+      write: change.write,
+    });
+  };
   return {
     "acme.example.updateItem": {
       params: UPDATE_ITEM_PARAMS,
-      run: async (caller, tx, params: UpdateItemParams) => {
-        const ctx = records.securityForWrite(caller, tx);
-        // First, so a person who may not update items learns nothing of the item.
-        requireItemUpdateGrant(ctx);
-        // Before the item, as deleting an employee takes employee writes before it clears their items' assignee.
-        if ("assignee" in params) await employees.trusted(tx).holdWrites();
-        const item = await lockReadableItem(ctx, tx, params.itemId);
-        await requireItemWrite(
-          ctx,
-          item,
-          Object.keys(params).filter((key) => key !== "itemId"),
-        );
-        const change = await itemChangeOf(employees, ctx, tx, item, params);
-        if (!change) return;
-        await saveItemField(tx, records, ctx, {
-          itemId: item.id,
-          changes: change.changes,
-          cause: { kind: "EDITED_DIRECTLY" },
-          write: change.write,
-        });
-      },
+      run: update,
     } satisfies PageActionRegistration<UpdateItemParams>,
+    "acme.example.startItem": {
+      params: START_ITEM_PARAMS,
+      shownWhen: { ...STARTABLE_ITEM, recordIdParam: "itemId" },
+      run: (caller, tx, { itemId }) => update(caller, tx, { itemId, status: "active" }),
+    } satisfies PageActionRegistration<z.infer<typeof START_ITEM_PARAMS>>,
   };
 }
 

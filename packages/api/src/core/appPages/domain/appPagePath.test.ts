@@ -51,9 +51,34 @@ describe("matchAddress", () => {
     ["/assets/x/y", "too many segments"],
     ["/assets//", "an empty param"],
     [`/assets/${"x".repeat(201)}`, "a param over 200 characters"],
-    [`/assets/${"%41".repeat(170)}`, "an address over 500 characters"],
     ["/assets/%E0%A4%A", "a broken escape"],
   ])("opens nothing for %s (%s)", (address) => {
     expect(matchAddress(pages, address)).toBeNull();
+  });
+
+  describe("a param listing records", () => {
+    const listing = {
+      ...page("/items/selected/:items"),
+      recordParams: { items: { many: true } },
+    };
+    const id = "0f0e8d6a-0000-4000-8000-000000000000";
+
+    it("takes up to 100 ids of up to 200 characters each, comma-separated", () => {
+      const ids = Array(100).fill(id).join(",");
+      expect(matchAddress([listing], `/items/selected/${ids}`)?.values).toEqual({ items: ids });
+    });
+
+    it.each([
+      [Array(101).fill(id).join(","), "over 100 ids"],
+      [`${id},`, "an empty id"],
+      [`${id},${"x".repeat(201)}`, "an id over 200 characters"],
+      [Array(100).fill("%41".repeat(14)).join(","), "an address over 4,000 characters"],
+    ])("opens nothing for %#: %s", (ids) => {
+      expect(matchAddress([listing], `/items/selected/${ids}`)).toBeNull();
+    });
+
+    it("keeps a comma-separated text param at 200 characters", () => {
+      expect(matchAddress(pages, `/assets/${Array(10).fill("x".repeat(30)).join(",")}`)).toBeNull();
+    });
   });
 });

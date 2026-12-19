@@ -31,10 +31,11 @@ export interface AppPageModule extends PageModule {
   permissions?: ModulePermissions;
 }
 
-/** A param that addresses a record: by its id, or by the value of `field`. */
+/** A param that addresses a record: by its id, or by the value of `field`; with `many`, records by their ids. */
 export interface RecordParam {
   recordType: string;
   field: string | null;
+  many: boolean;
   /** What the record type is called, as a link to one of its records names it. */
   label: string;
 }
@@ -65,16 +66,18 @@ export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage
   const shapes = new Map<string, { moduleId: string; path: string }>();
   return checkEach(modules, (module) => {
     const refuse = (reason: string) => moduleProblem(module.id, reason);
+    const checks = checksFor(module);
     const problems = collectProblems();
     // One more dot would let a module whose id extends this one's register the same name.
     problems.check(() =>
-      checkEach(Object.keys(module.pageActions ?? {}), (name) => {
+      checkEach(Object.entries(module.pageActions ?? {}), ([name, action]) => {
         if (!isNamespacedBy(module.id, name)) {
           throw refuse(`registers page action ${name}, which must be named ${module.id}.<name>`);
         }
+        const reason = shownWhenProblem(action, checks.portOf);
+        if (reason) throw refuse(`registers page action ${name} ${reason}`);
       }),
     );
-    const checks = checksFor(module);
     const pages =
       problems.check(() =>
         checkEach(module.appPages ?? [], (page) => {
@@ -145,14 +148,31 @@ function checkedPage(
   };
 }
 
+/** Why an action's record state cannot be read: a record type its module does not reach, or a field it lacks. */
+function shownWhenProblem(
+  { shownWhen }: PageActionRegistration<unknown>,
+  portOf: PortOf,
+): string | null {
+  if (!shownWhen) return null;
+  const { recordType, field } = shownWhen;
+  const port = portOf(recordType);
+  if (!port) return `shown by a record of type ${recordType}, ${UNREACHED}`;
+  return port.fields.some(({ name }) => name === field)
+    ? null
+    : `shown while field ${field} holds values, which ${recordType} does not describe`;
+}
+
 function checkedRecordParams(
   names: readonly string[],
   params: AppPageDeclaration["params"],
   portOf: PortOf,
 ): Record<string, RecordParam> | string {
   const recordParams: Record<string, RecordParam> = {};
-  for (const [name, { recordType, field }] of Object.entries(params ?? {})) {
+  for (const [name, { recordType, field, many = false }] of Object.entries(params ?? {})) {
     if (!names.includes(name)) return `has param ${name}, which its path does not name`;
+    if (many && field !== undefined) {
+      return `lists param ${name} by field ${field}, which a param listing records cannot; it lists them by id`;
+    }
     const port = portOf(recordType);
     if (!port) return `has param ${name} of record type ${recordType}, ${UNREACHED}`;
     const found =
@@ -163,7 +183,7 @@ function checkedRecordParams(
       );
     if (!found)
       return `finds param ${name} by field ${field}, which is no filterable text field of ${recordType}`;
-    recordParams[name] = { recordType, field: field ?? null, label: port.label };
+    recordParams[name] = { recordType, field: field ?? null, many, label: port.label };
   }
   return recordParams;
 }

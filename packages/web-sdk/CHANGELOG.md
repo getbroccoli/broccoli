@@ -1,5 +1,19 @@
 # @getbroccoli/web-sdk
 
+## 0.1.49
+
+### Added
+
+- `Button.shownWhen` `{ recordType, recordId, field, values }` in the page catalog: the button shows only while the record's field holds one of `values`, as the viewer reads it.
+
+### Changed
+
+- A navigate binding's param may be a list of ids, such as a list's `bulkSelection`; the address joins them with commas for a page param that lists records.
+
+### What to change in your module
+
+- Nothing required. A page with such a button sets `catalog` to `^0.1.49` and `broccoli.webSdk` to `^0.1.49`, and gives the action it calls the same `shownWhen` so the server refuses a call while the button is hidden.
+
 ## 0.1.48
 
 ### Added

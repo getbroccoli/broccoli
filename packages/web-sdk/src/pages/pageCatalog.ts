@@ -234,12 +234,14 @@ export const PAGE_CATALOG = {
             z.object({ recordType: z.string().min(1), access: z.literal("create") }).strict(),
           ])
           .optional(),
+        // Its values, such as option ids, are texts named once each, as field names are.
+        shownWhen: recordFieldSchema.extend({ values: fieldNamesSchema }).optional(),
       })
       .strict(),
     takesChildren: false,
     events: ["press"],
     description:
-      'A button that runs its `on.press` binding\'s action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: "update"` with `recordId`) or add a record of that type (`access: "create"`). Use `access: "delete"` with `recordId` for a viewer who may delete the record (`^0.1.24`). The `destructive` variant (`^0.1.24`) marks an action such as deletion. While the call its press runs is under way, it shows a spinner.',
+      'A button that runs its `on.press` binding\'s action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: "update"` with `recordId`) or add a record of that type (`access: "create"`). Use `access: "delete"` with `recordId` for a viewer who may delete the record (`^0.1.24`). The `destructive` variant (`^0.1.24`) marks an action such as deletion. While the call its press runs is under way, it shows a spinner. With `shownWhen` (`^0.1.49`), it shows only while the record\'s field `field` holds one of `values`, as the viewer reads it; give the page action it calls the same `shownWhen`, so the server refuses a call while the button is hidden.',
   },
   Menu: {
     props: z.object({ label: z.string().trim().min(1).optional() }).strict(),

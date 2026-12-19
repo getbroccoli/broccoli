@@ -27,6 +27,19 @@ describe("addressOf", () => {
   ])("moves nowhere without a usable param: %o", (params) => {
     expect(addressOf("/assets/:asset", params)).toBeNull();
   });
+
+  it("joins a list of ids, each encoded, with commas", () => {
+    expect(addressOf("/items/selected/:items", { items: ["a", "b c", "d/e"] })).toBe(
+      "/items/selected/a,b%20c,d%2Fe",
+    );
+  });
+
+  it.each([[[]], [["a", ""]], [["a", "b,c"]], [["a", 1]]])(
+    "moves nowhere with an unusable list of ids: %o",
+    (items) => {
+      expect(addressOf("/items/selected/:items", { items })).toBeNull();
+    },
+  );
 });
 
 describe("renamedAddress", () => {
