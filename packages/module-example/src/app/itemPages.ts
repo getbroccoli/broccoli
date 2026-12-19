@@ -283,15 +283,14 @@ const selectedItemsPage: AppPageDeclaration = {
         type: "Section",
         props: {},
         repeat: { statePath: "/route/items", key: "id" },
-        children: ["reference", "fields"],
+        children: ["fields"],
       },
-      reference: { type: "Text", props: { text: { $item: "title" } }, children: [] },
       fields: {
         type: "RecordDetail",
         props: {
           recordType: "acme.example.Item",
           recordId: { $item: "id" },
-          fields: ["status", "assignee"],
+          fields: ["reference", "status", "assignee"],
         },
         children: [],
       },

@@ -129,9 +129,9 @@ function ShownButton({ element, emit }: ComponentRenderProps<Props>) {
   return (
     <Button
       type={submits ? "submit" : "button"}
-      size={inDialog ? "default" : "lg"}
+      size={inDialog ? "default" : clearPicked ? "sm" : "lg"}
       variant={BUTTON_VARIANTS[variant]}
-      className={inDialog ? undefined : "w-full sm:w-fit sm:px-4"}
+      className={inDialog || clearPicked ? undefined : "w-full sm:w-fit sm:px-4"}
       disabled={blocked}
       aria-busy={busy && pressed}
       onClick={(event) => {
