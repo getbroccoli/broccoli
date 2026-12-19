@@ -3,7 +3,7 @@ process.env.TZ = "America/Los_Angeles";
 import { expect, it } from "vitest";
 import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
 
-import { type HistoryLine, longChangeOf, summaryOf } from "./historyLines";
+import { type HistoryLine, labelInSentence, longChangeOf, summaryOf } from "./historyLines";
 import type { RecordDescription } from "../recordDescription";
 
 it("summarises one changed field with its label and stored text", () => {
@@ -131,6 +131,10 @@ it("keeps a missing new value null when a field is cleared", () => {
     oldValue: "06/01/2025",
     newValue: null,
   });
+});
+
+it("lowers a label inside a sentence but keeps an acronym as it is", () => {
+  expect([labelInSentence("Job title"), labelInSentence("VIN")]).toEqual(["job title", "VIN"]);
 });
 
 it("labels a custom field missing from the description with its declaration id", () => {

@@ -102,6 +102,11 @@ export function fieldLabel(description: RecordDescription, key: string): string 
   return key.startsWith(CUSTOM_FIELD_KEY) ? key.slice(CUSTOM_FIELD_KEY.length) : sentenceCase(key);
 }
 
+/** "Job title" as "job title", inside a sentence; an acronym such as "VIN" stays as it is. */
+export function labelInSentence(label: string): string {
+  return /^[A-Z]{2}/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1);
+}
+
 /** How history names a custom field's changes: this, then the field's id. */
 const CUSTOM_FIELD_KEY = "fields.";
 
