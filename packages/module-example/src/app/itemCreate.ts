@@ -34,9 +34,9 @@ const REFUSALS: Record<string, string> = {
 };
 
 /**
- * Creates an item from field values, as an imported spreadsheet row does: like the Add item action,
- * the caller's own unshared item, which their grants must let them create. An import names its asset
- * by name and may add the assets no name matches; it names its coordinator by work email.
+ * Creates an item from field values, as an imported spreadsheet row does: like the Add item
+ * action, the caller's own unshared item, which their grants must let them create. An import names
+ * its asset by name and may add the assets no name matches; it names its coordinator by work email.
  */
 export function createItems(employees: Employees, records: Records): RecordCreate {
   return {
@@ -54,7 +54,7 @@ export function createItems(employees: Employees, records: Records): RecordCreat
       const values = parsedValues(input);
       await requireFreeReference(ctx, tx, null, values.reference);
       if (values.asset) await assetChange(assetRepository(tx), ctx, null, values.asset);
-      if (values.coordinator) await requirePerson(employees, tx, values.coordinator);
+      if (values.coordinator) await requirePerson(employees, ctx, values.coordinator);
       const item = await itemRepository(tx).insert({
         reference: values.reference,
         assigneeId,
@@ -88,8 +88,8 @@ function parsedValues(input: Readonly<Record<string, unknown>>) {
   ]);
 }
 
-async function requirePerson(employees: Employees, tx: Tx, id: string) {
-  if ((await employees.trusted(tx).read([id])).has(id)) return;
+async function requirePerson(employees: Employees, ctx: SecurityContext, id: string) {
+  if ((await employees.read(ctx, [id])).has(id)) return;
   throw new ApplicationError("INVALID_INPUT", REFUSALS.coordinator!, [
     { field: "coordinator", code: "not_found" },
   ]);

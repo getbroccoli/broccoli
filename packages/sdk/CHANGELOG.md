@@ -4,7 +4,7 @@
 
 ### Added
 
-- `RecordCreate.createsMissing`: link fields for which an import creates the linked records no title matches, once per name, through the linked type's own `create`, before the rows that name them. Each lists the linked type's `create` fields more import columns may fill.
+- `RecordCreate.createsMissing`: link fields for which an import creates the linked records no title matches, once per name, for an importer who may read and create them, through the linked type's own `create`, before the rows that name them. Each lists the linked type's `create` fields more import columns may fill.
 
 ### Changed
 

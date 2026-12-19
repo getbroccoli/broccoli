@@ -26,8 +26,9 @@ import { portGranted, takesImports } from "./recordPortService";
 export interface ImportLinkService {
   /**
    * The port's fields a cell can fill: those the type creates records with or its custom fields.
-   * A link that creates missing records does so only for a caller who may read and create them, and adds
-   * the linked type's fields it declares. The title field needs a value, as every record shows one.
+   * A link that creates missing records does so only for a caller who may read and create them,
+   * and adds the linked type's fields it declares. The title field needs a value, as every record
+   * shows one.
    */
   importFields(
     ctx: SecurityContext,
@@ -91,7 +92,7 @@ export function createImportLinkService({
     },
   };
 
-  /** The type `field` links to when the caller may read and create its records, which an import may add. */
+  /** The type `field` links to, when the caller may read and create the records an import adds. */
   async function creatableLink(ctx: SecurityContext, field: FieldDescription) {
     if (field.to === undefined) return undefined;
     const recordType = field.to as RecordType;
@@ -127,7 +128,7 @@ export function createImportLinkService({
 /** Enough matches per page that a name rarely needs a second one. */
 const PAGE = 100;
 
-/** The ids of the listed items `isMatch` accepts, reading pages until two are found or none are left. */
+/** The ids of the listed items `isMatch` accepts, reading pages until two match or none remain. */
 async function exactIds<T extends { id: string }>(
   page: (after: string | null) => Promise<Connection<T>>,
   isMatch: (item: T) => boolean,

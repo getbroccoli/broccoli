@@ -58,15 +58,14 @@ test("reports an asset no name matches when the importer may not create assets",
   orm,
   seed,
 }) => {
-  await seedAsset(orm, { name: "Pump" });
   const { imports, owner } = await recordImporter(orm, seed, [ITEM_OWNER, COORDINATOR]);
-  const file = await imports.readFile(owner, ITEM_TYPE, bytes("Reference,Asset\nItem 1,pump"));
+  const file = await imports.readFile(owner, ITEM_TYPE, bytes("Reference,Asset\nItem 1,Drill"));
 
   const reviewed = await imports.review(owner, ITEM_TYPE, file);
 
   expect(reviewed.newRecords).toEqual([]);
   expect(reviewed.rows[0]!.problems).toEqual([
-    { field: "asset", code: "LINKED_RECORD_NOT_FOUND", text: "pump" },
+    { field: "asset", code: "LINKED_RECORD_NOT_FOUND", text: "Drill" },
   ]);
 });
 
