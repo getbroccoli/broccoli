@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
 
 import {
@@ -259,18 +259,25 @@ test("a rehire whose later employment is open is not leaving", async ({ orm, see
   expect(await employeesHandle(orm).readLeavingDates(OWNER, [rehired.id])).toEqual(new Map());
 });
 
-test("leaves out leaving employees the caller may not read and ids that are not ids", async ({
-  orm,
-  seed,
-}) => {
+test("an employee with no employment is not leaving", async ({ orm, seed }) => {
+  const unemployed = await seed.employee();
+  await orm.delete(employments).where(eq(employments.employeeId, unemployed.id));
+
+  expect(await employeesHandle(orm).readLeavingDates(OWNER, [unemployed.id])).toEqual(new Map());
+});
+
+test("leaves out leaving employees the caller may not read", async ({ orm, seed }) => {
   const caller = await seed.employee();
   const other = await seed.employee({ startDate: "2020-01-01" });
   await seedEmploymentEnd(orm, other.id, "2026-01-31");
 
   const found = await employeesHandle(orm).readLeavingDates(callerWithReports(orm, caller.id), [
     other.id,
-    "not-an-id",
   ]);
 
   expect(found).toEqual(new Map());
+});
+
+test("leaves out ids that are not ids", async ({ orm }) => {
+  expect(await employeesHandle(orm).readLeavingDates(OWNER, ["not-an-id"])).toEqual(new Map());
 });
