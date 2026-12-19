@@ -25,6 +25,7 @@ import {
   usePageForms,
 } from "@/features/processes";
 import { addressOf, renamedAddress, tooManyListedReason, withResult } from "./addressOf";
+import { forgetRecordReads } from "./cache";
 import { refreshPage } from "./refreshPage";
 import { savedToastOf } from "./savedToastOf";
 import { partitionFieldErrors, refusalOf, refusedOutcome } from "./refusalOf";
@@ -82,7 +83,7 @@ export function AppPage({ page }: Props) {
     };
   }, []);
 
-  const { moveTo, moveAfter } = usePageMoves();
+  const { moveTo, moveAfter } = usePageMoves(apolloClient.cache);
   /**
    * Reads the page again after a call saved and kept the viewer here; a page whose address read the
    * value the call changed moves to the new address first, as the old one now finds nothing.
@@ -294,7 +295,7 @@ type FieldRefusal = { action: number; reason: string };
 
 /** Publishes a field save's remaining reason while its action is still current. */
 /** Moves to the page params address, or to the one a call's `then` addresses with its result. */
-function usePageMoves() {
+function usePageMoves(cache: Parameters<typeof forgetRecordReads>[0]) {
   const navigate = useNavigate();
   /** Opens the page the params address; false when they address none. */
   const moveTo = (params: Record<string, unknown>, beforeMoving?: () => void) => {
@@ -314,6 +315,7 @@ function usePageMoves() {
     return (
       next !== undefined &&
       moveTo({ ...next, params }, () => {
+        forgetRecordReads(cache);
         if (options.toast) toastSaved(resultJson);
       })
     );

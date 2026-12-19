@@ -8,6 +8,18 @@ export function forgetAppPage(cache: ApolloCache, address: string): void {
   evictRecord(cache, "AppPage", address);
 }
 
+/**
+ * Drops cached record reads. A save that opens another page does not refresh the one it left, and
+ * this tab is not told of its own save, so the next page would keep showing the old values.
+ */
+export function forgetRecordReads(cache: ApolloCache): void {
+  cache.modify({
+    id: "ROOT_QUERY",
+    fields: (value: unknown, { storeFieldName, DELETE }) =>
+      storeFieldName.startsWith("recordsByIds(") ? DELETE : value,
+  });
+}
+
 // A page is JSON the graph cannot link to a record, so a change to a record it names drops it:
 // another person's rename shows on the page's next visit, as reading the server each time did.
 onRecordChanged((cache, { id }) => {

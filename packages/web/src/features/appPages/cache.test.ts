@@ -2,10 +2,10 @@ import { ApolloClient, ApolloLink, InMemoryCache } from "@apollo/client";
 import { of } from "rxjs";
 import { expect, it } from "vitest";
 
-import { AppPageDocument } from "@/__generated__/graphql";
+import { AppPageDocument, PageRecordDocument } from "@/__generated__/graphql";
 import { markRecordsStale } from "@/apollo";
 
-import "./cache";
+import { forgetRecordReads } from "./cache";
 
 const PAGE = {
   __typename: "AppPage",
@@ -15,6 +15,11 @@ const PAGE = {
   specJson: {},
   stateJson: { route: { asset: { id: "asset-1", title: "Van 1" } } },
   trailJson: [],
+};
+
+const recordQuery = {
+  query: PageRecordDocument,
+  variables: { recordType: "acme.example.Item", ids: ["item-1"], withCreatedBy: false },
 };
 
 it("reads a hidden app page again when a record it names changes", async () => {
@@ -37,6 +42,34 @@ it("keeps a hidden app page when another record changes", async () => {
   ]);
 
   expect(readPage(client)).not.toBeNull();
+});
+
+it("drops a cached record when a save opens another page", async () => {
+  const client = new ApolloClient({
+    link: new ApolloLink(() =>
+      of({
+        data: {
+          recordsByIds: [
+            {
+              __typename: "RecordRow",
+              id: "item-1",
+              recordType: "acme.example.Item",
+              title: "ISS-5",
+              valuesJson: { status: "active" },
+              access: { __typename: "RecordAccess", canUpdate: true, canDelete: false },
+            },
+          ],
+        },
+      }),
+    ),
+    cache: new InMemoryCache(),
+  });
+  await client.query({ ...recordQuery });
+  expect(client.readQuery(recordQuery)?.recordsByIds[0]?.valuesJson).toEqual({ status: "active" });
+
+  forgetRecordReads(client.cache);
+
+  expect(client.readQuery(recordQuery)).toBeNull();
 });
 
 /** A client holding the asset's page as its answer cached it. */
