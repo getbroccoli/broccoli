@@ -15,7 +15,7 @@ import { assetRepository, inventoryModels, type Model, modelRepository } from ".
 import { ASSET, CATEGORY_RECORD_TYPE, MODEL } from "./names";
 
 export const MODEL_FIELDS: FieldDescription[] = [
-  { name: "name", label: "Model", kind: "text", required: true, searchable: true, sortable: true },
+  { name: "name", label: "Name", kind: "text", required: true, searchable: true, sortable: true },
   { name: "manufacturer", label: "Manufacturer", kind: "text", searchable: true, sortable: true },
   {
     name: "category",

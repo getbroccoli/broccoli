@@ -17,7 +17,7 @@ export const modelPage: AppPageDeclaration = {
     elements: {
       page: {
         type: "Page",
-        props: { title: { $state: "/route/model/title" }, titleField: "name" },
+        props: { title: { $state: "/route/model/title" } },
         slots: { actions: ["menu"] },
         children: ["tabs"],
       },

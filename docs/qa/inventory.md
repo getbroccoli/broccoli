@@ -11,7 +11,7 @@ A manual check of the inventory catalogue (models, assets, their custom fields a
 
 - [ ] `/inventory` reads "Inventory", "Every asset the company owns: who holds it and where it is.", with the tabs "Assets" and "Models", each with its count.
 - [ ] On Models, "New model" opens a dialog with Name, Manufacturer and Category; saving "MacBook Pro 14" by "Apple" in "Electronic device" opens the model's page.
-- [ ] The model page has the tabs Details, Assets (with its count) and History; Details shows Manufacturer, Category, Support contact, Support instructions and Attachments with "Add file".
+- [ ] The model page has the tabs Details, Assets (with its count) and History; Details shows Name, Manufacturer, Category, Support contact, Support instructions and Attachments with "Add file".
 - [ ] Add "Ford Transit Custom" by "Ford" in "Vehicle" too; the Models tab footer reads "2 models".
 
 ## Assets
