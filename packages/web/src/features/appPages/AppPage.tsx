@@ -3,7 +3,6 @@ import { useApolloClient } from "@apollo/client/react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { toast } from "sonner";
 
 import {
   type AppPageQuery,
@@ -24,11 +23,10 @@ import {
   type TrackedCallOutcome,
   usePageForms,
 } from "@/features/processes";
-import { addressOf, renamedAddress, tooManyListedReason, withResult } from "./addressOf";
-import { forgetRecordReads } from "./cache";
+import { renamedAddress } from "./addressOf";
 import { refreshPage } from "./refreshPage";
-import { savedToastOf } from "./savedToastOf";
 import { partitionFieldErrors, refusalOf, refusedOutcome } from "./refusalOf";
+import { toastSaved, usePageMoves } from "./usePageMoves";
 
 type Props = { page: NonNullable<AppPageQuery["appPage"]> };
 
@@ -285,43 +283,7 @@ function rootTypeOf(spec: unknown): unknown {
 type TrackedRequest = CallOptions & { outcome?: Promise<TrackedCallOutcome | null> };
 type SavedCallback = { onSaved: () => void };
 
-/** The result's own message as a toast; a call without one saves quietly. */
-function toastSaved(resultJson: unknown) {
-  const message = savedToastOf(resultJson);
-  if (message) toast.success(message);
-}
-
 type FieldRefusal = { action: number; reason: string };
-
-/** Publishes a field save's remaining reason while its action is still current. */
-/** Moves to the page params address, or to the one a call's `then` addresses with its result. */
-function usePageMoves(cache: Parameters<typeof forgetRecordReads>[0]) {
-  const navigate = useNavigate();
-  /** Opens the page the params address; false when they address none. */
-  const moveTo = (params: Record<string, unknown>, beforeMoving?: () => void) => {
-    const address = addressOf(String(params.page), params.params as Record<string, unknown>);
-    const tooMany = !address && tooManyListedReason(params.params as Record<string, unknown>);
-    if (tooMany) toast.error(tooMany);
-    if (address) {
-      beforeMoving?.();
-      void navigate({ href: address });
-    }
-    return address !== null;
-  };
-  /** Opens the page the call's `then` addresses with its result, toasting first when asked; false when it addresses none. */
-  const moveAfter = (resultJson: unknown, then: unknown, options: { toast: boolean }) => {
-    const next = (then as { navigate?: Record<string, unknown> } | undefined)?.navigate;
-    const params = next && withResult(next.params as Record<string, unknown>, resultJson);
-    return (
-      next !== undefined &&
-      moveTo({ ...next, params }, () => {
-        forgetRecordReads(cache);
-        if (options.toast) toastSaved(resultJson);
-      })
-    );
-  };
-  return { moveTo, moveAfter };
-}
 
 async function followFieldRefusal(
   request: TrackedRequest,
