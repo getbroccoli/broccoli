@@ -74,13 +74,19 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
     ctx: SecurityContext,
   ): Promise<RecordListSource<typeof inventoryAssets>> => {
     const leavingDays = await employees.readLeavingDates(ctx, await assets.holderIds());
+    const reports = new Set(await reportHolderIds(ctx));
     return {
       ...source,
       storage: {
         ...storage,
-        expressions: { ...storage.expressions, leavingOn: leavingOnSql(leavingDays) },
+        expressions: {
+          ...storage.expressions,
+          leavingOn: leavingOnSql(leavingDays),
+          heldByYourReport: heldByYourReportSql([...reports]),
+        },
       },
-      toRecord: (asset) => withLeavingDay(assetRecord(asset), leavingDays),
+      toRecord: (asset) =>
+        withHeldByYourReport(withLeavingDay(assetRecord(asset), leavingDays), reports),
     };
   };
   const port: RecordPort = {
@@ -115,8 +121,12 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
         ctx,
         found.flatMap(({ holderId }) => holderId ?? []),
       );
+      const reports = new Set(await reportHolderIds(ctx));
       return new Map(
-        found.map((asset) => [asset.id, shown(withLeavingDay(assetRecord(asset), leavingDays))]),
+        found.map((asset) => [
+          asset.id,
+          shown(withHeldByYourReport(withLeavingDay(assetRecord(asset), leavingDays), reports)),
+        ]),
       );
     },
   };
@@ -135,8 +145,10 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
         ]),
       ),
     permissions: { object: ASSET, editableFields: EDITABLE_ASSET_FIELDS },
-    hiddenFields: async (ctx, ids) =>
-      new Map((await seesPrice(ctx)) ? [] : ids.map((id) => [id, new Set([PURCHASE_PRICE])])),
+    hiddenFields: async (ctx, ids) => {
+      const hidden = await hiddenFrom(ctx);
+      return new Map(hidden.length === 0 ? [] : ids.map((id) => [id, new Set(hidden)]));
+    },
     fieldSaved: async (_ctx, tx, { recordId, field, newValue }) => {
       if (field === "model") await assetRepository(tx).retitle({ id: recordId });
       if (field === PURCHASE_PRICE && (parseMoney(newValue)?.minor ?? 0n) < 0n) {
@@ -156,6 +168,25 @@ export function assetRecordType(orm: Orm, employees: Employees): RecordTypeRegis
 
 async function readsEveryAsset(ctx: SecurityContext): Promise<boolean> {
   return (await ctx.recordScope(ASSET, "read")) === "all";
+}
+
+/**
+ * The caller's reports, for My team: asset read subjects other than themself and public.
+ * Whoever reads every asset gets none, so the field is false on every row.
+ */
+async function reportHolderIds(ctx: SecurityContext): Promise<readonly string[]> {
+  const scope = await ctx.recordScope(ASSET, "read");
+  if (scope === "all" || scope === "none") return [];
+  const self = ctx.user?.employeeId ?? null;
+  return scope.filter((subject) => subject !== self && subject !== "public");
+}
+
+/** Price, and earlier holders, for a viewer who does not read or price every asset. */
+async function hiddenFrom(ctx: SecurityContext): Promise<readonly string[]> {
+  return [
+    ...((await seesPrice(ctx)) ? [] : [PURCHASE_PRICE]),
+    ...((await readsEveryAsset(ctx)) ? [] : ["holder"]),
+  ];
 }
 
 /** Only whoever may update every asset reads its purchase price. */
@@ -203,6 +234,23 @@ function leavingOnSql(leavingDays: ReadonlyMap<string, CalendarDate>) {
   if (leavingDays.size === 0) return sql`null::date`;
   // One array parameter per side, not one per holder: a query binds at most 65,535 parameters.
   return sql`(select l.day from unnest(${sql.param([...leavingDays.keys()])}::uuid[], ${sql.param([...leavingDays.values()])}::date[]) as l(id, day) where l.id = ${inventoryAssets.holderId})`;
+}
+
+/** True when `reports` holds the asset's holder, as SQL a filter compares. */
+function heldByYourReportSql(reports: readonly string[]) {
+  if (reports.length === 0) return sql`false`;
+  return sql`${inventoryAssets.holderId} = any(${sql.param([...reports])}::uuid[])`;
+}
+
+function withHeldByYourReport(record: PortRecord, reports: ReadonlySet<string>): PortRecord {
+  const holder = record.values.holder;
+  return {
+    ...record,
+    values: {
+      ...record.values,
+      heldByYourReport: typeof holder === "string" && reports.has(holder),
+    },
+  };
 }
 
 function withLeavingDay(

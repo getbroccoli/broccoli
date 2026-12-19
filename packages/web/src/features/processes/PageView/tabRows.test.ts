@@ -1,6 +1,33 @@
 import { expect, it } from "vitest";
 
-import { nextTabCounts, tabCountOf } from "./tabRows";
+import { nextTabCounts, tabCountOf, viewerNarrowedList } from "./tabRows";
+
+const unnarrowed = {
+  search: undefined,
+  viewerFilter: [],
+  view: "all",
+  filterFreeView: "all",
+};
+const nobody = { chipFilters: [] };
+
+it("lets an empty tab hide while the viewer has not narrowed the list", () => {
+  expect(viewerNarrowedList(unnarrowed, nobody)).toBe(false);
+});
+
+it("lets an empty tab hide on a list that has no views", () => {
+  expect(viewerNarrowedList({ ...unnarrowed, view: null, filterFreeView: undefined }, nobody)).toBe(
+    false,
+  );
+});
+
+it.each([
+  ["a search", { ...unnarrowed, search: "dell" }, nobody],
+  ["a viewer filter", { ...unnarrowed, viewerFilter: [{}] }, nobody],
+  ["a chip", unnarrowed, { chipFilters: [{}] }],
+  ["another view", { ...unnarrowed, view: "overdue" }, nobody],
+] as const)("keeps an empty tab while %s narrowed the list", (_name, list, viewer) => {
+  expect(viewerNarrowedList(list, viewer)).toBe(true);
+});
 
 it("keeps the same counts when a tab reports the same rows and more flag", () => {
   const counts = { bookings: { rows: 5, more: true } };

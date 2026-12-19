@@ -11,6 +11,7 @@ import { ASSET_CONDITIONS, ASSET_STATUSES, type AssetStatus, statusChangeRefusal
 import { requireEvery } from "./access";
 import { nextFreeTag, savingTag } from "./assetTag";
 import { ASSET, ASSET_RECORD_TYPE } from "./names";
+import { openAssetModel } from "./openAssetModel";
 
 /** A tag as the page sends it. A cleared field arrives as null and is an empty tag. */
 const TAG = z
@@ -116,6 +117,7 @@ export function assetActions(records: Records, logger?: Logger) {
         logger?.info({ assetId }, "Asset deleted");
       },
     } satisfies PageActionRegistration<{ assetId: string }>,
+    "inventory.openAssetModel": openAssetModel(records, logger),
   };
 }
 

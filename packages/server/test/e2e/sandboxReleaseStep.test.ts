@@ -10,6 +10,7 @@ import {
   tempSandboxFolder,
   test,
   waitForStartup,
+  INVENTORY_MENU_WARNINGS,
 } from "#test/support";
 
 const sandbox = () => ({
@@ -54,6 +55,7 @@ test("a sandbox records all migration counts before startup resolves", async ({
       { journal: "__expenses_migrations", applied: counts!.expenses },
       { journal: "__inventory_migrations", applied: counts!.inventory },
     ],
+    warnings: INVENTORY_MENU_WARNINGS,
   });
 });
 
@@ -75,6 +77,7 @@ test("a changed applied migration records only the completed journals and the di
       { journal: "__sandbox_migrations", applied: counts!.sandbox },
     ],
     differs: "__time_off_migrations",
+    warnings: INVENTORY_MENU_WARNINGS,
   });
 });
 

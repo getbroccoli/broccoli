@@ -28,6 +28,8 @@ import {
   createModels,
   modelActions,
   modelPage,
+  myAssetPage,
+  myInventoryPage,
   modelRecordType,
   TAKEN_BACK_EMAIL,
 } from "./app";
@@ -64,7 +66,7 @@ export const inventoryModule = defineModule({
     },
     fields: ASSET_CUSTOM_FIELDS,
     permissions: inventoryPermissions,
-    appPages: [inventoryPage, assetPage, modelPage],
+    appPages: [inventoryPage, assetPage, modelPage, myInventoryPage, myAssetPage],
     pageActions: {
       ...assetActions(records, logger),
       ...modelActions(records, logger),

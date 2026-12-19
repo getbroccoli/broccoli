@@ -20,7 +20,7 @@ import { recordListToolbar } from "./recordListToolbar";
 import { useRowCheck, useRowPick } from "./rowControls";
 import { recordListColumns } from "./recordListColumns";
 import { searchHintOf } from "./searchHintOf";
-import { useTabRowCount } from "./tabRows";
+import { useTabRowCount, viewerNarrowedList } from "./tabRows";
 import { useLinkedLabels } from "./useLinkedLabels";
 import { useRecordList } from "./useRecordList";
 import { shownRowsOf } from "./recordListGroups";
@@ -74,7 +74,7 @@ export function RecordListPart({
   useTabRowCount(
     query.group ? groupCount : after === null ? connection?.edges.length : undefined,
     more,
-    main || viewer.canFilter,
+    viewerNarrowedList(query, viewer),
     total,
     resetPending,
   );

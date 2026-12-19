@@ -64,7 +64,7 @@ test("runs a module package from the file store next to time off", async () => {
     data: {
       enabledModules: expect.arrayContaining([{ id: "timeOff" }]) as unknown,
       recordTypes: expect.arrayContaining([{ recordType: "acme.example.Item" }]) as unknown,
-      appMenu: [{ path: "/assets" }],
+      appMenu: [{ path: "/assets" }, { path: "/my-inventory" }],
     },
   });
   const result = await orm.execute(

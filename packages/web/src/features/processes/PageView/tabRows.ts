@@ -2,12 +2,32 @@ import { createContext, use, useEffect, useRef } from "react";
 
 export type ListCount = { rows: number; more: boolean; keepVisible?: boolean };
 
-/** How a tab learns its first list's row count and whether it holds the main list. */
+/** How a tab learns its first list's row count, and whether that list asks to stay visible. */
 export const TabRows = createContext<{
   claim(list: object): void;
   report(list: object, count: ListCount): void;
   keepVisible(): () => void;
 } | null>(null);
+
+/** The parts of a list that show whether the viewer narrowed it. */
+export type ListNarrowing = {
+  search: string | undefined;
+  viewerFilter: readonly unknown[];
+  view: string | null;
+  filterFreeView: string | null | undefined;
+};
+
+/**
+ * An empty `hideWhenEmpty` tab stays only while the viewer narrowed this list and can still clear it.
+ * A list that merely offers views or a filter bar does not count: with no rows it hides.
+ */
+export function viewerNarrowedList(
+  list: ListNarrowing,
+  viewer: { chipFilters: readonly unknown[] },
+): boolean {
+  if (list.search || list.viewerFilter.length > 0 || viewer.chipFilters.length > 0) return true;
+  return list.view != null && list.filterFreeView != null && list.view !== list.filterFreeView;
+}
 
 /** What a tab shows: the port's full total without a plus when known, else the first page's rows and whether more follow. */
 export function tabCountOf(
