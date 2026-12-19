@@ -63,5 +63,5 @@ Hold the "Inventory manager" profile. AI is off, so columns match by header name
 - [ ] Review lists each missing model as new, once, and the ready rows. It does not report "No model" for a name the catalogue lacks. An unknown category name or an unknown holder email is a problem on its row.
 - [ ] Approving creates the ready rows and skips the problem rows. The list shows the new assets: a row with a holder is Assigned to that person, a row without one is In stock at its location.
 - [ ] An assigned asset's Holders tab has one open holding, and History reads "Handed out to <name>". Mailpit has no mail from the import.
-- [ ] A tag the sheet left blank is the next number, and it skips a number the sheet typed. `42` is saved as `00042`. A tag another asset holds is a problem and that row is not created.
-- [ ] Models "…" also offers Import. A model saved with no category is filed under Other.
+- [ ] A tag the sheet left blank is the next free number, and it skips a number an earlier row already typed. `42` is saved as `00042`. A tag another asset holds is a problem and that row is not created. A short number typed after a blank row took that same number is the same problem.
+- [ ] A blank Model category on an asset row files that new model under Other. Models "…" also offers Import. A Models spreadsheet with an empty Category cell stays a problem, because that field is still required.
