@@ -11,5 +11,7 @@
     "types": ["node"]
   },
   // The API test harness its tests use reaches the API's registrations, which add to the SDK's types.
-  "include": ["src", "test", "*.ts", "../api/src/**/registrations.ts"]
+  "include": ["src", "test", "*.ts", "../api/src/**/registrations.ts"],
+  // Its screens have their own browser settings in web/tsconfig.json.
+  "exclude": ["web"]
 }

@@ -81,3 +81,19 @@ Sign in as an employee who holds an asset, as their line manager, as another emp
 - [ ] An Inventory manager's Main › Inventory shows My assets and no My team tab. They read every asset, so none count as a report's. The catalogue stays under Management › Inventory.
 - [ ] Acting as the holder or their line manager, the asset's History has no holder change and no reason naming an earlier holder. As the Inventory manager, both remain.
 - [ ] The hand-out email's "Open asset" opens `/my-inventory/<tag>`.
+
+## Labels
+
+Have at least three assets of two models. Open the pages by address as the owner, or hold the Inventory manager profile.
+
+- [ ] On Assets, tick three rows. A bar reads "3 selected" with "Print labels" and Clear. The side panel does not open.
+- [ ] "Print labels" opens "Print 3 labels", "From your selection in Assets", with Back and Print. The preview shows those three labels first, each with a QR code, the company name, the model and the tag.
+- [ ] Each QR code opens that asset's page.
+- [ ] The asset's "…" menu has "Print label" between Set status and Delete. It opens one label for that asset.
+- [ ] "Label sheet" offers "A4, 21 a sheet (63.5 × 38.1 mm)". "Start at label" is 1. The hint reads "Skip labels already used on a half-used sheet." Company name and Model are ticked. The note reads "The QR code opens the asset's page in Broccoli. Whoever scans it needs the right to read the asset."
+- [ ] Unticking Company name and Model removes those lines in the preview and in the printout.
+- [ ] Start at label 20 puts the first two labels in the last two places of the first sheet and the third on the next sheet.
+- [ ] Print shows only the labels, one A4 page per sheet, with no app shell.
+- [ ] Ticking more than 100 and Print labels shows "Select at most 100 rows to open them on a page." and stays on the list.
+- [ ] An address with an unknown id, or Inventory turned off, is not found.
+- [ ] At phone width the preview fits or scrolls and the options sit below it.

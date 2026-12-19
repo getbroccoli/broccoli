@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Inventory: the company's assets and their models, who holds each and where it is, built on @getbroccoli/sdk with app pages only.",
+  "description": "Inventory: the company's assets and their models, who holds each and where it is, built on @getbroccoli/sdk with app pages, and its labels screen, built on @getbroccoli/web-sdk.",
   "imports": {
     "#test/support": "./test/support/index.ts"
   },
@@ -11,6 +11,10 @@
     ".": {
       "development": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./web": {
+      "development": "./web/index.ts",
+      "default": "./web/index.ts"
     }
   },
   "files": [
@@ -19,8 +23,9 @@
   ],
   "scripts": {
     "build": "tsdown",
+    "codegen:web": "graphql-codegen --config codegen.web.ts",
     "lint": "eslint .",
-    "typecheck": "tsc7 --noEmit",
+    "typecheck": "tsc7 --noEmit && tsc7 --noEmit -p web",
     "test": "vitest run --maxWorkers=${VITEST_MAX_WORKERS:-2} --passWithNoTests",
     "test:integration": "vitest run --maxWorkers=${VITEST_MAX_WORKERS:-2} -c vitest.integration.config.ts",
     "db:generate": "NODE_OPTIONS=--conditions=development drizzle-kit generate"
@@ -28,9 +33,22 @@
   "devDependencies": {
     "@getbroccoli/api": "workspace:*",
     "@getbroccoli/config": "workspace:*",
+    "@getbroccoli/web-sdk": "workspace:*",
+    "@graphql-codegen/cli": "7.4.3",
+    "@graphql-codegen/client-preset": "6.2.2",
+    "@graphql-codegen/fragment-matcher": "7.1.0",
+    "@graphql-codegen/typescript": "6.1.0",
+    "@graphql-typed-document-node/core": "3.2.0",
+    "@phosphor-icons/react": "2.1.10",
     "@types/node": "24.19.1",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
     "drizzle-kit": "0.31.11",
     "eslint": "10.12.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "graphql": "16.14.2",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
     "tsdown": "0.23.0",
     "typescript": "6.0.3",
     "vitest": "5.0.3"
@@ -43,8 +61,12 @@
       "optional": true
     }
   },
+  "broccoli": {
+    "webSdk": "^0.1.50"
+  },
   "dependencies": {
     "@getbroccoli/sdk": "workspace:*",
+    "@paulmillr/qr": "0.3.0",
     "zod": "4.6.5"
   }
 }

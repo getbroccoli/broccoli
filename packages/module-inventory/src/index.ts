@@ -24,6 +24,7 @@ import {
   holdingRecordType,
   inventoryPage,
   inventoryPermissions,
+  labelsPage,
   MODEL_RECORD_TYPE,
   createModels,
   modelActions,
@@ -66,7 +67,7 @@ export const inventoryModule = defineModule({
     },
     fields: ASSET_CUSTOM_FIELDS,
     permissions: inventoryPermissions,
-    appPages: [inventoryPage, assetPage, modelPage, myInventoryPage, myAssetPage],
+    appPages: [inventoryPage, assetPage, modelPage, myInventoryPage, myAssetPage, labelsPage],
     pageActions: {
       ...assetActions(records, logger),
       ...modelActions(records, logger),

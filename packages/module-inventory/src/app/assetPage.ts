@@ -69,7 +69,7 @@ export const assetPage: AppPageDeclaration = {
       menu: {
         type: "Menu",
         props: { label: "Asset actions" },
-        children: ["setStatus", "delete"],
+        children: ["setStatus", "printLabel", "delete"],
       },
       setStatus: {
         type: "Menu",
@@ -80,6 +80,18 @@ export const assetPage: AppPageDeclaration = {
       toInRepair: statusButton("In repair", "IN_REPAIR", "Cube", ["IN_STOCK"]),
       toLost: statusButton("Lost", "LOST", "Info", ["IN_STOCK"]),
       toRetired: statusButton("Retired", "RETIRED", "X", ["IN_STOCK"]),
+      // One id is a one-element list: a many param splits its segment on commas.
+      printLabel: {
+        type: "Button",
+        props: { label: "Print label", icon: "Printer" },
+        on: {
+          press: {
+            action: "navigate",
+            params: { page: "/inventory/labels/:assets", params: { assets: ASSET_ID } },
+          },
+        },
+        children: [],
+      },
       delete: {
         type: "Button",
         props: {

@@ -8,6 +8,7 @@
 /* Modules' screens live outside this package, so Tailwind scans them for their classes. */
 @source "../../module-expenses/web";
 @source "../../module-time-off/web";
+@source "../../module-inventory/web";
 
 @layer base {
   * {

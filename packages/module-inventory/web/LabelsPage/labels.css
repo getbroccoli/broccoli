@@ -1,0 +1,116 @@
+/* The sheet is drawn at A4 size. On screen the preview zooms it to fit; print uses the portal. */
+
+.labels-preview-sheets {
+  width: 210mm;
+}
+
+@media screen {
+  .labels-preview-sheets {
+    zoom: var(--labels-zoom, 1);
+    margin-inline: auto;
+  }
+
+  .labels-slot {
+    outline: 1px dashed #d4d0c8;
+    outline-offset: -0.2mm;
+  }
+}
+
+.labels-print {
+  display: none;
+}
+
+.labels-sheet {
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  background: #fff;
+  color: #1a1a1a;
+}
+
+.labels-sheet + .labels-sheet {
+  margin-top: 6mm;
+}
+
+.labels-slot {
+  position: absolute;
+  width: 63.5mm;
+  height: 38.1mm;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.labels-mark {
+  display: flex;
+  align-items: center;
+  gap: 2mm;
+  height: 100%;
+  padding: 2.5mm 2.5mm 2.5mm 3mm;
+}
+
+.labels-qr {
+  width: 28mm;
+  height: 28mm;
+  flex: none;
+}
+
+.labels-qr rect {
+  fill: #111;
+}
+
+.labels-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.6mm;
+}
+
+.labels-company,
+.labels-model {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 8pt;
+  line-height: 1.15;
+}
+
+.labels-company {
+  font-weight: 700;
+}
+
+.labels-tag {
+  margin: 0;
+  font-size: 16pt;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+
+  body.labels-printing > :not(.labels-print) {
+    display: none !important;
+  }
+
+  body.labels-printing > .labels-print {
+    display: block !important;
+  }
+
+  .labels-sheet {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .labels-sheet + .labels-sheet {
+    margin-top: 0;
+  }
+
+  .labels-sheet:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}
