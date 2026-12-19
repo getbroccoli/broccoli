@@ -1,3 +1,4 @@
+import { DecisionsError, type Decisions } from "@getbroccoli/sdk/ai";
 import { todayInLondon } from "@getbroccoli/sdk/dates";
 import type { Orm } from "@getbroccoli/sdk/db";
 import type { Notifications } from "@getbroccoli/sdk/notifications";
@@ -19,6 +20,7 @@ import {
   moduleEmailTemplates,
   notificationFlow,
   recordExportDependencies,
+  recordImportService,
   recordsHandle,
   signedIn,
   transactor,
@@ -32,6 +34,11 @@ import { ASSET, CATEGORY as CATEGORY_OBJECT, HOLDING, MODEL } from "../../src/ap
 import { CATEGORY } from "../../src/domain";
 
 const OTHER = CATEGORY.OTHER;
+
+/** Spreadsheet import with AI off, so columns match header names. */
+const AI_OFF: Decisions = {
+  decide: () => Promise.reject(new DecisionsError("AI is off.", false)),
+};
 
 /**
  * Inventory as the server wires it on `orm`: its record types with formula, label and custom fields,
@@ -98,6 +105,11 @@ export async function inventory(orm: Orm, seed: TestSeed) {
       },
     ),
   });
+  const imports = recordImportService(orm, registry, {
+    decisions: AI_OFF,
+    setFields: customFields.setFields,
+    customFieldIds: (recordType) => customFields.activeFields(recordType).map(({ id }) => id),
+  });
   const actions = module.pageActions;
   const modules = [{ id: inventoryModule.id, dependsOn: inventoryModule.dependsOn, ...module }];
   checkRecordPorts(modules, { location: locationRecordType(orm) });
@@ -144,6 +156,7 @@ export async function inventory(orm: Orm, seed: TestSeed) {
     ports,
     service,
     call,
+    imports,
     as,
     addAsset,
     customFields,

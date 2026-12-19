@@ -6,4 +6,4 @@ export {
   statusChangeRefusal,
 } from "./assetStatus";
 export { CATEGORY, SEEDED_CATEGORIES } from "./categories";
-export { numberedTag } from "./tag";
+export { importedTag, numberedTag } from "./tag";

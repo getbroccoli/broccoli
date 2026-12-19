@@ -1,0 +1,92 @@
+import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
+
+import { createRecordHistoryReaderService, expect, inventory, signedIn, test } from "#test/support";
+import { inventoryAssets, inventoryModels } from "../db";
+import { CATEGORY } from "../domain";
+
+const ASSET_TYPE = "inventory.Asset";
+const MODEL_TYPE = "inventory.Model";
+
+test("refuses an employee who may not create assets", async ({ orm, seed }) => {
+  const { imports, as, registry, transact } = await inventory(orm, seed);
+  const employee = await as("EMPLOYEE");
+
+  await expect(
+    imports.readFile(employee, ASSET_TYPE, bytes("Model\nLaptop")),
+  ).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+  await expect(
+    transact((tx) =>
+      registry[ASSET_TYPE]!.create!.run(employee, tx, { model: crypto.randomUUID() }),
+    ),
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  expect(await orm.select().from(inventoryAssets)).toEqual([]);
+});
+
+test("reports a missing model instead of creating it when the importer may not create models", async ({
+  orm,
+  seed,
+}) => {
+  const { imports, module } = await inventory(orm, seed);
+  const caller = signedIn(orm, {
+    employeeId: (await seed.employee()).id,
+    grants: [
+      ...PERMISSION_PROFILES.EMPLOYEE.grants,
+      ...module.permissions.grants!.EMPLOYEE!,
+      {
+        key: "asset.write",
+        object: "inventory.asset",
+        actions: ["create", "read", "update"],
+        scope: "all",
+      },
+    ],
+  });
+  const file = await imports.readFile(caller, ASSET_TYPE, bytes("Model\nMystery"));
+
+  const reviewed = await imports.review(caller, ASSET_TYPE, file);
+
+  expect(reviewed.newRecords).toEqual([]);
+  expect(reviewed.rows[0]!.problems).toEqual([
+    { field: "model", code: "LINKED_RECORD_NOT_FOUND", text: "Mystery" },
+  ]);
+});
+
+test("matches columns by their header names when AI is off", async ({ orm, seed }) => {
+  const { imports, as } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  const sheet = "Model,Tag,Holder,Model manufacturer,Model category\nLaptop,,,Apple,Other";
+
+  const file = await imports.readFile(manager, ASSET_TYPE, bytes(sheet));
+
+  expect(file).toMatchObject({
+    mappedBy: "MAPPED_BY_HEADER_NAMES",
+    mapping: { model: 0, tag: 1, holder: 2, "model.manufacturer": 3, "model.category": 4 },
+  });
+});
+
+test("creates a model with no category as Other and records that it was created", async ({
+  orm,
+  seed,
+}) => {
+  const { as, registry, transact } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+
+  const id = await transact((tx) =>
+    registry[MODEL_TYPE]!.create!.run(manager, tx, { name: "Widget" }),
+  );
+
+  const [model] = await orm.select().from(inventoryModels);
+  expect(model).toMatchObject({ id, name: "Widget", categoryId: CATEGORY.OTHER });
+  const history = await createRecordHistoryReaderService(orm, registry).readHistory(
+    manager,
+    MODEL_TYPE,
+    id,
+    {},
+  );
+  expect(history.edges.map(({ node }) => node.operation)).toContain("CREATED");
+});
+
+function bytes(text: string): Uint8Array {
+  return new TextEncoder().encode(text);
+}

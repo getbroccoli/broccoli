@@ -172,6 +172,29 @@ test("a new tag retitles the asset", async ({ orm, seed }) => {
   expect(row).toMatchObject({ title: "Laptop · LAP-7", values: { tag: "LAP-7" } });
 });
 
+test("an empty tag is refused and the asset keeps its tag", async ({ orm, seed }) => {
+  const { call, as, ports } = await inventory(orm, seed);
+  const manager = await as("inventory.MANAGER");
+  const model = await call(manager, "inventory.addModel", {
+    name: "Laptop",
+    category: CATEGORY.OTHER,
+  });
+  const asset = await call(manager, "inventory.addAsset", { model: model!.id, tag: "LAP-7" });
+
+  for (const tag of ["", null]) {
+    await expect(
+      call(manager, "inventory.setAssetTag", { assetId: asset!.id, tag }),
+    ).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+      message: "Tag can't be empty.",
+      fieldErrors: [{ field: "tag", code: "invalid", message: "Tag can't be empty." }],
+    });
+  }
+
+  const [row] = await ports.readRecordsByIds(manager, "inventory.Asset", [String(asset!.id)]);
+  expect(row?.values).toMatchObject({ tag: "LAP-7" });
+});
+
 type Ports = Awaited<ReturnType<typeof inventory>>["ports"];
 
 /** The module fields the asset page shows for a record with these values, as the web decides. */
