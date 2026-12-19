@@ -57,6 +57,9 @@ export function expensesServices(
         return Promise.resolve("queued" as const);
       },
     }),
+    forPageAction: () => ({
+      notify: () => Promise.reject(new Error("Expenses does not send page mail.")),
+    }),
   };
   const recordTypes = { ...expensesRecordTypes(orm), employee: employeeRecordType(orm) };
   const today = todayInLondon;

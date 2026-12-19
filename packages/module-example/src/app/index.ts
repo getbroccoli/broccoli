@@ -4,6 +4,7 @@ export {
   ITEM_SHARED_VALUES,
   itemRecordType,
 } from "./itemRecordType";
+export { emailAssignee, itemAssignedEmail } from "./emailAssignee";
 export { itemProblemEmail } from "./itemProblemEmail";
 export { assetRecordType } from "./assetRecordType";
 export { exampleReset } from "./exampleReset";

@@ -12,6 +12,7 @@ import {
   parseModuleOptionDeclarations,
 } from "../core/moduleOptions";
 import { ModuleDefinitionInvalid, moduleProblem } from "../utils";
+import { moduleScopedNotifications } from "./boundNotifications";
 import { createPackageDemoFill, type PackageDemoFillService } from "./demo";
 import { createEmployeeSetupService } from "./employees";
 import type { OptionalModule, OptionalModuleDependencies } from "./optionalModule";
@@ -35,15 +36,7 @@ export function createOptionalModules(
   const moduleOptions = createModuleOptionsService({ ...core, declarations: () => declarations });
   const created = new Map<string, ModuleContribution>();
   for (const { definition } of ordered) {
-    const providers = definition.dependsOn.flatMap((id) => {
-      const provider = created.get(id);
-      return provider ? [[id, provider.exports] as const] : [];
-    });
-    const options = moduleOptions.readerOf(definition.id);
-    created.set(
-      definition.id,
-      createModule(definition, { ...shared, options, ...Object.fromEntries(providers) }),
-    );
+    created.set(definition.id, createdModule(definition, created, shared, moduleOptions));
   }
   const declarations = parseModuleOptionDeclarations(
     [...created].map(([id, { options, permissions }]) => ({
@@ -72,6 +65,25 @@ export function createOptionalModules(
     profileDefinitions,
   });
   return { created, moduleOptions, packageDemo };
+}
+
+/** One module, with the scoped notifications handle winning over anything a provider exports. */
+function createdModule(
+  definition: OptionalModule["definition"],
+  created: ReadonlyMap<string, ModuleContribution>,
+  shared: Omit<OptionalModuleDependencies, "options">,
+  moduleOptions: ModuleOptionsService,
+): ModuleContribution {
+  const providers = definition.dependsOn.flatMap((id) => {
+    const provider = created.get(id);
+    return provider ? [[id, provider.exports] as const] : [];
+  });
+  return createModule(definition, {
+    ...shared,
+    options: moduleOptions.readerOf(definition.id),
+    ...Object.fromEntries(providers),
+    notifications: moduleScopedNotifications(definition.id, shared.notifications),
+  });
 }
 
 /** Names the module whose `create` throws, so a package that throws goes off as stopped working. */

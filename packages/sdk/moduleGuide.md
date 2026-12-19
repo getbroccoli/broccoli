@@ -238,7 +238,7 @@ What `create` may return; each key is optional except `name`:
 
 - `exports`: the handles it gives the modules that depend on it.
 - `processes`, `pages`, `processActions` and `triggeringEvents`: manual and event processes (`EventProcessDeclaration`, trigger `on_event`) and their pages, actions and starting events, from `@getbroccoli/sdk/processes`.
-- `emailTemplates`: the emails its process steps send, from `@getbroccoli/sdk/notifications`; see "Processes that email people".
+- `emailTemplates`: the emails its process steps and page actions send, from `@getbroccoli/sdk/notifications`; see "Page actions that email" and "Processes that email people".
 - `appPages` and `pageActions`: pages in the main layout and the actions their buttons call, from `@getbroccoli/sdk/module`; see "Pages in the main layout".
 - `parts`: its parts of other modules: `setup`, `demo` (its `fill(ctx, tx, people)` writes the demo company's rows; see "Demo data"), `reset`, `termsPart` (from `@getbroccoli/sdk/employees`) and `agentTools` (from `@getbroccoli/sdk/agents`).
 
@@ -528,6 +528,34 @@ A module with records fills them for a sandbox created from demo data through `p
 Write the module's own tables through `ormOf(tx)`, as the template does, or call the module's own repositories with `tx`. A demo part writes rows, not events: no process starts and no mail is captured, so a new sandbox's captured mail starts empty. It also runs on live whenever someone starts the demo company (setup's demo, or the import step's demo when the package runs there), in that single transaction, so a throw fails the whole demo start.
 
 A package's demo part runs after its migrations, once per sandbox database and only beside demo people: at the first server start that has its module. A start that keeps the preview's test data fills only a module new to it; rows already written stay. Every part runs again whenever a start prepares a fresh database: after `sandbox_reset`, on a start with other starting data, after live changed, or when a migration that already ran was edited. If it throws, its rows are rolled back, the start continues, `sandbox_logs` shows "Module demo data not written" with the module's id and the error, and the next start tries it again: fix the part, raise the version, build, upload and call `sandbox_update`.
+
+## Page actions that email
+
+A page action emails one person, or each person of a list, the way a process step does, and only by email. It calls `notifications.forPageAction(ctx, tx).notify` with one of this module's own templates:
+
+```ts
+const outcome = await notifications.forPageAction(ctx, tx).notify({
+  recipient: { kind: "record_employee", field: "assignee" },
+  emailTemplateKey: "acme.parking.space_assigned",
+  record: { recordType: "acme.parking.Space", recordId },
+  key: `acme.parking.emailAssignee:${recordId}:${crypto.randomUUID()}`,
+});
+```
+
+`recipient` is `{ kind: "employee", employeeId }`, `{ kind: "record_employee", field }` or `{ kind: "record_employees", field }`. There is no channel. `key` is 1 to 200 characters and becomes the mail provider's idempotency key; queueing does not deduplicate. A list's jobs are keyed `${key}:${employeeId}`.
+
+Broccoli refuses, and queues nothing, when:
+
+- nobody is signed in: "Sign in to do this."
+- the template is not one this module owns, nobody registered it, or it is about another record type: "This email isn't one this module sends."
+- the key is empty, longer than 200 characters, or the notice is not email: "Email is the only way to tell someone."
+- the record type does not list that person field: "This record has no such person field."
+- the caller cannot read the record, or it is gone: "There is no such record."
+- the id or field value is not an employee: "There is no such person."
+- the employee has not joined: "This person has not joined."
+- more than 200 people besides the caller would be emailed: "An email may go to at most 200 people."
+
+An empty field returns `no_recipient_for_step`. Emailing only the caller returns `recipient_made_the_change`. Otherwise it returns `queued` and queues one `notifications.send` job per remaining person. The job is the same one a process step queues.
 
 ## Processes that email people
 

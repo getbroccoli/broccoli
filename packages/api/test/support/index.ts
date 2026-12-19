@@ -295,6 +295,7 @@ export { storeExamplePackage } from "./examplePackage";
 export { uploadTicket } from "./modulePackageUpload";
 export { createMailSettingsService } from "../../src/core/instance";
 export { createCaptureMailer } from "../../src/integrations/mail";
+export { renderEmail } from "../../src/integrations/mail";
 export type { SandboxLive } from "./sandboxes";
 
 export {

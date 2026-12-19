@@ -1,5 +1,19 @@
 # @getbroccoli/sdk
 
+## 0.1.54
+
+### Added
+
+- `Notifications.forPageAction(ctx, tx).notify(notice)`: a page action emails one person, or each person of a list, with a template the module registered. `PageNotice` names the recipient (`employee`, `record_employee` or `record_employees`), the template key, the record and a key of 1 to 200 characters. Email is the only channel. `PageActionMail` is that call.
+
+### Changed
+
+- `Notifications` has `forPageAction` beside `trusted`. A test double that builds the handle provides both.
+
+### What to change in your module
+
+- Nothing required. A page action that emails someone calls `forPageAction` with one of the module's own templates and sets `"sdk": "^0.1.54"`. `trusted` is unchanged, for process steps.
+
 ## 0.1.53
 
 ### Added
