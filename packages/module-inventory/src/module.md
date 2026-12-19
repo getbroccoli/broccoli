@@ -1,0 +1,81 @@
+# Inventory
+
+Inventory keeps the company's catalogue of what it owns and lends: each **model** (a kind of thing, such as "MacBook Pro 14", in one category) and each **asset** (one numbered piece of a model, with its tag, serial number, status, condition, location, purchase details and warranty). Inventory managers add, change and delete both from Management › Inventory; everyone else reads the assets they and their reports hold. An asset's category decides which extra details it asks for: a vehicle's VIN and insurer, a uniform's size, a licence's version.
+
+Purchase price shows only to whoever may update every asset. Everyone else, holders and managers included, gets it empty in the page, the history and the export.
+
+## Main flow
+
+An inventory manager adds a model, then an asset of it (page actions `inventory.addModel` and `inventory.addAsset`):
+
+```json
+{ "name": "Ford Transit Custom", "manufacturer": "Ford", "category": "<VEHICLE id>" }
+```
+
+```json
+{
+  "model": "0193…m1",
+  "serialNumber": "WF0XXXTTGXKY12345",
+  "purchaseDate": "2026-11-02",
+  "purchasePrice": { "minor": "3450000", "currency": "GBP" }
+}
+```
+
+Rows it writes:
+
+```json
+{
+  "inventory_models": {
+    "id": "0193…m1",
+    "name": "Ford Transit Custom",
+    "category_id": "<VEHICLE id>"
+  },
+  "inventory_tag_counter": { "id": 1, "last": 1 },
+  "inventory_assets": {
+    "id": "0193…a1",
+    "title": "Ford Transit Custom · 00001",
+    "tag": "00001",
+    "model_id": "0193…m1",
+    "status": "IN_STOCK",
+    "condition": "GOOD",
+    "purchase_price_minor": 3450000,
+    "purchase_price_currency": "GBP",
+    "fields": {}
+  }
+}
+```
+
+What comes back:
+
+```json
+{ "id": "0193…a1", "tag": "00001" }
+```
+
+The manager then saves the vehicle's details on the asset page (mutation `records.saveField`, field `inventory.vin`), which lands in `fields`:
+
+```json
+{ "fields": { "inventory.vin": "WF0XXXTTGXKY12345", "inventory.registration": "AB12 CDE" } }
+```
+
+## Rules
+
+- Tags count up from 00001 in one transaction with the add, skipping any tag already taken, so a failed add takes no number. A manager may set any tag; a taken one is refused with "Tag 00042 is taken.".
+- An asset's title is its model's name and its tag, kept in step when either changes.
+- Status: an asset in stock goes to In repair, Lost or Retired, and from those back to In stock. Only handing it out makes it Assigned, and an assigned asset changes status only once it is taken back.
+- An asset with holders, or a model with assets, can't be deleted.
+- Overdue means the return-by date is before today.
+- Categories are seeded and fixed: Electronic device, Office equipment, Furniture, Uniform and workwear, Vehicle, Software licence, Keys and access cards, Other. The custom fields of each show only on assets of that category.
+- A holding records one person's time with an asset; the module reads holdings and the asset's holder, and hands assets out and takes them back in a later change.
+
+## Data model
+
+- `inventory_categories`: the seeded categories, with fixed ids.
+- `inventory_models`: name, manufacturer, category, support contact and instructions.
+- `inventory_assets`: tag (unique), title, model, serial number, status, condition, holder, holder since, return by, location, purchase date and price, warranty end, notes and the custom `fields`.
+- `inventory_holdings`: asset, employee, title, from, until, return by, condition out and in, notes.
+- `inventory_tag_counter`: one row, the last tag number handed out.
+
+## Access
+
+- Inventory manager (`inventory.MANAGER`): creates, reads, updates and deletes every asset and model; reads every holding and category.
+- Employee: reads the assets and holdings of themselves and their reports, and every model and category.

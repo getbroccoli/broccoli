@@ -32,6 +32,7 @@ CREATE TABLE "inventory_holdings" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"asset_id" uuid NOT NULL,
 	"employee_id" uuid NOT NULL,
+	"title" text NOT NULL,
 	"from" date NOT NULL,
 	"until" date,
 	"return_by" date,

@@ -15,5 +15,5 @@ export async function handOut(
     .where(eq(inventoryAssets.id, assetId));
   await orm
     .insert(inventoryHoldings)
-    .values({ assetId, employeeId, from, returnBy, conditionOut: "GOOD" });
+    .values({ assetId, employeeId, title: `From ${from}`, from, returnBy, conditionOut: "GOOD" });
 }

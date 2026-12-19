@@ -46,11 +46,10 @@ export const modelPage: AppPageDeclaration = {
       detailsTab: {
         type: "Tab",
         props: { label: "Details" },
-        children: ["details", "instructions", "manualsSection"],
+        children: ["details", "instructions", "manuals"],
       },
       details: savedFields("details", ["name", "manufacturer", "category", "supportContact"]),
       instructions: savedFields("instructions", ["supportInstructions"]),
-      manualsSection: { type: "Section", props: { title: "Manuals" }, children: ["manuals"] },
       manuals: { type: "Attachments", props: THIS_MODEL, children: [] },
       assetsTab: { type: "Tab", props: { label: "Assets", count: true }, children: ["assets"] },
       assets: {

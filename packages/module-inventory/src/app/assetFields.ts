@@ -55,7 +55,6 @@ export const ASSET_FIELDS: FieldDescription[] = [
     required: true,
     default: "IN_STOCK",
     filterable: true,
-    groupable: true,
   },
   {
     name: "condition",

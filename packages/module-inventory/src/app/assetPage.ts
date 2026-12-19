@@ -23,7 +23,7 @@ export const assetPage: AppPageDeclaration = {
         type: "Page",
         props: { title: { $state: "/route/asset/title" } },
         slots: { actions: ["menu"], side: ["state", "tag", "details", "labels", "notes"] },
-        children: ["holdersSection", "filesSection", "history"],
+        children: ["holdersSection", "files", "history"],
       },
       menu: {
         type: "Menu",
@@ -84,6 +84,7 @@ export const assetPage: AppPageDeclaration = {
       details: savedFields("details", [
         "model",
         "serialNumber",
+        "location",
         "condition",
         ...ASSET_CUSTOM_FIELDS.map(({ id }) => id),
         "purchaseDate",
@@ -104,7 +105,6 @@ export const assetPage: AppPageDeclaration = {
         },
         children: [],
       },
-      filesSection: { type: "Section", props: { title: "Files" }, children: ["files"] },
       files: { type: "Attachments", props: THIS_ASSET, children: [] },
       history: { type: "History", props: THIS_ASSET, children: [] },
     },

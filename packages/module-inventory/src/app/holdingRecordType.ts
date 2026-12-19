@@ -16,6 +16,7 @@ import { CONDITION_OPTIONS } from "./assetFields";
 import { ASSET_RECORD_TYPE, HOLDING } from "./names";
 
 const HOLDING_FIELDS: FieldDescription[] = [
+  { name: "title", label: "Holding", kind: "text" },
   { name: "asset", label: "Asset", kind: "link", to: ASSET_RECORD_TYPE, filterable: true },
   { name: "holder", label: "Holder", kind: "person", filterable: true },
   { name: "from", label: "From", kind: "date", sortable: true },
@@ -34,6 +35,7 @@ export function holdingRecordType(orm: Orm): RecordTypeRegistration {
     table: inventoryHoldings,
     id: inventoryHoldings.id,
     columns: {
+      title: inventoryHoldings.title,
       asset: inventoryHoldings.assetId,
       holder: inventoryHoldings.employeeId,
       from: inventoryHoldings.from,
@@ -47,8 +49,8 @@ export function holdingRecordType(orm: Orm): RecordTypeRegistration {
   const source: RecordListSource<typeof inventoryHoldings> = {
     db: orm,
     storage,
-    title: inventoryHoldings.from,
-    titleField: "from",
+    title: inventoryHoldings.title,
+    titleField: "title",
     scope: { object: HOLDING, subject: inventoryHoldings.employeeId },
     fields: HOLDING_FIELDS,
     toRecord: holdingRecord,
@@ -77,7 +79,7 @@ export function holdingRecordType(orm: Orm): RecordTypeRegistration {
     port: {
       label: "Holding",
       labelPlural: "Holdings",
-      title: "from",
+      title: "title",
       fields: HOLDING_FIELDS,
       storage,
       list: (ctx, args) => listRecords<typeof inventoryHoldings>(ctx, args, source),
@@ -95,8 +97,9 @@ export function holdingRecordType(orm: Orm): RecordTypeRegistration {
 function holdingRecord(holding: Holding): PortRecord {
   return {
     id: holding.id,
-    title: holding.from,
+    title: holding.title,
     values: {
+      title: holding.title,
       asset: holding.assetId,
       holder: holding.employeeId,
       from: holding.from,

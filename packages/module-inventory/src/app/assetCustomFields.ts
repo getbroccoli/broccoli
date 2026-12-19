@@ -46,7 +46,7 @@ export const ASSET_CUSTOM_FIELDS: readonly CustomFieldDeclaration[] = [
   ]),
   field("VEHICLE", "vin", "VIN"),
   field("VEHICLE", "registration", "Registration"),
-  field("VEHICLE", "modelYear", "Model year", "number"),
+  field("VEHICLE", "modelYear", "Model year"),
   field("VEHICLE", "fuel", "Fuel", "choice", ["Petrol", "Diesel", "Hybrid", "Electric", "Other"]),
   field("VEHICLE", "insurer", "Insurer"),
   field("VEHICLE", "insurerContact", "Insurer contact"),

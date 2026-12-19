@@ -16,6 +16,8 @@ export const inventoryHoldings = pgTable(
       .notNull()
       .references(() => inventoryAssets.id),
     employeeId: uuid("employee_id").notNull(),
+    /** What a link to the holding shows, written when the asset is handed out. */
+    title: text("title").notNull(),
     from: date("from", { mode: "string" }).notNull(),
     until: date("until", { mode: "string" }),
     returnBy: date("return_by", { mode: "string" }),

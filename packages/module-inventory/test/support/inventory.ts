@@ -3,6 +3,7 @@ import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 import type { SecurityContext } from "@getbroccoli/sdk/security";
 import {
   checkAppPages,
+  checkRecordPorts,
   createAppPageService,
   createEventBus,
   createLogger,
@@ -49,7 +50,9 @@ export async function inventory(orm: Orm, seed: TestSeed) {
   );
   const ports = createRecordPortService(registry, recordExportDependencies(orm, registry));
   const actions = module.pageActions;
-  const pages = checkAppPages([{ id: inventoryModule.id, dependsOn: [], ...module }]);
+  const modules = [{ id: inventoryModule.id, dependsOn: inventoryModule.dependsOn, ...module }];
+  checkRecordPorts(modules, { location: locationRecordType(orm) });
+  const pages = checkAppPages(modules);
   const service = createAppPageService({
     pages,
     actions,
