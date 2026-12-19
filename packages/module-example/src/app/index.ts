@@ -1,4 +1,9 @@
-export { ITEM_RECORD_TYPE, ITEM_SHARED_VALUES, itemRecordType } from "./itemRecordType";
+export {
+  ITEM_FIELDS,
+  ITEM_RECORD_TYPE,
+  ITEM_SHARED_VALUES,
+  itemRecordType,
+} from "./itemRecordType";
 export { itemProblemEmail } from "./itemProblemEmail";
 export { assetRecordType } from "./assetRecordType";
 export { exampleReset } from "./exampleReset";

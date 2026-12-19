@@ -176,14 +176,9 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
           pageTitle.host,
         )}
       {record.fields
-        // A formula field reads the linked record, so a form neither shows nor sends it; a field shows
-        // by the values as edited, so changing its controlling field shows or hides it at once.
-        .filter(
-          (field) =>
-            field !== titleField &&
-            !field.formula &&
-            isFieldShown(field, { ...record.values, ...values }),
-        )
+        // A form never shows a formula field; a field shows by the values as edited.
+        .filter((field) => field !== titleField && !field.formula)
+        .filter((field) => isFieldShown(field, { ...record.values, ...values }))
         .map((field) => (
           <div
             key={`${id}-${field.name}`}

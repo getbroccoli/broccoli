@@ -10,7 +10,13 @@
     },
     "build": {
       // The bundle holds the modules' screens, not their server build, so it hashes their web sources instead.
-      "dependsOn": ["@getbroccoli/config#build", "@getbroccoli/web-sdk#build", "codegen"],
+      // It bundles SDK helpers too, so the SDK builds first.
+      "dependsOn": [
+        "@getbroccoli/config#build",
+        "@getbroccoli/sdk#build",
+        "@getbroccoli/web-sdk#build",
+        "codegen"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/module-*/package.json",

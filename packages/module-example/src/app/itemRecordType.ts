@@ -172,7 +172,7 @@ const STATUS_LABELS: Record<(typeof ITEM_STATUSES)[number], string> = {
 
 const STATUS_OPTIONS = ITEM_STATUSES.map((id) => ({ id, label: STATUS_LABELS[id] }));
 
-const ITEM_FIELDS: FieldDescription[] = [
+export const ITEM_FIELDS: FieldDescription[] = [
   { name: "reference", label: "Reference", kind: "text", filterable: true },
   { name: "asset", label: "Asset", kind: "link", to: "acme.example.Asset", filterable: true },
   {

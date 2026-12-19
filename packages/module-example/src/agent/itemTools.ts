@@ -1,10 +1,10 @@
 import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
 import type { AgentToolPart } from "@getbroccoli/sdk/agents";
 import { isFieldShown } from "@getbroccoli/sdk/customFields";
-import type { RecordPort, Records } from "@getbroccoli/sdk/records";
+import type { Records } from "@getbroccoli/sdk/records";
 import { z } from "zod";
 
-import { ITEM_RECORD_TYPE } from "../app";
+import { ITEM_FIELDS, ITEM_RECORD_TYPE } from "../app";
 
 const ATTACH_FILE = {
   title: "Attach a file to an item",
@@ -48,7 +48,7 @@ export function itemAgentTools(records: Records): AgentToolPart {
             const item = id ? (await records.read(ctx, ITEM_RECORD_TYPE, [id])).get(id) : undefined;
             if (!item) throw new ApplicationError("NOT_FOUND", "Record not found.");
             const assetName = item.values.assetName;
-            const shown = items.fields.filter((field) => isFieldShown(field, item.values));
+            const shown = ITEM_FIELDS.filter((field) => isFieldShown(field, item.values));
             const values = Object.fromEntries(shown.map(({ name }) => [name, item.values[name]]));
             return {
               id: item.id,
